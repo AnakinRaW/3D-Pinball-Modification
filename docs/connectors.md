@@ -39,16 +39,16 @@
 | | A4 to the module's 8-bit header | 20 | soldered | No header fits behind the module |
 | Break beam | at the emitter and the receiver | 2 each | soldered | The bare parts sit in the niches |
 | | at the Teensy motherboard | 2 each | Dupont | One plug for the emitter, with the feed behind R2 and GND. One for the receiver, with its output and GND |
-| Controls | toggle switch | 2 | the stock plug's counterpart at the switch, Dupont at the Teensy | A switch has no polarity |
+| Controls | toggle switch | 2 | the stock plug's counterpart at the switch, J-PE-SPARE's housing at the port expander board | A switch has no polarity |
 | Contacts | J-PE-STORE and J-PE-TARGETS, at the port expander board | 3 each | Dupont | Two contact lines into the port expander's E pins and their foil's GND |
-| | J-PE-SPARE, at the port expander board | 5 | Dupont | E-5 to E-8 and GND, spare for further contacts |
+| | J-PE-SPARE, at the port expander board | 5 | Dupont | E-5 to E-8 and GND. The toggle switch takes E-7 and GND, the rest stays spare for further contacts |
 
 ## By pole count
 
 | Poles | Screw terminal | Dupont or socket header | Counterpart to a stock or module plug |
 |---|---|---|---|
 | 1 | | 1 (J-MB-SERVO) | |
-| 2 | 8 (six on the power board, J-MB-PWR and J-COIL-PWR) | 9 (the toggle switch, J-C1 to J-C4, the break beam's emitter and receiver, J-DISP-PWR, J-MB-SPK) | the toggle switch, the speaker |
+| 2 | 8 (six on the power board, J-MB-PWR and J-COIL-PWR) | 8 (J-C1 to J-C4, the break beam's emitter and receiver, J-DISP-PWR, J-MB-SPK) | the toggle switch, the speaker |
 | 3 | 7 (the six lighting chains, J-SERVO-PWR) | up to 16 J-S, 2 touch, 4 lighting data, 2 contact headers, the servo plug, the display bus's housing for CS, WR and D/C | |
 | 4 | | 6 (2 rotary sensor, 2 J-COIL-TEENSY, the D24V5F3's socket, the display bus's housing for D0 to D6) | |
 | 5 | | 6 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, J-PE-SPARE, the display bus's housing for GND and D1 to D7) | |

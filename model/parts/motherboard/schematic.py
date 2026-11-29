@@ -10,7 +10,8 @@ D2, WR, D5, D4, D/C, CS, D7 and D6 on pins 1 to 12. J-PE-TEENSY joins the two bo
 INT, SCL, SDA, 3V3 and GND on pins 1 to 5, pin for pin at both ends. J-MB-ROTARY carries SDA, SCL,
 3V3 and GND on pins 1 to 4. J-PE-STORE carries E-1, E-2 and the wall foil's GND, J-PE-TARGETS E-3,
 E-4 and the bell foil's GND, on pins 1 to 3. J-PE-SPARE carries E-5 to E-8 on pins 1 to 4 and GND
-on pin 5. J-MB-EMITTER carries the feed behind R2, J-MB-RECEIVER the receiver's output and J-MB-SWITCH the switch behind R1 on pin 1, each with GND on pin 2.
+on pin 5, the toggle switch on E-7 and GND. J-MB-EMITTER carries the feed behind R2 and
+J-MB-RECEIVER the receiver's output on pin 1, each with GND on pin 2.
 J-MB-SERVO carries the servo board's signal on a single Dupont pin. J-MB-SPK carries SPK+ on pin 1
 and SPK- on pin 2.
 """
@@ -23,7 +24,6 @@ MB.part("A1", "teensy41", type="Teensy 4.1")
 MB.part("A2", "dfr0954", type="DFR0954", listed_in="audio")
 MB.part("D1", "diode_do41", type="1N5819", listed_in="power")
 MB.part("D2", "diode_do41", type="1N5819", listed_in="power")
-MB.part("R1", "resistor", value="r_s", listed_in="controls")
 MB.part("R2", "resistor", value="r_e", listed_in="break-beam")
 MB.part("R3", "resistor", value="r_pu", listed_in="break-beam")
 MB.part("R4", "resistor", value="r_gain", listed_in="audio")
@@ -41,7 +41,6 @@ MB.part("J-PE-TEENSY", "header_male", pins=5)
 MB.part("J-MB-ROTARY", "header_male", pins=4)
 MB.part("J-MB-EMITTER", "header_male", pins=2)
 MB.part("J-MB-RECEIVER", "header_male", pins=2)
-MB.part("J-MB-SWITCH", "header_male", pins=2)
 MB.part("J-MB-SPK", "header_male", pins=2)
 
 # -- supply -------------------------------------------------------------------------------------
@@ -49,7 +48,6 @@ MB.net("5V", "J-MB-PWR.1", "D1.A", "A2.VCC#2", "R4.1", color="red", label="5 V",
 MB.net("VIN", "D1.K", "D2.K", "A1.Vin", "R2.1", color="red", label="VIN", rail="VIN")
 MB.net("GND", "J-MB-PWR.2", "A1.GND", "A1.GND#2", "A1.GND#3", "A2.GND", "J-MB-DISPLAY.1",
        "J-IR-TEENSY.8", "J-SENSE-TEENSY.5", "J-PE-TEENSY.5", "J-MB-ROTARY.4", "J-MB-EMITTER.2", "J-MB-RECEIVER.2",
-       "J-MB-SWITCH.2",
        color="black", label="GND", rail="gnd")
 MB.net("3V3", "R3.2", "J-MB-TOUCH.3", "J-IR-TEENSY.7", "J-SENSE-TEENSY.4", "J-PE-TEENSY.4",
        "J-MB-ROTARY.3",
@@ -118,9 +116,8 @@ MB.net("FEED", "R2.2", "J-MB-EMITTER.1", color="red", label="feed")
 MB.net("RECEIVER", "A1.31", "R3.1", "J-MB-RECEIVER.1", color="green", label="receiver",
        teensy="Receiver output of the ball drain gate")
 
-# -- toggle switch ------------------------------------------------------------------------------
-MB.net("SWITCH", "A1.5", "R1.1", color="green", label="switch", teensy="Toggle switch")
-MB.net("SWITCH-R1", "R1.2", "J-MB-SWITCH.1", color="green", label="switch behind R1")
+# -- pin 5 --------------------------------------------------------------------------------------
+MB.unconnected("A1.5", why="free, docs/pin-assignment.md")
 
 # -- the port expander board ------------------------------------------------------------------
 PE = SCHEMATIC.board("expander", "Port expander board")
@@ -153,6 +150,7 @@ PE.contact("J-PE-STORE.1", "J-PE-STORE.3", what="a stored ball between the front
 PE.contact("J-PE-STORE.2", "J-PE-STORE.3", what="a stored ball between the back and the wall foil")
 PE.contact("J-PE-TARGETS.1", "J-PE-TARGETS.3", what="the ball between bell 1 and the bell foil")
 PE.contact("J-PE-TARGETS.2", "J-PE-TARGETS.3", what="the ball between bell 2 and the bell foil")
-# E-5 to E-8 carry no contact; the firmware's pull-up holds them high
+PE.contact("J-PE-SPARE.3", "J-PE-SPARE.5", what="the toggle switch in position 1")
+# E-5, E-6 and E-8 carry no contact; the firmware's pull-up holds them high
 for n in range(5, 9):
     PE.net(f"E-{n}", f"U1.{9 + n}", f"J-PE-SPARE.{n - 4}", color="green", label=f"E-{n}")

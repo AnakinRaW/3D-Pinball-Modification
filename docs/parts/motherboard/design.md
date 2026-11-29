@@ -34,11 +34,7 @@ The 3V3 rail starts at the Teensy's two 3V3 pins and feeds these subsystems.
 
 ### GND rail
 
-The GND rail joins the Teensy's three GND pins, the DFR0954's GND and the incoming GND. These take their ground from it: the IR isolator board, the solenoid sense board, the port expander board, the rotary sensor, the display bus, the break beam's emitter and receiver, and the toggle switch. The contacts take theirs from the port expander board.
-
-### Toggle switch
-
-R1 sits on the motherboard in series between pin [5](../../pin-assignment.md "Toggle switch") and the toggle switch. The [controls design](../controls/design.md) sets its value.
+The GND rail joins the Teensy's three GND pins, the DFR0954's GND and the incoming GND. These take their ground from it: the IR isolator board, the solenoid sense board, the port expander board, the rotary sensor, the display bus, and the break beam's emitter and receiver. The contacts and the toggle switch take theirs from the port expander board.
 
 ### Break beam
 
@@ -58,6 +54,8 @@ The drain ball store's front foil comes in at E-1 and its back foil at E-2. Both
 
 The two bells come in at E-3 and E-4. They are [hit targets](../contacts/design.md#hit-targets). Their foil takes its ground on the port expander board.
 
+The [toggle switch](../controls/design.md#toggle-switch) comes in at E-7 and takes its ground on the port expander board.
+
 ## Part list
 
 Each part on the board is listed and counted by the subsystem it serves.
@@ -68,7 +66,6 @@ Each part on the board is listed and counted by the subsystem it serves.
 | 1 | DFRobot DFR0954, MAX98357A amplifier module | in socket headers beside the Teensy | [audio](../audio/design.md#part-list) |
 | 1 | Microchip MCP23008-E/P, PDIP-18 | U1, on the port expander board | [port expander](../port-expander/design.md#part-list) |
 | 2 | 1N5819 Schottky diode, DO-41 | D1, D2 | [power](../power/design.md) |
-| 1 | 1.2 kΩ resistor | R1 | [controls](../controls/design.md#part-list) |
 | 1 | 220 Ω resistor | R2 | [break beam](../break-beam/design.md#part-list) |
 | 1 | 100 kΩ resistor | R3 | [break beam](../break-beam/design.md#part-list) |
 | 1 | 100 kΩ resistor | R4 | [audio](../audio/design.md#part-list) |
