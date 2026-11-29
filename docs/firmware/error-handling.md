@@ -41,6 +41,10 @@ After every restart other than a power-up, the log on the card states its cause.
 | A coil stays on too long | the coils |
 | The firmware hangs | the address of the running code |
 
+A crash leaves the note empty. The Teensy core's fault handler writes `CrashReport` and blocks every interrupt. It restarts the Teensy after 8 s, so the running watchdog restarts it first. The blocked interrupts keep the watchdog's warning from running, so a crash notes no hang.
+
+freertos-teensy replaces the core's fault handler with one that prints a stack trace and then waits for good. On the bench the stack trace faulted in turn, depending on where the code lay, and overwrote `CrashReport` with its own fault. The task that starts the firmware therefore hands the faults back to the core's handler first, through [`useCoreFaultHandler()`](../../firmware/src/core/fault-handler.h).
+
 Right after the logger's `begin()`, the main task writes the report into the log.
 
 On the bench a hang with interrupts on raised the warning 1.5 s after the last feed, and the report named the hang and its address. A hang with interrupts off restarted the Teensy without the warning, so its report names only the watchdog.

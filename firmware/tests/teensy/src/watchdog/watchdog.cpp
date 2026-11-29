@@ -8,8 +8,10 @@
 //             trigger pin reads low after the restart
 //   start-up  a task that sleeps for longer than the watchdog's time is no restart, since the idle
 //             task feeds the watchdog
-//   crash     a trap restarts the Teensy, and the log holds the crash report with an address inside
-//             the trap
+//   reset-status  after a restart by the test, the watchdog's begin() leaves the reset status
+//                 without a watchdog reset
+//   crash     a trap restarts the Teensy through the watchdog, the log holds the crash report with
+//             an address inside the trap, and no hang is noted
 //   power-up  after a person cuts and restores the power, the log holds no restart report
 //
 // Each test restarts the Teensy and checks the note in its second half. WDOG1 cannot be stopped
@@ -229,8 +231,28 @@ static void resumeStartUp() {
     test::pass();
 }
 
+static void testResetStatus() {
+    test::restart();
+}
+
+static void resumeResetStatus() {
+    // The test's restart is no watchdog reset, and the cleared status keeps none from before.
+    CrashReport.clear();
+    watchdog.begin();
+    const uint32_t status = SRC_SRSR;
+    if ((status & SRC_SRSR_WDOG_RST_B) != 0) {
+        char seen[TEXT];
+        snprintf(seen, sizeof seen, "reset status 0x%08lx after begin()", status);
+        test::fail(seen, "no watchdog reset");
+        return;
+    }
+    test::pass();
+}
+
 static void testCrash() {
     CrashReport.clear();
+    // The watchdog restarts the Teensy before the fault handler's 8 s pass.
+    watchdog.begin();
     test::crashComing();
     crashHere();
 }
@@ -268,13 +290,24 @@ static void resumeCrash() {
         test::fail("CrashReport still present", "an empty CrashReport after reporting");
         return;
     }
+    // The fault handler blocks the warning, so a crash notes no hang.
+    if (watchdog.lastCause() != RestartCause::NONE || strstr(log, "hung at") != nullptr) {
+        char seen[TEXT];
+        snprintf(seen, sizeof seen, "cause %lu, detail 0x%08lx noted after the crash",
+                 uint32_t(watchdog.lastCause()), watchdog.lastDetail());
+        test::fail(seen, "no cause, and no hang line in the log");
+        return;
+    }
     test::pass();
 }
 
 static void testPowerUp() {
     CrashReport.clear();
-    test::step("cut the Teensy's power within 20 seconds, then restore it");
+    test::step("cut the Teensy's power within 20 seconds once LED 13 lights, then restore it");
     test::restartComing();
+    // The built-in LED tells the person at the bench that the power may be cut now.
+    pinMode(LED_BUILTIN, OUTPUT);
+    digitalWriteFast(LED_BUILTIN, HIGH);
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(100));
     }
@@ -314,6 +347,7 @@ static const Test TESTS[] = {
     {"watchdog.hang", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testHang, resumeHang},
     {"watchdog.coil", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testCoil, resumeCoil},
     {"watchdog.start-up", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testStartUp, resumeStartUp},
+    {"watchdog.reset-status", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testResetStatus, resumeResetStatus},
     {"watchdog.crash", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testCrash, resumeCrash},
     {"watchdog.power-up", RunsOn::BENCH, LIMIT_S, LIMIT_S, testPowerUp, resumePowerUp},
 };

@@ -786,8 +786,9 @@ The program `watchdog` checks the [watchdog](error-handling.md#watchdog) and the
 | `hang` | Teensy | Feed the watchdog for a while, then stop in an endless loop with interrupts on | The Teensy restarts within the watchdog's time, and the note the next start reads names a hang at an address inside that loop |
 | `coil` | Teensy | Drive a trigger pin high and report its coil overdue, so the coil stays on | The Teensy restarts within the watchdog's time, the note names that coil, and its trigger pin reads low after the restart before anything drives it |
 | `start-up` | Teensy | Begin the watchdog, sleep for longer than the watchdog's time, then restart | The restart is the test's and none of the watchdog's, and no cause is noted |
-| `crash` | Teensy | Execute a trap instruction in the main loop | The Teensy restarts, and the log holds the crash report with an execution address inside the trap |
-| `power-up` | bench | Cut the Teensy's power within 20 seconds of the prompt, restore it, then read the log | The reset status shows a power-up, the log holds its control line and no restart report, and the watchdog notes no cause |
+| `reset-status` | Teensy | Restart, clear the reset status, then begin the watchdog | The reset status shows no watchdog reset |
+| `crash` | Teensy | Begin the watchdog, then execute a trap instruction | The watchdog restarts the Teensy, the log holds the crash report with an execution address inside the trap, and no cause is noted, so the log holds no hang |
+| `power-up` | bench | Cut the Teensy's power within 20 seconds once LED 13 lights, restore it, then read the log | The reset status shows a power-up, the log holds its control line and no restart report, and the watchdog notes no cause |
 
 ### Start-up
 

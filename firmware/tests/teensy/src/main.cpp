@@ -19,6 +19,7 @@
 #include <Arduino.h>
 #include <FreeRTOS.h>
 #include "core/clock.h"
+#include "core/fault-handler.h"
 #include "drivers/display.h"
 #include "logging/debug-log.h"
 #include <string.h>
@@ -416,6 +417,7 @@ static void command() {
 
 // Reads the command lines and carries them out, for good.
 static void testTask(void*) {
+    useCoreFaultHandler();
     for (;;) {
         sendDebugLog();
         while (Serial.available()) {

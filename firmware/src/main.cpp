@@ -14,6 +14,7 @@
 #include "core/device-monitor.h"
 #include "core/event-queue.h"
 #include "core/interrupt-priorities.h"
+#include "core/fault-handler.h"
 #include "core/watchdog.h"
 #include "game/component.h"
 #include "drivers/audio.h"
@@ -197,6 +198,7 @@ static Touch::Settings touchSettings() {
 
 /// The main task: sets the machine up, then runs the main loop, which never waits.
 static void runMainTask(void*) {
+    useCoreFaultHandler();
     NVIC_SET_PRIORITY(IRQ_TEMPERATURE_PANIC, TEMPERATURE_PANIC_PRIORITY);
     NVIC_SET_PRIORITY(IRQ_GPIO6789, PIN_PRIORITY);
 

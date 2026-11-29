@@ -63,7 +63,8 @@ void Watchdog::begin() {
     begun = true;
     // A note counts only after a restart by WDOG1. Any other start keeps the cause at NONE.
     arm_dcache_delete(&kept, sizeof kept);
-    if ((SRC_SRSR & SRC_SRSR_WDOG_RST_B) != 0) {
+    const bool restartedByWatchdog = (SRC_SRSR & SRC_SRSR_WDOG_RST_B) != 0;
+    if (restartedByWatchdog) {
         previousCause = readNote(restartNote);
         previousDetail = previousCause == RestartCause::NONE ? 0 : restartNote.detail;
     }
@@ -79,6 +80,11 @@ void Watchdog::begin() {
     // WDT_T4 turns the warning on only for a handler.
     config.callback = [] {};
     wdog.begin(config);
+    // WDT_T4's begin() sets the watchdog's mark in the reset status, although no reset happened.
+    // report() reads that status, so the mark is cleared again. Writing 1 clears a mark.
+    if (!restartedByWatchdog) {
+        SRC_SRSR = SRC_SRSR_WDOG_RST_B;
+    }
     // The warning comes through onWarning(), which sees the interrupted code, and then through
     // WDT_T4's handler, which ends the warning.
     libraryWarning = _VectorsRam[VECTOR_OFFSET + IRQ_WDOG1];
