@@ -1328,7 +1328,7 @@ ELEPHANT = [(-4.6, 0), (-1.6, 0), (-1.2, 4.0), (1.0, 6.0), (3.2, 5.4), (3.6, 3.5
             (1.2, 15.6),
             (-1.0, 14.4), (-3.6, 11.8), (-5.4, 8.6), (-5.6, 5.4), (-5.0, 2.0)]
 ELEPHANT_PEDESTAL = (4.7, 2.0, 1.5, 3.5)   # the front foot's round pedestal, a truncated cone: u, radius at the foot and the top, height
-# the seal sits facing -u, its nose up under the ball, its tail curled up behind it
+# the sea lion sits facing -u, its nose up under the ball, its tail curled up behind it
 # the elephant's paint: a red blanket with a gold trim on its back, a red headdress with a gold plume, the eye
 ELEPHANT_BLANKET = [(-4.6, 6.8), (1.6, 9.2), (1.0, 14.6), (-3.4, 11.6)]
 ELEPHANT_TRIM = [(-4.7, 6.2), (1.7, 8.6), (1.7, 9.4), (-4.7, 7.0)]
@@ -1339,11 +1339,11 @@ ELEPHANT_EYE = [(6.4 + 0.5 * math.cos(2 * math.pi * k / 12), 19.0 + 0.5 * math.s
 # the big ear on the side of the head, a shade darker, and a short tusk at the trunk's root
 ELEPHANT_EAR = [(3.8 + 2.2 * math.cos(2 * math.pi * k / 16), 17.4 + 3.2 * math.sin(2 * math.pi * k / 16)) for k in range(16)]
 ELEPHANT_TUSK = [(7.2, 15.0), (8.9, 14.1), (7.5, 15.7)]
-SEAL = [(-4.2, 0), (5.0, 0), (6.6, 1.2), (8.0, 3.2), (9.6, 6.4), (8.6, 6.2), (7.6, 4.8), (6.2, 4.4), (4.4, 4.6),
+SEA_LION = [(-4.2, 0), (5.0, 0), (6.6, 1.2), (8.0, 3.2), (9.6, 6.4), (8.6, 6.2), (7.6, 4.8), (6.2, 4.4), (4.4, 4.6),
         (2.6, 6.2), (1.6, 8.4), (1.2, 10.6), (0.2, 12.2), (-1.4, 12.8), (-3.2, 13.8), (-4.2, 13.4), (-3.4, 11.6),
         (-3.6, 9.4), (-3.2, 7.2), (-4.0, 5.0), (-5.6, 3.0), (-4.6, 2.4), (-3.8, 2.8)]
-SEAL_HAT = [(-1.6, 12.4), (1.4, 11.4), (1.0, 16.0)]
-SEAL_BOW = [(-3.6, 8.2), (-2.4, 8.9), (-1.2, 8.2), (-1.2, 9.6), (-2.4, 8.9), (-3.6, 9.6)]
+SEA_LION_HAT = [(-1.6, 12.4), (1.4, 11.4), (1.0, 16.0)]
+SEA_LION_BOW = [(-3.6, 8.2), (-2.4, 8.9), (-1.2, 8.2), (-1.2, 9.6), (-2.4, 8.9), (-3.6, 9.6)]
 
 
 def build_lower():
@@ -1425,29 +1425,29 @@ def build_lower():
         elif cl == "apron-star": prism("apron-star", s["pts"], H["apron_hi"] + 2, H["apron_hi"] + 2.3, c, star)
     for s in placed("drain-wall-lower"):
         if s["cls"] == "wood-wall": ribbon("drain-wall", s["pts"], s["sw"], 0, H["apron_lo"], c, wood())
-    # the rotating seal: blue rotor with its rubber, the clear crossbar, the seal balancing a ball
-    rotor_m = mat("seal-rotor", "#17171b", rough=0.4)
-    rotor_top = mat("seal-rotor-top", "#3d8fd6", rough=0.3, coat=0.6)
+    # the rotating sea lion: blue rotor with its rubber, the clear crossbar, the sea lion balancing a ball
+    rotor_m = mat("sea-lion-rotor", "#17171b", rough=0.4)
+    rotor_top = mat("sea-lion-rotor-top", "#3d8fd6", rough=0.3, coat=0.6)
     rod = mat("rod", "#9aa0a8", rough=0.4, metal=1.0)
     x, y = 120.43, 169.65
     # the rotor turns on a metal rod, clear of the board
     z = 3.5                                              # the rotor's underside, just above the ball's middle
-    cyl("seal-rod", x, y, 1.2, 0, z + 5.6, c, rod, 16)
-    for s in placed("seal"):
+    cyl("sea-lion-rod", x, y, 1.2, 0, z + 5.6, c, rod, 16)
+    for s in placed("sea-lion"):
         cl = s["cls"]
-        if cl == "seal-rotor":
-            # wood, the rubber band between, blue wood, then the seal
-            prism("seal-rotor", s["pts"], z, z + 1.5, c, rotor_m)
-            prism("seal-rotor-top", s["pts"], z + 3.0, z + 4.5, c, rotor_top)
-        elif cl == "seal-rubber": tube("seal-rubber", s["pts"], s["sw"] / 2, z + 2.25, c, mat("clear-band", "#f2f4f6", rough=0.2, transmission=0.7), closed=True)
-        elif cl == "seal-pivot": cyl("seal-pivot", *s["circle"], z + 4.5, z + 5.1, c, screw, 24)
+        if cl == "sea-lion-rotor":
+            # wood, the rubber band between, blue wood, then the sea lion
+            prism("sea-lion-rotor", s["pts"], z, z + 1.5, c, rotor_m)
+            prism("sea-lion-rotor-top", s["pts"], z + 3.0, z + 4.5, c, rotor_top)
+        elif cl == "sea-lion-rubber": tube("sea-lion-rubber", s["pts"], s["sw"] / 2, z + 2.25, c, mat("clear-band", "#f2f4f6", rough=0.2, transmission=0.7), closed=True)
+        elif cl == "sea-lion-pivot": cyl("sea-lion-pivot", *s["circle"], z + 4.5, z + 5.1, c, screw, 24)
     ang = 36.6
-    figure("seal", x, y, ang, SEAL, 3.0, c, mat("seal", "#e4e4e0", rough=0.5), z0=z + 4.5)
-    figure("seal-hat", x, y, ang, SEAL_HAT, 3.4, c, mat("seal-hat", "#3d6fc4", rough=0.4), z0=z + 4.5)
-    figure("seal-bow", x, y, ang, SEAL_BOW, 3.4, c, mat("seal-bow", "#d8323a", rough=0.4), z0=z + 4.5)
+    figure("sea-lion", x, y, ang, SEA_LION, 3.0, c, mat("sea-lion", "#e4e4e0", rough=0.5), z0=z + 4.5)
+    figure("sea-lion-hat", x, y, ang, SEA_LION_HAT, 3.4, c, mat("sea-lion-hat", "#3d6fc4", rough=0.4), z0=z + 4.5)
+    figure("sea-lion-bow", x, y, ang, SEA_LION_BOW, 3.4, c, mat("sea-lion-bow", "#d8323a", rough=0.4), z0=z + 4.5)
     a = math.radians(ang)
-    sphere("seal-pompom", x + 1.0 * math.cos(a), y + 1.0 * math.sin(a), z + 4.5 + 16.3, 0.9, c, mat("seal-bow", "#d8323a"))
-    sphere("seal-ball", x - 3.9 * math.cos(a), y - 3.9 * math.sin(a), z + 4.5 + 16.2, 2.3, c, mat("seal-ball", "#e8c84a", rough=0.45))
+    sphere("sea-lion-pompom", x + 1.0 * math.cos(a), y + 1.0 * math.sin(a), z + 4.5 + 16.3, 0.9, c, mat("sea-lion-bow", "#d8323a"))
+    sphere("sea-lion-ball", x - 3.9 * math.cos(a), y - 3.9 * math.sin(a), z + 4.5 + 16.2, 2.3, c, mat("sea-lion-ball", "#e8c84a", rough=0.45))
 
 
 def build_shooter_lane():

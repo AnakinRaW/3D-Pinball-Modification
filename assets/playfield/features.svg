@@ -22,12 +22,12 @@
   .score-big .score { font-size: 6.15px; }
   .insert-arrow { fill: #8f9aa6; stroke: #66717d; stroke-width: 0.37; }
   .insert { fill: #d9e4ea; fill-opacity: 0.9; stroke: #a9b8c0; stroke-width: 0.37; }
-  .seal-rubber { fill: none; stroke: #f1eee4; stroke-width: 1.3; stroke-linejoin: round; }
-  .seal-rotor { fill: #3d8fd6; stroke: #23598a; stroke-width: 0.37; }
-  .seal-hole { fill: #17171b; }
-  .seal-bar { fill: #eef3f6; fill-opacity: 0.75; stroke: #9aa7ae; stroke-width: 0.3; }
-  .seal-figure { fill: #d8423f; stroke: #7a1d1b; stroke-width: 0.3; }
-  .seal-pivot { fill: #8a9099; stroke: #44484f; stroke-width: 0.3; }
+  .sea-lion-rubber { fill: none; stroke: #f1eee4; stroke-width: 1.3; stroke-linejoin: round; }
+  .sea-lion-rotor { fill: #3d8fd6; stroke: #23598a; stroke-width: 0.37; }
+  .sea-lion-hole { fill: #17171b; }
+  .sea-lion-bar { fill: #eef3f6; fill-opacity: 0.75; stroke: #9aa7ae; stroke-width: 0.3; }
+  .sea-lion-figure { fill: #d8423f; stroke: #7a1d1b; stroke-width: 0.3; }
+  .sea-lion-pivot { fill: #8a9099; stroke: #44484f; stroke-width: 0.3; }
   .diffuser-small .insert { stroke-width: 0.453; }
   .bumper-base { fill: #8e1d27; stroke: #4c0d13; stroke-width: 0.56; }
   .bumper-skirt { fill: #2a2a30; }
@@ -453,15 +453,15 @@
     </g>
    </g>
   </g>
-  <g id="seal" inkscape:label="Rotating seal; rotate is the crossbar's angle" inkscape:groupmode="layer" transform="translate(120.43 169.65) rotate(36.6)">
-   <path class="seal-rubber" d="M8.939 -3.118A3.6 3.6 0 0 1 8.939 3.118L-1.77 9.301A3.6 3.6 0 0 1 -7.17 6.183L-7.17 -6.183A3.6 3.6 0 0 1 -1.77 -9.301Z" />
-   <path class="seal-rotor" d="M8.339 -2.771A3.2 3.2 0 0 1 8.339 2.771L-1.77 8.608A3.2 3.2 0 0 1 -6.57 5.837L-6.57 -5.837A3.2 3.2 0 0 1 -1.77 -8.608Z" id="seal-rotor" />
-   <circle class="seal-hole" cx="7.333" cy="0" r="1.1" />
-   <circle class="seal-hole" cx="-3.666" cy="6.35" r="1.1" />
-   <circle class="seal-hole" cx="-3.666" cy="-6.35" r="1.1" />
-   <rect class="seal-bar" x="-9.865" y="-1.5" width="19.729" height="3" rx="0.6" id="seal-bar" />
-   <rect class="seal-figure" x="-1.8" y="-1.5" width="3.6" height="3" rx="0.4" />
-   <circle class="seal-pivot" cx="0" cy="0" r="1.2" />
+  <g id="sea-lion" inkscape:label="Rotating sea lion; rotate is the crossbar's angle" inkscape:groupmode="layer" transform="translate(120.43 169.65) rotate(36.6)">
+   <path class="sea-lion-rubber" d="M8.939 -3.118A3.6 3.6 0 0 1 8.939 3.118L-1.77 9.301A3.6 3.6 0 0 1 -7.17 6.183L-7.17 -6.183A3.6 3.6 0 0 1 -1.77 -9.301Z" />
+   <path class="sea-lion-rotor" d="M8.339 -2.771A3.2 3.2 0 0 1 8.339 2.771L-1.77 8.608A3.2 3.2 0 0 1 -6.57 5.837L-6.57 -5.837A3.2 3.2 0 0 1 -1.77 -8.608Z" id="sea-lion-rotor" />
+   <circle class="sea-lion-hole" cx="7.333" cy="0" r="1.1" />
+   <circle class="sea-lion-hole" cx="-3.666" cy="6.35" r="1.1" />
+   <circle class="sea-lion-hole" cx="-3.666" cy="-6.35" r="1.1" />
+   <rect class="sea-lion-bar" x="-9.865" y="-1.5" width="19.729" height="3" rx="0.6" id="sea-lion-bar" />
+   <rect class="sea-lion-figure" x="-1.8" y="-1.5" width="3.6" height="3" rx="0.4" />
+   <circle class="sea-lion-pivot" cx="0" cy="0" r="1.2" />
   </g>
   <g id="diffusers-mod" inkscape:label="Diffusers at the scoop and in the inlanes" inkscape:groupmode="layer">
    <g id="diffuser-scoop" transform="translate(51.49 113.46)">
@@ -1724,7 +1724,7 @@
    <circle class="feature-bubble" cx="270" cy="88.37" r="5.5" />
    <text class="feature-number" x="270" y="90.67">8</text>
   </g>
-  <g id="feature-3-right-1" inkscape:label="Rotating seal">
+  <g id="feature-3-right-1" inkscape:label="Rotating sea lion">
    <line class="feature-leader-halo" x1="264.5" y1="169.65" x2="120.43" y2="169.65" />
    <line class="feature-leader" x1="264.5" y1="169.65" x2="120.43" y2="169.65" />
    <circle class="feature-dot" cx="120.43" cy="169.65" r="1.2" />

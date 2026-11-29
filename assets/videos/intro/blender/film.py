@@ -110,9 +110,9 @@ def ride():
 
     other = bpy.data.objects["ball-other"]
     other.animation_data_clear()
-    # it keeps clear of the blue ramp's entrance lane, the seal and the crocodile: in past the seal's right side,
-    # off bumper 2 nearly straight back down, along the gap between the lane's mouth and the seal, then round
-    # the seal's right side and down past the crocodile; it comes back up from behind the camera ball, clips it
+    # it keeps clear of the blue ramp's entrance lane, the sea lion and the crocodile: in past the sea lion's right side,
+    # off bumper 2 nearly straight back down, along the gap between the lane's mouth and the sea lion, then round
+    # the sea lion's right side and down past the crocodile; it comes back up from behind the camera ball, clips it
     # and rolls on up the playfield, into the view of the camera that looks back
     key_path(other, [(1, (158.0, 200.0, RB)), (14, (142.0, 160.0, RB)), (21, (121.0, 150.0, RB)), (38, (*hit2, RB)),
                      (49, (112.0, 122.0, RB)), (61, (117.0, 153.0, RB)), (69, (140.0, 153.0, RB)),

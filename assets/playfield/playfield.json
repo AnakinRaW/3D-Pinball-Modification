@@ -447,14 +447,14 @@
      ]
     },
     {
-     "id": "seal",
-     "part": "seal",
+     "id": "sea-lion",
+     "part": "sea-lion",
      "at": [
       120.43,
       169.65
      ],
      "rotate": 36.6,
-     "label": "Rotating seal; rotate is the crossbar's angle",
+     "label": "Rotating sea lion; rotate is the crossbar's angle",
      "layer": true
     },
     {
@@ -2396,9 +2396,9 @@
   },
   {
    "n": 3,
-   "feature": "Rotating seal",
+   "feature": "Rotating sea lion",
    "targets": [
-    "seal"
+    "sea-lion"
    ]
   },
   {

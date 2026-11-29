@@ -6,7 +6,7 @@ without rendering.
 scene.py in ../../cgi/blender builds the machine with its lights, and logo.py there the logo. game.py plays the game
 again from the parameters solve.py found in game.json. A clock lays the game's time onto the frames: half speed,
 slower around what the trailer shows, and never a jump. The shots follow the game, each from one of its moments to
-another. The flippers, the bumpers' coils, the seal, the plunger, the scoop's kicker and the ball
+another. The flippers, the bumpers' coils, the sea lion, the plunger, the scoop's kicker and the ball
 store's seesaw move with it, and the lights keep the cues of cues.md. Twice the apron comes off, so the ball store and
 the drain beneath it show. The game ends in the drain; a trail of light rises from it and flies into the screen,
 and the picture goes black and opens on the logo.
@@ -234,7 +234,7 @@ class Play:
     def flip(self, seg):
         """The moment the player's flip sends the ball off: for a shot at a part, the flipper's last touch of the
         ball before the ball reaches the part, which may be a later flip than the one the segment plans."""
-        part = next((seg["marks"][k] for k in ("target", "seal") if k in seg["marks"]), None)
+        part = next((seg["marks"][k] for k in ("target", "sea-lion") if k in seg["marks"]), None)
         if part is not None:
             touch = [e[0] for e in self.events if e[1] == "flipper" and seg["t0"] <= e[0] < part]
             if touch:
@@ -301,7 +301,7 @@ def middle(o):
 
 
 def build_parts(tilt):
-    """Hangs the moving parts from empties that turn or push them: the flippers, the bumpers, the seal, the
+    """Hangs the moving parts from empties that turn or push them: the flippers, the bumpers, the sea lion, the
     slings' rubbers, the plunger, the scoop's kicker and the store's seesaw with its fingers."""
     parts = {"flipper": {}, "coil": {}}
     for side, ((x, y), turn) in ph.FLIPPER.items():
@@ -318,10 +318,10 @@ def build_parts(tilt):
             if o.name.startswith("bumper-%d-" % k) and not any(w in o.name for w in ("foil", "cutter", "well")):
                 o.parent = c
         parts["coil"][k] = c
-    parts["seal"] = empty("tr-seal", tilt, ph.mm(120.43, 169.65))
+    parts["sea-lion"] = empty("tr-sea-lion", tilt, ph.mm(120.43, 169.65))
     for o in list(bpy.data.objects):
-        if o.name.startswith("seal") and o.parent == tilt:
-            adopt(o, parts["seal"])
+        if o.name.startswith("sea-lion") and o.parent == tilt:
+            adopt(o, parts["sea-lion"])
     parts["plunger"] = empty("tr-plunger", tilt, Vector((0, 0, 0)))
     for o in list(bpy.data.objects):
         if o.name.startswith("plunger") and o.parent == tilt and o.name != "plunger-spring":
@@ -578,7 +578,7 @@ class Shots:
     def hit_frames(self, f0, f1):
         frames = []
         for e in self.play.events:
-            if (e[1] in ("bumper", "sling", "flipper") or (e[1] == "hit" and str(e[2]).startswith(("bell", "target", "seal-r"))))                     and self.clock.shown(e[0]):
+            if (e[1] in ("bumper", "sling", "flipper") or (e[1] == "hit" and str(e[2]).startswith(("bell", "target", "sea-lion-r"))))                     and self.clock.shown(e[0]):
                 fe = round(self.clock.frame(e[0]))
                 if f0 <= fe <= f1 and (not frames or fe - frames[-1] > 6):
                     frames.append(fe)
@@ -770,7 +770,7 @@ def catmull(points, f):
 
 # what each feature's shot calls out: the sign's name and the part the arrow points at, (x, y, z) mm
 # only what the modification adds to the machine, as docs/features.md lists it, gets a callout
-CALLOUT = {"lanes": ("TOP LANES", (159.7, 44.6, 3.0)), "tunnel": ("ANNULAR TUNNEL SEES THE BALL", (70.0, 6.0, 5.0)), "seal": ("SEA LION SPINS SCORE", (120.43, 169.65, 12.0)),
+CALLOUT = {"lanes": ("TOP LANES", (159.7, 44.6, 3.0)), "tunnel": ("ANNULAR TUNNEL SEES THE BALL", (70.0, 6.0, 5.0)), "sea-lion": ("SEA LION SPINS SCORE", (120.43, 169.65, 12.0)),
            "scoop": ("SCOOP", (rn.SCOOP[0], rn.SCOOP[1], 3.0)), "store": ("MULTIBALL", (STORE_FRONT[0], STORE_FRONT[1], 5.0)),
            "inlane-left": ("INLANES SEE THE BALL", (28.05, 290.95, 1.0)), "inlane-right": ("INLANES SEE THE BALL", (189.05, 290.95, 1.0))}
 MULTIBALL_SPEED = 0.5  # the game's speed against real time while two balls play
@@ -784,8 +784,8 @@ LEAD = 0.9             # s of game time a window keeps before a feature's first 
 LOGO_SKIP = 8                  # frames at the logo's start that stay black, the intro's frames 126 to 130
 SCOOP_SNAP = 0.12             # s of game time the ball takes to slide into the scoop's seat
 SCOOP_HOLD = 0.4       # s the film stays on the scoop after the ball enters it
-SEAL_TURNS = 1.2       # turns the seal makes on a full shot from the flipper, running down
-SEAL_SPIN = 1.4        # s of game time it turns for
+SEA_LION_TURNS = 1.2       # turns the sea lion makes on a full shot from the flipper, running down
+SEA_LION_SPIN = 1.4        # s of game time it turns for
 SHOW_HOOP = (12.9, 223.0)   # mm: the blue ramp's last hoop but one; a ball through it sets off the light show
 SHOW = 48              # frames the light show runs
 FEATURE_AFTER = 0.6   # s of game time the film stays on a feature after the ball reaches it, behind a cut
@@ -804,7 +804,7 @@ def spinner_pass(play, seg):
 def flip_after(name):
     """Game time the player's view stays on after the flip: briefly where the flip sends the ball straight onto
     the feature, so the film cuts to the feature before the ball reaches it."""
-    return DIRECT_AFTER if name in ("seal", "target") else FLIP_AFTER
+    return DIRECT_AFTER if name in ("sea-lion", "target") else FLIP_AFTER
 
 
 def windows(play):
@@ -827,7 +827,7 @@ def windows(play):
         if not seg["cut"]:
             # the sea lion's run ends a moment after the ball has dropped into the scoop
             end = min(t1, seg["marks"]["scoop"] + SCOOP_HOLD) if "scoop" in seg["marks"] else t1
-            if name == "seal" and out:
+            if name == "sea-lion" and out:
                 # it opens as the ball rolls down onto the flipper, after the target's shot
                 t0 = max(out[-1][1], t0 - APPROACH_LEAD)
             out.append((t0, end, MULTIBALL_SPEED if name in ("multiball", "blue") else BASE))
@@ -924,15 +924,15 @@ def plan_shots(S, play, clock):
                 lambda a, z, tx=tx: S.follow(a, z, None, (tx, 232.4, 7), lens=28.0, keep=0.5),
                 {"ball": 0, "callout": ("STAND-UP TARGET", (tx, 232.4, 9.0))})
             continue
-        if name == "seal" and not seg["cut"]:
+        if name == "sea-lion" and not seg["cut"]:
             # on from the target: the player's view as the ball comes back down onto the flipper and the flip, the
             # sea lion throwing it into the bumpers, and from the scoop's side its fall into the scoop
             f_flip = F(play.flip(seg))
             f_a = max(F(seg["t0"] - APPROACH_LEAD), plan[-1][2] + 1 if plan else 0)
-            add("seal-flip", f_a, f_flip, lambda a, z, side=seg["start"]: S.flipcam(a, z, side, i=0), {"ball": 0})
+            add("sea-lion-flip", f_a, f_flip, lambda a, z, side=seg["start"]: S.flipcam(a, z, side, i=0), {"ball": 0})
             f_b = F(marks.get("bumpers", seg["t1"]) + 0.25)
-            add("seal", f_flip + 1, f_b, lambda a, z: S.follow(a, z, None, (120.4, 169.7, 8), lens=28.0, keep=0.5, lag=11.0),
-                {"ball": 0, "callout": CALLOUT["seal"]})
+            add("sea-lion", f_flip + 1, f_b, lambda a, z: S.follow(a, z, None, (120.4, 169.7, 8), lens=28.0, keep=0.5, lag=11.0),
+                {"ball": 0, "callout": CALLOUT["sea-lion"]})
             add("scoop", f_b + 1, F(marks.get("scoop", seg["t1"]) + SCOOP_HOLD),
                 lambda a, z: S.follow(a, z, None, (31.9, 123.7, 2), lens=28.0, keep=0.5), {"ball": 0, "callout": CALLOUT["scoop"]})
             continue
@@ -944,7 +944,7 @@ def plan_shots(S, play, clock):
         # a feature: the player's view as the ball comes down and the flip, then the feature
         f_flip_end = F(play.flip(seg) + flip_after(name))
         extra = {"ball": 0, "cut": True}
-        if name == "seal":
+        if name == "sea-lion":
             extra["callout"] = CALLOUT["inlane-" + seg["start"]]
         add(name + "-flip", f_seg0, f_flip_end, lambda a, z, side=seg["start"]: S.flipcam(a, z, side, i=0), extra)
         f = f_flip_end + 1
@@ -962,9 +962,9 @@ def plan_shots(S, play, clock):
         elif name == "ramp":
             add("ramp", f, f_seg1, lambda a, z: S.follow(a, z, (150, 290, 210), (70, 120, 20), lens=30.0, keep=0.3),
                 {"ball": 0, "callout": CALLOUT["ramp"]})
-        elif name == "seal":
-            add("seal", f, f_seg1, lambda a, z: S.follow(a, z, None, (120.4, 169.7, 8), lens=28.0, keep=0.5, lag=11.0),
-                {"ball": 0, "callout": CALLOUT["seal"]})
+        elif name == "sea-lion":
+            add("sea-lion", f, f_seg1, lambda a, z: S.follow(a, z, None, (120.4, 169.7, 8), lens=28.0, keep=0.5, lag=11.0),
+                {"ball": 0, "callout": CALLOUT["sea-lion"]})
         elif name == "croc":
             f_in = F(marks.get("croc-mouth", seg["t1"]) - 0.2)
             add("croc", f, f_in - 1, lambda a, z: S.follow(a, z, (130, 270, 130), (178, 150, 10), lens=28.0, keep=0.4),
@@ -1152,7 +1152,7 @@ def pulse(frames, rise, hold, fall, peak, rest=0.0):
 
 
 def key_parts(S, parts, play, clock, last, f_last_drain):
-    """The flippers by the game's presses, the bumpers' coils at their kicks, the seal, the plunger,
+    """The flippers by the game's presses, the bumpers' coils at their kicks, the sea lion, the plunger,
     the scoop's kicker and the store's seesaw; the power-up pulls every coil once, in turn."""
     F = lambda t: int(round(clock.near(t)))
     shown = clock.shown
@@ -1204,20 +1204,20 @@ def key_parts(S, parts, play, clock, last, f_last_drain):
     for f, v in keys:
         sp.rotation_axis_angle[0] = v
         sp.keyframe_insert("rotation_axis_angle", index=0, frame=f)
-    # the seal turns at its hits
+    # the sea lion turns at its hits
     turn, keys = 0.0, [(1, 0.0)]
     prev = -9.0
     for e in play.events:
-        if e[1] == "hit" and str(e[2]).startswith("seal-r") and shown(e[0]) and e[0] - prev > 0.5:
+        if e[1] == "hit" and str(e[2]).startswith("sea-lion-r") and shown(e[0]) and e[0] - prev > 0.5:
             prev = e[0]
-            way = rn.seal_turn([play.samples[e[4]]], [], e[0])
-            fe = F(e[0]); fend = F(e[0] + SEAL_SPIN)
+            way = rn.sea_lion_turn([play.samples[e[4]]], [], e[0])
+            fe = F(e[0]); fend = F(e[0] + SEA_LION_SPIN)
             keys.append((fe, turn))
-            amount = 2 * math.pi * SEAL_TURNS * way
+            amount = 2 * math.pi * SEA_LION_TURNS * way
             for k in range(1, 13):
                 keys.append((round(lerp(fe, fend, k / 12.0)), turn - amount * (1 - (1 - k / 12.0) ** 2)))
             turn -= amount
-    key_curve(parts["seal"], "rotation_euler", 2, sorted(dict(keys).items()), interp="BEZIER")
+    key_curve(parts["sea-lion"], "rotation_euler", 2, sorted(dict(keys).items()), interp="BEZIER")
     # the plunger draws back while the player pulls it and snaps forward as it shoots
     pk = [(1, 0.0)]
     for e in play.events:
@@ -1263,7 +1263,7 @@ def key_parts(S, parts, play, clock, last, f_last_drain):
 SCORE_GATES = {"top-lane": (5000, "SKILL SHOT"), "inlane": (500, "INLANE"), "u-track": (5000, "ANNULAR TUNNEL"), "blue-exit": (2500, "RAMP"), "blue-hoop-2": (5000, "BLUE RAMP"), "croc-hole": (7500, "CROCODILE"),
                "green-end": (3000, "TRACK"), "scoop": (2500, "BALL LOCKED")}
 SCORE_EVENTS = {"bumper": 100, "sling": 10}
-SCORE_HITS = {"seal-r": (25000, "SEA LION SPIN"), "target": (1000, "TARGET"), "bell": (1000, "BELL HIT")}
+SCORE_HITS = {"sea-lion-r": (25000, "SEA LION SPIN"), "target": (1000, "TARGET"), "bell": (1000, "BELL HIT")}
 MULTIBALL_POINTS = 10000
 
 
@@ -1722,7 +1722,7 @@ def check_shots(S, shots):
 
 
 # ---------------------------------------------------------------- all of it
-NOT_WOOD = ("playfield", "sling", "rubber", "seal", "target", "bell", "bumper", "flipper", "ball", "deco-spinner")
+NOT_WOOD = ("playfield", "sling", "rubber", "sea-lion", "target", "bell", "bumper", "flipper", "ball", "deco-spinner")
 
 
 def write_sound(S, play, clock, shots, parts, last, marks):
@@ -1732,7 +1732,7 @@ def write_sound(S, play, clock, shots, parts, last, marks):
     shown = clock.shown
     near_scoop = lambda e: math.hypot(e[3].x * 10 - rn.SCOOP[0], -e[3].y * 10 - rn.SCOOP[1]) < 4
     near_plunger = lambda e: math.hypot(e[3].x * 10 - rn.PLUNGER[0], -e[3].y * 10 - rn.PLUNGER[1]) < 4
-    fx = {k: [] for k in ("flip-up", "flip-down", "bumper", "sling", "seal", "target", "bell", "wood", "plunger", "scoop-in",
+    fx = {k: [] for k in ("flip-up", "flip-down", "bumper", "sling", "sea-lion", "target", "bell", "wood", "plunger", "scoop-in",
                           "scoop-kick", "drain", "balls", "rollover", "spinner", "seesaw", "callout")}
     # the flippers as the picture moves them: up as one leaves its rest, down as it comes back
     for side, pv in parts["flipper"].items():
@@ -1759,7 +1759,7 @@ def write_sound(S, play, clock, shots, parts, last, marks):
                 return v.z < 0 and abs(v.x / -v.z) < tw and abs(v.y / -v.z) < tw * 9.0 / 16.0
         return False
 
-    for key, name in (("seal-r", "seal"), ("target", "target"), ("bell", "bell")):
+    for key, name in (("sea-lion-r", "sea-lion"), ("target", "target"), ("bell", "bell")):
         prev = -9.0
         for e in play.events:
             if e[1] == "hit" and str(e[2]).startswith(key) and shown(e[0]) and e[0] - prev > 0.5:
@@ -1839,7 +1839,7 @@ def build():
     slow = []
     for s in play.segments:
         for g, t in s["marks"].items():
-            if g in ("top-lane", "seal", "target", "a-bumper", "knock", "croc-loop", "blue-loop", "green-top"):
+            if g in ("top-lane", "sea-lion", "target", "a-bumper", "knock", "croc-loop", "blue-loop", "green-top"):
                 slow.append((t, 0.15, 0.35, 0.2))
     for e in play.events:
         if e[1] == "kick" and math.hypot(e[3].x * 10 - rn.SCOOP[0], -e[3].y * 10 - rn.SCOOP[1]) < 4:

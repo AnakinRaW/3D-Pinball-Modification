@@ -20,7 +20,7 @@ TEX_SCALE = 6.0  # texture pixels per millimeter
 # Groups the scene builds in 3D, or that the film does not show, so the floor texture leaves them out.
 RAISED = {"bumpers", "bells", "side-guides", "flippers", "inlane-separators", "inlane-rails",
           "top-lane-guide-1", "top-lane-guide-2", "top-lane-guide-3", "lane-guides-left", "orbit-wall",
-          "target-left", "target-right", "ir-sensors", "drain-ball-store", "speaker", "seal",
+          "target-left", "target-right", "ir-sensors", "drain-ball-store", "speaker", "sea-lion",
           "balls", "lights", "layer-1", "backbox", "bumper-plate", "drain"}
 
 

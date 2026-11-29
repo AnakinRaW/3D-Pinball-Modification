@@ -29,9 +29,9 @@ class Gate:
         self.zmax, self.zmin, self.event, self.ball = zmax, zmin, event, ball
 
 
-def seal_turn(samples, events, t):
-    """The way the ball's hit at t turns the seal: +1 clockwise on the board seen from above, -1 the other way.
-    The rotor takes the impulse the ball loses, at the ball's place against the seal's pivot."""
+def sea_lion_turn(samples, events, t):
+    """The way the ball's hit at t turns the sea lion: +1 clockwise on the board seen from above, -1 the other way.
+    The rotor takes the impulse the ball loses, at the ball's place against the sea lion's pivot."""
     s = samples[0]
     before = min(s, key=lambda x: abs(x[0] - (t - 0.004)))
     after = min(s, key=lambda x: abs(x[0] - (t + 0.004)))

@@ -71,7 +71,7 @@ ORBIT = [Gate("orbit", 200, 50, reach=8, zmin=20), Gate("over", 40, 20, reach=18
 # the green track: in from the board, up the left side, across the top and down to its end above the right bell
 GREEN = [Gate("green-entry", 66, 192, reach=10), Gate("green-climb", 26, 105, reach=10, zmin=8),
          Gate("green-top", 140, 16, reach=12, zmin=12), Gate("green-end", 199, 71, reach=15, zmin=8)]
-SEAL = [Gate("seal", event=("hit", "seal-r"))]
+SEA_LION = [Gate("sea-lion", event=("hit", "sea-lion-r"))]
 BUMPERS = Gate("bumpers", event=("bumper", ""))
 SCOOP_IN = Gate("scoop", rn.SCOOP[0], rn.SCOOP[1], reach=3.0, zmax=0.5)
 TARGET = [Gate("target", event=("hit", "target-face"))]
@@ -176,8 +176,8 @@ GAME = [
     {"name": "target", "cut": True, "direct": "target", "tries": 800, "params": dict(CUT_SHOT, inlane=(1.0, 1.0), delay=(0.0, 1.4), h=(0.1, 0.5)),
      "plan": plan_shot, "goals": [[INLANE] + TARGET], "end": "approach", "t_max": 5.0},
     # the player sends it straight at the sea lion, which throws it into the bumpers; out of them it falls into the scoop
-    {"name": "seal", "direct": "seal", "tries": 600, "params": dict(SHOT, delay=(0.0, 1.4), h=(0.1, 0.5)), "plan": plan_shot,
-     "goals": [SEAL + [BUMPERS, SCOOP_IN]], "end": "scoop", "t_max": 6.0},
+    {"name": "sea-lion", "direct": "sea-lion", "tries": 600, "params": dict(SHOT, delay=(0.0, 1.4), h=(0.1, 0.5)), "plan": plan_shot,
+     "goals": [SEA_LION + [BUMPERS, SCOOP_IN]], "end": "scoop", "t_max": 6.0},
     {"name": "multiball", "t_start": MULTIBALL_T, "params": {"launch": (1150.0, 1500.0), "out": (0.9, 2.2), "kick": (250.0, 700.0), "up": (550.0, 1200.0),
                                      "save": (0.0, 0.05)},
      "plan": plan_multiball,
