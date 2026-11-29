@@ -28,7 +28,7 @@ The build embeds the file unchanged in the flash. At start-up the host reads it 
 
 The Arcade's Screen tab shows the view from the file. A comparison in the WebAssembly module holds the pixels of the view from the file equal to those of the C++ view it replaces. The Arcade reads the file from the repository and builds the view again after each change, without a build.
 
-Reading the host's layouts at start-up has a budget of 100 ms. An emulator of the Cortex-M7 counted the instructions of reading 64 KB of texts in their form, which puts it well inside the budget. The time on the Teensy is not measured yet. A Teensy test times the reading of the embedded files, with libyaml and the tree in the flash as the firmware places them.
+Reading the host's layouts at start-up has a budget of 100 ms. On the Teensy, 64 KB of sample YAML took 144–172 ms before lazy formatting, exceeding that budget in this stress case. The expected 20–28 KB of host layouts is estimated at 45–75 ms at that rate. A variant that formats an entry's name only when reporting an error took 1.70 ms/KB cold and 1.15 ms/KB warm, compared with 2.68 and 2.23 ms/KB before the change; libyaml alone took 0.58 ms/KB. That puts the expected host layouts at 23–48 ms with lazy formatting. The first real embedded layouts will be measured on the Teensy; a build step that translates them into C++ stays deferred unless they exceed the budget.
 
 ### Step 5: the editor in the Arcade
 
