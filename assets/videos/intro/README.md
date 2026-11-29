@@ -1,14 +1,14 @@
 # Intro
 
-The machine's intro film: a ride as the ball through a multiball, into the drain, and on to the logo. It runs 260 frames at 25 a second. `intro.rgb` holds the frames at 320 × 240 in RGB565, and [`intro.wav`](intro.wav) holds the sound. The screen plays the pair as `video/intro.rgb` and `audio/intro.wav`, as [`media.md`](../media.md) gives.
+The machine's intro film: a ride as the ball through a multiball, into the drain, and on to the logo. It runs 260 frames at 25 a second. `intro.rgb` holds the frames at 320 × 240 in RGB565, and [`intro.wav`](intro.wav) holds the sound. The screen plays the pair as `video/intro.rgb` and `audio/intro.wav`, as [`media.md`](../../media.md) gives.
 
 ## The film
 
-The scripts in [`blender/`](blender/) animate the ride on the machine that [`cgi/`](../cgi/) builds, and render it. A script that runs inside Blender reads the folder it lies in from `BUILD`.
+The scripts in [`blender/`](blender/) animate the ride on the machine that [`cgi/`](../../cgi/) builds, and render it. A script that runs inside Blender reads the folder it lies in from `BUILD`.
 
 | Step | Script | Runs in | Makes |
 |---|---|---|---|
-| 1 | the steps of [`cgi/`](../cgi/) | Python and Blender | the machine and its lights at rest |
+| 1 | the steps of [`cgi/`](../../cgi/) | Python and Blender | the machine and its lights at rest |
 | 2 | `display.py <out>` | Python | `display/`: what the diorama's screen shows in each frame |
 | 3 | `film.py` | Blender | the ride, the lights' keys, the logo's place in the film and the render settings |
 | 4 | `render_frames.py` of `cgi/`, with `BUILD` set to `blender/` | Blender, with `FIRST` and `LAST` | `frames/`: the film in Cycles, at 640 × 480 |
@@ -18,7 +18,7 @@ The scripts in [`blender/`](blender/) animate the ride on the machine that [`cgi
 
 ## The sound
 
-[`soundtrack.py`](blender/soundtrack.py) mixes `intro.wav` from the sources in [`assets/sounds/`](../sounds/) and from the balls' paths that [`paths.py`](blender/paths.py) writes in Blender to `blender/out/ball-paths.json`. The sound scripts run in WSL.
+[`soundtrack.py`](blender/soundtrack.py) mixes `intro.wav` from the sources in [`assets/sounds/`](../../sounds/) and from the balls' paths that [`paths.py`](blender/paths.py) writes in Blender to `blender/out/ball-paths.json`. The sound scripts run in WSL.
 
 | Source | Made by |
 |---|---|

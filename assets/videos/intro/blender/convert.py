@@ -1,6 +1,6 @@
 """Turns the rendered frames into the display's video file and a preview.
 
-  python assets/intro/blender/convert.py <frames dir> <out dir>
+  python assets/videos/intro/blender/convert.py <frames dir> <out dir>
 
 Each PNG is scaled to 320 x 240 and quantized to RGB565 with a 4 x 4 ordered dither. intro.rgb holds the
 frames one after another, two bytes a pixel, high byte first, as assets/media.md gives for a video.

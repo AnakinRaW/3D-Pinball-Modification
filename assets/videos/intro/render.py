@@ -1,7 +1,7 @@
 """Builds and renders the intro on this computer, and picks a stopped render up where it ended.
 
-  python assets/intro/render.py                      asks for every setting
-  python assets/intro/render.py --quality final -y   takes the defaults for the rest
+  python assets/videos/intro/render.py                      asks for every setting
+  python assets/videos/intro/render.py --quality final -y   takes the defaults for the rest
 
 The steps it runs, each only when it is asked for or its output is missing:
   1  the machine's shapes and textures, extract.py and frame_body.py of cgi/, into cgi/blender/out/
@@ -20,7 +20,7 @@ import argparse, glob, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLENDER_DIR = os.path.join(HERE, "blender")
-CGI = os.path.join(os.path.dirname(HERE), "cgi", "blender")
+CGI = os.path.join(os.path.dirname(os.path.dirname(HERE)), "cgi", "blender")
 
 # engine, resolution percentage of film.py's 640 x 480, samples; final keeps film.py's own settings
 QUALITY = {

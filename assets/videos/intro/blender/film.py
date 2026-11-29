@@ -18,7 +18,7 @@ Positions are in millimeters of the drawing, as in scene.py.
 import bpy, importlib, math, os, sys
 from mathutils import Vector
 
-CGI = os.path.join(os.path.dirname(os.path.dirname(BUILD)), "cgi", "blender")
+CGI = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(BUILD))), "cgi", "blender")
 if CGI not in sys.path: sys.path.insert(0, CGI)
 import common, lights, logo
 for _m in (common, lights, logo): importlib.reload(_m)

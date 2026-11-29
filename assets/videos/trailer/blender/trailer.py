@@ -18,7 +18,7 @@ import bpy, bisect, importlib, json, math, os, sys
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 HERE = BUILD if "BUILD" in globals() else os.path.dirname(os.path.abspath(__file__))
-CGI = os.path.join(os.path.dirname(os.path.dirname(HERE)), "cgi", "blender")
+CGI = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "cgi", "blender")
 INTRO = os.path.join(os.path.dirname(os.path.dirname(HERE)), "intro")
 OUT = os.path.join(os.path.dirname(HERE), "trailer.blend")
 FPS = 25

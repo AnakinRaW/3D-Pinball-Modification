@@ -1,7 +1,7 @@
 """Builds and renders the trailer on this computer, and picks a stopped render up where it ended.
 
-  python assets/trailer/render.py                      asks for every setting
-  python assets/trailer/render.py --quality fast -y    takes the defaults for the rest
+  python assets/videos/trailer/render.py                      asks for every setting
+  python assets/videos/trailer/render.py --quality fast -y    takes the defaults for the rest
 
 The steps it runs, each only when it is asked for or its output is missing:
   1  the machine's shapes and textures, extract.py and frame_body.py of cgi/, into cgi/blender/out/
@@ -17,7 +17,7 @@ import argparse, glob, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLEND = os.path.join(HERE, "trailer.blend")
-CGI = os.path.join(os.path.dirname(HERE), "cgi", "blender")
+CGI = os.path.join(os.path.dirname(os.path.dirname(HERE)), "cgi", "blender")
 
 # engine, resolution percentage of 1920 x 1080, samples
 QUALITY = {
@@ -127,7 +127,7 @@ def main():
     blender = find_blender(a.blender)
     print("Blender:", blender)
     if not os.path.isfile(os.path.join(HERE, "blender", "game.json")):
-        sys.exit("missing: assets/trailer/blender/game.json, the game the trailer plays")
+        sys.exit("missing: assets/videos/trailer/blender/game.json, the game the trailer plays")
     quality = a.quality or ask("Quality (" + ", ".join(QUALITY) + ")", "fast", a.yes)
     if quality not in QUALITY:
         sys.exit(f"unknown quality {quality}")
