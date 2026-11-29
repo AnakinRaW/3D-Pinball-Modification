@@ -267,16 +267,14 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report) {
             if (f.at == NONE || (inSection && !f.nameFits)) {
                 // The section or the list above was left out. Its problem is reported already.
             } else if (type == YAML_ALIAS_EVENT) {
-                snprintf(message, sizeof message, "%s refers to an anchor, left out",
-                         show());
+                snprintf(message, sizeof message, "%s refers to an anchor, left out", show());
                 report.found({at, in, message, false});
             } else if (inSection && child(f.at, string(f.name), strlen(string(f.name))) != NONE) {
-                snprintf(message, sizeof message, "%s stands twice, the second left out",
-                         show());
+                snprintf(message, sizeof message, "%s stands twice, the second left out", show());
                 report.found({at, in, message, false});
             } else if (opens && depth == LEVELS) {
-                snprintf(message, sizeof message, "%s lies deeper than %u levels, left out",
-                         show(), unsigned(LEVELS));
+                snprintf(message, sizeof message, "%s lies deeper than %u levels, left out", show(),
+                         unsigned(LEVELS));
                 report.found({at, in, message, false});
             } else if (type == YAML_SCALAR_EVENT && strlen(scalar) != length) {
                 snprintf(message, sizeof message, "%s holds a 0 byte, left out", show());
