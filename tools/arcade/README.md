@@ -45,6 +45,7 @@ The app reads these files when it builds and holds no copy of them:
 | `firmware/src` | The lamps, the lighting driver, the screen and the touch driver, through `npm run wasm` |
 | `games/*/game.yml` | The repository's games |
 | [`config/config.yml`](config/config.yml) | A machine config in the memory card's format. Its IR calibration and pull times are invented |
+| `firmware/src/components/config.schema.json` | The shared schema; the Arcade reports config entries it does not yet support |
 | [`config/machine.yml`](config/machine.yml) | The drawing's parts with their lamps, drivers and channels, and the ramps |
 | [`config/figures.json`](config/figures.json) | The currents the readout adds up, from the models under `model/` |
 

@@ -1,6 +1,7 @@
 // The app's data, read once from the repository files, and its state as signals.
 import { computed, signal } from "@preact/signals";
 import { loadHardware, type Hardware } from "./model/config";
+import { schemaProblems } from "./model/config-schema";
 import { loadFeatures, type Feature, type Features } from "./model/features";
 import { FIRMWARE_GAMES, gamesFromFiles, type GameEntry } from "./model/games";
 import { planHighlight, type Highlight } from "./model/highlight";
@@ -19,6 +20,8 @@ export interface Model {
 }
 
 export function loadModel(s: Sources): Model {
+  const problems = schemaProblems(s.configYml);
+  if (problems.length > 0) console.warn("Arcade config does not match the firmware schema:", problems);
   const pf = loadPlayfield(s.playfieldJson);
   const features = loadFeatures(pf, s.featuresMd, s.readmeMd);
   return {
