@@ -251,11 +251,15 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report) {
             const uint16_t at = inSection ? f.line : line;
             const uint16_t in = inSection ? f.column : column;
             char shown[MESSAGE_BYTES / 2];
-            if (inSection) {
-                snprintf(shown, sizeof shown, "%s", string(f.name));
-            } else {
-                snprintf(shown, sizeof shown, "entry %lu", static_cast<unsigned long>(f.entries));
-            }
+            auto show = [&]() -> const char* {
+                if (inSection) {
+                    snprintf(shown, sizeof shown, "%s", string(f.name));
+                } else {
+                    snprintf(shown, sizeof shown, "entry %lu",
+                             static_cast<unsigned long>(f.entries));
+                }
+                return shown;
+            };
             const Kind kind = type == YAML_MAPPING_START_EVENT    ? Kind::SECTION
                               : type == YAML_SEQUENCE_START_EVENT ? Kind::LIST
                                                                   : Kind::VALUE;
@@ -263,17 +267,17 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report) {
             if (f.at == NONE || (inSection && !f.nameFits)) {
                 // The section or the list above was left out. Its problem is reported already.
             } else if (type == YAML_ALIAS_EVENT) {
-                snprintf(message, sizeof message, "%s refers to an anchor, left out", shown);
+                snprintf(message, sizeof message, "%s refers to an anchor, left out", show());
                 report.found({at, in, message, false});
             } else if (inSection && child(f.at, string(f.name), strlen(string(f.name))) != NONE) {
-                snprintf(message, sizeof message, "%s stands twice, the second left out", shown);
+                snprintf(message, sizeof message, "%s stands twice, the second left out", show());
                 report.found({at, in, message, false});
             } else if (opens && depth == LEVELS) {
-                snprintf(message, sizeof message, "%s lies deeper than %u levels, left out", shown,
+                snprintf(message, sizeof message, "%s lies deeper than %u levels, left out", show(),
                          unsigned(LEVELS));
                 report.found({at, in, message, false});
             } else if (type == YAML_SCALAR_EVENT && strlen(scalar) != length) {
-                snprintf(message, sizeof message, "%s holds a 0 byte, left out", shown);
+                snprintf(message, sizeof message, "%s holds a 0 byte, left out", show());
                 report.found({at, in, message, false});
             } else if (length > 0 && used + length + 1 > poolBytes) {
                 if (!textNoted) {
