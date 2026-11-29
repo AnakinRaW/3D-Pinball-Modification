@@ -1,8 +1,8 @@
 """Copies the repository's files for the memory card onto the card in the Teensy, over USB.
 
-The firmware takes no files over USB, so the script flashes the program in card-upload/ for the
-time of the copy, sends it the files and flashes the firmware back. The program takes each file in
-chunks with a checksum and answers each chunk once it is on the card. Every file under
+The script checks the machine config, then flashes the program in card-upload/ for the time of the
+copy, sends it the files and flashes the firmware back. The program takes each file in chunks with
+a checksum and answers each chunk once it is on the card. Every file under
 firmware/src/resources/ but its README goes to the card's root with its path below that folder, so
 config.yml becomes /config.yml. Every file under games/ goes to /games/ with its path. A file on
 the card that the copy writes is replaced. Every other file on the card stays.
@@ -144,6 +144,24 @@ def card_files(named):
     return [(path, card_path(path)) for path in paths]
 
 
+def check_config():
+    """Checks the firmware config before flashing; refuses when validation is unavailable."""
+    try:
+        import jsonschema
+        import yaml
+    except ImportError as e:
+        print(f"cannot validate config: install pyyaml and jsonschema ({e})", file=sys.stderr)
+        return False
+    result = subprocess.run(
+        [sys.executable, os.path.join(os.path.dirname(__file__), "config-schema.py")],
+        cwd=ROOT, text=True, capture_output=True)
+    if result.stdout:
+        print(result.stdout, end="")
+    if result.stderr:
+        print(result.stderr, end="", file=sys.stderr)
+    return result.returncode == 0
+
+
 def copy(port_name, files):
     """Sends the files to the upload program and gets how many failed, None where none went."""
     port = open_port(port_name)
@@ -187,6 +205,9 @@ def main():
         files = card_files(args.files)
     except Failure as e:
         print(e)
+        return 1
+    if not check_config():
+        print("the machine config does not match its schema")
         return 1
     if not flash(PROGRAM):
         print("the upload program did not flash")
