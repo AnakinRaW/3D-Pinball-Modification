@@ -1,14 +1,14 @@
 # Game files: plan
 
-The work comes in two stages. The first stage builds the light shows from `.lights` files and the slides on the screen through LVGL. Complete games in `game.yml` follow in the second stage, later. [`game-files.md`](../firmware/game-files.md) gives the game files and the classes. Each piece comes with computer tests and its rows in [`testing.md`](../firmware/testing.md).
+The work comes in two stages. The first stage builds the light shows from `.lights` files and the slides on the screen through LVGL. It ends with the first of the host's screens drawn from a file and with an editor for such files in the Arcade. Complete games in `game.yml` follow in the second stage, later, together with the host's other screens. [`game-files.md`](../firmware/game-files.md) gives the game files, the host's layouts and the classes. Each piece comes with computer tests and its rows in [`testing.md`](../firmware/testing.md).
 
 ## Stage 1: shows and slides
 
-The pieces of this stage need only code that exists: `Layer`, the lamps with [`since()`](../../firmware/src/components/lamps.h), the screen, the picture memory, the video player and the storage driver.
+The pieces of this stage need only code that exists: `Layer`, the lamps with [`since()`](../../firmware/src/components/lamps.h), the screen, the picture memory, the video player, the storage driver and the host's views.
 
 ### Step 1: the YAML tree and the lamp names
 
-`YamlTree` holds a parsed YAML file in memory its user gives. Every entry gives its name, its text, its line and its column. libyaml takes its memory from the heap during each parse, which `firmware/CLAUDE.md` allows as the one exception after the start. `YamlTree` and the config stand on the branch `claude/config-component`, which main does not hold yet.
+`YamlTree` holds a parsed YAML file in memory its user gives. Every entry gives its name, its text, its line and its column. libyaml takes its memory from the heap during each parse, which `firmware/CLAUDE.md` allows during the start and when the host switches games.
 
 The config names each lamp and the machine's groups. A show names its lamps, so the names come before the show player.
 
@@ -18,7 +18,25 @@ The show player reads a `.lights` file into a `YamlTree` and plays its tracks on
 
 ### Step 3: the slides
 
-The slide class builds LVGL objects from a list of widgets. [`slide-test.md`](slide-test.md) plans it with a test in the Arcade.
+The slide class builds LVGL objects from a list of widgets. [`slide-test.md`](slide-test.md) plans it with a test in the Arcade. The widgets and the class serve the host's screens as well. The class therefore builds into any object it is handed and leaves deleting what it built to its caller.
+
+### Step 4: the first host layout
+
+The view [`notice-view`](../../firmware/src/host/views/notice-view.h) reports the faults the machine found at its start. It takes its layout from the file `notice-view.yml` beside its class. The file holds the widgets with their places and their parameters, from the widgets [`game-files.md`](../firmware/game-files.md#screen) gives the host. The view's class keeps what the view does. It fills the named widgets and turns each press into its action.
+
+The build embeds the file unchanged in the flash. At start-up the host reads it into a `YamlTree`. The slide reader of [`slide-test.md`](slide-test.md#step-4-the-slide-reader) fills the widgets from the tree. The slide class builds them. A computer test reads every embedded file in the same way and fails on any error. A broken layout therefore never reaches a build that CI passes.
+
+The Arcade's Screen tab shows the view from the file. A comparison in the WebAssembly module holds the pixels of the view from the file equal to those of the C++ view it replaces. The Arcade reads the file from the repository and builds the view again after each change, without a build.
+
+Reading the host's layouts at start-up has a budget of 100 ms. An emulator of the Cortex-M7 counted the instructions of reading 64 KB of texts in their form, which puts it well inside the budget. The time on the Teensy is not measured yet. A Teensy test times the reading of the embedded files, with libyaml and the tree in the flash as the firmware places them.
+
+### Step 5: the editor in the Arcade
+
+The Arcade gets an editor for the host's layouts and the game's slides. The widget classes produce the part of the JSON Schema that covers the widgets.
+
+The editor starts as the text of a file beside the screen. The text takes the schema for its completion and its errors. The screen is the firmware's WebAssembly module. It builds the slide or the view from the text after each change. The slide reader's errors stand beside their lines.
+
+The editor then grows a palette of the widgets, a tree of the file and a panel with the parameters of the selected widget. The schema gives the panel its fields. A widget moves and changes its size under the mouse. Undo takes a change back. A click on the screen selects the widget in the text. The editor writes the file in the repository through the Arcade's development server. The text stays the source of what the screen shows.
 
 ## Stage 2: complete games
 
@@ -40,7 +58,7 @@ The host takes the work every game shares:
 - After every game it asks each player for a name. The host then compares every score with the game's list and writes `highscores.yml`. Without a card, the built-in game's list stays in RAM until power-off.
 - A swipe from the right edge opens its menu.
 
-The host's screens come from the storyboard of the host UI.
+The host's other views take their layouts from files, as the report did in the [first stage](#step-4-the-first-host-layout). They go one view at a time, in the order `machine-views`, `settings-views`, `name-views`, `stage-views` and `game-views`. The comparison in the WebAssembly module holds each to the pixels of its C++ view. The ring of game cards, the menu at the right edge and the mark of the touch calibration become widgets of the host. C++ draws each of them and follows the finger. The file places it and sets its parameters. `repeat` builds an entry for each item the host hands over, such as a card for each game or a row for each ball sensor. The game choice and the menu come last, since they need those widgets.
 
 ### Step 3: the game interpreter
 
@@ -52,7 +70,7 @@ The first game is built with the builder. It runs in the computer tests and in t
 
 ### Step 5: the loader
 
-The loader reads `game.yml`, the files in `modes/` and the files in `slides/` into a second `YamlTree`, creates the objects from it and checks all files before the game starts. A game with one error does not start, and every error names the file, the line and the column. The classes produce the JSON Schema for editors. The host lists the games on the card. The first game is written again as `game.yml`. Replays then have to reach the same score and the same modes with the C++ game and with the file.
+The loader reads `game.yml`, the files in `modes/` and the files in `slides/` into a second `YamlTree`, creates the objects from it and checks all files before the game starts. A game with one error does not start, and every error names the file, the line and the column. It takes the slides through the slide reader. The classes of the rules produce the rest of the JSON Schema. The host lists the games on the card. The first game is written again as `game.yml`. Replays then have to reach the same score and the same modes with the C++ game and with the file.
 
 ### Step 6: the Arcade
 
@@ -60,7 +78,7 @@ The Arcade lists the games of the card, the firmware and the repository, and rea
 
 ### Step 7: the bench
 
-A test on the Teensy measures the time an event takes, the time a pass takes and the time a game takes to load.
+A test on the Teensy measures the time an event takes, the time a pass takes, the time a game takes to load and the time the start-up takes to read the host's layouts.
 
 ## Open
 
@@ -71,3 +89,5 @@ A test on the Teensy measures the time an event takes, the time a pass takes and
 ## Deferred
 
 A Python step that translates `game.yml` into C++ pays off only if several games are built before the loader exists.
+
+A step of the build that translates the host's layouts into C++ pays off only if reading them at start-up takes longer on the Teensy than the [budget](#step-4-the-first-host-layout) allows. It would produce the widgets the slide reader fills, so the files and the editor stay as they are.
