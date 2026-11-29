@@ -21,7 +21,7 @@ TEX_SCALE = 6.0  # texture pixels per millimeter
 RAISED = {"bumpers", "bells", "side-guides", "flippers", "inlane-separators", "inlane-rails",
           "top-lane-guide-1", "top-lane-guide-2", "top-lane-guide-3", "lane-guides-left", "orbit-wall",
           "target-left", "target-right", "ir-sensors", "drain-ball-store", "speaker", "sea-lion",
-          "balls", "lights", "layer-1", "backbox", "bumper-plate", "drain"}
+          "balls", "lights", "layer-1", "backbox", "bumper-plate", "drain", "shooter-lane-floor"}
 
 
 def matmul(a, b):
@@ -269,7 +269,9 @@ def main():
     # scene.py builds in 3D in front of it or behind it
     built = {"dio-frame-curtain-left", "dio-frame-curtain-right", "dio-frame-roof", "dio-frame-crest",
              "dio-frame-tower-left", "dio-frame-tower-right", "dio-frame-floor"}
-    layer = strip(root, keep_only={"backbox"}, drop=(every - {"dio-frame"}) | built)
+    # the soldiers stand out of the plate in 3D, on its front and on its back
+    soldiers = {"dio-frame-soldier-left", "dio-frame-soldier-right"}
+    layer = strip(root, keep_only={"backbox"}, drop=(every - {"dio-frame"}) | built | soldiers)
     render(ET.tostring(layer), os.path.join(out, "backbox-frame-plate.png"), width_px)
     # the scene's parts each alone, so the scene can saw them out and stand them at their depths
     parts = {"ground": {"dio-scene-ground"}, "pins": {"dio-pin-1", "dio-pin-2", "dio-pin-3", "dio-pin-4"},

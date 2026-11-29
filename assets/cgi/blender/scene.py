@@ -674,13 +674,22 @@ DIORAMA_BASE = 48.0
 CIRCUS_INSET = 3.0     # mm the CIRCUS board stands inside the casing's back, as the diorama stands behind the front
 CROWN_SIGN = 1.5     # mm the ROKR sign stands out of the crown
 CROWN_THICK = 6.0     # mm, the crown's thickness; it stands in the middle of the structure's depth
+SHOOTER_WALL_LEAD = 5.0       # mm the red wall starts before its drawn end, so L6's arm ends inside it
 SHOOTER_WALL_ABOVE = 12.0     # mm the shooter lane's red wall stands over the lane's floor: the ball and 3 mm
 TOWER_WALL = 3.0     # mm, the plywood of the towers' column
 CABINET_OUTER = (-12.0, 242.0, -16.0)     # mm: the cabinet's outer faces left and right, with its side panels, and its back
+CIRCUS_MARGIN_SIDE, CIRCUS_MARGIN_BOTTOM, CIRCUS_PLATE_H, CIRCUS_PLATE_THICK = 2.3, 22.0, 62.0, 3.0     # mm: the red frame left of the sign's plate at its sides and below it, the plate's height and thickness, from the photo of the back
 DIORAMA_DEPTH = 22.0     # mm from the frame's picture back to the casing's back, the sky 2 mm before it
 CURTAIN_THICK = 2.0     # mm, the curtains' boards
 FRAME_THICK = 3.0       # mm, the frame's plate
 BEAM_PROUD = 0.6        # mm the roof's beams, the ledges and the stars stand out of the plate
+
+
+# The towers' ledges as heights above the table, from the photo of the kit's back, where the same black bars run on across the
+# whole width: a black bar, a cream strip and a black bar at the foot, then a black bar, a black bar at the board's lower
+# edge and, below the sign, the tower's last ledge (the ledge from 62 mm, built beside them).
+TOWER_LEDGES = ((19.0, 25.5, 2.0, "dark"), (25.5, 28.8, 3.0, "cream"), (28.8, 33.7, 2.0, "dark"),
+                (112.0, 115.8, 2.0, "dark"), (130.5, 133.8, 2.0, "dark"))
 
 
 def build_backbox():
@@ -846,9 +855,8 @@ def build_backbox():
                 return
             box("diorama-tower-ledge", side_x[0] - grow, side_x[1] + grow, y0 - grow, y1 + grow, z0, z1, material)
             box("diorama-tower-ledge", x0 - grow, x1 + grow, y0 - grow, CABINET_OUTER[2] + grow, z0, z1, material)
-        for h0, h1, grow, material in ((18, 21, 2.0, dark), (21, 23, 3.0, cream), (23, 25, 1.5, dark), (106, 111, 2.0, dark),
-                                       (119, 121, 1.5, dark), (131, 135, 2.0, dark)):
-            ledge(TABLE_Z + h0, TABLE_Z + h1, grow, material)
+        for h0, h1, grow, kind in TOWER_LEDGES:
+            ledge(TABLE_Z + h0, TABLE_Z + h1, grow, cream if kind == "cream" else dark)
         ledge(wall, box_foot - 3.5, 2.0, dark)
         framed_panel(xo, out, y0 + 3, y1 - 3, TABLE_Z + 30, TABLE_Z + 101)
         mid = (y0 + y1) / 2
@@ -863,7 +871,7 @@ def build_backbox():
     # the sky is painted on the casing's back board; behind it the board is bare wood
     box("diorama-back-board", left[1], right[0], back + 0.6, back + 1.8, stage, top - 78.7 * s + 1.5, mat("diorama-board", "#8a6a44", rough=0.6))
     # the casing's back below the sky
-    box("diorama-back", left[0], right[1], back - 1.0, back, TABLE_Z, stage, mat("diorama-back", "#4a2616", rough=0.6))
+    box("diorama-back", left[1], right[0], back - 1.0, back, TABLE_Z, stage, mat("diorama-back", "#4a2616", rough=0.6))
     # the scene stands on a red stage on the partition, from the frame back to the sky; its top meets the sandy
     # ground's lower edge, so the scene stands on it
     ground_low = max(p[1] for t in SHAPES if "dio-scene-ground" in t["chain"] for p in t["pts"])
@@ -915,20 +923,24 @@ def build_backbox():
     ceiling = top - 78.7 * s
     box("diorama-ceiling", left[1] - 4.0, right[0] + 4.0, rear, front - 0.3, ceiling, ceiling + 1.5, red)
     crown_base = min(top - dep * s for _, dep in crown)
-    # the casing reaches back as far as the towers; in the back's window, where the front has the diorama, stands
-    # a dark wooden board with CIRCUS on it
+    # the casing reaches back as far as the towers; in the back's window, where the front has the diorama, stands a red
+    # board and on it, with a red frame left round it, the sign: a wooden plate with CIRCUS painted on it
     circus = bpy.data.materials.new("diorama-circus"); circus.use_nodes = True; nt = circus.node_tree
     tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = bpy.data.images.load(os.path.join(OUT, "backbox-circus.png"))
     nt.links.new(tex.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
     nt.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.6
-    me = bpy.data.meshes.new("diorama-circus"); bm = bmesh.new(); uvl = bm.loops.layers.uv.new()
     y_board = rear + CIRCUS_INSET
-    f = bm.faces.new([bm.verts.new(W(x, y_board, z)) for x, z in ((left[1], stage), (right[0], stage), (right[0], ceiling + 1.5), (left[1], ceiling + 1.5))])
+    plate_x0, plate_x1 = left[1] + CIRCUS_MARGIN_SIDE, right[0] - CIRCUS_MARGIN_SIDE
+    plate_z0 = stage + CIRCUS_MARGIN_BOTTOM; plate_z1 = plate_z0 + CIRCUS_PLATE_H
+    y_plate = y_board - CIRCUS_PLATE_THICK
+    me = bpy.data.meshes.new("diorama-circus"); bm = bmesh.new(); uvl = bm.loops.layers.uv.new()
+    f = bm.faces.new([bm.verts.new(W(x, y_plate - 0.05, z)) for x, z in ((plate_x0, plate_z0), (plate_x1, plate_z0), (plate_x1, plate_z1), (plate_x0, plate_z1))])
     for loop, q in zip(f.loops, ((1, 0), (0, 0), (0, 1), (1, 1))):           # read from behind
         loop[uvl].uv = q
     bm.to_mesh(me); bm.free(); me.materials.append(circus)
     c.objects.link(bpy.data.objects.new("diorama-circus", me))
-    box("diorama-circus-board", left[1], right[0], y_board, y_board + 3.0, stage, ceiling + 1.5, mat("diorama-circus-wood", "#3b2415", rough=0.6))
+    box("diorama-circus-plate", plate_x0, plate_x1, y_plate, y_board, plate_z0, plate_z1, mat("diorama-circus-wood", "#8a5238", rough=0.6))
+    box("diorama-circus-board", left[1], right[0], y_board, y_board + 3.0, stage, ceiling + 1.5, red)
     for x in (left[1], right[0]):
         box("diorama-wall", x - 1.0, x + 1.0, back, front - 0.3, stage, box_foot, mat("diorama-wall", "#7a1a20", rough=0.6))
     # the scene's parts are sawn out and stand one before the other between the background and the frame: the
@@ -959,7 +971,50 @@ def build_backbox():
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         rect = [(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), y_back), (min(xs), y_back)]
         cutout("diorama-frame-column", "backbox-frame-plate", rect, front, FRAME_THICK, red)
-        cutout("diorama-frame-column", "backbox-frame-plate", rect, rear, -FRAME_THICK, red, mirror=True)
+        # the picture stands 0.3 mm behind the tower's own back face, or the two fight over the pixels
+        cutout("diorama-frame-column-rear", "backbox-frame-plate", rect, rear - 0.3, -FRAME_THICK - 0.3, red, mirror=True)
+    # the soldiers stand out of the plate as pieces of wood, one per piece of their drawing, each painted on its face
+    # and standing out of the board behind it; on the rear face the drawing is turned about the soldier's middle, as
+    # the picture there is
+    def relief(name, outline, height, material, mirror_about=None):
+        pts = clean(outline)
+        if mirror_about is not None: pts = [(2 * mirror_about - x, yd) for x, yd in pts]
+        area = sum(pts[i][0] * pts[i - 1][1] - pts[i - 1][0] * pts[i][1] for i in range(len(pts)))
+        if area < 0: pts = pts[::-1]
+        me = bpy.data.meshes.new(name); bm = bmesh.new()
+        at = lambda x, yd, y: (X(x) / 10, -y / 10, (top - (yd - VB[1]) * s) / 10)
+        plane = front if mirror_about is None else rear - 0.3
+        out = 1.0 if mirror_about is None else -1.0
+        fv = [bm.verts.new(at(x, yd, plane + out * height)) for x, yd in pts]
+        bv = [bm.verts.new(at(x, yd, plane)) for x, yd in pts]
+        bm.faces.new(fv); bm.faces.new(bv[::-1])
+        for i in range(len(pts)):
+            j = (i + 1) % len(pts); bm.faces.new((bv[i], bv[j], fv[j], fv[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me); bm.free()
+        return link(bpy.data.objects.new(name, me), c, material)
+    soldier_paint = {"dio-white": ("#f3efe6", 0.5), "dio-blue": ("#2f8fe0", 0.5), "dio-wood-dark": ("#9a6a3a", 0.6),
+                     "dio-black": ("#17171b", 0.5), "dio-drum": ("#aab0b8", 0.4), "dio-coat": ("#e2504f", 0.55),
+                     "dio-skin": ("#f0cfa8", 0.6), "dio-gold-flat": ("#d9b93c", 0.4)}
+    for side in ("left", "right"):
+        soldier = [t for t in SHAPES if f"dio-frame-soldier-{side}" in t["chain"]]
+        middle = (min(p[0] for t in soldier for p in t["pts"]) + max(p[0] for t in soldier for p in t["pts"])) / 2
+        for sh in soldier:
+            # the middle in the column's own units, where the group is moved 47.6 mm up the elevation
+            ys = [p[1] for p in sh["pts"]]; cy = (min(ys) + max(ys)) / 2 + 47.6; cl = sh["cls"]
+            # how far each piece stands out: the stand lowest, the legs and boots above it, the coat and head above those,
+            # the hat, the stripe on the coat and the drum on top
+            if cl == "dio-white": h = 0.6 if cy > 12 else 1.8 if cy < -10 else 1.0
+            elif cl == "dio-blue": h = 1.0
+            elif cl == "dio-wood-dark": h = 1.3
+            elif cl == "dio-black": h = 1.0 if cy > 0 else 2.2
+            elif cl == "dio-drum": h = 2.6
+            elif cl == "dio-coat": h = 1.6 if cy > -22 else 2.0
+            elif cl == "dio-skin": h = 1.8
+            else: h = 1.6
+            colr, rough = soldier_paint[cl]
+            relief(f"diorama-soldier-{side}", sh["pts"], h, mat(f"soldier-{cl}", colr, rough=rough))
+            relief(f"diorama-soldier-{side}-rear", sh["pts"], h, mat(f"soldier-{cl}", colr, rough=rough), mirror_about=middle)
     cutout("diorama-frame-valance", "backbox-frame-plate", frame("dio-frame-valance", "dio-red")[0]["pts"], front, FRAME_THICK, red)
     # the rope along the valance's lower edge lies on the plate as a cord
     edge = frame("dio-frame-valance", "dio-edge-back")[0]
@@ -1312,7 +1367,8 @@ def build_posts_and_rubbers():
             # the front wall; it climbs with the lane's floor, SHOOTER_WALL_ABOVE over it, and stands at least as
             # high as the apron at its low end
             xs = [p[0] for p in s["pts"]]; ys = [p[1] for p in s["pts"]]
-            steps = [min(ys) + (427.3 - min(ys)) * k / 60 for k in range(61)]
+            start = min(ys) - SHOOTER_WALL_LEAD
+            steps = [start + (427.3 - start) * k / 60 for k in range(61)]
             wall = [(max(xs), y) for y in steps] + [(min(xs), y) for y in steps[::-1]]
             prism("shooter-wall", wall, 0, 0, c, mat("shooter-wall", "#b8323a", rough=0.35, coat=0.6),
                   hi_fn=lambda x, y: max(H["apron_hi"], shooter_z(x, y) + SHOOTER_WALL_ABOVE))
@@ -1415,7 +1471,7 @@ def build_lower():
     # the apron is a plate the ball rolls under on its way into the drain
     stripes = stripes_material("apron", "#e2505b", "#c8323f")
     band = mat("apron-band", "#3c4250", rough=0.4)
-    side = mat("apron-side", "#555c69", rough=0.4)
+    side = mat("apron-side", "#555c69", rough=0.4, transmission=0.85)   # the strip under it shows through
     star = mat("apron-star", "#d9b65a", rough=0.3, metal=0.8)
     for s in placed("apron"):
         cl = s["cls"]
@@ -1470,6 +1526,16 @@ def build_shooter_lane():
             prism("shooter-arrow", s["pts"], 0.05, 0.2, c, lit, zfn=floor_z, cap_only=True)
 
 
+def l6_arm():
+    """L6's arm as an outline: its inner edge along the circle of the drawing's panel, cut off flat at the line
+    y = L6_END_Y, and its outer side filling the space out to the cabinet's wall at x = L6_WALL_X."""
+    cx, cy = L6_CENTER; n = 24
+    end = math.asin((L6_END_Y - cy) / L6_R)
+    inner = [(cx + L6_R * math.cos(a), cy + L6_R * math.sin(a))
+             for a in (math.radians(L6_FROM) + (end - math.radians(L6_FROM)) * k / n for k in range(n + 1))]
+    return inner + [(L6_WALL_X, L6_END_Y), (L6_WALL_X, cy + L6_R * math.sin(math.radians(L6_FROM)) - 0.6)]
+
+
 def build_sides():
     """The side stacks: wood, clear plastic with the perimeter lights inside, wood, the gray cover on top."""
     c = coll("sides")
@@ -1482,16 +1548,25 @@ def build_sides():
         for s in by(pid, "plastic"):
             prism(pid + "-wood", s["pts"], 0, H["wood_lo"], c, wood())
             prism(pid + "-plastic", s["pts"], H["wood_lo"], H["plastic"], c, plastic)
-    # behind the apron the outlanes are walled by the same stack, wood, clear plastic, wood and the apron on top;
-    # the perimeter strips end at the apron, so this plastic carries no light
-    dark_plastic = mat("stack-plastic", "#eef3f6", rough=0.15, transmission=0.6)
+    # the outlanes down to the drain are walled by the same stack, wood, clear plastic with the perimeter strip
+    # inside, wood and the apron on top
+    dark = mat("clear-plastic-unlit", "#d9dfe3", rough=0.15)
     for pid in ("outlane-left", "outlane-right"):
         for s in by(pid, "clear"):
             prism(pid + "-wood", s["pts"], 0, H["wood_lo"], c, wood())
-            prism(pid + "-plastic", s["pts"], H["wood_lo"], H["plastic"], c, dark_plastic)
+            # the strip lights the lane along its flipper-side edge, the rest of the plastic stays dark
+            (ax, ay), (bx, by_) = OUTLANE_LIT_EDGE[pid]
+            ln = math.hypot(bx - ax, by_ - ay)
+            nx, ny = (ay - by_) / ln, (bx - ax) / ln            # unit normal toward the larger y
+            if ny < 0: nx, ny = -nx, -ny
+            dist = lambda q: (q[0] - ax) * nx + (q[1] - ay) * ny
+            prism(pid + "-plastic", clip_side(s["pts"], dist, -1.0, OUTLANE_LIT_WIDTH), H["wood_lo"], H["plastic"], c, plastic)
+            prism(pid + "-plastic-wall", clip_y(s["pts"], -1.0, OUTLANE_WALL_END), H["wood_lo"], H["plastic"], c, plastic)
+            prism(pid + "-plastic-drain", clip_y(clip_side(s["pts"], dist, OUTLANE_LIT_WIDTH, 1000.0), OUTLANE_WALL_END, 1000.0),
+                  H["wood_lo"], H["plastic"], c, dark)
             prism(pid + "-wood-top", s["pts"], H["plastic"], H["wood_hi"], c, wood())
-    # between a side's guide and its outlane the strip runs on along the red wall, the cabinet's on the left and
-    # the shooter lane's on the right, at the plastic's height
+    # between a side's guide and its outlane the plastic runs on along the red wall, the cabinet's on the left and
+    # the shooter lane's on the right, at the plastic's height, unlit as well
     for name, x0, x1, y0, y1 in (("gap-left", 0.0, 3.0, 296.0, 334.0), ("gap-right", 213.8, 216.8, 296.0, 337.0)):
         prism(name + "-plastic", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], H["wood_lo"], H["plastic"], c, plastic)
     for pid in ("cover-left", "panel-corner-right", "panel-guide-right"):
@@ -1505,6 +1580,13 @@ def build_sides():
                 prism(pid, s["pts"], H["wood_hi"], H["cover"], c, gray)
             elif cl in paint:
                 prism(pid + "-paint", s["pts"], H["cover"], H["cover"] + 0.15, c, paint[cl], cap_only=True)
+    # L6, the top right corner's cover, runs on past the drawing's panel along the same circle to the rubber post at the
+    # shooter lane's first guide, as a side stack: wood, clear plastic with the perimeter strip, wood, the gray cover
+    arm = l6_arm()
+    prism("panel-corner-right-arm-wood-lo", arm, 0, H["wood_lo"], c, wood())
+    prism("panel-corner-right-arm-plastic", arm, H["wood_lo"], H["plastic"], c, plastic)
+    prism("panel-corner-right-arm-wood", arm, H["plastic"], H["wood_hi"], c, wood())
+    prism("panel-corner-right-arm", arm, H["wood_hi"], H["cover"], c, gray)
     # the block over the top left corner roofs the U track's tunnel: the ball runs under it from the spinner's lane
     for s in placed("block-top-left"):
         if s["cls"] == "block": prism("block-top-left", s["pts"], TUNNEL_ROOF, H["cover"], c, mat("block-red", "#a3232c", rough=0.4))
@@ -1574,7 +1656,13 @@ def target_forward(pts, face):
 
 LANE_FENCE_TOP = 10.0     # mm, the top of the picket fence round the blue ramp's entrance lane
 BELL_CORNER = 4.0     # mm, the radius where a bell's skirt rounds into its top
-COVER_L11_END = 75.0     # mm, where L11 under the left cover ends, after the manual's page 27
+OUTLANE_LIT_EDGE = {"outlane-right": ((217.0, 335.8), (118.9, 398.0)), "outlane-left": ((11.6, 333.0), (96.6, 396.6))}
+L6_CENTER, L6_R, L6_WALL_X = (141.6, 80.8), 83.8, 230.0   # mm, the circle the top right cover's inner edge follows and the cabinet wall's inner face
+L6_END_Y = 125.5                                        # mm, where the arm ends flat, 5 mm from the post at (209.5, 129.6) and inside the wall
+L6_FROM = -7.0                                         # degrees, where the arm starts inside the drawing's panel
+OUTLANE_LIT_WIDTH = 4.0   # mm, how far from the flipper-side edge the outlanes' plastic glows
+OUTLANE_WALL_END = 356.0  # mm, the stretch of outlane plastic along the side wall glows over its whole width
+COVER_L11_END = 75.0    # mm, where L11 under the left cover ends, after the manual's page 27
 
 
 def clip_y(pts, y0, y1):
@@ -1589,6 +1677,21 @@ def clip_y(pts, y0, y1):
                 out.append((a[0] + (b[0] - a[0]) * t, y))
         return out
     return cut(cut([tuple(p) for p in pts], lambda q: q[1] >= y0, y0), lambda q: q[1] <= y1, y1)
+
+
+def clip_side(pts, dist, d0, d1):
+    """The part of a closed outline whose signed distance dist(point) lies between d0 and d1."""
+    def cut(poly, keep, d):
+        out = []
+        for a, b in zip(poly, poly[1:] + poly[:1]):
+            ina, inb = keep(a), keep(b)
+            if ina: out.append(a)
+            if ina != inb:
+                da, db = dist(a), dist(b)
+                u = (d - da) / (db - da)
+                out.append((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u))
+        return out
+    return cut(cut([tuple(p) for p in pts], lambda q: dist(q) >= d0, d0), lambda q: dist(q) <= d1, d1)
 
 
 def cover_left_wood(pts, c):
@@ -2115,7 +2218,10 @@ SWAG_EDGE = [(10, 292), (60, 270), (120, 235), (160, 195), (185, 160), (205, 150
 MEDALLIONS = [(205, 78, 40), (685, 92, 40), (1083, 110, 40)]     # all three the same size
 NICHE_X0, NICHE_X1 = 1340.0, 1712.0
 DRUMMER_SCALE = (1715 - 1414) / (1712 - 1340)     # the drummer shrinks as his niche does along the wall
-DRUMMER_SHIFT = 100.0     # layout units the niche lies further on in the photo of the side than in the layout
+def DRUMMER_PX():
+    """Layout units a pixel of the niche photo spans: the wall is 1025 pixels high in it, from the table to its top edge."""
+    y = SIDE_Y0 + (SIDE_Y1 - SIDE_Y0) * side_warp((NICHE_X0 + NICHE_X1) / 2) / SIDE_W
+    return _side_height(y) / 1025.0 / (SIDE_UNIT * DRUMMER_SCALE)
 
 
 def _side_height(y):
@@ -2281,26 +2387,48 @@ def build_outer_sides():
         side_plate("side-star", star, 4.6, 4.8, c, gold, rigid=(cu, cv))
     # the drummer's niche at the front: a wooden arch frame, the ochre niche, the drummer on his blue stand
     cx = (NICHE_X0 + NICHE_X1) / 2
-    spring = 256.0   # where the niche's arch springs from its posts
-    frame = [(NICHE_X0, 445), (NICHE_X0, spring)] + arc_uv(cx, spring, (NICHE_X1 - NICHE_X0) / 2, 180, 0, 24)[1:-1] + [(NICHE_X1, spring), (NICHE_X1, 445)]
-    side_plate("side-niche-frame", frame, 0.0, 2.4, c, rail)
-    inner = [(NICHE_X0 + 45, 430), (NICHE_X0 + 45, spring)] + arc_uv(cx, spring, (NICHE_X1 - NICHE_X0) / 2 - 45, 180, 0, 24)[1:-1] + [(NICHE_X1 - 45, spring), (NICHE_X1 - 45, 430)]
-    side_plate("side-niche-red", inner, 2.4, 2.6, c, red)
-    niche = [(NICHE_X0 + 60, 430), (NICHE_X0 + 60, spring)] + arc_uv(cx, spring, (NICHE_X1 - NICHE_X0) / 2 - 60, 180, 0, 24)[1:-1] + [(NICHE_X1 - 60, spring), (NICHE_X1 - 60, 430)]
-    side_plate("side-niche", niche, 2.6, 2.8, c, ochre)
-    # the drummer after the photo of the side, which shows the niche DRUMMER_SHIFT further on: the drum in front,
-    # its rim over the frame's post, and behind it the slim drummer walking toward the front, one arm on the drum
-    def at(pts):
-        return [(u - DRUMMER_SHIFT, v) for u, v in pts]
-    side_plate("side-stand", at([(1545, 400), (1730, 400), (1730, 430), (1545, 430)]), 2.8, 4.0, c, blue, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
-    side_plate("side-drummer-legs", at([(1625, 300), (1690, 300), (1725, 390), (1705, 397), (1658, 335), (1602, 397), (1585, 390)]), 2.8, 4.0, c, white, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
-    side_plate("side-drummer-coat", at([(1628, 205), (1685, 205), (1690, 300), (1622, 300)]), 2.8, 4.0, c, red, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
-    side_plate("side-drummer-head", at(arc_uv(1668, 183, 19, 0, 360, 20)[:-1]), 2.8, 4.0, c, skin, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
-    side_plate("side-drummer-hat", at([(1650, 168), (1690, 168), (1698, 138), (1655, 138)]), 4.0, 4.4, c, red, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
-    side_plate("side-drummer-plume", at([(1688, 142), (1710, 116), (1719, 123), (1698, 148)]), 4.0, 4.4, c, gold, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
-    side_plate("side-drum", at(arc_uv(1490, 250, 48, 0, 360, 32)[:-1]), 4.0, 5.4, c, black, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
-    side_plate("side-drum-head", at(arc_uv(1490, 250, 40, 0, 360, 32)[:-1]), 5.4, 5.6, c, white, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
-    side_plate("side-drummer-arm", at([(1630, 215), (1545, 246), (1549, 258), (1632, 230)]), 5.6, 5.8, c, red, rigid=((NICHE_X0 + NICHE_X1) / 2, 300.0, DRUMMER_SCALE))
+    # The niche is traced from the photo of it, in the photo's pixels (x right, y down, the niche's middle at x 745 and
+    # its floor at y 1568): a wooden frame, a red arch, a black rim and the ochre niche, each a half circle on
+    # straight posts. The photo's scale is the wall's height at the niche, 1025 pixels from the table to the top edge.
+    # Every piece keeps its shape, upright and symmetric, whatever the wall's top edge does.
+    def ph(pts):
+        return [(cx + (x - 745) * DRUMMER_PX(), 430.0 + (y - 1568) * DRUMMER_PX()) for x, y in pts]
+    def arch(r, apex, bottom=1590):
+        spring = apex + r
+        return [(745 - r, bottom), (745 - r, spring)] + arc_uv(745, spring, r, 180, 0, 24)[1:-1] + [(745 + r, spring), (745 + r, bottom)]
+    def piece(name, pts, d0, d1, material):
+        side_plate(name, ph(pts), d0, d1, c, material, rigid=(cx, 430.0, DRUMMER_SCALE))
+    piece("side-niche-frame", arch(345, 650), 0.0, 2.4, rail)
+    piece("side-niche-red", arch(305, 745), 2.4, 2.6, red)
+    piece("side-niche-rim", arch(285, 808, 1572), 2.6, 2.7, black)
+    piece("side-niche", arch(260, 830, 1572), 2.7, 2.8, ochre)
+    # the drummer after the same photo: he walks toward the back with the bass drum on his chest. Each piece is one
+    # board of wood painted on its face, standing on the blue stand
+    def ell(x, y, rx, ry, n=28):
+        return [(x + rx * math.cos(2 * math.pi * k / n), y + ry * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    def star(x, y, r):
+        return [(x + (r if k % 2 == 0 else r * 0.45) * math.cos(math.radians(90 + 36 * k)),
+                 y - (r if k % 2 == 0 else r * 0.45) * math.sin(math.radians(90 + 36 * k))) for k in range(10)]
+    green = mat("side-drum-green", "#1d4a4c", rough=0.5)
+    tan = mat("side-drum-tan", "#c9a06a", rough=0.5)
+    piece("side-stand", [(560, 1568), (930, 1568), (892, 1505), (598, 1505)], 2.8, 5.0, blue)
+    piece("side-stand-trim", [(596, 1496), (894, 1496), (890, 1508), (600, 1508)], 5.0, 5.4, gold)
+    for sx in (645, 855):
+        piece("side-stand-star", star(sx, 1538, 15), 5.0, 5.2, black)
+    piece("side-drummer-leg-back", [(805, 1255), (848, 1255), (895, 1395), (850, 1402)], 5.0, 6.5, white)
+    piece("side-drummer-boot-back", [(850, 1402), (895, 1395), (915, 1470), (913, 1496), (835, 1496), (840, 1470)], 5.0, 6.5, black)
+    piece("side-drummer-leg", [(765, 1255), (825, 1255), (752, 1448), (695, 1440)], 6.5, 8.0, white)
+    piece("side-drummer-boot", [(695, 1440), (752, 1448), (768, 1466), (758, 1496), (622, 1496), (640, 1466), (690, 1448)], 6.5, 8.0, black)
+    piece("side-drummer-coat", [(765, 1085), (848, 1088), (858, 1180), (868, 1265), (712, 1265), (722, 1175)], 5.0, 8.0, red)
+    piece("side-drummer-head", ell(818, 1025, 36, 44), 5.0, 8.0, skin)
+    piece("side-drummer-hat", [(778, 1000), (886, 1000), (881, 938), (783, 938)], 8.0, 8.5, red)
+    piece("side-drummer-hat-band", [(778, 1000), (886, 1000), (885, 986), (779, 986)], 8.5, 8.7, black)
+    piece("side-drummer-plume", [(846, 938), (862, 888), (876, 900), (866, 944)], 8.0, 8.5, gold)
+    piece("side-drum", ell(655, 1125, 125, 125, 40), 5.0, 9.0, green)
+    piece("side-drum-ring", ell(655, 1125, 100, 100, 40), 9.0, 9.2, tan)
+    piece("side-drum-head", ell(655, 1125, 86, 86, 40), 9.2, 9.4, white)
+    piece("side-drummer-arm", [(800, 1100), (802, 1142), (692, 1152), (672, 1138), (690, 1120)], 9.4, 9.8, red)
+    piece("side-drummer-hand", ell(678, 1136, 17, 17, 16), 9.4, 9.8, skin)
     side_plate("side-ledge", [(1290, 425), (NICHE_X1, 425), (NICHE_X1, 450), (1290, 450)], 0.0, 4.5, c, mat("side-ledge", "#7a1a20", rough=0.5))
 
 
@@ -2554,6 +2682,29 @@ def box(name, centre, along, across, size, c, material, rot=None):
     return link(bpy.data.objects.new(name, me), c, material)
 
 
+SHOOTER_FACE_X = 217.0     # mm, the plunger lane's wall on its playfield side
+GATE_WIDTH = 12.0          # mm, the arched opening in that wall: the ball's 9 mm and its slanted pass with room
+GATE_SIDE = 5.0            # mm, how high its straight sides stand before the arch springs, the ball's middle height
+
+
+def arch_cutter(name, x0, x1, yc, width, side_h, c):
+    """A body from x0 to x1 (mm) with the outline of an arched opening in the y-z plane: straight sides from under
+    the board to side_h, a half circle over them, centered on y = yc."""
+    r = width / 2
+    prof = [(yc - r, -1.0), (yc - r, side_h)]
+    prof += [(yc - r * math.cos(math.pi * k / 20), side_h + r * math.sin(math.pi * k / 20)) for k in range(1, 20)]
+    prof += [(yc + r, side_h), (yc + r, -1.0)]
+    bm = bmesh.new()
+    a = [bm.verts.new(W(x0, y, z)) for y, z in prof]
+    b = [bm.verts.new(W(x1, y, z)) for y, z in prof]
+    bm.faces.new(a[::-1]); bm.faces.new(b)
+    for i in range(len(prof)):
+        j = (i + 1) % len(prof); bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    return link(bpy.data.objects.new(name, me), c, None)
+
+
 def build_store():
     """The ball store under the apron: two balls wait in a row on the board against the drain wall, behind the
     separator, whose two pins rise through holes in the board. A DFRobot SER0049 micro servo rocks its seesaw
@@ -2628,8 +2779,17 @@ def build_store():
     face = min((offset_line(seg, d, False) for d in (wall["sw"] / 2 + 0.1, -wall["sw"] / 2 - 0.1)),
                key=lambda l: sum(q.y for q in l))
     ribbon("store-foil-wall", [(q.x, q.y) for q in face], 0.15, 1.0, 7.0, c, copper)
-    # the store hands its front ball through an opening in the foot of the plunger lane's wall
-    gate = box("store-gate-cutter", (219.5, 399.0, 4.0), Vector((1, 0)), Vector((0, 1)), (7.0, 11.0, 10.0), c, None)
+    # the front ball rolls up the curved drain wall on its playfield side, and the wall's curve ends against the
+    # plunger lane's wall: the store hands the ball through an arched opening in the lane's wall at the place where
+    # the ball arrives, its middle line reached along the curve's last tangent
+    by_x = sorted(wall["pts"], key=lambda q: q[0])
+    end, prev = Vector((by_x[-1][0], by_x[-1][1])), Vector((by_x[-3][0], by_x[-3][1]))
+    tang = (end - prev).normalized()
+    nrm = Vector((tang.y, -tang.x))
+    if nrm.y > 0: nrm = -nrm
+    arrive = end + nrm * (wall["sw"] / 2 + RBALL)
+    gate_y = arrive.y + (SHOOTER_FACE_X - arrive.x) * tang.y / tang.x
+    gate = arch_cutter("store-gate-cutter", SHOOTER_FACE_X - 3.0, SHOOTER_FACE_X + 6.0, gate_y, GATE_WIDTH, GATE_SIDE, c)
     gate.hide_render = True; gate.hide_viewport = True
     bo = bpy.data.objects["shooter-wall"].modifiers.new("store-gate", "BOOLEAN"); bo.object = gate; bo.operation = "DIFFERENCE"
     # the break beam across the drain, 39 mm from emitter to receiver, at the ball's middle
@@ -2684,6 +2844,167 @@ def textured_view():
                 a.spaces.active.shading.color_type = "TEXTURE"
 
 
+# ---------------------------------------------------------------- the diorama's rear panel
+# The rear below the CIRCUS board, after a photo of the kit's back turned on its side. The photo's px runs across the
+# rear's height and its py along its width; the machine's +x end is at the photo's top. Every piece stands on one plane,
+# REAR_PLANE, the towers' rear faces: the red board between the towers is flush with them, and the pieces stand out of
+# board and towers by a depth chosen so that no two faces of overlapping pieces lie in one plane.
+REAR_PLANE = -19.0                            # drawing y of the towers' rear faces
+REAR_BOARD_THICK = 2.0
+REAR_Z0 = 48.6                                # mm, the CIRCUS board's lower edge, at the photo's px 850
+REAR_PX_PER_MM_Z = 6.09                       # 810 px of the photo from the table's edge to the CIRCUS board, 133 mm
+# photo py -> mm across the machine: the right tower, the board between the towers, the left tower
+REAR_PY_X = ((95.0, 246.2), (330.0, 209.8), (1560.0, 20.2), (1800.0, -16.2))
+
+
+def rear_x(py):
+    for (p0, x0), (p1, x1) in zip(REAR_PY_X, REAR_PY_X[1:]):
+        if py <= p1 or (p1, x1) == REAR_PY_X[-1]:
+            return x0 + (x1 - x0) * (py - p0) / (p1 - p0)
+
+
+def rear_z(px):
+    return REAR_Z0 + (px - 850.0) / REAR_PX_PER_MM_Z
+
+
+def build_rear_panel():
+    c = coll("rear")
+    red = mat("rear-red", "#b3242d", rough=0.55)
+    black = mat("rear-black", "#141416", rough=0.5)
+    gold = mat("rear-gold", "#d9b04a", rough=0.35, metal=0.5)
+    gray = mat("rear-gray", "#4f5866", rough=0.6)
+    white = mat("rear-white", "#f3efe6", rough=0.5)
+    blue = mat("rear-blue", "#2f8fe0", rough=0.5)
+    ochre = mat("rear-ochre", "#c7913f", rough=0.6)
+    skin = mat("rear-skin", "#f0cfa8", rough=0.6)
+    coat = mat("rear-coat", "#e2504f", rough=0.55)
+    horn = mat("rear-horn", "#d9b93c", rough=0.3, metal=0.6)
+
+    def prism_xz(name, pts, d0, d1, material):
+        """A piece with the outline pts, (x, z) in mm, from d0 to d1 mm out of the rear plane."""
+        area = sum(pts[i][0] * pts[i - 1][1] - pts[i - 1][0] * pts[i][1] for i in range(len(pts)))
+        if area > 0: pts = pts[::-1]
+        me = bpy.data.meshes.new(name); bm = bmesh.new()
+        ya, yb = REAR_PLANE - d0, REAR_PLANE - d1
+        a = [bm.verts.new((x / 10, -ya / 10, z / 10)) for x, z in pts]
+        b = [bm.verts.new((x / 10, -yb / 10, z / 10)) for x, z in pts]
+        bm.faces.new(b); bm.faces.new(a[::-1])
+        for i in range(len(pts)):
+            j = (i + 1) % len(pts); bm.faces.new((a[i], a[j], b[j], b[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me); bm.free()
+        return link(bpy.data.objects.new(name, me), c, material)
+
+    def poly(name, ph, d0, d1, material):
+        """The same from outline points of the photo, (px, py)."""
+        return prism_xz(name, [(rear_x(py), rear_z(px)) for px, py in ph], d0, d1, material)
+
+    def rect(name, px0, px1, py0, py1, d0, d1, material):
+        return poly(name, [(px0, py0), (px1, py0), (px1, py1), (px0, py1)], d0, d1, material)
+
+    def round_piece(name, px, py, rz, rx, d0, d1, material, n=32):
+        """An ellipse of the photo with the half axes rz mm up and rx mm across."""
+        x0, z0 = rear_x(py), rear_z(px)
+        return prism_xz(name, [(x0 + rx * math.cos(2 * math.pi * k / n), z0 + rz * math.sin(2 * math.pi * k / n)) for k in range(n)], d0, d1, material)
+
+    def disc(name, px, py, r, d0, d1, material):
+        return round_piece(name, px, py, r, r, d0, d1, material)
+
+    def star(name, px, py, r, d0, d1, material):
+        x0, z0 = rear_x(py), rear_z(px)
+        pts = [(x0 - (r if k % 2 == 0 else r * 0.45) * math.sin(math.radians(36 * k)),
+                z0 + (r if k % 2 == 0 else r * 0.45) * math.cos(math.radians(36 * k))) for k in range(10)]
+        return prism_xz(name, pts, d0, d1, material)
+
+    # a spot behind the machine lights the rear faces only, so the back is no black mass from behind
+    ld = bpy.data.lights.new("lamp-rear", "SPOT")
+    ld.energy = 4000.0; ld.spot_size = math.radians(110); ld.spot_blend = 0.6; ld.color = (1.0, 0.93, 0.82); ld.shadow_soft_size = 4.0
+    lamp = bpy.data.objects.new("lamp-rear", ld); c.objects.link(lamp)
+    lamp.location = (11.5, 32.0, -1.0); lamp.rotation_euler = (-math.pi / 2, 0.0, 0.0)
+    z_bottom = TABLE_Z
+    x_lo, x_hi = rear_x(1560.0), rear_x(330.0)
+    # the board between the towers, flush with their rear faces and down to the table like them
+    prism_xz("rear-board", [(x_lo, z_bottom), (x_hi, z_bottom), (x_hi, REAR_Z0), (x_lo, REAR_Z0)], -REAR_BOARD_THICK, 0.0, red)
+    # the towers' ledges run on across the board between them, as far out as the towers' are: the foot ledges, dark,
+    # cream and dark, and the four dark ones above them, as heights above the table and in mm
+    cream = mat("diorama-cream", "#efe8d8", rough=0.6)
+    dark_ledge = mat("diorama-column", "#1c1c20", rough=0.6)
+    ledges = [(TABLE_Z + h0, TABLE_Z + h1, grow, cream if kind == "cream" else dark_ledge) for h0, h1, grow, kind in TOWER_LEDGES]
+    ledges.append((62.0, 68.0, 2.0, dark_ledge))
+    for z0, z1, grow, material in ledges:
+        prism_xz("rear-ledge", [(x_lo, z0), (x_hi, z0), (x_hi, z1), (x_lo, z1)], 0.0, grow, material)
+    # gold-ringed holes along the lower edge, the two outer ones in the towers
+    # all of them below the foot ledges, which stand 3 mm out from the board
+    for py in (225, 647.5, 1242.5, 1665):
+        disc("rear-ring", 95, py, 5.6, 0.0, 0.6, gold)
+        disc("rear-hole", 95, py, 4.2, 0.6, 0.8, black)
+    for px0, px1, py0, py1 in ((66, 126, 345, 540), (66, 126, 1350, 1545)):
+        rect("rear-label-frame", px0 - 4, px1 + 4, py0 - 5, py1 + 5, 0.0, 0.5, gold)
+        rect("rear-label", px0, px1, py0, py1, 0.5, 0.9, white)
+    rect("rear-bar-frame", 62, 130, 747, 1143, 0.0, 0.5, gold)
+    rect("rear-bar-black", 66, 126, 755, 1135, 0.5, 0.9, black)
+    # the gray panels in their gold frames, with the small squares in the column beside them
+    for py0, py1 in ((195, 300), (590, 700), (1190, 1300), (1590, 1695)):   # symmetric about py 945, the board's middle
+        pc = (py0 + py1) / 2
+        rect("rear-panel-frame", 245, 708, py0 - 6, py1 + 6, 0.0, 0.5, gold)
+        rect("rear-panel", 253, 700, py0, py1, 0.5, 0.9, gray)
+        rect("rear-square", 768, 812, pc - 22, pc + 22, 0.0, 0.8, gray)   # centered between the ledges above and below, at px 790
+        disc("rear-square-hole", 790, pc, 1.1, 0.8, 1.0, black)
+
+    # an arched window: its black outline, the slate, the ochre arch with its round end, the white comb strip at the
+    # window's top and the blue stand with its white teeth and black stars at its foot
+    def window(py0, py1):
+        pyc = (py0 + py1) / 2
+        rect("rear-window-outline", 258, 668, py0 - 5, py1 + 5, 0.0, 0.8, black)
+        rect("rear-window", 262, 664, py0, py1, 0.8, 1.1, gray)
+        r = (py1 - py0) / 2 - 12.0
+        spring = 655.0 - r
+        arch = [(272, py0 + 12)] + [(spring + r * math.cos(math.radians(a)), pyc + r * math.sin(math.radians(a))) for a in range(-90, 91, 10)] + [(272, py1 - 12)]
+        poly("rear-arch", arch, 1.1, 1.5, ochre)
+        rect("rear-comb", 668, 684, py0 - 5, py1 + 5, 0.0, 0.9, white)
+        rect("rear-stand", 262, 334, py0 + 14, py1 - 14, 1.1, 2.2, blue)
+        n = max(3, round((py1 - py0) / 70.0)); span = (py1 - py0 - 28) / n
+        for k in range(n):
+            ya = py0 + 14 + k * span
+            poly("rear-tooth", [(334, ya), (334, ya + span), (362, ya + span / 2)], 1.5, 2.2, white)
+            star("rear-star", 298, ya + span / 2, 2.3, 2.2, 2.4, black)
+    window(350, 560); window(760, 1130); window(1330, 1540)
+    for px0, px1, py0, py1, colr in ((773, 807, 360, 550, black), (773, 807, 775, 1115, blue), (773, 807, 1340, 1530, black)):
+        rect("rear-bar-frame", px0 - 5, px1 + 5, py0 - 5, py1 + 5, 0.0, 0.5, gold)
+        rect("rear-bar-fill", px0, px1, py0, py1, 0.5, 0.9, colr)
+
+    # the figures: every piece stands on the arch (1.5) and rises to its own height, so that where two overlap the one
+    # in front is higher
+    def trumpeter(dy):
+        for name, pts, top, colr in (
+            ("boot", [(336, 420), (382, 414), (386, 438), (336, 444)], 2.1, black),
+            ("boot", [(336, 476), (382, 470), (386, 494), (336, 500)], 2.1, black),
+            ("leg", [(382, 414), (470, 424), (472, 448), (386, 438)], 2.0, white),
+            ("leg", [(382, 470), (470, 462), (474, 486), (386, 494)], 2.0, white),
+            ("jacket", [(466, 420), (572, 430), (578, 484), (470, 490)], 2.3, coat),
+            ("hat", [(604, 440), (646, 446), (648, 474), (604, 478)], 2.6, black),
+            ("horn", [(520, 466), (604, 496), (618, 520), (598, 534), (512, 488)], 2.7, horn)):
+            poly("rear-trumpeter-" + name, [(px, py + dy) for px, py in pts], 1.5, top, colr)
+        round_piece("rear-trumpeter-head", 592, 458 + dy, 3.7, 3.6, 1.5, 2.2, skin)
+        round_piece("rear-trumpeter-bell", 612, 522 + dy, 3.3, 3.1, 1.5, 2.9, horn)
+    trumpeter(5.0); trumpeter(985.0)
+    # the clown, arms out, in his wide striped trousers, centered in his window
+    def clown(dy):
+        poly("rear-clown-trousers", [(352, 872 + dy), (470, 880 + dy), (472, 990 + dy), (352, 998 + dy)], 1.5, 2.0, white)
+        for py in (885, 910, 935, 960, 985):
+            rect("rear-clown-stripe", 358, 466, py - 4 + dy, py + 4 + dy, 2.0, 2.2, black)
+        poly("rear-clown-jacket", [(474, 885 + dy), (556, 895 + dy), (562, 975 + dy), (474, 985 + dy)], 1.5, 2.3, coat)
+        poly("rear-clown-arm", [(525, 892 + dy), (545, 888 + dy), (520, 812 + dy), (498, 818 + dy)], 1.5, 2.1, coat)
+        poly("rear-clown-arm", [(525, 972 + dy), (545, 978 + dy), (525, 1062 + dy), (503, 1056 + dy)], 1.5, 2.1, coat)
+        round_piece("rear-clown-glove", 505, 805 + dy, 3.3, 3.1, 1.5, 2.4, white)
+        round_piece("rear-clown-glove", 510, 1068 + dy, 3.3, 3.1, 1.5, 2.4, white)
+        round_piece("rear-clown-ruff", 580, 935 + dy, 9.0, 7.7, 1.5, 2.0, white)
+        round_piece("rear-clown-face", 580, 935 + dy, 4.6, 4.3, 1.5, 2.3, skin)
+        round_piece("rear-clown-nose", 598, 935 + dy, 1.6, 1.5, 1.5, 2.6, coat)
+        poly("rear-clown-hat", [(600, 905 + dy), (660, 915 + dy), (662, 970 + dy), (600, 968 + dy)], 1.7, 2.7, coat)
+    clown(10.0)
+
+
 def build_all():
     reset()
     sc = bpy.context.scene
@@ -2691,7 +3012,7 @@ def build_all():
     build_board(); build_bumpers(); build_posts_and_rubbers(); build_lower(); build_shooter_lane()
     build_sides(); build_ramps(); build_balls(); build_inserts(); build_outer_sides(); build_front(); build_decorations()
     build_store(); build_sensors()
-    tilt_machine(); build_backbox(); build_room(); lights.build()
+    tilt_machine(); build_backbox(); build_rear_panel(); build_room(); lights.build()
     textured_view()
     return {"objects": len(bpy.data.objects)}
 
