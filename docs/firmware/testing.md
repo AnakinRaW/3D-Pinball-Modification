@@ -398,7 +398,7 @@ The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic
 | `step` | computer | Feed angles that cross from the top of a turn to 0 and back, in steps of every size up to half a turn | Each step comes out with its size and sign, and the position adds up over many turns without drift |
 | `magnet` | bench | Start with the magnet in place | `magnet()` reports a magnet, neither too weak nor too strong, with the gain in mid-range |
 | `turns` | bench | Turn the rod a counted number of whole turns one way, then back | `position()` moves by that many turns each way |
-| `dead-band` | bench | Rock the seal within the rod's play, then turn it by a few degrees | The rocking gives no event, and the turn gives `RotorMoved` and then one `RotorStopped` with the position it rests at |
+| `dead-band` | bench | Rock the sea lion within the rod's play, then turn it by a few degrees | The rocking gives no event, and the turn gives `RotorMoved` and then one `RotorStopped` with the position it rests at |
 | `full-queue` | bench | Turn the rod while the main loop stops reading events, then let it read again | The last event carries the position `position()` gives |
 | `unplugged` | bench | Disconnect the sensor while the program runs, then connect it again | The sensor is reported failed with error flags as its code, and recovered once connected, while the program keeps running |
 
@@ -600,17 +600,17 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `frames` | Teensy | Run effects on every group for a minute | `update()` hands on one frame per frame period, and no `show()` waits for the frame before |
 | `layout` | bench | Light each group and each named part in turn, with its name on the serial monitor | Each lights where the [lighting design](../parts/lighting/design.md#light-layout) places it, and nothing else lights |
 
-### Rotating seal
+### Rotating sea lion
 
-The program `rotating-seal` checks the [rotating seal component](components/rotating-seal.md).
+The program `rotating-sea-lion` checks the [rotating sea lion component](components/rotating-sea-lion.md).
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `shot` | computer | Feed `RotorStopped` events of movements short of the set angle and beyond it, both ways | Only the movements beyond the set angle give `SealShot`, each with its whole angle in degrees, positive clockwise seen from above |
-| `first-rest` | computer | Start the component at a position, then feed a `RotorStopped` beyond the set angle from it | The `SealShot` carries the angle from the start position, and the start position itself is never reported |
+| `shot` | computer | Feed `RotorStopped` events of movements short of the set angle and beyond it, both ways | Only the movements beyond the set angle give `SeaLionShot`, each with its whole angle in degrees, positive clockwise seen from above |
+| `first-rest` | computer | Start the component at a position, then feed a `RotorStopped` beyond the set angle from it | The `SeaLionShot` carries the angle from the start position, and the start position itself is never reported |
 | `turns` | computer | Feed shots that complete turns both ways, then call `reset()` | `completedTurn()` and `turns()` follow the shots, and `reset()` clears the turns and the progress toward the next one |
-| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the seal by less than the set angle | No `SealShot` comes |
-| `ball` | machine | Shoot balls at the seal | Each shot that turns the seal past the set angle gives one `SealShot` in the direction it turned |
+| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SeaLionShot` comes |
+| `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SeaLionShot` in the direction it turned |
 
 ### Sounds
 
@@ -830,6 +830,6 @@ The program `whole-machine` runs the firmware with a game on the assembled machi
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `no-drops` | machine | Play with every subsystem at its busiest, with balls on the sensors, the seal turning, a movie, a sound on every channel and an effect on every light | `dropped()` stays 0 for every queue |
+| `no-drops` | machine | Play with every subsystem at its busiest, with balls on the sensors, the sea lion turning, a movie, a sound on every channel and an effect on every light | `dropped()` stays 0 for every queue |
 | `stacks` | machine | Play for half an hour, then read how deep every stack has been used | The main task's, the storage task's and the interrupts' stacks each stay within their size |
 | `soak` | machine | Play for an hour | Nothing restarts, no device is reported failed, no log line is lost, and no event is dropped |

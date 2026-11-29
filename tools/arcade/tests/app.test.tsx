@@ -294,7 +294,7 @@ describe("standing alone", () => {
       click($(`[data-key="${k}"]`));
       expect(root.querySelectorAll("a").length, k).toBe(0);
     }
-    click(svg().querySelector('[id="seal"]')!.firstElementChild);
+    click(svg().querySelector('[id="sea-lion"]')!.firstElementChild);
     expect(root.querySelectorAll("a").length).toBe(0);
   });
 });
@@ -306,8 +306,8 @@ const part = (id: string) =>
 
 describe("a click into the drawing", () => {
   it("selects the feature that shows the part", () => {
-    click(part("seal"));
-    expect($(".feature-card h2")!.textContent).toBe("Rotating seal");
+    click(part("sea-lion"));
+    expect($(".feature-card h2")!.textContent).toBe("Rotating sea lion");
     expect($('[data-key="feature-3"]')!.classList.contains("selected")).toBe(
       true,
     );
@@ -321,7 +321,7 @@ describe("a click into the drawing", () => {
   });
 
   it("opens the card of a part no feature shows", () => {
-    click(part("seal"));
+    click(part("sea-lion"));
     click(part("slingshot-left"));
     expect(state.selected.value).toBe("");
     expect($(".part-card")).not.toBeNull();
@@ -375,8 +375,8 @@ describe("a part's card", () => {
     click($(".part-card .close"));
     expect($(".feature-card h2")!.textContent).toBe("Top lanes");
     click($(".feature-card .chip"));
-    click(part("seal"));
-    expect($(".feature-card h2")!.textContent).toBe("Rotating seal");
+    click(part("sea-lion"));
+    expect($(".feature-card h2")!.textContent).toBe("Rotating sea lion");
     expect(state.inspected.value).toBeNull();
   });
 });

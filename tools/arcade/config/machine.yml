@@ -73,7 +73,7 @@ devices:
   bell-right:            { driver: Contacts, channel: 1, component: Bells }
   target-left:           { driver: Contacts, channel: 2, component: Targets }
   target-right:          { driver: Contacts, channel: 3, component: Targets }
-  seal:                  { driver: Magnetic rotary sensor, component: Rotating seal }
+  sea-lion:                  { driver: Magnetic rotary sensor, component: Rotating sea lion }
   drain:                 { driver: Break beam, component: Drain }
   drain-ball-store:      { driver: Servo, component: Drain }
   display:               { driver: Display and touch, component: Screen }
