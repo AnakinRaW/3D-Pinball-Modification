@@ -113,7 +113,7 @@ private:
 - Braces open on the line of the statement. `if`, `for` and `while` always take braces.
 - `public:` and `private:` stand at the class's indentation.
 - A comment inside a function stands with `//` on a separate line above the code it explains. A comment on a declaration takes `///`, as [Comments and names](#comments-and-names) gives. Every comment is written in full, plainly built sentences, as [rule 10](../RULES.md#10-writing-style) asks. Only a comment at the end of a line may be a fragment of a few words, as for a constant's source.
-- [`.clang-format`](.clang-format) holds this layout, and CI checks every file of `src/`, `include/` and `tests/` against it with clang-format 18.
+- [`.clang-format`](.clang-format) holds this layout, and CI checks every file of `src/`, `include/` and `tests/` against it with the clang-format that `.github/workflows/firmware.yml` pins.
 
 ## Debug code
 

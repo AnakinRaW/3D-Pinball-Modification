@@ -24,7 +24,9 @@ uint8_t* takeFreePsram(size_t& bytes) {
         return nullptr;
     }
     taken = true;
-    const size_t used = size_t(&_extram_end - &_extram_start);
+    // The two symbols are separate objects, so the section's length is the distance between their
+    // addresses.
+    const size_t used = uintptr_t(&_extram_end) - uintptr_t(&_extram_start);
     const size_t freeBytes = size_t(external_psram_size) * BYTES_PER_MB - used;
     // The allocator keeps a header in front of every block whose size Teensyduino does not
     // publish, so the request steps down from the free size until it fits.

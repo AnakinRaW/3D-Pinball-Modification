@@ -43,7 +43,7 @@ constexpr uint32_t DATA_LINES = 8;   // D0 to D7, one byte a write
 /// RM FlexIO, TIMCMP in 8-bit baud mode: twice the writes less one in the upper byte, half the
 /// divider less one in the lower
 constexpr uint32_t BURST_COMPARE = (BURST_BYTES * 2 - 1) << 8 | (DIVIDER / 2 - 1);
-constexpr uint32_t SINGLE_COMPARE = (1 * 2 - 1) << 8 | (DIVIDER / 2 - 1);
+constexpr uint32_t SINGLE_COMPARE = (1u * 2 - 1) << 8 | (DIVIDER / 2 - 1);
 /// RM FlexIO, TIMCFG: a burst starts on its trigger and ends on the compare
 constexpr uint32_t TIMER_CFG = FLEXIO_TIMCFG_TIMDIS(2) | FLEXIO_TIMCFG_TIMENA(2);
 /// RM FlexIO, TIMCTL: TRGSEL 4 * N + 1 picks shifter N's status flag

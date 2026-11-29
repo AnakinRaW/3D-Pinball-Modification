@@ -19,12 +19,16 @@ static Watchdog* active = nullptr;
 static WDT_T4<WDT1> wdog;
 /// WDT_T4's handler of the warning, which clears the warning once the note is written.
 static void (*libraryWarning)() = nullptr;
+namespace {
+
 /// The note of the restart's cause. RAM2 keeps it across a restart, and its seal tells it from
 /// what power-up leaves there. It fills one cache row, so cleaning the cache over it touches
 /// nothing else.
 struct alignas(CACHE_ROW_BYTES) CacheRowNote {
     RestartNote note;
 };
+
+}   // namespace
 static_assert(sizeof(CacheRowNote) == CACHE_ROW_BYTES, "the note fills one cache row");
 DMAMEM static CacheRowNote kept;
 static RestartNote& restartNote = kept.note;
@@ -127,6 +131,8 @@ void Watchdog::write(RestartCause cause, uint32_t detail) {
     arm_dcache_flush(&kept, sizeof kept);
 }
 
+namespace {
+
 /// Hands CrashReport's text to the log, one line at a time.
 class LogLines : public Print {
 public:
@@ -153,6 +159,8 @@ private:
     char line[LOG_LINE_BYTES] = {};
     size_t n = 0;
 };
+
+}   // namespace
 
 void Watchdog::report() {
     if (previousCause == RestartCause::COIL) {

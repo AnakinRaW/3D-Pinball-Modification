@@ -25,7 +25,7 @@ constexpr size_t FORMAT_BITS_AT = 14;
 
 /// Gets a 16-bit little-endian number.
 static uint16_t le16(const uint8_t* p) {
-    return uint16_t(p[0] | p[1] << BYTE_BITS);
+    return uint16_t(p[0] | uint32_t(p[1]) << BYTE_BITS);
 }
 
 /// Gets a 32-bit little-endian number.
