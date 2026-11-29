@@ -35,6 +35,13 @@ dec("t_wdt_warn", 0.5, "s", src="how long before its restart the watchdog raises
     "the main loop the longest time to feed")
 
 MODEL.as_written("t_wdt_s", of="t_wdt", unit="s")
+ds("t_fault_reboot", 8, "s", src=f"{CORE}/startup.c, unused_interrupt_vector(): after a fault it "
+   "waits 80 periods of PIT0 at 100 ms each, then restarts the Teensy")
+_WATCHDOG_H = "firmware/src/core/watchdog.h"
+MODEL.in_code("t_wdt", file=_WATCHDOG_H, name="TIMEOUT_S", unit="s")
+MODEL.in_code("t_wdt_warn", file="firmware/src/core/watchdog.cpp", name="WARNING_MS", unit="ms")
+MODEL.in_code("prio_wdt_warn", file="firmware/src/core/watchdog.cpp", name="WARNING_PRIORITY",
+              unit="")
 
 # how long nowUs() counts before it wraps, which before() in general-design.md orders across
 ds("n_clock_range", 4294967296, "", src="GPT2's counter, 32 bits, i.MX RT1060 reference manual "
@@ -324,6 +331,8 @@ _I("SdFat's longest wait ends before the watchdog warns, so a wait the main loop
 _I("the watchdog's warning preempts every driver interrupt, so a hang in any of them is noted",
    "prio_wdt_warn < min(prio_ir, prio_ir_spi, prio_pins, prio_tick, prio_dma, prio_i2c, "
    "prio_update, prio_display, prio_card)")
+_I("the watchdog restarts a crashed Teensy before the core's fault handler does",
+   "t_wdt < t_fault_reboot")
 _I("FreeRTOS never masks the watchdog's warning, which does not call it",
    "prio_wdt_warn < prio_kernel")
 
