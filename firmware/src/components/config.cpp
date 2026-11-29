@@ -12,6 +12,8 @@ constexpr uint8_t BASE = 10;
 constexpr uint8_t DECIMALS = 6;               // config.md: set() keeps six decimal places
 constexpr uint64_t DECIMAL_SCALE = 1000000;   // 10 to the power of DECIMALS
 constexpr size_t NUMBER_BYTES = 24;           // the longest number set() writes, with its end
+constexpr size_t INDEX_BYTES = sizeof "65535";
+constexpr size_t RANGE_BYTES = NUMBER_BYTES * 2 + sizeof "outside  to ";
 
 /// Writes a number with up to DECIMALS decimal places and without trailing zeros.
 ///
@@ -151,105 +153,120 @@ void Config::begin() {
 
 bool Config::checkSchema() {
     bool valid = true;
-    const auto visit = [this, &valid](auto&& self, YamlTree::Id parent, size_t keyLength) -> void {
-        uint16_t index = 0;
-        for (YamlTree::Id child = tree.first(parent); child != YamlTree::NONE;
-             child = tree.next(child), ++index) {
-            const size_t previousLength = keyLength;
-            char range[NUMBER_BYTES * 2 + 16];
-            if (keyLength != 0) {
-                buffer[keyLength++] = '.';
-            }
-            if (tree.kind(parent) == YamlTree::Kind::LIST) {
-                char name[6];
-                snprintf(name, sizeof name, "%u", unsigned(index));
-                const size_t length = strlen(name);
-                if (keyLength + length >= sizeof buffer) {
-                    valid = false;
-                    logWarning(WHO, "%s:%lu:%lu: config key is too long", path,
-                               static_cast<unsigned long>(tree.line(child)),
-                               static_cast<unsigned long>(tree.column(child)));
-                    keyLength = previousLength;
-                    buffer[keyLength] = '\0';
-                    continue;
-                }
-                memcpy(buffer + keyLength, name, length);
-                keyLength += length;
-            } else {
-                const char* name = tree.name(child);
-                const size_t length = strlen(name);
-                if (keyLength + length >= sizeof buffer) {
-                    valid = false;
-                    logWarning(WHO, "%s:%lu:%lu: config key is too long", path,
-                               static_cast<unsigned long>(tree.line(child)),
-                               static_cast<unsigned long>(tree.column(child)));
-                    keyLength = previousLength;
-                    buffer[keyLength] = '\0';
-                    continue;
-                }
-                memcpy(buffer + keyLength, name, length);
-                keyLength += length;
-            }
-            buffer[keyLength] = '\0';
-
-            const ConfigRule* rule = nullptr;
-            bool hasChildren = false;
-            for (size_t i = 0; i < ruleCount; ++i) {
-                const ConfigRule& candidate = rules[i];
-                if (strncmp(candidate.key, buffer, keyLength) == 0 &&
-                    (candidate.key[keyLength] == '\0' || candidate.key[keyLength] == '.')) {
-                    if (candidate.key[keyLength] == '\0') {
-                        rule = &candidate;
-                        break;
-                    }
-                    hasChildren = true;
-                }
-            }
-
-            const char* problem = nullptr;
-            if (rule == nullptr && !hasChildren) {
-                problem = "unknown key";
-            } else if (rule != nullptr) {
-                if (tree.kind(child) != YamlTree::Kind::VALUE) {
-                    problem = "expected a value";
-                } else if (!YamlTree::isUnset(tree.text(child))) {
-                    if (rule->kind == ConfigRuleKind::SWITCH) {
-                        if (!isSwitch(tree.text(child))) {
-                            problem = "not a switch";
-                        }
-                    } else {
-                        double value = 0;
-                        if (!YamlTree::readNumber(tree.text(child), value)) {
-                            problem = "not a number";
-                        } else if (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value) {
-                            problem = "not a whole number";
-                        } else if (value < rule->minimum || value > rule->maximum) {
-                            char minimum[NUMBER_BYTES];
-                            char maximum[NUMBER_BYTES];
-                            snprintf(range, sizeof range, "outside %s to %s",
-                                     shown(rule->minimum, minimum), shown(rule->maximum, maximum));
-                            problem = range;
-                        }
-                    }
-                }
-            } else if (tree.kind(child) != YamlTree::Kind::SECTION &&
-                       tree.kind(child) != YamlTree::Kind::LIST) {
-                problem = "expected a section";
-            }
-
-            if (problem != nullptr) {
-                valid = false;
-                logWarning(WHO, "%s:%lu:%lu: %s: %s", path,
-                           static_cast<unsigned long>(tree.line(child)),
-                           static_cast<unsigned long>(tree.column(child)), buffer, problem);
-            } else if (rule == nullptr) {
-                self(self, child, keyLength);
-            }
-            keyLength = previousLength;
-            buffer[keyLength] = '\0';
-        }
+    struct Step {
+        YamlTree::Id parent;
+        YamlTree::Id next;
+        uint16_t index;
+        size_t keyLength;
     };
-    visit(visit, tree.root(), 0);
+    Step steps[YamlTree::LEVELS];
+    size_t depth = 1;
+    steps[0] = {tree.root(), tree.first(tree.root()), 0, 0};
+    while (depth > 0) {
+        Step& step = steps[depth - 1];
+        const YamlTree::Id child = step.next;
+        if (child == YamlTree::NONE) {
+            --depth;
+            continue;
+        }
+        step.next = tree.next(child);
+        const uint16_t index = step.index++;
+        size_t keyLength = step.keyLength;
+        char range[RANGE_BYTES];
+        if (keyLength != 0) {
+            buffer[keyLength++] = '.';
+        }
+        if (tree.kind(step.parent) == YamlTree::Kind::LIST) {
+            char name[INDEX_BYTES];
+            snprintf(name, sizeof name, "%u", unsigned(index));
+            const size_t length = strlen(name);
+            if (keyLength + length >= sizeof buffer) {
+                valid = false;
+                logWarning(WHO, "%s:%lu:%lu: config key is too long", path,
+                           static_cast<unsigned long>(tree.line(child)),
+                           static_cast<unsigned long>(tree.column(child)));
+                buffer[step.keyLength] = '\0';
+                continue;
+            }
+            memcpy(buffer + keyLength, name, length);
+            keyLength += length;
+        } else {
+            const char* name = tree.name(child);
+            const size_t length = strlen(name);
+            if (keyLength + length >= sizeof buffer) {
+                valid = false;
+                logWarning(WHO, "%s:%lu:%lu: config key is too long", path,
+                           static_cast<unsigned long>(tree.line(child)),
+                           static_cast<unsigned long>(tree.column(child)));
+                buffer[step.keyLength] = '\0';
+                continue;
+            }
+            memcpy(buffer + keyLength, name, length);
+            keyLength += length;
+        }
+        buffer[keyLength] = '\0';
+
+        const ConfigRule* rule = nullptr;
+        bool hasChildren = false;
+        for (size_t i = 0; i < ruleCount; ++i) {
+            const ConfigRule& candidate = rules[i];
+            if (strncmp(candidate.key, buffer, keyLength) == 0 &&
+                (candidate.key[keyLength] == '\0' || candidate.key[keyLength] == '.')) {
+                if (candidate.key[keyLength] == '\0') {
+                    rule = &candidate;
+                    break;
+                }
+                hasChildren = true;
+            }
+        }
+
+        const char* problem = nullptr;
+        if (rule == nullptr && !hasChildren) {
+            problem = "unknown key";
+        } else if (rule != nullptr) {
+            if (tree.kind(child) != YamlTree::Kind::VALUE) {
+                problem = "expected a value";
+            } else if (!YamlTree::isUnset(tree.text(child))) {
+                if (rule->kind == ConfigRuleKind::SWITCH) {
+                    if (!isSwitch(tree.text(child))) {
+                        problem = "not a switch";
+                    }
+                } else {
+                    double value = 0;
+                    if (!YamlTree::readNumber(tree.text(child), value)) {
+                        problem = "not a number";
+                    } else if (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value) {
+                        problem = "not a whole number";
+                    } else if (value < rule->minimum || value > rule->maximum) {
+                        char minimum[NUMBER_BYTES];
+                        char maximum[NUMBER_BYTES];
+                        snprintf(range, sizeof range, "outside %s to %s",
+                                 shown(rule->minimum, minimum), shown(rule->maximum, maximum));
+                        problem = range;
+                    }
+                }
+            }
+        } else if (tree.kind(child) != YamlTree::Kind::SECTION &&
+                   tree.kind(child) != YamlTree::Kind::LIST) {
+            problem = "expected a section";
+        }
+
+        if (problem != nullptr) {
+            valid = false;
+            logWarning(WHO, "%s:%lu:%lu: %s: %s", path,
+                       static_cast<unsigned long>(tree.line(child)),
+                       static_cast<unsigned long>(tree.column(child)), buffer, problem);
+        } else if (rule == nullptr) {
+            if (depth == YamlTree::LEVELS) {
+                valid = false;
+                logWarning(WHO, "%s:%lu:%lu: %s: config nesting is too deep", path,
+                           static_cast<unsigned long>(tree.line(child)),
+                           static_cast<unsigned long>(tree.column(child)), buffer);
+            } else {
+                steps[depth++] = {child, tree.first(child), 0, keyLength};
+            }
+        }
+    }
     return valid;
 }
 
