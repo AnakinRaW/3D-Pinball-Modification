@@ -21,8 +21,8 @@
 | The game sees each bumper hit. | **Not covered.** No component turns the driver's bumper hit into an event for the game, so the host drops it. |
 | The game sees each hit on a bell once, however the contact bounces. | **Not covered.** The contact driver reports each hit once. No component passes it on to the game, so the host drops it. |
 | The game sees a hit on each stand-up target. | **Not covered.** The stand-up targets have no design yet. |
-| A shot that turns the rotating seal counts with its direction and its full turns. The game sets how far the seal has to turn for a shot. | [Rotating seal](firmware/components/rotating-seal.md) |
-| Vibration of the machine and a nudge too small for a shot never count as a shot. | [Rotating seal](firmware/components/rotating-seal.md#requirements), [rotary sensor driver](firmware/drivers/magnetic-rotary.md#driver-events) |
+| A shot that turns the rotating sea lion counts with its direction and its full turns. The game sets how far the sea lion has to turn for a shot. | [Rotating sea lion](firmware/components/rotating-sea-lion.md) |
+| Vibration of the machine and a nudge too small for a shot never count as a shot. | [Rotating sea lion](firmware/components/rotating-sea-lion.md#requirements), [rotary sensor driver](firmware/drivers/magnetic-rotary.md#driver-events) |
 | A ball still on the playfield carries on when the game changes. | [Host](firmware/game-abstraction.md#host) |
 | Up to four players take turns. Each player has a score and a count of balls. | [Players and balls](firmware/game-files.md#players-and-balls), [what the host expects of a game](firmware/game-abstraction.md#what-the-host-expects-of-a-game) |
 | A player joins with a tap while the first player's first ball runs. | [Players and balls](firmware/game-files.md#players-and-balls) |
@@ -174,7 +174,7 @@
 | The operator records each ball sensor's values after a change to the playfield. | **Not covered.** The IR driver describes the build step and where it stores its results. No document says how the build step is started. |
 | The operator retunes a sensor that misses balls by swapping one resistor on its board. | [Adjustment knobs](parts/ir-reflective/design.md#adjustment-knobs) |
 | The operator sets the servo's end positions and speed, the coils' pull times, the adapter and the starting volumes in the config. | [Servo](firmware/drivers/servo.md#config), [solenoids](firmware/drivers/solenoid.md#config), [lighting](firmware/drivers/lighting.md#config), [sounds](firmware/components/sounds.md#config) |
-| The operator checks at every start whether the seal's magnet sits at the right gap. | [Rotary sensor driver](firmware/drivers/magnetic-rotary.md#start-up) |
+| The operator checks at every start whether the sea lion's magnet sits at the right gap. | [Rotary sensor driver](firmware/drivers/magnetic-rotary.md#start-up) |
 | The operator reads the machine's log on a computer. The log keeps the latest lines and never outgrows its limit. | [Logging](firmware/logging.md), [its two files](firmware/logging.md#files) |
 | The operator makes pictures, videos and sounds for a game from ordinary files. | [Media](../assets/media.md) |
 | The operator can add a game as a file on the SD card, with no firmware build. | [Game files](firmware/game-files.md), [game abstraction](firmware/game-abstraction.md) |

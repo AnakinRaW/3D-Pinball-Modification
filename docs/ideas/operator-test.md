@@ -41,7 +41,7 @@ graph LR
 
 ## Stations
 
-Each device has a station class with a view drawn for that device: a compass for the seal, bars for the IR sensors, a card per coil. A generic station that lists values as rows would take less code, but it shows no compass and no bars.
+Each device has a station class with a view drawn for that device: a compass for the sea lion, bars for the IR sensors, a card per coil. A generic station that lists values as rows would take less code, but it shows no compass and no bars.
 
 The stations follow the Status tiles one to one. The index of a tile is the index of its station, so the jump from the Status page needs no table. The Warnings tile has no station.
 
@@ -86,7 +86,7 @@ The code would go to `firmware/src/host/operator-test.h`, the stations to `firmw
 
 ```
 ┌ BACK        TEST                 ┐
-│ [● Seal]   [● Beam]   [● Bumpers]│
+│ [● Lion]   [● Beam]   [● Bumpers]│
 │ [● Balls]  [● Targets][● Separ.] │
 │ [● Lights] [● Speaker][● Card]   │
 │ [● Toggle] [● Screen]            │
@@ -121,7 +121,7 @@ Every station has the same header: BACK on the left, the title, and the device's
 
 | Station (tile) | Devices | Shows live | Actions | Edits |
 |---|---|---|---|---|
-| Seal sensor | [Rotary sensor](../firmware/drivers/magnetic-rotary.md) | Compass needle, angle in degrees, full turns, direction, magnet found, too weak or too strong, AGC as a bar | ZERO sets the shown angle to zero for this visit | Nothing |
+| Sea lion sensor | [Rotary sensor](../firmware/drivers/magnetic-rotary.md) | Compass needle, angle in degrees, full turns, direction, magnet found, too weak or too strong, AGC as a bar | ZERO sets the shown angle to zero for this visit | Nothing |
 | Drain beam | [Break beam](../firmware/drivers/break-beam.md) | Bulb "blocked", count of passes, time of the last break | Reset the count | Nothing |
 | Bumpers | Three bumper coils and the [scoop](../firmware/components/scoop.md) coil | Per coil the pull time, a hit count and a bulb "ball rests on the contact" | FIRE per coil, ARM BUMPERS, CYCLE ALL | `solenoid.pull_ms.0` to `.3` |
 | Ball sensors | [IR channels](../firmware/drivers/ir-sensing.md) | Per channel a bar with the difference and marks for clear, threshold, release and ball; the state; how long the last ball stayed | A tap on a channel opens its detail with RECORD | Nothing, recording goes through RECORD |
@@ -156,10 +156,10 @@ The station offers three ways to test a coil:
 
 A tap on a coil's name opens its detail: the pull time in large digits, [−] and [+] in steps of 1 ms, FIRE and SAVE. Setting a coil becomes one loop at the machine: −, FIRE, listen, SAVE.
 
-### Seal sensor
+### Sea lion sensor
 
 ```
-┌ BACK      SEAL                ● ┐
+┌ BACK      SEA LION            ● ┐
 │          N                      │
 │      ╱  ↑  ╲     127°           │
 │     W   │   E    turns +2       │
@@ -170,7 +170,7 @@ A tap on a coil's name opens its detail: the pull time in large digits, [−] an
 └─────────────────────────────────┘
 ```
 
-The needle turns with the seal like a compass. The magnet's state tells a seal that turns but reports nothing from a magnet that sits too far from the sensor.
+The needle turns with the sea lion like a compass. The magnet's state tells a sea lion that turns but reports nothing from a magnet that sits too far from the sensor.
 
 ### Ball sensors
 
@@ -211,5 +211,5 @@ The stations for the drivers that exist in [`firmware/src/`](../../firmware/src/
 ## Known limitations
 
 - The service area has no PIN. A player who opens Settings can reach the test and fire the coils.
-- The seal's zero is its position at power-up, since the rotary sensor reports angles relative to where it started. ZERO changes only the shown angle.
+- The sea lion's zero is its position at power-up, since the rotary sensor reports angles relative to where it started. ZERO changes only the shown angle.
 - The test keeps the servo and the coils apart only within the test. During a game the power budget for the two stays open in [use-cases](../use-cases.md).

@@ -752,7 +752,7 @@ void testCalibrateTouch() {
 void testWarningLights() {
     Rig rig;
     WarningLightsView v;
-    const WarningLightsView::Tile tiles[] = {{"Seal sensor", controls::Light::WORKS},
+    const WarningLightsView::Tile tiles[] = {{"Sea lion sensor", controls::Light::WORKS},
                                              {"Drain beam", controls::Light::WORKS},
                                              {"Bumpers", controls::Light::WORKS},
                                              {"Ball sensors", controls::Light::FAILED},

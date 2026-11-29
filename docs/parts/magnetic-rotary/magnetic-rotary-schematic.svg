@@ -1,7 +1,7 @@
 <svg viewBox="0 0 660 569" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
   <rect x="0" y="0" width="660" height="569" fill="#ffffff"/>
   <text x="30" y="34" font-size="20" font-weight="700" fill="#1a1a1a">Magnetic rotary sensor</text>
-  <text x="30" y="56" font-size="13" fill="#666">The AS5600 module reads the angle of the magnet on the seal rod and sends it to the Teensy</text>
+  <text x="30" y="56" font-size="13" fill="#666">The AS5600 module reads the angle of the magnet on the sea lion rod and sends it to the Teensy</text>
 
   <!-- Teensy block -->
   <rect x="110" y="90" width="450" height="100" rx="8" fill="#eef3f8" stroke="#4a6785" stroke-width="2"/>

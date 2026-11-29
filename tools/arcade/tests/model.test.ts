@@ -221,7 +221,7 @@ describe("highlight", () => {
     const covers = hw.map.covers;
     expect(planHighlight(pf, ["drain-ball-store"], covers).hidden).toEqual(["apron"]);
     expect(planHighlight(pf, ["speaker"], covers).hidden).toEqual(["apron"]);
-    expect(planHighlight(pf, ["seal"], covers).hidden).toEqual([]);
+    expect(planHighlight(pf, ["sea-lion"], covers).hidden).toEqual([]);
     for (const [cover, under] of Object.entries(covers)) {
       expect(pf.items.has(cover), cover).toBe(true);
       for (const p of under) expect(pf.items.has(p), p).toBe(true);
@@ -266,7 +266,7 @@ describe("highlight", () => {
 
 describe("part card", () => {
   it("resolves a click to the nearest element the drawing names", () => {
-    expect(resolveItem(pf, ["seal-crossbar", "seal", "layer-0"])?.id).toBe("seal");
+    expect(resolveItem(pf, ["sea-lion-crossbar", "sea-lion", "layer-0"])?.id).toBe("sea-lion");
   });
 
   it("shows a lamp's chain and LED from the config", () => {

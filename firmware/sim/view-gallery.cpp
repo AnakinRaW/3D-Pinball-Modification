@@ -147,7 +147,7 @@ void startReport(lv_obj_t* parent) {
     n.tone = Tone::FAULT;
     n.title = "2 FAULTS AT START";
     n.lines[0] = {Light::FAILED, true, "Drain beam", "Beam blocked: a ball may sit in it"};
-    n.lines[1] = {Light::FAILED, true, "Seal sensor", "Magnet too far from the sensor"};
+    n.lines[1] = {Light::FAILED, true, "Sea lion sensor", "Magnet too far from the sensor"};
     n.lines[2] = {Light::WARNING, true, "3 warnings", "Config values held at their limits"};
     n.count = 3;
     n.secondary = "DETAILS";
@@ -431,7 +431,7 @@ void lightsPage(lv_obj_t* parent) {
 // ---------------------------------------------------------------------------
 
 const WarningLightsView::Tile TILES[] = {
-    {"Seal sensor", Light::WORKS},     {"Drain beam", Light::WORKS},
+    {"Sea lion sensor", Light::WORKS},     {"Drain beam", Light::WORKS},
     {"Bumpers", Light::WORKS},         {"Ball sensors", Light::FAILED},
     {"Targets & bells", Light::WORKS}, {"Separator", Light::WORKS},
     {"Lights", Light::WORKS},          {"Speaker", Light::WORKS},
