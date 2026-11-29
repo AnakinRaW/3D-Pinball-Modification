@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Machine config",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "lighting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "adapter_a": {
+          "type": ["integer", "null"],
+          "default": 3,
+          "minimum": 3,
+          "maximum": 6,
+          "description": "Owned by the lighting driver."
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "music_volume": {
+          "type": ["number", "null"],
+          "default": 0.5,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the sounds component."
+        },
+        "effects_volume": {
+          "type": ["number", "null"],
+          "default": 0.7,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the sounds component."
+        }
+      }
+    },
+    "servo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start_deg": {
+          "type": ["integer", "null"],
+          "default": 0,
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Owned by the servo driver."
+        },
+        "end_deg": {
+          "type": ["integer", "null"],
+          "default": 40,
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Owned by the servo driver."
+        },
+        "speed_deg_s": {
+          "type": ["integer", "null"],
+          "default": 50,
+          "minimum": 10,
+          "maximum": 200,
+          "description": "Owned by the servo driver."
+        }
+      }
+    },
+    "touch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "left_edge": {
+          "type": ["integer", "null"],
+          "default": 327,
+          "minimum": 0,
+          "maximum": 4095,
+          "description": "Owned by the touch driver."
+        },
+        "right_edge": {
+          "type": ["integer", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 4095,
+          "description": "Owned by the touch driver."
+        },
+        "top_edge": {
+          "type": ["integer", "null"],
+          "default": 3,
+          "minimum": 0,
+          "maximum": 4095,
+          "description": "Owned by the touch driver."
+        },
+        "bottom_edge": {
+          "type": ["integer", "null"],
+          "default": 254,
+          "minimum": 0,
+          "maximum": 4095,
+          "description": "Owned by the touch driver."
+        }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "boot_film": {
+          "type": ["boolean", "null"],
+          "default": true,
+          "description": "Owned by the game host."
+        }
+      }
+    }
+  }
+}
