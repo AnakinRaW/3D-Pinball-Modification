@@ -1,6 +1,7 @@
 # The machine's settings, which the firmware reads from /config.yml on the memory card.
 # docs/firmware/components/config.md gives the format. The document of each part gives its keys,
 # their defaults and their ranges.
+# yaml-language-server: $schema=../components/config.schema.json
 
 lighting:
   adapter_a: 3
@@ -16,7 +17,5 @@ touch:
   right_edge: 1
   top_edge: 3
   bottom_edge: 254
-solenoid:
-  pull_ms: [30, 30, 30, 30]
 host:
   boot_film: true

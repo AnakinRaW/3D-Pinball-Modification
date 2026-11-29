@@ -17,6 +17,22 @@ on:
       - ".github/workflows/firmware.yml"
 
 jobs:
+  config:
+    name: Check the machine config schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check the schema, its keys and the firmware config
+        run: |
+          python -m pip install pyyaml jsonschema
+          python firmware/tools/config-schema.py --self-test
+          python firmware/tools/config-schema.py
+
   format:
     name: Check the firmware's layout
     runs-on: ubuntu-latest

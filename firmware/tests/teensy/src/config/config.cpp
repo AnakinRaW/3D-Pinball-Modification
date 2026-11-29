@@ -1,8 +1,8 @@
 // The config program of docs/firmware/testing.md. It runs the config component on the card in the
 // Teensy's socket, with a config file it writes there itself.
 //
-//   card  a config reads the file, sets two values and saves. Read again from the saved file, it
-//         gets every value it had, the unknown entry included
+//   card  a config reads a schema-valid file, sets two values and saves. Read again from the saved
+//         file, it gets every value it had
 //   heap  begin() gives back every byte libyaml took from the heap
 //
 // Wiring: none. The card sits in the Teensy's socket. The tests leave their file in /tests/config/
@@ -27,15 +27,13 @@ constexpr char PATH[] = "/tests/config/config.yml";
 constexpr char WRITTEN[] = "servo:\n"
                            "  start_deg: 5\n"
                            "  speed_deg_s: 80\n"
-                           "solenoid:\n"
-                           "  pull_ms: [30, 25, 20]\n"
-                           "unknown: text\n";
+                           "touch:\n"
+                           "  left_edge: 327\n";
 constexpr char SAVED[] = "servo:\n"
                          "  start_deg: 7\n"
-                         "  speed_deg_s: 80\n"
-                         "solenoid:\n"
-                         "  pull_ms: [30, 25, 20, 15]\n"
-                         "unknown: text\n";
+                         "  speed_deg_s: 90\n"
+                         "touch:\n"
+                         "  left_edge: 327\n";
 
 static FileSystem files(storage);
 // One config in the PSRAM serves both reads, so the heap in RAM2 keeps room for libyaml.
@@ -80,10 +78,10 @@ static void testCard() {
         return;
     }
     first.begin();
-    if (!holds(first, "servo.start_deg", 5) || !holds(first, "solenoid.pull_ms.2", 20)) {
+    if (!holds(first, "servo.start_deg", 5) || !holds(first, "touch.left_edge", 327)) {
         return;
     }
-    if (!first.set("servo.start_deg", 7) || !first.set("solenoid.pull_ms.3", 15) || !first.save()) {
+    if (!first.set("servo.start_deg", 7) || !first.set("servo.speed_deg_s", 90) || !first.save()) {
         test::fail("set() or save() refused", "both taken");
         return;
     }
@@ -105,17 +103,12 @@ static void testCard() {
     back[r.bytes()] = '\0';
     if (strcmp(back, SAVED) != 0) {
         Serial.printf("the file holds:\n%s", back);
-        test::fail("another file", "the saved values with the unknown entry");
+        test::fail("another file", "the saved schema-valid values");
         return;
     }
     first.begin();
-    if (!holds(first, "servo.start_deg", 7) || !holds(first, "servo.speed_deg_s", 80) ||
-        !holds(first, "solenoid.pull_ms.3", 15)) {
-        return;
-    }
-    if (first.count("solenoid.pull_ms") != 4) {
-        snprintf(seen, sizeof seen, "%u entries", unsigned(first.count("solenoid.pull_ms")));
-        test::fail(seen, "4 entries");
+    if (!holds(first, "servo.start_deg", 7) || !holds(first, "servo.speed_deg_s", 90) ||
+        !holds(first, "touch.left_edge", 327)) {
         return;
     }
     test::pass();

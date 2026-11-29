@@ -171,9 +171,9 @@ static LogFileStart readLogStart(const char* path, uint8_t (&head)[Logger::HEAD_
 /// Gets the sounds' starting volumes from the config.
 static Sounds::Settings soundSettings() {
     Sounds::Settings s;
-    s.musicVolume = float(config.get(ConfigKey::MUSIC_VOLUME, Sounds::MUSIC_VOLUME,
+    s.musicVolume = float(config.get(ConfigKey::AUDIO_MUSIC_VOLUME, Sounds::MUSIC_VOLUME,
                                      Sounds::VOLUME_MIN, Sounds::VOLUME_MAX));
-    s.effectsVolume = float(config.get(ConfigKey::EFFECTS_VOLUME, Sounds::EFFECTS_VOLUME,
+    s.effectsVolume = float(config.get(ConfigKey::AUDIO_EFFECTS_VOLUME, Sounds::EFFECTS_VOLUME,
                                        Sounds::VOLUME_MIN, Sounds::VOLUME_MAX));
     return s;
 }
@@ -242,7 +242,7 @@ static void runMainTask(void*) {
     sounds.configure(soundSettings());
     sounds.begin();
     // The boot film plays where the host launches the first game.
-    if (config.get(ConfigKey::BOOT_FILM, BOOT_FILM_ON)) {
+    if (config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON)) {
         GameHost::playBootFilm();
     }
 

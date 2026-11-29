@@ -1,12 +1,15 @@
 // The machine's settings, read from the YAML file /config.yml on the SD card, so a setting changes
 // on a computer without a new firmware. A part reads its setting by its key with its default and
-// its range. A missing or broken file leaves every setting at its default. A value out of its
-// range is held at the nearer end. Changed settings are written back into the file.
+// its range. A missing, broken or schema-invalid file leaves every setting at its default. A
+// value out of its range is held at the nearer end. Changed settings are written back into the
+// file.
 //
-// The keys stand in components/config-keys.h. The file's tree comes from components/yaml-tree.h.
+// The keys are generated from components/config.schema.json into components/config-keys.h. The
+// file's tree comes from components/yaml-tree.h.
 //
 // Design: docs/firmware/components/config.md.
 #pragma once
+#include "components/config-keys.h"
 #include "components/file-system.h"
 #include "components/yaml-tree.h"
 #include <mutex>
@@ -23,20 +26,25 @@ public:
 
     /// Creates an empty tree, in which every setting takes its default.
     ///
-    /// @param files  Gives the file on the card.
-    /// @param path   The file's full path on the card.
-    explicit Config(FileSystem& files, const char* path = PATH)
-        : files(files), path(path), tree(entries, ENTRIES + 1, text, sizeof text) {}
+    /// @param files      Gives the file on the card.
+    /// @param path       The file's full path on the card.
+    /// @param rules      The keys and values the file may hold.
+    /// @param ruleCount  How many rules @p rules holds.
+    explicit Config(FileSystem& files, const char* path = PATH,
+                    const ConfigRule* rules = CONFIG_SCHEMA_RULES,
+                    size_t ruleCount = sizeof CONFIG_SCHEMA_RULES / sizeof CONFIG_SCHEMA_RULES[0])
+        : files(files), path(path), rules(rules), ruleCount(ruleCount),
+          tree(entries, ENTRIES + 1, text, sizeof text) {}
 
     Config(const Config&) = delete;
     Config& operator=(const Config&) = delete;
 
     /// Reads the file into the tree.
     ///
-    /// A file that is missing, empty, unreadable, larger than FILE_BYTES or broken leaves the tree
-    /// empty, so every setting takes its default. An entry the tree cannot hold is left out with
-    /// everything under it, as YamlTree::parse() gives. Each of these writes a line to the log,
-    /// with the line and the column of the file where it found the problem.
+    /// A file that is missing, empty, unreadable, larger than FILE_BYTES, broken or invalid against
+    /// the rules leaves the tree empty, so every setting takes its default. Any problem
+    /// YamlTree::parse() reports also rejects the whole file. Each problem writes a line to the log
+    /// with its line and column.
     ///
     /// @note  It waits for the card. libyaml takes its input buffers from the heap and gives them
     ///        back before it returns. The main task calls it once at start-up, right after the
@@ -73,7 +81,7 @@ public:
 
     /// Gets whether the switch under a key is on, or a default.
     ///
-    /// The file writes a switch as true or false, yes or no, on or off, or 1 or 0, in any case.
+    /// The file writes a switch as true or false, in any case.
     /// The default comes where the key is missing, where it holds ~, null or nothing, and where it
     /// holds anything else. A missing key and a value that is no switch each write a line to the
     /// log.
@@ -96,11 +104,13 @@ public:
     /// A missing name becomes a list where the name after it is a number. Otherwise it becomes a
     /// section.
     /// A list grows by one entry at its end, so a new entry's number equals the list's count. The
-    /// value keeps six decimal places. The next save() writes it into the file.
+    /// value keeps six decimal places. Only a known numeric key and a value of its type and range
+    /// are accepted. The next save() writes it into the file.
     ///
     /// @param key    The key, as for get().
     /// @param value  Lies below VALUE_LIMIT in magnitude.
-    /// @return       False where @p value lies outside, where the key names a section or a list,
+    /// @return       False where @p value lies outside VALUE_LIMIT or the schema's range, has the
+    ///               wrong schema type, or where the key is unknown, names a section or a list,
     ///               where a name of the key holds a value, where a list's entry lies past its
     ///               end, where the key passes more names than a tree has levels, and where the
     ///               tree has no room for what is missing. The tree then stays as it was.
@@ -150,8 +160,13 @@ private:
     std::optional<double> number(const char* key, YamlTree::Id at, const double* fallback,
                                  double min, double max) const;
 
+    /// Checks the parsed tree against the rules.
+    bool checkSchema();
+
     FileSystem& files;
     const char* const path;
+    const ConfigRule* const rules;
+    const size_t ruleCount;
     mutable std::mutex mutex;               // guards the tree, buffer and saving
     YamlTree::Entry entries[ENTRIES + 1];   // the tree's entries, its top included
     char text[TEXT_BYTES];                  // the tree's names and values
