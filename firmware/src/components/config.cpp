@@ -70,6 +70,8 @@ static const char* shown(double v, char (&out)[NUMBER_BYTES]) {
     return out;
 }
 
+namespace {
+
 /// Writes what the tree finds in the file into the log, with the file's path and the place.
 class LogReport final : public YamlTree::Report {
 public:
@@ -89,8 +91,12 @@ private:
     size_t problemCount = 0;
 };
 
+}   // namespace
+
 static bool matches(const char* text, const char* name);
 static bool isSwitch(const char* text);
+
+namespace {
 
 /// Holds the names of a key, split at its dots.
 struct KeyNames {
@@ -124,6 +130,8 @@ struct KeyNames {
         }
     }
 };
+
+}   // namespace
 
 void Config::begin() {
     const std::lock_guard<std::mutex> hold(mutex);

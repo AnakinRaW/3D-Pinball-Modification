@@ -30,8 +30,8 @@ constexpr FlexioPin FLEXIO_PINS[] = {{6, 10}, {7, 17}, {8, 16}, {9, 11},  {10, 0
 #else
 #error "ws2812-flexio2 knows the FlexIO2 pins of the Teensy 4.0, 4.1 and MicroMod only"
 #endif
-constexpr uint8_t DCHPRI_REGISTER = 0x1C;   // the bits of a channel that pick its register
-constexpr uint8_t DCHPRI_BYTE = 0x03;       // the bits that pick its byte in the register
+constexpr uint32_t DCHPRI_REGISTER = 0x1C;   // the bits of a channel that pick its register
+constexpr uint32_t DCHPRI_BYTE = 0x03;       // the bits that pick its byte in the register
 constexpr uint32_t ALT_FLEXIO2 = 4;   // RM IOMUXC, SW_MUX_CTL_PAD_GPIO_B0 and B1: ALT4 is FlexIO2
 /// The pad's drive strength as pinMode(OUTPUT) sets it in PJRC's core, digital.c.
 constexpr uint32_t PAD_OUTPUT = IOMUXC_PAD_DSE(7);
@@ -85,7 +85,7 @@ constexpr size_t CACHE_LINE = 32;
 /// first, and the channels of a group each need a different CHPRI. PJRC's DMAChannel uses group 0,
 /// channels 0 to 15, and leaves CHPRI at the channel's number.
 constexpr uint8_t TOP_PRIORITY = 15;
-constexpr uint8_t PRIORITY_MASK = 0x0F;
+constexpr uint32_t PRIORITY_MASK = 0x0F;
 constexpr uint8_t GROUP_CHANNELS = 16;
 
 /// One FlexIO2 and one DMA channel serve every object, as the hardware is one.

@@ -26,7 +26,7 @@ static uint32_t tickMs() {
 }
 
 static uint16_t get16(const uint8_t* at) {
-    return uint16_t(at[0] | (at[1] << BITS_PER_BYTE));
+    return uint16_t(at[0] | uint32_t(at[1]) << BITS_PER_BYTE);
 }
 
 /// Gets the distance of two points along the axis on which they lie further apart.

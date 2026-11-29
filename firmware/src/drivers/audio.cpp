@@ -55,7 +55,7 @@ void ChannelMixer::update() {
             sum = sum == nullptr ? in[i] : sum;
         }
     }
-    int16_t(&into)[SOUND_BLOCK_SAMPLES] = sum != nullptr ? sum->data : silence;
+    int16_t (&into)[SOUND_BLOCK_SAMPLES] = sum != nullptr ? sum->data : silence;
     const bool sounding = mixer.mix(samples, into);
     bool allocated = false;
     if (sounding && sum == nullptr) {

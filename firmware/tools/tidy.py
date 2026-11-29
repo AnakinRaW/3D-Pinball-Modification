@@ -124,7 +124,7 @@ CLEAN = """#include <Arduino.h>
 
 constexpr uint32_t PLANTED_LIMIT = 7;
 
-uint32_t plantedClamp(uint32_t n) {
+[[maybe_unused]] static uint32_t plantedClamp(uint32_t n) {
     return n > PLANTED_LIMIT ? PLANTED_LIMIT : n;
 }
 """
@@ -134,7 +134,7 @@ int plantedDepth(int n) {
     return n > 1 ? plantedDepth(n - 1) * 3 : 7;
 }
 """
-PLANTED_CHECKS = ("readability-magic-numbers", "misc-no-recursion")
+PLANTED_CHECKS = ("readability-magic-numbers", "misc-no-recursion", "misc-use-internal-linkage")
 SELF_TEST = os.path.join("firmware", ".tidy-self-test")
 
 
@@ -219,7 +219,7 @@ def main():
 
     tidy = shutil.which("clang-tidy")
     if tidy is None:
-        sys.stderr.write("no clang-tidy on the path: python -m pip install clang-tidy==18.1.8\n")
+        sys.stderr.write("no clang-tidy on the path: python -m pip install clang-tidy==23.1.4\n")
         return 2
 
     entries = [e for e in compile_commands() if e["file"].replace("\\", "/").startswith(OWN)]

@@ -80,7 +80,7 @@ static Component* const components[] = {&screen, &sounds};
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
 /// which the firmware does not use.
 namespace freertos {
-void setup_event_responder() {}
+void setup_event_responder() {}   // NOLINT(misc-use-internal-linkage): replaces the weak default
 }   // namespace freertos
 
 /// The game host's handling of a device fault, where the host's dispatch() stands in the main loop.
