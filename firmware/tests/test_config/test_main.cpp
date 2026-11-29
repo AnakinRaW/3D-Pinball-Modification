@@ -230,8 +230,7 @@ struct Rig {
 
     explicit Rig(const char* text = nullptr, RuleSet rules = {})
         : testRules(std::move(rules)),
-          config(files, PATH,
-                 testRules.empty() ? CONFIG_SCHEMA_RULES : testRules.data(),
+          config(files, PATH, testRules.empty() ? CONFIG_SCHEMA_RULES : testRules.data(),
                  testRules.empty() ? sizeof CONFIG_SCHEMA_RULES / sizeof CONFIG_SCHEMA_RULES[0]
                                    : testRules.size()) {
         if (text != nullptr) {
@@ -382,9 +381,9 @@ static void testSwitches() {
             "off: [false, FALSE, False]\n"
             "unset: ~\n"
             "integer: 1\n",
-            rules({switchRule("on.0"), switchRule("on.1"), switchRule("on.2"),
-                   switchRule("off.0"), switchRule("off.1"), switchRule("off.2"),
-                   switchRule("unset"), integerRule("integer", 0, 1)}));
+            rules({switchRule("on.0"), switchRule("on.1"), switchRule("on.2"), switchRule("off.0"),
+                   switchRule("off.1"), switchRule("off.2"), switchRule("unset"),
+                   integerRule("integer", 0, 1)}));
     rig.config.begin();
     for (int i = 0; i < 3; ++i) {
         const std::string on = "on." + std::to_string(i);
@@ -407,8 +406,8 @@ static void testNumbers() {
     Rig rig("plus: +7\nminus: -2.5\nexp: 1e3\nsmall: 2.5E-2\npoint: .5\ntrail: 5.\nzero: -0\n"
             "long: 3.14159265358979\nhex: 0x10\nunit: 12mm\nhuge: 1e999\nlone: e5\ndot: .\n"
             "expless: 1e\n",
-            numericRules({"plus", "minus", "exp", "small", "point", "trail", "zero", "long",
-                          "hex", "unit", "huge", "lone", "dot", "expless"}));
+            numericRules({"plus", "minus", "exp", "small", "point", "trail", "zero", "long", "hex",
+                          "unit", "huge", "lone", "dot", "expless"}));
     rig.config.begin();
     constexpr double MIN = -1e6;
     constexpr double MAX = 1e6;
@@ -418,7 +417,7 @@ static void testNumbers() {
         TEST_ASSERT_TRUE(lines.find(problem) != std::string::npos);
     }
     TEST_ASSERT_TRUE(lines.find("/config.yml does not match the schema, every setting at its "
-                               "default") != std::string::npos);
+                                "default") != std::string::npos);
     TEST_ASSERT_EQUAL_UINT32(7, lineCount(lines));
     TEST_ASSERT_EQUAL_DOUBLE(9, rig.config.get("plus", 9, MIN, MAX));
     TEST_ASSERT_TRUE(newLines().find("plus missing, 9 taken") != std::string::npos);
@@ -448,7 +447,7 @@ static void testLimits() {
         TEST_ASSERT_TRUE(lines.find("l16 lies deeper than 16 levels, left out") !=
                          std::string::npos);
         TEST_ASSERT_TRUE(lines.find("/config.yml does not match the schema, every setting at its "
-                                   "default") != std::string::npos);
+                                    "default") != std::string::npos);
         TEST_ASSERT_EQUAL_UINT32(5, lineCount(lines));
         TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("l1"));
         TEST_ASSERT_EQUAL_DOUBLE(4, rig.config.get("kept", 4, 0, 10));
@@ -469,7 +468,7 @@ static void testLimits() {
                                  " entries, the rest left out";
         TEST_ASSERT_TRUE(lines.find(full) != std::string::npos);
         TEST_ASSERT_TRUE(lines.find("/config.yml does not match the schema, every setting at its "
-                                   "default") != std::string::npos);
+                                    "default") != std::string::npos);
         TEST_ASSERT_EQUAL_UINT32(2, lineCount(lines));
         TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("s"));
     }
@@ -536,9 +535,8 @@ static void testSchema() {
 }
 
 static void testSet() {
-    Rig rig("kept: 1\n",
-            numericRules({"kept", "a.b", "list.0", "list.1", "rows.0.x", "rows.0.y",
-                          "rows.1.x", "fine", "tiny", "big"}));
+    Rig rig("kept: 1\n", numericRules({"kept", "a.b", "list.0", "list.1", "rows.0.x", "rows.0.y",
+                                       "rows.1.x", "fine", "tiny", "big"}));
     rig.config.begin();
     TEST_ASSERT_TRUE(rig.config.set("a.b", 1));
     TEST_ASSERT_TRUE(rig.config.set("a.b", 2));
@@ -607,9 +605,9 @@ static void testSet() {
 }
 
 static void testRemove() {
-    Rig rig("list: [10, 11, 12, 13]\nsection:\n  a: 1\n  b: {c: 2}\nkept: 5\n",
-            numericRules({"list.0", "list.1", "list.2", "list.3", "section.a", "section.b.c",
-                          "kept"}));
+    Rig rig(
+        "list: [10, 11, 12, 13]\nsection:\n  a: 1\n  b: {c: 2}\nkept: 5\n",
+        numericRules({"list.0", "list.1", "list.2", "list.3", "section.a", "section.b.c", "kept"}));
     rig.config.begin();
     rig.config.remove("list.1");
     TEST_ASSERT_EQUAL_UINT16(3, rig.config.count("list"));
@@ -656,12 +654,12 @@ static void testSave() {
 }
 
 static void testRoundTrip() {
-    const RuleSet table = rules({
-        numericRule("data.empty"), numericRule("data.values.0"), numericRule("data.values.1"),
-        numericRule("data.values.2"), numericRule("data.sections.0.a"),
-        numericRule("data.sections.0.b"), numericRule("data.sections.1.nested.c"),
-        numericRule("data.lists.0.0"), numericRule("data.lists.0.1"),
-        numericRule("data.lists.1.0"), numericRule("data.negative"), switchRule("data.switch")});
+    const RuleSet table = rules(
+        {numericRule("data.empty"), numericRule("data.values.0"), numericRule("data.values.1"),
+         numericRule("data.values.2"), numericRule("data.sections.0.a"),
+         numericRule("data.sections.0.b"), numericRule("data.sections.1.nested.c"),
+         numericRule("data.lists.0.0"), numericRule("data.lists.0.1"),
+         numericRule("data.lists.1.0"), numericRule("data.negative"), switchRule("data.switch")});
     const char contents[] = "data:\n"
                             "  empty: ~\n"
                             "  values: [1, 2, 3]\n"

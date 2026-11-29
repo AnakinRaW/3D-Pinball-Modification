@@ -81,8 +81,7 @@ static void testCard() {
     if (!holds(first, "servo.start_deg", 5) || !holds(first, "touch.left_edge", 327)) {
         return;
     }
-    if (!first.set("servo.start_deg", 7) || !first.set("servo.speed_deg_s", 90) ||
-        !first.save()) {
+    if (!first.set("servo.start_deg", 7) || !first.set("servo.speed_deg_s", 90) || !first.save()) {
         test::fail("set() or save() refused", "both taken");
         return;
     }

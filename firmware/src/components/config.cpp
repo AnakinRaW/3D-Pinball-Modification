@@ -326,8 +326,7 @@ bool Config::set(const char* key, double value) {
         }
     }
     if (rule == nullptr || rule->kind == ConfigRuleKind::SWITCH || value < rule->minimum ||
-        value > rule->maximum ||
-        (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value)) {
+        value > rule->maximum || (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value)) {
         DEBUG_LOG("Config::set: %s refused, the value does not match the schema\n", key);
         return false;
     }
