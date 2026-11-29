@@ -113,15 +113,23 @@ with MODEL.block("FRAME", section=FRAME):
     ds("b_shifter", 4, "bytes", src=f"{RM}: each shifter buffer holds 32 bits, four writes of "
        "8 bits", stated=False)
     MODEL.uses("f_cpu", of="teensy-4.1")
-    msr("n_isr", 178, "clocks", src="the processor clocks one refill costs the main loop: "
+    msr("n_isr", 255, "clocks", src="the processor clocks one refill costs the main loop: "
         "firmware/tests/teensy, display.refills, the share of a loop's passes that full screens "
-        "from RAM2 take, at worst 11.1 % of the 1600 clocks of a burst over 13 starts. The FlexIO3 "
-        "handler took 140 clocks in most starts and 171 in the others, where every FlexIO3 access "
+        "from RAM2 take, at worst 15.9 % of the 1600 clocks of a burst over 13 starts. The FlexIO3 "
+        "handler took 209 clocks in most starts and 240 in the others, where every FlexIO3 access "
         "takes longer")
     fig("b_frame", "KB", "n_cols * n_rows * b_pixel", moves="+n_cols +n_rows +b_pixel")
     fig("t_frame_bus", "ms", "b_frame * t_wr", "up",
         moves="+n_cols +n_rows +b_pixel +n_div -f_flexio")
     fig("f_screen_max", "Hz", "1 / t_frame_bus", "down", moves="+f_flexio -n_cols -n_rows -n_div")
+    # The driver sends a screen column by column, the way the panel builds its picture. A screen
+    # is on the bus a little longer than one build takes, so the build overtakes the write in that
+    # share of the screens, and the panel then shows two frames side by side.
+    ds("f_panel", 79, "Hz", sheet=PANEL, src="8.3.2 Frame Rate Control, the frame rate at RTNA "
+       "11000, 24 clocks a line, which the driver's setup sends, p. 155")
+    fig("t_panel", "ms", "1 / f_panel", moves="-f_panel")
+    fig("tear_share", "%", "t_frame_bus / t_panel - 1", "up",
+        moves="+n_cols +n_rows +b_pixel +n_div -f_flexio +f_panel")
     fig("n_burst", "bytes", "n_shifters * b_shifter", moves="+n_shifters +b_shifter")
     fig("n_burst_px", "", "n_burst / b_pixel", moves="+n_shifters +b_shifter -b_pixel",
         stated=False)
@@ -134,6 +142,14 @@ with MODEL.block("FRAME", section=FRAME):
         "FlexIO3 clocks between shifter 7's flag and the burst's first write, which the reference "
         "manual does not give", stated=False)
     MODEL.as_written("t_end_wait_ns", of="t_end_wait", unit="ns")
+    dec("t_flexio_reset", 1, "µs", src="how long the driver holds FlexIO3's software reset, and "
+        f"how long it waits after the reset before it writes a register, a decision: {RM}, "
+        "50.6.1.4, has FlexIO take no register write until the reset has cleared in the FlexIO "
+        "clock and gives no time. A bench program set FlexIO3 up as the driver does and read its "
+        "registers back, 1 720 000 times each way over 43 starts of the Teensy: with the reset "
+        "set, cleared and followed by the setup at once, 190 679 setups lost their first write, "
+        "in 31 of the starts, and with the two waits none did. Either wait alone lost none",
+        stated=False)
 
     fig("cpu_send", "%", "n_isr / (t_burst * f_cpu)", "up",
         moves="+n_isr +f_flexio -n_div -f_cpu -n_shifters")
@@ -152,7 +168,7 @@ with MODEL.block("LVGL", section=FRAME):
         "while the driver sends the last", stated=False)
     fig("b_draw", "KB", "n_cols * n_rows * b_pixel * n_draw_bufs",
         moves="+n_cols +n_rows +b_pixel +n_draw_bufs")
-    dec("t_refr", 33, "ms", src="LV_DEF_REFR_PERIOD in firmware/gist/lv_conf.h, the period of LVGL's "
+    dec("t_refr", 33, "ms", src="LV_DEF_REFR_PERIOD in firmware/include/lv_conf.h, the period of LVGL's "
         "display refresh, LVGL's default kept")
 
     # the screen's picture memory takes the PSRAM the log's and the debug output's buffers leave;
@@ -284,6 +300,8 @@ dec("n_slop", 10, "", src="the pixels a finger may move and still count as resti
     "touch driver also takes as the step between two TouchMoved")
 dec("t_hold", 1, "s", src="how long a finger has to rest before the touch driver reports TouchHeld")
 dec("t_tap", 500, "ms", src="the longest touch the screen component counts as a tap")
+dec("n_edge", 24, "", src="the strip at the screen's right edge, in pixels, where a touch may start "
+    "the host's swipe")
 MODEL.as_written("t_hold_ms", of="t_hold", unit="ms")
 MODEL.as_written("t_tap_ms", of="t_tap", unit="ms")
 MODEL.uses("prio_display", of="firmware")
@@ -567,6 +585,7 @@ MODEL.draws(pool="device monitor")   # the touch driver: the touch controller
 DISPLAY_H = "firmware/src/drivers/display.h"
 DISPLAY_CPP = "firmware/src/drivers/display.cpp"
 TOUCH_H = "firmware/src/drivers/touch.h"
+SCREEN_H = "firmware/src/components/screen.h"
 for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"),
                                   ("n_isr_budget", DISPLAY_H, "BURST_CLOCKS", "clocks"),
                                   ("t_frame_bus", DISPLAY_H, "FRAME_BUS_US", "µs"),
@@ -576,6 +595,7 @@ for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"
                                   ("n_div", DISPLAY_CPP, "DIVIDER", "clocks"),
                                   ("t_dtick", DISPLAY_CPP, "TICK_US", "µs"),
                                   ("t_end_wait", DISPLAY_CPP, "END_WAIT_NS", "ns"),
+                                  ("t_flexio_reset", DISPLAY_CPP, "FLEXIO_RESET_NS", "ns"),
                                   ("t_ttick", TOUCH_H, "TICK_US", "µs"),
                                   ("n_slop", TOUCH_H, "SLOP_PX", ""),
                                   ("t_hold", TOUCH_H, "HOLD_MS", "ms"),
@@ -585,5 +605,18 @@ for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"
                                   ("touch_raw_top", TOUCH_H, "RAW_TOP", ""),
                                   ("touch_raw_bottom", TOUCH_H, "RAW_BOTTOM", ""),
                                   ("touch_raw_max", TOUCH_H, "RAW_MAX", ""),
-                                  ("touch_span_min", TOUCH_H, "SPAN_MIN", "")):
+                                  ("touch_span_min", TOUCH_H, "SPAN_MIN", ""),
+                                  ("t_tap", SCREEN_H, "TAP_MS", "ms"),
+                                  ("n_edge", SCREEN_H, "EDGE_PX", "")):
     MODEL.in_code(_key, file=_file, name=_name, unit=_unit)
+
+# -- what the screen costs the processor, which the Arcade weighs its frames against ---------------
+_COST = "firmware/bench/cost on the Teensy 4.1 under FreeRTOS, built with PlatformIO, LVGL's code in the flash and the main loop calling each part as the firmware does"
+msr("t_frame_bus_bench", 12.85, "ms", src=f"{_COST}: the mean of ten full black frames sent through "
+    "Display::send() as five bands of 48 rows one after the other, 12845 us", stated=False)
+msr("cpu_send_bench", 13.5, "%", src=f"{_COST}: the share of the processor the bus's refill "
+    "interrupt took while those frames went out, against the main loop's spin rate without them",
+    stated=False)
+msr("t_render_rays", 21.67, "ms", src=f"{_COST}: the mean time LVGL drew a full frame of the "
+    "Settings page with the sunburst turning, ten frames a second for 5 s, the costliest page "
+    "measured", stated=False)

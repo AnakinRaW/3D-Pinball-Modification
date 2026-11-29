@@ -28,6 +28,14 @@ struct Program {
 
 namespace test {
 
+/// The PSRAM the programs share for their large buffers. The Teensy restarts before each program,
+/// so the buffers of one program alone live at a time, and the screen's picture memory gets what
+/// the programs leave.
+constexpr size_t SCRATCH_BYTES = 1280 * 1024;
+
+/// Gets the shared PSRAM, SCRATCH_BYTES from a 32-byte boundary.
+uint8_t* scratch();
+
 enum class Answer : uint8_t { YES, NO, NONE };
 
 // Gets whether this run takes the durations testing.md states rather than the quick ones.
@@ -57,6 +65,13 @@ Answer ask(const char* question, uint32_t timeoutMs);
 // Returns false when no answer came in time.
 bool check(const char* tag, uint32_t count, uint32_t& good, uint32_t& total, uint32_t& lost,
            uint32_t timeoutMs);
+
+// Prints the RESTART line and leaves the restart to the test, which waits for it to come by itself,
+// such as from the watchdog. The runner then sends "resume <test>", as after restart().
+void restartComing();
+
+// As restartComing(), but keeps the crash report for the test to inspect after the restart.
+void crashComing();
 
 // Prints the RESTART line and restarts the Teensy. The runner then sends "resume <test>", which
 // calls the test's resume function, so the Teensy keeps no state across the restart.

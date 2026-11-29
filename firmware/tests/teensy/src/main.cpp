@@ -9,17 +9,22 @@
 //                              testing.md, then END. A * in a pattern stands for any text
 //   resume <test> [soak]       runs the second half of a test that restarted the Teensy, then END
 //   reset                      restarts the Teensy
+//   blank                      sets the display up, which leaves it black, then BLANK
 //
-// The image keeps no state across a restart. A crash report left by the run before is printed as
-// CRASH lines once the host opens the port. The tests run in a FreeRTOS task, as the firmware's
-// main loop does, and setup() starts the clock before it, as the firmware's setup() does.
+// The image keeps no state across a restart, except that a test may keep an expected crash report
+// for its resume half. Other crash reports are printed as CRASH lines once the host opens the port.
+// The tests run in a FreeRTOS task, as the firmware's main loop does, and setup() starts the clock
+// before it, as the firmware's setup() does.
 
 #include <Arduino.h>
 #include <FreeRTOS.h>
 #include "core/clock.h"
+#include "core/fault-handler.h"
+#include "drivers/display.h"
 #include "logging/debug-log.h"
 #include <string.h>
 #include <task.h>
+#include "test-drivers.h"
 #include "test-harness.h"
 
 extern const Program CLOCK;
@@ -34,30 +39,39 @@ extern const Program STORAGE;
 extern const Program FILE_CHANNEL;
 extern const Program WS2812_FLEXIO2;
 extern const Program LIGHTING;
+extern const Program BREAK_BEAM;
 extern const Program I2C_BUS;
+extern const Program CONTROLS;
 extern const Program SERVO;
 extern const Program AUDIO;
 extern const Program DISPLAY_PROGRAM;
 extern const Program TOUCH_PROGRAM;
 extern const Program EVERY_DRIVER;
+extern const Program CONFIG;
 extern const Program LAMPS;
 extern const Program SOUNDS;
+extern const Program SCREEN;
+extern const Program VIDEO_PLAYER;
 extern const Program LOGGER;
+extern const Program WATCHDOG;
 extern const Program START_UP;
 
 // the programs in the order their sections stand in testing.md
 static const Program* const PROGRAMS[] = {
-    &CLOCK,         &TASK_LOCK,    &DEBUG_OUTPUT,   &DEBUG_TRACE_PROGRAM,
-    &CARD_APPENDER, &EVENT_QUEUE,  &DRIVER_TICK,    &PSRAM,
-    &STORAGE,       &FILE_CHANNEL, &WS2812_FLEXIO2, &LIGHTING,
-    &I2C_BUS,       &SERVO,        &AUDIO,          &DISPLAY_PROGRAM,
-    &TOUCH_PROGRAM, &EVERY_DRIVER, &LAMPS,          &SOUNDS,
-    &LOGGER,        &START_UP};
+    &CLOCK,         &TASK_LOCK,       &DEBUG_OUTPUT,   &DEBUG_TRACE_PROGRAM,
+    &CARD_APPENDER, &EVENT_QUEUE,     &DRIVER_TICK,    &PSRAM,
+    &STORAGE,       &FILE_CHANNEL,    &WS2812_FLEXIO2, &LIGHTING,
+    &BREAK_BEAM,    &I2C_BUS,         &CONTROLS,       &SERVO,
+    &AUDIO,         &DISPLAY_PROGRAM, &TOUCH_PROGRAM,  &EVERY_DRIVER,
+    &CONFIG,        &LAMPS,           &SOUNDS,         &SCREEN,
+    &VIDEO_PLAYER,  &LOGGER,          &WATCHDOG,       &START_UP};
 
 constexpr uint32_t LINE_BYTES = 256;         // the longest command line
 constexpr uint32_t MAX_WORDS = 16;           // words in one command line
 constexpr uint32_t RESTART_FLUSH_MS = 100;   // lets the last line leave over USB before a restart
+constexpr uint32_t COMMAND_POLL_TICKS = 1;   // how long the test task waits between commands
 constexpr uint32_t DRAIN_IDLE_PASSES = 3;    // ms in a row without a sent debug byte
+constexpr uint32_t EXPECTED_CRASH_MAGIC = 0x43524153;
 // the stack of the task the tests run in, enough for the largest test's local variables
 constexpr uint32_t TEST_STACK_BYTES = 32768;
 
@@ -65,6 +79,12 @@ constexpr uint32_t TEST_STACK_BYTES = 32768;
 // its upper half, and SYSRESETREQ, bit 2, restarts the processor
 constexpr uint32_t AIRCR_VECTKEY = 0x05FA0000;
 constexpr uint32_t AIRCR_SYSRESETREQ = 1u << 2;
+
+struct alignas(32) ExpectedCrash {
+    uint32_t magic;
+    uint32_t seal;
+};
+DMAMEM static ExpectedCrash expectedCrash;
 
 static char line[LINE_BYTES];
 static uint32_t lineLength = 0;
@@ -138,7 +158,13 @@ static bool firstResult() {
     return true;
 }
 
+EXTMEM static uint8_t scratchBytes[test::SCRATCH_BYTES] __attribute__((aligned(32)));
+
 namespace test {
+
+uint8_t* scratch() {
+    return scratchBytes;
+}
 
 bool soak() {
     return soakRun;
@@ -225,6 +251,20 @@ bool check(const char* tag, uint32_t count, uint32_t& good, uint32_t& total, uin
         length = 0;
     }
     return false;
+}
+
+void restartComing() {
+    Serial.printf("RESTART %s\n", current->name);
+    drainDebugLog();
+    Serial.flush();
+    delay(RESTART_FLUSH_MS);
+}
+
+void crashComing() {
+    expectedCrash.magic = EXPECTED_CRASH_MAGIC;
+    expectedCrash.seal = ~EXPECTED_CRASH_MAGIC;
+    arm_dcache_flush(&expectedCrash, sizeof expectedCrash);
+    restartComing();
 }
 
 void restart() {
@@ -335,6 +375,16 @@ static void resume(const char* name) {
     Serial.printf("ERROR no test %s\n", name);
 }
 
+// Sets the display up, which leaves it black. The panel stays awake through a restart of the
+// Teensy, and the bus lines float meanwhile, so a restart can leave a stripe of stray bytes on it.
+static void blank() {
+    if (test::display.begin()) {
+        Serial.printf("BLANK\n");
+    } else {
+        Serial.printf("ERROR the display does not begin\n");
+    }
+}
+
 // Splits the line into words, takes soak out of them and carries out the command.
 static void command() {
     char* words[MAX_WORDS];
@@ -358,6 +408,8 @@ static void command() {
         resume(words[1]);
     } else if (strcmp(words[0], "reset") == 0 && count == 1) {
         restartNow();
+    } else if (strcmp(words[0], "blank") == 0 && count == 1) {
+        blank();
     } else {
         Serial.printf("ERROR unknown command %s\n", words[0]);
     }
@@ -365,6 +417,7 @@ static void command() {
 
 // Reads the command lines and carries them out, for good.
 static void testTask(void*) {
+    useCoreFaultHandler();
     for (;;) {
         sendDebugLog();
         while (Serial.available()) {
@@ -389,6 +442,9 @@ static void testTask(void*) {
             lineLength = 0;
             lineTooLong = false;
         }
+        // The wait lets FreeRTOS's idle task run between commands, which feeds a watchdog that a
+        // test has begun.
+        vTaskDelay(COMMAND_POLL_TICKS);
     }
 }
 
@@ -400,7 +456,12 @@ void setup() {
     // The cycle counter times the tests' edges.
     ARM_DEMCR |= ARM_DEMCR_TRCENA;
     ARM_DWT_CTRL |= ARM_DWT_CTRL_CYCCNTENA;
-    if (CrashReport) {
+    arm_dcache_delete(&expectedCrash, sizeof expectedCrash);
+    const bool expected =
+        expectedCrash.magic == EXPECTED_CRASH_MAGIC && expectedCrash.seal == ~EXPECTED_CRASH_MAGIC;
+    expectedCrash = {};
+    arm_dcache_flush(&expectedCrash, sizeof expectedCrash);
+    if (CrashReport && !expected) {
         LinePrefix crash("CRASH ");
         crash.print(CrashReport);
     }

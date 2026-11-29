@@ -294,7 +294,7 @@ describe("standing alone", () => {
       click($(`[data-key="${k}"]`));
       expect(root.querySelectorAll("a").length, k).toBe(0);
     }
-    click(svg().querySelector('[id="seal"]')!.firstElementChild);
+    click(svg().querySelector('[id="sea-lion"]')!.firstElementChild);
     expect(root.querySelectorAll("a").length).toBe(0);
   });
 });
@@ -306,8 +306,8 @@ const part = (id: string) =>
 
 describe("a click into the drawing", () => {
   it("selects the feature that shows the part", () => {
-    click(part("seal"));
-    expect($(".feature-card h2")!.textContent).toBe("Rotating seal");
+    click(part("sea-lion"));
+    expect($(".feature-card h2")!.textContent).toBe("Rotating sea lion");
     expect($('[data-key="feature-3"]')!.classList.contains("selected")).toBe(
       true,
     );
@@ -321,7 +321,7 @@ describe("a click into the drawing", () => {
   });
 
   it("opens the card of a part no feature shows", () => {
-    click(part("seal"));
+    click(part("sea-lion"));
     click(part("slingshot-left"));
     expect(state.selected.value).toBe("");
     expect($(".part-card")).not.toBeNull();
@@ -375,8 +375,8 @@ describe("a part's card", () => {
     click($(".part-card .close"));
     expect($(".feature-card h2")!.textContent).toBe("Top lanes");
     click($(".feature-card .chip"));
-    click(part("seal"));
-    expect($(".feature-card h2")!.textContent).toBe("Rotating seal");
+    click(part("sea-lion"));
+    expect($(".feature-card h2")!.textContent).toBe("Rotating sea lion");
     expect(state.inspected.value).toBeNull();
   });
 });
@@ -412,7 +412,7 @@ describe.runIf(built)("the studio", () => {
     expect($(".studio-status")!.textContent).toContain("pulse");
   });
 
-  it("picks the game it edits and opens its Lights, the other parts to come", async () => {
+  it("picks the game it edits and opens its Lights and Screen, the other parts to come", async () => {
     act(() => {
       state.cardGames.value = [
         {
@@ -437,11 +437,25 @@ describe.runIf(built)("the studio", () => {
     ] as HTMLButtonElement[];
     expect(tabs.map((t) => t.textContent)).toEqual([
       "Lights",
-      "Slides",
+      "Screen",
       "Sounds",
       "Modes",
     ]);
-    expect(tabs.map((t) => t.disabled)).toEqual([false, true, true, true]);
+    expect(tabs.map((t) => t.disabled)).toEqual([false, false, true, true]);
+  });
+
+  it("shows the machine's display in place of the drawing on Screen, and the drawing again on Lights", async () => {
+    await open();
+    const tab = (name: string) =>
+      [...root.querySelectorAll(".sub-tabs .tab")].find((t) => t.textContent === name)!;
+    click(tab("Screen"));
+    expect($("canvas.screen-canvas")).not.toBeNull();
+    expect($(".stage-3d, svg.drawing")).toBeNull();
+    expect($(".studio-controls .actions")).toBeNull();
+    expect(tab("Screen").classList.contains("active")).toBe(true);
+    click(tab("Lights"));
+    expect($("canvas.screen-canvas")).toBeNull();
+    expect($(".studio-controls .actions")).not.toBeNull();
   });
 
   it("resizes a side panel by dragging its bar", async () => {

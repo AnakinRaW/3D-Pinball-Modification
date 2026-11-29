@@ -233,8 +233,9 @@ dec("vol_music", 50, "%", src="the music's starting volume, audio.music_volume's
     "a decision: under the effects")
 dec("vol_effects", 70, "%", src="the effects' starting volume, audio.effects_volume's default in "
     "docs/firmware/components/sounds.md, a decision")
-_I("music and one effect at their starting volumes, squared by the component's curve, never "
-   "overdrive the output together", "vol_music.raw ** 2 + vol_effects.raw ** 2 <= 1")
+_I("music and one effect at their starting volumes, squared by the component's curve, stay "
+   "within the output's full scale together, so the component plays both as set",
+   "vol_music.raw ** 2 + vol_effects.raw ** 2 <= 1")
 
 MODEL.aside("1 W", "the upper end of the rating docs/research/Rokr/5_sound.md estimates for the speaker")
 
@@ -243,3 +244,8 @@ MODEL.owns("I²S2", "PJRC's AudioOutputI2S2 drives the port by DMA, docs/firmwar
 MODEL.draws("ram_streams", pool="PSRAM")
 MODEL.draws("ram_blocks", pool="RAM2")
 MODEL.draws(pool="device monitor")   # the SD card
+
+# -- what the sounds cost the processor, which the Arcade adds to its budget -----------------------
+_COST = "firmware/bench/cost on the Teensy 4.1 under FreeRTOS, built with PlatformIO, LVGL's code in the flash and the main loop calling each part as the firmware does"
+msr("audio_cpu_bench", 3.8, "%", src=f"{_COST}: the Audio library's largest share of the processor "
+    "while every channel looped a silent file from the card, AudioProcessorUsageMax()", stated=False)

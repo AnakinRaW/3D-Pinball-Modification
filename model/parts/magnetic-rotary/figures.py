@@ -1,10 +1,10 @@
-"""The figures of the rotary sensor on the seal rod, as inputs plus formulas."""
+"""The figures of the rotary sensor on the sea lion rod, as inputs plus formulas."""
 from figcheck import *
 
 MODEL = Model.at(__file__, "magnetic-rotary",
                  drawings=["magnetic-rotary-schematic.svg", "magnetic-rotary-assembly.svg"],
                  documents=["../../firmware/drivers/magnetic-rotary.md",
-                            "../../firmware/components/rotating-seal.md"])
+                            "../../firmware/components/rotating-sea-lion.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.names("R4", "R5", why="the Grove module's own pull-ups on SDA and SCL")
 
@@ -64,7 +64,7 @@ with MODEL.block("READ", section=READ):
     MODEL.uses("t_monitor", of="firmware", stated=False)
     MODEL.as_written("t_fail_ms", of="t_fail", unit="ms")
     dec("n_still", 4, "", src="the ticks the position has to stay within n_dead after a movement "
-        "before the driver reports the rod still, an estimate that keeps a seal coasting out of a "
+        "before the driver reports the rod still, an estimate that keeps a sea lion coasting out of a "
         "spin from counting as stopped", stated=False)
     dec("n_dead", 12, "steps", src="how far the position has to lie from the last published one "
         "before the driver reports again, chosen at about one degree to ride out the rod's play "

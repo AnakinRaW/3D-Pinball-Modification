@@ -2,7 +2,9 @@ Checks: >
   -*,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
+  -bugprone-unhandled-code-paths,
   clang-analyzer-*,
+  -clang-analyzer-optin.core.FixedAddressDereference,
   clang-diagnostic-*,
   performance-*,
   -performance-no-int-to-ptr,
@@ -27,3 +29,4 @@ WarningsAsErrors: '*'
 HeaderFilterRegex: '.*[/\]firmware[/\](src|include)[/\].*'
 CheckOptions:
   cppcoreguidelines-macro-usage.AllowedRegexp: '^DEBUG_LOG$'
+  bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: true

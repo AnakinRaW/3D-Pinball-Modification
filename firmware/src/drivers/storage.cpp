@@ -24,6 +24,8 @@ constexpr PartMask CARD = 1;               // part 0, the card
 constexpr uint8_t DAT3_PIN = 46;         // PJRC's SD.cpp: _SD_DAT3, DAT3 of the Teensy 4.1's socket
 constexpr uint32_t DAT3_SETTLE_US = 5;   // PJRC's SD.cpp: the wait for the pull-down to settle
 
+namespace {
+
 /// SdFat's card as the file system sees it. It forwards every sector and counts the transfers that
 /// fail, which tells a card error from a file that is not there. Each failure goes into the log.
 class CountingCard : public FsBlockDevice {
@@ -196,6 +198,8 @@ private:
     bool known = false;   // mount() read the card's identity
     alignas(CACHE_LINE_BYTES) uint8_t bounce[BOUNCE_BYTES] = {};
 };
+
+}   // namespace
 
 /// These lie in RAM1 with the storage task's stack, since SdFat reads some sectors by DMA into it.
 static SdCardFiles cardFiles;

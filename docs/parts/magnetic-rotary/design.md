@@ -2,12 +2,12 @@
 
 The magnetic rotary sensor measures how far a magnet turns. A Seeed Grove AS5600 module, 101020692, faces a magnet on the rod's end and hands the rod's angle to the Teensy over I²C.
 
-It detects the rotation of the seal on the rotating assembly in the middle of the playfield.
+It detects the rotation of the sea lion on the rotating assembly in the middle of the playfield.
 
 ## Requirements
 
-- The firmware reports that the seal moved, by how much and in which direction.
-- The seal assembly keeps rotating as it does in the stock machine.
+- The firmware reports that the sea lion moved, by how much and in which direction.
+- The sea lion assembly keeps rotating as it does in the stock machine.
 
 ## Grove AS5600 rotary sensor
 
@@ -15,7 +15,7 @@ The Grove AS5600 is a small board from Seeed that carries the AS5600, a chip mea
 
 ## Magnet and mount
 
-A 6 mm disc magnet, magnetized across its diameter, is mounted to the end of the seal rod, centered on the rod's axis.
+A 6 mm disc magnet, magnetized across its diameter, is mounted to the end of the sea lion rod, centered on the rod's axis.
 
 The AS5600 faces the magnet closely at 0.5 mm to 3 mm. The datasheet allows the axis 0.25 mm from the center of the package for a magnet of that size. The AS5600 raises its gain for a weak field and lowers it for a strong one, and reports the setting as AGC. The gap is right when the AGC reports a value of roughly 64. The driver reads it at start-up.
 
@@ -41,7 +41,7 @@ VCC comes from the Teensy's 3V3.
 
 The driver only collects the rod's angle as steps every 5 ms without waiting on the bus. It uses the start-up value as reference and adds signed steps to it. The result of that addition is reported to the event queue. To minimize jitter events are only published if the new position compared to the last reported value is at least 12 steps. 4096 steps are 360°. Once the rod has not moved that far for 20 ms, the driver publishes one event saying the rod stands still. [`docs/firmware/drivers/magnetic-rotary.md`](../../firmware/drivers/magnetic-rotary.md) describes the driver.
 
-The sensor is further abstracted to the [rotating seal component](../../firmware/components/rotating-seal.md). This component then provides the higher level functions a game can query and evaluate.
+The sensor is further abstracted to the [rotating sea lion component](../../firmware/components/rotating-sea-lion.md). This component then provides the higher level functions a game can query and evaluate.
 
 ## Part list
 

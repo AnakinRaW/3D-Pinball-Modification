@@ -2,7 +2,7 @@
 
 ## Run time and memory
 
-- **No dynamic memory after the start.** No `new`, no `malloc()` and no container that grows, in the main loop or in an interrupt. Every buffer and every object is allocated statically or during the start.
+- **No dynamic memory after the start.** No `new`, no `malloc()` and no container that grows, in the main loop or in an interrupt. Every buffer and every object is allocated statically or during the start. Parsing a YAML file is the one exception, since libyaml offers no hook for an allocator: it takes its memory from the heap inside one parse and returns all of it before the parse ends. A game's file is therefore read when the host switches games. A parse that finds no memory fails like a broken file.
 - **An interrupt is short and never waits.** It calls no `Serial`, no `delay()` and allocates nothing. It calls FreeRTOS only through the `FromISR` functions, and only at a priority of 208 or higher, as [`general-design.md`](../docs/firmware/general-design.md#interrupts) sets. A variable shared with an interrupt is `volatile` or atomic.
 - **The main loop never waits.** No `delay()` and no busy loop. A time comes from `nowUs()` and is compared with `before()` and the `elapsed` functions, which survive the counter's wrap.
 - **A time in milliseconds that only counts on, such as the time in front of a log line, comes from `millis()`.** It counts the milliseconds since the start and wraps after 49.7 days, so a span taken as the difference of two readings stays right across the wrap.
@@ -14,7 +14,11 @@
 - **Code lands with its tests.** A new library gets its test program, and a changed behavior gets its row in [`testing.md`](../docs/firmware/testing.md) and its test, in the same step as the code. Before code is reported done, each public function it touched is named with the test that covers it. Coverage through another component's tests does not count.
 - **Tests that need no hardware run on the computer**, in the `computer` environment, which PlatformIO builds with its platform `native`. CI runs them. Tests that need the Teensy run on the bench from the test image.
 - **A new driver joins the register of `every-driver`** in `tests/teensy/src/every-driver/`, with a case for each row its rules reach.
+- **The test programs share one instance of each driver and component**, which `tests/teensy/include/test-drivers.h` declares, as the firmware's `main.cpp` holds one. A program keeps a further instance only where a test needs one never begun or one whose `begin()` fails. The drivers publish into the firmware's `events`, and the firmware's `deviceMonitor` watches them.
+- **A large buffer of a test lies in the PSRAM**, with `EXTMEM`, unless the driver that reads it requires RAM1 or RAM2. RAM2's heap carries the test task's stack and the lighting's colors. [`tools/ram1-floor.py`](tools/ram1-floor.py) fails the build when RAM1 keeps less than its floor free.
+- **The test programs' code runs from the flash**, since [`linker/teensy41-tests.ld`](linker/teensy41-tests.ld) puts it there. A loop or a handler that times edges carries `FASTRUN`, which keeps it in ITCM.
 - **Every test in the code has its row in testing.md.** [`tools/test-coverage.py`](tools/test-coverage.py) fails CI otherwise and counts the rows still without a test.
+- **A program with a computer test folder has a test for every `computer` row.** A row for code still to be written reads `computer, planned` in its Runs on column, and the mark comes off with its test. `tools/test-coverage.py` fails CI on a missing test and on a planned row that has one.
 
 ## Layout
 
@@ -22,18 +26,21 @@ All of the firmware's code stands in `src/`, in folders that follow `docs/firmwa
 
 | Folder | Holds |
 |---|---|
-| `core/` | what every part uses: the clock, the event queue, the device monitor, the priority list, the task lock, the firmware's version |
+| `core/` | what every part uses: the clock, the event queue, the device monitor, the watchdog, the fault handler, the priority list, the task lock, the firmware's version |
 | `logging/` | the machine's log on the card, `DEBUG_LOG()` and `DEBUG_TRACE()` |
 | `io/` | what reaches a device or a file for the parts above it, such as the card appender |
 | `drivers/` | one driver per pair of files, the driver tick in `driver-base`, and the code a driver alone uses |
 | `components/` | the components between the drivers and the game |
 | `game/` | the game: modes and their layers |
+| `host/` | the host, which runs the machine between the games and fills its screens |
+| `host/views/` | the host's screens, one class to a screen of host-screens.md on the base of `view.h`, which draw what the host hands them and report through one function what the player pressed, and `controls`, which every screen builds from |
+| `host/views/fonts/` | the screens' fonts, which [`tools/fonts.py`](../tools/fonts.py) converts from `firmware/fonts/` before every build and Git ignores |
 
 Code taken from another project and changed here stands beside the code that uses it, as PWMServoT4 in `drivers/`. Libraries used unchanged come from PlatformIO's registry or Teensyduino, pinned in `platformio.ini`.
 
 - **The firmware's headers are included in quotes, by their path from `src/`**, as `#include "drivers/lighting.h"`. A `.cpp` file includes the header of the same name by name. A library's header and a system header stand in angle brackets.
 - **Every build reaches `src/` by its path.** The firmware builds it as its source. The computer tests build it with `test_build_src`, and `build_src_filter` in `[env:computer]` names the files that build without the Teensy, so a new file that does is added there. The test image and the bench programs take it as the library `firmware` through `firmware=symlink://${PROJECT_DIR}/../../src`. [`tools/firmware-src.py`](tools/firmware-src.py) gives that library every file but `main.cpp`, and a bench program names the files it needs in `custom_firmware_src`.
-- **The Arcade in `tools/arcade/` builds `src/` with Emscripten** from [`sim/`](sim/), which CMake drives. `sim/CMakeLists.txt` names the files of `src/` it takes, and a quoted include finds `sim/fakes` first, so `sim/fakes/drivers/ws2812-flexio2.h` keeps the frames where the browser reads them. Its `Arduino.h`, `IntervalTimer.h` and `core/task-lock.h` are the computer tests' fakes, and `sim/simulator.cpp` sets `GPT2_CNT` and `fakeMillis` before every pass. FastLED's WebAssembly header declares `millis()` with C linkage, so `sim/fakes/Arduino.h` declares it that way and `sim/fastled-platform.cpp` defines it.
+- **The Arcade in `tools/arcade/` builds `src/` with Emscripten** from [`sim/`](sim/), which CMake drives. `sim/CMakeLists.txt` names the files of `src/` it takes, and a quoted include finds `sim/fakes` first, so `sim/fakes/drivers/ws2812-flexio2.h` keeps the frames where the browser reads them. Its `Arduino.h`, `IntervalTimer.h` and `core/task-lock.h` are the computer tests' fakes, and `sim/simulator.cpp` sets `GPT2_CNT` and `fakeMillis` before every pass. FastLED's WebAssembly header declares `millis()` with C linkage, so `sim/fakes/Arduino.h` declares it that way and `sim/fastled-platform.cpp` defines it. `sim/fakes/drivers/display.h` keeps the screen's pixels where the browser reads them. `sim/screen-simulator.cpp` answers the touch driver's reads on the computer tests' fake I²C bus with the finger the browser reports. It runs the screen component in every pass. Its class `GameHost` stands in for the host until the firmware's host is built, since the screen hands out the host's layer and the swipe under that name. A real `GameHost` in `src/` replaces it there. `sim/view-gallery.cpp` fills every view of `src/host/views/` with made-up data for the Arcade, and each press leads to the view the host would show next. `sim/video-simulator.cpp` runs the video player with the file system, the storage service and the sounds over a card that holds the files the browser hands over. The sounds run on the computer tests' audio driver, so a video plays without its sound. `sim/CMakeLists.txt` takes every `.cpp` of `src/host/views/` and every font there, so a new view needs no entry. LVGL builds at the version `platformio.ini` pins, with `include/lv_conf.h`.
 - **A fake for the computer tests stands at the path of the header it replaces**, below `tests/fakes/`, such as `tests/fakes/drivers/lighting.h`. The computer build looks up quoted headers in `tests/fakes` first.
 
 ## Structure
@@ -70,7 +77,7 @@ Code taken from another project and changed here stands beside the code that use
 - **A library explains only the job it does.** Why a caller needs something is written at the call site in the caller. Why the LED output's DMA needs interleaved words is written in the lighting driver, where it calls the encoder. The encoder describes only the words it computes.
 - **An override documents only what differs from the contract in `Driver`.** `Driver` states once what `begin()` and `failed()` promise. An override's comment adds what this driver does beyond that, such as the cases in which its `begin()` returns `false`.
 - **Unit and range live in the name and in a constant.** A quantity carries its unit in its name, such as `pullUs`, `TIMEOUT_MS` or `limitMa`. Its range stands in constants such as `SPEED_MIN_DEG_S` and `SPEED_MAX_DEG_S`. A setting's comment then names only its default and its config key, such as "servo.speed_deg_s's default".
-- **A member's comment points into no file under `docs/`.** A source stands only beside a number, at the end of its line, as in `// pin-assignment.md: LED chain A`.
+- **A member's comment points into no file under `docs/` or `model/`.** A source stands only beside a number, at the end of its line, as in `// pin-assignment.md: LED chain A` or `// firmware model: t_monitor`, which names the model and the figure and no path.
 - **Production code holds no remark about tests.** A comment in `src/` names no test that runs the code and no test that needs it, such as "so the computer tests run it".
 - **A name says what the code does and to what.** This holds for a library, a file, a type and a member. `ws2812-color-encoder` names the job and its object. `ws2812-symbols`, `encoding` and `pulses` name a by-product or nothing.
 - **A file's opening comment and a `library.json` description say in plain words what the library does for its user.** The first sentence says what the code is and points to no document. A closing line such as "Design: docs/firmware/drivers/servo.md" may name the design document. A mechanism appears only where it explains a benefit to the user: "FlexIO2 times every bit in hardware, so the LEDs show the right colors however busy the processor is."
@@ -106,7 +113,7 @@ private:
 - Braces open on the line of the statement. `if`, `for` and `while` always take braces.
 - `public:` and `private:` stand at the class's indentation.
 - A comment inside a function stands with `//` on a separate line above the code it explains. A comment on a declaration takes `///`, as [Comments and names](#comments-and-names) gives. Every comment is written in full, plainly built sentences, as [rule 10](../RULES.md#10-writing-style) asks. Only a comment at the end of a line may be a fragment of a few words, as for a constant's source.
-- [`.clang-format`](.clang-format) holds this layout, and CI checks every file of `src/`, `include/` and `tests/` against it with clang-format 18.
+- [`.clang-format`](.clang-format) holds this layout, and CI checks every file of `src/`, `include/` and `tests/` against it with the clang-format that `.github/workflows/firmware.yml` pins.
 
 ## Debug code
 
@@ -126,6 +133,8 @@ Code that only serves debugging stands under `#if defined(DEBUG)`. Debug output 
 **A log line formats no floating-point value.** On the Teensy 4.1 the C library took 200 bytes from the heap for the first two floats a task formatted with `%f`, so a float in a line breaks the rule against dynamic memory after the start. A value is written as an integer in a unit that keeps its digits, such as `%ld` mV, or as the text it was read from, such as a setting from the config file.
 
 The machine's log on the card goes through the [logger](../docs/firmware/logging.md), with `logWarning()` and `logInfo()` from [`src/logging/logger.h`](src/logging/logger.h). A line worth keeping in the machine goes there, such as a setting out of its range or a failure at the start. A debug build shows it on USB as well, also before the log has begun.
+
+**A loop writes one warning for a mistake it finds many times.** A loop over the entries of a setting, such as the lamps or the heights of a group, counts the entries that show the mistake and writes one warning after the loop, with the count and the first entry. The screen shows the first 16 warnings since the start, so a warning for each lamp would crowd out every other.
 
 **Every refusal shows in a debug build.** A function that rejects its input or fails returns its error, and in a debug build it also names the refusal and its reason through `DEBUG_LOG()`. A silent `false` costs a search. `assert()` is kept for what can never happen, since a test that provokes a refusal has to run on.
 

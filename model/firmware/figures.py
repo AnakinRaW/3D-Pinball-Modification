@@ -7,9 +7,10 @@ MODEL = Model.at(__file__, "firmware", "general-design.md",
                  drawings=["architecture.svg"],
                  documents=["driver-design.md", "error-handling.md", "logging.md", "io/i2c-bus.md",
                             "components/file-system.md", "game-abstraction.md",
-                            "input-handling.md", "components/config.md"])
+                            "input-handling.md", "components/config.md", "host-screens.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("README.md", "the index of the firmware documents for a visitor, which states no figure")
+MODEL.ignores("game-files.md", "the format of a game file, whose numbers are the values of its example game")
 dec("n_balls_example", 3, "", src="the balls the example game in game-abstraction.md starts with")
 dec("points_lane_example", 100, "", src="the points the example game gives for a lane it passes")
 dec("t_ball_save_example", 10000, "", src="kSaveMs, the milliseconds the example game's ball save holds after a launch")
@@ -34,6 +35,13 @@ dec("t_wdt_warn", 0.5, "s", src="how long before its restart the watchdog raises
     "the main loop the longest time to feed")
 
 MODEL.as_written("t_wdt_s", of="t_wdt", unit="s")
+ds("t_fault_reboot", 8, "s", src=f"{CORE}/startup.c, unused_interrupt_vector(): after a fault it "
+   "waits 80 periods of PIT0 at 100 ms each, then restarts the Teensy")
+_WATCHDOG_H = "firmware/src/core/watchdog.h"
+MODEL.in_code("t_wdt", file=_WATCHDOG_H, name="TIMEOUT_S", unit="s")
+MODEL.in_code("t_wdt_warn", file="firmware/src/core/watchdog.cpp", name="WARNING_MS", unit="ms")
+MODEL.in_code("prio_wdt_warn", file="firmware/src/core/watchdog.cpp", name="WARNING_PRIORITY",
+              unit="")
 
 # how long nowUs() counts before it wraps, which before() in general-design.md orders across
 ds("n_clock_range", 4294967296, "", src="GPT2's counter, 32 bits, i.MX RT1060 reference manual "
@@ -94,7 +102,7 @@ with MODEL.block(section=IRQ):
         "once",
         group="Solenoids, break beam, controls and port expander, reacting to a contact, the beam, the switch or INT")
     dec("prio_tick", 96, "", src="the driver tick, kPriority in driver-design.md",
-        group="Rotary sensor, port expander, solenoids, servo, device monitor, display and touch, their periodic work")
+        group="Rotary sensor, port expander, solenoids, servo, controls, device monitor, display and touch, their periodic work")
     dec("prio_i2c", 160, "", src="the I²C buses' LPI2C1 and LPI2C4 interrupts, which have no "
         "deadline: below the audio DMA refill, which has one, and above FreeRTOS's limit, since they "
         "never call the kernel; docs/firmware/io/i2c-bus.md",
@@ -154,6 +162,13 @@ dec("log_buffer", 64, "KB", src="the lines the logger holds in the PSRAM until t
     "thousand lines, or a card that stalls for several seconds, loses none")
 dec("log_line_max", 160, "bytes", src="the longest line with its line break, LOG_LINE_BYTES in "
     "firmware/src/logging/log-line.h; a longer line is cut")
+dec("n_warnings", 16, "", src="the warnings the warning list keeps for the screen, "
+    "WarningList::ENTRIES in firmware/src/logging/warning-list.h, a decision: a wrong config "
+    "touches a handful of the places that warn, and a loop writes one warning for a mistake it "
+    "finds many times")
+dec("warning_text", 80, "bytes", src="the text a warning list's entry holds, "
+    "WarningEntry::TEXT_BYTES in firmware/src/logging/warning-list.h, a decision: the line of a "
+    "list row on the 320 px screen")
 dec("n_trace_records", 256, "", src="the notes the debug trace holds in a debug build, "
     "TRACE_RECORDS in firmware/src/logging/debug-trace.cpp, a burst of interrupts while the main "
     "loop is away")
@@ -167,9 +182,38 @@ MODEL.uses("f_s", of="audio")
 MODEL.uses("t_wr_block", of="audio")
 MODEL.uses("t_sdfat", of="audio")
 MODEL.uses("i_supply_6a", of="lighting")
-dec("config_max", 4, "KB", src="the longest /config.yml the config component reads, kFileMax in "
-    "firmware/gist/components/config.cpp, a decision: the whole file with every IR channel is "
-    "well under it")
+# -- the config component, firmware/src/components/config.h ------------------
+dec("config_max", 8, "KB", src="the longest /config.yml the config component reads and writes, "
+    "Config::FILE_BYTES in firmware/src/components/config.h, a decision: every setting of the "
+    "machine with its IR channels and its lamps fits under it")
+dec("n_config_entries", 512, "", src="the sections, list entries and values the config's tree "
+    "holds together, Config::ENTRIES in firmware/src/components/config.h, a decision: the Arcade's "
+    "machine config with its lamps and its IR channels takes 303, so 512 leave room")
+dec("config_text", 8, "KB", src="the names and the values of the config's tree together, each "
+    "with its end, Config::TEXT_BYTES in firmware/src/components/config.h, a decision: they take "
+    "less than the file they come from")
+dec("n_config_levels", 16, "", src="the levels of a YAML tree, its top included, YamlTree::LEVELS "
+    "in firmware/src/components/yaml-tree.h, a decision: the deepest key of the config passes "
+    "four names, and a game's file nests its rules deeper")
+dec("n_config_decimals", 6, "", src="the decimal places of a value set() writes, DECIMALS in "
+    "firmware/src/components/config.cpp, a decision: finer than any setting needs")
+dec("n_config_digits", 12, "", src="the digits before the point of a value set() takes, "
+    "Config::VALUE_LIMIT of 10^12 in firmware/src/components/config.h, a decision: the value with "
+    "its decimal places fits a 64-bit integer")
+ds("yaml_raw_buffer", 16, "KB", src="libyaml 0.2.6, src/yaml_private.h: INPUT_RAW_BUFFER_SIZE "
+   "16384, the bytes yaml_parser_initialize() takes from the heap for the input as read")
+ds("yaml_buffer", 48, "KB", src="libyaml 0.2.6, src/yaml_private.h: INPUT_BUFFER_SIZE, "
+   "INPUT_RAW_BUFFER_SIZE times 3, the bytes yaml_parser_initialize() takes from the heap for the "
+   "input decoded")
+fig("config_heap", "KB", "yaml_raw_buffer + yaml_buffer", moves="+yaml_raw_buffer +yaml_buffer")
+dec("b_config_entry", 20, "bytes", src="one entry of a YAML tree, YamlTree::Entry in "
+    "firmware/src/components/yaml-tree.h: where its name and its text start, 4 bytes each, its "
+    "parent, first entry and next entry, 2 bytes each, its line and column, 2 bytes each, and its "
+    "kind of 1, padded to the 4 bytes of the starts", stated=False)
+# the config's tree with its top, its text and the file's text, DMAMEM in firmware/src/main.cpp
+fig("ram_config", "KB", "(n_config_entries.raw + 1) * b_config_entry + config_text + config_max",
+    moves="+n_config_entries +b_config_entry +config_text +config_max", stated=False)
+MODEL.draws("ram_config", pool="RAM2")
 fig("n_log_lines", "", "log_size / log_line", moves="+log_size -log_line", stated=False)
 
 # -- RAM2 that the libraries take, beside the buffers the drivers declare -----
@@ -199,6 +243,46 @@ fig("ram_lighting", "KB", "(n_chain_limit * n_bits_led / n_symbols_word + n_latc
 
 MODEL.draws("ram_usb", pool="RAM2")
 MODEL.draws("ram_lighting", pool="RAM2")
+
+# -- the host's screens, host-screens.md ----------------------------------------
+_HOST = "decided with the host screens' storyboard"
+dec("t_menu_snap", 150, "ms", src=f"how long the menu takes to snap open or back once the finger lets go, {_HOST}")
+dec("t_page_slide", 150, "ms", src=f"how long a page of the host slides sideways, {_HOST}")
+dec("t_toast_drop", 200, "ms", src=f"how long a toast takes to drop in from the top, {_HOST}")
+dec("t_curtain_close", 250, "ms", src=f"how long the curtain takes to close, {_HOST}")
+dec("t_curtain_hold", 200, "ms", src=f"how long the curtain stays closed with its plaque, {_HOST}")
+dec("t_curtain_open", 300, "ms", src=f"how long the curtain takes to open, {_HOST}")
+dec("t_launch_card", 1.5, "s", src=f"about how long the launch card stays before the game's screen, {_HOST}")
+dec("t_menu_idle", 20, "s", src=f"how long the menu stays open without a touch, {_HOST}")
+dec("t_hint_in", 150, "ms", src=f"how long the hint at the right edge takes to fade in, {_HOST}")
+dec("t_hint_stay", 1, "s", src=f"how long the hint stands once the finger lifts or rests, {_HOST}")
+dec("t_hint_fade", 300, "ms", src=f"how long the hint then takes to fade, {_HOST}")
+dec("n_menu_width", 208, "", src=f"the menu's width in pixels, {_HOST}")
+_EDGE_MENU_H = "firmware/src/host/views/edge-menu-view.h"
+for _key, _name, _unit in (("t_menu_snap", "SNAP_MS", "ms"),
+                           ("t_hint_in", "HINT_IN_MS", "ms"),
+                           ("t_hint_stay", "HINT_STAY_MS", "ms"),
+                           ("t_hint_fade", "HINT_FADE_MS", "ms"),
+                           ("n_menu_width", "WIDTH_PX", "")):
+    MODEL.in_code(_key, file=_EDGE_MENU_H, name=_name, unit=_unit)
+dec("t_preview_wait", 500, "ms", src=f"how long a card of the game choice stands in the middle before its game's preview plays, {_HOST}")
+dec("t_toast_fault", 4, "s", src=f"how long the toast of a failed device shows, {_HOST}")
+dec("t_toast_recovered", 3, "s", src=f"how long the toast of a device that works again shows, {_HOST}")
+dec("t_game_over", 3, "s", src=f"how long Game over shows before the first name entry, {_HOST}")
+dec("t_name_idle", 30, "s", src=f"how long the name entry waits for a touch before it counts as Skip, {_HOST}")
+dec("t_play_again", 15, "s", src=f"the countdown on the high scores that starts the same game again, {_HOST}")
+dec("step_slider", 5, "%", src=f"the step of the minus and the plus beside a slider, {_HOST}")
+_VIEWS = "firmware/src/host/views/"
+for _key, _file, _name, _unit in (
+        ("t_toast_drop", "game-views.h", "DROP_MS", "ms"),
+        ("t_toast_fault", "game-views.h", "FAULT_MS", "ms"),
+        ("t_toast_recovered", "game-views.h", "WORKS_MS", "ms"),
+        ("t_curtain_close", "stage-views.h", "CLOSE_MS", "ms"),
+        ("t_curtain_open", "stage-views.h", "OPEN_MS", "ms"),
+        ("t_page_slide", "games-view.h", "SLIDE_MS", "ms"),
+        ("t_preview_wait", "games-view.h", "PREVIEW_MS", "ms"),
+        ("step_slider", "controls.h", "STEP_PERCENT", "%")):
+    MODEL.in_code(_key, file=_VIEWS + _file, name=_name, unit=_unit)
 
 # -- the bench, firmware/bench/load and firmware/bench/watchdog ----------------
 _LOAD = "firmware/bench/load on the Teensy 4.1 under FreeRTOS with every load running at once: the IR timer on a PIT, the driver tick on GPT1, a movie read and drawn at 25 frames a second, four audio streams, saves and log lines"
@@ -247,6 +331,8 @@ _I("SdFat's longest wait ends before the watchdog warns, so a wait the main loop
 _I("the watchdog's warning preempts every driver interrupt, so a hang in any of them is noted",
    "prio_wdt_warn < min(prio_ir, prio_ir_spi, prio_pins, prio_tick, prio_dma, prio_i2c, "
    "prio_update, prio_display, prio_card)")
+_I("the watchdog restarts a crashed Teensy before the core's fault handler does",
+   "t_wdt < t_fault_reboot")
 _I("FreeRTOS never masks the watchdog's warning, which does not call it",
    "prio_wdt_warn < prio_kernel")
 

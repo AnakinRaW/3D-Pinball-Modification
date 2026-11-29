@@ -10,14 +10,14 @@ The modification keeps every feature of the stock machine and builds on it.
 |---|---|---|
 | **Multiball** | None. | **Two balls may be in play at the same time.** Sensors in the drain see each ball in the store. A **seesaw separates the two balls** and releases one at a time into the plunger lane. [Drain](firmware/components/drain.md) |
 | **Modes** | None. | A game splits its rules into **modes**, such as **a skill shot**, **the ball save** or the multiball. The ball save returns **a ball that drains soon after its launch** into the plunger lane. **Several modes run at the same time**. Each mode has lights, a slide and music. [Modes](firmware/game-abstraction.md#modes), [example game](firmware/game-abstraction.md#an-example-game) |
-| Rules | One built-in game, which the player wins or loses. | **Several games** can be built into the firmware, each with its own rules, sounds and pictures. Each game **keeps its high score**. [Game abstraction](firmware/game-abstraction.md) |
+| Rules | One built-in game, which the player wins or loses. | **Several games** can be built into the firmware, each with its own rules, sounds and pictures. **Up to four players** take turns. Each game **keeps a high-score list** with a name for each entry. [Game abstraction](firmware/game-abstraction.md) |
 
 ## Playfield
 
 | Feature | Stock machine | Modification |
 |---|---|---|
 | **Scoop** | None. | **A scoop catches the ball** and holds it until the game **throws it out with a coil**. [Scoop](firmware/components/scoop.md) |
-| **Rotating seal** | The seal in the middle of the playfield turns when the ball hits it. | **A shot that turns the seal scores**, by how far and in which direction it turns. [Magnetic rotary sensor](parts/magnetic-rotary/design.md) |
+| **Rotating sea lion** | The sea lion in the middle of the playfield turns when the ball hits it. | **A shot that turns the sea lion scores**, by how far and in which direction it turns. [Magnetic rotary sensor](parts/magnetic-rotary/design.md) |
 | **Stand-up targets** | None. | The playfield gets **stand-up targets**, and the game sees every hit on one. [Hit targets](parts/contacts/design.md#stand-up-targets) |
 | **Tracks** | Three of the four tracks see the ball and score it. | **All four tracks see the ball.** [IR ball sensing](parts/ir-reflective/design.md) |
 | **Top lanes** | None. | **Three top lanes** each have their own sensor and their own light. The game sees every ball that rolls through one. [Light layout](parts/lighting/design.md#light-layout) |

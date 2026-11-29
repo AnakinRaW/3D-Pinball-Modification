@@ -16,6 +16,8 @@ The runner `firmware/tools/teensy-tests.py` flashes the image once and sends it 
 
 A row counts as covered once the code holds a test of its name that runs where the row says: `test<Row>` in its computer test, such as `testOldestFirst` for `oldest-first`, or `{"<program>.<row>", RunsOn::...}` in its program's folder of the image. `firmware/tools/test-coverage.py` counts the covered rows in CI and fails the run where the code and this document disagree.
 
+A program that has a computer test folder needs a test for each of its `computer` rows. A row that describes code still to be written is marked `computer, planned` in its Runs on column and only counts against the coverage, as do the rows of a program without a computer test folder. The mark comes off with the test, since a planned row that has a test fails the run as well.
+
 ## Where a test runs
 
 | Runs on | Setup |
@@ -42,6 +44,7 @@ The test image prints its run to the serial port in these lines:
 | `RESTART <test>` | The test restarts the Teensy and goes on after `resume` |
 | `TEST <test> <runs on> <quick s> <soak s>` | The image holds the test. It ends within the seconds given for a quick and for a soak run |
 | `READY <count>` | The list of tests has ended. The count gives the tests run since the start |
+| `BLANK` | The display is set up and black |
 | `CRASH <text>` | One line of the crash report that a crash left before the restart |
 | `ERROR <text>` | A command or a test broke these rules, such as a test that reported twice |
 
@@ -53,8 +56,9 @@ The image takes these commands, one to a line:
 | `run <pattern> [soak]` | Runs every test whose name matches the pattern, in the order of this document, then prints `END`. A `*` stands for any text. Several patterns may follow `run` |
 | `resume <test> [soak]` | Runs the part of the test that follows its restart, then prints `END` |
 | `reset` | Restarts the Teensy |
+| `blank` | Sets the display up, which leaves it black, then prints `BLANK` |
 
-The image keeps no state across a restart. The runner sends `resume` after a `RESTART` line.
+The image keeps no state across a restart, except that a test may keep an expected crash report for its resume half. Other crash reports are printed as `CRASH` lines when the host opens the port. The runner sends `resume` after a `RESTART` line. A restart can leave a stripe of stray bytes on the display, which stays awake through it. The runner therefore restarts the image after its last test and sends `blank`.
 
 The runner fails a test that prints `FAIL` or `ERROR`. It also fails a test that runs past its time from the `TEST` line, and a test during which the serial port goes away without a `RESTART`. A crash report after such a loss marks the failure as a crash. A test past its time stops the run, since the image no longer answers. The runner exits with 0 when every test passed or skipped, and with 1 otherwise.
 
@@ -79,15 +83,9 @@ The card is of Class A1 or A2. It is formatted FAT32 with 32 KB clusters and hol
 |---|---|
 | `audio/music.wav` | music of at least a minute, in the [audio driver's format](drivers/audio.md#audio-files) |
 | `audio/1.wav` to `audio/4.wav` | short effects in the same format, one for each channel |
-| `audio/loop.wav` | the sound of `video/loop.rgb`, as long as the movie |
-| `audio/sync.wav` | a click every second, as long as `video/sync.rgb` |
-| `video/loop.rgb` | a fullscreen movie in the [video format](../../assets/media.md#videos) |
-| `video/viewport.rgb` | a movie for a viewport smaller than the screen, in the same format |
-| `video/sync.rgb` | a movie that flashes white every second |
-| `background.img` | a background picture in the [screen's format](components/screen.md#pictures) |
-| `short.img` | the same picture, cut off halfway through its pixels |
-| `icon.img` | a picture smaller than the screen with transparent pixels, in the same format |
 | `settings` | a small settings file one driver reads in its `begin()` |
+
+The programs `sounds`, `screen` and `video-player` write their sounds, pictures and videos into `/games/tests/` themselves.
 
 ## Core
 
@@ -224,6 +222,7 @@ The program `device-monitor` checks the [device monitor](error-handling.md#devic
 | `changes` | computer | Let the fake driver report parts failing and recovering, with error codes | Each change gives one `DEVICE_FAILED` with the device, the part and the code, or one `DEVICE_RECOVERED`, and an unchanged answer gives nothing |
 | `full-queue` | computer | Let parts fail while the monitor's queue is full, then empty it | Each part is reported at the first check after the queue has room |
 | `source` | computer | Pack the source of every device and part | `faultDevice()` and `faultPart()` give back what `faultSource()` packed |
+| `log-line` | computer | Hand `logFault()` a `DEVICE_FAILED`, a `DEVICE_RECOVERED` and a touch event with a log begun | The log holds a warning that names the device, the part and the error code, and a line of the level INFO that names the recovered part. The touch event writes nothing |
 
 ### PSRAM
 
@@ -281,7 +280,7 @@ The program `file-channel` checks the [file channel](file-channel.md). Its compu
 | `slow-card` | computer | Hold the reads back while `take()` asks for more | `take()` gives fewer bytes and later the rest, with nothing missing or doubled |
 | `restart` | computer | Start a new file while a read of the old one is on its way, then let that read end | No byte of the old file comes out |
 | `stop` | computer | Call `stop()` while a read is on its way, then let it end | `take()` gives nothing, and `ended()` is true |
-| `failed-read` | computer | Let a read fail partway through a file | The bytes before it come out, and `ended()` turns true after them |
+| `failed-read` | computer | Let a read fail partway through a file, then start a file that runs out | The bytes before the failed read come out, `ended()` turns true after them, and `failed()` is true. The file that runs out ends with `failed()` false |
 | `skip` | computer | Take bytes with `to` set to `nullptr` | The bytes are skipped, and the next `take()` goes on behind them |
 | `nothing` | computer | Start a file the card does not hold, and leave another channel unstarted | `ended()` is true at once for both |
 | `high-first` | Teensy | Queue normal reads, then read through a channel of high priority | The channel's read ends before every normal read that had not started |
@@ -317,6 +316,7 @@ The program `ws2812-flexio2` checks the [FlexIO2 output](drivers/lighting.md#how
 | `latch` | Teensy | Send a short frame on chain F and the next one the moment the output is free again | The line stays low between the two frames for longer than the reset time that ends a frame for the LEDs |
 | `clock` | Teensy | Move the clock root FlexIO2 and FlexIO3 share to another rate. Start an output with FlexIO3 enabled, then one with FlexIO3 off | The first start is refused and leaves the root alone. The second sets the root back to the rate the bit timing needs and starts, and a frame goes out afterwards |
 | `shared` | Teensy | Send a frame through one output, then send through a second output while the frame goes out, and again once it is out | The second output is busy while the first one's frame goes out and refuses its send at once. Afterwards its send goes through |
+| `setup` | Teensy | Start an output and read FlexIO2's timer registers back | The registers hold the timer setup the start wrote |
 
 ### Lighting
 
@@ -363,8 +363,16 @@ The program `break-beam` checks the [break beam driver](drivers/break-beam.md).
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `pass` | bench | Pass a ball through the beam many times, slowly and fast | Each pass gives one `BallDrained`, and `blocked()` is true only while the ball is in the beam |
-| `failed` | bench | Leave a ball in the beam for longer than the [fault time](drivers/break-beam.md#device-faults), then take it out | The beam is reported failed, and recovered once it is clear |
+| `no-queue` | computer | Begin a driver on an event queue that takes no further queue | `begin()` returns false, the log holds a warning that names the queue, the pin keeps no interrupt, and the driver answers with empty data |
+| `at-start` | computer | Begin with the beam broken, then let the [fault time](drivers/break-beam.md#device-faults) pass | The pin is an input with hysteresis and an interrupt on both edges, no `BALL_DRAINED` comes, and the beam fails once the fault time has passed since `begin()` |
+| `crossing` | computer | Break the beam after it was clear for a second, then clear it | The break gives one `BALL_DRAINED` from gate 0 with the time of the break, the clear gives none, and `blocked()` follows the pin |
+| `flicker` | computer | Clear the beam between two breaks for just under the [flicker window](drivers/break-beam.md#ball-sensing), then for exactly the window, then read a break twice | Only the break after the full window gives a second `BALL_DRAINED`, and the break read twice gives none |
+| `stays-broken` | computer | Keep the beam broken for just under the fault time with a flicker in between, then for the fault time, then clear it | The beam fails only once it has stayed broken for the fault time since the flicker, with code 0, and works again once clear |
+| `wrap` | computer | Run the flicker window and the fault time across the wrap of `nowUs()` | Both give the answers they give away from the wrap |
+| `second-driver` | computer | Begin a second driver while the first holds the pin, and call it before and after | Its `begin()` returns false, the log holds a warning that names the held pin, `blocked()` is false and no part fails, and the first driver keeps its events |
+| `pad` | Teensy | Begin the driver | The pin's pad has hysteresis without pull-up or keeper, its interrupt is enabled on both edges, and `blocked()` follows the pin |
+| `pass` | bench | Pass a ball through the beam ten times, slowly and fast | The ten passes give ten `BALL_DRAINED` and no more, and `blocked()` is false once the ball is out |
+| `failed` | bench | Hold a ball in the beam for longer than the [fault time](drivers/break-beam.md#device-faults), then take it out | The beam is reported failed within a second past the fault time, and recovered once it is clear |
 
 ### I²C bus
 
@@ -390,7 +398,7 @@ The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic
 | `step` | computer | Feed angles that cross from the top of a turn to 0 and back, in steps of every size up to half a turn | Each step comes out with its size and sign, and the position adds up over many turns without drift |
 | `magnet` | bench | Start with the magnet in place | `magnet()` reports a magnet, neither too weak nor too strong, with the gain in mid-range |
 | `turns` | bench | Turn the rod a counted number of whole turns one way, then back | `position()` moves by that many turns each way |
-| `dead-band` | bench | Rock the seal within the rod's play, then turn it by a few degrees | The rocking gives no event, and the turn gives `RotorMoved` and then one `RotorStopped` with the position it rests at |
+| `dead-band` | bench | Rock the sea lion within the rod's play, then turn it by a few degrees | The rocking gives no event, and the turn gives `RotorMoved` and then one `RotorStopped` with the position it rests at |
 | `full-queue` | bench | Turn the rod while the main loop stops reading events, then let it read again | The last event carries the position `position()` gives |
 | `unplugged` | bench | Disconnect the sensor while the program runs, then connect it again | The sensor is reported failed with error flags as its code, and recovered once connected, while the program keeps running |
 
@@ -422,8 +430,17 @@ The program `controls` checks the [controls driver](drivers/controls.md).
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `position` | bench | Set the switch to 1, then to 0 | `position()` gives the position printed on the switch each time |
-| `flips` | bench | Flip the switch many times, slowly and as fast as possible | Each flip gives one `ToggleSwitched` with the new position, and the last event always carries the position the switch rests in |
+| `queue-full` | computer | Begin a driver twice while the event queue takes no further queue | `begin()` returns false both times, `position()` gives 0, no interrupt is attached, and the log holds one warning that names the queue |
+| `tick-full` | computer | Begin a driver twice while the driver tick has no free slot | `begin()` returns false both times, `position()` gives 0, no interrupt is attached, and the log holds one warning that names the driver tick |
+| `at-start` | computer | Begin with the switch in position 1, then let two [bounce windows](drivers/controls.md#driver-events) pass | The pin is an input with the pull-up and an interrupt on both edges, `position()` gives 1, and no `TOGGLE_SWITCHED` comes |
+| `flip` | computer | Flip the switch to 0, read the same position again after the window, then flip it back | Each flip gives one `TOGGLE_SWITCHED` from switch 0 with the time of its edge and the new position, and the edge that reads the reported position gives none |
+| `bounce` | computer | Bounce the contact after a flip for just under the window, ending in the flipped position, then flip once the window has closed | The bounce gives no event during the window or after it, and the flip after it gives one |
+| `flip-back` | computer | Flip the switch and flip it back inside the window, with no edge after that | The tick that closes the window gives one `TOGGLE_SWITCHED` with the resting position and the time of the last edge, and the bounce after that report gives none |
+| `wrap` | computer | Run the window across the wrap of `nowUs()`, then flip again a whole wrap after a report | The window gives the answers it gives away from the wrap, and the flip a whole wrap later gives its event |
+| `second-driver` | computer | Begin a second driver twice while the first holds the pin | Its `begin()` returns false both times with one warning in the log that names the pin, its `position()` gives 0, and the first driver keeps its events |
+| `pad` | Teensy | Begin the driver | The pin's pad has the pull-up that `INPUT_PULLUP` selects and hysteresis, its interrupt is enabled on both edges, and `position()` gives 1 where the pin reads LOW and 0 otherwise |
+| `position` | bench | Set the switch to 1, then to 0 | `position()` gives the position printed on the switch each time, and the move to 0 gives a `TOGGLE_SWITCHED` with position 0 |
+| `flips` | bench | Flip the switch five times with a second or more between flips, then ten times as fast as possible and leave it | The slow flips give five `TOGGLE_SWITCHED` with alternating positions, and the fast flips give events with alternating positions, the last carrying the position the switch rests in |
 
 ### Servo
 
@@ -444,7 +461,7 @@ The program `audio` checks the [audio driver](drivers/audio.md). Its computer te
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
 | `wav-chunks` | computer | Play files of several lengths, with odd-sized and long chunks ahead of the data chunk and behind it | Every sample of the data chunk comes out once and in order, the first block gliding in, and the sound ends with its number |
-| `wav-format` | computer | Play a stereo file, a file at another sample rate, a RIFF file that is no WAV, a file without a fmt chunk, a missing file, a file with no name, and a file whose read fails partway | Each ends with its number. The failed read ends behind the samples before it |
+| `wav-format` | computer | Play a stereo file, a file at another sample rate, a RIFF file that is no WAV, a file without a fmt chunk, a missing file, a file with no name, a file cut short inside its samples, and a file whose read fails partway | Each ends with its number and the code of its end: the first four as no WAV, the missing file and the one with no name as missing, the short file as cut short and the failed read as a failed read. The failed read ends behind the samples before it |
 | `wav-ffmpeg` | computer | Play a sound that the command of [`media.md`](../../assets/media.md#sounds) made from a stereo MP3 at another sample rate | Every sample of its data chunk comes out once and in order, the first block gliding in, and the sound ends with its number |
 | `wav-loop` | computer | Play a file with chunks around its data chunk in a loop for forty blocks | After the first block the samples run through the file again and again with no gap, and no end comes |
 | `card-waits` | computer | Play a file while the card brings one chunk every fifty blocks | The blocks without data are silent, and every sample comes once and in order |
@@ -471,12 +488,14 @@ The program `display` checks the [display driver](drivers/display.md).
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `start` | bench | Start the Teensy from power-up, then restart it while the display is awake | The screen turns black both times, with no garbage and no white flash |
+| `start` | bench | Start the Teensy from power-up, then restart it while the display is awake | The screen is white until the panel is set up and then turns black both times, with no garbage |
 | `restart` | bench | Disconnect the 5 V of J-DISP for half a second while a picture shows, then connect it again | The picture returns within two seconds, and the Teensy keeps running |
 | `picture` | bench | Send color bars, a ramp of every level of red, green and blue, and the words TOP LEFT in that corner | The colors are right, the ramps run smoothly, and the words stand upright at the top left |
 | `rectangles` | Teensy | Send rectangles of several sizes and places, then one off the 16-pixel steps, one beyond the screen and one while another is on its way | The function handed in runs once per rectangle on the steps, after the rectangle's bus time and close behind it, and the three others are refused |
 | `refills` | Teensy | Send the screen in bands from RAM2 without a pause for a minute while a loop counts its passes, in turns with the same loop while nothing is sent | The refills take no more of the processor than the [measured share](drivers/display.md#performance--memory-usage), and a screen takes its bus time within 5 % |
 | `restart-steps` | Teensy | Send a screen, call `restart()` while it goes out, then send a second screen during the restart | The first screen finishes. `restarting()` is true from the call until the panel shows again, after the panel's waits after its reset and after Sleep Out and at most two of the display's ticks more. The second screen goes out only then |
+| `setup` | Teensy | Send two thousand small rectangles, then call `restart()` ten times, and read FlexIO3's registers back after each rectangle and each restart | Every register holds what the driver writes for bursts after a rectangle and for single writes after a restart |
+| `repeated-restarts` | bench | Call `restart()` twenty times in a row and send a green screen after each restart | The screen turns green after every restart |
 | `with-lighting` | Teensy | Start the [lighting](drivers/lighting.md) with the longest chain on chain F beside the display, and send a dark light frame every frame period of the [lamps](components/lamps.md) while the screen goes out in bands without a pause | No light frame is refused, and a screen takes its bus time within 5 % |
 
 ### Touch
@@ -516,19 +535,46 @@ The program `file-system` checks the [file system component](components/file-sys
 |---|---|---|---|
 | `paths` | computer | Open a path inside a game's directory, an empty path, one from the root, one with `..`, one too long, one before any game is named, and a full path for the host | The first gives the file in `/games/<id>/`, the last the file at the card's root, and every other a file whose requests fail |
 | `switch` | computer | Open a file, name another game with `use()`, and open again | The first file keeps its path, and the second lies in the other game's directory |
+| `root` | computer | Name the card's root with `useRoot()`, open a path, an empty path, one from the root, one with `..` and one too long, then name a game and open again | The first gives the file at the card's root, every other a file whose requests fail, and the last lies in the game's directory |
 
-### Config
+### YAML tree
 
-The program `config` checks the [config component](components/config.md). It hands the component the text of a file instead of reading the card, and reads keys it makes up itself.
+The program `yaml-tree` checks the [YAML tree](components/config.md#the-file) on texts of files it writes itself, in rooms it sizes itself.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `defaults` | computer | Start without a file and read several keys with and without a default, then start with a file that does not parse | Every read gets its default or no value, and no file is written. With the broken file, the log names the line that broke, and the file stays as it is |
-| `values` | computer | Start with a file that holds a value inside its range for every key read, in sections, in a list of values and in a list of entries | Every read gets the file's value, `count()` gets the length of each list, and the log stays empty |
+| `walk` | computer | Parse a file of sections, lists of values and lists of sections, then walk it entry by entry and reach entries by name, by number and by key | Every entry has its kind, name, text and place among its neighbors as the file gives them, a list's entries are reached by their numbers, and a key that leads nowhere gives no entry |
+| `positions` | computer | Parse a file with entries at known lines and columns, in sections, in lists and in brackets, then add an entry | Every entry of a section keeps the line and column of its name, every entry of a list those of itself, and the added entry keeps 0 for both |
+| `problems` | computer | Parse a file with a name with a dot, a name twice, a reference to an anchor, more entries than the room holds and a second document, then a broken file, files whose top is a list, a text or a list as a name, and files of a comment alone and of a lone `---` | The report gets each problem once with its line and column, and the rest of the file reads. Each broken file returns false with one problem marked broken and leaves the tree empty. The comment and the lone `---` give an empty tree without a problem |
+| `long-text` | computer | Parse long names, an expression in quotes and texts over several lines, write the tree and parse it again | Every text reads whole, the line breaks included, and reads the same after the second parse |
+| `text-room` | computer | Parse a file with more names and values than the room for text holds | The entries up to the room read, the rest is left out, and the report gets one problem |
+| `change` | computer | Add sections, values and list entries, set texts longer and shorter, add under a value, a name twice and a name with a dot, fill the tree, then remove a list entry, a section and the top | Each change shows in the tree and in `fits()`. Each refusal gives no entry. A list's later entries move down by one number, and removing the top leaves an empty tree with all its room |
+| `compact` | computer | Set the texts of a few values in a small room again and again, adding and removing an entry between, then fill the room | Every text reads as set last, a text that fills the room is taken, and one past it is refused without a change |
+| `write` | computer | Parse a file of every form the tree writes, write it, write it into too small a room and parse the written text again | The written text equals the file, too small a room is refused with the length it needed, and the second parse reads the same entries |
+| `numbers` | computer | Read numbers, list numbers and unset values from texts, and texts that only look like them | Each reads as written, and the rest is refused |
+
+### Config
+
+The program `config` checks the [config component](components/config.md). Its computer tests hand the component the text of a file on a fake card and read keys they make up themselves. Its `Teensy` tests write their config file to `/tests/config/` on the card.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `defaults` | computer | Start without a file and read several keys with and without a default, then start with an empty file, a file larger than the component reads, one that does not parse and one whose top is a list | Every read gets its default or no value, and no file is written. Missing or empty files write one line; a broken file also gets a rejection line, and its parser line names where it broke. The file stays as it is |
+| `values` | computer | Start with a file that holds a value inside its range for every key read, in sections, in a list of values and in a list of entries, with comments | Every read gets the file's value, `count()` gets the length of each list and 0 for a section and a missing key, a malformed key reads as missing, and the log stays empty |
 | `clamp` | computer | Read a value above its range and one below | Each gets the nearer end of its range, with one log line each |
-| `wrong` | computer | Read a value that is text, with a default and without one | The read with a default gets the default, the other gets no value, and each writes a log line |
-| `save` | computer | Start with a key nothing reads, remove a list, set a new one of entries, save and read the file back | The file holds the unknown key, the new list one entry to a line, and no trace of the old list |
-| `save-busy` | computer | Save, and save again before the first write has ended | The second save is refused, and the file holds the first |
+| `wrong` | computer | Read a switch and a key that names a section as numbers, each with a default and without one, then keys that hold `~`, `null` and nothing | The reads with a default get the default, the others get no value, and each writes a log line. The unset keys get their default or no value without a line |
+| `switches` | computer | Read switches written as true and false in mixed case, then an unset key, an integer as a switch and a missing key | Each switch reads as written. The unset key takes its default without a line. The integer and the missing key take their default with one log line each |
+| `numbers` | computer | Start with valid signed, fractional and exponent values beside a hexadecimal value, a unit, an overflowing exponent and malformed numbers | Each invalid number gets a log line, then the whole file is rejected and every setting takes its default |
+| `limits` | computer | Start with a file that holds a long name and a long value, a name with a dot, a name twice, a reference to an anchor and a level too deep, then with one of more entries than the tree holds | Each parser problem names its line and column, then the whole file is rejected with a log line and every setting takes its default |
+| `schema` | computer | Start with a valid config, then a file with an unknown section and key, a wrong type, a fraction for an integer, an out-of-range value, an invalid switch and a section where a value belongs; then a schema-valid file with a duplicate name | The valid file writes no warning. Every invalid file is rejected as a whole, reports each problem with its line and column and leaves every setting at its default |
+| `set` | computer | Set values under new sections and lists and at a list's end, then past a list's end, on a section, on a list, under a value, with too many names and with values past the limit; repeat with the firmware's schema rules | Each value set reads back, kept to six decimal places. Each refusal returns false and leaves the tree unchanged. The schema rules refuse unknown keys, switches, wrong numeric types and out-of-range values. A tree with one free entry refuses a key that needs two and takes one that needs one |
+| `remove` | computer | Remove an entry in the middle of a list, a section and two missing keys, then add an entry to the list | The later entries move down by one, the section goes with its entries, the missing keys change nothing, and the new entry follows the last |
+| `save` | computer | Start with a valid key no part reads, remove a list, set a new one of entries, save and read the file back | The file holds the unread key, the new list one entry to a line, and no trace of the old list. `saveStatus()` follows the write |
+| `round-trip` | computer | Start with a schema-valid file of numbers, an unset value and lists of values, sections and lists, save it, then start a second config on the saved file and save that | Neither start writes a log line, the second file equals the first, and the second config reads the nested values |
+| `save-busy` | computer | Save, change a value and save again before the first write has ended | The second save is refused, and the file holds the first |
+| `save-full` | computer | Fill the tree with values whose text takes more than the largest file, and save | The save is refused with a log line, and the file stays as it was |
+| `card` | Teensy | Write a schema-valid config file to the card, start a config on it, set two values, save, then start a second config on the saved file | The saved file holds both changes, and the second config reads every value of the first |
+| `heap` | Teensy | Start a config on the file of `card` and compare the heap's use before and after | The heap holds as many bytes after `begin()` as before |
 
 ### Lamps
 
@@ -549,20 +595,22 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `playfield-gaps` | computer | Configure a playfield section with a hidden LED and a hidden stretch, cut into lamps of 2, 1 and 2 LEDs, and give every lamp a different color | Every hidden LED stays dark, a lamp starts after a gap, the lamp that meets a gap ends there, and the LEDs past the counts are one lamp each |
 | `groups` | computer | Configure chains of different lengths, read every group's size on both profiles, take parts of the playfield at and past its end, and run a wipe along `ambient` | Each group holds the lamps its chains and the profile's perimeter step give, a part past the end is cut there, and the wipe starts at the left perimeter's first lamp |
 | `millis-wrap` | computer | Start a blink, a fade and a color with `lasting()` on three playfield lamps shortly before `millis()` wraps | The blink keeps its rhythm, the fade its pace and the lasting color its end across the wrap |
+| `since` | computer | Date a pulse on a lamp and on a strip back by half a period, date a pulse ahead of now, date a fade back by half its time, and date a color back with `lasting()` after it | Each pulse dated back shows the color of half a period at once. The pulse dated ahead starts now. The fade shows half its way from the color the lamp showed when it began. The color ends where `lasting()` set its end |
+| `one-warning` | computer | Configure a section with three lamps of 0 LEDs and two sections whose last lamp runs past its chain's end, and a perimeter with two heights out of order | Each kind of mistake gives one warning, which names how many lamps or heights it concerns and the first of them |
 | `frames` | Teensy | Run effects on every group for a minute | `update()` hands on one frame per frame period, and no `show()` waits for the frame before |
 | `layout` | bench | Light each group and each named part in turn, with its name on the serial monitor | Each lights where the [lighting design](../parts/lighting/design.md#light-layout) places it, and nothing else lights |
 
-### Rotating seal
+### Rotating sea lion
 
-The program `rotating-seal` checks the [rotating seal component](components/rotating-seal.md).
+The program `rotating-sea-lion` checks the [rotating sea lion component](components/rotating-sea-lion.md).
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `shot` | computer | Feed `RotorStopped` events of movements short of the set angle and beyond it, both ways | Only the movements beyond the set angle give `SealShot`, each with its whole angle in degrees, positive clockwise seen from above |
-| `first-rest` | computer | Start the component at a position, then feed a `RotorStopped` beyond the set angle from it | The `SealShot` carries the angle from the start position, and the start position itself is never reported |
+| `shot` | computer | Feed `RotorStopped` events of movements short of the set angle and beyond it, both ways | Only the movements beyond the set angle give `SeaLionShot`, each with its whole angle in degrees, positive clockwise seen from above |
+| `first-rest` | computer | Start the component at a position, then feed a `RotorStopped` beyond the set angle from it | The `SeaLionShot` carries the angle from the start position, and the start position itself is never reported |
 | `turns` | computer | Feed shots that complete turns both ways, then call `reset()` | `completedTurn()` and `turns()` follow the shots, and `reset()` clears the turns and the progress toward the next one |
-| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the seal by less than the set angle | No `SealShot` comes |
-| `ball` | machine | Shoot balls at the seal | Each shot that turns the seal past the set angle gives one `SealShot` in the direction it turned |
+| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SeaLionShot` comes |
+| `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SeaLionShot` in the direction it turned |
 
 ### Sounds
 
@@ -576,49 +624,127 @@ The program `sounds` checks the [sounds component](components/sounds.md). Its co
 | `tracks` | computer | Start tracks for three modes, two of them at equal priority, start a second track for one mode, then stop the track on top and let the next one end | Only the track of the highest priority plays, between the equal ones the later, a covered track is paused and resumes where it was paused, a second track of a mode replaces the mode's first, and a track below that is stopped leaves the track on top playing |
 | `same-pass` | computer | Play a track and cover it with a second, then stop the second and start a third on top before the driver plays a block | The first track waits paused at the sample it was to go on from, and goes on there once the third stops |
 | `music-ended` | computer | Let a track end, a looping track run, a track end right before another covers it, the end of a replaced track arrive late, and an effect end | Each track that played to its end gives `MUSIC_ENDED` once, with the key of its mode as the source, also when it is covered by then. A covered track that has ended never starts again. The looping track, the replaced track and the effect give none |
-| `volume` | computer | Set both volumes across 0 to 1 and outside | The driver gets the square of each percentage, and a value outside counts as the nearer end |
-| `start-volumes` | computer | Start with both starting volumes at 1 | The music starts at 1 and the effects at 0, with one log line |
+| `volume` | computer | Set both volumes across 0 to 1 and outside, their squares adding up to 1 at most | The driver gets the square of each percentage, and a value outside counts as the nearer end |
+| `balance` | computer | Set music and effects whose squares add up to more than 1, then lower the effects, then call `reset()` | The driver gets both squares divided by their sum. Once the effects leave room, the music returns to the square of the volume it was set to. `reset()` hands the driver the scaled volumes again |
+| `start-volumes` | computer | Start with the default starting volumes, then with the music at 1 and the effects above 1, then with the music below 0 | The defaults reach the driver squared and unscaled, the second start gives both a half, and the third gives the music 0 and the effects 1 |
 | `names` | computer | Play names in the game's audio directory, and one too long | Each plays `/games/<id>/audio/<name>`, and the long one finds no file |
+| `failed-files` | computer | With a log begun, play an effect that plays out, an effect the card does not hold, an effect in another format and a mode's track the card does not hold | The log holds one warning for each of the three failed files, naming its path and why it failed. The missing track still ends with `MUSIC_ENDED`, and the effect that plays out writes nothing |
 | `reset` | computer | Play on every channel with tracks waiting below, change the volumes, then call `reset()` | Every channel stops and gets the set volumes back, and no track goes on |
 | `handover` | Teensy | Play a mode's track, lay a video's sound over it, and let the video's sound end | The tap records the track from its first sample up to where it was paused, the video's sound from its first sample, then the track going on from the sample where it was paused. The track glides out without a jump between neighboring samples, each sound glides in across its first block, and no `MUSIC_ENDED` comes |
 | `resume` | bench | Play music, a video's sound in the middle of it, and let the video's sound end | The music goes on where it stopped, without a click |
 
 ### Screen
 
-The program `screen` checks the [screen component](components/screen.md). Its computer tests run LVGL with a fake display driver.
+The program `screen` checks the [screen component](components/screen.md). Its computer tests run LVGL with a fake display driver. Its Teensy tests write `background.img`, a full-screen picture, `short.img`, the same picture cut off halfway through its pixels, and `icon.img`, a picture smaller than the screen with transparent pixels.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `widen` | computer | Change objects that start and end at every column | Every rectangle the driver gets spans whole rows and covers the change |
-| `gestures` | computer | Feed touch events of short and long touches, still and moving, onto a modal object, onto a button, onto no object and from beside a button onto it | A tap is a touch inside the [tap limits](components/screen.md#touch), a hold is `TouchHeld`, the button gets the touch that comes down on it and none that slides onto it, each tap and hold reaches the game only when no object took the touch, and `takeGesture()` gives the host every gesture once |
-| `slides` | computer | Take slides for three modes, two of them at equal priority, ask again for one mode, then remove the slide on top, while a button and an animation lie on each slide, and start an animation on a covered slide | Only the slide of the highest priority shows, between the equal ones the later, the second call gets the same slide, only the button of the slide that shows takes a touch, the animations of covered slides stand still, and the next slide shows once the top one is removed, its animation going on where it stood |
-| `hide-overlay` | computer | Hide the game overlay layer, change its objects, show it again, then hide it and start a new game | The changes show once the layer is shown, and the new game starts with its overlay layer shown |
+| `widen` | computer | Change objects that start and end at every column, then two objects far apart in one refresh | Every rectangle the driver gets spans whole rows and covers the change, and a refresh hands the driver one rectangle |
+| `gestures` | computer | Feed touch events of short and long touches, still and moving, onto a modal object, onto a button, onto no object and from beside a button onto it. Then rest a finger on a button, and delete a button under a resting finger | A tap is a touch inside the [tap limits](components/screen.md#touch), a hold is `TouchHeld`, the button gets the touch that comes down on it and none that slides onto it, each tap and hold reaches the game only when no object took the touch, and `takeGesture()` gives the host every gesture once. The resting finger gives the button a long press. The finger on the deleted button leaves without a press or a gesture, and the next touches land as usual |
+| `slides` | computer | Take slides for three modes, two of them at equal priority, ask again for one mode, then remove the slide on top, while a button lies on each slide. Start an animation with `animate()` on two slides and one more on the covered slide | Only the slide of the highest priority shows, between the equal ones the later, the second call gets the same slide, only the button of the slide that shows takes a touch, the animations of covered slides stand still, and the next slide shows once the top one is removed, its animation going on where it stood |
+| `hide-overlay` | computer | Hide the game overlay layer, change its objects, show it again, then hide it and start a new game. Touch a button on the hidden layer and on the shown one | The changes show once the layer is shown, and the new game starts with its overlay layer shown. The button on the hidden layer takes no touch, which becomes a tap. The button on the shown layer takes it |
+| `host-layer` | computer | Lay a button of the host's layer over a button of the game overlay layer and touch it, then hide the host's layer and touch it again. Show it again over a modal message box and touch it, then start a new game | The host's button shows and takes the touch in front of the overlay's button and of the message box. Hidden, the host's layer shows nothing, and the overlay's button takes the touch. A new game deletes the overlay's button and leaves the host's |
+| `swipe` | computer | Lay a button at the right edge. Move a finger from the right edge to the left and lift it, then tap, rest a finger and move a finger along the edge, tap the button there, and swipe over an object of the host's layer at the edge, shown and hidden | The swipe shows the edge touched, then the finger's x while it moves, then where it was let go, once, and reaches neither the button nor the game. The tap and the hold at the edge reach the game, the move along the edge makes neither, and the button takes its press once the finger leaves. Over the host's object no swipe starts, and the object takes the touch. Hidden, the swipe starts again |
 | `load` | Teensy | Load `background.img`, `short.img`, `icon.img` and a picture the card does not hold | `loading()` is true until each has loaded, the background and the icon show, and the short and the missing one make `failed()` true |
 | `memory` | computer | Load a full-screen picture and smaller ones, release the full-screen one, reserve memory for a full-screen frame, then load until the memory is full | The frame gets the memory the full-screen picture freed, and a picture that finds the memory full makes `failed()` true |
 | `show` | Teensy | Show `icon.img` in three images, delete the parent of one, then release the picture | The images show the same pixels, the other two stay when one is deleted, and `release()` deletes them |
 | `layers` | bench | Create an object on the host's layer, a message box and an object on the game overlay layer, an object on a slide and an object on the background over `background.img`, then play a video on the slide | The objects lie over one another in the [order of the layers](components/screen.md#layers), the message box between the host's layer and the game overlay layer, the video and the slide's object in front of the background's objects, and the picture behind them |
+| `taps` | bench | Tap the screen beside the button the test shows, rest a finger beside it, press the button, then put a finger down beside the button and slide it onto it | The tap and the hold reach the test as `ScreenTapped` and `ScreenHeld`, the button counts one press, and the finger slid onto the button presses nothing and makes no tap |
 | `reset` | computer | Switch games while a picture and a frame of the stopped game still load | Every object, slide and image of the stopped game is gone, and the new game starts only once both have loaded and the picture memory is empty |
 | `redraw` | Teensy | Change the whole screen in every refresh, once without a video and once beside a full-screen video, while the main loop measures its passes | No pass [waits](components/screen.md#drawing) for the driver, and the longest pass is the time LVGL renders |
+| `restart` | computer | Call `restart()`, change an object while the fake display restarts, then let the display come back | The display driver's `restart()` is called once, no rectangle goes out while the display restarts, and the first refresh after it sends the whole screen once, with the change in it |
+| `covered` | computer | Lay an object that fills the screen on a slide over an object that fills the background, then change the whole screen | LVGL draws the object on the slide and leaves out the one it covers. Once the slide is removed, the background's object is drawn again |
+| `picture-covers` | computer | Show a full-screen picture without opacity on a slide over an object that fills the background, with an object in front of the picture, and change the whole screen. Then do the same with a picture that holds opacity | LVGL draws the picture and the object in front of it and leaves out the background's object, for an image created before the picture has loaded and for one created after. Behind the picture with opacity the background's object is drawn |
+| `warnings` | computer | Observe the screen's warning subject, write the same warning twice, then call `render()` twice | No observer call comes before `render()`, the first `render()` calls the observer once with the list's version, and the second calls it no more |
+| `bad-pictures` | computer | With a log begun, load a picture the card does not hold, a file that holds no picture and a picture cut off halfway through its pixels | Each load fails, and the log holds a warning for each that names its path and why it failed |
+| `power-lost` | bench | Show `background.img`, then pull the 5 V lead from the module's Vin for about two seconds and plug it back in. On `DEVICE_RECOVERED` of the touch controller, call `restart()` as the host does | `restarting()` of the display is true from the call until the panel is back, the picture shows again, and the Teensy keeps running |
 
 ### Video player
 
-The program `video-player` checks the [video player](components/video-player.md). Its computer tests run LVGL with a fake display driver, a fake card and fake sounds.
+The program `video-player` checks the [video player](components/video-player.md). Its computer tests run LVGL with a fake display driver, a fake card and the sounds on a fake audio driver. Its Teensy tests write `loop.rgb`, a full-screen movie of four seconds whose top left pixel holds the frame's number, with `loop.wav` as long as the movie, `viewport.rgb`, a smaller movie, and `sync.rgb`, which flashes white every second, with `sync.wav`, a click every second.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `play` | computer | Play a name with and without `sound` | The video player reads `video/<name>.rgb` frame by frame into its memory, and with `sound` the sounds get `audio/<name>.wav` as the video's track in the same call |
-| `movie-ends` | computer | Let the video run out while its sound still plays | The sound ends, the music goes on, and `MovieEnded` with the key of the mode that holds the video's slide reaches the game from the video player's next `update()` |
+| `play` | computer | Play a name with and without `sound` | The video player reads `video/<name>.rgb` frame by frame into its memory, one second ahead, and with `sound` the sounds get `audio/<name>.wav` as the video's track once the first frames have landed |
+| `movie-ends` | computer | Let the video run out while its sound still plays | The sound ends, the music goes on, and `MOVIE_ENDED` with the key of the mode that holds the video's slide reaches the game from the video player's next `update()` |
 | `stop` | computer | Stop a video and its sound | Both stop, the music goes on, and the memory of the frame is free again |
-| `no-room` | computer | Play a full-screen video while the picture memory is full, then a video in a viewport beyond the screen, both while another video plays | `play()` returns false both times, the sounds get no call, and the video playing goes on |
+| `no-room` | computer | Play a full-screen video while the picture memory is full, then a video in a viewport beyond the screen, both while another video plays | `play()` returns false both times, the sounds get no call, and the video playing goes on. The log holds a warning that names the video the full memory refused |
+| `host-layer` | computer | Play a short video in a viewport on the host's layer to its end, then play one, hide the host's layer and play one there | The video's image stays hidden until its first frame and LVGL's refresh goes on beside it. The video ends without `MOVIE_ENDED`, the hidden layer stops the second video, and `play()` returns false on it |
 | `owner` | computer | Play a video on the slide that shows, then one in a viewport on a hidden slide and one on no slide, then a second one on the slide that shows | `play()` returns false for the hidden slide and for no slide while the first video goes on, and the second video on the slide that shows replaces the first |
-| `hidden` | computer | Show a slide of higher priority over a playing video's slide, then one of equal priority, then remove a playing video's slide, and lay an object over the whole viewport of a playing video | The video and its sound stop each of the first three times, the music goes on, and no `MovieEnded` comes, while the video under the object plays on |
+| `hidden` | computer | Show a slide of higher priority over a playing video's slide, then one of equal priority, then remove a playing video's slide, and lay an object over the whole viewport of a playing video | The video and its sound stop each of the first three times, the music goes on, and no `MOVIE_ENDED` comes, while the video under the object plays on |
 | `late-card` | computer | Hold a frame's read back past its 40 ms, in a video without sound | The frame on the screen stays, the frame due then follows, and the video keeps pace with its start |
-| `short-sound` | computer | Play a video whose sound ends before its last frame, and one whose sound file is missing | Each video plays on by the clock from the frame it stands at, the screen keeps refreshing, and each ends with `MovieEnded` |
+| `short-sound` | computer | Play a video whose sound ends before its last frame, and one whose sound file is missing | Each video plays on by the clock from the frame it stands at, the screen keeps refreshing, and each ends with `MOVIE_ENDED` |
 | `sound-clock` | computer | Hold the sound back for a while as a video with sound plays, then let it go on | The frame on the screen stays while the sound waits, and the video then goes on with the frame that belongs to the sound |
-| `frames` | Teensy | Write a file of several megabytes, then play `loop.rgb` with its sound in a loop for ten minutes. Meanwhile play a sound on each of the other audio channels, write to the card every second and run the game's load: effects on every lamp group at the lamps' frame period on chain F, where no LED is wired, and the touch driver's reads | Every frame is on the screen within its 40 ms and is the frame that belongs to how far its sound has played. No audio block plays silence for want of data |
+| `late-end` | computer | Play a video with a sound exactly as long, and hold the sound's `SOUND_ENDED` back after the sound has run out, then let it through | The video stays at the frame its sound reached and ends with `MOVIE_ENDED` within a few frames of the sound's end |
+| `covers` | computer | Play a video that fills the screen over an object that fills the background, then stop the video | LVGL draws the object in none of the video's frames and draws it again once the video has stopped |
+| `bad-files` | computer | With a log begun, play a video the card does not hold, then one whose file holds three frames and three bytes more | The log holds a warning that names the missing video and one that names the other with its size and its frame size. The second video still plays |
+| `frames` | Teensy | Write a file of several megabytes, then play `loop.rgb` with its sound in a loop for ten minutes. Meanwhile play a sound on each of the other audio channels, write to the card every second and run the game's load: a dark light frame at the lamps' frame period on chain F, where no LED is wired, and the touch driver's reads | From the second frame on, every frame follows the one before within its 40 ms, none is skipped, and each is the frame that belongs to how far its sound has played. No channel's sound misses a sample for want of data, and the loops of the sound leave no gap |
 | `viewport` | bench | Play `viewport.rgb` in a viewport on a slide over a full-screen picture on the same slide, with a caption created after the viewport | The video fills only its viewport, the picture shows around it, and the caption lies in front of the video |
-| `missing-movie` | Teensy | Play a video the card does not hold | It ends at once with `MovieEnded`, and nothing else changes |
+| `missing-movie` | Teensy | Play a video the card does not hold | It ends at once with `MOVIE_ENDED`, and nothing else changes |
 | `sync` | bench | Play `sync` while music runs | Each flash comes with its click, and the music goes on where it stopped once the movie ends |
+
+### Host controls
+
+The program `host-controls` checks the [controls](host-screens.md#controls) every host screen is made of. Its computer tests run LVGL on a display that draws nowhere, with a pointer the test presses.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `button` | computer | Create a red, a gold and a violet plaque, press the red one, then disable it and press it again | Each plaque is a touch target high in its kind's colors and font, sinks to the shadow red while pressed, and takes the touch until it is disabled |
+| `header` | computer | Create a header with a centered title and a button at each end, press both, then a header with its title at the left | The band and its bulbs span the parent, the title stands where it is asked to, and each button takes the touch |
+| `bulb` | computer | Create a warning light and set it to every light | Each light shows its colors, and an unlit bulb casts no glow |
+| `row` | computer | Create a list row, press it and change its detail, then a menu row with an icon and no detail, give it a detail and take it away | The row shows its title in bold and its detail, takes the touch, and shows the new detail in its color. The menu row is a touch target high with its icon in its color, and its title stands in the row's middle while it has no detail and above the detail while it has one |
+| `slider` | computer | Press plus twice, minus three times, then plus near the top | Each press moves the value by one [step](host-screens.md#controls), stops at either end and tells the listeners |
+| `dialog` | computer | Create a dialog over a button, tap the button, close the dialog and tap the button again | The dialog is a night card centered on its parent, with a gold rim and its title in the red strip. A backdrop in the night color covers the parent at the storyboard's opacity. The button stays still while the dialog shows and takes the second tap |
+| `card` | computer | Create a card of a note, of a fault with a title, and of a device that works without one | Each rim takes its tone, the fault glows neon red, the strip holds the title, and the card without a title has no strip |
+| `tile` | computer | Create a tile of a device that works and one of a fault, and press the first | The tile of a device that works has a thin rim, the fault glows neon red, and the tile takes the touch |
+| `pager` | computer | Create a pager of three pages, then show the third | A bulb stands for each page, and only the page shown is lit |
+| `level` | computer | Create a level near its top, press its plus three times, then set its value | The value shows in percent and follows each change, up to the end of the track |
+| `toggle` | computer | Create a switch row that is on, press it twice, then turn it off from outside | Each press turns it over and tells the listeners, and the state set from outside holds without telling them |
+| `scroll-list` | computer | Fill a list with more rows than it shows, then scroll it to its end | The list scrolls, and the fade shows at the edge more lies beyond, at the foot first and at the top at the end |
+| `animated` | computer | Run a sunburst for a while, turn the animation off and on, then hold it as a running game does, release it, and build one while held | The sunburst is drawn again as it turns and no more while it stands, whether the choice or a running game stops it, and it turns again once the game ends |
+| `stage` | computer | Create the rays, a curtain, the valance, the lettering, a score line, a progress bar and two keys, and press a key | Each takes its size, the lettering fits its text with its outline, only the keys take the touch, and a lit key is rimmed in the bulb's yellow |
+| `fonts` | computer | Look up every character, sign and icon the screens use in every font | Each font holds its characters and signs, a title size the capitals, and each finds every icon through its fallbacks |
+
+### Edge menu view
+
+The program `edge-menu-view` checks the view of the [menu at the right edge](host-screens.md#controls). Its computer tests run LVGL on a display that draws nowhere, with a pointer the test presses.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `hint` | computer | Show the hint, then release it. Then show it and release it while it still fades in | The gold tab and the drawer's edge fade in, stand once released and then fade, in the [hint's times](host-screens.md#controls), with the drawer out of sight again. Released while fading in, the hint still reaches full strength before it fades |
+| `follow` | computer | Follow a finger from the right edge to the left, past the open drawer's edge | The drawer's left edge follows the finger and stops at the open drawer's edge, and the hint goes at once |
+| `let-go` | computer | Let go before half the drawer's width, then past it, then close the menu | The drawer slides back, then snaps open in the [menu's snap time](host-screens.md#controls), and `close()` snaps it back |
+| `choose` | computer | Press each row, End game, the close and the mute button in the header and the bulbs under it, then set the rows' status and mute the sound | Each press names its item and the bulbs name none. The rows show the status, and the mute button shows the muted sound |
+| `while-open` | computer | Show the hint and follow a finger while the menu is open | The menu stays open and no hint shows |
+| `raise` | computer | Place an overlay over the menu's close after the menu, open the menu and press its close, then raise the menu and press again | The overlay takes the first press, and the close takes the second |
+
+### Host views
+
+The program `host-views` checks the [host's screens](host-screens.md), each filled with data as the storyboard shows it. Its computer tests run LVGL on a display that draws nowhere, with a pointer the test presses.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `score` | computer | Write scores from zero to the largest a game can count | Each groups its digits in threes with commas |
+| `notice` | computer | Build the report of the faults at start and press both buttons, then a modal card and tap beside it | The card shows its title and lines, each button reports its action, and the modal card dims the page and keeps the tap beside it |
+| `launch-card` | computer | Build the launch card | It names the game, its high score and the swipe for the menu, with the swipe's line between the curtains |
+| `curtain` | computer | Build the curtain, close it on a game's name, then open it | It closes and opens in the [curtain's times](host-screens.md#controls), with the plaque naming the game while it is closed |
+| `game-over` | computer | Build Game over for three players and tap the screen, then for two players with a new high score, then for one player in the list, one with a new high score and one off the list | Several players stand by score with the winner first, lit on an opaque line, each score that made the game's list marked TOP 5 with no place in the list, and the tap goes on. A new high score shows its banner. A single player sees the score large, marked TOP 5 in the list, under the banner alone with a new high score and unmarked off the list |
+| `games` | computer | Build the game choice of three games with a fault, press Play, the gear and the status bulb, turn the ring to the game that cannot start and press Play, turn on past the last game and back, drag the ring a little and past its snap both ways, drag a finger across a neighbor, then build it with one game and no fault | Both neighbors peek in, each press reports its action with the game in the middle, the game that cannot start keeps Play off, and the ring leads from the last game to the first. The ring follows a drag, slides back from a short one and turns from one past the snap, and a finger dragged across a neighbor turns it once. A single game has no neighbors, and without a fault no status bulb takes the touch |
+| `games-preview` | computer | Build the game choice of three games, wait, drag the ring a little and let it go, turn it to the game that cannot start and on, then drag it before the wait ends and let it go | The card in the middle reports `PREVIEW` once after 500 ms with a cover of 220 × 64 pixels, the ring has no cover while dragged or turning, a card that slid back asks no second time, the game that cannot start asks for none, and a drag holds the preview until the ring stands again |
+| `settings` | computer | Build Settings with a fault and a tile's detail with icons, press each tile, the Service row and back | Each tile, the Service row and back report their page, the Status tile glows neon red, and the detail with its icons stands in one line inside its tile |
+| `options` | computer | Build Options, press each switch twice and back, then build it with a switch off | Each switch reports off and then on, once a press, back reports, and a switch built off shows off |
+| `levels` | computer | Build Sound, press the music's plus and the plus of the effects near their top, and press back | The values show in percent, the music's plus reports its new value, and the effects reach the end of their track whatever the music holds |
+| `service` | computer | Build Service, press both steps, open the adapter's dialog and keep the adapter, then change it to the larger one and back, and press back | The firmware and the config show and each step reports its page. The larger adapter asks with a warning, the smaller one asks without it, keeping changes nothing, and a confirmed change reports the new rating and shows it |
+| `sensors` | computer | Build the list of ten ball sensors, one to record again and one not recorded, press a sensor and back | Each sensor says whether it is recorded, a sensor that needs it in amber, the list scrolls, and each press reports its action with the sensor |
+| `record-sensor` | computer | Build the recording of a sensor, press Start, then show the measuring, the ball and the end with a note, and press Done | The page asks for every sensor clear and then for the ball, hides Start while it measures, ends with the sensor recorded and the note, and reports each press |
+| `calibrate-touch` | computer | Build the calibration, move the mark to the third and the fourth corner, and press Cancel | The mark stands in each corner it is sent to, and Cancel reports |
+| `warning-lights` | computer | Build five tiles with a failed device and the warnings, press both and back | Each tile reports its index, and the failed device glows neon red |
+| `warnings` | computer | Build more warnings than the screen holds, one of them counted twice, then scroll to the end | The count stands in the header, the repeated warning shows its count, and the list scrolls with a fade at the foot first and at the top at the end |
+| `status` | computer | Build the status, tap its corner, set a fault and tap again, set the card's writing, and tap the middle | The bulb takes the tap only while a device is failed, the card indicator shows while the card is written, and a tap beside them goes through |
+| `toast` | computer | Show the toast of a failed device, tap it and wait, then the toast of a device that works again | Each drops in and goes after its [time](host-screens.md#controls). The first reports the tap, and the second takes none |
+| `choose-name` | computer | Build the names for a player, press a name, Other name and Skip | The box names the player, the place and the score, the first name is lit, and each press reports its action with the name's index |
+| `name` | computer | Type three letters, delete one, type past the name's length, press OK and Skip | The field holds what was typed up to the name's length, its count follows, each key reports its letter, and OK reports the length |
+| `high-scores` | computer | Build the list with two new entries, change the countdown, press both buttons, then build it with a line of the players' scores | The new entries are lit, the countdown stands on Play again, each button reports, and the line of scores shows below the list |
 
 ## Main program
 
@@ -637,22 +763,33 @@ The program `logger` checks the [logger](logging.md).
 | `no-card` | computer | Write two lines without `begin()`, as the firmware does without a card | Both lines are lost and counted |
 | `interrupt` | computer | Write a line while posing as an interrupt | The line is lost and counted. The lock is never taken |
 | `free-lines` | computer | Begin a log, then write a line through `logInfo()` and one through `logWarning()` | Both lines stand in that log with their level and writer |
+| `early-warnings` | computer | Write a warning and an info line before any log has begun, then begin a log and write a warning | Both warnings stand in the [warning list](logging.md#warnings) with their writer and text, the info line does not, and the second warning stands in the log as well |
+| `warning-list` | computer | Write two warnings, each twice, the second with a different number the second time, then one with a text longer than an entry, then one while posing as an interrupt | Equal warnings share an entry whose count is 2, the two numbers make two entries, the long text is cut to the entry's length, every change raises the version, and the interrupt's warning stays out without taking the lock |
+| `warnings-full` | computer | Write one warning more than the list holds, then repeat the first | The first warnings keep their entries in their order, the last is counted as dropped, and the repeated one raises its count |
 | `two-tasks` | Teensy | Write numbered lines from a task above the test task's priority in bursts while the test task writes its own and runs `update()`, into files in RAM | Every line stands whole in the file, each writer's lines in their order. None is lost |
+| `warning-tasks` | Teensy | Write warnings from a task above the test task's priority in bursts while the test task writes its own, into the firmware's warning list. Half of each task's warnings share one text, the rest take ten texts of their writer, more than the list holds | The list is full, every entry holds a writer with its text, no two entries are equal, and the counts of the entries and the dropped warnings add up to every warning written. The longest call of the urgent task, its formatting included, is printed |
 | `order` | Teensy | Write numbered lines, restart twice, then read the log back | The lines stand in the order they were written. The lines of each restart follow those before |
 | `files` | Teensy | Put a log file at the [size limit](logging.md#files) on the card, then start and write | The other file starts anew with a higher number. The full file stays as it was |
 | `card-missing` | bench | Start without the card and write | The log does not begin. `write()` returns false at once. `lost()` counts the line |
 
 ### Watchdog
 
-The program `watchdog` checks the [watchdog](error-handling.md#watchdog) and the [restart causes](error-handling.md#restart-causes) it leaves in the log.
+The program `watchdog` checks the [watchdog](error-handling.md#watchdog) and the [restart causes](error-handling.md#restart-causes) it leaves in the log. Its tests' coils stand in for the solenoid driver and report the coils the test keeps on as overdue.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `hang` | Teensy | Stop the main loop in an endless loop | The Teensy restarts within the watchdog's time, and the log names a hang at an address inside that loop |
-| `coil` | Teensy | Fire a coil and stop the driver tick, so the coil stays on | The Teensy restarts within the watchdog's time, the log names that coil, and its trigger pin reads low after the restart before `begin()` drives it |
-| `start-up` | Teensy | Let a test driver's `begin()` sleep for longer than the watchdog's time | The Teensy does not restart |
-| `crash` | Teensy | Execute a trap instruction in the main loop | The Teensy restarts, and the log holds the crash report |
-| `power-up` | bench | Cut the Teensy's power, restore it, then read the log | The log holds no restart report for that start |
+| `no-coils` | computer | Check a guard that watches no coils | Every check lets the watchdog be fed, and nothing is noted |
+| `guards-hold` | computer | Check the guards with no coil overdue | Every check lets the watchdog be fed, and nothing is noted |
+| `coil-overdue` | computer | Report a coil overdue, then a second one as well, and check the guards several times | No check lets the watchdog be fed, and the first coil is noted once, as cause and coil |
+| `first-note` | computer | Note a hang while the note of a coil waits | The coil's note stands |
+| `fed-after-note` | computer | Report no coil overdue after the coil's note, check twice, then note a hang | The first check lets the watchdog be fed and voids the note once, the second notes nothing, and the hang is noted afresh |
+| `note-seal` | computer | Seal a note of every cause, change one word of a sealed note, and read memory as power-up leaves it | A sealed note reads back as written. A changed note and the empty memory read as no cause |
+| `hang` | Teensy | Feed the watchdog for a while, then stop in an endless loop with interrupts on | The Teensy restarts within the watchdog's time, and the note the next start reads names a hang at an address inside that loop |
+| `coil` | Teensy | Drive a trigger pin high and report its coil overdue, so the coil stays on | The Teensy restarts within the watchdog's time, the note names that coil, and its trigger pin reads low after the restart before anything drives it |
+| `start-up` | Teensy | Begin the watchdog, sleep for longer than the watchdog's time, then restart | The restart is the test's and none of the watchdog's, and no cause is noted |
+| `reset-status` | Teensy | Restart, clear the reset status, then begin the watchdog | The reset status shows no watchdog reset |
+| `crash` | Teensy | Begin the watchdog, then execute a trap instruction | The watchdog restarts the Teensy, the log holds the crash report with an execution address inside the trap, and no cause is noted, so the log holds no hang |
+| `power-up` | bench | Cut the Teensy's power within 20 seconds once LED 13 lights, restore it, then read the log | The reset status shows a power-up, the log holds its control line and no restart report, and the watchdog notes no cause |
 
 ### Start-up
 
@@ -660,8 +797,7 @@ The program `start-up` checks the [main program](general-design.md#main-program)
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `order` | Teensy | Start, with every step of the start-up printing a line | The lines come in the order the main program lists |
-| `priorities` | Teensy | Read the priority of every interrupt once the main loop runs | Each interrupt sits at the priority the [interrupt table](general-design.md#interrupts) lists |
+| `priorities` | Teensy | Begin the card, the audio, the display and the touch as the main task does and run `checkInterruptPriorities()`. Then set the display's interrupt to another priority and run it again | The first run finds every enabled interrupt at the priority the [interrupt table](general-design.md#interrupts) lists. The second finds the display's interrupt off its row |
 | `heap` | Teensy | Take a block with `malloc()` in the constructor of a static object, and a second block in the main task | Both blocks lie in RAM2, and they do not overlap |
 
 ### Game host
@@ -676,10 +812,10 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `dispatch` | computer | Dispatch driver events to fake components, some of which take them and make several pinball events of one | Each driver event goes to the components in order until one takes it, its pinball events reach the game in order, and an event no component takes reaches the game only when a service sent it |
 | `faults` | computer | Dispatch `DEVICE_FAILED` and `DEVICE_RECOVERED` | Neither reaches a component or the game, the host's list marks the part and clears it again, and a recovered touch controller calls the screen's `restart()` |
 | `arming` | computer | Run a test game through its phases | The solenoid contacts are armed exactly while the game is in Play |
-| `launch` | computer | Launch game b while a picture of game a still loads | Game a stops, the id of b is written, and b starts only once the screen has settled |
-| `last-game` | Teensy | Start game b, then restart | Game b starts again |
-| `first-start` | Teensy | Start with no record of a last game | The first game of the list starts |
+| `launch` | computer | Launch game b while a picture of game a still loads | Game a stops, and b starts only once the screen has settled |
+| `choice` | Teensy | Start with a card holding two games, then start without a card | With the card, the game choice shows the built-in game's card first. Without it, the warning shows and the built-in game starts |
 | `saved-data` | Teensy | Let a test game write a file in `end()`, restart, and let it read the file in `start()` | The game reads what it wrote |
+| `boot-film` | bench | Start with `/video/intro.rgb` and `/audio/intro.wav` at the card's root, then start once more without the two files | The film plays once on the whole screen with its sound before the host's first screen, and without the files that screen shows at once |
 | `switch` | bench | Start a game, then switch to the other game while its background loads | Each background shows whole, and no picture of the stopped game stays on the screen |
 | `menu` | bench | Open the menu during a game that keeps drawing, then close it | The menu opens over the game, and the game overlay layer reappears with every change drawn meanwhile |
 | `menu-switch` | bench | Open the menu during a game, pick the other game and confirm | The picked game starts |
@@ -694,6 +830,6 @@ The program `whole-machine` runs the firmware with a game on the assembled machi
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `no-drops` | machine | Play with every subsystem at its busiest, with balls on the sensors, the seal turning, a movie, a sound on every channel and an effect on every light | `dropped()` stays 0 for every queue |
+| `no-drops` | machine | Play with every subsystem at its busiest, with balls on the sensors, the sea lion turning, a movie, a sound on every channel and an effect on every light | `dropped()` stays 0 for every queue |
 | `stacks` | machine | Play for half an hour, then read how deep every stack has been used | The main task's, the storage task's and the interrupts' stacks each stay within their size |
 | `soak` | machine | Play for an hour | Nothing restarts, no device is reported failed, no log line is lost, and no event is dropped |

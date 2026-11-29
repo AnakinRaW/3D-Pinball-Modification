@@ -25,6 +25,7 @@
 #include "core/event-queue.h"
 #include "drivers/audio.h"
 #include "drivers/storage.h"
+#include "test-drivers.h"
 #include "test-harness.h"
 
 constexpr uint32_t LIMIT_S = 30;
@@ -71,7 +72,9 @@ constexpr char BLIP[] = "/tests/audio/blip.wav";
 constexpr char MISSING[] = "/tests/audio/missing.wav";
 constexpr char BIG[] = "/tests/audio/big.bin";
 
-EXTMEM static int16_t samples[RECORD];
+// the programs' shared PSRAM
+static_assert(RECORD * sizeof(int16_t) + FILE_BYTES <= test::SCRATCH_BYTES, "the buffers fit");
+static int16_t* const samples = reinterpret_cast<int16_t*>(test::scratch());
 
 /// Records the blocks bound for the amplifier into a ring in the PSRAM, an update without a block
 /// as silence, so the record keeps time.
@@ -114,9 +117,8 @@ private:
     volatile uint32_t count = 0;
 };
 
-static EventQueue queue;
-static AudioDriver audio(queue);
-EXTMEM static uint8_t fileBuffer[FILE_BYTES] __attribute__((aligned(32)));
+using test::audio;
+static uint8_t* const fileBuffer = test::scratch() + RECORD * sizeof(int16_t);
 static Tap* tap = nullptr;
 static bool written = false;
 static char seen[TEXT];
@@ -261,7 +263,7 @@ static bool ready() {
     }
     delay(SETTLE_MS);
     DriverEvent drop[EVENTS];
-    while (queue.read(drop, EVENTS) > 0) {
+    while (events.read(drop, EVENTS) > 0) {
     }
     return true;
 }
@@ -269,11 +271,11 @@ static bool ready() {
 // Gets the numbers of the SOUND_ENDED events that have come, with their channels.
 static uint32_t endedEvents(uint32_t (&numbers)[EVENTS], uint8_t (&channels)[EVENTS]) {
     DriverEvent e[EVENTS];
-    const uint32_t n = queue.read(e, EVENTS);
+    const uint32_t n = events.read(e, EVENTS);
     uint32_t k = 0;
     for (uint32_t i = 0; i < n; ++i) {
         if (e[i].type == DriverEventType::SOUND_ENDED) {
-            numbers[k] = payload<DriverEventType::SOUND_ENDED>(e[i]);
+            numbers[k] = payload<DriverEventType::SOUND_ENDED>(e[i]).number;
             channels[k] = e[i].source;
             k = k + 1;
         }

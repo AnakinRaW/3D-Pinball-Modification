@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { configProblems, lampSpans, SECTIONS } from "../src/model/config";
+import { schemaProblems } from "../src/model/config-schema";
 import { LABEL_FONT, placeLabels, planHighlight, type Ring } from "../src/model/highlight";
 import { card, resolveItem } from "../src/model/part-card";
 import { parseFeatureTables, parseInline, parseReadmeFeatures, plain, resolvePath } from "../src/model/markdown";
 import { hiddenStretches, type Led, type Placement } from "../src/model/playfield";
 import { sources } from "../src/sources";
 import { loadModel } from "../src/state";
+import firmwareConfig from "../../../firmware/src/resources/config.yml?raw";
 
 const model = loadModel(sources);
 const { pf, hw } = model;
@@ -114,6 +116,33 @@ describe("playfield", () => {
 });
 
 describe("config", () => {
+  it("accepts the firmware config under the shared schema", () => {
+    expect(schemaProblems(firmwareConfig)).toEqual([]);
+  });
+
+  it("treats null values as unset", () => {
+    expect(schemaProblems("audio:\n  music_volume: null\nhost:\n  boot_film: ~\n")).toEqual([]);
+  });
+
+  it("reports only the Arcade sections not yet in the firmware schema", () => {
+    const problems = schemaProblems(sources.configYml);
+    expect(problems).toHaveLength(3);
+    expect(problems).toEqual(expect.arrayContaining([
+      "lamps: unknown key",
+      "ir: unknown key",
+      "solenoid: unknown key",
+    ]));
+  });
+
+  it("reports out-of-range values and unknown keys", () => {
+    const problems = schemaProblems("lighting:\n  adapter_a: 99\nunknown: true\n");
+    expect(problems).toHaveLength(2);
+    expect(problems).toEqual(expect.arrayContaining([
+      "lighting.adapter_a: 99 lies outside 3 to 6",
+      "unknown: unknown key",
+    ]));
+  });
+
   it("is valid under the lamps component's rules", () => {
     expect(configProblems(hw.config)).toEqual([]);
   });
@@ -192,7 +221,7 @@ describe("highlight", () => {
     const covers = hw.map.covers;
     expect(planHighlight(pf, ["drain-ball-store"], covers).hidden).toEqual(["apron"]);
     expect(planHighlight(pf, ["speaker"], covers).hidden).toEqual(["apron"]);
-    expect(planHighlight(pf, ["seal"], covers).hidden).toEqual([]);
+    expect(planHighlight(pf, ["sea-lion"], covers).hidden).toEqual([]);
     for (const [cover, under] of Object.entries(covers)) {
       expect(pf.items.has(cover), cover).toBe(true);
       for (const p of under) expect(pf.items.has(p), p).toBe(true);
@@ -237,7 +266,7 @@ describe("highlight", () => {
 
 describe("part card", () => {
   it("resolves a click to the nearest element the drawing names", () => {
-    expect(resolveItem(pf, ["seal-crossbar", "seal", "layer-0"])?.id).toBe("seal");
+    expect(resolveItem(pf, ["sea-lion-crossbar", "sea-lion", "layer-0"])?.id).toBe("sea-lion");
   });
 
   it("shows a lamp's chain and LED from the config", () => {
