@@ -70,10 +70,10 @@ SHORTEST = 45                              # frames: the shortest shot of the ga
 STORE_FRONT, STORE_BACK = (192.32, 397.74), (183.35, 400.99)
 # under the apron, the drained ball rolls along the drain wall to the store; let out, the front ball rolls past the
 # exit sensor through the opening in the plunger lane's wall down to the plunger
-TO_STORE = [(109.0, 406.0), (117.0, 412.5), (131.0, 415.4), (145.0, 415.4), (153.0, 414.0), (161.0, 411.5),
-            (169.0, 408.0), (177.0, 404.2)]
-TO_LANE = [STORE_FRONT, (199.0, 395.4), (206.5, 392.9), (213.5, 393.6), (219.5, 398.0), (223.5, 405.0),
-           (224.5, 410.0)]           # and on to the plunger's rod, runs.PLUNGER
+TO_STORE = [(109.0, 406.0), (117.0, 412.5), (131.0, 415.4), (144.8, 414.3), (152.7, 412.7), (160.6, 410.6),
+            (168.4, 406.7), (176.5, 403.0)]
+TO_LANE = [STORE_FRONT, (199.1, 395.6), (206.2, 393.3), (213.1, 391.0), (216.9, 389.8), (221.4, 389.4),
+           (224.0, 392.0), (224.4, 398.0), (224.5, 410.0)]           # up the drain wall's curve, through its arched opening and on to the plunger's rod, runs.PLUNGER
 ROLL = 1.3                                  # s a drained ball takes to the store
 APRON_OFF = 60                              # frames the apron takes to come off, calmly
 STORE_HOLD = (0.3, 0.12)                    # s of game time at the multiball's start that play slowly, and how slowly,
@@ -791,7 +791,8 @@ SHOW = 48              # frames the light show runs
 FEATURE_AFTER = 0.6   # s of game time the film stays on a feature after the ball reaches it, behind a cut
 APPROACH_LEAD = 0.6    # s of game time before the ball reaches the flipper that the player's view opens
 CUT_GAP = 1e-3        # s of game time between a segment behind a cut and the window before it
-SHORT_FLIP = 12       # frames: a player's view shorter than this is left out
+RIPPLE = 4             # frames after a bumper's hit that the other bumpers' bases flash
+SHORT_FLIP = 12      # frames: a player's view shorter than this is left out
 DIRECT_AFTER = 0.0    # s of game time the player's view stays on after a direct shot's flip: it cuts on the flip
 FLIP_AFTER = 0.35     # s of game time the player's view stays on after the flip
 
@@ -1177,11 +1178,23 @@ def key_parts(S, parts, play, clock, last, f_last_drain):
         key_curve(pv, "rotation_euler", 2, sorted(dict(slim).items()))
     # the bumpers' coils at their kicks, and in turn in the power-up
     test = {k: [P(COILS[k])] for k in (1, 2, 3)}
+    own = {k: sorted([F(e[0]) for e in play.events if e[1] == "bumper" and e[2] == str(k) and shown(e[0])] + test[k])
+           for k in (1, 2, 3)}
+    hits = sorted((f, k) for k, fs in own.items() for f in fs)
     for k, c in parts["coil"].items():
-        frames = [F(e[0]) for e in play.events if e[1] == "bumper" and e[2] == str(k) and shown(e[0])] + test[k]
+        frames = own[k]
         key_curve(c, "location", 2, pulse(frames, 1, 2, 4, -0.4))
-        for part, peak in (("base", 10.0), ("ring", 20.0)):
-            lights.key_glow(f"bumper-{k}-{part}-lit", pulse(frames, 1, 0, 9, peak))
+        # a bumper's ring flares white-hot as it is hit, and its base takes the next color of the palette, one
+        # color to a hit of the game; the other bumpers' bases answer a few frames later with a soft flash
+        others = [f + RIPPLE for f, j in hits if j != k]
+        lights.key_glow(f"bumper-{k}-ring-lit", pulse(frames, 1, 0, 9, 20.0))
+        lights.key_glow(f"bumper-{k}-base-lit", pulse(sorted(frames + others), 1, 0, 9, 10.0))
+        colors = {}
+        for n, (f, j) in enumerate(hits):
+            if j == k:
+                colors[f] = lights.PALETTE[n % len(lights.PALETTE)]; colors[f + 12] = None
+        lights.key_color(f"bumper-{k}-base-lit", sorted(colors.items()))
+        lights.key_color(f"bumper-{k}-ring-lit", [(1, None)] + [(f, "#fff4e0") for f in frames] + [(f + 12, None) for f in frames])
     # the spinner's flap turns as a ball rolls through it and runs down
     sp, axis = parts["spinner"]
     sp.rotation_axis_angle = (0.0, axis.x, axis.y, axis.z)
@@ -1215,8 +1228,8 @@ def key_parts(S, parts, play, clock, last, f_last_drain):
             keys.append((fe, turn))
             amount = 2 * math.pi * SEA_LION_TURNS * way
             for k in range(1, 13):
-                keys.append((round(lerp(fe, fend, k / 12.0)), turn - amount * (1 - (1 - k / 12.0) ** 2)))
-            turn -= amount
+                keys.append((round(lerp(fe, fend, k / 12.0)), turn + amount * (1 - (1 - k / 12.0) ** 2)))
+            turn += amount
     key_curve(parts["sea-lion"], "rotation_euler", 2, sorted(dict(keys).items()), interp="BEZIER")
     # the plunger draws back while the player pulls it and snaps forward as it shoots
     pk = [(1, 0.0)]

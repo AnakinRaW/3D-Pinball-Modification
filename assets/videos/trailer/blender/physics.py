@@ -5,7 +5,7 @@ meshes, in the frame of machine-tilt, gives the surfaces near it. The flippers t
 ball with their speed, the bumpers and the slings kick it. Positions are Blender units in the frame of machine-tilt
 (10 mm), so the board lies in z 0 and gravity has a part down the board; times are seconds.
 """
-import bpy, math, os
+import bpy, gzip, json, math, os
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -64,6 +64,12 @@ def _under_tilt(o):
     return False
 
 
+# The surfaces the game of game.json was solved on, written by a run with PHYSICS_SNAPSHOT set in the environment. The
+# game is chaotic: a run on other surfaces, even a few more triangles far from the ball, plays another game. The
+# machine's model is free to change in the looks of its parts while the ball plays on these surfaces.
+SNAPSHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "physics-surfaces.json.gz")
+
+
 class Machine:
     """The machine's surfaces in the frame of machine-tilt, with the part each polygon belongs to. With view, all
     of the machine a camera has to keep clear of: the cabinet, the diorama and the backbox too."""
@@ -94,6 +100,10 @@ class Machine:
         for name, line in ({} if view else GUIDES).items():
             for (x0, y0), (x1, y1) in zip(line, line[1:]):
                 faces.append((name, [mm(x0, y0, 0.0), mm(x1, y1, 0.0), mm(x1, y1, 60.0), mm(x0, y0, 60.0)]))
+        if not view and os.path.exists(SNAPSHOT) and not os.environ.get("PHYSICS_SNAPSHOT"):
+            faces = [(name, [Vector(c).freeze() for c in cs]) for name, cs in json.load(gzip.open(SNAPSHOT, "rt"))]
+        elif not view and os.environ.get("PHYSICS_SNAPSHOT"):
+            json.dump([(name, [list(c) for c in cs]) for name, cs in faces], gzip.open(SNAPSHOT, "wt", compresslevel=9))
         # Blender may hand out a modifier's faces in another order from one start to the next, and the tree breaks
         # ties by that order; the faces in a fixed order keep every run the same in every Blender
         def order(face):

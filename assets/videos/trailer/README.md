@@ -14,4 +14,4 @@ The scripts in [`blender/`](blender/) play the game on the machine, film it and 
 | 4 | `display.py` | Python | `display/`: what the diorama's screen shows in each frame |
 | 5 | `render_frames.py` of `cgi/`, with `BUILD` set to `blender/` and `FRAMES_DIR` to `renders/<name>` | Blender, with `FIRST` and `LAST` | `renders/<name>/`: the film's frames |
 
-The game is chaotic, so a run on a changed machine comes out differently. Step 2 runs again after every change to the machine, to `game.py`, to `physics.py` or to `runs.py`.
+The game is chaotic: a run on other surfaces, even a few more triangles far from the ball, comes out differently. The ball therefore plays on the surfaces in [`physics-surfaces.json.gz`](blender/physics-surfaces.json.gz), the machine as it was when `game.json` was solved, and the machine's looks can change without changing the game. Step 2 runs again after a change to `game.py`, to `physics.py` or to `runs.py`, and after a change to a surface the ball meets. It then runs with `PHYSICS_SNAPSHOT` set in the environment, which writes the surfaces of the machine as it stands into that file.
