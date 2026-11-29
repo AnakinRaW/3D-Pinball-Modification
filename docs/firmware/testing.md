@@ -783,7 +783,7 @@ The program `watchdog` checks the [watchdog](error-handling.md#watchdog) and the
 | `coil-overdue` | computer | Report a coil overdue, then a second one as well, and check the guards several times | No check lets the watchdog be fed, and the first coil is noted once, as cause and coil |
 | `first-note` | computer | Note a hang while the note of a coil waits | The coil's note stands |
 | `fed-after-note` | computer | Report no coil overdue after the coil's note, check twice, then note a hang | The first check lets the watchdog be fed and voids the note once, the second notes nothing, and the hang is noted afresh |
-| `note-sea lion` | computer | Sea lion a note of every cause, change one word of a sealed note, and read memory as power-up leaves it | A sealed note reads back as written. A changed note and the empty memory read as no cause |
+| `note-seal` | computer | Seal a note of every cause, change one word of a sealed note, and read memory as power-up leaves it | A sealed note reads back as written. A changed note and the empty memory read as no cause |
 | `hang` | Teensy | Feed the watchdog for a while, then stop in an endless loop with interrupts on | The Teensy restarts within the watchdog's time, and the note the next start reads names a hang at an address inside that loop |
 | `coil` | Teensy | Drive a trigger pin high and report its coil overdue, so the coil stays on | The Teensy restarts within the watchdog's time, the note names that coil, and its trigger pin reads low after the restart before anything drives it |
 | `start-up` | Teensy | Begin the watchdog, sleep for longer than the watchdog's time, then restart | The restart is the test's and none of the watchdog's, and no cause is noted |
