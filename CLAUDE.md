@@ -65,8 +65,8 @@ Modification of the Robotime ROKR Pinball Machine (EG01) wooden 3D-puzzle kit wi
 - `firmware/sim/`: the Arcade's WebAssembly build of the lamps component and the lighting driver, with a simulated output stage in `fakes/`
 - `assets/playfield/`: the vector drawing of the machine, with its rules in [`assets/playfield/CLAUDE.md`](assets/playfield/CLAUDE.md)
 - `assets/cgi/`: the machine in 3D that the intro and the trailer are filmed on, with its lights and the logo, built from the drawing by the Blender and Python scripts in `assets/cgi/blender/`, as [`assets/cgi/README.md`](assets/cgi/README.md) gives
-- `assets/intro/`: the intro film and its sound, animated on that machine by the scripts in `assets/intro/blender/`, as [`assets/intro/README.md`](assets/intro/README.md) gives
-- `assets/trailer/`: the trailer, filmed on the same machine by the scripts in `assets/trailer/blender/`
+- `assets/videos/intro/`: the intro film and its sound, animated on that machine by the scripts in `assets/videos/intro/blender/`, as [`assets/videos/intro/README.md`](assets/videos/intro/README.md) gives
+- `assets/videos/trailer/`: the trailer, filmed on the same machine by the scripts in `assets/videos/trailer/blender/`, as [`assets/videos/trailer/README.md`](assets/videos/trailer/README.md) gives
 
 ## Commands
 

@@ -34,7 +34,7 @@ from pedalboard import Pedalboard, Reverb, Compressor, Limiter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import roll as rolling
 
-SOUNDS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "sounds")
+SOUNDS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "sounds")
 SR = 44100
 FPS = 25
 FRAMES = 260

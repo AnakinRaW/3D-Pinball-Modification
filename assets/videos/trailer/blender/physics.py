@@ -5,7 +5,7 @@ meshes, in the frame of machine-tilt, gives the surfaces near it. The flippers t
 ball with their speed, the bumpers and the slings kick it. Positions are Blender units in the frame of machine-tilt
 (10 mm), so the board lies in z 0 and gravity has a part down the board; times are seconds.
 """
-import bpy, math, os
+import bpy, gzip, json, math, os
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -15,7 +15,7 @@ ROLL = 5.0 / 7.0                # a rolling ball takes 5/7 of the slope's pull
 DRAG = 0.02                     # rolling resistance: the share of the speed it takes off every second
 DT = 0.001
 E_RUBBER, E_HARD, E_FLOOR = 0.7, 0.5, 0.15
-BUMPER_KICK, SLING_KICK = 70.0, 60.0
+BUMPER_KICK = 70.0
 BUMPER_READY = 0.03             # s after a kick before a bumper kicks again; its coil pulls in milliseconds
 BUMPER = {1: (69.634, 55.664), 2: (104.979, 74.788), 3: (71.218, 95.647)}     # mm of the drawing, as film.py
 BUMPER_REACH = 1.62             # the ball's center within this of a bumper's axis touches its skirt
@@ -64,6 +64,12 @@ def _under_tilt(o):
     return False
 
 
+# The surfaces the game of game.json was solved on, written by a run with PHYSICS_SNAPSHOT set in the environment. The
+# game is chaotic: a run on other surfaces, even a few more triangles far from the ball, plays another game. The
+# machine's model is free to change in the looks of its parts while the ball plays on these surfaces.
+SNAPSHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "physics-surfaces.json.gz")
+
+
 class Machine:
     """The machine's surfaces in the frame of machine-tilt, with the part each polygon belongs to. With view, all
     of the machine a camera has to keep clear of: the cabinet, the diorama and the backbox too."""
@@ -94,6 +100,10 @@ class Machine:
         for name, line in ({} if view else GUIDES).items():
             for (x0, y0), (x1, y1) in zip(line, line[1:]):
                 faces.append((name, [mm(x0, y0, 0.0), mm(x1, y1, 0.0), mm(x1, y1, 60.0), mm(x0, y0, 60.0)]))
+        if not view and os.path.exists(SNAPSHOT) and not os.environ.get("PHYSICS_SNAPSHOT"):
+            faces = [(name, [Vector(c).freeze() for c in cs]) for name, cs in json.load(gzip.open(SNAPSHOT, "rt"))]
+        elif not view and os.environ.get("PHYSICS_SNAPSHOT"):
+            json.dump([(name, [list(c) for c in cs]) for name, cs in faces], gzip.open(SNAPSHOT, "wt", compresslevel=9))
         # Blender may hand out a modifier's faces in another order from one start to the next, and the tree breaks
         # ties by that order; the faces in a fixed order keep every run the same in every Blender
         def order(face):
@@ -110,19 +120,6 @@ class Machine:
         self.bvh = BVHTree.FromPolygons(verts, polys, epsilon=0.0)
         self.gravity = inv.to_3x3() @ Vector((0.0, 0.0, -G))
         self.flippers = {side: Flipper(side, inv) for side in FLIPPER}
-        self.sling = {o.name: sling_face(o) for o in bpy.data.objects if o.name.startswith("sling-rubber")}
-
-
-def sling_face(o):
-    """The normal of a slingshot's kicking face, toward the playfield's middle, in the frame of machine-tilt: square
-    to the longest straight run of its rubber ring."""
-    pts = [p.co.xyz for p in o.data.splines[0].points]
-    a, b = max(zip(pts, pts[1:] + pts[:1]), key=lambda q: (q[1] - q[0]).length)
-    d = (b - a).normalized()
-    n = Vector((d.y, -d.x, 0.0))
-    if n.x * (1.0 if sum(p.x for p in pts) / len(pts) < 10.8 else -1.0) < 0:
-        n = -n
-    return n
 
 
 class Flipper:
@@ -230,11 +227,12 @@ class Ball:
         self.kicks = sorted(kicks, key=lambda k: k[0])     # [(t, velocity)]: the plunger, the scoop's coil
         self.cool = {}               # the time each kicker may kick again
         self.floor = None
+        self.ground = ""             # the part it rolls on
         self.out = None              # the time it drained, past the flippers and out of play
 
     def copy(self):
         b = Ball(self.p.copy(), self.v.copy(), list(self.kicks))
-        b.cool = dict(self.cool); b.floor = self.floor.copy() if self.floor is not None else None; b.out = self.out
+        b.cool = dict(self.cool); b.floor = self.floor.copy() if self.floor is not None else None; b.out = self.out; b.ground = self.ground
         return b
 
 
@@ -273,7 +271,8 @@ def simulate(machine, balls, t0, t1, kicks=(), stop=None, record=0.002, events=N
         for i in range(len(balls)):
             for j in range(i + 1, len(balls)):
                 a, b = balls[i], balls[j]
-                if a.out is not None or b.out is not None:
+                # a ball on a ramp runs between its walls and is not knocked out of it by a ball below
+                if a.out is not None or b.out is not None or a.ground.startswith("ramp") or b.ground.startswith("ramp"):
                     continue
                 d = b.p - a.p
                 if d.length < 2 * R:
@@ -330,7 +329,7 @@ def _step(machine, ball, t, i, events):
         vn = ball.v.dot(n)
         name = machine.owner[idx]
         if n.z > 0.6:
-            ball.floor = n
+            ball.floor = n; ball.ground = name
         if vn < 0:
             e = E_FLOOR if n.z > 0.6 else restitution(name)
             if n.z > 0.6 and vn > -3.0:
@@ -338,12 +337,10 @@ def _step(machine, ball, t, i, events):
             ball.v -= n * (1.0 + e) * vn
             if vn < -5.0:
                 events.append((t, "hit", name, ball.p.copy(), i))
+            # the slingshots have no kicker: their rubber rings only bounce the ball
             if name.startswith("sling-rubber") and vn < -5.0 and abs(n.z) < 0.5 and t >= ball.cool.get(name, 0):
-                # only the kicking face fires; the ring's other sides only bounce the ball
-                if n.dot(machine.sling[name]) > 0.8:
-                    vt = ball.v - n * ball.v.dot(n)
-                    ball.v = vt + n * SLING_KICK; ball.cool[name] = t + 0.1
-                    events.append((t, "sling", name, ball.p.copy(), i))
+                ball.cool[name] = t + 0.1
+                events.append((t, "sling", name, ball.p.copy(), i))
     # the bumpers' skirts
     p2 = ball.p.to_2d()
     for b, (bx, by) in BUMPER.items():

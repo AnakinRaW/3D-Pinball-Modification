@@ -13,7 +13,7 @@ parameter plays another game.
 import json, os, sys, time
 
 HERE = BUILD if "BUILD" in globals() else os.path.dirname(os.path.abspath(__file__))
-CGI = os.path.join(os.path.dirname(os.path.dirname(HERE)), "cgi", "blender")
+CGI = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "cgi", "blender")
 JSON = os.path.join(HERE, "game.json")
 if HERE not in sys.path:
     sys.path.insert(0, HERE)

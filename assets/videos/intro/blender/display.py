@@ -1,6 +1,6 @@
 """Draws what the diorama's display shows during the film, one 320 x 240 PNG a frame.
 
-  python assets/intro/blender/display.py <out dir>
+  python assets/videos/intro/blender/display.py <out dir>
 
 A circus sunburst turns behind a bold MULTIBALL that flashes once the announcer calls it, and the score counts
 up, jumping at each hit of the film's ride.

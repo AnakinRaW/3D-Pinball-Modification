@@ -1,6 +1,6 @@
 """Draws what the diorama's display shows during the trailer, one 320 x 240 PNG a frame, in the intro's look.
 
-  python assets/trailer/blender/display.py        (system Python, after trailer.py)
+  python assets/videos/trailer/blender/display.py        (system Python, after trailer.py)
 
 trailer.py writes the screen's content for each frame to out/display.json: the score and the line above it. A
 circus sunburst turns behind that line, a ring of bulbs chases round the border, and the score sits in a dark box
