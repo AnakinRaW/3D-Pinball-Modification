@@ -94,7 +94,7 @@ For better performance, thicker wires can be used for DC-IN-to-board, the two J-
 For better convenience, thinner wires such as 26 AWG can be used for low current consumers.
 
 
-The 3 A adapter delivers less than the machine draws at its peak. With it, the lighting at its cap leaves no room for a coil. The lighting at its cap and three coils together ask for 2.08 A more than the adapter delivers, for at most 30 ms. For that moment the adapter limits its current, so the voltage drops. With the 6 A adapter, the lighting's cap leaves room for three coils at once.
+The 3 A adapter delivers less than the machine draws at its peak. With it, the lighting at its cap leaves no room for a coil. The lighting at its cap and three coils together ask for 2.08 A more than the adapter delivers, for at most 50 ms. For that moment the adapter limits its current, so the voltage drops. With the 6 A adapter, the lighting's cap leaves room for three coils at once.
 
 ## Part list
 
@@ -118,7 +118,7 @@ LOADS     the smaller adapter                      3 A
           and with the 6 A adapter                 2.92 A
           all four coils at once                   2.85 A
           one bumper coil                          0.68 A
-          one pull-in, at most                     30 ms
+          one pull-in, at most                     50 ms
           the servo stalled                        800 mA
           the amplifier at its capped output       129 mA
           the Teensy itself, PJRC's figure         100 mA

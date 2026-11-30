@@ -26,9 +26,9 @@ The following components are guarded by the watchdog:
 
 | Component | Condition for feeding | Shut-off Time Constraint |
 |---|---|---|
-| Solenoid Driver | no coil has been on for longer than 31 ms, which `overdue()` checks, see [`solenoid.md`](drivers/solenoid.md) | ≤ 5 s |
+| Solenoid Driver | no coil has been on for longer than 51 ms, which `overdue()` checks, see [`solenoid.md`](drivers/solenoid.md) | ≤ 5 s |
 
-A component joins the guards through `watch()`, which the main task calls before the watchdog's `begin()`. The solenoid driver joins as `OverdueCoils`, whose `overdue()` the guard asks before every feed. Without it, the watchdog guards against a hang alone.
+A component joins the guards through `watch()`, which the main task calls before the watchdog's `begin()`. The solenoid driver joins as `WatchdogCondition`, whose `overdue()` the guard asks before every feed. Without it, the watchdog guards against a hang alone.
 
 [`firmware/src/core/watchdog.h`](../../firmware/src/core/watchdog.h) holds the watchdog, and [`firmware/src/core/watchdog-guard.h`](../../firmware/src/core/watchdog-guard.h) the guards that decide each feed.
 

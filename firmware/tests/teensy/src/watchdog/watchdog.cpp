@@ -81,7 +81,7 @@ static LogFile secondLog(secondLogBytes);
 static Logger logger(firstLog, secondLog, logBuffer, sizeof logBuffer);
 
 // The scoop's coil, on while its trigger pin is driven high.
-class TestCoils : public OverdueCoils {
+class TestCoils : public WatchdogCondition {
 public:
     // Drives the trigger pin high, so the coil stays on.
     void pull() {

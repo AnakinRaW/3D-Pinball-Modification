@@ -37,6 +37,9 @@ enum class DriverEventType : uint16_t {
     /// The toggle switch has moved. The source is the switch, always 0 in this build, and the
     /// payload is the position printed on the switch that it moved to, 1 or 0.
     TOGGLE_SWITCHED,
+    /// A ball has closed the contact of a sensed solenoid, which fired its coil. The source is the
+    /// sensed solenoid, 0 to 2, and there is no payload.
+    SOLENOID_HIT,
 };
 
 struct DriverEvent {
@@ -113,6 +116,9 @@ template <> struct DriverPayloadOf<DriverEventType::BALL_DRAINED> {
 };
 template <> struct DriverPayloadOf<DriverEventType::TOGGLE_SWITCHED> {
     using type = uint8_t;   // the position printed on the switch, 1 or 0
+};
+template <> struct DriverPayloadOf<DriverEventType::SOLENOID_HIT> {
+    using type = NoPayload;
 };
 
 /// Gets the payload of an event of type TAG.

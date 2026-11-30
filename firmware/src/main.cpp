@@ -7,6 +7,7 @@
 #include "core/clock.h"
 #include "components/config.h"
 #include "components/config-keys.h"
+#include "components/config-settings.h"
 #include "components/file-system.h"
 #include "components/sounds.h"
 #include "components/screen.h"
@@ -19,6 +20,7 @@
 #include "game/component.h"
 #include "drivers/audio.h"
 #include "drivers/display.h"
+#include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
 #include "io/i2c-bus.h"
@@ -64,6 +66,7 @@ constexpr char LOG_SECOND[] = "/log-b.txt";   // logging.md: the log's second fi
 EXTMEM static uint8_t logBuffer[Logger::BUFFER_BYTES];
 
 static Watchdog watchdog;
+static SolenoidDriver solenoids(events, driverTick);
 static AudioDriver audio(events);
 static FileSystem files(storage);
 DMAMEM static Config config(files);
@@ -168,34 +171,6 @@ static LogFileStart readLogStart(const char* path, uint8_t (&head)[Logger::HEAD_
     return {head, r.bytes(), r.fileSize()};
 }
 
-/// Gets the sounds' starting volumes from the config.
-static Sounds::Settings soundSettings() {
-    Sounds::Settings s;
-    s.musicVolume = float(config.get(ConfigKey::AUDIO_MUSIC_VOLUME, Sounds::MUSIC_VOLUME,
-                                     Sounds::VOLUME_MIN, Sounds::VOLUME_MAX));
-    s.effectsVolume = float(config.get(ConfigKey::AUDIO_EFFECTS_VOLUME, Sounds::EFFECTS_VOLUME,
-                                       Sounds::VOLUME_MIN, Sounds::VOLUME_MAX));
-    return s;
-}
-
-/// Gets a touch controller's reading at an edge of the picture from the config.
-///
-/// @param key       The edge's key.
-/// @param fallback  The edge's default.
-static uint16_t touchEdge(const char* key, uint16_t fallback) {
-    return uint16_t(lround(config.get(key, fallback, 0, Touch::RAW_MAX)));
-}
-
-/// Gets the touch controller's readings at the picture's edges from the config.
-static Touch::Settings touchSettings() {
-    Touch::Settings s;
-    s.rawLeft = touchEdge(ConfigKey::TOUCH_LEFT_EDGE, Touch::RAW_LEFT);
-    s.rawRight = touchEdge(ConfigKey::TOUCH_RIGHT_EDGE, Touch::RAW_RIGHT);
-    s.rawTop = touchEdge(ConfigKey::TOUCH_TOP_EDGE, Touch::RAW_TOP);
-    s.rawBottom = touchEdge(ConfigKey::TOUCH_BOTTOM_EDGE, Touch::RAW_BOTTOM);
-    return s;
-}
-
 /// The main task: sets the machine up, then runs the main loop, which never waits.
 static void runMainTask(void*) {
     useCoreFaultHandler();
@@ -209,7 +184,15 @@ static void runMainTask(void*) {
     }
     // The watchdog begins ahead of the solenoids, so it guards the coils from their first pull. A
     // card that holds up its mount only delays the start, since the watchdog begins after it.
+    watchdog.watch(solenoids);
     watchdog.begin();
+    // Every coil pulls once, at the longest pull time, since the config is read after the log.
+    if (!solenoids.begin()) {
+        logWarning("main", "the solenoid driver does not begin, so no coil fires");
+    }
+    if (!deviceMonitor.watch(Device::SOLENOIDS, solenoids)) {
+        logWarning("main", "the device monitor does not watch the solenoids");
+    }
     static CardFile first(storage.openWriter(LOG_FIRST));
     static CardFile second(storage.openWriter(LOG_SECOND));
     static Logger logger(first, second, logBuffer, sizeof logBuffer);
@@ -221,6 +204,7 @@ static void runMainTask(void*) {
     watchdog.report();
     // Without a card every setting takes its default.
     config.begin();
+    solenoids.configure(solenoidSettings(config));
 
     if (!audio.begin()) {
         logWarning("main", "the audio driver does not begin, so no sound plays");
@@ -230,7 +214,7 @@ static void runMainTask(void*) {
         logWarning("main", "the display does not begin, so the screen stays dark");
     }
     // After the display, so the black screen does not wait for the touch controller.
-    touch.configure(touchSettings());
+    touch.configure(touchSettings(config));
     if (!touch.begin()) {
         logWarning("main", "the touch driver does not begin, so the screen takes no touch");
     }
@@ -244,7 +228,7 @@ static void runMainTask(void*) {
 
     // The sounds start at their starting volumes where the game host's begin() stands in the
     // start order.
-    sounds.configure(soundSettings());
+    sounds.configure(soundSettings(config));
     sounds.begin();
     // The boot film plays where the host launches the first game.
     if (config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON)) {

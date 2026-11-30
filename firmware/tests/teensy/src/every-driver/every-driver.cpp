@@ -11,9 +11,10 @@
 // restart before the program.
 //
 // Wiring: none. The lighting runs on chain F, which has no LEDs at the bench, and sends dark
-// frames. Chain A and its LEDs stay untouched. A servo on the servo pin stays at its start
-// position. The display, where one is connected, shows black and then a dark gray column at its
-// left edge. The audio driver plays a file that holds no sound, so a speaker stays silent.
+// frames. Chain A and its LEDs stay untouched. The solenoid driver pulls the trigger pins, which
+// drive no coil at the bench. A servo on the servo pin stays at its start position. The display,
+// where one is connected, shows black and then a dark gray column at its left edge. The audio
+// driver plays a file that holds no sound, so a speaker stays silent.
 
 #include <Arduino.h>
 #include <stdarg.h>
@@ -29,6 +30,7 @@
 #include "drivers/display.h"
 #include "drivers/lighting.h"
 #include "drivers/servo-driver.h"
+#include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
@@ -55,6 +57,13 @@ constexpr uint8_t ADAPTER_ABOVE_A = Lighting::ADAPTER_MAX_A + 3;
 constexpr uint8_t TOO_FAR_DEG = 255;
 constexpr uint32_t TOO_SLOW_DEG_S = 0;
 constexpr uint32_t TOO_FAST_DEG_S = 5000;
+// the scoop's coil, whose trigger pin the solenoid cases pull, and pull times past both ends
+constexpr uint8_t SOLENOID_COIL = SolenoidDriver::COILS - 1;
+constexpr uint8_t SOLENOID_TRIGGER = 37;   // pin-assignment.md: Solenoid trigger 4
+constexpr uint32_t TOO_SHORT_PULL_MS = 0;
+constexpr uint32_t TOO_LONG_PULL_MS = 1000;
+constexpr uint32_t US_PER_MS = 1000;
+constexpr uint32_t PULL_WAIT_US = 100000;   // longer than every pull
 
 // What a driver's case saw and what it wanted, where it failed.
 struct Verdict {
@@ -521,6 +530,109 @@ static bool toggleBeginFails(Verdict& v) {
     return toggleEmpty(toggleStarved, v);
 }
 
+// ---- the solenoid driver
+
+static SolenoidDriver solenoidFresh(events, driverTick);    // before-begin: never begun
+using test::solenoids;                                      // out-of-range and at-once
+static SolenoidDriver solenoidSecond(events, driverTick);   // begin-fails
+
+// a pull time past each end of the range and the end it counts as
+struct PullCase {
+    uint32_t pastMs;
+    uint32_t nearerMs;
+};
+static const PullCase PULLS[] = {
+    {TOO_SHORT_PULL_MS, SolenoidDriver::PULL_MIN_MS},
+    {TOO_LONG_PULL_MS, SolenoidDriver::PULL_MAX_MS},
+};
+
+// Gets whether a solenoid driver answers every call at once with empty data: no pull, no overdue
+// coil, no ball and no failed part.
+static bool solenoidEmpty(SolenoidDriver& coils, Verdict& v) {
+    bool fired = true;
+    const uint32_t us = timedUs([&] { fired = coils.fire(SOLENOID_COIL); });
+    if (fired || coils.overdue() != 0 || coils.ballOn(0) || coils.failed().parts != 0) {
+        return v.want("no pull, nothing overdue, no ball, no failed part")
+            .saw("fire() %d, overdue 0x%x, ballOn() %d, failed parts %u", fired, coils.overdue(),
+                 coils.ballOn(0), unsigned(coils.failed().parts));
+    }
+    return atOnce(us, "fire()", v);
+}
+
+// Begins the driver that pulls the bench's trigger pins, once.
+static bool beginSolenoids(Verdict& v) {
+    return solenoids.begin() || v.want("begin() true").saw("begin() false");
+}
+
+// Fires the coil with a pull time and gets how long its trigger pin stays high, in microseconds.
+FASTRUN static uint32_t pullUs(uint32_t pullMs) {
+    SolenoidDriver::Settings settings;
+    settings.pullMs[SOLENOID_COIL] = pullMs;
+    solenoids.configure(settings);
+    delayMicroseconds(SolenoidDriver::COOL_US);
+    const uint32_t t0Us = micros();
+    if (!solenoids.fire(SOLENOID_COIL)) {
+        return 0;
+    }
+    while (digitalReadFast(SOLENOID_TRIGGER) == HIGH && micros() - t0Us < PULL_WAIT_US) {
+    }
+    return micros() - t0Us;
+}
+
+static bool solenoidBeforeBegin(Verdict& v) {
+    return solenoidEmpty(solenoidFresh, v);
+}
+
+// A pull time past an end gives a pull no longer than the end's, and at most one tick period
+// shorter.
+static bool solenoidOutOfRange(Verdict& v) {
+    if (!beginSolenoids(v)) {
+        return false;
+    }
+    for (const PullCase& p : PULLS) {
+        const uint32_t pastUs = pullUs(p.pastMs);
+        const uint32_t nearerUs = pullUs(p.nearerMs);
+        const uint32_t endUs = p.nearerMs * US_PER_MS;
+        for (const uint32_t us : {pastUs, nearerUs}) {
+            if (us == 0 || us > endUs + SolenoidDriver::LATE_US ||
+                us + DriverTick::PERIOD_US < endUs) {
+                return v.want("pulls of up to %lu us, as at the nearer end", endUs)
+                    .saw("%lu ms pulled %lu us, %lu ms %lu us", p.pastMs, pastUs, p.nearerMs,
+                         nearerUs);
+            }
+        }
+    }
+    solenoids.configure(SolenoidDriver::Settings{});
+    return true;
+}
+
+// fire() returns while the pull it starts still runs.
+static bool solenoidAtOnce(Verdict& v) {
+    if (!beginSolenoids(v)) {
+        return false;
+    }
+    delayMicroseconds(SolenoidDriver::COOL_US);
+    bool fired = false;
+    const uint32_t us = timedUs([&] { fired = solenoids.fire(SOLENOID_COIL); });
+    if (!fired || digitalReadFast(SOLENOID_TRIGGER) != HIGH) {
+        return v.want("a pull that still runs").saw("fire() %d, the pin low", fired);
+    }
+    delayMicroseconds(PULL_WAIT_US);
+    return atOnce(us, "fire()", v);
+}
+
+// A second solenoid driver finds the pins held and answers every call at once with nothing. The
+// driver tick is full by now as well, which the computer tests of the solenoid driver cover.
+static bool solenoidBeginFails(Verdict& v) {
+    if (!beginSolenoids(v)) {
+        return false;
+    }
+    if (solenoidSecond.begin()) {
+        return v.want("false").saw("begin() true with the pins held");
+    }
+    return solenoidEmpty(solenoidSecond, v);
+}
+
 // ---- the register and the rows
 
 static const DriverCase DRIVERS[] = {
@@ -541,6 +653,9 @@ static const DriverCase DRIVERS[] = {
     {"break-beam", beamBeforeBegin, nullptr, nullptr, beamBeginFails},
     // the controls driver takes no settings and starts no transfer
     {"controls", toggleBeforeBegin, nullptr, nullptr, toggleBeginFails},
+    // begin() pulls every trigger pin once. It fails when another solenoid driver holds the pins
+    // or the driver tick is full
+    {"solenoid", solenoidBeforeBegin, solenoidOutOfRange, solenoidAtOnce, solenoidBeginFails},
 };
 
 // Runs a row's case of every driver and reports the first failure, or PASS.

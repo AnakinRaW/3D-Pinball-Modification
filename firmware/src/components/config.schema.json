@@ -64,6 +64,46 @@
         }
       }
     },
+    "solenoid": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pull_ms": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "0": {
+              "type": ["integer", "null"],
+              "default": 30,
+              "minimum": 5,
+              "maximum": 50,
+              "description": "How long bumper-1's coil stays on for one kick, in milliseconds."
+            },
+            "1": {
+              "type": ["integer", "null"],
+              "default": 30,
+              "minimum": 5,
+              "maximum": 50,
+              "description": "How long bumper-2's coil stays on for one kick, in milliseconds."
+            },
+            "2": {
+              "type": ["integer", "null"],
+              "default": 30,
+              "minimum": 5,
+              "maximum": 50,
+              "description": "How long bumper-3's coil stays on for one kick, in milliseconds."
+            },
+            "3": {
+              "type": ["integer", "null"],
+              "default": 30,
+              "minimum": 5,
+              "maximum": 50,
+              "description": "How long the scoop's coil stays on to eject the ball, in milliseconds."
+            }
+          }
+        }
+      }
+    },
     "touch": {
       "type": "object",
       "additionalProperties": false,
