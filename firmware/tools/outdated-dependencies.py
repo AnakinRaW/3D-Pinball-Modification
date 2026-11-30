@@ -2,7 +2,8 @@
 
 PlatformIO never updates a locked version, so a release that fixes a bug or a vulnerability goes
 unseen until someone looks. The run reads every platformio.ini of the firmware: the one in the root,
-the test image's and each bench program's. It checks the two kinds of dependency they hold.
+the test image's and each bench program's, and firmware/teensy41.ini, which they all take the
+platform from. It checks the two kinds of dependency they hold.
 
 A registry dependency is a package of PlatformIO's registry with an exact version, such as
 fastled/FastLED@3.10.10 in lib_deps or platformio/framework-arduinoteensy@1.162.0 in
@@ -37,7 +38,8 @@ import urllib.error
 import urllib.request
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-INIS = ("platformio.ini", "firmware/tests/teensy/platformio.ini", "firmware/bench/*/platformio.ini")
+INIS = ("platformio.ini", "firmware/teensy41.ini", "firmware/tests/teensy/platformio.ini",
+        "firmware/bench/*/platformio.ini")
 REGISTRY = "https://api.registry.platformio.org/v3/packages"
 GITHUB = "https://api.github.com/repos"
 

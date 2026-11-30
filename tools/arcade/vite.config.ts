@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import preact from "@preact/preset-vite";
+import { teensyRelay } from "./server/teensy-relay.ts";
 
 // The app reads the drawing, the feature texts and the README from the repository, two folders up.
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -15,7 +16,7 @@ function commit(): string {
 }
 
 export default defineConfig({
-  plugins: [preact()],
+  plugins: [preact(), teensyRelay()],
   define: { __COMMIT__: JSON.stringify(commit()) },
   // relative paths, so the built page opens from any folder
   base: "./",

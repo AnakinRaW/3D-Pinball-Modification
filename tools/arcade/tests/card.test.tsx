@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The Card view in jsdom: the Teensy's panel without Web Serial, the card's files over the fake
-// card service, and the config's editor with the check of the firmware's YAML tree, built by
-// "npm run wasm".
+// card service, the config's editor with the check of the firmware's YAML tree, built by
+// "npm run wasm", and the lines of a program with and without the card service.
 import { EditorView } from "@codemirror/view";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -10,8 +10,26 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CardLink } from "../src/link/card-link";
 import { lightsOptions } from "../src/sim/lights";
-import { CardView } from "../src/ui/Card";
-import { checker, connection, status } from "../src/ui/card-connection";
+import { openPort } from "../src/link/web-serial";
+import { CardView, pane } from "../src/ui/Card";
+import {
+  addLine,
+  attach,
+  checker,
+  clearLines,
+  connect,
+  connection,
+  disconnect,
+  port,
+  REOPEN_PAUSE_MS,
+  released,
+  releasePort,
+  sendLine,
+  takeBackPort,
+  status,
+  waiting,
+} from "../src/ui/card-connection";
+import { FakePort } from "./fake-port";
 import { bytes, FakeProgram } from "./fake-program";
 
 const wasm = resolve("src/wasm/simulator.wasm");
@@ -27,9 +45,9 @@ const fire = (el: Element | null, type: string) =>
   });
 const click = (el: Element | null) => fire(el, "click");
 
-// waits until `ready` holds, or a second has passed
-async function until(ready: () => boolean) {
-  for (let i = 0; i < 50 && !ready(); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+// waits until `ready` holds, or `ms` have passed
+async function until(ready: () => boolean, ms = 1000) {
+  for (let i = 0; i < ms / 20 && !ready(); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
 }
 
 beforeEach(async () => {
@@ -38,11 +56,16 @@ beforeEach(async () => {
   await act(() => render(<CardView />, root));
 });
 
-afterEach(() => {
+afterEach(async () => {
   render(null, root);
   root.remove();
+  await disconnect();
+  delete (navigator as { serial?: unknown }).serial;
   connection.value = null;
+  port.value = null;
   status.value = { kind: "off" };
+  pane.value = "files";
+  clearLines();
 });
 
 describe("the Card view", () => {
@@ -222,6 +245,240 @@ describe("the config", () => {
     click($("[data-action=repo]"));
     await until(() => !!$("[data-check]"));
     expect($("[data-check]")!.getAttribute("data-check")).toBe("clean");
+  });
+});
+
+describe("a program without the card service", () => {
+  // opens the fake port as the Connect button opens the real one, without the browser's picker
+  async function attached() {
+    const fake = new FakePort();
+    const p = await openPort(fake, addLine);
+    await act(() => attach(p, 50));
+    return { fake, p };
+  }
+
+  it("keeps the port, says the card service is missing and opens the lines", async () => {
+    // a browser with Web Serial shows the port's buttons
+    Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
+    await attached();
+    delete (navigator as { serial?: unknown }).serial;
+    expect($("[data-status]")!.getAttribute("data-status")).toBe("ready");
+    expect($("[data-status]")!.textContent).toContain("without the card service");
+    expect($("[data-action=disconnect]")).not.toBeNull();
+    expect(($("[data-action=restart]") as HTMLButtonElement).disabled).toBe(true);
+    expect($("[data-lines]")).not.toBeNull();
+    await click($("[data-pane-tab=files]"));
+    expect($("[data-pane=card]")!.textContent).toContain("no card service");
+  });
+
+  it("shows the program's lines with their time as they arrive", async () => {
+    const { fake } = await attached();
+    fake.emit("ir 0 512 498\nir 1 513 497\n");
+    await until(() => $$("[data-line=in]").length === 2);
+    const rows = $$("[data-line=in]");
+    expect(rows.map((r) => r.querySelector(".port-text")!.textContent)).toEqual(["ir 0 512 498", "ir 1 513 497"]);
+    expect(rows[0].querySelector(".log-time")!.textContent).toMatch(/^\d\d:\d\d:\d\d\.\d{3}$/);
+  });
+
+  it("sends the typed line on Enter and shows it as going out", async () => {
+    const { fake } = await attached();
+    const input = $("[data-input=send]") as HTMLInputElement;
+    await act(() => {
+      input.value = "rate 100";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => {
+      input.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    await until(() => $$("[data-line=out]").length === 1);
+    expect(fake.written).toContain("rate 100\n");
+    expect($("[data-line=out]")!.textContent).toContain("rate 100");
+    expect(input.value).toBe("");
+  });
+
+  it("says so when the Teensy goes away, and lets the port go", async () => {
+    const { fake } = await attached();
+    await act(async () => {
+      fake.goAway();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(port.value).toBeNull();
+    expect(fake.closed).toBe(true);
+    expect($("[data-status]")!.textContent).toBe("The Teensy went away");
+    await sendLine("ignored");
+    expect(fake.written).not.toContain("ignored");
+  });
+});
+
+describe("a program with the card service", () => {
+  it("connects the card's panes and keeps the program's lines apart from the card's answers", async () => {
+    const program = new FakeProgram();
+    program.files.set("/config.yml", bytes("a: 1\n"));
+    const fake = new FakePort(program);
+    const p = await openPort(fake, addLine);
+    await act(() => attach(p, 1000));
+    expect($("[data-status]")!.textContent).toBe("Card ready");
+    await until(() => $$("[data-pane=card] .row").length > 0);
+    fake.emit("1300 I main running\n");
+    await click($("[data-pane-tab=lines]"));
+    await until(() => $$("[data-line=in]").length === 1);
+    expect($$("[data-line]").map((r) => r.querySelector(".port-text")!.textContent)).toEqual(["1300 I main running"]);
+  });
+});
+
+describe("a firmware that is still starting", () => {
+  it("joins the card once the card service answers the greeting that gave up", async () => {
+    const program = new FakeProgram();
+    program.files.set("/config.yml", bytes("a: 1\n"));
+    const fake = new FakePort(program, { starting: true });
+    const p = await openPort(fake, addLine);
+    await act(() => attach(p, 50));
+    expect($("[data-status]")!.textContent).toContain("without the card service");
+    expect(pane.value).toBe("lines");
+    await act(() => fake.start());
+    await until(() => connection.value !== null);
+    expect($("[data-status]")!.textContent).toBe("Card ready");
+    expect(pane.value).toBe("files");
+  });
+});
+
+// Web Serial with its picker and its announcement of a port that came back.
+class FakeSerial {
+  next: FakePort | null = null;
+  // the ports the browser allowed before that are plugged in
+  ports: FakePort[] = [];
+  private listener: ((event: Event) => void) | null = null;
+
+  async getPorts() {
+    return this.ports;
+  }
+
+  async requestPort() {
+    if (!this.next) throw new Error("no port picked");
+    return this.next;
+  }
+
+  addEventListener(_type: "connect", listener: (event: Event) => void) {
+    this.listener = listener;
+  }
+
+  // A port the browser allowed before comes back.
+  announce(back: FakePort) {
+    return act(async () => {
+      this.listener?.({ target: back } as unknown as Event);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  }
+}
+
+describe("a Teensy that comes back", () => {
+  // connects through the Connect button to a firmware with the card service
+  async function connected() {
+    const serial = new FakeSerial();
+    Object.defineProperty(navigator, "serial", { value: serial, configurable: true });
+    const program = new FakeProgram();
+    const fake = new FakePort(program);
+    serial.next = fake;
+    await act(() => connect());
+    expect($("[data-status]")!.textContent).toBe("Card ready");
+    return { serial, program, fake };
+  }
+
+  const firmware = () => new FakePort(new FakeProgram());
+
+  it("connects again by itself after it went away", async () => {
+    const { serial, fake } = await connected();
+    await act(async () => {
+      fake.goAway();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(port.value).toBeNull();
+    expect(waiting.value).toBe(true);
+    expect($("[data-status]")!.textContent).toContain("connects again when it returns");
+    expect($("[data-action=disconnect]")).not.toBeNull();
+    await serial.announce(firmware());
+    await until(() => connection.value !== null);
+    expect($("[data-status]")!.textContent).toBe("Card ready");
+    expect(waiting.value).toBe(false);
+  });
+
+  it("connects again by itself after the restart", async () => {
+    const { serial, program } = await connected();
+    // the files of the card are read first
+    await until(() => status.value.kind !== "busy");
+    await click($("[data-action=restart]"));
+    await until(() => program.restarts === 1);
+    expect(program.restarts).toBe(1);
+    expect($("[data-status]")!.textContent).toContain("restarts and connects again");
+    await serial.announce(firmware());
+    await until(() => connection.value !== null);
+    expect($("[data-status]")!.textContent).toBe("Card ready");
+  });
+
+  it("tries the open again while the Teensy refuses it", async () => {
+    const { serial, fake } = await connected();
+    await act(async () => {
+      fake.goAway();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const back = firmware();
+    let refusals = 2;
+    const open = back.open.bind(back);
+    back.open = async () => {
+      if (refusals-- > 0) throw new Error("the port is busy");
+      await open();
+    };
+    await serial.announce(back);
+    await until(() => connection.value !== null, REOPEN_PAUSE_MS * 4);
+    expect(back.opened).toBe(true);
+    expect($("[data-status]")!.textContent).toBe("Card ready");
+  });
+
+  it("hands the port to a tool, keeps a returning Teensy for the tool, and takes the port back", async () => {
+    const { serial, fake } = await connected();
+    await until(() => status.value.kind !== "busy");
+    await act(() => releasePort("PlatformIO upload"));
+    expect(fake.closed).toBe(true);
+    expect(port.value).toBeNull();
+    expect($("[data-status]")!.textContent).toBe("The port is with PlatformIO upload");
+    expect($("[data-action=disconnect]")).not.toBeNull();
+    // the upload restarts the Teensy, which stays with the upload until it returns the port
+    const flashed = firmware();
+    await serial.announce(flashed);
+    expect(flashed.opened).toBe(false);
+    serial.ports = [flashed];
+    await act(() => takeBackPort());
+    await until(() => connection.value !== null);
+    expect(released.value).toBeNull();
+    expect($("[data-status]")!.textContent).toBe("Card ready");
+  });
+
+  it("waits for a Teensy that is not back when the tool returns the port", async () => {
+    const { serial } = await connected();
+    await until(() => status.value.kind !== "busy");
+    await act(() => releasePort("PlatformIO upload"));
+    await act(() => takeBackPort());
+    expect(waiting.value).toBe(true);
+    expect($("[data-status]")!.textContent).toBe("Waiting for the Teensy to return");
+    await serial.announce(firmware());
+    await until(() => connection.value !== null);
+    expect($("[data-status]")!.textContent).toBe("Card ready");
+  });
+
+  it("leaves another device's port alone, and stops waiting after Disconnect", async () => {
+    const { serial, fake } = await connected();
+    await act(async () => {
+      fake.goAway();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    await serial.announce(new FakePort(new FakeProgram(), { vendor: 0x2341 }));
+    expect(port.value).toBeNull();
+    await click($("[data-action=disconnect]"));
+    expect(waiting.value).toBe(false);
+    const back = firmware();
+    await serial.announce(back);
+    expect(back.opened).toBe(false);
+    expect(port.value).toBeNull();
   });
 });
 

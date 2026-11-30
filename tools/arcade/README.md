@@ -6,7 +6,7 @@ A browser tool that shows the machine as the drawing in [`assets/playfield/`](..
 |---|---|
 | Features | The features of the root README on the machine. A click on a part selects its feature or opens the part's card |
 | Games | Every game of the memory card, the firmware and `games/`, as covers. A `thumbnail.png`, `.jpg` or `.webp` beside a `game.yml` is its picture |
-| Card | The Teensy's card over USB in Chrome or Edge, through the firmware's card service while the machine runs. Files and folders dropped from the computer go onto the card, the download saves the picked ones and the deletion removes them. `/config.yml` opens in an editor that completes its keys and values and checks it against the firmware's schema and YAML tree, and the restart lets the machine read it. The log shows both log files in their order, split by the firmware's starts, with filters for level, writer and start and a search |
+| Card | The Teensy's card over USB in Chrome or Edge, through the firmware's card service while the machine runs. Files and folders dropped from the computer go onto the card, the download saves the picked ones and the deletion removes them. `/config.yml` opens in an editor that completes its keys and values and checks it against the firmware's schema and YAML tree, and the restart lets the machine read it. The log shows both log files in their order, split by the firmware's starts, with filters for level, writer and start and a search. The port opens for any program on the Teensy. Lines shows every line the program sends, with the time it arrived, and sends a typed line back, which is all a bench program without the card service offers. A firmware still starting joins the card once its card service answers. After a restart, a new flash or a pulled cable the Arcade connects again by itself when the Teensy returns, until Disconnect |
 | Studio, Lights | The firmware's lamps on the machine, with effects, the light sequences of [`lights/`](lights/) and the current the machine draws. The `.lights` format is a prototype |
 | Studio, Screen | The machine's display, worked with the mouse or a finger as on the touch panel. Pick Host or a game in the right panel to list its screens; each host screen shows with made-up data, and its presses lead on as the host's would, with Back returning to the page before. A stand-in game runs behind the screens of a game, where a swipe from the right edge pulls in the host's menu. The Controls page shows every control of the host's screens. The boot film plays through the firmware's video player from a simulated card, without its sound, and the game choice plays strips of it as the games' previews. The bar weighs the frames of the last second, the lamps and the sounds against what they cost on the Teensy, as the bench measured it |
 
@@ -20,7 +20,7 @@ The commands run in this folder and need Node.js 22 or newer.
 |---|---|
 | `npm install` | Installs the dependencies at the versions `package-lock.json` pins |
 | `npm run wasm` | Builds the firmware from [`firmware/sim`](../../firmware/sim/) into `src/wasm/`, which the Studio, the Card view's check and their tests need |
-| `npm run dev` | Starts the app on http://localhost:5173 and reloads it on every change |
+| `npm run dev` | Starts the app on http://localhost:5173 and reloads it on every change. The dev server relays the Teensy's lines, as [Relay](#relay) gives |
 | `npm test` | Runs the Vitest tests. Without `npm run wasm` the firmware's tests are skipped |
 | `npm run build` | Checks the types and writes the app to `dist/` |
 | `python scripts/figures.py` | Writes the readout's currents from the models into `config/figures.json`. `--check` exits with 1 where they differ |
@@ -32,6 +32,49 @@ git clone https://github.com/emscripten-core/emsdk %LOCALAPPDATA%\emsdk
 %LOCALAPPDATA%\emsdk\emsdk install 7.0.0
 %LOCALAPPDATA%\emsdk\emsdk activate 7.0.0
 python -m pip install cmake ninja
+```
+
+## Relay
+
+While `npm run dev` runs and an Arcade page holds the Teensy's port, the dev server keeps the lines that cross the port in memory and offers them over HTTP under http://localhost:5173/teensy. A Claude session reads along this way while the Arcade holds the port, and sends a line to the program through it. The lines are those of the Card view's Lines pane, so the card service's answers stay out of them. A built page has no relay.
+
+| Request | Answers |
+|---|---|
+| `GET /teensy/lines` | The held lines, oldest first, one JSON object per line of text (NDJSON) |
+| `GET /teensy/lines?since=<seq>` | The held lines after the line numbered `seq` |
+| `GET /teensy/lines?last=<n>` | The newest `n` held lines. `last=0` gives none |
+| `GET /teensy/lines?follow` | The held lines, then every new line as it arrives, for as long as the request stays open. It combines with `since` and `last` |
+| `POST /teensy/send` | Sends the body as one line to the program, through the page that holds the port. A line break at the end of the body is dropped |
+| `POST /teensy/release` | Closes the port in the page for the tool the body names, and answers `{"released":true}` once the port is free. The page keeps it closed, also across a restart of the Teensy, until the port is returned. `{"released":false}` means no page held the port |
+| `POST /teensy/return` | Has the page open the port again, or open it once the Teensy is back, and answers `{"returned":true}`. `{"returned":false}` means no page had released it |
+| `GET /teensy/state` | `{"open":true,"card":false,"released":false,"held":120,"last":120}`: whether a page holds the port, whether the card service answered there, whether a page released the port to a tool, how many lines the relay holds and the number of the newest |
+
+A line comes as `{"seq":17,"t":1764505331123,"dir":"in","text":"ir 0 512 498"}`:
+
+| Field | Holds |
+|---|---|
+| `seq` | The line's number, counted from 1 at the dev server's start. A reconnected Teensy or a reloaded page continues the count |
+| `t` | The time the page received the line, in milliseconds since 1970 |
+| `dir` | `in` for a line the Teensy sent, `out` for a line sent to it from the page or through the relay |
+| `text` | The line without its line break |
+
+The relay holds the newest 20 000 lines. A page reports its state every 2 s, and the relay counts a page it has not heard from for 6 s as gone. A request answers with one of these:
+
+| Status | Means |
+|---|---|
+| 200 | The answer above. A send answers `{"sent":"<line>"}` once the page wrote the line to the port |
+| 400 | The body holds a line break before its end |
+| 413 | The body is longer than 1024 characters |
+| 502 | The port refused, with the reason in `error` |
+| 503 | A send found no page that holds the Teensy's port |
+| 504 | The page did not answer within 3 s |
+
+The Teensy has one serial port, and a tool that opens it while the Arcade holds it finds it taken. [`firmware/tools/arcade_port.py`](../../firmware/tools/arcade_port.py) therefore releases the port for the tool and returns it when the tool ends. Every upload of PlatformIO does so through `firmware/tools/arcade-upload.py`, and so do `card-upload.py` and `teensy-tests.py`. Without a running dev server they work as before.
+
+```
+curl -s "http://localhost:5173/teensy/lines?last=50"
+curl -sN "http://localhost:5173/teensy/lines?follow&last=0"
+curl -s --data-binary "rate 100" http://localhost:5173/teensy/send
 ```
 
 ## Sources
@@ -56,7 +99,8 @@ The app reads these files when it builds and holds no copy of them:
 | Path | Holds |
 |---|---|
 | `src/model/` | The machine's log read, the config's schema, the sources read, the lamps on their chains, a feature's highlight, a part's card and the current |
-| `src/link/` | The link to the firmware's card service over Web Serial, and the copies between the card and the computer |
+| `src/link/` | The Teensy's port over Web Serial with its lines, the link to the firmware's card service, the page's half of the relay, and the copies between the card and the computer |
+| `server/` | The dev server's relay of the Teensy's lines |
 | `src/sim/` | The WebAssembly module, the config check, the `.lights` player, and the display's colors and touches |
 | `src/three/` | The machine in 3D |
 | `src/ui/` | The views |
