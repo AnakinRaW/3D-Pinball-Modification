@@ -420,7 +420,7 @@ for _key, _name, _unit in (("pm_red", "RED_MW", "mW"), ("pm_green", "GREEN_MW", 
                            ("ambient_max_3a", "PROFILE_3A[1]", ""), ("playfield_max", "PROFILE_3A[2]", ""),
                            ("i_budget", "PROFILE_3A[3]", "mA"),
                            ("ambient_max_6a", "PROFILE_6A[1]", ""), ("playfield_max", "PROFILE_6A[2]", ""),
-                           ("i_budget_6a", "PROFILE_6A[3]", "mA")):
+                           ("i_budget_6a", "PROFILE_6A[3]", "mA"), ("n_ramp", "RAMP_FRAMES", "")):
     MODEL.in_code(_key, file=LIGHTING_H, name=_name, unit=_unit)
 
 # -- the frame ----------------------------------------------------------------
