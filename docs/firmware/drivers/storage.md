@@ -36,6 +36,8 @@ A path cannot be longer than 63 characters. A longer one gives a file whose ever
 
 A missing file reads as 0 bytes, and its first write creates it.
 
+`list()` on a `FileReader` names the entries of a directory. `moveTo()` on a `FileWriter` puts a file in the place of another, and `remove()` removes a file or an empty directory. The [card service](../components/card-service.md) serves the computer with both.
+
 ## Requests
 
 Every read and every write is carried by a `FileRequest`. A call of `read()`, `write()` or `rewrite()` starts the request and returns at once.

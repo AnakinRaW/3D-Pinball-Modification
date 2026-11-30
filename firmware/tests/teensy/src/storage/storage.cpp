@@ -15,6 +15,10 @@
 //   yield         yield() returns at once from a task and from an interrupt while a read runs
 //   cached-reads  reads into RAM2 and the PSRAM, on cache lines and off them, bring the right bytes
 //                 and leave the bytes around the buffer alone
+//   list-move     a listing names the files of a directory with their sizes. A file moved over
+//                 another takes its place, and its old path reads empty
+//   remove-dir    a file and then its emptied directory go, while a directory that holds a file
+//                 stays
 //   stack         the storage task leaves a quarter of its stack untouched after the tests above
 //   card-back     a pulled card fails every request and comes back once it is in again. The
 //                 storage task still leaves a quarter of its stack untouched (bench)
@@ -56,6 +60,13 @@ constexpr char NONE[] = "/tests/storage/none.bin";
 constexpr char NESTED[] = "/tests/storage/made/new.bin";
 constexpr char PATTERN[] = "/tests/storage/pattern.bin";
 constexpr char BIG[] = "/tests/storage/big.bin";
+constexpr char LISTED[] = "/tests/storage/listed";   // a directory of two files
+constexpr char LISTED_A[] = "/tests/storage/listed/a.bin";
+constexpr char LISTED_B[] = "/tests/storage/listed/b b.bin";
+constexpr char MOVED[] = "/tests/storage/listed/moved.bin";
+constexpr char GONE_DIR[] = "/tests/storage/gone";   // a directory removed when empty
+constexpr char GONE_FILE[] = "/tests/storage/gone/file.bin";
+constexpr size_t PAGE_BYTES = 512;   // room for every entry of the listed directory
 
 static uint8_t pattern[PATTERN_BYTES];
 EXTMEM static uint8_t chunk[CHUNK_BYTES] __attribute__((aligned(32)));
@@ -558,6 +569,89 @@ static void testReadable() {
     }
 }
 
+static void testListMove() {
+    if (!cardReady()) {
+        return;
+    }
+    const uint8_t a[] = {'a'};
+    const uint8_t b[] = {'b', 'b'};
+    FileRequest r;
+    storage.openWriter(LISTED_A).rewrite(a, sizeof a, r);
+    if (!done(r, "the write of a.bin")) {
+        return;
+    }
+    storage.openWriter(LISTED_B).rewrite(b, sizeof b, r);
+    if (!done(r, "the write of b b.bin")) {
+        return;
+    }
+    storage.openWriter(MOVED).rewrite(b, sizeof b, r);
+    if (!done(r, "the write of moved.bin")) {
+        return;
+    }
+    static char page[PAGE_BYTES + 1];
+    storage.open(LISTED).list(0, page, PAGE_BYTES, r);
+    if (!done(r, "the listing")) {
+        return;
+    }
+    page[r.bytes()] = '\0';
+    if (strstr(page, "F 1 a.bin\n") == nullptr || strstr(page, "F 2 b b.bin\n") == nullptr) {
+        test::fail(page, "F 1 a.bin and F 2 b b.bin among the lines");
+        return;
+    }
+    storage.openWriter(LISTED_A).moveTo(MOVED, r);
+    if (!done(r, "the move")) {
+        return;
+    }
+    uint8_t into[4];
+    storage.open(MOVED).read(0, into, sizeof into, r);
+    if (!done(r, "the read at the new path") || r.bytes() != 1 || into[0] != 'a') {
+        test::fail("other bytes at the new path", "a");
+        return;
+    }
+    storage.open(LISTED_A).read(0, into, sizeof into, r);
+    if (!done(r, "the read at the old path") || r.bytes() != 0) {
+        test::fail("bytes at the old path", "none");
+        return;
+    }
+    test::pass();
+}
+
+static void testRemove() {
+    if (!cardReady()) {
+        return;
+    }
+    const uint8_t text[] = {'x'};
+    FileRequest r;
+    storage.openWriter(GONE_FILE).rewrite(text, sizeof text, r);
+    if (!done(r, "the write of the file to remove")) {
+        return;
+    }
+    storage.openWriter(GONE_DIR).remove(r);
+    if (r.wait()) {
+        test::fail("a directory that holds a file went", "it stays");
+        return;
+    }
+    storage.openWriter(GONE_FILE).remove(r);
+    if (!done(r, "the removal of the file")) {
+        return;
+    }
+    storage.openWriter(GONE_DIR).remove(r);
+    if (!done(r, "the removal of the emptied directory")) {
+        return;
+    }
+    static char page[PAGE_BYTES + 1];
+    storage.open("/tests/storage").list(0, page, PAGE_BYTES, r);
+    if (!done(r, "the listing")) {
+        return;
+    }
+    page[r.bytes()] = '\0';
+    if (strstr(page, " gone\n") != nullptr) {
+        test::fail(page, "no entry gone");
+        return;
+    }
+    test::pass();
+}
+
 static const Test TESTS[] = {
     {"storage.mount", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testMount, nullptr},
     {"storage.round-trip", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRoundTrip, nullptr},
@@ -568,6 +662,8 @@ static const Test TESTS[] = {
     {"storage.loop-runs", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testLoopRuns, nullptr},
     {"storage.yield", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testYield, nullptr},
     {"storage.cached-reads", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testCachedReads, nullptr},
+    {"storage.list-move", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testListMove, nullptr},
+    {"storage.remove-dir", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRemove, nullptr},
     {"storage.stack", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testStack, nullptr},
     {"storage.card-back", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardBack, nullptr},
     {"storage.no-card", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testNoCard, resumeNoCard},

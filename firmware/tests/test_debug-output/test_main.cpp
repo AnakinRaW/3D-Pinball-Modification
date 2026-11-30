@@ -12,6 +12,8 @@
 //              not taken
 //   room       send() hands USB serial no more than it has room for. The next call goes on
 //              where it stopped
+//   answers    an answer leaves whole before the waiting lines, after the line USB has begun.
+//              One without room is refused and pushes nothing out
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -144,6 +146,40 @@ static void testRoom() {
     TEST_ASSERT_EQUAL_STRING("73021 D first\n73021 D second\n", Serial.sent.c_str());
 }
 
+// answers: an answer leaves before the waiting lines, after the line USB has begun, whole and with
+// its body. One without room is refused and never pushes a line or an answer out.
+static void testAnswers() {
+    uint8_t buffer[BUFFER_BYTES];
+    uint8_t answers[BUFFER_BYTES];
+    DebugOutput out(buffer, sizeof(buffer), answers, sizeof(answers));
+    TEST_ASSERT_TRUE(writeTo(out, "first"));
+    TEST_ASSERT_TRUE(writeTo(out, "second"));
+    Serial.room = 10;
+    out.send();
+    const uint8_t head[] = "CARD DATA 3 0\n";
+    const uint8_t body[] = {'a', '\n', 'b'};
+    TEST_ASSERT_TRUE(out.writeAnswer(head, sizeof head - 1, body, sizeof body));
+    const uint8_t done[] = "CARD DONE 3\n";
+    TEST_ASSERT_TRUE(out.writeAnswer(done, sizeof done - 1, nullptr, 0));
+    Serial.room = UNLIMITED;
+    out.send();
+    TEST_ASSERT_EQUAL_STRING("73021 D first\nCARD DATA 3 0\na\nbCARD DONE 3\n73021 D second\n",
+                             Serial.sent.c_str());
+    // An answer larger than the room left is refused whole and pushes nothing out.
+    Serial.sent.clear();
+    Serial.room = 0;
+    uint8_t big[BUFFER_BYTES] = {};
+    TEST_ASSERT_TRUE(out.writeAnswer(big, BUFFER_BYTES / 2, nullptr, 0));
+    TEST_ASSERT_FALSE(out.writeAnswer(big, BUFFER_BYTES / 2 + 1, nullptr, 0));
+    TEST_ASSERT_EQUAL_UINT32(0, out.lost());
+    // In an interrupt an answer is refused as well.
+    fakeInInterrupt = true;
+    TEST_ASSERT_FALSE(out.writeAnswer(done, sizeof done - 1, nullptr, 0));
+    fakeInInterrupt = false;
+    Serial.room = UNLIMITED;
+    TEST_ASSERT_EQUAL_size_t(BUFFER_BYTES / 2, out.send());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testFormat);
@@ -152,5 +188,6 @@ int main() {
     RUN_TEST(testHalfSent);
     RUN_TEST(testInterrupt);
     RUN_TEST(testRoom);
+    RUN_TEST(testAnswers);
     return UNITY_END();
 }
