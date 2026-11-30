@@ -151,6 +151,33 @@
   <text x="475" y="836" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f4fd1">CS</text>
   <text x="475" y="850" text-anchor="middle" font-size="11.5" fill="#777">pin 10</text>
   <line x1="516" y1="832" x2="674" y2="832" stroke="#1f4fd1" stroke-width="2.5" data-net="CS" data-ends="J-DISP-BUS.10 A3.17"/>
+  <!-- the backlight's switch: pin 5 drives Q1's base through R1 on the motherboard, Q1 pulls Lite to GND -->
+  <circle cx="270" cy="688" r="6" fill="#1f4fd1"/>
+  <text x="258" y="687" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">backlight</text>
+  <text x="258" y="702" text-anchor="end" font-size="11.5" fill="#777" data-pin="Backlight">pin 5</text>
+  <line x1="276" y1="688" x2="434" y2="688" stroke="#1f4fd1" stroke-width="2.5" data-net="BASE" data-ends="J-DISP-BUS.13"/>
+  <text x="355" y="680" text-anchor="middle" font-size="10.5" fill="#777">R1, R8 on the motherboard</text>
+  <circle cx="440" cy="688" r="6" fill="#1f4fd1"/>
+  <circle cx="510" cy="688" r="6" fill="#1f4fd1"/>
+  <text x="475" y="692" text-anchor="middle" font-size="11" font-weight="700" fill="#1f4fd1">backlight</text>
+  <text x="475" y="706" text-anchor="middle" font-size="11.5" fill="#777">pin 13</text>
+  <text x="518" y="640" font-size="11" font-weight="700" fill="#1a1a1a">Q1, BC550C</text>
+  <line x1="516" y1="688" x2="568" y2="688" stroke="#1f4fd1" stroke-width="2.5" data-net="BASE" data-ends="J-DISP-BUS.13 Q1.B"/>
+  <circle cx="578" cy="688" r="14" fill="none" stroke="#1a1a1a" stroke-width="1.5" data-part="Q1"/>
+  <line x1="568" y1="676" x2="568" y2="700" stroke="#1a1a1a" stroke-width="3" data-part="Q1"/>
+  <line x1="568" y1="682" x2="584" y2="672" stroke="#1a1a1a" stroke-width="2" data-part="Q1"/>
+  <line x1="568" y1="694" x2="584" y2="704" stroke="#1a1a1a" stroke-width="2" data-part="Q1"/>
+  <polygon points="584,704 575,703 579,696" fill="#1a1a1a" data-part="Q1"/>
+  <text x="590" y="666" font-size="9" font-weight="700" fill="#777">C</text>
+  <text x="590" y="716" font-size="9" font-weight="700" fill="#777">E</text>
+  <line x1="584" y1="704" x2="584" y2="744" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="Q1.E"/>
+  <line x1="570" y1="744" x2="598" y2="744" stroke="#1a1a1a" stroke-width="3" data-rail="GND"/>
+  <line x1="575" y1="749" x2="593" y2="749" stroke="#1a1a1a" stroke-width="2.5" data-rail="GND"/>
+  <line x1="580" y1="754" x2="588" y2="754" stroke="#1a1a1a" stroke-width="2" data-rail="GND"/>
+  <line x1="584" y1="672" x2="584" y2="652" stroke="#808080" stroke-width="5" data-net="LITE"/>
+  <line x1="584" y1="652" x2="674" y2="652" stroke="#808080" stroke-width="5" data-net="LITE"/>
+  <line x1="584" y1="672" x2="584" y2="652" stroke="#ffffff" stroke-width="2.5" data-net="LITE" data-ends="Q1.C"/>
+  <line x1="584" y1="652" x2="674" y2="652" stroke="#ffffff" stroke-width="2.5" data-net="LITE" data-ends="A3.14"/>
   <!-- the cable from A3 to A4, the wires from A4 to the 8-bit header -->
   <text x="710" y="908" text-anchor="middle" font-size="11.5" font-weight="700" fill="#d35400">19</text>
   <text x="930" y="908" text-anchor="middle" font-size="11.5" font-weight="700" fill="#d35400">19</text>
@@ -209,7 +236,6 @@
   <line x1="966" y1="688" x2="1034" y2="688" stroke="#ffffff" stroke-width="2.5" data-net="RST" data-ends="A4.13 A1.RST"/>
   <text x="710" y="656" text-anchor="middle" font-size="11.5" font-weight="700" fill="#d35400">14</text>
   <text x="930" y="656" text-anchor="middle" font-size="11.5" font-weight="700" fill="#d35400">14</text>
-  <circle cx="680" cy="652" r="6" fill="#9a9a9a"/>
   <line x1="746" y1="652" x2="894" y2="652" stroke="#808080" stroke-width="5" data-net="LITE"/>
   <line x1="746" y1="652" x2="894" y2="652" stroke="#ffffff" stroke-width="2.5" data-net="LITE" data-ends="A3.14 A4.14"/>
   <line x1="966" y1="652" x2="1034" y2="652" stroke="#808080" stroke-width="5" data-net="LITE"/>
@@ -541,6 +567,7 @@
   <circle cx="900" cy="616" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
   <circle cx="960" cy="616" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
   <circle cx="1040" cy="616" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
+  <circle cx="680" cy="652" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
   <circle cx="740" cy="652" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
   <circle cx="900" cy="652" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
   <circle cx="960" cy="652" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
@@ -583,4 +610,11 @@
   <text x="30" y="1478" font-size="11.5" fill="#444">Flat flex cable</text>
   <text x="170" y="1478" font-size="11.5" fill="#444">QUARKZMAN flat flex cable, type B</text>
   <text x="620" y="1478" font-size="11.5" fill="#444">1</text>
+  <text x="760" y="1384" font-size="12" font-weight="700" fill="#1a1a1a">Ref</text>
+  <text x="840" y="1384" font-size="12" font-weight="700" fill="#1a1a1a">Part</text>
+  <text x="1180" y="1384" font-size="12" font-weight="700" fill="#1a1a1a">Qty</text>
+  <line x1="760" y1="1392" x2="1210" y2="1392" stroke="#ccc" stroke-width="1"/>
+  <text x="760" y="1412" font-size="11.5" fill="#444">Q1</text>
+  <text x="840" y="1412" font-size="11.5" fill="#444">onsemi BC550C, NPN transistor, TO-92</text>
+  <text x="1180" y="1412" font-size="11.5" fill="#444">1</text>
 </svg>

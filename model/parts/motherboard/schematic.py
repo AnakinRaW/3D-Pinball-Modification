@@ -6,7 +6,7 @@ Connector pin orders: J-MB-PWR carries 5 V on pin 1 and GND on pin 2. J-IR-TEENS
 and J-SENSE-TEENSY mate with the headers of the same name on the IR isolator board and the solenoid
 boards, pin for pin. J-MB-AMBIENT carries chains A to C and J-MB-PLAYFIELD chains D to F on pins 1
 to 3. J-MB-TOUCH carries SCL, SDA and 3V3 on pins 1 to 3. J-MB-DISPLAY carries GND, D1, D0, D3,
-D2, WR, D5, D4, D/C, CS, D7 and D6 on pins 1 to 12. J-PE-TEENSY joins the two boards and carries
+D2, WR, D5, D4, D/C, CS, D7, D6 and the backlight line on pins 1 to 13. J-PE-TEENSY joins the two boards and carries
 INT, SCL, SDA, 3V3 and GND on pins 1 to 5, pin for pin at both ends. J-MB-ROTARY carries SDA, SCL,
 3V3 and GND on pins 1 to 4. J-PE-STORE carries E-1, E-2 and the wall foil's GND on pins 1 to 3.
 J-PE-SWITCH carries the toggle switch's E-3 on pin 1 and its GND on pin 2. J-PE-STANDUP carries
@@ -25,16 +25,18 @@ MB.part("A1", "teensy41", type="Teensy 4.1")
 MB.part("A2", "dfr0954", type="DFR0954", listed_in="audio")
 MB.part("D1", "diode_do41", type="1N5819", listed_in="power")
 MB.part("D2", "diode_do41", type="1N5819", listed_in="power")
+MB.part("R1", "resistor", value="r_b", listed_in="display")
 MB.part("R2", "resistor", value="r_e", listed_in="break-beam")
 MB.part("R3", "resistor", value="r_pu", listed_in="break-beam")
 MB.part("R4", "resistor", value="r_gain", listed_in="audio")
+MB.part("R8", "resistor", value="r_pd_b", listed_in="display")
 
 MB.part("J-MB-PWR", "terminal_5mm", pins=2)
 MB.part("J-MB-SERVO", "header_male", pins=1)
 MB.part("J-MB-AMBIENT", "header_male", pins=3)
 MB.part("J-MB-PLAYFIELD", "header_male", pins=3)
 MB.part("J-MB-TOUCH", "header_male", pins=3)
-MB.part("J-MB-DISPLAY", "header_male", pins=12)
+MB.part("J-MB-DISPLAY", "header_male", pins=13)
 MB.part("J-IR-TEENSY", "header_male", pins=8)
 MB.part("J-COIL-TEENSY", "header_male", pins=4)
 MB.part("J-SENSE-TEENSY", "header_male", pins=5)
@@ -49,7 +51,7 @@ MB.net("5V", "J-MB-PWR.1", "D1.A", "A2.VCC#2", "R4.1", color="red", label="5 V",
 MB.net("VIN", "D1.K", "D2.K", "A1.Vin", "R2.1", color="red", label="VIN", rail="VIN")
 MB.net("GND", "J-MB-PWR.2", "A1.GND", "A1.GND#2", "A1.GND#3", "A2.GND", "J-MB-DISPLAY.1",
        "J-IR-TEENSY.8", "J-SENSE-TEENSY.5", "J-PE-TEENSY.5", "J-MB-ROTARY.4", "J-MB-EMITTER.2", "J-MB-RECEIVER.2",
-       color="black", label="GND", rail="gnd")
+       "R8.1", color="black", label="GND", rail="gnd")
 MB.net("3V3", "R3.2", "J-MB-TOUCH.3", "J-IR-TEENSY.7", "J-SENSE-TEENSY.4", "J-PE-TEENSY.4",
        "J-MB-ROTARY.3",
        "A1.3.3V", "A1.3.3V#2", color="yellow", label="3V3", rail=TEENSY_RAIL)
@@ -93,6 +95,8 @@ for pin, sig, n in ((23, "D1", 2), (22, "D0", 3), (21, "D3", 4), (20, "D2", 5), 
     MB.net(f"DISP-{sig.replace('/', '')}", f"A1.{pin}", f"J-MB-DISPLAY.{n}", color="blue",
            label=sig, teensy=f"{sig} to the display" if sig != "CS" else
            "CS to the display controller")
+MB.net("BACKLIGHT", "A1.5", "R1.1", color="blue", label="backlight", teensy="Backlight")
+MB.net("BACKLIGHT-R1", "R1.2", "R8.2", "J-MB-DISPLAY.13", color="blue", label="backlight")
 MB.net("TOUCH-SCL", "A1.24", "J-MB-TOUCH.1", color="white", label="SCL",
        teensy="SCL to the touch controller")
 MB.net("TOUCH-SDA", "A1.25", "J-MB-TOUCH.2", color="white", label="SDA",
@@ -116,9 +120,6 @@ for n, pin in ((1, 36), (2, 35), (3, 34)):
 MB.net("FEED", "R2.2", "J-MB-EMITTER.1", color="red", label="feed")
 MB.net("RECEIVER", "A1.31", "R3.1", "J-MB-RECEIVER.1", color="green", label="receiver",
        teensy="Receiver output of the ball drain gate")
-
-# -- pin 5 --------------------------------------------------------------------------------------
-MB.unconnected("A1.5", why="free, docs/pin-assignment.md")
 
 # -- the port expander board ------------------------------------------------------------------
 PE = SCHEMATIC.board("expander", "Port expander board")

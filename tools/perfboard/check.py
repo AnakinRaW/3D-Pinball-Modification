@@ -52,6 +52,8 @@ def footprint(L, p):
         d = 1 if y3 > y1 else -1
         lo, hi = (front, back) if tab * d > 0 else (back, front)
         return (cx - lo, cy - e / 2, cx + hi, cy + e / 2)
+    if k == "to92":
+        return _rect_between(pts[0], pts[2], s["body_a"][1], s["body_c"][1])
     if k == "dip":
         socket = p.opt.get("socket", True)
         n = s["pins"]
@@ -376,7 +378,7 @@ def check(L):
                         start = (lo, a1[1]) if ax == 0 else (a1[0], lo)
                         W.append(f"S27: a {k1} of {n1} and a {k2} of {n2} lie along each other "
                                  f"from {nm(start)} on")
-    for kind, what in (("to220", "tab"),):
+    for kind, what in (("to220", "tab"), ("to92", "flat")):
         sides = {p.opt.get(what) for p in L.parts if p.kind == kind}
         if len(sides) > 1:
             W.append(f"S5: the {kind} parts face different ways")
@@ -439,7 +441,7 @@ def _geometry(L, p):
         n = span(*hs)
         if n is None or not (1 <= n <= 2):
             errs.append(f"{p.ref}: leads {nm(hs[0])}-{nm(hs[1])} have to be 1 or 2 holes apart")
-    elif k in ("to220", "header", "socket", "header_90"):
+    elif k in ("to220", "to92", "header", "socket", "header_90"):
         line = run_holes(min(hs), max(hs))
         if line is None or sorted(line) != sorted(hs):
             errs.append(f"{p.ref}: its pins have to sit in neighboring holes of one row")

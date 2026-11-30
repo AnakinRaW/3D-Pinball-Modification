@@ -32,7 +32,7 @@
 | Magnetic rotary sensor | Teensy and module | 4 | Dupont | 3.3 V and I²C |
 | Display | J-DISP-PWR, the cable from J-DISP | 2 | Dupont at the display board | The display board comes off. Plug and header carry a mark on the 5 V side, since a reversed plug reverses the supply |
 | | J-TOUCH, both ends | 3 | Dupont | SDA, SCL and 3V3 of the Teensy |
-| | J-DISP-BUS, both ends | 12 | Dupont | Pin for pin with J-MB-DISPLAY. The display board takes it on three housings |
+| | J-DISP-BUS, both ends | 13 | Dupont | Pin for pin with J-MB-DISPLAY. The display board takes it on two housings |
 | | the Adafruit 757 on the display board | 2 × 6 | socket headers | The 757 comes with two 6-pin headers |
 | | A3 on the display board | 2 × 10 | socket header | A3 stays pluggable |
 | | the flat flex cable, A3 to A4 | 20 | the FPC boards' sockets | The display comes off at A3's socket |
@@ -49,12 +49,13 @@
 |---|---|---|---|
 | 1 | | 1 (J-MB-SERVO) | |
 | 2 | 8 (six on the power board, J-MB-PWR and J-COIL-PWR) | 9 (J-PE-SWITCH, J-C1 to J-C4, the break beam's emitter and receiver, J-DISP-PWR, J-MB-SPK) | the toggle switch, the speaker |
-| 3 | 7 (the six lighting chains, J-SERVO-PWR) | up to 16 J-S, 2 touch, 4 lighting data, J-PE-STORE, the servo plug, the display bus's housing for CS, WR and D/C | |
-| 4 | | 8 (2 rotary sensor, 2 J-COIL-TEENSY, J-PE-STANDUP, J-PE-BELLS, the D24V5F3's socket, the display bus's housing for D0 to D6) | |
-| 5 | | 5 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, the display bus's housing for GND and D1 to D7) | |
-| 6 | | 4 socket headers, two for the Adafruit 757 and two for the DFR0954 | |
+| 3 | 7 (the six lighting chains, J-SERVO-PWR) | up to 16 J-S, 2 touch, 4 lighting data, J-PE-STORE, the servo plug | |
+| 4 | | 6 (2 rotary sensor, 2 J-COIL-TEENSY, J-PE-STANDUP, J-PE-BELLS, the D24V5F3's socket) | |
+| 5 | | 4 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY) | |
+| 6 | | 4 socket headers, two for the Adafruit 757 and two for the DFR0954, and the display bus's housing for D0, D2, D4, D6, D/C and the backlight at the display board | |
+| 7 | | 1 (the display bus's housing for GND, D1, D3, D5, D7, CS and WR at the display board) | |
 | 8 | | 2 (J-IR-TEENSY) | |
-| 12 | | 1 (the display bus at the Teensy) | |
+| 13 | | 1 (the display bus at the Teensy) | |
 | 20 | | 1 socket header, 2 × 10, for A3 | the sockets of A3 and A4 for the flat flex cable |
 | 24 | | 2 socket headers for the Teensy | |
 

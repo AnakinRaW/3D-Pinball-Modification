@@ -17,7 +17,7 @@ NAMES = {
     "resistor": "resistor", "diode_do41": "1N5819, DO-41", "ceramic_k15": "100 nF ceramic, Vishay K",
     "ceramic_fg11": "22 &#181;F ceramic, TDK FG11", "electrolytic_esl_c3": "100 &#181;F, KEMET ESL",
     "electrolytic_zlh_8x20": "1000 &#181;F, Rubycon ZLH", "to220": "IRL540N, TO-220",
-    "stp160n3ll": "STP160N3LL, TO-220", "header_male": "pin header", "header_female": "socket header",
+    "stp160n3ll": "STP160N3LL, TO-220", "to92_bc550c": "BC550C, TO-92","header_male": "pin header", "header_female": "socket header",
     "header_male_90": "pin header, 90&#176;", "terminal_5mm": "screw terminal",
     "cd74hct125e": "CD74HCT125E in a socket", "mcp3008_p": "MCP3008 in a socket",
     "mcp23008_p": "MCP23008 in a socket", "am4457f3c": "IR LED AM4457F3C",
@@ -165,6 +165,9 @@ def draw_part(o, V, p, nets):
     elif k == "to220":
         tab = p.opt.get("tab", 1) * (-1 if V.mirror else 1)
         o += d.to220(pts, S, tab)
+    elif k == "to92":
+        flat = p.opt.get("flat", 1) * (-1 if V.mirror else 1)
+        o += d.to92(pts, S, p.key, flat)
     elif k == "dip":
         if p.opt.get("socket", True):
             r = footprint(L, p)
@@ -490,7 +493,7 @@ def pin_labels(o, V):
             used |= {frozenset(x) for x in zip(hs, hs[1:])}
     taken = set()
     for p in L.parts:
-        if not (p.kind in ("to220", "dip", "radial_round", "side_led", "reflective",
+        if not (p.kind in ("to220", "to92", "dip", "radial_round", "side_led", "reflective",
                            "reflective_grid") or p.key == "diode_do41"):
             continue
         dr, dc = 0, 1
