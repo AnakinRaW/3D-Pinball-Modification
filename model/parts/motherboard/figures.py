@@ -5,7 +5,8 @@ MODEL = Model.at(__file__, "motherboard", drawings=["motherboard-schematic.svg",
 MODEL.uses("v_rail", of="lighting")   # the machine's 5 V, which J-MB-PWR brings
 
 # the parts on the board, each set by the subsystem it serves
-MODEL.uses("r_s", of="controls")
+MODEL.uses("r_b", of="display")
+MODEL.uses("r_pd_b", of="display")
 MODEL.uses("r_e", of="break-beam")
 MODEL.uses("r_pu", of="break-beam")
 MODEL.uses("r_gain", of="audio")

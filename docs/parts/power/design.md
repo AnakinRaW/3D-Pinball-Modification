@@ -41,7 +41,7 @@ C1 and C2 keep the rail steady when the load steps. They are low-impedance elect
 
 The board proposes an optional protection against swapped polarity. Q1 protects the machine against swapped polarity at the input. It is an N-channel MOSFET in the ground line, with its drain at the adapter's negative and its source on the board's ground. R1 ties its gate to the 5 V bus, so Q1 conducts with the right polarity and stays off with swapped polarity. Q1 and R1 are optional. Without them a wire joins the input's negative to the board's ground. Every figure of this design is derived with Q1 fitted, and leaving it out only raises the bus.
 
-F1 is an optional 2 A time-lag fuse in the 5 V of J-SERVO, J-MAIN, J-IR and J-DISP protecting their wires. Any T2A that drops at most 242 mV at 2 A fits. J-LIGHT1, J-LIGHT2 and J-SOL stay without a fuse, because this would cost voltage that the coils and the lighting's buffers cannot spare.
+F1 is an optional 2 A time-lag fuse in the 5 V of J-SERVO, J-MAIN, J-IR and J-DISP protecting their wires. Any T2A that drops at most 242 mV at 2 A fits. J-LIGHT1, J-LIGHT2, J-SOL and J-SCOOP stay without a fuse, because this would cost voltage that the coils and the lighting's buffers cannot spare.
 
 > [!WARNING]
 > Without Q1, swapped polarity at the input reaches every subsystem. It destroys the Teensy and the ICs on the boards.
@@ -50,7 +50,7 @@ F1 is an optional 2 A time-lag fuse in the 5 V of J-SERVO, J-MAIN, J-IR and J-DI
 > The board has no overvoltage protection. An adapter above 5.5 V destroys the Teensy.
 
 > [!WARNING]
-> Without F1 the board has no fuse. J-LIGHT1, J-LIGHT2 and J-SOL rely on the adapter's overcurrent protection in any case.
+> Without F1 the board has no fuse. J-LIGHT1, J-LIGHT2, J-SOL and J-SCOOP rely on the adapter's overcurrent protection in any case.
 
 With the Teensy on USB, the USB cable connects the machine's ground to the computer's ground. If the computer and the adapter are both earthed, part of the machine's current flows back through the USB cable instead of the adapter's cable. The computer can then lose the USB connection to the Teensy, but nothing gets damaged.
 
@@ -59,7 +59,8 @@ With the Teensy on USB, the USB cable connects the machine's ground to the compu
 | Output | To | Current at most |
 |---|---|---|
 | J-LIGHT1, J-LIGHT2 | the ambient and the playfield lighting board | 2.0 A with the 3 A adapter, 2.92 A with the 6 A adapter, each |
-| J-SOL | the solenoids' coil board | 2.85 A |
+| J-SOL | the solenoids' coil board, with the three bumpers' coils | 2.04 A |
+| J-SCOOP | the scoop board, with the scoop's coil | 0.806 A |
 | J-SERVO | the servo board | 0.8 A |
 | J-MAIN | the Teensy motherboard, with the Teensy and the amplifier module | 504 mA |
 | J-IR | the D24V5F3 at the IR board | 201 mA |
@@ -87,9 +88,9 @@ J-DISP carries 5 V to the display module, whose own regulator makes its 3.3 V, a
 
 ### Wiring
 
-Every output is rated for 22 AWG wiring. A 22 AWG wire carries at most 7 A, more than the 6 A adapter is rated for. 
+Every output is rated for 22 AWG wiring. A 22 AWG wire carries at most 7 A, more than the 6 A adapter is rated for. The two J-LIGHT pairs are 16 AWG, as the [lighting design](../lighting/design.md#supply) requires.
 
-For better performance, thicker wires can be used for DC-IN-to-board, the two J-LIGHT pairs and the ground star point. 
+For better performance, thicker wires can be used for DC-IN-to-board and the ground star point. 
 
 For better convenience, thinner wires such as 26 AWG can be used for low current consumers.
 
@@ -117,6 +118,8 @@ LOADS     the smaller adapter                      3 A
           the lighting's cap with the 3 A adapter  2.0 A
           and with the 6 A adapter                 2.92 A
           all four coils at once                   2.85 A
+          the coil board's three coils at once     2.04 A
+          the scoop's coil                         0.806 A
           one bumper coil                          0.68 A
           one pull-in, at most                     50 ms
           the servo stalled                        800 mA
@@ -219,8 +222,8 @@ FUSE      F1's rating                              2 A
 
 ```
 FLOORS    what the lighting's buffers need         4.5 V
-          the lighting's buffers at 3 A          = 4.75 V
-          the lighting's buffers at 6 A          = 4.61 V
+          the lighting's buffers at 3 A          = 4.72 V
+          the lighting's buffers at 6 A          = 4.57 V
           one wire of a cable with its contacts    0.1 Ω
           the servo's buffer while it stalls,
           at 3 A                                 = 4.69 V
@@ -228,10 +231,14 @@ FLOORS    what the lighting's buffers need         4.5 V
           and at its start, while C1 alone
           feeds the step                         = 4.58 V
           three coils at once                      2.17 A
-          the solenoids' coil board while they pull,
-          at 3 A                                 = 4.47 V
-          at 6 A                                 = 4.42 V
+          the coil board while they pull, its pair
+          carrying two bumpers, at 3 A           = 4.64 V
+          at 6 A                                 = 4.58 V
           what a stock coil kicks down to          4.4 V
+          the scoop board while they pull, its
+          pair carrying the scoop, at 3 A        = 4.75 V
+          at 6 A                                 = 4.69 V
+          what the scoop's coil still pulls at     4.4 V
           D1 in front of the Teensy's VIN, a
           1N5819, at most                          0.60 V
           the Teensy's VIN at 6 A                = 4.11 V
@@ -253,13 +260,13 @@ FLOORS    what the lighting's buffers need         4.5 V
 ALLOW     the least bulk at J-IN that holds the
           6 A release under VIN's maximum       = 1325 µF
           the impedance at which the lighting's
-          buffers touch their floor at 6 A      = 55.6 mΩ
+          buffers touch their floor at 6 A      = 77.9 mΩ
           at which the solenoid board touches
-          the coils' floor                      = 49.8 mΩ
+          the coils' floor                      =198.7 mΩ
           at which the servo's buffer touches
           its floor                             = 568 mΩ
           the least of them, the ceiling for a
-          replacement part's listed impedance   = 49.8 mΩ
+          replacement part's listed impedance   = 77.9 mΩ
 ```
 
 ## Sources

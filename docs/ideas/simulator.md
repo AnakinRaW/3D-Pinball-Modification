@@ -55,7 +55,7 @@ The card's contents come from the card in the computer's reader, or over USB fro
 
 ### Features
 
-The view lists the features of the root README. Selecting one lights its parts on the machine, labels them, and shows what the mod adds over the stock machine, how it works and what each game on the card does with it. "Show me" runs the feature in the simulator with the firmware's code, such as a multiball start with its lights, its slide and its sound. A feature without a game behind it runs a short demonstration of its component, such as the seal turning or the ambient strips running a palette.
+The view lists the features of the root README. Selecting one lights its parts on the machine, labels them, and shows what the mod adds over the stock machine, how it works and what each game on the card does with it. "Show me" runs the feature in the simulator with the firmware's code, such as a multiball start with its lights, its slide and its sound. A feature without a game behind it runs a short demonstration of its component, such as the sea lion turning or the ambient strips running a palette.
 
 The texts come from [`features.md`](../features.md) and from `playfield.json`, which names the parts of every feature. The demonstrations are scenarios of the Play view.
 
@@ -67,7 +67,7 @@ The rules come from the game's code, so they cannot drift apart from what the ga
 
 ### Play
 
-Every input of the machine is clickable in the drawing: a lane's IR sensor fires a ball passing, a bell or a target a hit, the seal turns by dragging, the drain and the ball store take a ball, the scoop takes and holds one, and the toggle switch flips. A click publishes the driver events the real driver would, with the timing its document gives. A panel shows the game's phase, its ball, its score, its running modes and the coils it pulled. The machine's screen and its sound channels run beside it. A log lists every driver event and the pinball event a component made of it.
+Every input of the machine is clickable in the drawing: a lane's IR sensor fires a ball passing, a bell or a target a hit, the sea lion turns by dragging, the drain and the ball store take a ball, the scoop takes and holds one, and the toggle switch flips. A click publishes the driver events the real driver would, with the timing its document gives. A panel shows the game's phase, its ball, its score, its running modes and the coils it pulled. The machine's screen and its sound channels run beside it. A log lists every driver event and the pinball event a component made of it.
 
 A scenario is a file of timed inputs and the expected outcome, such as a score, a mode that runs, a lamp's color, a slide on top or a track that plays. The view records the inputs clicked into a scenario and plays a scenario back with its checks.
 

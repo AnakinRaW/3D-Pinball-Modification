@@ -2,14 +2,16 @@
 
     python tools/perfboard/build.py model/parts/power/power-board.layout.py
 
-Two thick rails cross the board: ground along row H, 5 V along row J. J-IN feeds them from the
-left edge and J-SOL takes the coils' current at the right edge, C1 and C2 standing on the rails
-beside J-IN with nothing tapping the rails between them. Q1 and R1 are left out, so ground runs
-straight onto J-IN's negative. The fuse sits below the rails right of C2 and feeds the fused rail
-along row P. The four fused terminals stand along the bottom edge in mirrored pairs, so the
-ground pins of a pair sit side by side, a free row below the fused rail, and reach the ground
-rail right of C2 in one insulated wire. The lights' pads sit above J-SOL at the right end, 5 V
-under ground, each taking its 5 V across the ground rail in an insulated wire.
+The board reads from the top down. J-IN sits at the top edge. Its two thick leads run straight
+down, ground in column 3 and 5 V in column 5, through C1 and C2, which lie across them. At C2 the
+5 V lead turns right into the rail along row I, and the ground lead runs on down and turns right
+into the rail along row M. The unfused coil outputs J-SCOOP and J-SOL sit in row K between the
+two rails. The fuse stands upright from the 5 V rail down to the fused rail along the bottom edge,
+its body bridging the ground rail. The four fused XH headers sit in row P between the ground rail
+and the fused rail. Every pin that meets a rail does so over a short bare wire, never a bridge of
+tin, and a free row keeps each pin's joint clear of the other net's rail. The lights' terminals
+sit at the right edge on the rails' ends. Q1 and R1 are left out, so ground runs straight onto
+J-IN's negative.
 """
 from layout import Layout
 
@@ -21,60 +23,45 @@ L.unfitted("Q1", joins=("D", "S"), why="the optional reverse-polarity switch, le
            "ground rail runs straight onto J-IN's negative")
 L.unfitted("R1", why="Q1's gate resistor, left out with Q1")
 
-# the rails, from J-IN at the left edge to J-SOL at the right edge
-L.part("J-IN", "terminal_5mm", ["J1", "H1"], entry=(-1, 0), title="J-IN", sub="the adapter")
-L.part("J-SOL", "terminal_5mm", ["J24", "H24"], entry=(1, 0), title="J-SOL",
-       sub="the coil board")
-L.bare("J1", "J24", gauge="1.3 mm")      # 5 V
-L.bare("H1", "H24", gauge="1.3 mm")      # ground
-L.part("C1", "electrolytic_zlh_8x20", ["J5", "H5"])
-L.part("C2", "electrolytic_zlh_8x20", ["J9", "H9"])
+# J-IN at the top edge, its leads straight down through C1 and C2 and round the corner into the
+# rails, which run to the lights' terminals at the right edge
+L.part("J-IN", "terminal_5mm", ["A5", "A3"], entry=(0, -1), title="J-IN", sub="the adapter")
+L.bare("A5", "I5", gauge="1.3 mm")       # 5 V down
+L.bare("I5", "I24", gauge="1.3 mm")      # 5 V rail
+L.bare("A3", "M3", gauge="1.3 mm")       # ground down
+L.bare("M3", "M24", gauge="1.3 mm")      # ground rail
+L.part("C1", "electrolytic_zlh_8x20", ["E5", "E3"])
+L.part("C2", "electrolytic_zlh_8x20", ["I5", "I3"])
 
-# the fuse, from the 5 V rail right of C2 down to the fused rail along row P
-L.part("F1", "fuse_holder_5x20", ["M12", "M21"])
-L.bare("M12", "J12", gauge="1.3 mm")
-L.bare("M21", "P21")
-L.bare("P6", "P23")
+# the coils' outputs between the rails, latch up: 5 V wired up, ground wired down
+for x, ref, sub in ((8, "J-SCOOP", "the scoop board"), (12, "J-SOL", "the coil board")):
+    L.part(ref, "jst_xh", [f"K{x}", f"K{x + 1}"], front=(0, -1), title=ref, sub=sub)
+    L.bare(f"K{x}", f"I{x}")
+    L.bare(f"K{x + 1}", f"M{x + 1}")
 
-# the fused terminals along the bottom edge in mirrored pairs: each 5 V pin up onto row P, the
-# two ground pins in the middle of a pair joined along row R, a free row below the fused rail,
-# and taken up to the ground rail right of C2 in one insulated wire
-for x, ref, sub, flip in ((6, "J-SERVO", "the servo board", False),
-                          (11, "J-MAIN", "the motherboard", True),
-                          (16, "J-IR", "the IR board", False),
-                          (21, "J-DISP", "the display board", True)):
-    v, g = (x + 2, x) if flip else (x, x + 2)
-    L.part(ref, "terminal_5mm", [f"R{v}", f"R{g}"], entry=(0, 1), title=ref, sub=sub)
-    L.bare(f"R{v}", f"P{v}")
-L.bare("R8", "R11")
-L.tin("R10", "Q10")
-L.wire("Q10", "G10")
-L.tin("G10", "H10")
-L.bare("R18", "R21")
-L.tin("R20", "Q20")
-L.wire("Q20", "G20")
-L.tin("G20", "H20")
+# the fuse upright from the 5 V rail down to the fused rail along the bottom edge
+L.part("F1", "fuse_holder_5x20", ["I20", "R20"])
+L.bare("R5", "R20")
 
-# the lights at the right end above J-SOL, each pair 5 V under ground with a free row between
-# the pairs: ground straight onto the rail, 5 V out into the open board and across the ground
-# rail in an insulated wire, each in a separate column
-L.part("J-LIGHT1", "pads", ["E>", "F>"], title="J-LIGHT1", sub="the ambient board")
-L.part("J-LIGHT2", "pads", ["B>", "C>"], title="J-LIGHT2", sub="the playfield board")
-L.tin("F>", "F24")
-L.bare("F24", "H24")
-L.tin("E>", "E24")
-L.bare("E24", "E22")
-L.tin("E22", "E21")
-L.wire("E21", "K21")
-L.tin("K21", "J21")
-L.tin("C>", "C24")
-L.bare("C24", "C18")
-L.bare("C18", "H18")
-L.tin("B>", "B24")
-L.bare("B24", "B15")
-L.tin("B15", "B14")
-L.wire("B14", "K14")
-L.tin("K14", "J14")
+# the fused headers in row P between the ground rail and the fused rail, latch down: ground wired
+# up, 5 V wired down
+for x, ref, sub in ((4, "J-SERVO", "the servo board"), (8, "J-MAIN", "the motherboard"),
+                    (12, "J-IR", "the IR board"), (16, "J-DISP", "the display board")):
+    L.part(ref, "jst_xh", [f"P{x + 1}", f"P{x}"], front=(0, 1), title=ref, sub=sub)
+    L.bare(f"P{x}", f"M{x}")
+    L.bare(f"P{x + 1}", f"R{x + 1}")
+
+# the lights' terminals at the right edge on the rails' ends: J-LIGHT1 with 5 V on the 5 V rail's
+# end and its ground wired down to the ground rail; J-LIGHT2 with its ground on the ground rail's
+# end and its 5 V up to the 5 V rail in an insulated wire
+L.part("J-LIGHT1", "terminal_5mm", ["I24", "K24"], entry=(1, 0), title="J-LIGHT1",
+       sub="the ambient board")
+L.part("J-LIGHT2", "terminal_5mm", ["O24", "M24"], entry=(1, 0), title="J-LIGHT2",
+       sub="the playfield board")
+L.bare("K24", "M24")
+L.tin("O24", "O23")
+L.wire("O23", "J23")
+L.tin("J23", "I23")
 
 L.limit("C1.+", "J-IN.1", 21, fig="place_bulk")
 L.limit("C2.+", "J-IN.1", 21, fig="place_bulk")

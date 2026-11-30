@@ -17,7 +17,7 @@ The modification keeps every feature of the stock machine and builds on it.
 | Feature | Stock machine | Modification |
 |---|---|---|
 | **Scoop** | None. | **A scoop catches the ball** and holds it until the game **throws it out with a coil**. [Scoop](firmware/components/scoop.md) |
-| **Rotating seal** | The seal in the middle of the playfield turns when the ball hits it. | **A shot that turns the seal scores**, by how far and in which direction it turns. [Magnetic rotary sensor](parts/magnetic-rotary/design.md) |
+| **Rotating sea lion** | The sea lion in the middle of the playfield turns when the ball hits it. | **A shot that turns the sea lion scores**, by how far and in which direction it turns. [Magnetic rotary sensor](parts/magnetic-rotary/design.md) |
 | **Stand-up targets** | None. | The playfield gets **stand-up targets**, and the game sees every hit on one. [Hit targets](parts/contacts/design.md#stand-up-targets) |
 | **Tracks** | Three of the four tracks see the ball and score it. | **All four tracks see the ball.** [IR ball sensing](parts/ir-reflective/design.md) |
 | **Top lanes** | None. | **Three top lanes** each have their own sensor and their own light. The game sees every ball that rolls through one. [Light layout](parts/lighting/design.md#light-layout) |

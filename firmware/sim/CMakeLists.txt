@@ -1,6 +1,7 @@
 # The Arcade's WebAssembly module: the firmware's lamps component and lighting driver, its screen
 # component with LVGL, its video player and its touch driver, from firmware/src, with the simulated output stage,
-# display and touch controller of fakes/ in place of the hardware.
+# display and touch controller of fakes/ in place of the hardware, and the YAML tree that checks a
+# machine config as the config component reads it.
 # Built with Emscripten through emcmake, as tools/arcade's "npm run wasm" runs it.
 cmake_minimum_required(VERSION 3.24)
 project(pinball_simulator C CXX)
@@ -37,6 +38,22 @@ add_library(lvgl STATIC ${LVGL_SOURCES})
 target_include_directories(lvgl PUBLIC ${lvgl_SOURCE_DIR} ${FIRMWARE}/include)
 target_compile_definitions(lvgl PUBLIC LV_CONF_INCLUDE_SIMPLE)
 target_compile_options(lvgl PRIVATE -w -O2)
+
+# libyaml at the commit platformio.ini pins, with the version defines it takes there
+FetchContent_Declare(libyaml
+    GIT_REPOSITORY https://github.com/yaml/libyaml.git
+    GIT_TAG fc96aa689026e314f2177e69a2903ef045aec571
+    # the simulator lists libyaml's files itself, so libyaml's own CMakeLists stays unread
+    SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(libyaml)
+file(GLOB LIBYAML_SOURCES ${libyaml_SOURCE_DIR}/src/*.c)
+add_library(yaml STATIC ${LIBYAML_SOURCES})
+target_include_directories(yaml PUBLIC ${libyaml_SOURCE_DIR}/include)
+target_compile_definitions(yaml
+    PUBLIC YAML_DECLARE_STATIC
+    PRIVATE YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=6
+            YAML_VERSION_STRING="0.2.6")
+target_compile_options(yaml PRIVATE -w -O2)
 
 # FastLED builds as a few files that each include a part of the library
 add_library(fastled STATIC
@@ -84,7 +101,9 @@ add_executable(simulator
     ${FIRMWARE}/src/logging/log-line.cpp
     ${FIRMWARE}/src/logging/logger.cpp
     ${FIRMWARE}/src/logging/warning-list.cpp
-    ${FIRMWARE}/src/io/card-appender.cpp)
+    ${FIRMWARE}/src/io/card-appender.cpp
+    config-check.cpp
+    ${FIRMWARE}/src/components/yaml-tree.cpp)
 # A quoted include looks in fakes/ before src/, so the simulated output stage, display, I²C bus and
 # PSRAM take the place of the hardware's, as the computer tests' fakes do.
 target_compile_options(simulator PRIVATE
@@ -95,7 +114,7 @@ target_compile_options(simulator PRIVATE
     -O2)
 target_include_directories(simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fakes ${FIRMWARE}/src)
 target_compile_definitions(simulator PRIVATE DEBUG)
-target_link_libraries(simulator PRIVATE fastled lvgl)
+target_link_libraries(simulator PRIVATE fastled lvgl yaml)
 target_link_options(simulator PRIVATE
     -lembind
     -sMODULARIZE=1

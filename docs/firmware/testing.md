@@ -118,6 +118,7 @@ The program `debug-output` checks the [debug output](logging.md#debug-output) an
 | `half-sent` | computer | Fill the buffer, send part of the oldest line, then write one more | The rest of the begun line goes first, then as many whole lines as the new one needs. The new line comes out whole |
 | `interrupt` | computer | Write a line while posing as an interrupt | The line is dropped, and the next send states it in a notice. The lock is never taken |
 | `room` | computer | Send with USB serial taking no bytes, then ten, then any number | `sendDebugLog()` hands over no more than USB serial takes. The next call goes on where the last stopped |
+| `answers` | computer | Begin a line, add two answers with a body, then send. Add an answer larger than the room left, and one while posing as an interrupt | The begun line ends first, both answers follow whole and in order, then the waiting line. The large answer and the interrupt's are refused, and no line counts as lost |
 | `send-time` | Teensy | Write a burst of 300 lines into a debug output and send them while the runner reads | Every line leaves. No call of `send()` takes a millisecond |
 | `interrupt-line` | Teensy | Add a line to a debug output from an `IntervalTimer` 100 times | The output drops and counts all 100 lines |
 | `round-trip` | Teensy | Write 200 numbered lines through `DEBUG_LOG()` and let the runner check what arrives over USB | The runner counts all 200 lines, each whole and in its order |
@@ -254,6 +255,9 @@ The program `storage` checks the [storage driver](drivers/storage.md) against it
 | `wait-ends` | computer | Wait for requests, let one go out of scope while pending, and wait where waiting is refused | `wait()` and the destructor return once the request has ended. The refused `wait()` returns false at once |
 | `cache-path` | computer | Ask for reads into RAM1 and into cached memory on and off cache lines | Only RAM1 and whole cache lines at a sector of the file take the bytes straight |
 | `card-file` | computer | Let the card appender write through the storage driver's file, once with a failing card | The records reach the file, and the failed write keeps them |
+| `list` | computer | List a directory from its first entry, from its second into a buffer for one line, past its last, and list a path that names no directory | Each listing brings whole lines from the entry it starts at, the one past the end brings none and succeeds, and the last fails |
+| `move` | computer | Move a file over another while both are open, then move a missing file and move to a path too long | The file takes the other's place after both slots closed and reads at its new path. The last two fail |
+| `remove` | computer | Remove a file while it is open, then the same path again, then a directory that holds a file | The file goes after its slot closed. The last two fail, and the directory keeps its file |
 | `mount` | Teensy | Start with the card in | `begin()` returns true, and the card is not reported failed |
 | `round-trip` | Teensy | Write a file, read it back, rewrite it shorter, read it again and append | Each read brings what was written last, and `fileSize()` follows |
 | `missing` | Teensy | Read a file the card does not hold, then write one into a directory the card does not hold | The read brings 0 bytes, and the write creates the directory and the file |
@@ -263,6 +267,8 @@ The program `storage` checks the [storage driver](drivers/storage.md) against it
 | `loop-runs` | Teensy | Write a file of several megabytes and read it back while the test task polls like the main loop | No pass lasts as long as a driver tick |
 | `yield` | Teensy | Call `yield()` from the test task and from an interrupt while a large read runs | Each call returns at once, and the read ends normally |
 | `cached-reads` | Teensy | Read into RAM2 and the PSRAM, on cache lines and off them | Each read brings the right bytes, and the bytes around the buffer stay unchanged |
+| `list-move` | Teensy | Write two files into a directory, one with a space in its name, list it, then move one over a third | The listing names both files with their sizes, the moved file reads at its new path, and its old path reads empty |
+| `remove-dir` | Teensy | Write a file into a new directory, remove the directory, then the file, then the directory again | The first removal fails while the file lies in the directory, the other two work, and the directory is gone |
 | `stack` | Teensy | Read how much of its stack the storage task has used after the tests above | A quarter of the stack stays untouched |
 | `card-back` | bench | Pull the card while the program reads, then put it back | The reads fail, every request fails at once, and the card works again once it is back. A quarter of the storage task's stack stays untouched after the card errors |
 | `no-card` | bench | Pull the card and let the Teensy restart without it | `begin()` returns within a tenth of a second, every request fails at once, and the card is reported failed |
@@ -413,7 +419,7 @@ The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic
 | `step` | computer | Feed angles that cross from the top of a turn to 0 and back, in steps of every size up to half a turn | Each step comes out with its size and sign, and the position adds up over many turns without drift |
 | `magnet` | bench | Start with the magnet in place | `magnet()` reports a magnet, neither too weak nor too strong, with the gain in mid-range |
 | `turns` | bench | Turn the rod a counted number of whole turns one way, then back | `position()` moves by that many turns each way |
-| `dead-band` | bench | Rock the seal within the rod's play, then turn it by a few degrees | The rocking gives no event, and the turn gives `RotorMoved` and then one `RotorStopped` with the position it rests at |
+| `dead-band` | bench | Rock the sea lion within the rod's play, then turn it by a few degrees | The rocking gives no event, and the turn gives `RotorMoved` and then one `RotorStopped` with the position it rests at |
 | `full-queue` | bench | Turn the rod while the main loop stops reading events, then let it read again | The last event carries the position `position()` gives |
 | `unplugged` | bench | Disconnect the sensor while the program runs, then connect it again | The sensor is reported failed with error flags as its code, and recovered once connected, while the program keeps running |
 
@@ -601,6 +607,29 @@ The program `config-settings` checks the functions that read each driver's and c
 | `values` | computer | Read every part's settings from a file that holds each key inside its range | Every setting holds the file's value |
 | `clamp` | computer | Read every part's settings from a file whose values lie past both ends of their ranges or between whole units, without the schema's rules | Each setting holds the nearer end of its range, and a fraction rounds to the nearest whole unit |
 
+### Card service
+
+The program `card-service` checks the [card service](components/card-service.md). Its computer tests play the computer through a link in memory and run on a fake card. Its `Teensy` test writes its files to `/tests/card-service/` on the card.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `hello` | computer | Greet the service with a word, then greet one whose card failed | The answer carries the word, READY with the card and FAIL without |
+| `put` | computer | Send a file in three chunks, then a shorter file to the same path, then a file whose path holds a space | Each chunk is answered once it is on the card, the last one with `CARD DONE`, and the card holds each file whole. The shorter file leaves nothing of the longer one |
+| `empty` | computer | Send a file of no bytes over a file on the card | `CARD DONE 0` answers, and the file on the card is empty |
+| `checksum` | computer | Send a chunk with a wrong checksum, then the same chunk with the checksum `zlib.crc32()` gives | The first is refused with nothing written, and the second lands |
+| `refusals` | computer | Send paths that are not full, hold `..` or are too long to `PUT`, `GET`, `LIST` and `MOVE`, a `MOVE` without its tab, a size that is not a number, a chunk without a file, an unknown command, a line without `CARD`, a line too long, and chunks that are empty, too large, past the file or malformed | Each command is refused with `CARD FAIL` and ends the file it came in. The line without `CARD` and the line too long get no answer |
+| `card-fails` | computer | Send a chunk the card refuses to write | `CARD FAIL` answers, and the file ends |
+| `quiet` | computer | Start a file and stay silent, then start one and stop inside a chunk | Each ends with `CARD FAIL` once 2 s have passed without a byte, and not before |
+| `restart` | computer | Send `CARD RESTART` | The restart comes 100 ms after `CARD RESTARTING`, and not before |
+| `slow` | computer | Send a file whose bytes arrive one at a time | The card holds the file whole |
+| `get` | computer | Get a file of three chunks, a missing file, and a file that grows after its first chunk | Each chunk comes behind its line with its checksum, then `CARD DONE`. The missing file comes as empty, and the growing one at the size it had |
+| `list` | computer | List the root, a directory of more entries than one page holds, and a missing directory | Every entry comes once with its kind and size, then `CARD END` with the count. The missing directory fails |
+| `move` | computer | Move a part file over the config, then move a missing file | The config holds the part file's bytes and the part file is gone. The second fails |
+| `no-room` | computer | Get a file while the link takes no answer, then give it room | Nothing leaves without room, then every answer leaves once, whole and in order |
+| `delete` | computer | Delete a file, an empty directory, a directory that holds a file, a missing path and the root | The file and the empty directory go. The other three answer `CARD FAIL`, and the full directory keeps its file |
+| `playing` | computer | Refuse writes inside a file, then send `PUT`, `MOVE` and `DELETE`, get a file, and allow writes again | The chunk, `PUT`, `MOVE` and `DELETE` answer that the machine is playing, the file comes back whole, and the move works once writes are allowed |
+| `card` | Teensy | Send a file of three chunks through a link in memory onto the card, get it back, list its directory, move it and delete it | The answers end with `CARD DONE`, the file comes back whole, the listing names it with its size, the move answers `CARD MOVED`, the deletion `CARD DELETED`, and no step of the service takes longer than a millisecond |
+
 ### Lamps
 
 The program `lamps` checks the [lamps component](components/lamps.md). Its computer tests run on a fake lighting driver and a stand-in of FastLED's colors, palettes and curves.
@@ -625,17 +654,17 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `frames` | Teensy | Run effects on every group for a minute | `update()` hands on one frame per frame period, and no `show()` waits for the frame before |
 | `layout` | bench | Light each group and each named part in turn, with its name on the serial monitor | Each lights where the [lighting design](../parts/lighting/design.md#light-layout) places it, and nothing else lights |
 
-### Rotating seal
+### Rotating sea lion
 
-The program `rotating-seal` checks the [rotating seal component](components/rotating-seal.md).
+The program `rotating-sea-lion` checks the [rotating sea lion component](components/rotating-sea-lion.md).
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `shot` | computer | Feed `RotorStopped` events of movements short of the set angle and beyond it, both ways | Only the movements beyond the set angle give `SealShot`, each with its whole angle in degrees, positive clockwise seen from above |
-| `first-rest` | computer | Start the component at a position, then feed a `RotorStopped` beyond the set angle from it | The `SealShot` carries the angle from the start position, and the start position itself is never reported |
+| `shot` | computer | Feed `RotorStopped` events of movements short of the set angle and beyond it, both ways | Only the movements beyond the set angle give `SeaLionShot`, each with its whole angle in degrees, positive clockwise seen from above |
+| `first-rest` | computer | Start the component at a position, then feed a `RotorStopped` beyond the set angle from it | The `SeaLionShot` carries the angle from the start position, and the start position itself is never reported |
 | `turns` | computer | Feed shots that complete turns both ways, then call `reset()` | `completedTurn()` and `turns()` follow the shots, and `reset()` clears the turns and the progress toward the next one |
-| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the seal by less than the set angle | No `SealShot` comes |
-| `ball` | machine | Shoot balls at the seal | Each shot that turns the seal past the set angle gives one `SealShot` in the direction it turned |
+| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SeaLionShot` comes |
+| `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SeaLionShot` in the direction it turned |
 
 ### Sounds
 
@@ -855,6 +884,6 @@ The program `whole-machine` runs the firmware with a game on the assembled machi
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `no-drops` | machine | Play with every subsystem at its busiest, with balls on the sensors, the seal turning, a movie, a sound on every channel and an effect on every light | `dropped()` stays 0 for every queue |
+| `no-drops` | machine | Play with every subsystem at its busiest, with balls on the sensors, the sea lion turning, a movie, a sound on every channel and an effect on every light | `dropped()` stays 0 for every queue |
 | `stacks` | machine | Play for half an hour, then read how deep every stack has been used | The main task's, the storage task's and the interrupts' stacks each stay within their size |
 | `soak` | machine | Play for an hour | Nothing restarts, no device is reported failed, no log line is lost, and no event is dropped |

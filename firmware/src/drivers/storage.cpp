@@ -23,6 +23,11 @@ constexpr uint32_t FIRST_IRQ = 16;         // ARMv7-M: exception 16 is the first
 constexpr PartMask CARD = 1;               // part 0, the card
 constexpr uint8_t DAT3_PIN = 46;         // PJRC's SD.cpp: _SD_DAT3, DAT3 of the Teensy 4.1's socket
 constexpr uint32_t DAT3_SETTLE_US = 5;   // PJRC's SD.cpp: the wait for the pull-down to settle
+constexpr size_t NAME_BYTES = 256;       // FAT and exFAT: a long name of 255 characters, its end
+/// A line of a listing: its kind, a size of up to 20 digits, the name and the spaces between
+constexpr size_t LIST_LINE_BYTES = NAME_BYTES + 24;
+
+namespace {
 
 /// SdFat's card as the file system sees it. It forwards every sector and counts the transfers that
 /// fail, which tells a card error from a file that is not there. Each failure goes into the log.
@@ -155,6 +160,54 @@ public:
 
     bool commit(uint8_t slot) override { return files[slot].sync(); }
 
+    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
+        got = 0;
+        if (!directory.open(&volume, path, O_RDONLY) || !directory.isDir()) {
+            directory.close();
+            return false;
+        }
+        uint32_t index = 0;
+        while (entry.openNext(&directory, O_RDONLY)) {
+            const bool wanted = index >= first && entry.getName(name, sizeof name) > 0;
+            const bool isDir = entry.isDir();
+            const uint64_t bytes = isDir ? 0 : entry.fileSize();
+            entry.close();
+            index = index + 1;
+            if (!wanted) {
+                continue;
+            }
+            const int length = snprintf(line, sizeof line, "%c %llu %s\n", isDir ? 'D' : 'F',
+                                        static_cast<unsigned long long>(bytes), name);
+            if (length <= 0 || size_t(length) >= sizeof line || got + size_t(length) > n) {
+                break;
+            }
+            memcpy(to + got, line, size_t(length));
+            got = got + size_t(length);
+        }
+        directory.close();
+        return true;
+    }
+
+    bool move(const char* from, const char* to) override {
+        if (!volume.exists(from) || !makeDirectories(to)) {
+            return false;
+        }
+        if (volume.exists(to) && !volume.remove(to)) {
+            return false;
+        }
+        return volume.rename(from, to);
+    }
+
+    bool remove(const char* path) override {
+        if (!directory.open(&volume, path, O_RDONLY)) {
+            return false;
+        }
+        const bool isDir = directory.isDir();
+        directory.close();
+        // rmdir() refuses a directory that holds entries.
+        return isDir ? volume.rmdir(path) : volume.remove(path);
+    }
+
 private:
     /// Starts the card and its file system.
     ///
@@ -192,10 +245,17 @@ private:
     CountingCard counted{card};
     FsVolume volume;
     FsFile files[SLOTS];
+    // list() walks a directory with these, so the storage task's stack does not grow with it
+    FsFile directory;
+    FsFile entry;
+    char name[NAME_BYTES] = {};
+    char line[LIST_LINE_BYTES] = {};
     cid_t identity = {};
     bool known = false;   // mount() read the card's identity
     alignas(CACHE_LINE_BYTES) uint8_t bounce[BOUNCE_BYTES] = {};
 };
+
+}   // namespace
 
 /// These lie in RAM1 with the storage task's stack, since SdFat reads some sectors by DMA into it.
 static SdCardFiles cardFiles;

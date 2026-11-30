@@ -69,6 +69,8 @@ static bool needsQuotes(const char* text) {
     return false;
 }
 
+namespace {
+
 /// Collects the text of a file in a buffer and notes when it runs past the buffer's end.
 class TextWriter {
 public:
@@ -123,7 +125,7 @@ private:
             put("\\t");
         } else if (uint8_t(c) < uint8_t(CONTROL_LIMIT)) {
             put("\\x");
-            put(HEX_DIGITS[(uint8_t(c) >> NIBBLE_BITS) & HEX_MASK]);
+            put(HEX_DIGITS[(uint32_t(uint8_t(c)) >> NIBBLE_BITS) & HEX_MASK]);
             put(HEX_DIGITS[uint8_t(c) & HEX_MASK]);
         } else {
             put(c);
@@ -134,6 +136,8 @@ private:
     const size_t room;
     size_t used = 0;
 };
+
+}   // namespace
 
 YamlTree::YamlTree(Entry* entries, uint16_t count, char* text, size_t textBytes)
     : entries(entries), capacity(count), pool(text), poolBytes(textBytes) {

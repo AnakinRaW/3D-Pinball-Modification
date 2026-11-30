@@ -42,7 +42,7 @@ constexpr uint16_t SIX_LEDS[SIX] = {3, 2, 2, 1, 1, 1};
 // two-lanes: chain F's pin first, then chain A's, two LEDs each
 constexpr uint8_t TWO_OF[TWO] = {5, 0};
 constexpr uint16_t TWO_LEDS[TWO] = {2, 2};
-constexpr uint8_t NOT_FLEXIO2 = 5;   // pin-assignment.md: Toggle switch
+constexpr uint8_t NOT_FLEXIO2 = 5;   // pin-assignment.md: Backlight
 constexpr uint8_t FULL = 255;        // a brightness that scales nothing
 constexpr uint32_t CPU_MHZ = 600;    // F_CPU_ACTUAL, the cycle counter's rate
 constexpr uint32_t NS_PER_US = 1000;

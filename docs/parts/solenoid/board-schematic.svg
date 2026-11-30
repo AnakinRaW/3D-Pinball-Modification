@@ -146,14 +146,14 @@
   <circle cx="428" cy="820" r="6" fill="#1a1a1a"/>
   <text x="386" y="838" text-anchor="middle" font-size="11.5" fill="#777">pin 5</text>
   <line x1="246" y1="680" x2="338" y2="680" stroke="#9a7d0a" stroke-width="5" data-net="3V3"/>
-  <line x1="246" y1="680" x2="338" y2="680" stroke="#f1c40f" stroke-width="2.5" data-net="3V3" data-ends="J-SENSE-TEENSY.4"/>
+  <line x1="246" y1="680" x2="338" y2="680" stroke="#f1c40f" stroke-width="2.5" data-net="3V3" data-ends="J-SENSE-TEENSY.2"/>
   <line x1="246" y1="740" x2="338" y2="740" stroke="#23862f" stroke-width="5" data-net="SENSE1"/>
-  <line x1="246" y1="740" x2="338" y2="740" stroke="#3cbf4e" stroke-width="2.5" data-net="SENSE1" data-ends="J-SENSE-TEENSY.1"/>
-  <line x1="246" y1="820" x2="338" y2="820" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-SENSE-TEENSY.5"/>
+  <line x1="246" y1="740" x2="338" y2="740" stroke="#3cbf4e" stroke-width="2.5" data-net="SENSE1" data-ends="J-SENSE-TEENSY.5"/>
+  <line x1="246" y1="820" x2="338" y2="820" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-SENSE-TEENSY.1"/>
 
   <!-- the foil feed through R91 -->
   <line x1="434" y1="680" x2="697.5" y2="680" stroke="#9a7d0a" stroke-width="5" data-net="3V3"/>
-  <line x1="434" y1="680" x2="700" y2="680" stroke="#f1c40f" stroke-width="2.5" data-net="3V3" data-ends="J-SENSE-TEENSY.4 R91.1"/>
+  <line x1="434" y1="680" x2="700" y2="680" stroke="#f1c40f" stroke-width="2.5" data-net="3V3" data-ends="J-SENSE-TEENSY.2 R91.1"/>
   <rect x="700" y="670" width="70" height="20" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R91"/>
   <text x="735" y="664" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a">R91</text>
   <text x="735" y="685" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a" data-fig="r_foil">330 &#937;</text>
@@ -218,14 +218,14 @@
   <line x1="434" y1="740" x2="472.5" y2="740" stroke="#23862f" stroke-width="5" data-net="SENSE1"/>
   <line x1="470" y1="915" x2="620" y2="915" stroke="#3cbf4e" stroke-width="2.5" data-net="SENSE1" data-ends="R41.1"/>
   <line x1="470" y1="740" x2="470" y2="915" stroke="#3cbf4e" stroke-width="2.5" data-net="SENSE1"/>
-  <line x1="434" y1="740" x2="470" y2="740" stroke="#3cbf4e" stroke-width="2.5" data-net="SENSE1" data-ends="J-SENSE-TEENSY.1"/>
+  <line x1="434" y1="740" x2="470" y2="740" stroke="#3cbf4e" stroke-width="2.5" data-net="SENSE1" data-ends="J-SENSE-TEENSY.5"/>
 
   <rect x="730" y="882" width="215" height="152" rx="10" fill="none" stroke="#0a8a6a" stroke-width="1.5" stroke-dasharray="8 4"/>
   <text x="730" y="856" font-size="11.5" font-weight="700" fill="#0a8a6a" data-fig="place_filter">keep together, under 20 mm:</text>
   <text x="730" y="872" font-size="11.5" font-weight="700" fill="#0a8a6a">the filter sits where the wire lands</text>
 
   <!-- signal GND -->
-  <line x1="434" y1="820" x2="440" y2="820" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-SENSE-TEENSY.5"/>
+  <line x1="434" y1="820" x2="440" y2="820" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-SENSE-TEENSY.1"/>
   <line x1="440" y1="820" x2="440" y2="1120" stroke="#1a1a1a" stroke-width="2.5" data-net="GND"/>
   <line x1="440" y1="1120" x2="880" y2="1120" stroke="#1a1a1a" stroke-width="2.5" data-net="GND"/>
   <circle cx="440" cy="1120" r="4" fill="#1a1a1a"/>
@@ -234,9 +234,9 @@
 
   <!-- ===== Repeats ===== -->
   <rect x="40" y="880" width="275" height="70" rx="6" fill="#fbfaf7" stroke="#8a6d0b" stroke-width="1.4" stroke-dasharray="6 4"/>
-  <text x="54" y="904" font-size="12" font-weight="700" fill="#5c4a00">Drive channels 2, 3 and 4 identical</text>
+  <text x="54" y="904" font-size="12" font-weight="700" fill="#5c4a00">Drive channels 2 and 3 identical</text>
   <text x="54" y="922" font-size="12" font-weight="700" fill="#5c4a00">Sense channels 2 and 3 identical</text>
-  <text x="54" y="940" font-size="11.5" fill="#5c4a00">Channel 4 drives a solenoid and has no sense</text>
+  <text x="54" y="940" font-size="11.5" fill="#5c4a00">Channel 4 on the scoop board, with C92</text>
 
   <!-- ===== Parts ===== -->
   <text x="40" y="1210" font-size="13" font-weight="700" fill="#1a1a1a">Parts</text>

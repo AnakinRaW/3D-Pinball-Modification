@@ -5,6 +5,7 @@
 #define USE_ARDUINO_DEFINES
 #include "arduino_freertos.h"
 #include "core/clock.h"
+#include "components/card-service.h"
 #include "components/config.h"
 #include "components/config-keys.h"
 #include "components/config-settings.h"
@@ -24,6 +25,7 @@
 #include "drivers/storage.h"
 #include "drivers/touch.h"
 #include "io/i2c-bus.h"
+#include "io/usb-card-link.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 // FastLED's fl/gfx/colorutils.h turns warnings off twice and back on once, so without
@@ -55,6 +57,11 @@ constexpr uint32_t GUARD_SIZE = 4;
 constexpr uint8_t PIN_PRIORITY = 96;
 constexpr uint8_t TEMPERATURE_PANIC_PRIORITY = 0;
 
+/// ARMv7-M Architecture Reference Manual, B3.2.6: AIRCR takes a write only with the key 0x05FA in
+/// its upper half, and SYSRESETREQ, bit 2, restarts the processor
+constexpr uint32_t AIRCR_VECTKEY = 0x05FA0000;
+constexpr uint32_t AIRCR_SYSRESETREQ = 1u << 2;
+
 /// PJRC's linker script: the end of the static variables in RAM1, and the top of the stack
 extern "C" uint8_t _ebss[];
 extern "C" uint8_t _estack[];
@@ -75,6 +82,16 @@ static Display display;
 static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
 static VideoPlayer videoPlayer(screen, files, sounds);
+static UsbCardLink cardLink;
+
+/// Restarts the Teensy, as the card service does once the computer asks for it.
+static void restartTeensy() {
+    SCB_AIRCR = AIRCR_VECTKEY | AIRCR_SYSRESETREQ;
+}
+
+/// A chunk of a file and a page of a listing take about 5.5 KB, which RAM2 holds instead of the
+/// main task's stack in RAM1.
+DMAMEM static CardService cardService(cardLink, storage, restartTeensy);
 
 /// The components a driver event is offered to, in this order. The first that takes it ends the
 /// offer, so a new component is one more entry here.
@@ -83,7 +100,7 @@ static Component* const components[] = {&screen, &sounds};
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
 /// which the firmware does not use.
 namespace freertos {
-void setup_event_responder() {}
+void setup_event_responder() {}   // NOLINT(misc-use-internal-linkage): replaces the weak default
 }   // namespace freertos
 
 /// The game host's handling of a device fault, where the host's dispatch() stands in the main loop.
@@ -272,6 +289,8 @@ static void runMainTask(void*) {
         if (videoPlayer.update(nowUs(), ended)) {
             GameHost::takeEnded(ended);
         }
+        // No game runs in this firmware yet, so the card service keeps its writes allowed.
+        cardService.update();
         logger.update();
         screen.render();
         sendDebugLog();

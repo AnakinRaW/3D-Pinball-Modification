@@ -9,7 +9,7 @@ constexpr uint32_t TOUCH_READY_MS =
 /// two, and P1_XH and P1_YH hold the upper four bits of a coordinate
 constexpr uint8_t COUNT_MASK = 0x0F;
 constexpr uint8_t MAX_TOUCHES = 2;
-constexpr uint8_t HIGH_MASK = 0x0F;
+constexpr uint32_t HIGH_MASK = 0x0F;
 constexpr uint8_t BYTE_BITS = 8;
 constexpr int32_t PICTURE_WIDTH = 320;   // the display's landscape picture
 constexpr int32_t PICTURE_HEIGHT = 240;

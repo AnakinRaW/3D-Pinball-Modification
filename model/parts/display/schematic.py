@@ -10,9 +10,10 @@ module. The flat flex cable joins pin n of A3 to pin n of A4, and a wire joins p
 13 to 20 swap within their pairs, 13 with 14 and on to 19 with 20, because those pairs' wires run
 down to the header and would otherwise cross.
 
-Connector pin orders: J-DISP-PWR carries 5 V on pin 1 and GND on pin 2. J-TOUCH carries SCL, SDA
-and the Teensy's 3V3 on pins 1 to 3, as J-MB-TOUCH does. J-DISP-BUS mates with J-MB-DISPLAY pin
-for pin: GND, D1, D0, D3, D2, WR, D5, D4, D/C, CS, D7 and D6 on pins 1 to 12.
+Connector pin orders: J-DISP-PWR carries 5 V on pin 1 and GND on pin 2. J-TOUCH carries the
+Teensy's 3V3, SCL and SDA on pins 1 to 3, as J-MB-TOUCH does. J-DISP-BUS mates with J-MB-DISPLAY
+pin for pin: GND, D1, D0, D3, D2, WR, D5, D4, D/C, CS, D7, D6 and the backlight line on pins 1 to
+13.
 """
 from figcheck import TEENSY_RAIL, Schematic
 
@@ -39,9 +40,10 @@ DISPLAY.part("A1", "adafruit2090", type="Adafruit 2090", pins=tuple(n for n, _ i
 DISPLAY.part("A2", "adafruit757", type="Adafruit 757")
 DISPLAY.part("A3", "quarkzman_fpc20", type="QUARKZMAN FPC board")
 DISPLAY.part("A4", "quarkzman_fpc20", type="QUARKZMAN FPC board")
-DISPLAY.part("J-DISP-PWR", "header_male", pins=2)
-DISPLAY.part("J-TOUCH", "header_male", pins=3)
-DISPLAY.part("J-DISP-BUS", "header_male", pins=12)
+DISPLAY.part("J-DISP-PWR", "jst_xh", pins=2)
+DISPLAY.part("J-TOUCH", "jst_xh", pins=3)
+DISPLAY.part("J-DISP-BUS", "header_male", pins=13)
+DISPLAY.part("Q1", "to92_bc550c", type="BC550C")
 
 # the bus: from the Teensy over J-DISP-BUS, the flat flex cable and A4 to the 8-bit header; the
 # FPC boards' pin n is the header's pin 21 - n, since A4 lies beside the header with its pin 1
@@ -59,11 +61,11 @@ DISPLAY.net("CS", "J-DISP-BUS.10", "A3.17", "A4.17", "A1.CS", color="blue", labe
             teensy="CS to the display controller")
 
 # the touch bus through the converter
-DISPLAY.net("SCL", "J-TOUCH.1", "A2.A1", color="white", label="SCL",
+DISPLAY.net("SCL", "J-TOUCH.2", "A2.A1", color="white", label="SCL",
             teensy="SCL to the touch controller")
-DISPLAY.net("SDA", "J-TOUCH.2", "A2.A2", color="white", label="SDA",
+DISPLAY.net("SDA", "J-TOUCH.3", "A2.A2", color="white", label="SDA",
             teensy="SDA to the touch controller")
-DISPLAY.net("3V3", "J-TOUCH.3", "A2.LV", color="yellow", label="3V3", rail=TEENSY_RAIL)
+DISPLAY.net("3V3", "J-TOUCH.1", "A2.LV", color="yellow", label="3V3", rail=TEENSY_RAIL)
 DISPLAY.net("SCL-MOD", "A2.B1", "A3.11", "A4.11", "A1.SCL", color="white", label="SCL")
 DISPLAY.net("SDA-MOD", "A2.B2", "A3.10", "A4.10", "A1.SDA", color="white", label="SDA")
 
@@ -72,15 +74,19 @@ DISPLAY.net("SDA-MOD", "A2.B2", "A3.10", "A4.10", "A1.SDA", color="white", label
 DISPLAY.net("5V", "J-DISP-PWR.1", "A2.HV", "A3.20", "A4.20", "A1.Vin", "A3.16", "A4.16", "A1.RD",
             color="red", label="5 V", rail="5V")
 DISPLAY.net("GND", "J-DISP-PWR.2", "J-DISP-BUS.1", "A2.GND#2", "A3.19", "A3.9", "A4.19", "A4.9",
-            "A1.GND", "A1.GND#2", color="black", label="GND", rail="gnd")
+            "A1.GND", "A1.GND#2", "Q1.E", color="black", label="GND", rail="gnd")
 
 # the SPI header's ties: CCS to 3.3Vout, MOSI to GND at pin 1
 DISPLAY.net("3VO", "A1.3Vo", "A1.CCS", color="yellow", label="3Vo", rail="module 3.3Vout")
 DISPLAY.net("MOSI-GND", "A1.MOSI", "A1.GND#3", color="black", label="GND", rail="gnd")
 
-# RST, Lite and the touch controller's IRQ reach the display board over the cable and end there
+# the backlight: Q1 pulls Lite to GND while the Teensy's pin drives its base high through R1 on
+# the motherboard, where R8 holds the line at GND while the pin floats
+DISPLAY.net("BASE", "J-DISP-BUS.13", "Q1.B", color="blue", label="backlight", teensy="Backlight")
+DISPLAY.net("LITE", "Q1.C", "A3.14", "A4.14", "A1.Lite", color="white", label="Lite")
+
+# RST and the touch controller's IRQ reach the display board over the cable and end there
 DISPLAY.net("RST", "A3.13", "A4.13", "A1.RST", color="white", label="RST")
-DISPLAY.net("LITE", "A3.14", "A4.14", "A1.Lite", color="white", label="Lite")
 DISPLAY.net("IRQ", "A3.12", "A4.12", "A1.IRQ", color="white", label="IRQ")
 DISPLAY.unconnected("A1.IM0", "A1.IM1", "A1.IM2", "A1.IM3", "A1.MISO", "A1.CD",
                     why="the module's jumpers set the 8-bit mode, and the card's MISO and its "

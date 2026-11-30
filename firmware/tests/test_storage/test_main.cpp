@@ -18,14 +18,22 @@
 //                  where waiting is not allowed
 //   cache-path     a read lands in its buffer straight only where the cache cannot spoil it
 //   card-file      the card appender's file starts writes and reports their end
+//   list           a listing brings whole lines from the entry it starts at, and a path that
+//                  names no directory fails
+//   move           a file takes the place of another after the slots on both closed, and a
+//                  missing file or a target past the path's room fails
+//   remove         a file goes after its slot closed, and a missing path or a directory that
+//                  holds a file fails
 //
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "drivers/storage-service.h"
 #include <algorithm>
 #include <map>
+#include <set>
 #include <string>
 #include <unity.h>
+#include <vector>
 
 constexpr uint32_t CODE = 0x2A;   // the error code the fake card reports
 
@@ -116,6 +124,74 @@ struct FakeCard : CardFiles {
         return transfer();
     }
     bool commit(uint8_t) override { return transfer(); }
+    // Lists the files and the directories right below a path, a directory being every path above
+    // a file, each line as the storage driver writes it.
+    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
+        got = 0;
+        if (!transfer()) {
+            return false;
+        }
+        std::string dir = path;
+        if (dir.back() != '/') {
+            dir += '/';
+        }
+        std::vector<std::string> lines;
+        std::set<std::string> dirs;
+        for (const auto& [name, content] : files) {
+            if (name.rfind(dir, 0) != 0) {
+                continue;
+            }
+            const std::string rest = name.substr(dir.size());
+            const size_t slash = rest.find('/');
+            if (slash == std::string::npos) {
+                lines.push_back("F " + std::to_string(content.size()) + " " + rest + "\n");
+            } else if (dirs.insert(rest.substr(0, slash)).second) {
+                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
+            }
+        }
+        if (lines.empty() && dir != "/") {
+            return false;
+        }
+        for (size_t i = first; i < lines.size() && got + lines[i].size() <= n; ++i) {
+            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
+            got += lines[i].size();
+        }
+        return true;
+    }
+    bool move(const char* from, const char* to) override {
+        for (uint8_t i = 0; i < SLOTS; ++i) {
+            // A renamed file must not be open.
+            TEST_ASSERT_FALSE(slotOpen[i] && (slotPath[i] == from || slotPath[i] == to));
+        }
+        if (!transfer() || files.count(from) == 0) {
+            return false;
+        }
+        files[to] = files[from];
+        files.erase(from);
+        moves = moves + 1;
+        return true;
+    }
+    // Removes a file, or a directory no file lies below.
+    bool remove(const char* path) override {
+        for (uint8_t i = 0; i < SLOTS; ++i) {
+            // A removed file must not be open.
+            TEST_ASSERT_FALSE(slotOpen[i] && slotPath[i] == path);
+        }
+        if (!transfer()) {
+            return false;
+        }
+        if (files.erase(path) > 0) {
+            return true;
+        }
+        const std::string dir = std::string(path) + "/";
+        for (const auto& entry : files) {
+            if (entry.first.rfind(dir, 0) == 0) {
+                return false;
+            }
+        }
+        return false;
+    }
+    uint32_t moves = 0;
 };
 
 // The service with the storage task played by the test: a caller that waits serves the next
@@ -499,6 +575,89 @@ static void testCardFile() {
     TEST_ASSERT_EQUAL_UINT32(0, appender.lost());
 }
 
+static void testList() {
+    FakeCard card;
+    TestService s(card);
+    s.mount();
+    card.files["/config.yml"] = "a: 1";
+    card.files["/games/star/game.yml"] = "format: 1";
+    card.files["/log-a.txt"] = "";
+    char into[64] = {};
+    FileRequest r;
+    s.open("/").list(0, into, sizeof into, r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::SUCCEEDED);
+    TEST_ASSERT_EQUAL_STRING("F 4 config.yml\nD 0 games\nF 0 log-a.txt\n",
+                             std::string(into, r.bytes()).c_str());
+    // A buffer takes only whole lines, and a listing goes on from the entry it names.
+    s.open("/").list(1, into, 20, r);
+    s.serveAll();
+    TEST_ASSERT_EQUAL_STRING("D 0 games\n", std::string(into, r.bytes()).c_str());
+    s.open("/").list(3, into, sizeof into, r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::SUCCEEDED);
+    TEST_ASSERT_EQUAL_size_t(0, r.bytes());
+    s.open("/nothing").list(0, into, sizeof into, r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::FAILED);
+}
+
+static void testMove() {
+    FakeCard card;
+    TestService s(card);
+    s.mount();
+    card.files["/config.yml"] = "old";
+    char into[8];
+    FileRequest r;
+    // Both files are open in slots before the move.
+    s.open("/config.yml").read(0, into, sizeof into, r);
+    s.serveAll();
+    s.openWriter("/config.yml.part").rewrite("new", 3, r);
+    s.serveAll();
+    s.openWriter("/config.yml.part").moveTo("/config.yml", r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::SUCCEEDED);
+    TEST_ASSERT_EQUAL_UINT32(1, card.moves);
+    TEST_ASSERT_EQUAL_STRING("new", card.files["/config.yml"].c_str());
+    TEST_ASSERT_EQUAL_UINT32(0, card.files.count("/config.yml.part"));
+    // The moved file reads at its new path.
+    s.open("/config.yml").read(0, into, sizeof into, r);
+    s.serveAll();
+    TEST_ASSERT_EQUAL_STRING("new", std::string(into, r.bytes()).c_str());
+    s.openWriter("/gone").moveTo("/config.yml", r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::FAILED);
+    const std::string tooLong = "/" + std::string(FILE_PATH_BYTES, 'x');
+    s.openWriter("/config.yml").moveTo(tooLong.c_str(), r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::FAILED);
+    TEST_ASSERT_EQUAL_UINT32(1, card.moves);
+}
+
+static void testRemove() {
+    FakeCard card;
+    TestService s(card);
+    s.mount();
+    card.files["/log-b.txt"] = "x";
+    card.files["/games/star/game.yml"] = "format: 1";
+    char into[4];
+    FileRequest r;
+    // The file is open in a slot before it goes.
+    s.open("/log-b.txt").read(0, into, sizeof into, r);
+    s.serveAll();
+    s.openWriter("/log-b.txt").remove(r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::SUCCEEDED);
+    TEST_ASSERT_EQUAL_UINT32(0, card.files.count("/log-b.txt"));
+    s.openWriter("/log-b.txt").remove(r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::FAILED);
+    s.openWriter("/games/star").remove(r);
+    s.serveAll();
+    TEST_ASSERT_TRUE(r.status() == FileStatus::FAILED);
+    TEST_ASSERT_EQUAL_UINT32(1, card.files.count("/games/star/game.yml"));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testServiceOrder);
@@ -513,5 +672,8 @@ int main() {
     RUN_TEST(testWaitEnds);
     RUN_TEST(testCachePath);
     RUN_TEST(testCardFile);
+    RUN_TEST(testList);
+    RUN_TEST(testMove);
+    RUN_TEST(testRemove);
     return UNITY_END();
 }

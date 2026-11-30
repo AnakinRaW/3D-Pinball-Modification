@@ -52,7 +52,7 @@ describe("the drawing", () => {
 });
 
 describe("the views", () => {
-  it("stand in the order Features, Games, Replays on the left, with Replays to come, and Studio on the right", () => {
+  it("stand in the order Features, Games, Replays, Card on the left, with Replays to come, and Studio on the right", () => {
     const tabs = [
       ...root.querySelectorAll(".tabs .tab"),
     ] as HTMLButtonElement[];
@@ -60,9 +60,10 @@ describe("the views", () => {
       "Features",
       "Games",
       "Replays",
+      "Card",
       "Studio",
     ]);
-    expect(tabs.map((t) => t.disabled)).toEqual([false, false, true, false]);
+    expect(tabs.map((t) => t.disabled)).toEqual([false, false, true, false, false]);
     const bar = [...$(".topbar")!.children].map((c) => c.className);
     expect(bar).toEqual(["brand", "tabs", "spacer", "tabs studio-tab"]);
   });
@@ -294,7 +295,7 @@ describe("standing alone", () => {
       click($(`[data-key="${k}"]`));
       expect(root.querySelectorAll("a").length, k).toBe(0);
     }
-    click(svg().querySelector('[id="seal"]')!.firstElementChild);
+    click(svg().querySelector('[id="sea-lion"]')!.firstElementChild);
     expect(root.querySelectorAll("a").length).toBe(0);
   });
 });
@@ -306,8 +307,8 @@ const part = (id: string) =>
 
 describe("a click into the drawing", () => {
   it("selects the feature that shows the part", () => {
-    click(part("seal"));
-    expect($(".feature-card h2")!.textContent).toBe("Rotating seal");
+    click(part("sea-lion"));
+    expect($(".feature-card h2")!.textContent).toBe("Rotating sea lion");
     expect($('[data-key="feature-3"]')!.classList.contains("selected")).toBe(
       true,
     );
@@ -321,7 +322,7 @@ describe("a click into the drawing", () => {
   });
 
   it("opens the card of a part no feature shows", () => {
-    click(part("seal"));
+    click(part("sea-lion"));
     click(part("slingshot-left"));
     expect(state.selected.value).toBe("");
     expect($(".part-card")).not.toBeNull();
@@ -375,8 +376,8 @@ describe("a part's card", () => {
     click($(".part-card .close"));
     expect($(".feature-card h2")!.textContent).toBe("Top lanes");
     click($(".feature-card .chip"));
-    click(part("seal"));
-    expect($(".feature-card h2")!.textContent).toBe("Rotating seal");
+    click(part("sea-lion"));
+    expect($(".feature-card h2")!.textContent).toBe("Rotating sea lion");
     expect(state.inspected.value).toBeNull();
   });
 });

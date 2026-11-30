@@ -7,6 +7,7 @@
 - **The main loop never waits.** No `delay()` and no busy loop. A time comes from `nowUs()` and is compared with `before()` and the `elapsed` functions, which survive the counter's wrap.
 - **A time in milliseconds that only counts on, such as the time in front of a log line, comes from `millis()`.** It counts the milliseconds since the start and wraps after 49.7 days, so a span taken as the difference of two readings stays right across the wrap.
 - **No recursion and no variable-length arrays**, so every stack's depth can be computed.
+- **An object in `DMAMEM` or `EXTMEM` needs a constructor that runs at the start.** The start-up copies no initial values into RAM2 or the PSRAM. A class the compiler can build at compile time, such as one with only default member values, therefore arrives there without its values and without its virtual table pointer, and its first virtual call crashes. Such an object stays in RAM1 and keeps its large buffers in the PSRAM.
 - **A buffer names its memory**, `DMAMEM` or `EXTMEM`. Where DMA reads or writes a buffer the cache serves, the cache over it is cleaned or invalidated around the transfer.
 
 ## Tests
@@ -113,7 +114,7 @@ private:
 - Braces open on the line of the statement. `if`, `for` and `while` always take braces.
 - `public:` and `private:` stand at the class's indentation.
 - A comment inside a function stands with `//` on a separate line above the code it explains. A comment on a declaration takes `///`, as [Comments and names](#comments-and-names) gives. Every comment is written in full, plainly built sentences, as [rule 10](../RULES.md#10-writing-style) asks. Only a comment at the end of a line may be a fragment of a few words, as for a constant's source.
-- [`.clang-format`](.clang-format) holds this layout, and CI checks every file of `src/`, `include/` and `tests/` against it with clang-format 18.
+- [`.clang-format`](.clang-format) holds this layout, and CI checks every file of `src/`, `include/` and `tests/` against it with the clang-format that `.github/workflows/firmware.yml` pins.
 
 ## Debug code
 

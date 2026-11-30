@@ -233,6 +233,28 @@ def to220(leads, S, tab_side):
             f'fill="{p["tab"]}" stroke="#8a8f96" stroke-width="1"{tr}/>']
 
 
+def to92(leads, S, key, flat_side):
+    """TO-92 standing on three leads in a row: a black D, its flat face on one side of the row.
+
+    flat_side is +1 or -1, the side of the row the flat face looks to, as the normal turned
+    counterclockwise from pin 1 toward pin 3."""
+    p = PARTS[key]
+    a, c = leads[0], leads[2]
+    ang = _rot(a, c)
+    cx, cy = leads[1]
+    w = p["body_a"][1] * S
+    t = p["body_c"][1] * S
+    r = w / 2
+    tr = f' transform="rotate({ang:.1f} {cx:.1f} {cy:.1f})"'
+    # the flat face along the leads' row, the round back an arc of the body's width
+    yf = cy - flat_side * t / 2
+    yb = cy + flat_side * t / 2
+    sweep = 1 if flat_side > 0 else 0
+    d_ = (f"M {cx - w / 2:.1f} {yf:.1f} L {cx + w / 2:.1f} {yf:.1f} "
+          f"A {r:.1f} {abs(yb - yf):.1f} 0 0 {sweep} {cx - w / 2:.1f} {yf:.1f} Z")
+    return [f'<path d="{d_}" fill="{p["color"]}" stroke="#4d4d4d" stroke-width="1"{tr}/>']
+
+
 def header(pins, S, female=False):
     """Pin header or socket: black insulator, a pin or a socket opening per position."""
     key = "header_female" if female else "header_male"
@@ -293,6 +315,60 @@ def box_header(pins, S, key):
         tx = cx + (w / 2 - wall / 2 if ox > 0 else -w / 2 + wall / 2)
         pts = f"{tx - t / 2:.1f},{y1 - t:.1f} {tx - t / 2:.1f},{y1 + t:.1f} {tx + t / 2:.1f},{y1:.1f}"
     out.append(f'<polygon points="{pts}" fill="#ffffff"/>')
+    return out
+
+
+def xh(pins, S, front):
+    """JST XH header: a white shroud around the posts, its back wall thin, its front wall thick
+    with the latch window in the middle, and a post per position.
+
+    front is the unit vector from the post row toward the latch's face."""
+    p = PARTS["jst_xh"]
+    xs = [x for x, _ in pins]
+    ys = [y for _, y in pins]
+    n = len(pins)
+    horiz = max(xs) - min(xs) >= max(ys) - min(ys)
+    length = (p["pitch"] * (n - 1) + 2 * p["end"]) * S
+    back, fr = p["back"] * S, p["front"] * S
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    fx, fy = front
+    wall = 0.6 * S
+    if horiz:
+        lo, hi = (back, fr) if fy > 0 else (fr, back)
+        x0, y0, x1, y1 = cx - length / 2, cy - lo, cx + length / 2, cy + hi
+    else:
+        lo, hi = (back, fr) if fx > 0 else (fr, back)
+        x0, y0, x1, y1 = cx - lo, cy - length / 2, cx + hi, cy + length / 2
+    out = [f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" rx="1.5" '
+           f'fill="{p["color"]}" stroke="#8a8270" stroke-width="1"/>']
+    # the opening the housing goes into, between the thin back wall and the thick latch wall
+    latch = 1.4 * S
+    ix0, iy0, ix1, iy1 = x0 + wall, y0 + wall, x1 - wall, y1 - wall
+    if horiz:
+        if fy > 0:
+            iy1 = y1 - latch
+        else:
+            iy0 = y0 + latch
+    elif fx > 0:
+        ix1 = x1 - latch
+    else:
+        ix0 = x0 + latch
+    out.append(f'<rect x="{ix0:.1f}" y="{iy0:.1f}" width="{ix1 - ix0:.1f}" '
+               f'height="{iy1 - iy0:.1f}" fill="#c9c1ad"/>')
+    # the latch window in the middle of the front wall
+    lw = 1.6 * S
+    if horiz:
+        ly = y1 - latch + 0.3 * S if fy > 0 else y0 + 0.3 * S
+        out.append(f'<rect x="{cx - lw / 2:.1f}" y="{ly:.1f}" width="{lw:.1f}" '
+                   f'height="{latch - 0.6 * S:.1f}" fill="#8a8270"/>')
+    else:
+        lx = x1 - latch + 0.3 * S if fx > 0 else x0 + 0.3 * S
+        out.append(f'<rect x="{lx:.1f}" y="{cy - lw / 2:.1f}" width="{latch - 0.6 * S:.1f}" '
+                   f'height="{lw:.1f}" fill="#8a8270"/>')
+    s = p["pin"][1] * S
+    for x, y in pins:
+        out.append(f'<rect x="{x - s / 2:.1f}" y="{y - s / 2:.1f}" width="{s:.1f}" '
+                   f'height="{s:.1f}" fill="#d9b54a"/>')
     return out
 
 

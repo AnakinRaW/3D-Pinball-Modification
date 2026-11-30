@@ -22,12 +22,12 @@
   .score-big .score { font-size: 6.15px; }
   .insert-arrow { fill: #8f9aa6; stroke: #66717d; stroke-width: 0.37; }
   .insert { fill: #d9e4ea; fill-opacity: 0.9; stroke: #a9b8c0; stroke-width: 0.37; }
-  .seal-rubber { fill: none; stroke: #f1eee4; stroke-width: 1.3; stroke-linejoin: round; }
-  .seal-rotor { fill: #3d8fd6; stroke: #23598a; stroke-width: 0.37; }
-  .seal-hole { fill: #17171b; }
-  .seal-bar { fill: #eef3f6; fill-opacity: 0.75; stroke: #9aa7ae; stroke-width: 0.3; }
-  .seal-figure { fill: #d8423f; stroke: #7a1d1b; stroke-width: 0.3; }
-  .seal-pivot { fill: #8a9099; stroke: #44484f; stroke-width: 0.3; }
+  .sea-lion-rubber { fill: none; stroke: #f1eee4; stroke-width: 1.3; stroke-linejoin: round; }
+  .sea-lion-rotor { fill: #3d8fd6; stroke: #23598a; stroke-width: 0.37; }
+  .sea-lion-hole { fill: #17171b; }
+  .sea-lion-bar { fill: #eef3f6; fill-opacity: 0.75; stroke: #9aa7ae; stroke-width: 0.3; }
+  .sea-lion-figure { fill: #d8423f; stroke: #7a1d1b; stroke-width: 0.3; }
+  .sea-lion-pivot { fill: #8a9099; stroke: #44484f; stroke-width: 0.3; }
   .diffuser-small .insert { stroke-width: 0.453; }
   .bumper-base { fill: #8e1d27; stroke: #4c0d13; stroke-width: 0.56; }
   .bumper-skirt { fill: #2a2a30; }
@@ -408,15 +408,15 @@
     </g>
    </g>
   </g>
-  <g id="seal" inkscape:label="Rotating seal; rotate is the crossbar's angle" inkscape:groupmode="layer" transform="translate(120.43 169.65) rotate(36.6)">
-   <path class="seal-rubber" d="M8.939 -3.118A3.6 3.6 0 0 1 8.939 3.118L-1.77 9.301A3.6 3.6 0 0 1 -7.17 6.183L-7.17 -6.183A3.6 3.6 0 0 1 -1.77 -9.301Z" />
-   <path class="seal-rotor" d="M8.339 -2.771A3.2 3.2 0 0 1 8.339 2.771L-1.77 8.608A3.2 3.2 0 0 1 -6.57 5.837L-6.57 -5.837A3.2 3.2 0 0 1 -1.77 -8.608Z" id="seal-rotor" />
-   <circle class="seal-hole" cx="7.333" cy="0" r="1.1" />
-   <circle class="seal-hole" cx="-3.666" cy="6.35" r="1.1" />
-   <circle class="seal-hole" cx="-3.666" cy="-6.35" r="1.1" />
-   <rect class="seal-bar" x="-9.865" y="-1.5" width="19.729" height="3" rx="0.6" id="seal-bar" />
-   <rect class="seal-figure" x="-1.8" y="-1.5" width="3.6" height="3" rx="0.4" />
-   <circle class="seal-pivot" cx="0" cy="0" r="1.2" />
+  <g id="sea-lion" inkscape:label="Rotating sea lion; rotate is the crossbar's angle" inkscape:groupmode="layer" transform="translate(120.43 169.65) rotate(36.6)">
+   <path class="sea-lion-rubber" d="M8.939 -3.118A3.6 3.6 0 0 1 8.939 3.118L-1.77 9.301A3.6 3.6 0 0 1 -7.17 6.183L-7.17 -6.183A3.6 3.6 0 0 1 -1.77 -9.301Z" />
+   <path class="sea-lion-rotor" d="M8.339 -2.771A3.2 3.2 0 0 1 8.339 2.771L-1.77 8.608A3.2 3.2 0 0 1 -6.57 5.837L-6.57 -5.837A3.2 3.2 0 0 1 -1.77 -8.608Z" id="sea-lion-rotor" />
+   <circle class="sea-lion-hole" cx="7.333" cy="0" r="1.1" />
+   <circle class="sea-lion-hole" cx="-3.666" cy="6.35" r="1.1" />
+   <circle class="sea-lion-hole" cx="-3.666" cy="-6.35" r="1.1" />
+   <rect class="sea-lion-bar" x="-9.865" y="-1.5" width="19.729" height="3" rx="0.6" id="sea-lion-bar" />
+   <rect class="sea-lion-figure" x="-1.8" y="-1.5" width="3.6" height="3" rx="0.4" />
+   <circle class="sea-lion-pivot" cx="0" cy="0" r="1.2" />
   </g>
   <g id="diffusers-mod" inkscape:label="Diffusers at the scoop and in the inlanes" inkscape:groupmode="layer">
    <g id="diffuser-scoop" transform="translate(51.49 113.46)">
@@ -550,8 +550,8 @@
     <circle class="post" cx="7.53" cy="45.45" r="1.86" />
    </g>
    <g id="lane-piece-right" inkscape:label="Right lane guide" transform="translate(207.6 145.4)">
-    <line class="sleeve" x1="1.91" y1="-16.16" x2="-1.81" y2="16.06" />
-    <circle class="post" cx="1.91" cy="-16.16" r="1.86" />
+    <line class="sleeve" x1="5.9" y1="-16.0" x2="-1.81" y2="16.06" />
+    <circle class="post" cx="5.9" cy="-16.0" r="1.86" />
     <circle class="post" cx="-1.81" cy="16.06" r="1.86" />
    </g>
    <g id="shooter-wall-red" inkscape:label="Red wall along the shooter lane's inner edge" transform="translate(217.8 221.6)">
@@ -598,9 +598,9 @@
    <circle class="speaker-ring" cx="0" cy="0" r="9.0" />
    <circle class="speaker-cap" cx="0" cy="0" r="4.2" />
   </g>
-  <g id="drain-wall-lower" inkscape:label="Wooden wall along the ball return's lower curve (planned; from the pencil curve in the photo)" inkscape:groupmode="layer" transform="translate(162.1 408.2)">
-   <path class="wood-wall" d="M-56.6 9.44C-54.16 9.88 -47.89 11.46 -41.98 12.05C-36.07 12.63 -26.68 13.1 -21.12 12.98C-15.56 12.86 -12.46 12.17 -8.64 11.3C-4.82 10.44 -1.69 9.19 1.79 7.76C5.26 6.34 8.49 4.43 12.22 2.74C15.94 1.04 19.82 -0.76 24.13 -2.39C28.45 -4.01 33.75 -5.6 38.1 -7.04C42.45 -8.48 47.13 -10.04 50.21 -11.04C53.28 -12.05 55.49 -12.75 56.54 -13.09" />
-   <path class="wood-wall-top" d="M-56.6 9.44C-54.16 9.88 -47.89 11.46 -41.98 12.05C-36.07 12.63 -26.68 13.1 -21.12 12.98C-15.56 12.86 -12.46 12.17 -8.64 11.3C-4.82 10.44 -1.69 9.19 1.79 7.76C5.26 6.34 8.49 4.43 12.22 2.74C15.94 1.04 19.82 -0.76 24.13 -2.39C28.45 -4.01 33.75 -5.6 38.1 -7.04C42.45 -8.48 47.13 -10.04 50.21 -11.04C53.28 -12.05 55.49 -12.75 56.54 -13.09" />
+  <g id="drain-wall-lower" inkscape:label="Wooden wall D14 along the ball return's lower curve" inkscape:groupmode="layer" transform="translate(162.1 408.2)">
+   <path class="wood-wall" d="M-62.20 7.70C-61.93 8.28 -61.47 10.25 -60.60 11.20C-59.73 12.15 -59.10 12.92 -57.00 13.40C-54.90 13.88 -51.50 13.95 -48.00 14.10C-44.50 14.25 -40.00 14.40 -36.00 14.30C-32.00 14.20 -28.00 13.97 -24.00 13.50C-20.00 13.03 -15.72 12.22 -12.00 11.50C-8.28 10.78 -3.99 9.81 -1.69 9.19C0.61 8.57 -0.53 8.83 1.79 7.76C4.11 6.69 8.50 4.43 12.22 2.74C15.94 1.05 19.82 -0.76 24.13 -2.39C28.44 -4.02 33.75 -5.60 38.10 -7.04C42.45 -8.48 47.14 -10.03 50.21 -11.04C53.28 -12.05 55.48 -12.75 56.54 -13.09" />
+   <path class="wood-wall-top" d="M-62.20 7.70C-61.93 8.28 -61.47 10.25 -60.60 11.20C-59.73 12.15 -59.10 12.92 -57.00 13.40C-54.90 13.88 -51.50 13.95 -48.00 14.10C-44.50 14.25 -40.00 14.40 -36.00 14.30C-32.00 14.20 -28.00 13.97 -24.00 13.50C-20.00 13.03 -15.72 12.22 -12.00 11.50C-8.28 10.78 -3.99 9.81 -1.69 9.19C0.61 8.57 -0.53 8.83 1.79 7.76C4.11 6.69 8.50 4.43 12.22 2.74C15.94 1.05 19.82 -0.76 24.13 -2.39C28.44 -4.02 33.75 -5.60 38.10 -7.04C42.45 -8.48 47.14 -10.03 50.21 -11.04C53.28 -12.05 55.48 -12.75 56.54 -13.09" />
   </g>
   <g id="outlanes" inkscape:label="Clear guides under the apron" inkscape:groupmode="layer">
    <g id="outlane-left" inkscape:label="Clear guide left" transform="translate(50.3 376.5)">
@@ -1364,30 +1364,34 @@
     <rect class="dio-red" x="-17.7" y="-53.7" width="42.1" height="84.3" rx="0" />
     <rect class="dio-black" x="18.3" y="-53.7" width="3.6" height="84.3" rx="0" />
     <rect class="dio-black" x="-15.9" y="-53.7" width="3.8" height="84.3" rx="0" />
-    <rect class="dio-slate" x="-10.3" y="-40.4" width="23.6" height="69.4" rx="0" />
-    <path class="dio-wood" d="M-8.6 27.8L-8.6 -24.4A10.1 10.1 0 0 1 11.6 -24.4L11.6 27.8Z" />
-    <rect class="dio-gold-flat" x="10.3" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="7.7" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="5.1" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="2.5" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="-0.1" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="-2.7" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="-5.3" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="-7.9" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <polygon class="dio-white" points="8.3,27.6 -5.3,27.6 -2.5,14.6 5.5,14.6" />
-    <polygon class="dio-blue" points="5.1,14.6 -2.1,14.6 1.5,26.6" />
-    <polygon class="dio-wood-dark" points="1.5,16.8 1.92,17.82 3.02,17.9 2.19,18.62 2.44,19.69 1.5,19.12 0.56,19.69 0.82,18.62 -0.02,17.9 1.08,17.82" />
-    <polygon class="dio-wood-dark" points="5.5,23.6 5.87,24.49 6.83,24.56 6.1,25.2 6.32,26.14 5.5,25.63 4.68,26.14 4.9,25.2 4.17,24.56 5.13,24.49" />
-    <polygon class="dio-wood-dark" points="-2.5,23.6 -2.13,24.49 -1.17,24.56 -1.9,25.2 -1.68,26.14 -2.5,25.63 -3.33,26.14 -3.1,25.2 -3.83,24.56 -2.87,24.49" />
-    <rect class="dio-black" x="0" y="7.6" width="3" height="7" rx="0" />
-    <rect class="dio-white" x="-0.2" y="-5.4" width="3.4" height="13" rx="0" />
-    <ellipse class="dio-drum" cx="-0.1" cy="-5" rx="4.2" ry="1.8" />
-    <path class="dio-coat" d="M6.64 -8.2Q6.7 -7.4 5.9 -7.4L-2.9 -7.4Q-3.7 -7.4 -3.63 -8.2L-2.96 -16.1Q-2.9 -16.9 -2.19 -17.27L-0.8 -18.02Q-0.1 -18.4 0.7 -18.4L2.3 -18.4Q3.1 -18.4 3.81 -18.02L5.19 -17.27Q5.9 -16.9 5.97 -16.1Z" />
-    <rect class="dio-white" x="0.7" y="-17.4" width="1.6" height="10" rx="0" />
-    <circle class="dio-skin" cx="1.5" cy="-20.8" r="2" />
-    <rect class="dio-coat" x="-0.8" y="-29" width="4.6" height="6.4" rx="0.5" />
-    <rect class="dio-black" x="-1.1" y="-23" width="5.2" height="1" rx="0" />
-    <ellipse class="dio-gold-flat" cx="1.5" cy="-31.4" rx="1.1" ry="2.4" />
+    <g transform="translate(1.6 0)" id="dio-frame-niche-left">
+     <rect class="dio-slate" x="-10.3" y="-40.4" width="23.6" height="69.4" rx="0" />
+     <path class="dio-wood" d="M-8.6 27.8L-8.6 -24.4A10.1 10.1 0 0 1 11.6 -24.4L11.6 27.8Z" />
+     <rect class="dio-gold-flat" x="10.3" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="7.7" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="5.1" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="2.5" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="-0.1" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="-2.7" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="-5.3" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="-7.9" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <g id="dio-frame-soldier-left">
+      <polygon class="dio-white" points="8.3,27.6 -5.3,27.6 -2.5,14.6 5.5,14.6" />
+      <polygon class="dio-blue" points="5.1,14.6 -2.1,14.6 1.5,26.6" />
+      <polygon class="dio-wood-dark" points="1.5,16.8 1.92,17.82 3.02,17.9 2.19,18.62 2.44,19.69 1.5,19.12 0.56,19.69 0.82,18.62 -0.02,17.9 1.08,17.82" />
+      <polygon class="dio-wood-dark" points="5.5,23.6 5.87,24.49 6.83,24.56 6.1,25.2 6.32,26.14 5.5,25.63 4.68,26.14 4.9,25.2 4.17,24.56 5.13,24.49" />
+      <polygon class="dio-wood-dark" points="-2.5,23.6 -2.13,24.49 -1.17,24.56 -1.9,25.2 -1.68,26.14 -2.5,25.63 -3.33,26.14 -3.1,25.2 -3.83,24.56 -2.87,24.49" />
+      <rect class="dio-black" x="0" y="7.6" width="3" height="7" rx="0" />
+      <rect class="dio-white" x="-0.2" y="-5.4" width="3.4" height="13" rx="0" />
+      <ellipse class="dio-drum" cx="-0.1" cy="-5" rx="4.2" ry="1.8" />
+      <path class="dio-coat" d="M6.64 -8.2Q6.7 -7.4 5.9 -7.4L-2.9 -7.4Q-3.7 -7.4 -3.63 -8.2L-2.96 -16.1Q-2.9 -16.9 -2.19 -17.27L-0.8 -18.02Q-0.1 -18.4 0.7 -18.4L2.3 -18.4Q3.1 -18.4 3.81 -18.02L5.19 -17.27Q5.9 -16.9 5.97 -16.1Z" />
+      <rect class="dio-white" x="0.7" y="-17.4" width="1.6" height="10" rx="0" />
+      <circle class="dio-skin" cx="1.5" cy="-20.8" r="2" />
+      <rect class="dio-coat" x="-0.8" y="-29" width="4.6" height="6.4" rx="0.5" />
+      <rect class="dio-black" x="-1.1" y="-23" width="5.2" height="1" rx="0" />
+      <ellipse class="dio-gold-flat" cx="1.5" cy="-31.4" rx="1.1" ry="2.4" />
+     </g>
+    </g>
     <rect class="dio-black" x="-28.1" y="30.6" width="56.2" height="4.5" rx="0.6" />
     <rect class="dio-black" x="-16.1" y="35.1" width="40.5" height="14.5" rx="0" />
     <rect class="dio-black" x="-28.1" y="49.6" width="50" height="4" rx="0.6" />
@@ -1396,30 +1400,34 @@
     <rect class="dio-red" x="-24.4" y="-53.7" width="42.1" height="84.3" rx="0" />
     <rect class="dio-black" x="-21.9" y="-53.7" width="3.6" height="84.3" rx="0" />
     <rect class="dio-black" x="12.1" y="-53.7" width="3.8" height="84.3" rx="0" />
-    <rect class="dio-slate" x="-13.3" y="-40.4" width="23.6" height="69.4" rx="0" />
-    <path class="dio-wood" d="M-11.6 27.8L-11.6 -24.4A10.1 10.1 0 0 1 8.6 -24.4L8.6 27.8Z" />
-    <rect class="dio-gold-flat" x="-11.9" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="-9.3" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="-6.7" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="-4.1" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="-1.5" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="1.1" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="3.7" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <rect class="dio-gold-flat" x="6.3" y="-39.2" width="1.6" height="1.2" rx="0" />
-    <polygon class="dio-white" points="-8.3,27.6 5.3,27.6 2.5,14.6 -5.5,14.6" />
-    <polygon class="dio-blue" points="-5.1,14.6 2.1,14.6 -1.5,26.6" />
-    <polygon class="dio-wood-dark" points="-1.5,16.8 -1.08,17.82 0.02,17.9 -0.82,18.62 -0.56,19.69 -1.5,19.12 -2.44,19.69 -2.19,18.62 -3.02,17.9 -1.92,17.82" />
-    <polygon class="dio-wood-dark" points="-5.5,23.6 -5.13,24.49 -4.17,24.56 -4.9,25.2 -4.68,26.14 -5.5,25.63 -6.32,26.14 -6.1,25.2 -6.83,24.56 -5.87,24.49" />
-    <polygon class="dio-wood-dark" points="2.5,23.6 2.87,24.49 3.83,24.56 3.1,25.2 3.33,26.14 2.5,25.63 1.68,26.14 1.9,25.2 1.17,24.56 2.13,24.49" />
-    <rect class="dio-black" x="-3" y="7.6" width="3" height="7" rx="0" />
-    <rect class="dio-white" x="-3.2" y="-5.4" width="3.4" height="13" rx="0" />
-    <ellipse class="dio-drum" cx="0.1" cy="-5" rx="4.2" ry="1.8" />
-    <path class="dio-coat" d="M-6.64 -8.2Q-6.7 -7.4 -5.9 -7.4L2.9 -7.4Q3.7 -7.4 3.63 -8.2L2.96 -16.1Q2.9 -16.9 2.19 -17.27L0.8 -18.02Q0.1 -18.4 -0.7 -18.4L-2.3 -18.4Q-3.1 -18.4 -3.81 -18.02L-5.19 -17.27Q-5.9 -16.9 -5.97 -16.1Z" />
-    <rect class="dio-white" x="-2.3" y="-17.4" width="1.6" height="10" rx="0" />
-    <circle class="dio-skin" cx="-1.5" cy="-20.8" r="2" />
-    <rect class="dio-coat" x="-3.8" y="-29" width="4.6" height="6.4" rx="0.5" />
-    <rect class="dio-black" x="-4.1" y="-23" width="5.2" height="1" rx="0" />
-    <ellipse class="dio-gold-flat" cx="-1.5" cy="-31.4" rx="1.1" ry="2.4" />
+    <g transform="translate(-1.6 0)" id="dio-frame-niche-right">
+     <rect class="dio-slate" x="-13.3" y="-40.4" width="23.6" height="69.4" rx="0" />
+     <path class="dio-wood" d="M-11.6 27.8L-11.6 -24.4A10.1 10.1 0 0 1 8.6 -24.4L8.6 27.8Z" />
+     <rect class="dio-gold-flat" x="-11.9" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="-9.3" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="-6.7" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="-4.1" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="-1.5" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="1.1" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="3.7" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <rect class="dio-gold-flat" x="6.3" y="-39.2" width="1.6" height="1.2" rx="0" />
+     <g id="dio-frame-soldier-right">
+      <polygon class="dio-white" points="-8.3,27.6 5.3,27.6 2.5,14.6 -5.5,14.6" />
+      <polygon class="dio-blue" points="-5.1,14.6 2.1,14.6 -1.5,26.6" />
+      <polygon class="dio-wood-dark" points="-1.5,16.8 -1.08,17.82 0.02,17.9 -0.82,18.62 -0.56,19.69 -1.5,19.12 -2.44,19.69 -2.19,18.62 -3.02,17.9 -1.92,17.82" />
+      <polygon class="dio-wood-dark" points="-5.5,23.6 -5.13,24.49 -4.17,24.56 -4.9,25.2 -4.68,26.14 -5.5,25.63 -6.32,26.14 -6.1,25.2 -6.83,24.56 -5.87,24.49" />
+      <polygon class="dio-wood-dark" points="2.5,23.6 2.87,24.49 3.83,24.56 3.1,25.2 3.33,26.14 2.5,25.63 1.68,26.14 1.9,25.2 1.17,24.56 2.13,24.49" />
+      <rect class="dio-black" x="-3" y="7.6" width="3" height="7" rx="0" />
+      <rect class="dio-white" x="-3.2" y="-5.4" width="3.4" height="13" rx="0" />
+      <ellipse class="dio-drum" cx="0.1" cy="-5" rx="4.2" ry="1.8" />
+      <path class="dio-coat" d="M-6.64 -8.2Q-6.7 -7.4 -5.9 -7.4L2.9 -7.4Q3.7 -7.4 3.63 -8.2L2.96 -16.1Q2.9 -16.9 2.19 -17.27L0.8 -18.02Q0.1 -18.4 -0.7 -18.4L-2.3 -18.4Q-3.1 -18.4 -3.81 -18.02L-5.19 -17.27Q-5.9 -16.9 -5.97 -16.1Z" />
+      <rect class="dio-white" x="-2.3" y="-17.4" width="1.6" height="10" rx="0" />
+      <circle class="dio-skin" cx="-1.5" cy="-20.8" r="2" />
+      <rect class="dio-coat" x="-3.8" y="-29" width="4.6" height="6.4" rx="0.5" />
+      <rect class="dio-black" x="-4.1" y="-23" width="5.2" height="1" rx="0" />
+      <ellipse class="dio-gold-flat" cx="-1.5" cy="-31.4" rx="1.1" ry="2.4" />
+     </g>
+    </g>
     <rect class="dio-black" x="-28.1" y="30.6" width="56.2" height="4.5" rx="0.6" />
     <rect class="dio-black" x="-24.4" y="35.1" width="40.5" height="14.5" rx="0" />
     <rect class="dio-black" x="-21.9" y="49.6" width="50" height="4" rx="0.6" />

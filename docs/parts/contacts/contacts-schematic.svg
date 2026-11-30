@@ -19,11 +19,11 @@
 
   <!-- ===== the bus and INT from the cable to U1 ===== -->
   <line x1="126" y1="220" x2="164" y2="220" stroke="#808080" stroke-width="5" data-net="SCL"/>
-  <line x1="126" y1="220" x2="164" y2="220" stroke="#ffffff" stroke-width="2.5" data-net="SCL" data-ends="J-PE-TEENSY.2 U1.1"/>
+  <line x1="126" y1="220" x2="164" y2="220" stroke="#ffffff" stroke-width="2.5" data-net="SCL" data-ends="J-PE-TEENSY.3 U1.1"/>
   <line x1="126" y1="260" x2="164" y2="260" stroke="#808080" stroke-width="5" data-net="SDA"/>
-  <line x1="126" y1="260" x2="164" y2="260" stroke="#ffffff" stroke-width="2.5" data-net="SDA" data-ends="J-PE-TEENSY.3 U1.2"/>
+  <line x1="126" y1="260" x2="164" y2="260" stroke="#ffffff" stroke-width="2.5" data-net="SDA" data-ends="J-PE-TEENSY.4 U1.2"/>
   <line x1="126" y1="300" x2="164" y2="300" stroke="#23862f" stroke-width="5" data-net="INT"/>
-  <line x1="126" y1="300" x2="164" y2="300" stroke="#3cbf4e" stroke-width="2.5" data-net="INT" data-ends="J-PE-TEENSY.1 U1.8"/>
+  <line x1="126" y1="300" x2="164" y2="300" stroke="#3cbf4e" stroke-width="2.5" data-net="INT" data-ends="J-PE-TEENSY.5 U1.8"/>
 
   <!-- ===== RESET and VDD to the 3V3 rail ===== -->
   <line x1="220" y1="154" x2="220" y2="132" stroke="#9a7d0a" stroke-width="5" data-net="3V3"/>
@@ -61,28 +61,29 @@
   <text x="338" y="313" text-anchor="end" font-size="11.5" fill="#777">pin 13</text>
   <text x="338" y="332" text-anchor="end" font-size="13" font-weight="700" fill="#1f7a33">GP4</text>
   <text x="338" y="347" text-anchor="end" font-size="11.5" fill="#777">pin 14</text>
+<line x1="356" y1="268" x2="366" y2="268" stroke="#23862f" stroke-width="5" data-net="E-3"/>
+  <line x1="356" y1="268" x2="366" y2="268" stroke="#3cbf4e" stroke-width="2.5" data-net="E-3" data-ends="U1.12"/>
+  <text x="372" y="272" font-size="11.5" font-weight="700" fill="#1f7a33">E-3, switch</text>
+  <line x1="356" y1="302" x2="366" y2="302" stroke="#23862f" stroke-width="5" data-net="E-4"/>
+  <line x1="356" y1="302" x2="366" y2="302" stroke="#3cbf4e" stroke-width="2.5" data-net="E-4" data-ends="U1.13"/>
+  <text x="372" y="306" font-size="11.5" font-weight="700" fill="#1f7a33">E-4, stand-up</text>
   <line x1="356" y1="336" x2="366" y2="336" stroke="#23862f" stroke-width="5" data-net="E-5"/>
   <line x1="356" y1="336" x2="366" y2="336" stroke="#3cbf4e" stroke-width="2.5" data-net="E-5" data-ends="U1.14"/>
   <circle cx="350" cy="336" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="372" y="340" font-size="11.5" font-weight="700" fill="#1f7a33">E-5, spare</text>
+  <text x="372" y="340" font-size="11.5" font-weight="700" fill="#1f7a33">E-5, stand-up</text>
   <text x="338" y="366" text-anchor="end" font-size="13" font-weight="700" fill="#1f7a33">GP5</text>
   <text x="338" y="381" text-anchor="end" font-size="11.5" fill="#777">pin 15</text>
-  <line x1="356" y1="370" x2="366" y2="370" stroke="#23862f" stroke-width="5" data-net="E-6"/>
-  <line x1="356" y1="370" x2="366" y2="370" stroke="#3cbf4e" stroke-width="2.5" data-net="E-6" data-ends="U1.15"/>
   <circle cx="350" cy="370" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="372" y="374" font-size="11.5" font-weight="700" fill="#1f7a33">E-6, spare</text>
   <text x="338" y="400" text-anchor="end" font-size="13" font-weight="700" fill="#1f7a33">GP6</text>
   <text x="338" y="415" text-anchor="end" font-size="11.5" fill="#777">pin 16</text>
   <line x1="356" y1="404" x2="366" y2="404" stroke="#23862f" stroke-width="5" data-net="E-7"/>
   <line x1="356" y1="404" x2="366" y2="404" stroke="#3cbf4e" stroke-width="2.5" data-net="E-7" data-ends="U1.16"/>
   <circle cx="350" cy="404" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="372" y="408" font-size="11.5" font-weight="700" fill="#1f7a33">E-7, spare</text>
+  <text x="372" y="408" font-size="11.5" font-weight="700" fill="#1f7a33">E-7, bell 2</text>
   <text x="338" y="434" text-anchor="end" font-size="13" font-weight="700" fill="#1f7a33">GP7</text>
   <text x="338" y="449" text-anchor="end" font-size="11.5" fill="#777">pin 17</text>
-  <line x1="356" y1="438" x2="366" y2="438" stroke="#23862f" stroke-width="5" data-net="E-8"/>
-  <line x1="356" y1="438" x2="366" y2="438" stroke="#3cbf4e" stroke-width="2.5" data-net="E-8" data-ends="U1.17"/>
-  <circle cx="350" cy="438" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="372" y="442" font-size="11.5" font-weight="700" fill="#1f7a33">E-8, spare</text>
+  <circle cx="350" cy="438" r="6" fill="#999"/>
+  <text x="372" y="442" font-size="11.5" fill="#777">E-8, free</text>
   <circle cx="195" cy="510" r="6" fill="#999"/>
   <text x="195" y="476" text-anchor="middle" font-size="13" font-weight="700" fill="#777">NC</text>
   <text x="195" y="490" text-anchor="middle" font-size="11.5" fill="#777">pin 7</text>
@@ -117,7 +118,7 @@
   <circle cx="300" cy="540" r="4" fill="#1a1a1a"/>
   <circle cx="335" cy="540" r="4" fill="#1a1a1a"/>
   <circle cx="400" cy="540" r="4" fill="#1a1a1a"/>
-  <text x="470" y="373" font-size="11.5" fill="#666">one wire to the foil</text>
+  <text x="470" y="400" font-size="11.5" fill="#666">one wire to the foil</text>
 
   <!-- ===== E-1 and E-2 to the drain's floor foils ===== -->
   <line x1="356" y1="200" x2="470" y2="200" stroke="#23862f" stroke-width="5" data-net="E-1"/>
@@ -127,17 +128,14 @@
   <text x="478" y="204" font-size="12.5" font-weight="700" fill="#1f7a33">E-1, drain front foil</text>
   <text x="478" y="238" font-size="12.5" font-weight="700" fill="#1f7a33">E-2, drain back foil</text>
 
-  <!-- ===== E-3 to bell 1, E-4 to bell 2 ===== -->
-  <line x1="356" y1="268" x2="680" y2="268" stroke="#23862f" stroke-width="5" data-net="E-3"/>
-  <line x1="680" y1="268" x2="680" y2="200" stroke="#23862f" stroke-width="5" data-net="E-3"/>
-  <line x1="680" y1="200" x2="694" y2="200" stroke="#23862f" stroke-width="5" data-net="E-3"/>
-  <line x1="356" y1="268" x2="680" y2="268" stroke="#3cbf4e" stroke-width="2.5" data-net="E-3" data-ends="U1.12"/>
-  <line x1="680" y1="268" x2="680" y2="200" stroke="#3cbf4e" stroke-width="2.5" data-net="E-3"/>
-  <line x1="680" y1="200" x2="694" y2="200" stroke="#3cbf4e" stroke-width="2.5" data-net="E-3"/>
-  <text x="530" y="260" font-size="11.5" fill="#666">one wire to bell 1</text>
-  <line x1="356" y1="302" x2="470" y2="302" stroke="#23862f" stroke-width="5" data-net="E-4"/>
-  <line x1="356" y1="302" x2="470" y2="302" stroke="#3cbf4e" stroke-width="2.5" data-net="E-4" data-ends="U1.13"/>
-  <text x="478" y="306" font-size="12.5" font-weight="700" fill="#1f7a33">E-4, to bell 2</text>
+  <!-- ===== E-6 to bell 1 ===== -->
+  <line x1="356" y1="370" x2="680" y2="370" stroke="#23862f" stroke-width="5" data-net="E-6"/>
+  <line x1="680" y1="370" x2="680" y2="200" stroke="#23862f" stroke-width="5" data-net="E-6"/>
+  <line x1="680" y1="200" x2="694" y2="200" stroke="#23862f" stroke-width="5" data-net="E-6"/>
+  <line x1="356" y1="370" x2="680" y2="370" stroke="#3cbf4e" stroke-width="2.5" data-net="E-6" data-ends="U1.15"/>
+  <line x1="680" y1="370" x2="680" y2="200" stroke="#3cbf4e" stroke-width="2.5" data-net="E-6"/>
+  <line x1="680" y1="200" x2="694" y2="200" stroke="#3cbf4e" stroke-width="2.5" data-net="E-6"/>
+  <text x="470" y="362" font-size="11.5" fill="#666">E-6, one wire to bell 1</text>
 
   <!-- ===== out on the playfield: bell 1, the ball and the bells' foil ===== -->
   <rect x="700" y="164" width="250" height="86" rx="8" fill="#fbeef5" stroke="#a8437a" stroke-width="2" data-part="bell 1"/>
@@ -161,7 +159,7 @@
 
   <!-- ===== bell 2 ===== -->
   <rect x="470" y="460" width="480" height="54" rx="6" fill="#fbfaf7" stroke="#8a6d0b" stroke-width="1.4" stroke-dasharray="6 4"/>
-  <text x="484" y="482" font-size="12" font-weight="700" fill="#5c4a00">Bell 2 identical: a wire to E-4,</text>
+  <text x="484" y="482" font-size="12" font-weight="700" fill="#5c4a00">Bell 2 identical: a wire to E-7,</text>
   <text x="484" y="500" font-size="11.5" fill="#5c4a00">on the same foil</text>
 
   <!-- ===== the ball store ===== -->

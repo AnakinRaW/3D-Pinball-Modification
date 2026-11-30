@@ -9,7 +9,7 @@
 | 2 | DIN to the DFR0954 | I²S2 data out | [Audio](parts/audio/design.md) |
 | 3 | LRC to the DFR0954 | I²S2 LRCLK | [Audio](parts/audio/design.md) |
 | 4 | BCLK to the DFR0954 | I²S2 BCLK | [Audio](parts/audio/design.md) |
-| 5 | Toggle switch, its function set by each game | plain digital input | [Controls](parts/controls/design.md) |
+| 5 | Backlight, its brightness set by PWM | FlexPWM2.1 channel A | [Display](parts/display/design.md) |
 | 11 | MOSI, data to the converters | SPI MOSI | [IR ball sensing](parts/ir-reflective/design.md) |
 | 12 | MISO, data from the converters | SPI MISO | [IR ball sensing](parts/ir-reflective/design.md) |
 | 13 | SCK, clock to the converters | SPI SCK | [IR ball sensing](parts/ir-reflective/design.md) |
@@ -53,7 +53,7 @@ A port or a bus needs all of its pins at once, so taking one of its pins costs t
 
 | Lost | To |
 |---|---|
-| I²S2 | Audio, pins 2, 3, 4, 33; controls, pin 5 |
+| I²S2 | Audio, pins 2, 3, 4, 33; display, pin 5 |
 | The whole SPI bus | Sensors, pins 11, 12, 13, 15 and 16. The IR sensing's isolator drives MISO whenever the Teensy is powered, so no second device can share the bus |
 | QuadTimer3, all four channels | Sensors, pin 14. Channel 3 starts the read block and has no pin, and channels 0 and 1 stay unused because all four share one interrupt |
 | Serial3 and S/PDIF | Sensors, pins 14 and 15 |
@@ -61,6 +61,7 @@ A port or a bus needs all of its pins at once, so taking one of its pins costs t
 | Wire | Rotary sensor and port expander, pins 18 and 19 |
 | Serial1 and CAN2 | Servo, pin 0; port expander, pin 1 |
 | FlexPWM1.1, at 50 Hz | Servo, pin 0. Pins 42 and 43 share its frequency and carry the SD card instead |
+| FlexPWM2.1 | Display, pin 5 |
 | CAN3 | Break beam, pin 31; solenoids, pin 30 |
 | Serial8 | Solenoids, pins 34 and 35 |
 | FlexIO3 | Display, pins 17, 20, 21, 22, 23, 26, 27, 38 and 39. The data bus needs signals 8 to 15 in order, and WR takes signal 6 |
@@ -71,7 +72,7 @@ A port or a bus needs all of its pins at once, so taking one of its pins costs t
 | Wire2 and Serial6 | Display, pins 24 and 25 |
 | Serial7 | Display, pins 28 and 29 |
 | FlexSPI2 | PSRAM, pins 48, 49, 50, 52, 53 and 54 |
-| 22 of 27 PWM pins | Audio 2, 3, 4, 33; controls 5; sensors 11, 12, 13, 14, 15; rotary sensor 18, 19; servo 0; port expander 1; solenoids 36, 37; display 22, 23, 24, 25, 28, 29 |
+| 22 of 27 PWM pins | Audio 2, 3, 4, 33; sensors 11, 12, 13, 14, 15; rotary sensor 18, 19; servo 0; port expander 1; solenoids 36, 37; display 5, 22, 23, 24, 25, 28, 29 |
 | 18 of 18 analog inputs | A0, A1, A2 sensors; A3, A6 to A15 display; A4, A5 rotary sensor; A16, A17 solenoids |
 
 CLOCK takes pin 14 because it sits beside SCK on 13 and the chip selects on 15 and 16, so the whole sensor cable leaves the Teensy from one group of pins. The price is QuadTimer3, which drives pin 14. No other code may use QuadTimer3, `analogWrite()` on pins 14, 15, 18 and 19 included, as [`general-design.md`](firmware/general-design.md#exclusive-peripherals) sets out for the firmware.
@@ -167,7 +168,7 @@ The bracket names the channel of the timer that drives the pin: A, B or X for a 
 | FlexPWM1.2 | 24 (X), 46 (B), 47 (A) |  |
 | FlexPWM1.3 | 7 (B), 8 (A), 25 (X) |  |
 | FlexPWM2.0 | 4 (A), 33 (B) |  |
-| FlexPWM2.1 | 5 (A) |  |
+| FlexPWM2.1 | 5 (A) | Display |
 | FlexPWM2.2 | 6 (A), 9 (B) |  |
 | FlexPWM2.3 | 36 (A), 37 (B) |  |
 | FlexPWM3.0 | 54 (A) |  |

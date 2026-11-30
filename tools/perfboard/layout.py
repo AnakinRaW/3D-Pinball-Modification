@@ -205,6 +205,7 @@ class Layout:
         self.bares, self.tins, self.links, self.wires = [], [], [], []
         self.nets = {}
         self.net_colors, self.net_labels = {}, {}
+        self.rails = set()
         self.limits = []
         self.notes = []
         self.declared, self.model, self.free = None, None, set()
@@ -312,7 +313,7 @@ class Layout:
             names = spec.get("pins")
             if isinstance(names, int):
                 names = None
-            if spec["kind"] in ("header", "socket", "terminal", "header_90"):
+            if spec["kind"] in ("header", "socket", "terminal", "header_90", "xh"):
                 pins = tuple(str(i + 1) for i in range(len(hs)))
             elif spec["kind"] in ("reflective", "reflective_grid"):
                 pins = tuple(str(i + 1) for i in range(len(hs)))
@@ -345,10 +346,13 @@ class Layout:
             self.short_wires.add(tuple(pts))
 
     # ---- what the copper has to make ------------------------------------------------------
-    def net(self, name, *pins, color=None, label=None):
+    def net(self, name, *pins, color=None, label=None, rail=False):
         """A net of the schematic and every part pin on it. color is the wire color of
-        connectors.md the net is drawn and wired in; label is how the drawing names it."""
+        connectors.md the net is drawn and wired in; label is how the drawing names it; rail
+        marks a supply, whose copper may branch where a part taps it."""
         self.nets.setdefault(name, set()).update(pins)
+        if rail:
+            self.rails.add(name)
         if color:
             self.net_colors[name] = color
         if label:
