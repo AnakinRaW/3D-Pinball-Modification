@@ -1,5 +1,6 @@
 #include "backlight.h"
 #include "logging/debug-log.h"
+#include <math.h>
 
 constexpr uint8_t PIN = 5;   // pin-assignment.md: Backlight
 /// The steps of the period that set() rounds to, as analogWrite() takes them at 12 bits.
@@ -22,6 +23,13 @@ bool Backlight::begin() {
     percent = 0;
     begun = true;
     return true;
+}
+
+void Backlight::setLevel(float level) {
+    // The comparisons are written so that a level that is no number counts as LEVEL_MIN.
+    const float held = level > LEVEL_MAX ? LEVEL_MAX : (level >= LEVEL_MIN ? level : LEVEL_MIN);
+    const float span = float(FULL_PERCENT - FLOOR_PERCENT);
+    set(uint8_t(lroundf(float(FLOOR_PERCENT) + held * span)));
 }
 
 void Backlight::set(uint8_t requested) {

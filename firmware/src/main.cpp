@@ -204,6 +204,12 @@ static Sounds::Settings soundSettings() {
     return s;
 }
 
+/// Gets the level of the screen's brightness from the config.
+static float screenLevel() {
+    return float(config.get(ConfigKey::DISPLAY_BRIGHTNESS, Backlight::LEVEL_DEFAULT,
+                            Backlight::LEVEL_MIN, Backlight::LEVEL_MAX));
+}
+
 /// Gets a touch controller's reading at an edge of the picture from the config.
 ///
 /// @param key       The edge's key.
@@ -258,7 +264,7 @@ static void runMainTask(void*) {
     // The backlight comes on once the panel shows black. A display that does not begin leaves it
     // off.
     if (display.begin()) {
-        backlight.set(Backlight::FULL_PERCENT);
+        backlight.setLevel(screenLevel());
     } else {
         logWarning("main", "the display does not begin, so the screen stays dark");
     }

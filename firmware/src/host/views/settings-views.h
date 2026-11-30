@@ -41,29 +41,37 @@ public:
     void build(lv_obj_t* parent, const State& state, Pressed pressed, void* context);
 };
 
-/// Sound or Lights: two levels under a header, each from 0 to 100 %.
+/// Sound or Lights: two or three levels under a header, each from 0 to 100 %.
 class LevelsView : public View {
 public:
-    /// What the player can press or move. FIRST and SECOND come with their level's value.
-    enum Action : uint8_t { BACK, FIRST, SECOND };
+    static constexpr uint8_t MOST = 3;   // the levels a page holds at most
+
+    /// What the player can press or move. FIRST, SECOND and THIRD come with their level's value.
+    enum Action : uint8_t { BACK, FIRST, SECOND, THIRD };
 
     /// What the page shows.
     struct Levels {
         const char* title = "";   // "SOUND" or "LIGHTS"
         controls::Fill fill = controls::Fill::SOUND;
-        const char* names[2] = {"", ""};   // such as "MUSIC" and "EFFECTS"
-        int32_t values[2] = {0, 0};        // 0 to controls::SLIDER_MAX
+        uint8_t count = 2;                        // the levels shown, 2 or MOST
+        const char* names[MOST] = {"", "", ""};   // such as "MUSIC" and "EFFECTS"
+        int32_t values[MOST] = {0, 0, 0};         // 0 to controls::SLIDER_MAX
     };
 
+    /// Builds the page with the levels of @p levels.
+    ///
+    /// A count below 2 counts as 2 and one above MOST as MOST.
     void build(lv_obj_t* parent, const Levels& levels, Pressed pressed, void* context);
 
     /// Gets a level's value.
     ///
-    /// @param which  0 for the first level, 1 for the second.
+    /// @param which  0 for the first level, 1 for the second, 2 for the third.
+    /// @return       0 for a level the page does not show.
     int32_t value(uint8_t which) const;
 
 private:
-    lv_obj_t* levels[2] = {};
+    lv_obj_t* levels[MOST] = {};
+    uint8_t shown = 0;
 };
 
 /// Service: the operator's steps, the adapter the lights run from, and the firmware and the config

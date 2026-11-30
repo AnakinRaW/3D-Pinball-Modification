@@ -14,6 +14,11 @@ class Backlight : public Driver {
 public:
     static constexpr uint32_t PWM_HZ = 4000;       // display model: f_bl_pwm
     static constexpr uint8_t FULL_PERCENT = 100;   // lit throughout the period
+    static constexpr uint8_t FLOOR_PERCENT = 10;   // firmware model: p_screen_floor
+    /// The range of the screen's level, a share of its slider.
+    static constexpr float LEVEL_MIN = 0;
+    static constexpr float LEVEL_MAX = 1;
+    static constexpr float LEVEL_DEFAULT = 1;   // display.brightness's default
 
     /// Drives the backlight's pin high, which turns the backlight off.
     ///
@@ -39,7 +44,18 @@ public:
     /// @note           The main task calls it.
     void set(uint8_t percent);
 
-    /// Gets the brightness the last set() gave, in percent.
+    /// Sets the brightness from the level of the screen's setting, which never turns the backlight
+    /// off.
+    ///
+    /// LEVEL_MIN gives FLOOR_PERCENT and LEVEL_MAX gives FULL_PERCENT, with the levels between
+    /// spread evenly over that range and rounded to a whole percent. A level outside the range
+    /// counts as its nearer end. Does nothing before begin().
+    ///
+    /// @param level  The setting's level, from LEVEL_MIN to LEVEL_MAX.
+    /// @note         The main task calls it.
+    void setLevel(float level);
+
+    /// Gets the brightness the last set() or setLevel() gave, in percent.
     ///
     /// @return  0 before begin() and until the first set().
     uint8_t brightness() const { return percent; }

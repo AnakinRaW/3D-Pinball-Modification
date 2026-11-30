@@ -403,7 +403,8 @@ void highScoresPage(lv_obj_t* parent) {
 // ------------------------------------------------------------------------------
 
 const Step SOUND_STEPS[] = {{"BACK", BACK}, {"MUSIC", nullptr}, {"EFFECTS", nullptr}};
-const Step LIGHTS_STEPS[] = {{"BACK", BACK}, {"PLAYFIELD", nullptr}, {"AMBIENT", nullptr}};
+const Step LIGHTS_STEPS[] = {
+    {"BACK", BACK}, {"PLAYFIELD", nullptr}, {"AMBIENT", nullptr}, {"SCREEN", nullptr}};
 
 void soundPage(lv_obj_t* parent) {
     LevelsView::Levels l;
@@ -422,8 +423,11 @@ void lightsPage(lv_obj_t* parent) {
     l.fill = controls::Fill::LIGHT;
     l.names[0] = "PLAYFIELD";
     l.names[1] = "AMBIENT";
+    l.names[2] = "SCREEN";
+    l.count = LevelsView::MOST;
     l.values[0] = 80;
     l.values[1] = 60;
+    l.values[2] = 100;
     levels.build(parent, l, pressed, const_cast<Step*>(LIGHTS_STEPS));
 }
 
@@ -431,7 +435,7 @@ void lightsPage(lv_obj_t* parent) {
 // ---------------------------------------------------------------------------
 
 const WarningLightsView::Tile TILES[] = {
-    {"Sea lion sensor", Light::WORKS},     {"Drain beam", Light::WORKS},
+    {"Sea lion sensor", Light::WORKS}, {"Drain beam", Light::WORKS},
     {"Bumpers", Light::WORKS},         {"Ball sensors", Light::FAILED},
     {"Targets & bells", Light::WORKS}, {"Separator", Light::WORKS},
     {"Lights", Light::WORKS},          {"Speaker", Light::WORKS},

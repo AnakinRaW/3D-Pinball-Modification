@@ -9,12 +9,14 @@
 //                 takes the timer, high for the dark share, at 12 bits, with the resolution put
 //                 back
 //   range         a brightness above 100 % gives what 100 % gives
+//   screen-level  the screen's level spreads from the floor to full brightness, its ends held
 //
 // One driver serves at-start, levels and range, and at-start begins it.
 //
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "drivers/backlight.h"
+#include <math.h>
 #include <unity.h>
 
 constexpr uint8_t PIN = 5;               // pin-assignment.md: Backlight
@@ -112,6 +114,31 @@ void testRange() {
     }
 }
 
+void testScreenLevel() {
+    const float half = (Backlight::LEVEL_MIN + Backlight::LEVEL_MAX) / 2;
+    const uint8_t halfway = (Backlight::FLOOR_PERCENT + Backlight::FULL_PERCENT) / 2;
+    const float past = Backlight::LEVEL_MAX - Backlight::LEVEL_MIN;
+    struct Case {
+        float level;
+        uint8_t percent;
+    };
+    const Case cases[] = {
+        {Backlight::LEVEL_MIN, Backlight::FLOOR_PERCENT},
+        {Backlight::LEVEL_MAX, Backlight::FULL_PERCENT},
+        {half, halfway},
+        {Backlight::LEVEL_MIN - past, Backlight::FLOOR_PERCENT},
+        {Backlight::LEVEL_MAX + past, Backlight::FULL_PERCENT},
+        {NAN, Backlight::FLOOR_PERCENT},
+    };
+    for (const Case& c : cases) {
+        backlight.setLevel(c.level);
+        TEST_ASSERT_EQUAL_UINT8(c.percent, backlight.brightness());
+    }
+    // The floor still lights the backlight through the timer.
+    backlight.setLevel(Backlight::LEVEL_MIN);
+    TEST_ASSERT_NOT_EQUAL(-1, fakePins[PIN].duty);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testSwitchOff);
@@ -119,5 +146,6 @@ int main() {
     RUN_TEST(testAtStart);
     RUN_TEST(testLevels);
     RUN_TEST(testRange);
+    RUN_TEST(testScreenLevel);
     return UNITY_END();
 }

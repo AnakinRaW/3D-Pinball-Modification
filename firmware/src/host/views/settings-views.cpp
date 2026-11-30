@@ -35,9 +35,13 @@ constexpr uint32_t OPTIONS_ICON = 0xcfd4da;
 constexpr int32_t ICON_SCALE = 512;   // twice LVGL's transform scale of 256
 constexpr int32_t WHOLE_PERCENT = 100;
 
-// Sound and Lights
+// Sound and Lights: two levels spread over the page, three stacked closer, the last ending just
+// above the screen's bottom edge
 constexpr int32_t FIRST_LEVEL_Y = 60;
 constexpr int32_t SECOND_LEVEL_Y = 146;
+constexpr int32_t STACKED_LEVEL_Y = 44;
+constexpr int32_t STACKED_LEVEL_STEP_PX = 65;
+constexpr uint8_t FEWEST_LEVELS = 2;
 
 // Service
 constexpr int32_t ROW_INSET_PX = 6;
@@ -231,18 +235,21 @@ void LevelsView::build(lv_obj_t* parent, const Levels& l, Pressed pressed, void*
     lv_obj_t* back = nullptr;
     page(root, l.title, &back);
     bind(back, BACK);
-    const int32_t ys[] = {FIRST_LEVEL_Y, SECOND_LEVEL_Y};
-    const Action actions[] = {FIRST, SECOND};
-    for (uint8_t i = 0; i < HALF; ++i) {
+    shown = l.count < FEWEST_LEVELS ? FEWEST_LEVELS : (l.count > MOST ? MOST : l.count);
+    const int32_t spread[] = {FIRST_LEVEL_Y, SECOND_LEVEL_Y};
+    const Action actions[] = {FIRST, SECOND, THIRD};
+    for (uint8_t i = 0; i < shown; ++i) {
         levels[i] = controls::level(root, l.names[i], l.fill, l.values[i],
                                     controls::SCREEN_WIDTH_PX - INSET_PX * HALF);
-        lv_obj_set_pos(levels[i], INSET_PX, ys[i]);
+        const int32_t y =
+            shown == FEWEST_LEVELS ? spread[i] : STACKED_LEVEL_Y + i * STACKED_LEVEL_STEP_PX;
+        lv_obj_set_pos(levels[i], INSET_PX, y);
         bindValue(controls::levelTrack(levels[i]), actions[i]);
     }
 }
 
 int32_t LevelsView::value(uint8_t which) const {
-    return isOpen() && which < HALF ? lv_slider_get_value(controls::levelTrack(levels[which])) : 0;
+    return isOpen() && which < shown ? lv_slider_get_value(controls::levelTrack(levels[which])) : 0;
 }
 
 void ServiceView::build(lv_obj_t* parent, const About& about, Pressed pressed, void* context) {
