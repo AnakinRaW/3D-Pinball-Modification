@@ -19,6 +19,7 @@ NAMES = {
     "electrolytic_zlh_8x20": "1000 &#181;F, Rubycon ZLH", "to220": "IRL540N, TO-220",
     "stp160n3ll": "STP160N3LL, TO-220", "to92_bc550c": "BC550C, TO-92","header_male": "pin header", "header_female": "socket header",
     "header_male_90": "pin header, 90&#176;", "terminal_5mm": "screw terminal",
+    "jst_xh": "JST XH header",
     "cd74hct125e": "CD74HCT125E in a socket", "mcp3008_p": "MCP3008 in a socket",
     "mcp23008_p": "MCP23008 in a socket", "am4457f3c": "IR LED AM4457F3C",
     "tekt5400s": "phototransistor TEKT5400S", "qre1113": "QRE1113", "opb606a": "OPB606A",
@@ -180,6 +181,9 @@ def draw_part(o, V, p, nets):
         o += d.header(pts, S, female=(k == "socket"))
     elif k == "box_header":
         o += d.box_header(pts, S, p.key)
+    elif k == "xh":
+        fx, fy = p.opt["front"]
+        o += d.xh(pts, S, (-fx if V.fx else fx, -fy if V.fy else fy))
     elif k == "header_90":
         ox, oy = p.opt["out"]
         o += d.header_90(pts, S, (-ox if V.fx else ox, -oy if V.fy else oy))
@@ -231,7 +235,7 @@ def draw_part(o, V, p, nets):
 
 def label_part(o, V, p):
     if p.kind in ("pads", "module", "header", "socket", "header_90", "terminal",
-                  "box_header"):
+                  "box_header", "xh"):
         return
     L = V.L
     r = footprint(L, p)
@@ -452,7 +456,7 @@ def joints(o, V):
 
 PIN_TEXT = {"-": "&#8722;"}
 
-CONNECTOR_KINDS = ("header", "socket", "header_90", "terminal", "box_header")
+CONNECTOR_KINDS = ("header", "socket", "header_90", "terminal", "box_header", "xh")
 
 
 def pin_numbers(o, V):
@@ -598,7 +602,7 @@ def connector_labels(o, V, frame):
     # a connector at the edge names its pins first; one further in takes what is left
     spans = placed.setdefault("side_spans", [])
     for q in L.parts:
-        if q.kind in ("header", "socket", "header_90", "terminal", "pads"):
+        if q.kind in ("header", "socket", "header_90", "terminal", "pads", "xh"):
             pts_ = [V.px(h) for h in q.holes]
             sd = _side(frame, pts_)
             if sd in ("left", "right"):
@@ -611,7 +615,7 @@ def connector_labels(o, V, frame):
         return min(q.holes[0][0], rows - 1 - q.holes[0][0])
     for p in sorted(L.parts, key=edge_rank):
         if p.kind not in ("header", "socket", "header_90", "terminal", "pads", "module",
-                          "box_header"):
+                          "box_header", "xh"):
             continue
         if p.kind == "module":
             continue
@@ -721,7 +725,7 @@ def _connector_label(o, V, frame, p, pts, pins, nets, placed):
                 # a module's pins carry their names, so a plate keeps off its body as well
                 f = (module_rect(L, q) if q.kind == "module" else
                      footprint(L, q) if q.kind in ("header", "socket", "header_90",
-                                                   "terminal", "box_header") else None)
+                                                   "terminal", "box_header", "xh") else None)
                 if f:
                     (qx0, qy0), (qx1, qy1) = V.mm_to_px(f[0], f[1]), V.mm_to_px(f[2], f[3])
                     V.header_boxes.append((min(qx0, qx1), min(qy0, qy1), max(qx0, qx1),
@@ -855,7 +859,7 @@ def tables(o, L, y):
 
 def edge_label_room(L):
     """How far the pin names of the connectors along the top and bottom edges reach out."""
-    if not any(p.kind in ("header", "socket", "header_90", "terminal", "box_header")
+    if not any(p.kind in ("header", "socket", "header_90", "terminal", "box_header", "xh")
                for p in L.parts):
         return 0
     nets = net_of(L)

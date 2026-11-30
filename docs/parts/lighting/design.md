@@ -117,13 +117,13 @@ A series resistor sits in each data line at the buffer's output. On a long cable
 
 ### Supply
 
-Each board takes the machine's 5 V at its power input and passes it on to its three chain outputs. The buffer also takes its 5 V at that input. The input is a pair of 22 AWG (better 18 or 16 AWG) wires, at most 30 cm long and **soldered** at both ends. The board's ground comes over that pair from the power board's star point, so no ground wire runs from the Teensy.
+Each board takes the machine's 5 V at its power input and passes it on to its three chain outputs. The buffer also takes its 5 V at that input. The input is a pair of 16 AWG solid wires, at most 30 cm long, screwed into a terminal at each end, so either board comes off. The board's ground comes over that pair from the power board's star point, so no ground wire runs from the Teensy.
 
 > On the bench, with the Teensy on USB, connect the Teensy's GND with the board's GND from the power supply.
 
 C1 sits at U1's supply pin. It delivers the short current peak the buffer draws each time it switches.
 
-C2 is a 1000 µF electrolytic within 20 mm of the board's power input. It carries the board's rail when the LED current steps, until the current in the feed follows. Its impedance is at most 29 mΩ at 100 kHz. The cap holds for all chains together, so either board can draw all of it. Even if the whole cap switches on at once on one board, its buffer keeps at least 4.84 V with the 3 A supply and 4.77 V with the 6 A supply.
+C2 is a 1000 µF electrolytic within 20 mm of the board's power input. It carries the board's rail when the LED current steps, until the current in the feed follows. Its impedance is at most 29 mΩ at 100 kHz. The cap holds for all chains together, so either board can draw all of it. The lighting driver spreads a rise over three frames: from one frame to the next the lights' total rises by at most a third of the cap. With the whole cap switching on that way on one board, its buffer keeps at least 4.79 V with the 3 A supply and 4.69 V with the 6 A supply. The pair's copper and the four terminal contacts are counted in that.
 
 ## Teensy pins
 

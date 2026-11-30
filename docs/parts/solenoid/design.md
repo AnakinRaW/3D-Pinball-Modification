@@ -8,7 +8,7 @@ A sensed solenoid fires when a ball closes a circuit between the conductive foil
 
 With its return spring, the scoop's solenoid does not pull upward at the machine's 5 V, as its [measurements](../../research/Custom/adafruit-3992.md#measurements) show. It is built in without the spring and mounted pulling upward. Gravity returns its armature.
 
-Two boards drive and sense them. The coil board carries the four drive channels. The sense board carries the three sense channels. The schematic of both boards follows. The last digit of a component is the channel it belongs to. Q1, D1, R11 and R21 make up drive channel 1, and R31, R41 and C1 make up sense channel 1.
+Three boards drive and sense them. The coil board carries the drive channels of the three bumpers, the scoop board the scoop's drive channel. The sense board carries the three sense channels. The schematic of the boards follows. The last digit of a component is the channel it belongs to. Q1, D1, R11 and R21 make up drive channel 1, and R31, R41 and C1 make up sense channel 1.
 
 ![Solenoid boards schematic](board-schematic.svg)
 
@@ -34,39 +34,42 @@ Each sensed solenoid's shell reaches the sense board on a separate wire. A pull-
 
 ## Supply
 
-The four coils draw from the central 5 V power distribution. The three sense channels are driven directly from the Teensy, since their current draw is next to nothing. That keeps every sense net dead whenever the Teensy is dead. The two supply rails sit on separate boards.
+The four coils draw from the central 5 V power distribution, the three bumpers' coils over the coil board's pair and the scoop's coil over the scoop board's pair. The three sense channels are driven directly from the Teensy, since their current draw is next to nothing. That keeps every sense net dead whenever the Teensy is dead. The coils' rail and the sense rail sit on separate boards.
 
-Each board has a separate ground net. The sense channels sit on the signal ground, which reaches the Teensy over the sense board's cable. The MOSFETs, the flyback diodes, the gate pull-downs and C91 sit on the coil board's power ground, which reaches the distribution over the coil board's supply pair. The coil board's cable to the Teensy carries no ground.
+Each board has a separate ground net. The sense channels sit on the signal ground, which reaches the Teensy over the sense board's cable. The MOSFETs, the flyback diodes, the gate pull-downs and C91 sit on the coil board's power ground, which reaches the distribution over the coil board's supply pair. The scoop board's channel and C92 sit on that board's power ground, which reaches the distribution over the scoop board's pair. Neither board's cable to the Teensy carries a ground.
 
-> On the bench, with the Teensy on USB, the coil board's GND must be joined with the Teensy's GND.
+> On the bench, with the Teensy on USB, the coil board's and the scoop board's GND must be joined with the Teensy's GND.
 
-C91, 100 µF at the coil board's supply input, absorbs the feed cable's own inductive kick when a coil switches off, keeping it off the coil board's copper.
+C91 and C92, 100 µF each at the coil board's and the scoop board's supply input, absorb the feed cable's inductive kick when a coil switches off, keeping it off the boards' copper. The derivation takes the scoop's coil, the largest current, at C92.
 
-The [power board](../power/design.md) holds the rail. With the three bumpers pulling at once, the coil board's input stays above the 4.4 V a stock coil needs for its kick.
+The [power board](../power/design.md) holds the rail. With two bumpers and the scoop pulling at once, the coil board's input stays above the 4.4 V a stock coil needs for its kick, and the scoop board's above the 4.4 V the scoop's coil needs.
 
 ## Boards
 
 ### Connectors
 
-Both boards sit near the three bumpers.
+The coil board and the sense board sit near the three bumpers, the scoop board beside the scoop.
 
 | Board | Connector | Poles | To |
 |---|---|---|---|
 | Coil board | **J-COIL-PWR** | 2 | 5 V and GND from the power distribution |
-| | **J-COIL-TEENSY** | 4 | The Teensy |
-| | **J-C1** to **J-C4** | 2 each | 5 V and the MOSFET's drain to the solenoids |
+| | **J-COIL-TEENSY** | 3 | The Teensy |
+| | **J-C1** to **J-C3** | 2 each | 5 V and the MOSFET's drain to the bumpers' coils |
+| Scoop board | **J-SCOOP-PWR** | 2 | 5 V and GND from the power distribution |
+| | **J-SCOOP-TRIG** | 1 | The Teensy |
+| | **J-C4** | 2 | 5 V and the MOSFET's drain to the scoop's coil |
 | Sense board | **J-SENSE-TEENSY** | 5 | The Teensy |
 | | **J-M** | 4 | Open wires with eyelets. One 3V for the foil and the three eyelets unpowered to the solenoid shells. |
 
 | J-SENSE-TEENSY pin | Signal | Direction |
 |---|---|---|
-| 1 | Sense 1 | board to the Teensy |
-| 2 | Sense 2 | board to the Teensy |
+| 1 | GND | the Teensy's ground, beside the signals |
+| 2 | 3V3 | the Teensy's rail, feeding the foil through R91 |
 | 3 | Sense 3 | board to the Teensy |
-| 4 | 3V3 | the Teensy's rail, feeding the foil through R91 |
-| 5 | GND | the Teensy's ground, beside the signals |
+| 4 | Sense 2 | board to the Teensy |
+| 5 | Sense 1 | board to the Teensy |
 
-> Before the Teensy is plugged in for the first time, every pin of the two cables to the Teensy should be measured against the coil board's GND, with the coil board powered and both cables open. All values must read 0 V. Anything else means the 5 V side has reached the connector and would kill an unpowered Teensy.
+> Before the Teensy is plugged in for the first time, every pin of the three cables to the Teensy should be measured against the coil board's GND, with the coil board and the scoop board powered and every cable open. All values must read 0 V. Anything else means the 5 V side has reached the connector and would kill an unpowered Teensy.
 
 ### Layout
 
@@ -107,7 +110,7 @@ Controlling the hardware is handled by interrupt handlers. The sensed solenoids 
 | 4 | 1.2 kΩ resistor | **R11** to **R14**, gate |
 | 3 | 100 nF ceramic capacitor | **C1** to **C3**, sense filter |
 | 1 | 330 Ω resistor | **R91**, foil feed |
-| 1 | KEMET ESL107M016AC3AA, 100 µF, 16 V | **C91**, bulk at J-COIL-PWR |
+| 2 | KEMET ESL107M016AC3AA, 100 µF, 16 V | **C91**, bulk at J-COIL-PWR, and **C92**, bulk at J-SCOOP-PWR |
 
 ## Appendix: derivations
 
@@ -263,13 +266,13 @@ C_BULK    the most the Teensy's VIN takes         5.5 V
           the feed carries                        0.806 A
           the least bulk that holds the rise at
           switch-off to that                    = 1.98 µF
-          C91                                     100 µF
+          C91 and C92                             100 µF
           rated at                                16 V
           its impedance, from the listing         230 mΩ
-          0.806 A across the feed into C91, the
+          0.806 A across the feed into C92, the
           rail lifted at switch-off             = 230 mV
           the drain then                        = 5.83 V
-          the board's own copper with C91
+          the board's own copper with C92
           unfitted, estimated                      2 nF
           the same charge into that instead     = 9.88 V
           the stock machine's bulk                200 µF
@@ -283,13 +286,13 @@ FAULT     a coil pair shorted in the loom,
 GND       one wire of a cable with its two
           contacts, every wire the same,
           estimated                                0.1 Ω
-          all four coils at once                  2.85 A
+          the coil board's three coils at once    2.04 A
           the power ground over the distribution,
-          all of it on J-COIL-PWR's ground wire       = 285 mV
-          the gate with that rise against it     = 2.63 V
-          what it still clears 2.5 V by          = 133 mV
-          the most R_gate that still clears it   = 1.74 kΩ
-          the least R_gate to ground that does   = 6.88 kΩ
+          all of it on J-COIL-PWR's ground wire = 204 mV
+          the gate with that rise against it     = 2.70 V
+          what it still clears 2.5 V by          = 204 mV
+          the most R_gate that still clears it   = 2.03 kΩ
+          the least R_gate to ground that does   = 5.89 kΩ
 ```
 
 ### The coil

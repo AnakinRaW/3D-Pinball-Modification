@@ -29,7 +29,7 @@ Every part needed to build the modification is listed here, with a link to what 
 | Part | Qty | Description | Spec | Supplier |
 |---|---|---|---|---|
 | Rubycon 16ZLH1000MEFC8X20 | 4 | 1000 µF 16 V electrolytic, the bulk at the power board's input (C1, C2) and at each of the two lighting boards (C2 there) | [`parts/power/design.md`](parts/power/design.md#input), [`datasheets/ZLH-Rubycon.pdf`](datasheets/ZLH-Rubycon.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=16ZLH1000MEFC8X20) |
-| KEMET ESL107M016AC3AA | 2 | 100 µF 16 V electrolytic, the bulk at the solenoid board (C91) and the servo (C1) | [`parts/solenoid/design.md`](parts/solenoid/design.md#supply), [`parts/servo/design.md`](parts/servo/design.md#supply) | [DigiKey](https://www.digikey.de/en/products/result?keywords=ESL107M016AC3AA) |
+| KEMET ESL107M016AC3AA | 3 | 100 µF 16 V electrolytic, the bulk at the solenoid coil board (C91), the scoop board (C92) and the servo (C1) | [`parts/solenoid/design.md`](parts/solenoid/design.md#supply), [`parts/servo/design.md`](parts/servo/design.md#supply) | [DigiKey](https://www.digikey.de/en/products/result?keywords=ESL107M016AC3AA) |
 | Vishay K104K15X7RF5TL2 | 11 | 100 nF 50 V X7R ceramic, radial: the decoupling at the buffers, the converters, the isolator and the port expander, and the solenoid board's sense filters | [`parts/lighting/design.md`](parts/lighting/design.md#level-shifting), [`parts/solenoid/design.md`](parts/solenoid/design.md#sense), [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#supply-and-input-filter), [`parts/port-expander/design.md`](parts/port-expander/design.md#supply), [`parts/servo/design.md`](parts/servo/design.md#supply) | [DigiKey](https://www.digikey.de/en/products/result?keywords=K104K15X7RF5TL2) |
 | TDK FG11X7R1C226MRT06 | 2 | 22 µF 16 V X7R ceramic, radial, the IR board's C5 and C6 | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#supply-and-input-filter) | [DigiKey](https://www.digikey.de/en/products/result?keywords=FG11X7R1C226MRT06) |
 | T2A fuse, 5 × 20 mm* | 1 | 2 A time-lag, F1 on the power board | [`parts/power/design.md`](parts/power/design.md#input-protection) | |
@@ -43,10 +43,10 @@ The build takes these values from the resistor kit:
 | 100 Ω | 3 | R1 to R3 on the IR board, for the three stock sensor boards |
 | 220 Ω | up to 14 | R4 to R16 on the IR board for the rebuilt sensor boards, R2 on the Teensy motherboard for the break beam's emitter |
 | 330 Ω | 7 | R4 to R6 on each lighting board, R91 on the solenoid sense board |
-| 1.2 kΩ | 8 | R1 on the Teensy motherboard, R11 to R14 on the solenoid coil board, R2 on the servo board, R37 and R38 on the IR board |
+| 1.2 kΩ | 8 | R1 on the Teensy motherboard, R11 to R13 on the solenoid coil board, R14 on the scoop board, R2 on the servo board, R37 and R38 on the IR board |
 | 2.2 kΩ | 9 | R1 to R3 on each lighting board, R3 on the servo board, R33 and R34 on the IR board |
 | 4.7 kΩ | up to 18 | R17 to R32 on the IR board, R5 and R6 on the Teensy motherboard |
-| 10 kΩ | 13 | R1* on the power board with Q1, R21 to R24 on the solenoid coil board, R31 to R33 and R41 to R43 on the sense board, R1 on the servo board, R36 on the IR board |
+| 10 kΩ | 13 | R1* on the power board with Q1, R21 to R23 on the solenoid coil board, R24 on the scoop board, R31 to R33 and R41 to R43 on the sense board, R1 on the servo board, R36 on the IR board |
 | 100 kΩ | 4 | R3, R4 and R8 on the Teensy motherboard, R35 on the IR board |
 
 ### Semiconductors
@@ -58,7 +58,7 @@ The build takes these values from the resistor kit:
 | TI ISO7761FDWR, SOIC-16 wide | 1 | Six-channel digital isolator, U3 on the IR board | [`datasheets/ISO7761-TI.pdf`](datasheets/ISO7761-TI.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=ISO7761FDWR) |
 | SparkFun COM-28391 | 1 | 8 MB PSRAM, an AP Memory APS6404L-3SQR, soldered to the Teensy's smaller memory pads | [`parts/psram/design.md`](parts/psram/design.md) | [SparkFun COM-28391](https://www.sparkfun.com/products/28391) |
 | Microchip MCP23008-E/P, PDIP-18 | 1 | I²C port expander with eight inputs, U1 on the Teensy motherboard, which reads the contacts | [`parts/port-expander/design.md`](parts/port-expander/design.md), [`datasheets/MCP23008-MCP23S08-Microchip.pdf`](datasheets/MCP23008-MCP23S08-Microchip.pdf) | [Microchip MCP23008](https://www.microchip.com/en-us/product/MCP23008) |
-| Infineon IRL540N, TO-220 | 5 | Logic-level N-channel MOSFET: Q1 to Q4 on the solenoid coil board and Q1 on the IR board | [`datasheets/IRL540N-Infineon.pdf`](datasheets/IRL540N-Infineon.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=IRL540NPBF) |
+| Infineon IRL540N, TO-220 | 5 | Logic-level N-channel MOSFET: Q1 to Q3 on the solenoid coil board, Q4 on the scoop board and Q1 on the IR board | [`datasheets/IRL540N-Infineon.pdf`](datasheets/IRL540N-Infineon.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=IRL540NPBF) |
 | ST STP160N3LL, TO-220* | 1 | N-channel MOSFET, Q1 on the power board, the reverse-polarity switch | [`datasheets/STP160N3LL-ST.pdf`](datasheets/STP160N3LL-ST.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=STP160N3LL) |
 | onsemi BC550C, TO-92 | 1 | NPN transistor, Q1 on the display board, which switches the backlight | [`datasheets/BC546-BC550-onsemi.pdf`](datasheets/BC546-BC550-onsemi.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=BC550C) |
 | Taiwan Semiconductor 1N5819, DO-41 | 6 | Schottky diode: D1 to D4 across the coils, D1 on the Teensy motherboard in front of VIN, D2 from the Teensy's VUSB hole to its VIN pin | [`datasheets/1N5817-1N5819-TSC.pdf`](datasheets/1N5817-1N5819-TSC.pdf) | [DigiKey](https://www.digikey.de/en/products/detail/taiwan-semiconductor-corporation/1N5819-R0G/7357079) |
@@ -77,6 +77,7 @@ Both reflective sensors are bought, since neither their performance nor their fi
 | BTF-Lighting WS2812B-2020 strip * | 1 | 1 m, 160 LEDs/m, 5 mm wide: playfield lights, in place of SEZO segments | [`research/Custom/ws2812b-2020-strip.md`](research/Custom/ws2812b-2020-strip.md) | [Amazon](https://www.amazon.de/dp/B0DP4RHFT7) |
 | DFRobot SER0049 | 1 | 9 g micro servo, 180°, with clutch and stall protection | [`datasheets/SER0049-DFRobot.pdf`](datasheets/SER0049-DFRobot.pdf) | [DFRobot SER0049](https://www.dfrobot.com/product-2120.html) |
 | Adafruit 3992 | 1 | Push-pull solenoid, the scoop's coil | [`parts/solenoid/design.md`](parts/solenoid/design.md) | [Adafruit 3992](https://www.adafruit.com/product/3992) |
+| JST XH set | 1 | 2.5 mm headers with housings and crimp contacts, 20 each of 2 and 3 pins, 15 of 4, 10 each of 5 and 6: the supply pairs' headers and the cables' housings | [`connectors.md`](connectors.md#kinds), [`datasheets/XH-JST.pdf`](datasheets/XH-JST.pdf) | |
 | Adafruit 1207 | 1 | SOIC-16 to DIP adapter that carries U3, the ISO7761F, in the through-hole build | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#part-list) | [Adafruit 1207](https://www.adafruit.com/product/1207) |
 | Eyelet terminal | 6 | Three for M2.5 or larger at the bumper shells, one for M3 or larger at the bumper foil, where a conductive screw holds it, two of any size at the bells | [`parts/solenoid/design.md`](parts/solenoid/design.md#connectors), [`parts/contacts/design.md`](parts/contacts/design.md#bells) | |
 | Fuse holder, 5 × 20 mm* | 1 | Holds F1 on the power board | [`parts/power/design.md`](parts/power/design.md#input-protection) | |
@@ -95,7 +96,8 @@ Both reflective sensors are bought, since neither their performance nor their fi
 | Item | Qty | Spec | Supplier |
 |---|---|---|---|
 | Wire, 16 AWG, from the barrel jack to J-IN | a pair of up to 30 cm | [`parts/power/design.md`](parts/power/design.md#input) | |
-| Wire, 22 AWG, from the power board's outputs | one pair per output | [`parts/power/design.md`](parts/power/design.md#wiring) | |
+| Wire, 16 AWG, from J-LIGHT1 and J-LIGHT2 to the lighting boards | two pairs of up to 30 cm | [`parts/lighting/design.md`](parts/lighting/design.md#supply) | |
+| Wire, 22 AWG, from the power board's other outputs | one pair per output | [`parts/power/design.md`](parts/power/design.md#wiring) | |
 | Dupont cables, 26 AWG, point to point from the boards to the small consumers | as needed | [`parts/power/design.md`](parts/power/design.md#wiring) | |
 | QUARKZMAN flat flex cable, 20 conductors, 0.5 mm pitch, type B, 250 mm | 1 | [`research/Custom/quarkzman-fpc.md`](research/Custom/quarkzman-fpc.md) | [Amazon B0G15RKF2G](https://www.amazon.de/dp/B0G15RKF2G) |
 | Neutral-curing RTV silicone, to hold and insulate A4's wires at the module | one tube | | [Amazon B0DT461WL7](https://www.amazon.de/dp/B0DT461WL7) |
