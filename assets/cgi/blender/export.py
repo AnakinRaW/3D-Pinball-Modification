@@ -1,13 +1,13 @@
 """Exports the machine as machine.glb in the cgi folder, for the Arcade's 3D view.
 
 Run inside Blender with BUILD set to this folder. It builds the machine with scene.py and exports everything under
-machine-tilt, the backbox and the diorama's ceiling strip, with the tilt and the modifiers applied. The parts of
+machine-tilt, the backbox, the diorama's ceiling strip, the rear wall and the display's panel, with the tilt and the modifiers applied. The parts of
 each placement of the drawing are joined into one node, which carries the placement's id as the glTF extra
 drawing_id. One glTF unit is one meter,
 and glTF's Y axis points up. The meshes stay uncompressed: meshopt's position filter rounds a height of 0.02 mm
 next to 200 mm across onto the board's, and parts laid a hair above the board then flicker in a viewer.
 """
-import bpy, json, math, mathutils, os
+import array, bpy, json, math, mathutils, os
 
 ASSETS = os.path.dirname(os.path.dirname(BUILD))
 GLB = os.path.join(os.path.dirname(BUILD), "machine.glb")
@@ -15,12 +15,12 @@ OUT = os.path.join(BUILD, "out")
 TEXTURE_HEIGHT = 2048          # px, the height every texture is scaled to
 JPEG_QUALITY = 85
 TILE_HEIGHT = 256              # px: a texture this small is a repeating tile
-# the backbox stands upright behind the board and the cabinet's outer panels hang beside and before it, where the
+# the backbox stands upright behind the board and the cabinet's outer panels hang beside, before and behind it, where the
 # drawing's top view places nothing, so their parts go by name; so do the parts that reach well past their
 # placement's outline in the drawing, or lie under the board
 NAMED_IDS = (("backbox-b20", "dio-b20"), ("backbox-scene", "dio-scene"), ("backbox-back", "sky"),
-             ("display-screen", "display"), ("backbox-frame", "dio-frame"), ("diorama-", "dio-frame"),
-             ("lamp-ceiling", "dio-frame"), ("front-", "cabinet"), ("side-", "cabinet"), ("playfield", "cabinet"), ("cabinet-", "cabinet"),
+             ("display-screen", "display"), ("display-panel", "display"), ("backbox-frame", "dio-frame"), ("diorama-", "dio-frame"),
+             ("lamp-ceiling", "dio-frame"), ("front-", "cabinet"), ("side-", "cabinet"), ("rear-", "cabinet"), ("playfield", "cabinet"), ("cabinet-", "cabinet"),
              ("plunger-", "shooter-lane-floor"), ("shooter-floor", "shooter-lane-floor"),
              ("separator-left", "separator-left"), ("separator-right", "separator-right"),
              ("crocodile-", "ramp-kicker"), ("store-", "drain-ball-store"), ("lane-", "ramp-blue"),
@@ -184,7 +184,11 @@ def shrink_images(materials):
                 done[img.name] = img                  # a small tile goes as it is, a PNG
             if img.name not in done:
                 w, h = img.size
-                small = img.copy()
+                # a copy of an image read from a file holds no pixels to save, so the pixels go into a new image
+                pixels = array.array("f", bytes(4 * w * h * 4))
+                img.pixels.foreach_get(pixels)
+                small = bpy.data.images.new(img.name + "-export", w, h, alpha=True)
+                small.pixels.foreach_set(pixels)
                 if h > TEXTURE_HEIGHT:
                     small.scale(max(1, round(w * TEXTURE_HEIGHT / h)), TEXTURE_HEIGHT)
                 alpha = n.outputs["Alpha"].is_linked
