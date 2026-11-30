@@ -28,7 +28,7 @@ The stock machine has two bells. To reuse them as hit targets, each bell needs t
 
 The bells therefore need to have their paint removed with sandpaper, so the ball meets bare metal there. The foil comes from the spare parts of the stock machine and is glued onto the playfield. Because of the targets' design, this foil must not touch the bumper foil.
 
-Bell 1 is wired to the input E-3 of the port expander and bell 2 to E-4. The foil is wired to GND on the [port expander board](../port-expander/design.md).
+Bell 1 is wired to the input E-6 of the port expander and bell 2 to E-7. J-PE-BELLS on the [port expander board](../port-expander/design.md) carries a GND pin beside each bell's input, and both GND pins are wired to the foil.
 
 ### Stand-up targets
 
@@ -46,13 +46,13 @@ U1 copies its inputs at every change, so a closure reaches the Teensy however sh
 
 ## Firmware
 
-The [contact driver](../../firmware/drivers/contacts.md) publishes each closure as `ContactClosed`. The ball store's foils are sources `0` and `1`, which the [drain component](../../firmware/components/drain.md) reads. The bells are sources `2` and `3`.
+The [contact driver](../../firmware/drivers/contacts.md) publishes each closure as `ContactClosed`. The ball store's foils are sources `0` and `1`, which the [drain component](../../firmware/components/drain.md) reads. The bells are sources `5` and `6`.
 
 ## Part list
 
 | Qty | Part | Where |
 |---|---|---|
-| 2 | stock bell, paint removed with sandpaper | bell 1 on E-3, bell 2 on E-4 |
+| 2 | stock bell, paint removed with sandpaper | bell 1 on E-6, bell 2 on E-7 |
 | 1 | conductive foil from the spare parts of the stock machine | glued onto the playfield under the bells, wired to the GND rail |
 | 3 | conductive foil from the spare parts of the stock machine | glued into the ball store, the front foil on E-1, the back foil on E-2, the wall foil wired to the GND rail |
 | shared | Microchip MCP23008-E/P | U1, listed and counted in the [port expander](../port-expander/design.md#part-list) |
