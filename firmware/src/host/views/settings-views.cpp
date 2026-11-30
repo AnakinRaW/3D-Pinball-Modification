@@ -1,4 +1,5 @@
 #include "settings-views.h"
+#include "logging/debug-log.h"
 #include <initializer_list>
 #include <ctype.h>
 #include <stdio.h>
@@ -236,6 +237,9 @@ void LevelsView::build(lv_obj_t* parent, const Levels& l, Pressed pressed, void*
     page(root, l.title, &back);
     bind(back, BACK);
     shown = l.count < FEWEST_LEVELS ? FEWEST_LEVELS : (l.count > MOST ? MOST : l.count);
+    if (shown != l.count) {
+        DEBUG_LOG("LevelsView::build: %u levels, held at %u\n", l.count, shown);
+    }
     const int32_t spread[] = {FIRST_LEVEL_Y, SECOND_LEVEL_Y};
     const Action actions[] = {FIRST, SECOND, THIRD};
     for (uint8_t i = 0; i < shown; ++i) {

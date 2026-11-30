@@ -28,6 +28,9 @@ bool Backlight::begin() {
 void Backlight::setLevel(float level) {
     // The comparisons are written so that a level that is no number counts as LEVEL_MIN.
     const float held = level > LEVEL_MAX ? LEVEL_MAX : (level >= LEVEL_MIN ? level : LEVEL_MIN);
+    if (held != level) {
+        DEBUG_LOG("Backlight::setLevel: a level outside its range, held at its nearer end\n");
+    }
     const float span = float(FULL_PERCENT - FLOOR_PERCENT);
     set(uint8_t(lroundf(float(FLOOR_PERCENT) + held * span)));
 }
@@ -36,6 +39,9 @@ void Backlight::set(uint8_t requested) {
     if (!begun) {
         DEBUG_LOG("Backlight::set: %u %% before begin()\n", requested);
         return;
+    }
+    if (requested > FULL_PERCENT) {
+        DEBUG_LOG("Backlight::set: %u %% held at %u %%\n", requested, FULL_PERCENT);
     }
     percent = requested > FULL_PERCENT ? FULL_PERCENT : requested;
     // The two ends take the plain output, since the timer's longest high time still ends one count
