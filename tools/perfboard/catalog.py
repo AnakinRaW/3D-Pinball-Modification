@@ -65,6 +65,8 @@ CELLS = [
          lambda x, y: d.header([h(x, y, 1, c) for c in range(1, 6)], S, female=True)),
     cell("Pin header, 90°", "1 x 5, pins off the right edge", 7, 6,
          lambda x, y: d.header_90([h(x, y, r, 1) for r in range(1, 6)], S, (1, 0))),
+    cell("JST XH header", "2 pins, latch at the bottom, pin 1 on the right", 5, 5,
+         lambda x, y: d.xh([h(x, y, 2, 3), h(x, y, 2, 2)], S, (0, 1))),
     cell("Screw terminal", "2 poles, entry up", 6, 5,
          lambda x, y: d.terminal([h(x, y, 3, 1), h(x, y, 3, 3)], S, (0, -1))),
     cell("Screw terminal", "3 poles, entry up", 6, 7,

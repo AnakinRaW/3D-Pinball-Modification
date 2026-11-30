@@ -17,7 +17,7 @@ A layout is drawn only once no error is left. Placement and routing are the desi
 | [`check.py`](check.py) | The hard rules and the house style |
 | [`render.py`](render.py) | Top side, bottom side turned over, and the notes under them |
 | [`catalog.py`](catalog.py) | Every inventory part on one sheet: `python tools/perfboard/catalog.py out.svg` |
-| [`stock.py`](stock.py) | Every layout's perfboard and screw terminals counted against the stock in `inventory.py`: `python tools/perfboard/stock.py`, run after a layout takes or changes a board |
+| [`stock.py`](stock.py) | Every layout's perfboard, screw terminals and XH headers counted against the stock in `inventory.py`: `python tools/perfboard/stock.py`, run after a layout takes or changes a board or a connector |
 
 ## Hard rules
 
@@ -43,6 +43,8 @@ The checker reports each as an error.
 | V1 | The copper makes exactly the netlist the layout declares, pin by pin |
 | V2 | Every distance limit holds, measured straight from hole to hole |
 | S13 | A screw terminal sits in the outermost holes, its pin row parallel to the edge, the wire openings facing off the board |
+| H20 | Every XH header has pin 1 on the same side of its latch: seen from above with the latch at the bottom, pin 1 is on the right. One cable then fits every header of a kind the same way round |
+| H21 | No connector sits under a daughter board, since its plug goes in from above |
 
 ## House style
 
@@ -94,10 +96,11 @@ L.part("U3", "adafruit1207", at="C5", carries=True)        # an SOIC chip on its
 L.offboard("A2", "on a cable from J3")                     # a netlist part that sits off this board
 L.unfitted("Q1", joins=("D", "S"), why="...")             # an optional part left out, a wire in its place
 L.part("X1", "terminal_5mm", ["B28", "D28"], entry=(1, 0)) # entry: the way the wires come in from
+L.part("J3", "jst_xh", ["A3", "A2"], front=(0, 1))         # front: the way the latch faces
 L.part("J2", "pads", ["B>", "C>"])                         # edge pads: C< left of column 1, C> right
 L.piece("J4", "a", "header_male", ["A3", "A4"], pins=[2, 1])  # one housing of a header in pieces
 L.bare("A1", "A5"); L.tin("A5", "A6"); L.link("C3", "C7"); L.wire("J4", "J24", via=["I4"])
-L.net("GND", "J1.3", "R41.2", color="black", label="GND")
+L.net("GND", "J1.3", "R41.2", color="black", label="GND", rail=True)  # rail: a supply may branch
 L.unconnected("J5.7", why="...")                           # a pin left free, in a layout without a netlist
 L.limit("C1.1", "J2.1", 20, fig="place_filter")
 L.figure("5 V", "v_5v")                                    # a label that states a model's figure
