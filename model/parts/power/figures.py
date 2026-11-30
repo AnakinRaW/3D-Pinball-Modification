@@ -26,6 +26,8 @@ with MODEL.block("LOADS", section=LOADS):
     MODEL.uses("i_budget", of="lighting")
     MODEL.uses("i_budget_6a", of="lighting")
     MODEL.uses("i_feed_max", of="solenoid")
+    MODEL.uses("i_coil_board", of="solenoid")
+    MODEL.uses("i_coil_scoop", of="solenoid")
     MODEL.uses("i_coil", of="solenoid")
     MODEL.uses("t_on_max", of="solenoid")
     MODEL.uses("i_stall", of="servo")
@@ -48,6 +50,7 @@ with MODEL.block("FLOORS", section=FLOORS):
     MODEL.uses("v_rail", of="lighting", stated=False)
     MODEL.uses("v_buffer_min", of="lighting", stated=False)
     MODEL.uses("v_buffer_min_6a", of="lighting", stated=False)
+    MODEL.uses("n_ramp", of="lighting", stated=False)
     MODEL.uses("r_lead", of="solenoid")
     MODEL.uses("i_coils_at_once", of="solenoid")
 
@@ -55,6 +58,8 @@ with MODEL.block("FLOORS", section=FLOORS):
     MODEL.uses("v_f_diode", of="solenoid")
     MODEL.uses("i_f_av", of="solenoid", stated=False)
     MODEL.uses("v_coil_min", of="solenoid")
+    MODEL.uses("v_scoop_min", of="solenoid")
+    MODEL.uses("i_bumpers_at_once", of="solenoid", stated=False)
 MODEL.uses("t_a", of="ir-reflective", group="INPUT", section=INPUT, stated=True)
 
 # the bulk on the subsystem boards: C3 is this board's part, C91 and C1 a smaller one
@@ -316,12 +321,15 @@ with MODEL.block("FLOORS", section=FLOORS):
     # F1 is taken fitted. Leaving it out only raises what the outputs behind it see.
     # The lighting's own figures start from 5 V at the board. Behind the board the rail
     # starts lower by the board's drop, and the bulk's resistance adds its share of the
-    # lighting's step.
-    fig("v_light_3a", "V", "v_buffer_min - (v_rail - v_bus_3a) - i_budget * esr_bus", "down",
-        moves="+v_jack_min +v_buffer_min +n_bulk -i_supply_3a -rdson_q1 -r_board -z_c -i_budget")
-    fig("v_light_6a", "V", "v_buffer_min_6a - (v_rail - v_bus_6a) - i_budget_6a * esr_bus", "down",
+    # lighting's step, which the driver spreads over n_ramp frames.
+    fig("v_light_3a", "V", "v_buffer_min - (v_rail - v_bus_3a) - i_budget / n_ramp * esr_bus",
+        "down",
+        moves="+v_jack_min +v_buffer_min +n_bulk -i_supply_3a -rdson_q1 -r_board -z_c -i_budget "
+        "+n_ramp")
+    fig("v_light_6a", "V",
+        "v_buffer_min_6a - (v_rail - v_bus_6a) - i_budget_6a / n_ramp * esr_bus", "down",
         moves="+v_jack_min +v_buffer_min_6a +n_bulk -i_supply_6a -rdson_q1 -r_board -z_c "
-        "-i_budget_6a")
+        "-i_budget_6a +n_ramp")
 
     # The servo's buffer behind the servo's pair while it stalls.
     fig("v_servo_3a", "V", "v_bus_3a - 2 * i_stall * r_lead - i_stall * esr_bus - v_f1", "down",
@@ -332,10 +340,18 @@ with MODEL.block("FLOORS", section=FLOORS):
         "-v_meas_f1")
 
     # The solenoids' coil board behind its pair while two bumpers and the scoop pull at once.
-    fig("v_sol_3a", "V", "v_bus_3a - 2 * i_coils_at_once * r_lead - i_coils_at_once * esr_bus",
+    # The coil board's pair carries the two bumpers, the scoop board's the scoop; the bus
+    # sags under all three at once.
+    fig("v_sol_3a", "V", "v_bus_3a - 2 * i_bumpers_at_once * r_lead - i_coils_at_once * esr_bus",
         "down",
         moves="+v_jack_min +n_bulk -i_supply_3a -rdson_q1 -r_board -i_coils_at_once -r_lead -z_c")
-    fig("v_sol_6a", "V", "v_bus_6a - 2 * i_coils_at_once * r_lead - i_coils_at_once * esr_bus",
+    fig("v_sol_6a", "V", "v_bus_6a - 2 * i_bumpers_at_once * r_lead - i_coils_at_once * esr_bus",
+        "down",
+        moves="+v_jack_min +n_bulk -i_supply_6a -rdson_q1 -r_board -i_coils_at_once -r_lead -z_c")
+    fig("v_scoop_3a", "V", "v_bus_3a - 2 * i_coil_scoop * r_lead - i_coils_at_once * esr_bus",
+        "down",
+        moves="+v_jack_min +n_bulk -i_supply_3a -rdson_q1 -r_board -i_coils_at_once -r_lead -z_c")
+    fig("v_scoop_6a", "V", "v_bus_6a - 2 * i_coil_scoop * r_lead - i_coils_at_once * esr_bus",
         "down",
         moves="+v_jack_min +n_bulk -i_supply_6a -rdson_q1 -r_board -i_coils_at_once -r_lead -z_c")
 
@@ -375,14 +391,17 @@ with MODEL.block("ALLOW", section=ALLOW):
     # which the floor touches its limit, taken with the 6 A adapter, where every floor is
     # lowest. The lighting's floor is rebuilt from a lossless part first, since the
     # lighting's own figure already carries the impedance.
-    def _z_allow_light(v_buffer_min_6a, z_c, i_budget_6a, v_rail, v_bus_6a, n_bulk, vcc_min):
-        v_lossless = v_buffer_min_6a + i_budget_6a * z_c
-        return (v_lossless - (v_rail - v_bus_6a) - vcc_min) * n_bulk / (i_budget_6a * (n_bulk + 1))
+    def _z_allow_light(v_buffer_min_6a, z_c, i_budget_6a, n_ramp, v_rail, v_bus_6a, n_bulk,
+                       vcc_min):
+        step = i_budget_6a / n_ramp
+        v_lossless = v_buffer_min_6a + step * z_c
+        return (v_lossless - (v_rail - v_bus_6a) - vcc_min) * n_bulk / (step * (n_bulk + 1))
     fig("z_allow_light", "mΩ", _z_allow_light, "down",
         moves="+v_jack_min +n_bulk -i_budget_6a -vcc_min -i_supply_6a -rdson_q1 -r_board")
 
     fig("z_allow_sol", "mΩ",
-        "(v_bus_6a - 2 * i_coils_at_once * r_lead - v_coil_min) * n_bulk / i_coils_at_once", "down",
+        "(v_bus_6a - 2 * i_bumpers_at_once * r_lead - v_coil_min) * n_bulk / i_coils_at_once",
+        "down",
         moves="+v_jack_min +n_bulk -i_supply_6a -r_lead -v_coil_min -i_coils_at_once -rdson_q1 "
         "-r_board")
     fig("z_allow_servo", "mΩ", "(v_bus_6a - 2 * i_stall * r_lead - vcc_u1_min) * n_bulk / i_stall",
@@ -425,6 +444,8 @@ _I("the servo's buffer stays inside its supply range while the servo stalls, wit
    "min(v_servo_3a, v_servo_6a) >= vcc_u1_min")
 _I("the solenoids' coil board stays above what a stock coil kicks down to while two bumpers and "
    "the scoop pull, with either adapter", "min(v_sol_3a, v_sol_6a) >= v_coil_min")
+_I("the scoop board stays above what the scoop's coil still pulls at while two bumpers and the "
+   "scoop pull, with either adapter", "min(v_scoop_3a, v_scoop_6a) >= v_scoop_min")
 _I("U1 stays inside its supply range through the servo's start", "v_servo_start_6a >= vcc_u1_min")
 _I("the Teensy's VIN stays inside its range", "v_teensy_6a >= v_in_min")
 _I("D1 carries the Teensy's current inside its rating", "i_teensy_vin < i_f_av")

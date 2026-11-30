@@ -127,8 +127,8 @@ export class CardLink {
   }
 
   // The commands, one at a time. What each does stands at the method below that carries it out.
-  hello(): Promise<void> {
-    return this.exclusive(() => this.helloNow());
+  hello(timeoutMs = ANSWER_TIMEOUT_MS): Promise<void> {
+    return this.exclusive(() => this.helloNow(timeoutMs));
   }
 
   restart(): Promise<void> {
@@ -165,20 +165,21 @@ export class CardLink {
   }
 
   // Gets the next answer of the program without its CARD, past every other line.
-  private async answer(): Promise<string> {
+  private async answer(timeoutMs = ANSWER_TIMEOUT_MS): Promise<string> {
     for (;;) {
-      const text = await this.channel.reader.line(ANSWER_TIMEOUT_MS);
+      const text = await this.channel.reader.line(timeoutMs);
       if (text.startsWith(PREFIX)) return text.slice(PREFIX.length);
     }
   }
 
-  // Greets the card service. Fails where it does not answer or its card has failed. Whatever the
-  // port held before is passed over.
-  private async helloNow(): Promise<void> {
+  // Greets the card service. Fails where it does not answer within `timeoutMs` or its card has
+  // failed. Whatever the port held before is passed over.
+  private async helloNow(timeoutMs: number): Promise<void> {
     const word = Math.random().toString(36).slice(2, 10);
     await this.send(`${PREFIX}HELLO ${word}\n`);
+    const deadline = Date.now() + timeoutMs;
     for (;;) {
-      const text = await this.answer();
+      const text = await this.answer(Math.max(0, deadline - Date.now()));
       if (!text.startsWith(`HELLO ${word} `)) continue;
       const result = text.slice(`HELLO ${word} `.length);
       if (result !== "READY") throw new LinkError(result.replace(/^FAIL /, ""));

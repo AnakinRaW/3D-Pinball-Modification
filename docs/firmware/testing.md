@@ -597,6 +597,16 @@ The program `config` checks the [config component](components/config.md). Its co
 | `card` | Teensy | Write a schema-valid config file to the card, start a config on it, set two values, save, then start a second config on the saved file | The saved file holds both changes, and the second config reads every value of the first |
 | `heap` | Teensy | Start a config on the file of `card` and compare the heap's use before and after | The heap holds as many bytes after `begin()` as before |
 
+### Config settings
+
+The program `config-settings` checks the functions that read each driver's and component's settings from the [config](components/config.md). Its computer tests hand the config the text of a file on a fake card.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `defaults` | computer | Read every part's settings without a file | Every setting holds its default |
+| `values` | computer | Read every part's settings from a file that holds each key inside its range | Every setting holds the file's value |
+| `clamp` | computer | Read every part's settings from a file whose values lie past both ends of their ranges or between whole units, without the schema's rules | Each setting holds the nearer end of its range, and a fraction rounds to the nearest whole unit |
+
 ### Card service
 
 The program `card-service` checks the [card service](components/card-service.md). Its computer tests play the computer through a link in memory and run on a fake card. Its `Teensy` test writes its files to `/tests/card-service/` on the card.

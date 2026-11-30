@@ -9,10 +9,10 @@ row. Their lines step up under A3 in bare wire and turn left: CS, WR, ground and
 to a Dupont housing at column 9, ground on to the level converter A2 at the left end. Pin 19's
 ground runs straight up to the supply header on the top edge, and pin 20's 5 V beside it. The
 even data lines run straight down to a housing on the bottom edge, D/C along row P to the same
-housing. Insulated wires join RD to 5 V across D/C's line, carry 5 V from the supply header
+housing. Insulated wires join RD to 5 V across D/C's line, carry 5 V from the supply's run
 along row I to the converter's HV, join the two grounds, and take SCL and SDA to the converter's
 channels 1 and 2. Each wire leaves its end away from the tin that joins it. A2 passes the touch
-lines to the header on the left edge.
+lines up to the XH header on the left edge above it.
 
 The backlight's switch Q1 sits in the bottom right corner. The backlight line leaves the bottom
 housing along the edge and comes up to Q1's base. Lite comes down from A3's pin 14 and over to
@@ -32,14 +32,14 @@ L.offboard("A4", "the FPC board at the module, the cable's other end")
 # A3's odd pins on row K, its even pins on row L, pins 1 and 2 in column 12
 L.part("A3", "quarkzman_fpc20", at="K12", rot=0)
 L.part("A2", "adafruit757", at="O3", rot=270)
-L.piece("J-TOUCH", "a", "header_male", ["J1", "K1", "L1"], pins=[3, 1, 2], title="J-TOUCH",
-        sub="to the Teensy")
+L.part("J-TOUCH", "jst_xh", ["E1", "F1", "G1"], front=(1, 0), title="J-TOUCH",
+       sub="to the Teensy")
 L.piece("J-DISP-BUS", "a", "header_male", [f"{r}9" for r in "BCDEFGH"],
         pins=[10, 6, 1, 2, 4, 7, 11], title="J-DISP-BUS", sub="to the Teensy")
 L.piece("J-DISP-BUS", "b", "header_male", [f"R{c}" for c in range(12, 18)],
         pins=[12, 8, 5, 3, 9, 13], title="J-DISP-BUS", sub="to the Teensy")
-L.piece("J-DISP-PWR", "a", "header_male", ["A21", "A22"], pins=[2, 1], title="J-DISP-PWR",
-        sub="5 V and GND from the power board")
+L.part("J-DISP-PWR", "jst_xh", ["A22", "A21"], front=(0, 1), title="J-DISP-PWR",
+       sub="5 V and GND from the power board")
 
 # the odd pins' lines step up under A3 and turn left: CS, WR, ground, D1, D3, D5 and D7
 UP = {20: "B", 19: "C", 16: "D", 15: "E", 14: "F", 13: "G", 12: "H"}
@@ -66,14 +66,14 @@ L.tin("D16", "D17")
 L.wire("D17", "A20", via=["A17"])
 L.tin("A20", "A21")
 # pin 20's 5 V up to the supply header beside it; RD in a wire across D/C's line, 5 V in a
-# wire from the header pin down the edge and along row I to the converter's HV
+# wire from that run at row H along row I to the converter's HV
 L.tin("L21", "L22")
 L.bare("L22", "A22")
 L.tin("L19", "M19")
 L.wire("M19", "M22", short=True)
 L.tin("M22", "L22")
-L.tin("A22", "A23")
-L.wire("A23", "I7", via=["I23"])
+L.tin("H22", "H23")
+L.wire("H23", "I7", via=["I23"])
 L.tin("I7", "J7")
 # the converter's 5 V side: SCL in a wire to channel 1, SDA in a wire to channel 2
 L.tin("K17", "J17")
@@ -84,9 +84,16 @@ L.wire("M16", "L8", via=["M8"])
 L.tin("L8", "L7")
 
 # the touch bus's 3.3 V side to the left edge
-for r in "JKL":
-    L.tin(f"{r}3", f"{r}2")
-    L.tin(f"{r}2", f"{r}1")
+# the touch bus's 3.3 V side up to J-TOUCH at the left edge above A2, clear of the module so
+# the plug goes in from above: 3V3 up column 3, SCL up column 2, SDA up column 1
+L.bare("J3", "E3")
+L.bare("E3", "E1")
+L.tin("K3", "K2")
+L.bare("K2", "F2")
+L.tin("F2", "F1")
+L.tin("L3", "L2")
+L.tin("L2", "L1")
+L.bare("L1", "G1")
 
 # the backlight's switch: Q1 standing in column 22, its base from the bottom housing along the
 # edge and up column 21

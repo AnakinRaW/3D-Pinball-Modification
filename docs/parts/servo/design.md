@@ -44,7 +44,7 @@ The servo gets the machine's 5 V over the servo board. U1 takes its 5 V and its 
 
 > On the bench, with the Teensy on USB, connect the Teensy's GND with the board's GND from the power supply.
 
-> Before the Teensy's signal wire is connected for the first time, the signal terminal should be measured against the board's GND with J-SERVO powered. It must read 0 V. Anything else means the 5 V side has reached the signal terminal and would damage the Teensy.
+> Before the Teensy's signal wire is connected for the first time, J-SERVO-SIG should be measured against the board's GND with J-SERVO powered. It must read 0 V. Anything else means the 5 V side has reached the signal pin and would damage the Teensy.
 
 ## Teensy pins
 

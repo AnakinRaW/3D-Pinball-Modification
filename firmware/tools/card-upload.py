@@ -31,6 +31,8 @@ import zlib
 import serial
 import serial.tools.list_ports
 
+import arcade_port
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 RESOURCES = os.path.join(ROOT, "firmware", "src", "resources")    # the card's root
 GAMES = os.path.join(ROOT, "games")                               # the card's /games/
@@ -226,7 +228,9 @@ def main():
     if not check_config():
         print("the machine config does not match its schema")
         return 1
-    failed = copy(args.port, files, not args.no_restart)
+    # the Arcade's page holds the port while it is connected
+    with arcade_port.released("the card upload"):
+        failed = copy(args.port, files, not args.no_restart)
     if failed is None:
         return 2
     return 1 if failed else 0

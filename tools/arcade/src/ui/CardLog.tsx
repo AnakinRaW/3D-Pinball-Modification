@@ -4,7 +4,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Connection } from "../link/web-serial";
 import { filterLog, formatMs, readLog, writers, type Level, type Log, type LogFilter } from "../model/log";
-import { busy, connection, run, status } from "./card-connection";
+import { busy, connection, noCard, run, status } from "./card-connection";
 
 // logging.md: the log's two files
 const LOG_FILES = ["/log-a.txt", "/log-b.txt"];
@@ -133,7 +133,7 @@ export function CardLog() {
       </div>
       <div class="log-list" ref={list} data-log onScroll={(e) => setScroll({ top: (e.target as HTMLDivElement).scrollTop, height: scroll.height })}>
         {!all ? (
-          <p class="muted pane-empty">{c ? "No log read" : "Not connected"}</p>
+          <p class="muted pane-empty">{c ? "No log read" : noCard()}</p>
         ) : (
           <div class="log-rows" style={{ height: `${rows.length * ROW_PX}px` }}>
             {rows.slice(first, last).map((l, i) => (

@@ -6,9 +6,10 @@ is the expander board of the motherboard's schematic.py.
 U1 stands across the board, its bus pins toward J-PE-TEENSY on the left short edge and its eight
 inputs toward the contacts' headers, one column in from the right short edge. 3V3 runs along row
 C to VDD with C1 beside it, and down under the socket to RESET. SCL and SDA step down to the
-header, and the two pull-ups lie from row C down to them. The address pins, VSS and the header's
-ground share column 8, which runs down into one ground rail around the contacts' headers, along
-the bottom edge, the right short edge and the top edge; each header's ground pin sits on it. INT
+header, and the two pull-ups lie from row C down to them. The header's ground runs up the left
+edge and along row B to C1's ground on the top edge. The address pins and VSS share column 8,
+which runs down into one ground rail around the contacts' headers, along the bottom edge, the
+right short edge and the top edge; each header's ground pin sits on it. INT
 leaves under the socket and reaches the header in an insulated wire. The bells' header stands on
 the top edge, the other contact headers stand in the column next to the right short edge, a free
 hole between two of them, and each GND pin takes its ground from the rail beside it. From the top
@@ -24,9 +25,12 @@ L = Layout("14x20", title="Port expander board",
 
 L.part("U1", "mcp23008_p", pin1="D9", along=(0, 1))
 
-# J-PE-TEENSY on the left short edge: 3V3, SCL, SDA, GND and INT
-L.piece("J-PE-TEENSY", "a", "header_male", ["F1", "G1", "H1", "I1", "J1"],
-        pins=[4, 2, 3, 5, 1], title="J-PE-TEENSY", sub="the Teensy motherboard")
+# J-PE-TEENSY, an XH header, on the left short edge: GND, 3V3, SCL, SDA and INT from the top
+L.part("J-PE-TEENSY", "jst_xh", ["E1", "F1", "G1", "H1", "I1"], front=(1, 0),
+       title="J-PE-TEENSY", sub="the Teensy motherboard")
+# its ground up the left edge and along row B to C1's ground, which the top rail takes
+L.bare("E1", "B1")
+L.bare("B1", "B11")
 
 # 3V3 up to row C, along it to VDD, and down under the socket to RESET
 L.bare("F1", "F3")
@@ -54,7 +58,6 @@ L.bare("F9", "H9")
 L.tin("F9", "F8")
 L.bare("F8", "N8")
 L.tin("L9", "L8")
-L.bare("I8", "I1")
 L.bare("N8", "N20")
 L.bare("N20", "A20")
 L.bare("A20", "A16")
@@ -65,8 +68,8 @@ L.tin("B17", "A17")
 
 # INT under the socket and across the ground column in a wire
 L.tin("K9", "K10")
-L.wire("K10", "J2", via=["M10", "M2"])
-L.tin("J2", "J1")
+L.wire("K10", "I2", via=["M10", "M2"])
+L.tin("I2", "I1")
 
 # the inputs right along their rows to their headers, the outer rows stepping first
 for row, to, col in (("F", "A", 14), ("G", "A", 15)):
