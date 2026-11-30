@@ -5,6 +5,8 @@
 
 lighting:
   adapter_a: 3
+display:
+  brightness: 1
 audio:
   music_volume: 0.5
   effects_volume: 0.7

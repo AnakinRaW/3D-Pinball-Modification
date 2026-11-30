@@ -17,6 +17,19 @@
         }
       }
     },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "brightness": {
+          "type": ["number", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the backlight driver."
+        }
+      }
+    },
     "audio": {
       "type": "object",
       "additionalProperties": false,

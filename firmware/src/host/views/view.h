@@ -62,7 +62,7 @@ protected:
     void report(uint8_t action, int32_t value) const;
 
 private:
-    static constexpr uint8_t TRACKS_MAX = 2;   // the sliders a view reports at most
+    static constexpr uint8_t TRACKS_MAX = 3;   // the sliders a view reports at most
 
     static void clicked(lv_event_t* e);
     static void changed(lv_event_t* e);

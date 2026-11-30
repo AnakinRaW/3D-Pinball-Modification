@@ -1,4 +1,5 @@
 #include "view.h"
+#include "logging/debug-log.h"
 #include <stdint.h>
 
 namespace {
@@ -68,6 +69,8 @@ void View::bindValue(lv_obj_t* track, uint8_t action) {
             return;
         }
     }
+    DEBUG_LOG("View::bindValue: all %u tracks are taken, so the slider reports nothing\n",
+              TRACKS_MAX);
 }
 
 void View::report(uint8_t action, int32_t value) const {

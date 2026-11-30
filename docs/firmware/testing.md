@@ -504,6 +504,21 @@ The program `display` checks the [display driver](drivers/display.md).
 | `repeated-restarts` | bench | Call `restart()` twenty times in a row and send a green screen after each restart | The screen turns green after every restart |
 | `with-lighting` | Teensy | Start the [lighting](drivers/lighting.md) with the longest chain on chain F beside the display, and send a dark light frame every frame period of the [lamps](components/lamps.md) while the screen goes out in bands without a pause | No light frame is refused, and a screen takes its bus time within 5 % |
 
+### Backlight
+
+The program `backlight` checks the [backlight driver](drivers/display.md#backlight). Its computer tests run it on the fake pin, which keeps the plain output's level and what `analogWrite()` handed the pin's timer.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `switch-off` | computer | Call `switchOff()` with no driver begun | The pin is an output driven high |
+| `before-begin` | computer | Call `set()` on a driver never begun | The pin is left as it was, and `brightness()` gives 0 |
+| `at-start` | computer | Begin the driver, set a brightness, then begin it again | The first `begin()` sets the pin's timer to the [PWM frequency](../parts/display/design.md#backlight) and drives the pin high. The second changes neither the pin nor the brightness |
+| `levels` | computer | Set full brightness, then none, a quarter, the smallest share above none and the largest below full, then full again | Full brightness drives the pin low and none drives it high, both as a plain output. Every share between them hands the pin to its timer, high for the dark share at the nearest step of the period, and puts `analogWrite()`'s resolution back |
+| `range` | computer | Set a brightness above full | The pin and `brightness()` show what full brightness gives |
+| `screen-level` | computer | Set the screen's level at both ends of its range, in the middle, past both ends and as no number | The lowest level gives the [floor](host-screens.md#decisions) and never turns the backlight off, the highest gives full brightness, the levels between spread evenly, and a level outside the range gives its nearer end |
+| `registers` | Teensy | Begin the driver, set a quarter of full brightness, then full brightness and none | FlexPWM2.1 runs at the PWM frequency and holds channel A high for three quarters of its period, with the pin on the timer. Full brightness and none leave the pin a plain output, low and high |
+| `dim` | bench | Step the backlight from full brightness down to dark in five steps | The screen dims at each step without flicker and is dark at the end |
+
 ### Touch
 
 The program `touch` checks the [touch driver](drivers/touch.md).
@@ -775,6 +790,7 @@ The program `host-views` checks the [host's screens](host-screens.md), each fill
 | `settings` | computer | Build Settings with a fault and a tile's detail with icons, press each tile, the Service row and back | Each tile, the Service row and back report their page, the Status tile glows neon red, and the detail with its icons stands in one line inside its tile |
 | `options` | computer | Build Options, press each switch twice and back, then build it with a switch off | Each switch reports off and then on, once a press, back reports, and a switch built off shows off |
 | `levels` | computer | Build Sound, press the music's plus and the plus of the effects near their top, and press back | The values show in percent, the music's plus reports its new value, and the effects reach the end of their track whatever the music holds |
+| `three-levels` | computer | Build Lights with three levels and press each level's plus | Each level stands on the screen below the header and apart from the others, and each plus reports its level's new value |
 | `service` | computer | Build Service, press both steps, open the adapter's dialog and keep the adapter, then change it to the larger one and back, and press back | The firmware and the config show and each step reports its page. The larger adapter asks with a warning, the smaller one asks without it, keeping changes nothing, and a confirmed change reports the new rating and shows it |
 | `sensors` | computer | Build the list of ten ball sensors, one to record again and one not recorded, press a sensor and back | Each sensor says whether it is recorded, a sensor that needs it in amber, the list scrolls, and each press reports its action with the sensor |
 | `record-sensor` | computer | Build the recording of a sensor, press Start, then show the measuring, the ball and the end with a note, and press Done | The page asks for every sensor clear and then for the ball, hides Start while it measures, ends with the sensor recorded and the note, and reports each press |

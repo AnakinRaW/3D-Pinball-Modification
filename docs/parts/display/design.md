@@ -61,6 +61,8 @@ Q1 on the display board pulls Lite to GND. Pin [5](../../pin-assignment.md "Back
 
 R8 beside R1 holds the line at GND while the pin floats. The backlight is therefore on from power-up until the firmware drives the pin.
 
+The PWM runs at 4 kHz, fast enough that no flicker shows. Q1 and Q4 take time to switch at every edge. A low frequency keeps that time a small share of each period, so the dimmest settings still light.
+
 ## Teensy pins
 
 | Signal | What the pin has to be |
@@ -77,13 +79,13 @@ R8 beside R1 holds the line at GND while the pin floats. The backlight is theref
 
 The [screen component](../../firmware/components/screen.md) draws the picture using LVGL, from layers that lie on top of each other. From the front, they are the host's layer, the game overlay layer, the game content layer and the background. The game content layer shows one [slide](../../firmware/components/screen.md#slides) at a time. The [video player](../../firmware/components/video-player.md) plays a video in a viewport on a slide.
 
-The [display driver](../../firmware/drivers/display.md) sends what LVGL draws over FlexIO3. The [touch driver](../../firmware/drivers/touch.md) reads the touch panel.
+The [display driver](../../firmware/drivers/display.md) sends what LVGL draws over FlexIO3. The [touch driver](../../firmware/drivers/touch.md) reads the touch panel. The [backlight driver](../../firmware/drivers/display.md#backlight) dims the backlight. It turns the backlight off early in the Teensy's start-up and on once the panel shows black.
 
 ## Limitations
 
 A moving picture can show a tear, since the module gives no signal when the panel builds its picture. A tear is a vertical line with the frame before on one side and the new frame on the other. A whole screen tears in 1.2 % of the screens sent. A video in a viewport tears more often.
 
-The screen is white from power-up until the firmware drives the backlight's pin, since R8 holds the backlight on while the pin floats.
+The screen is white from power-up until the Teensy's start-up drives the backlight's pin, since R8 holds the backlight on while the pin floats.
 
 The video rate needs the card formatted with 32 KB clusters. SdFat costs one command per cluster in its DMA mode, and smaller clusters make a video stutter.
 
@@ -273,6 +275,9 @@ LITE      R7, from Lite to the module's 5 V          1 kΩ
           Q1's base current, at least              = 1.86 mA
           the pin's current, at most               = 2.42 mA
           what a Teensy pin allows                   4 mA
+          the PWM's frequency                        4 kHz
+          IEEE 1789's frequency above which any
+          modulation has no observable effect        3 kHz
 ```
 
 ## Sources
@@ -298,3 +303,4 @@ LITE      R7, from Lite to the module's 5 V          1 kΩ
 - [`datasheets/UM10204-NXP.pdf`](../../datasheets/UM10204-NXP.pdf): the Standard-mode rise time
 - [`research/teensy-4.1.md`](../../research/teensy-4.1.md): the pins are not 5 V tolerant
 - [`pin-assignment.md`](../../pin-assignment.md): the display's pins and their cost
+- IEEE Std 1789-2015, Recommended Practice 2: the frequency above which any modulation of a light has no observable effect
