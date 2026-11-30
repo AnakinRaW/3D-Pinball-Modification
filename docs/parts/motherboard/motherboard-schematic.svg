@@ -102,9 +102,10 @@
   <circle cx="1240" cy="2208" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
   <text x="1254" y="2212" font-size="12" font-weight="700" fill="#1f7a33" data-pin="Receiver output of the ball drain gate">31</text>
   <text x="1228" y="2200" text-anchor="end" font-size="11" font-weight="700" fill="#1f7a33">receiver</text>
-  <circle cx="1240" cy="2272" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="1254" y="2276" font-size="12" font-weight="700" fill="#1f7a33" data-pin="Toggle switch">5</text>
-  <text x="1228" y="2264" text-anchor="end" font-size="11" font-weight="700" fill="#1f7a33">switch</text>
+  <circle cx="1240" cy="2272" r="6" fill="#9a9a9a"/>
+  <text x="1254" y="2276" font-size="12" font-weight="700" fill="#8a8a8a">5</text>
+  <line x1="1234" y1="2272" x2="1204" y2="2272" stroke="#9a9a9a" stroke-width="2.5" stroke-linecap="square" stroke-dasharray="4 3" data-part="A1"/>
+  <text x="1198" y="2276" text-anchor="end" font-size="11" font-weight="700" fill="#8a8a8a">free</text>
   <circle cx="1520" cy="800" r="6" fill="#c0392b"/>
   <text x="1506" y="804" text-anchor="end" font-size="11" font-weight="700" fill="#c0392b">VIN</text>
   <circle cx="1520" cy="864" r="6" fill="#1a1a1a"/>
@@ -382,7 +383,7 @@
   <text x="2414" y="854" font-size="12" font-weight="700" fill="#8a6d0b">3V3</text>
   <circle cx="2400" cy="880" r="6" fill="#1a1a1a"/>
   <text x="2414" y="884" font-size="12" font-weight="700" fill="#1a1a1a">GND</text>
-  <line x1="2660" y1="110" x2="2660" y2="2650" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
+  <line x1="2660" y1="110" x2="2660" y2="2500" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="2660" cy="110" r="4" fill="#1a1a1a"/>
   <rect x="2400" y="160" width="220" height="386" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-MB-DISPLAY"/>
   <text x="2412" y="182" font-size="13" font-weight="700" fill="#333333">Display bus</text>
@@ -640,22 +641,6 @@
   <line x1="2380" y1="2458" x2="2380" y2="2500" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <line x1="2380" y1="2500" x2="2660" y2="2500" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="2660" cy="2500" r="4" fill="#1a1a1a"/>
-  <rect x="2400" y="2540" width="220" height="94" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-MB-SWITCH"/>
-  <text x="2412" y="2562" font-size="13" font-weight="700" fill="#333333">Toggle switch</text>
-  <circle cx="2400" cy="2590" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="2414" y="2594" font-size="12" font-weight="700" fill="#1f7a33">switch</text>
-  <text x="2608" y="2594" text-anchor="end" font-size="11" fill="#777" data-pin="Toggle switch">pin 5</text>
-  <circle cx="2400" cy="2618" r="6" fill="#1a1a1a"/>
-  <text x="2414" y="2622" font-size="12" font-weight="700" fill="#1a1a1a">GND</text>
-  <line x1="2680" y1="2525" x2="2370" y2="2525" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="2370" y1="2525" x2="2370" y2="2590" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="2370" y1="2590" x2="2394" y2="2590" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="2680" y1="2525" x2="2370" y2="2525" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="2370" y1="2525" x2="2370" y2="2590" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="2370" y1="2590" x2="2394" y2="2590" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="SWITCH-R1" data-ends="J-MB-SWITCH.1"/>
-  <line x1="2394" y1="2618" x2="2380" y2="2618" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-SWITCH.2"/>
-  <line x1="2380" y1="2618" x2="2380" y2="2650" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
-  <line x1="2380" y1="2650" x2="2660" y2="2650" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <line x1="1234" y1="1568" x2="988" y2="1568" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="MOSI" data-ends="A1.11"/>
   <line x1="988" y1="1568" x2="988" y2="2812" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="MOSI"/>
   <line x1="1234" y1="1632" x2="1002" y2="1632" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="MISO"/>
@@ -676,19 +661,6 @@
   <line x1="1086" y1="2208" x2="1086" y2="2714" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="1234" y1="2208" x2="1086" y2="2208" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER" data-ends="A1.31"/>
   <line x1="1086" y1="2208" x2="1086" y2="2714" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="1234" y1="2272" x2="1180" y2="2272" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="SWITCH"/>
-  <line x1="1234" y1="2272" x2="1180" y2="2272" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="SWITCH" data-ends="A1.5 R1.1"/>
-  <rect x="1110" y="2262" width="70" height="20" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R1"/>
-  <text x="1145" y="2256" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a">R1</text>
-  <text x="1145" y="2276" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a" data-fig="r_s">1.2 kΩ</text>
-  <line x1="1110" y1="2272" x2="1100" y2="2272" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="1100" y1="2272" x2="1100" y2="2700" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="1110" y1="2272" x2="1100" y2="2272" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="SWITCH-R1" data-ends="R1.2"/>
-  <line x1="1100" y1="2272" x2="1100" y2="2700" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="1100" y1="2700" x2="2680" y2="2700" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="2680" y1="2700" x2="2680" y2="2525" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="1100" y1="2700" x2="2680" y2="2700" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="SWITCH-R1"/>
-  <line x1="2680" y1="2700" x2="2680" y2="2525" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="SWITCH-R1"/>
   <line x1="1086" y1="2714" x2="2694" y2="2714" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="2694" y1="2714" x2="2694" y2="2350" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="1086" y1="2714" x2="2694" y2="2714" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
@@ -746,20 +718,16 @@
   <text x="230" y="3072" font-size="11.5" fill="#444">1N5819 Schottky diode, DO-41</text>
   <text x="560" y="3072" font-size="11.5" fill="#444">2</text>
   <text x="620" y="3072" font-size="11.5" fill="#444">power</text>
-  <text x="30" y="3094" font-size="11.5" fill="#444">R1</text>
-  <text x="230" y="3094" font-size="11.5" fill="#444" data-fig="r_s">1.2 kΩ resistor</text>
+  <text x="30" y="3094" font-size="11.5" fill="#444">R2</text>
+  <text x="230" y="3094" font-size="11.5" fill="#444" data-fig="break-beam:r_e">220 Ω resistor</text>
   <text x="560" y="3094" font-size="11.5" fill="#444">1</text>
-  <text x="620" y="3094" font-size="11.5" fill="#444">controls</text>
-  <text x="30" y="3116" font-size="11.5" fill="#444">R2</text>
-  <text x="230" y="3116" font-size="11.5" fill="#444" data-fig="break-beam:r_e">220 Ω resistor</text>
+  <text x="620" y="3094" font-size="11.5" fill="#444">break beam</text>
+  <text x="30" y="3116" font-size="11.5" fill="#444">R3</text>
+  <text x="230" y="3116" font-size="11.5" fill="#444" data-fig="break-beam:r_pu">100 kΩ resistor</text>
   <text x="560" y="3116" font-size="11.5" fill="#444">1</text>
   <text x="620" y="3116" font-size="11.5" fill="#444">break beam</text>
-  <text x="30" y="3138" font-size="11.5" fill="#444">R3</text>
-  <text x="230" y="3138" font-size="11.5" fill="#444" data-fig="break-beam:r_pu">100 kΩ resistor</text>
+  <text x="30" y="3138" font-size="11.5" fill="#444">R4</text>
+  <text x="230" y="3138" font-size="11.5" fill="#444" data-fig="audio:r_gain">100 kΩ resistor</text>
   <text x="560" y="3138" font-size="11.5" fill="#444">1</text>
-  <text x="620" y="3138" font-size="11.5" fill="#444">break beam</text>
-  <text x="30" y="3160" font-size="11.5" fill="#444">R4</text>
-  <text x="230" y="3160" font-size="11.5" fill="#444" data-fig="audio:r_gain">100 kΩ resistor</text>
-  <text x="560" y="3160" font-size="11.5" fill="#444">1</text>
-  <text x="620" y="3160" font-size="11.5" fill="#444">audio</text>
+  <text x="620" y="3138" font-size="11.5" fill="#444">audio</text>
 </svg>

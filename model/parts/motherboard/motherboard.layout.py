@@ -4,10 +4,8 @@
 
 The Teensy lies across the middle with its USB end toward the left edge. Every line of its top row
 runs up to a header on the top edge and every line of its bottom row straight down to one on the
-bottom edge, the headers of the top edge one free column apart. Chain A and the toggle switch leave
-the bottom row each at the other's end, so each crosses over in an insulated wire: chain A from the
-right end along row Z to the ambient header, the switch from among the chains along row R to its
-resistor and header at the right end. The IR isolator board's header takes lines from both rows and
+bottom edge, the headers of the top edge one free column apart. Chain A leaves the bottom row at
+the Teensy's right end and crosses over in an insulated wire along row Z to the ambient header. The IR isolator board's header takes lines from both rows and
 sits in pieces, one piece per row. The coil board's trigger 3 and the display's D/C, CS, D7 and D6
 leave the bottom row and reach their headers on the top edge in insulated wires around the Teensy's
 right end, the display's four on the top side, so they never pass between the Teensy and its
@@ -193,7 +191,7 @@ L.wire("O35", "C33", via=["O40", "C40"])   # T3 around the right end up to its h
 L.tin("C33", "B33")
 L.tin("B33", "A33")
 # the break beam's emitter and receiver side by side, the emitter's ground over from the
-# receiver's; then the receiver's pull-up, and the toggle switch with its series resistor
+# receiver's; then the receiver's pull-up
 L.piece("J-MB-EMITTER", "a", "header_male", ["AD33", "AD34"], pins=[1, 2],
         title="J-MB-EMITTER", sub="the break beam's emitter")
 L.tin("X33", "Y33")
@@ -206,14 +204,5 @@ L.part("J-MB-RECEIVER", "header_male", ["AD36", "AD37"], title="J-MB-RECEIVER",
        sub="the receiver")
 L.bare("P36", "AD36")
 L.part("R3", "resistor", ["U36", "U42"])
-# the toggle switch leaves the bottom row among the chains in an insulated wire along row R,
-# across chain A's column, and down column 41 to R1, which lies in that column above the header
-L.tin("P20", "Q20")
-L.wire("Q20", "W41", via=["R20", "R41"])
-L.tin("W41", "X41")
-L.part("R1", "resistor", ["X41", "AB41"])
-L.bare("AB41", "AD41")
-L.piece("J-MB-SWITCH", "a", "header_male", ["AD40", "AD41"], pins=[2, 1],
-        title="J-MB-SWITCH", sub="the toggle switch")
-L.bare("AD37", "AD40")
+L.bare("AD37", "AD39")
 LAYOUT = L
