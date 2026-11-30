@@ -8,12 +8,14 @@
 #include "core/event-queue.h"
 #include "drivers/audio.h"
 #include "drivers/break-beam.h"
+#include "drivers/contacts.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
 #include "io/i2c-bus.h"
+#include "io/port-expander.h"
 
 namespace test {
 
@@ -26,6 +28,8 @@ Screen screen(display);
 VideoPlayer videoPlayer(screen, files, sounds);
 Lighting lighting;
 BreakBeamDriver breakBeam(events);
+io::PortExpander expander(io::wireBus, driverTick);
+ContactDriver contacts(expander, events);
 ToggleSwitch toggleSwitch(events, driverTick);
 
 }   // namespace test

@@ -410,24 +410,42 @@ The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic
 
 ### Port expander
 
-The program `port-expander` checks the [port expander](io/port-expander.md). A test listener attached to all eight pins records every change it gets. A pin is pulled low on the bench with a wire to GND.
+The program `port-expander` checks the [port expander](io/port-expander.md). Its computer tests run it on a fake I²C bus and end each read with the bytes they want. On the Teensy, a test listener attached to all eight pins records every change it gets. A pin is pulled low on the bench with a wire to GND.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
+| `absent` | computer | Attach with the MCP23008 not answering, then attach again | Both `attach()` return false, the set-up stops at its first write and is not tried again, and INT gets no interrupt. The log warns that the MCP23008 does not answer, with the error flags, and names the pins left unattached |
+| `no-tick` | computer | Attach with the MCP23008 answering and the driver tick finding no timer | `attach()` returns false, `levels()` and `lastReadUs()` give what they give before the set-up, INT gets no interrupt, and the log warns that the driver tick refused the reads |
+| `set-up` | computer | Attach with INT left low by a pin that changed before the start | The set-up writes every pin into GPPU and GPINTEN and reads INTF, INTCAP and GPIO. `levels()` gives GPIO, no listener is called, and INT is an input with an interrupt on the falling edge |
+| `snapshot` | computer | Let INT fall and end the read with a pin changed, with a pin that changed back before the read, and with a pin no listener holds | The listener gets each change of its pins with the moment INT fell, the pin that changed back twice, and the other pin moves only `levels()` |
+| `poll` | computer | Step the driver tick, and end its read with a changed pin and without INTF | A read is requested every [100 ms](io/port-expander.md#reading-the-pins), and the change carries the moment of the read |
+| `read-fails` | computer | Let INT fall and fail the read, then end the next read with the change | `errors()` gives the flags and `lastReadUs()` stays. The change arrives with the next read, with the moment INT fell |
+| `unnoted-edge` | computer | End a read whose INTF shows a change no fall of INT announced | The change carries the moment of the read |
+| `listeners` | computer | Attach to a held pin, to no pin and with no function, then to free pins, and change pins of both listeners | The first three `attach()` return false, and the log names the held pins and the call without pin or function. Each listener gets the changes of its pins only |
+| `second-expander` | computer | Attach a second port expander while the first holds INT | `attach()` returns false without a transfer and the log warns that another port expander holds INT. The first keeps its changes |
+| `registers` | Teensy | Attach to every pin with no pin pulled low, then wait three reads of the driver tick | GPPU and GPINTEN read back with every pin set. INT is high and fires on its falling edge. `levels()` shows every pin high, a working read comes every 100 ms, and no change arrives |
 | `changes` | bench | Pull each pin from E-1 to E-8 low in turn, then let it go | Each pull and each release gives one change with its pin and its new level. `levels()` shows the pin low while it is pulled |
-| `together` | bench | Pull two pins low at the same moment | The listener gets the change of both pins |
-| `failed-read` | bench | Pull a pin low while the test build fails the read that follows | The change still arrives with the time INT fell, after the driver tick's next [read](io/port-expander.md#reading-the-pins) |
-| `restart` | bench | Restart the Teensy with a pin pulled low. Let it go while the Teensy starts | INT is high once the first `attach()` has returned. The next change arrives |
-| `taken` | Teensy | Attach a second listener to a pin the first one holds | `attach()` returns false. The first listener keeps getting its changes |
+| `together` | bench | Pull E-1 and E-2 low at the same moment | The listener gets the change of both pins |
+| `failed-read` | bench | Hold SDA at GND, pull E-1 low, then let SDA go | The change of E-1 arrives once SDA is free, after a failed read, stamped with the moment the test saw INT fall |
+| `restart` | bench | Pull E-1 low, stop the bus's interrupt, let E-1 go and restart the Teensy. Then attach and pull E-1 low again | INT is low after the restart and high once the first `attach()` has returned, with E-1 high in `levels()`. The next change arrives |
+| `taken` | Teensy | Attach a second listener to a pin the first one holds | `attach()` returns false. The regular reads go on working |
 
 ### Contacts
 
-The program `contacts` checks the [contact driver](drivers/contacts.md). A contact on the bench is a wire from GND to its pin.
+The program `contacts` checks the [contact driver](drivers/contacts.md). Its computer tests run the port expander on a fake I²C bus. A contact on the bench is a wire from GND to its pin.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `inputs` | bench | Close the contact on each pin from E-1 to E-4 for a moment, one after the other | Each closure gives one `ContactClosed` with its pin as the source. `closed()` shows the pin while it is closed |
-| `bounce` | bench | Tap a contact many times, slowly and as fast as possible | Each tap gives one `ContactClosed` |
+| `at-start` | computer | Begin with E-2 closed, then close E-1 right after `begin()` | `closed()` shows E-2 without an event, and E-1 gives one `CONTACT_CLOSED` from source 0 with the moment INT fell |
+| `sources` | computer | Close and open each contact on E-1, E-2 and E-4 to E-7, then the pins E-3 and E-8 | Each contact gives one `CONTACT_CLOSED` with its pin as the source, and `closed()` shows it. E-3 and E-8 give nothing |
+| `quiet-time` | computer | Open a contact for just under the [quiet time](drivers/contacts.md#driver-events) before it closes, then for the quiet time, then close and open one before the read | Only the closure after the full quiet time and the closure the read finds already open again give `CONTACT_CLOSED` |
+| `wrap` | computer | Run the quiet time across the wrap of `nowUs()` | It gives the answers it gives away from the wrap |
+| `reads-fail` | computer | Fail every read for just under the [fault time](drivers/contacts.md#device-faults), then for the fault time, then let one work | Part 0 fails only past the fault time, with the flags of the last failed read, and works again with the working read |
+| `second-driver` | computer | Begin a second driver while the first holds the pins | Its `begin()` returns false and the log warns that the port expander refused the pins. `closed()` gives 0, no part fails, and the first driver keeps its events |
+| `queue-full` | computer | Begin a driver on an event queue that takes no further queue | `begin()` returns false without asking the port expander for the pins, and the log warns that the event queue took no queue |
+| `idle` | Teensy | Begin with every contact open and wait two seconds | No `CONTACT_CLOSED` comes, `closed()` gives 0 and no part fails |
+| `inputs` | bench | Close the contact on each pin of E-1, E-2 and E-4 to E-7 for a moment, one after the other | Each closure gives one `CONTACT_CLOSED` with its pin as the source. `closed()` shows the pin while it is closed |
+| `bounce` | bench | Tap a contact ten times, slowly and as fast as possible | The ten taps give ten `CONTACT_CLOSED` and no more |
 | `bus-lost` | bench | Hold SDA at GND with a wire for longer than the [fault time](drivers/contacts.md#device-faults), then let go | The contacts are reported failed with error flags as their code, and recovered once SDA is free |
 
 ### Controls

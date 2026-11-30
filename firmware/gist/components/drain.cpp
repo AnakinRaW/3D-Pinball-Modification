@@ -12,7 +12,7 @@ public:
         if (in.type == DriverEventType::BALL_DRAINED) {
             return emit(out, {in.time, EventType::Drained, 0, 0});
         }
-        if (in.type == DriverEventType::ContactClosed) {
+        if (in.type == DriverEventType::CONTACT_CLOSED) {
             if (in.source != kFront && in.source != kBack) return false;   // a hit target's contact
             if (!counting_) return true;                   // the first update() sets the counted number
             const uint8_t n = stored();

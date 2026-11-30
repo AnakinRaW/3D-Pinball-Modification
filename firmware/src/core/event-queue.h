@@ -28,6 +28,9 @@ enum class DriverEventType : uint16_t {
     TOUCH_HELD,
     /// The finger has left the screen. The payload is where it was last.
     TOUCH_UP,
+    /// A contact on the port expander has closed after it was open long enough. The source is the
+    /// pin, 0 for E-1 up to 3 for E-4, and there is no payload.
+    CONTACT_CLOSED,
     /// A sound has played to its end, or its file could not be played. The source is the audio
     /// channel, and the payload is a SoundEnd.
     SOUND_ENDED,
@@ -104,6 +107,9 @@ template <> struct DriverPayloadOf<DriverEventType::TOUCH_HELD> {
 };
 template <> struct DriverPayloadOf<DriverEventType::TOUCH_UP> {
     using type = TouchPoint;
+};
+template <> struct DriverPayloadOf<DriverEventType::CONTACT_CLOSED> {
+    using type = NoPayload;
 };
 template <> struct DriverPayloadOf<DriverEventType::SOUND_ENDED> {
     using type = SoundEnd;

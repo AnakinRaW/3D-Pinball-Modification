@@ -110,3 +110,8 @@ inline FakeSerial Serial;
 #ifndef INPUT_PULLUP
 #define INPUT_PULLUP 2
 #endif
+
+// The falling edge, as the Teensy core names the interrupt mode.
+#ifndef FALLING
+#define FALLING 2
+#endif

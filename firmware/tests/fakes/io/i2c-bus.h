@@ -1,6 +1,7 @@
 // A fake of the I²C bus for the tests that run on the computer. It keeps the transfers attached to
 // it and counts the requests of each. A test ends a transfer with end(), which hands over the bytes
-// read and the error flags, as the bus's interrupt would.
+// read and the error flags, as the bus's interrupt would. requestAndWait() ends its transfer at
+// once with the bytes and the error flags a test set.
 #pragma once
 #include <Arduino.h>
 #include <IntervalTimer.h>
@@ -45,16 +46,22 @@ public:
         }
     }
 
-    /// Answers with waitErrors, as the bus answers a transfer once it has ended.
+    /// Ends the transfer with waitIn and waitErrors and answers with waitErrors, as the bus
+    /// answers a transfer once it has ended. Notes the transfer in waited.
     uint32_t requestAndWait(I2cTransfer& t) {
         attach(t);
         request(t);
+        if (waitedCount < KEPT) {
+            waited[waitedCount] = &t;
+            waitedCount = waitedCount + 1;
+        }
+        end(t, waitIn, waitErrors);
         return waitErrors;
     }
 
     /// Ends a transfer: copies @p bytes into what it reads and calls its done function.
     void end(I2cTransfer& t, const uint8_t* bytes, uint32_t errors) {
-        if (errors == 0 && bytes != nullptr) {
+        if (errors == 0 && bytes != nullptr && t.inCount > 0) {
             memcpy(t.in, bytes, t.inCount);
         }
         if (t.done) {
@@ -62,7 +69,12 @@ public:
         }
     }
 
-    uint32_t waitErrors = 0;          // what requestAndWait() answers
+    static constexpr uint8_t KEPT = 8;   // the transfers waited notes at most
+
+    uint32_t waitErrors = 0;           // what requestAndWait() answers
+    const uint8_t* waitIn = nullptr;   // the bytes requestAndWait() reads, nullptr for none
+    I2cTransfer* waited[KEPT] = {};    // the transfers requestAndWait() ran, in order
+    uint8_t waitedCount = 0;
     I2cTransfer* reading = nullptr;   // the transfer attached last that reads bytes
 };
 

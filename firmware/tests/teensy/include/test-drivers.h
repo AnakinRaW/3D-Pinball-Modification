@@ -7,6 +7,7 @@
 
 class AudioDriver;
 class BreakBeamDriver;
+class ContactDriver;
 class ToggleSwitch;
 class Display;
 class FileSystem;
@@ -15,6 +16,10 @@ class Screen;
 class Sounds;
 class Touch;
 class VideoPlayer;
+
+namespace io {
+class PortExpander;
+}
 
 namespace test {
 
@@ -27,6 +32,8 @@ extern Screen screen;
 extern VideoPlayer videoPlayer;
 extern Lighting lighting;
 extern BreakBeamDriver breakBeam;
+extern io::PortExpander expander;
+extern ContactDriver contacts;
 extern ToggleSwitch toggleSwitch;
 
 }   // namespace test

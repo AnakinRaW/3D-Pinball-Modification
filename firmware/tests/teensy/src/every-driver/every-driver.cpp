@@ -26,6 +26,7 @@
 #include "core/event-queue.h"
 #include "drivers/audio.h"
 #include "drivers/break-beam.h"
+#include "drivers/contacts.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
 #include "drivers/servo-driver.h"
@@ -33,6 +34,7 @@
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
 #include "drivers/ws2812-color-encoder.h"
+#include "io/port-expander.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
@@ -407,6 +409,63 @@ static bool touchBeginFails(Verdict& v) {
     return touchEmpty(touchStarved, v);
 }
 
+// ---- the port expander and the contact driver
+
+// A port expander whose set-up failed refuses every later attach(), so begin-fails runs the
+// contact driver on the port expander that the port expander's case left with the driver tick full.
+static io::PortExpander expanderFresh(io::wireBus, driverTick);     // before-begin: never attached
+static io::PortExpander expanderStarved(io::wireBus, driverTick);   // begin-fails
+static ContactDriver contactsFresh(expanderFresh, events);          // before-begin: never begun
+static ContactDriver contactsStarved(expanderStarved, events);      // begin-fails
+
+// Gets whether a port expander answers every call at once with empty data: every pin high, no
+// working read and no failed one.
+static bool expanderEmpty(io::PortExpander& expander, Verdict& v) {
+    uint8_t levels = 0;
+    const uint32_t us = timedUs([&] { levels = expander.levels(); });
+    if (levels != 0xFF || expander.lastReadUs() != 0 || expander.errors() != 0) {
+        return v.want("levels 0xff, no read, no error flags")
+            .saw("levels 0x%02x, last read %lu us, error flags 0x%08lx", levels,
+                 expander.lastReadUs(), expander.errors());
+    }
+    return atOnce(us, "levels()", v);
+}
+
+static bool expanderBeforeBegin(Verdict& v) {
+    return expanderEmpty(expanderFresh, v);
+}
+
+// The set-up needs a slot of the driver tick for its regular read, or the MCP23008 is missing.
+// Either way attach() fails.
+static bool expanderBeginFails(Verdict& v) {
+    if (expanderStarved.attach(0xFF, [](uint8_t, uint8_t, uint32_t) {})) {
+        return v.want("false").saw("attach() true with the driver tick full");
+    }
+    return expanderEmpty(expanderStarved, v);
+}
+
+// Gets whether a contact driver answers every call at once with empty data.
+static bool contactsEmpty(ContactDriver& contacts, Verdict& v) {
+    uint8_t closed = 1;
+    const uint32_t us = timedUs([&] { closed = contacts.closed(); });
+    if (closed != 0 || contacts.failed().parts != 0) {
+        return v.want("nothing closed, no failed part")
+            .saw("closed 0x%02x, failed parts %u", closed, unsigned(contacts.failed().parts));
+    }
+    return atOnce(us, "closed()", v);
+}
+
+static bool contactsBeforeBegin(Verdict& v) {
+    return contactsEmpty(contactsFresh, v);
+}
+
+static bool contactsBeginFails(Verdict& v) {
+    if (contactsStarved.begin()) {
+        return v.want("false").saw("begin() true with the driver tick full");
+    }
+    return contactsEmpty(contactsStarved, v);
+}
+
 // ---- the audio driver
 
 static EventQueue audioQueue;
@@ -533,6 +592,10 @@ static const DriverCase DRIVERS[] = {
     {"display", displayBeforeBegin, nullptr, displayAtOnce, displayBeginFails},
     // the touch driver starts no long transfer
     {"touch", touchBeforeBegin, touchOutOfRange, nullptr, touchBeginFails},
+    // the port expander and the contact driver take no settings and start no long transfer. The
+    // port expander's set-up needs a slot of the driver tick
+    {"port-expander", expanderBeforeBegin, nullptr, nullptr, expanderBeginFails},
+    {"contacts", contactsBeforeBegin, nullptr, nullptr, contactsBeginFails},
     // the audio program checks the volume's range through its tap. begin() needs no slot of the
     // driver tick and fails when another audio driver holds the I²S2 port
     {"audio", audioBeforeBegin, nullptr, audioAtOnce, audioBeginFails},
