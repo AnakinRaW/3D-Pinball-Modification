@@ -2,7 +2,8 @@
 // the compiler removes every DEBUG_LOG() call, so no output stays behind in the firmware for the
 // machine.
 // A line goes into a buffer and leaves it from the main loop, so no task ever waits for USB.
-// Lines from two tasks never mix.
+// Lines from two tasks never mix. serialAnswer() sends an answer to the computer in every build,
+// whole and between two lines.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -30,10 +31,23 @@ void debugLog(const char* format, ...) __attribute__((format(printf, 1, 2)));
 /// @param n     The length of the line.
 void debugLogLine(const char* line, size_t n);
 
-/// Turns the waiting notes of DEBUG_TRACE() into lines, then sends as many waiting lines to USB
-/// serial as it takes without waiting.
+/// Adds an answer to the computer, made of a head and a body, whole or not at all.
 ///
-/// Does nothing in a release build.
+/// An answer is never dropped and never mixes with a debug line. It goes out in every build.
+///
+/// @param head       The answer's first bytes, such as its line.
+/// @param headBytes  Their count.
+/// @param body       The bytes behind the head, such as a chunk of a file. nullptr for none.
+/// @param bodyBytes  Their count.
+/// @return           False when the answers waiting leave no room for it yet. The caller tries
+///                   again later.
+/// @note             Never waits. Never from an interrupt.
+bool serialAnswer(const uint8_t* head, size_t headBytes, const uint8_t* body, size_t bodyBytes);
+
+/// Turns the waiting notes of DEBUG_TRACE() into lines, then sends as many waiting answers and
+/// lines to USB serial as it takes without waiting.
+///
+/// A release build has no lines and no notes, so it sends the answers alone.
 ///
 /// @return  The count of bytes sent.
 /// @note    The main loop calls it in every pass. Never from an interrupt.

@@ -42,6 +42,8 @@ An interrupt notes an event with `DEBUG_TRACE(label, a, b)`: a label, two number
 
 In a debug build every line of the log goes to the debug output as well.
 
+The answers of the [card service](components/card-service.md) leave the same way, in every build. They wait in a buffer of 16 KB in RAM2 that never drops one, and each leaves whole between two debug lines.
+
 ## Interface
 
 | Header | Holds |

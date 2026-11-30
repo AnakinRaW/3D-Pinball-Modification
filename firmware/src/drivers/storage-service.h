@@ -88,7 +88,7 @@ private:
     friend class FileReader;
     friend class FileWriter;
 
-    enum class Kind : uint8_t { READ, WRITE, REWRITE };
+    enum class Kind : uint8_t { READ, WRITE, REWRITE, LIST, MOVE, REMOVE };
 
     const FilePriority priority;
     StorageService* service = nullptr;   // the service that took the request last
@@ -128,6 +128,21 @@ public:
     /// @note          Callable from any task, and from an interrupt at priority 208 or a
     ///                lower priority, that is, a higher number.
     void read(uint32_t at, void* buffer, size_t n, FileRequest& r) const;
+
+    /// Starts listing the entries of the directory at the path and returns at once.
+    ///
+    /// Each entry is one line in the buffer: D for a directory or F for a file, its size in bytes,
+    /// 0 for a directory, and its name, as "F 4096 jackpot.wav". A line ends in a line break, and
+    /// the buffer takes only whole lines. The request's bytes() gives the bytes of the lines. A
+    /// listing that brings no line has passed the last entry.
+    ///
+    /// @param first   The entry the listing starts at, counted from 0 in the card's order.
+    /// @param buffer  Takes the lines. It stays in place until @p r has ended.
+    /// @param n       The size of @p buffer.
+    /// @param r       The request that carries the listing. A path that names no directory makes
+    ///                it fail.
+    /// @note          Callable from any task, never an interrupt.
+    void list(uint32_t first, void* buffer, size_t n, FileRequest& r) const;
 
     /// Gets the full path, empty for a file whose every request fails.
     const char* name() const { return path; }
@@ -171,6 +186,25 @@ public:
     /// @note        Callable from any task, and from an interrupt at priority 208 or a
     ///              lower priority, that is, a higher number.
     void rewrite(const void* data, size_t n, FileRequest& r) const;
+
+    /// Starts putting the file in the place of another and returns at once.
+    ///
+    /// A file at @p target is removed first. The directories above @p target are created where
+    /// they are missing. The file is no longer at its path afterwards.
+    ///
+    /// @param target  The full path the file takes. It stays in place until @p r has ended.
+    /// @param r       The request that carries the move. A missing file and a target path longer
+    ///                than FILE_PATH_BYTES make it fail.
+    /// @note          Callable from any task, never an interrupt.
+    void moveTo(const char* target, FileRequest& r) const;
+
+    /// Starts removing the file, or the directory at the path where it is empty, and returns at
+    /// once.
+    ///
+    /// @param r  The request that carries the removal. A missing path and a directory that holds
+    ///           entries make it fail.
+    /// @note     Callable from any task, never an interrupt.
+    void remove(FileRequest& r) const;
 };
 
 /// A file on the card as the card appender writes it.
@@ -266,6 +300,51 @@ public:
     /// @param slot  The slot that holds the file, open for writing.
     /// @return      False when putting it onto the card failed.
     virtual bool commit(uint8_t slot) = 0;
+
+    /// Writes the entries of a directory as lines, as FileReader::list() gives them.
+    ///
+    /// A file system without directories lists nothing and fails.
+    ///
+    /// @param path   The directory's full path.
+    /// @param first  The entry the listing starts at, counted from 0.
+    /// @param to     Takes whole lines.
+    /// @param n      The size of @p to.
+    /// @param got    Set to the bytes of the lines.
+    /// @return       False when the directory does not open.
+    virtual bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) {
+        (void)path;
+        (void)first;
+        (void)to;
+        (void)n;
+        got = 0;
+        return false;
+    }
+
+    /// Puts a file in the place of another, which it removes first, and creates the directories
+    /// above the target.
+    ///
+    /// A file system without directories moves nothing and fails.
+    ///
+    /// @param from  The full path of the file, which no slot holds.
+    /// @param to    The full path it takes, which no slot holds.
+    /// @return      False when the file is missing or the move failed.
+    virtual bool move(const char* from, const char* to) {
+        (void)from;
+        (void)to;
+        return false;
+    }
+
+    /// Removes a file, or a directory that holds no entry.
+    ///
+    /// A file system without directories removes nothing and fails.
+    ///
+    /// @param path  The full path, which no slot holds.
+    /// @return      False when the path is missing, the directory holds entries or the removal
+    ///              failed.
+    virtual bool remove(const char* path) {
+        (void)path;
+        return false;
+    }
 
 protected:
     ~CardFiles() = default;
@@ -448,6 +527,9 @@ private:
 
     /// Closes every slot.
     void closeAll();
+
+    /// Closes the slot that holds a path, where one does.
+    void closePath(const char* path);
 
     CardFiles& card;
     RequestList lists[PRIORITIES];

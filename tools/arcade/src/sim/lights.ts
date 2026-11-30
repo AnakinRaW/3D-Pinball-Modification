@@ -86,8 +86,12 @@ export function groupSetups(config: MachineConfig): (GroupSetup | null)[] {
 export const lightsOptions: { wasmBinary?: Uint8Array } = {};
 
 // Loads the module, or gets null where "npm run wasm" has not built it.
-export async function loadLights(): Promise<LightsModule | null> {
-  const found = import.meta.glob<{ default: (options: object) => Promise<LightsModule> }>("../wasm/simulator.mjs");
+export const loadLights = () => loadSimulator<LightsModule>();
+
+// Loads a fresh instance of the module with the functions T names, or gets null where "npm run
+// wasm" has not built it.
+export async function loadSimulator<T>(): Promise<T | null> {
+  const found = import.meta.glob<{ default: (options: object) => Promise<T> }>("../wasm/simulator.mjs");
   const load = found["../wasm/simulator.mjs"];
   if (!load) return null;
   const module = await load();

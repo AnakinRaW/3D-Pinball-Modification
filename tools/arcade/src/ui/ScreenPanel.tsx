@@ -4,6 +4,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { budgetOf, WINDOW_MS, type Budget, type Frame } from "../model/budget";
+import type { State } from "../state";
 import { sources } from "../sources";
 import {
   cutFrames,
@@ -25,6 +26,28 @@ const EVENTS_SHOWN = 14;
 const BUDGET_EVERY_MS = 250; // how often the budget readout follows the frames
 const scale = signal<Scale>(2);
 const scene = signal("games");
+const scenes = signal<Scene[]>([]);
+const screenSelection = signal("host");
+
+type ScreenState = Pick<State, "games" | "selectedGame">;
+
+function hasScreen(module: ScreenModule | null): module is ScreenModule {
+  if (!module) return false;
+  const functions: (keyof ScreenModule)[] = [
+    "screenBegin",
+    "touch",
+    "screenPixels",
+    "screenRectangles",
+    "screenEvents",
+    "screenFrames",
+    "screenScene",
+    "screenScenes",
+    "screenAnimate",
+    "cardFile",
+  ];
+  const methods = module as unknown as Record<string, unknown>;
+  return functions.every((name) => typeof methods[name] === "function");
+}
 
 // the files a scene reads from the simulated card, put there when the scene is picked
 const SCENE_FILES: Record<string, CardFile> = {
@@ -48,6 +71,37 @@ async function showScene(module: ScreenModule, key: string): Promise<void> {
   const file = SCENE_FILES[key];
   if (file) await putOnCard(module, file);
   if (scene.value === key) module.screenScene(key);
+}
+
+function sceneFromPress(key: string, state: ScreenState): void {
+  scene.value = key;
+  const found = scenes.value.find((s) => s.key === key);
+  if (found?.inGame) {
+    if (screenSelection.value === "host") {
+      const game = state.selectedGame.value ?? state.games.value[0]?.key;
+      if (game) {
+        screenSelection.value = game;
+        state.selectedGame.value = game;
+      }
+    }
+  } else {
+    screenSelection.value = "host";
+  }
+}
+
+function pickScreenGroup(module: ScreenModule, state: ScreenState, group: string): void {
+  screenSelection.value = group;
+  if (group !== "host") state.selectedGame.value = group;
+  const target =
+    group === "host"
+      ? (scenes.value.find((s) => s.key === "games" && !s.inGame) ?? scenes.value.find((s) => !s.inGame))
+      : scenes.value.find((s) => s.key === scene.value && s.inGame) ??
+        scenes.value.find((s) => s.key === "game-runs" && s.inGame) ??
+        scenes.value.find((s) => s.inGame);
+  if (target && target.key !== scene.value) {
+    scene.value = target.key;
+    void showScene(module, target.key);
+  }
 }
 
 const LABELS: Record<ScreenEvent["type"], string> = {
@@ -95,18 +149,17 @@ export function drawScreen(ctx: CanvasRenderingContext2D, m: ScreenModule): void
   ctx.putImageData(image, 0, 0);
 }
 
-export function ScreenPanel({ module }: { module: ScreenModule | null }) {
+export function ScreenPanel({ module, state }: { module: ScreenModule | null; state: ScreenState }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<TouchInput | null>(null);
   const [begun, setBegun] = useState<boolean | null>(null);
   const [events, setEvents] = useState<ScreenEvent[]>([]);
-  const [scenes, setScenes] = useState<Scene[]>([]);
   const [budget, setBudget] = useState<Budget | null>(null);
 
   useEffect(() => {
-    if (!module) return;
+    if (!hasScreen(module)) return;
     setBegun(module.screenBegin());
-    setScenes(module.screenScenes());
+    scenes.value = module.screenScenes();
     // The previews reach the card while the game choice shows, and a card that turns to its game
     // after they have landed plays one.
     for (const file of PREVIEW_FILES) void putOnCard(module, file);
@@ -125,7 +178,7 @@ export function ScreenPanel({ module }: { module: ScreenModule | null }) {
       }
       const fresh = module.screenEvents();
       // a press that led to another view moves the picker along
-      for (const e of fresh) if (e.type === "scene" && e.name) scene.value = e.name;
+      for (const e of fresh) if (e.type === "scene" && e.name) sceneFromPress(e.name, state);
       if (fresh.length) setEvents((old) => [...fresh.reverse(), ...old].slice(0, EVENTS_SHOWN));
       // the frames of the last second weighed against the Teensy's budget, four times a second
       const sent = module.screenFrames();
@@ -143,10 +196,18 @@ export function ScreenPanel({ module }: { module: ScreenModule | null }) {
       // a finger still down when the studio leaves the screen lifts
       input.current?.release();
     };
-  }, [module]);
+  }, [module, state]);
 
   const at = (e: PointerEvent) => screenPoint(e.clientX, e.clientY, (e.currentTarget as HTMLCanvasElement).getBoundingClientRect());
   const s = scale.value;
+
+  if (!hasScreen(module)) {
+    return (
+      <div class="stage screen-stage">
+        <p class="screen-failed">The firmware's screen is not built: npm run wasm</p>
+      </div>
+    );
+  }
 
   return (
     <div class="stage screen-stage">
@@ -158,22 +219,6 @@ export function ScreenPanel({ module }: { module: ScreenModule | null }) {
             </button>
           ))}
         </div>
-        <select
-          class="screen-scene"
-          aria-label="Scene"
-          value={scene.value}
-          onChange={(e) => {
-            const key = (e.currentTarget as HTMLSelectElement).value;
-            scene.value = key;
-            if (module) void showScene(module, key);
-          }}
-        >
-          {scenes.map((k) => (
-            <option key={k.key} value={k.key}>
-              {k.label}
-            </option>
-          ))}
-        </select>
         <span class="screen-size">
           {SCREEN_WIDTH} × {SCREEN_HEIGHT}
         </span>
@@ -220,5 +265,63 @@ export function ScreenPanel({ module }: { module: ScreenModule | null }) {
         ))}
       </ol>
     </div>
+  );
+}
+
+export function ScreenScenes({ module, state }: { module: ScreenModule | null; state: ScreenState }) {
+  if (!hasScreen(module)) {
+    return (
+      <section class="card screen-scenes">
+        <h2>Screens</h2>
+        <p class="screen-failed">The firmware's screen is not built: npm run wasm</p>
+      </section>
+    );
+  }
+
+  const hostScenes = scenes.value.filter((s) => !s.inGame);
+  const gameScenes = scenes.value.filter((s) => s.inGame);
+  const shownScenes = screenSelection.value === "host" ? hostScenes : gameScenes;
+  return (
+    <section class="card screen-scenes">
+      <h2>Screens</h2>
+      <div class="screen-groups" aria-label="Choose Host or a game">
+        <button
+          class={screenSelection.value === "host" ? "active" : ""}
+          data-screen-group="host"
+          aria-pressed={screenSelection.value === "host"}
+          onClick={() => pickScreenGroup(module, state, "host")}
+        >
+          Host
+        </button>
+        {state.games.value.map((game) => (
+          <button
+            key={game.key}
+            class={screenSelection.value === game.key ? "active" : ""}
+            data-screen-group={game.key}
+            aria-pressed={screenSelection.value === game.key}
+            onClick={() => pickScreenGroup(module, state, game.key)}
+          >
+            {game.title}
+          </button>
+        ))}
+      </div>
+      <div class="screen-scene-list" aria-label="Screens">
+        {shownScenes.map((item) => (
+          <button
+            key={item.key}
+            class={`screen-scene${scene.value === item.key ? " active" : ""}`}
+            data-screen-scene={item.key}
+            aria-pressed={scene.value === item.key}
+            onClick={() => {
+              scene.value = item.key;
+              void showScene(module, item.key);
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+        {shownScenes.length === 0 && <p class="muted">No screens found</p>}
+      </div>
+    </section>
   );
 }

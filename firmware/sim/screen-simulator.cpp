@@ -437,21 +437,22 @@ bool screenScene(std::string name) {
     return showScene(name, true);
 }
 
-// Gets the scenes, each {key, label}: the controls page and the gallery's views.
+// Gets the scenes, each {key, label, inGame}: the controls page and the gallery's views.
 val screenScenes() {
     val out = val::array();
-    const auto add = [&](const char* key, const char* label) {
+    const auto add = [&](const char* key, const char* label, bool inGame) {
         val s = val::object();
         s.set("key", key);
         s.set("label", label);
+        s.set("inGame", inGame);
         out.call<void>("push", s);
     };
-    add("controls", "Controls");
-    add(BOOT_FILM_SCENE, "Boot film");
+    add("controls", "Controls", false);
+    add(BOOT_FILM_SCENE, "Boot film", false);
     size_t count = 0;
     const GalleryScene* scenes = galleryScenes(count);
     for (size_t i = 0; i < count; ++i) {
-        add(scenes[i].key, scenes[i].label);
+        add(scenes[i].key, scenes[i].label, galleryInGame(scenes[i].key));
     }
     return out;
 }

@@ -85,6 +85,20 @@ void FileWriter::rewrite(const void* data, size_t n, FileRequest& r) const {
                           static_cast<const uint8_t*>(data), n);
 }
 
+void FileReader::list(uint32_t first, void* buffer, size_t n, FileRequest& r) const {
+    StorageService::start(r, *this, FileRequest::Kind::LIST, first, static_cast<uint8_t*>(buffer),
+                          nullptr, n);
+}
+
+void FileWriter::moveTo(const char* target, FileRequest& r) const {
+    StorageService::start(r, *this, FileRequest::Kind::MOVE, 0, nullptr,
+                          reinterpret_cast<const uint8_t*>(target), 0);
+}
+
+void FileWriter::remove(FileRequest& r) const {
+    StorageService::start(r, *this, FileRequest::Kind::REMOVE, 0, nullptr, nullptr, 0);
+}
+
 void StorageService::start(FileRequest& r, const FileReader& file, FileRequest::Kind kind,
                            uint32_t at, uint8_t* into, const uint8_t* from, size_t size) {
     if (file.service != nullptr) {
@@ -202,6 +216,30 @@ bool StorageService::serveNext() {
 /// A file that does not open reads as empty. A write fails there. A card error that made the file
 /// fail to open is told apart by serveNext().
 bool StorageService::serve(FileRequest& r, uint8_t& slot) {
+    slot = NO_SLOT;
+    switch (r.kind) {
+    case FileRequest::Kind::LIST:
+        return card.list(r.path, r.at, r.into, r.size, r.got);
+    case FileRequest::Kind::MOVE: {
+        const char* target = reinterpret_cast<const char*>(r.from);
+        if (strnlen(target, FILE_PATH_BYTES) == FILE_PATH_BYTES) {
+            DEBUG_LOG("storage: a move to a path past %u bytes fails\n", unsigned(FILE_PATH_BYTES));
+            return false;
+        }
+        // A renamed file must not be open, and a slot on the target would point at the old file.
+        closePath(r.path);
+        closePath(target);
+        return card.move(r.path, target);
+    }
+    case FileRequest::Kind::REMOVE:
+        // A removed file must not stay open in a slot.
+        closePath(r.path);
+        return card.remove(r.path);
+    case FileRequest::Kind::READ:
+    case FileRequest::Kind::WRITE:
+    case FileRequest::Kind::REWRITE:
+        break;
+    }
     slot = find(r);
     if (slot == NO_SLOT) {
         DEBUG_LOG("storage: %s does not open, %s\n", r.path,
@@ -229,6 +267,10 @@ bool StorageService::serve(FileRequest& r, uint8_t& slot) {
     case FileRequest::Kind::REWRITE:
         return card.write(slot, 0, r.from, r.size) && card.cut(slot, uint32_t(r.size)) &&
                card.commit(slot);
+    case FileRequest::Kind::LIST:
+    case FileRequest::Kind::MOVE:
+    case FileRequest::Kind::REMOVE:
+        break;
     }
     return false;
 }
@@ -238,7 +280,7 @@ bool StorageService::serve(FileRequest& r, uint8_t& slot) {
 /// A file open for reading alone is opened anew for a write. A full table closes the slot used
 /// longest ago.
 uint8_t StorageService::find(const FileRequest& r) {
-    const bool writes = r.kind != FileRequest::Kind::READ;
+    const bool writes = r.kind == FileRequest::Kind::WRITE || r.kind == FileRequest::Kind::REWRITE;
     uint8_t chosen = NO_SLOT;
     uint8_t oldest = 0;
     for (uint8_t i = 0; i < CardFiles::SLOTS; ++i) {
@@ -329,6 +371,15 @@ bool StorageService::recover() {
 void StorageService::closeAll() {
     for (uint8_t i = 0; i < CardFiles::SLOTS; ++i) {
         if (slots[i].path[0] != '\0') {
+            card.close(i);
+            slots[i].path[0] = '\0';
+        }
+    }
+}
+
+void StorageService::closePath(const char* path) {
+    for (uint8_t i = 0; i < CardFiles::SLOTS; ++i) {
+        if (slots[i].path[0] != '\0' && samePath(slots[i].path, path)) {
             card.close(i);
             slots[i].path[0] = '\0';
         }
