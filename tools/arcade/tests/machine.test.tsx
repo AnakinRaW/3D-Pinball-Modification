@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The Card view in jsdom: the Teensy's panel without Web Serial, the card's files over the fake
-// card service, the config's editor with the check of the firmware's YAML tree, built by
+// The Machine view and the link pill in jsdom: the pill without Web Serial, the card's files over
+// the fake card service, the config's editor with the check of the firmware's YAML tree, built by
 // "npm run wasm", and the lines of a program with and without the card service.
 import { EditorView } from "@codemirror/view";
 import { existsSync, readFileSync } from "node:fs";
@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CardLink } from "../src/link/card-link";
 import { lightsOptions } from "../src/sim/lights";
 import { openPort } from "../src/link/web-serial";
-import { CardView, pane } from "../src/ui/Card";
+import { LinkPill } from "../src/ui/machine/LinkPill";
+import { MachineView, open } from "../src/ui/machine/Machine";
 import {
   addLine,
   attach,
@@ -28,7 +29,7 @@ import {
   takeBackPort,
   status,
   waiting,
-} from "../src/ui/card-connection";
+} from "../src/ui/machine/connection";
 import { FakePort } from "./fake-port";
 import { bytes, FakeProgram } from "./fake-program";
 
@@ -50,10 +51,34 @@ async function until(ready: () => boolean, ms = 1000) {
   for (let i = 0; i < ms / 20 && !ready(); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
 }
 
+// waits until the open page has loaded in place of the fallback
+const settle = () => until(() => !$(".machine-view > div.machine-page"));
+
+// opens a page from the rail
+async function show(key: string) {
+  await click($(`[data-section=${key}]`));
+  await settle();
+}
+
+// the pill's menu entry, with the menu opened first
+async function menu(action: string) {
+  if (!$(".link-menu")) await click($(".link-pill"));
+  return $(`[data-action=${action}]`);
+}
+
 beforeEach(async () => {
   root = document.createElement("div");
   document.body.appendChild(root);
-  await act(() => render(<CardView />, root));
+  await act(() =>
+    render(
+      <>
+        <LinkPill openMachine={() => {}} />
+        <MachineView />
+      </>,
+      root,
+    ),
+  );
+  await settle();
 });
 
 afterEach(async () => {
@@ -64,14 +89,40 @@ afterEach(async () => {
   connection.value = null;
   port.value = null;
   status.value = { kind: "off" };
-  pane.value = "files";
+  open.value = "files";
   clearLines();
 });
 
-describe("the Card view", () => {
+describe("the rail", () => {
+  it("lists the pages in the groups and the order of the machine's SETTINGS menu, then the tools", () => {
+    expect($$(".rail-group h3").map((h) => h.textContent)).toEqual(["STATUS", "SERVICE", "SETTINGS", "TOOLS"]);
+    expect($$("[data-section]").map((b) => b.querySelector("span")!.textContent)).toEqual([
+      "Devices",
+      "Ball sensors",
+      "Calibrate touch",
+      "Lights adapter",
+      "About",
+      "Sound",
+      "Lights",
+      "Options",
+      "config.yml",
+      "Files",
+      "Log",
+      "Serial monitor",
+    ]);
+  });
+
+  it("opens a page still to be built on its placeholder", async () => {
+    await show("devices");
+    expect($("[data-placeholder] h2")!.textContent).toBe("Devices");
+    expect($("[data-section=devices]")!.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("the Machine view", () => {
   it("says Chrome or Edge is needed where the browser has no Web Serial", () => {
     expect($("[data-action=connect]")).toBeNull();
-    expect($(".card-panel")!.textContent).toContain("Needs Chrome or Edge");
+    expect($("[data-link]")!.textContent).toContain("Needs Chrome or Edge");
     expect($("[data-status]")!.textContent).toBe("Not connected");
   });
 
@@ -157,7 +208,7 @@ describe("the log", () => {
     await act(() => {
       connection.value = { link: new CardLink(program), close: async () => {} };
     });
-    click($("[data-pane-tab=log]"));
+    await show("log");
     await until(() => $$("[data-log] [data-row]").length > 0);
   }
 
@@ -195,7 +246,7 @@ describe("the log", () => {
 });
 
 describe("the config", () => {
-  beforeEach(() => click($("[data-pane-tab=config]")));
+  beforeEach(() => show("config"));
 
   it("writes nothing without a Teensy", () => {
     expect(($("[data-action=write]") as HTMLButtonElement).disabled).toBe(true);
@@ -261,18 +312,25 @@ describe("a program without the card service", () => {
     // a browser with Web Serial shows the port's buttons
     Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
     await attached();
-    delete (navigator as { serial?: unknown }).serial;
+    await settle();
     expect($("[data-status]")!.getAttribute("data-status")).toBe("ready");
     expect($("[data-status]")!.textContent).toContain("without the card service");
-    expect($("[data-action=disconnect]")).not.toBeNull();
-    expect(($("[data-action=restart]") as HTMLButtonElement).disabled).toBe(true);
+    expect($("[data-link]")!.getAttribute("data-link")).toBe("other");
+    expect(await menu("disconnect")).not.toBeNull();
+    expect(((await menu("restart")) as HTMLButtonElement).disabled).toBe(true);
     expect($("[data-lines]")).not.toBeNull();
-    await click($("[data-pane-tab=files]"));
+    expect(($("[data-section=files]") as HTMLButtonElement).disabled).toBe(true);
+    expect(($("[data-section=serial-monitor]") as HTMLButtonElement).disabled).toBe(false);
+    await act(() => {
+      open.value = "files";
+    });
+    await settle();
     expect($("[data-pane=card]")!.textContent).toContain("no card service");
   });
 
   it("shows the program's lines with their time as they arrive", async () => {
     const { fake } = await attached();
+    await settle();
     fake.emit("ir 0 512 498\nir 1 513 497\n");
     await until(() => $$("[data-line=in]").length === 2);
     const rows = $$("[data-line=in]");
@@ -282,6 +340,7 @@ describe("a program without the card service", () => {
 
   it("sends the typed line on Enter and shows it as going out", async () => {
     const { fake } = await attached();
+    await settle();
     const input = $("[data-input=send]") as HTMLInputElement;
     await act(() => {
       input.value = "rate 100";
@@ -320,7 +379,7 @@ describe("a program with the card service", () => {
     expect($("[data-status]")!.textContent).toBe("Card ready");
     await until(() => $$("[data-pane=card] .row").length > 0);
     fake.emit("1300 I main running\n");
-    await click($("[data-pane-tab=lines]"));
+    await show("serial-monitor");
     await until(() => $$("[data-line=in]").length === 1);
     expect($$("[data-line]").map((r) => r.querySelector(".port-text")!.textContent)).toEqual(["1300 I main running"]);
   });
@@ -334,11 +393,11 @@ describe("a firmware that is still starting", () => {
     const p = await openPort(fake, addLine);
     await act(() => attach(p, 50));
     expect($("[data-status]")!.textContent).toContain("without the card service");
-    expect(pane.value).toBe("lines");
+    expect(open.value).toBe("serial-monitor");
     await act(() => fake.start());
     await until(() => connection.value !== null);
     expect($("[data-status]")!.textContent).toBe("Card ready");
-    expect(pane.value).toBe("files");
+    expect(open.value).toBe("files");
   });
 });
 
@@ -395,7 +454,7 @@ describe("a Teensy that comes back", () => {
     expect(port.value).toBeNull();
     expect(waiting.value).toBe(true);
     expect($("[data-status]")!.textContent).toContain("connects again when it returns");
-    expect($("[data-action=disconnect]")).not.toBeNull();
+    expect(await menu("disconnect")).not.toBeNull();
     await serial.announce(firmware());
     await until(() => connection.value !== null);
     expect($("[data-status]")!.textContent).toBe("Card ready");
@@ -406,7 +465,7 @@ describe("a Teensy that comes back", () => {
     const { serial, program } = await connected();
     // the files of the card are read first
     await until(() => status.value.kind !== "busy");
-    await click($("[data-action=restart]"));
+    await click(await menu("restart"));
     await until(() => program.restarts === 1);
     expect(program.restarts).toBe(1);
     expect($("[data-status]")!.textContent).toContain("restarts and connects again");
@@ -441,7 +500,7 @@ describe("a Teensy that comes back", () => {
     expect(fake.closed).toBe(true);
     expect(port.value).toBeNull();
     expect($("[data-status]")!.textContent).toBe("The port is with PlatformIO upload");
-    expect($("[data-action=disconnect]")).not.toBeNull();
+    expect(await menu("disconnect")).not.toBeNull();
     // the upload restarts the Teensy, which stays with the upload until it returns the port
     const flashed = firmware();
     await serial.announce(flashed);
@@ -473,7 +532,7 @@ describe("a Teensy that comes back", () => {
     });
     await serial.announce(new FakePort(new FakeProgram(), { vendor: 0x2341 }));
     expect(port.value).toBeNull();
-    await click($("[data-action=disconnect]"));
+    await click(await menu("disconnect"));
     expect(waiting.value).toBe(false);
     const back = firmware();
     await serial.announce(back);

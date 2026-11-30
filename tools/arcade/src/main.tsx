@@ -3,7 +3,7 @@ import { App } from "./app";
 import { sources } from "./sources";
 import { createState, loadModel } from "./state";
 import "./styles.css";
-import { startRelay } from "./ui/card-connection";
+import { startRelay } from "./ui/machine/connection";
 import { applyTheme, storedTheme } from "./ui/theme";
 
 applyTheme(storedTheme());

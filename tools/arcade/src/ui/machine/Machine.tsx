@@ -1,28 +1,20 @@
-// The Card view: the Teensy's memory card reached over USB through the firmware's card service,
-// as files, as the machine config in an editor that the firmware's YAML tree checks, or as the
-// machine's log, and the lines of whatever program runs on the Teensy.
+// The Machine view: the real machine on the USB cable, its pages in the rail at the left in the
+// groups of the machine's SETTINGS menu, and the open page beside it. The link itself is the pill in
+// the top bar.
 import { signal } from "@preact/signals";
+import { Suspense } from "preact/compat";
 import { useEffect } from "preact/hooks";
-import { webSerialAvailable } from "../link/web-serial";
-import { connect, connection, disconnect, loadChecker, port, released, restartMachine, status, waiting } from "./card-connection";
-import { CardConfig } from "./CardConfig";
-import { CardFiles } from "./CardFiles";
-import { CardLines } from "./CardLines";
-import { CardLog } from "./CardLog";
+import { connection, linkState, loadChecker, port, status } from "./connection";
+import { GROUPS, SECTIONS, section } from "./sections";
 
-type Pane = "files" | "config" | "log" | "lines";
-const PANES: { value: Pane; label: string }[] = [
-  { value: "files", label: "Files" },
-  { value: "config", label: "Config" },
-  { value: "log", label: "Log" },
-  { value: "lines", label: "Lines" },
-];
-export const pane = signal<Pane>("files");
-// whether the view itself opened the lines, for a program that showed no card service at first
-let linesForProgram = false;
+// the open page, by its key
+export const open = signal("files");
+// whether the view itself opened the serial monitor, for a program that showed no card service at first
+let monitorForProgram = false;
 
-export function CardView() {
+export function MachineView() {
   useEffect(loadChecker, []);
+  const link = linkState.value;
   const c = connection.value;
   const p = port.value;
   const s = status.value;
@@ -30,58 +22,47 @@ export function CardView() {
   // a program without the card service shows its lines, and a card service that answers later
   // brings the files back
   useEffect(() => {
-    if (p && !c && !working && pane.value !== "lines") {
-      pane.value = "lines";
-      linesForProgram = true;
-    } else if (c && linesForProgram) {
-      if (pane.value === "lines") pane.value = "files";
-      linesForProgram = false;
+    if (p && !c && !working && open.value !== "serial-monitor") {
+      open.value = "serial-monitor";
+      monitorForProgram = true;
+    } else if (c && monitorForProgram) {
+      if (open.value === "serial-monitor") open.value = "files";
+      monitorForProgram = false;
     }
   }, [p, c, working]);
+  const current = section(open.value) ?? SECTIONS[0];
+  const Page = current.page;
   return (
-    <main class="card-view">
-      <section class="list card-panel">
-        <h2>Teensy</h2>
-        {!webSerialAvailable() ? (
-          <p class="muted">Needs Chrome or Edge</p>
-        ) : (
-          <div class="actions">
-            {p || c || waiting.value || released.value !== null ? (
-              <>
-                <button data-action="disconnect" disabled={working} onClick={() => void disconnect()}>
-                  Disconnect
+    <main class="machine-view">
+      <nav class="list machine-rail" aria-label="Machine">
+        {GROUPS.map((g) => (
+          <div key={g} class="rail-group">
+            <h3>{g}</h3>
+            {SECTIONS.filter((x) => x.group === g).map((x) => {
+              const badge = x.badge?.();
+              return (
+                <button
+                  key={x.key}
+                  class={`rail-entry${x.key === current.key ? " on" : ""}`}
+                  data-section={x.key}
+                  disabled={!x.works(link)}
+                  aria-current={x.key === current.key ? "page" : undefined}
+                  onClick={() => (open.value = x.key)}
+                >
+                  <span>{x.label}</span>
+                  {badge && <span class={`rail-badge ${badge.tone}`}>{badge.text}</span>}
                 </button>
-                <button data-action="restart" disabled={working || !c} onClick={() => void restartMachine()}>
-                  Restart
-                </button>
-              </>
-            ) : (
-              <button class="primary" data-action="connect" disabled={working} onClick={() => void connect()}>
-                Connect…
-              </button>
-            )}
+              );
+            })}
           </div>
-        )}
+        ))}
         <p class={`card-status ${s.kind}`} data-status={s.kind}>
           {s.kind === "off" ? "Not connected" : s.text}
         </p>
-        <nav class="seg card-panes">
-          {PANES.map((p) => (
-            <button key={p.value} class={pane.value === p.value ? "on" : ""} data-pane-tab={p.value} onClick={() => (pane.value = p.value)}>
-              {p.label}
-            </button>
-          ))}
-        </nav>
-      </section>
-      {pane.value === "files" ? (
-        <CardFiles />
-      ) : pane.value === "config" ? (
-        <CardConfig />
-      ) : pane.value === "log" ? (
-        <CardLog />
-      ) : (
-        <CardLines />
-      )}
+      </nav>
+      <Suspense fallback={<div class="machine-page" />}>
+        <Page />
+      </Suspense>
     </main>
   );
 }

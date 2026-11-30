@@ -1,6 +1,6 @@
 # Machine config
 
-The machine config holds the settings that change without building and flashing the firmware again. It is the YAML file `/config.yml` on the memory card. It is edited on a computer in [`firmware/src/resources/config.yml`](../../../firmware/src/resources/config.yml), or in the Arcade's Card view, which checks it with the config component's YAML tree and writes it onto the card over USB. Every value the hardware dictates stays in the code.
+The machine config holds the settings that change without building and flashing the firmware again. It is the YAML file `/config.yml` on the memory card. It is edited on a computer in [`firmware/src/resources/config.yml`](../../../firmware/src/resources/config.yml), or in the Arcade's Machine view, which checks it with the config component's YAML tree and writes it onto the card over USB. Every value the hardware dictates stays in the code.
 
 ## Settings
 

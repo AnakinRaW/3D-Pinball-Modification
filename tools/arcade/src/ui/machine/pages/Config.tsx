@@ -8,13 +8,13 @@ import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { signal } from "@preact/signals";
-import { configCompletions, schemaProblemsAt } from "../model/config-schema";
+import { configCompletions, schemaProblemsAt } from "../../../model/config-schema";
 import { useEffect, useRef } from "preact/hooks";
-import repoConfig from "../../../../firmware/src/resources/config.yml?raw";
-import { CONFIG_PATH, writeConfig } from "../link/card-link";
-import type { Connection } from "../link/web-serial";
-import type { ConfigProblem } from "../sim/config-check";
-import { busy, checker, connection, progress, run, status } from "./card-connection";
+import repoConfig from "../../../../../../firmware/src/resources/config.yml?raw";
+import { CONFIG_PATH, writeConfig } from "../../../link/card-link";
+import type { Connection } from "../../../link/web-serial";
+import type { ConfigProblem } from "../../../sim/config-check";
+import { busy, checker, connection, progress, run, status } from "../connection";
 
 const config = signal<string>("");
 const problems = signal<ConfigProblem[]>([]);
@@ -110,7 +110,7 @@ function ConfigEditor() {
   return <div class="config-editor" ref={host} data-editor="config" />;
 }
 
-export function CardConfig() {
+export function ConfigPage() {
   const c = connection.value;
   const working = status.value.kind === "busy";
   const broken = problems.value.some((p) => p.broken);

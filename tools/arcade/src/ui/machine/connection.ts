@@ -1,10 +1,11 @@
-// The Teensy's port that the Card view's panes share, the connection to the firmware's card service
-// on it, the lines of the program that runs, the status line, and the firmware's config check.
-import { signal } from "@preact/signals";
-import type { PortLine } from "../link/port-lines";
-import { RelayClient, type HotChannel } from "../link/relay";
-import { openPort, openTeensy, TEENSY_VID, type Connection, type SerialPortLike, type TeensyPort } from "../link/web-serial";
-import { loadConfigCheck, type ConfigCheckModule } from "../sim/config-check";
+// The Teensy's port that the link pill and the Machine view's pages share, the connection to the
+// firmware's card service on it, what the link is in one word, the lines of the program that runs,
+// the status line, and the firmware's config check.
+import { computed, signal } from "@preact/signals";
+import type { PortLine } from "../../link/port-lines";
+import { RelayClient, type HotChannel } from "../../link/relay";
+import { openPort, openTeensy, TEENSY_VID, type Connection, type SerialPortLike, type TeensyPort } from "../../link/web-serial";
+import { loadConfigCheck, type ConfigCheckModule } from "../../sim/config-check";
 
 export type Status =
   | { kind: "off" }
@@ -20,6 +21,24 @@ export const status = signal<Status>({ kind: "off" });
 export const checker = signal<ConfigCheckModule | null>(null);
 // counts up with every finished command, so a pane reads the card again after a change
 export const cardChanged = signal(0);
+
+// What the link is, as the pill shows it and as a page of the Machine view asks for it:
+// - off: no port open
+// - connecting: a port opens, or the card service is asked
+// - firmware: the pinball firmware answers, so every page works
+// - other: a program without the card service, such as a bench program or the test image
+// - away: the Teensy went away after a restart, a new flash or a pulled cable, and is expected back
+// - lent: a tool such as an upload holds the port and returns it through the relay
+export type LinkState = "off" | "connecting" | "firmware" | "other" | "away" | "lent";
+
+export const linkState = computed<LinkState>(() => {
+  if (released.value !== null) return "lent";
+  if (connection.value) return "firmware";
+  if (status.value.kind === "busy") return "connecting";
+  if (port.value) return "other";
+  if (waiting.value) return "away";
+  return "off";
+});
 
 // The card service answers at once, so a program that stays silent this long has none.
 export const HELLO_TIMEOUT_MS = 3000;
@@ -38,6 +57,10 @@ export const portLines: ShownLine[] = [];
 export const linesVersion = signal(0);
 let drawTimer: ReturnType<typeof setTimeout> | null = null;
 let lineNumber = 0;
+
+// whether the program on the port prints the live lines of ir-view, which unlock the Ball sensors
+// page while another program runs; nothing recognizes them yet, so it stays false
+export const irLinesSeen = signal(false);
 
 let relay: RelayClient | null = null;
 
