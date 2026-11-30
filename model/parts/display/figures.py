@@ -11,6 +11,8 @@ MODEL = Model.at(__file__, "display",
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.names("R13", "R14", why="the display module's own pull-ups on the touch lines")
 MODEL.names("R12", why="the display module's own pull-down on RD")
+MODEL.names("R5", "R7", why="the display module's pull-ups on Lite")
+MODEL.names("Q4", why="the display module's transistor at the backlight's cathodes")
 MODEL.names("D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", why="the data lines of the display bus")
 
 PANEL = "ILI9341-Ilitek.pdf"
@@ -368,6 +370,53 @@ with MODEL.block("SUPPLY", section=SUPPLY):
         "i_buffer + i_sup + i_ldo_q", "up",
         moves="+v_ldo_nom +n_led +i_panel +i_touch +n_pulls -vf_min -r_led -r_pull")
 
+# -- the backlight: Q1 on the display board pulls Lite to GND while pin 5 is high
+BJT = "BC546-BC550-onsemi.pdf"
+LIGHT = "Backlight"
+with MODEL.block("LITE", section=LIGHT):
+    ds("r_lite_5v", 1, "kΩ", src=f"{SCH}: R7 from Lite to the module's +5V")
+    ds("r_lite_vcc", 2.2, "kΩ", src=f"{SCH}: R5 from Lite to VCC")
+    asm("r_mod_tol", 5, "%", src="the tolerance of R5 and R7 on the module, which the schematic "
+        "does not state; taken as that of a common thick-film resistor")
+    ds("i_c_sat", 10, "mA", sheet=BJT, src="BC550/D Rev. 6, Electrical Characteristics: "
+       "VCE(sat) at IC = 10 mA, IB = 0.5 mA, the collector current")
+    ds("i_b_sat", 0.5, "mA", sheet=BJT, src="BC550/D Rev. 6, Electrical Characteristics: the "
+       "base current of the same condition")
+    ds("v_ce_sat", 250, "mV", sheet=BJT, src="BC550/D Rev. 6, Electrical Characteristics: "
+       "VCE(sat) maximum at IC = 10 mA, IB = 0.5 mA")
+    asm("v_be_max", 0.9, "V", src="Q1's base at saturation: BC550/D Rev. 6 states no maximum "
+        "for VBE(sat); its typical 900 mV at IC = 100 mA, IB = 5 mA, ten times Q1's current, "
+        "is taken as the ceiling")
+    ds("v_be_min", 580, "mV", sheet=BJT, src="BC550/D Rev. 6, Electrical Characteristics: "
+       "VBE(on) minimum at VCE = 5 V, IC = 2 mA, the lowest base voltage the sheet states; the "
+       "saturated base carries more current and sits higher")
+    ds("v_gs_th_bss_min", 0.8, "V", sheet=BSS, src="BSS138 Rev C, On Characteristics, VGS(th) "
+       "minimum at ID = 1 mA; Q4 on the module switches the backlight's cathodes")
+    dec("r_b", 1.2, "kΩ", src="R1 on the motherboard, from pin 5 to the backlight line, which "
+        "reaches Q1's base: the 1.2 kΩ of the resistor kit")
+    dec("r_pd_b", 100, "kΩ", src="R8 on the motherboard, from the backlight line to GND, which "
+        "holds Q1 off while the Teensy's pin floats: the 100 kΩ of the resistor kit")
+    ds("kit_tol", 5, "%", src="the justPi resistor kit JUS-19729 every resistor comes from, "
+       "Botland product page: tolerance 5 %")
+    MODEL.uses("i_pin_max", of="teensy-4.1")
+
+    # What Q1 sinks from Lite: R7 from the adapter's highest no-load voltage and R5 from VCC at
+    # its highest, each resistor at its low end.
+    fig("i_lite", "mA", "v_jack_max / (r_lite_5v * (1 - r_mod_tol)) + "
+        "v_vcc_max / (r_lite_vcc * (1 - r_mod_tol))", "up",
+        moves="+v_jack_max +v_ldo_nom +v_ldo_acc +r_mod_tol -r_lite_5v -r_lite_vcc")
+
+    # The base current with the pin high: the Teensy's rail at its lowest, the base at its
+    # highest voltage and R1 at its high end, less what R8 takes at its low end.
+    fig("i_b", "mA", "(v_3v3_min - v_be_max) / (r_b * (1 + kit_tol)) - "
+        "v_be_max / (r_pd_b * (1 - kit_tol))", "down",
+        moves="+v_3v3_min +r_pd_b -v_be_max -r_b -kit_tol")
+
+    # What the pin sources: the Teensy's rail at its highest, the base at its lowest voltage and
+    # R1 at its low end.
+    fig("i_pin_lite", "mA", "(v_3v3_max - v_be_min) / (r_b * (1 - kit_tol))", "up",
+        moves="+v_3v3_max +kit_tol -v_be_min -r_b")
+
 # the converter's pull-ups, both lines held low: the LV side out of the Teensy's 3V3, the
 # HV side out of Vin
 fig("i_conv_lv", "mA", "2 * v_3v3_max / r_pu_touch", "up", moves="+v_3v3_max -r_pu_touch", group="TOUCH",
@@ -513,6 +562,12 @@ _I("the Teensy's rail at its lowest switches the converter's transistors on",
 _I("the converter's transistors take the rail on their HV side", "v_release_6a < v_dss_bss")
 _I("the touch controller answers only after the panel's reset is over",
    "t_touch_ready > t_panel_ready")
+_I("Q1 sinks Lite's current inside the condition its saturation voltage is given for",
+   "i_lite <= i_c_sat")
+_I("R1 gives Q1 at least the base current of that condition, less what R8 takes", "i_b >= i_b_sat")
+_I("Q1 saturated holds Q4's gate under its lowest threshold, so the backlight is off",
+   "v_ce_sat < v_gs_th_bss_min")
+_I("the backlight's pin stays inside its 4 mA", "i_pin_lite <= i_pin_max")
 
 for _text, _why in [
     ("25", "the frame rate in FFmpeg's fps filter, the movies' 25 frames a second"),
@@ -572,6 +627,7 @@ MODEL.net("MOSI",
                  src="design.md, the unused buffer input MOSI is tied to GND at pin 1 of the SPI header"),
           reads("the control buffer's input MOSI", src=_LVC))
 
+MODEL.owns("FlexPWM2.1", "the backlight's PWM on pin 5, the only pin the timer drives")
 MODEL.owns("FlexIO3", "the driver programs its shifters and its timer to clock the bus, "
                       "docs/firmware/drivers/display.md")
 MODEL.draws("i_conv_lv", pool=TEENSY_RAIL)   # the converter's LV pull-ups, fed from the Teensy's 3V3

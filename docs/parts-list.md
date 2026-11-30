@@ -43,11 +43,11 @@ The build takes these values from the resistor kit:
 | 100 Ω | 3 | R1 to R3 on the IR board, for the three stock sensor boards |
 | 220 Ω | up to 14 | R4 to R16 on the IR board for the rebuilt sensor boards, R2 on the Teensy motherboard for the break beam's emitter |
 | 330 Ω | 7 | R4 to R6 on each lighting board, R91 on the solenoid sense board |
-| 1.2 kΩ | 7 | R11 to R14 on the solenoid coil board, R2 on the servo board, R37 and R38 on the IR board |
+| 1.2 kΩ | 8 | R1 on the Teensy motherboard, R11 to R14 on the solenoid coil board, R2 on the servo board, R37 and R38 on the IR board |
 | 2.2 kΩ | 9 | R1 to R3 on each lighting board, R3 on the servo board, R33 and R34 on the IR board |
 | 4.7 kΩ | up to 18 | R17 to R32 on the IR board, R5 and R6 on the Teensy motherboard |
 | 10 kΩ | 13 | R1* on the power board with Q1, R21 to R24 on the solenoid coil board, R31 to R33 and R41 to R43 on the sense board, R1 on the servo board, R36 on the IR board |
-| 100 kΩ | 3 | R3 and R4 on the Teensy motherboard, R35 on the IR board |
+| 100 kΩ | 4 | R3, R4 and R8 on the Teensy motherboard, R35 on the IR board |
 
 ### Semiconductors
 
@@ -60,6 +60,7 @@ The build takes these values from the resistor kit:
 | Microchip MCP23008-E/P, PDIP-18 | 1 | I²C port expander with eight inputs, U1 on the Teensy motherboard, which reads the contacts | [`parts/port-expander/design.md`](parts/port-expander/design.md), [`datasheets/MCP23008-MCP23S08-Microchip.pdf`](datasheets/MCP23008-MCP23S08-Microchip.pdf) | [Microchip MCP23008](https://www.microchip.com/en-us/product/MCP23008) |
 | Infineon IRL540N, TO-220 | 5 | Logic-level N-channel MOSFET: Q1 to Q4 on the solenoid coil board and Q1 on the IR board | [`datasheets/IRL540N-Infineon.pdf`](datasheets/IRL540N-Infineon.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=IRL540NPBF) |
 | ST STP160N3LL, TO-220* | 1 | N-channel MOSFET, Q1 on the power board, the reverse-polarity switch | [`datasheets/STP160N3LL-ST.pdf`](datasheets/STP160N3LL-ST.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=STP160N3LL) |
+| onsemi BC550C, TO-92 | 1 | NPN transistor, Q1 on the display board, which switches the backlight | [`datasheets/BC546-BC550-onsemi.pdf`](datasheets/BC546-BC550-onsemi.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=BC550C) |
 | Taiwan Semiconductor 1N5819, DO-41 | 6 | Schottky diode: D1 to D4 across the coils, D1 on the Teensy motherboard in front of VIN, D2 from the Teensy's VUSB hole to its VIN pin | [`datasheets/1N5817-1N5819-TSC.pdf`](datasheets/1N5817-1N5819-TSC.pdf) | [DigiKey](https://www.digikey.de/en/products/detail/taiwan-semiconductor-corporation/1N5819-R0G/7357079) |
 | onsemi QRE1113 | up to 13 | Reflective sensor, through-hole, for the rebuilt IR sensor boards | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/detail/onsemi/QRE1113/2175990) |
 | TT Electronics OPB606A | up to 13 | Reflective sensor, through-hole, for the rebuilt IR sensor boards; the OPB606C is its less sensitive grade | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/detail/tt-electronics-optek-technology/OPB606A/498715) |

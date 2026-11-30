@@ -35,7 +35,7 @@ FlexIO3 is a programmable I/O block of the i.MX RT. FlexIO3's timer drives WR on
 
 The driver sets the bus pins to their weakest drive and their slow slew rate. WR then rises too gently to ring, so the display takes each byte exactly once. That edge is still fast enough for FlexIO3's clock.
 
-The display only receives, so the display board holds RD at 5 V. RD reaches it over the flat flex cable like every other line. CCS is tied to 3.3Vout, which keeps the module's card socket off. MOSI is tied to GND at pin 1 of the SPI header. RST, Lite and the touch controller's IRQ run over the cable as well and end unconnected on the display board.
+The display only receives, so the display board holds RD at 5 V. RD reaches it over the flat flex cable like every other line. CCS is tied to 3.3Vout, which keeps the module's card socket off. MOSI is tied to GND at pin 1 of the SPI header. RST and the touch controller's IRQ run over the cable as well and end unconnected on the display board.
 
 IM0 to IM3, MISO and CD stay unconnected as well. The module's jumpers set the 8-bit mode. Pins named alike on both headers are one line on the module. On the SPI header, CLK carries C/D and D/C carries WR. These two and that header's CS stay open.
 
@@ -53,6 +53,14 @@ After power-up, the module holds the panel and the touch controller in reset for
 
 The module takes its 5 V from the power board's [J-DISP](../power/design.md#outputs) over the display board and makes its own 3.3 V. The display draws at most 198 mA from J-DISP.
 
+### Backlight
+
+The backlight dims under PWM from pin [5](../../pin-assignment.md "Backlight"). The module switches the backlight on with its transistor Q4 while its line Lite is high. On the module, R7 pulls Lite toward the module's 5 V and R5 toward its 3.3 V. Lite therefore sits above 3.3 V and stays apart from every Teensy pin.
+
+Q1 on the display board pulls Lite to GND. Pin [5](../../pin-assignment.md "Backlight") drives Q1's base through R1 on the [Teensy motherboard](../motherboard/design.md#display). While the pin is high, Q1 saturates and the backlight is off. While the pin is low, the backlight is on. The share of each PWM period that the pin spends low sets the brightness.
+
+R8 beside R1 holds the line at GND while the pin floats. The backlight is therefore on from power-up until the firmware drives the pin.
+
 ## Teensy pins
 
 | Signal | What the pin has to be |
@@ -60,6 +68,7 @@ The module takes its 5 V from the power board's [J-DISP](../power/design.md#outp
 | D0 to D7 | Eight pins that FlexIO3 numbers in a row, since FlexIO3 puts out a byte on eight such pins at once. FlexIO3's pins 8 to 15 are such a run. No other subsystem needs them |
 | WR | A FlexIO3 pin outside that run, which FlexIO3's timer drives. Here FlexIO3's pin 6 |
 | CS, D/C | Plain digital outputs |
+| Backlight | A PWM pin. FlexPWM2.1 drives pin [5](../../pin-assignment.md "Backlight") and no other pin, which leaves its frequency free |
 | SDA, SCL | An I²C port apart from `Wire`. A touch controller that hangs with a line held low then blocks no other device. Sharing `Wire` would save the two pins |
 
 [`pin-assignment.md`](../../pin-assignment.md) lists the pins and what they cost elsewhere in the build.
@@ -74,7 +83,7 @@ The [display driver](../../firmware/drivers/display.md) sends what LVGL draws ov
 
 A moving picture can show a tear, since the module gives no signal when the panel builds its picture. A tear is a vertical line with the frame before on one side and the new frame on the other. A whole screen tears in 1.2 % of the screens sent. A video in a viewport tears more often.
 
-The screen is white from power-up until the driver has set the panel up, since Lite ends unconnected and the backlight is always on.
+The screen is white from power-up until the firmware drives the backlight's pin, since R8 holds the backlight on while the pin floats.
 
 The video rate needs the card formatted with 32 KB clusters. SdFat costs one command per cluster in its DMA mode, and smaller clusters make a video stutter.
 
@@ -86,6 +95,9 @@ The video rate needs the card formatted with 32 KB clusters. SdFat costs one com
 | 1 | Adafruit 757, bidirectional logic level converter, BSS138 | on the display board, in SDA and SCL between the Teensy and the module |
 | 2 | QUARKZMAN FFC/FPC connector board | A3 on the display board, A4 beside the module |
 | 1 | QUARKZMAN flat flex cable, type B | from A3 to A4 |
+| 1 | onsemi BC550C, NPN transistor, TO-92 | Q1, on the display board, pulls Lite to GND |
+| 1 | 1.2 kΩ | R1, on the Teensy motherboard, from pin [5](../../pin-assignment.md "Backlight") to the backlight line |
+| 1 | 100 kΩ | R8, on the Teensy motherboard, from the backlight line to GND |
 ## Appendix: derivations
 
 Every figure below is recomputed by [`figures.py`](../../../model/parts/display/figures.py) from the inputs it names. `tools/figcheck.py` compares each one against the line that states it.
@@ -242,15 +254,37 @@ START     the supervisor's reset after power-up,
           power-up                               = 580 ms
 ```
 
+### Backlight
+
+```
+LITE      R7, from Lite to the module's 5 V          1 kΩ
+          R5, from Lite to VCC                       2.2 kΩ
+          their tolerance, assumed                   5 %
+          what Q1 sinks from Lite, at most         = 7.13 mA
+          the BC550C's saturation, given at          10 mA
+          and a base current of                      0.5 mA
+          its collector there, at most               250 mV
+          Q4's gate threshold, at least              0.8 V
+          its base, at least                         580 mV
+          and at most, assumed                       0.9 V
+          R1                                         1.2 kΩ
+          R8                                         100 kΩ
+          the resistor kit's tolerance               5 %
+          Q1's base current, at least              = 1.86 mA
+          the pin's current, at most               = 2.42 mA
+          what a Teensy pin allows                   4 mA
+```
+
 ## Sources
 
 - [`datasheets/ILI9341-Ilitek.pdf`](../../datasheets/ILI9341-Ilitek.pdf), ILI9341_DS_V1.11: the 8080-I write timing in 18.3.1, the absolute maximum in 18.1, the supply range and the input levels in 18.2.1, the reset timing in 15.4, Sleep Out, the RGB565 transfer and the frame memory
 - [Adafruit 757, EAGLE files](https://github.com/adafruit/4-Channel-Level-Shifter-PCB), Adafruit FET 4-Channel Shifter.sch: the converter's transistors and pull-ups
 - [`datasheets/BSS138-onsemi.pdf`](../../datasheets/BSS138-onsemi.pdf), Rev C: the gate threshold and the drain-source voltage
+- [`datasheets/BC546-BC550-onsemi.pdf`](../../datasheets/BC546-BC550-onsemi.pdf), BC550/D Rev. 6: the saturation voltages, the condition they are given at, the lowest base voltage, the pinout and the package
 - [`parts/power/design.md`](../power/design.md): the adapter's no-load maximum, the rail's peak and J-DISP
 - [`datasheets/CH280QV10-CT-ChengHao.pdf`](../../datasheets/CH280QV10-CT-ChengHao.pdf), Rev. D: the panel Adafruit names for the 2090, its active area, its four backlight LEDs and their forward voltage, and the CST026 as its touch controller
 - [Adafruit, 2090 product page](https://www.adafruit.com/product/2090): the module's size, its holes and weight, and the CST026
-- [Adafruit, EAGLE files of the 2090](https://github.com/adafruit/Adafruit-2.8-TFT-with-Capacitive-Touch-PCB), rev D: the buffers and their direction, the pull-ups on RD, SDA, SCL and Lite, the backlight's resistors, the supervisor and the unconnected TE
+- [Adafruit, EAGLE files of the 2090](https://github.com/adafruit/Adafruit-2.8-TFT-with-Capacitive-Touch-PCB), rev D: the buffers and their direction, the pull-ups on RD, SDA and SCL, R5 and R7 on Lite, Q4 at the backlight's cathodes, the backlight's resistors, the supervisor and the unconnected TE
 - [Adafruit, 2.8" and 3.2" Color TFT Touchscreen Breakout v2](https://cdn-learn.adafruit.com/downloads/pdf/adafruit-2-8-and-3-2-color-tft-touchscreen-breakout-v2.pdf): Vin from 3 V, the touch controller's address
 - [`datasheets/SN74LVC245A-TI.pdf`](../../datasheets/SN74LVC245A-TI.pdf), SCAS218X: the input levels, the transition rate, the input capacitance and the delay, standing for the module's 74LVC245
 - [`datasheets/AP2112-Diodes.pdf`](../../datasheets/AP2112-Diodes.pdf), DS39724: the dropout, the output current, the accuracy, the input range and the thermal resistance

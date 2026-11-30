@@ -179,20 +179,20 @@ PARTS.update({
                "Figure 1: pin 1 gate, pin 2 drain and tab, pin 3 source",
         pins=("G", "D", "S")),
     # ---- small-signal transistors ----
-    "to92_2n3904": dict(
-        roles=("other", "in", "od"),
-        roles_source="2N3903-2N3904-onsemi.pdf, page 1 marking diagram: pin 1 emitter, pin 2 base, "
-                     "the input, pin 3 collector; an NPN collector only sinks current, an open "
-                     "drain",
-        kind="to92", body_a=(4.45, 5.20), body_c=(3.18, 4.19), lead_spacing=(2.40, 2.80),
-        lead_d=(0.40, 0.54), color="#1a1a1a",
-        source="2N3903-2N3904-onsemi.pdf (2N3903/D Rev. 9), page 7 case 29, bent lead: A 4.45 to "
-               "5.20 across the leads, C 3.18 to 4.19 deep, G 2.40 to 2.80 between neighboring "
-               "leads, D 0.40 to 0.54; page 1: pin 1 emitter, pin 2 base, pin 3 collector",
-        pins=("E", "B", "C"),
+    "to92_bc550c": dict(
+        roles=("od", "in", "other"),
+        roles_source="BC546-BC550-onsemi.pdf, page 1: pin 1 collector, pin 2 base, the input, "
+                     "pin 3 emitter; an NPN collector only sinks current, an open drain",
+        kind="to92", body_a=(4.32, 5.20), body_c=(3.05, 4.19), lead_spacing=(2.40, 2.80),
+        lead_d=(0.36, 0.56), color="#1a1a1a",
+        source="BC546-BC550-onsemi.pdf (BC550/D Rev. 6), page 7 case 135AR, lead-formed: 4.32 "
+               "to 5.20 across the leads, 3.05 to 4.19 deep, 2.40 to 2.80 between neighboring "
+               "leads, leads 0.36 to 0.56 wide; page 1: pin 1 collector, pin 2 base, pin 3 "
+               "emitter",
+        pins=("C", "B", "E"),
         pin_note="seen on the flat face with the leads down, pin 1 is on the left",
-        unverified="the leads are taken on the body's center line; the sheet places them toward "
-                   "the flat face without a figure for it"),
+        unverified="the leads are taken on the body's center line; the sheet places them 2.13 "
+                   "to 2.66 mm from the round back"),
     # ---- optical parts ----
     "am4457f3c": dict(
         roles=("in", "in"),

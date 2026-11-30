@@ -8,13 +8,18 @@ of A3's header, the control lines and the supply at the right end. The odd pins 
 row. Their lines step up under A3 in bare wire and turn left: CS, WR, ground and the odd data lines
 to a Dupont housing at column 9, ground on to the level converter A2 at the left end. Pin 19's
 ground runs straight up to the supply header on the top edge, and pin 20's 5 V beside it. The
-even data lines run straight down to a housing on the bottom edge, D/C along row Q to the same
+even data lines run straight down to a housing on the bottom edge, D/C along row P to the same
 housing. Insulated wires join RD to 5 V across D/C's line, carry 5 V from the supply header
 along row I to the converter's HV, join the two grounds, and take SCL and SDA to the converter's
 channels 1 and 2. Each wire leaves its end away from the tin that joins it. A2 passes the touch
 lines to the header on the left edge.
 
-Pins 12 to 14 of A3 carry IRQ, RST and Lite from the module and stay unconnected on this board.
+The backlight's switch Q1 sits in the bottom right corner. The backlight line leaves the bottom
+housing along the edge and comes up to Q1's base. Lite comes down from A3's pin 14 and over to
+Q1's collector in an insulated wire across D/C's column, and ground comes from the column of A3's
+pin 9 in an insulated wire along row H and down the right edge to Q1's emitter.
+
+Pins 12 and 13 of A3 carry IRQ and RST from the module and stay unconnected on this board.
 """
 from layout import Layout
 
@@ -31,8 +36,8 @@ L.piece("J-TOUCH", "a", "header_male", ["J1", "K1", "L1"], pins=[3, 1, 2], title
         sub="to the Teensy")
 L.piece("J-DISP-BUS", "a", "header_male", [f"{r}9" for r in "BCDEFGH"],
         pins=[10, 6, 1, 2, 4, 7, 11], title="J-DISP-BUS", sub="to the Teensy")
-L.piece("J-DISP-BUS", "b", "header_male", [f"R{c}" for c in range(12, 17)],
-        pins=[12, 8, 5, 3, 9], title="J-DISP-BUS", sub="to the Teensy")
+L.piece("J-DISP-BUS", "b", "header_male", [f"R{c}" for c in range(12, 18)],
+        pins=[12, 8, 5, 3, 9, 13], title="J-DISP-BUS", sub="to the Teensy")
 L.piece("J-DISP-PWR", "a", "header_male", ["A21", "A22"], pins=[2, 1], title="J-DISP-PWR",
         sub="5 V and GND from the power board")
 
@@ -42,12 +47,12 @@ for c, r in UP.items():
     L.bare(f"K{c}", f"{r}{c}")
     if c != 16:
         L.bare(f"{r}{c}", f"{r}9")
-# the even pins' lines run down: D6, D4, D2 and D0 straight, D/C along row Q beside them
+# the even pins' lines run down: D6, D4, D2 and D0 straight, D/C along row P beside them
 for c in (12, 13, 14, 15):
     L.bare(f"L{c}", f"R{c}")
-L.bare("L20", "Q20")
-L.bare("Q20", "Q16")
-L.bare("Q16", "R16")
+L.bare("L20", "P20")
+L.bare("P20", "P16")
+L.bare("P16", "R16")
 
 # ground on along row D past its housing pin and down to the converter's HV side, as the
 # schematic wires it
@@ -65,8 +70,8 @@ L.tin("A20", "A21")
 L.tin("L21", "L22")
 L.bare("L22", "A22")
 L.tin("L19", "M19")
-L.wire("M19", "L23", via=["M23"])
-L.tin("L23", "L22")
+L.wire("M19", "M22", short=True)
+L.tin("M22", "L22")
 L.tin("A22", "A23")
 L.wire("A23", "I7", via=["I23"])
 L.tin("I7", "J7")
@@ -82,5 +87,20 @@ L.tin("L8", "L7")
 for r in "JKL":
     L.tin(f"{r}3", f"{r}2")
     L.tin(f"{r}2", f"{r}1")
+
+# the backlight's switch: Q1 standing in column 22, its base from the bottom housing along the
+# edge and up column 21
+L.part("Q1", "to92_bc550c", ["N22", "O22", "P22"], flat=1)
+L.bare("R17", "R21")
+L.bare("R21", "O21")
+L.tin("O21", "O22")
+# Lite from A3's pin 14 down and over to the collector
+L.tin("L18", "M18")
+L.wire("M18", "N21", via=["N18"])
+L.tin("N21", "N22")
+# ground from the column of A3's pin 9 along row H and down the right edge to the emitter
+L.tin("H16", "H17")
+L.wire("H17", "P23", via=["H24", "P24"])
+L.tin("P23", "P22")
 
 LAYOUT = L
