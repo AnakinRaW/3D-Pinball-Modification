@@ -187,6 +187,18 @@ The program `ws2812-color-encoder` checks the encoding the [lighting driver](dri
 | `padding` | computer | Encode fewer LEDs than the lane holds, then more | Zero words follow the last LED, and an LED that does not fit whole stays out |
 | `scale` | computer | Encode colors at a brightness under full | Every color is scaled as FastLED's `scale8()` scales it |
 
+### Current ramp
+
+The program `current-ramp` checks the ramp by which the [lighting driver](drivers/lighting.md) spreads a rise of the lights' current over several frames.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `rise` | computer | Ask a ramp of three frames for its limit after a dark frame and after a frame between dark and the cap | Each limit lies a third of the cap, rounded down, above the last frame's draw |
+| `fall` | computer | Send a dark frame after a frame at the cap | The dark frame goes out at its draw, and the next limit rises from there |
+| `three-frames` | computer | Send frames that ask for the cap, starting from dark | The first two rise by a third of the cap each, and the third reaches the cap |
+| `cap` | computer | Ask for the limit after a draw at the cap, above it, at the top of the range and just under it | Each limit is the cap |
+| `one-frame` | computer | Make ramps of 0 and 1 frames | Each allows the cap at once |
+
 ### Event queue
 
 The program `event-queue` checks the [event queue](input-handling.md).
@@ -338,6 +350,7 @@ The program `lighting` checks the [lighting driver](drivers/lighting.md). Its te
 | `cap` | Teensy | Work out the brightness of three LEDs at full white under the profile's cap, then under a cap they exceed | Under the profile's cap the brightness is full. Under the lower one it is the brightness the program's sum gives, and the LEDs' draw at it stays within that cap |
 | `layout-3a` | Teensy | Sum the whole light layout at full white within the limits of the smaller adapter's profile with FastLED's power functions | The sum stays under the profile's cap, so the driver dims nothing |
 | `layout-6a` | Teensy | Do the same with the larger adapter's profile | The same |
+| `ramp` | Teensy | Start a further driver with the longest chain on chain F, where no LED is wired, show full white frame after frame at the lamps' frame period, then a dark frame | Each frame draws at most a third of the cap more than the frame before and stays under the cap, the third reaches the brightness the cap alone gives, and the dark frame goes out undimmed |
 | `chains` | bench | Run one lit device along each chain from its start, chain after chain, with the chain's number on the serial monitor | Each chain lights all its devices in order, and no device of another chain lights |
 | `current` | bench | Limit the bench supply to just above the [budget](../parts/lighting/design.md#current-ceiling), connect every chain and set every device to full white | The supply never reaches its limit |
 
