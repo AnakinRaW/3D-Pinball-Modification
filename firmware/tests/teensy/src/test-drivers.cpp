@@ -30,6 +30,6 @@ Lighting lighting;
 BreakBeamDriver breakBeam(events);
 io::PortExpander expander(io::wireBus, driverTick);
 ContactDriver contacts(expander, events);
-ToggleSwitch toggleSwitch(events, driverTick);
+ToggleSwitch toggleSwitch(expander, events, driverTick);
 
 }   // namespace test

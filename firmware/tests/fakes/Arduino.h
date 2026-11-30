@@ -66,6 +66,10 @@ inline uint8_t digitalReadFast(uint8_t pin) {
     return fakePins[pin].level;
 }
 
+inline int digitalRead(uint8_t pin) {
+    return fakePins[pin].level;
+}
+
 inline volatile uint32_t* portControlRegister(uint8_t pin) {
     return &fakePins[pin].pad;
 }

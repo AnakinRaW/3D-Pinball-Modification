@@ -556,8 +556,9 @@ static bool beamBeginFails(Verdict& v) {
 
 // ---- the controls driver
 
-static ToggleSwitch toggleFresh(events, driverTick);     // before-begin: never begun
-static ToggleSwitch toggleStarved(events, driverTick);   // begin-fails: the driver tick full
+static ToggleSwitch toggleFresh(expanderFresh, events, driverTick);   // before-begin: never begun
+static ToggleSwitch toggleStarved(expanderStarved, events,
+                                  driverTick);   // begin-fails: the driver tick full
 
 // Gets whether a toggle switch driver answers at once with position 0.
 static bool toggleEmpty(ToggleSwitch& toggle, Verdict& v) {
