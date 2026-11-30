@@ -5,8 +5,10 @@
 The Teensy lies across the middle with its USB end toward the left edge. Every line of its top row
 runs up to a header on the top edge and every line of its bottom row straight down to one on the
 bottom edge, the headers of the top edge one free column apart. Chain A leaves the bottom row at
-the Teensy's right end and crosses over in an insulated wire along row Z to the ambient header. The IR isolator board's header takes lines from both rows and
-sits in pieces, one piece per row. The coil board's trigger 3 and the display's D/C, CS, D7 and D6
+the Teensy's right end and crosses over in an insulated wire along row Z to the ambient header.
+The display's backlight line leaves the bottom row among the chains and reaches R1 and R8 at the
+display housing's left end on the top side, around the Teensy's left end. The IR isolator board's header
+takes lines from both rows and sits in pieces, one piece per row. The coil board's trigger 3 and the display's D/C, CS, D7 and D6
 leave the bottom row and reach their headers on the top edge in insulated wires around the Teensy's
 right end, the display's four on the top side, so they never pass between the Teensy and its
 sockets. The lines that have to leave at an end run under the Teensy between its rows of pins: to
@@ -25,13 +27,13 @@ L.part("A1", "teensy41", at="J14", rot=0)
 # ---- the top row, straight up to the top edge -------------------------------------------
 # ground from the Teensy's first ground pin up to the top edge
 L.bare("J15", "A15")
-# the display in one housing from column 11 to 22: D4, D/C, CS, D7, GND, D6, D1, D0, D3, D2, D5
-# and WR. SCL and SDA leave their columns free by going down, so D5 and D4 come over from the
+# the display in one housing from column 10 to 22: the backlight line, D4, D/C, CS, D7, GND, D6,
+# D1, D0, D3, D2, D5 and WR. SCL and SDA leave their columns free by going down, so D5 and D4 come over from the
 # right in two insulated wires, D4 on to the housing's left end; D/C, CS, D7 and D6 come from the
 # bottom row on the top side; WR steps one column left, so column 23 stays free before the IR
 # housing
 L.piece("J-MB-DISPLAY", "a", "header_male",
-        [f"A{c}" for c in range(11, 23)], pins=[8, 9, 10, 11, 1, 12, 2, 3, 4, 5, 7, 6],
+        [f"A{c}" for c in range(10, 23)], pins=[13, 8, 9, 10, 11, 1, 12, 2, 3, 4, 5, 7, 6],
         title="J-MB-DISPLAY", sub="the display")
 for c in (17, 18, 19, 20):
     L.bare(f"J{c}", f"A{c}")
@@ -204,5 +206,15 @@ L.part("J-MB-RECEIVER", "header_male", ["AD36", "AD37"], title="J-MB-RECEIVER",
        sub="the receiver")
 L.bare("P36", "AD36")
 L.part("R3", "resistor", ["U36", "U42"])
+# the backlight line leaves the bottom row on the top side, left along row Q and up column 11
+# beside the Teensy's left end to R1, which lies in column 10 down from the display housing's
+# left end; R8 lies along row B from there to the ground column
+L.tin("P20", "Q20")
+L.wire("Q20", "H10", via=["Q11", "H11"], side="top")
+L.tin("H10", "G10")
+L.part("R1", "resistor", ["G10", "C10"])
+L.tin("C10", "B10")
+L.part("R8", "resistor", ["B6", "B10"])
+L.tin("B10", "A10")
 L.bare("AD37", "AD39")
 LAYOUT = L

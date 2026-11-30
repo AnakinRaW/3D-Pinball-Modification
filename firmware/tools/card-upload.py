@@ -1,26 +1,28 @@
 """Copies the repository's files for the memory card onto the card in the Teensy, over USB.
 
-The script checks the machine config, then flashes the program in card-upload/ for the time of the
-copy, sends it the files and flashes the firmware back. The program takes each file in chunks with
-a checksum and answers each chunk once it is on the card. Every file under
-firmware/src/resources/ but its README goes to the card's root with its path below that folder, so
-config.yml becomes /config.yml. Every file under games/ goes to /games/ with its path. A file on
-the card that the copy writes is replaced. Every other file on the card stays.
+The script checks the machine config against its schema first. The firmware's card service then
+takes the files while the machine runs, as the Arcade's Card view does. Each file goes in chunks with a checksum to a part file, which takes the file's place once it
+is whole, so a pulled cable leaves the old file standing. Every file under firmware/src/resources/
+but its README goes to the card's root with its path below that folder, so config.yml becomes
+/config.yml. Every file under games/ goes to /games/ with its path. A file on the card that the copy
+writes is replaced. Every other file on the card stays. The Teensy restarts at the end and starts
+with the new files.
 
     python firmware/tools/card-upload.py                   firmware/src/resources/ and games/
     python firmware/tools/card-upload.py <file>            the named files of the repository
     python firmware/tools/card-upload.py --port COM3       a given port instead of the first Teensy
-    python firmware/tools/card-upload.py --env release     flashes the release firmware back
-    python firmware/tools/card-upload.py --no-firmware     leaves the upload program on the Teensy
+    python firmware/tools/card-upload.py --no-restart      leaves the machine running
 
 python -m platformio run -t uploadcard runs it with no arguments.
 
-Exit code 0 when every file is on the card, 1 when one is not, 2 when a flash fails or no Teensy
-answers. card-upload/src/main.cpp gives the commands and the answers.
+Exit code 0 when every file is on the card, 1 when the config breaks its schema or a file is not
+on the card, 2 when no Teensy answers.
+docs/firmware/components/card-service.md gives the commands and the answers.
 """
 
 import argparse
 import os
+import secrets
 import subprocess
 import sys
 import time
@@ -30,13 +32,12 @@ import serial
 import serial.tools.list_ports
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-PROGRAM = os.path.join(ROOT, "firmware", "tools", "card-upload")   # the upload program
 RESOURCES = os.path.join(ROOT, "firmware", "src", "resources")    # the card's root
 GAMES = os.path.join(ROOT, "games")                               # the card's /games/
 SKIPPED = {"README.md"}    # the folder's description, which stays in the repository
 TEENSY_VID = 0x16C0        # PJRC's USB vendor id
 BAUD = 115200              # ignored by USB serial, needed by pyserial
-CHUNK_BYTES = 4096         # CHUNK_BYTES of the upload program
+CHUNK_BYTES = 4096         # CardService::CHUNK_BYTES
 ANSWER_TIMEOUT_S = 10      # longer than any write of a chunk takes on the card
 OPEN_TIMEOUT_S = 20        # the Teensy's start after a flash
 RETRIES = 3                # the times a chunk whose checksum failed is sent again
@@ -45,14 +46,6 @@ PREFIX = "CARD "
 
 class Failure(Exception):
     pass
-
-
-def flash(project, env=None):
-    """Builds and flashes a PlatformIO project onto the Teensy."""
-    command = [sys.executable, "-m", "platformio", "run", "-d", project, "-t", "upload"]
-    if env:
-        command += ["-e", env]
-    return subprocess.run(command).returncode == 0
 
 
 def find_port():
@@ -76,7 +69,7 @@ def open_port(name):
 
 
 class Link:
-    """The serial port to the upload program, read as answers."""
+    """The serial port to the card service, read as answers."""
 
     def __init__(self, port):
         self.port = port
@@ -97,6 +90,18 @@ class Link:
             text = line.decode(errors="replace").rstrip("\r")
             if text.startswith(PREFIX):
                 return text[len(PREFIX):]
+
+    def hello(self):
+        """Greets the card service and passes over every line the port held before."""
+        word = secrets.token_hex(4)
+        self.send(f"{PREFIX}HELLO {word}\n".encode())
+        while True:
+            answer = self.answer()
+            if answer.startswith(f"HELLO {word} "):
+                result = answer[len(f"HELLO {word} "):]
+                if result != "READY":
+                    raise Failure(result)
+                return
 
 
 def put(link, card_path, data):
@@ -123,6 +128,16 @@ def put(link, card_path, data):
             raise Failure(f"{card_path}: {answer}")
 
 
+def upload(link, card_path, data):
+    """Writes one file onto the card through a part file that takes its place once whole."""
+    part = card_path + ".part"
+    put(link, part, data)
+    link.send(f"{PREFIX}MOVE {part}\t{card_path}\n".encode())
+    answer = link.answer()
+    if answer != "MOVED":
+        raise Failure(f"{card_path}: {answer}")
+
+
 def card_path(path):
     """Gets a repository file's path on the card."""
     for folder, prefix in ((RESOURCES, "/"), (GAMES, "/games/")):
@@ -145,10 +160,10 @@ def card_files(named):
 
 
 def check_config():
-    """Checks the firmware config before flashing; refuses when validation is unavailable."""
+    """Checks the firmware config before the copy; refuses when validation is unavailable."""
     try:
-        import jsonschema
-        import yaml
+        import jsonschema  # noqa: F401
+        import yaml  # noqa: F401
     except ImportError as e:
         print(f"cannot validate config: install pyyaml and jsonschema ({e})", file=sys.stderr)
         return False
@@ -162,8 +177,8 @@ def check_config():
     return result.returncode == 0
 
 
-def copy(port_name, files):
-    """Sends the files to the upload program and gets how many failed, None where none went."""
+def copy(port_name, files, restart):
+    """Sends the files to the card service and gets how many failed, None where none went."""
     port = open_port(port_name)
     if port is None:
         print("no Teensy on USB serial")
@@ -172,22 +187,25 @@ def copy(port_name, files):
     failed = 0
     with port:
         try:
-            answer = link.answer()
+            link.hello()
         except Failure as e:
             print(e)
-            return None
-        if answer != "READY":
-            print(answer)
             return None
         for path, card in files:
             with open(path, "rb") as f:
                 data = f.read()
             try:
-                put(link, card, data)
+                upload(link, card, data)
                 print(f"{card}: {len(data)} bytes")
             except Failure as e:
                 print(e)
                 failed += 1
+        if restart:
+            link.send(f"{PREFIX}RESTART\n".encode())
+            try:
+                link.answer()
+            except Failure as e:
+                print(e)
     return failed
 
 
@@ -196,9 +214,8 @@ def main():
     parser.add_argument("files", nargs="*", help="files under firmware/src/resources/ or games/, "
                         "by default all of them")
     parser.add_argument("--port", help="the Teensy's serial port, by default the first one found")
-    parser.add_argument("--env", help="the firmware's environment flashed back, by default debug")
-    parser.add_argument("--no-firmware", action="store_true",
-                        help="leaves the upload program on the Teensy")
+    parser.add_argument("--no-restart", action="store_true",
+                        help="leaves the machine running with the files it read at its start")
     args = parser.parse_args()
 
     try:
@@ -209,13 +226,7 @@ def main():
     if not check_config():
         print("the machine config does not match its schema")
         return 1
-    if not flash(PROGRAM):
-        print("the upload program did not flash")
-        return 2
-    failed = copy(args.port, files)
-    if not args.no_firmware and not flash(ROOT, args.env):
-        print("the firmware did not flash back")
-        return 2
+    failed = copy(args.port, files, not args.no_restart)
     if failed is None:
         return 2
     return 1 if failed else 0

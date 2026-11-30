@@ -197,7 +197,7 @@ SENSE.contact("J-M.1", "J-M.4", what="the ball between the foil and shell 1")
 
 | Argument | Holds |
 |---|---|
-| the second of `part` | The part's entry in [`perfboard/inventory.py`](perfboard/inventory.py), which gives its pins: `1` and `2` for a resistor or a ceramic, `K` and `A` for a diode, `+` and `-` for an electrolytic, `G`, `D` and `S` for a TO-220, the number for an IC's or a module's pin |
+| the second of `part` | The part's entry in [`perfboard/inventory.py`](perfboard/inventory.py), which gives its pins: `1` and `2` for a resistor or a ceramic, `K` and `A` for a diode, `+` and `-` for an electrolytic, `G`, `D` and `S` for a TO-220, `E`, `B` and `C` for a TO-92, the number for an IC's or a module's pin |
 | `pins` | How many pins a header, a terminal or a row of edge pads has. A part the inventory does not hold, such as a module bought ready, names its pins in order instead |
 | `type` | The part list's name for the part, where the value does not say it |
 | `value` | The key of the model's figure that sets the part's value |

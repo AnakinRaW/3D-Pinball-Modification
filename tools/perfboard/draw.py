@@ -233,6 +233,28 @@ def to220(leads, S, tab_side):
             f'fill="{p["tab"]}" stroke="#8a8f96" stroke-width="1"{tr}/>']
 
 
+def to92(leads, S, key, flat_side):
+    """TO-92 standing on three leads in a row: a black D, its flat face on one side of the row.
+
+    flat_side is +1 or -1, the side of the row the flat face looks to, as the normal turned
+    counterclockwise from pin 1 toward pin 3."""
+    p = PARTS[key]
+    a, c = leads[0], leads[2]
+    ang = _rot(a, c)
+    cx, cy = leads[1]
+    w = p["body_a"][1] * S
+    t = p["body_c"][1] * S
+    r = w / 2
+    tr = f' transform="rotate({ang:.1f} {cx:.1f} {cy:.1f})"'
+    # the flat face along the leads' row, the round back an arc of the body's width
+    yf = cy - flat_side * t / 2
+    yb = cy + flat_side * t / 2
+    sweep = 1 if flat_side > 0 else 0
+    d_ = (f"M {cx - w / 2:.1f} {yf:.1f} L {cx + w / 2:.1f} {yf:.1f} "
+          f"A {r:.1f} {abs(yb - yf):.1f} 0 0 {sweep} {cx - w / 2:.1f} {yf:.1f} Z")
+    return [f'<path d="{d_}" fill="{p["color"]}" stroke="#4d4d4d" stroke-width="1"{tr}/>']
+
+
 def header(pins, S, female=False):
     """Pin header or socket: black insulator, a pin or a socket opening per position."""
     key = "header_female" if female else "header_male"

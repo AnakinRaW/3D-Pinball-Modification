@@ -1,6 +1,6 @@
 """The machine's lights and the room's, as scene.py builds them at rest, and the keys a film sets on them.
 
-At rest each insert glows in a color of the palette. A point light of the same color sits just over it, as the
+At rest each insert glows in a color of the palette and is milky gray-white without current. A point light of the same color sits just over it, as the
 RGB LED under the insert throws its light onto the board around it. The perimeter strips in the side plastic and
 the diorama's ceiling strip glow warm white. Two area lights carry the perimeter strips' light onto the playfield,
 warm from the left and cool from the right. The drain's judgment light glows warm white. Each pop
@@ -91,9 +91,10 @@ def inserts():
             m = base.copy(); m.name = f"{material}-c{i}"; o.data.materials[0] = m
             b = m.node_tree.nodes["Principled BSDF"]
             col = hexcol(PALETTE[(i + shift) % len(PALETTE)])
+            # without current an insert is the milky gray-white of its diffuser, as the drain's is; the LED's color
+            # is only its light
             b.inputs["Emission Color"].default_value = col
-            b.inputs["Base Color"].default_value = tuple(0.35 + 0.65 * v for v in col[:3]) + (1.0,)
-            m.diffuse_color = b.inputs["Base Color"].default_value          # the solid view shows the insert's color
+            m.diffuse_color = b.inputs["Base Color"].default_value
             b.inputs["Emission Strength"].default_value = strength
             d = bpy.data.lights.new(f"lamp-{material}-{i}", "POINT")
             d.color = col[:3]; d.shadow_soft_size = 0.3; d.energy = INSERT_LIGHT * strength

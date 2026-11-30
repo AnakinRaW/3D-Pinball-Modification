@@ -7,7 +7,8 @@ MODEL = Model.at(__file__, "firmware", "general-design.md",
                  drawings=["architecture.svg"],
                  documents=["driver-design.md", "error-handling.md", "logging.md", "io/i2c-bus.md",
                             "components/file-system.md", "game-abstraction.md",
-                            "input-handling.md", "components/config.md", "host-screens.md"])
+                            "input-handling.md", "components/config.md", "host-screens.md",
+                            "components/card-service.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("README.md", "the index of the firmware documents for a visitor, which states no figure")
 MODEL.ignores("game-files.md", "the format of a game file, whose numbers are the values of its example game")
@@ -215,6 +216,29 @@ fig("ram_config", "KB", "(n_config_entries.raw + 1) * b_config_entry + config_te
     moves="+n_config_entries +b_config_entry +config_text +config_max", stated=False)
 MODEL.draws("ram_config", pool="RAM2")
 fig("n_log_lines", "", "log_size / log_line", moves="+log_size -log_line", stated=False)
+
+# -- the card service, firmware/src/components/card-service.h -----------------
+dec("card_chunk", 4, "KB", src="the largest chunk of a file the card service takes or sends, "
+    "CardService::CHUNK_BYTES in firmware/src/components/card-service.h, a decision: one chunk "
+    "fills the Teensy's USB receive buffers once")
+dec("t_card_quiet", 2, "s", src="the longest silence inside a file before the card service ends "
+    "it, CardService::QUIET_MS in firmware/src/components/card-service.h, a decision: longer than "
+    "a chunk's write on the card")
+dec("t_card_restart", 100, "ms", src="the wait between the card service's last answer and the "
+    "restart, CardService::RESTART_MS in firmware/src/components/card-service.h, a decision: the "
+    "answer leaves over USB within a few main loop passes")
+dec("card_page", 1, "KB", src="the entries of a directory the card service lists at once, "
+    "CardService::PAGE_BYTES in firmware/src/components/card-service.h, a decision: three of the "
+    "longest entries", stated=False)
+dec("answer_buffer", 16, "KB", src="the answers to the computer waiting for USB in every build, "
+    "ANSWER_BUFFER_BYTES in firmware/src/logging/debug-log.cpp, in RAM2, a decision: the next "
+    "chunk of a file waits while the one before leaves")
+MODEL.draws("answer_buffer", pool="RAM2")
+# the chunk and the page of the card service, DMAMEM in firmware/src/main.cpp; its command lines
+# add a few hundred bytes
+fig("ram_card_service", "KB", "card_chunk + card_page", moves="+card_chunk +card_page",
+    stated=False)
+MODEL.draws("ram_card_service", pool="RAM2")
 
 # -- RAM2 that the libraries take, beside the buffers the drivers declare -----
 ds("ram_usb_tx", 8, "KB", src=f"{CORE}/usb_serial.c: txbuffer, TX_SIZE 2048 times TX_NUM 4 bytes "

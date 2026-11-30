@@ -82,6 +82,22 @@ void DebugOutput::addLossNotice() {
     }
 }
 
+bool DebugOutput::writeAnswer(const uint8_t* head, size_t headBytes, const uint8_t* body,
+                              size_t bodyBytes) {
+    if (inInterrupt()) {
+        return false;
+    }
+    const TaskLock lock;
+    if (answers.size() - answers.used() < headBytes + bodyBytes) {
+        return false;
+    }
+    answers.append(head, headBytes);
+    if (bodyBytes > 0) {
+        answers.append(body, bodyBytes);
+    }
+    return true;
+}
+
 size_t DebugOutput::send() {
     size_t sent = 0;
     for (;;) {
@@ -89,13 +105,27 @@ size_t DebugOutput::send() {
         // the look at the ring to its consume.
         const TaskLock lock;
         addLossNotice();
+        const bool answerWaits = answers.used() > 0;
+        // An answer goes out whole between two lines. Answers enter their buffer whole, so the
+        // buffer never ends inside one.
+        const bool answering = answerWaits && !midLine;
+        Ring<uint8_t>& from = answering ? answers : ring;
+        // A begun line keeps its rest in the buffer until it leaves. A writer that drops the rest
+        // adds its line behind, so the line USB has begun always ends in the buffer.
         size_t n = 0;
-        const uint8_t* bytes = ring.peek(n);
+        const uint8_t* bytes = from.peek(n);
         // The Teensy core's availableForWrite() holds back USB serial's timed send of a partly
         // filled buffer while it counts. A send it holds back is not repeated. So it is asked
         // only when bytes wait. The write that follows starts the timed send anew.
         if (n == 0) {
             return sent;
+        }
+        if (!answering && answerWaits) {
+            // A waiting answer lets only the rest of the begun line go first.
+            const void* const lineEnd = memchr(bytes, '\n', n);
+            if (lineEnd != nullptr) {
+                n = size_t(static_cast<const uint8_t*>(lineEnd) - bytes + 1);
+            }
         }
         // USB serial waits once its buffers are full, so it gets no more than they take.
         const int room = Serial.availableForWrite();
@@ -105,7 +135,10 @@ size_t DebugOutput::send() {
         n = n < static_cast<size_t>(room) ? n : static_cast<size_t>(room);
         n = n < SEND_PIECE_BYTES ? n : SEND_PIECE_BYTES;
         const size_t taken = Serial.write(bytes, n);
-        ring.consume(taken);
+        if (!answering && taken > 0) {
+            midLine = bytes[taken - 1] != '\n';
+        }
+        from.consume(taken);
         sent = sent + taken;
         if (taken < n) {
             return sent;
