@@ -106,6 +106,7 @@ The app reads these files when it builds and holds no copy of them:
 | `src/three/` | The machine in 3D |
 | `src/ui/` | The views |
 | `src/ui/machine/` | The Machine view: the link to the Teensy, the rail and one file per page under `pages/`. Its [`CLAUDE.md`](src/ui/machine/CLAUDE.md) holds how a page is built |
+| `src/ui/studio/` | The studio: its bar, the registry of its tabs and the focus. Its [`CLAUDE.md`](src/ui/studio/CLAUDE.md) holds how a tab is built |
 | `lights/` | The light sequences |
 | `scripts/` | `build-wasm.mjs` for `npm run wasm`, `figures.py` for `config/figures.json` |
 | `tests/` | The Vitest tests, one file per part of the app |
