@@ -35,6 +35,11 @@ describe("hello", () => {
     expect(text(await link.get("/a"))).toBe("x");
   });
 
+  it("gets the firmware's version and build, and nothing from a firmware that names none", async () => {
+    expect(await new CardLink(new FakeProgram()).hello()).toBe("0.1.0 debug");
+    expect(await new CardLink(new FakeProgram({ version: "" })).hello()).toBe("");
+  });
+
   it("fails without a card, naming the reason", async () => {
     const link = new CardLink(new FakeProgram({ card: false }));
     await expect(link.hello()).rejects.toThrow("no card answers");

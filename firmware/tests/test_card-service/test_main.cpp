@@ -1,7 +1,8 @@
 // Tests on the computer the card service on a fake link and a fake card in memory. The test plays
 // the computer and the storage task, and moves the clock itself.
 //
-//   hello       HELLO answers with its word, READY while the card works and FAIL once it failed
+//   hello       HELLO answers with its word, READY with the version while the card works and FAIL
+//               once it failed
 //   put         a file in several chunks lands on the card whole. A shorter file replaces it
 //   empty       a file of no bytes empties the file on the card
 //   checksum    a chunk whose checksum does not match is refused. Sent again, it lands. The
@@ -19,13 +20,20 @@
 //   no-room     an answer without room waits, then leaves once and whole, in order
 //   delete      a file and an empty directory go, while a directory that holds a file, a missing
 //               path and the root stay
-//   playing     with writes refused, PUT, DATA, MOVE and DELETE answer that the machine is
-//               playing
+//   playing     with writes refused, PUT, DATA, MOVE, DELETE and CHECK answer that the machine
+//               is playing
+//   check       CHECK reads each resource whole and answers OK for a matching checksum, MISSING
+//               for an absent file, OUTDATED for another size or checksum, and OK for any seed
+//               on the card
+//   start-look  at the start, one warning names the count of resources missing or of another
+//               size and the first of them, and a card with every resource in place writes none
 //
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "components/card-service.h"
 #include "core/clock.h"
+#include "core/version.h"
+#include "logging/warning-list.h"
 #include <Arduino.h>
 #include <algorithm>
 #include <map>
@@ -215,9 +223,10 @@ struct Rig {
     FakeCard card;
     TestService storage{card};
     FakeLink link;
-    CardService service{link, storage, countRestart};
+    CardService service;
 
-    Rig() {
+    explicit Rig(const CardResource* resources = nullptr, size_t count = 0)
+        : service(link, storage, countRestart, resources, count) {
         TEST_ASSERT_TRUE(storage.mount());
         restarts = 0;
         GPT2_CNT = 0;
@@ -268,7 +277,9 @@ static std::string pattern(size_t n, uint32_t seed) {
 static void testHello() {
     Rig rig;
     rig.send("CARD HELLO k3x\n");
-    TEST_ASSERT_EQUAL_STRING("CARD HELLO k3x READY", rig.answers().c_str());
+    const std::string ready =
+        std::string("CARD HELLO k3x READY ") + FIRMWARE_VERSION + " " + FIRMWARE_BUILD;
+    TEST_ASSERT_EQUAL_STRING(ready.c_str(), rig.answers().c_str());
     FakeCard none;
     none.present = false;
     TestService storage(none);
@@ -538,6 +549,8 @@ static void testPlaying() {
     TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
     rig.send("CARD DELETE /a\n");
     TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
+    rig.send("CARD CHECK\n");
+    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
     TEST_ASSERT_EQUAL_UINT32(1, rig.card.files.count("/a"));
     // Reading goes on while a game runs.
     rig.send("CARD GET /a\n");
@@ -545,6 +558,73 @@ static void testPlaying() {
     rig.service.allowWrites(true);
     rig.send("CARD MOVE /a\t/d\n");
     TEST_ASSERT_EQUAL_STRING("CARD MOVED", rig.answers().c_str());
+}
+
+// The resources of the check: a film in several chunks, a sound, a file the card holds with other
+// bytes of the same size, one it holds shorter, and a config whose copy belongs to the machine.
+static const std::string FILM = pattern(10000, 1);
+static const std::string OLD = pattern(300, 2);
+static CardResource checked[] = {
+    {"/video/film.rgb", uint32_t(FILM.size()), crc(FILM), false},
+    {"/audio/sound.wav", 5, 0x12345678, false},
+    {"/old.bin", uint32_t(OLD.size()), crc(OLD), false},
+    {"/short.bin", 99, 0, false},
+    {"/config.yml", 40, 0, true},
+};
+constexpr size_t CHECKED = sizeof checked / sizeof checked[0];
+
+static void fillCard(FakeCard& card) {
+    card.files["/video/film.rgb"] = FILM;
+    card.files["/old.bin"] = pattern(300, 3);
+    card.files["/short.bin"] = "abc";
+    card.files["/config.yml"] = "a: 1\n";
+}
+
+static void testCheck() {
+    Rig rig(checked, CHECKED);
+    fillCard(rig.card);
+    rig.send("CARD CHECK\n");
+    rig.send("");
+    TEST_ASSERT_EQUAL_STRING(
+        "CARD RESOURCE OK /video/film.rgb|CARD RESOURCE MISSING /audio/sound.wav|"
+        "CARD RESOURCE OUTDATED /old.bin|CARD RESOURCE OUTDATED /short.bin|"
+        "CARD RESOURCE OK /config.yml|CARD END 5",
+        rig.answers().c_str());
+    rig.card.files.erase("/config.yml");
+    rig.send("CARD CHECK\n");
+    rig.send("");
+    TEST_ASSERT_NOT_NULL(strstr(rig.answers().c_str(), "CARD RESOURCE MISSING /config.yml"));
+}
+
+// Gets the count of the card's warning whose text starts with a beginning, 0 where none came.
+static uint32_t cardWarnings(const char* beginning) {
+    for (uint8_t i = 0; i < warningList.count(); ++i) {
+        WarningEntry e;
+        if (warningList.read(i, e) && strcmp(e.who, "card") == 0 &&
+            strncmp(e.text, beginning, strlen(beginning)) == 0) {
+            return e.count;
+        }
+    }
+    return 0;
+}
+
+static void testStartLook() {
+    const char* const text = "2 resources missing or of another size, first /audio/sound.wav";
+    const uint32_t before = cardWarnings(text);
+    {
+        Rig rig(checked, CHECKED);
+        fillCard(rig.card);
+        rig.send("");
+        TEST_ASSERT_EQUAL_UINT32(before + 1, cardWarnings(text));
+        // The look at the start answers nothing.
+        TEST_ASSERT_EQUAL_STRING("", rig.answers().c_str());
+    }
+    static CardResource inPlace[] = {{"/video/film.rgb", uint32_t(FILM.size()), crc(FILM), false}};
+    Rig rig(inPlace, 1);
+    fillCard(rig.card);
+    const uint8_t warnings = warningList.count();
+    rig.send("");
+    TEST_ASSERT_EQUAL_UINT8(warnings, warningList.count());
 }
 
 int main() {
@@ -564,5 +644,7 @@ int main() {
     RUN_TEST(testNoRoom);
     RUN_TEST(testDelete);
     RUN_TEST(testPlaying);
+    RUN_TEST(testCheck);
+    RUN_TEST(testStartLook);
     return UNITY_END();
 }

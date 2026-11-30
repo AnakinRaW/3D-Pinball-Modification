@@ -1,9 +1,10 @@
-// The pages of the Machine view, in the groups of the rail. STATUS, SERVICE and SETTINGS hold the
-// entries of the machine's SETTINGS menu on its display, in its order, and TOOLS holds what the
-// display lacks. Each page sits in a file under pages/ and loads once it opens.
+// The pages of the Machine view, in the groups of the rail. STATUS and SERVICE hold the entries of
+// the machine's SETTINGS menu on its display that the Arcade shows more of, in the display's order.
+// SETTINGS holds the machine config, and TOOLS what the display lacks. Each page sits in a file
+// under pages/ and loads once it opens.
 import type { ComponentType } from "preact";
 import { lazy } from "preact/compat";
-import { irLinesSeen, type LinkState } from "./connection";
+import { irLinesSeen, staleResources, type LinkState } from "./connection";
 
 export type Group = "STATUS" | "SERVICE" | "SETTINGS" | "TOOLS";
 export const GROUPS: Group[] = ["STATUS", "SERVICE", "SETTINGS", "TOOLS"];
@@ -27,7 +28,9 @@ export interface Section {
 
 // the pinball firmware serves these pages, and with no Teensy they show what they need
 const notOther = (link: LinkState) => link !== "other";
-const always = () => true;
+// the tools reach the machine itself: the card through the pinball firmware, or the port of any program
+const firmwareOnly = (link: LinkState) => link === "firmware";
+const anyProgram = (link: LinkState) => link === "firmware" || link === "other";
 
 const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
 
@@ -44,10 +47,6 @@ export const SECTIONS: Section[] = [
   },
   { key: "calibrate-touch", label: "Calibrate touch", group: "SERVICE", works: notOther, page: page(() => import("./pages/CalibrateTouch")) },
   { key: "lights-adapter", label: "Lights adapter", group: "SERVICE", works: notOther, page: page(() => import("./pages/LightsAdapter")) },
-  { key: "about", label: "About", group: "SERVICE", works: notOther, page: page(() => import("./pages/About")) },
-  { key: "sound", label: "Sound", group: "SETTINGS", works: notOther, page: page(() => import("./pages/Sound")) },
-  { key: "lights", label: "Lights", group: "SETTINGS", works: notOther, page: page(() => import("./pages/Lights")) },
-  { key: "options", label: "Options", group: "SETTINGS", works: notOther, page: page(() => import("./pages/Options")) },
   {
     key: "config",
     label: "config.yml",
@@ -59,21 +58,32 @@ export const SECTIONS: Section[] = [
     key: "files",
     label: "Files",
     group: "TOOLS",
-    works: notOther,
+    works: firmwareOnly,
     page: page(() => import("./pages/Files").then((m) => ({ default: m.FilesPage }))),
   },
   {
     key: "log",
     label: "Log",
     group: "TOOLS",
-    works: notOther,
+    works: firmwareOnly,
     page: page(() => import("./pages/Log").then((m) => ({ default: m.LogPage }))),
+  },
+  {
+    key: "resources",
+    label: "Firmware files",
+    group: "TOOLS",
+    works: firmwareOnly,
+    badge: () => {
+      const n = staleResources().length;
+      return n > 0 ? { text: String(n), tone: "warn" } : null;
+    },
+    page: page(() => import("./pages/Resources")),
   },
   {
     key: "serial-monitor",
     label: "Serial monitor",
     group: "TOOLS",
-    works: always,
+    works: anyProgram,
     page: page(() => import("./pages/SerialMonitor").then((m) => ({ default: m.SerialMonitorPage }))),
   },
 ];

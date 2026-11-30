@@ -18,11 +18,6 @@ constexpr size_t TAG_BYTES = 24;
 /// The banner at every start names the machine, the version and the kind of build that runs.
 constexpr char MACHINE_NAME[] = "AnakinRaW's PINBALL Modification";
 constexpr char BANNER_RULE[] = "====================================";
-#if defined(DEBUG)
-constexpr char BUILD[] = "debug";
-#else
-constexpr char BUILD[] = "release";
-#endif
 
 /// The logger whose begin() ran last. The firmware's logger lives for the whole run.
 static std::atomic<Logger*> firmwareLog{nullptr};
@@ -98,7 +93,7 @@ void Logger::begin(const LogFileStart& first, const LogFileStart& second) {
     // A start stands out in the log.
     write(LogLevel::INFO, "logger", "%s", BANNER_RULE);
     write(LogLevel::INFO, "logger", "%s", MACHINE_NAME);
-    write(LogLevel::INFO, "logger", "firmware %s %s build", FIRMWARE_VERSION, BUILD);
+    write(LogLevel::INFO, "logger", "firmware %s %s build", FIRMWARE_VERSION, FIRMWARE_BUILD);
     write(LogLevel::INFO, "logger", "%s", BANNER_RULE);
 }
 

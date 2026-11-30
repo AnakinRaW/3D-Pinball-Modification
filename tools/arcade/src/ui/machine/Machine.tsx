@@ -30,7 +30,9 @@ export function MachineView() {
       monitorForProgram = false;
     }
   }, [p, c, working]);
-  const current = section(open.value) ?? SECTIONS[0];
+  // a page that does not work with the link as it is gives way to the first one that does
+  const picked = section(open.value) ?? SECTIONS[0];
+  const current = picked.works(link) ? picked : (SECTIONS.find((x) => x.works(link)) ?? picked);
   const Page = current.page;
   return (
     <main class="machine-view">

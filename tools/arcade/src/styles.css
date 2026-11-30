@@ -1882,3 +1882,24 @@ button.link-pill:hover:not(:disabled) {
   opacity: 0.45;
   cursor: default;
 }
+
+/* the Machine view's firmware files: each resource with its state on the card and its source */
+.resources {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.resource-rows .row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 100px minmax(0, 2fr);
+  gap: 12px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.resource-state.OK {
+  color: #3fb96b;
+}
+.resource-state.MISSING,
+.resource-state.OUTDATED {
+  color: var(--inspect);
+}

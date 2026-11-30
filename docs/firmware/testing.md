@@ -598,7 +598,7 @@ The program `card-service` checks the [card service](components/card-service.md)
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `hello` | computer | Greet the service with a word, then greet one whose card failed | The answer carries the word, READY with the card and FAIL without |
+| `hello` | computer | Greet the service with a word, then greet one whose card failed | The answer carries the word, READY with the card and the firmware's version and build, and FAIL without |
 | `put` | computer | Send a file in three chunks, then a shorter file to the same path, then a file whose path holds a space | Each chunk is answered once it is on the card, the last one with `CARD DONE`, and the card holds each file whole. The shorter file leaves nothing of the longer one |
 | `empty` | computer | Send a file of no bytes over a file on the card | `CARD DONE 0` answers, and the file on the card is empty |
 | `checksum` | computer | Send a chunk with a wrong checksum, then the same chunk with the checksum `zlib.crc32()` gives | The first is refused with nothing written, and the second lands |
@@ -612,7 +612,9 @@ The program `card-service` checks the [card service](components/card-service.md)
 | `move` | computer | Move a part file over the config, then move a missing file | The config holds the part file's bytes and the part file is gone. The second fails |
 | `no-room` | computer | Get a file while the link takes no answer, then give it room | Nothing leaves without room, then every answer leaves once, whole and in order |
 | `delete` | computer | Delete a file, an empty directory, a directory that holds a file, a missing path and the root | The file and the empty directory go. The other three answer `CARD FAIL`, and the full directory keeps its file |
-| `playing` | computer | Refuse writes inside a file, then send `PUT`, `MOVE` and `DELETE`, get a file, and allow writes again | The chunk, `PUT`, `MOVE` and `DELETE` answer that the machine is playing, the file comes back whole, and the move works once writes are allowed |
+| `playing` | computer | Refuse writes inside a file, then send `PUT`, `MOVE`, `DELETE` and `CHECK`, get a file, and allow writes again | The chunk, `PUT`, `MOVE`, `DELETE` and `CHECK` answer that the machine is playing, the file comes back whole, and the move works once writes are allowed |
+| `check` | computer | Check five resources: one in place over several chunks, a missing one, one with other bytes of the same size, a shorter one and a seed the machine changed. Remove the seed and check again | The answers read OK, MISSING, OUTDATED, OUTDATED and OK, then MISSING for the removed seed |
+| `start-look` | computer | Start the service on the same card, then on a card that holds its only resource | The first start writes one warning with the count of missing resources and those of another size and the first of them, and answers nothing. The second writes none |
 | `card` | Teensy | Send a file of three chunks through a link in memory onto the card, get it back, list its directory, move it and delete it | The answers end with `CARD DONE`, the file comes back whole, the listing names it with its size, the move answers `CARD MOVED`, the deletion `CARD DELETED`, and no step of the service takes longer than a millisecond |
 
 ### Lamps

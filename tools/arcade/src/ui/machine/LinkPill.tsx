@@ -2,7 +2,7 @@
 // Teensy, and a menu with the restart and the disconnect. Without a link a click connects.
 import { signal } from "@preact/signals";
 import { webSerialAvailable } from "../../link/web-serial";
-import { connect, disconnect, linkState, released, restartMachine, status, type LinkState } from "./connection";
+import { connect, disconnect, firmware, linkState, released, restartMachine, status, type LinkState } from "./connection";
 
 const menuOpen = signal(false);
 
@@ -13,7 +13,7 @@ function label(link: LinkState): string {
     case "connecting":
       return "Connecting…";
     case "firmware":
-      return "Pinball firmware";
+      return firmware.value ? `Pinball firmware ${firmware.value}` : "Pinball firmware";
     case "other":
       return "Other program";
     case "away":

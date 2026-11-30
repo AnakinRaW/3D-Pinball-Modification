@@ -101,13 +101,10 @@ describe("the rail", () => {
       "Ball sensors",
       "Calibrate touch",
       "Lights adapter",
-      "About",
-      "Sound",
-      "Lights",
-      "Options",
       "config.yml",
       "Files",
       "Log",
+      "Firmware files",
       "Serial monitor",
     ]);
   });
@@ -126,9 +123,12 @@ describe("the Machine view", () => {
     expect($("[data-status]")!.textContent).toBe("Not connected");
   });
 
-  it("opens on the files of the card, with nothing to download", () => {
-    expect($("[data-pane=card]")!.textContent).toContain("Not connected");
-    expect(($("[data-action=download]") as HTMLButtonElement).disabled).toBe(true);
+  it("grays the tools while no Teensy is connected and opens on the first page that works", () => {
+    const off = $$("[data-section]")
+      .filter((b) => (b as HTMLButtonElement).disabled)
+      .map((b) => b.getAttribute("data-section"));
+    expect(off).toEqual(["files", "log", "resources", "serial-monitor"]);
+    expect($("[data-placeholder] h2")!.textContent).toBe("Devices");
   });
 });
 
@@ -141,7 +141,8 @@ describe("the card's files", () => {
     await act(() => {
       connection.value = { link: new CardLink(program), close: async () => {} };
     });
-    await until(() => $$("[data-pane=card] .row").length > 0);
+    // the page keeps the last card's rows until it has read this one, which holds games
+    await until(() => !!$("[data-pane=card] [data-entry=games]"));
     return program;
   }
 
@@ -321,11 +322,6 @@ describe("a program without the card service", () => {
     expect($("[data-lines]")).not.toBeNull();
     expect(($("[data-section=files]") as HTMLButtonElement).disabled).toBe(true);
     expect(($("[data-section=serial-monitor]") as HTMLButtonElement).disabled).toBe(false);
-    await act(() => {
-      open.value = "files";
-    });
-    await settle();
-    expect($("[data-pane=card]")!.textContent).toContain("no card service");
   });
 
   it("shows the program's lines with their time as they arrive", async () => {
@@ -440,6 +436,7 @@ describe("a Teensy that comes back", () => {
     serial.next = fake;
     await act(() => connect());
     expect($("[data-status]")!.textContent).toBe("Card ready");
+    expect($("[data-link]")!.textContent).toContain("Pinball firmware 0.1.0 debug");
     return { serial, program, fake };
   }
 

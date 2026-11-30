@@ -2,6 +2,7 @@
 // firmware's card service on it, what the link is in one word, the lines of the program that runs,
 // the status line, and the firmware's config check.
 import { computed, signal } from "@preact/signals";
+import type { ResourceCheck } from "../../link/card-link";
 import type { PortLine } from "../../link/port-lines";
 import { RelayClient, type HotChannel } from "../../link/relay";
 import { openPort, openTeensy, TEENSY_VID, type Connection, type SerialPortLike, type TeensyPort } from "../../link/web-serial";
@@ -17,6 +18,12 @@ export type Status =
 export const port = signal<TeensyPort | null>(null);
 // the card service on the port, once it answered
 export const connection = signal<Connection | null>(null);
+// the version and build of the pinball firmware the card service greeted with, such as "0.1.0 debug"
+export const firmware = signal("");
+// the firmware's last check of its resources on the card, null before the first on this card
+export const resourceChecks = signal<ResourceCheck[] | null>(null);
+// the resources the last check found missing or outdated
+export const staleResources = () => (resourceChecks.value ?? []).filter((c) => c.state !== "OK");
 export const status = signal<Status>({ kind: "off" });
 export const checker = signal<ConfigCheckModule | null>(null);
 // counts up with every finished command, so a pane reads the card again after a change
@@ -174,8 +181,10 @@ async function askCard(p: TeensyPort, helloTimeoutMs: number): Promise<void> {
   p.onHelloReady = null;
   status.value = { kind: "busy", text: "Asking for the card service…" };
   try {
-    await p.link.hello(helloTimeoutMs);
+    const version = await p.link.hello(helloTimeoutMs);
     if (port.value !== p) return;
+    firmware.value = version;
+    resourceChecks.value = null;
     connection.value = { link: p.link, close: p.close };
     status.value = { kind: "ready", text: "Card ready" };
     cardChanged.value++;

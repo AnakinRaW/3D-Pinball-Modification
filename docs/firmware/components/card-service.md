@@ -8,22 +8,33 @@ Every command and every answer is a line that starts with `CARD`. A file travels
 
 | Command | Answer |
 |---|---|
-| `CARD HELLO <word>` | `CARD HELLO <word> READY`, or `CARD HELLO <word> FAIL <reason>` while the card counts as failed |
+| `CARD HELLO <word>` | `CARD HELLO <word> READY <version> <debug or release>`, or `CARD HELLO <word> FAIL <reason>` while the card counts as failed |
 | `CARD LIST <path>` | `CARD ENTRY <D or F> <bytes> <name>` for each entry of the directory, then `CARD END <entries>` |
 | `CARD GET <path>` | `CARD SIZE <bytes>`, then `CARD DATA <bytes> <crc32>` followed by the bytes for each chunk, then `CARD DONE <bytes>` |
 | `CARD PUT <path> <bytes>` | `CARD OPEN`, or `CARD DONE 0` for an empty file |
 | `CARD DATA <bytes> <crc32>`, followed by the bytes | `CARD OK <bytes so far>`, or `CARD DONE <bytes>` after the last chunk |
 | `CARD MOVE <from><tab><to>` | `CARD MOVED` once the file has taken the place of the other |
 | `CARD DELETE <path>` | `CARD DELETED` once the file, or the directory that held no entry, is gone |
+| `CARD CHECK` | `CARD RESOURCE <OK, MISSING or OUTDATED> <path>` for each resource, then `CARD END <resources>` |
 | `CARD RESTART` | `CARD RESTARTING`, and the restart 100 ms later |
 
 A refused command, a failed write and 2 s without a byte inside a file each answer `CARD FAIL` with the reason.
+
+## Resources
+
+A resource is a file the firmware takes from the card, such as the boot film. [`firmware/card-resources.json`](../../../firmware/card-resources.json) lists each one with its path on the card and its source in the repository. Before every build, [`card-resources.py`](../../../firmware/tools/card-resources.py) writes the size and the CRC-32 of each source into a table the firmware carries. The build copies nothing onto the card.
+
+At the start the service looks at each resource's size before it takes any command. Where resources are missing or have another size, it writes one warning with their count and the first of them. A file of the same size with other bytes passes this look.
+
+`CARD CHECK` reads each resource whole and compares its checksum with the table, so the answer for the boot film takes seconds. A resource the card lacks is MISSING, and one of another size or checksum is OUTDATED. The [Arcade](../../../tools/arcade/)'s Machine view and `uploadcard` copy exactly the MISSING and OUTDATED ones.
+
+The machine config is a seed. The machine's screens and the Arcade write the card's copy, so it counts as OK wherever the card holds it, and the repository's file goes only onto a card without one.
 
 ## Safety
 
 The Arcade writes a file to `<path>.part` and moves it into place once it is whole, so a pulled card or cable leaves the old file standing. A config it writes keeps the one it replaces as `/config.yml.bak`.
 
-A running game refuses every write, so no file of the game changes under it. Reading goes on at the lowest priority of the [storage driver](../drivers/storage.md).
+A running game refuses every write and `CARD CHECK`, so no file of the game changes under it and no check takes the card's reads from it. Reading goes on at the lowest priority of the [storage driver](../drivers/storage.md).
 
 A new config takes effect at the next start, which `CARD RESTART` brings. The service parses no YAML, so libyaml takes its heap at the start alone.
 
