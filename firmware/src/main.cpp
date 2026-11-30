@@ -10,6 +10,7 @@
 #include "components/config-keys.h"
 #include "components/config-settings.h"
 #include "components/file-system.h"
+#include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
 #include "components/screen.h"
 #include "components/video-player.h"
@@ -21,6 +22,7 @@
 #include "game/component.h"
 #include "drivers/audio.h"
 #include "drivers/display.h"
+#include "drivers/magnetic-rotary.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
 #include "io/i2c-bus.h"
@@ -79,6 +81,8 @@ static Sounds sounds(audio, files);
 static Display display;
 static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
+static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
+static RotatingSeaLion seaLion;
 static VideoPlayer videoPlayer(screen, files, sounds);
 static UsbCardLink cardLink;
 
@@ -93,7 +97,7 @@ DMAMEM static CardService cardService(cardLink, storage, restartTeensy);
 
 /// The components a driver event is offered to, in this order. The first that takes it ends the
 /// offer, so a new component is one more entry here.
-static Component* const components[] = {&screen, &sounds};
+static Component* const components[] = {&screen, &sounds, &seaLion};
 
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
 /// which the firmware does not use.
@@ -227,15 +231,24 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::TOUCH, touch)) {
         logWarning("main", "the device monitor does not watch the touch controller");
     }
+    // The device monitor watches a sensor missing at the start as well, so its first check reports
+    // it.
+    if (!rotary.begin()) {
+        logWarning("main", "the rotary sensor does not begin, so the sea lion reports no shot");
+    }
+    if (!deviceMonitor.watch(Device::ROTARY_SENSOR, rotary)) {
+        logWarning("main", "the device monitor does not watch the rotary sensor");
+    }
 
     screen.begin();
     videoPlayer.begin();
     pinMode(LED_BUILTIN, OUTPUT);
 
-    // The sounds start at their starting volumes where the game host's begin() stands in the
-    // start order.
+    // The sounds start at their starting volumes, and the sea lion counts from the sensor's first
+    // position, where the game host's begin() stands in the start order.
     sounds.configure(soundSettings(config));
     sounds.begin();
+    seaLion.begin(rotary.position());
     // The boot film plays where the host launches the first game.
     if (config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON)) {
         GameHost::playBootFilm();
