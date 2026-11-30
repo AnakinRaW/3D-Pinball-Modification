@@ -10,9 +10,9 @@ module. The flat flex cable joins pin n of A3 to pin n of A4, and a wire joins p
 13 to 20 swap within their pairs, 13 with 14 and on to 19 with 20, because those pairs' wires run
 down to the header and would otherwise cross.
 
-Connector pin orders: J-DISP-PWR carries 5 V on pin 1 and GND on pin 2. J-TOUCH carries SCL, SDA
-and the Teensy's 3V3 on pins 1 to 3, as J-MB-TOUCH does. J-DISP-BUS mates with J-MB-DISPLAY pin
-for pin: GND, D1, D0, D3, D2, WR, D5, D4, D/C, CS, D7, D6 and the backlight line on pins 1 to
+Connector pin orders: J-DISP-PWR carries 5 V on pin 1 and GND on pin 2. J-TOUCH carries the
+Teensy's 3V3, SCL and SDA on pins 1 to 3, as J-MB-TOUCH does. J-DISP-BUS mates with J-MB-DISPLAY
+pin for pin: GND, D1, D0, D3, D2, WR, D5, D4, D/C, CS, D7, D6 and the backlight line on pins 1 to
 13.
 """
 from figcheck import TEENSY_RAIL, Schematic
@@ -40,8 +40,8 @@ DISPLAY.part("A1", "adafruit2090", type="Adafruit 2090", pins=tuple(n for n, _ i
 DISPLAY.part("A2", "adafruit757", type="Adafruit 757")
 DISPLAY.part("A3", "quarkzman_fpc20", type="QUARKZMAN FPC board")
 DISPLAY.part("A4", "quarkzman_fpc20", type="QUARKZMAN FPC board")
-DISPLAY.part("J-DISP-PWR", "header_male", pins=2)
-DISPLAY.part("J-TOUCH", "header_male", pins=3)
+DISPLAY.part("J-DISP-PWR", "jst_xh", pins=2)
+DISPLAY.part("J-TOUCH", "jst_xh", pins=3)
 DISPLAY.part("J-DISP-BUS", "header_male", pins=13)
 DISPLAY.part("Q1", "to92_bc550c", type="BC550C")
 
@@ -61,11 +61,11 @@ DISPLAY.net("CS", "J-DISP-BUS.10", "A3.17", "A4.17", "A1.CS", color="blue", labe
             teensy="CS to the display controller")
 
 # the touch bus through the converter
-DISPLAY.net("SCL", "J-TOUCH.1", "A2.A1", color="white", label="SCL",
+DISPLAY.net("SCL", "J-TOUCH.2", "A2.A1", color="white", label="SCL",
             teensy="SCL to the touch controller")
-DISPLAY.net("SDA", "J-TOUCH.2", "A2.A2", color="white", label="SDA",
+DISPLAY.net("SDA", "J-TOUCH.3", "A2.A2", color="white", label="SDA",
             teensy="SDA to the touch controller")
-DISPLAY.net("3V3", "J-TOUCH.3", "A2.LV", color="yellow", label="3V3", rail=TEENSY_RAIL)
+DISPLAY.net("3V3", "J-TOUCH.1", "A2.LV", color="yellow", label="3V3", rail=TEENSY_RAIL)
 DISPLAY.net("SCL-MOD", "A2.B1", "A3.11", "A4.11", "A1.SCL", color="white", label="SCL")
 DISPLAY.net("SDA-MOD", "A2.B2", "A3.10", "A4.10", "A1.SDA", color="white", label="SDA")
 

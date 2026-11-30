@@ -310,39 +310,47 @@ with MODEL.block(SUPPLY, stated="loose"):
         group="Cap", section=CEILING, stated=True)
     dec("len_jpwr", 30, "cm", src="the longest the boards' power input cable, the length the feed's inductance is "
         "estimated for")
-    ds("r_awg22", 52.96, "mΩ/m", src="ASTM B258, 22 AWG annealed copper at 20 °C", stated=False)
+    MODEL.uses("r_awg16", of="power", stated=False)
+    ds("r_term", 20, "mΩ", src="TB002-500-SameSky.pdf, page 1, Specifications, contact resistance "
+       "of one pole of the screw terminal", stated=False)
     MODEL.uses("l_feed", of="solenoid", stated=False)
     MODEL.uses("c_one", of="power")  # C2 on each board, the power board's bulk part
     dec("n_bulk_light", 2, "", src="C2, one on each of the two lighting boards at the boards' power input",
         stated=False)
     MODEL.uses("z_c", of="power")
     ds("f_z_bulk", 100, "kHz", src="the frequency the listing states C2's impedance at")
+    dec("n_ramp", 3, "", src="the frames over which the lighting driver spreads a rise of the "
+        "boards' current: from one frame to the next the lights' total rises by at most a third "
+        "of the cap, a requirement the lighting design sets on the driver", stated=False)
     asm("place_bulk", 20, "mm", src="how close C2 sits to the boards' power input, where the feed arrives; no "
         "datasheet states one")
 
-    # One wire of the boards' power input, soldered at both ends: its copper alone.
-    fig("r_jpwr", "mΩ", "len_jpwr * r_awg22", moves="+len_jpwr +r_awg22", stated=False)
+    # One wire of the boards' power input, 16 AWG solid, screwed into a terminal at the power
+    # board and at the lighting board: its copper and the two terminals' contacts.
+    fig("r_jpwr", "mΩ", "len_jpwr * r_awg16 + 2 * r_term", moves="+len_jpwr +r_awg16 +r_term",
+        stated=False)
 
     # Both wires of the boards' power input carry the lighting's whole current. The cap holds for all chains
     # together, so either board can draw all of it, and each board's figures take the whole cap.
-    fig("v_jpwr", "V", "2 * r_jpwr * i_budget", "up", moves="+i_budget +len_jpwr +r_awg22",
-        stated=False)
-    fig("v_jpwr_6a", "V", "2 * r_jpwr * i_budget_6a", "up", moves="+i_budget_6a +len_jpwr +r_awg22",
-        stated=False)
+    fig("v_jpwr", "V", "2 * r_jpwr * i_budget", "up",
+        moves="+i_budget +len_jpwr +r_awg16 +r_term", stated=False)
+    fig("v_jpwr_6a", "V", "2 * r_jpwr * i_budget_6a", "up",
+        moves="+i_budget_6a +len_jpwr +r_awg16 +r_term", stated=False)
 
     # When the LED current steps, the feed's inductance holds its current for a moment,
-    # and C2 carries the step. The worst step is the whole cap at once. The rail then
-    # falls by the step across C2's impedance and the feed's characteristic impedance.
+    # and C2 carries the step. The driver spreads a rise over n_ramp frames, so the worst
+    # step is the cap divided by n_ramp. The rail then falls by the step across C2's
+    # impedance and the feed's characteristic impedance.
     fig("z_step", "mΩ", "z_c + (l_feed / c_one) ** (1 / 2)", moves="+z_c +l_feed -c_one",
         stated=False)
-    fig("v_dip", "V", "i_budget * z_step", "up", moves="+i_budget +z_c +l_feed -c_one",
-        stated=False)
-    fig("v_dip_6a", "V", "i_budget_6a * z_step", "up", moves="+i_budget_6a +z_c +l_feed -c_one",
-        stated=False)
+    fig("v_dip", "V", "i_budget / n_ramp * z_step", "up",
+        moves="+i_budget +z_c +l_feed -c_one -n_ramp", stated=False)
+    fig("v_dip_6a", "V", "i_budget_6a / n_ramp * z_step", "up",
+        moves="+i_budget_6a +z_c +l_feed -c_one -n_ramp", stated=False)
     fig("v_buffer_min", "V", "v_rail - v_jpwr - v_dip", "down",
-        moves="+v_rail -i_budget -len_jpwr -r_awg22 -z_c -l_feed")
+        moves="+v_rail -i_budget -len_jpwr -r_awg16 -r_term -z_c -l_feed +n_ramp")
     fig("v_buffer_min_6a", "V", "v_rail - v_jpwr_6a - v_dip_6a", "down",
-        moves="+v_rail -i_budget_6a -len_jpwr -r_awg22 -z_c -l_feed")
+        moves="+v_rail -i_budget_6a -len_jpwr -r_awg16 -r_term -z_c -l_feed +n_ramp")
 
 # -- the two adapters' profiles: how bright each zone may be at full white everywhere --------------
 dec("scale_steps", 256, "", src="FastLED's scale8, which multiplies a value by (scale + 1) / 256 while "

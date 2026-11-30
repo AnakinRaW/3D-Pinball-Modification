@@ -2,39 +2,43 @@
 
     python tools/perfboard/build.py model/parts/servo/servo-board.layout.py
 
-The signal runs from the terminal at the left edge through R3 into the buffer U1 and out through
-R2 to the servo's plug at the right edge, where C1 holds up the servo's supply. 5 V runs along
-the top edge, ground along the bottom.
+The supply comes in on the XH header at the right end of the top edge, beside the servo's plug and
+C1, so the servo's current takes a short way. The signal comes in on the single pin at the left
+edge, runs through R3 into the buffer U1 and out through R2 to the servo's plug at the right edge.
+5 V runs along row B under the header, ground along the bottom edge. Two insulated wires cross the
+servo's pulse: one takes 5 V down to C1 and the plug, the other takes the header's ground down to
+C1's minus and the ground rail.
 """
 from layout import Layout
 
 L = Layout("10x24", title="Servo board", netlist=("model/parts/servo/figures.py", "servo"))
 L.figure("5 V", "v_5v")
 
-L.part("J-SERVO-PWR", "terminal_5mm", ["D1", "F1", "H1"], entry=(-1, 0), title="J-SERVO-PWR",
-       sub="5 V, GND and the signal in")
+L.part("J-SERVO-PWR", "jst_xh", ["A23", "A22"], front=(0, 1), title="J-SERVO-PWR",
+       sub="5 V and GND from the power board")
+L.part("J-SERVO-SIG", "header_male", ["H1"], title="J-SERVO-SIG", sub="the Teensy's signal")
 L.part("J-SERVO-PLUG", "header_male", ["I24", "H24", "G24"], title="J-SERVO-PLUG",
        sub="the servo")
 L.part("U1", "cd74hct125e", pin1="F10", along=(1, 0))
-L.part("C1", "electrolytic_esl_c3", ["H22", "I22"])
+L.part("C1", "electrolytic_esl_c3", ["H20", "I20"])
 L.part("C2", "ceramic_k15", ["C8", "D8"])
 L.part("R1", "resistor", ["H5", "D5"])
 L.part("R3", "resistor", ["H7", "H11"])
 L.part("R2", "resistor", ["H12", "H17"])
 
-# 5 V: terminal up to the rail along the top; U1's pin 14 hangs from it, and C2 from the pin
-L.tin("D1", "D2")
-L.bare("D2", "A2")
-L.bare("A2", "A20")
-L.tin("A20", "A21")
-L.bare("A10", "C10")
+# 5 V: the header's pin 1 steps down onto the rail along row B; U1's pin 14 hangs from its end,
+# and C2 from the pin
+L.tin("A23", "B23")
+L.bare("B23", "B10")
+L.tin("B10", "C10")
 L.bare("C10", "C8")
-# ground: terminal down to the rail along the bottom
-L.bare("F1", "F2")
-L.tin("F2", "F3")
-L.wire("F3", "J3", side="bottom")
-L.tin("J3", "J4")
-L.bare("J4", "J22")
+# ground: the header's pin 2 down to C1's minus in an insulated wire over the 5 V rail and the
+# pulse, and on along the bottom edge
+L.tin("A22", "A21")
+L.wire("A21", "I21", side="bottom")
+L.tin("I21", "I20")
+L.tin("I21", "I22")
+L.bare("J10", "J22")
 # ground of U1 and its neighbors: a run along row D from R1 past C2 under the socket, which
 # pins 9 to 13 join from above, down column 14 past pin 5 onto the rail; pin 1 and pin 7
 # straight down onto the rail, pins 4 and 5 joined beside each other
@@ -47,17 +51,21 @@ L.bare("D14", "J14")
 L.bare("J10", "F10")
 L.bare("F16", "J16")
 L.tin("F13", "F14")
-# signal: terminal, past R1, into R3; R3 up to pin 2; pin 3 out to R2, which lies across
+# signal: the pin, past R1, into R3; R3 up to pin 2; pin 3 out to R2, which lies across
 # the ground drops; R2 to the plug
 L.bare("H1", "H7")
 L.bare("F11", "H11")
 L.bare("F12", "H12")
 L.tin("H17", "G17")
 L.bare("G17", "G24")
-# the plug's 5 V from the rail past C1's plus, its ground past C1's minus to the rail
-L.wire("A21", "H21", side="bottom")
-L.tin("H21", "H22")
-L.bare("H22", "H24")
+# the plug's 5 V from the rail in an insulated wire over the pulse, onto the plug and along row H
+# to C1's plus, which stands two columns clear of the plug; its ground from the ground wire's end
+# along row I and down onto the rail
+L.tin("B23", "C23")
+L.wire("C23", "H23", side="bottom")
+L.tin("H23", "H24")
+L.tin("H23", "H22")
+L.bare("H22", "H20")
 L.tin("J22", "I22")
 L.bare("I22", "I24")
 

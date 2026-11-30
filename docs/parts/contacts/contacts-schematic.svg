@@ -19,11 +19,11 @@
 
   <!-- ===== the bus and INT from the cable to U1 ===== -->
   <line x1="126" y1="220" x2="164" y2="220" stroke="#808080" stroke-width="5" data-net="SCL"/>
-  <line x1="126" y1="220" x2="164" y2="220" stroke="#ffffff" stroke-width="2.5" data-net="SCL" data-ends="J-PE-TEENSY.2 U1.1"/>
+  <line x1="126" y1="220" x2="164" y2="220" stroke="#ffffff" stroke-width="2.5" data-net="SCL" data-ends="J-PE-TEENSY.3 U1.1"/>
   <line x1="126" y1="260" x2="164" y2="260" stroke="#808080" stroke-width="5" data-net="SDA"/>
-  <line x1="126" y1="260" x2="164" y2="260" stroke="#ffffff" stroke-width="2.5" data-net="SDA" data-ends="J-PE-TEENSY.3 U1.2"/>
+  <line x1="126" y1="260" x2="164" y2="260" stroke="#ffffff" stroke-width="2.5" data-net="SDA" data-ends="J-PE-TEENSY.4 U1.2"/>
   <line x1="126" y1="300" x2="164" y2="300" stroke="#23862f" stroke-width="5" data-net="INT"/>
-  <line x1="126" y1="300" x2="164" y2="300" stroke="#3cbf4e" stroke-width="2.5" data-net="INT" data-ends="J-PE-TEENSY.1 U1.8"/>
+  <line x1="126" y1="300" x2="164" y2="300" stroke="#3cbf4e" stroke-width="2.5" data-net="INT" data-ends="J-PE-TEENSY.5 U1.8"/>
 
   <!-- ===== RESET and VDD to the 3V3 rail ===== -->
   <line x1="220" y1="154" x2="220" y2="132" stroke="#9a7d0a" stroke-width="5" data-net="3V3"/>
