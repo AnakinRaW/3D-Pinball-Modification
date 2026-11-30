@@ -22,6 +22,10 @@ enum class EventType : uint16_t {
     /// A finger that rests on the screen where no control took it. Source and payload as for
     /// SCREEN_TAPPED.
     SCREEN_HELD,
+    /// The sea lion has come to rest after a shot that turned it at least the set angle. The source
+    /// is 0, and the payload is the shot's angle in whole degrees, positive clockwise seen from
+    /// above.
+    SEA_LION_SHOT,
 };
 
 struct PinballEvent {
@@ -50,6 +54,9 @@ template <> struct PayloadOf<EventType::SCREEN_TAPPED> {
 };
 template <> struct PayloadOf<EventType::SCREEN_HELD> {
     using type = TouchPoint;
+};
+template <> struct PayloadOf<EventType::SEA_LION_SHOT> {
+    using type = int32_t;   // degrees, positive clockwise
 };
 
 /// Gets the payload of an event of type TAG.

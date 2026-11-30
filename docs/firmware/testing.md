@@ -650,15 +650,17 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 
 ### Rotating sea lion
 
-The program `rotating-sea-lion` checks the [rotating sea lion component](components/rotating-sea-lion.md).
+The program `rotating-sea-lion` checks the [rotating sea lion component](components/rotating-sea-lion.md). Its computer tests hand it driver events made up as the driver publishes them.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `shot` | computer | Feed `RotorStopped` events of movements short of the set angle and beyond it, both ways | Only the movements beyond the set angle give `SeaLionShot`, each with its whole angle in degrees, positive clockwise seen from above |
-| `first-rest` | computer | Start the component at a position, then feed a `RotorStopped` beyond the set angle from it | The `SeaLionShot` carries the angle from the start position, and the start position itself is never reported |
+| `shot` | computer | Feed `ROTOR_STOPPED` events of movements short of the set angle and beyond it, both ways | Only the movements of at least the set angle give `SEA_LION_SHOT`, each with its whole angle in degrees, positive clockwise seen from above, and the time of the rest |
+| `first-rest` | computer | Start the component at a position, then feed a `ROTOR_STOPPED` beyond the set angle from it | The `SEA_LION_SHOT` carries the angle from the start position, and the start position itself is never reported |
 | `turns` | computer | Feed shots that complete turns both ways, then call `reset()` | `completedTurn()` and `turns()` follow the shots, and `reset()` clears the turns and the progress toward the next one |
-| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SeaLionShot` comes |
-| `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SeaLionShot` in the direction it turned |
+| `reset-moving` | computer | Call `reset()` while the sea lion moves, let it come to rest, then shoot it once more | The movement that `reset()` came into gives no `SEA_LION_SHOT`, and the next shot counts from its rest |
+| `other-events` | computer | Feed `ROTOR_MOVED` and events of other drivers | `ROTOR_MOVED` is taken without a pinball event, and every other event is left to the next component |
+| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SEA_LION_SHOT` comes |
+| `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SEA_LION_SHOT` in the direction it turned |
 
 ### Sounds
 
