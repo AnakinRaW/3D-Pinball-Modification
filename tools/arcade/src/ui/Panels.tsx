@@ -23,11 +23,12 @@ export function InlineText({ tokens }: { tokens: Inline[] }) {
 
 // the views on the top bar's left in their order, and the studio on its right; a view without a value
 // comes with a later phase
-type View = "features" | "games" | "studio";
+type View = "features" | "games" | "card" | "studio";
 const VIEWS: { value?: View; label: string }[] = [
   { value: "features", label: "Features" },
   { value: "games", label: "Games" },
   { label: "Replays" },
+  { value: "card", label: "Card" },
 ];
 
 function ViewTab({ state, value, label }: { state: State; value?: View; label: string }) {
