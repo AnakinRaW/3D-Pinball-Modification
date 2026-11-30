@@ -60,13 +60,13 @@ _I("several of the driver tick's reads of the port expander fail before the cont
    "failed", "t_fail_contacts > 2 * t_poll")
 
 # -- wiring -------------------------------------------------------------------
-for _n, _e in ((1, "E-3"), (2, "E-4")):
+for _n, _e in ((1, "E-6"), (2, "E-7")):
     MODEL.net(f"Bell {_n}",
               contact(f"the ball between bell {_n} and the bells' foil at GND",
                       src="design.md, the bells' foil takes its ground from the Teensy motherboard"),
               pull(f"U1's pull-up at {_e}", TEENSY_RAIL,
                    src="port-expander/design.md, the driver switches every input's pull-up on"),
-              reads(f"U1 at {_e}", src="DS20001919F, Table 1-1: GP2 and GP3 are U1's inputs"))
+              reads(f"U1 at {_e}", src="DS20001919F, Table 1-1: GP5 and GP6 are U1's inputs"))
 
 for _slot, _e, _gp in (("front", "E-1", "GP0"), ("back", "E-2", "GP1")):
     MODEL.net(f"Ball store {_slot}",

@@ -10,7 +10,7 @@ In this build it gets connected to the port expander.
 
 ![Toggle switch schematic](toggle-switch-schematic.svg)
 
-A lead with the matching receptacle takes the switch to E-7 of the [port expander](../port-expander/design.md), which the switch closes to GND. U1's internal pull-up holds E-7 high while the switch is open.
+A lead with the matching receptacle takes the switch to J-PE-SWITCH on the [port expander](../port-expander/design.md) board. The header carries E-3 and a GND pin, and the switch closes E-3 to that GND. U1's internal pull-up holds E-3 high while the switch is open.
 
 The switch closes its contact in position 1 and opens it in position 0.
 
@@ -20,4 +20,4 @@ Each game decides what the switch does. The firmware reports only its position.
 
 | Qty | Part | Where |
 |---|---|---|
-| 1 | stock toggle switch (P26) | its two wires on E-7 and GND of the port expander board |
+| 1 | stock toggle switch (P26) | its two wires on J-PE-SWITCH of the port expander board, E-3 and GND |

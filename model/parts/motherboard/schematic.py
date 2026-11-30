@@ -8,9 +8,10 @@ boards, pin for pin. J-MB-AMBIENT carries chains A to C and J-MB-PLAYFIELD chain
 to 3. J-MB-TOUCH carries SCL, SDA and 3V3 on pins 1 to 3. J-MB-DISPLAY carries GND, D1, D0, D3,
 D2, WR, D5, D4, D/C, CS, D7 and D6 on pins 1 to 12. J-PE-TEENSY joins the two boards and carries
 INT, SCL, SDA, 3V3 and GND on pins 1 to 5, pin for pin at both ends. J-MB-ROTARY carries SDA, SCL,
-3V3 and GND on pins 1 to 4. J-PE-STORE carries E-1, E-2 and the wall foil's GND, J-PE-TARGETS E-3,
-E-4 and the bell foil's GND, on pins 1 to 3. J-PE-SPARE carries E-5 to E-8 on pins 1 to 4 and GND
-on pin 5, the toggle switch on E-7 and GND. J-MB-EMITTER carries the feed behind R2 and
+3V3 and GND on pins 1 to 4. J-PE-STORE carries E-1, E-2 and the wall foil's GND on pins 1 to 3.
+J-PE-SWITCH carries the toggle switch's E-3 on pin 1 and its GND on pin 2. J-PE-STANDUP carries
+E-4, GND, E-5 and GND on pins 1 to 4, a GND beside each stand-up target's input, and J-PE-BELLS
+carries E-6, GND, E-7 and GND the same way for the two bells. J-MB-EMITTER carries the feed behind R2 and
 J-MB-RECEIVER the receiver's output on pin 1, each with GND on pin 2.
 J-MB-SERVO carries the servo board's signal on a single Dupont pin. J-MB-SPK carries SPK+ on pin 1
 and SPK- on pin 2.
@@ -127,11 +128,13 @@ PE.part("R6", "resistor", value="r_pu_board", listed_in="port-expander")
 PE.part("C1", "ceramic_k15", type="K104K15X7RF5TL2", value="c1", listed_in="port-expander")
 PE.part("J-PE-TEENSY", "header_male", pins=5)
 PE.part("J-PE-STORE", "header_male", pins=3)
-PE.part("J-PE-TARGETS", "header_male", pins=3)
-PE.part("J-PE-SPARE", "header_male", pins=5)
+PE.part("J-PE-SWITCH", "header_male", pins=2)
+PE.part("J-PE-STANDUP", "header_male", pins=4)
+PE.part("J-PE-BELLS", "header_male", pins=4)
 
 PE.net("GND", "J-PE-TEENSY.5", "U1.3", "U1.4", "U1.5", "U1.9", "C1.2", "J-PE-STORE.3",
-       "J-PE-TARGETS.3", "J-PE-SPARE.5", color="black", label="GND", rail="gnd")
+       "J-PE-SWITCH.2", "J-PE-STANDUP.2", "J-PE-STANDUP.4", "J-PE-BELLS.2", "J-PE-BELLS.4",
+       color="black", label="GND", rail="gnd")
 PE.net("3V3", "J-PE-TEENSY.4", "U1.6", "U1.18", "C1.1", "R5.2", "R6.2", color="yellow",
        label="3V3", rail=TEENSY_RAIL)
 PE.net("SDA", "J-PE-TEENSY.3", "U1.2", "R5.1", color="white", label="SDA",
@@ -143,14 +146,14 @@ PE.net("INT", "J-PE-TEENSY.1", "U1.8", color="green", label="INT",
 PE.unconnected("U1.7", why="NC, DS20001919F Table 1-1")
 
 # -- contacts on the port expander --------------------------------------------------------------
-for n, conn, pin in ((1, "J-PE-STORE", 1), (2, "J-PE-STORE", 2), (3, "J-PE-TARGETS", 1),
-                     (4, "J-PE-TARGETS", 2)):
+for n, conn, pin in ((1, "J-PE-STORE", 1), (2, "J-PE-STORE", 2), (3, "J-PE-SWITCH", 1),
+                     (4, "J-PE-STANDUP", 1), (5, "J-PE-STANDUP", 3), (6, "J-PE-BELLS", 1),
+                     (7, "J-PE-BELLS", 3)):
     PE.net(f"E-{n}", f"U1.{9 + n}", f"{conn}.{pin}", color="green", label=f"E-{n}")
 PE.contact("J-PE-STORE.1", "J-PE-STORE.3", what="a stored ball between the front and the wall foil")
 PE.contact("J-PE-STORE.2", "J-PE-STORE.3", what="a stored ball between the back and the wall foil")
-PE.contact("J-PE-TARGETS.1", "J-PE-TARGETS.3", what="the ball between bell 1 and the bell foil")
-PE.contact("J-PE-TARGETS.2", "J-PE-TARGETS.3", what="the ball between bell 2 and the bell foil")
-PE.contact("J-PE-SPARE.3", "J-PE-SPARE.5", what="the toggle switch in position 1")
-# E-5, E-6 and E-8 carry no contact; the firmware's pull-up holds them high
-for n in range(5, 9):
-    PE.net(f"E-{n}", f"U1.{9 + n}", f"J-PE-SPARE.{n - 4}", color="green", label=f"E-{n}")
+PE.contact("J-PE-SWITCH.1", "J-PE-SWITCH.2", what="the toggle switch in position 1")
+PE.contact("J-PE-BELLS.1", "J-PE-BELLS.2", what="the ball between bell 1 and the bell foil")
+PE.contact("J-PE-BELLS.3", "J-PE-BELLS.4", what="the ball between bell 2 and the bell foil")
+# the stand-up targets have no design yet, so J-PE-STANDUP declares no contact
+PE.unconnected("U1.17", why="E-8 carries no contact, U1's pull-up holds it high")

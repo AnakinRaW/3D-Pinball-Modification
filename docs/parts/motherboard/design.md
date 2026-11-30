@@ -52,9 +52,11 @@ INT from pin [1](../../pin-assignment.md "Interrupt from the port expander"), SC
 
 The drain ball store's front foil comes in at E-1 and its back foil at E-2. Both inputs sit on the port expander board, where the store's wall foil takes its ground. The [contacts design](../contacts/design.md#drain-ball-store) describes the foils.
 
-The two bells come in at E-3 and E-4. They are [hit targets](../contacts/design.md#hit-targets). Their foil takes its ground on the port expander board.
+The two bells come in at E-6 and E-7, each with a ground pin beside it. They are [hit targets](../contacts/design.md#hit-targets).
 
-The [toggle switch](../controls/design.md#toggle-switch) comes in at E-7 and takes its ground on the port expander board.
+The stand-up targets get E-4 and E-5 on the port expander board, each with a ground pin beside it.
+
+The [toggle switch](../controls/design.md#toggle-switch) comes in at E-3 and takes its ground on the port expander board. E-8 stays free.
 
 ## Part list
 
