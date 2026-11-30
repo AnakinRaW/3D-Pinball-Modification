@@ -1259,12 +1259,52 @@ body.dragging {
   color: var(--muted);
 }
 .screen-scene {
-  background: var(--panel);
+  width: 100%;
+  text-align: left;
+  background: transparent;
   color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 7px 8px;
+  font: inherit;
+}
+.screen-scene:hover {
+  background: var(--panel);
+}
+.screen-scene.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.screen-scenes h2 {
+  margin: 0 0 12px;
+}
+.screen-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.screen-groups button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 4px 6px;
-  font: inherit;
+  background: var(--panel);
+  color: var(--muted);
+}
+.screen-groups button.active {
+  color: var(--text);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+}
+.screen-scene-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .screen-budget {
   font-variant-numeric: tabular-nums;
