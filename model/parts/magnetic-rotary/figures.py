@@ -146,3 +146,11 @@ MODEL.net("SCL, the pull-ups",
 MODEL.draws("i_dd", pool=TEENSY_RAIL)   # the module, fed from the Teensy's 3V3
 MODEL.draws(pool="driver tick")      # one read requested on every tick
 MODEL.draws(pool="device monitor")
+
+# -- the driver's constants -----------------------------------------------------
+ROTARY_H = "firmware/src/drivers/magnetic-rotary.h"
+for _key, _name, _unit in (("n_steps", "STEPS", "steps"),
+                           ("n_dead", "DEAD_STEPS", "steps"),
+                           ("n_still", "STILL_READS", ""),
+                           ("t_fail", "FAIL_MS", "ms")):
+    MODEL.in_code(_key, file=ROTARY_H, name=_name, unit=_unit)

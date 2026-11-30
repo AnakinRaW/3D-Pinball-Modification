@@ -1,6 +1,7 @@
 // A fake of the I²C bus for the tests that run on the computer. It keeps the transfers attached to
 // it and counts the requests of each. A test ends a transfer with end(), which hands over the bytes
-// read and the error flags, as the bus's interrupt would.
+// read and the error flags, as the bus's interrupt would. requestAndWait() reads the registers a
+// test sets.
 #pragma once
 #include <Arduino.h>
 #include <IntervalTimer.h>
@@ -45,10 +46,17 @@ public:
         }
     }
 
-    /// Answers with waitErrors, as the bus answers a transfer once it has ended.
+    /// Answers with waitErrors, as the bus answers a transfer once it has ended. Without errors, a
+    /// transfer that reads gets registers from the register its first written byte names on.
     uint32_t requestAndWait(I2cTransfer& t) {
         attach(t);
         request(t);
+        if (waitErrors == 0 && t.inCount > 0) {
+            const uint8_t first = t.outCount > 0 ? t.out[0] : 0;
+            for (uint8_t i = 0; i < t.inCount; ++i) {
+                t.in[i] = registers[uint8_t(first + i)];
+            }
+        }
         return waitErrors;
     }
 
@@ -63,6 +71,7 @@ public:
     }
 
     uint32_t waitErrors = 0;          // what requestAndWait() answers
+    uint8_t registers[256] = {};      // the device's registers that requestAndWait() reads
     I2cTransfer* reading = nullptr;   // the transfer attached last that reads bytes
 };
 

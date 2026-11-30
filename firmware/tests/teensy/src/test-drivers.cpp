@@ -10,6 +10,7 @@
 #include "drivers/break-beam.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
+#include "drivers/magnetic-rotary.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
@@ -27,5 +28,6 @@ VideoPlayer videoPlayer(screen, files, sounds);
 Lighting lighting;
 BreakBeamDriver breakBeam(events);
 ToggleSwitch toggleSwitch(events, driverTick);
+MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
 
 }   // namespace test

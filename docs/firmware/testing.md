@@ -397,16 +397,25 @@ The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows on `Wire` n
 
 ### Magnetic rotary sensor
 
-The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic-rotary.md).
+The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic-rotary.md). Its computer tests read from a fake I²C bus that holds the AS5600's registers for `begin()` and ends each later read with the angle the test sets.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `step` | computer | Feed angles that cross from the top of a turn to 0 and back, in steps of every size up to half a turn | Each step comes out with its size and sign, and the position adds up over many turns without drift |
-| `magnet` | bench | Start with the magnet in place | `magnet()` reports a magnet, neither too weak nor too strong, with the gain in mid-range |
-| `turns` | bench | Turn the rod a counted number of whole turns one way, then back | `position()` moves by that many turns each way |
-| `dead-band` | bench | Rock the sea lion within the rod's play, then turn it by a few degrees | The rocking gives no event, and the turn gives `RotorMoved` and then one `RotorStopped` with the position it rests at |
-| `full-queue` | bench | Turn the rod while the main loop stops reading events, then let it read again | The last event carries the position `position()` gives |
+| `start` | computer | Begin with a magnet at the right gap, with one too weak and with one too strong, then step the driver tick with the rod at rest | `magnet()` gives each flag and the gain, the first angle is position 0, every tick asks for a read that writes no pointer, and the resting rod gives no event |
+| `step` | computer | Feed angles that cross from the top of a turn to 0 and back, in steps of every size up to half a turn | Each step comes out with its size and sign, and the position adds up over many turns without drift, also past the wrap of its 32 bits |
+| `events` | computer | Turn the rod by one step less than the [dead band](drivers/magnetic-rotary.md#driver-events), then by the dead band, let it settle, rock it at rest, then turn it back twice with a short rest between | Only the turn of the dead band gives `ROTOR_MOVED`, with the position and the time of its read. The settling gives one `ROTOR_STOPPED` after the rest's reads, the rocking gives nothing, and a turn during the rest starts the count anew |
+| `full-queue` | computer | Turn the rod past what the queue holds while nobody reads it, let it rest, then read the queue and let the driver read on | The full queue refuses the later events, and the next reads give `ROTOR_MOVED` and `ROTOR_STOPPED` with the position `position()` gives |
+| `no-magnet` | computer | Begin with STATUS saying no magnet, then feed angles of many sizes | `begin()` returns true and every tick asks for a read, while the position stays 0 without an event or a fault |
+| `failed-read` | computer | Fail the reads from `begin()` on for just under the [fault time](drivers/magnetic-rotary.md#device-faults), then for the fault time, across the wrap of `nowUs()`, then end one read | The sensor fails only after the fault time, with the last read's error flags as its code, and works again with the working read |
+| `missing` | computer | Begin with the AS5600 silent, then step the driver tick past the [fault time](drivers/magnetic-rotary.md#device-faults) | `begin()` and a second one return false, and no read is asked for. The sensor counts as failed from `begin()` on, with the error flags of the failed read as its code |
+| `refusals` | computer | Begin with the driver tick full, then with the event queue full | Each `begin()` and a second one return false, no read is asked for, `position()` and `magnet()` answer empty, and the sensor does not count as failed |
+| `log-line` | computer | Begin with the AS5600 silent, with the driver tick full, with the event queue full, without a magnet, with one too weak, with one too strong and with one at the right gap | Each of the first six gives a warning that names its cause, and the last gives a line of the level INFO with the gain |
+| `reads` | Teensy | Begin the driver with the sensor connected and leave the rod alone for two seconds | `begin()` returns true, the sensor does not fail, and neither an event nor a movement of the dead band comes |
+| `magnet` | bench | Start with the magnet in place | `magnet()` reports a magnet, neither too weak nor too strong, with the gain in the middle half of its range |
+| `turns` | bench | Turn the rod three whole turns clockwise, seen from above, then three back | `position()` rises by three turns, then falls back to the start, each within an eighth of a turn |
+| `dead-band` | bench | Rock the sea lion within the rod's play for ten seconds, then turn it by a few degrees | The rocking gives no event, and the turn gives `ROTOR_MOVED` and then one `ROTOR_STOPPED` with the position it rests at |
 | `unplugged` | bench | Disconnect the sensor while the program runs, then connect it again | The sensor is reported failed with error flags as its code, and recovered once connected, while the program keeps running |
+| `missing-at-start` | bench | Pull the sensor's cable, restart the Teensy and begin the driver, then plug the cable back in | `begin()` returns false, and the device monitor's first check reports the sensor failed with error flags as its code |
 
 ### Port expander
 
