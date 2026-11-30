@@ -4,7 +4,7 @@ import { signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { CONFIG_PATH, deleteEntries, joinPath, type CardEntry } from "../link/card-link";
 import { copyFromCard, copyToCard, type LocalDir, type LocalFile, type LocalHandle } from "../link/transfer";
-import { busy, cardChanged, configBroken, connection, progress, run } from "./card-connection";
+import { busy, cardChanged, configBroken, connection, noCard, progress, run } from "./card-connection";
 
 const cardDir = signal("/");
 const cardList = signal<CardEntry[]>([]);
@@ -186,7 +186,7 @@ export function CardFiles() {
         </button>
       </header>
       {!c ? (
-        <p class="muted pane-empty">Not connected</p>
+        <p class="muted pane-empty">{noCard()}</p>
       ) : (
         <ul class="rows">
           {cardList.value.map((e) => (

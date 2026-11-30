@@ -3,9 +3,12 @@ import { App } from "./app";
 import { sources } from "./sources";
 import { createState, loadModel } from "./state";
 import "./styles.css";
+import { startRelay } from "./ui/card-connection";
 import { applyTheme, storedTheme } from "./ui/theme";
 
 applyTheme(storedTheme());
+// the dev server's relay of the Teensy's lines, which a built page goes without
+startRelay(import.meta.hot);
 
 const model = loadModel(sources);
 render(<App model={model} state={createState(model)} />, document.getElementById("app")!);
