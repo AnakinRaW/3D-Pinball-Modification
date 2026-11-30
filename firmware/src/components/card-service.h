@@ -35,6 +35,16 @@ protected:
     ~CardLink() = default;
 };
 
+/// A file the firmware takes from the card, with the size and the checksum the build gave it.
+struct CardResource {
+    const char* path;   // the full path on the card
+    uint32_t bytes;     // the file's size
+    uint32_t crc;       // its CRC-32
+    /// The card's copy belongs to the machine, such as the config the screens and the Arcade
+    /// write. Only its absence counts.
+    bool seed;
+};
+
 class CardService {
 public:
     static constexpr size_t CHUNK_BYTES = 4096;   // card-service.md: the largest chunk
@@ -50,8 +60,13 @@ public:
     /// @param link     Brings the computer's bytes and takes the answers.
     /// @param storage  Gives the files on the card by their full paths.
     /// @param restart  Restarts the Teensy, so the machine starts with the new files.
-    CardService(CardLink& link, StorageService& storage, void (*restart)())
-        : link(link), storage(storage), restart(restart) {}
+    /// @param resources      The files the firmware takes from the card. They stay in place for
+    ///                       the service's life.
+    /// @param resourceCount  Their count.
+    CardService(CardLink& link, StorageService& storage, void (*restart)(),
+                const CardResource* resources = nullptr, size_t resourceCount = 0)
+        : link(link), storage(storage), restart(restart), resources(resources),
+          resourceCount(resourceCount) {}
 
     CardService(const CardService&) = delete;
     CardService& operator=(const CardService&) = delete;
@@ -59,9 +74,12 @@ public:
     /// Takes what the computer has sent and carries the current command on by one step.
     ///
     /// A command is a line that starts with "CARD ", and every answer starts so too.
-    /// "CARD HELLO <word>" answers "CARD HELLO <word> READY", or "CARD HELLO <word> FAIL <reason>"
-    /// while the card counts as failed. "CARD LIST <path>" answers "CARD ENTRY <D or F> <bytes>
-    /// <name>" for each entry of the directory and "CARD END <entries>" after the last.
+    /// "CARD HELLO <word>" answers "CARD HELLO <word> READY <version> <debug or release>", or
+    /// "CARD HELLO <word> FAIL <reason>" while the card counts as failed. "CARD LIST <path>"
+    /// answers "CARD ENTRY <D or F> <bytes> <name>" for each entry of the directory and
+    /// "CARD END <entries>" after the last. "CARD CHECK" answers "CARD RESOURCE <OK, MISSING or
+    /// OUTDATED> <path>" for each resource, after reading the whole file for its checksum, and
+    /// "CARD END <resources>" after the last.
     /// "CARD GET <path>" answers "CARD SIZE <bytes>", then "CARD DATA <bytes> <crc32>" followed by
     /// that many bytes for each chunk, then "CARD DONE <bytes>". A missing file reads as empty.
     /// "CARD PUT <path> <bytes>" starts a file, which "CARD OPEN" answers, or "CARD DONE 0" for an
@@ -74,10 +92,13 @@ public:
     /// computer sends the chunk again. Every other failure ends the file, which then holds the
     /// chunks written before. A line that does not start with "CARD " is ignored.
     ///
+    /// The first calls look at each resource's size before any command, and write one warning
+    /// to the log where resources are missing or have another size.
+    ///
     /// @note  The main loop calls it in every pass. It never waits.
     void update();
 
-    /// Allows or refuses PUT, MOVE and DELETE, which a running game must not meet.
+    /// Allows or refuses PUT, MOVE, DELETE and CHECK, which a running game must not meet.
     ///
     /// A refused command answers "CARD FAIL the machine is playing". A file being received when
     /// writes are refused ends with that answer at its next chunk.
@@ -100,6 +121,8 @@ private:
         ENTRY_SENT,   // the step to the entry behind it
         MOVING,       // the card's end of a move
         DELETING,     // the card's end of a removal
+        CHECKING,     // the card's end of a read of the resource being checked
+        CHECKED,      // the step to the next resource once its answer has left
         ANSWER,       // room for an answer that did not fit
         RESTART,      // the wait before the restart
     };
@@ -114,6 +137,19 @@ private:
     void list(const char* path);
     void move(char* args);
     void remove(const char* path);
+
+    /// Starts going through the resources: at the start by their sizes alone, for CHECK by
+    /// their checksums.
+    void startCheck(bool whole);
+
+    /// Starts the read of the next resource, or ends the check after the last.
+    void checkNext();
+
+    /// Carries the check on once a read of the current resource has ended.
+    void checkRead();
+
+    /// Takes the verdict on the current resource and goes on to the next.
+    void judge(const char* verdict);
 
     /// Takes the bytes of a chunk from the computer and starts its write once all have arrived.
     void receive();
@@ -146,6 +182,8 @@ private:
     CardLink& link;
     StorageService& storage;
     void (*const restart)();
+    const CardResource* const resources;
+    const size_t resourceCount;
     State state = State::LINE;
     bool writesAllowed = true;
     char line[LINE_BYTES] = {};
@@ -182,6 +220,14 @@ private:
     char moveTarget[FILE_PATH_BYTES] = {};
     FileRequest request;
     uint32_t restartUs = 0;   // the time "CARD RESTARTING" left
+    // CHECK and the look at the start
+    bool startLooked = false;   // the look at the start has begun
+    bool wholeCheck = false;    // the check reads every byte, for CHECK
+    size_t checkAt = 0;         // the resource being checked
+    uint32_t hashed = 0;        // its bytes in the checksum
+    uint32_t runningCrc = 0;    // their checksum so far
+    size_t faulty = 0;          // the resources missing or of another size, at the start
+    const char* firstFaulty = nullptr;
     uint8_t chunk[CHUNK_BYTES] = {};
     uint8_t page[PAGE_BYTES] = {};
 };

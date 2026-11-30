@@ -2,7 +2,7 @@
 
 The host's screens let the player choose a game, set sound and lights, and see what the machine reports. They take their colors from the cabinet, from the PINBALL logo and from the diorama screen in the boot film, so the display reads as part of the machine. Every screen is drawn at the display's 320 × 240 pixels in RGB565. The screen component's [host layer](components/screen.md) holds them in front of the game's layers.
 
-The views in [`firmware/src/host/views/`](../../firmware/src/host/views/) draw the screens as built, and the Arcade's Screen tab shows each one with made-up data and leads from screen to screen as the host does. The storyboard below was the first idea they started from.
+The views in [`firmware/src/host/views/`](../../firmware/src/host/views/) draw the screens as built, and the Arcade's Screens tab shows each one with made-up data and leads from screen to screen as the host does. The storyboard below was the first idea they started from.
 
 ![The first storyboard of the host's screens](host-screens/storyboard.png)
 

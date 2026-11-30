@@ -16,6 +16,9 @@ const repoThumbnails = import.meta.glob<string>("../../../games/*/thumbnail.{png
   eager: true,
 });
 
+// every file of the repository's games, as the URLs the page fetches them from, by their paths
+const repoGameFiles = import.meta.glob<string>("../../../games/*/**", { query: "?url", import: "default", eager: true });
+
 // the machine in 3D that the Blender scripts of assets/cgi/ export, as the URL the page loads it from;
 // undefined in a checkout without the file
 const machineGlb = Object.values(
@@ -25,8 +28,8 @@ const machineGlb = Object.values(
 // the machine's boot film, which the screen's boot film scene plays from the simulated card, as the URL
 // the page fetches it from once the scene is picked; undefined in a checkout without the file
 const introRgb = Object.values(
-  import.meta.glob<string>("../../../assets/intro/intro.rgb", { query: "?url", import: "default", eager: true }),
+  import.meta.glob<string>("../../../assets/videos/intro/intro.rgb", { query: "?url", import: "default", eager: true }),
 )[0] as string | undefined;
 
-export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, machineYml, repoGames, repoThumbnails, machineGlb, introRgb };
+export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, machineYml, repoGames, repoThumbnails, repoGameFiles, machineGlb, introRgb };
 export type Sources = typeof sources;

@@ -20,6 +20,14 @@ function attr(el: string, name: string): number {
   return Number(new RegExp(`\\s${name}="([^"]+)"`).exec(el)![1]);
 }
 
+describe("the sources", () => {
+  // a file the checkout holds and the app finds nowhere would leave its view empty without an error
+  it("find the machine in 3D and the boot film where the checkout keeps them", () => {
+    expect(sources.machineGlb).toBeDefined();
+    expect(sources.introRgb).toBeDefined();
+  });
+});
+
 describe("markdown", () => {
   it("resolves links from the docs folder", () => {
     expect(resolvePath("docs", "firmware/components/drain.md")).toBe("docs/firmware/components/drain.md");

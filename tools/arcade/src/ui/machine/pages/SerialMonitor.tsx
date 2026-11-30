@@ -2,8 +2,8 @@
 // back. The card service's answers stay out of them.
 import { signal } from "@preact/signals";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import type { PortLine } from "../link/port-lines";
-import { clearLines, linesVersion, port, portLines, sendLine } from "./card-connection";
+import type { PortLine } from "../../../link/port-lines";
+import { clearLines, linesVersion, port, portLines, sendLine } from "../connection";
 
 const draft = signal("");
 
@@ -24,7 +24,7 @@ function Row({ line }: { line: PortLine }) {
   );
 }
 
-export function CardLines() {
+export function SerialMonitorPage() {
   linesVersion.value;
   const open = !!port.value;
   const list = useRef<HTMLDivElement>(null);

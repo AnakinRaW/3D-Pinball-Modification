@@ -5,6 +5,7 @@
 #define USE_ARDUINO_DEFINES
 #include "arduino_freertos.h"
 #include "core/clock.h"
+#include "components/card-resources.h"
 #include "components/card-service.h"
 #include "components/config.h"
 #include "components/config-keys.h"
@@ -89,7 +90,8 @@ static void restartTeensy() {
 
 /// A chunk of a file and a page of a listing take about 5.5 KB, which RAM2 holds instead of the
 /// main task's stack in RAM1.
-DMAMEM static CardService cardService(cardLink, storage, restartTeensy);
+DMAMEM static CardService cardService(cardLink, storage, restartTeensy, CARD_RESOURCES,
+                                      CARD_RESOURCE_COUNT);
 
 /// The components a driver event is offered to, in this order. The first that takes it ends the
 /// offer, so a new component is one more entry here.
