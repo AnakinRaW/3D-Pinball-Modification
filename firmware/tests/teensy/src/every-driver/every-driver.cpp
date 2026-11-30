@@ -25,6 +25,7 @@
 #pragma GCC diagnostic pop
 #include "core/event-queue.h"
 #include "drivers/audio.h"
+#include "drivers/backlight.h"
 #include "drivers/break-beam.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
@@ -521,6 +522,28 @@ static bool toggleBeginFails(Verdict& v) {
     return toggleEmpty(toggleStarved, v);
 }
 
+// ---- the backlight driver
+
+constexpr uint8_t BACKLIGHT_PIN = 5;   // pin-assignment.md: Backlight
+static Backlight backlightFresh;       // before-begin: never begun
+
+// set() before begin() leaves the pin as it is, and brightness() gives 0. begin() needs no slot of
+// the driver tick and cannot fail, so the driver has no begin-fails case.
+static bool backlightBeforeBegin(Verdict& v) {
+    const uint32_t mux = *portConfigRegister(BACKLIGHT_PIN);
+    uint8_t percent = 1;
+    const uint32_t us = timedUs([&] {
+        backlightFresh.set(Backlight::FULL_PERCENT / 2);
+        percent = backlightFresh.brightness();
+    });
+    if (percent != 0 || *portConfigRegister(BACKLIGHT_PIN) != mux) {
+        return v.want("brightness 0, the pin's mux 0x%08lx", mux)
+            .saw("brightness %u, the pin's mux 0x%08lx", percent,
+                 *portConfigRegister(BACKLIGHT_PIN));
+    }
+    return atOnce(us, "set() and brightness()", v);
+}
+
 // ---- the register and the rows
 
 static const DriverCase DRIVERS[] = {
@@ -533,6 +556,9 @@ static const DriverCase DRIVERS[] = {
     {"display", displayBeforeBegin, nullptr, displayAtOnce, displayBeginFails},
     // the touch driver starts no long transfer
     {"touch", touchBeforeBegin, touchOutOfRange, nullptr, touchBeginFails},
+    // the backlight's computer tests check its range. set() starts no long transfer, and begin()
+    // needs no slot of the driver tick
+    {"backlight", backlightBeforeBegin, nullptr, nullptr, nullptr},
     // the audio program checks the volume's range through its tap. begin() needs no slot of the
     // driver tick and fails when another audio driver holds the I²S2 port
     {"audio", audioBeforeBegin, nullptr, audioAtOnce, audioBeginFails},

@@ -44,6 +44,7 @@ extern const Program I2C_BUS;
 extern const Program CONTROLS;
 extern const Program SERVO;
 extern const Program AUDIO;
+extern const Program BACKLIGHT;
 extern const Program DISPLAY_PROGRAM;
 extern const Program TOUCH_PROGRAM;
 extern const Program EVERY_DRIVER;
@@ -63,10 +64,10 @@ static const Program* const PROGRAMS[] = {
     &CARD_APPENDER, &EVENT_QUEUE,     &DRIVER_TICK,    &PSRAM,
     &STORAGE,       &FILE_CHANNEL,    &WS2812_FLEXIO2, &LIGHTING,
     &BREAK_BEAM,    &I2C_BUS,         &CONTROLS,       &SERVO,
-    &AUDIO,         &DISPLAY_PROGRAM, &TOUCH_PROGRAM,  &EVERY_DRIVER,
-    &CONFIG,        &CARD_SERVICE,    &LAMPS,          &SOUNDS,
-    &SCREEN,        &VIDEO_PLAYER,    &LOGGER,         &WATCHDOG,
-    &START_UP};
+    &AUDIO,         &DISPLAY_PROGRAM, &BACKLIGHT,      &TOUCH_PROGRAM,
+    &EVERY_DRIVER,  &CONFIG,          &CARD_SERVICE,   &LAMPS,
+    &SOUNDS,        &SCREEN,          &VIDEO_PLAYER,   &LOGGER,
+    &WATCHDOG,      &START_UP};
 
 constexpr uint32_t LINE_BYTES = 256;         // the longest command line
 constexpr uint32_t MAX_WORDS = 16;           // words in one command line

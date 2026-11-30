@@ -19,6 +19,7 @@
 #include "core/watchdog.h"
 #include "game/component.h"
 #include "drivers/audio.h"
+#include "drivers/backlight.h"
 #include "drivers/display.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
@@ -75,11 +76,19 @@ static AudioDriver audio(events);
 static FileSystem files(storage);
 DMAMEM static Config config(files);
 static Sounds sounds(audio, files);
+static Backlight backlight;
 static Display display;
 static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
 static VideoPlayer videoPlayer(screen, files, sounds);
 static UsbCardLink cardLink;
+
+/// Turns the backlight off, which the display board holds on while its pin floats. The Teensy core
+/// calls the hook after it has set its timers up and before it waits for USB, so the screen is
+/// white only until then.
+extern "C" void startup_middle_hook() {
+    Backlight::switchOff();
+}
 
 /// Restarts the Teensy, as the card service does once the computer asks for it.
 static void restartTeensy() {
@@ -243,7 +252,14 @@ static void runMainTask(void*) {
         logWarning("main", "the audio driver does not begin, so no sound plays");
     }
 
-    if (!display.begin()) {
+    if (!backlight.begin()) {
+        logWarning("main", "the backlight driver does not begin, so the backlight stays off");
+    }
+    // The backlight comes on once the panel shows black. A display that does not begin leaves it
+    // off.
+    if (display.begin()) {
+        backlight.set(Backlight::FULL_PERCENT);
+    } else {
         logWarning("main", "the display does not begin, so the screen stays dark");
     }
     // After the display, so the black screen does not wait for the touch controller.

@@ -40,6 +40,10 @@ The panel never answers, since its read line RD is tied high. The driver therefo
 
 The panel shares the module's supervisor with the touch controller. If the module's 3.3 V falls below 3 V, the supervisor resets both. The panel then comes back asleep with its display off. The [touch driver](touch.md#device-faults) reports the controller failed while it is silent and recovered once it answers again. The host then calls the [screen](../components/screen.md)'s `restart()`, which calls the driver's. The driver sends the panel the same setup as `begin()`. Until the panel is back, `restarting()` is true. The screen runs no LVGL meanwhile. Then it sends the whole picture again. While the panel waits during the setup, the processor goes on with other work.
 
+## Backlight
+
+The [backlight driver](../../../firmware/src/drivers/backlight.h) holds the backlight's pin high for the dark share of each PWM period, since a high pin turns the backlight off. For a backlight that is off or at full brightness, it drives the pin as a plain output, since the timer would otherwise leave a short pulse of light in every period. `switchOff()` runs in `startup_middle_hook()` before the Teensy waits for USB, so the screen is white only briefly after power-up.
+
 ## Existing libraries
 
 [ILI9341_t3](https://github.com/PaulStoffregen/ILI9341_t3) and [ILI9341_T4](https://github.com/vindar/ILI9341_T4) drive the ILI9341 over SPI. This build wires the panel to the 8-bit bus.
