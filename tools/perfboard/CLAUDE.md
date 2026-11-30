@@ -17,7 +17,7 @@ A layout is drawn only once no error is left. Placement and routing are the desi
 | [`check.py`](check.py) | The hard rules and the house style |
 | [`render.py`](render.py) | Top side, bottom side turned over, and the notes under them |
 | [`catalog.py`](catalog.py) | Every inventory part on one sheet: `python tools/perfboard/catalog.py out.svg` |
-| [`stock.py`](stock.py) | Every layout's perfboard and screw terminals counted against the stock in `inventory.py`: `python tools/perfboard/stock.py`, run after a layout takes or changes a board |
+| [`stock.py`](stock.py) | Every layout's perfboard, screw terminals and XH headers counted against the stock in `inventory.py`: `python tools/perfboard/stock.py`, run after a layout takes or changes a board or a connector |
 
 ## Hard rules
 
@@ -43,6 +43,8 @@ The checker reports each as an error.
 | V1 | The copper makes exactly the netlist the layout declares, pin by pin |
 | V2 | Every distance limit holds, measured straight from hole to hole |
 | S13 | A screw terminal sits in the outermost holes, its pin row parallel to the edge, the wire openings facing off the board |
+| H20 | Every XH header has pin 1 on the same side of its latch: seen from above with the latch at the bottom, pin 1 is on the right. One cable then fits every header of a kind the same way round |
+| H21 | No connector sits under a daughter board, since its plug goes in from above |
 
 ## House style
 
@@ -94,17 +96,18 @@ L.part("U3", "adafruit1207", at="C5", carries=True)        # an SOIC chip on its
 L.offboard("A2", "on a cable from J3")                     # a netlist part that sits off this board
 L.unfitted("Q1", joins=("D", "S"), why="...")             # an optional part left out, a wire in its place
 L.part("X1", "terminal_5mm", ["B28", "D28"], entry=(1, 0)) # entry: the way the wires come in from
+L.part("J3", "jst_xh", ["A3", "A2"], front=(0, 1))         # front: the way the latch faces
 L.part("J2", "pads", ["B>", "C>"])                         # edge pads: C< left of column 1, C> right
 L.piece("J4", "a", "header_male", ["A3", "A4"], pins=[2, 1])  # one housing of a header in pieces
 L.bare("A1", "A5"); L.tin("A5", "A6"); L.link("C3", "C7"); L.wire("J4", "J24", via=["I4"])
-L.net("GND", "J1.3", "R41.2", color="black", label="GND")
+L.net("GND", "J1.3", "R41.2", color="black", label="GND", rail=True)  # rail: a supply may branch
 L.unconnected("J5.7", why="...")                           # a pin left free, in a layout without a netlist
 L.limit("C1.1", "J2.1", 20, fig="place_filter")
 L.figure("5 V", "v_5v")                                    # a label that states a model's figure
 LAYOUT = L
 ```
 
-`netlist` names the subsystem's model and the board it declares, as [`tools/CLAUDE.md`](../CLAUDE.md#boards) describes. Its nets stand in for `L.net`, and a resistor takes its value and its `fig` from there. The check reports a part placed here and missing there or the other way round, another inventory part, another value, and a net the layout declares itself. A layout of a board no model declares yet names its nets with `L.net`. A pin is named `REF.PIN`: `1` and `2` for a resistor or a ceramic, `K`/`A` for a diode, `+`/`-` for an electrolytic, `G`/`D`/`S` for a TO-220, the pin number for an IC, a header, a terminal, a module and the pads. A `tab` of +1 puts the TO-220's metal tab to the left of the way from pin 1 to pin 3 on the drawing. A value label that states a figure of a subsystem's model carries that figure's key in `fig`, so figcheck reads the drawing. A part's value comes with its key from the netlist. A net label such as a rail's "5 V" is declared with `L.figure(text, key)`, and every text of the drawing that holds it carries the key.
+`netlist` names the subsystem's model and the board it declares, as [`tools/CLAUDE.md`](../CLAUDE.md#boards) describes. Its nets stand in for `L.net`, and a resistor takes its value and its `fig` from there. The check reports a part placed here and missing there or the other way round, another inventory part, another value, and a net the layout declares itself. A layout of a board no model declares yet names its nets with `L.net`. A pin is named `REF.PIN`: `1` and `2` for a resistor or a ceramic, `K`/`A` for a diode, `+`/`-` for an electrolytic, `G`/`D`/`S` for a TO-220, `E`/`B`/`C` for a TO-92, the pin number for an IC, a header, a terminal, a module and the pads. A `tab` of +1 puts the TO-220's metal tab to the left of the way from pin 1 to pin 3 on the drawing. A value label that states a figure of a subsystem's model carries that figure's key in `fig`, so figcheck reads the drawing. A part's value comes with its key from the netlist. A net label such as a rail's "5 V" is declared with `L.figure(text, key)`, and every text of the drawing that holds it carries the key.
 
 An adapter placed with `carries=True` holds the chip the netlist declares under the same designator. The adapter's pin n is the chip's pin n, so its pins take the chip's names from the netlist, and the check compares the chip's entry with the netlist's. `L.offboard(ref, how)` names a part of the netlist that sits off the board, such as a module on a cable. The check then expects it unplaced, and the notes under the drawing list it with `how`. A part soldered onto a module names its inventory key and the two grid points it spans, as in `L.offboard("D2", how, key="diode_do41", at=["J14", "K15"])`, and the drawing shows it there over the module. `L.unfitted(ref, joins, why)` names an optional part of the netlist the build leaves out: the nets on its two `joins` pins become one net that the copper makes in its place, the nets on its other pins go with it, and the notes under the drawing list it as not fitted. A part the build lacks is unfitted in the layout alone: the design, the model, the schematic, the part list and the drawings keep it as optional.
 

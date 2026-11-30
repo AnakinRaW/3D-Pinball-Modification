@@ -52,6 +52,8 @@ def footprint(L, p):
         d = 1 if y3 > y1 else -1
         lo, hi = (front, back) if tab * d > 0 else (back, front)
         return (cx - lo, cy - e / 2, cx + hi, cy + e / 2)
+    if k == "to92":
+        return _rect_between(pts[0], pts[2], s["body_a"][1], s["body_c"][1])
     if k == "dip":
         socket = p.opt.get("socket", True)
         n = s["pins"]
@@ -65,6 +67,16 @@ def footprint(L, p):
         return (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
     if k in ("header", "socket"):
         return (min(xs) - PITCH / 2, min(ys) - PITCH / 2, max(xs) + PITCH / 2, max(ys) + PITCH / 2)
+    if k == "xh":
+        # the latch's front faces the way `front` names, the back the other way
+        n = len(pts)
+        length = s["pitch"] * (n - 1) + 2 * s["end"]
+        fx, fy = p.opt["front"]
+        if max(xs) - min(xs) >= max(ys) - min(ys):
+            lo, hi = (s["back"], s["front"]) if fy > 0 else (s["front"], s["back"])
+            return (cx - length / 2, cy - lo, cx + length / 2, cy + hi)
+        lo, hi = (s["back"], s["front"]) if fx > 0 else (s["front"], s["back"])
+        return (cx - lo, cy - length / 2, cx + hi, cy + length / 2)
     if k == "box_header":
         cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
         length, width = s["body_l"][1], s["body_w"][1]
@@ -318,13 +330,35 @@ def check(L):
                 if h in copper and net_of_group.get(f(h)) != na:
                     E.append(f"link {nm(a)}-{nm(b)} passes {nm(h)} of another net")
 
+    # a connector's plug goes in from above, so no daughter board may cover its body
+    modules = [(q.ref, module_rect(L, q)) for q in L.parts if q.kind == "module"]
+    for p in L.parts:
+        if p.kind not in ("header", "xh", "terminal", "box_header", "header_90"):
+            continue
+        if not p.opt.get("cable", True):
+            continue
+        r = footprint(L, p)
+        for ref, m in modules:
+            if r and not (r[2] <= m[0] or r[0] >= m[2] or r[3] <= m[1] or r[1] >= m[3]):
+                E.append(f"{p.ref} sits under {ref}, so its plug cannot go in from above")
+
+    # every XH header has pin 1 on the same side of its latch, so one cable fits all of them the
+    # same way round: seen from above with the latch at the bottom, pin 1 is on the right
+    for p in L.parts:
+        if p.kind == "xh" and len(p.holes) > 1:
+            (x1, y1), (x2, y2) = B.xy(p.holes[0]), B.xy(p.holes[1])
+            fx, fy = p.opt["front"]
+            if (x2 - x1) * fy - (y2 - y1) * fx >= 0:
+                E.append(f"{p.ref}: pin 1 sits on the wrong side of the latch; seen from above "
+                         f"with the latch at the bottom, pin 1 is on the right")
+
     # connectors at the edge, cables leaving off the board
     for p in L.parts:
         if p.kind == "terminal":
             E += _edge_connector(L, p, p.opt["entry"], "S13")
         elif p.kind == "header_90":
             E += _edge_connector(L, p, p.opt["out"], "H19")
-        elif p.kind in ("header", "socket") and p.opt.get("cable", True):
+        elif p.kind in ("header", "socket", "xh") and p.opt.get("cable", True):
             if not any(_at_edge(B, h) for h in p.holes):
                 W.append(f"S12: {p.ref} sits inside the board, not at an edge")
 
@@ -345,6 +379,7 @@ def check(L):
             if m and n and m != n and not (part_of.get(h) and part_of.get(h) == part_of.get(v)):
                 W.append(f"S1: {nm(h)} ({n}) and {nm(v)} ({m}) are neighbors")
     rails = ({n.name for n in L.declared.nets.values() if n.rail} if L.declared else set())
+    rails |= L.rails
     for side in ("bottom", "top"):
         degree = {}
         for a, b, s in L.bares + L.tins + L.links:
@@ -376,7 +411,7 @@ def check(L):
                         start = (lo, a1[1]) if ax == 0 else (a1[0], lo)
                         W.append(f"S27: a {k1} of {n1} and a {k2} of {n2} lie along each other "
                                  f"from {nm(start)} on")
-    for kind, what in (("to220", "tab"),):
+    for kind, what in (("to220", "tab"), ("to92", "flat")):
         sides = {p.opt.get(what) for p in L.parts if p.kind == kind}
         if len(sides) > 1:
             W.append(f"S5: the {kind} parts face different ways")
@@ -439,7 +474,7 @@ def _geometry(L, p):
         n = span(*hs)
         if n is None or not (1 <= n <= 2):
             errs.append(f"{p.ref}: leads {nm(hs[0])}-{nm(hs[1])} have to be 1 or 2 holes apart")
-    elif k in ("to220", "header", "socket", "header_90"):
+    elif k in ("to220", "to92", "header", "socket", "header_90", "xh"):
         line = run_holes(min(hs), max(hs))
         if line is None or sorted(line) != sorted(hs):
             errs.append(f"{p.ref}: its pins have to sit in neighboring holes of one row")

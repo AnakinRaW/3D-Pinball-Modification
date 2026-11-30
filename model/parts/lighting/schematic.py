@@ -5,8 +5,9 @@ Both boards carry the same parts and the same wiring. The ambient board drives c
 playfield board chains D to F.
 
 Connector pin orders: J-AMBIENT-TEENSY and J-PLAYFIELD-TEENSY carry the board's first to third
-chain on pins 1 to 3. J-AMBIENT-PWR and J-PLAYFIELD-PWR carry 5 V on pin 1 and GND on pin 2. Each
-of J-LA to J-LF carries 5 V on pin 1, the chain's data on pin 2 and GND on pin 3.
+chain on pins 1 to 3. J-AMBIENT-PWR and J-PLAYFIELD-PWR, screw terminals, carry 5 V on pin 1 and GND
+on pin 2. Each of J-LA to J-LF, a pin header, carries 5 V on pin 1, the chain's data on pin 2 and
+GND on pin 3.
 
 U1 is a CD74HCT125E (TI SCHS415A, page 3 pin table). Channels 1 to 3 carry the chains, channel 4
 stays unused with its input 4A at GND.
@@ -22,7 +23,7 @@ def lighting_board(name, title, chains):
     upper = name.upper()
     b = SCHEMATIC.board(name, title)
     b.part(f"J-{upper}-TEENSY", "header_male", pins=3)
-    b.part(f"J-{upper}-PWR", "pads", pins=2, title="the pair from J-LIGHT on the edge pads")
+    b.part(f"J-{upper}-PWR", "terminal_5mm", pins=2)
     b.part("U1", "cd74hct125e", type="CD74HCT125E")
     b.part("C1", "ceramic_k15", type="K104K15X7RF5TL2", value="c_bypass")
     b.part("C2", "electrolytic_zlh_8x20", type="Rubycon 16ZLH1000MEFC8X20", value="c_one")
@@ -30,7 +31,7 @@ def lighting_board(name, title, chains):
     inputs, outputs = ("U1.2", "U1.5", "U1.9"), ("U1.3", "U1.6", "U1.8")
     for n, chain in enumerate(chains, start=1):
         out = f"J-L{chain}"
-        b.part(out, "terminal_5mm", pins=3)
+        b.part(out, "header_male", pins=3)
         b.part(f"R{n}", "resistor", value="r_in")
         b.part(f"R{n + 3}", "resistor", value="r_out")
         b.net(f"CHAIN{n}", f"J-{upper}-TEENSY.{n}", f"R{n}.1", color="blue",

@@ -1,5 +1,5 @@
-"""What every layout of the build takes from stock: perfboards and screw terminals, held
-against the counts in inventory.py.
+"""What every layout of the build takes from stock: perfboards, screw terminals and JST XH
+headers, held against the counts in inventory.py.
 
     python tools/perfboard/stock.py
 
@@ -16,15 +16,15 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from inventory import BOARDS, TERMINALS  # noqa: E402
+from inventory import BOARDS, TERMINALS, XH  # noqa: E402
 
 
 def takes(L):
-    """The perfboard and the screw terminals of one layout, as counts by kind."""
+    """The perfboard, the screw terminals and the XH headers of one layout, as counts by kind."""
     need = {("board", L.board.kind): 1}
     for p in L.parts:
-        if p.kind == "terminal":
-            need[("terminal", len(p.holes))] = need.get(("terminal", len(p.holes)), 0) + 1
+        if p.kind in ("terminal", "xh"):
+            need[(p.kind, len(p.holes))] = need.get((p.kind, len(p.holes)), 0) + 1
     return need
 
 
@@ -63,11 +63,13 @@ def main():
             worst[k] = max(worst.get(k, 0), v)
         over = [k for k, v in t.items()
                 if v > (BOARDS[k[1]][2] if k[0] == "board" and k[1] in BOARDS
-                        else TERMINALS.get(k[1], 0) if k[0] == "terminal" else 0)]
+                        else TERMINALS.get(k[1], 0) if k[0] == "terminal"
+                        else XH.get(k[1], 0) if k[0] == "xh" else 0)]
         if over:
             failing.append((combo, over))
     boards = {k[1]: v for k, v in worst.items() if k[0] == "board"}
     terminals = {k[1]: v for k, v in worst.items() if k[0] == "terminal"}
+    xhs = {k[1]: v for k, v in worst.items() if k[0] == "xh"}
     print("Layouts")
     print("\n".join(rows))
     bad = 0
@@ -86,6 +88,15 @@ def main():
     for poles in sorted(set(terminals) - set(TERMINALS)):
         bad += 1
         print(f"  {poles}-pole         {terminals[poles]:5}         0  none in stock")
+    print("\nJST XH headers    used  in stock")
+    for pins, have in sorted(XH.items()):
+        used = xhs.get(pins, 0)
+        flag = "  too few" if used > have else ""
+        bad += used > have
+        print(f"  {pins}-pin           {used:5} {have:9}{flag}")
+    for pins in sorted(set(xhs) - set(XH)):
+        bad += 1
+        print(f"  {pins}-pin           {xhs[pins]:5}         0  none in stock")
     for combo, over in failing:
         which = "; ".join(f"{f}: {name}" for f, name in combo.items()) or "the build"
         print(f"  {which} exceeds the stock")

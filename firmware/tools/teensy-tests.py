@@ -35,6 +35,8 @@ import time
 import serial
 import serial.tools.list_ports
 
+import arcade_port
+
 IMAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "teensy")
 
 TEENSY_VID = 0x16C0          # PJRC's USB vendor id
@@ -364,7 +366,12 @@ def main():
                         help="build the image and flash it before the run")
     parser.add_argument("--list", action="store_true", help="list the image's tests and stop")
     args = parser.parse_args()
+    # the Arcade's page holds the port while it is connected
+    with arcade_port.released("the Teensy tests"):
+        return run(args)
 
+
+def run(args):
     if args.upload and not upload():
         print("the upload failed")
         return 2

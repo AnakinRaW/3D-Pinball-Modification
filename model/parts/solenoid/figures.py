@@ -6,6 +6,7 @@ from figcheck import *
 MODEL = Model.at(__file__, "solenoid", drawings=["board-schematic.svg",
                                                  "sense-board.svg",
                                                  "coil-board.svg",
+                                                 "scoop-board.svg",
                                                  "../../firmware/components/scoop.svg"],
                  documents=["../../firmware/drivers/solenoid.md",
                             "../../firmware/components/scoop.md"])
@@ -27,6 +28,9 @@ with MODEL.block("V_DRAIN", section=DRIVE):
         "the stock machine as 4.3 to 4.4 V; the higher end is the floor")
 msr("i_coil", 0.68, "A", src="measured in series at the coil while running, and 5.0 V / 7.35 Ω "
     "gives the same", group="I_CH", section=DRIVE, stated=True)
+msr("v_scoop_min", 4.4, "V", src="the least supply at which the scoop's coil, an Adafruit 3992, "
+    "still pulls its armature upward with the spring removed, the lab supply displaying 4.4 V, "
+    "docs/research/Custom/adafruit-3992.md")
 msr("r_coil_scoop", 6.2, "Ω", src="the scoop's coil, an Adafruit 3992, measured from its red to "
     "its black wire with a multimeter, the meter's own cables included, "
     "docs/research/Custom/adafruit-3992.md", group="I_CH", section=DRIVE, stated=True)
@@ -253,6 +257,12 @@ fig("i_coils_at_once", "A", "n_bumpers_at_once * i_coil + i_coil_scoop",
     moves="+n_bumpers_at_once +i_coil +i_coil_scoop", group="I_FEED", section=DRIVE)
 fig("i_feed_max", "A", "n_stock_drive * i_coil + i_coil_scoop",
     moves="+i_coil +i_coil_scoop +n_stock_drive", group="I_FEED", section=DRIVE)
+# The coil board carries the three stock coils, the scoop board the scoop's alone, each on a
+# separate pair from the power board. In play the coil board's pair carries the two bumpers one
+# ball can trigger.
+fig("i_coil_board", "A", "n_stock_drive * i_coil", moves="+n_stock_drive +i_coil", stated=False)
+fig("i_bumpers_at_once", "A", "n_bumpers_at_once * i_coil", moves="+n_bumpers_at_once +i_coil",
+    stated=False)
 
 # -- derived: the sense channel -----------------------------------------------
 with MODEL.block("V_SENSE", section=SENSE):
@@ -356,11 +366,12 @@ with MODEL.block("FAULT", section=SUPPLY):
     fig("p_q_short", "W", "i_coil_short * i_coil_short * rdson", moves="+v_5v +rdson -r_wire_short")
 
 with MODEL.block("GND", section=SUPPLY):
-    # The power ground reaches the distribution over J-COIL-PWR alone, so all four coils
-    # at once lift it by their whole current across that one wire. The signal
+    # The coil board's power ground reaches the distribution over J-COIL-PWR alone, so its
+    # three coils at once lift it by their whole current across that one wire. The scoop
+    # board's ground carries the scoop's smaller current over a separate pair. The signal
     # ground and the Teensy carry none of it.
-    fig("v_power_rise", "mV", "i_feed_max * r_lead", "up",
-        moves="+i_coil +i_coil_scoop +n_stock_drive +r_lead")
+    fig("v_power_rise", "mV", "i_coil_board * r_lead", "up",
+        moves="+i_coil +n_stock_drive +r_lead")
 
     # The gate is driven from the Teensy's ground and measured against the power
     # ground, so the rise comes off the pin's level before the divider.

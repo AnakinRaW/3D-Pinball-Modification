@@ -13,7 +13,7 @@ from .repo import ROOT
 INVENTORY = ROOT / "tools" / "perfboard" / "inventory.py"
 
 # the parts whose pins the netlist counts itself, numbered from 1
-COUNTED = ("header", "socket", "terminal", "header_90", "pads")
+COUNTED = ("header", "socket", "terminal", "header_90", "pads", "xh")
 # the pin names of a two-lead part whose inventory entry names none
 TWO_LEADS = ("1", "2")
 
