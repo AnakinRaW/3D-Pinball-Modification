@@ -118,6 +118,7 @@ The program `debug-output` checks the [debug output](logging.md#debug-output) an
 | `half-sent` | computer | Fill the buffer, send part of the oldest line, then write one more | The rest of the begun line goes first, then as many whole lines as the new one needs. The new line comes out whole |
 | `interrupt` | computer | Write a line while posing as an interrupt | The line is dropped, and the next send states it in a notice. The lock is never taken |
 | `room` | computer | Send with USB serial taking no bytes, then ten, then any number | `sendDebugLog()` hands over no more than USB serial takes. The next call goes on where the last stopped |
+| `answers` | computer | Begin a line, add two answers with a body, then send. Add an answer larger than the room left, and one while posing as an interrupt | The begun line ends first, both answers follow whole and in order, then the waiting line. The large answer and the interrupt's are refused, and no line counts as lost |
 | `send-time` | Teensy | Write a burst of 300 lines into a debug output and send them while the runner reads | Every line leaves. No call of `send()` takes a millisecond |
 | `interrupt-line` | Teensy | Add a line to a debug output from an `IntervalTimer` 100 times | The output drops and counts all 100 lines |
 | `round-trip` | Teensy | Write 200 numbered lines through `DEBUG_LOG()` and let the runner check what arrives over USB | The runner counts all 200 lines, each whole and in its order |
@@ -254,6 +255,9 @@ The program `storage` checks the [storage driver](drivers/storage.md) against it
 | `wait-ends` | computer | Wait for requests, let one go out of scope while pending, and wait where waiting is refused | `wait()` and the destructor return once the request has ended. The refused `wait()` returns false at once |
 | `cache-path` | computer | Ask for reads into RAM1 and into cached memory on and off cache lines | Only RAM1 and whole cache lines at a sector of the file take the bytes straight |
 | `card-file` | computer | Let the card appender write through the storage driver's file, once with a failing card | The records reach the file, and the failed write keeps them |
+| `list` | computer | List a directory from its first entry, from its second into a buffer for one line, past its last, and list a path that names no directory | Each listing brings whole lines from the entry it starts at, the one past the end brings none and succeeds, and the last fails |
+| `move` | computer | Move a file over another while both are open, then move a missing file and move to a path too long | The file takes the other's place after both slots closed and reads at its new path. The last two fail |
+| `remove` | computer | Remove a file while it is open, then the same path again, then a directory that holds a file | The file goes after its slot closed. The last two fail, and the directory keeps its file |
 | `mount` | Teensy | Start with the card in | `begin()` returns true, and the card is not reported failed |
 | `round-trip` | Teensy | Write a file, read it back, rewrite it shorter, read it again and append | Each read brings what was written last, and `fileSize()` follows |
 | `missing` | Teensy | Read a file the card does not hold, then write one into a directory the card does not hold | The read brings 0 bytes, and the write creates the directory and the file |
@@ -263,6 +267,8 @@ The program `storage` checks the [storage driver](drivers/storage.md) against it
 | `loop-runs` | Teensy | Write a file of several megabytes and read it back while the test task polls like the main loop | No pass lasts as long as a driver tick |
 | `yield` | Teensy | Call `yield()` from the test task and from an interrupt while a large read runs | Each call returns at once, and the read ends normally |
 | `cached-reads` | Teensy | Read into RAM2 and the PSRAM, on cache lines and off them | Each read brings the right bytes, and the bytes around the buffer stay unchanged |
+| `list-move` | Teensy | Write two files into a directory, one with a space in its name, list it, then move one over a third | The listing names both files with their sizes, the moved file reads at its new path, and its old path reads empty |
+| `remove-dir` | Teensy | Write a file into a new directory, remove the directory, then the file, then the directory again | The first removal fails while the file lies in the directory, the other two work, and the directory is gone |
 | `stack` | Teensy | Read how much of its stack the storage task has used after the tests above | A quarter of the stack stays untouched |
 | `card-back` | bench | Pull the card while the program reads, then put it back | The reads fail, every request fails at once, and the card works again once it is back. A quarter of the storage task's stack stays untouched after the card errors |
 | `no-card` | bench | Pull the card and let the Teensy restart without it | `begin()` returns within a tenth of a second, every request fails at once, and the card is reported failed |
@@ -575,6 +581,29 @@ The program `config` checks the [config component](components/config.md). Its co
 | `save-full` | computer | Fill the tree with values whose text takes more than the largest file, and save | The save is refused with a log line, and the file stays as it was |
 | `card` | Teensy | Write a schema-valid config file to the card, start a config on it, set two values, save, then start a second config on the saved file | The saved file holds both changes, and the second config reads every value of the first |
 | `heap` | Teensy | Start a config on the file of `card` and compare the heap's use before and after | The heap holds as many bytes after `begin()` as before |
+
+### Card service
+
+The program `card-service` checks the [card service](components/card-service.md). Its computer tests play the computer through a link in memory and run on a fake card. Its `Teensy` test writes its files to `/tests/card-service/` on the card.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `hello` | computer | Greet the service with a word, then greet one whose card failed | The answer carries the word, READY with the card and FAIL without |
+| `put` | computer | Send a file in three chunks, then a shorter file to the same path, then a file whose path holds a space | Each chunk is answered once it is on the card, the last one with `CARD DONE`, and the card holds each file whole. The shorter file leaves nothing of the longer one |
+| `empty` | computer | Send a file of no bytes over a file on the card | `CARD DONE 0` answers, and the file on the card is empty |
+| `checksum` | computer | Send a chunk with a wrong checksum, then the same chunk with the checksum `zlib.crc32()` gives | The first is refused with nothing written, and the second lands |
+| `refusals` | computer | Send paths that are not full, hold `..` or are too long to `PUT`, `GET`, `LIST` and `MOVE`, a `MOVE` without its tab, a size that is not a number, a chunk without a file, an unknown command, a line without `CARD`, a line too long, and chunks that are empty, too large, past the file or malformed | Each command is refused with `CARD FAIL` and ends the file it came in. The line without `CARD` and the line too long get no answer |
+| `card-fails` | computer | Send a chunk the card refuses to write | `CARD FAIL` answers, and the file ends |
+| `quiet` | computer | Start a file and stay silent, then start one and stop inside a chunk | Each ends with `CARD FAIL` once 2 s have passed without a byte, and not before |
+| `restart` | computer | Send `CARD RESTART` | The restart comes 100 ms after `CARD RESTARTING`, and not before |
+| `slow` | computer | Send a file whose bytes arrive one at a time | The card holds the file whole |
+| `get` | computer | Get a file of three chunks, a missing file, and a file that grows after its first chunk | Each chunk comes behind its line with its checksum, then `CARD DONE`. The missing file comes as empty, and the growing one at the size it had |
+| `list` | computer | List the root, a directory of more entries than one page holds, and a missing directory | Every entry comes once with its kind and size, then `CARD END` with the count. The missing directory fails |
+| `move` | computer | Move a part file over the config, then move a missing file | The config holds the part file's bytes and the part file is gone. The second fails |
+| `no-room` | computer | Get a file while the link takes no answer, then give it room | Nothing leaves without room, then every answer leaves once, whole and in order |
+| `delete` | computer | Delete a file, an empty directory, a directory that holds a file, a missing path and the root | The file and the empty directory go. The other three answer `CARD FAIL`, and the full directory keeps its file |
+| `playing` | computer | Refuse writes inside a file, then send `PUT`, `MOVE` and `DELETE`, get a file, and allow writes again | The chunk, `PUT`, `MOVE` and `DELETE` answer that the machine is playing, the file comes back whole, and the move works once writes are allowed |
+| `card` | Teensy | Send a file of three chunks through a link in memory onto the card, get it back, list its directory, move it and delete it | The answers end with `CARD DONE`, the file comes back whole, the listing names it with its size, the move answers `CARD MOVED`, the deletion `CARD DELETED`, and no step of the service takes longer than a millisecond |
 
 ### Lamps
 

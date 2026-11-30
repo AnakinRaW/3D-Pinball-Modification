@@ -43,6 +43,7 @@ export interface ScreenEvent {
 export interface Scene {
   key: string;
   label: string;
+  inGame?: boolean;
 }
 
 // the module's screen functions, as firmware/sim/screen-simulator.cpp binds them

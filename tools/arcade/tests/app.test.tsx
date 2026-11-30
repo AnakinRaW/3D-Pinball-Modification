@@ -52,7 +52,7 @@ describe("the drawing", () => {
 });
 
 describe("the views", () => {
-  it("stand in the order Features, Games, Replays on the left, with Replays to come, and Studio on the right", () => {
+  it("stand in the order Features, Games, Replays, Card on the left, with Replays to come, and Studio on the right", () => {
     const tabs = [
       ...root.querySelectorAll(".tabs .tab"),
     ] as HTMLButtonElement[];
@@ -60,9 +60,10 @@ describe("the views", () => {
       "Features",
       "Games",
       "Replays",
+      "Card",
       "Studio",
     ]);
-    expect(tabs.map((t) => t.disabled)).toEqual([false, false, true, false]);
+    expect(tabs.map((t) => t.disabled)).toEqual([false, false, true, false, false]);
     const bar = [...$(".topbar")!.children].map((c) => c.className);
     expect(bar).toEqual(["brand", "tabs", "spacer", "tabs studio-tab"]);
   });

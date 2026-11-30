@@ -52,6 +52,14 @@ try {
 } catch {
   fail("tools/fonts.py could not convert the host screens' fonts, see above");
 }
+// The config check takes config-keys.h, which firmware/tools/config-schema.py generates from the
+// config's schema, as the firmware's build does before it compiles.
+const configSchema = join(sim, "..", "tools", "config-schema.py");
+try {
+  execFileSync("python", ["-c", `import runpy; runpy.run_path(r"${configSchema}")["generate"]()`], { stdio: "inherit" });
+} catch {
+  fail("firmware/tools/config-schema.py could not generate config-keys.h, see above");
+}
 if (!existsSync(join(build, "build.ninja"))) {
   run(join(emscripten, `emcmake${exe}`), ["cmake", "-G", "Ninja", "-S", ".", "-B", "build"]);
 }

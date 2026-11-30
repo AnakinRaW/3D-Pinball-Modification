@@ -1,6 +1,6 @@
 # CGI
 
-The machine in 3D that the [intro](../intro/) and the [trailer](../trailer/) are filmed on, with its lights, the room it stands in and the logo both films end on. The scripts in [`blender/`](blender/) build it from the [playfield drawing](../playfield/). Both films run them, so a change here reaches both. A script that runs inside Blender reads the folder it lies in from `BUILD`.
+The machine in 3D that the [intro](../videos/intro/) and the [trailer](../videos/trailer/) are filmed on, with its lights, the room it stands in and the logo both films end on. The scripts in [`blender/`](blender/) build it from the [playfield drawing](../playfield/). Both films run them, so a change here reaches both. A script that runs inside Blender reads the folder it lies in from `BUILD`.
 
 | Step | Script | Runs in | Makes |
 |---|---|---|---|
