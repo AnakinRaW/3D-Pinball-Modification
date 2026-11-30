@@ -1,7 +1,7 @@
 // Reports every contact that a ball closes on the port expander's pins E-1, E-2 and E-4 to E-7:
-// the ball store's floor foils and the playfield's hit targets. The port expander keeps a copy of its pins
-// from the moment one changed, so even a ball that only grazes a contact is reported, with the
-// moment it touched.
+// the ball store's floor foils and the playfield's hit targets. The port expander keeps a copy of
+// its pins from the moment one changed, so even a ball that only grazes a contact is reported, with
+// the moment it touched.
 //
 // The driver also reports the contacts failed once the port expander has stopped answering.
 //
