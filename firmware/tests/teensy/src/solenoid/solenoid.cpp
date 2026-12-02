@@ -19,7 +19,13 @@
 // sense board, with the coils disconnected, so a pull shows on its trigger pin alone. The bench
 // tests need the coils and their 5 V supply connected as well, so a person sees each kick, and the
 // foil wire and the three shell wires of J-M, whose ends a person touches together. begin() pulls
-// every trigger pin once. The driver publishes into the
+// every trigger pin once.
+//
+// Before begin(), each test checks that both boards are connected and skips where one is missing.
+// With the pad's 100 kΩ pull-up on, a trigger pin reads low through the coil board's gate resistor
+// and gate pull-down, which needs the coil board's ground joined to the Teensy's. A sense pin reads
+// low through the sense board's series resistor and pull-down. A missing board leaves the pin
+// high. A contact closed at the start reads high as well. The driver publishes into the
 // firmware's events, and the firmware's device monitor watches it.
 
 #include <Arduino.h>
@@ -57,6 +63,13 @@ constexpr uint32_t TEENSY_LIMIT_S = 10;
 constexpr uint32_t SOAK_LIMIT_S = 120;
 constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr size_t TEXT = 96;
+// the presence check: the 100 kΩ pull-up, which sources 48 µA at most into a pin at 0 V
+// (IMXRT1060CEC, RPU_100K). Through the coil board's 11.2 kΩ to ground that gives 0.54 V at most,
+// through the sense board's 20 kΩ 0.96 V, both under VIL, 0.3 × 3.3 V = 0.99 V (IMXRT1060CEC, VIL).
+// The sense margin is thin at the sheet's largest current, and a false miss only skips.
+constexpr uint32_t PULL_UP_100K = 2;   // PJRC imxrt.h: PUS(2) selects the 100 kΩ pull-up
+// past the gate node's 20 µs and early in the sense filter's 1 ms, which keeps a sense pin lower
+constexpr uint32_t PRESENCE_SETTLE_MS = 1;
 // hit, disarmed: the coils by number, as the playfield drawing names their parts
 constexpr const char* COIL_NAMES[] = {"bumper-1", "bumper-2", "bumper-3", "the scoop"};
 
@@ -64,9 +77,44 @@ using test::solenoids;
 static bool begun = false;
 static bool watched = false;
 
-// Begins the driver once after the start, and fails the test where begin() fails.
+// Gets whether a pin reads low with the pad's 100 kΩ pull-up on, as a board's resistors to ground
+// hold it. The pin is a plain input afterwards.
+static bool pulledLow(uint8_t pin) {
+    pinMode(pin, INPUT);
+    *portControlRegister(pin) =
+        IOMUXC_PAD_PKE | IOMUXC_PAD_PUE | IOMUXC_PAD_PUS(PULL_UP_100K) | IOMUXC_PAD_HYS;
+    delay(PRESENCE_SETTLE_MS);
+    const bool low = digitalReadFast(pin) == LOW;
+    pinMode(pin, INPUT);
+    return low;
+}
+
+// Gets whether the coil board and the sense board are connected, and skips the test where one is
+// missing.
+static bool boardsPresent() {
+    for (const uint8_t pin : TRIGGER_PINS) {
+        if (!pulledLow(pin)) {
+            test::skip(
+                "no coil board on the trigger pins, or its ground not joined to the Teensy's");
+            return false;
+        }
+    }
+    for (const uint8_t pin : SENSE_PINS) {
+        if (!pulledLow(pin)) {
+            test::skip("no sense board on the sense pins, or a contact closed");
+            return false;
+        }
+    }
+    return true;
+}
+
+// Begins the driver once after the start where both boards are connected, and fails the test where
+// begin() fails.
 static bool ready() {
     if (!begun) {
+        if (!boardsPresent()) {
+            return false;
+        }
         begun = solenoids.begin();
         if (!begun) {
             test::fail("begin() false", "true");
