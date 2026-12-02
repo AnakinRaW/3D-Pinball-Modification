@@ -59,6 +59,7 @@ export function MachineView() {
           </div>
         ))}
         <p class={`card-status ${s.kind}`} data-status={s.kind}>
+          {working && <span class="spinner" aria-hidden="true" data-spinner />}
           {s.kind === "off" ? "Not connected" : s.text}
         </p>
       </nav>
