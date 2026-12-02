@@ -10,7 +10,9 @@
 //   groups     each group holds the lamps the chains and the profile give, a range cuts a part
 //              past its end, and the ambient path starts at the left perimeter's first lamp
 //   separate   two playfield lamps hold different effects, and clearing one leaves the other
-//   spans      a section's lamp counts give a playfield lamp several LEDs, cut at its chain's end
+//   spans      a playfield lamp lights each LED it names, and an LED no lamp names stays dark
+//   names      a lamp and a named group are reached by their names, a group's effect runs in the
+//              group's order, and an unknown name reaches no lamp
 //   chains     a group lies on the chain the config names, and a chain two groups name goes to
 //              the first
 //   gaps       a perimeter's hidden LEDs stay dark, a run passes them in the time they take, and
@@ -22,13 +24,12 @@
 //   heights    the same run on two perimeters of different course lights LEDs of the same height
 //              in every frame and reaches both tops in the same frame, and a height out of order
 //              is left out
-//   playfield-gaps  a playfield section's hidden LEDs stay dark and belong to no lamp, and a gap
-//              ends the lamp it meets
 //   millis-wrap  a blink, a fade and lasting() keep their rhythm, their pace and their end across
 //              the wrap of millis()
 //   since      effects dated back show at once what their rhythm gives then, a start ahead counts
 //              as now, a fade goes on from its new start color, and lasting() still ends them
-//   one-warning  a mistake repeated across many lamps or points gives one warning with its count
+//   one-warning  a mistake repeated across many lamps, groups or points gives one warning with
+//              its count, and the lamps and groups it concerns are left out
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -69,12 +70,34 @@ public:
 
 static Lighting lighting;
 static Lamps lamps(lighting);
-// spans: the playfield LEDs of TEST_LEDS cut into lamps. The lower section's 8 LEDs take 2, 1, 3
-// and the 2 left of the 4 asked for. The middle section's 2 take 1 for the 0 asked for and 1, and
-// its third count finds no LED. The upper section's 3 LEDs are one lamp each, with no counts.
-const uint16_t SPAN_LOWER[] = {2, 1, 3, 4};
-const uint16_t SPAN_MIDDLE[] = {0, 1, 5};
-constexpr uint16_t SPAN_LAMPS = 9;
+// the layout: every playfield LED of TEST_LEDS is a lamp of one LED, named p0 to p12 in the order
+// of chains D, E and F, and the named group ring takes p2, p0 and p1 in this order
+constexpr uint16_t LAYOUT_LAMPS = 13;
+const uint16_t LED_NUMBERS[] = {0, 1, 2, 3, 4, 5, 6, 7};   // a lamp of LED k points at entry k
+static char layoutNames[LAYOUT_LAMPS][sizeof "p65535"];
+static Lamps::LampSettings layoutLamps[LAYOUT_LAMPS];
+const char* const RING[] = {"p2", "p0", "p1"};
+constexpr uint16_t RING_LAMPS = sizeof RING / sizeof RING[0];
+const uint16_t RING_ORDER[] = {2, 0, 1};
+const Lamps::LampGroupSettings LAYOUT_GROUPS[] = {{"ring", RING, RING_LAMPS}};
+// spans: the lower section's 8 LEDs on chain D lit by a lamp of LEDs 0 and 1, one of LED 3 and
+// one of LEDs 5, 2 and 7, the middle section's 2 on chain E by a lamp of LED 1, and the upper
+// section's 3 on chain F by one lamp of all three. LEDs 4 and 6 of chain D and LED 0 of chain E
+// stay dark.
+const uint16_t SPAN_A[] = {0, 1};
+const uint16_t SPAN_B[] = {3};
+const uint16_t SPAN_C[] = {5, 2, 7};
+const uint16_t SPAN_D[] = {1};
+const uint16_t SPAN_E[] = {0, 1, 2};
+const Lamps::LampSettings SPAN_LAMP_SETTINGS[] = {
+    {"a", Lamps::Group::PLAYFIELD_LOWER, SPAN_A, 2},
+    {"b", Lamps::Group::PLAYFIELD_LOWER, SPAN_B, 1},
+    {"c", Lamps::Group::PLAYFIELD_LOWER, SPAN_C, 3},
+    {"d", Lamps::Group::PLAYFIELD_MIDDLE, SPAN_D, 1},
+    {"e", Lamps::Group::PLAYFIELD_UPPER, SPAN_E, 3},
+};
+constexpr uint16_t SPAN_LAMPS = sizeof SPAN_LAMP_SETTINGS / sizeof SPAN_LAMP_SETTINGS[0];
+constexpr uint8_t DARK = 0xFF;   // an LED no lamp takes
 static Lamps spanned(lighting);
 
 // chains: the playfield's lower section on chain A with a lamp of 1 LED and one of 3, the ceiling
@@ -82,7 +105,12 @@ static Lamps spanned(lighting);
 constexpr uint8_t CHAIN_A = 0;
 constexpr uint8_t PAST_F = 7;
 constexpr uint16_t BENCH_LEDS = 4;
-const uint16_t BENCH_LAMPS[] = {1, 3};
+const uint16_t BENCH_FIRST[] = {0};
+const uint16_t BENCH_SECOND[] = {1, 2, 3};
+const Lamps::LampSettings BENCH_LAMPS[] = {
+    {"first", Lamps::Group::PLAYFIELD_LOWER, BENCH_FIRST, 1},
+    {"second", Lamps::Group::PLAYFIELD_LOWER, BENCH_SECOND, 3},
+};
 static Lighting bench;
 static Lamps benchLamps(bench);
 
@@ -124,26 +152,38 @@ constexpr uint32_t PITCH_QUARTERS = 25;   // 6.25 mm from LED to LED
 constexpr uint8_t MAX_LIT = 8;            // the most LEDs a chase lights on a sideways stretch
 static Lighting heightLighting;
 static Lamps heightLamps(heightLighting);
-// playfield-gaps: the lower section on chain D, 10 LEDs with LED 2 and LEDs 5 and 6 hidden, cut
-// into lamps of 2, 1 and 2 LEDs. The third lamp meets the gap after one LED, and LEDs 7 to 9 are
-// one lamp each.
+// one-warning: the lower section's 4 LEDs on chain D. Lamps x and y take LEDs past them, z takes
+// LED 0, a second z takes LED 1, a lamp without a name LED 2, w takes LED 0 that z takes, v names
+// LED 2 twice, and u takes no LED. Only the first z is kept. The named groups are g with z and
+// the unknown q and r, one without a name, and a second g, so only the first g is kept, with z
+// alone. The left perimeter on chain A leaves out its points for LEDs 5 and 4, which come after
+// LED 10.
 constexpr uint8_t CHAIN_D = 3;
-constexpr uint16_t PF_GAP_LEDS = 10;
-const uint16_t PF_GAP_COUNTS[] = {2, 1, 2};
-const uint16_t PF_GAPS[] = {2, 1, 5, 2};
-constexpr uint16_t PF_GAP_LAMPS = 6;
-constexpr uint8_t DARK = 0xFF;   // an LED no lamp takes
-const uint8_t PF_LAMP_OF[PF_GAP_LEDS] = {0, 0, DARK, 1, 2, DARK, DARK, 3, 4, 5};
-static Lighting pfGapLighting;
-static Lamps pfGapLamps(pfGapLighting);
-// one-warning: the lower section's 4 LEDs on chain D take three lamps of 0 and one of 5, which
-// the chain's end cuts. The middle section's 2 LEDs on chain E take one lamp of 5, cut as well.
-// The left perimeter on chain A leaves out its points for LEDs 5 and 4, which come after LED 10.
 constexpr uint16_t WARN_LOWER_LEDS = 4;
-constexpr uint16_t WARN_MIDDLE_LEDS = 2;
 constexpr uint16_t WARN_LEFT_LEDS = 20;
-const uint16_t WARN_LOWER[] = {0, 0, 0, 5};
-const uint16_t WARN_MIDDLE[] = {5};
+const uint16_t WARN_LED_0[] = {0};
+const uint16_t WARN_LED_1[] = {1};
+const uint16_t WARN_LED_2[] = {2};
+const uint16_t WARN_LED_5[] = {5};
+const uint16_t WARN_LED_9[] = {9};
+const uint16_t WARN_TWICE[] = {2, 2};
+const Lamps::LampSettings WARN_LAMPS[] = {
+    {"x", Lamps::Group::PLAYFIELD_LOWER, WARN_LED_5, 1},
+    {"y", Lamps::Group::PLAYFIELD_LOWER, WARN_LED_9, 1},
+    {"z", Lamps::Group::PLAYFIELD_LOWER, WARN_LED_0, 1},
+    {"z", Lamps::Group::PLAYFIELD_LOWER, WARN_LED_1, 1},
+    {"", Lamps::Group::PLAYFIELD_LOWER, WARN_LED_2, 1},
+    {"w", Lamps::Group::PLAYFIELD_LOWER, WARN_LED_0, 1},
+    {"v", Lamps::Group::PLAYFIELD_LOWER, WARN_TWICE, 2},
+    {"u", Lamps::Group::PLAYFIELD_LOWER, nullptr, 0},
+};
+const char* const WARN_G[] = {"z", "q", "r"};
+const char* const WARN_G_AGAIN[] = {"z"};
+const Lamps::LampGroupSettings WARN_GROUPS[] = {
+    {"g", WARN_G, 3},
+    {nullptr, WARN_G_AGAIN, 1},
+    {"g", WARN_G_AGAIN, 1},
+};
 const uint16_t WARN_HEIGHTS[] = {0, 0, 10, 100, 5, 200, 4, 300};
 static Lighting warnLighting;
 static Lamps warnLamps(warnLighting);
@@ -480,31 +520,67 @@ static void testSeparate() {
     expectLamp(0, crgb(Color::GREEN), "lamp 0 blinks on after the other's clear");
 }
 
-// spans: each lamp of spanned lights every LED of its span and no other.
+// spans: each lamp of spanned lights every LED it names, and the LEDs no lamp names stay dark.
 static void testSpans() {
     Layer mode = {0, 1};
     LampGroups g = spanned.groups(mode);
     TEST_ASSERT_EQUAL_UINT16(SPAN_LAMPS, g.playfield.size());
-    const Color colors[SPAN_LAMPS] = {
-        Color::RED,           Color::GREEN,        Color::BLUE,
-        Color::WHITE,         Color::AMBER,        Color::RED.dim(50),
-        Color::GREEN.dim(50), Color::BLUE.dim(50), Color::WHITE.dim(50)};
+    const Color colors[SPAN_LAMPS] = {Color::RED, Color::GREEN, Color::BLUE, Color::WHITE,
+                                      Color::AMBER};
     for (uint16_t i = 0; i < SPAN_LAMPS; ++i) {
         g.playfield[i].set(colors[i]);
     }
     at(0);
     TEST_ASSERT_TRUE(spanned.update(GPT2_CNT));
-    // the lamp of each LED on chains D, E and F, as SPAN_COUNTS cuts them
-    const uint8_t chainD[] = {0, 0, 1, 2, 2, 2, 3, 3};
-    const uint8_t chainE[] = {4, 5};
-    const uint8_t chainF[] = {6, 7, 8};
+    // the lamp of each LED on chains D, E and F, as SPAN_LAMP_SETTINGS names them
+    const uint8_t chainD[] = {0, 0, 2, 1, DARK, 2, DARK, 2};
+    const uint8_t chainE[] = {DARK, 3};
+    const uint8_t chainF[] = {4, 4, 4};
     const uint8_t* lampOf[] = {chainD, chainE, chainF};
     for (uint8_t c = 0; c < 3; ++c) {
         for (uint16_t i = 0; i < TEST_LEDS[PLAYFIELD_CHAIN + c]; ++i) {
-            expect(crgb(colors[lampOf[c][i]]), lighting.chain(PLAYFIELD_CHAIN + c)[i],
-                   "each LED shows its lamp's color");
+            const uint8_t lamp = lampOf[c][i];
+            expect(lamp == DARK ? CRGB(0, 0, 0) : crgb(colors[lamp]),
+                   lighting.chain(PLAYFIELD_CHAIN + c)[i], "each LED shows its lamp, or dark");
         }
     }
+}
+
+// names: the layout's lamps and its group ring by their names, and names no lamp and no group has.
+static void testNames() {
+    Layer mode = {0, 1};
+    TEST_ASSERT_EQUAL_STRING("p0", lamps.lampName(0));
+    TEST_ASSERT_EQUAL_STRING("p12", lamps.lampName(LAYOUT_LAMPS - 1));
+    TEST_ASSERT_NULL(lamps.lampName(LAYOUT_LAMPS));
+    TEST_ASSERT_EQUAL_UINT16(1, lamps.lampGroupCount());
+    TEST_ASSERT_EQUAL_STRING("ring", lamps.lampGroupName(0));
+    TEST_ASSERT_NULL(lamps.lampGroupName(1));
+
+    lamps.lamp("p4", mode).set(Color::RED);
+    lamps.lamp("nothing", mode).set(Color::BLUE);
+    LampRange unknown = lamps.range("nothing", mode);
+    TEST_ASSERT_EQUAL_UINT16(0, unknown.size());
+    unknown.set(Color::BLUE);
+    frame(0);
+    for (uint16_t i = 0; i < TEST_LEDS[PLAYFIELD_CHAIN]; ++i) {
+        expectLamp(i, i == 4 ? crgb(Color::RED) : CRGB(0, 0, 0), "only p4 lights");
+    }
+
+    // a chase along ring lights p2, p0 and p1 in this order, one per STEP_MS
+    LampRange ring = lamps.range("ring", mode);
+    TEST_ASSERT_EQUAL_UINT16(RING_LAMPS, ring.size());
+    at(100);
+    ring.run(Pattern::CHASE, Direction::UP, Color::GREEN, STEP_MS, Color::BLACK);
+    for (uint16_t k = 0; k < RING_LAMPS; ++k) {
+        frame(100 + k * STEP_MS);
+        for (uint16_t i = 0; i < RING_LAMPS; ++i) {
+            expectLamp(RING_ORDER[i], i == k ? crgb(Color::GREEN) : CRGB(0, 0, 0),
+                       "the chase follows the group's order");
+        }
+    }
+    ring.sub(1, 1).set(Color::WHITE);
+    frame(200);
+    expectLamp(RING_ORDER[1], crgb(Color::WHITE), "a part of a group keeps the group's order");
 }
 
 // Hands a Lamps' groups to its lighting driver and starts both. Gets what chainLeds() said.
@@ -747,26 +823,6 @@ static void testPathGaps() {
     }
 }
 
-// playfield-gaps: hidden LEDs of a playfield section belong to no lamp and stay dark, a lamp
-// starts after a gap, and a gap cuts the lamp it meets.
-static void testPlayfieldGaps() {
-    Layer mode = {0, 1};
-    LampGroups g = pfGapLamps.groups(mode);
-    TEST_ASSERT_EQUAL_UINT16(PF_GAP_LAMPS, g.playfield.size());
-    const Color colors[PF_GAP_LAMPS] = {Color::RED,   Color::GREEN, Color::BLUE,
-                                        Color::WHITE, Color::AMBER, Color::RED.dim(50)};
-    for (uint16_t i = 0; i < PF_GAP_LAMPS; ++i) {
-        g.playfield[i].set(colors[i]);
-    }
-    at(0);
-    TEST_ASSERT_TRUE(pfGapLamps.update(GPT2_CNT));
-    for (uint16_t led = 0; led < PF_GAP_LEDS; ++led) {
-        const CRGB wanted = PF_LAMP_OF[led] == DARK ? CRGB(0, 0, 0) : crgb(colors[PF_LAMP_OF[led]]);
-        expect(wanted, pfGapLighting.chain(CHAIN_D)[led],
-               "each LED shows its lamp, a hidden one dark");
-    }
-}
-
 // millis-wrap: a blink, a fade and a color lasting 150 ms, started 90 ms before millis() wraps,
 // on the first three playfield lamps.
 static void testMillisWrap() {
@@ -842,7 +898,8 @@ static void testSince() {
     expectLamp(0, CRGB(0, 0, 0), "dated back, after lasting ends");
 }
 
-// one-warning: a mistake repeated across many lamps or points gives one warning with its count.
+// one-warning: a mistake repeated across many lamps, groups or points gives one warning with its
+// count, and only the lamps and groups without a mistake are kept.
 static void testOneWarning() {
     Lamps::Settings groups;
     Lamps::GroupSettings& left = groups.of(Lamps::Group::PERIMETER_LEFT);
@@ -851,25 +908,34 @@ static void testOneWarning() {
     left.heights = WARN_HEIGHTS;
     left.heightCount = sizeof WARN_HEIGHTS / (2 * sizeof WARN_HEIGHTS[0]);
     Lamps::GroupSettings& lower = groups.of(Lamps::Group::PLAYFIELD_LOWER);
-    lower.chain = 3;
+    lower.chain = CHAIN_D;
     lower.leds = WARN_LOWER_LEDS;
-    lower.lamps = WARN_LOWER;
-    lower.lampCount = sizeof WARN_LOWER / sizeof WARN_LOWER[0];
-    Lamps::GroupSettings& middle = groups.of(Lamps::Group::PLAYFIELD_MIDDLE);
-    middle.chain = 4;
-    middle.leds = WARN_MIDDLE_LEDS;
-    middle.lamps = WARN_MIDDLE;
-    middle.lampCount = sizeof WARN_MIDDLE / sizeof WARN_MIDDLE[0];
+    groups.lamps = WARN_LAMPS;
+    groups.lampCount = sizeof WARN_LAMPS / sizeof WARN_LAMPS[0];
+    groups.lampGroups = WARN_GROUPS;
+    groups.lampGroupCount = sizeof WARN_GROUPS / sizeof WARN_GROUPS[0];
 
     const uint8_t before = warningList.count();
     TEST_ASSERT_TRUE(start(warnLighting, warnLamps, groups));
-    TEST_ASSERT_EQUAL_UINT8(before + 3, warningList.count());
     const char* const expected[] = {
         "group 0 leaves out 2 heights past its chain or out of order, the first at LED 5",
-        "3 playfield lamps count as 1 LED in place of 0, the first is lamp 0",
-        "2 playfield lamps end at a gap or their chain's end, the first is lamp 3",
+        "1 playfield lamps have no name, the first is entry 4",
+        "1 playfield lamps take the name of an earlier one, the first is z",
+        "1 playfield lamps take no LED, the first is u",
+        "2 playfield lamps take an LED past their section's LEDs, the first is x",
+        "2 playfield lamps take an LED an earlier lamp takes, the first is w",
+        "1 named groups have no name, the first is entry 1",
+        "1 named groups take the name of an earlier one, the first is g",
+        "2 names in named groups name no lamp, the first is q",
     };
-    for (uint8_t i = 0; i < 3; ++i) {
+    constexpr uint8_t WARNINGS = sizeof expected / sizeof expected[0];
+    TEST_ASSERT_EQUAL_UINT8(before + WARNINGS, warningList.count());
+    Layer mode = {0, 1};
+    TEST_ASSERT_EQUAL_UINT16(1, warnLamps.groups(mode).playfield.size());
+    TEST_ASSERT_EQUAL_STRING("z", warnLamps.lampName(0));
+    TEST_ASSERT_EQUAL_UINT16(1, warnLamps.lampGroupCount());
+    TEST_ASSERT_EQUAL_UINT16(1, warnLamps.range("g", mode).size());
+    for (uint8_t i = 0; i < WARNINGS; ++i) {
         WarningEntry e;
         TEST_ASSERT_TRUE(warningList.read(uint8_t(before + i), e));
         TEST_ASSERT_EQUAL_STRING("lamps", e.who);
@@ -885,16 +951,25 @@ int main() {
         layout.groups[c].leds = TEST_LEDS[c];
     }
     Lamps::Settings spans = layout;
-    spans.of(Lamps::Group::PLAYFIELD_LOWER).lamps = SPAN_LOWER;
-    spans.of(Lamps::Group::PLAYFIELD_LOWER).lampCount = sizeof SPAN_LOWER / sizeof SPAN_LOWER[0];
-    spans.of(Lamps::Group::PLAYFIELD_MIDDLE).lamps = SPAN_MIDDLE;
-    spans.of(Lamps::Group::PLAYFIELD_MIDDLE).lampCount = sizeof SPAN_MIDDLE / sizeof SPAN_MIDDLE[0];
+    uint16_t n = 0;
+    for (uint8_t c = PLAYFIELD_CHAIN; c < Lighting::CHAINS; ++c) {
+        for (uint16_t led = 0; led < TEST_LEDS[c]; ++led, ++n) {
+            snprintf(layoutNames[n], sizeof layoutNames[n], "p%u", unsigned(n));
+            layoutLamps[n] = {layoutNames[n], Lamps::Group(c), &LED_NUMBERS[led], 1};
+        }
+    }
+    layout.lamps = layoutLamps;
+    layout.lampCount = n;
+    layout.lampGroups = LAYOUT_GROUPS;
+    layout.lampGroupCount = 1;
+    spans.lamps = SPAN_LAMP_SETTINGS;
+    spans.lampCount = SPAN_LAMPS;
     Lamps::Settings benchGroups;
     benchGroups.of(Lamps::Group::CEILING).chain = PAST_F;
     benchGroups.of(Lamps::Group::PLAYFIELD_LOWER).chain = CHAIN_A;
     benchGroups.of(Lamps::Group::PLAYFIELD_LOWER).leds = BENCH_LEDS;
-    benchGroups.of(Lamps::Group::PLAYFIELD_LOWER).lamps = BENCH_LAMPS;
-    benchGroups.of(Lamps::Group::PLAYFIELD_LOWER).lampCount = 2;
+    benchGroups.lamps = BENCH_LAMPS;
+    benchGroups.lampCount = 2;
     benchGroups.of(Lamps::Group::PLAYFIELD_UPPER).chain = CHAIN_A;
     benchGroups.of(Lamps::Group::PLAYFIELD_UPPER).leds = BENCH_LEDS;
     Lamps::Settings gapGroups;
@@ -918,19 +993,11 @@ int main() {
     heightGroups.of(Lamps::Group::PERIMETER_RIGHT).heights = HEIGHT_RIGHT;
     heightGroups.of(Lamps::Group::PERIMETER_RIGHT).heightCount =
         sizeof HEIGHT_RIGHT / (2 * sizeof HEIGHT_RIGHT[0]);
-    Lamps::Settings pfGapGroups;
-    pfGapGroups.of(Lamps::Group::PLAYFIELD_LOWER).chain = CHAIN_D;
-    pfGapGroups.of(Lamps::Group::PLAYFIELD_LOWER).leds = PF_GAP_LEDS;
-    pfGapGroups.of(Lamps::Group::PLAYFIELD_LOWER).lamps = PF_GAP_COUNTS;
-    pfGapGroups.of(Lamps::Group::PLAYFIELD_LOWER).lampCount = 3;
-    pfGapGroups.of(Lamps::Group::PLAYFIELD_LOWER).gaps = PF_GAPS;
-    pfGapGroups.of(Lamps::Group::PLAYFIELD_LOWER).gapCount = 2;
     // the layout and the spans place every group, the bench's groups two of them
     if (!start(lighting, lamps, layout) || !start(lighting, spanned, spans) ||
         start(bench, benchLamps, benchGroups) || !start(gapLighting, gapLamps, gapGroups) ||
         !start(syncLighting, syncLamps, syncGroups) ||
-        !start(heightLighting, heightLamps, heightGroups) ||
-        !start(pfGapLighting, pfGapLamps, pfGapGroups)) {
+        !start(heightLighting, heightLamps, heightGroups)) {
         return 1;
     }
     UNITY_BEGIN();
@@ -940,12 +1007,12 @@ int main() {
     RUN_TEST(testGroups);
     RUN_TEST(testSeparate);
     RUN_TEST(testSpans);
+    RUN_TEST(testNames);
     RUN_TEST(testChains);
     RUN_TEST(testGaps);
     RUN_TEST(testSync);
     RUN_TEST(testPathGaps);
     RUN_TEST(testHeights);
-    RUN_TEST(testPlayfieldGaps);
     RUN_TEST(testMillisWrap);
     RUN_TEST(testSince);
     RUN_TEST(testOneWarning);

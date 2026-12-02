@@ -4,12 +4,14 @@
 // driver.
 //
 // The config names each group's chain and its LEDs: the two perimeters, the ceiling, and the
-// playfield's lower, middle and upper section. A playfield lamp takes one LED or several in a row.
-// Hidden LEDs stay dark and belong to no lamp. A strip's lamps are the LEDs between them, every
-// one on the ceiling and on the perimeters as the driver's profile steps them. A run on a
-// perimeter moves by height, which the config gives for a few of its LEDs, so the same run on
-// both perimeters stays level. It keeps its pace behind hidden LEDs. A run on a path jumps over a
-// hidden stretch without a pause. The colors and the effects stand in lamp-effects.h.
+// playfield's lower, middle and upper section. Every playfield lamp has a name and takes one LED
+// of its section or several, and an LED no lamp takes stays dark. The config's named groups list
+// playfield lamps in the order an effect runs along them, and a mode reaches a group or a lamp by
+// its name. A strip's lamps are the LEDs outside its hidden stretches, every one on the ceiling
+// and on the perimeters as the driver's profile steps them. A run on a perimeter moves by height,
+// which the config gives for a few of its LEDs, so the same run on both perimeters stays level.
+// It keeps its pace behind hidden LEDs. A run on a path jumps over a hidden stretch without a
+// pause. The colors and the effects stand in lamp-effects.h.
 //
 // Design: docs/firmware/components/lamps.md.
 #pragma once
@@ -66,7 +68,8 @@ private:
     Group& self() { return static_cast<Group&>(*this); }
 };
 
-/// Some lamps of the playfield, to which the effects of one layer go
+/// Some lamps of the playfield in an order, to which the effects of one layer go: all of them, a
+/// named group, or a part of either
 class LampRange : public EffectCalls<LampRange> {
 public:
     LampRange() = default;
@@ -124,11 +127,18 @@ public:
 
 private:
     friend class Lamps;
-    LampRange(Lamps* lamps, uint16_t first, uint16_t count, Layer layer)
-        : lamps(lamps), first(first), count(count), layer(layer) {}
+    LampRange(Lamps* lamps, const uint16_t* members, uint16_t first, uint16_t count, Layer layer)
+        : lamps(lamps), members(members), first(first), count(count), layer(layer) {}
+
+    /// Gets the playfield's lamp at a place of the range.
+    uint16_t at(uint16_t i) const {
+        return members != nullptr ? members[first + i] : uint16_t(first + i);
+    }
 
     Lamps* lamps = nullptr;
-    uint16_t first = 0;   // the range's first lamp in the playfield
+    /// A named group's lamps in their order, nullptr for the playfield's order
+    const uint16_t* members = nullptr;
+    uint16_t first = 0;   // the range's first place in members or in the playfield
     uint16_t count = 0;
     Layer layer = {};
 };
@@ -163,6 +173,7 @@ public:
 
 private:
     friend class LampRange;
+    friend class Lamps;
     explicit Lamp(LampRange one) : one(one) {}
 
     LampRange one;   // the lamp as a range of one
@@ -254,22 +265,40 @@ public:
     };
     static constexpr uint8_t GROUPS = 6;
 
-    /// The config's lamps.<group>, which has no default: the group's chain and LEDs, and on the
-    /// playfield the LEDs of each lamp. A group without a chain holds no lamps
+    /// The config's lamps.<group>, which has no default: the group's chain and LEDs. A group
+    /// without a chain holds no lamps
     struct GroupSettings {
-        uint8_t chain = NO_CHAIN;          // 0 to 5 for chains A to F
-        uint16_t leds = 0;                 // the LEDs on that chain
-        const uint16_t* lamps = nullptr;   // playfield only: each lamp's LEDs, read until begin()
-        uint16_t lampCount = 0;            // how many counts lamps holds
-        const uint16_t* gaps = nullptr;    // hidden LEDs, first and count in pairs
-        uint16_t gapCount = 0;             // how many pairs gaps holds
+        uint8_t chain = NO_CHAIN;   // 0 to 5 for chains A to F
+        uint16_t leds = 0;          // the LEDs on that chain
+        /// Strips only: the hidden LEDs, first and count in pairs, read until begin()
+        const uint16_t* gaps = nullptr;
+        uint16_t gapCount = 0;   // how many pairs gaps holds
         /// Perimeters only: an LED and its height in mm above the playfield's lower end, in pairs
         /// in the order of the LEDs, read until begin()
         const uint16_t* heights = nullptr;
         uint16_t heightCount = 0;   // how many pairs heights holds
     };
+    /// A playfield lamp of the config's lamps.<section>.lamps, read until begin()
+    struct LampSettings {
+        const char* name = nullptr;
+        Group section = Group::PLAYFIELD_LOWER;
+        const uint16_t* leds = nullptr;   // its LEDs on the section's chain
+        uint16_t ledCount = 0;            // how many LEDs leds holds
+    };
+    /// A named group of the config's lamps.groups: the names of its lamps in the order an effect
+    /// runs along them, read until begin()
+    struct LampGroupSettings {
+        const char* name = nullptr;
+        const char* const* lamps = nullptr;
+        uint16_t lampCount = 0;   // how many names lamps holds
+    };
     struct Settings {
         GroupSettings groups[GROUPS];
+        /// The playfield's lamps in the config's order, which is the order of `playfield`
+        const LampSettings* lamps = nullptr;
+        uint16_t lampCount = 0;
+        const LampGroupSettings* lampGroups = nullptr;
+        uint16_t lampGroupCount = 0;
 
         GroupSettings& of(Group g) { return groups[uint8_t(g)]; }
     };
@@ -292,10 +321,15 @@ public:
     /// @note         The main task calls it before begin().
     void configure(const Settings& given) { settings = given; }
 
-    /// Places the groups on their chains with the LEDs the lighting driver holds there, and takes
-    /// the room for the effects and the frames from the heap.
+    /// Places the groups on their chains with the LEDs the lighting driver holds there, takes the
+    /// playfield's lamps and the named groups, and takes the room for them, the effects and the
+    /// frames from the heap.
     ///
-    /// A group on a chain an earlier group took holds no lamps.
+    /// A group on a chain an earlier group took holds no lamps. A lamp is left out where its name
+    /// is empty or an earlier lamp's, where it takes no LED, an LED past its section's LEDs or an
+    /// LED an earlier lamp takes. A named group is left out where its name is empty or an earlier
+    /// group's, and a name in it that names no lamp is left out of it. Each kind of mistake writes
+    /// one line to the log, with how many it concerns and the first of them.
     ///
     /// @return  False when the heap has no room.
     /// @note    The main task calls it once, after the driver's begin().
@@ -305,6 +339,35 @@ public:
     ///
     /// @param layer  The layer whose effects go to the groups.
     LampGroups groups(Layer layer);
+
+    /// Gets a named group of the playfield's lamps, to which the effects of a layer go.
+    ///
+    /// @param name   The group's name in the config.
+    /// @param layer  The layer whose effects go to the group.
+    /// @return       A range of no lamps where no group has @p name.
+    LampRange range(const char* name, Layer layer);
+
+    /// Gets a playfield lamp by its name, to which the effects of a layer go.
+    ///
+    /// @param name   The lamp's name in the config.
+    /// @param layer  The layer whose effects go to the lamp.
+    /// @return       A lamp of no lamps where no lamp has @p name.
+    Lamp lamp(const char* name, Layer layer);
+
+    /// Gets the name of a playfield lamp.
+    ///
+    /// @param lamp  The lamp's place in `playfield`.
+    /// @return      nullptr past the last lamp.
+    const char* lampName(uint16_t lamp) const;
+
+    /// Gets how many named groups begin() took.
+    uint16_t lampGroupCount() const { return namedCount; }
+
+    /// Gets the name of a named group.
+    ///
+    /// @param group  The group's place among the named groups, in the config's order.
+    /// @return       nullptr past the last group.
+    const char* lampGroupName(uint16_t group) const;
 
     /// Removes every effect of a layer from every lamp and strip, so the ones below show.
     ///
@@ -374,20 +437,26 @@ private:
     };
     using Effects = PriorityList<Entry, MAX_EFFECTS>;
 
-    /// The LEDs a playfield lamp lights: its chain, its first LED there and how many follow
+    /// The LEDs a playfield lamp lights: its chain, and where its LEDs start in lampLeds and how
+    /// many follow
     struct Span {
         uint8_t chain;
-        uint16_t led;
+        uint16_t first;
         uint16_t leds;
     };
 
-    /// Walks the playfield's sections lamp by lamp, as the settings cut them into spans.
-    ///
-    /// It writes the spans into @p spans when it is given.
-    ///
-    /// @param spans  Takes the spans when it is not nullptr.
-    /// @return       How many lamps the walk found.
-    uint16_t walk(Span* spans) const;
+    /// A named group: its name, and where its lamps start in members and how many follow
+    struct NamedGroup {
+        const char* name;
+        uint16_t first;
+        uint16_t count;
+    };
+
+    static constexpr uint16_t NO_LAMP = 0xFFFF;
+
+    bool placeLamps();
+    bool placeGroups();
+    uint16_t findLamp(const char* name, uint16_t lamps) const;
 
     /// Where a strip's lamp lies: its LED in the ambient frame, and its position along the strip
     struct Place {
@@ -451,7 +520,14 @@ private:
     /// the brightness, which fade() starts from
     Effects* playfieldEffects = nullptr;
     CRGB* playfieldFrame = nullptr;
-    Span* spans = nullptr;          // the LEDs of each playfield lamp
+    Span* spans = nullptr;              // the LEDs of each playfield lamp
+    uint16_t* lampLeds = nullptr;       // the LEDs of every lamp on its chain, lamp after lamp
+    const char** lampNames = nullptr;   // each playfield lamp's name in nameText
+    char* nameText = nullptr;           // the names of the lamps and the named groups
+    char* nameEnd = nullptr;            // where the named groups' names start in nameText
+    NamedGroup* named = nullptr;        // the named groups in the config's order
+    uint16_t namedCount = 0;
+    uint16_t* members = nullptr;    // the lamps of every named group, group after group
     CRGB* ambientFrame = nullptr;   // by LED: the left perimeter, the right, then the ceiling
     Effects stripEffects[STRIPS];
     uint32_t seq = 0;
@@ -481,12 +557,11 @@ Lamps::Entry* Lamps::start(Effects& effects, uint8_t key, uint8_t priority, Pain
 }
 
 template <typename E> LampRange& LampRange::play(const E& effect, Paint from, Paint to) {
-    DEBUG_LOG("lamps: key %u starts an effect on lamps %u to %u\n", layer.key, first,
-              first + count - 1);
+    DEBUG_LOG("lamps: key %u starts an effect on %u lamps\n", layer.key, count);
     uint16_t refusals = 0;
     for (uint16_t i = 0; i < count; ++i) {
-        Lamps::Entry* e = lamps->start(lamps->playfieldEffects[first + i], layer.key,
-                                       layer.priority, from, to, effect);
+        Lamps::Entry* e = lamps->start(lamps->playfieldEffects[at(i)], layer.key, layer.priority,
+                                       from, to, effect);
         if (e == nullptr) {
             ++refusals;
             continue;

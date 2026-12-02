@@ -15,6 +15,9 @@ struct Profile {
 class Lighting {
 public:
     static constexpr uint8_t CHAINS = 6;
+    static constexpr uint16_t MAX_CHAIN_LEDS = 160;
+    static constexpr uint8_t ADAPTER_MIN_A = 3;
+    static constexpr uint8_t ADAPTER_MAX_A = 6;
 
     /// The driver's two profiles.
     static constexpr Profile PROFILE_3A = {2, 102, 255, 2000};
