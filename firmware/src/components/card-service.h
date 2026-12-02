@@ -40,8 +40,12 @@ struct CardResource {
 
 class CardService final : public io::CommandHandler {
 public:
-    static constexpr char PREFIX[] = "CARD ";     // the start of every command and answer
-    static constexpr size_t CHUNK_BYTES = 4096;   // card-service.md: the largest chunk
+    static constexpr char PREFIX[] = "CARD ";   // the start of every command and answer
+    /// The largest chunk the service takes, and what CHECK reads at once.
+    static constexpr size_t CHUNK_BYTES = 32768;   // card-service.md: the largest chunk taken
+    /// The chunk GET sends. It leaves whole through the answers waiting for USB.
+    static constexpr size_t SEND_BYTES = 4096;   // card-service.md: the chunk GET sends
+    static_assert(SEND_BYTES <= CHUNK_BYTES, "GET reads into the buffer of a chunk");
     static constexpr uint32_t QUIET_MS = 2000;    // card-service.md: the longest silence in a file
     static constexpr uint32_t RESTART_MS = 100;   // card-service.md: the wait before a restart
     /// The longest command with its end: MOVE with two full paths and the words around them.
@@ -126,6 +130,8 @@ public:
     bool busy() const { return state != State::LINE || inFile; }
 
 private:
+    static constexpr size_t CACHE_LINE_BYTES = 32;   // the processor's cache line
+
     /// What update() waits for.
     enum class State : uint8_t {
         LINE,         // the next command
@@ -237,6 +243,8 @@ private:
     uint32_t runningCrc = 0;    // their checksum so far
     size_t faulty = 0;          // the resources missing or of another size, at the start
     const char* firstFaulty = nullptr;
-    uint8_t chunk[CHUNK_BYTES] = {};
+    // A chunk of a file, or what CHECK reads at once. The buffer starts on a cache line, so the
+    // card's reads land in it without a copy.
+    alignas(CACHE_LINE_BYTES) uint8_t chunk[CHUNK_BYTES] = {};
     uint8_t page[PAGE_BYTES] = {};
 };

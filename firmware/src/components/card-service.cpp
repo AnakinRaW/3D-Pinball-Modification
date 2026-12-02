@@ -151,7 +151,7 @@ void CardService::update() {
             reply(State::LINE, nullptr, 0, "CARD DONE %lu\n", static_cast<unsigned long>(sent));
             return;
         }
-        source.read(sent, chunk, total - sent < CHUNK_BYTES ? total - sent : CHUNK_BYTES, request);
+        source.read(sent, chunk, total - sent < SEND_BYTES ? total - sent : SEND_BYTES, request);
         state = State::READING;
         return;
     case State::LISTING:
@@ -357,7 +357,7 @@ void CardService::get(const char* path) {
     total = 0;
     sent = 0;
     sizeSent = false;
-    source.read(0, chunk, CHUNK_BYTES, request);
+    source.read(0, chunk, SEND_BYTES, request);
     state = State::READING;
 }
 

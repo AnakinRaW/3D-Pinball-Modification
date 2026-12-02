@@ -49,8 +49,9 @@ GAMES = os.path.join(ROOT, "games")                               # the card's /
 CONFIG = "/config.yml"     # the machine config, checked against its schema before it goes
 TEENSY_VID = 0x16C0        # PJRC's USB vendor id
 BAUD = 115200              # ignored by USB serial, needed by pyserial
-CHUNK_BYTES = 4096         # CardService::CHUNK_BYTES
+CHUNK_BYTES = 32768        # CardService::CHUNK_BYTES
 ANSWER_TIMEOUT_S = 10      # longer than any write of a chunk takes on the card
+CHECK_TIMEOUT_S = 120      # the Arcade's CHECK_TIMEOUT_MS: CHECK reads the 40 MB boot film whole
 OPEN_TIMEOUT_S = 20        # the Teensy's start after a flash
 RETRIES = 3                # the times a chunk whose checksum failed is sent again
 PREFIX = "CARD "
@@ -90,9 +91,9 @@ class Link:
     def send(self, data):
         self.port.write(data)
 
-    def answer(self):
+    def answer(self, timeout_s=ANSWER_TIMEOUT_S):
         """Gets the next line that starts with CARD, without the prefix."""
-        deadline = time.monotonic() + ANSWER_TIMEOUT_S
+        deadline = time.monotonic() + timeout_s
         while True:
             while b"\n" not in self.buffer:
                 if time.monotonic() > deadline:
@@ -145,7 +146,7 @@ def check(link):
     link.send(f"{PREFIX}CHECK\n".encode())
     stale = []
     while True:
-        answer = link.answer()
+        answer = link.answer(CHECK_TIMEOUT_S)
         if answer.startswith("END "):
             return stale
         if not answer.startswith("RESOURCE "):

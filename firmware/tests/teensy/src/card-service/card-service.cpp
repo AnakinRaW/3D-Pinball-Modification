@@ -3,7 +3,8 @@
 // coming through the command input.
 //
 //   card  a file of three chunks lands on the card whole, comes back whole, is listed, moves and
-//         goes, and no step of the service takes long
+//         goes, and no step of the service takes long, a checksum over the largest chunk
+//         included
 //
 // Wiring: none. The card sits in the Teensy's socket. The test leaves its files in
 // /tests/card-service/ on the card.
@@ -20,13 +21,15 @@
 #include "test-harness.h"
 
 constexpr uint32_t LIMIT_S = 30;
-constexpr uint32_t STEP_LIMIT_MS = 5000;   // far longer than three chunks take on the card
+constexpr uint32_t STEP_LIMIT_MS = 5000;   // far longer than the file takes on the card
 constexpr uint32_t STEP_MAX_US = 1000;   // a step of the service, a checksum over a chunk included
-constexpr size_t FILE_BYTES = 10000;     // three chunks, the last one short
-constexpr size_t HEADER_BYTES = 64;      // the longest command line
+/// Three chunks of PUT, the last one short.
+constexpr size_t FILE_BYTES = 2 * CardService::CHUNK_BYTES + 1000;
+constexpr size_t HEADER_BYTES = 64;   // the longest command line
 constexpr size_t TEXT = 96;
-/// The answers to GET: the file, and a line for its size, each chunk and the end.
-constexpr size_t ANSWER_BYTES = FILE_BYTES + 8 * HEADER_BYTES;
+/// The answers to GET: the file, and a line for its size, each chunk GET sends and the end.
+constexpr size_t ANSWER_BYTES =
+    FILE_BYTES + (FILE_BYTES / CardService::SEND_BYTES + 3) * HEADER_BYTES;
 
 constexpr char PATH[] = "/tests/card-service/file.bin";
 constexpr char MOVED[] = "/tests/card-service/moved.bin";
@@ -100,7 +103,7 @@ static void noRestart() {}
 static MemoryLink link;
 static io::CommandInput input(link);
 DMAMEM static CardService service(link, storage, noRestart);
-static uint8_t file[FILE_BYTES];
+EXTMEM static uint8_t file[FILE_BYTES];
 static char seen[TEXT];
 static uint32_t longestUs = 0;
 
@@ -177,28 +180,29 @@ static void testCard() {
         command("CARD DATA %u %08lx\n", unsigned(k), static_cast<unsigned long>(crc(file + at, k)));
         link.send(file + at, k);
     }
-    if (!run() || !link.endsWith("CARD DONE 10000")) {
-        test::fail("no CARD DONE 10000", "CARD DONE 10000");
+    snprintf(seen, sizeof seen, "CARD DONE %u", unsigned(FILE_BYTES));
+    if (!run() || !link.endsWith(seen)) {
+        test::fail("no CARD DONE with the file's size", seen);
         return;
     }
     link.clear();
     command("CARD GET %s\n", PATH);
     if (!run()) {
-        test::fail("GET did not end in CARD DONE", "CARD DONE 10000");
+        test::fail("GET did not end in CARD DONE", "CARD DONE");
         return;
     }
-    // The answer holds the size line, three chunks each behind its line, and the end.
+    // The answer holds the size line, the chunks GET sends each behind its line, and the end.
     size_t at = 0;
     size_t matched = 0;
-    for (size_t chunk = 0; chunk < 3; ++chunk) {
+    while (matched < FILE_BYTES) {
         const uint8_t* line = find(at, "CARD DATA ");
         const uint8_t* end =
             line != nullptr ? static_cast<const uint8_t*>(memchr(line, '\n', 32)) : nullptr;
         if (end == nullptr) {
             break;
         }
-        const size_t k = FILE_BYTES - matched < CardService::CHUNK_BYTES ? FILE_BYTES - matched
-                                                                         : CardService::CHUNK_BYTES;
+        const size_t k = FILE_BYTES - matched < CardService::SEND_BYTES ? FILE_BYTES - matched
+                                                                        : CardService::SEND_BYTES;
         if (memcmp(end + 1, file + matched, k) != 0) {
             break;
         }
@@ -212,8 +216,9 @@ static void testCard() {
     }
     link.clear();
     command("CARD LIST /tests/card-service\n");
-    if (!run() || find(0, "CARD ENTRY F 10000 file.bin") == nullptr) {
-        test::fail("no entry for file.bin", "CARD ENTRY F 10000 file.bin");
+    snprintf(seen, sizeof seen, "CARD ENTRY F %u file.bin", unsigned(FILE_BYTES));
+    if (!run() || find(0, seen) == nullptr) {
+        test::fail("no entry for file.bin", seen);
         return;
     }
     link.clear();

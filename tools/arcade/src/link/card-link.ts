@@ -2,8 +2,10 @@
 // card while the machine runs. The commands and the answers are the ones its card-service.h gives:
 // every line starts with CARD, and a chunk of a file follows its DATA line with its CRC-32.
 
-// the largest chunk the program takes and sends, its CHUNK_BYTES
-export const CHUNK_BYTES = 4096;
+// the largest chunk the program takes, its CHUNK_BYTES
+export const CHUNK_BYTES = 32768;
+// the chunk the program sends for GET, its SEND_BYTES
+export const SEND_BYTES = 4096;
 // longer than any write of a chunk takes on the card, as card-upload.py waits
 export const ANSWER_TIMEOUT_MS = 10000;
 // the times a chunk whose checksum failed is sent again, as card-upload.py sends it

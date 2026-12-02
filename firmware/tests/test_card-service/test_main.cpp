@@ -22,9 +22,9 @@
 //               path and the root stay
 //   playing     with writes refused, PUT, DATA, MOVE, DELETE and CHECK answer that the machine
 //               is playing
-//   check       CHECK reads each resource whole and answers OK for a matching checksum, MISSING
-//               for an absent file, OUTDATED for another size or checksum, and OK for any seed
-//               on the card
+//   check       CHECK reads each resource whole, CHUNK_BYTES at a time, and answers OK for a
+//               matching checksum, MISSING for an absent file, OUTDATED for another size or
+//               checksum, and OK for any seed on the card
 //   start-look  at the start, one warning names the count of resources missing or of another
 //               size and the first of them, and a card with every resource in place writes none
 //
@@ -53,6 +53,7 @@ struct FakeCard : CardFiles {
     std::string slotPath[SLOTS];
     bool failWrites = false;
     bool present = true;
+    size_t largestRead = 0;   // the most bytes one read asked for
 
     bool mount() override { return present; }
     bool remount() override { return present; }
@@ -71,6 +72,7 @@ struct FakeCard : CardFiles {
     void close(uint8_t) override {}
     uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
     bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
+        largestRead = std::max(largestRead, n);
         const std::string& f = files[slotPath[slot]];
         got = at >= f.size() ? 0 : std::min(n, f.size() - at);
         f.copy(reinterpret_cast<char*>(to), got, at);
@@ -381,7 +383,8 @@ static void testRefusals() {
     TEST_ASSERT_EQUAL_STRING("CARD OPEN|CARD FAIL the chunk is empty, too large or runs past "
                              "the file",
                              rig.answers().c_str());
-    rig.send("CARD PUT /big 10000\nCARD DATA 4097 0\n");
+    rig.send("CARD PUT /big 100000\nCARD DATA " + std::to_string(CardService::CHUNK_BYTES + 1) +
+             " 0\n");
     TEST_ASSERT_EQUAL_STRING("CARD OPEN|CARD FAIL the chunk is empty, too large or runs past "
                              "the file",
                              rig.answers().c_str());
@@ -452,8 +455,8 @@ static void testSlow() {
 // Gets the answer GET gives for a file: its size, each chunk with its line, and the end.
 static std::string getAnswer(const std::string& file) {
     std::string out = "CARD SIZE " + std::to_string(file.size()) + "\n";
-    for (size_t at = 0; at < file.size(); at += CardService::CHUNK_BYTES) {
-        const std::string part = file.substr(at, CardService::CHUNK_BYTES);
+    for (size_t at = 0; at < file.size(); at += CardService::SEND_BYTES) {
+        const std::string part = file.substr(at, CardService::SEND_BYTES);
         char line[64];
         snprintf(line, sizeof line, "CARD DATA %u %08x\n", unsigned(part.size()),
                  unsigned(crc(part)));
@@ -573,9 +576,9 @@ static void testPlaying() {
     TEST_ASSERT_EQUAL_STRING("CARD MOVED", rig.answers().c_str());
 }
 
-// The resources of the check: a film in several chunks, a sound, a file the card holds with other
+// The resources of the check: a film of three reads, a sound, a file the card holds with other
 // bytes of the same size, one it holds shorter, and a config whose copy belongs to the machine.
-static const std::string FILM = pattern(10000, 1);
+static const std::string FILM = pattern(2 * CardService::CHUNK_BYTES + 1000, 1);
 static const std::string OLD = pattern(300, 2);
 static CardResource checked[] = {
     {"/video/film.rgb", uint32_t(FILM.size()), crc(FILM), false},
@@ -603,6 +606,7 @@ static void testCheck() {
         "CARD RESOURCE OUTDATED /old.bin|CARD RESOURCE OUTDATED /short.bin|"
         "CARD RESOURCE OK /config.yml|CARD END 5",
         rig.answers().c_str());
+    TEST_ASSERT_EQUAL_UINT32(CardService::CHUNK_BYTES, rig.card.largestRead);
     rig.card.files.erase("/config.yml");
     rig.send("CARD CHECK\n");
     rig.send("");

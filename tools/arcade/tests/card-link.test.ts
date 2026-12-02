@@ -4,6 +4,7 @@ import {
   ByteReader,
   CardLink,
   CHUNK_BYTES,
+  SEND_BYTES,
   CONFIG_BACKUP,
   CONFIG_PART,
   CONFIG_PATH,
@@ -55,7 +56,7 @@ describe("hello", () => {
 describe("get", () => {
   it("reads a file of several chunks", async () => {
     const program = new FakeProgram();
-    const file = large(CHUNK_BYTES * 2 + 17);
+    const file = large(SEND_BYTES * 2 + 17);
     program.files.set("/log-a.txt", file);
     expect(await new CardLink(program).get("/log-a.txt")).toEqual(file);
   });
