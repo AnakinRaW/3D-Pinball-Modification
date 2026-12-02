@@ -410,12 +410,12 @@ The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic
 | `missing` | computer | Begin with the AS5600 silent, then step the driver tick past the [fault time](drivers/magnetic-rotary.md#device-faults) | `begin()` and a second one return false, and no read is asked for. The sensor counts as failed from `begin()` on, with the error flags of the failed read as its code |
 | `refusals` | computer | Begin with the driver tick full, then with the event queue full | Each `begin()` and a second one return false, no read is asked for, `position()` and `magnet()` answer empty, and the sensor does not count as failed |
 | `log-line` | computer | Begin with the AS5600 silent, with the driver tick full, with the event queue full, without a magnet, with one too weak, with one too strong and with one at the right gap | Each of the first six gives a warning that names its cause, and the last gives a line of the level INFO with the gain |
-| `reads` | Teensy | Begin the driver with the sensor connected and leave the rod alone for two seconds | `begin()` returns true, the sensor does not fail, and neither an event nor a movement of the dead band comes |
+| `reads` | Teensy | Begin the driver with the sensor and the magnet in place and leave the rod alone for two seconds | `begin()` returns true, `magnet()` sees the magnet, the sensor does not fail, and neither an event nor a movement of the dead band comes |
 | `magnet` | bench | Start with the magnet in place | `magnet()` reports a magnet, neither too weak nor too strong, with the gain in the middle half of its range |
 | `turns` | bench | Turn the rod three whole turns clockwise, seen from above, then three back | `position()` rises by three turns, then falls back to the start, each within an eighth of a turn |
 | `dead-band` | bench | Rock the sea lion within the rod's play for ten seconds, then turn it by a few degrees | The rocking gives no event, and the turn gives `ROTOR_MOVED` and then one `ROTOR_STOPPED` with the position it rests at |
 | `unplugged` | bench | Disconnect the sensor while the program runs, then connect it again | The sensor is reported failed with error flags as its code, and recovered once connected, while the program keeps running |
-| `missing-at-start` | bench | Pull the sensor's cable, restart the Teensy and begin the driver, then plug the cable back in | `begin()` returns false, and the device monitor's first check reports the sensor failed with error flags as its code |
+| `missing-at-start` | bench | Begin the driver with the sensor connected, then pull the sensor's cable, restart the Teensy and begin the driver again, then plug the cable back in | `begin()` returns false, and the device monitor's first check reports the sensor failed with error flags as its code |
 
 ### Port expander
 

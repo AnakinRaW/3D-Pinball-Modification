@@ -1,20 +1,20 @@
 // Tests on the Teensy whether the magnetic rotary sensor driver reads the AS5600 and reports the
 // rod's turns.
 //
-//   reads      with the sensor connected, the driver begins and reads it without a fault, and the
-//              resting rod gives no event
+//   reads      with the sensor and the magnet in place, the driver begins and reads it without a
+//              fault, and the resting rod gives no event
 //   magnet     the magnet sits at the right gap: detected, neither too weak nor too strong, the
 //              gain in the middle half of its range
 //   turns      three turns clockwise and three back move position() by three turns each way (a
 //              person turns the rod at the bench)
 //   dead-band  rocking the sea lion within the rod's play gives no event, and a turn of a few
-//   degrees
-//              gives ROTOR_MOVED and one ROTOR_STOPPED at the rest (a person at the bench)
+//              degrees gives ROTOR_MOVED and one ROTOR_STOPPED at the rest (a person at the
+//              bench)
 //   unplugged  the sensor's cable pulled and plugged back: the sensor is reported failed with error
 //              flags, and recovered (a person at the bench)
-//   missing-at-start  the Teensy restarted with the cable pulled: begin() is false, and the sensor
-//              counts as failed at once and is reported at the device monitor's first check (a
-//              person at the bench)
+//   missing-at-start  the sensor answers, then the Teensy restarts with the cable pulled:
+//              begin() is false, and the sensor counts as failed at once and is reported at the
+//              device monitor's first check (a person at the bench)
 //
 // Wiring: the Grove AS5600 on Wire, as pin-assignment.md gives it, with the magnet on the rod in
 // front of it. The driver and the device monitor publish into the firmware's queue events, which
@@ -88,6 +88,11 @@ static const char* nameOf(DriverEventType t) {
 
 static void testReads() {
     if (!ready()) {
+        return;
+    }
+    // Without a magnet the driver reports nothing, so a resting rod would pass unseen.
+    if (!rotary.magnet().detected) {
+        test::fail("no magnet seen", "the magnet in front of the sensor");
         return;
     }
     events.read(taken, EVENTS);
@@ -272,6 +277,10 @@ static void testUnplugged() {
 
 // The driver begins once after the start, so the test restarts the Teensy with the cable pulled.
 static void testMissing() {
+    // The sensor has to answer before the cable is pulled, or a Teensy without a sensor would pass.
+    if (!ready()) {
+        return;
+    }
     test::step("pull the sensor's cable and leave it out");
     if (test::ask("Is the sensor's cable pulled?", STEP_TIMEOUT_MS) != test::Answer::YES) {
         test::fail("the cable not pulled", "pulled");
