@@ -27,13 +27,37 @@ constexpr char CHECK[] = "CHECK";
 constexpr char WHO[] = "card";   // the writer's name in the log
 constexpr char PLAYING[] = "the machine is playing";
 
-/// Carries a CRC-32 on over a run of bytes. A checksum starts at CRC_START and ends inverted.
-static uint32_t crcUpdate(uint32_t crc, const uint8_t* data, size_t n) {
-    for (size_t i = 0; i < n; ++i) {
-        crc ^= data[i];
+constexpr size_t BYTE_VALUES = 256;
+constexpr uint32_t LOW_BYTE = 0xFF;
+
+namespace {
+
+/// The CRC-32 of every byte value, so the checksum takes a byte in one step.
+struct CrcTable {
+    uint32_t entry[BYTE_VALUES];
+};
+
+}   // namespace
+
+/// Computes the table bit by bit, at compile time.
+static constexpr CrcTable makeCrcTable() {
+    CrcTable t{};
+    for (size_t v = 0; v < BYTE_VALUES; ++v) {
+        uint32_t crc = uint32_t(v);
         for (uint8_t b = 0; b < BITS; ++b) {
             crc = (crc >> 1) ^ (CRC_POLYNOMIAL & (0u - (crc & 1u)));
         }
+        t.entry[v] = crc;
+    }
+    return t;
+}
+
+static constexpr CrcTable CRC_TABLE = makeCrcTable();
+
+/// Carries a CRC-32 on over a run of bytes. A checksum starts at CRC_START and ends inverted.
+static uint32_t crcUpdate(uint32_t crc, const uint8_t* data, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        crc = CRC_TABLE.entry[(crc ^ data[i]) & LOW_BYTE] ^ (crc >> BITS);
     }
     return crc;
 }
