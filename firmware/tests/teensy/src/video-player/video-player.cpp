@@ -319,6 +319,11 @@ static void testFrames() {
     if (!ready()) {
         return;
     }
+    // The touch driver's reads are part of the game's load, so the test needs the controller.
+    if (!touch.begin() || !touch.present()) {
+        test::skip("no touch controller answers");
+        return;
+    }
     // A file of several megabytes first, so the card has its housekeeping to do.
     char path[FILE_PATH_BYTES];
     media::pathOf("big.bin", path);
@@ -346,10 +351,6 @@ static void testFrames() {
             return;
         }
         fill_solid(lighting.chain(BENCH_CHAIN), lighting.leds(BENCH_CHAIN), CRGB::Black);
-        if (!touch.begin()) {
-            Serial.println(
-                "the touch controller does not answer, so frames runs without its reads");
-        }
         lv_display_add_event_cb(lv_display_get_default(), onFlush, LV_EVENT_FLUSH_START, nullptr);
         loadBegun = true;
     }

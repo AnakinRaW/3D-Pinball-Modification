@@ -4,7 +4,7 @@ The card service lets a computer on the USB cable list, read, write and delete t
 
 ## Transfer
 
-Every command and every answer is a line that starts with `CARD`. A file travels in chunks of up to 4 KB. Each chunk carries its CRC-32, the checksum of Python's `zlib.crc32()`, and a chunk whose checksum does not match is sent again.
+Every command and every answer is a line that starts with `CARD`. A file travels to the card in chunks of up to 32 KB and comes back in chunks of 4 KB. The card takes a fixed time to close the file after every chunk it writes, so a larger chunk copies faster. Each chunk carries its CRC-32, the checksum of Python's `zlib.crc32()`, and a chunk whose checksum does not match is sent again.
 
 | Command | Answer |
 |---|---|
@@ -26,7 +26,7 @@ A resource is a file the firmware takes from the card, such as the boot film. [`
 
 At the start the service looks at each resource's size before it takes any command. Where resources are missing or have another size, it writes one warning with their count and the first of them. A file of the same size with other bytes passes this look.
 
-`CARD CHECK` reads each resource whole and compares its checksum with the table, so the answer for the boot film takes seconds. A resource the card lacks is MISSING, and one of another size or checksum is OUTDATED. The [Arcade](../../../tools/arcade/)'s Machine view and `uploadcard` copy exactly the MISSING and OUTDATED ones.
+`CARD CHECK` reads each resource whole and compares its checksum with the table. It reads 32 KB in each pass of the main loop, and the answer for the boot film still takes seconds. A resource the card lacks is MISSING, and one of another size or checksum is OUTDATED. The [Arcade](../../../tools/arcade/)'s Machine view and `uploadcard` copy exactly the MISSING and OUTDATED ones.
 
 The machine config is a seed. The machine's screens and the Arcade write the card's copy, so it counts as OK wherever the card holds it, and the repository's file goes only onto a card without one.
 
@@ -44,4 +44,4 @@ The Teensy's USB type MTP lets the computer write the card's file system while t
 
 ## Interface
 
-[`components/card-service.h`](../../../firmware/src/components/card-service.h) holds `CardService`. [`io/usb-card-link.h`](../../../firmware/src/io/usb-card-link.h) connects it to USB serial.
+[`components/card-service.h`](../../../firmware/src/components/card-service.h) holds `CardService`. It takes its commands and the bytes of a file from the [command input](../io/command-input.md). [`io/usb-card-link.h`](../../../firmware/src/io/usb-card-link.h) sends its answers over USB serial.

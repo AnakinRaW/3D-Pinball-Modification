@@ -43,7 +43,7 @@ A page is one file under `pages/`, registered in [`sections.ts`](sections.ts). E
 | TOOLS | Files | The raw files of the card | Built |
 | TOOLS | Log | Both log files of the card, split by the firmware's starts | Built |
 | TOOLS | Firmware files | Each resource of `firmware/card-resources.json` with its state after the firmware's `CARD CHECK`, and the copy of the missing and outdated ones from the repository | Built |
-| TOOLS | Serial monitor | Every line of the program on the Teensy, in and out, and a line sent back. Works with any program | Built |
+| TOOLS | Serial monitor | Every line of the program on the Teensy, in and out, and a line sent back. The send field offers the firmware's commands from `src/link/port-commands.ts` while a line is typed, and names the typed command's values and what it does under the field. Works with any program | Built |
 
 Calibrate touch and Lights adapter keep their place in the rail only where their page shows more than the display's row.
 

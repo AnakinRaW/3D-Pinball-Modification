@@ -8,7 +8,7 @@ MODEL = Model.at(__file__, "firmware", "general-design.md",
                  documents=["driver-design.md", "error-handling.md", "logging.md", "io/i2c-bus.md",
                             "components/file-system.md", "game-abstraction.md",
                             "input-handling.md", "components/config.md", "host-screens.md",
-                            "components/card-service.md"])
+                            "components/card-service.md", "io/command-input.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("README.md", "the index of the firmware documents for a visitor, which states no figure")
 MODEL.ignores("game-files.md", "the format of a game file, whose numbers are the values of its example game")
@@ -219,9 +219,15 @@ MODEL.draws("ram_config", pool="RAM2")
 fig("n_log_lines", "", "log_size / log_line", moves="+log_size -log_line", stated=False)
 
 # -- the card service, firmware/src/components/card-service.h -----------------
-dec("card_chunk", 4, "KB", src="the largest chunk of a file the card service takes or sends, "
-    "CardService::CHUNK_BYTES in firmware/src/components/card-service.h, a decision: one chunk "
-    "fills the Teensy's USB receive buffers once")
+dec("card_chunk", 32, "KB", src="the largest chunk of a file the card service takes, and what "
+    "CHECK reads at once, CardService::CHUNK_BYTES in firmware/src/components/card-service.h, a "
+    "decision: every chunk the card writes costs it a fixed time to close the file, so a larger "
+    "chunk copies faster. On the bench 8 MB went onto the card at 418 KB/s in 4 KB chunks, at "
+    "1612 to 1926 KB/s in 32 KB chunks and at 2839 KB/s in 64 KB chunks. 64 KB leaves the test "
+    "image too little RAM2 for the test task's stack")
+dec("card_send", 4, "KB", src="the chunk the card service sends for GET, CardService::SEND_BYTES "
+    "in firmware/src/components/card-service.h, a decision: a chunk leaves whole through the "
+    "answers waiting for USB, which hold several")
 dec("t_card_quiet", 2, "s", src="the longest silence inside a file before the card service ends "
     "it, CardService::QUIET_MS in firmware/src/components/card-service.h, a decision: longer than "
     "a chunk's write on the card")
@@ -235,10 +241,12 @@ dec("answer_buffer", 16, "KB", src="the answers to the computer waiting for USB 
     "ANSWER_BUFFER_BYTES in firmware/src/logging/debug-log.cpp, in RAM2, a decision: the next "
     "chunk of a file waits while the one before leaves")
 MODEL.draws("answer_buffer", pool="RAM2")
-# the chunk and the page of the card service, DMAMEM in firmware/src/main.cpp; its command lines
-# add a few hundred bytes
+# the buffer of a chunk and of CHECK, and the page of the card service, DMAMEM in
+# firmware/src/main.cpp; its command lines add a few hundred bytes
 fig("ram_card_service", "KB", "card_chunk + card_page", moves="+card_chunk +card_page",
     stated=False)
+MODEL.invariant("a chunk GET sends fits the answers waiting for USB", "card_send < answer_buffer")
+MODEL.invariant("GET reads into the buffer of a chunk", "card_send <= card_chunk")
 MODEL.draws("ram_card_service", pool="RAM2")
 
 # -- RAM2 that the libraries take, beside the buffers the drivers declare -----

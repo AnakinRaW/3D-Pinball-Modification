@@ -27,8 +27,10 @@
 #include "drivers/lighting.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
+#include "io/command-input.h"
 #include "io/i2c-bus.h"
 #include "io/usb-card-link.h"
+#include "io/usb-command-port.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 #include <new>
@@ -87,6 +89,8 @@ static Lamps lamps(lighting);
 static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
 static VideoPlayer videoPlayer(screen, files, sounds);
+static io::UsbCommandPort usbPort;
+static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
 
 /// Restarts the Teensy, as the card service does once the computer asks for it.
@@ -95,7 +99,8 @@ static void restartTeensy() {
 }
 
 /// A chunk of a file and a page of a listing take about 5.5 KB, which RAM2 holds instead of the
-/// main task's stack in RAM1.
+/// main task's stack in RAM1. Its constructor runs at the start and sets the virtual table
+/// pointer, which the start-up copies into RAM1 alone.
 DMAMEM static CardService cardService(cardLink, storage, restartTeensy, CARD_RESOURCES,
                                       CARD_RESOURCE_COUNT);
 
@@ -256,6 +261,9 @@ static void runMainTask(void*) {
     }
     delete lampConfig;
     pinMode(LED_BUILTIN, OUTPUT);
+    if (!commands.add(CardService::PREFIX, cardService)) {
+        logWarning("main", "the card service takes no command from the computer");
+    }
 
     // The sounds start at their starting volumes where the game host's begin() stands in the
     // start order.
@@ -304,6 +312,7 @@ static void runMainTask(void*) {
             GameHost::takeEnded(ended);
         }
         // No game runs in this firmware yet, so the card service keeps its writes allowed.
+        commands.update();
         cardService.update();
         logger.update();
         screen.render();
