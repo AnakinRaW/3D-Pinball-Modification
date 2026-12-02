@@ -314,9 +314,9 @@ The program `solenoid` checks the [solenoid driver](drivers/solenoid.md).
 | `pins` | Teensy | Begin the driver | Every trigger pin is an output driven low. Every sense pin's pad has hysteresis without pull-up or keeper, its interrupt is enabled on both edges, and `ballOn()` follows the pin |
 | `pull-length` | Teensy | Fire every coil many times | Every pull lasts as long as the [protection rules](drivers/solenoid.md#solenoid-protection) allow, read back from the trigger pin |
 | `cool-down` | Teensy | Call `fire()` during a pull, during the cool-down and right after it | `fire()` returns false during the pull and the cool-down, and true after |
-| `hit` | bench | Arm the contacts and close each sensed solenoid's contact | Each contact fires its coil once and gives one `SOLENOID_HIT` with its number |
+| `hit` | bench | Arm the contacts, close each sensed solenoid's contact and answer whether its coil kicked | Each contact fires its coil once, the person sees each kick, and each gives one `SOLENOID_HIT` with its number |
 | `held` | bench | Hold a contact closed, open it, and close it again several times | The held contact fires once, and every later pull follows an opening at least as long as the cool-down |
-| `disarmed` | bench | Disarm the contacts, close each one, then call `fire()` | The contacts fire nothing and publish nothing, and `fire()` still pulls |
+| `disarmed` | bench | Disarm the contacts, close each one, then call `fire()` for the scoop and answer whether it kicked | The contacts fire nothing and publish nothing, and `fire()` still pulls, which the person sees as the scoop's kick |
 | `failed` | bench | Hold a contact closed for longer than the [fault time](drivers/solenoid.md#device-faults), then open it | The solenoid is reported failed, and recovered once the contact is open |
 | `power-on` | machine | Switch the machine on | Every coil pulls once, one after another |
 | `play-only` | machine | Shoot a ball at the bumpers before a game, during its Play phase and after it | The bumpers fire only during Play |

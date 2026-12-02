@@ -6,18 +6,20 @@
 //   pull-length  every pull of every coil lasts from one tick period short of PULL_DEFAULT_MS up
 //                to PULL_DEFAULT_MS plus LATE_US, read back from the trigger pin
 //   cool-down    fire() is refused during the pull and the cool-down, and taken right after it
-//   hit          each contact closed once gives one SOLENOID_HIT with its number (asks at the
-//                bench)
+//   hit          each contact closed once kicks its coil, as the person confirms, and gives one
+//                SOLENOID_HIT with its number (asks at the bench)
 //   held         a held contact fires once, and every later hit follows an opening of COOL_US
 //                (asks at the bench)
-//   disarmed     disarmed contacts fire nothing, and fire() still pulls (asks at the bench)
+//   disarmed     disarmed contacts fire nothing, and fire() still kicks the scoop, as the person
+//                confirms (asks at the bench)
 //   failed       a contact held closed is reported failed after FAIL_MS, and recovered once open
 //                (asks at the bench)
 //
-// Wiring: the trigger and sense pins to the coil board and the sense board, with the coils
-// disconnected, so a pull shows on its trigger pin alone. pins, pull-length and cool-down need no
-// more. The bench tests need the foil wire and the three shell wires of J-M, whose ends a person
-// touches together. begin() pulls every trigger pin once. The driver publishes into the
+// Wiring: pins, pull-length and cool-down need the trigger and sense pins to the coil board and the
+// sense board, with the coils disconnected, so a pull shows on its trigger pin alone. The bench
+// tests need the coils and their 5 V supply connected as well, so a person sees each kick, and the
+// foil wire and the three shell wires of J-M, whose ends a person touches together. begin() pulls
+// every trigger pin once. The driver publishes into the
 // firmware's events, and the firmware's device monitor watches it.
 
 #include <Arduino.h>
@@ -55,6 +57,8 @@ constexpr uint32_t TEENSY_LIMIT_S = 10;
 constexpr uint32_t SOAK_LIMIT_S = 120;
 constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr size_t TEXT = 96;
+// hit, disarmed: the coils by number, as the playfield drawing names their parts
+constexpr const char* COIL_NAMES[] = {"bumper-1", "bumper-2", "bumper-3", "the scoop"};
 
 using test::solenoids;
 static bool begun = false;
@@ -76,6 +80,24 @@ static void drain() {
     DriverEvent e;
     while (events.read(&e, 1) == 1) {
     }
+}
+
+// Asks the person whether a coil kicked, and gets whether the answer was yes. Fails the test on no
+// and skips it without an answer.
+static bool kicked(uint8_t coil) {
+    char question[TEXT];
+    snprintf(question, sizeof question, "Did %s kick?", COIL_NAMES[coil]);
+    switch (test::ask(question, STEP_TIMEOUT_MS)) {
+    case test::Answer::YES:
+        return true;
+    case test::Answer::NO:
+        test::fail("n", "y");
+        return false;
+    case test::Answer::NONE:
+        test::skip("no answer");
+        return false;
+    }
+    return false;
 }
 
 // Waits up to ms for the next SOLENOID_HIT, and gets whether it came.
@@ -270,6 +292,10 @@ static void testHit() {
             solenoids.arm(false);
             return;
         }
+        if (!kicked(s)) {
+            solenoids.arm(false);
+            return;
+        }
     }
     solenoids.arm(false);
     test::pass();
@@ -375,6 +401,9 @@ static void testDisarmed() {
     }
     if (pinHighUs(COILS - 1, startUs) < PULL_FLOOR_US) {
         test::fail("no pull on the trigger pin", "a pull");
+        return;
+    }
+    if (!kicked(COILS - 1)) {
         return;
     }
     test::pass();
