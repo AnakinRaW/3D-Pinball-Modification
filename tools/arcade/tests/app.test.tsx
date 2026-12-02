@@ -587,7 +587,8 @@ describe.runIf(built)("the studio", () => {
     click($('.swatch[data-color="#ffffff"]'));
     choose('[data-field="target"]', "strip:ambient");
     click($('[data-kind="set"]'));
-    advance();
+    // the lighting's ramp takes three frames from dark to full
+    for (let frame = 0; frame < 4; frame++) advance();
     const led = () => $('[data-testid="current-led"]')!.textContent!;
     expect(led()).not.toBe(amps(0));
     expect($('[data-testid="current-cap"]')!.textContent).toBe("under cap");

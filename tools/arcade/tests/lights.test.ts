@@ -18,6 +18,7 @@ const built = (await loadLights()) !== null;
 const RED = { r: 255, g: 0, b: 0 };
 const WHITE = { r: 255, g: 255, b: 255 };
 const FRAME_MS = 10; // the lamps component hands the driver a frame every 10 ms
+const RAMP_FRAMES = 3; // lighting.h: a rise from dark to the cap takes this many frames
 
 let m: LightsModule;
 
@@ -154,7 +155,10 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
     m.setAdapter(adapter);
     m.effect({ target: "playfield", key: 1, priority: 1, kind: "set", a: WHITE });
     m.effect({ target: "ambient", key: 1, priority: 1, kind: "set", a: WHITE });
+    // the first frame from dark lies under the ramp, and the frames after it reach full
     m.step(FRAME_MS);
+    expect(m.capBrightness()).toBeLessThan(255);
+    m.step(RAMP_FRAMES * FRAME_MS);
     expect(m.capBrightness()).toBe(255);
   });
 
