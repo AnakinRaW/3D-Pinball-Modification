@@ -13,9 +13,11 @@
 //   with-lighting  the lighting's frames on FlexIO2, which shares FlexIO3's clock, go out every
 //                  lamps' frame period while full screens go out, and the screens keep their speed
 //
-// Wiring: the Adafruit 2090 on its 8-bit bus, as pin-assignment.md gives it. The panel cannot be
-// read back, so a test judges what the Teensy sees: the times and the calls of the function each
-// rectangle hands in, and FlexIO3's registers in setup. The screen shows the test's colors
+// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
+// pin-assignment.md gives them. The panel cannot be read back, so a test judges what the Teensy
+// sees: the times and the calls of the function each rectangle hands in, and FlexIO3's registers
+// in setup. A test skips where the touch controller does not answer, since then the module is
+// missing. The screen shows the test's colors
 // meanwhile. with-lighting sends dark
 // frames on chain F, which has no LEDs at the bench, so no LED lights.
 
@@ -29,6 +31,7 @@
 #include "core/clock.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
+#include "drivers/touch.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
@@ -125,6 +128,7 @@ constexpr uint32_t ASK_LIMIT_S = 150;
 constexpr uint32_t RESTARTS_LIMIT_S = 200;
 
 using test::display;
+using test::touch;
 static bool begun = false;
 // the programs' shared PSRAM
 static_assert(2 * FRAME_BYTES <= test::SCRATCH_BYTES, "both screens fit");
@@ -150,15 +154,23 @@ static uint32_t busNs(uint32_t bytes) {
     return uint32_t(uint64_t(Display::FRAME_BUS_US) * NS_PER_US * bytes / FRAME_BYTES);
 }
 
-// Begins the display once after the start. Reports a failure and returns false where it fails.
+// Begins the display once after the start. Reports a failure and returns false where it fails, and
+// skips the test where no module answers.
 static bool ready() {
     if (!begun) {
         begun = display.begin();
         if (!begun) {
             test::fail("begin() false", "true");
+            return false;
         }
     }
-    return begun;
+    // The panel cannot be read back. The touch controller sits on the same module, so a controller
+    // that answers shows that the module is there.
+    if (!touch.begin() || !touch.present()) {
+        test::skip("no display module answers: its touch controller is silent");
+        return false;
+    }
+    return true;
 }
 
 static void put(uint8_t* buffer, uint32_t x, uint32_t y, uint16_t color) {
