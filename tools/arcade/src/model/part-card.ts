@@ -71,10 +71,10 @@ export function card(pf: Playfield, hw: Hardware, features: Feature[], id: strin
       description = `${item.groupLabel}, on ${shortName(pf, item.on)}`;
       const span = hw.spans.get(item.id);
       if (span) {
-        fields.push(["Config", `lamps.${span.section}`]);
+        fields.push(["Config", `lamps.${span.section}.lamps.${span.name}`]);
         fields.push(["Chain", span.chain]);
         fields.push(["Playfield lamp", String(span.index)]);
-        fields.push(["LEDs", span.count === 1 ? `${span.first}` : `${span.first} to ${span.first + span.count - 1}`]);
+        fields.push(["LEDs", span.leds.join(", ")]);
       } else {
         fields.push(["Chain", "not in the config"]);
       }

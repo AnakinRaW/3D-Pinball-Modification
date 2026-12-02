@@ -8,7 +8,7 @@ The studio's contents are provisional. Its first real use is a game such as Star
 
 A tab is registered in [`tabs.tsx`](tabs.tsx) with up to three components, `left`, `stage` and `side`, each taking the model and the app's state. A tab still to be built shows `Placeholder` from `src/ui/Placeholder.tsx` on its stage.
 
-- **A tab's code lives in a folder** `tabs/<key>/` beside the registry. Lights and Screens sit in `src/ui/Studio.tsx` and `src/ui/ScreenPanel.tsx` and move into such a folder when they next change.
+- **A tab's code lives in a folder** `tabs/<key>/` beside the registry, as Lights does in `tabs/lights/`. Screens sits in `src/ui/ScreenPanel.tsx` and moves into such a folder when it next changes.
 - **The stage shows the machine through `MachineStage`**, the drawing or the machine in 3D, wherever a tab works on the playfield. A click on a part arrives in `state.picked`.
 - **The focus is the mode a tab narrows to**, in [`state.ts`](state.ts). Rules sets it when a mode is picked. Screens, Lights and Sounds then show what lies on that mode's layer, and the chip in the bar clears it.
 - **Rules and Play run on the firmware's game runtime in WebAssembly.** The runtime is not code yet, since `firmware/src/game/` holds only headers. Until it is, these tabs stay placeholders, and nothing in the Arcade imitates the runtime.

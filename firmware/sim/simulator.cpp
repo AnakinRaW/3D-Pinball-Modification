@@ -1,19 +1,58 @@
 // The WebAssembly module of the Arcade: the firmware's lamps component and lighting
-// driver on a simulated clock. The browser places the lamp groups on their chains, starts effects
-// on them, advances the time and reads each chain's colors as the LEDs would show them.
-// Every pass of the main loop runs the screen as well, which screen-simulator.cpp adds.
+// driver on a simulated clock. The browser hands over the machine config, which the firmware's
+// config component reads as at the start, starts effects on the lamps, advances the time and reads
+// each chain's colors as the LEDs would show them. Every pass of the main loop runs the screen as
+// well, which screen-simulator.cpp adds.
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <string>
+#include <utility>
 #include <vector>
 #include "components/lamps.h"
 #include "drivers/lighting.h"
+#include "components/config-settings-lamps.h"
 #include "logging/debug-log.h"
 #include "screen-simulator.h"
 
 using emscripten::val;
 
 namespace {
+
+// A card that holds the machine config the browser hands over, and nothing else.
+struct ConfigCard : CardFiles {
+    std::string file;
+
+    bool mount() override { return true; }
+    bool remount() override { return true; }
+    uint32_t failedTransfers() const override { return 0; }
+    uint32_t errorCode() const override { return 0; }
+    bool open(uint8_t, const char* path, bool writes) override {
+        return !writes && std::string(path) == Config::PATH;
+    }
+    void close(uint8_t) override {}
+    uint32_t size(uint8_t) override { return uint32_t(file.size()); }
+    bool read(uint8_t, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
+        got = at >= file.size() ? 0 : (n < file.size() - at ? n : file.size() - at);
+        file.copy(reinterpret_cast<char*>(to), got, at);
+        return true;
+    }
+    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
+    bool cut(uint8_t, uint32_t) override { return false; }
+    bool commit(uint8_t) override { return false; }
+};
+
+// The storage service on the config's card. The config waits for its read at the start, and the
+// simulator runs one task, so the wait serves the read.
+struct ConfigService : StorageService {
+    explicit ConfigService(CardFiles& card) : StorageService(card) {}
+    void pause() override { serveNext(); }
+};
+
+ConfigCard configCard;
+ConfigService configService(configCard);
+FileSystem configFiles(configService);
+Config config(configFiles);
+LampConfig lampConfig;   // the lamps' settings, which point into it
 
 constexpr uint32_t US_PER_MS = 1000;   // one pass of the main loop advances the clock by 1 ms
 
@@ -31,12 +70,7 @@ const NamedPalette PALETTES[] = {
 
 Lighting lighting;
 Lamps lamps(lighting);
-Lamps::Settings lampSettings;
-Lighting::Settings lightingSettings;
-// the arrays the lamp settings point into, which Lamps::begin() reads
-std::vector<uint16_t> lampCounts[Lamps::GROUPS];
-std::vector<uint16_t> gapPairs[Lamps::GROUPS];
-std::vector<uint16_t> heightPairs[Lamps::GROUPS];
+Lighting::Settings lightingSetup;
 bool started = false;
 
 bool has(const val& object, const char* key) {
@@ -104,49 +138,27 @@ template <typename Group> bool start(Group group, const val& spec) {
     return true;
 }
 
-// Places the lamp groups on their chains and starts the driver and the lamps, as the main task
-// does at the start. groups holds one entry for each group in the order of Lamps::Group, null for
-// a group the config leaves out, else {chain: 0 to 5, leds, lamps: [counts], gaps: [first, count,
-// ...], heights: [led, mm, ...]}. Returns false on a second call, on two groups on one chain and
-// when a start fails.
-bool setUp(uint8_t adapterA, val groups) {
+// Reads the machine config's text as the config component reads /config.yml, places the lamp
+// groups on their chains and starts the driver and the lamps, as the main task does at the start.
+// Returns false on a second call and when a start fails. A config the component rejects leaves
+// every group without a chain.
+bool setUp(std::string yaml) {
     if (started) {
         DEBUG_LOG("simulator: the lamps are set up already\n");
         return false;
     }
-    for (uint8_t g = 0; g < Lamps::GROUPS; ++g) {
-        const val entry = groups[g];
-        if (entry.isNull() || entry.isUndefined()) {
-            continue;
-        }
-        Lamps::GroupSettings& s = lampSettings.groups[g];
-        s.chain = entry["chain"].as<uint8_t>();
-        s.leds = entry["leds"].as<uint16_t>();
-        if (has(entry, "lamps")) {
-            lampCounts[g] = emscripten::vecFromJSArray<uint16_t>(entry["lamps"]);
-            s.lamps = lampCounts[g].data();
-            s.lampCount = uint16_t(lampCounts[g].size());
-        }
-        if (has(entry, "gaps")) {
-            gapPairs[g] = emscripten::vecFromJSArray<uint16_t>(entry["gaps"]);
-            s.gaps = gapPairs[g].data();
-            s.gapCount = uint16_t(gapPairs[g].size() / 2);
-        }
-        if (has(entry, "heights")) {
-            heightPairs[g] = emscripten::vecFromJSArray<uint16_t>(entry["heights"]);
-            s.heights = heightPairs[g].data();
-            s.heightCount = uint16_t(heightPairs[g].size() / 2);
-        }
-    }
-    if (!Lamps::chainLeds(lampSettings, lightingSettings.leds)) {
+    configCard.file = std::move(yaml);
+    if (!configService.mount()) {
         return false;
     }
-    lightingSettings.adapterA = adapterA;
-    lighting.configure(lightingSettings);
+    config.begin();
+    lampSettings(config, lampConfig);
+    lightingSetup = lightingSettings(config, lampConfig.settings);
+    lighting.configure(lightingSetup);
     if (!lighting.begin()) {
         return false;
     }
-    lamps.configure(lampSettings);
+    lamps.configure(lampConfig.settings);
     if (!lamps.begin()) {
         return false;
     }
@@ -156,9 +168,14 @@ bool setUp(uint8_t adapterA, val groups) {
 
 // Selects the profile of another adapter, as a start with that rating in the config would.
 bool setAdapter(uint8_t adapterA) {
-    lightingSettings.adapterA = adapterA;
-    lighting.configure(lightingSettings);
+    lightingSetup.adapterA = adapterA;
+    lighting.configure(lightingSetup);
     return lighting.begin();
+}
+
+// Gets the adapter's rating the config gives.
+uint8_t adapterA() {
+    return lightingSetup.adapterA;
 }
 
 // Runs one pass of the main loop for every millisecond of ms. Gets how many frames the lamps
@@ -208,18 +225,20 @@ val profile() {
     return out;
 }
 
-// Starts an effect. spec names the target, "playfield" with first and count or a strip:
-// "perimeterLeft", "perimeterRight", "ceiling", "perimeter" or "ambient". Its key and priority
-// give the layer, kind the effect, a and b the paints. skipGaps: true lets a strip's run jump its
-// hidden LEDs. Gets false for an unknown target or kind.
+// Starts an effect. spec names the target, "playfield" with first and count, "group" with the
+// name of a named group and first and count inside it, or a strip: "perimeterLeft",
+// "perimeterRight", "ceiling", "perimeter" or "ambient". Its key and priority give the layer, kind
+// the effect, a and b the paints. skipGaps: true lets a strip's run jump its hidden LEDs. Gets
+// false for an unknown target or kind.
 bool effect(val spec) {
     const Layer layer{spec["key"].as<uint8_t>(), spec["priority"].as<uint8_t>()};
     LampGroups g = lamps.groups(layer);
     const std::string target = spec["target"].as<std::string>();
-    if (target == "playfield") {
-        return start(
-            g.playfield.sub(number(spec, "first", 0), number(spec, "count", g.playfield.size())),
-            spec);
+    if (target == "playfield" || target == "group") {
+        const std::string name = has(spec, "group") ? spec["group"].as<std::string>() : "";
+        const LampRange range = target == "group" ? lamps.range(name.c_str(), layer) : g.playfield;
+        return start(range.sub(number(spec, "first", 0), number(spec, "count", range.size())),
+                     spec);
     }
     Strip* strip = target == "perimeterLeft"    ? &g.perimeterLeft
                    : target == "perimeterRight" ? &g.perimeterRight
@@ -258,11 +277,37 @@ uint16_t playfieldLamps() {
     return lamps.groups(Layer{0, 0}).playfield.size();
 }
 
+// Gets the names of the playfield's lamps in the order of the playfield.
+val lampNames() {
+    val out = val::array();
+    for (uint16_t i = 0; lamps.lampName(i) != nullptr; ++i) {
+        out.call<void>("push", std::string(lamps.lampName(i)));
+    }
+    return out;
+}
+
+// Gets the named groups in the config's order, each with its name and its lamps' places in the
+// playfield.
+val lampGroups() {
+    val out = val::array();
+    for (uint16_t k = 0; k < lamps.lampGroupCount(); ++k) {
+        const char* name = lamps.lampGroupName(k);
+        val group = val::object();
+        group.set("name", std::string(name));
+        group.set("size", lamps.range(name, Layer{0, 0}).size());
+        out.call<void>("push", group);
+    }
+    return out;
+}
+
 }   // namespace
 
 EMSCRIPTEN_BINDINGS(simulator) {
     emscripten::function("setUp", &setUp);
     emscripten::function("setAdapter", &setAdapter);
+    emscripten::function("adapterA", &adapterA);
+    emscripten::function("lampNames", &lampNames);
+    emscripten::function("lampGroups", &lampGroups);
     emscripten::function("step", &step);
     emscripten::function("nowMs", &nowMs);
     emscripten::function("chain", &chain);

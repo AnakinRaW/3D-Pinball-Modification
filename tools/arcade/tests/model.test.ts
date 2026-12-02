@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { configProblems, lampSpans, SECTIONS } from "../src/model/config";
+import { configProblems, drawingLampId, lampSpans, loadConfig, placeLamps } from "../src/model/config";
 import { schemaProblems } from "../src/model/config-schema";
 import { LABEL_FONT, placeLabels, planHighlight, type Ring } from "../src/model/highlight";
 import { card, resolveItem } from "../src/model/part-card";
@@ -133,10 +133,9 @@ describe("config", () => {
   });
 
   it("reports only the Arcade sections not yet in the firmware schema", () => {
-    const problems = schemaProblems(sources.configYml);
-    expect(problems).toHaveLength(3);
+    const problems = schemaProblems(sources.arcadeYml);
+    expect(problems).toHaveLength(2);
     expect(problems).toEqual(expect.arrayContaining([
-      "lamps: unknown key",
       "ir: unknown key",
       "solenoid: unknown key",
     ]));
@@ -165,30 +164,62 @@ describe("config", () => {
     }
   });
 
-  it("names every lamp of the drawing once, in a section on the chain its lights group names", () => {
-    const named = Object.values(hw.map.lamps).flat();
-    expect([...named].sort()).toEqual(pf.lamps.map((l) => l.id).sort());
-    for (const section of SECTIONS) {
-      const ids = hw.map.lamps[section];
-      expect(ids.length, section).toBe(hw.config.groups[section].lamps.length);
-      for (const id of ids) {
-        const chain = /chain ([A-F])\b/.exec(pf.lamps.find((l) => l.id === id)!.groupLabel)?.[1];
-        if (chain) expect(hw.spans.get(id)!.chain, id).toBe(chain);
-      }
+  it("gives every lamp of the drawing a lamp of the config, on the chain its lights group names", () => {
+    for (const l of pf.lamps) {
+      const span = hw.spans.get(l.id);
+      expect(span, l.id).toBeDefined();
+      expect(drawingLampId(span!.name)).toBe(l.id);
+      const chain = /chain ([A-F])\b/.exec(l.groupLabel)?.[1];
+      if (chain) expect(span!.chain, l.id).toBe(chain);
     }
   });
 
-  it("cuts the sections into lamps that skip hidden LEDs", () => {
-    const spans = lampSpans({
-      adapterA: 3,
-      groups: { playfield_lower: { chain: "D", leds: 6, gaps: [[1, 2]], lamps: [1, 2, 1], heights: [] } },
-      irChannels: [],
-      pullMs: [],
-    });
-    expect(spans[0]).toEqual([
-      { section: "playfield_lower", chain: "D", index: 0, first: 0, count: 1 },
-      { section: "playfield_lower", chain: "D", index: 1, first: 3, count: 2 },
-      { section: "playfield_lower", chain: "D", index: 2, first: 5, count: 1 },
+  it("takes each lamp's LEDs and each named group in the config's order", () => {
+    const placed = placeLamps(loadConfig(`lamps:
+  playfield_lower:
+    chain: D
+    leds: 6
+    lamps:
+      a: 4
+      b: [0, 2]
+  playfield_upper:
+    chain: F
+    leds: 2
+    lamps:
+      c: 1
+  groups:
+    ring: [c, a, b]
+`));
+    expect(placed.lamps).toEqual([
+      { name: "a", section: "playfield_lower", chain: "D", index: 0, leds: [4] },
+      { name: "b", section: "playfield_lower", chain: "D", index: 1, leds: [0, 2] },
+      { name: "c", section: "playfield_upper", chain: "F", index: 2, leds: [1] },
+    ]);
+    expect([...placed.groups]).toEqual([["ring", [2, 0, 1]]]);
+    expect(placed.problems).toEqual([]);
+  });
+
+  it("leaves out the lamps and the groups the lamps component refuses, with one problem for each kind", () => {
+    const placed = placeLamps(loadConfig(`lamps:
+  playfield_lower:
+    chain: D
+    leds: 4
+    lamps:
+      x: 5
+      y: 9
+      z: 0
+      w: [0]
+      v: [2, 2]
+  groups:
+    g: [z, q, r]
+`));
+    expect(lampSpans(loadConfig(""))).toEqual([]);
+    expect(placed.lamps.map((l) => l.name)).toEqual(["z"]);
+    expect(placed.groups.get("g")).toEqual([0]);
+    expect(placed.problems).toEqual([
+      "2 playfield lamps take an LED past their section's LEDs, the first is x",
+      "2 playfield lamps take an LED an earlier lamp takes, the first is w",
+      "2 names in named groups name no lamp, the first is q",
     ]);
   });
 
@@ -281,8 +312,8 @@ describe("part card", () => {
     const c = card(pf, hw, model.features.placed, "lamp-scoop")!;
     const f = Object.fromEntries(c.fields);
     expect(f.Chain).toBe("E");
-    expect(f.Config).toBe("lamps.playfield_middle");
-    expect(f.LEDs).toBe(String(hw.spans.get("lamp-scoop")!.first));
+    expect(f.Config).toBe("lamps.playfield_middle.lamps.scoop");
+    expect(f.LEDs).toBe(String(hw.spans.get("lamp-scoop")!.leds[0]));
   });
 
   it("shows an IR sensor's channel and calibration", () => {

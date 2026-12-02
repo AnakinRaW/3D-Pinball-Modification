@@ -5,7 +5,7 @@ import { lazy, Suspense } from "preact/compat";
 import type { Model, State } from "./state";
 import { GamesView } from "./ui/Games";
 import { FeatureCard, FeatureList, PartCard, ThemeSwitch, TopBar } from "./ui/Panels";
-import { useStudioClock } from "./ui/Studio";
+import { useStudioClock } from "./ui/studio/tabs/lights/Lights";
 import { MachineStage } from "./ui/studio/MachineStage";
 import { StudioView } from "./ui/studio/StudioView";
 

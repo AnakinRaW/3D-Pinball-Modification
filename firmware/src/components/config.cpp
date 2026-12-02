@@ -3,6 +3,7 @@
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 #include <ctype.h>
+#include <limits>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -98,6 +99,68 @@ static bool isSwitch(const char* text);
 
 namespace {
 
+/// How a rule's key stands to the key of an entry of the file
+enum class Fit : uint8_t { NONE, BELOW, SAME };
+
+}   // namespace
+
+/// Compares a rule's key with the key of an entry of the file, name by name.
+///
+/// A name * of the rule takes any name of a section, and a name # takes any entry of a list.
+///
+/// @param rule   The rule's key.
+/// @param key    The entry's key, in which a list's entries stand as their numbers.
+/// @param lists  Bit n is set where the key's name n is the number of a list's entry.
+/// @return       SAME where the rule names the entry, BELOW where it names an entry under it.
+static Fit fit(const char* rule, const char* key, uint32_t lists) {
+    for (uint8_t level = 0;; ++level) {
+        const char* ruleDot = strchr(rule, '.');
+        const char* keyDot = strchr(key, '.');
+        const size_t ruleLength = ruleDot != nullptr ? size_t(ruleDot - rule) : strlen(rule);
+        const size_t keyLength = keyDot != nullptr ? size_t(keyDot - key) : strlen(key);
+        const bool entry = ((lists >> level) & 1u) != 0;
+        bool same = false;
+        if (ruleLength == 1 && rule[0] == '#') {
+            same = entry;
+        } else if (ruleLength == 1 && rule[0] == '*') {
+            same = !entry;
+        } else {
+            // A literal name takes a section's name or, as its number, a list's entry.
+            same = ruleLength == keyLength && memcmp(rule, key, keyLength) == 0;
+        }
+        if (!same) {
+            return Fit::NONE;
+        }
+        if (keyDot == nullptr) {
+            return ruleDot == nullptr ? Fit::SAME : Fit::BELOW;
+        }
+        if (ruleDot == nullptr) {
+            return Fit::NONE;
+        }
+        rule = ruleDot + 1;
+        key = keyDot + 1;
+    }
+}
+
+/// Gets whether a text is one of the choices of a rule.
+///
+/// @param choices  The texts the rule takes, joined by |.
+static bool chosen(const char* text, const char* choices) {
+    const size_t length = strlen(text);
+    const char* at = choices;
+    while (at != nullptr) {
+        const char* bar = strchr(at, '|');
+        const size_t n = bar != nullptr ? size_t(bar - at) : strlen(at);
+        if (n == length && memcmp(at, text, n) == 0) {
+            return true;
+        }
+        at = bar != nullptr ? bar + 1 : nullptr;
+    }
+    return false;
+}
+
+namespace {
+
 /// Holds the names of a key, split at its dots.
 struct KeyNames {
     const char* start[YamlTree::LEVELS] = {};
@@ -166,10 +229,13 @@ bool Config::checkSchema() {
         YamlTree::Id next;
         uint16_t index;
         size_t keyLength;
+        uint32_t lists;   // bit n set where the key's name n is the number of a list's entry
     };
+    static_assert(YamlTree::LEVELS <= std::numeric_limits<uint32_t>::digits,
+                  "Step::lists has a bit for each level");
     Step steps[YamlTree::LEVELS];
     size_t depth = 1;
-    steps[0] = {tree.root(), tree.first(tree.root()), 0, 0};
+    steps[0] = {tree.root(), tree.first(tree.root()), 0, 0, 0};
     while (depth > 0) {
         Step& step = steps[depth - 1];
         const YamlTree::Id child = step.next;
@@ -217,46 +283,49 @@ bool Config::checkSchema() {
         const ConfigRule* rule = nullptr;
         bool hasChildren = false;
         for (size_t i = 0; i < ruleCount; ++i) {
-            const ConfigRule& candidate = rules[i];
-            if (strncmp(candidate.key, buffer, keyLength) == 0 &&
-                (candidate.key[keyLength] == '\0' || candidate.key[keyLength] == '.')) {
-                if (candidate.key[keyLength] == '\0') {
-                    rule = &candidate;
-                    break;
-                }
+            const Fit f = fit(rules[i].key, buffer, step.lists);
+            if (f == Fit::SAME && rule == nullptr) {
+                rule = &rules[i];
+            } else if (f == Fit::BELOW) {
                 hasChildren = true;
             }
         }
 
+        // A key may take a value as well as a list, such as a lamp of one LED or of several.
+        const bool isValue = tree.kind(child) == YamlTree::Kind::VALUE;
         const char* problem = nullptr;
         if (rule == nullptr && !hasChildren) {
             problem = "unknown key";
-        } else if (rule != nullptr) {
-            if (tree.kind(child) != YamlTree::Kind::VALUE) {
+        } else if (!isValue) {
+            if (!hasChildren) {
                 problem = "expected a value";
-            } else if (!YamlTree::isUnset(tree.text(child))) {
-                if (rule->kind == ConfigRuleKind::SWITCH) {
-                    if (!isSwitch(tree.text(child))) {
-                        problem = "not a switch";
-                    }
-                } else {
-                    double value = 0;
-                    if (!YamlTree::readNumber(tree.text(child), value)) {
-                        problem = "not a number";
-                    } else if (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value) {
-                        problem = "not a whole number";
-                    } else if (value < rule->minimum || value > rule->maximum) {
-                        char minimum[NUMBER_BYTES];
-                        char maximum[NUMBER_BYTES];
-                        snprintf(range, sizeof range, "outside %s to %s",
-                                 shown(rule->minimum, minimum), shown(rule->maximum, maximum));
-                        problem = range;
-                    }
+            }
+        } else if (rule == nullptr) {
+            problem = "expected a section";
+        } else if (!YamlTree::isUnset(tree.text(child))) {
+            // Any text passes a TEXT rule, since the part that reads the name checks it.
+            if (rule->kind == ConfigRuleKind::SWITCH) {
+                if (!isSwitch(tree.text(child))) {
+                    problem = "not a switch";
+                }
+            } else if (rule->kind == ConfigRuleKind::CHOICE) {
+                if (!chosen(tree.text(child), rule->choices)) {
+                    problem = "not one of the choices";
+                }
+            } else if (rule->kind != ConfigRuleKind::TEXT) {
+                double value = 0;
+                if (!YamlTree::readNumber(tree.text(child), value)) {
+                    problem = "not a number";
+                } else if (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value) {
+                    problem = "not a whole number";
+                } else if (value < rule->minimum || value > rule->maximum) {
+                    char minimum[NUMBER_BYTES];
+                    char maximum[NUMBER_BYTES];
+                    snprintf(range, sizeof range, "outside %s to %s", shown(rule->minimum, minimum),
+                             shown(rule->maximum, maximum));
+                    problem = range;
                 }
             }
-        } else if (tree.kind(child) != YamlTree::Kind::SECTION &&
-                   tree.kind(child) != YamlTree::Kind::LIST) {
-            problem = "expected a section";
         }
 
         if (problem != nullptr) {
@@ -264,14 +333,18 @@ bool Config::checkSchema() {
             logWarning(WHO, "%s:%lu:%lu: %s: %s", path,
                        static_cast<unsigned long>(tree.line(child)),
                        static_cast<unsigned long>(tree.column(child)), buffer, problem);
-        } else if (rule == nullptr) {
+        } else if (!isValue) {
             if (depth == YamlTree::LEVELS) {
                 valid = false;
                 logWarning(WHO, "%s:%lu:%lu: %s: config nesting is too deep", path,
                            static_cast<unsigned long>(tree.line(child)),
                            static_cast<unsigned long>(tree.column(child)), buffer);
             } else {
-                steps[depth++] = {child, tree.first(child), 0, keyLength};
+                // The entries of a list stand at the next level, as their numbers.
+                const bool list = tree.kind(child) == YamlTree::Kind::LIST;
+                steps[depth] = {child, tree.first(child), 0, keyLength,
+                                step.lists | (list ? 1u << depth : 0u)};
+                ++depth;
             }
         }
     }
@@ -330,10 +403,66 @@ bool Config::get(const char* key, bool fallback) const {
 uint16_t Config::count(const char* key) const {
     const std::lock_guard<std::mutex> hold(mutex);
     const YamlTree::Id at = tree.find(key);
-    if (at == YamlTree::NONE || tree.kind(at) != YamlTree::Kind::LIST) {
+    if (at == YamlTree::NONE || tree.kind(at) == YamlTree::Kind::VALUE) {
         return 0;
     }
     return tree.count(at);
+}
+
+/// Copies a text with its end into @p out.
+///
+/// @return  False where it does not fit, which leaves @p out empty.
+static bool copyText(const char* text, char* out, size_t room) {
+    const size_t length = strlen(text);
+    if (room == 0) {
+        return false;
+    }
+    if (length >= room) {
+        out[0] = '\0';
+        return false;
+    }
+    memcpy(out, text, length + 1);
+    return true;
+}
+
+bool Config::name(const char* key, uint16_t i, char* out, size_t room) const {
+    const std::lock_guard<std::mutex> hold(mutex);
+    const YamlTree::Id at = tree.find(key);
+    if (at == YamlTree::NONE || tree.kind(at) != YamlTree::Kind::SECTION) {
+        DEBUG_LOG("Config::name: %s holds no section\n", key);
+        return false;
+    }
+    YamlTree::Id entry = tree.first(at);
+    for (uint16_t k = 0; k < i && entry != YamlTree::NONE; ++k) {
+        entry = tree.next(entry);
+    }
+    if (entry == YamlTree::NONE) {
+        DEBUG_LOG("Config::name: %s holds no entry %u\n", key, unsigned(i));
+        return false;
+    }
+    if (!copyText(tree.name(entry), out, room)) {
+        DEBUG_LOG("Config::name: entry %u of %s takes more than %u bytes\n", unsigned(i), key,
+                  unsigned(room));
+        return false;
+    }
+    return true;
+}
+
+bool Config::text(const char* key, char* out, size_t room) const {
+    const std::lock_guard<std::mutex> hold(mutex);
+    const YamlTree::Id at = tree.find(key);
+    if (at == YamlTree::NONE || tree.kind(at) != YamlTree::Kind::VALUE ||
+        YamlTree::isUnset(tree.text(at))) {
+        if (room != 0) {
+            out[0] = '\0';
+        }
+        return false;
+    }
+    if (!copyText(tree.text(at), out, room)) {
+        logWarning(WHO, "%s holds a text of %u bytes or more", key, unsigned(room));
+        return false;
+    }
+    return true;
 }
 
 bool Config::set(const char* key, double value) {
@@ -350,8 +479,10 @@ bool Config::set(const char* key, double value) {
             break;
         }
     }
-    if (rule == nullptr || rule->kind == ConfigRuleKind::SWITCH || value < rule->minimum ||
-        value > rule->maximum || (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value)) {
+    const bool numeric = rule != nullptr && (rule->kind == ConfigRuleKind::INTEGER ||
+                                             rule->kind == ConfigRuleKind::NUMBER);
+    if (!numeric || value < rule->minimum || value > rule->maximum ||
+        (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value)) {
         DEBUG_LOG("Config::set: %s refused, the value does not match the schema\n", key);
         return false;
     }

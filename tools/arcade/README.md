@@ -9,7 +9,7 @@ A browser tool that shows the machine as the drawing in [`assets/playfield/`](..
 | Machine | The real machine over USB in Chrome or Edge. The rail holds what the Arcade shows more of than the machine's display: STATUS and SERVICE in the order of the display's SETTINGS menu, the machine config under SETTINGS, and the tools under TOOLS. A page still to be built shows what it will hold, and a tool grays out while nothing is connected. config.yml opens in an editor that completes its keys and values and checks it against the firmware's schema and YAML tree. Files takes files and folders dropped from the computer onto the card, saves the picked ones and deletes them. Log files shows both log files in their order, split by the firmware's starts, with filters for level, writer and start and a search. Firmware files runs the firmware's check of its resources on the card and copies the missing and outdated ones from the repository. Serial monitor shows every line the program on the Teensy sends, with the time it arrived, and sends a typed line back. It is the one page a program without the card service offers |
 | Link pill | What runs on the Teensy, in every view: the pinball firmware with its version, another program, a Teensy that went away, or a tool that holds the port. A firmware still starting joins once its card service answers. After a restart, a new flash or a pulled cable the Arcade connects again by itself when the Teensy returns, until Disconnect. Its menu restarts the Teensy and disconnects |
 | Studio | The game the studio edits, and a tab for each part of a game: Rules, Screens, Lights, Sounds and Play. A mode picked in Rules is the focus of the other tabs. Rules, Sounds and Play show what they will hold |
-| Studio, Lights | The firmware's lamps on the machine, with effects, the light sequences of [`lights/`](lights/) and the current the machine draws. The `.lights` format is a prototype |
+| Studio, Lights | The firmware's lamps on the machine, the light sequences of [`lights/`](lights/) and the current the machine draws. An effect starts with one click on the lamps, named groups and strips picked by name or in the drawing, Shift adding to them, and the running effects form a stack that is dragged to reorder their priorities and muted one by one. The `.lights` format is a prototype |
 | Studio, Screens | The machine's display, worked with the mouse or a finger as on the touch panel. Pick Host or a game in the right panel to list its screens; each host screen shows with made-up data, and its presses lead on as the host's would, with Back returning to the page before. A stand-in game runs behind the screens of a game, where a swipe from the right edge pulls in the host's menu. The Controls page shows every control of the host's screens. The boot film plays through the firmware's video player from a simulated card, without its sound, and the game choice plays strips of it as the games' previews. The bar weighs the frames of the last second, the lamps and the sounds against what they cost on the Teensy, as the bench measured it |
 
 The machine in 3D is `assets/cgi/machine.glb`. Without it, or in a browser without WebGL 2, the views show the drawing.
@@ -88,13 +88,13 @@ The app reads these files when it builds and holds no copy of them:
 | `assets/playfield/playfield.svg`, `playfield.json` | The drawing, its lamps and strips, and the parts of each feature |
 | `assets/cgi/machine.glb` | The machine in 3D |
 | `README.md`, `docs/features.md` | The features and their texts |
-| `firmware/src` | The lamps, the lighting driver, the screen, the touch driver and the YAML tree, through `npm run wasm` |
-| `firmware/src/resources/config.yml` | The repository's machine config, which the Machine view offers |
+| `firmware/src` | The lamps, the lighting driver, the config, the screen, the touch driver and the YAML tree, through `npm run wasm` |
+| `firmware/src/resources/config.yml` | The repository's machine config, whose lamps, named groups and chains the drawing and the Studio show, and which the Machine view offers |
 | `firmware/card-resources.json` | The files the firmware takes from the card, with their sources, which Firmware files copies |
 | `games/*/game.yml` | The repository's games |
-| [`config/config.yml`](config/config.yml) | A machine config in the memory card's format. Its IR calibration and pull times are invented |
+| [`config/config.yml`](config/config.yml) | The IR calibration and the pull times the machine config does not hold yet, invented, in the memory card's format |
 | `firmware/src/components/config.schema.json` | The shared schema; the Arcade reports config entries it does not yet support |
-| [`config/machine.yml`](config/machine.yml) | The drawing's parts with their lamps, drivers and channels, and the ramps |
+| [`config/machine.yml`](config/machine.yml) | The drawing's strips with their lamp groups, its parts with their drivers and channels, and the ramps. A lamp of the drawing, such as `lamp-star-100`, is the config's lamp `star_100` |
 | [`config/figures.json`](config/figures.json) | The currents the readout adds up, from the models under `model/` |
 
 ## Layout

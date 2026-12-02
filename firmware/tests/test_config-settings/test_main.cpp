@@ -6,13 +6,20 @@
 //   values    a file that holds every key inside its range gives each setting the file's value
 //   clamp     a value outside its range gives the nearer end, and a fraction rounds to whole
 //             units
+//   lamps     the lamps' groups, their playfield lamps with names and LEDs and the named groups
+//             come in the file's order, and the lighting takes each chain's LEDs from the groups
+//   lamp-mistakes  a name too long and a hidden stretch or a height that is no pair are left out,
+//             each kind with one warning
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "components/config-settings-lamps.h"
 #include "components/config-settings.h"
 #include "components/config-keys.h"
 #include "logging/logger.h"
+#include "logging/warning-list.h"
 #include <algorithm>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <unity.h>
@@ -125,8 +132,20 @@ struct Rig {
 void setUp() {}
 void tearDown() {}
 
+// The room the lamps' settings take, too large for the stack.
+static LampConfig lampConfig;
+
 static void testDefaults() {
     Rig rig(nullptr);
+    lampSettings(rig.config, lampConfig);
+    for (const Lamps::GroupSettings& g : lampConfig.settings.groups) {
+        TEST_ASSERT_EQUAL_UINT8(Lamps::GroupSettings{}.chain, g.chain);
+        TEST_ASSERT_EQUAL_UINT16(0, g.leds);
+    }
+    TEST_ASSERT_EQUAL_UINT16(0, lampConfig.settings.lampCount);
+    TEST_ASSERT_EQUAL_UINT16(0, lampConfig.settings.lampGroupCount);
+    TEST_ASSERT_EQUAL_UINT8(Lighting::ADAPTER_MIN_A,
+                            lightingSettings(rig.config, lampConfig.settings).adapterA);
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::MUSIC_VOLUME, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::EFFECTS_VOLUME, sounds.effectsVolume);
@@ -135,6 +154,111 @@ static void testDefaults() {
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_RIGHT, touch.rawRight);
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_TOP, touch.rawTop);
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_BOTTOM, touch.rawBottom);
+}
+
+// Checks a list of numbers that the settings point to.
+static void expectNumbers(std::initializer_list<uint16_t> wanted, const uint16_t* seen,
+                          uint16_t count) {
+    TEST_ASSERT_EQUAL_UINT16(wanted.size(), count);
+    uint16_t i = 0;
+    for (uint16_t w : wanted) {
+        TEST_ASSERT_EQUAL_UINT16(w, seen[i++]);
+    }
+}
+
+static void testLamps() {
+    Rig rig("lighting:\n"
+            "  adapter_a: 6\n"
+            "lamps:\n"
+            "  perimeter_left: { chain: A, leds: 10, gaps: [[2, 3]], heights: [[0, 1], [9, 60]] }\n"
+            "  ceiling: { chain: C, leds: 4 }\n"
+            "  playfield_lower:\n"
+            "    chain: D\n"
+            "    leds: 5\n"
+            "    lamps:\n"
+            "      drain: 4\n"
+            "      target: [1, 2]\n"
+            "  playfield_upper:\n"
+            "    chain: F\n"
+            "    leds: 2\n"
+            "    lamps:\n"
+            "      insert: 0\n"
+            "  groups:\n"
+            "    all: [insert, drain, target]\n"
+            "    none: []\n");
+    lampSettings(rig.config, lampConfig);
+    Lamps::Settings& s = lampConfig.settings;
+    const uint8_t none = Lamps::GroupSettings{}.chain;
+    const uint8_t chains[] = {0, none, 2, 3, none, 5};
+    const uint16_t leds[] = {10, 0, 4, 5, 0, 2};
+    for (uint8_t g = 0; g < Lamps::GROUPS; ++g) {
+        TEST_ASSERT_EQUAL_UINT8(chains[g], s.groups[g].chain);
+        TEST_ASSERT_EQUAL_UINT16(leds[g], s.groups[g].leds);
+    }
+    const Lamps::GroupSettings& left = s.of(Lamps::Group::PERIMETER_LEFT);
+    expectNumbers({2, 3}, left.gaps, uint16_t(2 * left.gapCount));
+    expectNumbers({0, 1, 9, 60}, left.heights, uint16_t(2 * left.heightCount));
+    TEST_ASSERT_EQUAL_UINT16(0, s.of(Lamps::Group::CEILING).gapCount);
+
+    TEST_ASSERT_EQUAL_UINT16(3, s.lampCount);
+    const char* const names[] = {"drain", "target", "insert"};
+    const Lamps::Group sections[] = {Lamps::Group::PLAYFIELD_LOWER, Lamps::Group::PLAYFIELD_LOWER,
+                                     Lamps::Group::PLAYFIELD_UPPER};
+    for (uint16_t i = 0; i < 3; ++i) {
+        TEST_ASSERT_EQUAL_STRING(names[i], s.lamps[i].name);
+        TEST_ASSERT_TRUE(sections[i] == s.lamps[i].section);
+    }
+    expectNumbers({4}, s.lamps[0].leds, s.lamps[0].ledCount);
+    expectNumbers({1, 2}, s.lamps[1].leds, s.lamps[1].ledCount);
+    expectNumbers({0}, s.lamps[2].leds, s.lamps[2].ledCount);
+
+    TEST_ASSERT_EQUAL_UINT16(2, s.lampGroupCount);
+    TEST_ASSERT_EQUAL_STRING("all", s.lampGroups[0].name);
+    TEST_ASSERT_EQUAL_UINT16(3, s.lampGroups[0].lampCount);
+    TEST_ASSERT_EQUAL_STRING("insert", s.lampGroups[0].lamps[0]);
+    TEST_ASSERT_EQUAL_STRING("drain", s.lampGroups[0].lamps[1]);
+    TEST_ASSERT_EQUAL_STRING("target", s.lampGroups[0].lamps[2]);
+    TEST_ASSERT_EQUAL_STRING("none", s.lampGroups[1].name);
+    TEST_ASSERT_EQUAL_UINT16(0, s.lampGroups[1].lampCount);
+
+    const Lighting::Settings lighting = lightingSettings(rig.config, s);
+    TEST_ASSERT_EQUAL_UINT8(6, lighting.adapterA);
+    TEST_ASSERT_EQUAL_UINT16(10, lighting.perimeterLeftLeds);
+    TEST_ASSERT_EQUAL_UINT16(0, lighting.perimeterRightLeds);
+    TEST_ASSERT_EQUAL_UINT16(4, lighting.ceilingLeds);
+    for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
+        TEST_ASSERT_EQUAL_UINT16(c == 1 || c == 4 ? 0 : leds[c], lighting.leds[c]);
+    }
+}
+
+static void testLampMistakes() {
+    Rig rig("lamps:\n"
+            "  perimeter_left: { chain: A, leds: 10, gaps: [[2], [3, 1]], heights: [[0, 1, 2]] }\n"
+            "  playfield_lower:\n"
+            "    chain: D\n"
+            "    leds: 5\n"
+            "    lamps:\n"
+            "      a_name_that_takes_far_more_than_the_forty_eight_bytes_a_name_holds: 1\n"
+            "      kept: 0\n");
+    const uint8_t before = warningList.count();
+    lampSettings(rig.config, lampConfig);
+    const Lamps::Settings& s = lampConfig.settings;
+    const Lamps::GroupSettings& left = s.groups[uint8_t(Lamps::Group::PERIMETER_LEFT)];
+    expectNumbers({3, 1}, left.gaps, uint16_t(2 * left.gapCount));
+    TEST_ASSERT_EQUAL_UINT16(0, left.heightCount);
+    TEST_ASSERT_EQUAL_UINT16(1, s.lampCount);
+    TEST_ASSERT_EQUAL_STRING("kept", s.lamps[0].name);
+    TEST_ASSERT_EQUAL_UINT8(before + 2, warningList.count());
+    const char* const expected[] = {
+        "1 lamp names empty or too long, the first under lamps.playfield_lower.lamps",
+        "2 gaps or heights are no pair, the first is lamps.perimeter_left.gaps.0",
+    };
+    for (uint8_t i = 0; i < 2; ++i) {
+        WarningEntry e;
+        TEST_ASSERT_TRUE(warningList.read(uint8_t(before + i), e));
+        TEST_ASSERT_EQUAL_STRING("config", e.who);
+        TEST_ASSERT_EQUAL_STRING(expected[i], e.text);
+    }
 }
 
 static void testValues() {
@@ -182,5 +306,7 @@ int main() {
     RUN_TEST(testDefaults);
     RUN_TEST(testValues);
     RUN_TEST(testClamp);
+    RUN_TEST(testLamps);
+    RUN_TEST(testLampMistakes);
     return UNITY_END();
 }
