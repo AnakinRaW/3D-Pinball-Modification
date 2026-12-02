@@ -38,8 +38,8 @@ struct LampConfig {
 ///             from the heap at the start.
 void lampSettings(const Config& config, LampConfig& out);
 
-/// Gets the lighting's settings: the adapter's rating from the config and each chain's LEDs from
-/// the lamps' groups.
+/// Gets the lighting's settings: the adapter's rating from the config, and each chain's LEDs and
+/// those of the perimeters and the ceiling from the lamps' groups.
 ///
 /// A missing key gives the 3 A adapter. A group on a chain past F or on a taken chain adds no LEDs.
 ///

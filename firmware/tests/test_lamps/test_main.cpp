@@ -45,7 +45,7 @@ constexpr uint8_t PLAYFIELD_CHAIN = 3;   // chain D, which holds the first playf
 constexpr uint8_t LEFT_CHAIN = 0;        // chain A, the left perimeter
 constexpr uint8_t RIGHT_CHAIN = 1;       // chain B, the right perimeter
 constexpr uint8_t CEILING_CHAIN = 2;
-constexpr uint8_t AMBIENT_SCALE_3A = 102;   // the 3 A profile's ambientMax at the brightness 1
+constexpr uint8_t AMBIENT_SCALE_3A = 128;   // the 3 A profile's ambientMax at the brightness 1
 constexpr uint8_t RANGE = 4;                // the lamps a range run covers
 constexpr uint16_t STEP_MS = 20;            // a range run's ms per lamp
 // a strip run at 125 mm/s crosses a 3 A perimeter lamp, 12.5 mm, in 100 ms

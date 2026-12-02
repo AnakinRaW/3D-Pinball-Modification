@@ -40,7 +40,7 @@ lamps:
       inlane_right_outer: 20
   playfield_middle:
     chain: E
-    leds: 12
+    leds: 9
     lamps:
       arrow_left_outer: 0
       arrow_left_inner: 1
@@ -49,9 +49,6 @@ lamps:
       scoop: 4
       target_left: [5, 6]
       target_right: [7, 8]
-      track_green: 9
-      track_blue: 10
-      track_red: 11
   playfield_upper:
     chain: F
     leds: 7

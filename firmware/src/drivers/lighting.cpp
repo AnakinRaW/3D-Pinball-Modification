@@ -24,10 +24,25 @@ void Lighting::configure(const Settings& given) {
     }
 }
 
+Profile Lighting::profileFor(uint8_t adapterA, const ambient::Layout& layout) {
+    Profile p = adapterA >= ADAPTER_MAX_A ? PROFILE_6A : PROFILE_3A;
+    const ambient::Power power = {p.capMa * VOLTS, uint16_t(RED_MW + GREEN_MW + BLUE_MW), DARK_MW};
+    p.ambientMax =
+        ambient::maxBrightness(layout, power, p.perimeterStep, p.playfieldMax, p.ambientMax);
+    return p;
+}
+
 bool Lighting::begin() {
-    current = settings.adapterA >= ADAPTER_MAX_A ? PROFILE_6A : PROFILE_3A;
-    logInfo("lighting", "%u A adapter, the LEDs capped at %" PRIu32 " mA", settings.adapterA,
-            current.capMa);
+    ambient::Layout layout;
+    for (const uint16_t n : settings.leds) {
+        layout.leds += n;
+    }
+    layout.perimeterLeft = settings.perimeterLeftLeds;
+    layout.perimeterRight = settings.perimeterRightLeds;
+    layout.ceiling = settings.ceilingLeds;
+    current = profileFor(settings.adapterA, layout);
+    logInfo("lighting", "%u A adapter, the LEDs capped at %" PRIu32 " mA, the ambient lights at %u",
+            settings.adapterA, current.capMa, current.ambientMax);
     FastLED.setPowerModel(PowerModelRGB(RED_MW, GREEN_MW, BLUE_MW, DARK_MW));
     // The colors come from the heap, once, during the start, so a later begin() keeps the chains
     // of the first.

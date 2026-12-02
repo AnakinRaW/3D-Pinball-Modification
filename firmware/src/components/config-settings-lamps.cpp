@@ -283,5 +283,13 @@ Lighting::Settings lightingSettings(const Config& config, const Lamps::Settings&
     s.adapterA = uint8_t(lround(config.get(ConfigKey::LIGHTING_ADAPTER_A, Lighting::ADAPTER_MIN_A,
                                            Lighting::ADAPTER_MIN_A, Lighting::ADAPTER_MAX_A)));
     Lamps::chainLeds(lamps, s.leds);
+    // The ambient lights' brightness rests on the strips' LEDs, a group without a chain has none.
+    const auto stripLeds = [&lamps](Lamps::Group g) -> uint16_t {
+        const Lamps::GroupSettings& group = lamps.groups[uint8_t(g)];
+        return group.chain < Lighting::CHAINS ? group.leds : 0;
+    };
+    s.perimeterLeftLeds = stripLeds(Lamps::Group::PERIMETER_LEFT);
+    s.perimeterRightLeds = stripLeds(Lamps::Group::PERIMETER_RIGHT);
+    s.ceilingLeds = stripLeds(Lamps::Group::CEILING);
     return s;
 }

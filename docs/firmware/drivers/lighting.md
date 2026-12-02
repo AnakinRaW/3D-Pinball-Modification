@@ -26,6 +26,8 @@ The driver keeps the colors of every LED in one block, chain after chain. It kee
 
 How much current the lighting may draw depends on the machine's adapter. The main task hands the adapter's rating from the [config](#config) to `configure()` before `begin()`. `begin()` selects the 6 A profile for an adapter rated at 6 A and the 3 A profile for anything less.
 
+`begin()` then lowers the ambient lights' brightness to what the cap leaves with every configured LED at full white, as [`drivers/ambient-brightness.h`](../../../firmware/src/drivers/ambient-brightness.h) works it out. The main task hands it the LEDs of the perimeters and the ceiling with the chains' LEDs, so the limit follows the layout in the config.
+
 A profile sets which perimeter LEDs are lamps, how bright the ambient and the playfield lights may be, and the cap. The [lighting design](../../parts/lighting/design.md#current-ceiling) derives the two profiles. The [lamps component](../components/lamps.md) gets the profile with `profile()`. From it, the component takes which perimeter LEDs it uses as lamps and how bright each lamp may be.
 
 ## Config

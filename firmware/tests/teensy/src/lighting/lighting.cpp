@@ -33,7 +33,7 @@ constexpr uint16_t ACTION_LIGHTS = 20;
 // the chains of the layout tests: the driver's chains and the action lights as one more
 constexpr uint8_t LAYOUT_CHAINS = Lighting::CHAINS + 1;
 // design.md, Light layout: the LEDs planned on chains A to F
-constexpr uint16_t LAYOUT_LEDS[Lighting::CHAINS] = {79, 79, 26, 21, 12, 7};
+constexpr uint16_t LAYOUT_LEDS[Lighting::CHAINS] = {79, 79, 26, 21, 9, 7};
 constexpr uint16_t LAYOUT_ROOM = 79;      // the longest of them, a perimeter
 constexpr uint8_t PERIMETER_CHAINS = 2;   // A and B
 constexpr uint8_t AMBIENT_CHAINS = 3;     // A to C, the perimeters and the ceiling
@@ -401,12 +401,25 @@ static void testLayout(const Profile& p) {
     test::pass();
 }
 
+// Gets an adapter's profile for the whole light layout, the action lights included.
+static Profile layoutProfile(uint8_t adapterA) {
+    ambient::Layout layout;
+    layout.leds = ACTION_LIGHTS;
+    for (const uint16_t n : LAYOUT_LEDS) {
+        layout.leds += n;
+    }
+    layout.perimeterLeft = LAYOUT_LEDS[0];
+    layout.perimeterRight = LAYOUT_LEDS[1];
+    layout.ceiling = LAYOUT_LEDS[2];
+    return Lighting::profileFor(adapterA, layout);
+}
+
 static void testLayout3a() {
-    testLayout(Lighting::PROFILE_3A);
+    testLayout(layoutProfile(Lighting::ADAPTER_MIN_A));
 }
 
 static void testLayout6a() {
-    testLayout(Lighting::PROFILE_6A);
+    testLayout(layoutProfile(Lighting::ADAPTER_MAX_A));
 }
 
 static const Test TESTS[] = {

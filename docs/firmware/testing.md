@@ -338,6 +338,17 @@ The program `ws2812-flexio2` checks the [FlexIO2 output](drivers/lighting.md#how
 | `shared` | Teensy | Send a frame through one output, then send through a second output while the frame goes out, and again once it is out | The second output is busy while the first one's frame goes out and refuses its send at once. Afterwards its send goes through |
 | `setup` | Teensy | Start an output and read FlexIO2's timer registers back | The registers hold the timer setup the start wrote |
 
+### Ambient brightness
+
+The program `ambient-brightness` checks how bright the [lighting driver](drivers/lighting.md#adapter-profile) lets the ambient lights be for a layout.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `design` | computer | Work out the brightness for the planned layout with each adapter's cap and perimeter step | Each is the brightness the [lighting design](../parts/lighting/design.md#current-ceiling) derives |
+| `per-chain` | computer | Work out the brightness for two perimeters and for one of their LEDs together, and with a perimeter step of 0 and of 1 | Each perimeter rounds up its lit LEDs separately, and a step of 0 counts as 1 |
+| `no-ambient` | computer | Work out the brightness for a layout without perimeter and ceiling LEDs and for an empty one | Each gives the most the ambient lights need |
+| `no-room` | computer | Work out the brightness under a cap the dark LEDs use up and under none | Each gives 0 |
+
 ### Lighting
 
 The program `lighting` checks the [lighting driver](drivers/lighting.md). Its tests up to `layout-6a` need LEDs on chain A alone.
@@ -350,7 +361,7 @@ The program `lighting` checks the [lighting driver](drivers/lighting.md). Its te
 | `colors` | bench | Show red, green, blue and white on chain A, then a rainbow | Each LED shows each color, and the cap dims none of them |
 | `limits` | bench | Show white at the profile's playfield brightness and at its ambient brightness, then its perimeter pattern | The LEDs step down to the ambient brightness, and the pattern lights the LEDs the profile's perimeter step names |
 | `cap` | Teensy | Work out the brightness of three LEDs at full white under the profile's cap, then under a cap they exceed | Under the profile's cap the brightness is full. Under the lower one it is the brightness the program's sum gives, and the LEDs' draw at it stays within that cap |
-| `layout-3a` | Teensy | Sum the whole light layout at full white within the limits of the smaller adapter's profile with FastLED's power functions | The sum stays under the profile's cap, so the driver dims nothing |
+| `layout-3a` | Teensy | Sum the whole light layout at full white within the limits of the smaller adapter's profile for that layout with FastLED's power functions | The sum stays under the profile's cap, so the driver dims nothing |
 | `layout-6a` | Teensy | Do the same with the larger adapter's profile | The same |
 | `chains` | bench | Run one lit device along each chain from its start, chain after chain, with the chain's number on the serial monitor | Each chain lights all its devices in order, and no device of another chain lights |
 | `current` | bench | Limit the bench supply to just above the [budget](../parts/lighting/design.md#current-ceiling), connect every chain and set every device to full white | The supply never reaches its limit |
@@ -606,7 +617,7 @@ The program `config-settings` checks the functions that read each driver's and c
 | `defaults` | computer | Read every part's settings without a file | Every setting holds its default |
 | `values` | computer | Read every part's settings from a file that holds each key inside its range | Every setting holds the file's value |
 | `clamp` | computer | Read every part's settings from a file whose values lie past both ends of their ranges or between whole units, without the schema's rules | Each setting holds the nearer end of its range, and a fraction rounds to the nearest whole unit |
-| `lamps` | computer | Read the lamps' and the lighting's settings from a file with strips, playfield lamps of one LED and of several, and named groups | Every group holds its chain, LEDs, hidden stretches and heights, the lamps and the named groups come in the file's order with their names, LEDs and lamps, and the lighting takes the adapter and each chain's LEDs |
+| `lamps` | computer | Read the lamps' and the lighting's settings from a file with strips, playfield lamps of one LED and of several, and named groups | Every group holds its chain, LEDs, hidden stretches and heights, the lamps and the named groups come in the file's order with their names, LEDs and lamps, and the lighting takes the adapter, each chain's LEDs and those of the perimeters and the ceiling |
 | `lamp-mistakes` | computer | Read the lamps' settings from a file with a name past the longest and hidden stretches and heights that are no pairs | Each is left out, and each kind gives one warning with its count and the first of them |
 
 ### Card service

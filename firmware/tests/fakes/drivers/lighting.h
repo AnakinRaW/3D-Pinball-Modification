@@ -20,12 +20,16 @@ public:
     static constexpr uint8_t ADAPTER_MAX_A = 6;
 
     /// The driver's two profiles.
-    static constexpr Profile PROFILE_3A = {2, 102, 255, 2000};
-    static constexpr Profile PROFILE_6A = {1, 128, 255, 2920};
+    static constexpr uint8_t AMBIENT_CEILING = 128;
+    static constexpr Profile PROFILE_3A = {2, AMBIENT_CEILING, 255, 2000};
+    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2920};
 
     struct Settings {
         uint8_t adapterA = 3;
         uint16_t leds[CHAINS] = {};
+        uint16_t perimeterLeftLeds = 0;
+        uint16_t perimeterRightLeds = 0;
+        uint16_t ceilingLeds = 0;
     };
 
     void configure(const Settings& given) { settings = given; }

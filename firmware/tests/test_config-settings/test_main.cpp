@@ -223,6 +223,9 @@ static void testLamps() {
 
     const Lighting::Settings lighting = lightingSettings(rig.config, s);
     TEST_ASSERT_EQUAL_UINT8(6, lighting.adapterA);
+    TEST_ASSERT_EQUAL_UINT16(10, lighting.perimeterLeftLeds);
+    TEST_ASSERT_EQUAL_UINT16(0, lighting.perimeterRightLeds);
+    TEST_ASSERT_EQUAL_UINT16(4, lighting.ceilingLeds);
     for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
         TEST_ASSERT_EQUAL_UINT16(c == 1 || c == 4 ? 0 : leds[c], lighting.leds[c]);
     }

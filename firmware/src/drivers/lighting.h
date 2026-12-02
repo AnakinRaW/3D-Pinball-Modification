@@ -16,6 +16,7 @@
 #include <FastLED.h>
 #pragma GCC diagnostic pop
 #include "logging/debug-log.h"
+#include "drivers/ambient-brightness.h"
 #include "drivers/driver-base.h"
 #include "drivers/ws2812-flexio2.h"
 
@@ -34,10 +35,13 @@ public:
     /// The lighting model's n_chain_limit: one meter of the 160 LEDs/m strip.
     static constexpr uint16_t MAX_CHAIN_LEDS = 160;
 
-    /// The two profiles of design.md, Current ceiling: the playfield at full brightness, the
-    /// ambient lights at what the cap leaves in FastLED's sum with the whole layout at full white.
-    static constexpr Profile PROFILE_3A = {2, 102, 255, 2000};
-    static constexpr Profile PROFILE_6A = {1, 128, 255, 2920};
+    /// The most brightness the ambient lights need, the lighting model's ambient_ceiling
+    static constexpr uint8_t AMBIENT_CEILING = 128;
+    /// The two profiles of design.md, Current ceiling: the playfield at full brightness and the
+    /// ambient lights at AMBIENT_CEILING. begin() lowers the ambient brightness to what the cap
+    /// leaves in FastLED's sum with every configured LED at full white.
+    static constexpr Profile PROFILE_3A = {2, AMBIENT_CEILING, 255, 2000};
+    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2920};
 
     /// What one LED of the strip draws at full value, in mW at 5 V and rounded up, from the
     /// currents measured in docs/research/Custom/sezo-ws2812b-strip.md.
@@ -51,12 +55,22 @@ public:
     static constexpr uint8_t ADAPTER_MIN_A = 3;
     static constexpr uint8_t ADAPTER_MAX_A = 6;
 
-    /// The config's lighting.adapter_a, 3 A by default, and each chain's LEDs, which the main task
-    /// takes from the lamp groups of the config.
+    /// The config's lighting.adapter_a, 3 A by default, each chain's LEDs and those of the two
+    /// perimeters and the ceiling, which the main task takes from the lamp groups of the config.
     struct Settings {
         uint8_t adapterA = ADAPTER_MIN_A;
         uint16_t leds[CHAINS] = {};
+        uint16_t perimeterLeftLeds = 0;
+        uint16_t perimeterRightLeds = 0;
+        uint16_t ceilingLeds = 0;
     };
+
+    /// Gets an adapter's profile for a layout, with the ambient lights as bright as the cap
+    /// leaves them with every LED of the layout at full white.
+    ///
+    /// @param adapterA  The adapter's rating. 6 A and more selects PROFILE_6A, less PROFILE_3A.
+    /// @param layout    The LEDs of the layout.
+    static Profile profileFor(uint8_t adapterA, const ambient::Layout& layout);
 
     /// Takes the adapter's rating and the LEDs of each chain.
     ///
@@ -67,8 +81,8 @@ public:
     /// @note            The main task calls it before begin().
     void configure(const Settings& settings);
 
-    /// Selects the profile for the adapter, sets FastLED's power model, takes the colors from the
-    /// heap and starts the output on the chains with LEDs.
+    /// Selects the profile for the adapter and the configured LEDs, sets FastLED's power model,
+    /// takes the colors from the heap and starts the output on the chains with LEDs.
     ///
     /// A later call keeps the chains of the first.
     ///
