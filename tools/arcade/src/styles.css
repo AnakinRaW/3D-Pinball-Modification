@@ -1663,6 +1663,34 @@ button.link-pill:hover:not(:disabled) {
 .card-status.ready {
   color: var(--accent);
 }
+/* the ring beside the status line while a piece of work runs on the card */
+.card-status .spinner {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-turn 0.8s linear infinite;
+}
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* without motion the ring stays and breathes slowly, so the work still shows */
+@media (prefers-reduced-motion: reduce) {
+  .card-status .spinner {
+    animation: spinner-breathe 2.4s ease-in-out infinite;
+  }
+}
+@keyframes spinner-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
 .card-help code,
 .card-problems code {
   display: block;
