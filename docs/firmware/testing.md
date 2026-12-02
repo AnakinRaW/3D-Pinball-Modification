@@ -592,6 +592,8 @@ The program `config-settings` checks the functions that read each driver's and c
 | `defaults` | computer | Read every part's settings without a file | Every setting holds its default |
 | `values` | computer | Read every part's settings from a file that holds each key inside its range | Every setting holds the file's value |
 | `clamp` | computer | Read every part's settings from a file whose values lie past both ends of their ranges or between whole units, without the schema's rules | Each setting holds the nearer end of its range, and a fraction rounds to the nearest whole unit |
+| `lamps` | computer | Read the lamps' and the lighting's settings from a file with strips, playfield lamps of one LED and of several, and named groups | Every group holds its chain, LEDs, hidden stretches and heights, the lamps and the named groups come in the file's order with their names, LEDs and lamps, and the lighting takes the adapter and each chain's LEDs |
+| `lamp-mistakes` | computer | Read the lamps' settings from a file with a name past the longest and hidden stretches and heights that are no pairs | Each is left out, and each kind gives one warning with its count and the first of them |
 
 ### Card service
 
