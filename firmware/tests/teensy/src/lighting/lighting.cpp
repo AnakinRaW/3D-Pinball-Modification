@@ -8,11 +8,13 @@
 //   cap        a cap the LEDs exceed dims them by the amount the program computes
 //   layout-3a  the whole light layout at the 3 A limits stays under the 3 A cap, in memory
 //   layout-6a  the same at 6 A
+//   ramp       full white on a long chain without LEDs rises to the cap over three frames, at
+//              most a third of the cap a frame, and dark goes out at once
 //
 // Wiring: BENCH_LEDS WS2812B on chain A behind the lighting board's level shifter, and the Teensy's
-// ground joined to the lighting board's. Chains B to F stay empty. A bench test lights those
-// LEDs and asks what they showed. The LEDs hold the asked state until the answer comes or the
-// question times out.
+// ground joined to the lighting board's. Chains B to F stay empty, so ramp sends on chain F. A
+// bench test lights the LEDs on chain A and asks what they showed. The LEDs hold the asked state
+// until the answer comes or the question times out.
 
 #include <Arduino.h>
 // FastLED's fl/gfx/colorutils.h turns warnings off twice and back on once, so without
@@ -41,6 +43,9 @@ constexpr uint32_t HOLD_MS = 2000;
 // counts: a chain asked for more LEDs than the bound allows
 constexpr uint16_t ABOVE_BOUND_LEDS = Lighting::MAX_CHAIN_LEDS + 1;
 constexpr uint32_t ASK_TIMEOUT_MS = 60000;
+constexpr uint8_t RAMP_CHAIN = 5;     // chain F, where no LED is wired
+constexpr uint32_t FRAME_MS = 10;     // lamps.md: the frame period
+constexpr uint32_t SEND_TRIES = 10;   // shows tried a millisecond apart while a frame goes out
 constexpr uint8_t HUE_STEP = 256 / BENCH_LEDS;   // one color per LED, spread over the color wheel
 // the longest each test takes: its holds and its question with room to spare
 constexpr uint32_t TEENSY_LIMIT_S = 10;
@@ -62,6 +67,9 @@ static Lighting probes[PROFILE_CASE_COUNT];
 using test::lighting;
 static Lighting fresh;     // begin: never configured
 static Lighting counted;   // counts: configured twice
+// ramp: a chain that draws past the cap. The shared driver keeps the bench's few LEDs on chain A
+// from its first start, and their whole draw stays under a third of the cap.
+static Lighting ramped;
 static CRGB layout[LAYOUT_CHAINS][LAYOUT_ROOM];
 
 // Asks a person and waits for y or n. The LEDs keep what they show meanwhile.
@@ -409,6 +417,92 @@ static void testLayout6a() {
     testLayout(Lighting::PROFILE_6A);
 }
 
+// Shows the next frame once the last has gone out. Reports a failure and returns false where
+// show() keeps refusing.
+static bool showRamped() {
+    delay(FRAME_MS);
+    for (uint32_t i = 0; i < SEND_TRIES; ++i) {
+        if (ramped.show()) {
+            return true;
+        }
+        delay(1);
+    }
+    test::fail("show() false", "show() true");
+    return false;
+}
+
+// ramp: the longest chain on chain F, where no LED is wired, goes from dark to full white. Each
+// frame draws at most a third of the cap more than the last, stays under the cap, and the third
+// frame reaches the brightness the cap alone gives. A dark frame after it goes out at once.
+static void testRamp() {
+    Lighting::Settings settings;
+    settings.leds[RAMP_CHAIN] = Lighting::MAX_CHAIN_LEDS;
+    ramped.configure(settings);
+    if (!ramped.begin()) {
+        test::fail("begin() false", "begin() true");
+        return;
+    }
+    char seen[80];
+    char wanted[64];
+    CRGB* leds = ramped.chain(RAMP_CHAIN);
+    const uint16_t counts[] = {Lighting::MAX_CHAIN_LEDS};
+    CRGB* const chains[] = {leds};
+    const uint32_t darkMw = demandOf(chains, counts, 1).fixedMw;
+    if (ramped.drawMw() != darkMw) {
+        snprintf(seen, sizeof seen, "%lu mW after begin()", ramped.drawMw());
+        snprintf(wanted, sizeof wanted, "the dark LEDs' %lu mW", darkMw);
+        test::fail(seen, wanted);
+        return;
+    }
+    fill_solid(leds, Lighting::MAX_CHAIN_LEDS, CRGB::White);
+    const Demand white = demandOf(chains, counts, 1);
+    const uint32_t capMw = ramped.profile().capMa * Lighting::VOLTS;
+    const uint32_t stepMw = capMw / Lighting::RAMP_FRAMES;
+    const uint8_t steady = limitedBrightness(white, capMw);
+    uint32_t lastMw = darkMw;
+    for (uint8_t frame = 1; frame <= Lighting::RAMP_FRAMES; ++frame) {
+        if (!showRamped()) {
+            return;
+        }
+        const uint32_t drawMw = demandMw(white, ramped.brightness());
+        Serial.printf("frame %u: brightness %u of %u, %lu mW, %lu mW more than the last\n", frame,
+                      ramped.brightness(), steady, drawMw, drawMw - lastMw);
+        if (drawMw != ramped.drawMw()) {
+            snprintf(seen, sizeof seen, "drawMw() %lu mW at frame %u", ramped.drawMw(), frame);
+            snprintf(wanted, sizeof wanted, "%lu mW from the program's sum", drawMw);
+            test::fail(seen, wanted);
+            return;
+        }
+        if (drawMw > lastMw + stepMw || drawMw > capMw) {
+            snprintf(seen, sizeof seen, "%lu mW after %lu mW at frame %u", drawMw, lastMw, frame);
+            snprintf(wanted, sizeof wanted, "a rise of at most %lu mW, at most %lu mW", stepMw,
+                     capMw);
+            test::fail(seen, wanted);
+            return;
+        }
+        const bool last = frame == Lighting::RAMP_FRAMES;
+        if (last ? ramped.brightness() != steady : ramped.brightness() >= steady) {
+            snprintf(seen, sizeof seen, "brightness %u at frame %u", ramped.brightness(), frame);
+            snprintf(wanted, sizeof wanted, "%s %u", last ? "the cap's" : "under the cap's",
+                     steady);
+            test::fail(seen, wanted);
+            return;
+        }
+        lastMw = drawMw;
+    }
+    fill_solid(leds, Lighting::MAX_CHAIN_LEDS, CRGB::Black);
+    if (!showRamped()) {
+        return;
+    }
+    if (ramped.brightness() != 255 || ramped.drawMw() != darkMw) {
+        snprintf(seen, sizeof seen, "brightness %u, %lu mW", ramped.brightness(), ramped.drawMw());
+        snprintf(wanted, sizeof wanted, "brightness 255, %lu mW", darkMw);
+        test::fail(seen, wanted);
+        return;
+    }
+    test::pass();
+}
+
 static const Test TESTS[] = {
     {"lighting.profiles", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testProfiles, nullptr},
     {"lighting.begin", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testBegin, nullptr},
@@ -418,6 +512,7 @@ static const Test TESTS[] = {
     {"lighting.cap", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testCap, nullptr},
     {"lighting.layout-3a", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testLayout3a, nullptr},
     {"lighting.layout-6a", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testLayout6a, nullptr},
+    {"lighting.ramp", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testRamp, nullptr},
 };
 
 extern const Program LIGHTING = {TESTS, sizeof TESTS / sizeof TESTS[0]};
