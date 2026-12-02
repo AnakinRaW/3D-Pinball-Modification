@@ -20,6 +20,8 @@ A `show()` that comes while the previous frame is still being sent returns false
 
 The driver keeps the colors of every LED in one block, chain after chain. It keeps the current within the budget the [lighting design](../../parts/lighting/design.md#current-ceiling) sets. Before each frame, `show()` works out with FastLED's `calculate_max_brightness_for_power_mW()` the brightness at which the frame stays under the cap. It scales every color by that brightness while it encodes the frame.
 
+The driver spreads a rise of the lights' current over three frames, as the level shifter's [supply](../../parts/lighting/design.md#supply) requires. A frame may draw at most a third of the cap more than the frame before it, so a step from dark to the cap takes three frame periods. A frame that draws less goes out at once. `show()` lowers the frame's limit from the cap to that ramp, and FastLED's power model gives the current of each frame.
+
 `begin()` hands FastLED the strip's measured currents as its power model, `setPowerModel(PowerModelRGB(...))`. At 5 V and rounded up, an LED takes 28 mW for red, 31 mW for green and 31 mW for blue, and 3 mW while it is dark. `setPowerModel` exists from FastLED 3.10.4 on.
 
 ## Adapter profile

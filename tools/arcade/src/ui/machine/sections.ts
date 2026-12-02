@@ -63,7 +63,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: "log",
-    label: "Log",
+    label: "Log files",
     group: "TOOLS",
     works: firmwareOnly,
     page: page(() => import("./pages/Log").then((m) => ({ default: m.LogPage }))),

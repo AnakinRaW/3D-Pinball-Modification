@@ -9,7 +9,7 @@ A page is one file under `pages/`, registered in [`sections.ts`](sections.ts). E
 - **The Arcade rebuilds nothing the display already offers.** A page earns its place in the rail with what the display cannot show, such as live values, a curve or a log. A setting the display edits as well stays on the display.
 - **The file keeps its name and its key.** The key in `sections.ts` is the page's address and its `data-section` in the rail. A page exports its component as the default export, or `sections.ts` maps the named export, as for Files.
 - **A page stays inside its file and its folder.** Parts that only one page needs go into `pages/<Page>/` beside it. Code that two pages share goes into `src/model/` or `src/link/`, as the rest of the Arcade keeps it.
-- **`works(link)` in `sections.ts` decides when the rail offers the page.** A page that does not work stays in the rail, grayed, and the view opens on the first page that works. A tool that reaches the machine grays out while nothing is connected: Files and Log need the pinball firmware, the serial monitor any program. Another program on the Teensy grays out every page of the pinball firmware.
+- **`works(link)` in `sections.ts` decides when the rail offers the page.** A page that does not work stays in the rail, grayed, and the view opens on the first page that works. A tool that reaches the machine grays out while nothing is connected: Files and Log files need the pinball firmware, the serial monitor any program. Another program on the Teensy grays out every page of the pinball firmware.
 - **`badge()` puts a mark beside the page's name**, such as the count of sensors without thresholds. It is read on every draw of the rail, so it reads signals.
 - **The pill owns the link.** A page adds no Connect, Restart or Disconnect of its own. It reads the link from [`connection.ts`](connection.ts).
 - **A page shows controls and figures.** An explanation belongs in a code comment, not in the app.
@@ -41,7 +41,7 @@ A page is one file under `pages/`, registered in [`sections.ts`](sections.ts). E
 | SERVICE | Lights adapter | The adapter's rating, which changes at the next start | The config or a command, as the firmware keeps the rating |
 | SETTINGS | config.yml | The machine config in the editor, checked by the firmware's YAML tree | Built |
 | TOOLS | Files | The raw files of the card | Built |
-| TOOLS | Log | Both log files of the card, split by the firmware's starts | Built |
+| TOOLS | Log files | Both log files of the card, split by the firmware's starts | Built |
 | TOOLS | Firmware files | Each resource of `firmware/card-resources.json` with its state after the firmware's `CARD CHECK`, and the copy of the missing and outdated ones from the repository | Built |
 | TOOLS | Serial monitor | Every line of the program on the Teensy, in and out, and a line sent back. The send field offers the firmware's commands from `src/link/port-commands.ts` while a line is typed, and names the typed command's values and what it does under the field. Works with any program | Built |
 

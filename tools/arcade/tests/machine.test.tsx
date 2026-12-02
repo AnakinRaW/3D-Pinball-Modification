@@ -103,7 +103,7 @@ describe("the rail", () => {
       "Lights adapter",
       "config.yml",
       "Files",
-      "Log",
+      "Log files",
       "Firmware files",
       "Serial monitor",
     ]);
@@ -243,6 +243,63 @@ describe("the log", () => {
       who.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(texts()).toEqual(["no lamp 12"]);
+  });
+
+  it("reads the log once the work that held the card at the connection has ended", async () => {
+    const program = new FakeProgram();
+    program.files.set("/log-a.txt", bytes(`0 I logger file 1\n${banner(316)}21944 I main the boot film has ended\n`));
+    program.files.set("/log-b.txt", bytes(""));
+    // the resource check runs as the card service answers
+    await act(() => {
+      status.value = { kind: "busy", text: "Checking the card's resources…" };
+      connection.value = { link: new CardLink(program), close: async () => {} };
+    });
+    await show("log");
+    await until(() => false, 100);
+    expect(program.commands.filter((c) => c.startsWith("CARD GET"))).toEqual([]);
+    await act(() => {
+      status.value = { kind: "ready", text: "Every resource is on the card" };
+    });
+    await until(() => $("[data-status]")!.textContent === "1 log lines read, 1 starts");
+    expect($("[data-status]")!.textContent).toBe("1 log lines read, 1 starts");
+    expect($("[data-count]")!.textContent).toMatch(/ of 1$/);
+  });
+
+  it("reads the log once per connection, and a failed read waits for the button", async () => {
+    // a card without log files fails the read
+    const program = new FakeProgram();
+    await act(() => {
+      connection.value = { link: new CardLink(program), close: async () => {} };
+    });
+    await show("log");
+    await until(() => $("[data-status]")!.getAttribute("data-status") === "failed");
+    const gets = () => program.commands.filter((c) => c === "CARD GET /log-a.txt").length;
+    expect(gets()).toBe(1);
+    // another piece of work on the card starts and ends
+    await act(() => {
+      status.value = { kind: "busy", text: "Checking the card's resources…" };
+    });
+    await act(() => {
+      status.value = { kind: "ready", text: "Every resource is on the card" };
+    });
+    await until(() => false, 100);
+    expect(gets()).toBe(1);
+  });
+});
+
+describe("the status line", () => {
+  it("turns a spinner beside its text while work runs on the card, and none otherwise", async () => {
+    const spinner = () => $("[data-status] [data-spinner]");
+    expect(spinner()).toBeNull();
+    await act(() => {
+      status.value = { kind: "busy", text: "Reading the log…" };
+    });
+    expect(spinner()).not.toBeNull();
+    expect($("[data-status]")!.textContent).toBe("Reading the log…");
+    await act(() => {
+      status.value = { kind: "ready", text: "2 log lines read, 1 starts" };
+    });
+    expect(spinner()).toBeNull();
   });
 });
 

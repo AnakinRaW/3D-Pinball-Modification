@@ -419,7 +419,7 @@ for _key, _name, _unit in (("pm_red", "RED_MW", "mW"), ("pm_green", "GREEN_MW", 
                            ("i_supply_3a", "ADAPTER_MIN_A", "A"), ("i_supply_6a", "ADAPTER_MAX_A", "A"),
                            ("ambient_ceiling", "AMBIENT_CEILING", ""), ("playfield_max", "PROFILE_3A[2]", ""),
                            ("i_budget", "PROFILE_3A[3]", "mA"), ("playfield_max", "PROFILE_6A[2]", ""),
-                           ("i_budget_6a", "PROFILE_6A[3]", "mA")):
+                           ("i_budget_6a", "PROFILE_6A[3]", "mA"), ("n_ramp", "RAMP_FRAMES", "")):
     MODEL.in_code(_key, file=LIGHTING_H, name=_name, unit=_unit)
 # The driver works out the ambient brightness from the configured LEDs at start-up. Its test holds
 # the planned layout to the profiles' figures.

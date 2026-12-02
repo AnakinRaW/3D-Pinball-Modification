@@ -72,6 +72,8 @@ bool Lighting::begin() {
                       counts[c]);
         }
     }
+    // The LEDs hold no frame of this start yet, so the ramp rises from their dark draw.
+    ramp.sent(uint32_t(DARK_MW) * total);
     if (total == 0) {
         return true;
     }
@@ -94,6 +96,15 @@ CRGB* Lighting::chain(uint8_t c) {
     return chains[c];
 }
 
+uint32_t Lighting::drawMwAt(uint8_t brightness) const {
+    // FastLED's power model splits a frame as its brightness limit does: every LED's dark draw,
+    // which no brightness changes, and the part the brightness scales.
+    const uint32_t fullMw = calculate_unscaled_power_mW(colors, total);
+    const uint32_t darkMw = uint32_t(DARK_MW) * total;
+    const uint32_t scaledMw = fullMw > darkMw ? fullMw - darkMw : 0;
+    return darkMw + scale_power_for_brightness(scaledMw, brightness);
+}
+
 uint8_t Lighting::brightnessUnder(const CRGB* leds, uint16_t count, uint32_t capMa) {
     return calculate_max_brightness_for_power_mW(leds, count, FULL_BRIGHTNESS, capMa * VOLTS);
 }
@@ -103,7 +114,10 @@ bool Lighting::show() {
         DEBUG_LOG("Lighting::show: no LEDs to send\n");
         return false;
     }
-    const uint8_t brightness = brightnessUnder(colors, total, current.capMa);
+    // The ramp's limit lies under the cap, so the brightness under it keeps the cap as well.
+    const uint32_t limitMw = ramp.limitMw(current.capMa * VOLTS);
+    const uint8_t brightness =
+        calculate_max_brightness_for_power_mW(colors, total, FULL_BRIGHTNESS, limitMw);
     const uint8_t* rgb[CHAINS];
     for (uint8_t c = 0; c < CHAINS; ++c) {
         rgb[c] = reinterpret_cast<const uint8_t*>(chains[c]);
@@ -112,5 +126,6 @@ bool Lighting::show() {
         return false;
     }
     shown = brightness;
+    ramp.sent(drawMwAt(brightness));
     return true;
 }
