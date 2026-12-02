@@ -13,9 +13,10 @@
 //   taps    a tap, a hold, a press of a button and a finger slid onto the button, each made at
 //           the bench, reach the game or the button as the screen hands them on
 //
-// Wiring: the Adafruit 2090 on its 8-bit bus, as pin-assignment.md gives it, and the card. The
-// screen shows the test's pictures meanwhile. The tests leave their files in /games/tests/.
-// power-lost and taps need the module's touch controller on Wire2 as well.
+// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
+// pin-assignment.md gives them, and the card. A test skips where the touch controller does not
+// answer, since then the module is missing. The screen shows the test's pictures meanwhile. The
+// tests leave their files in /games/tests/.
 
 #include <Arduino.h>
 #include <stdio.h>
@@ -72,7 +73,7 @@ public:
 };
 
 // Begins the card, the display and the screen once, writes the pictures and starts each test on
-// an empty screen. Skips the test without a card.
+// an empty screen. Skips the test without a card or without the display module.
 static bool ready() {
     static bool begun = false;
     if (!storage.begin()) {
@@ -87,6 +88,12 @@ static bool ready() {
         screen.begin();
         videoPlayer.begin();
         begun = true;
+    }
+    // The panel cannot be read back. The touch controller sits on the same module, so a controller
+    // that answers shows that the module is there.
+    if (!touch.begin() || !touch.present()) {
+        test::skip("no display module answers: its touch controller is silent");
+        return false;
     }
     if (!media::writePictures() || !media::writeLoop()) {
         test::fail("writing the test files failed", "they reach the card");
