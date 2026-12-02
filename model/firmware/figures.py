@@ -8,7 +8,7 @@ MODEL = Model.at(__file__, "firmware", "general-design.md",
                  documents=["driver-design.md", "error-handling.md", "logging.md", "io/i2c-bus.md",
                             "components/file-system.md", "game-abstraction.md",
                             "input-handling.md", "components/config.md", "host-screens.md",
-                            "components/card-service.md"])
+                            "components/card-service.md", "io/command-input.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("README.md", "the index of the firmware documents for a visitor, which states no figure")
 MODEL.ignores("game-files.md", "the format of a game file, whose numbers are the values of its example game")

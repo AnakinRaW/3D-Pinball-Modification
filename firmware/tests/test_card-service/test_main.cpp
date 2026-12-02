@@ -1,5 +1,6 @@
-// Tests on the computer the card service on a fake link and a fake card in memory. The test plays
-// the computer and the storage task, and moves the clock itself.
+// Tests on the computer the card service on a fake card in memory, with its commands coming
+// through the command input. The test plays the computer and the storage task, and moves the clock
+// itself.
 //
 //   hello       HELLO answers with its word, READY with the version while the card works and FAIL
 //               once it failed
@@ -7,8 +8,7 @@
 //   empty       a file of no bytes empties the file on the card
 //   checksum    a chunk whose checksum does not match is refused. Sent again, it lands. The
 //               checksum is the one zlib.crc32() computes
-//   refusals    a wrong path, a wrong command and a chunk past the file are refused. A line
-//               without CARD gets no answer
+//   refusals    a wrong path, a wrong command and a chunk past the file are refused
 //   card-fails  a write the card refuses ends the file
 //   quiet       a file with no byte for QUIET_MS ends with a failure
 //   restart     RESTART restarts the Teensy RESTART_MS after its answer
@@ -33,6 +33,7 @@
 #include "components/card-service.h"
 #include "core/clock.h"
 #include "core/version.h"
+#include "io/command-input.h"
 #include "logging/warning-list.h"
 #include <Arduino.h>
 #include <algorithm>
@@ -161,8 +162,9 @@ struct TestService : StorageService {
     }
 };
 
-// The computer's side: the bytes it sent that the service has not taken yet, and the answers.
-struct FakeLink : CardLink {
+// The computer's side: the bytes it sent that the input has not taken yet, and the answers of the
+// input and the service.
+struct FakeLink : io::CommandPort, CardLink {
     std::string sent;
     size_t taken = 0;
     size_t perRead = 1u << 20;   // the most bytes one read() hands over
@@ -223,21 +225,30 @@ struct Rig {
     FakeCard card;
     TestService storage{card};
     FakeLink link;
+    io::CommandInput input{link};
     CardService service;
 
     explicit Rig(const CardResource* resources = nullptr, size_t count = 0)
         : service(link, storage, countRestart, resources, count) {
         TEST_ASSERT_TRUE(storage.mount());
+        TEST_ASSERT_TRUE(input.add(CardService::PREFIX, service));
         restarts = 0;
         GPT2_CNT = 0;
     }
 
-    // Sends bytes, then runs the service and the card until both have nothing left to do.
+    // Runs one pass of the main loop: the input, the service and the card.
+    void step() {
+        input.update();
+        service.update();
+        storage.serveAll();
+    }
+
+    // Sends bytes, then runs the input, the service and the card until all have nothing left to
+    // do.
     void send(const std::string& bytes) {
         link.sent += bytes;
         for (uint32_t i = 0; i < PASSES; ++i) {
-            service.update();
-            storage.serveAll();
+            step();
         }
     }
 
@@ -285,9 +296,15 @@ static void testHello() {
     TestService storage(none);
     TEST_ASSERT_FALSE(storage.mount());
     FakeLink link;
+    io::CommandInput input(link);
     CardService service(link, storage, countRestart);
+    TEST_ASSERT_TRUE(input.add(CardService::PREFIX, service));
     link.sent = "CARD HELLO w\n";
-    service.update();
+    // The first pass holds the line until the service has begun.
+    for (int i = 0; i < 2; ++i) {
+        input.update();
+        service.update();
+    }
     TEST_ASSERT_EQUAL_STRING("CARD HELLO w FAIL no card answers\n", link.received.c_str());
 }
 
@@ -359,8 +376,6 @@ static void testRefusals() {
     TEST_ASSERT_EQUAL_STRING("CARD FAIL no file is being received", rig.answers().c_str());
     rig.send("CARD FORMAT\n");
     TEST_ASSERT_EQUAL_STRING("CARD FAIL unknown command", rig.answers().c_str());
-    rig.send("hello\n" + std::string(CardService::LINE_BYTES * 2, 'C') + "\n");
-    TEST_ASSERT_EQUAL_STRING("", rig.answers().c_str());
     // A chunk past the file, a chunk larger than CHUNK_BYTES and a malformed chunk end the file.
     rig.send("CARD PUT /config.yml 4\nCARD DATA 5 0\n");
     TEST_ASSERT_EQUAL_STRING("CARD OPEN|CARD FAIL the chunk is empty, too large or runs past "
@@ -428,8 +443,7 @@ static void testSlow() {
         "CARD PUT /slow.bin 5000\n" + chunk(file.substr(0, 4096)) + chunk(file.substr(4096));
     // A byte at a time takes a pass for every byte.
     for (size_t i = 0; i < rig.link.sent.size() * 2; ++i) {
-        rig.service.update();
-        rig.storage.serveAll();
+        rig.step();
     }
     TEST_ASSERT_EQUAL_STRING("CARD OPEN|CARD OK 4096|CARD DONE 5000", rig.answers().c_str());
     TEST_ASSERT_TRUE(rig.card.files["/slow.bin"] == file);
@@ -459,8 +473,7 @@ static void testGet() {
     // A file that grows after the first chunk is sent at the size it had.
     rig.link.sent += "CARD GET /log-a.txt\n";
     for (int i = 0; i < 4; ++i) {
-        rig.service.update();
-        rig.storage.serveAll();
+        rig.step();
     }
     rig.card.files["/log-a.txt"] += "a line written meanwhile\n";
     rig.send("");

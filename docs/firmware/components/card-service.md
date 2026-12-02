@@ -44,4 +44,4 @@ The Teensy's USB type MTP lets the computer write the card's file system while t
 
 ## Interface
 
-[`components/card-service.h`](../../../firmware/src/components/card-service.h) holds `CardService`. [`io/usb-card-link.h`](../../../firmware/src/io/usb-card-link.h) connects it to USB serial.
+[`components/card-service.h`](../../../firmware/src/components/card-service.h) holds `CardService`. It takes its commands and the bytes of a file from the [command input](../io/command-input.md). [`io/usb-card-link.h`](../../../firmware/src/io/usb-card-link.h) sends its answers over USB serial.

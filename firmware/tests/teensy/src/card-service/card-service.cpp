@@ -1,5 +1,6 @@
 // The card-service program of docs/firmware/testing.md. It runs the card service on the card in the
-// Teensy's socket, with the test playing the computer through a link in memory.
+// Teensy's socket, with the test playing the computer through a link in memory and the commands
+// coming through the command input.
 //
 //   card  a file of three chunks lands on the card whole, comes back whole, is listed, moves and
 //         goes, and no step of the service takes long
@@ -15,6 +16,7 @@
 #include "components/card-service.h"
 #include "core/clock.h"
 #include "drivers/storage.h"
+#include "io/command-input.h"
 #include "test-harness.h"
 
 constexpr uint32_t LIMIT_S = 30;
@@ -35,7 +37,7 @@ EXTMEM static uint8_t commands[FILE_BYTES + 8 * HEADER_BYTES];
 
 /// The computer's side: the bytes it has sent and the answers it got. The object stays in RAM1,
 /// whose start-up copies its virtual table pointer in, which RAM2 and the PSRAM do not.
-class MemoryLink final : public CardLink {
+class MemoryLink final : public io::CommandPort, public CardLink {
 public:
     size_t read(uint8_t* to, size_t n) override {
         const size_t k = n < length - taken ? n : length - taken;
@@ -96,6 +98,7 @@ private:
 static void noRestart() {}
 
 static MemoryLink link;
+static io::CommandInput input(link);
 DMAMEM static CardService service(link, storage, noRestart);
 static uint8_t file[FILE_BYTES];
 static char seen[TEXT];
@@ -146,6 +149,7 @@ static bool run() {
            !link.endsWith("CARD MOVED") && !link.endsWith("CARD DELETED") &&
            !link.endsWith("CARD FAIL") && millis() - startMs < STEP_LIMIT_MS) {
         const uint32_t before = nowUs();
+        input.update();
         service.update();
         const uint32_t took = nowUs() - before;
         longestUs = took > longestUs ? took : longestUs;
@@ -157,6 +161,10 @@ static bool run() {
 static void testCard() {
     if (!storage.begin()) {
         test::skip("no card in the socket");
+        return;
+    }
+    if (!input.add(CardService::PREFIX, service)) {
+        test::fail("the input refused CARD", "CARD registered");
         return;
     }
     for (size_t i = 0; i < FILE_BYTES; ++i) {
