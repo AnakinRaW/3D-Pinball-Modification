@@ -8,7 +8,6 @@ import { ADAPTERS, type Adapter } from "../model/current";
 import { shortName, type Item } from "../model/playfield";
 import {
   drawingColors,
-  groupSetups,
   loadLights,
   PALETTES,
   readChains,
@@ -59,11 +58,11 @@ function ensureLoaded(model: Model) {
         status.value = "missing";
         return;
       }
-      adapter.value = model.hw.config.adapterA as Adapter;
-      if (!m.setUp(adapter.value, groupSetups(model.hw.config))) {
+      if (!m.setUp(model.hw.configText)) {
         status.value = "failed";
         return;
       }
+      adapter.value = m.adapterA() as Adapter;
       lights.value = m;
       status.value = "ready";
     })
@@ -76,6 +75,7 @@ function ensureLoaded(model: Model) {
 const TARGETS: { value: string; label: string }[] = [
   { value: "playfield", label: "Playfield" },
   { value: "range", label: "Playfield lamps" },
+  { value: "group", label: "Named group" },
   { value: "perimeterLeft", label: "Perimeter left" },
   { value: "perimeterRight", label: "Perimeter right" },
   { value: "perimeter", label: "Perimeter" },
@@ -153,6 +153,7 @@ export function StudioControls({ model, state }: { model: Model; state: State })
   const [target, setTarget] = useState("playfield");
   const [first, setFirst] = useState(0);
   const [count, setCount] = useState(1);
+  const [group, setGroup] = useState("");
   const [kind, setKind] = useState<Kind>("pulse");
   const [a, setA] = useState<PaintChoice>({ source: "color", color: "#ff7800", by: "value" });
   const [b, setB] = useState<PaintChoice>({ source: "color", color: "#0000ff", by: "value" });
@@ -181,7 +182,10 @@ export function StudioControls({ model, state }: { model: Model; state: State })
 
   if (!m) return <aside class="list studio-controls" />;
 
-  const strip = target !== "playfield" && target !== "range";
+  const strip = target !== "playfield" && target !== "range" && target !== "group";
+  // the config's named groups as the firmware took them
+  const groups = m.lampGroups();
+  const groupName = groups.some((g) => g.name === group) ? group : (groups[0]?.name ?? "");
   const start = () => {
     const key = nextKey;
     nextKey = nextKey >= LAST_KEY ? 1 : nextKey + 1;
@@ -205,9 +209,11 @@ export function StudioControls({ model, state }: { model: Model; state: State })
       spec.first = first;
       spec.count = count;
     }
+    if (target === "group") spec.group = groupName;
     if (lastingMs > 0) spec.lastingMs = lastingMs;
     if (!m.effect(spec)) return;
-    const where = TARGETS.find((t) => t.value === target)!.label + (target === "range" ? ` ${first}–${first + count - 1}` : "");
+    const where =
+      target === "group" ? groupName : TARGETS.find((t) => t.value === target)!.label + (target === "range" ? ` ${first}–${first + count - 1}` : "");
     layers.value = [...layers.value, { key, label: `${kind} · ${where} · p${priority}` }];
   };
 
@@ -268,7 +274,7 @@ export function StudioControls({ model, state }: { model: Model; state: State })
             data-sequence="play"
             onClick={() => {
               player.value?.stop();
-              const parsed = parseSequence(SEQUENCE_FILES[sequenceName.value] ?? "", lampNames(model.pf, model.hw));
+              const parsed = parseSequence(SEQUENCE_FILES[sequenceName.value] ?? "", lampNames(model.hw));
               parsedSequence.value = parsed;
               if (!parsed.sequence) {
                 player.value = null;
@@ -312,6 +318,18 @@ export function StudioControls({ model, state }: { model: Model; state: State })
             ))}
           </select>
         </label>
+        {target === "group" && (
+          <label class="field">
+            <span>Group</span>
+            <select data-field="group" value={groupName} onChange={(e) => setGroup((e.target as HTMLSelectElement).value)}>
+              {groups.map((g) => (
+                <option key={g.name} value={g.name}>
+                  {g.name} ({g.size})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {target === "range" && (
           <>
             <NumberField label="First" value={first} max={Math.max(0, lamps - 1)} onChange={setFirst} />
@@ -433,7 +451,7 @@ export function StudioStatus({ model, state }: { model: Model; state: State }) {
             <dt>Picked</dt>
             <dd>
               {shortName(model.pf, picked.id)}
-              {pickedLamp !== undefined && ` · playfield lamp ${pickedLamp}`}
+              {pickedLamp !== undefined && ` · playfield lamp ${pickedLamp} ${m.lampNames()[pickedLamp] ?? ""}`}
             </dd>
           </>
         )}

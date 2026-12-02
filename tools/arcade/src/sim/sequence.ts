@@ -8,7 +8,7 @@
 //   steps:
 //     - at: 0             # ms from the start, or "+200" after the previous step
 //       track: 0          # 0 lies lowest; a step replaces what its track showed on its lamps
-//       lamps: stars      # a lamp group, a lamp, "playfield", or a list of them
+//       lamps: stars      # a named group, a lamp, "playfield", or a list of them
 //       effect: blink     # set, off, blink, alternate, pulse, fade, run, clear
 //       a: red            # a named color, "#rrggbb", "below", or {palette: rainbow, by: position}
 //       b: black
@@ -25,7 +25,6 @@
 //       skip_gaps: true   # a single perimeter's run jumps its hidden LEDs instead of running by height
 import { parse } from "yaml";
 import type { Hardware } from "../model/config";
-import type { Playfield } from "../model/playfield";
 import type { EffectSpec, Kind, LightsModule, Paint, Target } from "./lights";
 
 export interface SequenceStep {
@@ -68,19 +67,15 @@ const PALETTES = ["rainbow", "rainbowStripe", "party", "ocean", "lava", "forest"
 
 type Yaml = Record<string, unknown>;
 
-// The playfield lamps of each name a sequence may use: every lights group of the drawing by its
-// short name, such as "stars" for lights-stars, every lamp by its id, and "playfield" for all.
-export function lampNames(pf: Playfield, hw: Hardware): Map<string, number[]> {
-  const out = new Map<string, number[]>();
-  const add = (name: string, index: number) => out.set(name, [...(out.get(name) ?? []), index]);
-  for (const lamp of pf.lamps) {
-    const span = hw.spans.get(lamp.id);
-    if (!span) continue;
-    add(lamp.id, span.index);
-    add(lamp.group.replace(/^lights-/, ""), span.index);
-    add("playfield", span.index);
-  }
-  for (const [k, v] of out) out.set(k, [...v].sort((a, b) => a - b));
+// what a name of a sequence's lamps reaches: lamps of the playfield, or a named group
+export type LampTarget = Pick<EffectSpec, "target" | "group" | "first" | "count">;
+
+// The lamps each name a sequence may use: every playfield lamp and every named group by its name in
+// the machine config, and "playfield" for all.
+export function lampNames(hw: Hardware): Map<string, LampTarget> {
+  const out = new Map<string, LampTarget>([["playfield", { target: "playfield" }]]);
+  for (const lamp of hw.lamps) out.set(lamp.name, { target: "playfield", first: lamp.index, count: 1 });
+  for (const name of hw.groups.keys()) out.set(name, { target: "group", group: name });
   return out;
 }
 
@@ -105,9 +100,9 @@ function paintOf(v: unknown, where: string, errors: string[]): Paint | undefined
 
 const num = (s: Yaml, key: string) => (typeof s[key] === "number" ? (s[key] as number) : undefined);
 
-// Reads a .lights file. The lamp names resolve to ranges of the playfield; a name whose lamps do not
-// lie in one row of the playfield's count is an error, since a lamp range is one row.
-export function parseSequence(text: string, names: Map<string, number[]>): Parsed {
+// Reads a .lights file. A lamp name resolves to a lamp of the playfield, a named group runs in its
+// order, and "playfield" takes every lamp.
+export function parseSequence(text: string, names: Map<string, LampTarget>): Parsed {
   const errors: string[] = [];
   let doc: Yaml;
   try {
@@ -137,7 +132,7 @@ export function parseSequence(text: string, names: Map<string, number[]>): Parse
       return;
     }
     // the targets: lamps of the playfield, or a strip
-    const targets: Pick<EffectSpec, "target" | "first" | "count">[] = [];
+    const targets: LampTarget[] = [];
     if (s.strip !== undefined) {
       const t = STRIPS[String(s.strip)];
       if (!t) errors.push(`${where}: no strip ${JSON.stringify(s.strip)}`);
@@ -150,10 +145,7 @@ export function parseSequence(text: string, names: Map<string, number[]>): Parse
           errors.push(`${where}: no lamps ${JSON.stringify(name)}`);
           continue;
         }
-        const first = lamps[0];
-        const count = lamps[lamps.length - 1] - first + 1;
-        if (count !== lamps.length) errors.push(`${where}: the lamps of ${name} lie in no single row`);
-        targets.push({ target: "playfield", first, count });
+        targets.push(lamps);
       }
     }
     if (!targets.length) errors.push(`${where}: names no lamps and no strip`);

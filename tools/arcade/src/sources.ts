@@ -3,7 +3,8 @@ import playfieldSvg from "../../../assets/playfield/playfield.svg?raw";
 import playfieldJson from "../../../assets/playfield/playfield.json?raw";
 import featuresMd from "../../../docs/features.md?raw";
 import readmeMd from "../../../README.md?raw";
-import configYml from "../config/config.yml?raw";
+import configYml from "../../../firmware/src/resources/config.yml?raw";
+import arcadeYml from "../config/config.yml?raw";
 import machineYml from "../config/machine.yml?raw";
 
 // every game of the repository, games/<id>/game.yml, by its path
@@ -31,5 +32,5 @@ const introRgb = Object.values(
   import.meta.glob<string>("../../../assets/videos/intro/intro.rgb", { query: "?url", import: "default", eager: true }),
 )[0] as string | undefined;
 
-export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, machineYml, repoGames, repoThumbnails, repoGameFiles, machineGlb, introRgb };
+export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, arcadeYml, machineYml, repoGames, repoThumbnails, repoGameFiles, machineGlb, introRgb };
 export type Sources = typeof sources;

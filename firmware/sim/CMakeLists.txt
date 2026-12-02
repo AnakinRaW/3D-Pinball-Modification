@@ -92,6 +92,8 @@ add_executable(simulator
     ${HOST_VIEWS}
     view-gallery.cpp
     ${HOST_FONTS}
+    ${FIRMWARE}/src/components/config.cpp
+    ${FIRMWARE}/src/components/config-settings-lamps.cpp
     ${FIRMWARE}/src/components/lamps.cpp
     ${FIRMWARE}/src/components/lamp-effects.cpp
     ${FIRMWARE}/src/drivers/lighting.cpp

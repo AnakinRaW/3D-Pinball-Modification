@@ -21,7 +21,7 @@ import { loadHardware } from "../src/model/config";
 import { sources } from "../src/sources";
 
 const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
-const hw = loadHardware(sources.configYml, sources.machineYml);
+const hw = loadHardware(sources.configYml, sources.machineYml, sources.arcadeYml);
 
 // one chain of n LEDs, every one at the same color
 const chain = (n: number, r: number, g: number, b: number) => {

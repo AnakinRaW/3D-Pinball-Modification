@@ -2,48 +2,6 @@
 # firmware's playfield components will hold this map. Until then the values here are invented, in
 # the ranges the drivers' documents give.
 
-# The playfield's lamps in the order of their section's chain, one entry for each entry of
-# lamps.<section>.lamps in config.yml.
-lamps:
-  playfield_lower:
-    - lamp-star-1000
-    - lamp-star-100
-    - lamp-star-800
-    - lamp-star-900
-    - lamp-star-600
-    - lamp-star-700
-    - lamp-star-400
-    - lamp-star-500
-    - lamp-star-200
-    - lamp-star-300
-    - lamp-drain
-    - lamp-shooter-1
-    - lamp-shooter-2
-    - lamp-shooter-3
-    - lamp-shooter-4
-    - lamp-shooter-5
-    - lamp-shooter-6
-    - lamp-inlane-left-outer
-    - lamp-inlane-left-inner
-    - lamp-inlane-right-inner
-    - lamp-inlane-right-outer
-  playfield_middle:
-    - lamp-arrow-left-outer
-    - lamp-arrow-left-inner
-    - lamp-arrow-center
-    - lamp-arrow-right
-    - lamp-scoop
-    - lamp-target-left
-    - lamp-target-right
-  playfield_upper:
-    - lamp-top-lane-1
-    - lamp-top-lane-2
-    - lamp-top-lane-3
-    - lamp-insert-1
-    - lamp-insert-2
-    - lamp-insert-3
-    - lamp-insert-4
-
 # The ambient strips: the drawing's strip and the lamp group that drives it.
 strips:
   lights-perimeter-left: perimeter_left

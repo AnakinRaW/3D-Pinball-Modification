@@ -21,12 +21,12 @@ export interface Model {
 
 export function loadModel(s: Sources): Model {
   const problems = schemaProblems(s.configYml);
-  if (problems.length > 0) console.warn("Arcade config does not match the firmware schema:", problems);
+  if (problems.length > 0) console.warn("The machine config does not match the firmware schema:", problems);
   const pf = loadPlayfield(s.playfieldJson);
   const features = loadFeatures(pf, s.featuresMd, s.readmeMd);
   return {
     pf,
-    hw: loadHardware(s.configYml, s.machineYml),
+    hw: loadHardware(s.configYml, s.machineYml, s.arcadeYml),
     features,
     all: [...features.placed, ...features.unplaced],
     svg: s.playfieldSvg,

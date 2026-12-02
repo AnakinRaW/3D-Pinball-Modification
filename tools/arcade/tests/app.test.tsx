@@ -493,10 +493,10 @@ describe.runIf(built)("the studio", () => {
     expect(panels.value.left).toBe(PANEL_MIN_PX);
   });
 
-  it("numbers every playfield lamp as the firmware counts them", async () => {
+  it("numbers every playfield lamp of the drawing as the firmware counts them", async () => {
     await open();
     const numbers = [...root.querySelectorAll(".lamp-numbers text")];
-    expect(numbers.length).toBe(model.hw.spans.size);
+    expect(numbers.length).toBe(model.pf.lamps.filter((l) => model.hw.spans.has(l.id)).length);
     const scoop = numbers.find(
       (t) => t.getAttribute("data-lamp") === "lamp-scoop",
     )!;

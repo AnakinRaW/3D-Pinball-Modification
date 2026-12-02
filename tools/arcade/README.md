@@ -88,13 +88,13 @@ The app reads these files when it builds and holds no copy of them:
 | `assets/playfield/playfield.svg`, `playfield.json` | The drawing, its lamps and strips, and the parts of each feature |
 | `assets/cgi/machine.glb` | The machine in 3D |
 | `README.md`, `docs/features.md` | The features and their texts |
-| `firmware/src` | The lamps, the lighting driver, the screen, the touch driver and the YAML tree, through `npm run wasm` |
-| `firmware/src/resources/config.yml` | The repository's machine config, which the Machine view offers |
+| `firmware/src` | The lamps, the lighting driver, the config, the screen, the touch driver and the YAML tree, through `npm run wasm` |
+| `firmware/src/resources/config.yml` | The repository's machine config, whose lamps, named groups and chains the drawing and the Studio show, and which the Machine view offers |
 | `firmware/card-resources.json` | The files the firmware takes from the card, with their sources, which Firmware files copies |
 | `games/*/game.yml` | The repository's games |
-| [`config/config.yml`](config/config.yml) | A machine config in the memory card's format. Its IR calibration and pull times are invented |
+| [`config/config.yml`](config/config.yml) | The IR calibration and the pull times the machine config does not hold yet, invented, in the memory card's format |
 | `firmware/src/components/config.schema.json` | The shared schema; the Arcade reports config entries it does not yet support |
-| [`config/machine.yml`](config/machine.yml) | The drawing's parts with their lamps, drivers and channels, and the ramps |
+| [`config/machine.yml`](config/machine.yml) | The drawing's strips with their lamp groups, its parts with their drivers and channels, and the ramps. A lamp of the drawing, such as `lamp-star-100`, is the config's lamp `star_100` |
 | [`config/figures.json`](config/figures.json) | The currents the readout adds up, from the models under `model/` |
 
 ## Layout
