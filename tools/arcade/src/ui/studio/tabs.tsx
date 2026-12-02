@@ -5,7 +5,7 @@ import type { ComponentType } from "preact";
 import type { Model, State } from "../../state";
 import { Placeholder } from "../Placeholder";
 import { ScreenPanel, ScreenScenes } from "../ScreenPanel";
-import { studio, StudioControls, StudioCurrent, StudioStatus } from "../Studio";
+import { studio, StudioControls, StudioCurrent, StudioStatus } from "./tabs/lights/Lights";
 import { MachineStage } from "./MachineStage";
 import type { TabKey } from "./state";
 
