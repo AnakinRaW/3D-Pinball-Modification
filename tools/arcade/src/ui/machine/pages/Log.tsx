@@ -2,9 +2,9 @@
 // firmware, with filters, a search and a list that draws only the rows in view.
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Connection } from "../link/web-serial";
-import { filterLog, formatMs, readLog, writers, type Level, type Log, type LogFilter } from "../model/log";
-import { busy, connection, noCard, run, status } from "./card-connection";
+import type { Connection } from "../../../link/web-serial";
+import { filterLog, formatMs, readLog, writers, type Level, type Log, type LogFilter } from "../../../model/log";
+import { connection, noCard, run, status } from "../connection";
 
 // logging.md: the log's two files
 const LOG_FILES = ["/log-a.txt", "/log-b.txt"];
@@ -14,6 +14,8 @@ const SPARE_ROWS = 20; // rows drawn above and below the view, so a quick scroll
 
 const log = signal<Log | null>(null);
 const filter = signal<LogFilter>({ levels: LEVELS, who: null, start: null, search: "" });
+// the connection the log was read for, so a failed read is not repeated after every other piece of work
+let readFor: Connection | null = null;
 
 const decoder = new TextDecoder();
 
@@ -51,15 +53,18 @@ function set(change: Partial<LogFilter>) {
   filter.value = { ...filter.value, ...change };
 }
 
-export function CardLog() {
+export function LogPage() {
   const c = connection.value;
   const working = status.value.kind === "busy";
   const f = filter.value;
   const all = log.value;
-  // the log of the card comes in once the Teensy is connected, unless one is there
+  // the log of the card comes in once per connection, as soon as no other work holds the card
   useEffect(() => {
-    if (c && !log.value && !busy()) void run("Reading the log…", readFromCard);
-  }, [c]);
+    if (c && c !== readFor && !working) {
+      readFor = c;
+      void run("Reading the log…", readFromCard);
+    }
+  }, [c, working]);
   const shown = all ? filterLog(all.lines, f) : [];
   const list = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ top: 0, height: 600 });

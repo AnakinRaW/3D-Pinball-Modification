@@ -1,0 +1,26 @@
+// The commands of the pinball firmware that the serial monitor offers while a line is typed. Each
+// comes back with its answer among the program's lines. The card service's commands stay out,
+// since port-lines.ts hands their answers to the card link, which would read them as the answers
+// to its next transfer.
+
+export interface PortCommand {
+  command: string; // the words that start the line
+  values: string[]; // the values that follow the words, in order, such as "<channel>"
+  about: string; // what the command does, shown beside it
+}
+
+export const PORT_COMMANDS: readonly PortCommand[] = [
+  { command: "IR VALUES", values: [], about: "Latest value of every IR channel" },
+  { command: "IR SURVEY", values: [], about: "Measures every IR channel anew: mean and noise" },
+];
+
+// Gets the command a typed line belongs to: the one the line starts with, or else the first one
+// that starts with the line. Nothing for an empty line.
+export function commandFor(typed: string): PortCommand | undefined {
+  const line = typed.trimStart();
+  if (line === "") return undefined;
+  return (
+    PORT_COMMANDS.find((c) => line === c.command || line.startsWith(`${c.command} `)) ??
+    PORT_COMMANDS.find((c) => c.command.startsWith(line))
+  );
+}

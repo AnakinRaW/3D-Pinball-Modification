@@ -165,6 +165,20 @@ The program `card-appender` checks the [card appender](../../firmware/src/io/car
 | `wrap` | computer | Append records that run past the end of the buffer and let a second pass | They reach the card in two writes, the second right after the first |
 | `card-retry` | Teensy | Give the appender a file on the card that is shorter than it believes, append a record, then lengthen the file | The first write fails and keeps the record. A second later the record reaches the card at the place the failed write would have taken, and none is lost |
 
+### Command input
+
+The program `command-input` checks the [command input](io/command-input.md) on a port in memory, with one part registered for `CARD ` and one for `IR `.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `route` | computer | Send lines for both parts, one with a carriage return before its line break | Each part gets its lines whole and in order, without their line ends, and a pass hands over one line |
+| `unknown` | computer | Send a line no prefix starts, `CARD` without its space, empty lines and a line whose first word is longer than `WORD_BYTES` | Each unknown line is answered by its first word and `FAIL unknown command`, the long word cut to `WORD_BYTES`. The empty lines get no answer, and no part gets a line |
+| `too-long` | computer | Send the longest line the buffer holds, then a line one byte longer and a line behind it | The longest line reaches its part. The longer one reaches none and is answered by `CARD FAIL the line is longer than` and the limit. The line behind it arrives whole |
+| `bytes` | computer | Let a part wait for bytes that hold line breaks, then for bytes that arrive one at a time and over several passes, then for more bytes than one pass passes, all waiting at once | The part gets exactly the bytes it waits for, line breaks included, and the lines behind them reach their parts as lines. One pass passes `PASS_BYTES` at most |
+| `hold` | computer | Send a line for a part that is not ready and a line for the other part behind it, then let the first part be ready | Nothing behind the held line is read. Once the part is ready, it gets its line, and the other part gets its line after it |
+| `no-room` | computer | Send an unknown line and a line behind it while the port takes no answer, then give it room | No byte behind the unknown line is read while its answer waits. The answer leaves once, and the line behind it reaches its part |
+| `table` | computer | Register an empty prefix, a missing one, a prefix twice, one that starts another, one that another starts, and one past `HANDLERS` | Each of them is refused, the parts registered before keep their lines, and a line for the refused prefix is answered as unknown |
+
 ### Priority list
 
 The program `priority-list` checks the [priority list](general-design.md#priority-lists).
@@ -607,15 +621,15 @@ The program `config-settings` checks the functions that read each driver's and c
 
 ### Card service
 
-The program `card-service` checks the [card service](components/card-service.md). Its computer tests play the computer through a link in memory and run on a fake card. Its `Teensy` test writes its files to `/tests/card-service/` on the card.
+The program `card-service` checks the [card service](components/card-service.md). Its computer tests play the computer through a link in memory, whose commands reach the service through the [command input](io/command-input.md), and run on a fake card. Its `Teensy` test writes its files to `/tests/card-service/` on the card.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `hello` | computer | Greet the service with a word, then greet one whose card failed | The answer carries the word, READY with the card and FAIL without |
+| `hello` | computer | Greet the service with a word, then greet one whose card failed | The answer carries the word, READY with the card and the firmware's version and build, and FAIL without |
 | `put` | computer | Send a file in three chunks, then a shorter file to the same path, then a file whose path holds a space | Each chunk is answered once it is on the card, the last one with `CARD DONE`, and the card holds each file whole. The shorter file leaves nothing of the longer one |
 | `empty` | computer | Send a file of no bytes over a file on the card | `CARD DONE 0` answers, and the file on the card is empty |
 | `checksum` | computer | Send a chunk with a wrong checksum, then the same chunk with the checksum `zlib.crc32()` gives | The first is refused with nothing written, and the second lands |
-| `refusals` | computer | Send paths that are not full, hold `..` or are too long to `PUT`, `GET`, `LIST` and `MOVE`, a `MOVE` without its tab, a size that is not a number, a chunk without a file, an unknown command, a line without `CARD`, a line too long, and chunks that are empty, too large, past the file or malformed | Each command is refused with `CARD FAIL` and ends the file it came in. The line without `CARD` and the line too long get no answer |
+| `refusals` | computer | Send paths that are not full, hold `..` or are too long to `PUT`, `GET`, `LIST` and `MOVE`, a `MOVE` without its tab, a size that is not a number, a chunk without a file, an unknown command, and chunks that are empty, too large, past the file or malformed | Each command is refused with `CARD FAIL` and ends the file it came in |
 | `card-fails` | computer | Send a chunk the card refuses to write | `CARD FAIL` answers, and the file ends |
 | `quiet` | computer | Start a file and stay silent, then start one and stop inside a chunk | Each ends with `CARD FAIL` once 2 s have passed without a byte, and not before |
 | `restart` | computer | Send `CARD RESTART` | The restart comes 100 ms after `CARD RESTARTING`, and not before |
@@ -625,8 +639,10 @@ The program `card-service` checks the [card service](components/card-service.md)
 | `move` | computer | Move a part file over the config, then move a missing file | The config holds the part file's bytes and the part file is gone. The second fails |
 | `no-room` | computer | Get a file while the link takes no answer, then give it room | Nothing leaves without room, then every answer leaves once, whole and in order |
 | `delete` | computer | Delete a file, an empty directory, a directory that holds a file, a missing path and the root | The file and the empty directory go. The other three answer `CARD FAIL`, and the full directory keeps its file |
-| `playing` | computer | Refuse writes inside a file, then send `PUT`, `MOVE` and `DELETE`, get a file, and allow writes again | The chunk, `PUT`, `MOVE` and `DELETE` answer that the machine is playing, the file comes back whole, and the move works once writes are allowed |
-| `card` | Teensy | Send a file of three chunks through a link in memory onto the card, get it back, list its directory, move it and delete it | The answers end with `CARD DONE`, the file comes back whole, the listing names it with its size, the move answers `CARD MOVED`, the deletion `CARD DELETED`, and no step of the service takes longer than a millisecond |
+| `playing` | computer | Refuse writes inside a file, then send `PUT`, `MOVE`, `DELETE` and `CHECK`, get a file, and allow writes again | The chunk, `PUT`, `MOVE`, `DELETE` and `CHECK` answer that the machine is playing, the file comes back whole, and the move works once writes are allowed |
+| `check` | computer | Check five resources: one in place over several reads, a missing one, one with other bytes of the same size, a shorter one and a seed the machine changed. Remove the seed and check again | The answers read OK, MISSING, OUTDATED, OUTDATED and OK, then MISSING for the removed seed. The largest read asks for the whole buffer of `CHECK` |
+| `start-look` | computer | Start the service on the same card, then on a card that holds its only resource | The first start writes one warning with the count of missing resources and those of another size and the first of them, and answers nothing. The second writes none |
+| `card` | Teensy | Send a file of three chunks of the largest size through a link in memory and the command input onto the card, get it back, list its directory, move it and delete it | The answers end with `CARD DONE`, the file comes back whole, the listing names it with its size, the move answers `CARD MOVED`, the deletion `CARD DELETED`, and no step of the service takes longer than a millisecond |
 
 ### Lamps
 

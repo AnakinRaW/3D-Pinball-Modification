@@ -26,7 +26,7 @@ The view [`notice-view`](../../firmware/src/host/views/notice-view.h) reports th
 
 The build embeds the file unchanged in the flash. At start-up the host reads it into a `YamlTree`. The slide reader of [`slide-test.md`](slide-test.md#step-4-the-slide-reader) fills the widgets from the tree. The slide class builds them. A computer test reads every embedded file in the same way and fails on any error. A broken layout therefore never reaches a build that CI passes.
 
-The Arcade's Screen tab shows the view from the file. A comparison in the WebAssembly module holds the pixels of the view from the file equal to those of the C++ view it replaces. The Arcade reads the file from the repository and builds the view again after each change, without a build.
+The Arcade's Screens tab shows the view from the file. A comparison in the WebAssembly module holds the pixels of the view from the file equal to those of the C++ view it replaces. The Arcade reads the file from the repository and builds the view again after each change, without a build.
 
 Reading the host's layouts at start-up has a budget of 100 ms. On the Teensy, 64 KB of sample YAML took 144–172 ms before lazy formatting, exceeding that budget in this stress case. The expected 20–28 KB of host layouts is estimated at 45–75 ms at that rate. A variant that formats an entry's name only when reporting an error took 1.70 ms/KB cold and 1.15 ms/KB warm, compared with 2.68 and 2.23 ms/KB before the change; libyaml alone took 0.58 ms/KB. That puts the expected host layouts at 23–48 ms with lazy formatting. The first real embedded layouts will be measured on the Teensy; a build step that translates them into C++ stays deferred unless they exceed the budget.
 

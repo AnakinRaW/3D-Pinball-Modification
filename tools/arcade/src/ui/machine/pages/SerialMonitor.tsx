@@ -2,8 +2,9 @@
 // back. The card service's answers stay out of them.
 import { signal } from "@preact/signals";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import type { PortLine } from "../link/port-lines";
-import { clearLines, linesVersion, port, portLines, sendLine } from "./card-connection";
+import { commandFor, PORT_COMMANDS } from "../../../link/port-commands";
+import type { PortLine } from "../../../link/port-lines";
+import { clearLines, linesVersion, port, portLines, sendLine } from "../connection";
 
 const draft = signal("");
 
@@ -24,7 +25,7 @@ function Row({ line }: { line: PortLine }) {
   );
 }
 
-export function CardLines() {
+export function SerialMonitorPage() {
   linesVersion.value;
   const open = !!port.value;
   const list = useRef<HTMLDivElement>(null);
@@ -39,6 +40,8 @@ export function CardLines() {
     draft.value = "";
     await sendLine(text);
   };
+  // the command the typed line belongs to, with its values and what it does
+  const hint = open ? commandFor(draft.value) : undefined;
   return (
     <div class="card-lines">
       <div class="card-toolbar actions">
@@ -71,9 +74,16 @@ export function CardLines() {
           void submit();
         }}
       >
+        <datalist id="port-commands">
+          {PORT_COMMANDS.map((c) => (
+            <option key={c.command} value={c.values.length > 0 ? `${c.command} ` : c.command} label={c.about} />
+          ))}
+        </datalist>
         <input
           class="log-search"
           data-input="send"
+          list="port-commands"
+          autocomplete="off"
           placeholder={open ? "A line for the program, sent with Enter" : "Not connected"}
           disabled={!open}
           value={draft.value}
@@ -82,6 +92,12 @@ export function CardLines() {
         <button class="primary" type="submit" data-action="send" disabled={!open}>
           Send
         </button>
+        {hint && (
+          <div class="port-hint" data-hint>
+            <code>{[hint.command, ...hint.values].join(" ")}</code>
+            <span>{hint.about}</span>
+          </div>
+        )}
       </form>
     </div>
   );

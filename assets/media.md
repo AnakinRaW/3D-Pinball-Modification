@@ -1,6 +1,6 @@
 # Pictures, videos and sounds
 
-A game's files lie in its directory `/games/<id>/` on the SD card. The machine's boot film lies at the card's root, as `/video/intro.rgb` with its sound `/audio/intro.wav`.
+A game's files lie in its directory `/games/<id>/` on the SD card. The machine's boot film lies at the card's root, as `/video/intro.rgb` with its sound `/audio/intro.wav`. Both are resources of [`firmware/card-resources.json`](../firmware/card-resources.json), so `uploadcard` and the Arcade copy them once and again only after a new render.
 
 ## Pictures
 

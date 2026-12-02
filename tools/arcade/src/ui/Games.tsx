@@ -1,9 +1,50 @@
-// The games of the three sources: the memory card the browser opens, the firmware and the repository.
-// The Games view shows them as covers below the picked game; the studio lists them to pick the game it
-// edits.
-import { useState } from "preact/hooks";
-import { readCardGames, type DirectoryHandle, type GameEntry, type GameSource } from "../model/games";
+// The games of the three sources: the memory card, the firmware and the repository. The card's games
+// come from the machine over USB while the pinball firmware is connected, or from a card the browser
+// opens. The Games view shows them as covers below the picked game, and installs a game of the
+// repository on the machine or brings it up to the repository's version. The studio lists them to
+// pick the game it edits.
+import { signal } from "@preact/signals";
+import { useEffect, useState } from "preact/hooks";
+import { joinPath, upload } from "../link/card-link";
+import { installOf, readCardGames, readMachineGames, type DirectoryHandle, type GameEntry, type GameSource } from "../model/games";
+import { sources } from "../sources";
 import type { State } from "../state";
+import { connection } from "./machine/connection";
+
+// what the last install did, or why it failed
+const installed = signal<{ key: string; text: string; failed: boolean } | null>(null);
+const installing = signal(false);
+
+// Reads the machine's games into the card's games.
+async function loadMachineGames(state: State) {
+  const c = connection.value;
+  if (c) state.cardGames.value = await readMachineGames(c.link);
+}
+
+// Copies every file of a repository game to /games/<id>/ on the machine, each through a part file,
+// then reads the machine's games again.
+async function install(state: State, game: GameEntry) {
+  const c = connection.value;
+  if (!c || installing.value) return;
+  installing.value = true;
+  installed.value = null;
+  const prefix = `games/${game.id}/`;
+  try {
+    const files = Object.entries(sources.repoGameFiles)
+      .map(([path, url]) => ({ rel: path.replace(/^(\.\.\/)+/, ""), url }))
+      .filter((f) => f.rel.startsWith(prefix));
+    for (const f of files) {
+      const bytes = new Uint8Array(await (await fetch(f.url)).arrayBuffer());
+      await upload(c.link, joinPath(`/games/${game.id}`, f.rel.slice(prefix.length)), bytes);
+    }
+    installed.value = { key: game.key, text: `${files.length} files on the machine`, failed: false };
+    await loadMachineGames(state);
+  } catch (e) {
+    installed.value = { key: game.key, text: (e as Error).message, failed: true };
+  } finally {
+    installing.value = false;
+  }
+}
 
 const SOURCES: { source: GameSource; label: string }[] = [
   { source: "card", label: "Memory card" },
@@ -112,6 +153,11 @@ const FILTERS: { value: Filter; label: string }[] = [
 // a cover below it, the sources to choose from in a bar above.
 export function GamesView({ state }: { state: State }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const c = connection.value;
+  // the machine's games stand in for the card's while the pinball firmware is connected
+  useEffect(() => {
+    if (c) void loadMachineGames(state);
+  }, [c]);
   const games = state.games.value;
   const shown = filter === "all" ? games : games.filter((g) => g.source === filter);
   const game = state.game.value ?? shown[0] ?? null;
@@ -167,6 +213,36 @@ export function GamesView({ state }: { state: State }) {
 
 const SOURCE_NAMES: Record<GameSource, string> = { card: "Memory card", firmware: "Firmware", repo: "Repository" };
 
+// The install of a game on the machine: for a game of the repository, or for a game on the machine
+// the repository holds a newer version of.
+function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
+  const games = state.games.value;
+  const repo = game.source === "repo" ? game : games.find((g) => g.source === "repo" && g.id === game.id);
+  if (!repo || game.source === "firmware") return null;
+  const machine = games.find((g) => g.source === "card" && g.id === game.id);
+  const need = installOf(repo, machine);
+  const c = connection.value;
+  const done = installed.value?.key === repo.key ? installed.value : null;
+  return (
+    <p class="machine-install" data-install={need}>
+      {need === "current" ? (
+        <span class="muted">On the machine at version {machine?.version ?? "none"}</span>
+      ) : (
+        <button
+          class="primary"
+          data-action="install"
+          disabled={!c || installing.value}
+          title={c ? undefined : "Connect the pinball firmware"}
+          onClick={() => void install(state, repo)}
+        >
+          {need === "install" ? "Install on the machine" : `Update on the machine to ${repo.version ?? "the repository's version"}`}
+        </button>
+      )}
+      {done && <span class={done.failed ? "errors" : "muted"}> {done.text}</span>}
+    </p>
+  );
+}
+
 // The picked game across the top of the Games view, or the way to a card while no game is found.
 function GameHero({ game, state }: { game: GameEntry | null; state: State }) {
   if (!game) {
@@ -190,7 +266,9 @@ function GameHero({ game, state }: { game: GameEntry | null; state: State }) {
         <h1>{game.title}</h1>
         <p class="hero-path">
           <code>{game.path}</code>
+          {game.version && <span class="hero-version"> · version {game.version}</span>}
         </p>
+        <MachineInstall game={game} state={state} />
         {game.error ? (
           <p class="errors">{game.error}</p>
         ) : (

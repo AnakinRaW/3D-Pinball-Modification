@@ -1,8 +1,7 @@
-// The studio: the firmware's lamps component, lighting driver and screen run in the browser on a
-// simulated clock. On the Lights tab the left panel starts effects on the lamps and strips, the
-// drawing shows the colors the chains carry, and the right panel shows the clock, the profile, the
-// running layers and the current the machine draws. On the Screen tab the machine's display takes
-// the drawing's place.
+// The studio's Lights tab: the firmware's lamps component, lighting driver and screen run in the
+// browser on a simulated clock. The left panel starts effects on the lamps and strips, the drawing
+// shows the colors the chains carry, and the right panel shows the clock, the profile, the running
+// layers and the current the machine draws. The Screens tab runs on the same module.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { ADAPTERS, type Adapter } from "../model/current";
@@ -21,7 +20,6 @@ import {
 } from "../sim/lights";
 import { advanceWith, lampNames, parseSequence, SequencePlayer, type Parsed } from "../sim/sequence";
 import type { Model, State } from "../state";
-import { GameList, GameThumb } from "./Games";
 import { CurrentReadout } from "./CurrentReadout";
 
 const MAX_STEP_MS = 100; // a pass of the loop never advances the clock further, so a hidden tab does not jump
@@ -138,46 +136,6 @@ function NumberField({ label, value, onChange, min = 0, max = 65535 }: { label: 
   );
 }
 
-// the studio's parts of a game; Lights and Screen are the ones built so far
-const SUB_TABS = ["Lights", "Screen", "Sounds", "Modes"] as const;
-type SubTab = (typeof SUB_TABS)[number];
-const BUILT_TABS: SubTab[] = ["Lights", "Screen"];
-// the part in view: the lamps on the drawing, or the machine's display
-const subTab = signal<SubTab>("Lights");
-
-// The game the studio edits, picked from the games of every source as tiles that fold out, and the
-// part of it in view.
-function StudioHeader({ state }: { state: State }) {
-  const [open, setOpen] = useState(false);
-  const game = state.game.value;
-  return (
-    <div class="studio-header">
-      <button class="studio-game" data-action="pick-game" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {game ? <GameThumb game={game} size="small" /> : <span class="game-thumb placeholder small">?</span>}
-        <span class="game-title">{game ? game.title : state.games.value.length ? "Pick a game" : "No games found"}</span>
-        <span class="chevron">{open ? "▴" : "▾"}</span>
-      </button>
-      {open && <GameList state={state} compact onPick={() => setOpen(false)} />}
-      <nav class="sub-tabs">
-        {SUB_TABS.map((t) => {
-          const built = BUILT_TABS.includes(t);
-          return (
-            <button
-              key={t}
-              class={`tab${t === subTab.value ? " active" : ""}`}
-              disabled={!built}
-              title={built ? undefined : "Comes with a later phase"}
-              onClick={() => (subTab.value = t)}
-            >
-              {t}
-            </button>
-          );
-        })}
-      </nav>
-    </div>
-  );
-}
-
 // the playfield lamp or the strip a click in the drawing picked
 export function targetOf(model: Model, item: Item | null): { target: string; first: number; count: number } | null {
   if (!item) return null;
@@ -221,13 +179,7 @@ export function StudioControls({ model, state }: { model: Model; state: State })
     setCount(t.count);
   }, [picked]);
 
-  if (!m || subTab.value !== "Lights") {
-    return (
-      <aside class="list studio-controls">
-        <StudioHeader state={state} />
-      </aside>
-    );
-  }
+  if (!m) return <aside class="list studio-controls" />;
 
   const strip = target !== "playfield" && target !== "range";
   const start = () => {
@@ -261,7 +213,6 @@ export function StudioControls({ model, state }: { model: Model; state: State })
 
   return (
     <aside class="list studio-controls">
-      <StudioHeader state={state} />
       <div class="group">
         <div class="field">
           <span>Adapter</span>
@@ -568,4 +519,4 @@ export function useStudioClock(model: Model, state: State) {
 }
 
 // the studio's module, its status, its layers, its pace, its adapter, its light sequence and the part in view
-export const studio = { lights, status, layers, running, adapter, player, parsedSequence, subTab };
+export const studio = { lights, status, layers, running, adapter, player, parsedSequence };
