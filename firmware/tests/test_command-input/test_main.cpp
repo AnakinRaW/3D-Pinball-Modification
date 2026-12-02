@@ -9,7 +9,7 @@
 //   too-long  a line past LINE_BYTES reaches no part and is answered, and the next line arrives
 //             whole
 //   bytes     the bytes a part waits for reach it unsplit, line breaks included, however they
-//             arrive, and the line behind them is a line again
+//             arrive, at most PASS_BYTES a pass, and the line behind them is a line again
 //   hold      a line for a part that is not ready waits with every byte behind it
 //   no-room   an answer without room waits, no byte is read meanwhile, and it leaves once
 //   table     a prefix that is empty, overlaps another or finds the table full is refused
@@ -180,6 +180,17 @@ static void testBytes() {
     TEST_ASSERT_TRUE(rig.card.bytes == std::string(300, 'a') + std::string(300, 'b'));
     TEST_ASSERT_EQUAL_STRING("IR D", rig.ir.taken().c_str());
     TEST_ASSERT_EQUAL_STRING("", rig.answers().c_str());
+    // A pass passes PASS_BYTES at most, however many bytes wait.
+    const size_t many = 2 * io::CommandInput::PASS_BYTES + 5;
+    rig.card.bytes.clear();
+    rig.port.perRead = 1u << 20;
+    rig.port.sent += "CARD DATA " + std::to_string(many) + "\n" + std::string(many, 'c');
+    rig.input.update();
+    TEST_ASSERT_EQUAL_UINT32(io::CommandInput::PASS_BYTES, rig.card.bytes.size());
+    rig.input.update();
+    TEST_ASSERT_EQUAL_UINT32(2 * io::CommandInput::PASS_BYTES, rig.card.bytes.size());
+    rig.send("");
+    TEST_ASSERT_TRUE(rig.card.bytes == std::string(many, 'c'));
 }
 
 static void testHold() {

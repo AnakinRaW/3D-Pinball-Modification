@@ -18,6 +18,8 @@ A part can still be busy with its previous command when its next line arrives. T
 
 A file arrives as raw bytes behind a command line, such as the chunk behind `CARD DATA`. Raw bytes can contain line breaks, so the input must not split them into lines. After each line, the input asks the part how many raw bytes it expects. It passes exactly that many bytes to the part. Afterwards it reads lines again.
 
+One pass of the main loop passes at most twice what the Teensy's USB receive buffers hold. USB never brings more between two passes, so the cap costs no speed. A pass stays short even where a whole chunk waits at once.
+
 ## Answers
 
 Every part sends its answers through `serialAnswer()` of the [debug output](../logging.md). An answer therefore always leaves whole and never mixes with a debug line.

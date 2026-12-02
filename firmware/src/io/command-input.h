@@ -79,8 +79,11 @@ public:
     static constexpr size_t LINE_BYTES = 160;
     static constexpr size_t LINE_STEP_BYTES = 64;   // the bytes of lines one update() reads
     static constexpr size_t BYTES_STEP = 256;       // the bytes for a part one read takes
-    static constexpr size_t WORD_BYTES = 16;        // the most of a first word an answer repeats
-    static constexpr size_t ANSWER_BYTES = 64;      // the longest answer: a word and a reason
+    /// The most bytes for a part one update() passes. The Teensy's USB receive buffers hold 4 KB,
+    /// so the cap never leaves bytes waiting that USB has brought.
+    static constexpr size_t PASS_BYTES = 8192;
+    static constexpr size_t WORD_BYTES = 16;     // the most of a first word an answer repeats
+    static constexpr size_t ANSWER_BYTES = 64;   // the longest answer: a word and a reason
 
     /// Creates the input on a port.
     explicit CommandInput(CommandPort& port) : port(port) {}

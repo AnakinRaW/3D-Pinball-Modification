@@ -111,11 +111,14 @@ void CommandInput::dispatch() {
 }
 
 void CommandInput::passBytes() {
-    // The count asked for first bounds the loop, whatever the part answers later.
+    // The count asked for first bounds the loop, whatever the part answers later. PASS_BYTES
+    // bounds it as well, so a port that brings a whole chunk at once keeps the pass short.
     const size_t first = current->bytesWanted();
+    const size_t limit = first < PASS_BYTES ? first : PASS_BYTES;
     size_t wanted = first;
-    for (size_t taken = 0; wanted > 0 && taken < first;) {
-        const size_t k = port.read(bytes, wanted < BYTES_STEP ? wanted : BYTES_STEP);
+    for (size_t taken = 0; wanted > 0 && taken < limit;) {
+        const size_t room = limit - taken < BYTES_STEP ? limit - taken : BYTES_STEP;
+        const size_t k = port.read(bytes, wanted < room ? wanted : room);
         if (k == 0) {
             return;
         }
