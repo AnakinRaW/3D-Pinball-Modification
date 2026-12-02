@@ -10,6 +10,7 @@
 #include "drivers/break-beam.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
+#include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
@@ -24,6 +25,7 @@ Display display;
 Touch touch(io::wire2Bus, events, driverTick);
 Screen screen(display);
 VideoPlayer videoPlayer(screen, files, sounds);
+SolenoidDriver solenoids(events, driverTick);
 Lighting lighting;
 BreakBeamDriver breakBeam(events);
 ToggleSwitch toggleSwitch(events, driverTick);

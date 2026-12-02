@@ -18,6 +18,7 @@
 #include <unity.h>
 
 constexpr char PATH[] = "/config.yml";
+constexpr uint8_t COILS = SolenoidDriver::COILS;
 
 // A card in memory that holds each file as a string.
 struct FakeCard : CardFiles {
@@ -97,6 +98,10 @@ constexpr double WIDE = 1e6;
 static const ConfigRule WIDE_RULES[] = {
     {ConfigKey::AUDIO_MUSIC_VOLUME, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::AUDIO_EFFECTS_VOLUME, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::SOLENOID_PULL_MS_0, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::SOLENOID_PULL_MS_1, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::SOLENOID_PULL_MS_2, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::SOLENOID_PULL_MS_3, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::TOUCH_LEFT_EDGE, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::TOUCH_RIGHT_EDGE, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::TOUCH_TOP_EDGE, ConfigRuleKind::NUMBER, -WIDE, WIDE},
@@ -127,6 +132,10 @@ void tearDown() {}
 
 static void testDefaults() {
     Rig rig(nullptr);
+    const SolenoidDriver::Settings coils = solenoidSettings(rig.config);
+    for (uint8_t c = 0; c < COILS; ++c) {
+        TEST_ASSERT_EQUAL_UINT32(SolenoidDriver::PULL_DEFAULT_MS, coils.pullMs[c]);
+    }
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::MUSIC_VOLUME, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::EFFECTS_VOLUME, sounds.effectsVolume);
@@ -141,11 +150,20 @@ static void testValues() {
     Rig rig("audio:\n"
             "  music_volume: 0.25\n"
             "  effects_volume: 0.75\n"
+            "solenoid:\n"
+            "  pull_ms:\n"
+            "    \"0\": 5\n"
+            "    \"1\": 20\n"
+            "    \"2\": 35\n"
+            "    \"3\": 50\n"
             "touch:\n"
             "  left_edge: 4000\n"
             "  right_edge: 10\n"
             "  top_edge: 20\n"
             "  bottom_edge: 300\n");
+    const SolenoidDriver::Settings coils = solenoidSettings(rig.config);
+    const uint32_t wantMs[COILS] = {5, 20, 35, 50};
+    TEST_ASSERT_EQUAL_UINT32_ARRAY(wantMs, coils.pullMs, COILS);
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(0.25f, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(0.75f, sounds.effectsVolume);
@@ -160,12 +178,22 @@ static void testClamp() {
     Rig rig("audio:\n"
             "  music_volume: 2\n"
             "  effects_volume: -1\n"
+            "solenoid:\n"
+            "  pull_ms:\n"
+            "    \"0\": 0\n"
+            "    \"1\": 1000\n"
+            "    \"2\": 12.6\n"
+            "    \"3\": 12.4\n"
             "touch:\n"
             "  left_edge: 5000\n"
             "  right_edge: -3\n"
             "  top_edge: 7.6\n"
             "  bottom_edge: 300\n",
             false);
+    const SolenoidDriver::Settings coils = solenoidSettings(rig.config);
+    const uint32_t wantMs[COILS] = {SolenoidDriver::PULL_MIN_MS, SolenoidDriver::PULL_MAX_MS, 13,
+                                    12};
+    TEST_ASSERT_EQUAL_UINT32_ARRAY(wantMs, coils.pullMs, COILS);
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::VOLUME_MAX, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::VOLUME_MIN, sounds.effectsVolume);

@@ -226,6 +226,13 @@ static void testPayload() {
     TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::TOGGLE_SWITCHED), uint16_t(toggled[0].type));
     TEST_ASSERT_EQUAL_HEX32(1, toggled[0].payload);
     TEST_ASSERT_EQUAL_UINT8(1, payload<DriverEventType::TOGGLE_SWITCHED>(toggled[0]));
+
+    TEST_ASSERT_TRUE(p.publish<DriverEventType::SOLENOID_HIT>(10, SOURCE, NoPayload{}));
+    DriverEvent hit[1];
+    TEST_ASSERT_EQUAL_UINT32(1, queue.read(hit, 1));
+    TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::SOLENOID_HIT), uint16_t(hit[0].type));
+    TEST_ASSERT_EQUAL_HEX32(0, hit[0].payload);
+    (void)payload<DriverEventType::SOLENOID_HIT>(hit[0]);
 }
 
 // Publishes one event through p and checks that p drops it and that read() finds nothing.

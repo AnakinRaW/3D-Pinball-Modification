@@ -5,7 +5,16 @@
 #pragma once
 #include "components/config.h"
 #include "components/sounds.h"
+#include "drivers/solenoid-driver.h"
 #include "drivers/touch.h"
+
+/// Gets each coil's pull time from the config.
+///
+/// A missing key gives SolenoidDriver::PULL_DEFAULT_MS. A value outside PULL_MIN_MS to
+/// PULL_MAX_MS gives the nearer end, rounded to whole milliseconds.
+///
+/// @note  The main task calls it after the config's begin().
+SolenoidDriver::Settings solenoidSettings(const Config& config);
 
 /// Gets the sounds' starting volumes from the config.
 ///

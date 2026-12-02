@@ -25,7 +25,7 @@ public:
     ///
     /// @param coils  What drives the coils, such as the solenoid driver.
     /// @note         The main task calls it before begin().
-    void watch(const OverdueCoils& coils) { guard.watch(coils); }
+    void watch(const WatchdogCondition& coils) { guard.watch(coils); }
 
     /// Reads the note of the last restart, starts WDOG1 with its warning and lets FreeRTOS's
     /// idle task feed it.

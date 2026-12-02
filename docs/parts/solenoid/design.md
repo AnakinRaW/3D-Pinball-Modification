@@ -8,7 +8,7 @@ A sensed solenoid fires when a ball closes a circuit between the conductive foil
 
 With its return spring, the scoop's solenoid does not pull upward at the machine's 5 V, as its [measurements](../../research/Custom/adafruit-3992.md#measurements) show. It is built in without the spring and mounted pulling upward. Gravity returns its armature.
 
-Three boards drive and sense them. The coil board carries the drive channels of the three bumpers, the scoop board the scoop's drive channel. The sense board carries the three sense channels. The schematic of the boards follows. The last digit of a component is the channel it belongs to. Q1, D1, R11 and R21 make up drive channel 1, and R31, R41 and C1 make up sense channel 1.
+Three boards drive and sense them. The coil board carries the drive channels of the three bumpers, the scoop board the scoop's drive channel. The sense board carries the three sense channels. Drive and sense channels 1 to 3 belong to the bumpers `bumper-1` to `bumper-3` of the [playfield drawing](../../../assets/playfield/playfield.svg), and drive channel 4 belongs to the scoop. The schematic of the boards follows. The last digit of a component is the channel it belongs to. Q1, D1, R11 and R21 make up drive channel 1, and R31, R41 and C1 make up sense channel 1.
 
 ![Solenoid boards schematic](board-schematic.svg)
 
@@ -301,19 +301,19 @@ What one pull-in costs, what the enforced duty leaves, and how long a coil stays
 
 ```
 DUTY      5 V × 0.68 A, while energised         = 3.4 W
-          the longest pull-in the driver commands  30 ms
+          the longest pull-in the driver commands  50 ms
           how far past that a coil may run
           before the loop counts it overdue        1 ms
-          the longest a pull-in therefore lasts = 31 ms
+          the longest a pull-in therefore lasts = 51 ms
           the cool-down after a release, before
           the coil may fire again                  10 ms
-          that and the pull-in together         = 41 ms
-          the first over the second             = 75.6 %
-          3.4 W over the same fraction          = 2.57 W
+          that and the pull-in together         = 61 ms
+          the first over the second             = 83.6 %
+          3.4 W over the same fraction          = 2.84 W
 HOLD      the watchdog timeout, after which the
           restart releases a coil still on         2 s
           that and the longest pull-in, how long
-          a coil the tick never releases stays on = 2.031 s
+          a coil the tick never releases stays on = 2.051 s
           the limit from the requirements          5 s
 ```
 
