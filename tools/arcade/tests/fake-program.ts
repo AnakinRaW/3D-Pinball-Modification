@@ -1,6 +1,6 @@
 // A fake of the firmware's card service in firmware/src/components/card-service.h, with a card of
 // files in memory, for the tests of the link and of the Machine view.
-import { ByteReader, CHUNK_BYTES, crc32, type Channel } from "../src/link/card-link";
+import { ByteReader, crc32, SEND_BYTES, type Channel } from "../src/link/card-link";
 
 export const text = (b: Uint8Array) => new TextDecoder().decode(b);
 export const bytes = (s: string) => new TextEncoder().encode(s);
@@ -99,8 +99,8 @@ export class FakeProgram implements Channel {
       // A missing file reads as empty.
       const file = this.files.get(get[1]) ?? new Uint8Array(0);
       this.say(`CARD SIZE ${file.length}`);
-      for (let at = 0; at < file.length; at += CHUNK_BYTES) {
-        const part = file.subarray(at, at + CHUNK_BYTES);
+      for (let at = 0; at < file.length; at += SEND_BYTES) {
+        const part = file.subarray(at, at + SEND_BYTES);
         this.say(`CARD DATA ${part.length} ${crc32(part).toString(16).padStart(8, "0")}`, part);
       }
       return this.say(`CARD DONE ${file.length}`);

@@ -379,6 +379,35 @@ describe("a program with the card service", () => {
     await until(() => $$("[data-line=in]").length === 1);
     expect($$("[data-line]").map((r) => r.querySelector(".port-text")!.textContent)).toEqual(["1300 I main running"]);
   });
+
+  it("offers the firmware's commands in the send field, and no command of the card service", async () => {
+    const program = new FakeProgram();
+    const fake = new FakePort(program);
+    const p = await openPort(fake, addLine);
+    await act(() => attach(p, 1000));
+    await show("serial-monitor");
+    const field = $("[data-input=send]") as HTMLInputElement;
+    const list = document.getElementById(field.getAttribute("list")!)!;
+    const offered = [...list.querySelectorAll("option")];
+    expect(offered.map((o) => o.value)).toEqual(["IR VALUES", "IR SURVEY"]);
+    expect(offered.every((o) => o.label.length > 0)).toBe(true);
+    expect(offered.some((o) => o.value.startsWith("CARD"))).toBe(false);
+    // the hint names the command the typed line belongs to, with its values and what it does
+    const type = (text: string) =>
+      act(() => {
+        field.value = text;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    expect($("[data-hint]")).toBeNull();
+    await type("IR S");
+    expect($("[data-hint] code")!.textContent).toBe("IR SURVEY");
+    expect($("[data-hint] span")!.textContent).toContain("mean and noise");
+    await type("IR VALUES");
+    expect($("[data-hint] code")!.textContent).toBe("IR VALUES");
+    await type("hello");
+    expect($("[data-hint]")).toBeNull();
+    await type("");
+  });
 });
 
 describe("a firmware that is still starting", () => {

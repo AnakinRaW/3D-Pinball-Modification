@@ -6,20 +6,13 @@
 // Design: docs/firmware/components/card-service.md.
 #pragma once
 #include "drivers/storage-service.h"
+#include "io/command-input.h"
 #include <stddef.h>
 #include <stdint.h>
 
-/// The bytes that arrive from the computer and the answers that go back.
+/// The way the answers go back to the computer.
 class CardLink {
 public:
-    /// Takes the bytes that have arrived, up to a count.
-    ///
-    /// @param to  Takes the bytes.
-    /// @param n   The most bytes it takes.
-    /// @return    How many bytes it took, 0 where none have arrived.
-    /// @note      Never waits.
-    virtual size_t read(uint8_t* to, size_t n) = 0;
-
     /// Sends an answer made of a head and a body, whole or not at all.
     ///
     /// @param head       The answer's line.
@@ -45,19 +38,27 @@ struct CardResource {
     bool seed;
 };
 
-class CardService {
+class CardService final : public io::CommandHandler {
 public:
-    static constexpr size_t CHUNK_BYTES = 4096;   // card-service.md: the largest chunk
+    static constexpr char PREFIX[] = "CARD ";   // the start of every command and answer
+    /// The largest chunk the service takes, and what CHECK reads at once.
+    static constexpr size_t CHUNK_BYTES = 32768;   // card-service.md: the largest chunk taken
+    /// The chunk GET sends. It leaves whole through the answers waiting for USB.
+    static constexpr size_t SEND_BYTES = 4096;   // card-service.md: the chunk GET sends
+    static_assert(SEND_BYTES <= CHUNK_BYTES, "GET reads into the buffer of a chunk");
     static constexpr uint32_t QUIET_MS = 2000;    // card-service.md: the longest silence in a file
     static constexpr uint32_t RESTART_MS = 100;   // card-service.md: the wait before a restart
     /// The longest command with its end: MOVE with two full paths and the words around them.
     static constexpr size_t LINE_BYTES = 2 * FILE_PATH_BYTES + 32;
+    static_assert(LINE_BYTES <= io::CommandInput::LINE_BYTES, "the input cuts MOVE's lines");
     /// The bytes of a directory's entries the card lists at once. Its longest entry takes 280.
     static constexpr size_t PAGE_BYTES = 1024;
 
     /// Creates the service on a link to the computer and the card's files.
     ///
-    /// @param link     Brings the computer's bytes and takes the answers.
+    /// The service takes its commands from a CommandInput, registered for PREFIX.
+    ///
+    /// @param link     Takes the answers.
     /// @param storage  Gives the files on the card by their full paths.
     /// @param restart  Restarts the Teensy, so the machine starts with the new files.
     /// @param resources      The files the firmware takes from the card. They stay in place for
@@ -71,7 +72,7 @@ public:
     CardService(const CardService&) = delete;
     CardService& operator=(const CardService&) = delete;
 
-    /// Takes what the computer has sent and carries the current command on by one step.
+    /// Carries out a command from the computer.
     ///
     /// A command is a line that starts with "CARD ", and every answer starts so too.
     /// "CARD HELLO <word>" answers "CARD HELLO <word> READY <version> <debug or release>", or
@@ -90,12 +91,33 @@ public:
     /// answers "CARD DELETED". "CARD RESTART" restarts the Teensy RESTART_MS after "CARD
     /// RESTARTING". A failure answers "CARD FAIL <reason>". After a mismatched checksum the
     /// computer sends the chunk again. Every other failure ends the file, which then holds the
-    /// chunks written before. A line that does not start with "CARD " is ignored.
+    /// chunks written before.
+    ///
+    /// @param line  The line with "CARD " at its start.
+    /// @note        The command input calls it from the main loop while ready() holds. It never
+    ///              waits.
+    void command(const char* line) override;
+
+    /// Gets whether the service takes a command: once the look at the start has begun and the
+    /// command before has ended.
+    bool ready() const override { return startLooked && state == State::LINE; }
+
+    /// Gets how many bytes of the chunk announced by "CARD DATA" are still to come.
+    size_t bytesWanted() const override { return state == State::DATA ? chunkBytes - chunkGot : 0; }
+
+    /// Takes bytes of the chunk announced by "CARD DATA".
+    ///
+    /// @param n  Never more than bytesWanted() gave.
+    void takeBytes(const uint8_t* bytes, size_t n) override;
+
+    /// Carries the current command on by one step.
     ///
     /// The first calls look at each resource's size before any command, and write one warning
-    /// to the log where resources are missing or have another size.
+    /// to the log where resources are missing or have another size. A file being received ends
+    /// with "CARD FAIL no byte for too long" after QUIET_MS without a command or a byte of it.
     ///
-    /// @note  The main loop calls it in every pass. It never waits.
+    /// @note  The main loop calls it in every pass, after the command input's update(). It never
+    ///        waits.
     void update();
 
     /// Allows or refuses PUT, MOVE, DELETE and CHECK, which a running game must not meet.
@@ -108,6 +130,8 @@ public:
     bool busy() const { return state != State::LINE || inFile; }
 
 private:
+    static constexpr size_t CACHE_LINE_BYTES = 32;   // the processor's cache line
+
     /// What update() waits for.
     enum class State : uint8_t {
         LINE,         // the next command
@@ -127,15 +151,12 @@ private:
         RESTART,      // the wait before the restart
     };
 
-    /// Carries out a command line.
-    void command(char* line);
-
     void hello(const char* word);
-    void put(char* args);
+    void put(const char* args);
     void data(const char* args);
     void get(const char* path);
     void list(const char* path);
-    void move(char* args);
+    void move(const char* args);
     void remove(const char* path);
 
     /// Starts going through the resources: at the start by their sizes alone, for CHECK by
@@ -151,11 +172,8 @@ private:
     /// Takes the verdict on the current resource and goes on to the next.
     void judge(const char* verdict);
 
-    /// Takes the bytes of a chunk from the computer and starts its write once all have arrived.
+    /// Starts the write of a chunk once all its bytes have arrived.
     void receive();
-
-    /// Takes the bytes of commands from the computer and carries out each whole line.
-    void readCommands();
 
     /// Carries GET on once a read has ended.
     void readEnded();
@@ -186,9 +204,6 @@ private:
     const size_t resourceCount;
     State state = State::LINE;
     bool writesAllowed = true;
-    char line[LINE_BYTES] = {};
-    size_t lineLength = 0;
-    bool lineTooLong = false;   // the current line ran past LINE_BYTES
     // the answer that waits for room, and the state after it
     char pending[LINE_BYTES] = {};
     size_t pendingBytes = 0;
@@ -203,7 +218,7 @@ private:
     size_t chunkBytes = 0;   // the bytes the current chunk takes
     size_t chunkGot = 0;     // the bytes of it that have arrived
     uint32_t chunkCrc = 0;   // the checksum it has to match
-    uint32_t heardUs = 0;    // the time the last byte of a file arrived
+    uint32_t heardUs = 0;    // the time the last command or byte of a file arrived
     // GET
     FileReader source;    // the file being sent
     uint32_t total = 0;   // its size when the first read ended
@@ -228,6 +243,8 @@ private:
     uint32_t runningCrc = 0;    // their checksum so far
     size_t faulty = 0;          // the resources missing or of another size, at the start
     const char* firstFaulty = nullptr;
-    uint8_t chunk[CHUNK_BYTES] = {};
+    // A chunk of a file, or what CHECK reads at once. The buffer starts on a cache line, so the
+    // card's reads land in it without a copy.
+    alignas(CACHE_LINE_BYTES) uint8_t chunk[CHUNK_BYTES] = {};
     uint8_t page[PAGE_BYTES] = {};
 };

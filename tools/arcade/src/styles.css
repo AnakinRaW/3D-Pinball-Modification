@@ -1877,6 +1877,19 @@ button.link-pill:hover:not(:disabled) {
   padding: 10px 16px;
   border-top: 1px solid var(--line);
 }
+.port-send {
+  flex-wrap: wrap;
+}
+.port-hint {
+  flex-basis: 100%;
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.port-hint code {
+  color: var(--text);
+}
 .port-send button:disabled,
 .port-send input:disabled {
   opacity: 0.45;
