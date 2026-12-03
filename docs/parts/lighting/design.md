@@ -34,20 +34,19 @@ With the 3 A adapter the perimeters light only every second LED, as the [current
 | Shooter Lane Lights (stock: P28) | D | 6 | 6 |
 | Inner and outer lane lights* | D | 4 | 4 |
 | Track Arrows | E | 4 | 4 |
-| Track Lights* | E | 3 | 3 |
 | Scoop* | E | 1 | 1 |
 | Targets* | E | 4 | 4 |
 | Bumper section | F | 4 | 4 |
 | Top lane rollovers* | F | 3 | 3 |
 | Playfield action lights* | D - F | 20 | 20 |
-| **Total** |  | **244** | **166** |
+| **Total** |  | **241** | **163** |
 
 A star marks a light that is new in this machine.
 
 The LEDs are organized in chains by where they sit and by how the game uses them. There are two kinds:
 
 1. Playfield lights are single lights that stand for something in the game, such as a bumper or a score star. A component switches each of them. They share chains by location, which keeps the chains and their wiring short. A playfield light may take several LEDs in a row of its chain for more brightness. Each of those LEDs counts in the table above and in the [current ceiling](#current-ceiling).
-2. Ambient lights along the perimeter and in the ceiling act as strips. Effects run along a strip as a whole, so the game never needs to know which LED is which. Each strip forms a chain, since the three together hold 184 of the 244 LEDs.
+2. Ambient lights along the perimeter and in the ceiling act as strips. Effects run along a strip as a whole, so the game never needs to know which LED is which. Each strip forms a chain, since the three together hold 184 of the 241 LEDs.
 
 Chains A to C are the three ambient strips. Chain D covers the lower playfield, chain E the middle and chain F the upper playfield.
 
@@ -66,17 +65,17 @@ The perimeter segments lie in the transparent trenches along the side panels, li
 
 ## Current ceiling
 
-The strip's currents are [measured](../../research/Custom/sezo-ws2812b-strip.md), the colors on a piece of two LEDs cut from it and the dark draw on the whole strip. At full brightness one LED draws 5.55 mA for red, 6.15 mA for green and 6.1 mA for blue, 17.8 mA for white. Its controller draws 0.42 mA even while the LED is dark, 0.1 A for all 244 LEDs.
+The strip's currents are [measured](../../research/Custom/sezo-ws2812b-strip.md), the colors on a piece of two LEDs cut from it and the dark draw on the whole strip. At full brightness one LED draws 5.55 mA for red, 6.15 mA for green and 6.1 mA for blue, 17.8 mA for white. Its controller draws 0.42 mA even while the LED is dark, 0.1 A for all 241 LEDs.
 
 This machine is designed for power supplies which deliver 3 to 6 A. The [power design](../power/design.md#adapter) reserves 0.91 A for the permanent consumers, the Teensy with its SD card, the audio, the display, the IR board and the servo at rest. Not counting solenoids here, that leaves at least 2.09 A for the lighting.
 
-The adapter's rating is set in the [machine config](../../firmware/components/config.md). The [lighting driver](../../firmware/drivers/lighting.md) picks the matching profile from that setting at start-up. A brightness is FastLED's value from 0 to 255. The 3 A config is the default and fallback setting for any error case.
+The adapter's rating is set in the [machine config](../../firmware/components/config.md). The [lighting driver](../../firmware/drivers/lighting.md) picks the matching profile from that setting at start-up. It works out the ambient lights' limit with the sum below for the LEDs the config places, so the limit follows the layout. The table gives the limits of the planned layout. A brightness is FastLED's value from 0 to 255. The 3 A config is the default and fallback setting for any error case.
 
 | | 3 A adapter | 6 A adapter |
 |---|---|---|
 | Perimeter LEDs lit | every second, 80 | all, 158 |
 | Playfield lights, brightness at most | 255 | 255 |
-| Ambient lights, brightness at most | 102 | 128 |
+| Ambient lights, brightness at most | 110 | 128 |
 | Cap | 2 A | 2.92 A |
 
 The playfield lights may reach full brightness. The ambient lights may reach what the cap leaves in FastLED's sum with the whole layout at full white, rounded down to a brightness value. They need no more than 128 in any case. Within these limits a game sets the brightness of both itself, as the [lamps component](../../firmware/components/lamps.md#brightness) describes. With the 6 A adapter the cap leaves room for three coils pulling at once. With the 3 A adapter the lighting at its cap leaves no room for a coil. A pull-in then draws past the adapter, as the power design describes.

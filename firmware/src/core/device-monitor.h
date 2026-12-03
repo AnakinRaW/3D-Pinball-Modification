@@ -1,7 +1,7 @@
-// Watches the drivers for failed parts and tells the main loop when a part fails or works again.
-// Every 100 ms the driver tick lets it ask each registered driver which parts of its device have
-// failed. For every part whose answer changed, it publishes DEVICE_FAILED or DEVICE_RECOVERED into
-// the event queue. deviceMonitor is the firmware's one monitor.
+// Watches the drivers and the other fault sources for failed parts and tells the main loop when a
+// part fails or works again. Every 100 ms the driver tick lets it ask each registered source which
+// parts of its device have failed. For every part whose answer changed, it publishes DEVICE_FAILED
+// or DEVICE_RECOVERED into the event queue. deviceMonitor is the firmware's one monitor.
 //
 // Design: docs/firmware/error-handling.md, Device faults.
 #pragma once
@@ -118,16 +118,16 @@ public:
     DeviceMonitor(EventQueue& queue, DriverTick& tick, DriverEvent (&storage)[DEPTH])
         : queue(queue), tick(tick), storage(storage) {}
 
-    /// Registers a driver, whose failed() every check asks.
+    /// Registers a fault source, such as a driver, whose failed() every check asks.
     ///
     /// The first call attaches the monitor's queue to the event queue and its check to the driver
     /// tick.
     ///
-    /// @param device  The device the driver belongs to.
-    /// @param driver  The driver whose failed() every check asks.
+    /// @param device  The device the source reports on.
+    /// @param source  The source whose failed() every check asks.
     /// @return        False when every slot is taken or the driver tick refuses the check.
     /// @note          Before the main loop only.
-    bool watch(Device device, const Driver& driver);
+    bool watch(Device device, const FaultSource& source);
 
 private:
     /// One slot for each device. A device that reports nothing leaves its slot empty.
@@ -135,7 +135,7 @@ private:
 
     struct Slot {
         Device device;
-        const Driver* driver;
+        const FaultSource* source;
         PartMask reported;   // the failed parts as last published
     };
 

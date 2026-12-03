@@ -19,7 +19,9 @@ On the perimeters, the [lighting driver](../drivers/lighting.md)'s profile decid
 | `ambient` | `Strip` | the perimeters and the ceiling as one, up the left, across the ceiling and down the right |
 | `playfield` | `LampRange` | every single lamp on the playfield |
 
-The [config](#config) places each group on a chain and gives it its LEDs. The playfield has three sections, lower, middle and upper, and its lamps follow in that order. A playfield lamp is one LED or several LEDs in a row of its section's chain. The playfield's lamps get named parts, such as the `drain` or `score`.
+The [config](#config) places each group on a chain and gives it its LEDs. The playfield has three sections, lower, middle and upper, each on a chain. Every playfield lamp has a name in the config, such as `drain`, and takes one LED of its section or several. An LED that no lamp takes stays dark. `playfield` holds the lamps in the config's order.
+
+A named group lists playfield lamps under a name, such as `stars`, in the order an effect runs along them. `lamps.range("stars", layer)` gives the group as a `LampRange`, and `lamps.lamp("drain", layer)` a single lamp. A name that the config does not hold gives no lamps, so a game written for another layout lights nothing there.
 
 A strip may run hidden for a stretch. Its hidden LEDs stay dark and are no lamps.
 
@@ -29,8 +31,6 @@ A run on one perimeter can jump over the hidden LEDs instead. `perimeterLeft.ski
 
 A run on `perimeter`, `ambient` or `ceiling` always jumps over hidden LEDs, so a run around the machine never stalls.
 
-A playfield section may hold hidden LEDs as well, such as LEDs left between two lights on an uncut strip. They stay dark and belong to no lamp. A lamp starts at the next LED that is not hidden, and a hidden LED inside its count ends it there.
-
 Each perimeter's chain starts at the playfield's lower end. The ceiling's chain starts at its left end. A path through several strips leaves one lamp spacing between them.
 
 The groups come in three types.
@@ -38,7 +38,7 @@ The groups come in three types.
 | Type | Lamps |
 |---|---|
 | `Lamp` | a single lamp |
-| `LampRange` | several lamps of the playfield, such as the score. Each lamp keeps its own effect. `range[i]` gives one of them as a `Lamp` |
+| `LampRange` | several lamps of the playfield, such as a named group, in their order. Each lamp keeps a separate effect. `range[i]` gives one of them as a `Lamp` |
 | `Strip` | a row of lamps along a path, such as a perimeter. An effect always covers the whole strip, so a strip cannot address a single lamp. |
 
 ## Effects
@@ -112,32 +112,39 @@ The main loop calls `update(now)` in every pass. Every 10 ms, `update()` works o
 
 ## Config
 
-Each group's chain and LEDs stand in the [machine config](config.md), under `lamps.perimeter_left`, `lamps.perimeter_right`, `lamps.ceiling`, `lamps.playfield_lower`, `lamps.playfield_middle` and `lamps.playfield_upper`:
+Each group's chain and LEDs stand in the [machine config](config.md), under `lamps.perimeter_left`, `lamps.perimeter_right`, `lamps.ceiling`, `lamps.playfield_lower`, `lamps.playfield_middle` and `lamps.playfield_upper`. The named groups stand under `lamps.groups`:
 
 ```yaml
 lamps:
-  perimeter_left:  { chain: A, leds: …, gaps: [[…, …], …], heights: [[…, …], …] }
-  playfield_lower: { chain: D, leds: …, lamps: [1, 2, 1, …] }
+  perimeter_left: { chain: A, leds: …, gaps: [[…, …], …], heights: [[…, …], …] }
+  playfield_middle:
+    chain: E
+    leds: …
+    lamps:
+      scoop: …
+      target_left: [ …, … ]
+  groups:
+    targets: [target_left, target_right]
 ```
 
 | Key under a group | Default | Range |
 |---|---|---|
 | `chain` | none | A to F |
 | `leds` | none | 0 to 160 LEDs |
-| `lamps` | none | playfield sections only: one count per lamp, each 1 to 160 LEDs |
-| `gaps` | none | the hidden stretches, each as its first LED and its count |
+| `lamps` | none | playfield sections only: each lamp's name with its LED, or the list of its LEDs, counted from 0 on the section's chain |
+| `gaps` | none | strips only: the hidden stretches, each as its first LED and its count |
 | `heights` | none | perimeters only: LEDs with their height in mm above the playfield's lower end, each as the LED and its height, in the order of the LEDs |
+
+A named group under `lamps.groups` is the list of its lamps' names.
 
 A group without a chain holds no lamps. A chain carries one group, so a later group that names a taken chain holds no lamps. The lighting driver takes each chain's LEDs from the groups.
 
-`begin()` writes a line to the [log](../logging.md) for each mistake it finds in the groups, and goes on. A group on a chain past F or on a taken chain holds no lamps. A lamp count of 0 takes 1 LED. A gap or the chain's end cuts a lamp short. A count past a section's last LED goes unused. A height past the chain, or one that does not lie after and above the height before it, is left out.
-
-On the playfield, every LED past a section's last count is one lamp. A count past the chain's end is cut there.
+`begin()` writes a line to the [log](../logging.md) for each kind of mistake it finds, with how many entries it concerns and the first of them, and goes on. A group on a chain past F or on a taken chain holds no lamps. A lamp is left out where its name is empty or an earlier lamp's, or where it takes no LED, an LED past its section's LEDs or an LED that an earlier lamp takes. A named group is left out where its name is empty or an earlier group's, and a name in it that names no lamp is left out of it. A height past the chain, or one that does not lie after and above the height before it, is left out.
 
 A perimeter without heights places its LEDs one LED spacing of the strip apart, its first LED at the playfield's lower end.
 
 > [!TODO]
-> The groups' chains, LEDs, lamps, gaps and heights follow once the [light layout](../../parts/lighting/design.md#light-layout) is final.
+> The lamps' LEDs and the action lights follow once the [light layout](../../parts/lighting/design.md#light-layout) is final.
 
 ## Interface
 

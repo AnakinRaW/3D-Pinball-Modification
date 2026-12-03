@@ -129,7 +129,7 @@ A bar at the top of every view switches between the views and holds the simulate
 | C++ to JavaScript | embind, with the module built as an ES module (`MODULARIZE`, `EXPORT_ES6`) | Exposes `step()`, the inputs, the chains, the frame and the game's state to TypeScript with types |
 | LVGL in the browser | LVGL 9.6 compiled into the module, display flush into a buffer | [lv_web_emscripten](https://github.com/lvgl/lv_web_emscripten) and LVGL's [browser guide](https://docs.lvgl.io/9.5/integration/pc/browser.html) show the build. SDL stays out, since the screen draws into a canvas of the page |
 | Frontend | TypeScript 5, Vite, Preact with `@preact/signals` | Small runtime, JSX, and reactive state for the panels |
-| Drawing | `playfield.svg` inline in the page for the parts, a canvas over it for the LED glow, a canvas for the screen | The DOM gives hit testing and ids. A canvas paints the 244 LEDs of the [light layout](../parts/lighting/design.md#light-layout) every frame faster than SVG attributes |
+| Drawing | `playfield.svg` inline in the page for the parts, a canvas over it for the LED glow, a canvas for the screen | The DOM gives hit testing and ids. A canvas paints the LEDs of the [light layout](../parts/lighting/design.md#light-layout) every frame faster than SVG attributes |
 | Sound | Web Audio API, one gain node per channel | Plays the same files the card holds |
 | Card and USB | The File System Access API for a card in the reader, the Web Serial API for the Teensy over USB | Both run in Chrome and Edge, which the tool takes as its browsers |
 | Tests | Node.js 22 with Vitest | Runs the same module as the browser |

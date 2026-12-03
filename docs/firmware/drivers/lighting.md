@@ -20,11 +20,15 @@ A `show()` that comes while the previous frame is still being sent returns false
 
 The driver keeps the colors of every LED in one block, chain after chain. It keeps the current within the budget the [lighting design](../../parts/lighting/design.md#current-ceiling) sets. Before each frame, `show()` works out with FastLED's `calculate_max_brightness_for_power_mW()` the brightness at which the frame stays under the cap. It scales every color by that brightness while it encodes the frame.
 
+The driver spreads a rise of the lights' current over three frames, as the level shifter's [supply](../../parts/lighting/design.md#supply) requires. A frame may draw at most a third of the cap more than the frame before it, so a step from dark to the cap takes three frame periods. A frame that draws less goes out at once. `show()` lowers the frame's limit from the cap to that ramp, and FastLED's power model gives the current of each frame.
+
 `begin()` hands FastLED the strip's measured currents as its power model, `setPowerModel(PowerModelRGB(...))`. At 5 V and rounded up, an LED takes 28 mW for red, 31 mW for green and 31 mW for blue, and 3 mW while it is dark. `setPowerModel` exists from FastLED 3.10.4 on.
 
 ## Adapter profile
 
 How much current the lighting may draw depends on the machine's adapter. The main task hands the adapter's rating from the [config](#config) to `configure()` before `begin()`. `begin()` selects the 6 A profile for an adapter rated at 6 A and the 3 A profile for anything less.
+
+`begin()` then lowers the ambient lights' brightness to what the cap leaves with every configured LED at full white, as [`drivers/ambient-brightness.h`](../../../firmware/src/drivers/ambient-brightness.h) works it out. The main task hands it the LEDs of the perimeters and the ceiling with the chains' LEDs, so the limit follows the layout in the config.
 
 A profile sets which perimeter LEDs are lamps, how bright the ambient and the playfield lights may be, and the cap. The [lighting design](../../parts/lighting/design.md#current-ceiling) derives the two profiles. The [lamps component](../components/lamps.md) gets the profile with `profile()`. From it, the component takes which perimeter LEDs it uses as lamps and how bright each lamp may be.
 

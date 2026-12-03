@@ -1,0 +1,7 @@
+{
+  "resources": [
+    { "card": "/video/intro.rgb", "source": "assets/videos/intro/intro.rgb" },
+    { "card": "/audio/intro.wav", "source": "assets/videos/intro/intro.wav" },
+    { "card": "/config.yml", "source": "firmware/src/resources/config.yml", "seed": true }
+  ]
+}

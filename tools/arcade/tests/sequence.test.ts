@@ -2,14 +2,14 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { drawingColors, groupSetups, lightsOptions, loadLights, readChains, type EffectSpec, type LightsModule } from "../src/sim/lights";
+import { drawingColors, lightsOptions, loadLights, readChains, type EffectSpec, type LightsModule } from "../src/sim/lights";
 import { advanceWith, lampNames, parseSequence, SequencePlayer } from "../src/sim/sequence";
 import { sources } from "../src/sources";
 import { loadModel } from "../src/state";
 
 const model = loadModel(sources);
 const { pf, hw } = model;
-const names = lampNames(pf, hw);
+const names = lampNames(hw);
 const attract = readFileSync(resolve("lights/attract.lights"), "utf8");
 
 describe("the .lights format", () => {
@@ -26,12 +26,11 @@ describe("the .lights format", () => {
     expect(star200.atMs).toBe(620);
   });
 
-  it("names every lights group, every lamp and the whole playfield, each as one row of lamps", () => {
-    expect(names.get("playfield")!.length).toBe(hw.spans.size);
-    for (const g of ["stars", "arrows", "top-lanes", "bumper-section", "inlanes", "shooter", "drain", "scoop", "targets"]) {
-      const lamps = names.get(g)!;
-      expect(lamps, g).toBeDefined();
-      expect(lamps[lamps.length - 1] - lamps[0] + 1, g).toBe(lamps.length);
+  it("names every lamp and every named group of the machine config, and the whole playfield", () => {
+    expect(names.get("playfield")).toEqual({ target: "playfield" });
+    for (const lamp of hw.lamps) expect(names.get(lamp.name), lamp.name).toEqual({ target: "playfield", first: lamp.index, count: 1 });
+    for (const g of ["stars", "arrows", "top_lanes", "bumper_section", "inlanes", "shooter", "targets"]) {
+      expect(names.get(g), g).toEqual({ target: "group", group: g });
     }
   });
 
@@ -70,12 +69,6 @@ describe("the .lights format", () => {
     expect(parseSequence(readFileSync(resolve("lights/sync-demo.lights"), "utf8"), names).errors).toEqual([]);
   });
 
-  it("refuses a group whose lamps lie in no single row", () => {
-    const split = new Map(names);
-    split.set("corners", [0, 5]);
-    const { errors } = parseSequence("steps:\n  - {at: 0, lamps: corners, effect: set, a: red}", split);
-    expect(errors).toEqual(["step 1: the lamps of corners lie in no single row"]);
-  });
 });
 
 const wasm = resolve("src/wasm/simulator.wasm");
@@ -91,7 +84,7 @@ describe.runIf(built)("playing a sequence on the firmware's lamps", () => {
   let m: LightsModule;
   beforeEach(async () => {
     m = (await loadLights())!;
-    m.setUp(hw.config.adapterA, groupSetups(hw.config));
+    m.setUp(hw.configText);
   });
   const color = (id: string) => drawingColors(pf, hw, readChains(m)).get(id)!;
 

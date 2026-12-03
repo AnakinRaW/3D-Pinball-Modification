@@ -23,6 +23,8 @@ compile_commands.json
 firmware/src/host/views/fonts/
 # the firmware's config keys and rules, which generate-config-keys.py generates from config.schema.json
 firmware/src/components/config-keys.h
+# the table of the card's resources, which card-resources.py writes from firmware/card-resources.json
+firmware/src/components/card-resources.h
 # the .gitignore PlatformIO's VS Code setup writes into every project folder
 firmware/**/.gitignore
 

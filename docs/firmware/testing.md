@@ -165,6 +165,20 @@ The program `card-appender` checks the [card appender](../../firmware/src/io/car
 | `wrap` | computer | Append records that run past the end of the buffer and let a second pass | They reach the card in two writes, the second right after the first |
 | `card-retry` | Teensy | Give the appender a file on the card that is shorter than it believes, append a record, then lengthen the file | The first write fails and keeps the record. A second later the record reaches the card at the place the failed write would have taken, and none is lost |
 
+### Command input
+
+The program `command-input` checks the [command input](io/command-input.md) on a port in memory, with one part registered for `CARD ` and one for `IR `.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `route` | computer | Send lines for both parts, one with a carriage return before its line break | Each part gets its lines whole and in order, without their line ends, and a pass hands over one line |
+| `unknown` | computer | Send a line no prefix starts, `CARD` without its space, empty lines and a line whose first word is longer than `WORD_BYTES` | Each unknown line is answered by its first word and `FAIL unknown command`, the long word cut to `WORD_BYTES`. The empty lines get no answer, and no part gets a line |
+| `too-long` | computer | Send the longest line the buffer holds, then a line one byte longer and a line behind it | The longest line reaches its part. The longer one reaches none and is answered by `CARD FAIL the line is longer than` and the limit. The line behind it arrives whole |
+| `bytes` | computer | Let a part wait for bytes that hold line breaks, then for bytes that arrive one at a time and over several passes, then for more bytes than one pass passes, all waiting at once | The part gets exactly the bytes it waits for, line breaks included, and the lines behind them reach their parts as lines. One pass passes `PASS_BYTES` at most |
+| `hold` | computer | Send a line for a part that is not ready and a line for the other part behind it, then let the first part be ready | Nothing behind the held line is read. Once the part is ready, it gets its line, and the other part gets its line after it |
+| `no-room` | computer | Send an unknown line and a line behind it while the port takes no answer, then give it room | No byte behind the unknown line is read while its answer waits. The answer leaves once, and the line behind it reaches its part |
+| `table` | computer | Register an empty prefix, a missing one, a prefix twice, one that starts another, one that another starts, and one past `HANDLERS` | Each of them is refused, the parts registered before keep their lines, and a line for the refused prefix is answered as unknown |
+
 ### Priority list
 
 The program `priority-list` checks the [priority list](general-design.md#priority-lists).
@@ -186,6 +200,18 @@ The program `ws2812-color-encoder` checks the encoding the [lighting driver](dri
 | `lanes` | computer | Encode two LEDs into one lane of three alternating lanes | The words land every third word, and the other lanes' words stay |
 | `padding` | computer | Encode fewer LEDs than the lane holds, then more | Zero words follow the last LED, and an LED that does not fit whole stays out |
 | `scale` | computer | Encode colors at a brightness under full | Every color is scaled as FastLED's `scale8()` scales it |
+
+### Current ramp
+
+The program `current-ramp` checks the ramp by which the [lighting driver](drivers/lighting.md) spreads a rise of the lights' current over several frames.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `rise` | computer | Ask a ramp of three frames for its limit after a dark frame and after a frame between dark and the cap | Each limit lies a third of the cap, rounded down, above the last frame's draw |
+| `fall` | computer | Send a dark frame after a frame at the cap | The dark frame goes out at its draw, and the next limit rises from there |
+| `three-frames` | computer | Send frames that ask for the cap, starting from dark | The first two rise by a third of the cap each, and the third reaches the cap |
+| `cap` | computer | Ask for the limit after a draw at the cap, above it, at the top of the range and just under it | Each limit is the cap |
+| `one-frame` | computer | Make ramps of 0 and 1 frames | Each allows the cap at once |
 
 ### Event queue
 
@@ -216,11 +242,11 @@ The program `driver-tick` checks the [driver tick](driver-design.md#driver-inter
 
 ### Device monitor
 
-The program `device-monitor` checks the [device monitor](error-handling.md#device-faults) on a fake driver.
+The program `device-monitor` checks the [device monitor](error-handling.md#device-faults) on fake fault sources.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `changes` | computer | Let the fake driver report parts failing and recovering, with error codes | Each change gives one `DEVICE_FAILED` with the device, the part and the code, or one `DEVICE_RECOVERED`, and an unchanged answer gives nothing |
+| `changes` | computer | Let the fake sources report parts failing and recovering, with error codes | Each change gives one `DEVICE_FAILED` with the device, the part and the code, or one `DEVICE_RECOVERED`, and an unchanged answer gives nothing |
 | `full-queue` | computer | Let parts fail while the monitor's queue is full, then empty it | Each part is reported at the first check after the queue has room |
 | `source` | computer | Pack the source of every device and part | `faultDevice()` and `faultPart()` give back what `faultSource()` packed |
 | `log-line` | computer | Hand `logFault()` a `DEVICE_FAILED`, a `DEVICE_RECOVERED` and a touch event with a log begun | The log holds a warning that names the device, the part and the error code, and a line of the level INFO that names the recovered part. The touch event writes nothing |
@@ -324,6 +350,17 @@ The program `ws2812-flexio2` checks the [FlexIO2 output](drivers/lighting.md#how
 | `shared` | Teensy | Send a frame through one output, then send through a second output while the frame goes out, and again once it is out | The second output is busy while the first one's frame goes out and refuses its send at once. Afterwards its send goes through |
 | `setup` | Teensy | Start an output and read FlexIO2's timer registers back | The registers hold the timer setup the start wrote |
 
+### Ambient brightness
+
+The program `ambient-brightness` checks how bright the [lighting driver](drivers/lighting.md#adapter-profile) lets the ambient lights be for a layout.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `design` | computer | Work out the brightness for the planned layout with each adapter's cap and perimeter step | Each is the brightness the [lighting design](../parts/lighting/design.md#current-ceiling) derives |
+| `per-chain` | computer | Work out the brightness for two perimeters and for one of their LEDs together, and with a perimeter step of 0 and of 1 | Each perimeter rounds up its lit LEDs separately, and a step of 0 counts as 1 |
+| `no-ambient` | computer | Work out the brightness for a layout without perimeter and ceiling LEDs and for an empty one | Each gives the most the ambient lights need |
+| `no-room` | computer | Work out the brightness under a cap the dark LEDs use up and under none | Each gives 0 |
+
 ### Lighting
 
 The program `lighting` checks the [lighting driver](drivers/lighting.md). Its tests up to `layout-6a` need LEDs on chain A alone.
@@ -336,8 +373,9 @@ The program `lighting` checks the [lighting driver](drivers/lighting.md). Its te
 | `colors` | bench | Show red, green, blue and white on chain A, then a rainbow | Each LED shows each color, and the cap dims none of them |
 | `limits` | bench | Show white at the profile's playfield brightness and at its ambient brightness, then its perimeter pattern | The LEDs step down to the ambient brightness, and the pattern lights the LEDs the profile's perimeter step names |
 | `cap` | Teensy | Work out the brightness of three LEDs at full white under the profile's cap, then under a cap they exceed | Under the profile's cap the brightness is full. Under the lower one it is the brightness the program's sum gives, and the LEDs' draw at it stays within that cap |
-| `layout-3a` | Teensy | Sum the whole light layout at full white within the limits of the smaller adapter's profile with FastLED's power functions | The sum stays under the profile's cap, so the driver dims nothing |
+| `layout-3a` | Teensy | Sum the whole light layout at full white within the limits of the smaller adapter's profile for that layout with FastLED's power functions | The sum stays under the profile's cap, so the driver dims nothing |
 | `layout-6a` | Teensy | Do the same with the larger adapter's profile | The same |
+| `ramp` | Teensy | Start a further driver with the longest chain on chain F, where no LED is wired, show full white frame after frame at the lamps' frame period, then a dark frame | Each frame draws at most a third of the cap more than the frame before and stays under the cap, the third reaches the brightness the cap alone gives, and the dark frame goes out undimmed |
 | `chains` | bench | Run one lit device along each chain from its start, chain after chain, with the chain's number on the serial monitor | Each chain lights all its devices in order, and no device of another chain lights |
 | `current` | bench | Limit the bench supply to just above the [budget](../parts/lighting/design.md#current-ceiling), connect every chain and set every device to full white | The supply never reaches its limit |
 
@@ -584,13 +622,14 @@ The program `config` checks the [config component](components/config.md). Its co
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
 | `defaults` | computer | Start without a file and read several keys with and without a default, then start with an empty file, a file larger than the component reads, one that does not parse and one whose top is a list | Every read gets its default or no value, and no file is written. Missing or empty files write one line; a broken file also gets a rejection line, and its parser line names where it broke. The file stays as it is |
-| `values` | computer | Start with a file that holds a value inside its range for every key read, in sections, in a list of values and in a list of entries, with comments | Every read gets the file's value, `count()` gets the length of each list and 0 for a section and a missing key, a malformed key reads as missing, and the log stays empty |
+| `values` | computer | Start with a file that holds a value inside its range for every key read, in sections, in a list of values and in a list of entries, with comments | Every read gets the file's value, `count()` gets the length of each section and each list and 0 for a value and a missing key, a malformed key reads as missing, and the log stays empty |
 | `clamp` | computer | Read a value above its range and one below | Each gets the nearer end of its range, with one log line each |
 | `wrong` | computer | Read a switch and a key that names a section as numbers, each with a default and without one, then keys that hold `~`, `null` and nothing | The reads with a default get the default, the others get no value, and each writes a log line. The unset keys get their default or no value without a line |
 | `switches` | computer | Read switches written as true and false in mixed case, then an unset key, an integer as a switch and a missing key | Each switch reads as written. The unset key takes its default without a line. The integer and the missing key take their default with one log line each |
 | `numbers` | computer | Start with valid signed, fractional and exponent values beside a hexadecimal value, a unit, an overflowing exponent and malformed numbers | Each invalid number gets a log line, then the whole file is rejected and every setting takes its default |
 | `limits` | computer | Start with a file that holds a long name and a long value, a name with a dot, a name twice, a reference to an anchor and a level too deep, then with one of more entries than the tree holds | Each parser problem names its line and column, then the whole file is rejected with a log line and every setting takes its default |
 | `schema` | computer | Start with a valid config, then a file with an unknown section and key, a wrong type, a fraction for an integer, an out-of-range value, an invalid switch and a section where a value belongs; then a schema-valid file with a duplicate name | The valid file writes no warning. Every invalid file is rejected as a whole, reports each problem with its line and column and leaves every setting at its default |
+| `free-names` | computer | Start with rules for a section of chosen names whose entries take a number or a list of numbers, a choice of texts and lists of texts under chosen names, read the file's names and texts, then start with a choice outside its texts, a word for a number, a value where a list belongs, a list where a section belongs and a list inside a list | The valid file reads without a line, `name()` and `text()` copy each name and text and refuse a section, a list, a missing key and too small a room, and each invalid file is rejected with its problem named |
 | `set` | computer | Set values under new sections and lists and at a list's end, then past a list's end, on a section, on a list, under a value, with too many names and with values past the limit; repeat with the firmware's schema rules | Each value set reads back, kept to six decimal places. Each refusal returns false and leaves the tree unchanged. The schema rules refuse unknown keys, switches, wrong numeric types and out-of-range values. A tree with one free entry refuses a key that needs two and takes one that needs one |
 | `remove` | computer | Remove an entry in the middle of a list, a section and two missing keys, then add an entry to the list | The later entries move down by one, the section goes with its entries, the missing keys change nothing, and the new entry follows the last |
 | `save` | computer | Start with a valid key no part reads, remove a list, set a new one of entries, save and read the file back | The file holds the unread key, the new list one entry to a line, and no trace of the old list. `saveStatus()` follows the write |
@@ -609,18 +648,20 @@ The program `config-settings` checks the functions that read each driver's and c
 | `defaults` | computer | Read every part's settings without a file | Every setting holds its default |
 | `values` | computer | Read every part's settings from a file that holds each key inside its range | Every setting holds the file's value |
 | `clamp` | computer | Read every part's settings from a file whose values lie past both ends of their ranges or between whole units, without the schema's rules | Each setting holds the nearer end of its range, and a fraction rounds to the nearest whole unit |
+| `lamps` | computer | Read the lamps' and the lighting's settings from a file with strips, playfield lamps of one LED and of several, and named groups | Every group holds its chain, LEDs, hidden stretches and heights, the lamps and the named groups come in the file's order with their names, LEDs and lamps, and the lighting takes the adapter, each chain's LEDs and those of the perimeters and the ceiling |
+| `lamp-mistakes` | computer | Read the lamps' settings from a file with a name past the longest and hidden stretches and heights that are no pairs | Each is left out, and each kind gives one warning with its count and the first of them |
 
 ### Card service
 
-The program `card-service` checks the [card service](components/card-service.md). Its computer tests play the computer through a link in memory and run on a fake card. Its `Teensy` test writes its files to `/tests/card-service/` on the card.
+The program `card-service` checks the [card service](components/card-service.md). Its computer tests play the computer through a link in memory, whose commands reach the service through the [command input](io/command-input.md), and run on a fake card. Its `Teensy` test writes its files to `/tests/card-service/` on the card.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `hello` | computer | Greet the service with a word, then greet one whose card failed | The answer carries the word, READY with the card and FAIL without |
+| `hello` | computer | Greet the service with a word, then greet one whose card failed | The answer carries the word, READY with the card and the firmware's version and build, and FAIL without |
 | `put` | computer | Send a file in three chunks, then a shorter file to the same path, then a file whose path holds a space | Each chunk is answered once it is on the card, the last one with `CARD DONE`, and the card holds each file whole. The shorter file leaves nothing of the longer one |
 | `empty` | computer | Send a file of no bytes over a file on the card | `CARD DONE 0` answers, and the file on the card is empty |
 | `checksum` | computer | Send a chunk with a wrong checksum, then the same chunk with the checksum `zlib.crc32()` gives | The first is refused with nothing written, and the second lands |
-| `refusals` | computer | Send paths that are not full, hold `..` or are too long to `PUT`, `GET`, `LIST` and `MOVE`, a `MOVE` without its tab, a size that is not a number, a chunk without a file, an unknown command, a line without `CARD`, a line too long, and chunks that are empty, too large, past the file or malformed | Each command is refused with `CARD FAIL` and ends the file it came in. The line without `CARD` and the line too long get no answer |
+| `refusals` | computer | Send paths that are not full, hold `..` or are too long to `PUT`, `GET`, `LIST` and `MOVE`, a `MOVE` without its tab, a size that is not a number, a chunk without a file, an unknown command, and chunks that are empty, too large, past the file or malformed | Each command is refused with `CARD FAIL` and ends the file it came in |
 | `card-fails` | computer | Send a chunk the card refuses to write | `CARD FAIL` answers, and the file ends |
 | `quiet` | computer | Start a file and stay silent, then start one and stop inside a chunk | Each ends with `CARD FAIL` once 2 s have passed without a byte, and not before |
 | `restart` | computer | Send `CARD RESTART` | The restart comes 100 ms after `CARD RESTARTING`, and not before |
@@ -630,8 +671,10 @@ The program `card-service` checks the [card service](components/card-service.md)
 | `move` | computer | Move a part file over the config, then move a missing file | The config holds the part file's bytes and the part file is gone. The second fails |
 | `no-room` | computer | Get a file while the link takes no answer, then give it room | Nothing leaves without room, then every answer leaves once, whole and in order |
 | `delete` | computer | Delete a file, an empty directory, a directory that holds a file, a missing path and the root | The file and the empty directory go. The other three answer `CARD FAIL`, and the full directory keeps its file |
-| `playing` | computer | Refuse writes inside a file, then send `PUT`, `MOVE` and `DELETE`, get a file, and allow writes again | The chunk, `PUT`, `MOVE` and `DELETE` answer that the machine is playing, the file comes back whole, and the move works once writes are allowed |
-| `card` | Teensy | Send a file of three chunks through a link in memory onto the card, get it back, list its directory, move it and delete it | The answers end with `CARD DONE`, the file comes back whole, the listing names it with its size, the move answers `CARD MOVED`, the deletion `CARD DELETED`, and no step of the service takes longer than a millisecond |
+| `playing` | computer | Refuse writes inside a file, then send `PUT`, `MOVE`, `DELETE` and `CHECK`, get a file, and allow writes again | The chunk, `PUT`, `MOVE`, `DELETE` and `CHECK` answer that the machine is playing, the file comes back whole, and the move works once writes are allowed |
+| `check` | computer | Check five resources: one in place over several reads, a missing one, one with other bytes of the same size, a shorter one and a seed the machine changed. Remove the seed and check again | The answers read OK, MISSING, OUTDATED, OUTDATED and OK, then MISSING for the removed seed. The largest read asks for the whole buffer of `CHECK` |
+| `start-look` | computer | Start the service on the same card, then on a card that holds its only resource | The first start writes one warning with the count of missing resources and those of another size and the first of them, and answers nothing. The second writes none |
+| `card` | Teensy | Send a file of three chunks of the largest size through a link in memory and the command input onto the card, get it back, list its directory, move it and delete it | The answers end with `CARD DONE`, the file comes back whole, the listing names it with its size, the move answers `CARD MOVED`, the deletion `CARD DELETED`, and no step of the service takes longer than a millisecond |
 
 ### Lamps
 
@@ -643,17 +686,17 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `overlap` | computer | Blink a lamp for one mode, lay effects of two modes of higher priority over it, then remove those modes one by one | Each removal shows the effect below, and the blink goes on in its old rhythm |
 | `six-modes` | computer | Set one lamp for six modes | The sixth effect is refused and counted, and the five before it stay |
 | `separate` | computer | Give two playfield lamps of one mode a blink and a steady color, then clear the steady one | Each lamp shows the effect set on it, and the blink goes on in its rhythm after the other lamp's clear |
-| `spans` | computer | Configure the lamps of two playfield sections with lamps of several LEDs, a count past a chain's end, a count of 0 and fewer counts than LEDs, and set each lamp to a different color | Each LED shows its lamp's color: a long count is cut at its chain's end, a 0 takes one LED, and the LEDs past the counts are one lamp each |
+| `spans` | computer | Configure the three playfield sections with lamps of one LED and of several, in and out of order, and leave some LEDs to no lamp, then set each lamp to a different color | Each LED shows its lamp's color, and an LED no lamp takes stays dark |
+| `names` | computer | Read the lamps' and the named groups' names, light a lamp by its name, start effects on a name no lamp and no group has, and run a chase along a named group | Each name reads in the config's order, only the named lamp lights, the unknown name reaches no lamp, and the chase lights the group's lamps in the group's order |
 | `chains` | computer | Place the playfield's lower section on chain A, the ceiling on a chain past F and the upper section on chain A as well, then light the lower section's lamps | `chainLeds()` refuses the two misplaced groups, they hold no lamps, and the lower section lights on chain A |
 | `gaps` | computer | Configure the right perimeter with two hidden stretches, run a chase along it, then run one after `skipGaps()` | No hidden LED lights. The first chase takes the same time for every LED, hidden or not. The chase after `skipGaps()` lights the visible LEDs one after the other at an even pace. The smaller adapter's profile takes every second visible LED |
 | `sync` | computer | Configure both perimeters with 79 LEDs and hidden stretches of different length and place, and start a chase on both in one pass, on both profiles | In every frame where both perimeters light an LED, they light the same LED. Both light their last lamp in the same frame |
 | `heights` | computer | Give the perimeters of `sync` heights that make the right one run sideways for a stretch, with one height out of order on the left, and start a chase on both in one pass | In every frame, the LEDs both perimeters light lie less than one LED spacing apart in height. Both light their last LED in the same frame. The height out of order is left out |
 | `path-gaps` | computer | Run a chase along `perimeter` over the perimeters of `sync` | The chase lights the visible LEDs up the left and down the right one after the other at an even pace, without a pause at either hidden stretch |
-| `playfield-gaps` | computer | Configure a playfield section with a hidden LED and a hidden stretch, cut into lamps of 2, 1 and 2 LEDs, and give every lamp a different color | Every hidden LED stays dark, a lamp starts after a gap, the lamp that meets a gap ends there, and the LEDs past the counts are one lamp each |
 | `groups` | computer | Configure chains of different lengths, read every group's size on both profiles, take parts of the playfield at and past its end, and run a wipe along `ambient` | Each group holds the lamps its chains and the profile's perimeter step give, a part past the end is cut there, and the wipe starts at the left perimeter's first lamp |
 | `millis-wrap` | computer | Start a blink, a fade and a color with `lasting()` on three playfield lamps shortly before `millis()` wraps | The blink keeps its rhythm, the fade its pace and the lasting color its end across the wrap |
 | `since` | computer | Date a pulse on a lamp and on a strip back by half a period, date a pulse ahead of now, date a fade back by half its time, and date a color back with `lasting()` after it | Each pulse dated back shows the color of half a period at once. The pulse dated ahead starts now. The fade shows half its way from the color the lamp showed when it began. The color ends where `lasting()` set its end |
-| `one-warning` | computer | Configure a section with three lamps of 0 LEDs and two sections whose last lamp runs past its chain's end, and a perimeter with two heights out of order | Each kind of mistake gives one warning, which names how many lamps or heights it concerns and the first of them |
+| `one-warning` | computer | Configure a section with lamps without a name, with a name taken, without LEDs, with LEDs past the section and with LEDs taken, named groups without a name, with a name taken and with unknown lamps, and a perimeter with two heights out of order | Each kind of mistake gives one warning, which names how many lamps, groups or heights it concerns and the first of them, and only the lamps and groups without a mistake are kept |
 | `frames` | Teensy | Run effects on every group for a minute | `update()` hands on one frame per frame period, and no `show()` waits for the frame before |
 | `layout` | bench | Light each group and each named part in turn, with its name on the serial monitor | Each lights where the [lighting design](../parts/lighting/design.md#light-layout) places it, and nothing else lights |
 

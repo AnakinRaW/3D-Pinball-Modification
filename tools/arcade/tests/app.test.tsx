@@ -8,7 +8,8 @@ import { App } from "../src/app";
 import { sources } from "../src/sources";
 import { createState, loadModel, type State } from "../src/state";
 import { clampView, prepareSvg, zoomAt } from "../src/ui/Drawing";
-import { studio } from "../src/ui/Studio";
+import { studio } from "../src/ui/studio/tabs/lights/Lights";
+import { focus, tab as studioTab } from "../src/ui/studio/state";
 import { panels, PANEL_MAX_PX, PANEL_MIN_PX } from "../src/ui/Splitter";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { FIGURES as f } from "../src/model/current";
@@ -33,6 +34,8 @@ beforeEach(() => {
 afterEach(() => {
   render(null, root);
   root.remove();
+  studioTab.value = "lights";
+  focus.value = null;
 });
 
 const $ = (sel: string) => root.querySelector(sel);
@@ -52,7 +55,7 @@ describe("the drawing", () => {
 });
 
 describe("the views", () => {
-  it("stand in the order Features, Games, Replays, Card on the left, with Replays to come, and Studio on the right", () => {
+  it("stand in the order Features, Games, Replays, Machine on the left, with Replays to come, then Studio and the link pill on the right", () => {
     const tabs = [
       ...root.querySelectorAll(".tabs .tab"),
     ] as HTMLButtonElement[];
@@ -60,12 +63,12 @@ describe("the views", () => {
       "Features",
       "Games",
       "Replays",
-      "Card",
+      "Machine",
       "Studio",
     ]);
     expect(tabs.map((t) => t.disabled)).toEqual([false, false, true, false, false]);
     const bar = [...$(".topbar")!.children].map((c) => c.className);
-    expect(bar).toEqual(["brand", "tabs", "spacer", "tabs studio-tab"]);
+    expect(bar).toEqual(["brand", "tabs", "spacer", "tabs studio-tab", "link-pill"]);
   });
 
   it("put the build under the title and the theme switch outside the top bar", () => {
@@ -389,6 +392,7 @@ describe.runIf(built)("the studio", () => {
       await new Promise((r) => setTimeout(r, 10));
     await act(async () => {});
     studio.running.value = false;
+    studio.selection.value = [{ kind: "playfield" }];
     click(
       [...root.querySelectorAll(".actions button")].find(
         (b) => b.textContent === "Clear",
@@ -406,14 +410,14 @@ describe.runIf(built)("the studio", () => {
     await open();
     expect(studio.status.value).toBe("ready");
     expect($(".studio-controls")).not.toBeNull();
-    click($('[data-action="start"]'));
+    click($('[data-kind="pulse"]'));
     advance();
     const colors = state.glow.value!;
     expect(colors.get("lamp-scoop")!.some((v) => v > 0)).toBe(true);
-    expect($(".studio-status")!.textContent).toContain("pulse");
+    expect($(".studio-status")!.textContent).toContain("Pulse · Playfield");
   });
 
-  it("picks the game it edits and opens its Lights and Screen, the other parts to come", async () => {
+  it("picks the game it edits, with a tab for each part of a game", async () => {
     act(() => {
       state.cardGames.value = [
         {
@@ -430,30 +434,37 @@ describe.runIf(built)("the studio", () => {
     await open();
     expect($(".studio-game")!.textContent).toContain("Pick a game");
     click($('[data-action="pick-game"]'));
-    click($('.studio-controls [data-game="card:circus"]'));
+    click($('.studio-bar [data-game="card:circus"]'));
     expect($(".studio-game")!.textContent).toContain("Circus");
-    expect($(".studio-controls .game-list")).toBeNull();
-    const tabs = [
-      ...root.querySelectorAll(".sub-tabs .tab"),
-    ] as HTMLButtonElement[];
-    expect(tabs.map((t) => t.textContent)).toEqual([
-      "Lights",
-      "Screen",
-      "Sounds",
-      "Modes",
-    ]);
-    expect(tabs.map((t) => t.disabled)).toEqual([false, false, true, true]);
+    expect($(".studio-bar .game-list")).toBeNull();
+    const tabs = [...root.querySelectorAll(".sub-tabs .tab")] as HTMLButtonElement[];
+    expect(tabs.map((t) => t.textContent)).toEqual(["Rules", "Screens", "Lights", "Sounds", "Play"]);
+    expect(tabs.map((t) => t.disabled)).toEqual([false, false, false, false, false]);
   });
 
-  it("shows the machine's display in place of the drawing on Screen, and the drawing again on Lights", async () => {
+  it("shows a placeholder on the tabs still to be built, and the focus once a mode is picked", async () => {
+    await open();
+    click($('[data-studio-tab="rules"]'));
+    expect($("[data-placeholder] h2")!.textContent).toBe("Rules");
+    expect($("[data-focus]")).toBeNull();
+    act(() => {
+      focus.value = "jackpot";
+    });
+    expect($("[data-focus]")!.textContent).toContain("focus: mode jackpot");
+    click($("[data-focus] button"));
+    expect($("[data-focus]")).toBeNull();
+    click($('[data-studio-tab="lights"]'));
+  });
+
+  it("shows the machine's display in place of the drawing on Screens, and the drawing again on Lights", async () => {
     await open();
     const tab = (name: string) =>
       [...root.querySelectorAll(".sub-tabs .tab")].find((t) => t.textContent === name)!;
-    click(tab("Screen"));
+    click(tab("Screens"));
     expect($("canvas.screen-canvas")).not.toBeNull();
     expect($(".stage-3d, svg.drawing")).toBeNull();
     expect($(".studio-controls .actions")).toBeNull();
-    expect(tab("Screen").classList.contains("active")).toBe(true);
+    expect(tab("Screens").classList.contains("active")).toBe(true);
     click(tab("Lights"));
     expect($("canvas.screen-canvas")).toBeNull();
     expect($(".studio-controls .actions")).not.toBeNull();
@@ -483,10 +494,10 @@ describe.runIf(built)("the studio", () => {
     expect(panels.value.left).toBe(PANEL_MIN_PX);
   });
 
-  it("numbers every playfield lamp as the firmware counts them", async () => {
+  it("numbers every playfield lamp of the drawing as the firmware counts them", async () => {
     await open();
     const numbers = [...root.querySelectorAll(".lamp-numbers text")];
-    expect(numbers.length).toBe(model.hw.spans.size);
+    expect(numbers.length).toBe(model.pf.lamps.filter((l) => model.hw.spans.has(l.id)).length);
     const scoop = numbers.find(
       (t) => t.getAttribute("data-lamp") === "lamp-scoop",
     )!;
@@ -523,16 +534,15 @@ describe.runIf(built)("the studio", () => {
   it("takes a lamp clicked in the drawing as the target", async () => {
     await open();
     click(svg().querySelector('[id="lamp-scoop"]'));
-    const select = $('[data-field="target"]') as HTMLSelectElement;
-    expect(select.value).toBe("range");
-    expect($(".studio-status")!.textContent).toContain(
-      `Lamp scoop · playfield lamp ${model.hw.spans.get("lamp-scoop")!.index}`,
-    );
+    expect([...root.querySelectorAll(".targets .chip")].map((c) => c.getAttribute("data-target"))).toEqual(["lamp:scoop"]);
+    expect($(".studio-status")!.textContent).toContain("Lamp scoop · lamp scoop");
+    click($('[data-kind="set"]'));
+    expect(studio.layers.value[0].label).toBe("Set · scoop");
   });
 
   it("removes a layer and leaves the lamps dark", async () => {
     await open();
-    click($('[data-action="start"]'));
+    click($('[data-kind="pulse"]'));
     click($(".layers .close"));
     advance();
     expect(
@@ -574,16 +584,11 @@ describe.runIf(built)("the studio", () => {
         )!,
       );
     adapter(3);
-    choose(
-      ".studio-controls .field:has(> select option[value=set]) select",
-      "set",
-    );
-    choose('.studio-controls .paint input[type="color"]', "#ffffff");
-    for (const target of ["playfield", "ambient"]) {
-      choose('[data-field="target"]', target);
-      click($('[data-action="start"]'));
-    }
-    advance();
+    click($('.swatch[data-color="#ffffff"]'));
+    choose('[data-field="target"]', "strip:ambient");
+    click($('[data-kind="set"]'));
+    // the lighting's ramp takes three frames from dark to full
+    for (let frame = 0; frame < 4; frame++) advance();
     const led = () => $('[data-testid="current-led"]')!.textContent!;
     expect(led()).not.toBe(amps(0));
     expect($('[data-testid="current-cap"]')!.textContent).toBe("under cap");

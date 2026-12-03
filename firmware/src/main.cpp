@@ -5,11 +5,14 @@
 #define USE_ARDUINO_DEFINES
 #include "arduino_freertos.h"
 #include "core/clock.h"
+#include "components/card-resources.h"
 #include "components/card-service.h"
 #include "components/config.h"
 #include "components/config-keys.h"
 #include "components/config-settings.h"
+#include "components/config-settings-lamps.h"
 #include "components/file-system.h"
+#include "components/lamps.h"
 #include "components/sounds.h"
 #include "components/screen.h"
 #include "components/video-player.h"
@@ -21,12 +24,16 @@
 #include "game/component.h"
 #include "drivers/audio.h"
 #include "drivers/display.h"
+#include "drivers/lighting.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
+#include "io/command-input.h"
 #include "io/i2c-bus.h"
 #include "io/usb-card-link.h"
+#include "io/usb-command-port.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <new>
 // FastLED's fl/gfx/colorutils.h turns warnings off twice and back on once, so without
 // the push and pop -Wunused-parameter and -Wreturn-type stay off for all code after it.
 #pragma GCC diagnostic push
@@ -77,9 +84,13 @@ static FileSystem files(storage);
 DMAMEM static Config config(files);
 static Sounds sounds(audio, files);
 static Display display;
+static Lighting lighting;
+static Lamps lamps(lighting);
 static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
 static VideoPlayer videoPlayer(screen, files, sounds);
+static io::UsbCommandPort usbPort;
+static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
 
 /// Restarts the Teensy, as the card service does once the computer asks for it.
@@ -88,8 +99,10 @@ static void restartTeensy() {
 }
 
 /// A chunk of a file and a page of a listing take about 5.5 KB, which RAM2 holds instead of the
-/// main task's stack in RAM1.
-DMAMEM static CardService cardService(cardLink, storage, restartTeensy);
+/// main task's stack in RAM1. Its constructor runs at the start and sets the virtual table
+/// pointer, which the start-up copies into RAM1 alone.
+DMAMEM static CardService cardService(cardLink, storage, restartTeensy, CARD_RESOURCES,
+                                      CARD_RESOURCE_COUNT);
 
 /// The components a driver event is offered to, in this order. The first that takes it ends the
 /// offer, so a new component is one more entry here.
@@ -211,6 +224,19 @@ static void runMainTask(void*) {
     watchdog.report();
     // Without a card every setting takes its default.
     config.begin();
+    // The lamps' settings point into this room until the lamps' begin(), so it comes from the heap
+    // for the start alone.
+    LampConfig* lampConfig = new (std::nothrow) LampConfig;
+    if (lampConfig != nullptr) {
+        lampSettings(config, *lampConfig);
+        lamps.configure(lampConfig->settings);
+        lighting.configure(lightingSettings(config, lampConfig->settings));
+    } else {
+        logWarning("main", "no room for the lamps' settings, so no lamp lights");
+    }
+    if (!lighting.begin()) {
+        logWarning("main", "the lighting does not begin, so no lamp lights");
+    }
 
     if (!audio.begin()) {
         logWarning("main", "the audio driver does not begin, so no sound plays");
@@ -230,7 +256,14 @@ static void runMainTask(void*) {
 
     screen.begin();
     videoPlayer.begin();
+    if (!lamps.begin()) {
+        logWarning("main", "the lamps do not begin, so no lamp lights");
+    }
+    delete lampConfig;
     pinMode(LED_BUILTIN, OUTPUT);
+    if (!commands.add(CardService::PREFIX, cardService)) {
+        logWarning("main", "the card service takes no command from the computer");
+    }
 
     // The sounds start at their starting volumes where the game host's begin() stands in the
     // start order.
@@ -279,9 +312,11 @@ static void runMainTask(void*) {
             GameHost::takeEnded(ended);
         }
         // No game runs in this firmware yet, so the card service keeps its writes allowed.
+        commands.update();
         cardService.update();
         logger.update();
         screen.render();
+        lamps.update(nowUs());
         sendDebugLog();
         yield();
         watchdog.check();

@@ -5,6 +5,70 @@
 
 lighting:
   adapter_a: 3
+
+# A provisional layout from the light layout of docs/parts/lighting/design.md: the places of the
+# LEDs on their chains follow once the layout is final, and the action lights once they are placed.
+# The perimeters' heights follow the drawing in assets/playfield/.
+lamps:
+  perimeter_left:  { chain: A, leds: 79, gaps: [[43, 19]], heights: [[0, 1], [18, 64], [24, 101], [25, 106], [26, 111], [27, 117], [28, 122], [35, 162], [36, 168], [40, 192], [41, 197], [42, 204], [62, 327], [63, 333], [64, 340], [65, 346], [66, 352], [67, 358], [68, 363], [69, 368], [70, 373], [71, 378], [72, 382], [73, 385], [74, 388], [75, 390], [76, 391], [77, 393], [78, 393]] }
+  perimeter_right: { chain: B, leds: 79, gaps: [[50, 15]], heights: [[0, 0], [18, 60], [25, 102], [26, 107], [27, 112], [28, 119], [29, 123], [36, 163], [37, 169], [40, 188], [41, 193], [43, 205], [47, 227], [49, 231], [64, 323], [65, 329], [66, 335], [67, 341], [68, 347], [70, 358], [71, 364], [72, 369], [73, 374], [75, 382], [77, 388], [78, 391]] }
+  ceiling:         { chain: C, leds: 26 }
+  playfield_lower:
+    chain: D
+    leds: 21
+    lamps:
+      star_1000: 0
+      star_100: 1
+      star_800: 2
+      star_900: 3
+      star_600: 4
+      star_700: 5
+      star_400: 6
+      star_500: 7
+      star_200: 8
+      star_300: 9
+      drain: 10
+      shooter_1: 11
+      shooter_2: 12
+      shooter_3: 13
+      shooter_4: 14
+      shooter_5: 15
+      shooter_6: 16
+      inlane_left_outer: 17
+      inlane_left_inner: 18
+      inlane_right_inner: 19
+      inlane_right_outer: 20
+  playfield_middle:
+    chain: E
+    leds: 9
+    lamps:
+      arrow_left_outer: 0
+      arrow_left_inner: 1
+      arrow_center: 2
+      arrow_right: 3
+      scoop: 4
+      target_left: [5, 6]
+      target_right: [7, 8]
+  playfield_upper:
+    chain: F
+    leds: 7
+    lamps:
+      top_lane_1: 0
+      top_lane_2: 1
+      top_lane_3: 2
+      insert_1: 3
+      insert_2: 4
+      insert_3: 5
+      insert_4: 6
+  # Each group lists its lamps in the order a run takes them.
+  groups:
+    stars: [star_100, star_200, star_300, star_400, star_500, star_600, star_700, star_800, star_900, star_1000]
+    shooter: [shooter_1, shooter_2, shooter_3, shooter_4, shooter_5, shooter_6]
+    inlanes: [inlane_left_outer, inlane_left_inner, inlane_right_inner, inlane_right_outer]
+    arrows: [arrow_left_outer, arrow_left_inner, arrow_center, arrow_right]
+    targets: [target_left, target_right]
+    top_lanes: [top_lane_1, top_lane_2, top_lane_3]
+    bumper_section: [insert_1, insert_2, insert_3, insert_4]
 audio:
   music_volume: 0.5
   effects_volume: 0.7
