@@ -93,39 +93,15 @@ A game writes to the card only outside Play. A game keeps what it saves in RAM d
 
 ## Interfaces
 
-```cpp
-// what a game may use; the host hands it over in start()
-struct Machine {
-    XXXComponent& component;  // for each component and each service, one struct field
-};
+A game implements [`Game`](../../firmware/src/game/game.h), and `GAMES` there lists the games the firmware carries. The host hands every game the [`Machine`](../../firmware/src/game/machine.h).
 
+```cpp
 // the three top roll-over lanes, each with its IR channel
 class TopLanes : public Component {
 public:
     // an IR event of a lane's channel becomes LanePassed, with the lane as its source
     bool     translate(const DriverEvent& in, PinballEvents& out) override;
     uint32_t passedAt(uint8_t lane) const;       // gets when a ball last rolled through a lane
-};
-
-// every game implements this; the host calls it through the lifecycle
-class Game {
-public:
-    virtual ~Game() = default;
-
-    virtual const char* id() const = 0;             // its directory on the card, /games/<id>
-    virtual const char* title() const = 0;          // the name the player sees
-    virtual const char* cover() const { return nullptr; }  // the picture its card in the menu shows, or none
-    virtual uint8_t players() const = 0;            // how many play, from 1 to 4
-    virtual int32_t score(uint8_t player) const = 0;  // a player's score, the players counted from 0
-
-    virtual void start(Machine& machine) = 0;       // starts a new game: Stopped to Intro
-    virtual void play() = 0;                        // begins play: Intro to Play
-    virtual void end() = 0;                         // ends the game: Play to Post-game
-    virtual void stop() = 0;                        // stops the game: any phase to Stopped
-
-    virtual void event(const PinballEvent& e) = 0;  // handles an event, in every phase but Stopped
-    virtual void update(uint32_t now) = 0;          // once per pass of the loop, in every phase but Stopped
-    virtual bool done() const = 0;                  // gets whether the current phase is done
 };
 
 // a part of a game's rules that runs for a while; the game runs it
@@ -156,10 +132,6 @@ public:
     void event(const PinballEvent& e);          // hands an event down from the highest priority until a mode takes it, then stops those whose done() is true
     void update(uint32_t now);                  // runs every mode, then stops those whose done() is true
 };
-
-// the games this firmware carries; the first one is the built-in game, the first card of the game choice
-extern Game* const kGames[];
-extern const size_t kGameCount;
 
 class GameHost {
 public:
