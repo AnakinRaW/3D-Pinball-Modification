@@ -11,6 +11,7 @@ class ContactDriver;
 class ToggleSwitch;
 class Display;
 class FileSystem;
+class HitTargets;
 class Lighting;
 class Screen;
 class Sounds;
@@ -34,6 +35,7 @@ extern Lighting lighting;
 extern BreakBeamDriver breakBeam;
 extern io::PortExpander expander;
 extern ContactDriver contacts;
+extern HitTargets hitTargets;
 extern ToggleSwitch toggleSwitch;
 
 }   // namespace test

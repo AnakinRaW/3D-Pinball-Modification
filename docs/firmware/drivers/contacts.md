@@ -17,6 +17,8 @@ A debouncing library such as Bounce2 would lose hits. It reads a pin only when i
 
 `closed()` gives the pins whose contact is closed, as the port expander's last read found them.
 
+The [hit targets component](../components/hit-targets.md) reads `closed()` to report a target whose contact stays closed.
+
 ## Device faults
 
 The contacts count as [failed](../error-handling.md#device-faults) once no read of the port expander has worked for 1 s. Error cases are an expander that does not answer, a line held low or a lost bus. The error code `failed()` returns is the controller's error flags of the last failed read.

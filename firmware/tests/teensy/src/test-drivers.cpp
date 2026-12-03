@@ -2,6 +2,7 @@
 
 #include "test-drivers.h"
 #include "components/file-system.h"
+#include "components/hit-targets.h"
 #include "components/screen.h"
 #include "components/sounds.h"
 #include "components/video-player.h"
@@ -30,6 +31,7 @@ Lighting lighting;
 BreakBeamDriver breakBeam(events);
 io::PortExpander expander(io::wireBus, driverTick);
 ContactDriver contacts(expander, events);
+HitTargets hitTargets(contacts);
 ToggleSwitch toggleSwitch(expander, events, driverTick);
 
 }   // namespace test

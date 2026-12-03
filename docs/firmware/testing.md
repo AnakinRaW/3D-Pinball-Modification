@@ -712,6 +712,20 @@ The program `rotating-sea-lion` checks the [rotating sea lion component](compone
 | `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SeaLionShot` comes |
 | `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SeaLionShot` in the direction it turned |
 
+### Hit targets
+
+The program `hit-targets` checks the [hit targets component](components/hit-targets.md). Its computer tests run the contact driver and the port expander on a fake I²C bus, and a test runs the main loop's passes. A contact on the bench is a wire from GND to its pin.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `at-start` | computer | Begin the contact driver with E-6 closed, keep it closed for twice the [hold time](components/hit-targets.md#stuck-target) before the first pass, then open it | The bell fails only from the hold time after the first pass, and works again once the contact opens |
+| `hold` | computer | Close each contact on E-4 to E-7 for longer than the hold time and open it, then hold E-1 and E-2 closed far longer | Each target fails from the hold time after its closure, as its part with code 0, and works again once its contact opens. E-1 and E-2 fail nothing, and the component passes every event on without a pinball event |
+| `unnoted` | computer | Ring a bell and let it open, then close it again and ask before a pass notes the closure | The bell works until a pass notes the closure, which counts from the moment INT fell |
+| `contacts-failed` | computer | Hold a stand-up target closed past the hold time while every read of the port expander fails, then let one work | No target fails while the contacts have failed, and the target fails with the working read |
+| `wrap` | computer | Hold a stand-up target closed from just before the wrap of `nowUs()` for longer than its range | The target fails from the hold time on and stays failed at every pass |
+| `idle` | Teensy | Begin with every contact open and run the main loop's passes for two seconds | No target is reported failed |
+| `stuck` | bench | Hold E-6 at GND for longer than the hold time, then let go | Bell 1 is reported failed as part 2 with code 0, between the hold time and one check of the monitor after its closure, and recovered once the wire lets go |
+
 ### Sounds
 
 The program `sounds` checks the [sounds component](components/sounds.md). Its computer tests run it on a fake audio driver, whose channels are the driver's channels and play from a fake card. Its `Teensy` and `bench` tests run it on the audio driver, and its `Teensy` test listens through a tap behind the master gain, as the [audio](#audio) program does.

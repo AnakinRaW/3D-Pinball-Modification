@@ -52,6 +52,7 @@ extern const Program EVERY_DRIVER;
 extern const Program CONFIG;
 extern const Program CARD_SERVICE;
 extern const Program LAMPS;
+extern const Program HIT_TARGETS;
 extern const Program SOUNDS;
 extern const Program SCREEN;
 extern const Program VIDEO_PLAYER;
@@ -67,8 +68,8 @@ static const Program* const PROGRAMS[] = {
     &BREAK_BEAM,    &I2C_BUS,      &PORT_EXPANDER,  &CONTACTS,
     &CONTROLS,      &SERVO,        &AUDIO,          &DISPLAY_PROGRAM,
     &TOUCH_PROGRAM, &EVERY_DRIVER, &CONFIG,         &CARD_SERVICE,
-    &LAMPS,         &SOUNDS,       &SCREEN,         &VIDEO_PLAYER,
-    &LOGGER,        &WATCHDOG,     &START_UP};
+    &LAMPS,         &HIT_TARGETS,  &SOUNDS,         &SCREEN,
+    &VIDEO_PLAYER,  &LOGGER,       &WATCHDOG,       &START_UP};
 
 constexpr uint32_t LINE_BYTES = 256;         // the longest command line
 constexpr uint32_t MAX_WORDS = 16;           // words in one command line
