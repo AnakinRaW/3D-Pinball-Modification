@@ -4,7 +4,7 @@
 //   score            a score groups its digits in threes
 //   notice           a card shows its lines and reports its buttons, and a modal one dims the page
 //   launch card      the launch card names the game and its high score
-//   curtain          the curtain closes on its plaque and opens again
+//   curtain          the curtain closes on its plaque and opens again, then hides
 //   game over        Game over lists the players by score with the winner first, shows a new high
 //                    score, gives a single player the score large, and goes on at a tap
 //   games            the game choice reports Play, the gear and the status bulb, turns its ring of
@@ -252,16 +252,19 @@ void testLaunchCard() {
     TEST_ASSERT_TRUE(a.x2 < W - 34);
 }
 
-// curtain: the curtain closes on its plaque and opens again.
+// curtain: the curtain closes on its plaque and opens again, and the open curtain hides with its
+// valance.
 void testCurtain() {
     Rig rig;
     CurtainView v;
     v.build(rig.parent);
     run();
     TEST_ASSERT_FALSE(v.isClosed());
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(v.root()));
     lv_obj_t* left = lv_obj_get_child(v.root(), 0);
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
     v.close("CLASSIC");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
     run(CurtainView::CLOSE_MS + STEP_MS);
     TEST_ASSERT_TRUE(v.isClosed());
     TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_x(left));
@@ -269,9 +272,14 @@ void testCurtain() {
     TEST_ASSERT_NOT_NULL(name);
     TEST_ASSERT_FALSE(lv_obj_is_visible(name) == false);
     v.open();
-    run(CurtainView::OPEN_MS + STEP_MS);
+    run(CurtainView::OPEN_MS / 2);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
+    run(CurtainView::OPEN_MS / 2 + STEP_MS);
     TEST_ASSERT_FALSE(v.isClosed());
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
+    // LVGL's animations step with its refresh, so the end of the opening comes a step later.
+    run(LV_DEF_REFR_PERIOD);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(v.root()));
 }
 
 // Counts the labels below @p obj that read @p text exactly.

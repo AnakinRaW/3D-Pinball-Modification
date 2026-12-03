@@ -23,16 +23,18 @@ public:
     static constexpr uint32_t CLOSE_MS = 250;   // host-screens.md: t_curtain_close
     static constexpr uint32_t OPEN_MS = 300;    // host-screens.md: t_curtain_open
 
-    /// Builds the curtain into @p parent, open and out of sight. It has nothing to press.
+    /// Builds the curtain into @p parent, open and hidden with its valance. It has nothing to
+    /// press.
     void build(lv_obj_t* parent);
 
-    /// Closes the curtain in CLOSE_MS. The plaque shows once it is closed.
+    /// Shows the curtain with its valance and closes it in CLOSE_MS. The plaque shows once it is
+    /// closed.
     ///
     /// @param where  What the plaque names, such as the game's name, in capitals.
     /// @param at     True closes it at once, as a picture of the closed curtain.
     void close(const char* where, bool at = false);
 
-    /// Opens the curtain in OPEN_MS. The plaque goes at once.
+    /// Opens the curtain in OPEN_MS and then hides it with its valance. The plaque goes at once.
     void open();
 
     /// Gets whether the curtain is closed or closing.
@@ -40,6 +42,9 @@ public:
 
 private:
     void move(bool closing, uint32_t ms);
+
+    /// Hides the whole curtain once its left half has opened.
+    static void opened(lv_anim_t* a);
 
     lv_obj_t* left = nullptr;
     lv_obj_t* right = nullptr;
