@@ -14,7 +14,7 @@ The host hands every `SOUND_ENDED` event of the driver to this component.
 
 Effects play on top of music, up to three at once. When all three channels are busy, a new effect replaces the oldest.
 
-A sound is named by its file name in the game's audio directory, such as `bumper.wav`.
+A sound is named by its file name in the game's audio directory, such as `bumper.wav`. The host plays the machine's sounds from `/audio/` at the card's root, such as the game choice's music.
 
 `reset()` is available to the host and stops all channels.
 

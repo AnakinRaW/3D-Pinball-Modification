@@ -24,6 +24,20 @@ public:
         sounds.videoSound(name, loop);
     }
 
+    /// Plays an effect of the machine from /audio/ on the card, while any game runs.
+    ///
+    /// @param name  The file's name in /audio/, such as "bumper.wav".
+    static void machineEffect(Sounds& sounds, const char* name) { sounds.machineEffect(name); }
+
+    /// Plays a track of the machine from /audio/ on the card, while any game runs.
+    ///
+    /// @param layer  The track's key and priority.
+    /// @param name   The file's name in /audio/, such as "theme.wav".
+    /// @param loop   Plays the track over and over.
+    static void machineMusic(Sounds& sounds, Layer layer, const char* name, bool loop) {
+        sounds.machineMusic(layer, name, loop);
+    }
+
     /// Gets whether a video's sound plays, neither ended nor stopped.
     static bool videoSounding(const Sounds& sounds) { return sounds.videoSounding(); }
 

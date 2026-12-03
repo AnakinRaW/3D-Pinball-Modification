@@ -18,6 +18,8 @@
 //                    together to a sum of 1, and each keeps the volume set
 //   start-volumes    begin() sets the starting volumes as the two setters do
 //   names            a name plays from the game's audio directory, a long one finds no file
+//   machine-names    a machine's sound plays from the audio directory at the card's root while a
+//                    game runs
 //   failed-files     a missing file and a file in another format each write a warning with
 //                    the file's name, a sound that plays out none
 //   reset            reset() silences every channel, forgets every track and sets the volumes
@@ -532,6 +534,14 @@ static void testNames() {
     TEST_ASSERT_TRUE(ended);
 }
 
+static void testMachineNames() {
+    Rig rig;
+    SoundsAccess::machineEffect(rig.sounds, "e1.wav");
+    TEST_ASSERT_EQUAL_STRING("/audio/e1.wav", rig.audio.files[1].c_str());
+    SoundsAccess::machineMusic(rig.sounds, LOW_LAYER, "a.wav", true);
+    TEST_ASSERT_EQUAL_STRING("/audio/a.wav", rig.audio.files[0].c_str());
+}
+
 // Gets how many warnings of the sounds the log holds.
 static size_t soundsWarnings() {
     logger.flush();
@@ -614,6 +624,7 @@ int main() {
     RUN_TEST(testBalance);
     RUN_TEST(testStartVolumes);
     RUN_TEST(testNames);
+    RUN_TEST(testMachineNames);
     RUN_TEST(testFailedFiles);
     RUN_TEST(testReset);
     return UNITY_END();
