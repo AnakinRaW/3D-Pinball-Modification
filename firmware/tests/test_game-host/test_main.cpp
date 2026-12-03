@@ -30,6 +30,10 @@
 //   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
 //                silences every channel and gives the levels back
 //   options      the switches on Options stand in the config
+//   touch-calibration  a finger that rests on each mark long enough takes it at its average
+//                reading, a short or a moving touch does not, and the four marks give the edges
+//   service      Service names the firmware and the config, saves the lights adapter, and its
+//                touch calibration sets the touch driver and the config at once
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -156,6 +160,10 @@ static Lighting lighting;
 static Lamps lamps(lighting);
 static Machine machine{screen, sounds, lamps, player, files};
 static Config config(files);
+static io::I2cBus touchBus;
+static EventQueue touchEvents;
+static DriverTick touchTick;
+static Touch touch(touchBus, touchEvents, touchTick);
 static bool cardHeld = false;            // the storage task serves no request while it is set
 static std::vector<std::string> calls;   // every call to a test game, a fake component and a link
 
@@ -587,7 +595,7 @@ static void testChoice() {
     CardFault inserted;
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted, config, sounds);
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
         host.begin(games, 2, false, false);
         screens.begin();
         passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -611,7 +619,7 @@ static void testChoice() {
     CardFault missing;
     missing.fault = {1, FAULT_CODE};
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, missing, config, sounds);
+    HostScreens screens(host, screen, files, missing, config, sounds, touch);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::NO_CARD);
@@ -626,7 +634,7 @@ static void testEnd() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
     host.begin(games, 1, false, false);
     screens.begin();
     // The card holds only the firmware's game, so it starts without the choice.
@@ -657,7 +665,7 @@ static void testMenuTap() {
     CardFault inserted;
     GameHost host(machine, {});
     TEST_ASSERT_TRUE(host.add(screen));
-    HostScreens screens(host, screen, files, inserted, config, sounds);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
@@ -688,7 +696,7 @@ static void testLevels() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -746,7 +754,7 @@ static void testTheme() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -765,7 +773,7 @@ static void testMenuLevels() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
@@ -790,7 +798,7 @@ static void testOptions() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -805,6 +813,144 @@ static void testOptions() {
     screens.setOption(OptionsView::ANIMATED, true);
     screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+// Gets the controller's readings at a picture's pixel under the touch driver's default edges.
+static Finger rawAt(TouchPoint p) {
+    const auto at = [](int32_t first, int32_t last, int32_t pixel, int32_t pixels) {
+        const int32_t span = (last - first) * pixel;
+        const int32_t half = (pixels - 1) / 2;
+        return uint16_t(first + (span >= 0 ? span + half : span - half) / (pixels - 1));
+    };
+    return {true, at(Touch::RAW_LEFT, Touch::RAW_RIGHT, p.x, Display::WIDTH),
+            at(Touch::RAW_TOP, Touch::RAW_BOTTOM, p.y, Display::HEIGHT)};
+}
+
+static void testTouchCalibration() {
+    constexpr uint16_t INSET = CalibrateTouchView::MARK_INSET_PX;
+    constexpr uint32_t STEP_MS = 20;
+    TouchCalibration c;
+    c.start();
+    uint32_t ms = 1000;
+    const Finger none = {false, 0, 0};
+    // A touch lifted before REST_MS takes no mark.
+    const Finger first = rawAt(TouchCalibration::center(0, INSET));
+    TEST_ASSERT_TRUE(c.take(first, ms) == TouchCalibration::Step::WAITING);
+    TEST_ASSERT_TRUE(c.take(first, ms + TouchCalibration::REST_MS / 2) ==
+                     TouchCalibration::Step::WAITING);
+    TEST_ASSERT_TRUE(c.take(none, ms + TouchCalibration::REST_MS / 2) ==
+                     TouchCalibration::Step::WAITING);
+    TEST_ASSERT_EQUAL_UINT8(0, c.mark());
+    ms = ms + TouchCalibration::REST_MS;
+    // A finger that slides further than SLOP starts its rest again.
+    Finger slid = first;
+    slid.x = uint16_t(slid.x + TouchCalibration::SLOP * 3);
+    c.take(slid, ms);
+    TEST_ASSERT_TRUE(c.take(first, ms + TouchCalibration::REST_MS - STEP_MS) ==
+                     TouchCalibration::Step::WAITING);
+    ms = ms + TouchCalibration::REST_MS * 3;
+    c.take(none, ms);
+    for (uint8_t m = 0; m < TouchCalibration::MARKS; ++m) {
+        const Finger f = rawAt(TouchCalibration::center(m, INSET));
+        Finger jitter = f;
+        TouchCalibration::Step s = TouchCalibration::Step::WAITING;
+        for (uint32_t t = 0; t < TouchCalibration::REST_MS + STEP_MS; t += STEP_MS) {
+            // The readings wander by one around the mark, which the average evens out.
+            jitter.x = uint16_t(f.x + (t / STEP_MS) % 3 - 1);
+            jitter.y = uint16_t(f.y + (t / STEP_MS + 1) % 3 - 1);
+            s = c.take(jitter, ms + t);
+        }
+        TEST_ASSERT_TRUE(s == TouchCalibration::Step::HELD);
+        ms = ms + TouchCalibration::REST_MS + STEP_MS;
+        s = c.take(none, ms);
+        TEST_ASSERT_TRUE(s == (m + 1 == TouchCalibration::MARKS ? TouchCalibration::Step::DONE
+                                                                : TouchCalibration::Step::NEXT));
+    }
+    Touch::Settings edges;
+    TEST_ASSERT_TRUE(c.edges(INSET, edges));
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_LEFT, edges.rawLeft);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_RIGHT, edges.rawRight);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_TOP, edges.rawTop);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_BOTTOM, edges.rawBottom);
+    // Four marks at one place give no edges.
+    c.start();
+    for (uint8_t m = 0; m < TouchCalibration::MARKS; ++m) {
+        c.take(first, ms);
+        c.take(first, ms + TouchCalibration::REST_MS);
+        c.take(none, ms + TouchCalibration::REST_MS);
+        ms = ms + TouchCalibration::REST_MS * 2;
+    }
+    TEST_ASSERT_EQUAL_UINT8(TouchCalibration::MARKS, c.mark());
+    TEST_ASSERT_FALSE(c.edges(INSET, edges));
+}
+
+// Ends a read of the touch controller now, with a finger at the controller's readings or none.
+static void touchRead(const Finger& f) {
+    constexpr uint8_t EVENT_FLAG = 0x80;   // FT6x06: P1_XH's upper bits hold the event flag
+    constexpr uint8_t BYTE_BITS = 8;
+    // The picture's x follows the panel's y, and its y the panel's x.
+    const uint16_t panelX = f.y;
+    const uint16_t panelY = f.x;
+    const uint8_t bytes[] = {uint8_t(f.down ? 1 : 0), uint8_t(EVENT_FLAG | panelX >> BYTE_BITS),
+                             uint8_t(panelX), uint8_t(panelY >> BYTE_BITS), uint8_t(panelY)};
+    touchBus.end(*touchBus.reading, bytes, 0);
+    DriverEvent sink[8];
+    touchEvents.read(sink, 8);
+}
+
+static void testService() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    screens.openService();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SERVICE);
+    screens.setAdapter(ServiceView::LARGE_ADAPTER_A);
+    TEST_ASSERT_EQUAL_DOUBLE(6, *config.get(ConfigKey::LIGHTING_ADAPTER_A, 0, 10));
+    screens.setAdapter(4);
+    TEST_ASSERT_EQUAL_DOUBLE(6, *config.get(ConfigKey::LIGHTING_ADAPTER_A, 0, 10));
+    screens.setAdapter(ServiceView::SMALL_ADAPTER_A);
+    // Cancel leads back to Service.
+    screens.calibrate();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CALIBRATING);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SERVICE);
+    // The calibration reads each mark at readings shifted by 20 from the defaults' places.
+    constexpr uint16_t SHIFT = 20;
+    TEST_ASSERT_TRUE(touch.begin());
+    screens.calibrate();
+    for (uint8_t m = 0; m < TouchCalibration::MARKS; ++m) {
+        Finger f = rawAt(TouchCalibration::center(m, CalibrateTouchView::MARK_INSET_PX));
+        f.x = uint16_t(f.x + SHIFT);
+        f.y = uint16_t(f.y + SHIFT);
+        const uint32_t rest = TouchCalibration::REST_MS * 1000 / PASS_US + 2;
+        for (uint32_t i = 0; i < rest; ++i) {
+            touchRead(f);
+            pass(host);
+            screens.update();
+        }
+        touchRead({false, 0, 0});
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SERVICE);
+    const Touch::Settings s = touch.settings();
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_LEFT + SHIFT, s.rawLeft);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_RIGHT + SHIFT, s.rawRight);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_TOP + SHIFT, s.rawTop);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_BOTTOM + SHIFT, s.rawBottom);
+    TEST_ASSERT_EQUAL_DOUBLE(s.rawLeft, *config.get(ConfigKey::TOUCH_LEFT_EDGE, 0, 4095));
+    TEST_ASSERT_EQUAL_DOUBLE(s.rawBottom, *config.get(ConfigKey::TOUCH_BOTTOM_EDGE, 0, 4095));
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    touch.configure({});
     card.files.erase("/games/x/game.yml");
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
@@ -828,6 +974,8 @@ int main() {
     RUN_TEST(testTheme);
     RUN_TEST(testMenuLevels);
     RUN_TEST(testOptions);
+    RUN_TEST(testTouchCalibration);
+    RUN_TEST(testService);
     // Every read lands before the program ends, so no request waits in its destructor.
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

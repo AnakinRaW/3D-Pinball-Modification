@@ -113,7 +113,7 @@ EXTMEM Lamps lamps(lighting);
 Machine machine{screen, sounds, lamps, videoPlayer, files};
 EXTMEM GameHost host(machine, {});
 EXTMEM Config hostConfig(files);
-EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds);
+EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds, touch);
 bool screensBegun = false;
 
 }   // namespace

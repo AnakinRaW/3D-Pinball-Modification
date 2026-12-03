@@ -50,4 +50,6 @@ Sound and lights each run over their full range. The [sounds component](componen
 
 The larger lights adapter is chosen in Service only after a warning, since a smaller adapter switches off or runs hot under the brighter lights. The [lighting driver](drivers/lighting.md#adapter-profile) takes the choice at the next start.
 
+A touch calibration takes effect at once, since the [touch driver](drivers/touch.md#config) maps every read with the edges it holds. The finger taps four marks near the corners. The readings at the picture's edges follow from them, because the readings change evenly across the picture. The edges stand in the config for the next start.
+
 Ball sensors are recorded again one at a time. A sensor's readings depend on its place in the order the [IR sensing driver](drivers/ir-sensing.md#build-step) reads them, so a recording that moves another sensor marks that one to be recorded again.

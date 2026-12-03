@@ -1,5 +1,6 @@
 #include "host/host-screens.h"
 #include "components/config-keys.h"
+#include "core/version.h"
 #include "host/file-system-access.h"
 #include "host/sounds-access.h"
 #include "logging/debug-log.h"
@@ -111,6 +112,9 @@ void HostScreens::update() {
             lv_obj_move_foreground(curtain.root());
             current = Stage::PLAYING;
         }
+        return;
+    case Stage::CALIBRATING:
+        followCalibration();
         return;
     case Stage::PLAYING: {
         followEdge();
@@ -399,6 +403,102 @@ void HostScreens::openOptions() {
     current = Stage::OPTIONS;
 }
 
+void HostScreens::openService() {
+    if (current != Stage::SETTINGS && current != Stage::CALIBRATING) {
+        return;
+    }
+    settingsPage.close();
+    snprintf(firmwareText, sizeof firmwareText, "%s %s", FIRMWARE_VERSION, FIRMWARE_BUILD);
+    ServiceView::About about;
+    about.firmware = firmwareText;
+    switch (config.source()) {
+    case Config::Source::FILE:
+        about.config = "config.yml read";
+        break;
+    case Config::Source::MISSING:
+        about.config = "no config.yml, every default";
+        break;
+    default:
+        about.config = "config.yml rejected, every default";
+        break;
+    }
+    about.adapterA =
+        uint8_t(lround(config.get(ConfigKey::LIGHTING_ADAPTER_A, ServiceView::SMALL_ADAPTER_A,
+                                  ServiceView::SMALL_ADAPTER_A, ServiceView::LARGE_ADAPTER_A)));
+    servicePage.build(ScreenAccess::hostLayer(screen), about, servicePressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::SERVICE;
+}
+
+void HostScreens::calibrate() {
+    if (current != Stage::SERVICE) {
+        return;
+    }
+    servicePage.close();
+    calibration.start();
+    markHeld = false;
+    calibratePage.build(ScreenAccess::hostLayer(screen), calibratePressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::CALIBRATING;
+}
+
+void HostScreens::followCalibration() {
+    switch (calibration.take(touch.reading(), millis())) {
+    case TouchCalibration::Step::HELD:
+        if (!markHeld) {
+            calibratePage.setHeld(true);
+            markHeld = true;
+        }
+        return;
+    case TouchCalibration::Step::NEXT:
+        calibratePage.setMark(calibration.mark());
+        markHeld = false;
+        return;
+    case TouchCalibration::Step::DONE:
+        endCalibration();
+        return;
+    default:
+        return;
+    }
+}
+
+void HostScreens::endCalibration() {
+    Touch::Settings s;
+    if (calibration.edges(CalibrateTouchView::MARK_INSET_PX, s)) {
+        touch.configure(s);
+        const bool kept = config.set(ConfigKey::TOUCH_LEFT_EDGE, s.rawLeft) &&
+                          config.set(ConfigKey::TOUCH_RIGHT_EDGE, s.rawRight) &&
+                          config.set(ConfigKey::TOUCH_TOP_EDGE, s.rawTop) &&
+                          config.set(ConfigKey::TOUCH_BOTTOM_EDGE, s.rawBottom);
+        if (kept) {
+            save();
+        } else {
+            logWarning("host", "the config refuses the touch's edges, the next start loses them");
+        }
+        logInfo("host", "the touch is calibrated: left %u, right %u, top %u, bottom %u",
+                unsigned(s.rawLeft), unsigned(s.rawRight), unsigned(s.rawTop),
+                unsigned(s.rawBottom));
+    } else {
+        logWarning("host", "the touch calibration gives edges out of range, the old ones stay");
+    }
+    calibratePage.close();
+    openService();
+}
+
+void HostScreens::setAdapter(uint8_t amperes) {
+    if (amperes != ServiceView::SMALL_ADAPTER_A && amperes != ServiceView::LARGE_ADAPTER_A) {
+        DEBUG_LOG("HostScreens::setAdapter: %u A refused, no adapter of the design\n",
+                  unsigned(amperes));
+        return;
+    }
+    if (!config.set(ConfigKey::LIGHTING_ADAPTER_A, amperes)) {
+        logWarning("host", "the config refuses %s", ConfigKey::LIGHTING_ADAPTER_A);
+        return;
+    }
+    logInfo("host", "the lights adapter is set to %u A for the next start", unsigned(amperes));
+    save();
+}
+
 void HostScreens::back() {
     switch (current) {
     case Stage::LEVELS:
@@ -412,6 +512,14 @@ void HostScreens::back() {
     case Stage::OPTIONS:
         optionsPage.close();
         showSettings();
+        return;
+    case Stage::SERVICE:
+        servicePage.close();
+        showSettings();
+        return;
+    case Stage::CALIBRATING:
+        calibratePage.close();
+        openService();
         return;
     case Stage::SETTINGS:
         settingsPage.close();
@@ -525,6 +633,9 @@ void HostScreens::settingsPressed(uint8_t action, int32_t value, void* context) 
     case SettingsView::OPTIONS:
         self->openOptions();
         return;
+    case SettingsView::SERVICE:
+        self->openService();
+        return;
     default:
         return;
     }
@@ -541,6 +652,32 @@ void HostScreens::levelsPressed(uint8_t action, int32_t value, void* context) {
         self->setLevel(first ? MUSIC : EFFECTS, value);
     } else {
         self->setLevel(first ? PLAYFIELD : AMBIENT, value);
+    }
+}
+
+void HostScreens::servicePressed(uint8_t action, int32_t value, void* context) {
+    HostScreens* self = static_cast<HostScreens*>(context);
+    switch (action) {
+    case ServiceView::BACK:
+        self->back();
+        return;
+    case ServiceView::CALIBRATE:
+        self->calibrate();
+        return;
+    case ServiceView::ADAPTER:
+        self->setAdapter(uint8_t(value));
+        return;
+    default:
+        // The ball sensors are recorded once the IR sensing driver runs.
+        DEBUG_LOG("HostScreens: Service's action %u leads nowhere yet\n", unsigned(action));
+        return;
+    }
+}
+
+void HostScreens::calibratePressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    if (action == CalibrateTouchView::CANCEL) {
+        static_cast<HostScreens*>(context)->back();
     }
 }
 

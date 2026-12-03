@@ -15,6 +15,7 @@
 #include "drivers/storage-service.h"
 #include "host/game-host.h"
 #include "host/screen-access.h"
+#include "host/touch-calibration.h"
 #include "host/views/edge-menu-view.h"
 #include "host/views/game-views.h"
 #include "host/views/games-view.h"
@@ -38,18 +39,20 @@ public:
 
     /// Which screen leads the player.
     enum class Stage : uint8_t {
-        WAITING,     // the boot film plays
-        LISTING,     // the card's games are being read
-        NO_CARD,     // the notice that the card is missing
-        CHOICE,      // the game choice
-        CLOSING,     // the curtain closes before a game's start
-        LAUNCHING,   // the launch card stands over the starting game
-        PLAYING,     // a game runs
-        ENDING,      // the question before the game ends
-        RETURNING,   // the curtain closes before the game choice
-        SETTINGS,    // Settings, reached from the game choice
-        LEVELS,      // Sound or Lights, reached from Settings or from the menu during a game
-        OPTIONS,     // Options, reached from Settings
+        WAITING,       // the boot film plays
+        LISTING,       // the card's games are being read
+        NO_CARD,       // the notice that the card is missing
+        CHOICE,        // the game choice
+        CLOSING,       // the curtain closes before a game's start
+        LAUNCHING,     // the launch card stands over the starting game
+        PLAYING,       // a game runs
+        ENDING,        // the question before the game ends
+        RETURNING,     // the curtain closes before the game choice
+        SETTINGS,      // Settings, reached from the game choice
+        LEVELS,        // Sound or Lights, reached from Settings or from the menu during a game
+        OPTIONS,       // Options, reached from Settings
+        SERVICE,       // Service, reached from Settings
+        CALIBRATING,   // the touch calibration, reached from Service
     };
 
     /// The levels the player sets, in the order of the Sound and the Lights page.
@@ -61,9 +64,11 @@ public:
     /// @param card    The card's storage driver, whose fault tells that no card is in.
     /// @param config  The machine config, which holds the levels and the options the player sets.
     /// @param sounds  The sounds whose volumes the Sound page sets.
+    /// @param touch   The touch driver, which the touch calibration reads and sets.
     HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
-                Config& config, Sounds& sounds)
-        : host(host), screen(screen), files(files), card(card), config(config), sounds(sounds) {}
+                Config& config, Sounds& sounds, Touch& touch)
+        : host(host), screen(screen), files(files), card(card), config(config), sounds(sounds),
+          touch(touch) {}
 
     HostScreens(const HostScreens&) = delete;
     HostScreens& operator=(const HostScreens&) = delete;
@@ -123,8 +128,21 @@ public:
     /// Opens Options, as its tile in Settings does.
     void openOptions();
 
+    /// Opens Service, as its row in Settings does.
+    void openService();
+
+    /// Starts the touch calibration, as its row in Service does.
+    void calibrate();
+
+    /// Saves the lights adapter's rating in the config, as the adapter's dialog in Service does.
+    /// The lighting takes it at the next start.
+    ///
+    /// @param amperes  ServiceView::SMALL_ADAPTER_A or ServiceView::LARGE_ADAPTER_A.
+    void setAdapter(uint8_t amperes);
+
     /// Leaves the page that shows, as its Back does: a level's page for Settings or the game,
-    /// Options for Settings, and Settings for the game choice.
+    /// Options and Service for Settings, the touch calibration for Service, and Settings for the
+    /// game choice.
     void back();
 
     /// Sets a level, as its slider does, and saves it in the config.
@@ -196,6 +214,16 @@ private:
     static void settingsPressed(uint8_t action, int32_t value, void* context);
     static void levelsPressed(uint8_t action, int32_t value, void* context);
     static void optionsPressed(uint8_t action, int32_t value, void* context);
+    static void servicePressed(uint8_t action, int32_t value, void* context);
+    static void calibratePressed(uint8_t action, int32_t value, void* context);
+
+    /// Hands the touch calibration the controller's reading, and moves the mark or ends the
+    /// calibration as it goes on.
+    void followCalibration();
+
+    /// Takes the edges the calibration worked out into the touch driver and the config, then
+    /// shows Service again.
+    void endCalibration();
 
     static void gamesPressed(uint8_t action, int32_t value, void* context);
     static void noticePressed(uint8_t action, int32_t value, void* context);
@@ -207,6 +235,10 @@ private:
     const FaultSource& card;
     Config& config;
     Sounds& sounds;
+    Touch& touch;
+    TouchCalibration calibration;
+    bool markHeld = false;   // the calibration's mark shows that the finger held it
+    char firmwareText[LINE_BYTES] = {};
     int32_t levels[LEVELS_COUNT] = {};   // from 0 to 100
     bool mute = false;
     bool savePending = false;          // a level or an option changed since the last save started
@@ -239,6 +271,8 @@ private:
     SettingsView settingsPage;
     LevelsView levelsPage;
     OptionsView optionsPage;
+    ServiceView servicePage;
+    CalibrateTouchView calibratePage;
     StatusView status;
     ToastView toast;
     EdgeMenuView menu;
