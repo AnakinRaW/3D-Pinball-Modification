@@ -1,4 +1,5 @@
-// What every driver shares: the Driver interface, the Fault a driver reports and the driver tick.
+// What every driver shares: the Driver interface, the Fault a driver reports, the FaultSource the
+// device monitor asks for it and the driver tick.
 //
 // driverTick is the one DriverTick every driver attaches to.
 //
@@ -14,17 +15,23 @@ struct Fault {
     uint32_t code;    // the driver's error code, 0 for a driver without error codes
 };
 
-class Driver {
+/// Anything that reports failed parts of a device to the device monitor, such as a driver.
+class FaultSource {
+public:
+    /// Gets which parts of the device have failed.
+    ///
+    /// The default reports none, for a source that notes no fault.
+    ///
+    /// @note  The device monitor calls it on the driver tick, so it only reads and never waits.
+    virtual Fault failed() const { return {}; }
+};
+
+class Driver : public FaultSource {
 public:
     /// Sets the driver up.
     ///
     /// @return  False when the setup fails.
     virtual bool begin() = 0;
-
-    /// Gets which parts of the driver's device have failed.
-    ///
-    /// The default reports none, for a driver that notes no fault.
-    virtual Fault failed() const { return {}; }
 };
 
 /// One IntervalTimer, shared by every driver that needs a regular period.

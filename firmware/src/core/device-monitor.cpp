@@ -35,7 +35,7 @@ bool logFault(const DriverEvent& e) {
     return false;
 }
 
-bool DeviceMonitor::watch(Device device, const Driver& driver) {
+bool DeviceMonitor::watch(Device device, const FaultSource& source) {
     if (count == SLOTS) {
         logWarning("monitor", "all %u slots taken", SLOTS);
         return false;
@@ -57,7 +57,7 @@ bool DeviceMonitor::watch(Device device, const Driver& driver) {
     }
     // The check must not see a half-written slot.
     noInterrupts();
-    slots[count] = Slot{device, &driver, 0};
+    slots[count] = Slot{device, &source, 0};
     count = count + 1;
     interrupts();
     DEBUG_LOG("monitor: watches device %u\n", unsigned(device));
@@ -67,7 +67,7 @@ bool DeviceMonitor::watch(Device device, const Driver& driver) {
 void DeviceMonitor::check() {
     for (uint8_t i = 0; i < count; ++i) {
         Slot& s = slots[i];
-        const Fault f = s.driver->failed();
+        const Fault f = s.source->failed();
         // Each round takes the lowest part that changed.
         for (uint32_t left = uint32_t(f.parts ^ s.reported); left != 0; left &= left - 1) {
             const uint8_t part = uint8_t(__builtin_ctz(left));

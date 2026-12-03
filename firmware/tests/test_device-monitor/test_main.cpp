@@ -1,5 +1,5 @@
-// Tests on the computer whether the device monitor reports every change of a driver's failed
-// parts once. A fake driver answers failed() as the test sets it, a fake IntervalTimer stands in
+// Tests on the computer whether the device monitor reports every change of a fault source's failed
+// parts once. A fake source answers failed() as the test sets it, a fake IntervalTimer stands in
 // for the driver tick's, and the tests step it one check at a time.
 //
 //   changes     each part that fails or recovers gives one event, an unchanged answer none
@@ -23,10 +23,9 @@ constexpr uint32_t SECOND_CODE = 0xDEADBEEF;
 constexpr uint32_t T0_US = 1000;   // the time of the first check
 constexpr uint32_t ROOM = 2;       // full-queue: the events read to make room
 
-// a driver whose failed() answers what the test sets
-class FakeDriver : public Driver {
+// a fault source whose failed() answers what the test sets
+class FakeSource : public FaultSource {
 public:
-    bool begin() override { return true; }
     Fault failed() const override { return answer; }
 
     Fault answer = {};
@@ -119,8 +118,8 @@ static void assertEvent(const DriverEvent& e, DriverEventType type, Device d, ui
 // DEVICE_RECOVERED, and an unchanged answer gives nothing.
 static void testChanges() {
     Rig rig;
-    FakeDriver sensor;
-    FakeDriver servo;
+    FakeSource sensor;
+    FakeSource servo;
     TEST_ASSERT_TRUE(rig.monitor.watch(Device::IR_SENSING, sensor));
     TEST_ASSERT_TRUE(rig.monitor.watch(Device::SERVO, servo));
     uint32_t t = T0_US;
@@ -154,7 +153,7 @@ static void testChanges() {
 // full-queue: each part is reported at the first check after the queue has room.
 static void testFullQueue() {
     Rig rig;
-    FakeDriver sensor;
+    FakeSource sensor;
     TEST_ASSERT_TRUE(rig.monitor.watch(Device::IR_SENSING, sensor));
     uint32_t t = T0_US;
 
