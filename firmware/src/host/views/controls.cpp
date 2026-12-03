@@ -680,9 +680,12 @@ static void drawCurtain(lv_event_t* e) {
     lv_draw_rect_dsc_init(&r);
     for (int32_t x = box.x1; x <= box.x2; x += FOLD_PX) {
         int32_t at = x;
-        for (size_t i = 0; i < sizeof(FOLD_WIDTHS) / sizeof(FOLD_WIDTHS[0]); ++i) {
+        for (size_t i = 0; i < sizeof(FOLD_WIDTHS) / sizeof(FOLD_WIDTHS[0]) && at <= box.x2; ++i) {
             r.bg_color = rgb(FOLD_COLORS[i]);
-            const lv_area_t band = {at, box.y1, at + FOLD_WIDTHS[i] - 1, box.y2};
+            // The last fold ends at the curtain's edge. Past it, the fold would show beside an
+            // open curtain, inside the area its shadow draws in.
+            const int32_t end = at + FOLD_WIDTHS[i] - 1;
+            const lv_area_t band = {at, box.y1, end < box.x2 ? end : box.x2, box.y2};
             lv_draw_rect(layer, &r, &band);
             at += FOLD_WIDTHS[i];
         }
