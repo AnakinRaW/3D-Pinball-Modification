@@ -93,7 +93,7 @@ A game writes to the card only outside Play. A game keeps what it saves in RAM d
 
 ## Interfaces
 
-A game implements [`Game`](../../firmware/src/game/game.h), and `GAMES` there lists the games the firmware carries. The host hands every game the [`Machine`](../../firmware/src/game/machine.h).
+A game implements [`Game`](../../firmware/src/game/game.h), and `GAMES` there lists the games the firmware carries. The host hands every game the [`Machine`](../../firmware/src/game/machine.h). The host is [`GameHost`](../../firmware/src/host/game-host.h).
 
 ```cpp
 // the three top roll-over lanes, each with its IR channel
@@ -131,15 +131,6 @@ public:
 
     void event(const PinballEvent& e);          // hands an event down from the highest priority until a mode takes it, then stops those whose done() is true
     void update(uint32_t now);                  // runs every mode, then stops those whose done() is true
-};
-
-class GameHost {
-public:
-    void add(Component& component);            // routes the driver events of the component's parts through it
-    void begin(Machine& machine, bool touch);   // starts the sounds at their starting volumes; the first update() shows the game choice, or starts the one game there is
-    void dispatch(const DriverEvent& e);       // hands a driver event to its component and that one's events to the game, or a service's event copied to the game; keeps a fault for the logging or display
-    void update(uint32_t now);                 // updates every component, then the running game, and moves the game on once its phase is done
-    void launch(Game* next);                   // the sequence every start takes; the game choice and the menu call it on OK
 };
 ```
 

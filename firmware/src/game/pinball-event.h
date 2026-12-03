@@ -22,6 +22,9 @@ enum class EventType : uint16_t {
     /// A finger that rests on the screen where no control took it. Source and payload as for
     /// SCREEN_TAPPED.
     SCREEN_HELD,
+    /// The toggle switch has moved, which the host copies from the driver's event of the same
+    /// name. The source is 0, and the payload is the position printed on the switch, 1 or 0.
+    TOGGLE_SWITCHED,
 };
 
 struct PinballEvent {
@@ -50,6 +53,9 @@ template <> struct PayloadOf<EventType::SCREEN_TAPPED> {
 };
 template <> struct PayloadOf<EventType::SCREEN_HELD> {
     using type = TouchPoint;
+};
+template <> struct PayloadOf<EventType::TOGGLE_SWITCHED> {
+    using type = uint8_t;   // the position printed on the switch, 1 or 0
 };
 
 /// Gets the payload of an event of type TAG.

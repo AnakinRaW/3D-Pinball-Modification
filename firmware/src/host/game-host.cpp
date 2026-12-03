@@ -1,0 +1,211 @@
+#include "host/game-host.h"
+#include "components/file-system.h"
+#include "components/lamps.h"
+#include "components/screen.h"
+#include "components/sounds.h"
+#include "components/video-player.h"
+#include "drivers/display.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
+#include "host/sounds-access.h"
+#include "host/video-player-access.h"
+#include "logging/debug-log.h"
+#include "logging/logger.h"
+#include <stdio.h>
+
+bool GameHost::add(Component& component) {
+    if (componentCount == MAX_COMPONENTS) {
+        logWarning("host", "all %u places for components taken", unsigned(MAX_COMPONENTS));
+        return false;
+    }
+    components[componentCount] = &component;
+    componentCount = componentCount + 1;
+    return true;
+}
+
+void GameHost::begin(Game* const* list, size_t count, bool bootFilm) {
+    games = list;
+    gameCount = count;
+    begun = true;
+    filmPlaying = bootFilm && playBootFilm();
+    firstDue = true;
+}
+
+bool GameHost::playBootFilm() {
+    // The film and its sound lie at the card's root.
+    FileSystemAccess::useRoot(machine.files);
+    lv_obj_t* slide = machine.screen.slide(BOOT_LAYER);
+    if (slide == nullptr) {
+        logWarning("host", "the screen has no slide for the boot film");
+        return false;
+    }
+    lv_obj_t* viewport = lv_obj_create(slide);
+    lv_obj_remove_style_all(viewport);
+    lv_obj_set_size(viewport, Display::WIDTH, Display::HEIGHT);
+    if (!machine.videoPlayer.play(viewport, BOOT_FILM, false, true)) {
+        logWarning("host", "the video player refuses the boot film");
+        machine.screen.remove(BOOT_LAYER);
+        return false;
+    }
+    return true;
+}
+
+bool GameHost::takeFault(const DriverEvent& e) {
+    if (!logFault(e)) {
+        return false;
+    }
+    const Device device = faultDevice(e.source);
+    const uint8_t part = faultPart(e.source);
+    if (e.type == DriverEventType::DEVICE_FAILED) {
+        failed.set(device, part, payload<DriverEventType::DEVICE_FAILED>(e));
+        return true;
+    }
+    failed.clear(device, part);
+    // The touch controller shares the display module's power. Once it answers again, the display
+    // has lost its setup.
+    if (device == Device::TOUCH) {
+        logInfo("host", "the display module answers again, so the display restarts");
+        ScreenAccess::restart(machine.screen);
+    }
+    return true;
+}
+
+bool GameHost::fromService(const DriverEvent& in, PinballEvent& out) {
+    switch (in.type) {
+    case DriverEventType::TOGGLE_SWITCHED:
+        out = {in.time, EventType::TOGGLE_SWITCHED, in.source, in.payload};
+        return true;
+    default:
+        return false;
+    }
+}
+
+void GameHost::dispatch(const DriverEvent& e) {
+    if (takeFault(e)) {
+        return;
+    }
+    PinballEvents made;
+    bool taken = false;
+    for (size_t i = 0; i < componentCount && !taken; ++i) {
+        taken = components[i]->translate(e, made);
+    }
+    PinballEvent copy{};
+    if (!taken) {
+        if (!fromService(e, copy)) {
+            return;
+        }
+        made = {&copy, 1};
+    }
+    handOn(made);
+}
+
+void GameHost::handOn(const PinballEvents& made) {
+    for (uint8_t i = 0; i < made.count; ++i) {
+        const PinballEvent& e = made.events[i];
+        if (filmPlaying && e.type == EventType::MOVIE_ENDED && e.source == BOOT_LAYER.key) {
+            logInfo("host", "the boot film has ended");
+            machine.screen.remove(BOOT_LAYER);
+            filmPlaying = false;
+            continue;
+        }
+        if (current != Phase::STOPPED) {
+            running->event(e);
+        }
+    }
+}
+
+void GameHost::update(uint32_t now) {
+    for (size_t i = 0; i < componentCount; ++i) {
+        PinballEvents made;
+        if (components[i]->update(now, made)) {
+            handOn(made);
+        }
+    }
+    if (!begun || filmPlaying) {
+        return;
+    }
+    if (firstDue) {
+        firstDue = false;
+        // The game's first update() comes in the next pass, with a fresh time.
+        launch(*games[0]);
+        return;
+    }
+    if (starting) {
+        // The game's first update() comes in the next pass, with a fresh time.
+        startLaunched();
+        return;
+    }
+    if (current == Phase::STOPPED) {
+        return;
+    }
+    running->update(now);
+    if (!running->done()) {
+        return;
+    }
+    switch (current) {
+    case Phase::INTRO:
+        enter(Phase::PLAY);
+        running->play();
+        break;
+    case Phase::PLAY:
+        enter(Phase::POST_GAME);
+        running->end();
+        break;
+    case Phase::POST_GAME:
+        launch(*running);
+        break;
+    default:
+        break;
+    }
+}
+
+void GameHost::launch(Game& next) {
+    if (!begun || filmPlaying) {
+        DEBUG_LOG("GameHost::launch: %s waits for the boot film's end\n", next.id());
+        return;
+    }
+    if (current != Phase::STOPPED) {
+        running->stop();
+        enter(Phase::STOPPED);
+    }
+    // The stopped game's video goes before its slides, which hold the video's viewport.
+    machine.lamps.clear();
+    VideoPlayerAccess::reset(machine.videoPlayer);
+    ScreenAccess::reset(machine.screen);
+    SoundsAccess::reset(machine.sounds);
+    running = &next;
+    starting = true;
+    startLaunched();
+}
+
+void GameHost::startLaunched() {
+    // A picture of the stopped game still landing would cover what the new game draws in start().
+    if (!starting || !ScreenAccess::settled(machine.screen)) {
+        return;
+    }
+    starting = false;
+    // The new game's directory is named once the stopped game's pictures have landed.
+    FileSystemAccess::use(machine.files, running->id());
+    logInfo("host", "%s starts", running->id());
+    // The game's directory is guarded before the game reads its first file.
+    enter(Phase::INTRO);
+    running->start(machine);
+}
+
+void GameHost::enter(Phase next) {
+    const bool wasPlay = current == Phase::PLAY;
+    const bool wasRunning = current != Phase::STOPPED;
+    current = next;
+    if (links.arm != nullptr && wasPlay != (next == Phase::PLAY)) {
+        links.arm(next == Phase::PLAY);
+    }
+    if (links.guard == nullptr || wasRunning == (next != Phase::STOPPED)) {
+        return;
+    }
+    if (next == Phase::STOPPED) {
+        links.guard(nullptr);
+        return;
+    }
+    snprintf(directory, sizeof directory, "/games/%s", running->id());   // file-system.md: paths
+    links.guard(directory);
+}

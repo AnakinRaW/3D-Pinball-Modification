@@ -890,11 +890,14 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 |---|---|---|---|
 | `lifecycle` | computer | Run a test game whose `done()` turns true in each phase | The host calls `start()`, `play()`, `end()` and `stop()` in the order of the [lifecycle](game-abstraction.md#game-lifecycle), and starts the game anew after its post-game phase |
 | `stopped` | computer | Dispatch events and update while no game runs | No game gets a call |
-| `mode-end` | computer | Start two test modes whose `stop()` is empty, each lighting a lamp, taking a slide with a video and playing a track, then let one end itself and stop the other | Each time, the lamp shows the effect below, the slide below shows, the video stops and the track below goes on |
+| `mode-end` | computer, planned | Start two test modes whose `stop()` is empty, each lighting a lamp, taking a slide with a video and playing a track, then let one end itself and stop the other | Each time, the lamp shows the effect below, the slide below shows, the video stops and the track below goes on |
 | `dispatch` | computer | Dispatch driver events to fake components, some of which take them and make several pinball events of one | Each driver event goes to the components in order until one takes it, its pinball events reach the game in order, and an event no component takes reaches the game only when a service sent it |
 | `faults` | computer | Dispatch `DEVICE_FAILED` and `DEVICE_RECOVERED` | Neither reaches a component or the game, the host's list marks the part and clears it again, and a recovered touch controller calls the screen's `restart()` |
 | `arming` | computer | Run a test game through its phases | The solenoid contacts are armed exactly while the game is in Play |
 | `launch` | computer | Launch game b while a picture of game a still loads | Game a stops, and b starts only once the screen has settled |
+| `guard` | computer | Run a test game, then launch the other | The card service guards each game's directory from the game's start until it stops, and no directory between the two |
+| `film-first` | computer | Begin with a boot film of a few frames on the card | No game starts while the film plays, the first game starts after the film's end, and the film's slide is gone |
+| `free-play` | computer | Run the built-in game, then launch it again | It reaches Play in its second pass, stays there, and starts anew on the launch |
 | `choice` | Teensy | Start with a card holding two games, then start without a card | With the card, the game choice shows the built-in game's card first. Without it, the warning shows and the built-in game starts |
 | `saved-data` | Teensy | Let a test game write a file in `end()`, restart, and let it read the file in `start()` | The game reads what it wrote |
 | `boot-film` | bench | Start with `/video/intro.rgb` and `/audio/intro.wav` at the card's root, then start once more without the two files | The film plays once on the whole screen with its sound before the host's first screen, and without the files that screen shows at once |
