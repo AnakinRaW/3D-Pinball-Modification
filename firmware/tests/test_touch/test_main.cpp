@@ -12,6 +12,8 @@
 //                is found by its first answer
 //   calibration  other readings at the edges move the mapping, a reading above the range counts
 //                as its top, and an axis whose readings lie too close keeps its defaults
+//   reading      reading() gives the controller's readings in the picture's axes, and readings
+//                configured while the driver runs map the next read
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -281,6 +283,24 @@ static void testCalibration() {
     }
 }
 
+static void testReading() {
+    Rig rig;
+    rig.begin(true);
+    rig.read(T0_US, ONE_TOUCH, 129, 164);
+    Finger r = rig.touch.reading();
+    TEST_ASSERT_TRUE(r.down);
+    TEST_ASSERT_EQUAL_UINT16(164, r.x);
+    TEST_ASSERT_EQUAL_UINT16(129, r.y);
+    TEST_ASSERT_EQUAL_UINT16(160, rig.touch.finger().x);
+    rig.touch.configure({400, 50, 10, 300});
+    rig.read(T0_US + READ_US, ONE_TOUCH, 10, 400);
+    TEST_ASSERT_EQUAL_UINT16(0, rig.touch.finger().x);
+    TEST_ASSERT_EQUAL_UINT16(0, rig.touch.finger().y);
+    rig.read(T0_US + 2 * READ_US, NO_TOUCH);
+    r = rig.touch.reading();
+    TEST_ASSERT_FALSE(r.down);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testTick);
@@ -289,5 +309,6 @@ int main() {
     RUN_TEST(testFailedRead);
     RUN_TEST(testLate);
     RUN_TEST(testCalibration);
+    RUN_TEST(testReading);
     return UNITY_END();
 }

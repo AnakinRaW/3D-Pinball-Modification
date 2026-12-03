@@ -24,6 +24,10 @@ public:
     static constexpr uint16_t ENTRIES = 512;             // config.md: the entries the tree holds
     static constexpr double VALUE_LIMIT = 1e12;          // config.md: set() takes less in magnitude
 
+    /// Where the settings came from at begin(): the file, or the defaults for a file that was
+    /// missing or empty, or for one that was rejected.
+    enum class Source : uint8_t { FILE, MISSING, REJECTED };
+
     /// Creates an empty tree, in which every setting takes its default.
     ///
     /// @param files      Gives the file on the card.
@@ -50,6 +54,9 @@ public:
     ///        back before it returns. The main task calls it once at start-up, right after the
     ///        logger's begin().
     void begin();
+
+    /// Gets where the settings came from at begin(), MISSING before it.
+    Source source() const { return from; }
 
     /// Gets the number under a key, held inside a range, or a default.
     ///
@@ -196,6 +203,7 @@ private:
     bool checkSchema();
 
     FileSystem& files;
+    Source from = Source::MISSING;
     const char* const path;
     const ConfigRule* const rules;
     const size_t ruleCount;

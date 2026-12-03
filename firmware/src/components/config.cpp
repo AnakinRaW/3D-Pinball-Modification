@@ -199,6 +199,7 @@ struct KeyNames {
 void Config::begin() {
     const std::lock_guard<std::mutex> hold(mutex);
     tree.clear();
+    from = Source::REJECTED;
     FileRequest r;
     files.openFull(path).read(0, buffer, sizeof buffer, r);
     if (!r.wait()) {
@@ -211,6 +212,7 @@ void Config::begin() {
         return;
     }
     if (r.bytes() == 0) {
+        from = Source::MISSING;
         logInfo(WHO, "%s missing or empty, every setting at its default", path);
         return;
     }
@@ -219,7 +221,9 @@ void Config::begin() {
     if (!parsed || report.problems() != 0 || !checkSchema()) {
         tree.clear();
         logWarning(WHO, "%s does not match the schema, every setting at its default", path);
+        return;
     }
+    from = Source::FILE;
 }
 
 bool Config::checkSchema() {

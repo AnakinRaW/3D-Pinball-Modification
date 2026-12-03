@@ -1,4 +1,5 @@
 #include "touch.h"
+#include <Arduino.h>
 #include "core/clock.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
@@ -68,21 +69,25 @@ void Touch::configure(const Settings& s) {
     const uint16_t right = heldReading("right_edge", s.rawRight);
     const uint16_t top = heldReading("top_edge", s.rawTop);
     const uint16_t bottom = heldReading("bottom_edge", s.rawBottom);
-    held = Settings{};
+    Settings taken;
     if (spanned(left, right)) {
-        held.rawLeft = left;
-        held.rawRight = right;
+        taken.rawLeft = left;
+        taken.rawRight = right;
     } else {
         logWarning("touch", "left_edge %u and right_edge %u lie too close, the defaults stay",
                    unsigned(left), unsigned(right));
     }
     if (spanned(top, bottom)) {
-        held.rawTop = top;
-        held.rawBottom = bottom;
+        taken.rawTop = top;
+        taken.rawBottom = bottom;
     } else {
         logWarning("touch", "top_edge %u and bottom_edge %u lie too close, the defaults stay",
                    unsigned(top), unsigned(bottom));
     }
+    // The bus's interrupt maps each read with these readings, so it never sees half of them.
+    noInterrupts();
+    held = taken;
+    interrupts();
 }
 
 Touch::Touch(io::I2cBus& bus, EventQueue& queue, DriverTick& ticker)
@@ -118,6 +123,12 @@ bool Touch::begin() {
 
 Finger Touch::finger() const {
     const uint32_t p = packed;
+    const bool down = (p & DOWN_BIT) != 0 && !elapsedMs(lastGoodUs, FAIL_MS);
+    return {down, uint16_t(p & X_MASK), uint16_t(p >> Y_SHIFT & Y_MASK)};
+}
+
+Finger Touch::reading() const {
+    const uint32_t p = packedReading;
     const bool down = (p & DOWN_BIT) != 0 && !elapsedMs(lastGoodUs, FAIL_MS);
     return {down, uint16_t(p & X_MASK), uint16_t(p >> Y_SHIFT & Y_MASK)};
 }
@@ -162,6 +173,7 @@ void Touch::done(uint32_t errors) {
     // picture's x follows the panel's y backward, and the picture's y follows the panel's x. The
     // touch layer lies a little shifted and stretched against the picture, so each axis maps
     // between the readings measured at the picture's two edges.
+    packedReading = pack(down, {panelY, panelX});
     const uint16_t x = scaled(held.rawLeft, held.rawRight, panelY, PICTURE_WIDTH);
     const uint16_t y = scaled(held.rawTop, held.rawBottom, panelX, PICTURE_HEIGHT);
     report(down, {x, y});

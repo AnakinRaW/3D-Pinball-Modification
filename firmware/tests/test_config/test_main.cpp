@@ -23,6 +23,7 @@
 //   round-trip  a saved schema-valid file reads back as the same tree
 //   save-busy   a save during the previous one is refused. The file holds the first
 //   save-full   a tree whose text exceeds the file's limit is not saved
+//   source      source() tells a read file from a missing one and a rejected one
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -303,6 +304,32 @@ static void testDefaults() {
         rig.config.begin();
         TEST_ASSERT_TRUE(newLines().find("the top holds no section") != std::string::npos);
     }
+}
+
+static void testSource() {
+    {
+        Rig rig;
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::MISSING);
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::MISSING);
+    }
+    {
+        Rig rig("a: 1\nservo:\n  start_deg: [1, 2\n");
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
+    }
+    {
+        const std::string large = "a: 1\n" + std::string(Config::FILE_BYTES, '#');
+        Rig rig(large.c_str());
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
+    }
+    {
+        Rig rig("servo:\n  start_deg: 5\n");
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::FILE);
+    }
+    newLines();
 }
 
 static void testValues() {
@@ -813,5 +840,6 @@ int main() {
     RUN_TEST(testRoundTrip);
     RUN_TEST(testSaveBusy);
     RUN_TEST(testSaveFull);
+    RUN_TEST(testSource);
     return UNITY_END();
 }

@@ -556,6 +556,7 @@ The program `touch` checks the [touch driver](drivers/touch.md).
 | `failed-read` | computer | Let reads fail with a finger on the screen, for less and for more than 100 ms, then let one work | Past 100 ms the controller is reported failed with the flags of the last failed read, one `TouchUp` releases the finger, and the working read recovers it |
 | `late` | computer | Begin with the controller not answering, step the driver tick past 100 ms, then let a read work | Reads are requested throughout, the controller counts as failed past 100 ms after `begin()`, and the working read makes `present()` true and clears the fault without an event |
 | `calibration` | computer | Configure other readings at the picture's edges, readings above 4095 beside a twin at 4095, and two readings of each axis less than 100 apart | The edges map onto the new readings, the first driver behaves as its twin, and the axes that lie too close keep their defaults |
+| `reading` | computer | Read a touch, configure other edges while the driver runs, read again, then lift the finger | `reading()` gives the controller's readings in the picture's axes, the second read maps with the new edges, and the lift reads as no finger |
 | `reads` | Teensy | Begin with the display module connected and let the driver read for two seconds without a touch | `present()` is true, no fault is reported, no event comes and `finger()` shows no finger |
 
 ### Every driver
@@ -619,6 +620,7 @@ The program `config` checks the [config component](components/config.md). Its co
 | `round-trip` | computer | Start with a schema-valid file of numbers, an unset value and lists of values, sections and lists, save it, then start a second config on the saved file and save that | Neither start writes a log line, the second file equals the first, and the second config reads the nested values |
 | `save-busy` | computer | Save, change a value and save again before the first write has ended | The second save is refused, and the file holds the first |
 | `save-full` | computer | Fill the tree with values whose text takes more than the largest file, and save | The save is refused with a log line, and the file stays as it was |
+| `source` | computer | Ask before the start, then start without a file, with one that does not parse, with one too large and with a valid one | `source()` gives MISSING before the start and without a file, REJECTED for the broken and the large file, and FILE for the valid one |
 | `card` | Teensy | Write a schema-valid config file to the card, start a config on it, set two values, save, then start a second config on the saved file | The saved file holds both changes, and the second config reads every value of the first |
 | `heap` | Teensy | Start a config on the file of `card` and compare the heap's use before and after | The heap holds as many bytes after `begin()` as before |
 
