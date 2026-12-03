@@ -69,14 +69,15 @@ public:
     /// Finds out whether the touch controller answers, and starts reading it every TICK_US.
     ///
     /// It waits until 580 ms after power-up, when the controller first answers, and then for
-    /// one transfer on the bus. A controller that does not answer leaves present() false, which
-    /// still counts as success. A second call returns what the first returned.
+    /// one transfer on the bus. A controller that does not answer is read on all the same, so a
+    /// display module that gets its power later is found by its first answer. A second call
+    /// returns what the first returned.
     ///
     /// @return  False when the driver tick is full.
     bool begin() override;
 
-    /// Gets whether the machine has its display module, which begin() finds out from the touch
-    /// controller.
+    /// Gets whether the touch controller has answered since begin(), which shows that the machine
+    /// has its display module.
     bool present() const { return found; }
 
     /// Gets where a finger touches the screen, as the last working read saw it.
@@ -84,8 +85,8 @@ public:
     /// A finger counts as gone once the controller has brought no read for FAIL_MS.
     Finger finger() const;
 
-    /// Gets part 0 as failed once the controller that answered at begin() has brought no read for
-    /// FAIL_MS.
+    /// Gets part 0 as failed once the controller has brought no read for FAIL_MS, counted from
+    /// begin() for a controller that has not answered yet.
     ///
     /// The code holds the LPI2C error flags of the last failed read.
     Fault failed() const override;

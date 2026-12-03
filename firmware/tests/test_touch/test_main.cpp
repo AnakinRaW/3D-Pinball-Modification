@@ -8,7 +8,8 @@
 //                between the readings measured at the picture's edges
 //   events       TouchDown, TouchMoved, TouchHeld and TouchUp come as touch.md describes them
 //   failed-read  failed reads report the controller failed after 100 ms, and release the finger
-//   absent       a controller that does not answer at begin() is never read and never fails
+//   late         a controller that does not answer at begin() is read on, fails after 100 ms and
+//                is found by its first answer
 //   calibration  other readings at the edges move the mapping, a reading above the range counts
 //                as its top, and an axis whose readings lie too close keeps its defaults
 //
@@ -211,16 +212,27 @@ static void testFailedRead() {
     TEST_ASSERT_EQUAL_UINT32(0, rig.events());
 }
 
-// absent: no answer at begin() leaves present() false, requests no read and reports no fault.
-static void testAbsent() {
+// late: no answer at begin() leaves present() false and the reads going on. Past FAIL_MS after
+// begin() the controller counts as failed, and its first answer finds and recovers it.
+static void testLate() {
     Rig rig;
     rig.begin(false);
     TEST_ASSERT_FALSE(rig.touch.present());
     for (uint32_t i = 0; i < READS * TICKS_PER_READ; ++i) {
         fakeTimers.running->fire();
     }
-    TEST_ASSERT_EQUAL_UINT32(0, rig.bus.reading->requests);
-    GPT2_CNT = T0_US;
+    TEST_ASSERT_TRUE(rig.bus.reading->requests > 0);
+    GPT2_CNT = Touch::FAIL_MS * US_PER_MS / 2;
+    TEST_ASSERT_EQUAL_UINT16(0, rig.touch.failed().parts);
+    uint32_t t = T0_US;
+    rig.fail(t, NO_ANSWER);
+    const Fault f = rig.touch.failed();
+    TEST_ASSERT_EQUAL_UINT16(1, f.parts);
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, f.code);
+    TEST_ASSERT_FALSE(rig.touch.present());
+    t += READ_US;
+    rig.read(t, NO_TOUCH);
+    TEST_ASSERT_TRUE(rig.touch.present());
     TEST_ASSERT_EQUAL_UINT16(0, rig.touch.failed().parts);
     TEST_ASSERT_FALSE(rig.touch.finger().down);
     TEST_ASSERT_EQUAL_UINT32(0, rig.events());
@@ -275,7 +287,7 @@ int main() {
     RUN_TEST(testOrientation);
     RUN_TEST(testEvents);
     RUN_TEST(testFailedRead);
-    RUN_TEST(testAbsent);
+    RUN_TEST(testLate);
     RUN_TEST(testCalibration);
     return UNITY_END();
 }

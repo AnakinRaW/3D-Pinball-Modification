@@ -94,14 +94,9 @@ bool Touch::begin() {
         return begunOk;
     }
     begun = true;
-    // The tick asks for a read only once the controller has answered.
-    if (!ticker.attach(
-            [this] {
-                if (found) {
-                    bus.request(read);
-                }
-            },
-            TICK_US)) {
+    // A controller that does not answer yet is asked on, so a display module powered after the
+    // Teensy is found by its first answer.
+    if (!ticker.attach([this] { bus.request(read); }, TICK_US)) {
         logWarning("touch", "the driver tick refused the touch reads");
         return false;
     }
@@ -113,7 +108,7 @@ bool Touch::begin() {
     }
     const uint32_t errors = bus.requestAndWait(probe);
     if (errors != 0) {
-        logInfo("touch", "no touch controller answers, so the machine runs without its display");
+        logInfo("touch", "no touch controller answers yet, so the display waits for its module");
     }
     lastGoodUs = nowUs();
     found = errors == 0;
@@ -128,7 +123,7 @@ Finger Touch::finger() const {
 }
 
 Fault Touch::failed() const {
-    if (!found || !elapsedMs(lastGoodUs, FAIL_MS)) {
+    if (!begunOk || !elapsedMs(lastGoodUs, FAIL_MS)) {
         return {};
     }
     return {1, lastErrors};
@@ -158,6 +153,7 @@ void Touch::done(uint32_t errors) {
         DEBUG_TRACE("touch reads again", 0, 0);
     }
     lastGoodUs = nowUs();
+    found = true;
     const uint8_t touches = bytes[0] & COUNT_MASK;
     const bool down = touches > 0 && touches <= MAX_TOUCHES;
     const uint16_t panelX = uint16_t((bytes[1] & HIGH_MASK) << BYTE_BITS | bytes[2]);
