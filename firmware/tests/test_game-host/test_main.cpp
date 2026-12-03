@@ -14,6 +14,11 @@
 //   guard        the running game's directory is guarded from its start until it stops
 //   film-first   the first game starts after the boot film's end, and the film's slide is gone
 //   free-play    the built-in game plays from its first passes on until it is launched again
+//   stop         a stopped game gets stop(), and no game starts until the next launch
+//   choice       the game choice lists the firmware's games first and the card's others as games
+//                that cannot start, and without a card the notice leads to the built-in game
+//   end          the menu's End game asks first, Keep playing goes on, and End game stops the
+//                game behind the curtain and shows the game choice
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -25,12 +30,14 @@
 #include "core/device-monitor.h"
 #include "game/free-play.h"
 #include "host/game-host.h"
+#include "host/host-screens.h"
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
 #include "host/video-player-access.h"
 #include "logging/logger.h"
 #include <algorithm>
 #include <map>
+#include <set>
 #include <string>
 #include <unity.h>
 #include <vector>
@@ -71,6 +78,44 @@ struct FakeCard : CardFiles {
     bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
     bool cut(uint8_t, uint32_t) override { return false; }
     bool commit(uint8_t) override { return false; }
+    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
+        std::string dir = path;
+        if (dir.back() != '/') {
+            dir += '/';
+        }
+        std::vector<std::string> lines;
+        std::set<std::string> dirs;
+        for (const auto& [name, content] : files) {
+            if (name.rfind(dir, 0) != 0) {
+                continue;
+            }
+            const std::string rest = name.substr(dir.size());
+            const size_t slash = rest.find('/');
+            if (slash == std::string::npos) {
+                lines.push_back("F " + std::to_string(content.size()) + " " + rest + "\n");
+            } else if (dirs.insert(rest.substr(0, slash)).second) {
+                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
+            }
+        }
+        got = 0;
+        if (lines.empty()) {
+            return false;
+        }
+        for (size_t i = first; i < lines.size(); ++i) {
+            if (got + lines[i].size() > n) {
+                break;
+            }
+            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
+            got += lines[i].size();
+        }
+        return true;
+    }
+};
+
+// The card's storage driver as the host's screens see it: in, or failed.
+struct CardFault : FaultSource {
+    Fault fault = {};
+    Fault failed() const override { return fault; }
 };
 
 // The service with the storage task played by the test.
@@ -469,6 +514,100 @@ static void testFreePlay() {
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
 }
 
+static void testStop() {
+    Game* const games[] = {&gameA};
+    GameHost host(machine, LINKS);
+    host.begin(games, 1, false);
+    pass(host);
+    gameA.finished = true;
+    pass(host);
+    host.stop();
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls(
+        {"guard /games/a", "a start settled", "arm", "a play", "a stop", "disarm", "guard none"});
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::STOPPED);
+    TEST_ASSERT_NULL(host.game());
+}
+
+// Runs passes until the host's screens reach @p stage, at most MOST_PASSES times the curtain's
+// and the launch card's time.
+static void passUntil(GameHost& host, HostScreens& screens, HostScreens::Stage stage) {
+    const uint32_t most =
+        (CurtainView::CLOSE_MS + HostScreens::CURTAIN_HOLD_MS + HostScreens::LAUNCH_MS) * 1000 /
+            PASS_US +
+        MOST_PASSES;
+    for (uint32_t i = 0; i < most && screens.stage() != stage; ++i) {
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_TRUE(screens.stage() == stage);
+}
+
+static void testChoice() {
+    card.files["/games/x/game.yml"] = "title: X";
+    Game* const games[] = {&gameA, &gameB};
+    CardFault inserted;
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted);
+        host.begin(games, 2, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        TEST_ASSERT_EQUAL_UINT8(3, screens.gameCount());
+        TEST_ASSERT_EQUAL_STRING("a", screens.gameCard(0).name);
+        TEST_ASSERT_FALSE(screens.gameCard(0).broken);
+        TEST_ASSERT_EQUAL_STRING("b", screens.gameCard(1).name);
+        TEST_ASSERT_EQUAL_STRING("X", screens.gameCard(2).name);
+        TEST_ASSERT_TRUE(screens.gameCard(2).broken);
+        assertCalls({});
+        // A card the firmware cannot start stays, and the built-in game starts.
+        screens.play(2);
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+        screens.play(0);
+        passUntil(host, screens, HostScreens::Stage::PLAYING);
+        assertCalls({"a start settled"});
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    card.files.erase("/games/x/game.yml");
+    calls.clear();
+    CardFault missing;
+    missing.fault = {1, FAULT_CODE};
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, missing);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::NO_CARD);
+    assertCalls({});
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    assertCalls({"a start settled"});
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testEnd() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    // The card holds only the firmware's game, so it starts without the choice.
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.askToEnd();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::ENDING);
+    screens.answer(false);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::PLAYING);
+    screens.askToEnd();
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    assertCalls({"a start settled", "a stop"});
+    TEST_ASSERT_NULL(host.game());
+    TEST_ASSERT_EQUAL_UINT8(1, screens.gameCount());
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testLifecycle);
@@ -480,6 +619,9 @@ int main() {
     RUN_TEST(testGuard);
     RUN_TEST(testFilmFirst);
     RUN_TEST(testFreePlay);
+    RUN_TEST(testStop);
+    RUN_TEST(testChoice);
+    RUN_TEST(testEnd);
     // Every read lands before the program ends, so no request waits in its destructor.
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

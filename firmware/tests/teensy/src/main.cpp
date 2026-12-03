@@ -56,6 +56,7 @@ extern const Program VIDEO_PLAYER;
 extern const Program LOGGER;
 extern const Program WATCHDOG;
 extern const Program START_UP;
+extern const Program GAME_HOST;
 
 // the programs in the order their sections stand in testing.md
 static const Program* const PROGRAMS[] = {
@@ -66,7 +67,7 @@ static const Program* const PROGRAMS[] = {
     &AUDIO,         &DISPLAY_PROGRAM, &TOUCH_PROGRAM,  &EVERY_DRIVER,
     &CONFIG,        &CARD_SERVICE,    &LAMPS,          &SOUNDS,
     &SCREEN,        &VIDEO_PLAYER,    &LOGGER,         &WATCHDOG,
-    &START_UP};
+    &START_UP,      &GAME_HOST};
 
 constexpr uint32_t LINE_BYTES = 256;         // the longest command line
 constexpr uint32_t MAX_WORDS = 16;           // words in one command line

@@ -23,12 +23,12 @@ bool GameHost::add(Component& component) {
     return true;
 }
 
-void GameHost::begin(Game* const* list, size_t count, bool bootFilm) {
+void GameHost::begin(Game* const* list, size_t count, bool bootFilm, bool startFirst) {
     games = list;
     gameCount = count;
     begun = true;
     filmPlaying = bootFilm && playBootFilm();
-    firstDue = true;
+    firstDue = startFirst;
 }
 
 bool GameHost::playBootFilm() {
@@ -168,14 +168,28 @@ void GameHost::launch(Game& next) {
         running->stop();
         enter(Phase::STOPPED);
     }
+    clearMachine();
+    running = &next;
+    starting = true;
+    startLaunched();
+}
+
+void GameHost::stop() {
+    if (current != Phase::STOPPED) {
+        running->stop();
+        enter(Phase::STOPPED);
+    }
+    starting = false;
+    clearMachine();
+    running = nullptr;
+}
+
+void GameHost::clearMachine() {
     // The stopped game's video goes before its slides, which hold the video's viewport.
     machine.lamps.clear();
     VideoPlayerAccess::reset(machine.videoPlayer);
     ScreenAccess::reset(machine.screen);
     SoundsAccess::reset(machine.sounds);
-    running = &next;
-    starting = true;
-    startLaunched();
 }
 
 void GameHost::startLaunched() {

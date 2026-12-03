@@ -55,16 +55,17 @@ public:
 
     /// Starts the host with the games the firmware carries.
     ///
-    /// With @p bootFilm, the boot film plays on the whole screen first, and the first game starts
-    /// after its end. A card without the film ends it at once. The first game is the first of
-    /// @p games.
+    /// With @p bootFilm, the boot film plays on the whole screen first, and ready() turns true
+    /// after its end. A card without the film ends it at once.
     ///
-    /// @param games     The games, the built-in game first. They stay valid while the host runs.
-    /// @param count     How many games @p games holds, at least 1.
-    /// @param bootFilm  Plays the boot film, host.boot_film's setting.
-    /// @note            The main task calls it once at the start, after the begin() of the
-    ///                  screen, the video player and the sounds.
-    void begin(Game* const* games, size_t count, bool bootFilm);
+    /// @param games       The games, the built-in game first. They stay valid while the host runs.
+    /// @param count       How many games @p games holds, at least 1.
+    /// @param bootFilm    Plays the boot film, host.boot_film's setting.
+    /// @param startFirst  Launches the first of @p games once ready() turns true. Without it, the
+    ///                    host's screens launch the first game.
+    /// @note              The main task calls it once at the start, after the begin() of the
+    ///                    screen, the video player and the sounds.
+    void begin(Game* const* games, size_t count, bool bootFilm, bool startFirst = true);
 
     /// Hands a driver event to the components and their pinball events to the running game.
     ///
@@ -96,6 +97,21 @@ public:
     /// @note        The main loop calls it.
     void launch(Game& next);
 
+    /// Stops the running game and clears the lamps, the video, the screen and the sounds, so no
+    /// game runs until the next launch().
+    ///
+    /// @note  The main loop calls it.
+    void stop();
+
+    /// Gets whether the host has begun and the boot film has ended, so launch() starts a game.
+    bool ready() const { return begun && !filmPlaying; }
+
+    /// Gets the games begin() took.
+    Game* const* allGames() const { return games; }
+
+    /// Gets how many games begin() took.
+    size_t allGameCount() const { return gameCount; }
+
     /// Gets the game launch() chose last, nullptr before the first.
     const Game* game() const { return running; }
 
@@ -123,6 +139,9 @@ private:
     ///
     /// @return  False when the film cannot play, so it counts as ended.
     bool playBootFilm();
+
+    /// Clears what the stopped game left: the lamps, the video, the screen and the sounds.
+    void clearMachine();
 
     /// Starts the game launch() chose, once the screen has settled.
     void startLaunched();

@@ -31,6 +31,7 @@
 #include "game/free-play.h"
 #include "game/machine.h"
 #include "host/game-host.h"
+#include "host/host-screens.h"
 #include "io/command-input.h"
 #include "io/i2c-bus.h"
 #include "io/usb-card-link.h"
@@ -115,6 +116,7 @@ static void guardCard(const char* directory) {
 static Machine machine{screen, sounds, lamps, videoPlayer, files};
 static GameHost host(machine, {nullptr, guardCard});
 static FreePlay freePlay;
+static HostScreens screens(host, screen, files, storage);
 
 /// The games the firmware carries, the built-in game first.
 Game* const GAMES[] = {&freePlay};
@@ -237,7 +239,9 @@ static void runMainTask(void*) {
     if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer)) {
         logWarning("main", "the game host does not take every component");
     }
-    host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON));
+    // The host's screens lead to the first game after the boot film.
+    host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
+    screens.begin();
 
     checkInterruptPriorities();
 
@@ -265,6 +269,7 @@ static void runMainTask(void*) {
             pending[0] = pending[EVENTS_PER_PASS];
         }
         host.update(nowUs());
+        screens.update();
         commands.update();
         cardService.update();
         logger.update();
