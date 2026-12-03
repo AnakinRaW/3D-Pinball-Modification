@@ -608,6 +608,23 @@ static void testSet() {
     TEST_ASSERT_FALSE(full.config.set("more", 1));
 }
 
+// set-switch: a switch of the schema is set on and off and reads back, while a number key, an
+// unknown key and a number on the switch are refused.
+static void testSetSwitch() {
+    Rig rig("host:\n  boot_film: true\n");
+    rig.config.begin();
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_BOOT_FILM, false));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_BOOT_FILM, true));
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_ANIMATED, false));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_ANIMATED, true));
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_ANIMATED, true));
+    TEST_ASSERT_TRUE(rig.config.get(ConfigKey::HOST_ANIMATED, false));
+    TEST_ASSERT_FALSE(rig.config.setSwitch(ConfigKey::AUDIO_MUSIC_VOLUME, true));
+    TEST_ASSERT_FALSE(rig.config.setSwitch("host.unknown", true));
+    TEST_ASSERT_FALSE(rig.config.set(ConfigKey::HOST_BOOT_FILM, 1.0));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_BOOT_FILM, true));
+}
+
 static void testRemove() {
     Rig rig(
         "list: [10, 11, 12, 13]\nsection:\n  a: 1\n  b: {c: 2}\nkept: 5\n",
@@ -790,6 +807,7 @@ int main() {
     RUN_TEST(testSchema);
     RUN_TEST(testFreeNames);
     RUN_TEST(testSet);
+    RUN_TEST(testSetSwitch);
     RUN_TEST(testRemove);
     RUN_TEST(testSave);
     RUN_TEST(testRoundTrip);

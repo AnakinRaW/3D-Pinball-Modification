@@ -13,8 +13,12 @@
 // /games/tests/.
 
 #include <Arduino.h>
-#include "components/file-system.h"
+// FastLED takes Arduino's macros, which arduino_freertos.h behind <mutex> in config.h hides, so the
+// lamps come first.
 #include "components/lamps.h"
+
+#include "components/config.h"
+#include "components/file-system.h"
 #include "components/screen.h"
 #include "components/sounds.h"
 #include "components/video-player.h"
@@ -100,13 +104,16 @@ private:
     uint32_t countedMs = 0;
 };
 
-ColorGame red("RED", "host-red.img");
-ColorGame green("GREEN", "host-green.img");
+// The program's objects lie in the PSRAM, since the firmware's code fills RAM1. Each has a
+// constructor that runs at the start.
+EXTMEM ColorGame red("RED", "host-red.img");
+EXTMEM ColorGame green("GREEN", "host-green.img");
 Game* const games[] = {&red, &green};
-Lamps lamps(lighting);
+EXTMEM Lamps lamps(lighting);
 Machine machine{screen, sounds, lamps, videoPlayer, files};
-GameHost host(machine, {});
-HostScreens screens(host, screen, files, storage);
+EXTMEM GameHost host(machine, {});
+EXTMEM Config hostConfig(files);
+EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds);
 bool screensBegun = false;
 
 }   // namespace

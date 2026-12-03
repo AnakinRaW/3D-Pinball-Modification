@@ -116,7 +116,7 @@ static void guardCard(const char* directory) {
 static Machine machine{screen, sounds, lamps, videoPlayer, files};
 static GameHost host(machine, {nullptr, guardCard});
 static FreePlay freePlay;
-static HostScreens screens(host, screen, files, storage);
+static HostScreens screens(host, screen, files, storage, config, sounds);
 
 /// The games the firmware carries, the built-in game first.
 Game* const GAMES[] = {&freePlay};

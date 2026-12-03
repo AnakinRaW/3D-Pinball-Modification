@@ -4,7 +4,8 @@
    test function marked FASTRUN stays there as well. The tables of character classes that scanf
    reads go into the flash too, since only the tests parse text with it. Everything else is
    teensy41.ld unchanged. A pattern that starts with a colon matches a file outside an archive, so
-   the members of the firmware's archive that share a name with a test program stay out of it. */
+   the members of the firmware's archive that share a name with a test program stay out of it. The
+   host's fonts go into the flash as well, since the test image's code leaves RAM1 no room for them. */
 
 MEMORY
 {
@@ -54,6 +55,8 @@ SECTIONS
 		*liblvgl.a:*(.rodata*) /* LVGL's tables and strings */
 		*libyaml.a:*(.rodata*) /* libyaml's tables and strings */
 		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
+		*libsrc.a:archivo_black_*.c.o(.rodata*) *libsrc.a:host_icons_*.c.o(.rodata*)   /* the host's fonts */
+		*libsrc.a:jetbrains_mono_*.c.o(.rodata*) *libsrc.a:montserrat_*.c.o(.rodata*)
 		:*teensy41?src?*.o(.rodata*)   /* the test programs' tables and texts */
 		*libc*.a:*categories.o(.rodata*) *libc*.a:*jp2uc.o(.rodata*)   /* scanf's tables */
 		. = ALIGN(4);

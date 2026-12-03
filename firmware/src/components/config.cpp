@@ -492,6 +492,25 @@ bool Config::set(const char* key, double value) {
     return at != YamlTree::NONE && tree.setText(at, text);
 }
 
+bool Config::setSwitch(const char* key, bool on) {
+    const ConfigRule* rule = nullptr;
+    for (size_t i = 0; i < ruleCount; ++i) {
+        if (strcmp(rules[i].key, key) == 0) {
+            rule = &rules[i];
+            break;
+        }
+    }
+    if (rule == nullptr || rule->kind != ConfigRuleKind::SWITCH) {
+        DEBUG_LOG("Config::setSwitch: %s refused, it is no switch of the schema\n", key);
+        return false;
+    }
+    const char* text = on ? "true" : "false";
+    const std::lock_guard<std::mutex> hold(mutex);
+    const YamlTree::Id at = make(key, strlen(text) + 1);
+    // make() has made room for the text, so setText() takes it.
+    return at != YamlTree::NONE && tree.setText(at, text);
+}
+
 void Config::remove(const char* key) {
     const std::lock_guard<std::mutex> hold(mutex);
     const YamlTree::Id at = tree.find(key);

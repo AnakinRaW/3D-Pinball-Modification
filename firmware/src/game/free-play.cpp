@@ -1,4 +1,8 @@
 #include "game/free-play.h"
+#include "components/lamps.h"
+#include "game/machine.h"
+
+constexpr Layer LIGHTS = {0, 0};   // the game's one layer of lamps
 
 int32_t FreePlay::score(uint8_t player) const {
     (void)player;
@@ -6,8 +10,8 @@ int32_t FreePlay::score(uint8_t player) const {
 }
 
 void FreePlay::start(Machine& machine) {
-    (void)machine;
     playing = false;
+    machine.lamps.groups(LIGHTS).perimeterLeft.set(Paint(RainbowColors_p, By::POSITION));
 }
 
 void FreePlay::play() {

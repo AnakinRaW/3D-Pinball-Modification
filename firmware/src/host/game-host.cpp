@@ -184,9 +184,17 @@ void GameHost::stop() {
     running = nullptr;
 }
 
+void GameHost::brightness(float playfield, float ambient) {
+    playfieldShare = playfield;
+    ambientShare = ambient;
+    machine.lamps.brightness(playfield, ambient);
+}
+
 void GameHost::clearMachine() {
     // The stopped game's video goes before its slides, which hold the video's viewport.
     machine.lamps.clear();
+    // clear() sets both brightnesses to 1, and the player's levels stand for every game.
+    machine.lamps.brightness(playfieldShare, ambientShare);
     VideoPlayerAccess::reset(machine.videoPlayer);
     ScreenAccess::reset(machine.screen);
     SoundsAccess::reset(machine.sounds);

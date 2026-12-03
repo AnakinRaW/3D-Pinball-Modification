@@ -1,6 +1,6 @@
 // The built-in game of this firmware: free play for one player without rules. Its intro ends at
 // once, its play ends only when the player ends the game in the host's menu, and its score stays
-// 0. It runs without a card.
+// 0. It lights the left perimeter in a rainbow and runs without a card.
 //
 // Design: docs/firmware/game-abstraction.md, Host.
 #pragma once

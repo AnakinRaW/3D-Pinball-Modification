@@ -140,6 +140,15 @@ public:
     /// @note         Any task, never an interrupt. It waits as get() does.
     bool set(const char* key, double value);
 
+    /// Sets a switch under a key, as set() sets a number.
+    ///
+    /// @param key  The key, as for get(). Only a known switch of the schema is accepted.
+    /// @param on   Writes true or false.
+    /// @return     False where the key is no switch of the schema, and where the tree has no room
+    ///             for what is missing. The tree then stays as it was.
+    /// @note       Any task, never an interrupt. It waits as get() does.
+    bool setSwitch(const char* key, bool on);
+
     /// Removes the entry under a key with everything under it.
     ///
     /// An entry removed from a list moves the entries after it down by one number. A missing key

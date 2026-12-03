@@ -13,7 +13,8 @@
 //   launch       game b starts only once the screen has cleared a picture game a still loads
 //   guard        the running game's directory is guarded from its start until it stops
 //   film-first   the first game starts after the boot film's end, and the film's slide is gone
-//   free-play    the built-in game plays from its first passes on until it is launched again
+//   free-play    the built-in game plays from its first passes on until it is launched again, and
+//                lights the left perimeter in a rainbow
 //   stop         a stopped game gets stop(), and no game starts until the next launch
 //   choice       the game choice lists the firmware's games first and the card's others as games
 //                that cannot start, and without a card the notice leads to the built-in game
@@ -21,9 +22,18 @@
 //                game behind the curtain and shows the game choice
 //   menu-tap     a swipe from the right edge opens the menu during a game, and a tap on the game
 //                closes it
+//   levels       Settings leads to Sound and Lights, whose levels reach the sounds and the lamps
+//                at once, stand in the config and outlast a game switch, and Back leads home, and
+//                the effects' level plays the machine's bumper sound
+//   theme        the game choice plays the machine's theme quieter than the music's level, and the
+//                launch ends it
+//   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
+//                silences every channel and gives the levels back
+//   options      the switches on Options stand in the config
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "components/config.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/screen.h"
@@ -32,6 +42,7 @@
 #include "core/device-monitor.h"
 #include "game/free-play.h"
 #include "host/game-host.h"
+#include "components/config-keys.h"
 #include "host/host-screens.h"
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
@@ -144,6 +155,7 @@ static VideoPlayer player(screen, files, sounds);
 static Lighting lighting;
 static Lamps lamps(lighting);
 static Machine machine{screen, sounds, lamps, player, files};
+static Config config(files);
 static bool cardHeld = false;            // the storage task serves no request while it is set
 static std::vector<std::string> calls;   // every call to a test game, a fake component and a link
 
@@ -516,6 +528,26 @@ static void testFreePlay() {
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
     pass(host);
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+    // On lamps with a left perimeter, the game lights it in a rainbow.
+    constexpr uint16_t STRIP_LEDS = 10;
+    Lighting stripLighting;
+    Lamps stripLamps(stripLighting);
+    Lamps::Settings groups;
+    groups.of(Lamps::Group::PERIMETER_LEFT).chain = 0;
+    groups.of(Lamps::Group::PERIMETER_LEFT).leds = STRIP_LEDS;
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(groups, chains.leds));
+    stripLighting.configure(chains);
+    stripLamps.configure(groups);
+    TEST_ASSERT_TRUE(stripLighting.begin());
+    TEST_ASSERT_TRUE(stripLamps.begin());
+    Machine strip{screen, sounds, stripLamps, player, files};
+    freePlay.start(strip);
+    TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
+    const CRGB* leds = stripLighting.chain(0);
+    TEST_ASSERT_TRUE(leds[0] != CRGB());
+    TEST_ASSERT_TRUE(leds[STRIP_LEDS - 2] != CRGB());
+    TEST_ASSERT_TRUE(leds[0] != leds[STRIP_LEDS - 2]);
 }
 
 static void testStop() {
@@ -555,7 +587,7 @@ static void testChoice() {
     CardFault inserted;
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted);
+        HostScreens screens(host, screen, files, inserted, config, sounds);
         host.begin(games, 2, false, false);
         screens.begin();
         passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -579,7 +611,7 @@ static void testChoice() {
     CardFault missing;
     missing.fault = {1, FAULT_CODE};
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, missing);
+    HostScreens screens(host, screen, files, missing, config, sounds);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::NO_CARD);
@@ -594,7 +626,7 @@ static void testEnd() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted);
+    HostScreens screens(host, screen, files, inserted, config, sounds);
     host.begin(games, 1, false, false);
     screens.begin();
     // The card holds only the firmware's game, so it starts without the choice.
@@ -625,7 +657,7 @@ static void testMenuTap() {
     CardFault inserted;
     GameHost host(machine, {});
     TEST_ASSERT_TRUE(host.add(screen));
-    HostScreens screens(host, screen, files, inserted);
+    HostScreens screens(host, screen, files, inserted, config, sounds);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
@@ -651,6 +683,132 @@ static void testMenuTap() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static void testLevels() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    screens.openLevels(true);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::LEVELS);
+    screens.setLevel(HostScreens::MUSIC, 40);
+    for (uint8_t c = 1; c < AudioDriver::CHANNELS; ++c) {
+        audio.files[c].clear();
+    }
+    // A drag along the effects' slider plays the bumper sound once, after it rests.
+    screens.setLevel(HostScreens::EFFECTS, 80);
+    pass(host);
+    screens.update();
+    screens.setLevel(HostScreens::EFFECTS, 120);
+    const auto samples = [] {
+        uint8_t n = 0;
+        for (uint8_t c = 1; c < AudioDriver::CHANNELS; ++c) {
+            n = uint8_t(n + (audio.files[c] == "/audio/bumper.wav" ? 1 : 0));
+        }
+        return n;
+    };
+    TEST_ASSERT_EQUAL_UINT8(0, samples());
+    for (uint32_t i = 0; i < MOST_PASSES; ++i) {
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, samples(), "the effects' level plays the bumper sound once");
+    TEST_ASSERT_EQUAL_INT32(100, screens.level(HostScreens::EFFECTS));
+    TEST_ASSERT_EQUAL_DOUBLE(0.4, *config.get(ConfigKey::AUDIO_MUSIC_VOLUME, 0, 1));
+    TEST_ASSERT_EQUAL_DOUBLE(1, *config.get(ConfigKey::AUDIO_EFFECTS_VOLUME, 0, 1));
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    screens.openLevels(false);
+    screens.setLevel(HostScreens::PLAYFIELD, 30);
+    screens.setLevel(HostScreens::AMBIENT, 60);
+    TEST_ASSERT_EQUAL_FLOAT(0.3f, lamps.playfieldBrightness());
+    TEST_ASSERT_EQUAL_FLOAT(0.6f, lamps.ambientBrightness());
+    TEST_ASSERT_EQUAL_DOUBLE(0.3, *config.get(ConfigKey::LAMPS_PLAYFIELD_BRIGHTNESS, 0, 1));
+    screens.back();
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    // The game switch clears the lamps, and the brightness the player set stands again.
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_EQUAL_FLOAT(0.3f, lamps.playfieldBrightness());
+    TEST_ASSERT_EQUAL_FLOAT(0.6f, lamps.ambientBrightness());
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testTheme() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_EQUAL_STRING("/audio/theme.wav", audio.files[0].c_str());
+    const float under = audio.levels[0];
+    const uint32_t stops = audio.stops[0];
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_TRUE(audio.stops[0] > stops);
+    TEST_ASSERT_TRUE(audio.levels[0] > under);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testMenuLevels() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.openLevels(true);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::LEVELS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::PLAYING);
+    TEST_ASSERT_TRUE(host.game() == &gameA);
+    screens.toggleMute();
+    TEST_ASSERT_TRUE(screens.muted());
+    for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
+        TEST_ASSERT_EQUAL_FLOAT(0, audio.levels[c]);
+    }
+    screens.toggleMute();
+    TEST_ASSERT_FALSE(screens.muted());
+    TEST_ASSERT_TRUE(audio.levels[0] > 0);
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testOptions() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    screens.openOptions();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::OPTIONS);
+    screens.setOption(OptionsView::ANIMATED, false);
+    screens.setOption(OptionsView::BOOT_FILM, false);
+    TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_ANIMATED, true));
+    TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_BOOT_FILM, true));
+    TEST_ASSERT_FALSE(controls::isAnimated());
+    screens.setOption(OptionsView::ANIMATED, true);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testLifecycle);
@@ -666,6 +824,10 @@ int main() {
     RUN_TEST(testChoice);
     RUN_TEST(testEnd);
     RUN_TEST(testMenuTap);
+    RUN_TEST(testLevels);
+    RUN_TEST(testTheme);
+    RUN_TEST(testMenuLevels);
+    RUN_TEST(testOptions);
     // Every read lands before the program ends, so no request waits in its destructor.
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

@@ -6,8 +6,10 @@
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
+#include "components/config.h"
 #include "components/file-system.h"
 #include "components/screen.h"
+#include "components/sounds.h"
 #include "core/device-monitor.h"
 #include "drivers/driver-base.h"
 #include "drivers/storage-service.h"
@@ -17,6 +19,7 @@
 #include "host/views/game-views.h"
 #include "host/views/games-view.h"
 #include "host/views/notice-view.h"
+#include "host/views/settings-views.h"
 #include "host/views/stage-views.h"
 #include <stdint.h>
 
@@ -44,19 +47,32 @@ public:
         PLAYING,     // a game runs
         ENDING,      // the question before the game ends
         RETURNING,   // the curtain closes before the game choice
+        SETTINGS,    // Settings, reached from the game choice
+        LEVELS,      // Sound or Lights, reached from Settings or from the menu during a game
+        OPTIONS,     // Options, reached from Settings
     };
+
+    /// The levels the player sets, in the order of the Sound and the Lights page.
+    enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, LEVELS_COUNT };
 
     /// Creates the screens of a game host.
     ///
-    /// @param host   The game host the screens launch and stop the games through.
-    /// @param card   The card's storage driver, whose fault tells that no card is in.
-    HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card)
-        : host(host), screen(screen), files(files), card(card) {}
+    /// @param host    The game host the screens launch and stop the games through.
+    /// @param card    The card's storage driver, whose fault tells that no card is in.
+    /// @param config  The machine config, which holds the levels and the options the player sets.
+    /// @param sounds  The sounds whose volumes the Sound page sets.
+    HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
+                Config& config, Sounds& sounds)
+        : host(host), screen(screen), files(files), card(card), config(config), sounds(sounds) {}
 
     HostScreens(const HostScreens&) = delete;
     HostScreens& operator=(const HostScreens&) = delete;
 
-    /// Builds the menu at the right edge and the curtain on the host's layer, both out of sight.
+    /// Builds the menu at the right edge and the curtain on the host's layer, both out of sight,
+    /// and takes the levels and the options from the config.
+    ///
+    /// The lights take their brightness at once, and the sounds keep the volumes their
+    /// configure() took from the same config.
     ///
     /// @note  The main task calls it once, after the screen's begin() and the host's begin().
     void begin();
@@ -95,6 +111,43 @@ public:
     /// Asks whether the running game ends, as End game in the menu does.
     void askToEnd();
 
+    /// Opens Settings, as the gear on the game choice does.
+    void openSettings();
+
+    /// Opens Sound or Lights, as their tiles in Settings and their rows in the menu do. From the
+    /// menu, the page stands over the running game.
+    ///
+    /// @param sound  True for Sound, false for Lights.
+    void openLevels(bool sound);
+
+    /// Opens Options, as its tile in Settings does.
+    void openOptions();
+
+    /// Leaves the page that shows, as its Back does: a level's page for Settings or the game,
+    /// Options for Settings, and Settings for the game choice.
+    void back();
+
+    /// Sets a level, as its slider does, and saves it in the config.
+    ///
+    /// @param level    The level.
+    /// @param percent  From 0 to 100. A value outside counts as the nearer end.
+    void setLevel(Level level, int32_t percent);
+
+    /// Gets a level the player set, from 0 to 100.
+    int32_t level(Level which) const { return levels[which]; }
+
+    /// Turns an option on or off, as its switch on Options does, and saves it in the config.
+    ///
+    /// @param option  OptionsView::ANIMATED or OptionsView::BOOT_FILM.
+    void setOption(uint8_t option, bool on);
+
+    /// Mutes the sound or lets it sound again at its levels, as the menu's mute button does. The
+    /// levels stay as they are.
+    void toggleMute();
+
+    /// Gets whether the sound is muted.
+    bool muted() const { return mute; }
+
 private:
     /// Reads the next page of the card's listing of /games, or takes the page that has landed.
     void list();
@@ -120,6 +173,30 @@ private:
     /// Gets whether any device has failed.
     bool anyFailed() const;
 
+    /// Hands the sounds the volumes, silent while muted and the music lower under the game
+    /// choice.
+    void applyVolumes();
+
+    /// Starts the game choice's music, or forgets it once the host's switch of games has ended it.
+    void theme(bool on);
+
+    /// Plays the effects' sample once the effects' level has rested for SAMPLE_REST_MS, so a
+    /// drag along the slider ends in one whole sample.
+    void preview();
+
+    /// Writes the levels into the texts of Settings and the menu, and hands the menu its rows.
+    void showLevels();
+
+    /// Marks the config for a save, which update() starts once the last save has ended.
+    void save();
+
+    /// Builds Settings on the host's layer.
+    void showSettings();
+
+    static void settingsPressed(uint8_t action, int32_t value, void* context);
+    static void levelsPressed(uint8_t action, int32_t value, void* context);
+    static void optionsPressed(uint8_t action, int32_t value, void* context);
+
     static void gamesPressed(uint8_t action, int32_t value, void* context);
     static void noticePressed(uint8_t action, int32_t value, void* context);
     static void menuChosen(EdgeMenuView::Item item, void* context);
@@ -128,6 +205,18 @@ private:
     Screen& screen;
     FileSystem& files;
     const FaultSource& card;
+    Config& config;
+    Sounds& sounds;
+    int32_t levels[LEVELS_COUNT] = {};   // from 0 to 100
+    bool mute = false;
+    bool savePending = false;          // a level or an option changed since the last save started
+    bool levelsSound = true;           // the level's page shows Sound, otherwise Lights
+    bool themePlaying = false;         // the game choice's music plays
+    bool sampleDue = false;            // the effects' level changed since its sample last played
+    uint32_t sampleMs = 0;             // millis() when the effects' level changed last
+    Stage beneath = Stage::SETTINGS;   // where the level's page leads back to
+    char soundText[LINE_BYTES] = {};
+    char lightsText[LINE_BYTES] = {};
     Stage current = Stage::WAITING;
     uint32_t stageMs = 0;       // millis() when the stage began
     Game* starting = nullptr;   // the game the curtain closes for
@@ -147,6 +236,9 @@ private:
     LaunchCardView launchCard;
     CurtainView curtain;
     NoticeView notice;
+    SettingsView settingsPage;
+    LevelsView levelsPage;
+    OptionsView optionsPage;
     StatusView status;
     ToastView toast;
     EdgeMenuView menu;

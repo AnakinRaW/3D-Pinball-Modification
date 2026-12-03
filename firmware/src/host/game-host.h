@@ -103,6 +103,13 @@ public:
     /// @note  The main loop calls it.
     void stop();
 
+    /// Sets how bright the playfield lights and the ambient lights are, now and after every game
+    /// switch, which clears the lamps.
+    ///
+    /// @param playfield  From 0 to 1, as the lamps' brightness() takes it.
+    /// @param ambient    From 0 to 1, as for @p playfield.
+    void brightness(float playfield, float ambient);
+
     /// Gets whether the host has begun and the boot film has ended, so launch() starts a game.
     bool ready() const { return begun && !filmPlaying; }
 
@@ -162,5 +169,7 @@ private:
     bool firstDue = false;      // the boot film has ended, and the first game is still to launch
     bool starting = false;      // launch() chose running, which has not started yet
     char directory[FILE_PATH_BYTES] = {};   // the running game's directory on the card
+    float playfieldShare = 1;   // the brightness of the playfield lights, from the host's menu
+    float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
     FailedDevices failed;
 };

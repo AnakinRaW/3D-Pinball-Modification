@@ -1,9 +1,12 @@
 #include "host/host-screens.h"
+#include "components/config-keys.h"
 #include "host/file-system-access.h"
+#include "host/sounds-access.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 #include <Arduino.h>
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -11,7 +14,21 @@ constexpr char GAMES_DIRECTORY[] = "/games";   // file-system.md: a game's direc
 constexpr char CHOICE_PLAQUE[] = "GAMES";      // the curtain's plaque before the game choice
 constexpr char NEWER_FIRMWARE[] = "needs a newer firmware";
 constexpr char GAME_FILE[] = "game.yml";
+constexpr double PERCENT = 100;       // a level's full range on its slider
+constexpr bool ANIMATED_ON = true;    // host.animated's default
+constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
+/// The config's key of each level, in the order of HostScreens::Level
+const char* const LEVEL_KEYS[] = {ConfigKey::AUDIO_MUSIC_VOLUME, ConfigKey::AUDIO_EFFECTS_VOLUME,
+                                  ConfigKey::LAMPS_PLAYFIELD_BRIGHTNESS,
+                                  ConfigKey::LAMPS_AMBIENT_BRIGHTNESS};
+/// The default of each level, from 0 to 1, in the same order
+const double LEVEL_DEFAULTS[] = {Sounds::MUSIC_VOLUME, Sounds::EFFECTS_VOLUME, 1, 1};
 constexpr size_t DIRECTORY_LINE_MIN = 5;   // storage.md: "D 0 x", a listing's shortest directory
+constexpr char THEME[] = "theme.wav";      // the game choice's music in /audio/
+constexpr char SAMPLE[] = "bumper.wav";    // the effect the effects' level plays in /audio/
+constexpr Layer THEME_LAYER = {0, 0};      // the game choice's music, alone while no game runs
+constexpr float THEME_SHARE = 0.75f;       // the music's level under the game choice, quieter
+constexpr uint32_t SAMPLE_REST_MS = 250;   // the effects' level rests this long before its sample
 
 /// Copies @p from into @p to in capitals, cut to fit.
 static void capitals(const char* from, char* to, size_t room) {
@@ -28,9 +45,22 @@ void HostScreens::begin() {
     menu.build(layer, menuChosen, this);
     curtain.build(layer);
     stageMs = millis();
+    for (uint8_t i = 0; i < LEVELS_COUNT; ++i) {
+        levels[i] = int32_t(lround(config.get(LEVEL_KEYS[i], LEVEL_DEFAULTS[i], 0, 1) * PERCENT));
+    }
+    host.brightness(float(levels[PLAYFIELD] / PERCENT), float(levels[AMBIENT] / PERCENT));
+    controls::setAnimated(config.get(ConfigKey::HOST_ANIMATED, ANIMATED_ON));
+    showLevels();
 }
 
 void HostScreens::update() {
+    if (savePending && config.save()) {
+        savePending = false;
+    }
+    if (sampleDue && millis() - sampleMs >= SAMPLE_REST_MS) {
+        SoundsAccess::machineEffect(sounds, SAMPLE);
+        sampleDue = false;
+    }
     switch (current) {
     case Stage::WAITING:
         if (!host.ready()) {
@@ -72,6 +102,7 @@ void HostScreens::update() {
             status.build(layer, nullptr, nullptr);
             status.setFault(anyFailed());
             toast.build(layer, nullptr, nullptr);
+            controls::holdTurning(true);
             // A device that failed before the game started gets no toast, only the bulb.
             for (size_t d = 0; d < size_t(Device::COUNT); ++d) {
                 failedBefore[d] = host.failedDevices().anyFailed(Device(d));
@@ -184,6 +215,7 @@ void HostScreens::showChoice() {
                 this);
     lv_obj_move_foreground(curtain.root());
     current = Stage::CHOICE;
+    theme(true);
 }
 
 void HostScreens::play(uint8_t index) {
@@ -253,12 +285,16 @@ void HostScreens::behindCurtain() {
     menu.close();
     if (current == Stage::CLOSING) {
         launchCard.build(layer, starting->title(), 0);
+        // The launch silences every sound, the game choice's music with them.
         host.launch(*starting);
+        theme(false);
         current = Stage::LAUNCHING;
     } else {
         host.stop();
+        controls::holdTurning(false);
         games.build(layer, cards, cardCount, 0, anyFailed(), gamesPressed, this);
         current = Stage::CHOICE;
+        theme(true);
     }
     lv_obj_move_foreground(curtain.root());
     curtain.open();
@@ -283,6 +319,7 @@ void HostScreens::followEdge() {
 
 void HostScreens::noteFaults() {
     const FailedDevices& failed = host.failedDevices();
+    bool changed = false;
     for (size_t d = 0; d < size_t(Device::COUNT); ++d) {
         const bool now = failed.anyFailed(Device(d));
         if (now == failedBefore[d]) {
@@ -294,8 +331,12 @@ void HostScreens::noteFaults() {
         char title[LINE_BYTES];
         snprintf(title, sizeof title, now ? "%s FAILED" : "%s WORKS AGAIN", name);
         toast.show(now, title, "");
+        changed = true;
     }
     status.setFault(anyFailed());
+    if (changed) {
+        showLevels();
+    }
 }
 
 bool HostScreens::anyFailed() const {
@@ -307,11 +348,209 @@ bool HostScreens::anyFailed() const {
     return false;
 }
 
+void HostScreens::openSettings() {
+    if (current != Stage::CHOICE) {
+        return;
+    }
+    games.close();
+    showSettings();
+}
+
+void HostScreens::showSettings() {
+    SettingsView::State s;
+    s.sound = soundText;
+    s.lights = lightsText;
+    s.fault = anyFailed();
+    settingsPage.build(ScreenAccess::hostLayer(screen), s, settingsPressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::SETTINGS;
+}
+
+void HostScreens::openLevels(bool sound) {
+    if (current != Stage::SETTINGS && current != Stage::PLAYING) {
+        return;
+    }
+    beneath = current;
+    menu.close();
+    settingsPage.close();
+    levelsSound = sound;
+    LevelsView::Levels l;
+    l.title = sound ? "SOUND" : "LIGHTS";
+    l.fill = sound ? controls::Fill::SOUND : controls::Fill::LIGHT;
+    l.names[0] = sound ? "MUSIC" : "PLAYFIELD";
+    l.names[1] = sound ? "EFFECTS" : "AMBIENT";
+    l.values[0] = levels[sound ? MUSIC : PLAYFIELD];
+    l.values[1] = levels[sound ? EFFECTS : AMBIENT];
+    levelsPage.build(ScreenAccess::hostLayer(screen), l, levelsPressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::LEVELS;
+}
+
+void HostScreens::openOptions() {
+    if (current != Stage::SETTINGS) {
+        return;
+    }
+    settingsPage.close();
+    OptionsView::State s;
+    s.animated = controls::isAnimated();
+    s.bootFilm = config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON);
+    optionsPage.build(ScreenAccess::hostLayer(screen), s, optionsPressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::OPTIONS;
+}
+
+void HostScreens::back() {
+    switch (current) {
+    case Stage::LEVELS:
+        levelsPage.close();
+        if (beneath == Stage::PLAYING) {
+            current = Stage::PLAYING;
+        } else {
+            showSettings();
+        }
+        return;
+    case Stage::OPTIONS:
+        optionsPage.close();
+        showSettings();
+        return;
+    case Stage::SETTINGS:
+        settingsPage.close();
+        showChoice();
+        return;
+    default:
+        return;
+    }
+}
+
+void HostScreens::setLevel(Level which, int32_t percent) {
+    const int32_t held =
+        percent < 0 ? 0 : (percent > int32_t(PERCENT) ? int32_t(PERCENT) : percent);
+    levels[which] = held;
+    if (which == MUSIC || which == EFFECTS) {
+        applyVolumes();
+        if (which == EFFECTS) {
+            preview();
+        }
+    } else {
+        host.brightness(float(levels[PLAYFIELD] / PERCENT), float(levels[AMBIENT] / PERCENT));
+    }
+    if (!config.set(LEVEL_KEYS[which], held / PERCENT)) {
+        logWarning("host", "the config refuses %s", LEVEL_KEYS[which]);
+    }
+    save();
+    showLevels();
+}
+
+void HostScreens::setOption(uint8_t option, bool on) {
+    if (option == OptionsView::ANIMATED) {
+        controls::setAnimated(on);
+        config.setSwitch(ConfigKey::HOST_ANIMATED, on);
+    } else if (option == OptionsView::BOOT_FILM) {
+        config.setSwitch(ConfigKey::HOST_BOOT_FILM, on);
+    } else {
+        return;
+    }
+    save();
+}
+
+void HostScreens::toggleMute() {
+    mute = !mute;
+    applyVolumes();
+    showLevels();
+}
+
+void HostScreens::applyVolumes() {
+    const float music = float(levels[MUSIC] / PERCENT) * (themePlaying ? THEME_SHARE : 1);
+    sounds.musicVolume(mute ? 0 : music);
+    sounds.effectsVolume(mute ? 0 : float(levels[EFFECTS] / PERCENT));
+}
+
+void HostScreens::theme(bool on) {
+    if (on && !themePlaying) {
+        SoundsAccess::machineMusic(sounds, THEME_LAYER, THEME, true);
+    }
+    themePlaying = on;
+    applyVolumes();
+}
+
+void HostScreens::preview() {
+    sampleDue = true;
+    sampleMs = millis();
+}
+
+void HostScreens::save() {
+    // A save that the last one still holds up starts in a later update().
+    savePending = true;
+    if (config.save()) {
+        savePending = false;
+    }
+}
+
+void HostScreens::showLevels() {
+    snprintf(soundText, sizeof soundText, "%s %ld %%   %s %ld %%", LV_SYMBOL_AUDIO,
+             static_cast<long>(levels[MUSIC]), LV_SYMBOL_BELL, static_cast<long>(levels[EFFECTS]));
+    snprintf(lightsText, sizeof lightsText, "%s %ld %%   %s %ld %%", controls::ICON_BULB,
+             static_cast<long>(levels[PLAYFIELD]), controls::ICON_SUN,
+             static_cast<long>(levels[AMBIENT]));
+    EdgeMenuView::Status s;
+    s.sound = soundText;
+    s.lights = lightsText;
+    s.fault = anyFailed();
+    s.muted = mute;
+    menu.show(s);
+}
+
 void HostScreens::gamesPressed(uint8_t action, int32_t value, void* context) {
     HostScreens* self = static_cast<HostScreens*>(context);
     if (action == GamesView::PLAY && value >= 0) {
         self->play(uint8_t(value));
+    } else if (action == GamesView::SETTINGS) {
+        self->openSettings();
     }
+}
+
+void HostScreens::settingsPressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    HostScreens* self = static_cast<HostScreens*>(context);
+    switch (action) {
+    case SettingsView::BACK:
+        self->back();
+        return;
+    case SettingsView::SOUND:
+        self->openLevels(true);
+        return;
+    case SettingsView::LIGHTS:
+        self->openLevels(false);
+        return;
+    case SettingsView::OPTIONS:
+        self->openOptions();
+        return;
+    default:
+        return;
+    }
+}
+
+void HostScreens::levelsPressed(uint8_t action, int32_t value, void* context) {
+    HostScreens* self = static_cast<HostScreens*>(context);
+    if (action == LevelsView::BACK) {
+        self->back();
+        return;
+    }
+    const bool first = action == LevelsView::FIRST;
+    if (self->levelsSound) {
+        self->setLevel(first ? MUSIC : EFFECTS, value);
+    } else {
+        self->setLevel(first ? PLAYFIELD : AMBIENT, value);
+    }
+}
+
+void HostScreens::optionsPressed(uint8_t action, int32_t value, void* context) {
+    HostScreens* self = static_cast<HostScreens*>(context);
+    if (action == OptionsView::BACK) {
+        self->back();
+        return;
+    }
+    self->setOption(action, value != 0);
 }
 
 void HostScreens::noticePressed(uint8_t action, int32_t value, void* context) {
@@ -321,9 +560,23 @@ void HostScreens::noticePressed(uint8_t action, int32_t value, void* context) {
 
 void HostScreens::menuChosen(EdgeMenuView::Item item, void* context) {
     HostScreens* self = static_cast<HostScreens*>(context);
-    if (item == EdgeMenuView::Item::END_GAME) {
+    switch (item) {
+    case EdgeMenuView::Item::END_GAME:
         self->askToEnd();
-    } else if (item == EdgeMenuView::Item::CLOSE) {
+        return;
+    case EdgeMenuView::Item::CLOSE:
         self->menu.close();
+        return;
+    case EdgeMenuView::Item::SOUND:
+        self->openLevels(true);
+        return;
+    case EdgeMenuView::Item::LIGHTS:
+        self->openLevels(false);
+        return;
+    case EdgeMenuView::Item::MUTE:
+        self->toggleMute();
+        return;
+    default:
+        return;
     }
 }
