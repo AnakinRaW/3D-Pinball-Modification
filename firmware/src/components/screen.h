@@ -318,16 +318,17 @@ private:
     int32_t firstRow = 0;   // the rows that changed in this refresh, from firstRow to lastRow
     int32_t lastRow = -1;
     Animation animations[ANIMATIONS];
-    TouchPoint finger = {};      // where the finger of the touch handed to LVGL is
-    bool pressed = false;        // LVGL sees that finger on the screen
-    bool handed = false;         // the last touch went to LVGL, set at its TOUCH_DOWN
-    TouchPoint downAt = {};      // where the touch beside every control came down
-    uint32_t downUs = 0;         // nowUs() when it came down
-    bool strayed = false;        // it moved Touch::SLOP_PX or more from where it came down
-    bool held = false;           // it became a hold
-    PinballEvent gesture = {};   // the tap or hold that translate() points at
-    bool onControl = false;      // the last touch came down on a control
-    bool waiting = false;        // the touch at the right edge has not shown what it is yet
+    TouchPoint finger = {};            // where the finger of the touch handed to LVGL is
+    bool pressed = false;              // LVGL sees that finger on the screen
+    bool handed = false;               // the last touch went to LVGL, set at its TOUCH_DOWN
+    TouchPoint downAt = {};            // where the touch beside every control came down
+    uint32_t downUs = 0;               // nowUs() when it came down
+    bool strayed = false;              // it moved Touch::SLOP_PX or more from where it came down
+    bool held = false;                 // it became a hold
+    PinballEvent gesture = {};         // the tap or hold that translate() points at
+    bool onControl = false;            // the last touch came down on a control
+    lv_obj_t* downControl = nullptr;   // the control the last touch came down on
+    bool waiting = false;              // the touch at the right edge has not shown what it is yet
     Edge edgeNow = Edge::NONE;
     uint16_t edgeX = 0;
     Gesture lastGesture = Gesture::NONE;

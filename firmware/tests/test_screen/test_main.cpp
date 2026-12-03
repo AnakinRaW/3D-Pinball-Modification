@@ -16,6 +16,7 @@
 //            new game starts with the overlay shown
 //   host-layer  the host's objects lie in front of the overlay and of a message box, take the touch
 //            there, give way once hidden and outlast a game switch
+//   release-off  a button let go off its area gives no click, one let go on it gives one
 //   swipe    a touch at the right edge moved to the left is the host's swipe and reaches no one
 //            else, while a tap, a hold or another move there goes on as anywhere else
 //   picture-covers  LVGL draws nothing behind a picture that holds no opacity, and draws what lies
@@ -802,6 +803,29 @@ static void testHostLayer() {
     lv_obj_delete(menu);
 }
 
+// release-off: a button pressed and let go off its area gives no click, and one let go on it, also
+// after the finger slid off and back, gives one.
+static void testReleaseOff() {
+    using T = DriverEventType;
+    uint32_t taps = 0;
+    uint32_t holds = 0;
+    touchBaseMs = fakeMillis;
+    lv_obj_t* button = box(screen.overlay(), 100, 100, 60, 40);
+    lv_obj_set_clickable(button, true);
+    lv_obj_add_event_cb(button, countClick, LV_EVENT_CLICKED, nullptr);
+    clicks = 0;
+    refresh();
+    feed({touchAt(T::TOUCH_DOWN, 100, 120, 120), touchAt(T::TOUCH_MOVED, 150, 250, 120),
+          touchAt(T::TOUCH_UP, 200, 250, 120)},
+         taps, holds);
+    TEST_ASSERT_EQUAL_UINT32(0, clicks);
+    feed({touchAt(T::TOUCH_DOWN, 1000, 120, 120), touchAt(T::TOUCH_MOVED, 1050, 250, 120),
+          touchAt(T::TOUCH_MOVED, 1100, 130, 120), touchAt(T::TOUCH_UP, 1150, 130, 120)},
+         taps, holds);
+    TEST_ASSERT_EQUAL_UINT32(1, clicks);
+    lv_obj_delete(button);
+}
+
 static uint32_t presses = 0;
 
 static void countPressed(lv_event_t*) {
@@ -975,6 +999,7 @@ int main() {
     RUN_TEST(testGestures);
     RUN_TEST(testHideOverlay);
     RUN_TEST(testHostLayer);
+    RUN_TEST(testReleaseOff);
     RUN_TEST(testSwipe);
     RUN_TEST(testWarnings);
     RUN_TEST(testBadPictures);
