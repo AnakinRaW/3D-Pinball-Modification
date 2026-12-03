@@ -32,6 +32,9 @@ SECTIONS
 		KEEP(*(.startup))
 		*(.flashmem*)
 		*liblvgl.a:*(.text*)   /* LVGL's code, all but its FASTRUN loops */
+		*libyaml.a:*(.text*)   /* libyaml's code */
+		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
+		*config.cpp.o(.text*) *:config.cpp.o(.text*)
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
 		:*teensy41?src?*.o(.text*)   /* the test programs' code */
@@ -49,6 +52,8 @@ SECTIONS
 	.text.progmem : {
 		*(.progmem*)
 		*liblvgl.a:*(.rodata*) /* LVGL's tables and strings */
+		*libyaml.a:*(.rodata*) /* libyaml's tables and strings */
+		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
 		:*teensy41?src?*.o(.rodata*)   /* the test programs' tables and texts */
 		*libc*.a:*categories.o(.rodata*) *libc*.a:*jp2uc.o(.rodata*)   /* scanf's tables */
 		. = ALIGN(4);
