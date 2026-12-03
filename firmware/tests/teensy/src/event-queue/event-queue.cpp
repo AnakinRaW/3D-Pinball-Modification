@@ -48,7 +48,7 @@ constexpr uint32_t GPT_STATUS_ALL = 0x3F;   // GPT_SR: writing a 1 clears each o
 constexpr uint8_t NUMBER_BITS = 7;   // the number's low bits the source carries beside the queue
 constexpr uint8_t NUMBER_MASK = (1u << NUMBER_BITS) - 1;
 
-static DMAMEM DriverEvent storage[QUEUES][DEPTH];
+static EXTMEM DriverEvent storage[QUEUES][DEPTH];
 static EventQueue queue;
 static EventQueue::Producer* producers[QUEUES];
 static volatile uint32_t numbered[QUEUES];   // the events each interrupt has numbered so far
