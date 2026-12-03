@@ -66,6 +66,10 @@ inline uint8_t digitalReadFast(uint8_t pin) {
     return fakePins[pin].level;
 }
 
+inline int digitalRead(uint8_t pin) {
+    return fakePins[pin].level;
+}
+
 inline volatile uint32_t* portControlRegister(uint8_t pin) {
     return &fakePins[pin].pad;
 }
@@ -109,4 +113,9 @@ inline FakeSerial Serial;
 // The pin mode with the Teensy's pull-up, as the Teensy core defines it.
 #ifndef INPUT_PULLUP
 #define INPUT_PULLUP 2
+#endif
+
+// The falling edge, as the Teensy core names the interrupt mode.
+#ifndef FALLING
+#define FALLING 2
 #endif

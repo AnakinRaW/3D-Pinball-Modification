@@ -1,47 +1,54 @@
-// Tests on the Teensy whether the controls driver sets the toggle switch's pin up and reports the
-// flips a person makes.
+// Tests on the Teensy whether the controls driver reads the toggle switch on E-3 of the port
+// expander and reports the flips a person makes.
 //
-//   pad       begin() leaves the pin an input with the 22 kΩ pull-up and hysteresis, and with an
-//             interrupt on both edges
+//   at-rest   position() gives E-3 as a separate read of the MCP23008's GPIO finds it, and a switch
+//             left alone publishes nothing
 //   position  position() gives the position printed on the switch (asks at the bench)
 //   flips     slow flips give one TOGGLE_SWITCHED each, and fast flips end on the position the
 //             switch rests in (asks at the bench)
 //
-// Wiring: pad needs none. position and flips need the stock toggle switch on its pin through R1,
-// as the controls design wires it. The shared driver publishes into the firmware's events, which
-// this program reads.
+// Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it. position and
+// flips need the stock toggle switch on E-3 and GND of the port expander board, as the controls
+// design wires it. A test without an answer at the MCP23008's address skips. The shared driver
+// publishes into the firmware's events, which this program reads.
 
 #include <Arduino.h>
 #include "core/clock.h"
 #include "core/event-queue.h"
 #include "drivers/toggle-switch.h"
+#include "io/i2c-bus.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
-constexpr uint8_t SWITCH_PIN = 5;   // pin-assignment.md: Toggle switch
-// general-design.md: the pin interrupt runs at the driver tick's priority, as the firmware's main
-// task sets it
-constexpr uint8_t PIN_PRIORITY = 96;
-constexpr uint32_t PULL_UP_22K = 3;   // PJRC digital.c: INPUT_PULLUP selects PUS(3), 22 kΩ up
+constexpr uint8_t ADDRESS = 0x20;         // port-expander design: A0 to A2 at GND
+constexpr uint8_t GPIO_REGISTER = 0x09;   // DS20001919F, Table 1-2: GPIO
+constexpr uint32_t REST_MS = 2000;        // at-rest: the time the switch is left alone
 constexpr uint32_t SLOW_FLIPS = 5;
 constexpr uint32_t FAST_FLIPS = 10;
 constexpr uint32_t QUIET_AFTER_MS = 3000;   // flips: the switch counts as left alone after this
 constexpr uint32_t STEP_TIMEOUT_MS = 60000;
-constexpr uint32_t PAD_LIMIT_S = 5;
+constexpr uint32_t REST_LIMIT_S = 5;
 constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr size_t TEXT = 96;
 
 using test::toggleSwitch;
+static io::I2cTransfer probe(ADDRESS, nullptr, 0, nullptr, 0, {});
+static uint8_t gpioByte = 0;
+static io::I2cTransfer readGpio(ADDRESS, &GPIO_REGISTER, 1, &gpioByte, 1, {});
 static bool begun = false;
 
-// Begins the driver once after the start, and fails the test where begin() fails.
+// Begins the driver once after the start, and skips or fails the test where that cannot work.
 static bool ready() {
+    if (begun) {
+        return true;
+    }
+    if (io::wireBus.requestAndWait(probe) != 0) {
+        test::skip("no MCP23008 answers at 0x20 on Wire");
+        return false;
+    }
+    begun = toggleSwitch.begin();
     if (!begun) {
-        NVIC_SET_PRIORITY(IRQ_GPIO6789, PIN_PRIORITY);
-        begun = toggleSwitch.begin();
-        if (!begun) {
-            test::fail("begin() false", "true");
-        }
+        test::fail("begin() false", "true");
     }
     return begun;
 }
@@ -84,33 +91,28 @@ static bool setTo(uint8_t wanted) {
     return true;
 }
 
-static void testPad() {
+static void testAtRest() {
     if (!ready()) {
         return;
     }
-    const uint32_t pad = *portControlRegister(SWITCH_PIN);
-    const uint32_t wanted =
-        IOMUXC_PAD_PKE | IOMUXC_PAD_PUE | IOMUXC_PAD_PUS(PULL_UP_22K) | IOMUXC_PAD_HYS;
-    if ((pad & wanted) != wanted) {
-        char seen[TEXT];
-        snprintf(seen, sizeof seen, "pad 0x%08lx", pad);
-        test::fail(seen, "PKE, PUE, PUS 3 and HYS set");
+    drain();
+    DriverEvent e;
+    if (nextFlip(e, REST_MS)) {
+        test::fail("a TOGGLE_SWITCHED from a switch left alone", "none");
         return;
     }
-    // The pin's GPIO: IMR enables the pin's interrupt, and EDGE_SEL makes it fire on both edges.
-    const auto* gpio =
-        reinterpret_cast<const volatile IMXRT_GPIO_t*>(portOutputRegister(SWITCH_PIN));
-    const uint32_t mask = digitalPinToBitMask(SWITCH_PIN);
-    if ((gpio->IMR & mask) == 0 || (gpio->EDGE_SEL & mask) == 0) {
-        char seen[TEXT];
-        snprintf(seen, sizeof seen, "IMR 0x%08lx, EDGE_SEL 0x%08lx", gpio->IMR, gpio->EDGE_SEL);
-        test::fail(seen, "the pin's bit set in both");
+    // The switch has rested, so no change waits that this read could take from the driver.
+    if (io::wireBus.requestAndWait(readGpio) != 0) {
+        test::fail("the read of GPIO failed", "a working read");
         return;
     }
-    // The switch closes the pin to ground in position 1.
-    const uint8_t fromPin = digitalReadFast(SWITCH_PIN) == LOW ? 1 : 0;
-    if (toggleSwitch.position() != fromPin) {
-        test::fail("position() differs from the pin", "1 where the pin reads LOW, else 0");
+    // The switch closes E-3 to ground in position 1.
+    const uint8_t fromGpio = (gpioByte & ToggleSwitch::PIN) == 0 ? 1 : 0;
+    if (toggleSwitch.position() != fromGpio) {
+        char seen[TEXT];
+        snprintf(seen, sizeof seen, "position() %u, GPIO 0x%02x", toggleSwitch.position(),
+                 gpioByte);
+        test::fail(seen, "1 where E-3 reads low, else 0");
         return;
     }
     test::pass();
@@ -196,7 +198,7 @@ static void testFlips() {
 }
 
 static const Test TESTS[] = {
-    {"controls.pad", RunsOn::TEENSY, PAD_LIMIT_S, PAD_LIMIT_S, testPad, nullptr},
+    {"controls.at-rest", RunsOn::TEENSY, REST_LIMIT_S, REST_LIMIT_S, testAtRest, nullptr},
     {"controls.position", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testPosition, nullptr},
     {"controls.flips", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testFlips, nullptr},
 };
