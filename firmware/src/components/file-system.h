@@ -29,7 +29,7 @@ public:
     FileWriter open(const char* path) const;
 
 private:
-    friend class GameHost;
+    friend class FileSystemAccess;
     friend class Logger;
     friend class Config;
 

@@ -109,7 +109,7 @@ private:
     static constexpr uint8_t MODES = 8;      // sounds.md: the modes that hold a track at once
     static constexpr float FULL_SCALE = 1;   // sounds.md: music and an effect together at most
 
-    friend class GameHost;
+    friend class SoundsAccess;
     friend class VideoPlayer;
 
     /// Above every priority a mode can have, which takes a byte.

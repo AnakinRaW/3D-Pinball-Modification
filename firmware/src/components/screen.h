@@ -193,7 +193,7 @@ public:
     lv_anim_t* animate(const lv_anim_t& anim);
 
 private:
-    friend class GameHost;
+    friend class ScreenAccess;
     friend class Picture;
     friend class VideoPlayer;
 

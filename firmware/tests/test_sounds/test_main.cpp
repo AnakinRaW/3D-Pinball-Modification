@@ -26,6 +26,8 @@
 
 #include "components/file-system.h"
 #include "components/sounds.h"
+#include "host/file-system-access.h"
+#include "host/sounds-access.h"
 #include "logging/logger.h"
 #include <map>
 #include <string>
@@ -123,31 +125,23 @@ static LogFile logB;
 static uint8_t logBuffer[1024];
 static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
 
-// The host's calls to the file system and to the sounds.
-class GameHost {
-public:
-    static void use(FileSystem& files, const char* game) { files.use(game); }
-    static void reset(Sounds& sounds) { sounds.reset(); }
-};
+// Plays a video's sound once, as the video player starts it.
+static void videoSound(Sounds& sounds, const char* name) {
+    SoundsAccess::videoSound(sounds, name, false);
+}
 
-// The video player's calls to the sounds.
-class VideoPlayer {
-public:
-    static void sound(Sounds& sounds, const char* name, bool loop = false) {
-        sounds.videoSound(name, loop);
-    }
-    static void stop(Sounds& sounds) { sounds.stopVideoSound(); }
-    static bool sounding(const Sounds& sounds) { return sounds.videoSounding(); }
-    static uint32_t played(const Sounds& sounds) {
-        uint32_t samples = 0;
-        sounds.videoPlayed(samples);
-        return samples;
-    }
-    static bool playing(const Sounds& sounds) {
-        uint32_t samples = 0;
-        return sounds.videoPlayed(samples);
-    }
-};
+// Gets how many samples of the video's sound have played, 0 while none plays.
+static uint32_t videoPlayed(const Sounds& sounds) {
+    uint32_t samples = 0;
+    SoundsAccess::videoPlayed(sounds, samples);
+    return samples;
+}
+
+// Gets whether the sounds count the samples of a video's sound.
+static bool videoPlaying(const Sounds& sounds) {
+    uint32_t samples = 0;
+    return SoundsAccess::videoPlayed(sounds, samples);
+}
 
 static void put16(std::string& s, uint16_t v) {
     s.push_back(char(v & 0xFF));
@@ -193,7 +187,7 @@ struct Rig {
 
     Rig() {
         service.mount();
-        GameHost::use(files, GAME);
+        FileSystemAccess::use(files, GAME);
         audio.begin();
         sounds.begin();
         sounds.musicVolume(1);
@@ -277,20 +271,20 @@ static void testVideoSound() {
     rig.sounds.music(LOW_LAYER, "a.wav");
     rig.blocks(SETTLE + 5);
     expectTrack(rig, A);
-    TEST_ASSERT_FALSE(VideoPlayer::sounding(rig.sounds));
-    TEST_ASSERT_FALSE(VideoPlayer::playing(rig.sounds));
-    VideoPlayer::sound(rig.sounds, "v.wav");
-    TEST_ASSERT_TRUE(VideoPlayer::sounding(rig.sounds));
-    TEST_ASSERT_TRUE(VideoPlayer::playing(rig.sounds));
-    TEST_ASSERT_EQUAL_UINT32(0, VideoPlayer::played(rig.sounds));
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(rig.sounds));
+    TEST_ASSERT_FALSE(videoPlaying(rig.sounds));
+    videoSound(rig.sounds, "v.wav");
+    TEST_ASSERT_TRUE(SoundsAccess::videoSounding(rig.sounds));
+    TEST_ASSERT_TRUE(videoPlaying(rig.sounds));
+    TEST_ASSERT_EQUAL_UINT32(0, videoPlayed(rig.sounds));
     rig.blocks(SETTLE);
     expectTrack(rig, V);
-    TEST_ASSERT_EQUAL_UINT32(rig.played(), VideoPlayer::played(rig.sounds));
-    TEST_ASSERT_TRUE(VideoPlayer::played(rig.sounds) > 0);
+    TEST_ASSERT_EQUAL_UINT32(rig.played(), videoPlayed(rig.sounds));
+    TEST_ASSERT_TRUE(videoPlayed(rig.sounds) > 0);
     // The paused track goes on where it stood once the video's sound has ended.
     rig.blocks(PLAY_OUT);
-    TEST_ASSERT_FALSE(VideoPlayer::sounding(rig.sounds));
-    TEST_ASSERT_FALSE(VideoPlayer::playing(rig.sounds));
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(rig.sounds));
+    TEST_ASSERT_FALSE(videoPlaying(rig.sounds));
     TEST_ASSERT_TRUE(rig.events.empty());
     expectTrack(rig, A);
     TEST_ASSERT_FALSE(rig.sounds.musicEnded(LOW_LAYER));
@@ -303,7 +297,7 @@ static void testVideoSoundTop() {
     Rig rig;
     rig.sounds.music(LOW_LAYER, "a.wav");
     rig.blocks(SETTLE);
-    VideoPlayer::sound(rig.sounds, "v.wav");
+    videoSound(rig.sounds, "v.wav");
     rig.blocks(SETTLE);
     // A track of the highest priority and the stop of the track below leave the video's sound
     // playing.
@@ -313,17 +307,17 @@ static void testVideoSoundTop() {
     expectTrack(rig, V);
     TEST_ASSERT_TRUE(rig.sounds.musicEnded(LOW_LAYER));
     // The track that waited starts from its beginning once the video's sound has ended.
-    for (uint32_t i = 0; i < PLAY_OUT && VideoPlayer::sounding(rig.sounds); ++i) {
+    for (uint32_t i = 0; i < PLAY_OUT && SoundsAccess::videoSounding(rig.sounds); ++i) {
         rig.blocks(1);
     }
-    TEST_ASSERT_FALSE(VideoPlayer::sounding(rig.sounds));
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(rig.sounds));
     rig.blocks(SETTLE);
     expectTrack(rig, T);
     TEST_ASSERT_TRUE(rig.played() <= (SETTLE + 1) * N);
     TEST_ASSERT_TRUE(rig.events.empty());
     // A video's sound with no track leaves the music off after it.
     rig.sounds.stopMusic(HIGH_LAYER);
-    VideoPlayer::sound(rig.sounds, "v.wav");
+    videoSound(rig.sounds, "v.wav");
     rig.blocks(SETTLE);
     expectTrack(rig, V);
     rig.blocks(PLAY_OUT);
@@ -493,7 +487,7 @@ static void testBalance() {
     // reset() hands the driver the scaled volumes again.
     rig.sounds.musicVolume(1);
     rig.sounds.effectsVolume(1);
-    GameHost::reset(rig.sounds);
+    SoundsAccess::reset(rig.sounds);
     expectLevels(rig, 0.5f, 0.5f);
 }
 
@@ -579,7 +573,7 @@ static void testReset() {
     Rig rig;
     rig.sounds.music(LOW_LAYER, "a.wav");
     rig.sounds.music(MIDDLE, "b.wav");
-    VideoPlayer::sound(rig.sounds, "v.wav");
+    videoSound(rig.sounds, "v.wav");
     rig.sounds.play("e1.wav");
     rig.sounds.play("e2.wav");
     rig.sounds.play("e3.wav");
@@ -590,7 +584,7 @@ static void testReset() {
     for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
         rig.audio.volume(c, 1);
     }
-    GameHost::reset(rig.sounds);
+    SoundsAccess::reset(rig.sounds);
     TEST_ASSERT_EQUAL_FLOAT(0.25f, rig.audio.levels[0]);
     for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
         TEST_ASSERT_EQUAL_UINT32(1, rig.audio.stops[c]);
@@ -600,7 +594,7 @@ static void testReset() {
     }
     TEST_ASSERT_TRUE(rig.sounds.musicEnded(LOW_LAYER));
     TEST_ASSERT_TRUE(rig.sounds.musicEnded(MIDDLE));
-    TEST_ASSERT_FALSE(VideoPlayer::sounding(rig.sounds));
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(rig.sounds));
     rig.blocks(PLAY_OUT);
     for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
         TEST_ASSERT_FALSE(rig.audio.playing(c));

@@ -30,6 +30,9 @@
 #include "drivers/display.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
+#include "host/video-player-access.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 #include "test-media.h"
@@ -60,18 +63,6 @@ using test::videoPlayer;
 static char seen[TEXT];
 static char wanted[TEXT];
 
-/// The host's calls to the screen, the file system and the video player.
-class GameHost {
-public:
-    static void use(FileSystem& f, const char* game) { f.use(game); }
-    static void reset(Screen& s, VideoPlayer& p) {
-        p.reset();
-        s.reset();
-    }
-    static void restart(Screen& s) { s.restart(); }
-    static lv_obj_t* hostLayer(Screen& s) { return s.hostLayer(); }
-};
-
 // Begins the card, the display and the screen once, writes the pictures and starts each test on
 // an empty screen. Skips the test without a card or without the display module.
 static bool ready() {
@@ -99,8 +90,9 @@ static bool ready() {
         test::fail("writing the test files failed", "they reach the card");
         return false;
     }
-    GameHost::use(files, media::GAME);
-    GameHost::reset(screen, videoPlayer);
+    FileSystemAccess::use(files, media::GAME);
+    VideoPlayerAccess::reset(videoPlayer);
+    ScreenAccess::reset(screen);
     return true;
 }
 
@@ -356,7 +348,7 @@ static void testPowerLost() {
         return;
     }
     // What the host does on DEVICE_RECOVERED.
-    GameHost::restart(screen);
+    ScreenAccess::restart(screen);
     const bool heldAtOnce = display.restarting();
     t0 = millis();
     while (display.restarting() && millis() - t0 < RESTART_TIMEOUT_MS) {
@@ -422,7 +414,7 @@ static void testLayers() {
     lv_obj_t* box = lv_msgbox_create(nullptr);
     lv_msgbox_add_text(box, "message box");
     // A game switch leaves the host's objects, so the test deletes its object itself.
-    lv_obj_t* host = named(GameHost::hostLayer(screen), "host", 0xFF3030, 200, 140, 110, 80);
+    lv_obj_t* host = named(ScreenAccess::hostLayer(screen), "host", 0xFF3030, 200, 140, 110, 80);
     const bool played = videoPlayer.play(viewport, "viewport", true, false);
     test::step("watch the screen: the background picture with a blue box, a pink box, the green "
                "video with its ball, a cyan box, a message box over a darkened screen and a red "

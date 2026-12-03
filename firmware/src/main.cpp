@@ -27,6 +27,8 @@
 #include "drivers/lighting.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
 #include "io/command-input.h"
 #include "io/i2c-bus.h"
 #include "io/usb-card-link.h"
@@ -114,6 +116,8 @@ namespace freertos {
 void setup_event_responder() {}   // NOLINT(misc-use-internal-linkage): replaces the weak default
 }   // namespace freertos
 
+namespace {
+
 /// The game host's handling of a device fault, where the host's dispatch() stands in the main loop.
 class GameHost {
 public:
@@ -132,7 +136,7 @@ public:
         }
         if (e.type == DriverEventType::DEVICE_RECOVERED && faultDevice(e.source) == Device::TOUCH) {
             logInfo("main", "the display module answers again, so the display restarts");
-            screen.restart();
+            ScreenAccess::restart(screen);
         }
         return true;
     }
@@ -144,7 +148,7 @@ public:
     /// @note  The main task calls it once at the start, after the begin() of the screen, the
     ///        video player and the sounds.
     static void playBootFilm() {
-        files.useRoot();
+        FileSystemAccess::useRoot(files);
         lv_obj_t* slide = screen.slide(BOOT_LAYER);
         if (slide == nullptr) {
             logWarning("main", "the screen has no slide for the boot film");
@@ -173,6 +177,8 @@ public:
         }
     }
 };
+
+}   // namespace
 
 /// Blocks the 32 bytes at @p at, as PJRC guards the end of the static variables.
 ///

@@ -17,6 +17,8 @@
 #include "drivers/display.h"
 #include "drivers/driver-base.h"
 #include "drivers/touch.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
 #include "host/views/controls.h"
 #include "host/views/edge-menu-view.h"
 #include "logging/debug-log.h"
@@ -26,15 +28,15 @@
 using emscripten::val;
 
 /// The host's part of the Arcade's screen, until the firmware's host is built. It drives the
-/// host's menu at the right edge from the swipe and gives its rows made-up figures. It takes the
-/// host's name, under which the screen hands out the host's layer and the swipe.
+/// host's menu at the right edge from the swipe and gives its rows made-up figures. It reaches the
+/// host's layer and the swipe through ScreenAccess.
 class GameHost {
 public:
     /// Places the menu at the right edge on the host's layer.
     static void build(Screen& screen);
 
     /// Gets the host's layer, which the pages of the gallery stand on.
-    static lv_obj_t* layer(Screen& screen) { return screen.hostLayer(); }
+    static lv_obj_t* layer(Screen& screen) { return ScreenAccess::hostLayer(screen); }
 
     /// Brings the menu in front of a scene placed after it.
     static void raise() { menu.raise(); }
@@ -68,12 +70,12 @@ private:
     static void showStatus();
 
     static EdgeMenuView menu;
-    static Screen::Edge last;
+    static ScreenAccess::Edge last;
     static bool muted;
 };
 
 EdgeMenuView GameHost::menu;
-Screen::Edge GameHost::last = Screen::Edge::NONE;
+ScreenAccess::Edge GameHost::last = ScreenAccess::Edge::NONE;
 bool GameHost::muted = false;
 
 namespace {
@@ -559,7 +561,7 @@ void screenPass() {
 }
 
 void GameHost::build(Screen& screen) {
-    menu.build(screen.hostLayer(), chosen, nullptr);
+    menu.build(ScreenAccess::hostLayer(screen), chosen, nullptr);
     showStatus();
 }
 
@@ -579,27 +581,27 @@ void GameHost::showStatus() {
 void GameHost::follow(Screen& screen, bool inGame) {
     uint16_t x = 0;
     // The host's menu belongs to a running game. On a page the edge is a part of the page.
-    const Screen::Edge e = inGame ? screen.edge(x) : Screen::Edge::NONE;
-    if (e == Screen::Edge::TOUCHED && last != Screen::Edge::TOUCHED) {
+    const ScreenAccess::Edge e = inGame ? ScreenAccess::edge(screen, x) : ScreenAccess::Edge::NONE;
+    if (e == ScreenAccess::Edge::TOUCHED && last != ScreenAccess::Edge::TOUCHED) {
         note("edgeTouched", x, 0);
         menu.hint();
-    } else if (e == Screen::Edge::SWIPING) {
-        if (last != Screen::Edge::SWIPING) {
+    } else if (e == ScreenAccess::Edge::SWIPING) {
+        if (last != ScreenAccess::Edge::SWIPING) {
             note("swipeStarted", x, 0);
         }
         menu.follow(x);
-    } else if (e == Screen::Edge::LET_GO) {
+    } else if (e == ScreenAccess::Edge::LET_GO) {
         note("swipeLetGo", x, 0);
         const bool was = menu.isOpen();
         const bool opens = menu.letGo(x);
         if (opens != was) {
             note(opens ? "menuOpened" : "menuClosed", 0, 0);
         }
-    } else if (e == Screen::Edge::NONE && last == Screen::Edge::TOUCHED) {
+    } else if (e == ScreenAccess::Edge::NONE && last == ScreenAccess::Edge::TOUCHED) {
         // A tap or a rest at the edge lets the hint stand and fade, and the game gets its touch.
         menu.releaseHint();
     }
-    last = e == Screen::Edge::LET_GO ? Screen::Edge::NONE : e;
+    last = e == ScreenAccess::Edge::LET_GO ? ScreenAccess::Edge::NONE : e;
 }
 
 bool GameHost::playBootFilm(Screen& screen) {
@@ -609,7 +611,7 @@ bool GameHost::playBootFilm(Screen& screen) {
         DEBUG_LOG("simulator: no slide or no video player for the boot film\n");
         return false;
     }
-    videoFiles().useRoot();
+    FileSystemAccess::useRoot(videoFiles());
     lv_obj_t* viewport = lv_obj_create(slide);
     lv_obj_remove_style_all(viewport);
     lv_obj_set_size(viewport, Display::WIDTH, Display::HEIGHT);
@@ -630,7 +632,7 @@ void GameHost::playPreview(lv_obj_t* viewport, const char* game) {
     if (player == nullptr) {
         return;
     }
-    videoFiles().use(game);
+    FileSystemAccess::use(videoFiles(), game);
     if (!player->play(viewport, PREVIEW, true, false)) {
         DEBUG_LOG("simulator: the video player refuses the preview of %s\n", game);
     }
