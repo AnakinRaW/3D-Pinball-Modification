@@ -81,10 +81,16 @@ void HostScreens::update() {
             current = Stage::PLAYING;
         }
         return;
-    case Stage::PLAYING:
+    case Stage::PLAYING: {
         followEdge();
+        // A tap beside the open menu, on the game, closes it.
+        TouchPoint at{};
+        if (ScreenAccess::takeGesture(screen, at) == ScreenAccess::Gesture::TAP) {
+            menu.close();
+        }
         noteFaults();
         return;
+    }
     default:
         return;
     }

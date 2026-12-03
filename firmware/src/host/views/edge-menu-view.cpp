@@ -63,8 +63,15 @@ void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
     lv_obj_set_style_border_width(drawer, RIM_PX, 0);
     lv_obj_set_style_border_side(drawer, LV_BORDER_SIDE_LEFT, 0);
     lv_obj_set_style_opa(drawer, LV_OPA_TRANSP, 0);
+    for (lv_event_code_t code :
+         {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST}) {
+        lv_obj_add_event_cb(drawer, dragged, code, this);
+    }
 
     lv_obj_t* header = controls::header(drawer, "MENU", false);
+    // A press on the header or on a control in the drawer reaches the drawer as well, which the
+    // drag follows.
+    lv_obj_set_event_bubble(header, true);
     lv_obj_t* close = controls::headerButton(header, false, LV_SYMBOL_RIGHT LV_SYMBOL_RIGHT);
     choose(close, Item::CLOSE);
     // The mute button stands beside the close, since the title takes the header's left end.
@@ -115,6 +122,38 @@ lv_obj_t* EdgeMenuView::row(const char* symbol, uint32_t rgb, const char* name, 
 void EdgeMenuView::choose(lv_obj_t* control, Item item) {
     lv_obj_set_user_data(control, reinterpret_cast<void*>(uintptr_t(item)));
     lv_obj_add_event_cb(control, clicked, LV_EVENT_CLICKED, this);
+    lv_obj_set_event_bubble(control, true);
+}
+
+void EdgeMenuView::dragged(lv_event_t* e) {
+    EdgeMenuView* self = static_cast<EdgeMenuView*>(lv_event_get_user_data(e));
+    lv_indev_t* indev = lv_indev_active();
+    if (!self->open || indev == nullptr) {
+        return;
+    }
+    lv_point_t p;
+    lv_indev_get_point(indev, &p);
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED) {
+        self->pressX = p.x;
+        self->dragging = false;
+        return;
+    }
+    const int32_t dx = p.x - self->pressX;
+    if (code == LV_EVENT_PRESSING) {
+        if (!self->dragging && dx >= DRAG_SLOP_PX) {
+            self->dragging = true;
+        }
+        if (self->dragging) {
+            const int32_t left = openX() + (dx > 0 ? dx : 0);
+            self->moveTo(left < closedX() ? left : closedX(), false);
+        }
+        return;
+    }
+    if (self->dragging) {
+        self->open = dx < WIDTH_PX / HALF;
+        self->moveTo(self->open ? openX() : closedX(), true);
+    }
 }
 
 void EdgeMenuView::show(const Status& status) {
@@ -254,6 +293,9 @@ void EdgeMenuView::faded(lv_anim_t* a) {
 
 void EdgeMenuView::clicked(lv_event_t* e) {
     EdgeMenuView* self = static_cast<EdgeMenuView*>(lv_event_get_user_data(e));
+    if (self->dragging) {
+        return;
+    }
     lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
     const Item item = Item(uintptr_t(lv_obj_get_user_data(target)));
     if (self->chosen != nullptr) {

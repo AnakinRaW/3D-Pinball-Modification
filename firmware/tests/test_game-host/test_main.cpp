@@ -19,6 +19,8 @@
 //                that cannot start, and without a card the notice leads to the built-in game
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
 //                game behind the curtain and shows the game choice
+//   menu-tap     a swipe from the right edge opens the menu during a game, and a tap on the game
+//                closes it
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -50,6 +52,8 @@ constexpr uint8_t MAGIC = 0x19;   // LV_IMAGE_HEADER_MAGIC
 constexpr uint32_t FILM_FRAMES = 5;
 constexpr uint32_t MOST_PASSES = 200;   // far more than any test needs
 constexpr uint32_t FAULT_CODE = 7;
+constexpr uint16_t SWIPE_STEP_PX = 20;   // a swipe's finger between two touch reads
+constexpr uint16_t TAP_X = 40;           // on the game, left of the open menu
 
 // A card in memory. Each file is a string, each slot names its file.
 struct FakeCard : CardFiles {
@@ -608,6 +612,45 @@ static void testEnd() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+// Dispatches a touch event at a point and runs a pass.
+static void touchAt(GameHost& host, HostScreens& screens, DriverEventType type, uint16_t x,
+                    uint16_t y) {
+    host.dispatch(driverEvent(type, 0, uint32_t(y) << 16 | x));
+    pass(host);
+    screens.update();
+}
+
+static void testMenuTap() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    TEST_ASSERT_TRUE(host.add(screen));
+    HostScreens screens(host, screen, files, inserted);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    // A swipe from the right edge past half the drawer's width.
+    touchAt(host, screens, DriverEventType::TOUCH_DOWN, W - 2, H / 2);
+    for (uint16_t x = W - 2; x > W - EdgeMenuView::WIDTH_PX; x = uint16_t(x - SWIPE_STEP_PX)) {
+        touchAt(host, screens, DriverEventType::TOUCH_MOVED, x, H / 2);
+    }
+    touchAt(host, screens, DriverEventType::TOUCH_UP, W - EdgeMenuView::WIDTH_PX, H / 2);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_TRUE(screens.menuOpen());
+    // A tap on the game, left of the drawer.
+    touchAt(host, screens, DriverEventType::TOUCH_DOWN, TAP_X, H / 2);
+    touchAt(host, screens, DriverEventType::TOUCH_UP, TAP_X, H / 2);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_FALSE(screens.menuOpen());
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testLifecycle);
@@ -622,6 +665,7 @@ int main() {
     RUN_TEST(testStop);
     RUN_TEST(testChoice);
     RUN_TEST(testEnd);
+    RUN_TEST(testMenuTap);
     // Every read lands before the program ends, so no request waits in its destructor.
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

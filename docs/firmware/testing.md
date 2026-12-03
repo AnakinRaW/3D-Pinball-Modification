@@ -799,6 +799,7 @@ The program `edge-menu-view` checks the view of the [menu at the right edge](hos
 | `choose` | computer | Press each row, End game, the close and the mute button in the header and the bulbs under it, then set the rows' status and mute the sound | Each press names its item and the bulbs name none. The rows show the status, and the mute button shows the muted sound |
 | `while-open` | computer | Show the hint and follow a finger while the menu is open | The menu stays open and no hint shows |
 | `raise` | computer | Place an overlay over the menu's close after the menu, open the menu and press its close, then raise the menu and press again | The overlay takes the first press, and the close takes the second |
+| `drag-back` | computer | Open the menu, drag the drawer to the right by a quarter of its width and let go, then by three quarters | The drawer follows the finger, snaps open again after the short drag and closes after the long one, and neither drag chooses the row it started on |
 
 ### Host views
 
@@ -902,6 +903,7 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `choice` | computer | Start with a card holding a firmware's game and a game the firmware lacks, pick the latter and then the built-in game, then start without a card and confirm the warning | With the card, the game choice lists the firmware's games with the built-in game first and the card's other game as one that cannot start, which stays on a pick. The built-in game starts behind the curtain. Without the card, the warning shows and the built-in game starts on its OK |
 | `end` | computer | During a game ask to end it, keep playing, then ask again and end it | Keep playing leaves the game running. End game stops it behind the curtain and shows the game choice |
 | `saved-data` | Teensy | Let a test game write a file in `end()`, restart, and let it read the file in `start()` | The game reads what it wrote |
+| `menu-tap` | computer | During a game swipe from the right edge past half the menu's width, then tap the game beside the menu | The swipe opens the menu, and the tap closes it |
 | `boot-film` | bench | Start with `/video/intro.rgb` and `/audio/intro.wav` at the card's root, then start once more without the two files | The film plays once on the whole screen with its sound before the host's first screen, and without the files that screen shows at once |
 | `switch` | bench | Start a game, then switch to the other game while its background loads | Each background shows whole, and no picture of the stopped game stays on the screen |
 | `menu` | bench | Open the menu during a game that keeps drawing, then close it | The menu opens over the game, and the game overlay layer reappears with every change drawn meanwhile |

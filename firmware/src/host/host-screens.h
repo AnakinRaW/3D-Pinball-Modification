@@ -70,6 +70,9 @@ public:
     /// Gets which screen leads the player.
     Stage stage() const { return current; }
 
+    /// Gets whether the menu at the right edge is open.
+    bool menuOpen() const { return menu.isOpen(); }
+
     /// Gets how many cards the game choice holds, the built-in game's first.
     uint8_t gameCount() const { return cardCount; }
 
