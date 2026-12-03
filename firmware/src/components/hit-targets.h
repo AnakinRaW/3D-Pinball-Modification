@@ -1,8 +1,7 @@
-// Reports a hit target whose contact stays closed, such as a bell a ball is stuck at or a stand-up
-// target that does not spring back. The contact driver publishes a closure once, so every later
-// hit on such a target is lost. The component watches the stand-up targets on E-4 and E-5 and the
-// bells on E-6 and E-7, and the device monitor reports a target failed once its contact has stayed
-// closed for longer than HOLD_MS. A target whose contact opens again works again.
+// Watches the playfield's hit targets: the stand-up targets on E-4 and E-5 and the bells on E-6 and
+// E-7. The device monitor reports a target failed once its contact has stayed closed for longer
+// than HOLD_MS, as a ball stuck at a bell or a stand-up target that does not spring back leaves it.
+// A target whose contact opens again works again.
 //
 // Design: docs/firmware/components/hit-targets.md.
 #pragma once
