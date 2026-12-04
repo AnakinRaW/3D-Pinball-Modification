@@ -29,7 +29,7 @@ L.part("J-IN", "terminal_5mm", ["A5", "A3"], entry=(0, -1), title="J-IN", sub="t
 L.bare("A5", "I5", gauge="1.3 mm")       # 5 V down
 L.bare("I5", "I24", gauge="1.3 mm")      # 5 V rail
 L.bare("A3", "M3", gauge="1.3 mm")       # ground down
-L.bare("M3", "M24", gauge="1.3 mm")      # ground rail
+L.bare("M3", "M22", gauge="1.3 mm")      # ground rail
 L.part("C1", "electrolytic_zlh_8x20", ["E5", "E3"])
 L.part("C2", "electrolytic_zlh_8x20", ["I5", "I3"])
 
@@ -51,16 +51,18 @@ for x, ref, sub in ((4, "J-SERVO", "the servo board"), (8, "J-MAIN", "the mother
     L.bare(f"P{x}", f"M{x}")
     L.bare(f"P{x + 1}", f"R{x + 1}")
 
-# the lights' terminals at the right edge on the rails' ends: J-LIGHT1 with 5 V on the 5 V rail's
-# end and its ground wired down to the ground rail; J-LIGHT2 with its ground on the ground rail's
-# end and its 5 V up to the 5 V rail in an insulated wire
+# the lights' terminals at the right edge, both with 5 V above ground: J-LIGHT1 with 5 V on the 5 V
+# rail's end and its ground over row K and column 22 from the ground rail's end; J-LIGHT2 with its
+# ground over column 22 and row O, and its 5 V up from the 5 V rail in an insulated wire
 L.part("J-LIGHT1", "terminal_5mm", ["I24", "K24"], entry=(1, 0), title="J-LIGHT1",
        sub="the ambient board")
-L.part("J-LIGHT2", "terminal_5mm", ["O24", "M24"], entry=(1, 0), title="J-LIGHT2",
+L.part("J-LIGHT2", "terminal_5mm", ["M24", "O24"], entry=(1, 0), title="J-LIGHT2",
        sub="the playfield board")
-L.bare("K24", "M24")
-L.tin("O24", "O23")
-L.wire("O23", "J23")
+L.bare("K22", "O22")
+L.bare("K22", "K24")
+L.bare("O22", "O24")
+L.tin("M24", "M23")
+L.wire("M23", "J23", short=True)
 L.tin("J23", "I23")
 
 L.limit("C1.+", "J-IN.1", 21, fig="place_bulk")
