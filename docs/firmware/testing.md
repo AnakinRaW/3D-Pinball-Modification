@@ -599,6 +599,7 @@ The program `yaml-tree` checks the [YAML tree](components/config.md#the-file) on
 | `compact` | computer | Set the texts of a few values in a small room again and again, adding and removing an entry between, then fill the room | Every text reads as set last, a text that fills the room is taken, and one past it is refused without a change |
 | `write` | computer | Parse a file of every form the tree writes, texts that start with a question mark among them, write it, write it into too small a room and parse the written text again | The written text equals the file, too small a room is refused with the length it needed, and the second parse reads the same entries |
 | `numbers` | computer | Read numbers, list numbers and unset values from texts, and texts that only look like them | Each reads as written, and the rest is refused |
+| `large-file` | computer | Parse a file of 16 KB, sixteen times libyaml's input buffer, that opens with a text of 3000 characters | Every entry reads, the long text whole and the last entry with its value, and the report stays empty |
 
 ### Config
 

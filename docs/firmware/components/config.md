@@ -44,7 +44,7 @@ An entry the tree cannot hold is left out with everything under it. A line in th
 
 ## Reading
 
-The config component reads the file once, in its `begin()`, with [libyaml](https://github.com/yaml/libyaml). A missing, empty, unreadable or oversized file leaves every setting at its default. In firmware, any YAML problem (including a duplicate name) or any value that violates the schema rejects the entire file: all settings take their defaults, and the log names the problem. libyaml takes 64 KB from the heap during `begin()` and gives them back before it returns.
+The config component reads the file once, in its `begin()`, with [libyaml](https://github.com/yaml/libyaml). A missing, empty, unreadable or oversized file leaves every setting at its default. In firmware, any YAML problem (including a duplicate name) or any value that violates the schema rejects the entire file: all settings take their defaults, and the log names the problem. libyaml takes 4 KB from the heap during `begin()` and gives them back before it returns.
 
 A part reads a setting with `get(key, fallback, min, max)`. Some settings have no default. Those are read with `get(key, min, max)`, which returns no value until the file holds one. A number outside its range counts as the nearer end. A part walks a section of chosen names with `count()` and `name()`, and reads a text, such as a chain's letter, with `text()`. Reading never changes the tree.
 

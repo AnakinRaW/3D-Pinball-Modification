@@ -13,6 +13,8 @@
 //   write       the tree's text reads back as the same tree, a text that starts with a question
 //               mark included. Too small a room is refused
 //   numbers     readNumber(), readIndex() and isUnset() read what a file holds
+//   large-file  a file many times libyaml's input buffer reads whole, a text across the buffer's
+//               steps included
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -56,6 +58,28 @@ struct Rig {
 
 void setUp() {}
 void tearDown() {}
+
+// The bytes of a file the test makes many times libyaml's input buffer of 1 KB, which
+// tools/libyaml-buffers.py sets.
+constexpr size_t LARGE_FILE_BYTES = 16 * 1024;
+
+static void testLargeFile() {
+    Rig rig(1024, 64 * 1024);
+    std::string file;
+    std::string longText(3000, 'x');
+    file += "long: " + longText + "\n";
+    int n = 0;
+    while (file.size() < LARGE_FILE_BYTES) {
+        file += "key" + std::to_string(n) + ": value" + std::to_string(n) + "\n";
+        ++n;
+    }
+    TEST_ASSERT_TRUE(rig.parse(file));
+    TEST_ASSERT_TRUE(rig.report.lines.empty());
+    TEST_ASSERT_EQUAL_STRING(longText.c_str(), rig.tree.text(rig.at("long")));
+    const std::string last = "key" + std::to_string(n - 1);
+    TEST_ASSERT_EQUAL_STRING(("value" + std::to_string(n - 1)).c_str(),
+                             rig.tree.text(rig.at(last.c_str())));
+}
 
 static void testWalk() {
     Rig rig;
@@ -356,5 +380,6 @@ int main() {
     RUN_TEST(testCompact);
     RUN_TEST(testWrite);
     RUN_TEST(testNumbers);
+    RUN_TEST(testLargeFile);
     return UNITY_END();
 }

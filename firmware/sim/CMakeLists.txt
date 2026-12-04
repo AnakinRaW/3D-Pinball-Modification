@@ -47,6 +47,11 @@ FetchContent_Declare(libyaml
     # the simulator lists libyaml's files itself, so libyaml's own CMakeLists stays unread
     SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(libyaml)
+# libyaml's input buffer at 1 KB, as the firmware's builds set it
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} ${FIRMWARE}/tools/libyaml-buffers.py ${libyaml_SOURCE_DIR}/src/yaml_private.h
+    COMMAND_ERROR_IS_FATAL ANY)
 file(GLOB LIBYAML_SOURCES ${libyaml_SOURCE_DIR}/src/*.c)
 add_library(yaml STATIC ${LIBYAML_SOURCES})
 target_include_directories(yaml PUBLIC ${libyaml_SOURCE_DIR}/include)
