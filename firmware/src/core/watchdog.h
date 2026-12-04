@@ -66,6 +66,13 @@ public:
     /// hung.
     uint32_t lastDetail() const { return previousDetail; }
 
+    /// Gets whether WDOG1 restarted the Teensy before this start, as begin() read it, with a
+    /// noted cause or without one.
+    bool lastByWatchdog() const { return previousByWatchdog; }
+
+    /// Gets whether a crash preceded this start, as begin() read it from CrashReport.
+    bool lastCrashed() const { return previousCrash; }
+
 private:
     friend void ::vApplicationIdleHook();
     friend void ::watchdogWarned(const uint32_t* frame);
@@ -80,4 +87,6 @@ private:
     bool unbegunNoted = false;         // a check() before begin() has been logged
     RestartCause previousCause = RestartCause::NONE;
     uint32_t previousDetail = 0;
+    bool previousByWatchdog = false;
+    bool previousCrash = false;
 };

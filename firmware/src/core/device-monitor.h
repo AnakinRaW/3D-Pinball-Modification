@@ -129,6 +129,10 @@ public:
     /// @note          Before the main loop only.
     bool watch(Device device, const FaultSource& source);
 
+    /// Gets whether a source reports on a device, so a device without one is neither working nor
+    /// failed as far as the monitor knows.
+    bool watches(Device device) const;
+
 private:
     /// One slot for each device. A device that reports nothing leaves its slot empty.
     static constexpr uint8_t SLOTS = uint8_t(Device::COUNT);   // firmware model: n_monitor_slots
