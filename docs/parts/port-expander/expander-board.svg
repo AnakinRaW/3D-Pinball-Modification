@@ -767,8 +767,9 @@
 <text x="977.1" y="746.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
 <rect x="686.9" y="536.9" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="696.4" y="548.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">U1</text>
-<rect x="703.4" y="355.3" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="712.9" y="366.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">C1</text>
+<rect x="692.4" y="349.4" width="41.1" height="27.8" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="712.9" y="360.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">C1</text>
+<text x="712.9" y="372.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="c1">100 nF</text>
 <rect x="453.0" y="437.9" width="57.6" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="481.8" y="449.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_pu_board">R6 4.7 k&#937;</text>
 <rect x="519.0" y="454.4" width="57.6" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>

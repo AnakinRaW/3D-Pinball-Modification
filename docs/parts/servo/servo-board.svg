@@ -643,10 +643,12 @@
 <text x="1142.2" y="553.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
 <rect x="769.5" y="459.4" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="779.0" y="470.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">U1</text>
-<rect x="1000.6" y="591.4" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1010.1" y="602.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">C1</text>
-<rect x="604.4" y="426.3" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="613.9" y="437.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">C2</text>
+<rect x="989.6" y="585.5" width="41.1" height="27.8" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1010.1" y="596.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">C1</text>
+<text x="1010.1" y="608.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="c_c1">100 &#181;F</text>
+<rect x="593.3" y="420.4" width="41.1" height="27.8" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="613.9" y="431.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">C2</text>
+<text x="613.9" y="443.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="c_bypass">100 nF</text>
 <rect x="488.8" y="508.9" width="52.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="514.8" y="520.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_pd">R1 10 k&#937;</text>
 <rect x="618.1" y="574.9" width="57.6" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>

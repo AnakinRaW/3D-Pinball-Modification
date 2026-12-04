@@ -270,8 +270,9 @@
 <text x="448.8" y="487.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
 <text x="779.0" y="498.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
 <text x="779.0" y="432.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<rect x="469.5" y="393.3" width="24.5" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="481.8" y="404.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">C92</text>
+<rect x="461.3" y="387.4" width="41.1" height="27.8" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="481.8" y="398.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">C92</text>
+<text x="481.8" y="410.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="c_c91">100 &#181;F</text>
 <rect x="633.6" y="442.8" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="643.1" y="454.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">Q4</text>
 <rect x="483.3" y="503.7" width="63.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
