@@ -3249,17 +3249,17 @@
 <text x="1472.4" y="1371.7" text-anchor="end" font-size="11" font-weight="700" fill="#1a1a1a" transform="rotate(-90.0 1472.4 1367.7)">2  GND</text>
 <text x="1538.4" y="1371.7" text-anchor="end" font-size="11" font-weight="700" fill="#1f7a33" transform="rotate(-90.0 1538.4 1367.7)">1  receiver</text>
 <text x="1571.5" y="1371.7" text-anchor="end" font-size="11" font-weight="700" fill="#1a1a1a" transform="rotate(-90.0 1571.5 1367.7)">2  GND</text>
-<rect x="460.8" y="510.2" width="75.0" height="69.6" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="498.3" y="522.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-ROTARY</text>
-<text x="498.3" y="535.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 SDA</text>
-<text x="498.3" y="548.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 SCL</text>
-<text x="498.3" y="561.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 3V3</text>
-<text x="498.3" y="575.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">4 GND</text>
-<rect x="1203.8" y="1028.3" width="75.0" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1241.3" y="1040.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR-TEENSY</text>
-<text x="1241.3" y="1053.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">7 3V3</text>
-<text x="1241.3" y="1066.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">6 MISO</text>
-<text x="1241.3" y="1080.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 MOSI</text>
+<rect x="574.3" y="449.0" width="75.0" height="69.6" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="611.7" y="461.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-ROTARY</text>
+<text x="611.7" y="474.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 SDA</text>
+<text x="611.7" y="487.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 SCL</text>
+<text x="611.7" y="500.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 3V3</text>
+<text x="611.7" y="513.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">4 GND</text>
+<rect x="1300.7" y="1082.9" width="75.0" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1338.2" y="1095.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR-TEENSY</text>
+<text x="1338.2" y="1108.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">7 3V3</text>
+<text x="1338.2" y="1121.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">6 MISO</text>
+<text x="1338.2" y="1134.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 MOSI</text>
 <rect x="749.7" y="897.9" width="68.9" height="30.2" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="784.2" y="910.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-SERVO</text>
 <text x="784.2" y="923.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 servo</text>
@@ -6885,17 +6885,17 @@
 <text x="1472.4" y="1815.2" text-anchor="start" font-size="11" font-weight="700" fill="#1a1a1a" transform="rotate(-90.0 1472.4 1811.2)">2  GND</text>
 <text x="1538.4" y="1815.2" text-anchor="start" font-size="11" font-weight="700" fill="#1f7a33" transform="rotate(-90.0 1538.4 1811.2)">1  receiver</text>
 <text x="1571.5" y="1815.2" text-anchor="start" font-size="11" font-weight="700" fill="#1a1a1a" transform="rotate(-90.0 1571.5 1811.2)">2  GND</text>
-<rect x="460.8" y="2597.1" width="75.0" height="69.6" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="498.3" y="2609.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-ROTARY</text>
-<text x="498.3" y="2622.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 SDA</text>
-<text x="498.3" y="2635.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 SCL</text>
-<text x="498.3" y="2648.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 3V3</text>
-<text x="498.3" y="2661.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">4 GND</text>
-<rect x="1203.8" y="2092.2" width="75.0" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1241.3" y="2104.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR-TEENSY</text>
-<text x="1241.3" y="2117.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">7 3V3</text>
-<text x="1241.3" y="2130.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">6 MISO</text>
-<text x="1241.3" y="2143.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 MOSI</text>
+<rect x="574.3" y="2658.3" width="75.0" height="69.6" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="611.7" y="2670.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-ROTARY</text>
+<text x="611.7" y="2683.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 SDA</text>
+<text x="611.7" y="2696.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 SCL</text>
+<text x="611.7" y="2710.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 3V3</text>
+<text x="611.7" y="2723.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">4 GND</text>
+<rect x="1300.7" y="2037.5" width="75.0" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1338.2" y="2049.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR-TEENSY</text>
+<text x="1338.2" y="2063.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">7 3V3</text>
+<text x="1338.2" y="2076.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">6 MISO</text>
+<text x="1338.2" y="2089.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 MOSI</text>
 <rect x="749.7" y="2248.8" width="68.9" height="30.2" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="784.2" y="2261.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-SERVO</text>
 <text x="784.2" y="2274.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 servo</text>

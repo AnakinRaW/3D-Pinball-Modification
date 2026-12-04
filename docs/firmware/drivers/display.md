@@ -12,6 +12,14 @@ The caller hands `send()` a function. The driver calls it from its interrupt onc
 
 The driver sends a rectangle column by column, as the panel builds its picture. A whole screen then [tears](../../parts/display/design.md#limitations) in only 1.2 % of the screens sent. The pixels have to lie in RAM1 or RAM2, since the PSRAM serves reads down the columns too slowly.
 
+## The pixel the panel keeps
+
+The panel writes a pixel only once the next one arrives. It keeps a rectangle's last pixel and writes it at the start of the next rectangle. Every pixel there then lands one place further on. The ILI9341's datasheet does not describe this.
+
+The driver therefore sends a rectangle from its second pixel on and adds one burst. That burst wraps to the rectangle's start and ends with the first pixel.
+
+While a rectangle goes out, its top left pixel shows that of the rectangle sent before.
+
 ## Start-up
 
 `begin()` waits until 285 ms after power-up, as [`design.md`](../../parts/display/design.md#appendix-derivations) derives. It then resets the panel by command, since a restart of the Teensy can find the panel awake. It sends the power, frame rate and gamma setup that the ILI9341 libraries send, sets the panel to RGB565 in landscape and ends with a black screen.
