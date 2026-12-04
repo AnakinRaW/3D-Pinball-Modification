@@ -20,9 +20,10 @@ constexpr uint32_t STEEL_DARK = 0x3c3f47;
 constexpr uint32_t INK = 0x17171b;   // the knob's rim
 constexpr uint32_t BLACK = 0x000000;
 // the warning lights: top, bottom and glow of each Light
-constexpr uint32_t LIGHT_TOP[] = {0xfff6d8, 0x8a6a3a, 0x5ad08a, 0xffc070, 0xff5a66};
-constexpr uint32_t LIGHT_BOTTOM[] = {0xc8901a, 0x2a1a0e, 0x1f6a3e, 0xa85a10, 0xa3232c};
-constexpr uint32_t LIGHT_GLOW[] = {color::BULB, 0, color::GREEN, color::AMBER, color::NEON};
+constexpr uint32_t LIGHT_TOP[] = {0xfff6d8, 0x8a6a3a, 0x5ad08a, 0xffc070, 0xff5a66, 0x5ad08a};
+constexpr uint32_t LIGHT_BOTTOM[] = {0xc8901a, 0x2a1a0e, 0x1f6a3e, 0xa85a10, 0xa3232c, 0x1f6a3e};
+constexpr uint32_t LIGHT_GLOW[] = {color::BULB, 0, color::GREEN, color::AMBER, color::NEON, 0};
+constexpr int32_t RING_PX = 2;            // the green ring of a device that cannot confirm it works
 constexpr int32_t CORNER_PX = 8;          // host-screens.md, Controls: a button's corners
 constexpr int32_t RIM_PX = 2;             // host-screens.md, Controls: a button's gold rim
 constexpr int32_t BULB_PX = 14;           // a warning light
@@ -365,11 +366,7 @@ lv_obj_t* bulb(lv_obj_t* parent, Light light) {
     lv_obj_set_size(b, BULB_PX, BULB_PX);
     lv_obj_set_clickable(b, false);
     lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_grad_dir(b, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_border_width(b, 1, 0);
-    lv_obj_set_style_border_color(b, rgb(BLACK), 0);
-    lv_obj_set_style_border_opa(b, BULB_RIM_OPA, 0);
     setLight(b, light);
     return b;
 }
@@ -378,8 +375,14 @@ void setLight(lv_obj_t* bulb, Light light) {
     const auto i = uint8_t(light);
     lv_obj_set_style_bg_color(bulb, rgb(LIGHT_TOP[i]), 0);
     lv_obj_set_style_bg_grad_color(bulb, rgb(LIGHT_BOTTOM[i]), 0);
-    // An unlit bulb casts no glow.
-    lv_obj_set_style_shadow_width(bulb, light == Light::UNLIT ? 0 : GLOW_PX, 0);
+    // An unconfirmed device shows the green as a ring around a dark bulb.
+    const bool ring = light == Light::UNCONFIRMED;
+    lv_obj_set_style_bg_opa(bulb, ring ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(bulb, ring ? RING_PX : 1, 0);
+    lv_obj_set_style_border_color(bulb, ring ? rgb(color::GREEN) : rgb(BLACK), 0);
+    lv_obj_set_style_border_opa(bulb, ring ? lv_opa_t(LV_OPA_COVER) : BULB_RIM_OPA, 0);
+    // An unlit bulb and a ring cast no glow.
+    lv_obj_set_style_shadow_width(bulb, light == Light::UNLIT || ring ? 0 : GLOW_PX, 0);
     lv_obj_set_style_shadow_color(bulb, rgb(LIGHT_GLOW[i]), 0);
     lv_obj_set_style_shadow_opa(bulb, CARD_SHADOW_OPA, 0);
 }

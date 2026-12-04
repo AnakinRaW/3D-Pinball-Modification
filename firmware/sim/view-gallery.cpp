@@ -431,16 +431,16 @@ void lightsPage(lv_obj_t* parent) {
 // ---------------------------------------------------------------------------
 
 const WarningLightsView::Tile TILES[] = {
-    {"Sea lion sensor", Light::WORKS},     {"Drain beam", Light::WORKS},
+    {"Sea lion sensor", Light::WORKS}, {"Drain beam", Light::UNCONFIRMED},
     {"Bumpers", Light::WORKS},         {"Ball sensors", Light::FAILED},
-    {"Targets & bells", Light::WORKS}, {"Separator", Light::WORKS},
-    {"Lights", Light::WORKS},          {"Speaker", Light::WORKS},
-    {"Memory card", Light::WORKS},     {"Toggle", Light::WORKS},
-    {"Screen", Light::WORKS},          {"3 warnings", Light::WARNING},
+    {"Targets & bells", Light::WORKS}, {"Separator", Light::UNCONFIRMED},
+    {"Lights", Light::UNCONFIRMED},    {"Speaker", Light::UNCONFIRMED},
+    {"Memory card", Light::WORKS},     {"Toggle", Light::UNCONFIRMED},
+    {"Screen", Light::WORKS},
 };
 constexpr int32_t FAILED_TILE = 3;
-constexpr int32_t WARNINGS_TILE = 11;
-const Step TILES_STEPS[] = {{"BACK", BACK}, {"TILE", nullptr}};
+constexpr uint8_t WARNINGS_COUNT = 8;   // the entries of the gallery's list of warnings
+const Step TILES_STEPS[] = {{"BACK", BACK}, {"TILE", nullptr}, {"WARNINGS", "warnings"}};
 const Step FAILED_STEPS[] = {{"OK", BACK}};
 const Step WARNINGS_STEPS[] = {{"BACK", BACK}};
 const Step SERVICE_STEPS[] = {{"BACK", BACK},
@@ -463,14 +463,12 @@ void tilePressed(uint8_t action, int32_t value, void* context) {
     pressed(action, value, context);
     if (action == WarningLightsView::TILE && value == FAILED_TILE) {
         open("failed-device");
-    } else if (action == WarningLightsView::TILE && value == WARNINGS_TILE) {
-        open("warnings");
     }
 }
 
 void warningLightsPage(lv_obj_t* parent) {
-    warningLights.build(parent, TILES, sizeof(TILES) / sizeof(TILES[0]), tilePressed,
-                        const_cast<Step*>(TILES_STEPS));
+    warningLights.build(parent, TILES, sizeof(TILES) / sizeof(TILES[0]), WARNINGS_COUNT,
+                        tilePressed, const_cast<Step*>(TILES_STEPS));
 }
 
 void failedDevice(lv_obj_t* parent) {

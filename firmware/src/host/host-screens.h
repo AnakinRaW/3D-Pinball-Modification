@@ -16,9 +16,11 @@
 #include "host/game-host.h"
 #include "host/screen-access.h"
 #include "host/touch-calibration.h"
+#include "logging/warning-list.h"
 #include "host/views/edge-menu-view.h"
 #include "host/views/game-views.h"
 #include "host/views/games-view.h"
+#include "host/views/machine-views.h"
 #include "host/views/notice-view.h"
 #include "host/views/settings-views.h"
 #include "host/views/stage-views.h"
@@ -53,7 +55,23 @@ public:
         OPTIONS,       // Options, reached from Settings
         SERVICE,       // Service, reached from Settings
         CALIBRATING,   // the touch calibration, reached from Service
+        RESTARTED,     // the notice that the machine restarted itself after a fault
+        REPORT,        // the start report of the devices that failed at the start
+        STATUS,        // the warning lights, reached from Settings, the menu or the start report
+        WARNINGS,      // the warnings since the start, reached from the warning lights
     };
+
+    /// Why the machine restarted itself before this start.
+    enum class Restart : uint8_t {
+        NONE,      // a power-up, or a restart the machine was asked for
+        COIL,      // the watchdog found a coil on too long
+        HANG,      // the watchdog found the firmware hung
+        STOPPED,   // the watchdog restarted the machine without a note of the cause
+        CRASH,     // the firmware crashed
+    };
+
+    /// The tiles of the warning lights, a device or two each.
+    static constexpr uint8_t DEVICE_TILES = 11;
 
     /// The levels the player sets, in the order of the Sound and the Lights page.
     enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, LEVELS_COUNT };
@@ -72,6 +90,11 @@ public:
 
     HostScreens(const HostScreens&) = delete;
     HostScreens& operator=(const HostScreens&) = delete;
+
+    /// Takes why the machine restarted itself, which the screens tell before the game choice.
+    ///
+    /// @note  The main task calls it before begin().
+    void restarted(Restart cause) { restartCause = cause; }
 
     /// Builds the menu at the right edge and the curtain on the host's layer, both out of sight,
     /// and takes the levels and the options from the config.
@@ -131,6 +154,25 @@ public:
     /// Opens Service, as its row in Settings does.
     void openService();
 
+    /// Opens the warning lights, as the Status tile in Settings and the menu's Status row do. From
+    /// the menu, the page stands over the running game.
+    void openStatus();
+
+    /// Opens the dialog of a failed device, as a press on its tile does. A device that works
+    /// opens nothing.
+    ///
+    /// @param tile  Below DEVICE_TILES.
+    void openTile(uint8_t tile);
+
+    /// Opens the warnings, as their count in the warning lights' header does.
+    void openWarnings();
+
+    /// Gets what a device's tile shows: red where the device failed, green where its driver
+    /// confirms it works, and the green ring otherwise.
+    ///
+    /// @param tile  Below DEVICE_TILES.
+    controls::Light tileLight(uint8_t tile) const;
+
     /// Starts the touch calibration, as its row in Service does.
     void calibrate();
 
@@ -141,7 +183,8 @@ public:
     void setAdapter(uint8_t amperes);
 
     /// Leaves the page that shows, as its Back does: a level's page for Settings or the game,
-    /// Options and Service for Settings, the touch calibration for Service, and Settings for the
+    /// Options and Service for Settings, the touch calibration for Service, the warnings for the
+    /// warning lights, the warning lights for where they were opened from, and Settings for the
     /// game choice.
     void back();
 
@@ -225,6 +268,28 @@ private:
     /// shows Service again.
     void endCalibration();
 
+    /// Shows the notice of a restart after a fault.
+    void showRestart();
+
+    /// Shows the start report where a device failed at the start, and gets whether it did.
+    bool showReport();
+
+    /// Leads on from the listing to the game choice, or starts the single game at once.
+    void proceed();
+
+    /// Builds the warning lights over what @p beneath shows.
+    void showStatus(Stage beneath);
+
+    /// Gets how many tiles show a failed device.
+    uint8_t failedTiles() const;
+
+    /// Gets whether a tile's device has failed.
+    bool tileFailed(uint8_t tile) const;
+
+    static void lightsPressed(uint8_t action, int32_t value, void* context);
+    static void warningsPressed(uint8_t action, int32_t value, void* context);
+    static void faultPressed(uint8_t action, int32_t value, void* context);
+
     static void gamesPressed(uint8_t action, int32_t value, void* context);
     static void noticePressed(uint8_t action, int32_t value, void* context);
     static void menuChosen(EdgeMenuView::Item item, void* context);
@@ -237,6 +302,13 @@ private:
     Sounds& sounds;
     Touch& touch;
     TouchCalibration calibration;
+    Restart restartCause = Restart::NONE;
+    bool reported = false;                   // the start report has had its turn
+    Stage statusBeneath = Stage::SETTINGS;   // where the warning lights lead back to
+    char statusText[LINE_BYTES] = {};
+    char warningsText[LINE_BYTES] = {};
+    WarningEntry shownWarnings[WarningList::ENTRIES];
+    char shownSources[WarningList::ENTRIES][ID_BYTES] = {};
     bool markHeld = false;   // the calibration's mark shows that the finger held it
     char firmwareText[LINE_BYTES] = {};
     int32_t levels[LEVELS_COUNT] = {};   // from 0 to 100
@@ -273,6 +345,9 @@ private:
     OptionsView optionsPage;
     ServiceView servicePage;
     CalibrateTouchView calibratePage;
+    WarningLightsView lightsPage;
+    WarningsView warningsPage;
+    NoticeView faultDialog;
     StatusView status;
     ToastView toast;
     EdgeMenuView menu;

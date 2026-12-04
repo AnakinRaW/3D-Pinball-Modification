@@ -34,6 +34,12 @@
 //                reading, a short or a moving touch does not, and the four marks give the edges
 //   service      Service names the firmware and the config, saves the lights adapter, and its
 //                touch calibration sets the touch driver and the config at once
+//   restart      a restart after a fault shows its notice before the game choice, and a start
+//                without one shows none
+//   start-report a device failed at the start shows the start report, whose Details lead to the
+//                warning lights and on to the game choice
+//   status       the warning lights show the failed devices and the warnings, open a failed
+//                device's dialog and the warnings, and lead back to Settings and to the game
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -955,7 +961,121 @@ static void testService() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static void testRestart() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        screens.restarted(HostScreens::Restart::COIL);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::RESTARTED);
+        screens.answer(true);
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        bool noticed = false;
+        for (uint32_t i = 0; i < MOST_PASSES && screens.stage() != HostScreens::Stage::CHOICE;
+             ++i) {
+            pass(host);
+            screens.update();
+            noticed = noticed || screens.stage() == HostScreens::Stage::RESTARTED ||
+                      screens.stage() == HostScreens::Stage::REPORT;
+        }
+        TEST_ASSERT_FALSE(noticed);
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    card.files.erase("/games/x/game.yml");
+}
+
+static void testStartReport() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    host.dispatch(
+        driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::SERVO, 0), FAULT_CODE));
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::REPORT);
+    // Details lead to the warning lights, and their Back on to the game choice.
+    screens.answer(false);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testStatus() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    constexpr uint8_t SEPARATOR = 5;
+    constexpr uint8_t SPEAKER = 7;
+    constexpr uint8_t SCREEN = 10;
+    screens.openSettings();
+    // The watched screen confirms it works, the watched separator and the speaker cannot.
+    TEST_ASSERT_TRUE(screens.tileLight(SCREEN) == controls::Light::WORKS);
+    TEST_ASSERT_TRUE(screens.tileLight(SEPARATOR) == controls::Light::UNCONFIRMED);
+    TEST_ASSERT_TRUE(screens.tileLight(SPEAKER) == controls::Light::UNCONFIRMED);
+    host.dispatch(
+        driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::TOUCH, 0), FAULT_CODE));
+    TEST_ASSERT_TRUE(screens.tileLight(SCREEN) == controls::Light::FAILED);
+    logWarning("host", "a warning of the status test");
+    screens.openStatus();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    // A device that works opens nothing, a failed one its dialog over the warning lights.
+    screens.openTile(SEPARATOR);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    screens.openTile(SCREEN);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    TEST_ASSERT_NOT_NULL(lv_obj_get_child(ScreenAccess::hostLayer(screen), -1));
+    screens.openWarnings();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::WARNINGS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    // From the menu, the warning lights stand over the running game.
+    host.dispatch(driverEvent(DriverEventType::DEVICE_RECOVERED, faultSource(Device::TOUCH, 0)));
+    screens.back();
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.openStatus();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::PLAYING);
+    TEST_ASSERT_TRUE(host.game() == &gameA);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+// A device that reports nothing, which lets the device monitor watch it.
+struct QuietSource : FaultSource {
+    Fault failed() const override { return {}; }
+};
+
 int main() {
+    // The warning lights show the devices the monitor watches, here the servo and the touch.
+    static QuietSource servoSource;
+    static QuietSource touchSource;
+    deviceMonitor.watch(Device::SERVO, servoSource);
+    deviceMonitor.watch(Device::TOUCH, touchSource);
     UNITY_BEGIN();
     RUN_TEST(testLifecycle);
     RUN_TEST(testStopped);
@@ -976,6 +1096,9 @@ int main() {
     RUN_TEST(testOptions);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
+    RUN_TEST(testRestart);
+    RUN_TEST(testStartReport);
+    RUN_TEST(testStatus);
     // Every read lands before the program ends, so no request waits in its destructor.
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

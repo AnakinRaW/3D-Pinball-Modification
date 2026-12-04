@@ -756,27 +756,36 @@ void testCalibrateTouch() {
     TEST_ASSERT_EQUAL_INT32(CalibrateTouchView::CANCEL, last.action);
 }
 
-// warning lights: a tile per device reports its index.
+// warning lights: a tile per device reports its index, and the warnings' count in the header
+// reports the warnings.
 void testWarningLights() {
     Rig rig;
     WarningLightsView v;
     const WarningLightsView::Tile tiles[] = {{"Sea lion sensor", controls::Light::WORKS},
-                                             {"Drain beam", controls::Light::WORKS},
+                                             {"Drain beam", controls::Light::UNCONFIRMED},
                                              {"Bumpers", controls::Light::WORKS},
-                                             {"Ball sensors", controls::Light::FAILED},
-                                             {"3 warnings", controls::Light::WARNING}};
-    v.build(rig.parent, tiles, 5, pressed, nullptr);
+                                             {"Ball sensors", controls::Light::FAILED}};
+    v.build(rig.parent, tiles, 4, 3, pressed, nullptr);
     run();
     tapText(v.root(), "Ball sensors");
     TEST_ASSERT_EQUAL_INT32(WarningLightsView::TILE, last.action);
     TEST_ASSERT_EQUAL_INT32(3, last.value);
-    tapText(v.root(), "3 warnings");
-    TEST_ASSERT_EQUAL_INT32(4, last.value);
+    tapText(v.root(), LV_SYMBOL_WARNING " 3");
+    TEST_ASSERT_EQUAL_INT32(WarningLightsView::WARNINGS, last.action);
     lv_obj_t* failed = lv_obj_get_parent(find(v.root(), "Ball sensors"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::NEON,
                             hex(lv_obj_get_style_border_color(failed, LV_PART_MAIN)));
+    // The unconfirmed device's bulb is a green ring around a dark middle.
+    lv_obj_t* ring = lv_obj_get_child(lv_obj_get_parent(find(v.root(), "Drain beam")), 0);
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_bg_opa(ring, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GREEN,
+                            hex(lv_obj_get_style_border_color(ring, LV_PART_MAIN)));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(WarningLightsView::BACK, last.action);
+    // Without warnings the header holds no button for them.
+    v.build(rig.parent, tiles, 4, 0, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(find(v.root(), LV_SYMBOL_WARNING " 0"));
 }
 
 // warnings: the warnings show with their counts in a list that scrolls, with a fade at the foot

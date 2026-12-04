@@ -122,6 +122,20 @@ static HostScreens screens(host, screen, files, storage, config, sounds, touch);
 Game* const GAMES[] = {&freePlay};
 const size_t GAME_COUNT = sizeof(GAMES) / sizeof(GAMES[0]);
 
+/// Gets why the machine restarted itself before this start, as the watchdog's begin() read it.
+static HostScreens::Restart restartOf(const Watchdog& w) {
+    if (w.lastCrashed()) {
+        return HostScreens::Restart::CRASH;
+    }
+    if (w.lastCause() == RestartCause::COIL) {
+        return HostScreens::Restart::COIL;
+    }
+    if (w.lastCause() == RestartCause::HANG) {
+        return HostScreens::Restart::HANG;
+    }
+    return w.lastByWatchdog() ? HostScreens::Restart::STOPPED : HostScreens::Restart::NONE;
+}
+
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
 /// which the firmware does not use.
 namespace freertos {
@@ -241,6 +255,7 @@ static void runMainTask(void*) {
     }
     // The host's screens lead to the first game after the boot film.
     host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
+    screens.restarted(restartOf(watchdog));
     screens.begin();
 
     checkInterruptPriorities();

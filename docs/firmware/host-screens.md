@@ -27,7 +27,7 @@ The views in [`firmware/src/host/views/`](../../firmware/src/host/views/) draw t
 | board | `#e2c76b` | Light slider fill, star icon | [`cabinet.svg`](../../assets/playfield/parts/cabinet.svg), the playfield board |
 | green | `#3fa66b` | Warning light: works | [`cover-left.svg`](../../assets/playfield/parts/cover-left.svg) |
 | neon | `#d63a48` | Warning light: failed, fault rim | Logo, the PINBALL neon |
-| amber | `#ff9a2e` | Warning light: warning | Chosen to stand apart from gold and red |
+| amber | `#ff9a2e` | The warnings' count | Chosen to stand apart from gold and red |
 
 ### Controls
 
@@ -35,7 +35,7 @@ The views in [`firmware/src/host/views/`](../../firmware/src/host/views/) draw t
 - A button is a plaque with a gold rim, as the score box on the film's diorama screen. Red is the normal button, gold the one the page is for, and violet the way out. A pressed plaque sinks to the shadow red.
 - The header is the diorama frame's red band over a strip of marquee bulbs. Back sits top left. The gear and the menu's close sit top right.
 - A slider has a violet track and a steel ball as its knob. Its fill is ramp blue for sound and board gold for light. A minus and a plus stand beside it, each a step of 5 %.
-- A warning light is a marquee bulb: green for a device that works, amber for a warning and red for a failed device. A failed device also turns its frame neon red, as the PINBALL tubes.
+- A warning light is a marquee bulb: green for a device that works, a green ring for a device that cannot confirm it, and red for a failed device. A failed device also turns its frame neon red, as the PINBALL tubes.
 - A dialog is a night card with the red title strip. It dims the screen behind it, and only its buttons take a touch while it shows. A fault dialog glows neon red.
 - Type is English. Archivo Black sets titles and buttons, as the film's MULTIBALL. Montserrat SemiBold sets text at 14 px and never below 12 px, and Montserrat Bold sets a line in bold. JetBrains Mono Bold sets numbers in cyan, as the film's score. Archivo Black, Montserrat and JetBrains Mono are free fonts under the SIL Open Font License. `lv_font_conv` converts them for LVGL.
 - Motion stays short. The menu follows the finger in from the right edge and snaps open or back in 150 ms. A finger at the right edge fades the menu's hint in within 150 ms, lets it stand 1 s and fades it in 300 ms. Pages slide sideways in 150 ms. A game's preview plays once its card has stood 500 ms in the middle. The curtain closes in 250 ms, holds 200 ms and opens in 300 ms. Toasts drop in from the top in 200 ms and stay 4 s for a failed device and 3 s for one that works again.
@@ -50,6 +50,6 @@ Sound and lights each run over their full range. The [sounds component](componen
 
 The larger lights adapter is chosen in Service only after a warning, since a smaller adapter switches off or runs hot under the brighter lights. The [lighting driver](drivers/lighting.md#adapter-profile) takes the choice at the next start.
 
-A touch calibration takes effect at once, since the [touch driver](drivers/touch.md#config) maps every read with the edges it holds. The finger taps four marks near the corners. The readings at the picture's edges follow from them, because the readings change evenly across the picture. The edges stand in the config for the next start.
+A touch calibration takes effect at once, since the [touch driver](drivers/touch.md#config) maps every read with the edges it holds.
 
 Ball sensors are recorded again one at a time. A sensor's readings depend on its place in the order the [IR sensing driver](drivers/ir-sensing.md#build-step) reads them, so a recording that moves another sensor marks that one to be recorded again.

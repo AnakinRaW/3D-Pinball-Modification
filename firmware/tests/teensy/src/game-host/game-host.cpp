@@ -206,6 +206,16 @@ static bool playRed() {
         screensBegun = true;
     }
     if (screens.stage() != HostScreens::Stage::PLAYING) {
+        // A device the bench lacks fails at the start, so the start report may come first.
+        pumpUntil(
+            [] {
+                return screens.stage() == HostScreens::Stage::CHOICE ||
+                       screens.stage() == HostScreens::Stage::REPORT;
+            },
+            LOAD_MS);
+        if (screens.stage() == HostScreens::Stage::REPORT) {
+            screens.answer(true);
+        }
         if (!pumpUntil([] { return screens.stage() == HostScreens::Stage::CHOICE; }, LOAD_MS)) {
             test::fail("no game choice", "the game choice after the card's listing");
             return false;

@@ -25,6 +25,42 @@ const char* const LEVEL_KEYS[] = {ConfigKey::AUDIO_MUSIC_VOLUME, ConfigKey::AUDI
 /// The default of each level, from 0 to 1, in the same order
 const double LEVEL_DEFAULTS[] = {Sounds::MUSIC_VOLUME, Sounds::EFFECTS_VOLUME, 1, 1};
 constexpr size_t DIRECTORY_LINE_MIN = 5;   // storage.md: "D 0 x", a listing's shortest directory
+namespace {
+
+/// A tile of the warning lights: its name and the devices it stands for, the second the same as
+/// the first for a tile of one device
+struct TileDevices {
+    const char* name;
+    Device first;
+    Device second;
+    bool confirms;   // the driver reports whether the device answers, not only its faults
+};
+const TileDevices TILES[HostScreens::DEVICE_TILES] = {
+    // A driver still to be built confirms nothing until it joins the host.
+    {"Sea lion sensor", Device::ROTARY_SENSOR, Device::ROTARY_SENSOR, false},
+    // The break beam cannot tell a missing beam from a clear one.
+    {"Drain beam", Device::BREAK_BEAM, Device::BREAK_BEAM, false},
+    {"Bumpers", Device::SOLENOIDS, Device::SOLENOIDS, false},
+    {"Ball sensors", Device::IR_SENSING, Device::IR_SENSING, false},
+    {"Targets & bells", Device::CONTACTS, Device::CONTACTS, false},
+    // The servo takes its pulses without an answer.
+    {"Separator", Device::SERVO, Device::SERVO, false},
+    {"Lights", Device::LED_CHAINS, Device::LED_CHAINS, false},
+    {"Speaker", Device::AMPLIFIER, Device::AMPLIFIER, false},
+    // The card fails where it does not mount.
+    {"Memory card", Device::SD_CARD, Device::SD_CARD, true},
+    {"Toggle", Device::TOGGLE_SWITCH, Device::TOGGLE_SWITCH, false},
+    // The touch controller shares the display module's power, so the two fail together, and the
+    // touch controller fails where it does not answer.
+    {"Screen", Device::DISPLAY_MODULE, Device::TOUCH, true},
+};
+
+}   // namespace
+static_assert(HostScreens::DEVICE_TILES + 1 <= WarningLightsView::TILES_MAX,
+              "the warning lights hold every device's tile and the warnings");
+constexpr uint8_t REPORT_DEVICES = 2;      // the failed devices the start report names one by one
+constexpr size_t PARTS_BYTES = 48;         // a failed device's parts, such as "0, 3, 7"
+constexpr size_t FAULT_LINE_BYTES = 128;   // a line of a failed device's dialog
 constexpr char THEME[] = "theme.wav";      // the game choice's music in /audio/
 constexpr char SAMPLE[] = "bumper.wav";    // the effect the effects' level plays in /audio/
 constexpr Layer THEME_LAYER = {0, 0};      // the game choice's music, alone while no game runs
@@ -65,6 +101,10 @@ void HostScreens::update() {
     switch (current) {
     case Stage::WAITING:
         if (!host.ready()) {
+            return;
+        }
+        if (restartCause != Restart::NONE) {
+            showRestart();
             return;
         }
         if (card.failed().parts != 0) {
@@ -172,6 +212,16 @@ void HostScreens::list() {
     }
     // The listing has passed its last entry, or the card holds no /games.
     fillCards();
+    if (!reported) {
+        reported = true;
+        if (showReport()) {
+            return;
+        }
+    }
+    proceed();
+}
+
+void HostScreens::proceed() {
     // A single game, the built-in one, starts at once.
     if (cardCount == 1) {
         starting = host.allGames()[0];
@@ -258,6 +308,21 @@ void HostScreens::askToEnd() {
 }
 
 void HostScreens::answer(bool primary) {
+    if (current == Stage::RESTARTED) {
+        notice.close();
+        restartCause = Restart::NONE;
+        current = Stage::WAITING;
+        return;
+    }
+    if (current == Stage::REPORT) {
+        notice.close();
+        if (primary) {
+            proceed();
+        } else {
+            showStatus(Stage::REPORT);
+        }
+        return;
+    }
     if (current == Stage::NO_CARD) {
         play(0);
         return;
@@ -364,6 +429,7 @@ void HostScreens::showSettings() {
     SettingsView::State s;
     s.sound = soundText;
     s.lights = lightsText;
+    s.status = statusText;
     s.fault = anyFailed();
     settingsPage.build(ScreenAccess::hostLayer(screen), s, settingsPressed, this);
     lv_obj_move_foreground(curtain.root());
@@ -401,6 +467,183 @@ void HostScreens::openOptions() {
     optionsPage.build(ScreenAccess::hostLayer(screen), s, optionsPressed, this);
     lv_obj_move_foreground(curtain.root());
     current = Stage::OPTIONS;
+}
+
+void HostScreens::showRestart() {
+    NoticeView::Notice n;
+    n.tone = controls::Tone::WARNING;
+    n.title = "RESTARTED";
+    const char* cause = "Cause: the firmware stopped answering.";
+    if (restartCause == Restart::COIL) {
+        cause = "Cause: a coil stayed on too long.";
+    } else if (restartCause == Restart::CRASH) {
+        cause = "Cause: the firmware crashed.";
+    }
+    n.lines[0] = {controls::Light::WARNING, true, "The machine restarted itself after a fault.",
+                  cause};
+    n.count = 1;
+    notice.build(ScreenAccess::hostLayer(screen), n, noticePressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::RESTARTED;
+}
+
+bool HostScreens::showReport() {
+    const uint8_t failed = failedTiles();
+    if (failed == 0) {
+        return false;
+    }
+    logInfo("host", "the start report names %u failed devices", unsigned(failed));
+    char title[LINE_BYTES];
+    snprintf(title, sizeof title, failed == 1 ? "%u FAULT AT START" : "%u FAULTS AT START",
+             unsigned(failed));
+    char details[NoticeView::LINES_MAX][LINE_BYTES] = {};
+    char more[LINE_BYTES] = {};
+    NoticeView::Notice n;
+    n.tone = controls::Tone::FAULT;
+    n.title = title;
+    uint8_t named = 0;
+    for (uint8_t t = 0; t < DEVICE_TILES && n.count < REPORT_DEVICES; ++t) {
+        if (!tileFailed(t)) {
+            continue;
+        }
+        const Device d =
+            host.failedDevices().anyFailed(TILES[t].first) ? TILES[t].first : TILES[t].second;
+        snprintf(details[n.count], LINE_BYTES, "Error code %lu. The game goes on without it.",
+                 static_cast<unsigned long>(host.failedDevices().code(d)));
+        n.lines[n.count] = {controls::Light::FAILED, true, TILES[t].name, details[n.count]};
+        n.count = uint8_t(n.count + 1);
+        named = uint8_t(named + 1);
+    }
+    if (failed > named) {
+        snprintf(more, sizeof more, "%u more devices failed", unsigned(failed - named));
+        n.lines[n.count] = {controls::Light::FAILED, true, more, ""};
+        n.count = uint8_t(n.count + 1);
+    }
+    if (warningList.count() > 0 && n.count < NoticeView::LINES_MAX) {
+        WarningEntry first;
+        warningList.read(0, first);
+        snprintf(warningsText, sizeof warningsText, "%u warnings", unsigned(warningList.count()));
+        snprintf(details[n.count], LINE_BYTES, "%.*s", int(LINE_BYTES - 1), first.text);
+        n.lines[n.count] = {controls::Light::WARNING, true, warningsText, details[n.count]};
+        n.count = uint8_t(n.count + 1);
+    }
+    n.secondary = "DETAILS";
+    notice.build(ScreenAccess::hostLayer(screen), n, noticePressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::REPORT;
+    return true;
+}
+
+controls::Light HostScreens::tileLight(uint8_t tile) const {
+    if (tile >= DEVICE_TILES) {
+        return controls::Light::UNCONFIRMED;
+    }
+    if (tileFailed(tile)) {
+        return controls::Light::FAILED;
+    }
+    const bool watched =
+        deviceMonitor.watches(TILES[tile].first) || deviceMonitor.watches(TILES[tile].second);
+    return watched && TILES[tile].confirms ? controls::Light::WORKS : controls::Light::UNCONFIRMED;
+}
+
+bool HostScreens::tileFailed(uint8_t tile) const {
+    return tile < DEVICE_TILES && (host.failedDevices().anyFailed(TILES[tile].first) ||
+                                   host.failedDevices().anyFailed(TILES[tile].second));
+}
+
+uint8_t HostScreens::failedTiles() const {
+    uint8_t n = 0;
+    for (uint8_t t = 0; t < DEVICE_TILES; ++t) {
+        n = uint8_t(n + (tileFailed(t) ? 1 : 0));
+    }
+    return n;
+}
+
+void HostScreens::openStatus() {
+    if (current == Stage::SETTINGS) {
+        settingsPage.close();
+        showStatus(Stage::SETTINGS);
+    } else if (current == Stage::PLAYING) {
+        menu.close();
+        showStatus(Stage::PLAYING);
+    }
+}
+
+void HostScreens::showStatus(Stage beneath) {
+    statusBeneath = beneath;
+    WarningLightsView::Tile tiles[DEVICE_TILES];
+    for (uint8_t t = 0; t < DEVICE_TILES; ++t) {
+        tiles[t].name = TILES[t].name;
+        tiles[t].light = tileLight(t);
+    }
+    lightsPage.build(ScreenAccess::hostLayer(screen), tiles, DEVICE_TILES, warningList.count(),
+                     lightsPressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::STATUS;
+}
+
+void HostScreens::openWarnings() {
+    if (current != Stage::STATUS || warningList.count() == 0) {
+        return;
+    }
+    WarningsView::Warning list[WarningList::ENTRIES];
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < warningList.count() && i < WarningList::ENTRIES; ++i) {
+        if (!warningList.read(i, shownWarnings[n])) {
+            break;
+        }
+        // The writer's name stands as a word with a capital, such as "Config".
+        snprintf(shownSources[n], ID_BYTES, "%s", shownWarnings[n].who);
+        shownSources[n][0] = char(toupper(static_cast<unsigned char>(shownSources[n][0])));
+        list[n] = {shownSources[n], shownWarnings[n].text, shownWarnings[n].count};
+        n = uint8_t(n + 1);
+    }
+    lightsPage.close();
+    warningsPage.build(ScreenAccess::hostLayer(screen), list, n, warningsPressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::WARNINGS;
+}
+
+void HostScreens::openTile(uint8_t tile) {
+    if (current != Stage::STATUS || !tileFailed(tile)) {
+        return;
+    }
+    char title[LINE_BYTES];
+    capitals(TILES[tile].name, title, sizeof title);
+    char lines[2][FAULT_LINE_BYTES] = {};
+    NoticeView::Notice n;
+    n.tone = controls::Tone::FAULT;
+    n.title = title;
+    const Device devices[] = {TILES[tile].first, TILES[tile].second};
+    const uint8_t deviceCount = TILES[tile].first == TILES[tile].second ? 1 : 2;
+    for (uint8_t i = 0; i < deviceCount; ++i) {
+        const Device d = devices[i];
+        if (!host.failedDevices().anyFailed(d)) {
+            continue;
+        }
+        char parts[PARTS_BYTES] = {};
+        size_t at = 0;
+        uint8_t partCount = 0;
+        host.failedDevices().forEach([&](Device device, uint8_t part) {
+            if (device != d || at >= sizeof parts) {
+                return;
+            }
+            const int w = snprintf(parts + at, sizeof parts - at, partCount == 0 ? "%u" : ", %u",
+                                   unsigned(part));
+            at = w > 0 ? at + size_t(w) : at;
+            partCount = uint8_t(partCount + 1);
+        });
+        snprintf(lines[n.count], FAULT_LINE_BYTES, "%s: part%s %s failed, error code %lu",
+                 deviceName(d), partCount == 1 ? "" : "s", parts,
+                 static_cast<unsigned long>(host.failedDevices().code(d)));
+        n.lines[n.count] = {controls::Light::FAILED, true, lines[n.count],
+                            "The game goes on without it."};
+        n.count = uint8_t(n.count + 1);
+    }
+    n.modal = true;
+    n.width = NoticeView::DIALOG_PX;
+    faultDialog.build(ScreenAccess::hostLayer(screen), n, faultPressed, this);
+    lv_obj_move_foreground(curtain.root());
 }
 
 void HostScreens::openService() {
@@ -517,6 +760,21 @@ void HostScreens::back() {
         servicePage.close();
         showSettings();
         return;
+    case Stage::WARNINGS:
+        warningsPage.close();
+        showStatus(statusBeneath);
+        return;
+    case Stage::STATUS:
+        faultDialog.close();
+        lightsPage.close();
+        if (statusBeneath == Stage::SETTINGS) {
+            showSettings();
+        } else if (statusBeneath == Stage::REPORT) {
+            proceed();
+        } else {
+            current = Stage::PLAYING;
+        }
+        return;
     case Stage::CALIBRATING:
         calibratePage.close();
         openService();
@@ -600,9 +858,18 @@ void HostScreens::showLevels() {
     snprintf(lightsText, sizeof lightsText, "%s %ld %%   %s %ld %%", controls::ICON_BULB,
              static_cast<long>(levels[PLAYFIELD]), controls::ICON_SUN,
              static_cast<long>(levels[AMBIENT]));
+    const uint8_t failed = failedTiles();
+    const uint8_t warnings = warningList.count();
+    if (failed == 0 && warnings == 0) {
+        snprintf(statusText, sizeof statusText, "All work");
+    } else {
+        snprintf(statusText, sizeof statusText, "%u failed, %u warnings", unsigned(failed),
+                 unsigned(warnings));
+    }
     EdgeMenuView::Status s;
     s.sound = soundText;
     s.lights = lightsText;
+    s.devices = statusText;
     s.fault = anyFailed();
     s.muted = mute;
     menu.show(s);
@@ -635,6 +902,9 @@ void HostScreens::settingsPressed(uint8_t action, int32_t value, void* context) 
         return;
     case SettingsView::SERVICE:
         self->openService();
+        return;
+    case SettingsView::STATUS:
+        self->openStatus();
         return;
     default:
         return;
@@ -672,6 +942,30 @@ void HostScreens::servicePressed(uint8_t action, int32_t value, void* context) {
         DEBUG_LOG("HostScreens: Service's action %u leads nowhere yet\n", unsigned(action));
         return;
     }
+}
+
+void HostScreens::lightsPressed(uint8_t action, int32_t value, void* context) {
+    HostScreens* self = static_cast<HostScreens*>(context);
+    if (action == WarningLightsView::BACK) {
+        self->back();
+    } else if (action == WarningLightsView::TILE && value >= 0) {
+        self->openTile(uint8_t(value));
+    } else if (action == WarningLightsView::WARNINGS) {
+        self->openWarnings();
+    }
+}
+
+void HostScreens::warningsPressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    if (action == WarningsView::BACK) {
+        static_cast<HostScreens*>(context)->back();
+    }
+}
+
+void HostScreens::faultPressed(uint8_t action, int32_t value, void* context) {
+    (void)action;
+    (void)value;
+    static_cast<HostScreens*>(context)->faultDialog.close();
 }
 
 void HostScreens::calibratePressed(uint8_t action, int32_t value, void* context) {
@@ -712,6 +1006,9 @@ void HostScreens::menuChosen(EdgeMenuView::Item item, void* context) {
         return;
     case EdgeMenuView::Item::MUTE:
         self->toggleMute();
+        return;
+    case EdgeMenuView::Item::STATUS:
+        self->openStatus();
         return;
     default:
         return;
