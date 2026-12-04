@@ -40,7 +40,7 @@ public:
     using Callback = teensy::inplace_function<void(void), 16>;   // a lambda capturing this fits
 
     static constexpr uint32_t PERIOD_US = 5000;   // driver-design.md: the tick's period
-    static constexpr uint8_t SLOTS = 8;           // the callbacks it runs at most
+    static constexpr uint8_t SLOTS = 12;          // firmware model: n_tick_slots
 
     /// Runs @p fn every @p periodUs.
     ///

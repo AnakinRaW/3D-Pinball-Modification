@@ -68,7 +68,7 @@ MODEL.uses("t_on_actual", of="solenoid", group="Solenoid Driver", section="Watch
 MODEL.uses("t_hold_max", of="solenoid", group="Solenoid Driver", section="Watchdog", stated=True)
 
 # -- the slots ----------------------------------------------------------------
-dec("n_tick_slots", 8, "", src="the callbacks the driver tick holds, kSlots in driver-design.md")
+dec("n_tick_slots", 12, "", src="the callbacks the driver tick holds, with room beyond the eight the machine's drivers take")
 dec("n_monitor_slots", 12, "", src="the fault sources the device monitor can watch, one for each "
     "device of the machine, Device::Count in driver-design.md")
 dec("n_queue", 32, "", src="the depth of the device monitor's event queue, error-handling.md; a "
@@ -87,6 +87,7 @@ fig("ram_monitor_queue", "bytes", "n_queue.raw * b_event", moves="+n_queue +b_ev
 MODEL.draws("ram_monitor_queue", pool="RAM2")
 
 MODEL.supplies("n_tick_slots", pool="driver tick")
+MODEL.in_code("n_tick_slots", file="firmware/src/drivers/driver-base.h", name="SLOTS", unit="")
 MODEL.supplies("n_monitor_slots", pool="device monitor")
 MODEL.draws(pool="driver tick")   # the device monitor's own check
 
