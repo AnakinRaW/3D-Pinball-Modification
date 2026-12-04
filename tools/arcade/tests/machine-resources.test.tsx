@@ -78,7 +78,8 @@ describe("the firmware files page", () => {
     expect(state("/video/intro.rgb")).toBe("MISSING");
     expect(state("/audio/intro.wav")).toBe("OUTDATED");
     expect(state("/config.yml")).toBe("OK");
-    expect($("[data-section=resources] .rail-badge")!.textContent).toBe("2");
+    // every resource but the machine's config is missing or outdated
+    expect($("[data-section=resources] .rail-badge")!.textContent).toBe(String(RESOURCES.length - 1));
     await click($("[data-action=copy-stale]"));
     await until(() => state("/video/intro.rgb") === "OK" && state("/audio/intro.wav") === "OK");
     expect(text(program.files.get("/video/intro.rgb")!)).toBe("source of /video/intro.rgb");
