@@ -81,7 +81,8 @@ public:
     /// Runs the components' timed work, then the running game's, and moves the game on.
     ///
     /// A game whose done() turns true goes from Intro to Play, from Play to Post-game, and after
-    /// Post-game it starts anew. A launched game starts once the screen has settled.
+    /// Post-game it starts anew unless holdPostGame() holds it. A launched game starts once the
+    /// screen has settled.
     ///
     /// @param now  The time of this pass, as nowUs() gives it.
     /// @note       The main loop calls it once per pass, after dispatch().
@@ -102,6 +103,12 @@ public:
     ///
     /// @note  The main loop calls it.
     void stop();
+
+    /// Keeps every game in Post-game, done or not, until launch() or stop() ends it, so the
+    /// host's screens can ask for the players' names first.
+    ///
+    /// @param hold  True holds the games. False lets a game that is done start anew.
+    void holdPostGame(bool hold) { postGameHeld = hold; }
 
     /// Sets how bright the playfield lights and the ambient lights are, now and after every game
     /// switch, which clears the lamps.
@@ -165,9 +172,10 @@ private:
     Game* running = nullptr;
     Phase current = Phase::STOPPED;
     bool begun = false;
-    bool filmPlaying = false;   // the boot film plays, and no game starts until its end
-    bool firstDue = false;      // the boot film has ended, and the first game is still to launch
-    bool starting = false;      // launch() chose running, which has not started yet
+    bool filmPlaying = false;    // the boot film plays, and no game starts until its end
+    bool firstDue = false;       // the boot film has ended, and the first game is still to launch
+    bool starting = false;       // launch() chose running, which has not started yet
+    bool postGameHeld = false;   // a game stays in Post-game once it is done there
     char directory[FILE_PATH_BYTES] = {};   // the running game's directory on the card
     float playfieldShare = 1;   // the brightness of the playfield lights, from the host's menu
     float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu

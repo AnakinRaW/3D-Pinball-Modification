@@ -9,8 +9,8 @@
 #include "controls.h"
 #include "view.h"
 
-/// The game choice under the PINBALL header, with the gear for Settings and the status bulb while
-/// a device is failed.
+/// The game choice under the PINBALL header, with the gear for Settings, the speaker that mutes
+/// the sound beside it, and the status bulb while a device is failed.
 class GamesView : public View {
 public:
     static constexpr uint32_t SLIDE_MS = 150;     // host-screens.md: t_page_slide
@@ -21,7 +21,7 @@ public:
     static constexpr int32_t PREVIEW_HEIGHT = 64;
 
     /// What the player can press.
-    enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW };
+    enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE };
 
     /// A game's card.
     struct Game {
@@ -39,12 +39,16 @@ public:
     ///
     /// @param count    The games, at least 1. The built-in game is the first.
     /// @param fault    A device is failed, so the status bulb shows.
-    /// @param pressed  Runs with PLAY and the game's index, SETTINGS for the gear, STATUS for the
-    ///                 status bulb, SHOWN with the index once another card stands in the middle,
-    ///                 and PREVIEW with the index once a card that can start has stood PREVIEW_MS
-    ///                 in the middle, once for each time it comes there.
+    /// @param muted    The sound is muted, so the speaker shows crossed out.
+    /// @param pressed  Runs with PLAY and the game's index, SETTINGS for the gear, MUTE for the
+    ///                 speaker, STATUS for the status bulb, SHOWN with the index once another card
+    ///                 stands in the middle, and PREVIEW with the index once a card that can start
+    ///                 has stood PREVIEW_MS in the middle, once for each time it comes there.
     void build(lv_obj_t* parent, const Game* games, uint8_t count, uint8_t shown, bool fault,
-               Pressed pressed, void* context);
+               bool muted, Pressed pressed, void* context);
+
+    /// Shows the speaker crossed out while the sound is muted.
+    void setMuted(bool muted);
 
     /// Turns the ring by one card in SLIDE_MS, to the next game or the one before.
     ///
@@ -107,5 +111,6 @@ private:
     lv_obj_t* middleCover = nullptr;   // the cover of the card in the middle
     lv_obj_t* ring = nullptr;
     lv_obj_t* pages = nullptr;
+    lv_obj_t* muteSymbol = nullptr;
     lv_obj_t* play = nullptr;
 };

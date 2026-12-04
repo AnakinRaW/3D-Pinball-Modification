@@ -193,11 +193,9 @@ const GamesView::Game GAMES[] = {
 const char* const GAME_IDS[] = {"classic", "croc-ride", "space-run"};
 static_assert(sizeof(GAME_IDS) / sizeof(GAME_IDS[0]) == sizeof(GAMES) / sizeof(GAMES[0]),
               "every game has its directory");
-const Step GAMES_STEPS[] = {{"PLAY", TO_LAUNCH},
-                            {"SETTINGS", "settings"},
-                            {"STATUS", "warning-lights"},
-                            {"SHOWN", nullptr},
-                            {"PREVIEW", PLAY_PREVIEW}};
+const Step GAMES_STEPS[] = {{"PLAY", TO_LAUNCH},          {"SETTINGS", "settings"},
+                            {"STATUS", "warning-lights"}, {"SHOWN", nullptr},
+                            {"PREVIEW", PLAY_PREVIEW},    {"MUTE", nullptr}};
 
 void playPreview(int32_t index) {
     lv_obj_t* viewport = games.preview();
@@ -208,7 +206,7 @@ void playPreview(int32_t index) {
 }
 
 void gameChoice(lv_obj_t* parent, uint8_t first) {
-    games.build(parent, GAMES, sizeof(GAMES) / sizeof(GAMES[0]), first, true, pressed,
+    games.build(parent, GAMES, sizeof(GAMES) / sizeof(GAMES[0]), first, true, false, pressed,
                 const_cast<Step*>(GAMES_STEPS));
 }
 

@@ -27,6 +27,7 @@
 #include "drivers/lighting.h"
 #include "drivers/servo-driver.h"
 #include "drivers/storage.h"
+#include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
 #include "game/free-play.h"
 #include "game/machine.h"
@@ -92,6 +93,7 @@ static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
 static VideoPlayer videoPlayer(screen, files, sounds);
 static BreakBeamDriver breakBeam(events);
+static ToggleSwitch toggleSwitch(events, driverTick);
 static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
@@ -192,6 +194,9 @@ static void runMainTask(void*) {
     watchdog.report();
     // Without a card every setting takes its default.
     config.begin();
+    // The heap still has room for libyaml's buffers, which the lamps' and the lighting's memory
+    // splits up next.
+    screens.loadSaved(GAMES, GAME_COUNT);
     // The lamps' settings point into this room until the lamps' begin(), so it comes from the heap
     // for the start alone.
     LampConfig* lampConfig = new (std::nothrow) LampConfig;
@@ -226,6 +231,12 @@ static void runMainTask(void*) {
     }
     if (!deviceMonitor.watch(Device::BREAK_BEAM, breakBeam)) {
         logWarning("main", "the device monitor does not watch the break beam");
+    }
+    if (!toggleSwitch.begin()) {
+        logWarning("main", "the toggle switch does not begin, so no game sees it flipped");
+    }
+    if (!deviceMonitor.watch(Device::TOGGLE_SWITCH, toggleSwitch)) {
+        logWarning("main", "the device monitor does not watch the toggle switch");
     }
     servo.configure(servoSettings(config));
     if (!servo.begin()) {

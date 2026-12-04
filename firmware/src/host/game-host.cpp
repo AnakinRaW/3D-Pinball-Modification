@@ -152,7 +152,9 @@ void GameHost::update(uint32_t now) {
         running->end();
         break;
     case Phase::POST_GAME:
-        launch(*running);
+        if (!postGameHeld) {
+            launch(*running);
+        }
         break;
     default:
         break;

@@ -393,16 +393,16 @@ void testGameOver() {
     TEST_ASSERT_NOT_NULL(find(v.root(), "your name"));
 }
 
-// games: the game choice reports Play, the gear and the status bulb, turns its ring of cards with
-// a tap on a neighbor or a drag past the snap, lets a short drag slide back, leads from the last
-// game back to the first, and keeps Play off for a game that cannot start.
+// games: the game choice reports Play, the gear, the speaker and the status bulb, turns its ring of
+// cards with a tap on a neighbor or a drag past the snap, lets a short drag slide back, leads from
+// the last game back to the first, and keeps Play off for a game that cannot start.
 void testGames() {
     Rig rig;
     GamesView v;
     const GamesView::Game games[] = {{"CLASSIC", 1352330, nullptr, false, "", ""},
                                      {"CROC RIDE", 0, nullptr, true, "game.yml line 42", "Unknown"},
                                      {"SPACE RUN", 845200, nullptr, false, "", ""}};
-    v.build(rig.parent, games, 3, 0, true, pressed, nullptr);
+    v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,352,330"));
     // both neighbors peek in, the game before the first being the last
@@ -413,6 +413,13 @@ void testGames() {
     TEST_ASSERT_EQUAL_INT32(0, last.value);
     tapText(v.root(), LV_SYMBOL_SETTINGS);
     TEST_ASSERT_EQUAL_INT32(GamesView::SETTINGS, last.action);
+    // The speaker beside the gear mutes, and shows crossed out once muted.
+    tapText(v.root(), LV_SYMBOL_VOLUME_MAX);
+    TEST_ASSERT_EQUAL_INT32(GamesView::MUTE, last.action);
+    v.setMuted(true);
+    TEST_ASSERT_NOT_NULL(find(v.root(), controls::ICON_MUTED));
+    v.setMuted(false);
+    TEST_ASSERT_NOT_NULL(find(v.root(), LV_SYMBOL_VOLUME_MAX));
     tapAt(22, 17);
     TEST_ASSERT_EQUAL_INT32(GamesView::STATUS, last.action);
     // the neighbor at the right turns the ring to the game that cannot start
@@ -466,7 +473,7 @@ void testGames() {
     TEST_ASSERT_EQUAL_UINT8((before + 1) % 3, v.shown());
 
     // Without a fault the status bulb stays away, and a single game has no neighbors.
-    v.build(rig.parent, games, 1, 0, false, pressed, nullptr);
+    v.build(rig.parent, games, 1, 0, false, false, pressed, nullptr);
     run();
     presses = 0;
     tapAt(22, 17);
@@ -486,7 +493,7 @@ void testGamesPreview() {
     const GamesView::Game games[] = {{"CLASSIC", 1352330, nullptr, false, "", ""},
                                      {"CROC RIDE", 0, nullptr, true, "game.yml line 42", "Unknown"},
                                      {"SPACE RUN", 845200, nullptr, false, "", ""}};
-    v.build(rig.parent, games, 3, 0, false, pressed, nullptr);
+    v.build(rig.parent, games, 3, 0, false, false, pressed, nullptr);
     presses = 0;
     run(GamesView::PREVIEW_MS - REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(0, presses);

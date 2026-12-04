@@ -1,8 +1,10 @@
 // Leads the player through the host's screens around the games: the game choice after the boot
 // film, the curtain and the launch card at a game's start, the menu at the right edge during a
 // game with its question before the game ends, the status bulb and the toasts of failed devices,
-// and the notice when the machine starts without its memory card. The views draw, and the host
-// screens decide which view shows and hand the game host the player's choice.
+// and the notice when the machine starts without its memory card. After a game they show Game
+// over, ask every player for a name and show the game's high scores, which they keep on the card.
+// The views draw, and the host screens decide which view shows and hand the game host the
+// player's choice.
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
@@ -14,6 +16,7 @@
 #include "drivers/driver-base.h"
 #include "drivers/storage-service.h"
 #include "host/game-host.h"
+#include "host/high-scores.h"
 #include "host/screen-access.h"
 #include "host/touch-calibration.h"
 #include "logging/warning-list.h"
@@ -21,6 +24,7 @@
 #include "host/views/game-views.h"
 #include "host/views/games-view.h"
 #include "host/views/machine-views.h"
+#include "host/views/name-views.h"
 #include "host/views/notice-view.h"
 #include "host/views/settings-views.h"
 #include "host/views/stage-views.h"
@@ -38,6 +42,13 @@ public:
     static constexpr uint32_t LAUNCH_MS = 1500;        // firmware model: t_launch_card
     /// The room for the question's line before a game ends, a decision.
     static constexpr size_t LINE_BYTES = 64;
+    static constexpr uint32_t GAME_OVER_MS = 3000;    // firmware model: t_game_over
+    static constexpr uint32_t NAME_IDLE_MS = 30000;   // firmware model: t_name_idle
+    static constexpr uint8_t PLAY_AGAIN_S = 15;       // firmware model: t_play_again
+    /// The room for a game's highscores.yml, a decision with room for five long names.
+    static constexpr size_t SCORES_BYTES = 512;
+    /// The room for names.yml, a decision with room for every known name.
+    static constexpr size_t NAMES_FILE_BYTES = 1024;
 
     /// Which screen leads the player.
     enum class Stage : uint8_t {
@@ -59,6 +70,11 @@ public:
         REPORT,        // the start report of the devices that failed at the start
         STATUS,        // the warning lights, reached from Settings, the menu or the start report
         WARNINGS,      // the warnings since the start, reached from the warning lights
+        GAME_OVER,     // the players' scores once a game has ended
+        CHOOSING,      // the known names for a player
+        NAMING,        // the keyboard for a player's new name
+        SAVING,        // every player has a name, and the game finishes its post-game phase
+        HIGH_SCORES,   // the game's high scores with the countdown to Play again
     };
 
     /// Why the machine restarted itself before this start.
@@ -90,6 +106,18 @@ public:
 
     HostScreens(const HostScreens&) = delete;
     HostScreens& operator=(const HostScreens&) = delete;
+
+    /// Reads the names and the high scores of every game the firmware carries from the card, and
+    /// waits for them.
+    ///
+    /// A file the screens could not read stays as it is on the card, and the screens never write
+    /// it. Without a card they read nothing and write nothing.
+    ///
+    /// @param games  The games the firmware carries, as the game host gets them.
+    /// @param count  How many games @p games holds. The screens keep the lists of MAX_GAMES.
+    /// @note         The main task calls it once at the start, right after the config's begin(),
+    ///               while the heap still has room for libyaml's buffers.
+    void loadSaved(Game* const* games, size_t count);
 
     /// Takes why the machine restarted itself, which the screens tell before the game choice.
     ///
@@ -202,6 +230,40 @@ public:
     /// @param option  OptionsView::ANIMATED or OptionsView::BOOT_FILM.
     void setOption(uint8_t option, bool on);
 
+    /// Leads from Game over to the first player's name, as a tap on Game over does.
+    void goOn();
+
+    /// Takes a known name for the player the name entry asks, as a press on the name does.
+    ///
+    /// @param index  The name's place on the page, counted from 0.
+    void chooseName(uint8_t index);
+
+    /// Opens the keyboard for a new name, as Other name does.
+    void otherName();
+
+    /// Takes a new name for the player the name entry asks, as OK on the keyboard does.
+    ///
+    /// @param name  The letters typed. A text isName() refuses counts as Skip.
+    void enterName(const char* name);
+
+    /// Leaves the player the name entry asks without a name, as Skip does. A score that made the
+    /// list stands there under HighScoreList::SKIPPED.
+    void skipName();
+
+    /// Leaves the high scores, as Play again and Games do.
+    ///
+    /// @param again  True starts the same game again, false shows the game choice.
+    void afterScores(bool again);
+
+    /// Gets the high scores of the game that started last.
+    const HighScoreList& highScores() const { return scores; }
+
+    /// Gets the names the players have entered.
+    const KnownNames& knownNames() const { return names; }
+
+    /// Gets the player the name entry asks, counted from 0.
+    uint8_t namedPlayer() const { return asking; }
+
     /// Mutes the sound or lets it sound again at its levels, as the menu's mute button does. The
     /// levels stay as they are.
     void toggleMute();
@@ -290,6 +352,41 @@ private:
     static void warningsPressed(uint8_t action, int32_t value, void* context);
     static void faultPressed(uint8_t action, int32_t value, void* context);
 
+    /// Takes the game that has ended into its high scores and shows Game over.
+    void startPostGame();
+
+    /// Asks the next player for a name, or saves the names once every player has one.
+    void askName();
+
+    /// Takes a player's name, or nullptr for Skip, and asks the next player.
+    void named(const char* name);
+
+    /// Saves the high scores and the names, and waits for the game to finish its post-game.
+    void finishNames();
+
+    /// Stops the game and shows its high scores.
+    void showHighScores();
+
+    /// Takes the high scores loadSaved() read for a game.
+    void loadScores(const Game& game);
+
+    /// Reads a file of the card whole and waits for it.
+    ///
+    /// @param bytes  Set to the file's length, 0 for a missing file.
+    /// @return       False where the card fails the read or the file takes more than @p room.
+    bool readWhole(const char* path, char* text, size_t room, size_t& bytes);
+
+    /// Gets whether a file's text read, and writes a warning where it did not.
+    static bool taken(const char* path, FileRead result);
+
+    /// Replaces a file of the card with @p bytes of @p text, unless @p r is still busy.
+    void writeFile(const char* path, const char* text, size_t bytes, FileRequest& r);
+
+    static void overPressed(uint8_t action, int32_t value, void* context);
+    static void choosePressed(uint8_t action, int32_t value, void* context);
+    static void namePressed(uint8_t action, int32_t value, void* context);
+    static void scoresPressed(uint8_t action, int32_t value, void* context);
+
     static void gamesPressed(uint8_t action, int32_t value, void* context);
     static void noticePressed(uint8_t action, int32_t value, void* context);
     static void menuChosen(EdgeMenuView::Item item, void* context);
@@ -351,4 +448,32 @@ private:
     StatusView status;
     ToastView toast;
     EdgeMenuView menu;
+    HighScoreList scores;             // the high scores of the game that started last
+    HighScoreList lists[MAX_GAMES];   // the high scores of each game loadSaved() took
+    bool listKnown[MAX_GAMES] = {};   // the list read from the card, so it may be written there
+    Game* const* savedGames = nullptr;
+    uint8_t savedCount = 0;
+    uint8_t listIndex = MAX_GAMES;   // the list scores came from, MAX_GAMES for none
+    KnownNames names;
+    bool namesKnown = false;        // names.yml read from the card, so it may be written there
+    char scoresId[ID_BYTES] = {};   // the game whose high scores scores holds
+    char scoresPath[FILE_PATH_BYTES] = {};
+    FileRequest scoresRequest;
+    FileRequest namesRequest;
+    char scoresText[SCORES_BYTES] = {};
+    char namesText[NAMES_FILE_BYTES] = {};
+    Game* ended = nullptr;   // the game whose post-game the screens lead through
+    uint8_t players = 0;     // its players
+    uint8_t asking = 0;      // the player the name entry asks, counted from 0
+    int32_t endScores[HighScoreList::PLAYERS] = {};
+    uint8_t places[HighScoreList::PLAYERS] = {};   // each player's place, 0 for none
+    const char* choices[KnownNames::CHOICES] = {};
+    uint8_t choiceCount = 0;
+    uint8_t secondsShown = 0;   // the countdown's seconds Play again shows
+    char gameName[LINE_BYTES] = {};
+    char othersText[LINE_BYTES] = {};
+    GameOverView gameOver;
+    ChooseNameView choosePage;
+    NameView namePage;
+    HighScoresView scoresPage;
 };

@@ -52,7 +52,7 @@ A game is organized into phases and the host is responsible for their transition
 Every game meets these requirements, whether it is written in C++ or in [`game.yml`](game-files.md):
 
 - A game has at most four players. `players()` gives how many play, and `score()` gives each player's score. The host reads both once Play ends.
-- A game keeps no high scores. The host keeps each game's list in `/games/<id>/highscores.yml`. After every game the host asks the players for their [names](../../firmware/src/host/views/name-views.h), compares the scores with the list, writes it and shows it. Without a card, the built-in game's list lasts until power-off.
+- A game keeps no high scores. The host keeps each game's list in `/games/<id>/highscores.yml`. After every game the host asks the players for their [names](../../firmware/src/host/views/name-views.h), compares the scores with the list, writes it and shows it. Without a card, the built-in game's list lasts until power-off. The names the players entered stand in `/names.yml` at the card's root.
 - A game leaves the swipe from the right edge of the screen to the host. The swipe opens the host's [menu](../../firmware/src/host/views/edge-menu-view.h). A tap or a hold at the right edge reaches the game. The game draws up to the right edge.
 - A game may bring a cover, the picture its card in the [game choice](../../firmware/src/host/views/games-view.h) shows. The cover is `thumbnail.png` beside the game's `game.yml`. The host shows the `thumbnail.img` that `tools/picture.py` writes from it. Without a cover, the card shows the title alone.
 

@@ -66,6 +66,13 @@ constexpr char SAMPLE[] = "bumper.wav";    // the effect the effects' level play
 constexpr Layer THEME_LAYER = {0, 0};      // the game choice's music, alone while no game runs
 constexpr float THEME_SHARE = 0.75f;       // the music's level under the game choice, quieter
 constexpr uint32_t SAMPLE_REST_MS = 250;   // the effects' level rests this long before its sample
+constexpr char HIGH_SCORES_FILE[] = "highscores.yml";   // game-abstraction.md: a game's list
+constexpr char NAMES_FILE[] = "/names.yml";             // the names the players entered
+constexpr uint32_t MS_PER_S = 1000;
+static_assert(HighScoreList::PLACES == HighScoresView::PLACES, "the page shows the whole list");
+static_assert(HighScoreList::PLAYERS == GameOverView::PLAYERS_MAX, "Game over shows every player");
+static_assert(KnownNames::CHOICES == ChooseNameView::NAMES_MAX, "the page shows every choice");
+static_assert(NAME_LETTERS == NameView::LETTERS_MAX, "the keyboard types a whole name");
 
 /// Copies @p from into @p to in capitals, cut to fit.
 static void capitals(const char* from, char* to, size_t room) {
@@ -88,6 +95,8 @@ void HostScreens::begin() {
     host.brightness(float(levels[PLAYFIELD] / PERCENT), float(levels[AMBIENT] / PERCENT));
     controls::setAnimated(config.get(ConfigKey::HOST_ANIMATED, ANIMATED_ON));
     showLevels();
+    // A game that has ended waits in its post-game phase until every player has a name.
+    host.holdPostGame(true);
 }
 
 void HostScreens::update() {
@@ -157,6 +166,10 @@ void HostScreens::update() {
         followCalibration();
         return;
     case Stage::PLAYING: {
+        if (host.phase() == GameHost::Phase::POST_GAME) {
+            startPostGame();
+            return;
+        }
         followEdge();
         // A tap beside the open menu, on the game, closes it.
         TouchPoint at{};
@@ -164,6 +177,36 @@ void HostScreens::update() {
             menu.close();
         }
         noteFaults();
+        return;
+    }
+    case Stage::GAME_OVER:
+        if (millis() - stageMs >= GAME_OVER_MS) {
+            goOn();
+        }
+        return;
+    case Stage::CHOOSING:
+    case Stage::NAMING:
+        if (millis() - stageMs >= NAME_IDLE_MS) {
+            logInfo("host", "player %u gave no name", unsigned(asking + 1));
+            skipName();
+        }
+        return;
+    case Stage::SAVING:
+        if (host.phase() != GameHost::Phase::POST_GAME || host.game()->done()) {
+            showHighScores();
+        }
+        return;
+    case Stage::HIGH_SCORES: {
+        const uint32_t elapsed = millis() - stageMs;
+        if (elapsed >= PLAY_AGAIN_S * MS_PER_S) {
+            afterScores(true);
+            return;
+        }
+        const auto left = uint8_t(PLAY_AGAIN_S - elapsed / MS_PER_S);
+        if (left != secondsShown) {
+            secondsShown = left;
+            scoresPage.setCountdown(left);
+        }
         return;
     }
     default:
@@ -239,6 +282,11 @@ void HostScreens::fillCards() {
         Game* g = host.allGames()[i];
         cards[n] = GamesView::Game{};
         cards[n].name = g->title();
+        for (uint8_t k = 0; k < savedCount; ++k) {
+            if (savedGames[k] == g) {
+                cards[n].highScore = lists[k].best();
+            }
+        }
         cardGame[n] = g;
         n = uint8_t(n + 1);
     }
@@ -265,8 +313,8 @@ void HostScreens::fillCards() {
 
 void HostScreens::showChoice() {
     logInfo("host", "the game choice shows %u games", unsigned(cardCount));
-    games.build(ScreenAccess::hostLayer(screen), cards, cardCount, 0, anyFailed(), gamesPressed,
-                this);
+    games.build(ScreenAccess::hostLayer(screen), cards, cardCount, 0, anyFailed(), mute,
+                gamesPressed, this);
     lv_obj_move_foreground(curtain.root());
     current = Stage::CHOICE;
     theme(true);
@@ -339,6 +387,9 @@ void HostScreens::answer(bool primary) {
 }
 
 void HostScreens::closeCurtain(const char* where, Stage next) {
+    if (next == Stage::CLOSING) {
+        loadScores(*starting);
+    }
     curtain.close(where);
     lv_obj_move_foreground(curtain.root());
     stageMs = millis();
@@ -352,8 +403,12 @@ void HostScreens::behindCurtain() {
     status.close();
     toast.close();
     menu.close();
+    gameOver.close();
+    choosePage.close();
+    namePage.close();
+    scoresPage.close();
     if (current == Stage::CLOSING) {
-        launchCard.build(layer, starting->title(), 0);
+        launchCard.build(layer, starting->title(), scores.best());
         // The launch silences every sound, the game choice's music with them.
         host.launch(*starting);
         theme(false);
@@ -361,7 +416,7 @@ void HostScreens::behindCurtain() {
     } else {
         host.stop();
         controls::holdTurning(false);
-        games.build(layer, cards, cardCount, 0, anyFailed(), gamesPressed, this);
+        games.build(layer, cards, cardCount, 0, anyFailed(), mute, gamesPressed, this);
         current = Stage::CHOICE;
         theme(true);
     }
@@ -823,6 +878,7 @@ void HostScreens::toggleMute() {
     mute = !mute;
     applyVolumes();
     showLevels();
+    games.setMuted(mute);
 }
 
 void HostScreens::applyVolumes() {
@@ -875,12 +931,303 @@ void HostScreens::showLevels() {
     menu.show(s);
 }
 
+void HostScreens::loadSaved(Game* const* games, size_t count) {
+    savedGames = games;
+    savedCount = uint8_t(count < MAX_GAMES ? count : MAX_GAMES);
+    if (card.failed().parts != 0) {
+        return;
+    }
+    // A missing file reads as empty and counts as read, so its first write creates it.
+    size_t n = 0;
+    namesKnown = readWhole(NAMES_FILE, namesText, sizeof namesText, n) &&
+                 taken(NAMES_FILE, n == 0 ? FileRead::READ : names.read(namesText, n));
+    for (uint8_t i = 0; i < savedCount; ++i) {
+        char path[FILE_PATH_BYTES];
+        snprintf(path, sizeof path, "%s/%s/%s", GAMES_DIRECTORY, games[i]->id(), HIGH_SCORES_FILE);
+        listKnown[i] = readWhole(path, scoresText, sizeof scoresText, n) &&
+                       taken(path, n == 0 ? FileRead::READ : lists[i].read(scoresText, n));
+    }
+}
+
+bool HostScreens::readWhole(const char* path, char* text, size_t room, size_t& bytes) {
+    FileRequest r;
+    FileSystemAccess::openFull(files, path).read(0, text, room, r);
+    if (!r.wait() || r.fileSize() > room) {
+        logWarning("host", "%s cannot be read whole, so it stays as it is", path);
+        return false;
+    }
+    bytes = r.bytes();
+    return true;
+}
+
+bool HostScreens::taken(const char* path, FileRead result) {
+    if (result == FileRead::NO_HEAP) {
+        logWarning("host", "the heap has no room to read %s, so it stays as it is", path);
+    } else if (result == FileRead::BROKEN) {
+        logWarning("host", "%s is broken, so it stays as it is", path);
+    }
+    return result == FileRead::READ;
+}
+
+void HostScreens::loadScores(const Game& game) {
+    if (strcmp(scoresId, game.id()) == 0) {
+        return;
+    }
+    snprintf(scoresId, sizeof scoresId, "%s", game.id());
+    snprintf(scoresPath, sizeof scoresPath, "%s/%s/%s", GAMES_DIRECTORY, game.id(),
+             HIGH_SCORES_FILE);
+    listIndex = MAX_GAMES;
+    for (uint8_t i = 0; i < savedCount; ++i) {
+        if (savedGames[i] == &game) {
+            listIndex = i;
+        }
+    }
+    scores = listIndex < MAX_GAMES ? lists[listIndex] : HighScoreList{};
+}
+
+void HostScreens::startPostGame() {
+    ended = nullptr;
+    for (size_t i = 0; i < host.allGameCount(); ++i) {
+        if (host.allGames()[i] == host.game()) {
+            ended = host.allGames()[i];
+        }
+    }
+    menu.close();
+    status.close();
+    toast.close();
+    const uint8_t n = ended->players();
+    players = n < HighScoreList::PLAYERS ? n : HighScoreList::PLAYERS;
+    GameOverView::Player results[HighScoreList::PLAYERS];
+    for (uint8_t p = 0; p < players; ++p) {
+        endScores[p] = ended->score(p);
+    }
+    scores.enter(endScores, players, places);
+    for (uint8_t p = 0; p < players; ++p) {
+        results[p] = {uint32_t(endScores[p] > 0 ? endScores[p] : 0), places[p]};
+    }
+    logInfo("host", "%s is over", ended->id());
+    gameOver.build(ScreenAccess::hostLayer(screen), results, players, overPressed, this);
+    lv_obj_move_foreground(curtain.root());
+    asking = 0;
+    current = Stage::GAME_OVER;
+    stageMs = millis();
+}
+
+void HostScreens::goOn() {
+    if (current != Stage::GAME_OVER) {
+        return;
+    }
+    gameOver.close();
+    askName();
+}
+
+void HostScreens::askName() {
+    if (asking >= players) {
+        finishNames();
+        return;
+    }
+    NameFor who;
+    who.player = uint8_t(asking + 1);
+    who.place = places[asking];
+    who.score = uint32_t(endScores[asking] > 0 ? endScores[asking] : 0);
+    bool lit = false;
+    choiceCount = names.choices(asking, choices, lit);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    // Without a known name the keyboard shows at once.
+    if (choiceCount == 0) {
+        namePage.build(layer, who, namePressed, this);
+        current = Stage::NAMING;
+    } else {
+        choosePage.build(layer, who, choices, choiceCount, lit, choosePressed, this);
+        current = Stage::CHOOSING;
+    }
+    lv_obj_move_foreground(curtain.root());
+    stageMs = millis();
+}
+
+void HostScreens::chooseName(uint8_t index) {
+    if (current != Stage::CHOOSING || index >= choiceCount) {
+        return;
+    }
+    named(choices[index]);
+}
+
+void HostScreens::otherName() {
+    if (current != Stage::CHOOSING) {
+        return;
+    }
+    choosePage.close();
+    NameFor who;
+    who.player = uint8_t(asking + 1);
+    who.place = places[asking];
+    who.score = uint32_t(endScores[asking] > 0 ? endScores[asking] : 0);
+    namePage.build(ScreenAccess::hostLayer(screen), who, namePressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::NAMING;
+    stageMs = millis();
+}
+
+void HostScreens::enterName(const char* name) {
+    if (current != Stage::NAMING) {
+        return;
+    }
+    named(isName(name) ? name : nullptr);
+}
+
+void HostScreens::skipName() {
+    if (current != Stage::CHOOSING && current != Stage::NAMING) {
+        return;
+    }
+    named(nullptr);
+}
+
+void HostScreens::named(const char* name) {
+    // The name may lie in the known names, which entered() changes.
+    char copy[NAME_BYTES] = {};
+    if (name != nullptr) {
+        snprintf(copy, sizeof copy, "%s", name);
+        names.entered(asking, copy);
+        scores.name(places[asking], copy);
+    }
+    choosePage.close();
+    namePage.close();
+    asking = uint8_t(asking + 1);
+    askName();
+}
+
+void HostScreens::finishNames() {
+    // The lists last until power-off, also where the card does not take them.
+    const bool listSaved = listIndex < MAX_GAMES && listKnown[listIndex];
+    if (listIndex < MAX_GAMES) {
+        lists[listIndex] = scores;
+    }
+    for (uint8_t k = 0; k < cardCount; ++k) {
+        if (cardGame[k] == ended) {
+            cards[k].highScore = scores.best();
+        }
+    }
+    current = Stage::SAVING;
+    if (card.failed().parts != 0) {
+        return;
+    }
+    size_t n = 0;
+    if (!listSaved) {
+        DEBUG_LOG("HostScreens: %s was not read, so it is not written\n", scoresPath);
+    } else if (scores.write(scoresText, sizeof scoresText, n)) {
+        writeFile(scoresPath, scoresText, n, scoresRequest);
+    } else {
+        logWarning("host", "%s takes more than %u bytes, so it is not saved", scoresPath,
+                   unsigned(sizeof scoresText));
+    }
+    if (!namesKnown) {
+        DEBUG_LOG("HostScreens: %s was not read, so it is not written\n", NAMES_FILE);
+    } else if (names.write(namesText, sizeof namesText, n)) {
+        writeFile(NAMES_FILE, namesText, n, namesRequest);
+    } else {
+        logWarning("host", "%s takes more than %u bytes, so it is not saved", NAMES_FILE,
+                   unsigned(sizeof namesText));
+    }
+}
+
+void HostScreens::writeFile(const char* path, const char* text, size_t bytes, FileRequest& r) {
+    if (r.status() == FileStatus::PENDING) {
+        logWarning("host", "%s is not saved, since its last request has not ended", path);
+        return;
+    }
+    FileSystemAccess::openFull(files, path).rewrite(text, bytes, r);
+}
+
+void HostScreens::showHighScores() {
+    host.stop();
+    controls::holdTurning(false);
+    HighScoresView::Entry rows[HighScoreList::PLACES];
+    for (uint8_t i = 0; i < scores.count(); ++i) {
+        rows[i] = {scores.entry(i).name, scores.entry(i).score, scores.entry(i).fresh};
+    }
+    // A game whose every score missed the list names them below it.
+    bool placed = false;
+    for (uint8_t p = 0; p < players; ++p) {
+        placed = placed || places[p] != 0;
+    }
+    const char* others = nullptr;
+    if (!placed) {
+        size_t at = 0;
+        othersText[0] = '\0';
+        for (uint8_t p = 0; p < players && at < sizeof othersText; ++p) {
+            char digits[View::SCORE_CHARS];
+            View::score(uint32_t(endScores[p] > 0 ? endScores[p] : 0), digits);
+            const int w = players == 1
+                              ? snprintf(othersText, sizeof othersText, "Your score %s", digits)
+                              : snprintf(othersText + at, sizeof othersText - at, "%sP%u %s",
+                                         p == 0 ? "" : "   ", unsigned(p + 1), digits);
+            at += w > 0 ? size_t(w) : 0;
+        }
+        others = othersText;
+    }
+    capitals(ended->title(), gameName, sizeof gameName);
+    scoresPage.build(ScreenAccess::hostLayer(screen), gameName, rows, scores.count(), others,
+                     PLAY_AGAIN_S, scoresPressed, this);
+    lv_obj_move_foreground(curtain.root());
+    secondsShown = PLAY_AGAIN_S;
+    current = Stage::HIGH_SCORES;
+    stageMs = millis();
+}
+
+void HostScreens::afterScores(bool again) {
+    if (current != Stage::HIGH_SCORES) {
+        return;
+    }
+    if (again) {
+        starting = ended;
+        closeCurtain(ended->title(), Stage::CLOSING);
+    } else {
+        closeCurtain(CHOICE_PLAQUE, Stage::RETURNING);
+    }
+}
+
+void HostScreens::overPressed(uint8_t action, int32_t value, void* context) {
+    (void)action;
+    (void)value;
+    static_cast<HostScreens*>(context)->goOn();
+}
+
+void HostScreens::choosePressed(uint8_t action, int32_t value, void* context) {
+    HostScreens* self = static_cast<HostScreens*>(context);
+    if (action == ChooseNameView::NAME && value >= 0) {
+        self->chooseName(uint8_t(value));
+    } else if (action == ChooseNameView::OTHER) {
+        self->otherName();
+    } else {
+        self->skipName();
+    }
+}
+
+void HostScreens::namePressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    HostScreens* self = static_cast<HostScreens*>(context);
+    if (action == NameView::KEY) {
+        // Every key counts as a touch, so the wait for the name starts again.
+        self->stageMs = millis();
+    } else if (action == NameView::OK) {
+        self->enterName(self->namePage.name());
+    } else {
+        self->skipName();
+    }
+}
+
+void HostScreens::scoresPressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    static_cast<HostScreens*>(context)->afterScores(action == HighScoresView::PLAY_AGAIN);
+}
+
 void HostScreens::gamesPressed(uint8_t action, int32_t value, void* context) {
     HostScreens* self = static_cast<HostScreens*>(context);
     if (action == GamesView::PLAY && value >= 0) {
         self->play(uint8_t(value));
     } else if (action == GamesView::SETTINGS) {
         self->openSettings();
+    } else if (action == GamesView::MUTE) {
+        self->toggleMute();
     }
 }
 
