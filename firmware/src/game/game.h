@@ -83,8 +83,8 @@ public:
     virtual bool done() const = 0;
 };
 
-/// The games the firmware carries. The first is the built-in game, which runs without a card and
-/// leads the game choice.
+/// The games the firmware carries, as game/games.cpp lists them. The first is the built-in game,
+/// which runs without a card and leads the game choice.
 extern Game* const GAMES[];
 
 /// How many games GAMES holds, at least 1.

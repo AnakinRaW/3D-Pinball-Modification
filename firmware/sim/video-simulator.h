@@ -5,6 +5,7 @@
 #pragma once
 #include "components/file-system.h"
 #include "components/screen.h"
+#include "components/sounds.h"
 #include "components/video-player.h"
 
 /// Starts the storage, the file system, the sounds and the video player on @p screen.
@@ -22,6 +23,9 @@ void videoPass();
 
 /// Gets the file system the video player reads through.
 FileSystem& videoFiles();
+
+/// Gets the sounds the video player plays a video's sound through.
+Sounds& videoSounds();
 
 /// Gets the video player.
 ///

@@ -29,7 +29,6 @@
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
-#include "game/free-play.h"
 #include "game/machine.h"
 #include "host/game-host.h"
 #include "host/host-screens.h"
@@ -117,12 +116,9 @@ static void guardCard(const char* directory) {
 
 static Machine machine{screen, sounds, lamps, videoPlayer, files};
 static GameHost host(machine, {nullptr, guardCard});
-static FreePlay freePlay;
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);
 
 /// The games the firmware carries, the built-in game first.
-Game* const GAMES[] = {&freePlay};
-const size_t GAME_COUNT = sizeof(GAMES) / sizeof(GAMES[0]);
 
 /// Gets why the machine restarted itself before this start, as the watchdog's begin() read it.
 static HostScreens::Restart restartOf(const Watchdog& w) {

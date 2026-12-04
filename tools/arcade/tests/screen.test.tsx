@@ -2,7 +2,7 @@
 // The machine's display in the studio: the colors the canvas takes from the display's RGB565, the
 // pointer's way to the touch controller's finger, the panel, and the firmware's screen component
 // and touch driver, built by "npm run wasm", taking taps, holds, button presses and the swipe that
-// pulls in the host's menu.
+// pulls in the host's menu, and the firmware's game host running the built-in game.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { signal } from "@preact/signals";
@@ -19,7 +19,7 @@ if (existsSync(wasm)) lightsOptions.wasmBinary = readFileSync(wasm);
 const simulator = await loadLights();
 const built =
   simulator !== null &&
-  ["screenBegin", "touch", "screenPixels", "screenRectangles", "screenEvents", "screenFrames", "screenScene", "screenScenes", "screenAnimate", "cardFile"].every(
+  ["screenBegin", "touch", "screenPixels", "screenRectangles", "screenEvents", "screenFrames", "screenScene", "screenScenes", "screenPlay", "screenAnimate", "cardFile"].every(
     (name) => typeof (simulator as unknown as Record<string, unknown>)[name] === "function",
   );
 
@@ -131,6 +131,7 @@ function fakeModule() {
       { key: "game-runs", label: "Game runs", inGame: true },
       { key: "boot-film", label: "Boot film", inGame: false },
     ],
+    screenPlay: vi.fn((_id: string) => true),
     screenAnimate: vi.fn(),
     cardFile: vi.fn((_path: string, _bytes: Uint8Array) => {}),
     touch(down: boolean, x: number, y: number) {
@@ -226,6 +227,34 @@ describe("the screen panel", () => {
     pickGroup("host");
     expect(m.screenScene).toHaveBeenLastCalledWith("games");
     expect(screenNames()).toEqual(["Controls", "Games", "Boot film"]);
+  });
+
+  it("runs a game the firmware carries in the firmware's host, and lists no made-up screens for it", () => {
+    const { m } = fakeModule();
+    const state = {
+      games: signal([{ key: "repo:classic", title: "Classic" }, { key: "firmware:free-play", id: "free-play", source: "firmware", title: "FREE PLAY" }]),
+      selectedGame: signal<string | null>(null),
+    } as unknown as ReturnType<typeof testState>;
+    act(() =>
+      render(
+        <>
+          <ScreenPanel module={m} state={state} />
+          <ScreenScenes module={m} state={state} />
+        </>,
+        root,
+      ),
+    );
+    act(() => {
+      root.querySelector(`[data-screen-group="firmware:free-play"]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(m.screenPlay).toHaveBeenLastCalledWith("free-play");
+    expect(state.selectedGame.value).toBe("firmware:free-play");
+    expect(root.querySelectorAll("[data-screen-scene]")).toHaveLength(0);
+    expect(root.textContent).toContain("The firmware's host runs this game");
+    // the picker is shared across the panels, so the next test starts on Host again
+    act(() => {
+      root.querySelector(`[data-screen-group="host"]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
   });
 
   it("shows the boot film once its file is fetched, unless another scene was picked meanwhile", async () => {
@@ -805,6 +834,41 @@ describe.runIf(built)("the firmware's screen in the browser", () => {
     expect(Math.max(...sent.map((f) => f.pixels))).toBe(SCREEN_WIDTH * SCREEN_HEIGHT);
     expect(m.screenFrames()).toEqual([]);
     m.screenScene("game-runs");
+  });
+
+  it("runs the firmware's host: the built-in game starts behind the curtain, a tap scores and a rest ends it in Game over", () => {
+    const px = () => m.screenPixels();
+    const at = (p: Uint8Array, x: number, y: number) => (p[2 * (y * SCREEN_WIDTH + x)] << 8) | p[2 * (y * SCREEN_WIDTH + x) + 1];
+    // the cyan of the game's score, around the middle of the screen
+    const cyan = () => {
+      const p = px();
+      let n = 0;
+      for (let y = 100; y < 140; ++y) {
+        for (let x = 100; x < 220; ++x) {
+          const c = at(p, x, y);
+          if (c >> 11 < 16 && ((c >> 5) & 63) > 48 && (c & 31) > 16) ++n;
+        }
+      }
+      return n;
+    };
+    expect(m.firmwareGames()).toEqual([{ id: "free-play", title: "FREE PLAY" }]);
+    expect(m.screenPlay("nothing")).toBe(false);
+    expect(m.screenPlay("free-play")).toBe(true);
+    m.step(CURTAIN_MS + LAUNCH_MS + 8 * REFRESH_MS);
+    expect(m.screenEvents().filter((e) => e.type === "scene").at(-1)?.name).toBe("host");
+    const before = cyan();
+    expect(before).toBeGreaterThan(0);
+    press(SCREEN_WIDTH / 2, 60, 100);
+    m.step(2 * REFRESH_MS);
+    expect(cyan()).toBeGreaterThan(before);
+    // a finger that rests on the game ends it, and Game over draws its curtains at the edges
+    input.down(1, { x: SCREEN_WIDTH / 2, y: 60 });
+    m.step(HOLD_MS + 2 * READ_MS);
+    input.up(1);
+    m.step(2 * READ_MS + 8 * REFRESH_MS);
+    const edge = at(px(), 4, SCREEN_HEIGHT / 2);
+    expect(edge >> 11).toBeGreaterThan(16);
+    expect((edge >> 5) & 63).toBeLessThan(24);
   });
 
   it("knows no scene of another name", () => {
