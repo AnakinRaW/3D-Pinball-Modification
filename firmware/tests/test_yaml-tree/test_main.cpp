@@ -10,7 +10,8 @@
 //   text-room   a file with more text than the room is cut there with one problem
 //   change      add(), setText() and remove() change the tree. They refuse what it cannot take
 //   compact     changing texts again and again in a small room keeps every text right
-//   write       the tree's text reads back as the same tree. Too small a room is refused
+//   write       the tree's text reads back as the same tree, a text that starts with a question
+//               mark included. Too small a room is refused
 //   numbers     readNumber(), readIndex() and isUnset() read what a file holds
 //
 // Run: pio test -e computer, which runs in CI as well.
@@ -300,6 +301,7 @@ static void testWrite() {
     const std::string file = "machine:\n"
                              "  name: \"pin: ball\"\n"
                              "  values: [1, 2, 3]\n"
+                             "  marks: [\"???\", \"?x\"]\n"
                              "  none: []\n"
                              "  rows:\n"
                              "    - {a: 1, b: x}\n"
@@ -319,6 +321,7 @@ static void testWrite() {
     TEST_ASSERT_TRUE(back.parse(rig.written()));
     TEST_ASSERT_EQUAL_STRING("2", back.tree.text(back.at("machine.rows.1.deep.c")));
     TEST_ASSERT_EQUAL_STRING("pin: ball", back.tree.text(back.at("machine.name")));
+    TEST_ASSERT_EQUAL_STRING("???", back.tree.text(back.at("machine.marks.0")));
 }
 
 static void testNumbers() {

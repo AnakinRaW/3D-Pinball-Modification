@@ -57,8 +57,9 @@ static bool needsQuotes(const char* text) {
     if (strchr(LEADING, text[0]) != nullptr || text[0] == ' ' || text[n - 1] == ' ') {
         return true;
     }
-    // A dash or a question mark followed by a space or by nothing marks a list's entry or a name.
-    if ((text[0] == '-' || text[0] == '?') && (text[1] == ' ' || text[1] == '\0')) {
+    // A dash followed by a space or by nothing marks a list's entry. A question mark at the start
+    // marks a name inside brackets, whatever follows it.
+    if (text[0] == '?' || (text[0] == '-' && (text[1] == ' ' || text[1] == '\0'))) {
         return true;
     }
     for (size_t i = 0; i < n; ++i) {
