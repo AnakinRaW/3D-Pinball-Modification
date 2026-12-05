@@ -45,7 +45,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | J-LA to J-LC on the ambient board, J-LD to J-LF on the playfield board | 3 each | pin header | 5 V with a whole chain's current. A plug turned round puts 5 V on the strip's GND, which the mark on the 5 V side guards against |
 | | segment to segment | 3 each | soldered | |
 | Audio | the DFR0954 on the Teensy motherboard | 2 × 6 | socket headers | DFRobot includes no header |
-| | J-MB-SPK, the speaker | 2 | pin header at the Teensy motherboard, the stock plug at the speaker | Polarity does not matter |
+| | the speaker | 2 | the DFR0954's speaker socket, the stock plug at the speaker | Polarity does not matter |
 | Servo | J-SERVO-PWR of the servo board | 2 | XH header | 5 V beside a Teensy pin |
 | | J-SERVO-SIG of the servo board | 1 | pin header | The Teensy's signal |
 | | servo plug | 3 | pin header | The servo's cable stays whole |
@@ -68,7 +68,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Poles | Screw terminal | XH header | Pin header or socket header | Counterpart to a stock or module plug |
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
-| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 5 (J-PE-SWITCH, J-C1 to J-C3, J-MB-SPK) | the toggle switch, the speaker |
+| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 4 (J-PE-SWITCH, J-C1 to J-C3) | the toggle switch |
 | 3 | | 3 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing) | 2 J-COIL-TEENSY, J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
 | 4 | | 1 (J-MB-ROTARY) | 3 (J-PE-STANDUP, J-PE-BELLS, the D24V5F3's socket) | the rotary sensor's Grove plug |
 | 5 | | 5 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, J-IR-TEENSY's first housing) | | |

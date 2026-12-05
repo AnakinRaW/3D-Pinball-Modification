@@ -14,8 +14,7 @@ J-PE-SWITCH carries the toggle switch's E-3 on pin 1 and its GND on pin 2. J-PE-
 E-4, GND, E-5 and GND on pins 1 to 4, a GND beside each stand-up target's input, and J-PE-BELLS
 carries E-6, GND, E-7 and GND the same way for the two bells. J-MB-EMITTER carries the feed behind R2 and
 J-MB-RECEIVER the receiver's output on pin 1, each with GND on pin 2.
-J-MB-SERVO carries the servo board's signal on a single Dupont pin. J-MB-SPK carries SPK+ on pin 1
-and SPK- on pin 2.
+J-MB-SERVO carries the servo board's signal on a single Dupont pin.
 """
 from figcheck import TEENSY_RAIL, Schematic
 
@@ -46,7 +45,6 @@ MB.part("J-PE-TEENSY", "jst_xh", pins=5)
 MB.part("J-MB-ROTARY", "jst_xh", pins=4)
 MB.part("J-MB-EMITTER", "jst_xh", pins=2)
 MB.part("J-MB-RECEIVER", "jst_xh", pins=2)
-MB.part("J-MB-SPK", "header_male", pins=2)
 
 # -- supply -------------------------------------------------------------------------------------
 MB.net("5V", "J-MB-PWR.1", "D1.A", "A2.VCC#2", "R4.1", color="red", label="5 V", rail="5V")
@@ -73,8 +71,8 @@ MB.unconnected("A1.33", why="MCLK, which I2S2 drives and the DFR0954 does not ta
 MB.unconnected("A2.SD", why="the module pulls SD up itself, which plays the left channel, "
                "DFR0954-DFRobot-schematic.pdf")
 MB.unconnected("A2.NC", why="NC on the module, DFR0954-DFRobot-schematic.pdf")
-MB.net("SPK+", "A2.SPK+", "J-MB-SPK.1", color="white", label="SPK+")
-MB.net("SPK-", "A2.SPK-", "J-MB-SPK.2", color="white", label="SPK-")
+MB.unconnected("A2.SPK+", "A2.SPK-", why="the stock speaker's plug goes into the module's "
+               "speaker socket, which carries SPK+ and SPK-")
 MB.unconnected("A2.VCC", "A2.GND#2", why="the module joins its two VCC pins and its two GND "
                "pins, DFR0954-DFRobot-schematic.pdf")
 
