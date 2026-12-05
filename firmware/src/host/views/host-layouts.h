@@ -1,10 +1,12 @@
 // HostLayouts holds the layouts of the host's views, which the firmware carries as their YAML files
 // unchanged. It reads them at the start through the slide reader, so a view builds its widgets from
-// its file and fills the widgets the file names.
+// its file and fills the widgets the file names. A file of the same name in /views/ on the card
+// takes the place of the one the firmware carries, so a layout changes without a new firmware.
 //
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
 #include "components/file-report.h"
+#include "components/file-system.h"
 #include "components/slide.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -15,19 +17,27 @@ public:
     static constexpr size_t TEXT_BYTES = 2048;       // a decision: one layout's names and texts
     static constexpr uint16_t TREE_ENTRIES = 1024;   // a decision: the entries of one file
     static constexpr size_t TREE_TEXT_BYTES = 16384;
+    static constexpr size_t CARD_FILE_BYTES = 16384;   // a decision: the largest file on the card
 
-    /// Reads every layout the firmware carries.
+    /// Reads every layout, from the card where it holds the layout's file.
     ///
-    /// Each mistake of a file goes to @p report with the file, its line and its column. The rest
-    /// of the file reads. A layout reads once, so a later call changes nothing.
+    /// A layout reads from /views/<name>.yml on the card, such as /views/notice-view.yml, and
+    /// from the file the firmware carries where the card holds no such file. A file on the card
+    /// with a mistake, one larger than CARD_FILE_BYTES and one the card cannot read leave the
+    /// layout the firmware carries, with a warning in the log. Each mistake of a file goes to
+    /// @p report with the file's path, its line and its column. A later call reads every layout
+    /// again.
     ///
-    /// @return  False where a file holds a mistake.
-    /// @note    Call it at the start. libyaml takes its buffers from the heap during the call.
-    static bool begin(FileReport& report);
+    /// @param files  The file system the card's files come from.
+    /// @return       False where a file holds a mistake, on the card or in the firmware.
+    /// @note         Call it at the start, from a task other than the storage task, since it
+    ///               waits for the card. libyaml takes its buffers from the heap during the call.
+    static bool begin(const FileSystem& files, FileReport& report);
 
     /// Gets the layout of a view by its file's name.
     ///
-    /// A layout not read yet is read now, with every mistake written to the debug output.
+    /// Before begin() the layouts the firmware carries are read now, with every mistake written
+    /// to the debug output.
     ///
     /// @param name  The file's name without .yml, such as "notice-view".
     /// @return      nullptr where the firmware carries no such file.

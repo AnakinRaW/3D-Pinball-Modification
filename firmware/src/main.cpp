@@ -273,7 +273,7 @@ static void runMainTask(void*) {
     }
     // The host's views read their layouts now, since libyaml takes its buffers from the heap.
     LayoutWarnings layoutWarnings;
-    HostLayouts::begin(layoutWarnings);
+    HostLayouts::begin(files, layoutWarnings);
     // The host's screens lead to the first game after the boot film.
     host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
     screens.restarted(restartOf(watchdog));

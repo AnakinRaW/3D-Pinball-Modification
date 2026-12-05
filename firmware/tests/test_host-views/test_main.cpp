@@ -7,6 +7,8 @@
 //   layouts          every layout the firmware carries reads without a mistake
 //   replace          a layout read from a text takes the place of the one the firmware carries, and
 //                    a mistake in the text is reported with its line
+//   card layouts     a layout file on the card takes the place of the one the firmware carries,
+//                    and one with a mistake or past the size limit leaves the firmware's layout
 //   launch card      the launch card names the game and its high score
 //   curtain          the curtain closes on its plaque and opens again, then hides
 //   game over        Game over lists the players by score with the winner first, shows a new high
@@ -37,9 +39,14 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include <Arduino.h>
+#include <algorithm>
+#include <map>
 #include <stdio.h>
 #include <string.h>
+#include <string>
 #include <unity.h>
+#include "components/file-system.h"
+#include "drivers/storage-service.h"
 #include "host/views/game-views.h"
 #include "host/views/games-view.h"
 #include "host/views/host-layouts.h"
@@ -315,6 +322,79 @@ void testReplace() {
     TEST_ASSERT_TRUE(HostLayouts::replace("notice-view", carried, bytes, none));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
     TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
+}
+
+// The fake card keeps its files in memory, each a string, and reads them.
+struct FakeCard : CardFiles {
+    std::map<std::string, std::string> files;
+    std::string slotPath[SLOTS];
+
+    bool mount() override { return true; }
+    bool remount() override { return true; }
+    uint32_t failedTransfers() const override { return 0; }
+    uint32_t errorCode() const override { return 0; }
+    bool open(uint8_t slot, const char* path, bool writes) override {
+        if (writes || files.count(path) == 0) {
+            return false;
+        }
+        slotPath[slot] = path;
+        return true;
+    }
+    void close(uint8_t) override {}
+    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
+    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
+        const std::string& f = files[slotPath[slot]];
+        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
+        f.copy(reinterpret_cast<char*>(to), got, at);
+        return true;
+    }
+    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
+    bool cut(uint8_t, uint32_t) override { return false; }
+    bool commit(uint8_t) override { return false; }
+};
+
+// The service with the storage task played by the test: a caller that waits serves the next
+// request, as the storage task would meanwhile.
+struct TestService : StorageService {
+    explicit TestService(FakeCard& card) : StorageService(card) {}
+    void pause() override { serveNext(); }
+};
+
+// card layouts: a layout file on the card takes the place of the one the firmware carries, and one
+// with a mistake or past the size limit leaves the firmware's layout.
+void testCardLayouts() {
+    constexpr char PATH[] = "/views/notice-view.yml";
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    // Without a file on the card, the firmware's layout stands.
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(HostLayouts::begin(files, none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
+    // The card's file takes its place.
+    card.files[PATH] = "widgets:\n  - {type: rays, name: rays}\n";
+    TEST_ASSERT_TRUE(HostLayouts::begin(files, none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_EQUAL_UINT16(1, HostLayouts::find("notice-view")->size());
+    // A mistake is reported under the card's path, and the firmware's layout stands.
+    card.files[PATH] = "widgets:\n  - {type: rays, name: rays}\n  - {type: card, wobble: 3}\n";
+    LayoutProblems problems;
+    TEST_ASSERT_FALSE(HostLayouts::begin(files, problems));
+    TEST_ASSERT_EQUAL_UINT32(1, problems.count);
+    TEST_ASSERT_EQUAL_UINT16(3, problems.line);
+    TEST_ASSERT_NOT_NULL(strstr(problems.text, "/views/notice-view.yml: wobble"));
+    TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
+    // A file past the limit is not read, and the firmware's layout stands.
+    card.files[PATH] = "widgets: []\n" + std::string(HostLayouts::CARD_FILE_BYTES, '#');
+    LayoutProblems large;
+    TEST_ASSERT_FALSE(HostLayouts::begin(files, large));
+    TEST_ASSERT_EQUAL_UINT32(0, large.count);
+    TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
+    // The later tests build the firmware's layout.
+    card.files.clear();
+    TEST_ASSERT_TRUE(HostLayouts::begin(files, none));
 }
 
 // launch card: the launch card names the game and its high score.
@@ -1040,6 +1120,7 @@ int main() {
     RUN_TEST(testNoticeObjects);
     RUN_TEST(testLayouts);
     RUN_TEST(testReplace);
+    RUN_TEST(testCardLayouts);
     RUN_TEST(testLaunchCard);
     RUN_TEST(testCurtain);
     RUN_TEST(testGameOver);

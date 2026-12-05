@@ -8,12 +8,16 @@ Without named files the copy asks the firmware which of its resources, which
 firmware/card-resources.json lists, are missing on the card or outdated, and copies exactly those.
 A seed such as the machine config goes only onto a card that lacks it. Every file under games/ goes
 to /games/ with its path. A named file is copied whatever the card holds: a resource's source to
-the resource's path, and a file of games/ to /games/. The machine config is checked against its
+the resource's path, a file of games/ to /games/, and a host's layout of
+firmware/src/resources/views/ to /views/, where it takes the place of the layout the firmware
+carries. A layout goes only when named, so a card holds one only on purpose. The machine config is checked against its
 schema before it is copied. A file on the card that the copy writes is replaced. Every other file
 on the card stays. The Teensy restarts at the end and starts with the new files.
 
     python firmware/tools/card-upload.py                   the missing and outdated resources, games/
     python firmware/tools/card-upload.py <file>            the named files of the repository
+    python firmware/tools/card-upload.py firmware/src/resources/views/notice-view.yml
+                                                           the notice's layout to /views/
     python firmware/tools/card-upload.py --port COM3       a given port instead of the first Teensy
     python firmware/tools/card-upload.py --no-restart      leaves the machine running
 
@@ -46,6 +50,7 @@ _spec.loader.exec_module(card_resources)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 GAMES = os.path.join(ROOT, "games")                               # the card's /games/
+VIEWS = os.path.join(ROOT, "firmware", "src", "resources", "views")  # the card's /views/
 CONFIG = "/config.yml"     # the machine config, checked against its schema before it goes
 TEENSY_VID = 0x16C0        # PJRC's USB vendor id
 BAUD = 115200              # ignored by USB serial, needed by pyserial
@@ -179,7 +184,10 @@ def card_path(path):
     relative = os.path.relpath(path, GAMES).replace("\\", "/")
     if not relative.startswith(".."):
         return "/games/" + relative
-    raise Failure(f"{path} is no resource of firmware/card-resources.json and lies outside games/")
+    if os.path.normcase(os.path.dirname(path)) == os.path.normcase(VIEWS) and path.endswith(".yml"):
+        return "/views/" + os.path.basename(path)
+    raise Failure(f"{path} is no resource of firmware/card-resources.json, no host layout and lies "
+                  "outside games/")
 
 
 def game_files():
@@ -266,8 +274,8 @@ def copy(port_name, files, restart):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("files", nargs="*", help="resources' sources or files under games/, by "
-                        "default the missing and outdated resources and games/")
+    parser.add_argument("files", nargs="*", help="resources' sources, files under games/ or host "
+                        "layouts, by default the missing and outdated resources and games/")
     parser.add_argument("--port", help="the Teensy's serial port, by default the first one found")
     parser.add_argument("--no-restart", action="store_true",
                         help="leaves the machine running with the files it read at its start")
