@@ -156,6 +156,7 @@ private:
     CRGB* colors = nullptr;   // the LEDs of every chain, chain after chain
     uint16_t total = 0;       // the LEDs of every chain together
     uint8_t shown = 255;
+    bool emptyReported = false;   // show() has named the refusal without LEDs
     CurrentRamp ramp{RAMP_FRAMES};
     Ws2812Flexio2 output;
 };

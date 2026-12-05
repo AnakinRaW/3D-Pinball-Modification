@@ -111,7 +111,12 @@ uint8_t Lighting::brightnessUnder(const CRGB* leds, uint16_t count, uint32_t cap
 
 bool Lighting::show() {
     if (total == 0) {
-        DEBUG_LOG("Lighting::show: no LEDs to send\n");
+        // The count of LEDs stays as the first begin() set it, so the refusal without LEDs shows
+        // once instead of in every frame.
+        if (!emptyReported) {
+            DEBUG_LOG("Lighting::show: no LEDs to send\n");
+            emptyReported = true;
+        }
         return false;
     }
     // The ramp's limit lies under the cap, so the brightness under it keeps the cap as well.
