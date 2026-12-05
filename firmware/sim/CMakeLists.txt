@@ -108,6 +108,7 @@ add_executable(simulator
     ${HOST_VIEWS}
     view-gallery.cpp
     reference-notice-view.cpp
+    layout-simulator.cpp
     ${HOST_FONTS}
     ${FIRMWARE}/src/components/config.cpp
     ${FIRMWARE}/src/components/config-settings-lamps.cpp

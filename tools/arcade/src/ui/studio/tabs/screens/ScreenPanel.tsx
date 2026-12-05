@@ -3,9 +3,9 @@
 // canvas as the touch panel's finger, and the touch events and gestures the firmware made of it.
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { budgetOf, WINDOW_MS, type Budget, type Frame } from "../model/budget";
-import type { State } from "../state";
-import { sources } from "../sources";
+import { budgetOf, WINDOW_MS, type Budget, type Frame } from "../../../../model/budget";
+import type { State } from "../../../../state";
+import { sources } from "../../../../sources";
 import {
   cutFrames,
   putOnCard,
@@ -17,16 +17,19 @@ import {
   TouchInput,
   type CardFile,
   type Scale,
-  type Scene,
   type ScreenEvent,
   type ScreenModule,
-} from "../sim/screen";
+} from "../../../../sim/screen";
+import type { LayoutBox } from "../../../../sim/layouts";
+import { setKey, valueOf } from "./layout-edit";
+import { LayoutText, revealPicked } from "./LayoutEditor";
+import { boxes, commitLayout, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, previewLayout, showsLayout, type EditorModule } from "./layouts";
+import { scene, scenes } from "./screen-state";
 
 const EVENTS_SHOWN = 14;
 const BUDGET_EVERY_MS = 250; // how often the budget readout follows the frames
 const scale = signal<Scale>(2);
-const scene = signal("games");
-const scenes = signal<Scene[]>([]);
+const editing = signal(false);
 const screenSelection = signal("host");
 
 type ScreenState = Pick<State, "games" | "selectedGame">;
@@ -155,6 +158,70 @@ const POINTLESS = new Set<ScreenEvent["type"]>([
 ]);
 const X_ONLY = new Set<ScreenEvent["type"]>(["edgeTouched", "swipeStarted", "swipeLetGo"]);
 
+const HANDLE_PX = 4; // the corner of a picked widget that sizes it, in the screen's pixels
+
+// Gets the widget under a point: the smallest box that holds it.
+export function boxAt(list: LayoutBox[], x: number, y: number): LayoutBox | undefined {
+  return list
+    .filter((b) => x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height)
+    .sort((a, b) => a.width * a.height - b.width * b.height || b.index - a.index)[0];
+}
+
+// A widget moved or sized by the mouse: what it held when the press began, where the press began.
+interface Drag {
+  index: number;
+  sizing: boolean;
+  text: string; // the file as the press found it
+  from: { x: number; y: number };
+  start: { x: number; y: number; width: number; height: number };
+}
+
+const numberOf = (v: unknown, otherwise: number) => (typeof v === "number" ? v : otherwise);
+
+const openText = () => layoutTexts.value[layoutName.value] ?? "";
+
+// Sets keys of a widget one after another, each on the text the one before left. The screen
+// follows at once, and the text takes the whole drag when it ends.
+function setKeys(module: EditorModule, d: Drag, values: Record<string, number>): void {
+  for (const [key, value] of Object.entries(values)) {
+    if (valueOf(openText(), d.index, key) !== value) previewLayout(module, setKey(openText(), d.index, key, value));
+  }
+}
+
+// Picks the widget under a press and starts moving it, or sizing it from its corner.
+function startDrag(module: EditorModule, p: { x: number; y: number }): Drag | null {
+  const text = layoutTexts.value[layoutName.value] ?? "";
+  // the scene may have changed since the last edit, so the boxes are read afresh
+  boxes.value = module.layoutBoxes();
+  const shown = boxes.value.find((b) => b.index === picked.value);
+  const corner = shown && p.x >= shown.x + shown.width - HANDLE_PX && p.y >= shown.y + shown.height - HANDLE_PX && boxAt([shown], p.x, p.y);
+  const box = corner ? shown : boxAt(boxes.value, p.x, p.y);
+  if (!box) {
+    picked.value = null;
+    return null;
+  }
+  picked.value = box.index;
+  return {
+    index: box.index,
+    sizing: !!corner,
+    text,
+    from: p,
+    start: {
+      x: numberOf(valueOf(text, box.index, "x"), 0),
+      y: numberOf(valueOf(text, box.index, "y"), 0),
+      width: box.width,
+      height: box.height,
+    },
+  };
+}
+
+function moveDrag(module: EditorModule, d: Drag, p: { x: number; y: number }): void {
+  const dx = p.x - d.from.x;
+  const dy = p.y - d.from.y;
+  if (d.sizing) setKeys(module, d, { width: Math.max(1, d.start.width + dx), height: Math.max(1, d.start.height + dy) });
+  else setKeys(module, d, { x: d.start.x + dx, y: d.start.y + dy });
+}
+
 // Copies the display's pixels into the canvas.
 export function drawScreen(ctx: CanvasRenderingContext2D, m: ScreenModule): void {
   const image = ctx.createImageData(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -165,6 +232,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, m: ScreenModule): void
 export function ScreenPanel({ module, state }: { module: ScreenModule | null; state: ScreenState }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<TouchInput | null>(null);
+  const drag = useRef<Drag | null>(null);
   const [begun, setBegun] = useState<boolean | null>(null);
   const [events, setEvents] = useState<ScreenEvent[]>([]);
   const [budget, setBudget] = useState<Budget | null>(null);
@@ -176,6 +244,8 @@ export function ScreenPanel({ module, state }: { module: ScreenModule | null; st
     // The previews reach the card while the game choice shows, and a card that turns to its game
     // after they have landed plays one.
     for (const file of PREVIEW_FILES) void putOnCard(module, file);
+    // the screen draws the views from the layout files as the repository or the editor holds them
+    if (hasLayouts(module)) loadLayouts(module);
     void showScene(module, scene.value);
     input.current = new TouchInput(module);
     const ctx = canvas.current?.getContext("2d") ?? null;
@@ -213,6 +283,10 @@ export function ScreenPanel({ module, state }: { module: ScreenModule | null; st
 
   const at = (e: PointerEvent) => screenPoint(e.clientX, e.clientY, (e.currentTarget as HTMLCanvasElement).getBoundingClientRect());
   const s = scale.value;
+  const layouts = hasLayouts(module);
+  // the mouse moves and sizes widgets where the screen shows a view of the open layout file
+  const editable = layouts && editing.value && showsLayout(layoutName.value);
+  const pickedBox = boxes.value.find((b) => b.index === picked.value);
 
   if (!hasScreen(module)) {
     return (
@@ -232,6 +306,11 @@ export function ScreenPanel({ module, state }: { module: ScreenModule | null; st
             </button>
           ))}
         </div>
+        {layouts && (
+          <button class={editing.value ? "on" : ""} data-action="edit-layout" aria-pressed={editing.value} onClick={() => (editing.value = !editing.value)}>
+            Edit
+          </button>
+        )}
         <span class="screen-size">
           {SCREEN_WIDTH} × {SCREEN_HEIGHT}
         </span>
@@ -241,6 +320,7 @@ export function ScreenPanel({ module, state }: { module: ScreenModule | null; st
           </span>
         )}
       </div>
+      <div class="screen-work">
       <div class="screen-frame">
         <canvas
           ref={canvas}
@@ -249,15 +329,52 @@ export function ScreenPanel({ module, state }: { module: ScreenModule | null; st
           height={SCREEN_HEIGHT}
           style={{ width: `${SCREEN_WIDTH * s}px`, height: `${SCREEN_HEIGHT * s}px` }}
           onPointerDown={(e) => {
+            if (editable) {
+              drag.current = startDrag(module as EditorModule, at(e));
+              (e.currentTarget as HTMLCanvasElement).setPointerCapture?.(e.pointerId);
+              e.preventDefault();
+              return;
+            }
             if (!input.current?.down(e.pointerId, at(e))) return;
             (e.currentTarget as HTMLCanvasElement).setPointerCapture?.(e.pointerId);
             e.preventDefault();
           }}
-          onPointerMove={(e) => input.current?.move(e.pointerId, at(e))}
-          onPointerUp={(e) => input.current?.up(e.pointerId)}
-          onPointerCancel={(e) => input.current?.up(e.pointerId)}
-          onLostPointerCapture={(e) => input.current?.up(e.pointerId)}
+          onPointerMove={(e) => {
+            if (!editable) input.current?.move(e.pointerId, at(e));
+            else if (drag.current) moveDrag(module as EditorModule, drag.current, at(e));
+          }}
+          onPointerUp={(e) => {
+            if (drag.current) {
+              commitLayout(drag.current.text);
+              // the text shows the picked widget once the mouse lets go, since scrolling it moves
+              // the screen under the mouse
+              revealPicked();
+            }
+            drag.current = null;
+            input.current?.up(e.pointerId);
+          }}
+          onPointerCancel={(e) => {
+            if (drag.current) commitLayout(drag.current.text);
+            drag.current = null;
+            input.current?.up(e.pointerId);
+          }}
+          onLostPointerCapture={(e) => {
+            if (drag.current) commitLayout(drag.current.text);
+            drag.current = null;
+            input.current?.up(e.pointerId);
+          }}
         />
+        {editable && pickedBox && (
+          <div
+            class="screen-pick"
+            data-testid="screen-pick"
+            style={{ left: `${pickedBox.x * s}px`, top: `${pickedBox.y * s}px`, width: `${pickedBox.width * s}px`, height: `${pickedBox.height * s}px` }}
+          >
+            <span class="screen-handle" style={{ width: `${HANDLE_PX * s}px`, height: `${HANDLE_PX * s}px` }} />
+          </div>
+        )}
+      </div>
+      {layouts && <LayoutText module={module as EditorModule} />}
       </div>
       {begun === false && <p class="screen-failed">The touch driver did not begin</p>}
       <ol class="screen-events">

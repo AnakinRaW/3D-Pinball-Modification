@@ -1431,7 +1431,16 @@ body.dragging {
   color: var(--inspect);
   font-weight: 600;
 }
+.screen-work {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
 .screen-frame {
+  position: relative;
   padding: 10px;
   border-radius: 8px;
   background: #050507;
@@ -1445,6 +1454,76 @@ body.dragging {
 }
 .screen-failed {
   color: var(--inspect);
+}
+/* the widget the layout editor picked, with the corner that sizes it */
+.screen-pick {
+  position: absolute;
+  margin: 10px;
+  outline: 1px dashed var(--accent);
+  pointer-events: none;
+}
+.screen-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: var(--accent);
+}
+.screen-bar button.on {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.layout-text {
+  flex: 1 1 320px;
+  min-width: 280px;
+  max-height: 520px;
+}
+.layout-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.layout-panel > * {
+  flex-shrink: 0;
+}
+.layout-actions,
+.layout-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.layout-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+}
+.layout-tree button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.layout-tree button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.layout-fields {
+  display: grid;
+  gap: 4px;
+}
+.layout-field {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.layout-field input,
+.layout-field select {
+  min-width: 0;
 }
 .screen-events {
   list-style: none;

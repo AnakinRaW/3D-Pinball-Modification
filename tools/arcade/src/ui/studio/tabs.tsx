@@ -4,7 +4,8 @@
 import type { ComponentType } from "preact";
 import type { Model, State } from "../../state";
 import { Placeholder } from "../Placeholder";
-import { ScreenPanel, ScreenScenes } from "../ScreenPanel";
+import { LayoutPanel } from "./tabs/screens/LayoutEditor";
+import { ScreenPanel, ScreenScenes } from "./tabs/screens/ScreenPanel";
 import { studio, StudioControls, StudioCurrent, StudioStatus } from "./tabs/lights/Lights";
 import { MachineStage } from "./MachineStage";
 import type { TabKey } from "./state";
@@ -33,6 +34,7 @@ export const TABS: Tab[] = [
   {
     key: "screens",
     label: "Screens",
+    left: () => <LayoutPanel module={studio.lights.value} />,
     stage: ({ state }) => <ScreenPanel module={studio.lights.value} state={state} />,
     side: ({ state }) => <ScreenScenes module={studio.lights.value} state={state} />,
   },

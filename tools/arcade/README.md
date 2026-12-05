@@ -10,7 +10,7 @@ A browser tool that shows the machine as the drawing in [`assets/playfield/`](..
 | Link pill | What runs on the Teensy, in every view: the pinball firmware with its version, another program, a Teensy that went away, or a tool that holds the port. A firmware still starting joins once its card service answers. After a restart, a new flash or a pulled cable the Arcade connects again by itself when the Teensy returns, until Disconnect. Its menu restarts the Teensy and disconnects |
 | Studio | The game the studio edits, and a tab for each part of a game: Rules, Screens, Lights, Sounds and Play. A mode picked in Rules is the focus of the other tabs. Rules, Sounds and Play show what they will hold |
 | Studio, Lights | The firmware's lamps on the machine, the light shows of [`lights/`](lights/) on the firmware's show player and the current the machine draws. An effect starts with one click on the lamps, named groups and strips picked by name or in the drawing, Shift adding to them, and the running effects form a stack that is dragged to reorder their priorities and muted one by one |
-| Studio, Screens | The machine's display, worked with the mouse or a finger as on the touch panel. Pick Host or a game in the right panel to list its screens; each host screen shows with made-up data, and its presses lead on as the host's would, with Back returning to the page before. A stand-in game runs behind the screens of a game, where a swipe from the right edge pulls in the host's menu. The Controls page shows every control of the host's screens. A game of the firmware, picked in the right panel, runs in the firmware's game host with the host's screens, as the machine runs it. The boot film plays through the firmware's video player from a simulated card, without its sound, and the game choice plays strips of it as the games' previews. The bar weighs the frames of the last second, the lamps and the sounds against what they cost on the Teensy, as the bench measured it |
+| Studio, Screens | The machine's display, worked with the mouse or a finger as on the touch panel. Pick Host or a game in the right panel to list its screens; each host screen shows with made-up data, and its presses lead on as the host's would, with Back returning to the page before. A stand-in game runs behind the screens of a game, where a swipe from the right edge pulls in the host's menu. The Controls page shows every control of the host's screens. A game of the firmware, picked in the right panel, runs in the firmware's game host with the host's screens, as the machine runs it. The boot film plays through the firmware's video player from a simulated card, without its sound, and the game choice plays strips of it as the games' previews. The bar weighs the frames of the last second, the lamps and the sounds against what they cost on the Teensy, as the bench measured it. The left panel and the text beside the screen edit the host's layout files, such as `notice-view.yml`. The text completes keys and values from the slide reader's schema and marks the reader's mistakes at their lines. The panel adds widgets from a palette, lists them as a tree and sets the keys of the widget picked. With Edit, the mouse picks a widget on the screen, moves it and sizes it from its corner. The screen draws every change at once. Undo takes each change back. Save writes the file into the repository through the dev server |
 
 The machine in 3D is `assets/cgi/machine.glb`. Without it, or in a browser without WebGL 2, the views show the drawing.
 
@@ -22,7 +22,7 @@ The commands run in this folder and need Node.js 22 or newer.
 |---|---|
 | `npm install` | Installs the dependencies at the versions `package-lock.json` pins |
 | `npm run wasm` | Builds the firmware from [`firmware/sim`](../../firmware/sim/) into `src/wasm/`, which the Studio, the Machine view's config check and their tests need |
-| `npm run dev` | Starts the app on http://localhost:5173 and reloads it on every change. The dev server relays the Teensy's lines, as [Relay](#relay) gives |
+| `npm run dev` | Starts the app on http://localhost:5173 and reloads it on every change. The dev server relays the Teensy's lines, as [Relay](#relay) gives. It writes the host's layout files that the Screens tab saves, under `/layouts/<name>` |
 | `npm test` | Runs the Vitest tests. Without `npm run wasm` the firmware's tests are skipped |
 | `npm run build` | Checks the types and writes the app to `dist/` |
 | `python scripts/figures.py` | Writes the readout's currents from the models into `config/figures.json`. `--check` exits with 1 where they differ |
@@ -89,6 +89,7 @@ The app reads these files when it builds and holds no copy of them:
 | `assets/cgi/machine.glb` | The machine in 3D |
 | `README.md`, `docs/features.md` | The features and their texts |
 | `firmware/src` | The lamps, the lighting driver, the config, the screen, the touch driver, the YAML tree and the slide reader, through `npm run wasm` |
+| `firmware/src/resources/views/*.yml` | The layout files of the host's views, which the Screens tab draws and edits |
 | `firmware/src/resources/config.yml` | The repository's machine config, whose lamps, named groups and chains the drawing and the Studio show, and which the Machine view offers |
 | `firmware/card-resources.json` | The files the firmware takes from the card, with their sources, which Firmware files copies |
 | `games/*/game.yml` | The repository's games |
@@ -103,7 +104,7 @@ The app reads these files when it builds and holds no copy of them:
 |---|---|
 | `src/model/` | The machine's log read, the config's schema, the sources read, the lamps on their chains, a feature's highlight, a part's card and the current |
 | `src/link/` | The Teensy's port over Web Serial with its lines, the link to the firmware's card service, the page's half of the relay, and the copies between the card and the computer |
-| `server/` | The dev server's relay of the Teensy's lines |
+| `server/` | The dev server's relay of the Teensy's lines and its writer of the host's layout files |
 | `src/sim/` | The WebAssembly module, the config check, the light shows, and the display's colors and touches |
 | `src/three/` | The machine in 3D |
 | `src/ui/` | The views |
