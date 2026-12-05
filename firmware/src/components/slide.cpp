@@ -242,7 +242,7 @@ void Slide::animate(lv_obj_t* o, const WidgetAnimation& a) {
 void Slide::place(lv_obj_t* o, const SlideWidget& w) {
     // The controls of the host's screens size themselves from their parameters.
     const bool sized = w.kind == WidgetKind::BUTTON || w.kind == WidgetKind::CARD ||
-                       w.kind == WidgetKind::BULB || w.kind == WidgetKind::RAYS ||
+                       w.kind == WidgetKind::BULB || w.kind == WidgetKind::SUNBURST_BACKGROUND ||
                        w.kind == WidgetKind::BACKDROP;
     if (!sized) {
         lv_obj_set_size(o, w.width, w.height);
@@ -349,7 +349,7 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
     case WidgetKind::BULB:
         o = controls::bulb(parent, w.light);
         break;
-    case WidgetKind::RAYS:
+    case WidgetKind::SUNBURST_BACKGROUND:
         o = controls::rays(parent, w.dim);
         break;
     case WidgetKind::BACKDROP:

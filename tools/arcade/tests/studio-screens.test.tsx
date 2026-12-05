@@ -72,7 +72,7 @@ describe("an edit of a layout file", () => {
   it("numbers the widgets as the slide reader does, each before the widgets inside it", () => {
     const widgets = widgetsOf(notice);
     expect(widgets.slice(0, 4).map((w) => [w.type, w.name, w.depth])).toEqual([
-      ["rays", "rays", 0],
+      ["sunburst_background", "background", 0],
       ["backdrop", "backdrop", 0],
       ["card", "card", 1],
       ["stack", "body", 2],
@@ -99,7 +99,7 @@ describe("an edit of a layout file", () => {
     expect(lit).toContain("{type: bulb, name: bulb_0, margin_top: 3, light: failed}");
     const named = edit(notice, setKey(notice, bulb, "name", "a, b"));
     expect(valueOf(named, bulb, "name")).toBe("a, b");
-    // the rays end the file's first widget, so the key follows their last line
+    // the sunburst background ends the file's first widget, so the key follows its last line
     const dim = edit(notice, setKey(notice, 0, "x", 4));
     expect(dim).toContain("    dim: true\n    x: 4\n  - type: backdrop");
   });
@@ -129,27 +129,27 @@ describe("an edit of a layout file", () => {
     const placed = widgetsOf(applyChange(notice, inside.change))[inside.index];
     expect(placed).toMatchObject({ type: "label", parent: buttons.index });
 
-    const end = addWidget(notice, "rays", null, false)!;
+    const end = addWidget(notice, "sunburst_background", null, false)!;
     const last = widgetsOf(applyChange(notice, end.change));
-    expect(last[last.length - 1]).toMatchObject({ type: "rays", depth: 0, index: end.index });
+    expect(last[last.length - 1]).toMatchObject({ type: "sunburst_background", depth: 0, index: end.index });
 
     const bare = addWidget("# a slide\n", "label", null, false)!;
     expect(applyChange("# a slide\n", bare.change)).toBe("# a slide\nwidgets:\n  - type: label\n");
 
-    const rays = addWidget(notice, "label", 0, true)!;
-    expect(applyChange(notice, rays.change)).toContain("    dim: true\n    widgets:\n      - type: label\n");
+    const nested = addWidget(notice, "label", 0, true)!;
+    expect(applyChange(notice, nested.change)).toContain("    dim: true\n    widgets:\n      - type: label\n");
   });
 
   it("takes a widget out with the widgets inside it, and an emptied list with its key", () => {
     const widgets = widgetsOf(notice);
     const card = widgets.find((w) => w.name === "card")!;
     const gone = edit(notice, removeWidget(notice, card.index));
-    expect(widgetsOf(gone).map((w) => w.type)).toEqual(["rays", "backdrop"]);
+    expect(widgetsOf(gone).map((w) => w.type)).toEqual(["sunburst_background", "backdrop"]);
     expect(gone).not.toContain("widgets:\n      - type: card");
     expect(gone).toMatch(/name: backdrop\n?$/);
-    const rays = edit(notice, removeWidget(notice, 0));
-    expect(widgetsOf(rays)[0].type).toBe("backdrop");
-    expect(rays.startsWith(notice.slice(0, notice.indexOf("widgets:")))).toBe(true);
+    const first = edit(notice, removeWidget(notice, 0));
+    expect(widgetsOf(first)[0].type).toBe("backdrop");
+    expect(first.startsWith(notice.slice(0, notice.indexOf("widgets:")))).toBe(true);
   });
 });
 
@@ -292,7 +292,7 @@ describe("the layout editor", () => {
     click("[data-action=layout-text]");
     expect(pane.hidden).toBe(false);
     expect($("[data-testid=text-split]")!.hidden).toBe(false);
-    expect(editor.querySelector(".cm-content")!.textContent).toContain("type: rays");
+    expect(editor.querySelector(".cm-content")!.textContent).toContain("type: sunburst_background");
     click("[data-action=layout-text]");
     expect(pane.hidden).toBe(true);
     expect($("[data-testid=layout-problems]")!.textContent).toBe("Reads without a mistake");
@@ -325,16 +325,16 @@ describe("the layout editor", () => {
   });
 
   it("lists the reader's mistakes with their lines in the right panel", () => {
-    const m = fakeModule((t) => (t.includes("wobble") ? [{ file: "notice-view.yml", line: 6, column: 5, text: "wobble: unknown key of a rays" }] : []));
+    const m = fakeModule((t) => (t.includes("wobble") ? [{ file: "notice-view.yml", line: 6, column: 5, text: "wobble: unknown key of a sunburst_background" }] : []));
     both(m);
     expect($(".layout-problems")).toBeNull();
     const view = EditorView.findFromDOM($(".cm-content")!)!;
     act(() => view.dispatch({ changes: { from: notice.indexOf("    dim: true"), insert: "    wobble: 1\n" } }));
-    expect([...root.querySelectorAll(".layout-problems li")].map((li) => li.textContent)).toEqual(["6:5: wobble: unknown key of a rays"]);
+    expect([...root.querySelectorAll(".layout-problems li")].map((li) => li.textContent)).toEqual(["6:5: wobble: unknown key of a sunburst_background"]);
   });
 
   it("shows the reader's mistakes at their lines as the text changes", async () => {
-    const m = fakeModule((t) => (t.includes("wobble") ? [{ file: "notice-view.yml", line: 6, column: 5, text: "wobble: unknown key of a rays" }] : []));
+    const m = fakeModule((t) => (t.includes("wobble") ? [{ file: "notice-view.yml", line: 6, column: 5, text: "wobble: unknown key of a sunburst_background" }] : []));
     both(m);
     const view = EditorView.findFromDOM($(".cm-content")!)!;
     act(() => view.dispatch({ changes: { from: notice.indexOf("    dim: true"), insert: "    wobble: 1\n" } }));
@@ -348,7 +348,7 @@ describe("the layout editor", () => {
     const m = fakeModule();
     both(m);
     const rows = [...root.querySelectorAll("[data-widget]")].map((b) => b.textContent);
-    expect(rows.slice(0, 3)).toEqual(["rays rays", "backdrop backdrop", "card card"]);
+    expect(rows.slice(0, 3)).toEqual(["sunburst_background background", "backdrop backdrop", "card card"]);
     click("[data-widget='2']");
     expect(picked.value).toBe(2);
     // the kinds show while the add button is pressed, and adding one hides them again
@@ -699,7 +699,7 @@ describe("the dev server's writer of layout files", () => {
 
   it("writes a file that stands there with the line ends it has, and refuses any other", async () => {
     const folder = mkdtempSync(join(tmpdir(), "layouts-"));
-    writeFileSync(join(folder, "notice-view.yml"), "widgets:\r\n  - type: rays\r\n");
+    writeFileSync(join(folder, "notice-view.yml"), "widgets:\r\n  - type: sunburst_background\r\n");
     const written = await post(folder, "/layouts/notice-view", "widgets:\n  - type: card\n");
     expect(written.status).toBe(200);
     expect(readFileSync(join(folder, "notice-view.yml"), "utf8")).toBe("widgets:\r\n  - type: card\r\n");

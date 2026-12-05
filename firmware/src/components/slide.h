@@ -24,7 +24,7 @@ enum class WidgetKind : uint8_t {
     BUTTON,      // a plaque button of the host's screens
     CARD,        // a card of the host's screens, holding widgets below its title strip
     BULB,        // a warning light
-    RAYS,        // the host's sunburst across the whole parent
+    SUNBURST_BACKGROUND,   // the host's turning sunburst across the whole parent
     BACKDROP,    // a cover across the whole parent that dims it and takes every touch
 };
 

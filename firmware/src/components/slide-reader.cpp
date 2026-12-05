@@ -120,7 +120,7 @@ const Key* const STACK_KEYS[] = {&FLOW,      &GAP,  &PAD_TOP, &PAD_BOTTOM, &PAD_
 const Key* const BUTTON_KEYS[] = {&TEXT, &PLAQUE};
 const Key* const CARD_KEYS[] = {&TITLE, &TONE, &WIDGETS};
 const Key* const BULB_KEYS[] = {&LIGHT};
-const Key* const RAYS_KEYS[] = {&DIM};
+const Key* const SUNBURST_BACKGROUND_KEYS[] = {&DIM};
 const Key* const BACKDROP_KEYS[] = {&SHADE, &WIDGETS};
 
 const Kind KINDS[] = {
@@ -138,8 +138,8 @@ const Kind KINDS[] = {
      "a plaque button 44 px high"},
     {"card", WidgetKind::CARD, CARD_KEYS, countOf(CARD_KEYS), false, "a card with a title strip"},
     {"bulb", WidgetKind::BULB, BULB_KEYS, countOf(BULB_KEYS), false, "a warning light"},
-    {"rays", WidgetKind::RAYS, RAYS_KEYS, countOf(RAYS_KEYS), true,
-     "the sunburst across the parent"},
+    {"sunburst_background", WidgetKind::SUNBURST_BACKGROUND, SUNBURST_BACKGROUND_KEYS,
+     countOf(SUNBURST_BACKGROUND_KEYS), true, "the turning sunburst behind the parent's widgets"},
     {"backdrop", WidgetKind::BACKDROP, BACKDROP_KEYS, countOf(BACKDROP_KEYS), true,
      "a cover across the parent that takes every touch"},
 };

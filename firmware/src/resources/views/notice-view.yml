@@ -1,10 +1,10 @@
 # The card of NoticeView: up to three lines, each with a warning light, a line in bold and a line of
 # detail, and one or two buttons below. The class fills the named widgets and skips those a notice
-# leaves out: the rays under a modal card, a line past the notice's last, a bulb a line leaves out,
+# leaves out: the sunburst background under a modal card, a line past the notice's last, a bulb a line leaves out,
 # an empty detail and a missing secondary button. A card that is not modal keeps a clear backdrop.
 widgets:
-  - type: rays
-    name: rays
+  - type: sunburst_background
+    name: background
     dim: true
   - type: backdrop
     name: backdrop

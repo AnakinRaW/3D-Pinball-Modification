@@ -36,20 +36,21 @@ void fit(lv_obj_t* button) {
 void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     SlideLayout* layout = HostLayouts::find("notice-view");
-    SlideWidget* rays = layout != nullptr ? layout->named("rays") : nullptr;
+    SlideWidget* background = layout != nullptr ? layout->named("background") : nullptr;
     SlideWidget* backdrop = layout != nullptr ? layout->named("backdrop") : nullptr;
     SlideWidget* card = layout != nullptr ? layout->named("card") : nullptr;
     SlideWidget* body = layout != nullptr ? layout->named("body") : nullptr;
     SlideWidget* buttons = layout != nullptr ? layout->named("buttons") : nullptr;
     SlideWidget* primary = layout != nullptr ? layout->named("primary") : nullptr;
     SlideWidget* secondary = layout != nullptr ? layout->named("secondary") : nullptr;
-    if (rays == nullptr || backdrop == nullptr || card == nullptr || body == nullptr ||
+    if (background == nullptr || backdrop == nullptr || card == nullptr || body == nullptr ||
         buttons == nullptr || primary == nullptr || secondary == nullptr) {
         DEBUG_LOG("NoticeView: the layout lacks a widget the view fills\n");
         return;
     }
-    // A modal card dims the page beneath. Any other stands on the rays over a clear backdrop.
-    rays->skip = notice.modal;
+    // A modal card dims the page beneath. Any other stands on the sunburst background over a clear
+    // backdrop.
+    background->skip = notice.modal;
     backdrop->shade = notice.modal;
     card->tone = notice.tone;
     card->text = notice.title;

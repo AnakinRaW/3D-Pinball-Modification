@@ -88,7 +88,7 @@ describe.runIf(built)("the host's layout files", () => {
     draw("restarted");
     const boxes = m.layoutBoxes();
     const card = boxes.find((b) => b.index === 2)!;
-    // the card stands in the middle of the screen, and the rays fill it
+    // the card stands in the middle of the screen, and the sunburst background fills it
     expect(card.x + card.width / 2).toBeCloseTo(160, 0);
     expect(boxes.find((b) => b.index === 0)).toMatchObject({ x: 0, y: 0, width: 320, height: 240 });
     expect(boxes.every((b) => b.index < 96)).toBe(true);
@@ -109,7 +109,7 @@ describe.runIf(built)("the host's layout files", () => {
     expect(host({ widgets: [{ type: "card", wobble: 3 }] })).toBe(false);
     const slide = ajv.compile(JSON.parse(m.layoutSchema(false)));
     expect(slide({ widgets: [{ type: "label", text: "Score {score}", font: "archivo_black_20", color: "gold" }] })).toBe(true);
-    expect(slide({ widgets: [{ type: "rays" }] })).toBe(false);
+    expect(slide({ widgets: [{ type: "sunburst_background" }] })).toBe(false);
     expect(slide({ widgets: [{ type: "button", on_press: "go" }] })).toBe(false);
   });
 });

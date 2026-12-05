@@ -303,9 +303,9 @@ void testReplace() {
     size_t bytes = 0;
     const char* carried = HostLayouts::text(0, bytes);
     TEST_ASSERT_EQUAL_STRING("notice-view", HostLayouts::name(0));
-    // The card in the text stands on the rays without its lines, with a key the card lacks.
+    // The card in the text stands on the sunburst background without its lines, with a key the card lacks.
     const char* text = "widgets:\n"
-                       "  - {type: rays, name: rays}\n"
+                       "  - {type: sunburst_background, name: background}\n"
                        "  - type: backdrop\n"
                        "    name: backdrop\n"
                        "    widgets:\n"
@@ -374,12 +374,12 @@ void testCardLayouts() {
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
     TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
     // The card's file takes its place.
-    card.files[PATH] = "widgets:\n  - {type: rays, name: rays}\n";
+    card.files[PATH] = "widgets:\n  - {type: sunburst_background, name: background}\n";
     TEST_ASSERT_TRUE(HostLayouts::begin(files, none));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
     TEST_ASSERT_EQUAL_UINT16(1, HostLayouts::find("notice-view")->size());
     // A mistake is reported under the card's path, and the firmware's layout stands.
-    card.files[PATH] = "widgets:\n  - {type: rays, name: rays}\n  - {type: card, wobble: 3}\n";
+    card.files[PATH] = "widgets:\n  - {type: sunburst_background, name: background}\n  - {type: card, wobble: 3}\n";
     LayoutProblems problems;
     TEST_ASSERT_FALSE(HostLayouts::begin(files, problems));
     TEST_ASSERT_EQUAL_UINT32(1, problems.count);

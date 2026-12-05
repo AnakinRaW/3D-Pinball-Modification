@@ -15,7 +15,7 @@
 //   pictures   an image, an animation and a video ask the context for their files, an animation
 //              shows its pictures one after another, and a missing picture keeps its place
 //   animate    an animation moves its property from the start to the target over its time
-//   controls   a host's button, card, bulb, rays and backdrop take their parameters
+//   controls   a host's button, card, bulb, sunburst background and backdrop take their parameters
 //   tables     every kind and key has a name and a text for the editor, no name is taken twice, and
 //              the palette and the fonts are listed to their end
 //
@@ -240,7 +240,7 @@ void testRead() {
                        "  - {type: button, plaque: violet, text: NO, width: 120, on_press: no}\n"
                        "  - {type: card, tone: warning, title: HEADS UP, width: 200}\n"
                        "  - {type: bulb, light: unconfirmed}\n"
-                       "  - {type: rays, dim: false}\n"
+                       "  - {type: sunburst_background, dim: false}\n"
                        "  - {type: backdrop, shade: false}\n";
     TEST_ASSERT_TRUE(read(yaml));
     TEST_ASSERT_EQUAL_UINT8(0, problems.count);
@@ -338,7 +338,7 @@ void testMistakes() {
                        "    font: comic\n"        // 7
                        "    width: 50px\n"        // 8
                        "    wrap: maybe\n"        // 9
-                       "  - type: rays\n"         // 10
+                       "  - type: sunburst_background\n"   // 10
                        "  - type: rect\n"         // 11
                        "    on_press: go\n"       // 12
                        "  - type: wheel\n"        // 13
@@ -357,7 +357,7 @@ void testMistakes() {
     expectProblem(5, 7, 5, "font \"comic\" is none of the host's");
     expectProblem(6, 8, 5, "width takes pixels");
     expectProblem(7, 9, 5, "wrap is true or false");
-    expectProblem(8, 10, 5, "rays belongs to a host's layout");
+    expectProblem(8, 10, 5, "sunburst_background belongs to a host's layout");
     expectProblem(9, 12, 5, "on_press belongs to a host's layout");
     expectProblem(10, 13, 5, "type \"wheel\" is no kind of widget");
     expectProblem(11, 14, 0, "is no kind of widget");
@@ -557,12 +557,12 @@ void testAnimate() {
     TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(mover));
 }
 
-// controls: a host's button, card, bulb, rays and backdrop take their parameters.
+// controls: a host's button, card, bulb, sunburst background and backdrop take their parameters.
 void testControls() {
     Context context;
     Rig rig;
     TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: rays, name: rays, dim: false}\n"
+                          "  - {type: sunburst_background, name: background, dim: false}\n"
                           "  - type: backdrop\n"
                           "    name: cover\n"
                           "    shade: false\n"
@@ -585,7 +585,7 @@ void testControls() {
     TEST_ASSERT_EQUAL_INT32(H, lv_obj_get_height(cover));
     TEST_ASSERT_TRUE(lv_obj_is_clickable(cover));
     TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_bg_opa(cover, LV_PART_MAIN));
-    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(slide.object("rays")));
+    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(slide.object("background")));
     lv_obj_t* card = slide.object("card");
     TEST_ASSERT_EQUAL_PTR(cover, lv_obj_get_parent(card));
     TEST_ASSERT_EQUAL_INT32(200, lv_obj_get_width(card));
