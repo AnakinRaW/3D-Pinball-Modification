@@ -20,8 +20,20 @@ export interface GameEntry {
   error?: string; // why the file could not be read
 }
 
-// the games built into the firmware; the firmware holds none yet
-export const FIRMWARE_GAMES: GameEntry[] = [];
+// the games built into the firmware, as "npm run wasm" lists them from the firmware's module, and
+// none before it has run
+const firmwareList = Object.values(
+  import.meta.glob<{ id: string; title: string }[]>("../wasm/firmware-games.json", { eager: true, import: "default" }),
+)[0];
+export const FIRMWARE_GAMES: GameEntry[] = (firmwareList ?? []).map(({ id, title }) => ({
+  key: `firmware:${id}`,
+  id,
+  source: "firmware",
+  path: "",
+  title,
+  sections: [],
+  text: "",
+}));
 
 // a game file's path and a thumbnail's, each with the game's id as the first group
 const GAME_FILE = /(?:^|\/)games\/([^/]+)\/game\.yml$/;

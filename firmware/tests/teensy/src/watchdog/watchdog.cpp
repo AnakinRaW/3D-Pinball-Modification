@@ -313,6 +313,11 @@ static void resumeCrash() {
         test::fail("CrashReport still present", "an empty CrashReport after reporting");
         return;
     }
+    if (!watchdog.lastCrashed() || !watchdog.lastByWatchdog()) {
+        test::fail("the crash or the watchdog's restart not seen at begin()",
+                   "lastCrashed() and lastByWatchdog() true");
+        return;
+    }
     // The fault handler blocks the warning, so a crash notes no hang.
     if (watchdog.lastCause() != RestartCause::NONE || strstr(log, "hung at") != nullptr) {
         char seen[TEXT];

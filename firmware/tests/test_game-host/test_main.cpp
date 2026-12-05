@@ -1,0 +1,1385 @@
+// Tests on the computer the game host with the test games a and b, which note every call the host
+// makes to them, and with fake components that take the driver events of one type. The screen,
+// the sounds, the lamps and the video player run on the computer tests' fakes and a fake card in
+// memory.
+//
+//   lifecycle    a game whose done() is true moves through its phases and starts anew, or stays
+//                in Post-game while the host holds it
+//   stopped      before a game runs, no game gets a call
+//   dispatch     each driver event goes to the components in order, their events to the game,
+//                and an untaken event only when a service sent it
+//   faults       fault events reach no component and no game, the list marks and clears the part,
+//                and a recovered touch controller restarts the display
+//   arming       the solenoids' contacts are armed exactly in Play
+//   launch       game b starts only once the screen has cleared a picture game a still loads
+//   guard        the running game's directory is guarded from its start until it stops
+//   film-first   the first game starts after the boot film's end, and the film's slide is gone
+//   free-play    the built-in game plays from its first passes on until it is launched again, and
+//                lights the left perimeter in a rainbow
+//   stop         a stopped game gets stop(), and no game starts until the next launch
+//   choice       the game choice lists the firmware's games first and the card's others as games
+//                that cannot start, and without a card the notice leads to the built-in game
+//   end          the menu's End game asks first, Keep playing goes on, and End game stops the
+//                game behind the curtain and shows the game choice
+//   menu-tap     a swipe from the right edge opens the menu during a game, and a tap on the game
+//                closes it
+//   levels       Settings leads to Sound and Lights, whose levels reach the sounds and the lamps
+//                at once, stand in the config and outlast a game switch, and Back leads home, and
+//                the effects' level plays the machine's bumper sound
+//   choice-mute  the speaker beside the gear on the game choice mutes the sound and lets it
+//                sound again
+//   theme        the game choice plays the machine's theme quieter than the music's level, and the
+//                launch ends it
+//   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
+//                silences every channel and gives the levels back
+//   options      the switches on Options stand in the config
+//   touch-calibration  a finger that rests on each mark long enough takes it at its average
+//                reading, a short or a moving touch does not, and the four marks give the edges
+//   service      Service names the firmware and the config, saves the lights adapter, and its
+//                touch calibration sets the touch driver and the config at once
+//   restart      a restart after a fault shows its notice before the game choice, and a start
+//                without one shows none
+//   start-report a device failed at the start shows the start report, whose Details lead to the
+//                warning lights and on to the game choice
+//   status       the warning lights show the failed devices and the warnings, open a failed
+//                device's dialog and the warnings, and lead back to Settings and to the game
+//   post-game    a game's end shows Game over, asks every player for a name, writes the high
+//                scores and the names, and leads to Play again or to the game choice, and a
+//                Game over or a name left alone goes on by itself
+//   scores-files the high scores and the names come from the card at the start, a broken list
+//                stays as it is there, and without a card the built-in game keeps its list in
+//                memory
+//
+// Run: pio test -e computer, which runs in CI as well.
+
+#include "components/config.h"
+#include "components/file-system.h"
+#include "components/lamps.h"
+#include "components/screen.h"
+#include "components/sounds.h"
+#include "components/video-player.h"
+#include "core/device-monitor.h"
+#include "game/free-play.h"
+#include "host/game-host.h"
+#include "components/config-keys.h"
+#include "host/host-screens.h"
+#include "host/screen-access.h"
+#include "host/sounds-access.h"
+#include "host/video-player-access.h"
+#include "logging/logger.h"
+#include <algorithm>
+#include <map>
+#include <set>
+#include <string>
+#include <unity.h>
+#include <vector>
+
+constexpr uint16_t W = Display::WIDTH;
+constexpr uint16_t H = Display::HEIGHT;
+constexpr uint32_t PASS_US = 5000;   // a pass of the main loop in the tests
+constexpr uint32_t FRAME_US = 40000;
+constexpr uint8_t MAGIC = 0x19;   // LV_IMAGE_HEADER_MAGIC
+constexpr uint32_t FILM_FRAMES = 5;
+constexpr uint32_t MOST_PASSES = 200;   // far more than any test needs
+constexpr uint32_t FAULT_CODE = 7;
+constexpr uint16_t SWIPE_STEP_PX = 20;   // a swipe's finger between two touch reads
+constexpr uint16_t TAP_X = 40;           // on the game, left of the open menu
+
+// A card in memory. Each file is a string, each slot names its file.
+struct FakeCard : CardFiles {
+    std::map<std::string, std::string> files;
+    std::string slotPath[SLOTS];
+
+    bool mount() override { return true; }
+    bool remount() override { return true; }
+    uint32_t failedTransfers() const override { return 0; }
+    uint32_t errorCode() const override { return 0; }
+    bool open(uint8_t slot, const char* path, bool writes) override {
+        if (files.count(path) == 0 && !writes) {
+            return false;
+        }
+        slotPath[slot] = path;
+        files[path];
+        return true;
+    }
+    void close(uint8_t) override {}
+    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
+    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
+        const std::string& f = files[slotPath[slot]];
+        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
+        f.copy(reinterpret_cast<char*>(to), got, at);
+        return true;
+    }
+    bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
+        std::string& f = files[slotPath[slot]];
+        if (f.size() < at + n) {
+            f.resize(at + n);
+        }
+        f.replace(at, n, reinterpret_cast<const char*>(data), n);
+        return true;
+    }
+    bool cut(uint8_t slot, uint32_t size) override {
+        files[slotPath[slot]].resize(size);
+        return true;
+    }
+    bool commit(uint8_t) override { return true; }
+    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
+        std::string dir = path;
+        if (dir.back() != '/') {
+            dir += '/';
+        }
+        std::vector<std::string> lines;
+        std::set<std::string> dirs;
+        for (const auto& [name, content] : files) {
+            if (name.rfind(dir, 0) != 0) {
+                continue;
+            }
+            const std::string rest = name.substr(dir.size());
+            const size_t slash = rest.find('/');
+            if (slash == std::string::npos) {
+                lines.push_back("F " + std::to_string(content.size()) + " " + rest + "\n");
+            } else if (dirs.insert(rest.substr(0, slash)).second) {
+                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
+            }
+        }
+        got = 0;
+        if (lines.empty()) {
+            return false;
+        }
+        for (size_t i = first; i < lines.size(); ++i) {
+            if (got + lines[i].size() > n) {
+                break;
+            }
+            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
+            got += lines[i].size();
+        }
+        return true;
+    }
+};
+
+// The card's storage driver as the host's screens see it: in, or failed.
+struct CardFault : FaultSource {
+    Fault fault = {};
+    Fault failed() const override { return fault; }
+};
+
+// The service with the storage task played by the test.
+struct TestService : StorageService {
+    explicit TestService(FakeCard& card) : StorageService(card) {}
+    ~TestService() = default;
+
+    // A request that waits is served at once.
+    void pause() override { serveNext(); }
+
+    void serveAll() {
+        while (serveNext()) {
+        }
+    }
+};
+
+static FakeCard card;
+static TestService service(card);
+static FileSystem files(service);
+static Display display;
+static Screen screen(display);
+static AudioDriver audio;
+static Sounds sounds(audio, files);
+static VideoPlayer player(screen, files, sounds);
+static Lighting lighting;
+static Lamps lamps(lighting);
+static Machine machine{screen, sounds, lamps, player, files};
+static Config config(files);
+static io::I2cBus touchBus;
+static EventQueue touchEvents;
+static DriverTick touchTick;
+static Touch touch(touchBus, touchEvents, touchTick);
+static bool cardHeld = false;            // the storage task serves no request while it is set
+static std::vector<std::string> calls;   // every call to a test game, a fake component and a link
+
+// A log file whose writes end at once.
+struct LogFile : AppendFile {
+    std::string content;
+    AppendStatus state = AppendStatus::IDLE;
+
+    void write(uint32_t at, const uint8_t* data, size_t n) override {
+        content.resize(at);
+        content.append(reinterpret_cast<const char*>(data), n);
+        state = AppendStatus::SUCCEEDED;
+    }
+
+    void rewrite(const uint8_t* data, size_t n) override {
+        content.clear();
+        write(0, data, n);
+    }
+
+    AppendStatus status() const override { return state; }
+};
+
+// The firmware's log, begun once, which logWarning() writes to.
+static LogFile logA;
+static LogFile logB;
+static uint8_t logBuffer[16384];
+static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
+
+// A test game that notes every call. Its start() can load a picture, and done() gives what the
+// test sets.
+class TestGame : public Game {
+public:
+    explicit TestGame(const char* name) : name(name) {}
+
+    const char* id() const override { return name; }
+    const char* title() const override { return name; }
+    uint8_t players() const override { return playerCount; }
+    int32_t score(uint8_t player) const override { return points[player]; }
+    void start(Machine& m) override {
+        note(ScreenAccess::settled(m.screen) ? "start settled" : "start unsettled");
+        if (loadsPicture) {
+            picture.load(m.files.open("full.img"));
+        }
+    }
+    void play() override { note("play"); }
+    void end() override { note("end"); }
+    void stop() override { note("stop"); }
+    void event(const PinballEvent& e) override {
+        note("event " + std::to_string(int(e.type)) + " " + std::to_string(e.source));
+    }
+    void update(uint32_t) override { updates = updates + 1; }
+    bool done() const override { return finished; }
+
+    // Forgets what the last test set.
+    void reset() {
+        finished = false;
+        loadsPicture = false;
+        updates = 0;
+        playerCount = 1;
+        std::fill(points, points + MAX_PLAYERS, 0);
+    }
+
+    bool finished = false;
+    uint8_t playerCount = 1;
+    int32_t points[MAX_PLAYERS] = {};
+    bool loadsPicture = false;
+    uint32_t updates = 0;
+
+private:
+    void note(const std::string& what) { calls.push_back(std::string(name) + " " + what); }
+
+    const char* name;
+    Picture picture{screen};
+};
+
+static TestGame gameA("a");
+static TestGame gameB("b");
+
+// A component that takes the driver events of one type and makes a number of pinball events of
+// each, whose sources count from its base.
+struct FakeComponent : Component {
+    FakeComponent(const char* name, DriverEventType takes, uint8_t makes, uint8_t base)
+        : name(name), takes(takes), makes(makes), base(base) {}
+
+    bool translate(const DriverEvent& in, PinballEvents& out) override {
+        calls.push_back(std::string(name) + " translate");
+        if (in.type != takes) {
+            return false;
+        }
+        for (uint8_t i = 0; i < makes; ++i) {
+            made[i] = {in.time, EventType::SCREEN_TAPPED, uint8_t(base + i), in.payload};
+        }
+        out = {made, makes};
+        return true;
+    }
+
+    const char* name;
+    DriverEventType takes;
+    uint8_t makes;
+    uint8_t base;
+    PinballEvent made[4] = {};
+};
+
+static void arm(bool armed) {
+    calls.push_back(armed ? "arm" : "disarm");
+}
+
+static void guard(const char* directory) {
+    calls.push_back(std::string("guard ") + (directory != nullptr ? directory : "none"));
+}
+
+static const GameHost::Links LINKS = {arm, guard};
+
+static void put16(std::string& s, uint16_t v) {
+    s.push_back(char(v & 0xFF));
+    s.push_back(char(v >> 8));
+}
+
+// Gets a full-screen picture file.
+static std::string pictureFile() {
+    std::string f;
+    f.push_back(char(MAGIC));
+    f.push_back(char(LV_COLOR_FORMAT_RGB565_SWAPPED));
+    put16(f, 0);
+    put16(f, W);
+    put16(f, H);
+    put16(f, uint16_t(W * 2));
+    put16(f, 0);
+    f.append(size_t(W) * H * 2, '\0');
+    return f;
+}
+
+// Runs one pass of the main loop: the storage task serves the card, the host updates, and the
+// screen renders.
+static void pass(GameHost& host) {
+    GPT2_CNT = GPT2_CNT + PASS_US;
+    fakeMillis = GPT2_CNT / 1000;
+    if (!cardHeld) {
+        service.serveAll();
+    }
+    host.update(GPT2_CNT);
+    screen.render();
+}
+
+// Runs a pass after a block of sound, whose driver events the host takes.
+static void passWithSound(GameHost& host) {
+    service.serveAll();
+    for (const DriverEvent& e : audio.block()) {
+        host.dispatch(e);
+    }
+    pass(host);
+}
+
+// Gets whether the calls hold @p wanted, in this order, and nothing else.
+static void assertCalls(const std::vector<std::string>& wanted) {
+    std::string seen;
+    for (const std::string& c : calls) {
+        seen += c + "; ";
+    }
+    std::string want;
+    for (const std::string& c : wanted) {
+        want += c + "; ";
+    }
+    TEST_ASSERT_EQUAL_STRING(want.c_str(), seen.c_str());
+}
+
+static DriverEvent driverEvent(DriverEventType type, uint8_t source = 0, uint32_t payload = 0) {
+    return {GPT2_CNT, type, source, payload};
+}
+
+void setUp() {
+    static bool begun = false;
+    if (!begun) {
+        begun = true;
+        logger.begin(LogFileStart{}, LogFileStart{});
+        service.mount();
+        audio.begin();
+        sounds.begin();
+        screen.begin();
+        player.begin();
+        card.files["/games/a/full.img"] = pictureFile();
+    }
+    cardHeld = false;
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
+    SoundsAccess::reset(sounds);
+    service.serveAll();
+    screen.render();
+    gameA.reset();
+    gameB.reset();
+    calls.clear();
+}
+
+void tearDown() {}
+
+static void testLifecycle() {
+    Game* const games[] = {&gameA};
+    GameHost host(machine, {});
+    host.begin(games, 1, false);
+    gameA.finished = true;
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls({"a start settled", "a play", "a end", "a stop", "a start settled"});
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
+    TEST_ASSERT_EQUAL_PTR(&gameA, host.game());
+    // Held, the game stays in Post-game once it is done there.
+    calls.clear();
+    host.holdPostGame(true);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls({"a play", "a end"});
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::POST_GAME);
+}
+
+static void testStopped() {
+    Game* const games[] = {&gameA};
+    FakeComponent drained("drained", DriverEventType::BALL_DRAINED, 1, 0);
+    GameHost host(machine, LINKS);
+    TEST_ASSERT_TRUE(host.add(drained));
+    host.dispatch(driverEvent(DriverEventType::BALL_DRAINED));
+    host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 1));
+    pass(host);
+    pass(host);
+    // The host has not begun, so no game is chosen.
+    host.begin(games, 1, false);
+    host.dispatch(driverEvent(DriverEventType::BALL_DRAINED));
+    assertCalls({"drained translate", "drained translate", "drained translate"});
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::STOPPED);
+    TEST_ASSERT_NULL(host.game());
+}
+
+static void testDispatch() {
+    Game* const games[] = {&gameA};
+    FakeComponent first("first", DriverEventType::BALL_DRAINED, 2, 10);
+    FakeComponent second("second", DriverEventType::SOUND_ENDED, 3, 20);
+    GameHost host(machine, {});
+    TEST_ASSERT_TRUE(host.add(first));
+    TEST_ASSERT_TRUE(host.add(second));
+    host.begin(games, 1, false);
+    pass(host);
+    calls.clear();
+    host.dispatch(driverEvent(DriverEventType::BALL_DRAINED));
+    host.dispatch(driverEvent(DriverEventType::SOUND_ENDED));
+    host.dispatch(driverEvent(DriverEventType::TOUCH_MOVED));
+    host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 1));
+    const std::string tapped = std::to_string(int(EventType::SCREEN_TAPPED));
+    const std::string toggled = std::to_string(int(EventType::TOGGLE_SWITCHED));
+    assertCalls({"first translate", "a event " + tapped + " 10", "a event " + tapped + " 11",
+                 "first translate", "second translate", "a event " + tapped + " 20",
+                 "a event " + tapped + " 21", "a event " + tapped + " 22", "first translate",
+                 "second translate", "first translate", "second translate",
+                 "a event " + toggled + " 0"});
+}
+
+static void testFaults() {
+    Game* const games[] = {&gameA};
+    FakeComponent all("all", DriverEventType::DEVICE_FAILED, 1, 0);
+    GameHost host(machine, {});
+    TEST_ASSERT_TRUE(host.add(all));
+    host.begin(games, 1, false);
+    pass(host);
+    calls.clear();
+    const uint8_t servo = faultSource(Device::SERVO, 0);
+    host.dispatch(driverEvent(DriverEventType::DEVICE_FAILED, servo, FAULT_CODE));
+    TEST_ASSERT_TRUE(host.failedDevices().isFailed(Device::SERVO, 0));
+    TEST_ASSERT_EQUAL_UINT32(FAULT_CODE, host.failedDevices().code(Device::SERVO));
+    host.dispatch(driverEvent(DriverEventType::DEVICE_RECOVERED, servo));
+    TEST_ASSERT_FALSE(host.failedDevices().anyFailed(Device::SERVO));
+    const uint32_t restarts = display.restarts;
+    const uint8_t touch = faultSource(Device::TOUCH, 0);
+    host.dispatch(driverEvent(DriverEventType::DEVICE_FAILED, touch, FAULT_CODE));
+    host.dispatch(driverEvent(DriverEventType::DEVICE_RECOVERED, touch));
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    TEST_ASSERT_TRUE(display.restarts > restarts);
+    // The panel is back, so the screen draws again in the tests that follow.
+    display.panelBack = true;
+    screen.render();
+    TEST_ASSERT_FALSE(host.failedDevices().anyFailed(Device::TOUCH));
+    assertCalls({});
+}
+
+static void testArming() {
+    Game* const games[] = {&gameA, &gameB};
+    GameHost host(machine, {arm, nullptr});
+    host.begin(games, 2, false);
+    pass(host);
+    gameA.finished = true;
+    pass(host);
+    pass(host);
+    pass(host);
+    gameA.finished = false;
+    pass(host);
+    gameA.finished = true;
+    pass(host);
+    host.launch(gameB);
+    assertCalls({"a start settled", "arm", "a play", "disarm", "a end", "a stop", "a start settled",
+                 "arm", "a play", "a stop", "disarm", "b start settled"});
+}
+
+static void testLaunch() {
+    Game* const games[] = {&gameA, &gameB};
+    GameHost host(machine, {});
+    host.begin(games, 2, false);
+    gameA.loadsPicture = true;
+    // The first pass starts game a, whose picture's header lands in the second. The picture's
+    // pixels then wait for the card.
+    pass(host);
+    pass(host);
+    cardHeld = true;
+    TEST_ASSERT_FALSE(ScreenAccess::settled(screen));
+    host.launch(gameB);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls({"a start settled", "a stop"});
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::STOPPED);
+    cardHeld = false;
+    for (uint32_t i = 0; i < MOST_PASSES && host.phase() == GameHost::Phase::STOPPED; ++i) {
+        pass(host);
+    }
+    assertCalls({"a start settled", "a stop", "b start settled"});
+    TEST_ASSERT_EQUAL_PTR(&gameB, host.game());
+}
+
+static void testGuard() {
+    Game* const games[] = {&gameA, &gameB};
+    GameHost host(machine, {nullptr, guard});
+    host.begin(games, 2, false);
+    pass(host);
+    host.launch(gameB);
+    assertCalls({"guard /games/a", "a start settled", "a stop", "guard none", "guard /games/b",
+                 "b start settled"});
+}
+
+static void testFilmFirst() {
+    std::string film;
+    for (uint32_t i = 0; i < FILM_FRAMES * W * H; ++i) {
+        put16(film, 0);
+    }
+    card.files["/video/intro.rgb"] = film;
+    Game* const games[] = {&gameA};
+    GameHost host(machine, {});
+    TEST_ASSERT_TRUE(host.add(sounds));
+    TEST_ASSERT_TRUE(host.add(player));
+    host.begin(games, 1, true);
+    TEST_ASSERT_NOT_NULL(ScreenAccess::top(screen));
+    // The film's sound is missing, which the audio driver's blocks report to the sounds.
+    const uint32_t filmPasses = FILM_FRAMES * FRAME_US / PASS_US;
+    for (uint32_t i = 0; i < filmPasses / 2; ++i) {
+        passWithSound(host);
+    }
+    assertCalls({});
+    for (uint32_t i = 0; i < MOST_PASSES && calls.empty(); ++i) {
+        passWithSound(host);
+    }
+    assertCalls({"a start settled"});
+    TEST_ASSERT_NULL(ScreenAccess::top(screen));
+    card.files.erase("/video/intro.rgb");
+}
+
+static void testFreePlay() {
+    FreePlay freePlay;
+    Game* const games[] = {&freePlay};
+    GameHost host(machine, {});
+    host.begin(games, 1, false);
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+    for (uint32_t i = 0; i < MOST_PASSES; ++i) {
+        pass(host);
+    }
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+    TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
+    TEST_ASSERT_EQUAL_INT32(0, freePlay.score(0));
+    TEST_ASSERT_EQUAL_STRING("FREE PLAY", freePlay.title());
+    // Each tap and each move of the toggle switch scores, the score shows in the middle of the
+    // screen, and a finger that rests on the screen ends play.
+    freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
+    host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 1));
+    host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 0));
+    TEST_ASSERT_EQUAL_INT32(3 * FreePlay::POINTS, freePlay.score(0));
+    lv_obj_t* slide = screen.slide({0, 0});
+    TEST_ASSERT_NOT_NULL(slide);
+    TEST_ASSERT_EQUAL_STRING("3000", lv_label_get_text(lv_obj_get_child(slide, 0)));
+    freePlay.event({GPT2_CNT, EventType::SCREEN_HELD, 0, 0});
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::POST_GAME);
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
+    TEST_ASSERT_EQUAL_INT32(0, freePlay.score(0));
+    host.launch(freePlay);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+    // On lamps with a left perimeter, the game lights it in a rainbow.
+    constexpr uint16_t STRIP_LEDS = 10;
+    Lighting stripLighting;
+    Lamps stripLamps(stripLighting);
+    Lamps::Settings groups;
+    groups.of(Lamps::Group::PERIMETER_LEFT).chain = 0;
+    groups.of(Lamps::Group::PERIMETER_LEFT).leds = STRIP_LEDS;
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(groups, chains.leds));
+    stripLighting.configure(chains);
+    stripLamps.configure(groups);
+    TEST_ASSERT_TRUE(stripLighting.begin());
+    TEST_ASSERT_TRUE(stripLamps.begin());
+    Machine strip{screen, sounds, stripLamps, player, files};
+    freePlay.start(strip);
+    TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
+    const CRGB* leds = stripLighting.chain(0);
+    TEST_ASSERT_TRUE(leds[0] != CRGB());
+    TEST_ASSERT_TRUE(leds[STRIP_LEDS - 2] != CRGB());
+    TEST_ASSERT_TRUE(leds[0] != leds[STRIP_LEDS - 2]);
+}
+
+static void testStop() {
+    Game* const games[] = {&gameA};
+    GameHost host(machine, LINKS);
+    host.begin(games, 1, false);
+    pass(host);
+    gameA.finished = true;
+    pass(host);
+    host.stop();
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls(
+        {"guard /games/a", "a start settled", "arm", "a play", "a stop", "disarm", "guard none"});
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::STOPPED);
+    TEST_ASSERT_NULL(host.game());
+}
+
+// Runs passes until the host's screens reach @p stage, at most MOST_PASSES times the curtain's
+// and the launch card's time.
+static void passUntil(GameHost& host, HostScreens& screens, HostScreens::Stage stage) {
+    const uint32_t most =
+        (CurtainView::CLOSE_MS + HostScreens::CURTAIN_HOLD_MS + HostScreens::LAUNCH_MS) * 1000 /
+            PASS_US +
+        MOST_PASSES;
+    for (uint32_t i = 0; i < most && screens.stage() != stage; ++i) {
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_TRUE(screens.stage() == stage);
+}
+
+static void testChoice() {
+    card.files["/games/x/game.yml"] = "title: X";
+    Game* const games[] = {&gameA, &gameB};
+    CardFault inserted;
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        host.begin(games, 2, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        TEST_ASSERT_EQUAL_UINT8(3, screens.gameCount());
+        TEST_ASSERT_EQUAL_STRING("a", screens.gameCard(0).name);
+        TEST_ASSERT_FALSE(screens.gameCard(0).broken);
+        TEST_ASSERT_EQUAL_STRING("b", screens.gameCard(1).name);
+        TEST_ASSERT_EQUAL_STRING("X", screens.gameCard(2).name);
+        TEST_ASSERT_TRUE(screens.gameCard(2).broken);
+        assertCalls({});
+        // A card the firmware cannot start stays, and the built-in game starts.
+        screens.play(2);
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+        screens.play(0);
+        passUntil(host, screens, HostScreens::Stage::PLAYING);
+        assertCalls({"a start settled"});
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    card.files.erase("/games/x/game.yml");
+    calls.clear();
+    CardFault missing;
+    missing.fault = {1, FAULT_CODE};
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, missing, config, sounds, touch);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::NO_CARD);
+    assertCalls({});
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    assertCalls({"a start settled"});
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testEnd() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    // The card holds only the firmware's game, so it starts without the choice.
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.askToEnd();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::ENDING);
+    screens.answer(false);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::PLAYING);
+    screens.askToEnd();
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    assertCalls({"a start settled", "a stop"});
+    TEST_ASSERT_NULL(host.game());
+    TEST_ASSERT_EQUAL_UINT8(1, screens.gameCount());
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+// Dispatches a touch event at a point and runs a pass.
+static void touchAt(GameHost& host, HostScreens& screens, DriverEventType type, uint16_t x,
+                    uint16_t y) {
+    host.dispatch(driverEvent(type, 0, uint32_t(y) << 16 | x));
+    pass(host);
+    screens.update();
+}
+
+static void testMenuTap() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    TEST_ASSERT_TRUE(host.add(screen));
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    // A swipe from the right edge past half the drawer's width.
+    touchAt(host, screens, DriverEventType::TOUCH_DOWN, W - 2, H / 2);
+    for (uint16_t x = W - 2; x > W - EdgeMenuView::WIDTH_PX; x = uint16_t(x - SWIPE_STEP_PX)) {
+        touchAt(host, screens, DriverEventType::TOUCH_MOVED, x, H / 2);
+    }
+    touchAt(host, screens, DriverEventType::TOUCH_UP, W - EdgeMenuView::WIDTH_PX, H / 2);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_TRUE(screens.menuOpen());
+    // A tap on the game, left of the drawer.
+    touchAt(host, screens, DriverEventType::TOUCH_DOWN, TAP_X, H / 2);
+    touchAt(host, screens, DriverEventType::TOUCH_UP, TAP_X, H / 2);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_FALSE(screens.menuOpen());
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testLevels() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    screens.openLevels(true);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::LEVELS);
+    screens.setLevel(HostScreens::MUSIC, 40);
+    for (uint8_t c = 1; c < AudioDriver::CHANNELS; ++c) {
+        audio.files[c].clear();
+    }
+    // A drag along the effects' slider plays the bumper sound once, after it rests.
+    screens.setLevel(HostScreens::EFFECTS, 80);
+    pass(host);
+    screens.update();
+    screens.setLevel(HostScreens::EFFECTS, 120);
+    const auto samples = [] {
+        uint8_t n = 0;
+        for (uint8_t c = 1; c < AudioDriver::CHANNELS; ++c) {
+            n = uint8_t(n + (audio.files[c] == "/audio/bumper.wav" ? 1 : 0));
+        }
+        return n;
+    };
+    TEST_ASSERT_EQUAL_UINT8(0, samples());
+    for (uint32_t i = 0; i < MOST_PASSES; ++i) {
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, samples(), "the effects' level plays the bumper sound once");
+    TEST_ASSERT_EQUAL_INT32(100, screens.level(HostScreens::EFFECTS));
+    TEST_ASSERT_EQUAL_DOUBLE(0.4, *config.get(ConfigKey::AUDIO_MUSIC_VOLUME, 0, 1));
+    TEST_ASSERT_EQUAL_DOUBLE(1, *config.get(ConfigKey::AUDIO_EFFECTS_VOLUME, 0, 1));
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    screens.openLevels(false);
+    screens.setLevel(HostScreens::PLAYFIELD, 30);
+    screens.setLevel(HostScreens::AMBIENT, 60);
+    TEST_ASSERT_EQUAL_FLOAT(0.3f, lamps.playfieldBrightness());
+    TEST_ASSERT_EQUAL_FLOAT(0.6f, lamps.ambientBrightness());
+    TEST_ASSERT_EQUAL_DOUBLE(0.3, *config.get(ConfigKey::LAMPS_PLAYFIELD_BRIGHTNESS, 0, 1));
+    screens.back();
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    // The game switch clears the lamps, and the brightness the player set stands again.
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_EQUAL_FLOAT(0.3f, lamps.playfieldBrightness());
+    TEST_ASSERT_EQUAL_FLOAT(0.6f, lamps.ambientBrightness());
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testTheme() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_EQUAL_STRING("/audio/theme.wav", audio.files[0].c_str());
+    const float under = audio.levels[0];
+    const uint32_t stops = audio.stops[0];
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_TRUE(audio.stops[0] > stops);
+    TEST_ASSERT_TRUE(audio.levels[0] > under);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+// Gets the label below @p obj whose text is @p text, nullptr where there is none.
+static lv_obj_t* withText(lv_obj_t* obj, const char* text) {
+    if (lv_obj_check_type(obj, &lv_label_class) && strcmp(lv_label_get_text(obj), text) == 0) {
+        return obj;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        lv_obj_t* found = withText(lv_obj_get_child(obj, int32_t(i)), text);
+        if (found != nullptr) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+static void testChoiceMute() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    lv_obj_t* speaker = withText(ScreenAccess::hostLayer(screen), LV_SYMBOL_VOLUME_MAX);
+    TEST_ASSERT_NOT_NULL(speaker);
+    lv_obj_send_event(lv_obj_get_parent(speaker), LV_EVENT_CLICKED, nullptr);
+    pass(host);
+    screens.update();
+    TEST_ASSERT_TRUE(screens.muted());
+    TEST_ASSERT_EQUAL_FLOAT(0, audio.levels[0]);
+    TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), controls::ICON_MUTED));
+    // The sound stays muted through a game and after it.
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
+        TEST_ASSERT_EQUAL_FLOAT(0, audio.levels[c]);
+    }
+    screens.askToEnd();
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_TRUE(screens.muted());
+    for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
+        TEST_ASSERT_EQUAL_FLOAT(0, audio.levels[c]);
+    }
+    speaker = withText(ScreenAccess::hostLayer(screen), controls::ICON_MUTED);
+    TEST_ASSERT_NOT_NULL(speaker);
+    lv_obj_send_event(lv_obj_get_parent(speaker), LV_EVENT_CLICKED, nullptr);
+    pass(host);
+    screens.update();
+    TEST_ASSERT_FALSE(screens.muted());
+    TEST_ASSERT_TRUE(audio.levels[0] > 0);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testMenuLevels() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.openLevels(true);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::LEVELS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::PLAYING);
+    TEST_ASSERT_TRUE(host.game() == &gameA);
+    screens.toggleMute();
+    TEST_ASSERT_TRUE(screens.muted());
+    for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
+        TEST_ASSERT_EQUAL_FLOAT(0, audio.levels[c]);
+    }
+    screens.toggleMute();
+    TEST_ASSERT_FALSE(screens.muted());
+    TEST_ASSERT_TRUE(audio.levels[0] > 0);
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testOptions() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    screens.openOptions();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::OPTIONS);
+    screens.setOption(OptionsView::ANIMATED, false);
+    screens.setOption(OptionsView::BOOT_FILM, false);
+    TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_ANIMATED, true));
+    TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_BOOT_FILM, true));
+    TEST_ASSERT_FALSE(controls::isAnimated());
+    screens.setOption(OptionsView::ANIMATED, true);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+// Gets the controller's readings at a picture's pixel under the touch driver's default edges.
+static Finger rawAt(TouchPoint p) {
+    const auto at = [](int32_t first, int32_t last, int32_t pixel, int32_t pixels) {
+        const int32_t span = (last - first) * pixel;
+        const int32_t half = (pixels - 1) / 2;
+        return uint16_t(first + (span >= 0 ? span + half : span - half) / (pixels - 1));
+    };
+    return {true, at(Touch::RAW_LEFT, Touch::RAW_RIGHT, p.x, Display::WIDTH),
+            at(Touch::RAW_TOP, Touch::RAW_BOTTOM, p.y, Display::HEIGHT)};
+}
+
+static void testTouchCalibration() {
+    constexpr uint16_t INSET = CalibrateTouchView::MARK_INSET_PX;
+    constexpr uint32_t STEP_MS = 20;
+    TouchCalibration c;
+    c.start();
+    uint32_t ms = 1000;
+    const Finger none = {false, 0, 0};
+    // A touch lifted before REST_MS takes no mark.
+    const Finger first = rawAt(TouchCalibration::center(0, INSET));
+    TEST_ASSERT_TRUE(c.take(first, ms) == TouchCalibration::Step::WAITING);
+    TEST_ASSERT_TRUE(c.take(first, ms + TouchCalibration::REST_MS / 2) ==
+                     TouchCalibration::Step::WAITING);
+    TEST_ASSERT_TRUE(c.take(none, ms + TouchCalibration::REST_MS / 2) ==
+                     TouchCalibration::Step::WAITING);
+    TEST_ASSERT_EQUAL_UINT8(0, c.mark());
+    ms = ms + TouchCalibration::REST_MS;
+    // A finger that slides further than SLOP starts its rest again.
+    Finger slid = first;
+    slid.x = uint16_t(slid.x + TouchCalibration::SLOP * 3);
+    c.take(slid, ms);
+    TEST_ASSERT_TRUE(c.take(first, ms + TouchCalibration::REST_MS - STEP_MS) ==
+                     TouchCalibration::Step::WAITING);
+    ms = ms + TouchCalibration::REST_MS * 3;
+    c.take(none, ms);
+    for (uint8_t m = 0; m < TouchCalibration::MARKS; ++m) {
+        const Finger f = rawAt(TouchCalibration::center(m, INSET));
+        Finger jitter = f;
+        TouchCalibration::Step s = TouchCalibration::Step::WAITING;
+        for (uint32_t t = 0; t < TouchCalibration::REST_MS + STEP_MS; t += STEP_MS) {
+            // The readings wander by one around the mark, which the average evens out.
+            jitter.x = uint16_t(f.x + (t / STEP_MS) % 3 - 1);
+            jitter.y = uint16_t(f.y + (t / STEP_MS + 1) % 3 - 1);
+            s = c.take(jitter, ms + t);
+        }
+        TEST_ASSERT_TRUE(s == TouchCalibration::Step::HELD);
+        ms = ms + TouchCalibration::REST_MS + STEP_MS;
+        s = c.take(none, ms);
+        TEST_ASSERT_TRUE(s == (m + 1 == TouchCalibration::MARKS ? TouchCalibration::Step::DONE
+                                                                : TouchCalibration::Step::NEXT));
+    }
+    Touch::Settings edges;
+    TEST_ASSERT_TRUE(c.edges(INSET, edges));
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_LEFT, edges.rawLeft);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_RIGHT, edges.rawRight);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_TOP, edges.rawTop);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_BOTTOM, edges.rawBottom);
+    // Four marks at one place give no edges.
+    c.start();
+    for (uint8_t m = 0; m < TouchCalibration::MARKS; ++m) {
+        c.take(first, ms);
+        c.take(first, ms + TouchCalibration::REST_MS);
+        c.take(none, ms + TouchCalibration::REST_MS);
+        ms = ms + TouchCalibration::REST_MS * 2;
+    }
+    TEST_ASSERT_EQUAL_UINT8(TouchCalibration::MARKS, c.mark());
+    TEST_ASSERT_FALSE(c.edges(INSET, edges));
+}
+
+// Ends a read of the touch controller now, with a finger at the controller's readings or none.
+static void touchRead(const Finger& f) {
+    constexpr uint8_t EVENT_FLAG = 0x80;   // FT6x06: P1_XH's upper bits hold the event flag
+    constexpr uint8_t BYTE_BITS = 8;
+    // The picture's x follows the panel's y, and its y the panel's x.
+    const uint16_t panelX = f.y;
+    const uint16_t panelY = f.x;
+    const uint8_t bytes[] = {uint8_t(f.down ? 1 : 0), uint8_t(EVENT_FLAG | panelX >> BYTE_BITS),
+                             uint8_t(panelX), uint8_t(panelY >> BYTE_BITS), uint8_t(panelY)};
+    touchBus.end(*touchBus.reading, bytes, 0);
+    DriverEvent sink[8];
+    touchEvents.read(sink, 8);
+}
+
+static void testService() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    screens.openService();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SERVICE);
+    screens.setAdapter(ServiceView::LARGE_ADAPTER_A);
+    TEST_ASSERT_EQUAL_DOUBLE(6, *config.get(ConfigKey::LIGHTING_ADAPTER_A, 0, 10));
+    screens.setAdapter(4);
+    TEST_ASSERT_EQUAL_DOUBLE(6, *config.get(ConfigKey::LIGHTING_ADAPTER_A, 0, 10));
+    screens.setAdapter(ServiceView::SMALL_ADAPTER_A);
+    // Cancel leads back to Service.
+    screens.calibrate();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CALIBRATING);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SERVICE);
+    // The calibration reads each mark at readings shifted by 20 from the defaults' places.
+    constexpr uint16_t SHIFT = 20;
+    TEST_ASSERT_TRUE(touch.begin());
+    screens.calibrate();
+    for (uint8_t m = 0; m < TouchCalibration::MARKS; ++m) {
+        Finger f = rawAt(TouchCalibration::center(m, CalibrateTouchView::MARK_INSET_PX));
+        f.x = uint16_t(f.x + SHIFT);
+        f.y = uint16_t(f.y + SHIFT);
+        const uint32_t rest = TouchCalibration::REST_MS * 1000 / PASS_US + 2;
+        for (uint32_t i = 0; i < rest; ++i) {
+            touchRead(f);
+            pass(host);
+            screens.update();
+        }
+        touchRead({false, 0, 0});
+        pass(host);
+        screens.update();
+    }
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SERVICE);
+    const Touch::Settings s = touch.settings();
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_LEFT + SHIFT, s.rawLeft);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_RIGHT + SHIFT, s.rawRight);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_TOP + SHIFT, s.rawTop);
+    TEST_ASSERT_UINT16_WITHIN(1, Touch::RAW_BOTTOM + SHIFT, s.rawBottom);
+    TEST_ASSERT_EQUAL_DOUBLE(s.rawLeft, *config.get(ConfigKey::TOUCH_LEFT_EDGE, 0, 4095));
+    TEST_ASSERT_EQUAL_DOUBLE(s.rawBottom, *config.get(ConfigKey::TOUCH_BOTTOM_EDGE, 0, 4095));
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    touch.configure({});
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testRestart() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        screens.restarted(HostScreens::Restart::COIL);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::RESTARTED);
+        screens.answer(true);
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        bool noticed = false;
+        for (uint32_t i = 0; i < MOST_PASSES && screens.stage() != HostScreens::Stage::CHOICE;
+             ++i) {
+            pass(host);
+            screens.update();
+            noticed = noticed || screens.stage() == HostScreens::Stage::RESTARTED ||
+                      screens.stage() == HostScreens::Stage::REPORT;
+        }
+        TEST_ASSERT_FALSE(noticed);
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    card.files.erase("/games/x/game.yml");
+}
+
+static void testStartReport() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    host.dispatch(
+        driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::SERVO, 0), FAULT_CODE));
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::REPORT);
+    // Details lead to the warning lights, and their Back on to the game choice.
+    screens.answer(false);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testStatus() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    constexpr uint8_t SEPARATOR = 5;
+    constexpr uint8_t SPEAKER = 7;
+    constexpr uint8_t SCREEN = 10;
+    screens.openSettings();
+    // The watched screen confirms it works, the watched separator and the speaker cannot.
+    TEST_ASSERT_TRUE(screens.tileLight(SCREEN) == controls::Light::WORKS);
+    TEST_ASSERT_TRUE(screens.tileLight(SEPARATOR) == controls::Light::UNCONFIRMED);
+    TEST_ASSERT_TRUE(screens.tileLight(SPEAKER) == controls::Light::UNCONFIRMED);
+    host.dispatch(
+        driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::TOUCH, 0), FAULT_CODE));
+    TEST_ASSERT_TRUE(screens.tileLight(SCREEN) == controls::Light::FAILED);
+    logWarning("host", "a warning of the status test");
+    screens.openStatus();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    // A device that works opens nothing, a failed one its dialog over the warning lights.
+    screens.openTile(SEPARATOR);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    screens.openTile(SCREEN);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    TEST_ASSERT_NOT_NULL(lv_obj_get_child(ScreenAccess::hostLayer(screen), -1));
+    screens.openWarnings();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::WARNINGS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    // From the menu, the warning lights stand over the running game.
+    host.dispatch(driverEvent(DriverEventType::DEVICE_RECOVERED, faultSource(Device::TOUCH, 0)));
+    screens.back();
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.openStatus();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::PLAYING);
+    TEST_ASSERT_TRUE(host.game() == &gameA);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+// Lets time pass in one step, then runs a pass of the host and its screens.
+static void wait(GameHost& host, HostScreens& screens, uint32_t ms) {
+    GPT2_CNT = GPT2_CNT + ms * 1000;
+    pass(host);
+    screens.update();
+}
+
+// Ends the running test game's play with @p points for its players and runs to Game over.
+static void endGame(GameHost& host, HostScreens& screens, std::vector<int32_t> points) {
+    gameA.playerCount = uint8_t(points.size());
+    for (size_t p = 0; p < points.size(); ++p) {
+        gameA.points[p] = points[p];
+    }
+    gameA.finished = true;
+    passUntil(host, screens, HostScreens::Stage::GAME_OVER);
+}
+
+static void testPostGame() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    screens.loadSaved(games, 1);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    endGame(host, screens, {500});
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::POST_GAME);
+    // Without a known name the keyboard asks at once.
+    screens.goOn();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::NAMING);
+    screens.enterName("LEA");
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    TEST_ASSERT_NULL(host.game());
+    TEST_ASSERT_EQUAL_STRING("LEA", screens.highScores().entry(0).name);
+    TEST_ASSERT_TRUE(screens.highScores().entry(0).fresh);
+    pass(host);
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, card.files["/games/a/highscores.yml"].find("LEA"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, card.files["/names.yml"].find("LEA"));
+    // Play again starts the same game, and the next game asks both players in turn.
+    gameA.finished = false;
+    screens.afterScores(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_TRUE(host.game() == &gameA);
+    endGame(host, screens, {300, 900});
+    screens.goOn();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOOSING);
+    TEST_ASSERT_EQUAL_UINT8(0, screens.namedPlayer());
+    screens.chooseName(0);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOOSING);
+    TEST_ASSERT_EQUAL_UINT8(1, screens.namedPlayer());
+    screens.otherName();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::NAMING);
+    screens.enterName("TOM");
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    const HighScoreList& list = screens.highScores();
+    TEST_ASSERT_EQUAL_UINT8(3, list.count());
+    TEST_ASSERT_EQUAL_STRING("TOM", list.entry(0).name);
+    TEST_ASSERT_EQUAL_STRING("LEA", list.entry(1).name);
+    TEST_ASSERT_FALSE(list.entry(1).fresh);
+    TEST_ASSERT_EQUAL_STRING("LEA", list.entry(2).name);
+    TEST_ASSERT_EQUAL_UINT32(2, screens.knownNames().count("LEA"));
+    // A score that misses the list, Game over and a name left alone go on by themselves, and
+    // the countdown starts the game again.
+    gameA.finished = false;
+    screens.afterScores(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    endGame(host, screens, {0});
+    wait(host, screens, HostScreens::GAME_OVER_MS);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOOSING);
+    wait(host, screens, HostScreens::NAME_IDLE_MS);
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    TEST_ASSERT_EQUAL_UINT8(3, screens.highScores().count());
+    TEST_ASSERT_EQUAL_UINT32(2, screens.knownNames().count("LEA"));
+    gameA.finished = false;
+    wait(host, screens, HostScreens::PLAY_AGAIN_S * 1000);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CLOSING);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    // Games leads to the game choice.
+    endGame(host, screens, {100});
+    screens.goOn();
+    screens.skipName();
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, screens.highScores().entry(3).name);
+    screens.afterScores(false);
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_NULL(host.game());
+    TEST_ASSERT_EQUAL_UINT32(900, screens.gameCard(0).highScore);
+    card.files.erase("/games/a/highscores.yml");
+    card.files.erase("/names.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testScoresFiles() {
+    // The card holds a list and the names from an earlier start.
+    card.files["/games/a/highscores.yml"] = "scores:\n  - {name: ANNA, score: 800}\n";
+    card.files["/names.yml"] = "names:\n  - {name: ANNA, count: 4}\nlast: [ANNA]\n";
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        screens.loadSaved(games, 1);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::PLAYING);
+        TEST_ASSERT_EQUAL_UINT32(800, screens.highScores().best());
+        endGame(host, screens, {200});
+        screens.goOn();
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOOSING);
+        screens.chooseName(0);
+        passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+        TEST_ASSERT_EQUAL_UINT8(2, screens.highScores().count());
+        TEST_ASSERT_EQUAL_UINT32(5, screens.knownNames().count("ANNA"));
+        pass(host);
+        TEST_ASSERT_NOT_EQUAL(std::string::npos, card.files["/games/a/highscores.yml"].find("200"));
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    // A broken list stays as it is on the card, and the game's list lasts in memory.
+    const std::string broken = "scores: [\n";
+    card.files["/games/a/highscores.yml"] = broken;
+    gameA.reset();
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        screens.loadSaved(games, 1);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::PLAYING);
+        TEST_ASSERT_EQUAL_UINT8(0, screens.highScores().count());
+        endGame(host, screens, {300});
+        screens.goOn();
+        screens.chooseName(0);
+        passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+        pass(host);
+        TEST_ASSERT_EQUAL_STRING(broken.c_str(), card.files["/games/a/highscores.yml"].c_str());
+        TEST_ASSERT_EQUAL_UINT8(1, screens.highScores().count());
+        TEST_ASSERT_EQUAL_UINT32(6, screens.knownNames().count("ANNA"));
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    // Without a card, the built-in game keeps its list in memory and writes nothing.
+    card.files.erase("/games/a/highscores.yml");
+    card.files.erase("/names.yml");
+    gameA.reset();
+    CardFault missing;
+    missing.fault = {1, FAULT_CODE};
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, missing, config, sounds, touch);
+    screens.loadSaved(games, 1);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::NO_CARD);
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    endGame(host, screens, {700});
+    screens.goOn();
+    screens.enterName("TOM");
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    gameA.finished = false;
+    screens.afterScores(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_EQUAL_UINT32(700, screens.highScores().best());
+    TEST_ASSERT_EQUAL_UINT32(0, card.files.count("/games/a/highscores.yml"));
+    TEST_ASSERT_EQUAL_UINT32(0, card.files.count("/names.yml"));
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+// A device that reports nothing, which lets the device monitor watch it.
+struct QuietSource : FaultSource {
+    Fault failed() const override { return {}; }
+};
+
+int main() {
+    // The warning lights show the devices the monitor watches, here the servo and the touch.
+    static QuietSource servoSource;
+    static QuietSource touchSource;
+    deviceMonitor.watch(Device::SERVO, servoSource);
+    deviceMonitor.watch(Device::TOUCH, touchSource);
+    UNITY_BEGIN();
+    RUN_TEST(testLifecycle);
+    RUN_TEST(testStopped);
+    RUN_TEST(testDispatch);
+    RUN_TEST(testFaults);
+    RUN_TEST(testArming);
+    RUN_TEST(testLaunch);
+    RUN_TEST(testGuard);
+    RUN_TEST(testFilmFirst);
+    RUN_TEST(testFreePlay);
+    RUN_TEST(testStop);
+    RUN_TEST(testChoice);
+    RUN_TEST(testEnd);
+    RUN_TEST(testMenuTap);
+    RUN_TEST(testLevels);
+    RUN_TEST(testTheme);
+    RUN_TEST(testChoiceMute);
+    RUN_TEST(testMenuLevels);
+    RUN_TEST(testOptions);
+    RUN_TEST(testTouchCalibration);
+    RUN_TEST(testService);
+    RUN_TEST(testRestart);
+    RUN_TEST(testStartReport);
+    RUN_TEST(testStatus);
+    RUN_TEST(testPostGame);
+    RUN_TEST(testScoresFiles);
+    // Every read lands before the program ends, so no request waits in its destructor.
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
+    SoundsAccess::reset(sounds);
+    service.serveAll();
+    screen.render();
+    return UNITY_END();
+}

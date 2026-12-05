@@ -102,9 +102,7 @@ static void noRestart() {}
 
 static MemoryLink link;
 static io::CommandInput input(link);
-// The service lies in RAM1, since RAM2's heap has to keep room for the test task's stack and the
-// lighting's words, and the service's chunk would take a third of it.
-static CardService service(link, storage, noRestart);
+DMAMEM static CardService service(link, storage, noRestart);
 EXTMEM static uint8_t file[FILE_BYTES];
 static char seen[TEXT];
 static uint32_t longestUs = 0;

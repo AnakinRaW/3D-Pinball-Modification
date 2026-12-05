@@ -6,7 +6,7 @@ The driver reads the touch panel of the [display](../../parts/display/design.md)
 
 The touch controller sits on `Wire2`, which an [I²C bus](../io/i2c-bus.md) runs.
 
-The controller answers no earlier than 580 ms after power-up, so `begin()` waits until then. It then checks once through the bus whether the controller answers at its address. `present()` reports the result. The display and the touch controller sit on one module, so the answer also tells whether the machine has its display.
+The controller answers no earlier than 580 ms after power-up, so `begin()` waits until then. It then checks once through the bus whether the controller answers at its address. `present()` turns true with the controller's first answer. The display and the touch controller sit on one module, so the answer also tells whether the machine has its display.
 
 Without the display module the driver publishes no touch.
 
@@ -35,7 +35,7 @@ The four readings at the picture's edges stand in the [machine config](../compon
 | `touch.top_edge` | 3 | 0 to 4095, the panel's x at the picture's top edge |
 | `touch.bottom_edge` | 254 | 0 to 4095, the panel's x at the picture's bottom edge |
 
-The main task hands the four values to `configure()` before `begin()`. A value above 4095 counts as 4095. An axis whose two readings lie less than 100 apart keeps its defaults.
+The main task hands the four values to `configure()` before `begin()`. The host's touch calibration hands new ones while the driver runs, and the next read maps with them. A value above 4095 counts as 4095. An axis whose two readings lie less than 100 apart keeps its defaults.
 
 ## Driver events
 
@@ -50,9 +50,9 @@ A payload holds x in its lower 16 bits and y in its upper 16, 0 at the top left.
 
 ## Device faults
 
-A controller that did not answer at `begin()` means the machine runs without its display module. This is not a fault.
+The driver reads a controller that did not answer at `begin()` as it reads one that did. A display module that gets its power after the Teensy then answers a later read, and the device monitor reports the controller recovered, which sets the display up again.
 
-A controller that answered at `begin()` counts as [failed](../error-handling.md#device-faults) once it has answered no read for 100 ms. A read gets an answer whether or not a finger touches the screen. The error code holds the LPI2C4 error flags of the last failed read. A failed controller counts as a failed display.
+The controller counts as [failed](../error-handling.md#device-faults) once it has answered no read for 100 ms, counted from `begin()` until its first answer. A read gets an answer whether or not a finger touches the screen. The error code holds the LPI2C4 error flags of the last failed read. A failed controller counts as a failed display.
 
 A failed read is dropped. The next tick requests a new one.
 

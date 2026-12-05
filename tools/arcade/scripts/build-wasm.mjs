@@ -1,6 +1,7 @@
 // Builds the Arcade's WebAssembly module from firmware/sim with Emscripten, CMake and Ninja, and
 // copies it to src/wasm/, simulator.mjs and the simulator.wasm it loads, where the app and the tests
-// take it. tools/fonts.py first converts the host screens' fonts where they are not current.
+// take it, with firmware-games.json, the games the firmware carries. tools/fonts.py first converts
+// the host screens' fonts where they are not current.
 //
 // Emscripten comes from the emsdk in EMSDK, else in %LOCALAPPDATA%\emsdk or ~/emsdk, at the version
 // firmware/sim/emsdk-version names. CMake and Ninja come from the PATH or from Python's cmake and
@@ -9,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sim = join(here, "..", "..", "..", "firmware", "sim");
@@ -77,4 +78,8 @@ writeFileSync(
     `// on ${when}. Edits are lost at the next run.\n` +
     readFileSync(join(build, "simulator.mjs"), "utf8"),
 );
-console.log(`npm run wasm: src/wasm/simulator.mjs and simulator.wasm from Emscripten ${version}`);
+// The games the firmware carries, which the Arcade lists beside the card's and the repository's.
+const { default: createSimulator } = await import(pathToFileURL(join(out, "simulator.mjs")).href);
+const simulator = await createSimulator({ wasmBinary: readFileSync(join(out, "simulator.wasm")) });
+writeFileSync(join(out, "firmware-games.json"), JSON.stringify(simulator.firmwareGames(), null, 2) + "\n");
+console.log(`npm run wasm: src/wasm/simulator.mjs, simulator.wasm and firmware-games.json from Emscripten ${version}`);

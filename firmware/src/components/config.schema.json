@@ -188,6 +188,20 @@
             "type": "array",
             "items": { "type": "string" }
           }
+        },
+        "playfield_brightness": {
+          "type": ["number", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the lamps component."
+        },
+        "ambient_brightness": {
+          "type": ["number", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the lamps component."
         }
       }
     },
@@ -277,6 +291,11 @@
       "additionalProperties": false,
       "properties": {
         "boot_film": {
+          "type": ["boolean", "null"],
+          "default": true,
+          "description": "Owned by the game host."
+        },
+        "animated": {
           "type": ["boolean", "null"],
           "default": true,
           "description": "Owned by the game host."

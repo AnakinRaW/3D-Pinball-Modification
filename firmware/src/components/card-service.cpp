@@ -25,7 +25,7 @@ constexpr char DELETE[] = "DELETE ";
 constexpr char RESTART[] = "RESTART";
 constexpr char CHECK[] = "CHECK";
 constexpr char WHO[] = "card";   // the writer's name in the log
-constexpr char PLAYING[] = "the machine is playing";
+constexpr char GUARDED[] = "the running game uses the path";
 
 constexpr size_t BYTE_VALUES = 256;
 constexpr uint32_t LOW_BYTE = 0xFF;
@@ -228,8 +228,8 @@ void CardService::receive() {
         return;
     }
     // The chunk's bytes are taken before a refusal, so none of them is read as a command.
-    if (!writesAllowed) {
-        fail(PLAYING);
+    if (inGuarded(file.name())) {
+        fail(GUARDED);
         return;
     }
     if (crc32(chunk, chunkBytes) != chunkCrc) {
@@ -269,12 +269,7 @@ void CardService::command(const char* line) {
     } else if (startsWith(text, DELETE, sizeof DELETE, rest)) {
         remove(rest);
     } else if (strcmp(text, CHECK) == 0) {
-        if (!writesAllowed) {
-            DEBUG_LOG("card service: CHECK refused while the machine plays\n");
-            reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", PLAYING);
-        } else {
-            startCheck(true);
-        }
+        startCheck(true);
     } else if (strcmp(text, RESTART) == 0) {
         if (inFile) {
             inFile = false;
@@ -295,6 +290,35 @@ void CardService::hello(const char* word) {
     }
     reply(State::LINE, nullptr, 0, "CARD HELLO %s READY %s %s\n", word, FIRMWARE_VERSION,
           FIRMWARE_BUILD);
+}
+
+void CardService::guard(const char* directory) {
+    const size_t n = directory == nullptr ? 0 : strlen(directory);
+    if (n >= FILE_PATH_BYTES) {
+        DEBUG_LOG("card service: the guard of %s refused, the path is too long\n", directory);
+        guarded[0] = '\0';
+        return;
+    }
+    memcpy(guarded, directory == nullptr ? "" : directory, n + 1);
+}
+
+bool CardService::inGuarded(const char* full) const {
+    const size_t g = strlen(guarded);
+    if (g == 0) {
+        return false;
+    }
+    const size_t n = strlen(full);
+    // The path is the directory or lies inside it.
+    if (n >= g && strncmp(full, guarded, g) == 0 && (full[g] == '\0' || full[g] == '/')) {
+        DEBUG_LOG("card service: %s refused, the running game uses it\n", full);
+        return true;
+    }
+    // The path is a directory that holds the guarded one. The root holds every directory.
+    if (g > n && strncmp(guarded, full, n) == 0 && (guarded[n] == '/' || full[n - 1] == '/')) {
+        DEBUG_LOG("card service: %s refused, it holds the running game's directory\n", full);
+        return true;
+    }
+    return false;
 }
 
 bool CardService::takePath(const char* text, size_t length, char (&to)[FILE_PATH_BYTES]) {
@@ -403,13 +427,13 @@ void CardService::put(const char* args) {
         fail("PUT takes a path and a size");
         return;
     }
-    if (!writesAllowed) {
-        fail(PLAYING);
-        return;
-    }
     char full[FILE_PATH_BYTES];
     inFile = false;
     if (!takePath(args, size_t(space - args), full)) {
+        return;
+    }
+    if (inGuarded(full)) {
+        fail(GUARDED);
         return;
     }
     file = storage.openWriter(full);
@@ -456,13 +480,13 @@ void CardService::move(const char* args) {
         reply(State::LINE, nullptr, 0, "CARD FAIL MOVE takes two full paths\n");
         return;
     }
-    if (!writesAllowed) {
-        reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", PLAYING);
-        return;
-    }
     char from[FILE_PATH_BYTES];
     if (!takePath(args, size_t(tab - args), from) ||
         !takePath(tab + 1, strlen(tab + 1), moveTarget)) {
+        return;
+    }
+    if (inGuarded(from) || inGuarded(moveTarget)) {
+        reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", GUARDED);
         return;
     }
     file = storage.openWriter(from);
@@ -471,12 +495,12 @@ void CardService::move(const char* args) {
 }
 
 void CardService::remove(const char* path) {
-    if (!writesAllowed) {
-        reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", PLAYING);
-        return;
-    }
     char full[FILE_PATH_BYTES];
     if (!takePath(path, strlen(path), full)) {
+        return;
+    }
+    if (inGuarded(full)) {
+        reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", GUARDED);
         return;
     }
     if (strcmp(full, "/") == 0) {

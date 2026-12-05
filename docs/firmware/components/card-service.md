@@ -34,7 +34,7 @@ The machine config is a seed. The machine's screens and the Arcade write the car
 
 The Arcade writes a file to `<path>.part` and moves it into place once it is whole, so a pulled card or cable leaves the old file standing. A config it writes keeps the one it replaces as `/config.yml.bak`.
 
-A running game refuses every write and `CARD CHECK`, so no file of the game changes under it and no check takes the card's reads from it. Reading goes on at the lowest priority of the [storage driver](../drivers/storage.md).
+While a game runs, the service refuses `PUT`, `MOVE` and `DELETE` in the game's directory, of the directory itself and of a directory that holds it, so no file changes under the game. Every other path, `CARD CHECK` and reading go on at the lowest priority of the [storage driver](../drivers/storage.md). The streams of sound and video come first, and the rings of the sounds and the frames the video player reads ahead carry them through the card's longest stall.
 
 A new config takes effect at the next start, which `CARD RESTART` brings. The service parses no YAML, so libyaml takes its heap at the start alone.
 

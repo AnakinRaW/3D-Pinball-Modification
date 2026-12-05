@@ -30,6 +30,8 @@
 //              as now, a fade goes on from its new start color, and lasting() still ends them
 //   one-warning  a mistake repeated across many lamps, groups or points gives one warning with
 //              its count, and the lamps and groups it concerns are left out
+//   brightness-held  the brightnesses read back as set, held inside 0 to 1, and clear() sets
+//              both to 1
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -189,6 +191,21 @@ static Lighting warnLighting;
 static Lamps warnLamps(warnLighting);
 static uint32_t startUs = 0;
 static uint32_t startMs = 0;
+
+// brightness-held: the brightnesses read back as set, held inside 0 to 1, and clear() sets both
+// to 1.
+static void testBrightnessHeld() {
+    lamps.brightness(0.5f, 0.25f);
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, lamps.playfieldBrightness());
+    TEST_ASSERT_EQUAL_FLOAT(0.25f, lamps.ambientBrightness());
+    lamps.brightness(2, -1);
+    TEST_ASSERT_EQUAL_FLOAT(1, lamps.playfieldBrightness());
+    TEST_ASSERT_EQUAL_FLOAT(0, lamps.ambientBrightness());
+    lamps.brightness(0.3f, 0.3f);
+    lamps.clear();
+    TEST_ASSERT_EQUAL_FLOAT(1, lamps.playfieldBrightness());
+    TEST_ASSERT_EQUAL_FLOAT(1, lamps.ambientBrightness());
+}
 
 void setUp() {
     lamps.clear();
@@ -1016,5 +1033,6 @@ int main() {
     RUN_TEST(testMillisWrap);
     RUN_TEST(testSince);
     RUN_TEST(testOneWarning);
+    RUN_TEST(testBrightnessHeld);
     return UNITY_END();
 }

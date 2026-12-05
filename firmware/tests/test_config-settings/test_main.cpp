@@ -108,6 +108,9 @@ static const ConfigRule WIDE_RULES[] = {
     {ConfigKey::TOUCH_RIGHT_EDGE, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::TOUCH_TOP_EDGE, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::TOUCH_BOTTOM_EDGE, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::SERVO_START_DEG, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::SERVO_END_DEG, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::SERVO_SPEED_DEG_S, ConfigRuleKind::NUMBER, -WIDE, WIDE},
 };
 
 // Holds a card, its storage service and file system, and a config on them that has begun.
@@ -154,6 +157,10 @@ static void testDefaults() {
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_RIGHT, touch.rawRight);
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_TOP, touch.rawTop);
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_BOTTOM, touch.rawBottom);
+    const ServoDriver::Settings servo = servoSettings(rig.config);
+    TEST_ASSERT_EQUAL_UINT8(ServoDriver::START_DEG, servo.startDeg);
+    TEST_ASSERT_EQUAL_UINT8(ServoDriver::Settings{}.endDeg, servo.endDeg);
+    TEST_ASSERT_EQUAL_UINT32(ServoDriver::SPEED_DEG_S, servo.speedDegS);
 }
 
 // Checks a list of numbers that the settings point to.
@@ -269,7 +276,11 @@ static void testValues() {
             "  left_edge: 4000\n"
             "  right_edge: 10\n"
             "  top_edge: 20\n"
-            "  bottom_edge: 300\n");
+            "  bottom_edge: 300\n"
+            "servo:\n"
+            "  start_deg: 5\n"
+            "  end_deg: 45\n"
+            "  speed_deg_s: 80\n");
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(0.25f, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(0.75f, sounds.effectsVolume);
@@ -278,6 +289,10 @@ static void testValues() {
     TEST_ASSERT_EQUAL_UINT16(10, touch.rawRight);
     TEST_ASSERT_EQUAL_UINT16(20, touch.rawTop);
     TEST_ASSERT_EQUAL_UINT16(300, touch.rawBottom);
+    const ServoDriver::Settings servo = servoSettings(rig.config);
+    TEST_ASSERT_EQUAL_UINT8(5, servo.startDeg);
+    TEST_ASSERT_EQUAL_UINT8(45, servo.endDeg);
+    TEST_ASSERT_EQUAL_UINT32(80, servo.speedDegS);
 }
 
 static void testClamp() {
@@ -288,7 +303,11 @@ static void testClamp() {
             "  left_edge: 5000\n"
             "  right_edge: -3\n"
             "  top_edge: 7.6\n"
-            "  bottom_edge: 300\n",
+            "  bottom_edge: 300\n"
+            "servo:\n"
+            "  start_deg: -4\n"
+            "  end_deg: 90\n"
+            "  speed_deg_s: 79.6\n",
             false);
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::VOLUME_MAX, sounds.musicVolume);
@@ -298,6 +317,10 @@ static void testClamp() {
     TEST_ASSERT_EQUAL_UINT16(0, touch.rawRight);
     TEST_ASSERT_EQUAL_UINT16(8, touch.rawTop);
     TEST_ASSERT_EQUAL_UINT16(300, touch.rawBottom);
+    const ServoDriver::Settings servo = servoSettings(rig.config);
+    TEST_ASSERT_EQUAL_UINT8(0, servo.startDeg);
+    TEST_ASSERT_EQUAL_UINT8(ServoDriver::ANGLE_LIMIT_DEG, servo.endDeg);
+    TEST_ASSERT_EQUAL_UINT32(80, servo.speedDegS);
 }
 
 int main() {

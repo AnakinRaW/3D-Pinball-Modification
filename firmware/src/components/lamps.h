@@ -390,6 +390,12 @@ public:
     /// @param ambient    How bright the ambient lights are.
     void brightness(float playfield, float ambient);
 
+    /// Gets how bright the playfield lights are, from 0 to 1, as brightness() set it.
+    float playfieldBrightness() const { return playfieldShare; }
+
+    /// Gets how bright the ambient lights are, from 0 to 1, as brightness() set it.
+    float ambientBrightness() const { return ambientShare; }
+
     /// Works out every effect and hands the driver a frame once a frame period has passed since
     /// the last one.
     ///

@@ -20,8 +20,9 @@
 //   no-room     an answer without room waits, then leaves once and whole, in order
 //   delete      a file and an empty directory go, while a directory that holds a file, a missing
 //               path and the root stay
-//   playing     with writes refused, PUT, DATA, MOVE, DELETE and CHECK answer that the machine
-//               is playing
+//   guarded     PUT, DATA, MOVE and DELETE in the running game's directory, onto it and onto a
+//               directory that holds it answer that the game uses the path, while every other
+//               path, CHECK and GET go on
 //   check       CHECK reads each resource whole, CHUNK_BYTES at a time, and answers OK for a
 //               matching checksum, MISSING for an absent file, OUTDATED for another size or
 //               checksum, and OK for any seed on the card
@@ -551,28 +552,41 @@ static void testDelete() {
     TEST_ASSERT_EQUAL_STRING("CARD FAIL the root stays", rig.answers().c_str());
 }
 
-static void testPlaying() {
+static void testGuarded() {
+    const std::string refused = "CARD FAIL the running game uses the path";
     Rig rig;
-    rig.card.files["/a"] = "1";
-    rig.send("CARD PUT /b 4\n");
+    rig.card.files["/games/a/game.yml"] = "1";
+    rig.card.files["/games/b/game.yml"] = "2";
+    rig.card.files["/c"] = "3";
+    rig.send("CARD PUT /games/a/new 4\n");
     TEST_ASSERT_EQUAL_STRING("CARD OPEN", rig.answers().c_str());
-    rig.service.allowWrites(false);
+    rig.service.guard("/games/a");
     rig.send(chunk("abcd"));
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
-    rig.send("CARD PUT /c 1\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
-    rig.send("CARD MOVE /a\t/d\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
-    rig.send("CARD DELETE /a\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    // Inside the directory, onto it and onto a directory that holds it.
+    rig.send("CARD PUT /games/a/x 1\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD MOVE /c\t/games/a/c\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD MOVE /games/a\t/games/z\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD DELETE /games/a/game.yml\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD DELETE /games\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    TEST_ASSERT_EQUAL_UINT32(1, rig.card.files.count("/games/a/game.yml"));
+    TEST_ASSERT_EQUAL_UINT32(0, rig.card.files.count("/games/a/new"));
+    // Beside it, everything goes on.
+    rig.send("CARD MOVE /c\t/d\n");
+    TEST_ASSERT_EQUAL_STRING("CARD MOVED", rig.answers().c_str());
+    rig.send("CARD DELETE /games/b/game.yml\n");
+    TEST_ASSERT_EQUAL_STRING("CARD DELETED", rig.answers().c_str());
     rig.send("CARD CHECK\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
-    TEST_ASSERT_EQUAL_UINT32(1, rig.card.files.count("/a"));
-    // Reading goes on while a game runs.
-    rig.send("CARD GET /a\n");
+    TEST_ASSERT_EQUAL_STRING("CARD END 0", rig.answers().c_str());
+    rig.send("CARD GET /games/a/game.yml\n");
     TEST_ASSERT_TRUE(rig.raw() == getAnswer("1"));
-    rig.service.allowWrites(true);
-    rig.send("CARD MOVE /a\t/d\n");
+    rig.service.guard(nullptr);
+    rig.send("CARD MOVE /d\t/games/a/d\n");
     TEST_ASSERT_EQUAL_STRING("CARD MOVED", rig.answers().c_str());
 }
 
@@ -660,7 +674,7 @@ int main() {
     RUN_TEST(testMove);
     RUN_TEST(testNoRoom);
     RUN_TEST(testDelete);
-    RUN_TEST(testPlaying);
+    RUN_TEST(testGuarded);
     RUN_TEST(testCheck);
     RUN_TEST(testStartLook);
     return UNITY_END();

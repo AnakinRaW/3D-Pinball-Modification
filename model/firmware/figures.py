@@ -68,7 +68,7 @@ MODEL.uses("t_on_actual", of="solenoid", group="Solenoid Driver", section="Watch
 MODEL.uses("t_hold_max", of="solenoid", group="Solenoid Driver", section="Watchdog", stated=True)
 
 # -- the slots ----------------------------------------------------------------
-dec("n_tick_slots", 8, "", src="the callbacks the driver tick holds, kSlots in driver-design.md")
+dec("n_tick_slots", 12, "", src="the callbacks the driver tick holds, with room beyond the eight the machine's drivers take")
 dec("n_monitor_slots", 12, "", src="the fault sources the device monitor can watch, one for each "
     "device of the machine, Device::Count in driver-design.md")
 dec("n_queue", 32, "", src="the depth of the device monitor's event queue, error-handling.md; a "
@@ -87,6 +87,7 @@ fig("ram_monitor_queue", "bytes", "n_queue.raw * b_event", moves="+n_queue +b_ev
 MODEL.draws("ram_monitor_queue", pool="RAM2")
 
 MODEL.supplies("n_tick_slots", pool="driver tick")
+MODEL.in_code("n_tick_slots", file="firmware/src/drivers/driver-base.h", name="SLOTS", unit="")
 MODEL.supplies("n_monitor_slots", pool="device monitor")
 MODEL.draws(pool="driver tick")   # the device monitor's own check
 
@@ -202,12 +203,17 @@ dec("n_config_decimals", 6, "", src="the decimal places of a value set() writes,
 dec("n_config_digits", 12, "", src="the digits before the point of a value set() takes, "
     "Config::VALUE_LIMIT of 10^12 in firmware/src/components/config.h, a decision: the value with "
     "its decimal places fits a 64-bit integer")
-ds("yaml_raw_buffer", 16, "KB", src="libyaml 0.2.6, src/yaml_private.h: INPUT_RAW_BUFFER_SIZE "
-   "16384, the bytes yaml_parser_initialize() takes from the heap for the input as read")
-ds("yaml_buffer", 48, "KB", src="libyaml 0.2.6, src/yaml_private.h: INPUT_BUFFER_SIZE, "
-   "INPUT_RAW_BUFFER_SIZE times 3, the bytes yaml_parser_initialize() takes from the heap for the "
-   "input decoded")
+dec("yaml_raw_buffer", 1, "KB", src="the bytes yaml_parser_initialize() takes from the heap for "
+    "the input as read, INPUT_RAW_BUFFER_SIZE in libyaml's src/yaml_private.h, which "
+    "firmware/tools/libyaml-buffers.py sets in place of libyaml's 16384, a decision: libyaml reads "
+    "the text in steps of it, and a parse finds that much heap at any time")
+ds("yaml_decode_factor", 3, "", src="libyaml 0.2.6, src/yaml_private.h: INPUT_BUFFER_SIZE is "
+   "INPUT_RAW_BUFFER_SIZE times 3, the room for the input decoded")
+fig("yaml_buffer", "KB", "yaml_raw_buffer * yaml_decode_factor",
+    moves="+yaml_raw_buffer +yaml_decode_factor", stated=False)
 fig("config_heap", "KB", "yaml_raw_buffer + yaml_buffer", moves="+yaml_raw_buffer +yaml_buffer")
+MODEL.in_code("yaml_raw_buffer", file="firmware/tools/libyaml-buffers.py", name="RAW_BUFFER_BYTES",
+              unit="bytes")
 dec("b_config_entry", 20, "bytes", src="one entry of a YAML tree, YamlTree::Entry in "
     "firmware/src/components/yaml-tree.h: where its name and its text start, 4 bytes each, its "
     "parent, first entry and next entry, 2 bytes each, its line and column, 2 bytes each, and its "
@@ -305,6 +311,10 @@ dec("t_game_over", 3, "s", src=f"how long Game over shows before the first name 
 dec("t_name_idle", 30, "s", src=f"how long the name entry waits for a touch before it counts as Skip, {_HOST}")
 dec("t_play_again", 15, "s", src=f"the countdown on the high scores that starts the same game again, {_HOST}")
 dec("step_slider", 5, "%", src=f"the step of the minus and the plus beside a slider, {_HOST}")
+for _key, _name, _unit in (("t_game_over", "GAME_OVER_MS", "ms"),
+                           ("t_name_idle", "NAME_IDLE_MS", "ms"),
+                           ("t_play_again", "PLAY_AGAIN_S", "s")):
+    MODEL.in_code(_key, file="firmware/src/host/host-screens.h", name=_name, unit=_unit)
 _VIEWS = "firmware/src/host/views/"
 for _key, _file, _name, _unit in (
         ("t_toast_drop", "game-views.h", "DROP_MS", "ms"),

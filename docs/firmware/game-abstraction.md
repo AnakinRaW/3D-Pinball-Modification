@@ -52,7 +52,7 @@ A game is organized into phases and the host is responsible for their transition
 Every game meets these requirements, whether it is written in C++ or in [`game.yml`](game-files.md):
 
 - A game has at most four players. `players()` gives how many play, and `score()` gives each player's score. The host reads both once Play ends.
-- A game keeps no high scores. The host keeps each game's list in `/games/<id>/highscores.yml`. After every game the host asks the players for their [names](../../firmware/src/host/views/name-views.h), compares the scores with the list, writes it and shows it. Without a card, the built-in game's list lasts until power-off.
+- A game keeps no high scores. The host keeps each game's list in `/games/<id>/highscores.yml`. After every game the host asks the players for their [names](../../firmware/src/host/views/name-views.h), compares the scores with the list, writes it and shows it. Without a card, the built-in game's list lasts until power-off. The names the players entered stand in `/names.yml` at the card's root.
 - A game leaves the swipe from the right edge of the screen to the host. The swipe opens the host's [menu](../../firmware/src/host/views/edge-menu-view.h). A tap or a hold at the right edge reaches the game. The game draws up to the right edge.
 - A game may bring a cover, the picture its card in the [game choice](../../firmware/src/host/views/games-view.h) shows. The cover is `thumbnail.png` beside the game's `game.yml`. The host shows the `thumbnail.img` that `tools/picture.py` writes from it. Without a cover, the card shows the title alone.
 
@@ -93,39 +93,15 @@ A game writes to the card only outside Play. A game keeps what it saves in RAM d
 
 ## Interfaces
 
-```cpp
-// what a game may use; the host hands it over in start()
-struct Machine {
-    XXXComponent& component;  // for each component and each service, one struct field
-};
+A game implements [`Game`](../../firmware/src/game/game.h), and `GAMES` there lists the games the firmware carries. The host hands every game the [`Machine`](../../firmware/src/game/machine.h). The host is [`GameHost`](../../firmware/src/host/game-host.h).
 
+```cpp
 // the three top roll-over lanes, each with its IR channel
 class TopLanes : public Component {
 public:
     // an IR event of a lane's channel becomes LanePassed, with the lane as its source
     bool     translate(const DriverEvent& in, PinballEvents& out) override;
     uint32_t passedAt(uint8_t lane) const;       // gets when a ball last rolled through a lane
-};
-
-// every game implements this; the host calls it through the lifecycle
-class Game {
-public:
-    virtual ~Game() = default;
-
-    virtual const char* id() const = 0;             // its directory on the card, /games/<id>
-    virtual const char* title() const = 0;          // the name the player sees
-    virtual const char* cover() const { return nullptr; }  // the picture its card in the menu shows, or none
-    virtual uint8_t players() const = 0;            // how many play, from 1 to 4
-    virtual int32_t score(uint8_t player) const = 0;  // a player's score, the players counted from 0
-
-    virtual void start(Machine& machine) = 0;       // starts a new game: Stopped to Intro
-    virtual void play() = 0;                        // begins play: Intro to Play
-    virtual void end() = 0;                         // ends the game: Play to Post-game
-    virtual void stop() = 0;                        // stops the game: any phase to Stopped
-
-    virtual void event(const PinballEvent& e) = 0;  // handles an event, in every phase but Stopped
-    virtual void update(uint32_t now) = 0;          // once per pass of the loop, in every phase but Stopped
-    virtual bool done() const = 0;                  // gets whether the current phase is done
 };
 
 // a part of a game's rules that runs for a while; the game runs it
@@ -155,19 +131,6 @@ public:
 
     void event(const PinballEvent& e);          // hands an event down from the highest priority until a mode takes it, then stops those whose done() is true
     void update(uint32_t now);                  // runs every mode, then stops those whose done() is true
-};
-
-// the games this firmware carries; the first one is the built-in game, the first card of the game choice
-extern Game* const kGames[];
-extern const size_t kGameCount;
-
-class GameHost {
-public:
-    void add(Component& component);            // routes the driver events of the component's parts through it
-    void begin(Machine& machine, bool touch);   // starts the sounds at their starting volumes; the first update() shows the game choice, or starts the one game there is
-    void dispatch(const DriverEvent& e);       // hands a driver event to its component and that one's events to the game, or a service's event copied to the game; keeps a fault for the logging or display
-    void update(uint32_t now);                 // updates every component, then the running game, and moves the game on once its phase is done
-    void launch(Game* next);                   // the sequence every start takes; the game choice and the menu call it on OK
 };
 ```
 

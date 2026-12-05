@@ -56,6 +56,7 @@ export interface ScreenModule {
   screenFrames(): { ms: number; pixels: number }[]; // the passes that sent pixels since the last call
   screenScene(key: string): boolean;
   screenScenes(): Scene[];
+  screenPlay(id: string): boolean; // runs the firmware's host and starts the firmware's game of that id
   screenAnimate(on: boolean): void; // lets the sunbursts turn or stand still
   cardFile(path: string, bytes: Uint8Array): void; // puts a file on the simulated card, such as "/video/intro.rgb"
 }

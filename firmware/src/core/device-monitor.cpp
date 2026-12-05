@@ -35,6 +35,15 @@ bool logFault(const DriverEvent& e) {
     return false;
 }
 
+bool DeviceMonitor::watches(Device device) const {
+    for (uint8_t i = 0; i < count; ++i) {
+        if (slots[i].device == device) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool DeviceMonitor::watch(Device device, const FaultSource& source) {
     if (count == SLOTS) {
         logWarning("monitor", "all %u slots taken", SLOTS);

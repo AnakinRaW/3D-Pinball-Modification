@@ -10,8 +10,9 @@
 #define LV_USE_OS LV_OS_NONE
 // LVGL's default, longer than a whole screen takes on the bus; display model: t_refr
 #define LV_DEF_REFR_PERIOD 33
-// LVGL's heap in RAM1, the size LVGL's requirements recommend for many widgets
-#define LV_MEM_SIZE (48U * 1024U)
+// LVGL's heap in RAM1. The host's menu, curtain and page take about 16 KB beside the screen's
+// layers, and LVGL draws a layer with transparency through a buffer of 24 KB from the same heap
+#define LV_MEM_SIZE (96U * 1024U)
 
 // LVGL draws into the display's RGB565 high byte first and into ARGB8888 for a layer with
 // transparency. Its pictures are RGB565 high byte first, or RGB565 with an opacity byte, and its
