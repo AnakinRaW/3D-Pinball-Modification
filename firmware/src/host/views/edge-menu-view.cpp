@@ -1,5 +1,5 @@
 #include "edge-menu-view.h"
-#include "host/views/controls.h"
+#include "components/controls.h"
 #include "logging/debug-log.h"
 #include <initializer_list>
 

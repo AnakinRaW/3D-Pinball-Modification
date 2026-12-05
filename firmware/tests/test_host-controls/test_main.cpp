@@ -27,7 +27,7 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
-#include "host/views/controls.h"
+#include "components/controls.h"
 #include <Arduino.h>
 #include <string.h>
 #include <unity.h>

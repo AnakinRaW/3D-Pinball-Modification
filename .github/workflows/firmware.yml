@@ -83,7 +83,7 @@ jobs:
 
       - uses: actions/cache@v6
         with:
-          path: firmware/src/host/views/fonts
+          path: firmware/src/components/fonts
           key: fonts-${{ hashFiles('firmware/fonts/**', 'tools/fonts.py') }}
 
       - name: Install PlatformIO
@@ -121,7 +121,7 @@ jobs:
 
       - uses: actions/cache@v6
         with:
-          path: firmware/src/host/views/fonts
+          path: firmware/src/components/fonts
           key: fonts-${{ hashFiles('firmware/fonts/**', 'tools/fonts.py') }}
 
       - name: Install PlatformIO
@@ -166,7 +166,7 @@ jobs:
 
       - uses: actions/cache@v6
         with:
-          path: firmware/src/host/views/fonts
+          path: firmware/src/components/fonts
           key: fonts-${{ hashFiles('firmware/fonts/**', 'tools/fonts.py') }}
 
       - name: Install PlatformIO
@@ -207,7 +207,7 @@ jobs:
 
       - uses: actions/cache@v6
         with:
-          path: firmware/src/host/views/fonts
+          path: firmware/src/components/fonts
           key: fonts-${{ hashFiles('firmware/fonts/**', 'tools/fonts.py') }}
 
       - name: Install PlatformIO

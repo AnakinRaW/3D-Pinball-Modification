@@ -4,7 +4,7 @@
 //
 // Design: docs/firmware/host-screens.md, In a game.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
 #include "view.h"
 
 /// The status bulb top right and the card indicator bottom left, over the game.

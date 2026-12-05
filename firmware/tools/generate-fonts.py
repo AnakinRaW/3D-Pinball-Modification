@@ -2,7 +2,7 @@
 # tools/fonts.py, which converts only when a font in firmware/fonts/ or the script changed since the
 # last conversion. A build that has to convert without Node.js stops with what is missing.
 #
-# A pre script, so the fonts stand in firmware/src/host/views/fonts/ before PlatformIO collects the
+# A pre script, so the fonts stand in firmware/src/components/fonts/ before PlatformIO collects the
 # files it compiles.
 import sys
 from inspect import currentframe, getframeinfo

@@ -323,9 +323,9 @@ for _key, _file, _name, _unit in (
         ("t_curtain_close", "stage-views.h", "CLOSE_MS", "ms"),
         ("t_curtain_open", "stage-views.h", "OPEN_MS", "ms"),
         ("t_page_slide", "games-view.h", "SLIDE_MS", "ms"),
-        ("t_preview_wait", "games-view.h", "PREVIEW_MS", "ms"),
-        ("step_slider", "controls.h", "STEP_PERCENT", "%")):
+        ("t_preview_wait", "games-view.h", "PREVIEW_MS", "ms")):
     MODEL.in_code(_key, file=_VIEWS + _file, name=_name, unit=_unit)
+MODEL.in_code("step_slider", file="firmware/src/components/controls.h", name="STEP_PERCENT", unit="%")
 
 # -- the bench, firmware/bench/load and firmware/bench/watchdog ----------------
 _LOAD = "firmware/bench/load on the Teensy 4.1 under FreeRTOS with every load running at once: the IR timer on a PIT, the driver tick on GPT1, a movie read and drawn at 25 frames a second, four audio streams, saves and log lines"

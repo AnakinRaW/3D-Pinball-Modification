@@ -4,7 +4,7 @@
 //
 // Design: docs/firmware/host-screens.md, Start-up, End the game and Failed device.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
 #include "view.h"
 
 /// A card of up to LINES_MAX lines, each with a warning light, a line in bold and a line of detail,

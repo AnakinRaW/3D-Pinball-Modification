@@ -21,7 +21,7 @@
 #include "host-simulator.h"
 #include "host/file-system-access.h"
 #include "host/screen-access.h"
-#include "host/views/controls.h"
+#include "components/controls.h"
 #include "host/views/edge-menu-view.h"
 #include "logging/debug-log.h"
 #include "video-simulator.h"

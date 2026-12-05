@@ -8,7 +8,7 @@ dot, the times sign and the minus sign. The large title sizes keep the capitals 
 falls back to host_icons_14, the icons the screens need beyond LVGL's symbols, taken from Font
 Awesome Free at 14 pixels, and that falls back to LVGL's Montserrat 14 for LVGL's symbols.
 
-The converted fonts go to firmware/src/host/views/fonts/, which Git ignores, with a stamp that holds
+The converted fonts go to firmware/src/components/fonts/, which Git ignores, with a stamp that holds
 a hash of the fonts and of this script. A conversion runs only when the stamp is missing or differs,
 so every build that compiles the host's views runs this first at no cost.
 
@@ -28,7 +28,7 @@ import tempfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SOURCES = os.path.join(ROOT, "firmware", "fonts")
-OUT = os.path.join(ROOT, "firmware", "src", "host", "views", "fonts")
+OUT = os.path.join(ROOT, "firmware", "src", "components", "fonts")
 STAMP = os.path.join(OUT, "inputs.sha256")
 CONVERTER = "lv_font_conv@1.5.3"
 # the printable ASCII characters with the middle dot, the times sign and the minus sign
@@ -127,7 +127,7 @@ def convert():
             run(["node", converter, "--font", "firmware/fonts/" + source, "-r", characters,
                  "--size", str(size), "--bpp", BITS_PER_PIXEL, "--format", "lvgl",
                  "--no-compress", "--lv-include", "lvgl.h", "--lv-font-name", name,
-                 "--lv-fallback", fallback, "-o", "firmware/src/host/views/fonts/" + generated],
+                 "--lv-fallback", fallback, "-o", "firmware/src/components/fonts/" + generated],
                 ROOT)
             with open(path, encoding="utf-8") as f:
                 text = f.read().replace("\r\n", "\n")

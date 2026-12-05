@@ -6,7 +6,7 @@
 //
 // Design: docs/firmware/host-screens.md, Games and A game that cannot start.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
 #include "view.h"
 
 /// The game choice under the PINBALL header, with the gear for Settings, the speaker that mutes

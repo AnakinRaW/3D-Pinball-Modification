@@ -3,7 +3,7 @@
 //
 // Design: docs/firmware/host-screens.md, After a game.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
 #include "view.h"
 
 /// Whose name a page asks for: the player, the place the score made and the score.

@@ -4,7 +4,7 @@
 //
 // Design: docs/firmware/host-screens.md, Settings, Sound and lights, and Status and service.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
 #include "view.h"
 
 /// Settings: tiles for Sound, Lights, Status and Options, each with its current state, and the row

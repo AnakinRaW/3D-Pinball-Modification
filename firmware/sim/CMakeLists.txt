@@ -77,7 +77,7 @@ target_compile_definitions(fastled PUBLIC FASTLED_NO_ARDUINO_STUBS)
 target_compile_options(fastled PRIVATE -w -O2)
 
 # the host screens' fonts, which tools/fonts.py writes
-file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/fonts/*.c)
+file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/components/fonts/*.c)
 file(GLOB HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
 # the host and the host's screens, which run the built-in game
 file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
@@ -102,6 +102,7 @@ add_executable(simulator
     ${FIRMWARE}/src/drivers/driver-base.cpp
     ${FIRMWARE}/src/drivers/storage-service.cpp
     ${FIRMWARE}/src/drivers/touch.cpp
+    ${FIRMWARE}/src/components/controls.cpp
     ${HOST_VIEWS}
     view-gallery.cpp
     ${HOST_FONTS}

@@ -2,7 +2,7 @@
 #include "components/lamps.h"
 #include "components/screen.h"
 #include "game/machine.h"
-#include "host/views/controls.h"
+#include "components/controls.h"
 #include <stdio.h>
 
 constexpr Layer LAYER = {0, 0};      // the game's one layer of lamps and its slide

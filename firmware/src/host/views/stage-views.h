@@ -3,7 +3,7 @@
 //
 // Design: docs/firmware/host-screens.md, Launch card, Curtain and Game over.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
 #include "view.h"
 
 /// The launch card: the game's name in gold lettering and its high score between the open

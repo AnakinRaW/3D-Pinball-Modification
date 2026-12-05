@@ -3,7 +3,7 @@
 //
 // Design: docs/firmware/host-screens.md, Status and service.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
 #include "view.h"
 
 /// The warning lights: a tile per device, three across, each with its bulb, and the count of the
