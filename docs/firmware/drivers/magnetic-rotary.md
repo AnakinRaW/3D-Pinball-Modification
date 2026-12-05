@@ -27,7 +27,7 @@ The processor never waits for the sensor. Each 5 ms [driver tick](../driver-desi
 
 ## Start-up
 
-`begin()` reads the AS5600's STATUS and AGC registers once through the bus. STATUS says whether a magnet was detected and whether it is too weak or too strong, and AGC sits mid-range at the right gap. `magnet()` reports both, so every start shows whether the gap is right.
+`begin()` reads the AS5600's STATUS and AGC registers once through the bus. STATUS says whether a magnet was detected and whether it is too weak or too strong. AGC gives the gain the AS5600 set for the field. `magnet()` reports both, so every start shows whether the magnet is in range.
 
 `begin()` then reads the first angle, points the AS5600 at RAW ANGLE and attaches its read to the driver tick.
 

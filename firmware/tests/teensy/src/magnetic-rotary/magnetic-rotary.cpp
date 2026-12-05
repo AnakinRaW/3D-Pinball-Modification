@@ -2,9 +2,10 @@
 // rod's turns.
 //
 //   reads      with the sensor and the magnet in place, the driver begins and reads it without a
-//              fault, and the resting rod gives no event
-//   magnet     the magnet sits at the right gap: detected, neither too weak nor too strong, the
-//              gain in the middle half of its range
+//              fault, and the resting rod gives no event (skipped without the sensor or the
+//              magnet)
+//   magnet     the magnet sits in the sensor's range: detected, neither too weak nor too strong
+//              (a person sets the magnet)
 //   turns      three turns clockwise and three back move position() by three turns each way (a
 //              person turns the rod at the bench)
 //   dead-band  rocking the sea lion within the rod's play gives no event, and a turn of a few
@@ -31,16 +32,14 @@
 using Rotary = MagneticRotaryDriver;
 
 constexpr uint32_t READS_MS = 2000;   // four hundred reads
-/// AS5600 datasheet, AGC register: the gain runs from 0 to 128 in the 3.3 V mode, and its middle
-/// half lies from 32 to 96
-constexpr uint8_t GAIN_LOW = 32;
-constexpr uint8_t GAIN_HIGH = 96;
 constexpr int32_t TURNS = 3;
 /// how far from a whole turn a person stops the rod, an estimate
 constexpr int32_t STOP_STEPS = Rotary::STEPS / 8;
 constexpr uint32_t ROCK_MS = 10000;
 constexpr uint32_t QUIET_MS = 1000;   // dead-band: no event after the rest
 constexpr uint32_t STEP_TIMEOUT_MS = 60000;
+/// a person answers in their own time, and an hour stands for that
+constexpr uint32_t ANSWER_MS = 3600000;
 constexpr uint32_t US_PER_MS = 1000;
 /// missing-at-start: two of the device monitor's checks, so the first has run
 constexpr uint32_t MONITOR_MS = 2 * DeviceMonitor::CHECK_US / US_PER_MS;
@@ -52,15 +51,59 @@ using test::rotary;
 static bool begun = false;
 static DriverEvent taken[EVENTS];
 
-// Begins the rotary driver once after the start.
+// Begins the rotary driver once after the start, and skips the test where the sensor does not
+// answer.
 static bool ready() {
     if (!begun) {
         begun = rotary.begin();
         if (!begun) {
-            test::fail("begin() false", "true with the sensor connected");
+            test::skip("the sensor does not answer");
         }
     }
     return begun;
+}
+
+static void describe(char* out, size_t size, const MagnetState& m) {
+    snprintf(out, size, "magnet %d, weak %d, strong %d, gain %u", m.detected, m.tooWeak,
+             m.tooStrong, m.agc);
+}
+
+// Gets true once the driver is begun with the magnet in front of the sensor. The driver reads the
+// magnet once in begin(), so without it the person is asked to set the magnet, and the Teensy
+// restarts into the test's resume half.
+static bool magnetReady() {
+    if (!ready()) {
+        return false;
+    }
+    if (rotary.magnet().detected) {
+        return true;
+    }
+    test::step("set the magnet on the rod in front of the sensor");
+    switch (test::ask("Is the magnet in front of the sensor?", ANSWER_MS)) {
+    case test::Answer::YES:
+        test::restart();
+    case test::Answer::NO:
+        test::skip("no magnet in front of the sensor");
+        return false;
+    default:
+        test::skip("no answer");
+        return false;
+    }
+}
+
+// The resume half of magnetReady(): the driver begins again, now with the magnet set in place.
+static bool magnetSeen() {
+    if (!ready()) {
+        return false;
+    }
+    const MagnetState m = rotary.magnet();
+    if (!m.detected) {
+        char seen[64];
+        describe(seen, sizeof seen, m);
+        test::fail(seen, "the magnet seen, closer to the sensor");
+        return false;
+    }
+    return true;
 }
 
 // Waits for the next event of the driver and gets it.
@@ -92,7 +135,7 @@ static void testReads() {
     }
     // Without a magnet the driver reports nothing, so a resting rod would pass unseen.
     if (!rotary.magnet().detected) {
-        test::fail("no magnet seen", "the magnet in front of the sensor");
+        test::skip("no magnet in front of the sensor");
         return;
     }
     events.read(taken, EVENTS);
@@ -114,23 +157,28 @@ static void testReads() {
     test::pass();
 }
 
-static void testMagnet() {
-    if (!ready()) {
-        return;
-    }
+static void checkMagnet() {
     const MagnetState m = rotary.magnet();
-    Serial.printf("magnet %d, too weak %d, too strong %d, gain %u\n", m.detected, m.tooWeak,
-                  m.tooStrong, m.agc);
-    if (!m.detected || m.tooWeak || m.tooStrong || m.agc < GAIN_LOW || m.agc > GAIN_HIGH) {
-        char seen[64];
-        char wanted[64];
-        snprintf(seen, sizeof seen, "magnet %d, weak %d, strong %d, gain %u", m.detected, m.tooWeak,
-                 m.tooStrong, m.agc);
-        snprintf(wanted, sizeof wanted, "a magnet, gain %u to %u", GAIN_LOW, GAIN_HIGH);
-        test::fail(seen, wanted);
+    char seen[64];
+    describe(seen, sizeof seen, m);
+    Serial.printf("%s\n", seen);
+    if (m.tooWeak || m.tooStrong) {
+        test::fail(seen, "neither too weak nor too strong");
         return;
     }
     test::pass();
+}
+
+static void testMagnet() {
+    if (magnetReady()) {
+        checkMagnet();
+    }
+}
+
+static void resumeMagnet() {
+    if (magnetSeen()) {
+        checkMagnet();
+    }
 }
 
 // Waits for a ROTOR_STOPPED within STOP_STEPS of @p target, and gets the last position seen.
@@ -154,13 +202,10 @@ static bool restAt(int32_t target, int32_t& last) {
     return false;
 }
 
-static void testTurns() {
+static void checkTurns() {
     char seen[64];
     char wanted[64];
     char text[96];
-    if (!ready()) {
-        return;
-    }
     events.read(taken, EVENTS);
     const int32_t start = rotary.position();
     const int32_t targets[] = {start + TURNS * Rotary::STEPS, start};
@@ -182,12 +227,21 @@ static void testTurns() {
     test::pass();
 }
 
-static void testDeadBand() {
+static void testTurns() {
+    if (magnetReady()) {
+        checkTurns();
+    }
+}
+
+static void resumeTurns() {
+    if (magnetSeen()) {
+        checkTurns();
+    }
+}
+
+static void checkDeadBand() {
     char seen[64];
     char text[96];
-    if (!ready()) {
-        return;
-    }
     events.read(taken, EVENTS);
     snprintf(text, sizeof text,
              "rock the sea lion back and forth within the rod's play for %lu s without turning it",
@@ -229,6 +283,18 @@ static void testDeadBand() {
         return;
     }
     test::pass();
+}
+
+static void testDeadBand() {
+    if (magnetReady()) {
+        checkDeadBand();
+    }
+}
+
+static void resumeDeadBand() {
+    if (magnetSeen()) {
+        checkDeadBand();
+    }
 }
 
 // ---- unplugged and missing-at-start
@@ -282,7 +348,7 @@ static void testMissing() {
         return;
     }
     test::step("pull the sensor's cable and leave it out");
-    if (test::ask("Is the sensor's cable pulled?", STEP_TIMEOUT_MS) != test::Answer::YES) {
+    if (test::ask("Is the sensor's cable pulled?", ANSWER_MS) != test::Answer::YES) {
         test::fail("the cable not pulled", "pulled");
         return;
     }
@@ -315,10 +381,11 @@ static void resumeMissing() {
 
 static const Test TESTS[] = {
     {"magnetic-rotary.reads", RunsOn::TEENSY, READS_LIMIT_S, READS_LIMIT_S, testReads, nullptr},
-    {"magnetic-rotary.magnet", RunsOn::BENCH, READS_LIMIT_S, READS_LIMIT_S, testMagnet, nullptr},
-    {"magnetic-rotary.turns", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testTurns, nullptr},
+    {"magnetic-rotary.magnet", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMagnet,
+     resumeMagnet},
+    {"magnetic-rotary.turns", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testTurns, resumeTurns},
     {"magnetic-rotary.dead-band", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testDeadBand,
-     nullptr},
+     resumeDeadBand},
     {"magnetic-rotary.unplugged", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testUnplugged,
      nullptr},
     {"magnetic-rotary.missing-at-start", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMissing,

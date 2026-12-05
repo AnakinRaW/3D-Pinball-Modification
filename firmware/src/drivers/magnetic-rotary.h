@@ -18,7 +18,7 @@ struct MagnetState {
     bool detected;    // a magnet is there
     bool tooWeak;     // the gain is at its maximum, so the magnet is too far away
     bool tooStrong;   // the gain is at its minimum, so the magnet is too close
-    uint8_t agc;      // the gain the AS5600 settled on, mid-range at the right gap
+    uint8_t agc;      // the gain the AS5600 settled on, 0 to 128, lower for a stronger field
 };
 
 class MagneticRotaryDriver : public Driver {
