@@ -110,6 +110,7 @@ add_executable(simulator
     ${FIRMWARE}/src/components/config-settings-lamps.cpp
     ${FIRMWARE}/src/components/lamps.cpp
     ${FIRMWARE}/src/components/lamp-effects.cpp
+    ${FIRMWARE}/src/components/show-player.cpp
     ${FIRMWARE}/src/drivers/lighting.cpp
     ${FIRMWARE}/src/logging/debug-log.cpp
     ${FIRMWARE}/src/logging/debug-output.cpp

@@ -1,7 +1,7 @@
 // The WebAssembly module of the Arcade: the firmware's lamps component and lighting
 // driver on a simulated clock. The browser hands over the machine config, which the firmware's
-// config component reads as at the start, starts effects on the lamps, advances the time and reads
-// each chain's colors as the LEDs would show them. Every pass of the main loop runs the screen as
+// config component reads as at the start, starts effects on the lamps and light shows, advances
+// the time and reads each chain's colors as the LEDs would show them. Every pass of the main loop runs the screen as
 // well, which screen-simulator.cpp adds.
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
@@ -11,6 +11,8 @@
 #include "components/lamps.h"
 #include "drivers/lighting.h"
 #include "components/config-settings-lamps.h"
+#include "components/show-player.h"
+#include "components/yaml-tree.h"
 #include "logging/debug-log.h"
 #include "screen-simulator.h"
 
@@ -72,6 +74,12 @@ Lighting lighting;
 Lamps lamps(lighting);
 Lighting::Settings lightingSetup;
 bool started = false;
+ShowPlayer show(lamps);
+constexpr uint16_t SHOW_ENTRIES = 2048;   // a decision: the entries of the largest show
+constexpr size_t SHOW_TEXT_BYTES = 32768;
+YamlTree::Entry showEntries[SHOW_ENTRIES];
+char showText[SHOW_TEXT_BYTES];
+YamlTree showTree(showEntries, SHOW_ENTRIES, showText, SHOW_TEXT_BYTES);
 
 bool has(const val& object, const char* key) {
     return object.hasOwnProperty(key) && !object[key].isNull() && !object[key].isUndefined();
@@ -185,6 +193,7 @@ uint32_t step(uint32_t ms) {
     for (uint32_t i = 0; i < ms; ++i) {
         GPT2_CNT = GPT2_CNT + US_PER_MS;
         fakeMillis = GPT2_CNT / US_PER_MS;
+        show.update(millis());
         if (lamps.update(nowUs())) {
             ++frames;
         }
@@ -300,9 +309,60 @@ val lampGroups() {
     return out;
 }
 
+// Collects the problems of a show's file, the tree's and the player's, as objects for JavaScript.
+class ShowProblems final : public FileReport, public YamlTree::Report {
+public:
+    void found(const FileProblem& p) override { add(p.line, p.column, p.text); }
+    void found(const YamlTree::Problem& p) override { add(p.line, p.column, p.text); }
+
+    val list = val::array();
+
+private:
+    void add(uint32_t line, uint32_t column, const char* text) {
+        val problem = val::object();
+        problem.set("line", line);
+        problem.set("column", column);
+        problem.set("text", std::string(text));
+        list.call<void>("push", problem);
+    }
+};
+
+// Reads a show's file into the firmware's show player. Gets {ok, problems, name, lengthMs,
+// effects, tracks}, each problem with its line, its column and its text.
+val showLoad(std::string yaml, std::string file) {
+    ShowProblems problems;
+    const bool parsed = showTree.parse(yaml.data(), yaml.size(), problems);
+    const bool ok = parsed && show.load(showTree, file.c_str(), problems);
+    val out = val::object();
+    out.set("ok", ok);
+    out.set("problems", problems.list);
+    out.set("name", std::string(show.name()));
+    out.set("lengthMs", show.lengthMs());
+    out.set("effects", show.effects());
+    out.set("tracks", show.tracks());
+    return out;
+}
+
+// Starts the loaded show on the layer of key and priority.
+void showStart(uint8_t key, uint8_t priority) {
+    show.start(Layer{key, priority}, millis());
+}
+
+void showStop() {
+    show.stop();
+}
+
+bool showPlaying() {
+    return show.playing();
+}
+
 }   // namespace
 
 EMSCRIPTEN_BINDINGS(simulator) {
+    emscripten::function("showLoad", &showLoad);
+    emscripten::function("showStart", &showStart);
+    emscripten::function("showStop", &showStop);
+    emscripten::function("showPlaying", &showPlaying);
     emscripten::function("setUp", &setUp);
     emscripten::function("setAdapter", &setAdapter);
     emscripten::function("adapterA", &adapterA);

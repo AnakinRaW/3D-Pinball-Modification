@@ -4,6 +4,7 @@
 import { CHAINS, type Hardware } from "../model/config";
 import type { Playfield, Strip } from "../model/playfield";
 import type { ScreenModule } from "./screen";
+import type { ShowModule } from "./shows";
 
 export type Paint =
   | { r: number; g: number; b: number }
@@ -49,9 +50,9 @@ export interface ModuleGroup {
   size: number;
 }
 
-// the module's functions, as firmware/sim/simulator.cpp binds them, with the screen's of
-// firmware/sim/screen-simulator.cpp
-export interface LightsModule extends ScreenModule {
+// the module's functions, as firmware/sim/simulator.cpp binds them with the shows', and the
+// screen's of firmware/sim/screen-simulator.cpp
+export interface LightsModule extends ScreenModule, ShowModule {
   firmwareGames(): { id: string; title: string }[]; // the games the firmware carries, the built-in game first
   setUp(configYml: string): boolean;
   setAdapter(adapterA: number): boolean;

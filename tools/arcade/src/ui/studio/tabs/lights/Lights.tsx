@@ -18,14 +18,14 @@ import {
   type Paint,
   type Target,
 } from "../../../../sim/lights";
-import { advanceWith, lampNames, parseSequence, SequencePlayer, type Parsed } from "../../../../sim/sequence";
+import { problemLine, type ShowInfo } from "../../../../sim/shows";
 import type { Model, State } from "../../../../state";
 import { CurrentReadout } from "../../../CurrentReadout";
 
 const MAX_STEP_MS = 100; // a pass of the loop never advances the clock further, so a hidden tab does not jump
 const LAST_KEY = 199; // the effects started by hand take keys 1 to 199
-const SEQUENCE_KEY = 200; // a light sequence's tracks take the keys from here
-const SEQUENCE_PRIORITY = 10; // its track 0 lies at this priority, each higher track one above
+const SEQUENCE_KEY = 200; // the layer of a light show
+const SEQUENCE_PRIORITY = 10;
 const SPEEDS = [0.25, 1, 4];
 
 type Status = "loading" | "missing" | "failed" | "ready";
@@ -64,9 +64,9 @@ const SEQUENCE_FILES = Object.fromEntries(
     ([path, text]) => [path.split("/").pop()!.replace(/\.lights$/, ""), text],
   ),
 );
-const player = signal<SequencePlayer | null>(null);
+const player = signal<ShowInfo | null>(null); // the show that plays
 const sequenceName = signal(Object.keys(SEQUENCE_FILES)[0] ?? "");
-const parsedSequence = signal<Parsed>({ sequence: null, errors: [] });
+const parsedSequence = signal<string[]>([]); // the mistakes of the file last played
 let nextKey = 1;
 let loading: Promise<void> | null = null;
 let shiftHeld = false; // a click in the drawing with Shift adds to the targets
@@ -342,16 +342,15 @@ export function StudioControls({ model, state }: { model: Model; state: State })
             class="primary"
             data-sequence="play"
             onClick={() => {
-              player.value?.stop();
-              const parsed = parseSequence(SEQUENCE_FILES[sequenceName.value] ?? "", lampNames(model.hw));
-              parsedSequence.value = parsed;
-              if (!parsed.sequence) {
+              const file = `${sequenceName.value}.lights`;
+              const info = m.showLoad(SEQUENCE_FILES[sequenceName.value] ?? "", file);
+              parsedSequence.value = info.problems.map((p) => problemLine(file, p));
+              if (!info.ok) {
                 player.value = null;
                 return;
               }
-              const p = new SequencePlayer(m, parsed.sequence, SEQUENCE_KEY, SEQUENCE_PRIORITY);
-              p.start();
-              player.value = p;
+              m.showStart(SEQUENCE_KEY, SEQUENCE_PRIORITY);
+              player.value = info;
             }}
           >
             Play
@@ -359,16 +358,16 @@ export function StudioControls({ model, state }: { model: Model; state: State })
           <button
             data-sequence="stop"
             onClick={() => {
-              player.value?.stop();
+              m.showStop();
               player.value = null;
             }}
           >
             Stop
           </button>
         </div>
-        {parsedSequence.value.errors.length > 0 && (
+        {parsedSequence.value.length > 0 && (
           <ul class="errors">
-            {parsedSequence.value.errors.map((e) => (
+            {parsedSequence.value.map((e) => (
               <li key={e}>{e}</li>
             ))}
           </ul>
@@ -471,7 +470,7 @@ export function StudioControls({ model, state }: { model: Model; state: State })
       <div class="actions">
         <button
           onClick={() => {
-            player.value?.stop();
+            m.showStop();
             player.value = null;
             m.clearLamps();
             layers.value = [];
@@ -594,11 +593,11 @@ export function StudioStatus({ model, state }: { model: Model; state: State }) {
           </>
         )}
       </dl>
-      {player.value?.playing && (
+      {player.value && m.showPlaying() && (
         <>
           <h4>Sequence</h4>
           <p class="sequence-status">
-            {player.value.sequence.name} · {player.value.sequence.tracks} tracks · {player.value.sequence.steps.length} steps
+            {player.value.name} · {player.value.tracks} tracks · {player.value.effects} effects
           </p>
         </>
       )}
@@ -616,7 +615,7 @@ export function StudioCurrent({ model }: { model: Model }) {
 
 // Runs the main loop for ms of simulated time and hands the drawing and the readout the colors.
 function advance(m: LightsModule, model: Model, state: State, ms: number) {
-  advanceWith(m, player.value, ms);
+  m.step(ms);
   nowMs.value = m.nowMs();
   cap.value = m.capBrightness();
   chains.value = readChains(m);

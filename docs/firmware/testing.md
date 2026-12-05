@@ -675,6 +675,8 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `separate` | computer | Give two playfield lamps of one mode a blink and a steady color, then clear the steady one | Each lamp shows the effect set on it, and the blink goes on in its rhythm after the other lamp's clear |
 | `spans` | computer | Configure the three playfield sections with lamps of one LED and of several, in and out of order, and leave some LEDs to no lamp, then set each lamp to a different color | Each LED shows its lamp's color, and an LED no lamp takes stays dark |
 | `names` | computer | Read the lamps' and the named groups' names, light a lamp by its name, start effects on a name no lamp and no group has, and run a chase along a named group | Each name reads in the config's order, only the named lamp lights, the unknown name reaches no lamp, and the chase lights the group's lamps in the group's order |
+| `parts` | computer | Read each lamp's place in a named group, take a part that reaches past the group's end, and run a chase on the group's last two lamps as a part | Each lamp gives its place, the part stops at the group's end, and the chase on the part lights each lamp at the moment a chase over the whole group would |
+| `raise` | computer | Set `ambient`, then the left perimeter, then `ambient` again for one mode, then raise the left perimeter and the ceiling | The later `ambient` covers the perimeter until the raise, the raised perimeter shows over it, and the ceiling stays as it was |
 | `chains` | computer | Place the playfield's lower section on chain A, the ceiling on a chain past F and the upper section on chain A as well, then light the lower section's lamps | `chainLeds()` refuses the two misplaced groups, they hold no lamps, and the lower section lights on chain A |
 | `gaps` | computer | Configure the right perimeter with two hidden stretches, run a chase along it, then run one after `skipGaps()` | No hidden LED lights. The first chase takes the same time for every LED, hidden or not. The chase after `skipGaps()` lights the visible LEDs one after the other at an even pace. The smaller adapter's profile takes every second visible LED |
 | `sync` | computer | Configure both perimeters with 79 LEDs and hidden stretches of different length and place, and start a chase on both in one pass, on both profiles | In every frame where both perimeters light an LED, they light the same LED. Both light their last lamp in the same frame |
@@ -687,6 +689,24 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `brightness-held` | computer | Set both brightnesses, read them back, set them past both ends, then clear the lamps | Each reads back as set, held inside 0 to 1, and the clear sets both to 1 |
 | `frames` | Teensy | Run effects on every group for a minute | `update()` hands on one frame per frame period, and no `show()` waits for the frame before |
 | `layout` | bench | Light each group and each named part in turn, with its name on the serial monitor | Each lights where the [lighting design](../parts/lighting/design.md#light-layout) places it, and nothing else lights |
+
+### Show player
+
+The program `show-player` checks the [show player](components/lamps.md#shows), which reads `.lights` files and plays them on the lamps. Its computer tests run on the lamps over a fake lighting driver.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `read` | computer | Read a show with every effect, a lamp, a group, `playfield`, a strip, a palette and a step timed from the step before | The name, the length, the effects and the tracks read as the file gives them, and the step timed from the step before starts that long after it |
+| `mistakes` | computer | Read a file with one of each mistake the reader knows | Each mistake is reported once with its line and column, and the player keeps no show |
+| `too-many` | computer | Read a show of one effect more than the player holds | The show is refused with one problem |
+| `steps` | computer | Play three steps at their times and look again past the last one's time | Each step starts at its time, and the step looked at late shows what its time gives |
+| `cover` | computer | Lay track 2 over one lamp of an alternating track 0 for a while, and start a step of track 1 on that lamp meanwhile | Track 2 shows on the lamp and hides track 1. Afterwards the lamp alternates in step with the lamp beside it |
+| `restore-run` | computer | Cover one lamp of a chase along a group for 100 ms | Once uncovered, the lamp lights when the chase's head reaches its place in the group |
+| `restore-fade` | computer | Cover a fade halfway along its time and uncover it | The fade goes on from the color shown and still reaches its color on time |
+| `same-track` | computer | Set a group on track 1, then one lamp of it on track 1 for 100 ms | Once the later step ends, the lamp shows the track below and the rest of the group keeps the earlier step |
+| `strips` | computer | Set `ambient` on track 0, the left perimeter on track 1 for 100 ms, then `ambient` again on track 0 | The perimeter stays above the later `ambient` while its effect lasts and shows `ambient` after it, and the ceiling shows the later `ambient` |
+| `clear` | computer | Clear a track that covers a lamp of a lower track and a lamp without one | The lower track shows again, and the other lamp goes dark |
+| `rounds` | computer | Play a show that loops past its length and stop it, then a show that does not loop past its length | The show that loops starts its steps again, `stop()` removes its effects, and the show that does not loop stops and keeps its last effects |
 
 ### Rotating sea lion
 
