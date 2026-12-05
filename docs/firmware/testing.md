@@ -60,7 +60,7 @@ The image takes these commands, one to a line:
 
 The image keeps no state across a restart, except that a test may keep an expected crash report for its resume half. Other crash reports are printed as `CRASH` lines when the host opens the port. The runner sends `resume` after a `RESTART` line. A restart can leave a stripe of stray bytes on the display, which stays awake through it. The runner therefore restarts the image after its last test and sends `blank`.
 
-The runner fails a test that prints `FAIL` or `ERROR`. It also fails a test that runs past its time from the `TEST` line, and a test during which the serial port goes away without a `RESTART`. A crash report after such a loss marks the failure as a crash. A test past its time stops the run, since the image no longer answers. The runner exits with 0 when every test passed or skipped, and with 1 otherwise.
+The runner fails a test that prints `FAIL` or `ERROR`. It also fails a test that runs past its time from the `TEST` line, and a test during which the serial port goes away without a `RESTART`. A crash report after such a loss marks the failure as a crash. A test past its time stops the run, since the image no longer answers. The time a person takes to answer an `ASK` line does not count toward the test's time. The runner exits with 0 when every test passed or skipped, and with 1 otherwise.
 
 A computer test reports through its test framework, and its run fails when a single check fails.
 
@@ -435,16 +435,25 @@ The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows on `Wire` n
 
 ### Magnetic rotary sensor
 
-The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic-rotary.md).
+The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic-rotary.md). Its computer tests read from a fake I²C bus that holds the AS5600's registers for `begin()` and ends each later read with the angle the test sets.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `step` | computer | Feed angles that cross from the top of a turn to 0 and back, in steps of every size up to half a turn | Each step comes out with its size and sign, and the position adds up over many turns without drift |
-| `magnet` | bench | Start with the magnet in place | `magnet()` reports a magnet, neither too weak nor too strong, with the gain in mid-range |
-| `turns` | bench | Turn the rod a counted number of whole turns one way, then back | `position()` moves by that many turns each way |
-| `dead-band` | bench | Rock the sea lion within the rod's play, then turn it by a few degrees | The rocking gives no event, and the turn gives `RotorMoved` and then one `RotorStopped` with the position it rests at |
-| `full-queue` | bench | Turn the rod while the main loop stops reading events, then let it read again | The last event carries the position `position()` gives |
+| `start` | computer | Begin with a magnet at the right gap, with one too weak and with one too strong, then step the driver tick with the rod at rest | `magnet()` gives each flag and the gain, the first angle is position 0, every tick asks for a read that writes no pointer, and the resting rod gives no event |
+| `step` | computer | Feed angles that cross from the top of a turn to 0 and back, in steps of every size up to half a turn | Each step comes out with its size and sign, and the position adds up over many turns without drift, also past the wrap of its 32 bits |
+| `events` | computer | Turn the rod by one step less than the [dead band](drivers/magnetic-rotary.md#driver-events), then by the dead band, let it settle, rock it at rest, then turn it back twice with a short rest between | Only the turn of the dead band gives `ROTOR_MOVED`, with the position and the time of its read. The settling gives one `ROTOR_STOPPED` after the rest's reads, the rocking gives nothing, and a turn during the rest starts the count anew |
+| `full-queue` | computer | Turn the rod past what the queue holds while nobody reads it, let it rest, then read the queue and let the driver read on | The full queue refuses the later events, and the next reads give `ROTOR_MOVED` and `ROTOR_STOPPED` with the position `position()` gives |
+| `no-magnet` | computer | Begin with STATUS saying no magnet, then feed angles of many sizes | `begin()` returns true and every tick asks for a read, while the position stays 0 without an event or a fault |
+| `failed-read` | computer | Fail the reads from `begin()` on for just under the [fault time](drivers/magnetic-rotary.md#device-faults), then for the fault time, across the wrap of `nowUs()`, then end one read | The sensor fails only after the fault time, with the last read's error flags as its code, and works again with the working read |
+| `missing` | computer | Begin with the AS5600 silent, then step the driver tick past the [fault time](drivers/magnetic-rotary.md#device-faults) | `begin()` and a second one return false, and no read is asked for. The sensor counts as failed from `begin()` on, with the error flags of the failed read as its code |
+| `refusals` | computer | Begin with the driver tick full, then with the event queue full | Each `begin()` and a second one return false, no read is asked for, `position()` and `magnet()` answer empty, and the sensor does not count as failed |
+| `log-line` | computer | Begin with the AS5600 silent, with the driver tick full, with the event queue full, without a magnet, with one too weak, with one too strong and with one at the right gap | Each of the first six gives a warning that names its cause, and the last gives a line of the level INFO with the gain |
+| `reads` | Teensy | Begin the driver with the sensor and the magnet in place and leave the rod alone for two seconds. The test skips where the sensor does not answer or sees no magnet | `begin()` returns true, the sensor does not fail, and neither an event nor a movement of the dead band comes |
+| `magnet` | bench | Set the magnet in front of the sensor. A driver begun without it begins again after a restart | `magnet()` reports a magnet, neither too weak nor too strong |
+| `turns` | bench | Turn the rod three whole turns clockwise, seen from above, then three back | `position()` rises by three turns, then falls back to the start, each within an eighth of a turn |
+| `dead-band` | bench | Rock the sea lion within the rod's play for ten seconds, then turn it by a few degrees | The rocking gives no event, and the turn gives `ROTOR_MOVED` and then one `ROTOR_STOPPED` with the position it rests at |
 | `unplugged` | bench | Disconnect the sensor while the program runs, then connect it again | The sensor is reported failed with error flags as its code, and recovered once connected, while the program keeps running |
+| `missing-at-start` | bench | Begin the driver with the sensor connected, then pull the sensor's cable, restart the Teensy and begin the driver again, then plug the cable back in | `begin()` returns false, and the device monitor's first check reports the sensor failed with error flags as its code |
 
 ### Port expander
 
@@ -710,15 +719,17 @@ The program `show-player` checks the [show player](components/lamps.md#shows), w
 
 ### Rotating sea lion
 
-The program `rotating-sea-lion` checks the [rotating sea lion component](components/rotating-sea-lion.md).
+The program `rotating-sea-lion` checks the [rotating sea lion component](components/rotating-sea-lion.md). Its computer tests hand it driver events made up as the driver publishes them.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `shot` | computer | Feed `RotorStopped` events of movements short of the set angle and beyond it, both ways | Only the movements beyond the set angle give `SeaLionShot`, each with its whole angle in degrees, positive clockwise seen from above |
-| `first-rest` | computer | Start the component at a position, then feed a `RotorStopped` beyond the set angle from it | The `SeaLionShot` carries the angle from the start position, and the start position itself is never reported |
+| `shot` | computer | Feed `ROTOR_STOPPED` events of movements short of the set angle and beyond it, both ways | Only the movements of at least the set angle give `SEA_LION_SHOT`, each with its whole angle in degrees, positive clockwise seen from above, and the time of the rest |
+| `first-rest` | computer | Start the component at a position, then feed a `ROTOR_STOPPED` beyond the set angle from it | The `SEA_LION_SHOT` carries the angle from the start position, and the start position itself is never reported |
 | `turns` | computer | Feed shots that complete turns both ways, then call `reset()` | `completedTurn()` and `turns()` follow the shots, and `reset()` clears the turns and the progress toward the next one |
-| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SeaLionShot` comes |
-| `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SeaLionShot` in the direction it turned |
+| `reset-moving` | computer | Call `reset()` while the sea lion moves, let it come to rest, then shoot it once more | The movement that `reset()` came into gives no `SEA_LION_SHOT`, and the next shot counts from its rest |
+| `other-events` | computer | Feed `ROTOR_MOVED` and events of other drivers | `ROTOR_MOVED` is taken without a pinball event, and every other event is left to the next component |
+| `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SEA_LION_SHOT` comes |
+| `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SEA_LION_SHOT` in the direction it turned |
 
 ### Sounds
 
@@ -962,7 +973,7 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `guard` | computer | Run a test game, then launch the other | The card service guards each game's directory from the game's start until it stops, and no directory between the two |
 | `film-first` | computer | Begin with a boot film of a few frames on the card | No game starts while the film plays, the first game starts after the film's end, and the film's slide is gone |
 | `free-play` | computer | Run the built-in game, tap the screen, move the toggle switch twice, rest a finger on the screen, then launch it again, then start it on lamps with a left perimeter | It reaches Play in its second pass and stays there. Each tap and each move of the switch scores, the score shows on the screen, the resting finger ends play, and the next start begins at 0. The left perimeter lights in several colors |
-| `stop` | computer | Stop a running test game, then run passes | The game gets `stop()`, the contacts are disarmed, the card guards no directory, and no game starts |
+| `stop` | computer | Turn the sea lion a full turn, stop a running test game, then run passes | The game gets `stop()`, the contacts are disarmed, the card guards no directory, the sea lion counts no turn, and no game starts |
 | `choice` | computer | Start with a card holding a firmware's game and a game the firmware lacks, pick the latter and then the built-in game, then start without a card and confirm the warning | With the card, the game choice lists the firmware's games with the built-in game first and the card's other game as one that cannot start, which stays on a pick. The built-in game starts behind the curtain. Without the card, the warning shows and the built-in game starts on its OK |
 | `end` | computer | During a game ask to end it, keep playing, then ask again and end it | Keep playing leaves the game running. End game stops it behind the curtain and shows the game choice |
 | `menu-tap` | computer | During a game swipe from the right edge past half the menu's width, then tap the game beside the menu | The swipe opens the menu, and the tap closes it |

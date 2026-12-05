@@ -6,7 +6,7 @@ Figures are quoted from the [Adafruit product page](https://www.adafruit.com/pro
 
 ## Measurements
 
-Voltages and currents are read off the lab supply's display. The coil's resistance is measured with a multimeter from the red to the black wire. That reading includes the meter's own cables.
+Voltages and currents are read off the lab supply's display. The coil's resistance is measured with a multimeter from the red to the black wire. That reading includes the meter's cables.
 
 | Measurement | Result |
 |---|---|
@@ -14,4 +14,4 @@ Voltages and currents are read off the lab supply's display. The coil's resistan
 | Current at 4.8 V | 0.8 A |
 | Horizontal, with the spring | pulls at 5 V |
 | Pulling upward against gravity, with the spring | does not pull at 5 V, pulls at 6 V |
-| Pulling upward against gravity, spring removed | pulls, the supply displaying 4.4 V with the armature pulled in |
+| Pulling upward against gravity, spring removed | pulls. The supply displays 4.4 V with the armature pulled in |

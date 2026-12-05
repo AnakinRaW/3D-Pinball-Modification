@@ -25,6 +25,10 @@ enum class EventType : uint16_t {
     /// The toggle switch has moved, which the host copies from the driver's event of the same
     /// name. The source is 0, and the payload is the position printed on the switch, 1 or 0.
     TOGGLE_SWITCHED,
+    /// The sea lion has come to rest after a shot that turned it at least the set angle. The source
+    /// is 0, and the payload is the shot's angle in whole degrees, positive clockwise seen from
+    /// above.
+    SEA_LION_SHOT,
 };
 
 struct PinballEvent {
@@ -56,6 +60,9 @@ template <> struct PayloadOf<EventType::SCREEN_HELD> {
 };
 template <> struct PayloadOf<EventType::TOGGLE_SWITCHED> {
     using type = uint8_t;   // the position printed on the switch, 1 or 0
+};
+template <> struct PayloadOf<EventType::SEA_LION_SHOT> {
+    using type = int32_t;   // degrees, positive clockwise
 };
 
 /// Gets the payload of an event of type TAG.

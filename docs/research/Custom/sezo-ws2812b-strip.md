@@ -15,13 +15,13 @@ The strip draws far less than the usual budget of 20 mA per color. A piece of tw
 | White | 37.5 mA | 17 mA |
 | Green at half its value | 9.8 mA | 3.15 mA |
 
-The controller's dark draw is measured on the whole strip. Its remaining 308 LEDs, all dark, draw 130 mA, so the controller of an LED draws 0.42 mA, also while the LED is dark.
+The controller's dark draw is measured on the whole strip. Its remaining 308 LEDs draw 130 mA while all of them are dark. The controller of an LED therefore draws 0.42 mA, also while the LED is dark.
 
 The three colors add up to 17.8 mA, a little more than the 17 mA white draws.
 
 Green at half its value draws about half of what it draws at full, so the current follows the value in a straight line.
 
-The [lighting design](../../parts/lighting/design.md#current-ceiling) budgets the strip with these currents, and the [lighting driver](../../firmware/drivers/lighting.md) hands them to FastLED as its power model.
+The [lighting design](../../parts/lighting/design.md#current-ceiling) budgets the strip with these currents. The [lighting driver](../../firmware/drivers/lighting.md) hands them to FastLED as its power model.
 
 ## Sources
 

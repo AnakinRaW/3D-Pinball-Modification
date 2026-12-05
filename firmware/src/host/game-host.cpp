@@ -1,6 +1,7 @@
 #include "host/game-host.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 #include "components/screen.h"
 #include "components/sounds.h"
 #include "components/video-player.h"
@@ -200,6 +201,7 @@ void GameHost::clearMachine() {
     VideoPlayerAccess::reset(machine.videoPlayer);
     ScreenAccess::reset(machine.screen);
     SoundsAccess::reset(machine.sounds);
+    machine.seaLion.reset();
 }
 
 void GameHost::startLaunched() {

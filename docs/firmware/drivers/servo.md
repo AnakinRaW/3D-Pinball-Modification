@@ -1,16 +1,16 @@
 # Servo driver
 
-The driver sets the angle of the servo that [`docs/parts/servo/design.md`](../../parts/servo/design.md) describes. It uses PWMServoT4, this repository's copy of [PWMServo](https://github.com/PaulStoffregen/PWMServo) for the Teensy 4 alone, which [`firmware/src/drivers/pwm-servo-t4.h`](../../../firmware/src/drivers/pwm-servo-t4.h) holds.
+The driver sets the angle of the servo that [`docs/parts/servo/design.md`](../../parts/servo/design.md) describes. It uses PWMServoT4, which [`firmware/src/drivers/pwm-servo-t4.h`](../../../firmware/src/drivers/pwm-servo-t4.h) holds. That library is this repository's copy of [PWMServo](https://github.com/PaulStoffregen/PWMServo), for the Teensy 4 only.
 
-A timer repeats the servo pulse in every frame of 20 ms. A new pulse width written to the timer takes effect at the start of the next frame. Until then, the timer keeps the width it already holds. For the servo's pin, the Teensy core sets that width to the whole frame at boot. PWMServo's first `write()` connects the pin to the timer at once, so the servo first gets a pulse of up to 20 ms and drives to its stop. PWMServoT4's `attach()` therefore sets the timer to no pulse first and waits until the timer has taken that setting. The first pulse the servo gets is then the one the first `write()` names.
+A timer repeats the servo pulse in every frame of 20 ms. A new pulse width written to the timer takes effect at the start of the next frame. Until then, the timer keeps the width it already holds. For the servo's pin, the Teensy core sets that width to the whole frame at boot. PWMServo's first `write()` connects the pin to the timer at once. The servo then first gets a pulse of up to 20 ms and drives to its stop. PWMServoT4's `attach()` therefore sets the timer to no pulse and waits until the timer has taken that setting. The first pulse the servo gets is then the one the first `write()` names.
 
 `attach()` takes only a pin that a channel X of FlexPWM1 drives, because the no-pulse setting goes into that channel's compare register. The header name differs from PWMServo's, so the compiler cannot include the PWMServo that Teensyduino bundles in its place.
 
 ## Servo positions
 
-The servo is used in the ball drain as part of the ball separator. It moves a small seesaw. It therefore has two well-known positions. The start position and the end position put the seesaw at its two extremes.
+The servo sits in the ball drain as part of the ball separator, where it moves a small seesaw. It has two positions. The start position and the end position put the seesaw at its two extremes.
 
-The driver knows the mechanism's two end positions, and `moveTo()` takes the servo to one of them at the speed the [config](#config) sets. Their angles stand in the config too.
+`moveTo()` takes the servo to one of the two positions at the speed the [config](#config) sets. The config holds their angles as well.
 
 ## Config
 
@@ -27,11 +27,11 @@ The main task hands the three values to `configure()` before `begin()`. A value 
 
 ## Driver events
 
-The servo has no feedback line, so the driver cannot tell when a move has ended, and it publishes no event. `position()` gives the end position last moved to. A component that must know the servo has arrived waits a fixed travel time instead or uses other detection methods that imply the servo moved.
+The servo has no feedback line, so the driver cannot tell when a move has ended. It publishes no event. `position()` gives the end position last moved to. A component that has to know the servo has arrived waits a fixed travel time, or waits for another sensor to show the move.
 
 ## PWMServo
 
-The timer of pin [0](../../pin-assignment.md "Servo signal") is FlexPWM1.1. PWMServo sets it to a frame of 20 ms, and the timer repeats the pulse in every frame. Once per frame, the driver tick moves the pulse toward the target by what the speed covers in a frame. At the default, that is one degree per frame. A slower speed gathers over several frames until a whole degree is due. `moveTo()` only sets the target and returns at once.
+The timer of pin [0](../../pin-assignment.md "Servo signal") is FlexPWM1.1. PWMServo sets it to a frame of 20 ms. Once per frame, the driver tick moves the pulse toward the target by what the speed covers in a frame. At the default, that is one degree per frame. At a slower speed, the pulse moves one degree every few frames. `moveTo()` only sets the target and returns at once.
 
 `attach()` takes the SER0049's pulse range, 500 µs for 0° and 2500 µs for 180°.
 
@@ -39,7 +39,7 @@ The timer of pin [0](../../pin-assignment.md "Servo signal") is FlexPWM1.1. PWMS
 
 If the timer has not taken the no-pulse setting after two frames, `attach()` returns false, and so does `begin()`. The servo then gets no pulse.
 
-After power-up, the servo's position is unknown, and its first move runs at full speed whatever the pulse. The first pulse points at the start position, where the servo rests between moves. A servo that stands there does not move at power-up. One that stands at the end position runs the whole way to the start position at full speed.
+After power-up, the servo's position is unknown. Its first move runs at full speed, whatever pulse it gets. The first pulse points at the start position, where the servo rests between moves. A servo that stands there does not move at power-up. One that stands at the end position runs the whole way to the start position at full speed.
 
 ## Device faults
 

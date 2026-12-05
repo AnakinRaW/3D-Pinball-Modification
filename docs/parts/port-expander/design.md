@@ -10,7 +10,7 @@ U1, R5, R6 and C1 sit on the port expander board, which a cable joins to the [Te
 
 ### Signal
 
-U1 is an MCP23008-E/P in a DIP-18 package. It sits on `Wire`, the Teensy's first I²C port, with SDA on pin [18](../../pin-assignment.md "SDA on Wire") and SCL on pin [19](../../pin-assignment.md "SCL on Wire"). The [magnetic rotary sensor](../magnetic-rotary/design.md) shares the bus. U1's address pins A0, A1 and A2 sit at GND, which gives it the address 0x20. The rotary sensor answers at 0x36.
+U1 is an MCP23008-E/P in a DIP-18 package. It sits on `Wire`, the Teensy's first I²C port. SDA is on pin [18](../../pin-assignment.md "SDA on Wire") and SCL on pin [19](../../pin-assignment.md "SCL on Wire"). The [magnetic rotary sensor](../magnetic-rotary/design.md) shares the bus. U1's address pins A0, A1 and A2 sit at GND, which gives it the address 0x20. The rotary sensor answers at 0x36.
 
 U1 and the Teensy only pull SDA and SCL low. R5 and R6 pull the lines back up to the 3V3 rail.
 
@@ -20,7 +20,7 @@ U1's inputs GP0 to GP7 are the pins E-1 to E-8. Each takes a contact that closes
 
 ### Supply
 
-VDD comes from the Teensy's 3V3. C1, a 100 nF ceramic, decouples VDD and sits within 10 mm of it.
+VDD comes from the Teensy's 3V3. C1 is a 100 nF ceramic. It decouples VDD and sits within 10 mm of it.
 
 ## Firmware
 
@@ -98,4 +98,4 @@ SUPPLY    U1's supply range in Standard-mode,
 - [`datasheets/MCP23008-MCP23S08-Microchip.pdf`](../../datasheets/MCP23008-MCP23S08-Microchip.pdf), DS20001919F: the pins, the address, the reset, the interrupt output, the internal pull-ups, the supply range and current, and the load SDA allows
 - [`datasheets/UM10204-NXP.pdf`](../../datasheets/UM10204-NXP.pdf): the I²C specification, Rev. 7.0, with the current an output has to sink in Table 10
 - [`magnetic-rotary/design.md`](../magnetic-rotary/design.md#bus): the rotary module's pull-up, its cable and the Standard-mode rise time
-- [`research/teensy-4.1.md`](../../research/teensy-4.1.md): the Teensy's own pull-up and the 3.3 V rail
+- [`research/teensy-4.1.md`](../../research/teensy-4.1.md): the Teensy's internal pull-up and the 3.3 V rail

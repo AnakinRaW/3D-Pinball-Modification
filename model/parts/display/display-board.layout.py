@@ -97,7 +97,7 @@ L.bare("L1", "G1")
 
 # the backlight's switch: Q1 standing in column 22, its base from the bottom housing along the
 # edge and up column 21
-L.part("Q1", "to92_bc550c", ["N22", "O22", "P22"], flat=1)
+L.part("Q1", "to92_bc550c", ["N22", "O22", "P22"], flat=-1)
 L.bare("R17", "R21")
 L.bare("R21", "O21")
 L.tin("O21", "O22")

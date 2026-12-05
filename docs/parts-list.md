@@ -1,7 +1,5 @@
 # Part list (BOM)
 
-Every part needed to build the modification is listed here, with a link to what is known about it.
-
 *Parts marked * are optional.*
 
 ## Base kit
@@ -63,7 +61,7 @@ The build takes these values from the resistor kit:
 | onsemi BC550C, TO-92 | 1 | NPN transistor, Q1 on the display board, which switches the backlight | [`datasheets/BC546-BC550-onsemi.pdf`](datasheets/BC546-BC550-onsemi.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=BC550C) |
 | Taiwan Semiconductor 1N5819, DO-41 | 6 | Schottky diode: D1 to D4 across the coils, D1 on the Teensy motherboard in front of VIN, D2 from the Teensy's VUSB hole to its VIN pin | [`datasheets/1N5817-1N5819-TSC.pdf`](datasheets/1N5817-1N5819-TSC.pdf) | [DigiKey](https://www.digikey.de/en/products/detail/taiwan-semiconductor-corporation/1N5819-R0G/7357079) |
 | onsemi QRE1113 | up to 13 | Reflective sensor, through-hole, for the rebuilt IR sensor boards | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/detail/onsemi/QRE1113/2175990) |
-| TT Electronics OPB606A | up to 13 | Reflective sensor, through-hole, for the rebuilt IR sensor boards; the OPB606C is its less sensitive grade | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/detail/tt-electronics-optek-technology/OPB606A/498715) |
+| TT Electronics OPB606A | up to 13 | Reflective sensor, through-hole, for the rebuilt IR sensor boards. The OPB606C is its less sensitive grade | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/detail/tt-electronics-optek-technology/OPB606A/498715) |
 | Kingbright AM4457F3C | 1 | Side-looking 940 nm infrared LED, the emitter of the ball drain gate | [`datasheets/AM4457F3C-Kingbright.pdf`](datasheets/AM4457F3C-Kingbright.pdf) | [DigiKey 754-2088-ND](https://www.digikey.de/en/products/detail/kingbright/AM4457F3C/7318897) |
 | Vishay TEKT5400S | 1 | Side-looking phototransistor with daylight filter, the receiver of the ball drain gate | [`datasheets/TEKT5400S-Vishay.pdf`](datasheets/TEKT5400S-Vishay.pdf) | [DigiKey TEKT5400S-ND](https://www.digikey.de/en/products/detail/vishay-semiconductor-opto-division/TEKT5400S/1681176) |
 
@@ -79,9 +77,9 @@ Both reflective sensors are bought, since neither their performance nor their fi
 | Adafruit 3992 | 1 | Push-pull solenoid, the scoop's coil | [`parts/solenoid/design.md`](parts/solenoid/design.md) | [Adafruit 3992](https://www.adafruit.com/product/3992) |
 | JST XH set | 1 | 2.5 mm headers with housings and crimp contacts, 20 each of 2 and 3 pins, 15 of 4, 10 each of 5 and 6: the supply pairs' headers and the cables' housings | [`connectors.md`](connectors.md#kinds), [`datasheets/XH-JST.pdf`](datasheets/XH-JST.pdf) | |
 | Adafruit 1207 | 1 | SOIC-16 to DIP adapter that carries U3, the ISO7761F, in the through-hole build | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#part-list) | [Adafruit 1207](https://www.adafruit.com/product/1207) |
-| Eyelet terminal | 6 | Three for M2.5 or larger at the bumper shells, one for M3 or larger at the bumper foil, where a conductive screw holds it, two of any size at the bells | [`parts/solenoid/design.md`](parts/solenoid/design.md#connectors), [`parts/contacts/design.md`](parts/contacts/design.md#bells) | |
+| Eyelet terminal | 6 | Three for M2.5 or larger at the bumper shells. One for M3 or larger at the bumper foil, held there by a conductive screw. Two of any size at the bells | [`parts/solenoid/design.md`](parts/solenoid/design.md#connectors), [`parts/contacts/design.md`](parts/contacts/design.md#bells) | |
 | Fuse holder, 5 × 20 mm* | 1 | Holds F1 on the power board | [`parts/power/design.md`](parts/power/design.md#input-protection) | |
-| Disc magnet | 1 | 6 mm, diametrically magnetized, in the cap on the sea lion rod's end | [`parts/magnetic-rotary/design.md`](parts/magnetic-rotary/design.md#part-list) | |
+| Disc magnet | 1 | 6 x 2.5 mm, N35, diametrically magnetized, in the cap on the sea lion rod's end | [`parts/magnetic-rotary/design.md`](parts/magnetic-rotary/design.md#part-list) | |
 | 5 V adapter | 1 | 3 A or 6 A, short-circuit and overload protected | [`parts/power/design.md`](parts/power/design.md#adapter) | |
 | microSD card | 1 | Class A1 or A2, in the Teensy's slot | [`firmware/drivers/storage.md`](firmware/drivers/storage.md), [`parts/display/design.md`](parts/display/design.md#picture) | |
 

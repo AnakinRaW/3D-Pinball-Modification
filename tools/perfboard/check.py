@@ -182,6 +182,27 @@ def check(L):
                 continue
             if _overlap(fps[a.ref], fps[b.ref]):
                 E.append(f"bodies of {a.ref} and {b.ref} overlap")
+    # seen on its printed face with the leads down, a TO-220 has pin 1 on the left, so its tab
+    # always sits left of the way from pin 1 to pin 3. A TO-92 has pin 1 on the left of its flat
+    # face, which therefore looks right of that way. The other side is the part's mirror image
+    for p in L.parts:
+        if p.kind == "to220" and p.opt.get("tab", 1) != 1:
+            E.append(f"{p.ref} has its tab right of the way from pin 1 to pin 3, which only its "
+                     f"mirror image has; turn the part or reverse its pins")
+        if p.kind == "to92" and p.opt.get("flat", -1) != -1:
+            E.append(f"{p.ref} has its flat face left of the way from pin 1 to pin 3, which only "
+                     f"its mirror image has; turn the part or reverse its pins")
+    # a standing axial part's other lead bends back over the top of its body into the second
+    # hole, as high as the body, so it keeps clear of every other body on its way
+    for p in refs:
+        if p.kind != "axial" or not p.opt.get("standing"):
+            continue
+        (x0, y0), (x1, y1) = (B.xy(h) for h in p.holes[:2])
+        lr = p.spec["lead_d"][1] / 2
+        lead = (min(x0, x1) - lr, min(y0, y1) - lr, max(x0, x1) + lr, max(y0, y1) + lr)
+        for q in refs:
+            if q is not p and q.kind != "module" and _overlap(lead, fps[q.ref]):
+                E.append(f"the bent lead of {p.ref} runs over the body of {q.ref}")
     for p in L.parts:
         r = fps[p.ref]
         if not r or p.kind == "module":

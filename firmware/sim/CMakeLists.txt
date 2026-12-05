@@ -93,6 +93,7 @@ add_executable(simulator
     ${FIRMWARE}/src/game/games.cpp
     ${FIRMWARE}/src/core/device-monitor.cpp
     ${FIRMWARE}/src/components/picture-memory.cpp
+    ${FIRMWARE}/src/components/rotating-sea-lion.cpp
     ${FIRMWARE}/src/components/screen.cpp
     ${FIRMWARE}/src/components/file-system.cpp
     ${FIRMWARE}/src/components/sounds.cpp

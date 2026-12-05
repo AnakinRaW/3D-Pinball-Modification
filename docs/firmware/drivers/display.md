@@ -46,7 +46,7 @@ The driver publishes no events.
 
 The panel never answers, since its read line RD is tied high. The driver therefore cannot tell whether the panel works and reports no fault.
 
-The panel shares the module's supervisor with the touch controller. If the module's 3.3 V falls below 3 V, the supervisor resets both. The panel then comes back asleep with its display off. The [touch driver](touch.md#device-faults) reports the controller failed while it is silent and recovered once it answers again. The host then calls the [screen](../components/screen.md)'s `restart()`, which calls the driver's. The driver sends the panel the same setup as `begin()`. Until the panel is back, `restarting()` is true. The screen runs no LVGL meanwhile. Then it sends the whole picture again. While the panel waits during the setup, the processor goes on with other work.
+The panel shares the module's supervisor with the touch controller. If the module's 3.3 V falls below 3 V, the supervisor resets both. The panel then comes back asleep with its display off. The [touch driver](touch.md#device-faults) reports the controller failed while it is silent and recovered once it answers again. The host then restarts the [screen](../components/screen.md), which sends the panel the same setup as `begin()`. The screen runs no LVGL until the panel is back. It then sends the whole picture again. The processor goes on with other work while the panel waits during the setup.
 
 ## Existing libraries
 

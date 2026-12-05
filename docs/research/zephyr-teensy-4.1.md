@@ -1,6 +1,6 @@
 # Zephyr on the Teensy 4.1
 
-Zephyr was measured on the Teensy 4.1 against the FreeRTOS stack test and was rejected. The build used Zephyr 4.5.99 from the main branch, LVGL 9.6.0, optimization for speed, and the same sequence as the FreeRTOS stack test: an SD card file of 60 frames of 320 × 240 RGB565, read whole into the PSRAM by DMA, and LVGL drawing that frame full-screen into two buffers in RAM2.
+Zephyr was measured on the Teensy 4.1 against the FreeRTOS stack test and was rejected. The build used Zephyr 4.5.99 from the main branch, LVGL 9.6.0 and optimization for speed. It ran the same sequence as the FreeRTOS stack test. An SD card file holds 60 frames of 320 × 240 RGB565. Each frame is read whole into the PSRAM by DMA. LVGL then draws that frame full-screen into two buffers in RAM2.
 
 | Measurement | Zephyr | FreeRTOS stack test |
 |---|---|---|
@@ -13,7 +13,7 @@ Zephyr was measured on the Teensy 4.1 against the FreeRTOS stack test and was re
 
 ## Board support
 
-The `teensy41` board of Zephyr declares the SD socket (`usdhc1` with `zephyr,sdmmc-disk`) and the program flash. It declares no PSRAM, no FlexSPI2 node, no I2S and no FlexIO. Flashing goes through the PJRC bootloader with `west flash`, and the USB console comes from the `cdc-acm-console` snippet. A Zephyr program does not answer the Teensy Loader's reboot request, so the program button is needed unless the program watches for a host setting 134 baud and executes `bkpt #251`.
+The `teensy41` board of Zephyr declares the SD socket (`usdhc1` with `zephyr,sdmmc-disk`) and the program flash. It declares no PSRAM, no FlexSPI2 node, no I2S and no FlexIO. Flashing goes through the PJRC bootloader with `west flash`. The USB console comes from the `cdc-acm-console` snippet. A Zephyr program does not answer the Teensy Loader's reboot request. Flashing then needs the program button, unless the program watches for a host setting 134 baud and executes `bkpt #251`.
 
 ## Drivers
 
@@ -23,7 +23,7 @@ The `teensy41` board of Zephyr declares the SD socket (`usdhc1` with `zephyr,sdm
 | WS2812 on six chains in parallel | none. The `led_strip` drivers cover GPIO, I2S, SPI, UART, Pulse-IO, Pico PIO and BFLB, one chain each |
 | Four WAV streams mixed to I2S | the I2S interface only, no player and no mixer |
 | LVGL | 9.6.0 as a module, its code in the flash without a linker script of the project |
-| SD card | uSDHC with ADMA2, the thread sleeps on a semaphore during a transfer |
+| SD card | uSDHC with ADMA2. The thread sleeps on a semaphore during a transfer |
 
 Sources: the board's [documentation](https://docs.zephyrproject.org/latest/boards/pjrc/teensy4/doc/index.html) and [devicetree](https://github.com/zephyrproject-rtos/zephyr/blob/main/boards/pjrc/teensy4/teensy41.dts), Zephyr's [`drivers/mipi_dbi`](https://github.com/zephyrproject-rtos/zephyr/tree/main/drivers/mipi_dbi), [`drivers/led_strip`](https://github.com/zephyrproject-rtos/zephyr/tree/main/drivers/led_strip) and [`west.yml`](https://github.com/zephyrproject-rtos/zephyr/blob/main/west.yml).
 

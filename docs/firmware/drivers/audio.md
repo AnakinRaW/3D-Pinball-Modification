@@ -15,7 +15,7 @@ The driver plays up to four sounds at once, one on each of its four channels. Th
 
 Both calls only leave a request for the channel, so they return at once. The main task makes every call.
 
-`position()` gets the sound on a channel and where it stands. A later `play()` from that position goes on there, also after the channel has played something else meanwhile. A free channel gives an empty position, which plays nothing. Right after `play()` the position is the one the sound starts from, and right after `stop()` it is empty, so a position never belongs to a sound that a later call has replaced. `played()` returns how many samples of a position's sound have played so far.
+`position()` gets the sound on a channel and where it stands. A later `play()` from that position goes on there, also after the channel has played something else meanwhile. A free channel gives an empty position, which plays nothing. Right after `play()` the position is the one the sound starts from. Right after `stop()` it is empty. A position therefore never belongs to a sound that a later call has replaced. `played()` returns how many samples of a position's sound have played so far.
 
 `playing()` tells whether a channel plays a sound. It turns true with the call of `play()`.
 
@@ -29,21 +29,21 @@ A sound file is a WAV with 16-bit PCM at 44.1 kHz, mono. PJRC's Audio library on
 
 ### Stages
 
-PJRC's Audio library builds the sound in a chain of stages. Each stage is a class derived from PJRC's `AudioStream`. The driver wires its four channels into its own mixer, then into PJRC's master gain and the I²S2 output. Every 2.90 ms, PJRC's library asks every stage for a block of the next 128 samples, in the order the stages were made.
+PJRC's Audio library builds the sound in a chain of stages. Each stage is a class derived from PJRC's `AudioStream`. The driver wires its four channels into its mixer, then into PJRC's master gain and the I²S2 output. Every 2.90 ms, PJRC's library asks every stage for a block of the next 128 samples, in the order the stages were made.
 
 `begin()` reserves 6 blocks, one for each of the four channels and two for the output. The output sends one block to the amplifier while the next one waits.
 
-[`general-design.md`](../general-design.md#interrupts) lists the priority of the interrupt in which PJRC's library computes the blocks. The library sets it to 208 when its output starts, and starting FreeRTOS resets every priority to 128. `begin()` therefore makes the output, after the start of FreeRTOS. The output then joins the chain behind the channels, the mixer and the master gain, so a block passes every stage in one round.
+[`general-design.md`](../general-design.md#interrupts) lists the priority of the interrupt in which PJRC's library computes the blocks. The library sets it to 208 when its output starts. Starting FreeRTOS resets every priority to 128. `begin()` therefore makes the output after the start of FreeRTOS. The output then joins the chain behind the channels, the mixer and the master gain, so a block passes every stage in one round.
 
-The Audio library keeps every stage it has seen for good. The driver is therefore a static object. Only one driver holds the I²S2 port, and the `begin()` of a second one returns false.
+The Audio library keeps every stage it has seen for good. The driver is therefore a static object. Only one driver holds the I²S2 port. The `begin()` of a second one returns false.
 
 ### Channel player
 
 `ChannelPlayer` is the stage of one channel. It reads the channel's sound file from the card and hands its samples on to the mixer. When PJRC's library asks for the next block, the channel first takes the caller's last request, such as `play()` or `stop()`. Requests therefore take effect within one block (2.9 ms). A new sound starts once the file channel has read the first piece of its file from the card.
 
-The channel fills its block through a [file channel](../file-channel.md), a buffer that refills itself from the card. Its ring in the PSRAM holds 24 chunks of 8192 bytes. The file channel reads with the priority `HIGHEST`. Samples the file channel could not bring in time play as silence, and the sound goes on from its next sample once they arrive.
+The channel fills its block through a [file channel](../file-channel.md), a buffer that refills itself from the card. Its ring buffer in the PSRAM holds 24 chunks of 8192 bytes. The file channel reads with the priority `HIGHEST`. Samples the file channel could not bring in time play as silence. The sound goes on from its next sample once they arrive.
 
-A sound that loops reads its file over and over without a pause. At the end of the samples the channel skips the rest of the file and the headers ahead of the samples, while the ring already holds the beginning of the next pass.
+A sound that loops reads its file over and over without a pause.
 
 ### Volume
 
@@ -51,7 +51,7 @@ A sound that loops reads its file over and over without a pause. At the end of t
 
 The mixer sends each sum one block late. The extra block lets the mixer's gain glide down across the block before a loud one, so the gain never jumps.
 
-When a sound starts, stops or changes its volume, the driver moves to the new volume gradually over one block of 2.9 ms. A sudden jump would be heard as a click. A sound that `play()` or `stop()` cuts off glides out across one block, and the request takes effect in the next.
+When a sound starts, stops or changes its volume, the driver moves to the new volume gradually over one block of 2.9 ms. A sudden jump would be heard as a click. A sound that `play()` or `stop()` cuts off glides out across one block. The request takes effect in the next.
 
 The master gain after the mixer keeps the speaker within its rating. [`design.md`](../../parts/audio/design.md#level) derives that limit.
 
@@ -68,11 +68,11 @@ The driver publishes `SOUND_ENDED` once a sound has played to its end or its fil
 
 ## Limitations
 
-Playback depends on the card's read speed. A channel's ring holds more than two seconds of sound, which carries it through the longest stall of the card measured, 953 ms.
+Playback depends on the card's read speed. A channel's ring buffer holds more than two seconds of sound. That carries it through the longest stall of the card measured, 953 ms.
 
-A sound played on from a position repeats up to one block, since the sound plays the block that glides it out after `position()` has noted where it stood.
+A sound played on from a position repeats up to one block. The block that glides it out still plays after `position()` has noted where it stood.
 
-A loop starts its next pass where the RIFF header puts the end of the file. A file whose RIFF header names a size other than its own ends after its first pass.
+A loop starts its next pass where the RIFF header puts the end of the file. A file whose RIFF header names the wrong file size ends after its first pass.
 
 ## Existing libraries
 
@@ -80,7 +80,7 @@ The driver uses the output and the master gain of PJRC's Audio library unchanged
 
 `AudioPlaySdWav` and `AudioPlaySdRaw` read the card inside the audio interrupt. h4yn0nnym0u5e's [buffered players](https://github.com/PaulStoffregen/Audio/pull/483) and newdigate's [TeensyVariablePlayback](https://github.com/newdigate/teensy-variable-playback) open and read the file in the main loop when a sound starts. The main loop would then wait for the card at every new sound.
 
-`AudioMixer4` clips when the channels together exceed full scale, as [PJRC's documentation](https://www.pjrc.com/teensy/gui/?info=AudioMixer4) states. It also switches a channel to a new gain at once, without a ramp. The driver's own mixer turns the sum down in advance and ramps every change of volume.
+`AudioMixer4` clips when the channels together exceed full scale, as [PJRC's documentation](https://www.pjrc.com/teensy/gui/?info=AudioMixer4) states. It also switches a channel to a new gain at once, without a ramp. The driver's mixer turns the sum down in advance and ramps every change of volume.
 
 ## Device faults
 

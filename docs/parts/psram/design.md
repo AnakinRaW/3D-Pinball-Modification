@@ -1,6 +1,6 @@
 # PSRAM
 
-The PSRAM adds 8 MB of memory to the Teensy. PSRAM is memory that the processor reads and writes like the RAM inside the processor, held in a separate chip. The chip is the AP Memory APS6404L-3SQR.
+The PSRAM adds 8 MB of memory to the Teensy. PSRAM is a separate memory chip that the processor reads and writes like the RAM inside the processor. The chip is the AP Memory APS6404L-3SQR.
 
 ## Circuit
 
@@ -12,13 +12,13 @@ The processor reaches the chip through FlexSPI2, its controller for external mem
 
 ### Supply
 
-The chip runs from the Teensy's 3.3 V regulator, as the card socket does. Its current therefore comes out of the same 250 mA. It draws at most 22.9 mA. The datasheet gives 7 mA for the chip itself. Charging the four data lines adds at most 10.6 mA and charging the clock line 5.3 mA, with the most load the datasheet allows on each line.
+The chip runs from the Teensy's 3.3 V regulator, as the card socket does. Its current therefore comes out of the same 250 mA. It draws at most 22.9 mA. The datasheet gives 7 mA for the chip itself. Charging the four data lines adds at most 10.6 mA. Charging the clock line adds 5.3 mA. Both figures take the most load the datasheet allows on each line.
 
 ## Firmware
 
 Variables declared with `EXTMEM` and memory from `extmem_malloc()` lie in the PSRAM. The processor's cache serves it the way it serves RAM2. The [screen component](../../firmware/components/screen.md#pictures) keeps its picture memory there.
 
-PJRC's [`teensy41_psram_memtest`](https://github.com/PaulStoffregen/teensy41_psram_memtest) found the chip soldered on the bench Teensy and passed every pattern over its 8 MB.
+PJRC's [`teensy41_psram_memtest`](https://github.com/PaulStoffregen/teensy41_psram_memtest) found the chip soldered on the bench Teensy. The chip passed every pattern over its 8 MB.
 
 ## Part list
 

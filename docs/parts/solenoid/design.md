@@ -4,7 +4,7 @@ This modification requires four solenoid channels. Three of them drive solenoids
 
 Driving the sensed solenoids follows the same principle as the stock machine's bumpers, which is described in [`3_bumper-control.md`](../../research/Rokr/3_bumper-control.md).
 
-A sensed solenoid fires when a ball closes a circuit between the conductive foil on the playfield and the metal shell of the solenoid itself. The firmware then energises the solenoid for a short moment and releases it.
+A sensed solenoid fires when a ball closes a circuit between the conductive foil on the playfield and the metal shell of the solenoid itself. The firmware then energizes the solenoid for a short moment and releases it.
 
 With its return spring, the scoop's solenoid does not pull upward at the machine's 5 V, as its [measurements](../../research/Custom/adafruit-3992.md#measurements) show. It is built in without the spring and mounted pulling upward. Gravity returns its armature.
 
@@ -17,20 +17,20 @@ Three boards drive and sense them. The coil board carries the drive channels of 
 - The driver triggers a sensed solenoid, not the game logic.
 - The game logic can fire a single solenoid itself.
 - A pull lasts long enough to kick the ball away, and short enough that a ball can be fired back and forth between the three top bumpers.
-- The solenoids are guarded against being held in. Their vendor and their specifications are unknown, so none is ever energised for longer than five seconds.
+- The solenoids are guarded against being held in. Their vendor and their specifications are unknown, so none is ever energized for longer than five seconds.
 
 ## Drive
 
-Each channel switches its coil on the low side with an N-channel MOSFET. The gate hangs on a Teensy pin through a series resistor that bounds what the pin drives at the switching moment. A pull-down resistor pulls the gate to ground whenever the Teensy does not drive the pin, and the coil is then off. This holds while the Teensy is unpowered and after a reset. After a reset, a weak circuit inside the Teensy pin, its keeper, still tries to hold the pin at its last level. The pull-down is strong enough to win against it, so a coil that was on at the reset turns off. A Schottky diode across the coil takes the winding current at switch-off, which holds the drain of the MOSFET a diode drop above the rail. For each solenoid the drive channels are built identical.
+Each channel switches its coil on the low side with an N-channel MOSFET. The gate hangs on a Teensy pin through a series resistor that bounds what the pin drives at the switching moment. A pull-down resistor pulls the gate to ground whenever the Teensy does not drive the pin. The coil is then off. This holds while the Teensy is unpowered and after a reset. After a reset, a weak circuit inside the Teensy pin still tries to hold the pin at its last level. This circuit is the pin's keeper. The pull-down is strong enough to win against it, so a coil that was on at the reset turns off. A Schottky diode across the coil takes the winding current at switch-off. It holds the MOSFET's drain a diode drop above the rail. All drive channels are built alike.
 
 The MOSFET is an IRL540N. Its sheet specifies R_DS(on) only from 4.0 V at the gate, more than a Teensy pin gives. The drop across it is taken from the sheet's typical curve at 2.5 V, which the gate clears.
 
 ## Sense
 
-The foil is one sheet on the playfield, fed from 3.3 V through R91. That resistor protects unlikely short circuits if anything other than the designed sense channels grounds the foil.
+The foil is one sheet on the playfield, fed from 3.3 V through R91. That resistor limits the current if anything other than the sense channels grounds the foil.
 
 
-Each sensed solenoid's shell reaches the sense board on a separate wire. A pull-down holds that wire at ground until a ball bridges foil and shell and pulls it up to the rail. A capacitor at the terminal filters what the playfield wire brings in, and a series resistor carries it on to the Teensy pin. A fault that ties a sense wire to a coil wire puts 5 V on that node. R41 to R43 are 10 kΩ, sized for the worst case (the Teensy unpowered) to keep the resulting current under the 1 mA PJRC calls very unlikely to cause harm.
+Each sensed solenoid's shell reaches the sense board on a separate wire. A pull-down holds that wire at ground until a ball bridges foil and shell and pulls it up to the rail. A capacitor at the terminal filters what the playfield wire brings in. A series resistor carries the filtered signal on to the Teensy pin. A fault that ties a sense wire to a coil wire puts 5 V on that node. R41 to R43 are 10 kΩ. They are sized for the worst case, an unpowered Teensy. There they keep the resulting current under the 1 mA PJRC calls very unlikely to cause harm.
 
 ## Supply
 
@@ -40,7 +40,7 @@ Each board has a separate ground net. The sense channels sit on the signal groun
 
 > On the bench, with the Teensy on USB, the coil board's and the scoop board's GND must be joined with the Teensy's GND.
 
-C91 and C92, 100 µF each at the coil board's and the scoop board's supply input, absorb the feed cable's inductive kick when a coil switches off, keeping it off the boards' copper. The derivation takes the scoop's coil, the largest current, at C92.
+C91 and C92 are 100 µF each. They sit at the coil board's and the scoop board's supply input. When a coil switches off, they absorb the feed cable's inductive kick and keep it off the boards' copper. The derivation takes the scoop's coil at C92, since it carries the largest current.
 
 The [power board](../power/design.md) holds the rail. With two bumpers and the scoop pulling at once, the coil board's input stays above the 4.4 V a stock coil needs for its kick, and the scoop board's above the 4.4 V the scoop's coil needs.
 
@@ -73,9 +73,9 @@ The coil board and the sense board sit near the three bumpers, the scoop board b
 
 ### Layout
 
-The coil wiring and the sense wiring should be routed with distance from each other in order to prevent the sense channels from being influenced by solenoids pulling. The signal ground net and the power ground net are separated.
+The coil wiring and the sense wiring run apart, so a pulling solenoid does not disturb the sense channels. The signal ground net and the power ground net are separated.
 
-The following parts should be placed close to each other forming a group:
+These parts sit close together in groups:
 
 | Group | Why |
 |---|---|
@@ -90,13 +90,13 @@ The following parts should be placed close to each other forming a group:
 | Four triggers | A plain digital output. A pull-in is a level held for a measured time, so none of them needs PWM |
 | Three senses | A plain digital input that can interrupt on both edges |
 
-Which pins carry them, and what each one costs elsewhere in the build, is in [`pin-assignment.md`](../../pin-assignment.md).
+[`pin-assignment.md`](../../pin-assignment.md) lists the pins and what they cost elsewhere in the build.
 
 ## Firmware
 
-The driver is responsible for sensing and firing solenoids. It also ensures that solenoids can not be permanently pulled and thus protected from overheat and damage. 
+The driver senses and fires the solenoids. It keeps any solenoid from staying pulled, which protects the coils from overheating and damage.
 
-Controlling the hardware is handled by interrupt handlers. The sensed solenoids are triggered automatically upon sense. The unsensed solenoid is controlled by the game logic.
+Interrupt handlers control the hardware. A sensed solenoid fires as soon as its contact closes. The game logic controls the unsensed solenoid.
 
 [`docs/firmware/drivers/solenoid.md`](../../firmware/drivers/solenoid.md) describes the driver.
 

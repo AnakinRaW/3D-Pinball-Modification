@@ -4,9 +4,9 @@
 
 The board drives the three bumpers' coils. Each channel takes five columns, seven columns apart,
 so the three spread over the whole board. The flyback diode lies on the 5 V rail of row A, the
-coil header sits under its anode, and the MOSFET stands below with its tab toward the bottom edge.
-R1 hangs from the gate, R2 sits two columns right of it, and the source jogs one column right under
-the MOSFET's body and runs down to the ground rail of row Q. Every net of a channel is one chain of
+coil header sits under its anode, and the MOSFET stands below with its tab toward the header.
+R1 hangs from the gate, R2 sits two columns right of it, and the source jogs one column right in
+front of the MOSFET and runs down to the ground rail of row Q. Every net of a channel is one chain of
 copper without a branch; only the rails take branches. Power enters on the XH header at the left
 edge, and each trigger runs left in a separate row to the Teensy header at the left edge.
 """
@@ -41,17 +41,17 @@ for n in range(1, 4):
     L.part(f"D{n}", "diode_do41", [h("A", c2), h("E", c2)])
     L.part(f"J-C{n}", "header_male", [h("F", c1), h("F", c2)], title=f"J-C{n}",
            sub=f"coil {n}")
-    L.part(f"Q{n}", "to220", [h("H", c1), h("H", c2), h("H", c3)], tab=-1)
+    L.part(f"Q{n}", "to220", [h("I", c1), h("I", c2), h("I", c3)], tab=1)
     L.part(f"R1{n}", "resistor", [h("O", c1), h("K", c1)])
     L.part(f"R2{n}", "resistor", [h("K", c3), h("Q", c3)])
     L.tin(h("F", c1), h("F", c0))                     # coil header 5 V
     L.bare(h("F", c0), h("A", c0))                    # up to the rail
-    L.bare(h("E", c2), h("H", c2))                    # drain: diode anode, coil header, MOSFET
-    L.bare(h("H", c1), h("K", c1))                    # gate down to R1
+    L.bare(h("E", c2), h("I", c2))                    # drain: diode anode, coil header, MOSFET
+    L.bare(h("I", c1), h("K", c1))                    # gate down to R1
     L.bare(h("K", c1), h("K", c3))                    # and across to R2
-    L.tin(h("H", c3), h("I", c3))                     # source, under the MOSFET's body
-    L.tin(h("I", c3), h("I", c4))
-    L.bare(h("I", c4), h("Q", c4))                    # down to the ground rail
+    L.tin(h("I", c3), h("J", c3))                     # source, in front of the MOSFET
+    L.tin(h("J", c3), h("J", c4))
+    L.bare(h("J", c4), h("Q", c4))                    # down to the ground rail
     lane = "ONM"[n - 1]                               # each trigger runs left in a separate row
     L.tin(f"{lane}2", f"{lane}1")                     # into a hole beside its header pin
     if lane == "O":                                   # channel 1 leaves left, past nothing
