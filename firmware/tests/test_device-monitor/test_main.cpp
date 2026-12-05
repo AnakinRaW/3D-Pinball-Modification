@@ -1,10 +1,11 @@
-// Tests on the computer whether the device monitor reports every change of a driver's failed
-// parts once. A fake driver answers failed() as the test sets it, a fake IntervalTimer stands in
+// Tests on the computer whether the device monitor reports every change of a fault source's failed
+// parts once. A fake source answers failed() as the test sets it, a fake IntervalTimer stands in
 // for the driver tick's, and the tests step it one check at a time.
 //
 //   changes     each part that fails or recovers gives one event, an unchanged answer none
 //   full-queue  a part that changes while the queue is full is reported once it has room
 //   source      faultDevice() and faultPart() give back what faultSource() packed
+//   watches     watches() names the devices a source reports on, and no other
 //   log-line    logFault() writes a failed part as a warning with its device, part and code, a
 //               recovered part as a line of the level INFO, and nothing for another event
 //
@@ -23,10 +24,9 @@ constexpr uint32_t SECOND_CODE = 0xDEADBEEF;
 constexpr uint32_t T0_US = 1000;   // the time of the first check
 constexpr uint32_t ROOM = 2;       // full-queue: the events read to make room
 
-// a driver whose failed() answers what the test sets
-class FakeDriver : public Driver {
+// a fault source whose failed() answers what the test sets
+class FakeSource : public FaultSource {
 public:
-    bool begin() override { return true; }
     Fault failed() const override { return answer; }
 
     Fault answer = {};
@@ -117,10 +117,19 @@ static void assertEvent(const DriverEvent& e, DriverEventType type, Device d, ui
 
 // changes: each change gives one DEVICE_FAILED with the device, the part and the code, or one
 // DEVICE_RECOVERED, and an unchanged answer gives nothing.
+static void testWatches() {
+    Rig rig;
+    FakeSource servo;
+    TEST_ASSERT_FALSE(rig.monitor.watches(Device::SERVO));
+    TEST_ASSERT_TRUE(rig.monitor.watch(Device::SERVO, servo));
+    TEST_ASSERT_TRUE(rig.monitor.watches(Device::SERVO));
+    TEST_ASSERT_FALSE(rig.monitor.watches(Device::AMPLIFIER));
+}
+
 static void testChanges() {
     Rig rig;
-    FakeDriver sensor;
-    FakeDriver servo;
+    FakeSource sensor;
+    FakeSource servo;
     TEST_ASSERT_TRUE(rig.monitor.watch(Device::IR_SENSING, sensor));
     TEST_ASSERT_TRUE(rig.monitor.watch(Device::SERVO, servo));
     uint32_t t = T0_US;
@@ -154,7 +163,7 @@ static void testChanges() {
 // full-queue: each part is reported at the first check after the queue has room.
 static void testFullQueue() {
     Rig rig;
-    FakeDriver sensor;
+    FakeSource sensor;
     TEST_ASSERT_TRUE(rig.monitor.watch(Device::IR_SENSING, sensor));
     uint32_t t = T0_US;
 
@@ -210,6 +219,7 @@ int main() {
     RUN_TEST(testChanges);
     RUN_TEST(testFullQueue);
     RUN_TEST(testSource);
+    RUN_TEST(testWatches);
     RUN_TEST(testLogLine);
     return UNITY_END();
 }

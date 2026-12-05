@@ -1,6 +1,8 @@
 // Tests on the Teensy whether the display driver sends its rectangles and restarts the panel.
 //
 //   picture        color bars, ramps and the words TOP LEFT look right (asks at the bench)
+//   edges          each rectangle shows its top row at the top and its bottom row at the bottom,
+//                  and takes no pixel from the rectangle before (asks at the bench)
 //   rectangles     rectangles go out in their bus time and the function handed in runs once; a
 //                  rectangle off the steps, beyond the screen or during another is refused
 //   refills        full screens keep the bus at its speed and cost the processor no more than the
@@ -13,9 +15,11 @@
 //   with-lighting  the lighting's frames on FlexIO2, which shares FlexIO3's clock, go out every
 //                  lamps' frame period while full screens go out, and the screens keep their speed
 //
-// Wiring: the Adafruit 2090 on its 8-bit bus, as pin-assignment.md gives it. The panel cannot be
-// read back, so a test judges what the Teensy sees: the times and the calls of the function each
-// rectangle hands in, and FlexIO3's registers in setup. The screen shows the test's colors
+// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
+// pin-assignment.md gives them. The panel cannot be read back, so a test judges what the Teensy
+// sees: the times and the calls of the function each rectangle hands in, and FlexIO3's registers
+// in setup. A test skips where the touch controller does not answer, since then the module is
+// missing. The screen shows the test's colors
 // meanwhile. with-lighting sends dark
 // frames on chain F, which has no LEDs at the bench, so no LED lights.
 
@@ -29,6 +33,7 @@
 #include "core/clock.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
+#include "drivers/touch.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
@@ -118,6 +123,11 @@ constexpr uint8_t GLYPH_H = 7;
 constexpr uint8_t GLYPH_SCALE = 4;
 constexpr uint8_t TEXT_MARGIN = 8;
 constexpr uint32_t BAR_ROWS = 120;
+// edges: a rectangle as high as the screen and a short one, then the two strips' left edges
+constexpr uint16_t GRAY = 0x4208;
+constexpr Rect EDGE_RECTS[] = {{0, 0, 64, 240}, {96, 100, 64, 40}};
+constexpr uint16_t RED_STRIP_X = 192;
+constexpr uint16_t GREEN_STRIP_X = 256;
 // the longest each test takes, with room to spare
 constexpr uint32_t QUICK_LIMIT_S = 20;
 constexpr uint32_t REFILLS_SOAK_LIMIT_S = 90;
@@ -125,6 +135,7 @@ constexpr uint32_t ASK_LIMIT_S = 150;
 constexpr uint32_t RESTARTS_LIMIT_S = 200;
 
 using test::display;
+using test::touch;
 static bool begun = false;
 // the programs' shared PSRAM
 static_assert(2 * FRAME_BYTES <= test::SCRATCH_BYTES, "both screens fit");
@@ -150,15 +161,23 @@ static uint32_t busNs(uint32_t bytes) {
     return uint32_t(uint64_t(Display::FRAME_BUS_US) * NS_PER_US * bytes / FRAME_BYTES);
 }
 
-// Begins the display once after the start. Reports a failure and returns false where it fails.
+// Begins the display once after the start. Reports a failure and returns false where it fails, and
+// skips the test where no module answers.
 static bool ready() {
     if (!begun) {
         begun = display.begin();
         if (!begun) {
             test::fail("begin() false", "true");
+            return false;
         }
     }
-    return begun;
+    // The panel cannot be read back. The touch controller sits on the same module, so a controller
+    // that answers shows that the module is there.
+    if (!touch.begin() || !touch.present()) {
+        test::skip("no display module answers: its touch controller is silent");
+        return false;
+    }
+    return true;
 }
 
 static void put(uint8_t* buffer, uint32_t x, uint32_t y, uint16_t color) {
@@ -278,6 +297,58 @@ static void testPicture() {
         "Does the screen show eight bars white yellow cyan green magenta red blue black from the "
         "left, below them smooth ramps of red, green and blue from dark at the left, and TOP LEFT "
         "upright at the top left?",
+        ASK_TIMEOUT_MS);
+    if (a == test::Answer::YES) {
+        test::pass();
+    } else {
+        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
+    }
+}
+
+// ---- edges
+
+// Fills a rectangle of the band with gray, its top row green and its bottom row red.
+static void drawEdges(uint32_t width, uint32_t height) {
+    for (uint32_t y = 0; y < height; ++y) {
+        const uint16_t color = y == 0 ? GREEN : y == height - 1 ? RED : GRAY;
+        fill(band + y * width * BYTES_PER_PIXEL, width * BYTES_PER_PIXEL, color);
+    }
+}
+
+// A tall and a short rectangle with a green top row and a red bottom row, then a red and a green
+// strip drawn row by row in turns, so each row follows a row of the other color.
+static void testEdges() {
+    static uint8_t redRow[Display::STEP_PX * BYTES_PER_PIXEL];
+    static uint8_t greenRow[Display::STEP_PX * BYTES_PER_PIXEL];
+    if (!ready()) {
+        return;
+    }
+    bool sent = showColor(BLACK);
+    for (const Rect& r : EDGE_RECTS) {
+        drawEdges(r.width, r.height);
+        const uint32_t before = doneCount;
+        sent =
+            sent && display.send(r.x, r.y, r.width, r.height, band, onDone) && waitDone(before + 1);
+    }
+    fill(redRow, sizeof redRow, RED);
+    fill(greenRow, sizeof greenRow, GREEN);
+    for (uint32_t y = 0; y < H && sent; ++y) {
+        uint32_t before = doneCount;
+        sent = display.send(RED_STRIP_X, uint16_t(y), Display::STEP_PX, 1, redRow, onDone) &&
+               waitDone(before + 1);
+        before = doneCount;
+        sent = sent &&
+               display.send(GREEN_STRIP_X, uint16_t(y), Display::STEP_PX, 1, greenRow, onDone) &&
+               waitDone(before + 1);
+    }
+    if (!sent) {
+        test::fail("a rectangle did not go out", "sent");
+        return;
+    }
+    const test::Answer a = test::ask(
+        "Does the screen show two gray rectangles, each with a green line as its top row and a red "
+        "line as its bottom row, and right of them a red and a green strip with no line of the "
+        "other color along its left edge?",
         ASK_TIMEOUT_MS);
     if (a == test::Answer::YES) {
         test::pass();
@@ -690,6 +761,7 @@ static void testWithLighting() {
 
 static const Test TESTS[] = {
     {"display.picture", RunsOn::BENCH, ASK_LIMIT_S, ASK_LIMIT_S, testPicture, nullptr},
+    {"display.edges", RunsOn::BENCH, ASK_LIMIT_S, ASK_LIMIT_S, testEdges, nullptr},
     {"display.rectangles", RunsOn::TEENSY, QUICK_LIMIT_S, QUICK_LIMIT_S, testRectangles, nullptr},
     {"display.refills", RunsOn::TEENSY, QUICK_LIMIT_S, REFILLS_SOAK_LIMIT_S, testRefills, nullptr},
     {"display.restart-steps", RunsOn::TEENSY, QUICK_LIMIT_S, QUICK_LIMIT_S, testRestartSteps,

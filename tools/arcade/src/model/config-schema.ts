@@ -26,8 +26,11 @@ function schemaAt(pointer: string): Record<string, unknown> {
   let at = schema as Record<string, unknown>;
   for (const part of pointerParts(pointer)) {
     const properties = at.properties as Record<string, Record<string, unknown>> | undefined;
-    if (!properties?.[part]) return {};
-    at = properties[part];
+    const names = at.additionalProperties;
+    // a section of free names, such as a section's lamps, and a list take one schema for every entry
+    const next = properties?.[part] ?? (names && typeof names === "object" ? names : undefined) ?? at.items;
+    if (!next || typeof next !== "object") return {};
+    at = next as Record<string, unknown>;
   }
   return at;
 }

@@ -12,6 +12,7 @@ class Display;
 class FileSystem;
 class Lighting;
 class MagneticRotaryDriver;
+class RotatingSeaLion;
 class Screen;
 class Sounds;
 class Touch;
@@ -30,5 +31,6 @@ extern Lighting lighting;
 extern BreakBeamDriver breakBeam;
 extern ToggleSwitch toggleSwitch;
 extern MagneticRotaryDriver rotary;
+extern RotatingSeaLion seaLion;
 
 }   // namespace test

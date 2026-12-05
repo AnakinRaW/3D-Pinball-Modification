@@ -68,6 +68,8 @@ void Watchdog::begin() {
     // A note counts only after a restart by WDOG1. Any other start keeps the cause at NONE.
     arm_dcache_delete(&kept, sizeof kept);
     const bool restartedByWatchdog = (SRC_SRSR & SRC_SRSR_WDOG_RST_B) != 0;
+    previousByWatchdog = restartedByWatchdog;
+    previousCrash = bool(CrashReport);
     if (restartedByWatchdog) {
         previousCause = readNote(restartNote);
         previousDetail = previousCause == RestartCause::NONE ? 0 : restartNote.detail;

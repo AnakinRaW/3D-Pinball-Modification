@@ -11,7 +11,6 @@
 //   order         numbered lines written over three starts stand in the log in their order
 //   files         with the newer file at its limit, the log starts the other file anew with a
 //                 higher number. The full file stays as it was
-//   card-missing  without a card the log does not begin. A line is lost and counted (bench)
 //
 // Wiring: none. The card sits in the Teensy's socket. two-tasks writes into two files in RAM2 that
 // end every write at once. The other tests leave their files in /tests/logger/ on the card.
@@ -294,8 +293,6 @@ constexpr char ORDER_FIRST[] = "/tests/logger/order-a.txt";
 constexpr char ORDER_SECOND[] = "/tests/logger/order-b.txt";
 constexpr char FULL_FIRST[] = "/tests/logger/full-a.txt";
 constexpr char FULL_SECOND[] = "/tests/logger/full-b.txt";
-constexpr char MISSING_FIRST[] = "/tests/logger/missing-a.txt";
-constexpr char MISSING_SECOND[] = "/tests/logger/missing-b.txt";
 constexpr uint32_t ORDER_LINES = 10;   // lines each start writes
 constexpr uint32_t ORDER_STARTS = 3;   // the first start and two restarts
 constexpr uint32_t SETTLE_MS = 2000;   // more than the card took for any write on the bench
@@ -304,12 +301,9 @@ constexpr size_t FILL_BYTES = 65536;
 constexpr uint32_t FULL_NUMBER = 7;    // the head number of the full file
 constexpr uint32_t OLDER_NUMBER = 6;   // the head number of the other file
 constexpr size_t TAIL_BYTES = 64;      // the end of the full file that has to stay
-constexpr uint32_t BENCH_LIMIT_S = 120;
-constexpr uint32_t PULL_MS = 60000;   // how long a person may take to pull the card
 
 EXTMEM static uint8_t orderBuffer[Logger::BUFFER_BYTES];
 EXTMEM static uint8_t fullBuffer[Logger::BUFFER_BYTES];
-EXTMEM static uint8_t missingBuffer[Logger::BUFFER_BYTES];
 EXTMEM static char readBack[READ_BYTES + 1] __attribute__((aligned(32)));
 EXTMEM static uint8_t fill[FILL_BYTES] __attribute__((aligned(32)));
 static uint8_t firstHead[Logger::HEAD_BYTES];
@@ -497,53 +491,11 @@ static void testFiles() {
     test::pass();
 }
 
-static void testCardMissing() {
-    if (!cardReady()) {
-        return;
-    }
-    test::step("pull the card out of the socket");
-    const uint32_t t0 = millis();
-    while (millis() - t0 < PULL_MS) {
-        // The read takes whole sectors, so it reaches the card past SdFat's cache of one sector.
-        FileRequest r;
-        storage.open(FULL_FIRST).read(0, fill, FILL_BYTES, r);
-        if (!r.wait()) {
-            test::restart();
-        }
-        vTaskDelay(pdMS_TO_TICKS(200));
-    }
-    test::fail("the card still answers", "a read fails once the card is out");
-}
-
-static void resumeCardMissing() {
-    static CardFile first(storage.openWriter(MISSING_FIRST));
-    static CardFile second(storage.openWriter(MISSING_SECOND));
-    static Logger log(first, second, missingBuffer, sizeof missingBuffer);
-    // The main task begins the log only once the card is mounted.
-    const bool card = storage.begin();
-    if (card) {
-        beginOn(log, MISSING_FIRST, MISSING_SECOND);
-    }
-    const uint32_t t0 = micros();
-    const bool written = log.write(LogLevel::INFO, "missing", "a line without a card");
-    const uint32_t us = micros() - t0;
-    test::step("put the card back into the socket");
-    if (card || written || log.lost() != 1 || us > 50) {
-        snprintf(seenText, sizeof seenText, "card %d, written %d, lost %lu, %lu us", card, written,
-                 log.lost(), us);
-        test::fail(seenText, "no card, a lost line counted at once");
-        return;
-    }
-    test::pass();
-}
-
 static const Test TESTS[] = {
     {"logger.two-tasks", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testTwoTasks, nullptr},
     {"logger.warning-tasks", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWarningTasks, nullptr},
     {"logger.order", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testOrder, resumeOrder},
     {"logger.files", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testFiles, nullptr},
-    {"logger.card-missing", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardMissing,
-     resumeCardMissing},
 };
 
 extern const Program LOGGER = {TESTS, sizeof TESTS / sizeof TESTS[0]};

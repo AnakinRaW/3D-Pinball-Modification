@@ -25,6 +25,10 @@
 #include "components/screen.h"
 #include "components/sounds.h"
 #include "components/video-player.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
+#include "host/sounds-access.h"
+#include "host/video-player-access.h"
 #include "io/psram.h"
 #include "logging/logger.h"
 #include <map>
@@ -106,21 +110,6 @@ static Sounds sounds(audio, files);
 static VideoPlayer player(screen, files, sounds);
 static bool cardHeld = false;            // the storage task serves no request while it is set
 static std::vector<PinballEvent> made;   // what the video player's update() handed out
-
-// The host's calls to the screen, the file system, the sounds and the video player.
-class GameHost {
-public:
-    static void use(const char* game) { files.use(game); }
-    static void reset() {
-        player.reset();
-        screen.reset();
-        sounds.reset();
-    }
-    static bool settled() { return screen.settled(); }
-    static lv_obj_t* hostLayer() { return screen.hostLayer(); }
-    static void showHost(bool shown) { screen.showHost(shown); }
-    static bool videoSounding() { return sounds.videoSounding(); }
-};
 
 static void put16(std::string& s, uint16_t v) {
     s.push_back(char(v & 0xFF));
@@ -283,7 +272,7 @@ void setUp() {
         begun = true;
         logger.begin(LogFileStart{}, LogFileStart{});
         service.mount();
-        GameHost::use(GAME);
+        FileSystemAccess::use(files, GAME);
         audio.begin();
         sounds.begin();
         // The music at 1 and the effects at 0 leave the music's samples unchanged.
@@ -300,7 +289,9 @@ void setUp() {
         card.files["/games/a/full.img"] = pictureFile();
     }
     cardHeld = false;
-    GameHost::reset();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
+    SoundsAccess::reset(sounds);
     for (int i = 0; i < 4; ++i) {
         pass();
     }
@@ -332,10 +323,10 @@ static void testPlay() {
 
     TEST_ASSERT_TRUE(player.play(v, "m", false, true));
     // The sound starts once the first frames have landed.
-    TEST_ASSERT_FALSE(GameHost::videoSounding());
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     startSound();
     TEST_ASSERT_EQUAL_STRING("/games/a/audio/m.wav", audio.files[Sounds::MUSIC].c_str());
-    TEST_ASSERT_TRUE(GameHost::videoSounding());
+    TEST_ASSERT_TRUE(SoundsAccess::videoSounding(sounds));
 }
 
 static void testMovieEnds() {
@@ -350,7 +341,7 @@ static void testMovieEnds() {
         pass();
     }
     TEST_ASSERT_FALSE(player.playing(v));
-    TEST_ASSERT_FALSE(GameHost::videoSounding());
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     TEST_ASSERT_EQUAL_UINT32(0, made.size());
     pass();
     TEST_ASSERT_EQUAL_UINT32(1, made.size());
@@ -371,12 +362,12 @@ static void testStop() {
     TEST_ASSERT_TRUE(player.play(v, "m", true, true));
     blocks(4);
     run(2 * FRAME_US);
-    TEST_ASSERT_FALSE(GameHost::settled());
+    TEST_ASSERT_FALSE(ScreenAccess::settled(screen));
     player.stop(v);
     TEST_ASSERT_FALSE(player.playing(v));
-    TEST_ASSERT_FALSE(GameHost::videoSounding());
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     run(2 * FRAME_US);
-    TEST_ASSERT_TRUE(GameHost::settled());
+    TEST_ASSERT_TRUE(ScreenAccess::settled(screen));
     blocks(6);
     TEST_ASSERT_EQUAL_INT16(MUSIC_SAMPLE, audio.last[Sounds::MUSIC]);
     TEST_ASSERT_EQUAL_UINT32(0, made.size());
@@ -418,12 +409,12 @@ static void testNoRoom() {
 static void testHostLayer() {
     constexpr uint32_t MARK_RGB = 0xff0000;   // red, whose RGB565 has no frame's color
     constexpr uint16_t MARK_565 = 0xf800;
-    lv_obj_t* v = viewportOn(GameHost::hostLayer(), 0, 0, 64, 48);
+    lv_obj_t* v = viewportOn(ScreenAccess::hostLayer(screen), 0, 0, 64, 48);
     TEST_ASSERT_TRUE(player.play(v, "small", false, false));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(lv_obj_get_child(v, 0)));
     // LVGL's refresh draws a change beside the video while the card brings no frame.
     cardHeld = true;
-    lv_obj_t* mark = viewportOn(GameHost::hostLayer(), 100, 100, 20, 20);
+    lv_obj_t* mark = viewportOn(ScreenAccess::hostLayer(screen), 100, 100, 20, 20);
     lv_obj_set_style_bg_color(mark, lv_color_hex(MARK_RGB), 0);
     lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
     run(2 * FRAME_US);
@@ -438,11 +429,11 @@ static void testHostLayer() {
     TEST_ASSERT_TRUE(made.empty());
 
     TEST_ASSERT_TRUE(player.play(v, "small", true, false));
-    GameHost::showHost(false);
+    ScreenAccess::showHost(screen, false);
     pass();
     TEST_ASSERT_FALSE(player.playing(v));
     TEST_ASSERT_FALSE(player.play(v, "small", true, false));
-    GameHost::showHost(true);
+    ScreenAccess::showHost(screen, true);
     lv_obj_delete(v);
 }
 
@@ -476,7 +467,7 @@ static void testHidden() {
     screen.slide(HIGH_LAYER);
     run(FRAME_US);
     TEST_ASSERT_FALSE(player.playing(v));
-    TEST_ASSERT_FALSE(GameHost::videoSounding());
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     // A slide of equal priority, taken later, covers it as well.
     lv_obj_t* high = screen.slide(HIGH_LAYER);
     v = viewportOn(high);
@@ -485,14 +476,14 @@ static void testHidden() {
     lv_obj_t* later = screen.slide(HIGH_LATER);
     run(FRAME_US);
     TEST_ASSERT_FALSE(player.playing(v));
-    TEST_ASSERT_FALSE(GameHost::videoSounding());
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     // A slide removed takes its video with it.
     v = viewportOn(later);
     TEST_ASSERT_TRUE(player.play(v, "m", false, true));
     run(FRAME_US);
     screen.remove(HIGH_LATER);
     TEST_ASSERT_FALSE(player.playing(v));
-    TEST_ASSERT_FALSE(GameHost::videoSounding());
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     run(4 * FRAME_US);
     TEST_ASSERT_EQUAL_UINT32(0, made.size());
     // An object in front of the whole viewport leaves the video playing.
@@ -530,12 +521,12 @@ static void testShortSound() {
     lv_obj_t* v = viewportOn(screen.slide(LOW_LAYER));
     TEST_ASSERT_TRUE(player.play(v, "long", false, true));
     startSound();
-    TEST_ASSERT_TRUE(GameHost::videoSounding());
-    for (int i = 0; i < 200 && GameHost::videoSounding(); ++i) {
+    TEST_ASSERT_TRUE(SoundsAccess::videoSounding(sounds));
+    for (int i = 0; i < 200 && SoundsAccess::videoSounding(sounds); ++i) {
         blocks(1);
         pass(N * 1000000ull / RATE_HZ);
     }
-    TEST_ASSERT_FALSE(GameHost::videoSounding());
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     const int atEnd = shownAt();
     TEST_ASSERT_TRUE(atEnd >= 8 && atEnd <= 11);
     run(3 * FRAME_US);
@@ -551,7 +542,7 @@ static void testShortSound() {
     TEST_ASSERT_TRUE(player.play(v, "mute", false, true));
     startSound();
     blocks(4);
-    TEST_ASSERT_FALSE(GameHost::videoSounding());
+    TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     run(2 * FRAME_US);
     TEST_ASSERT_EQUAL_INT(2, shownAt());
     run(5 * FRAME_US);
@@ -634,7 +625,7 @@ static void testLateEnd() {
         pass(N * 1000000ull / RATE_HZ);
     }
     TEST_ASSERT_FALSE(waiting.empty());
-    TEST_ASSERT_TRUE(GameHost::videoSounding());
+    TEST_ASSERT_TRUE(SoundsAccess::videoSounding(sounds));
     const int atEnd = shownAt();
     TEST_ASSERT_TRUE(atEnd >= 17);
     // The video goes on by the clock and may end before the sound's end arrives, but it never
@@ -669,7 +660,9 @@ int main() {
     RUN_TEST(testCovers);
     RUN_TEST(testBadFiles);
     // Every read lands before the program ends, so no request waits in its destructor.
-    GameHost::reset();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
+    SoundsAccess::reset(sounds);
     service.serveAll();
     screen.render();
     return UNITY_END();

@@ -6,22 +6,25 @@
 #include "controls.h"
 #include "view.h"
 
-/// The warning lights: a tile per device, three across, each with its bulb.
+/// The warning lights: a tile per device, three across, each with its bulb, and the count of the
+/// warnings in amber at the header's right end.
 class WarningLightsView : public View {
 public:
     static constexpr uint8_t TILES_MAX = 12;   // host-screens.md: twelve tiles
 
     /// What the player can press. TILE comes with the tile's index.
-    enum Action : uint8_t { BACK, TILE };
+    enum Action : uint8_t { BACK, TILE, WARNINGS };
 
-    /// A tile: a device and what its bulb shows, or the warnings in amber.
+    /// A tile: a device and what its bulb shows.
     struct Tile {
         const char* name = "";
-        controls::Light light = controls::Light::WORKS;   // WORKS, FAILED or WARNING
+        controls::Light light = controls::Light::WORKS;   // WORKS, UNCONFIRMED or FAILED
     };
 
-    /// @param count  The tiles, up to TILES_MAX.
-    void build(lv_obj_t* parent, const Tile* tiles, uint8_t count, Pressed pressed, void* context);
+    /// @param count     The tiles, up to TILES_MAX.
+    /// @param warnings  The warnings since the start. 0 leaves the header without their button.
+    void build(lv_obj_t* parent, const Tile* tiles, uint8_t count, uint8_t warnings,
+               Pressed pressed, void* context);
 };
 
 /// The warnings since start, equal lines counted, in a list that scrolls.

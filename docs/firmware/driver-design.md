@@ -21,17 +21,23 @@ Every driver implements a `Driver` interface. A driver that reports events holds
 A driver reads no config. The main task reads a driver's settings from the [config](components/config.md) and hands them over with the driver's `configure()`, before the driver's `begin()`. The solenoids take theirs after their `begin()`, as the [start-up](general-design.md#main-program) lists.
 
 ```cpp
+// anything the device monitor asks for failed parts
+class FaultSource {
+public:
+    // gets which parts of the device have failed; the default reports none, for a source that
+    // notes no fault
+    virtual Fault failed() const;
+};
+
 // the interface every driver implements
-class Driver {
+class Driver : public FaultSource {
 public:
     // sets the driver up; false when that fails
     virtual bool begin() = 0;
-
-    // gets which parts of the driver's device have failed; the default reports none, for a
-    // driver that notes no fault
-    virtual Fault failed() const;
 };
 ```
+
+A component above the drivers can report failed parts as well. It implements `FaultSource` alone.
 
 ## Devices
 
@@ -55,4 +61,4 @@ For example, on every tick the rotary sensor reads values, the solenoid driver c
 
 The timer starts on the very first attached driver. Attaching does not need to be in any special order. The driver tick calls only the callbacks that are due.
 
-[`firmware/src/drivers/driver-base.h`](../../firmware/src/drivers/driver-base.h) holds the driver tick, `Driver` and `Fault`.
+[`firmware/src/drivers/driver-base.h`](../../firmware/src/drivers/driver-base.h) holds the driver tick, `Driver`, `FaultSource` and `Fault`.

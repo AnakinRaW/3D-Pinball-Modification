@@ -12,7 +12,7 @@ import { shortName } from "../model/playfield";
 import type { Model, State } from "../state";
 import { loadMachine, type Machine } from "../three/model";
 import { RampSwitch } from "./RampSwitch";
-import { targetOf } from "./Studio";
+import { targetOf } from "./studio/tabs/lights/Lights";
 
 const FRAME = "cabinet";
 const ROOM_GRAY = new THREE.Color("#a3abbb"); // the light gray the room behind the machine leans toward

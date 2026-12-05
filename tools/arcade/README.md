@@ -5,10 +5,12 @@ A browser tool that shows the machine as the drawing in [`assets/playfield/`](..
 | View | Shows |
 |---|---|
 | Features | The features of the root README on the machine. A click on a part selects its feature or opens the part's card |
-| Games | Every game of the memory card, the firmware and `games/`, as covers. A `thumbnail.png`, `.jpg` or `.webp` beside a `game.yml` is its picture |
-| Card | The Teensy's card over USB in Chrome or Edge, through the firmware's card service while the machine runs. Files and folders dropped from the computer go onto the card, the download saves the picked ones and the deletion removes them. `/config.yml` opens in an editor that completes its keys and values and checks it against the firmware's schema and YAML tree, and the restart lets the machine read it. The log shows both log files in their order, split by the firmware's starts, with filters for level, writer and start and a search. The port opens for any program on the Teensy. Lines shows every line the program sends, with the time it arrived, and sends a typed line back, which is all a bench program without the card service offers. A firmware still starting joins the card once its card service answers. After a restart, a new flash or a pulled cable the Arcade connects again by itself when the Teensy returns, until Disconnect |
-| Studio, Lights | The firmware's lamps on the machine, with effects, the light sequences of [`lights/`](lights/) and the current the machine draws. The `.lights` format is a prototype |
-| Studio, Screen | The machine's display, worked with the mouse or a finger as on the touch panel. Pick Host or a game in the right panel to list its screens; each host screen shows with made-up data, and its presses lead on as the host's would, with Back returning to the page before. A stand-in game runs behind the screens of a game, where a swipe from the right edge pulls in the host's menu. The Controls page shows every control of the host's screens. The boot film plays through the firmware's video player from a simulated card, without its sound, and the game choice plays strips of it as the games' previews. The bar weighs the frames of the last second, the lamps and the sounds against what they cost on the Teensy, as the bench measured it |
+| Games | Every game of the memory card, the firmware and `games/`, as covers. The firmware's games are the ones `npm run wasm` finds in its module. A `thumbnail.png`, `.jpg` or `.webp` beside a `game.yml` is its picture. While the pinball firmware is connected the card's games come from the machine, and a game of `games/` installs on it, or updates where the repository's `version` is higher |
+| Machine | The real machine over USB in Chrome or Edge. The rail holds what the Arcade shows more of than the machine's display: STATUS and SERVICE in the order of the display's SETTINGS menu, the machine config under SETTINGS, and the tools under TOOLS. A page still to be built shows what it will hold, and a tool grays out while nothing is connected. config.yml opens in an editor that completes its keys and values and checks it against the firmware's schema and YAML tree. Files takes files and folders dropped from the computer onto the card, saves the picked ones and deletes them. Log files shows both log files in their order, split by the firmware's starts, with filters for level, writer and start and a search. Firmware files runs the firmware's check of its resources on the card and copies the missing and outdated ones from the repository. Serial monitor shows every line the program on the Teensy sends, with the time it arrived, and sends a typed line back. It is the one page a program without the card service offers |
+| Link pill | What runs on the Teensy, in every view: the pinball firmware with its version, another program, a Teensy that went away, or a tool that holds the port. A firmware still starting joins once its card service answers. After a restart, a new flash or a pulled cable the Arcade connects again by itself when the Teensy returns, until Disconnect. Its menu restarts the Teensy and disconnects |
+| Studio | The game the studio edits, and a tab for each part of a game: Rules, Screens, Lights, Sounds and Play. A mode picked in Rules is the focus of the other tabs. Rules, Sounds and Play show what they will hold |
+| Studio, Lights | The firmware's lamps on the machine, the light sequences of [`lights/`](lights/) and the current the machine draws. An effect starts with one click on the lamps, named groups and strips picked by name or in the drawing, Shift adding to them, and the running effects form a stack that is dragged to reorder their priorities and muted one by one. The `.lights` format is a prototype |
+| Studio, Screens | The machine's display, worked with the mouse or a finger as on the touch panel. Pick Host or a game in the right panel to list its screens; each host screen shows with made-up data, and its presses lead on as the host's would, with Back returning to the page before. A stand-in game runs behind the screens of a game, where a swipe from the right edge pulls in the host's menu. The Controls page shows every control of the host's screens. A game of the firmware, picked in the right panel, runs in the firmware's game host with the host's screens, as the machine runs it. The boot film plays through the firmware's video player from a simulated card, without its sound, and the game choice plays strips of it as the games' previews. The bar weighs the frames of the last second, the lamps and the sounds against what they cost on the Teensy, as the bench measured it |
 
 The machine in 3D is `assets/cgi/machine.glb`. Without it, or in a browser without WebGL 2, the views show the drawing.
 
@@ -19,7 +21,7 @@ The commands run in this folder and need Node.js 22 or newer.
 | | |
 |---|---|
 | `npm install` | Installs the dependencies at the versions `package-lock.json` pins |
-| `npm run wasm` | Builds the firmware from [`firmware/sim`](../../firmware/sim/) into `src/wasm/`, which the Studio, the Card view's check and their tests need |
+| `npm run wasm` | Builds the firmware from [`firmware/sim`](../../firmware/sim/) into `src/wasm/`, which the Studio, the Machine view's config check and their tests need |
 | `npm run dev` | Starts the app on http://localhost:5173 and reloads it on every change. The dev server relays the Teensy's lines, as [Relay](#relay) gives |
 | `npm test` | Runs the Vitest tests. Without `npm run wasm` the firmware's tests are skipped |
 | `npm run build` | Checks the types and writes the app to `dist/` |
@@ -36,7 +38,7 @@ python -m pip install cmake ninja
 
 ## Relay
 
-While `npm run dev` runs and an Arcade page holds the Teensy's port, the dev server keeps the lines that cross the port in memory and offers them over HTTP under http://localhost:5173/teensy. A Claude session reads along this way while the Arcade holds the port, and sends a line to the program through it. The lines are those of the Card view's Lines pane, so the card service's answers stay out of them. A built page has no relay.
+While `npm run dev` runs and an Arcade page holds the Teensy's port, the dev server keeps the lines that cross the port in memory and offers them over HTTP under http://localhost:5173/teensy. A Claude session reads along this way while the Arcade holds the port, and sends a line to the program through it. The lines are those of the Machine view's serial monitor, so the card service's answers stay out of them. A built page has no relay.
 
 | Request | Answers |
 |---|---|
@@ -86,12 +88,13 @@ The app reads these files when it builds and holds no copy of them:
 | `assets/playfield/playfield.svg`, `playfield.json` | The drawing, its lamps and strips, and the parts of each feature |
 | `assets/cgi/machine.glb` | The machine in 3D |
 | `README.md`, `docs/features.md` | The features and their texts |
-| `firmware/src` | The lamps, the lighting driver, the screen, the touch driver and the YAML tree, through `npm run wasm` |
-| `firmware/src/resources/config.yml` | The repository's machine config, which the Card view offers |
+| `firmware/src` | The lamps, the lighting driver, the config, the screen, the touch driver and the YAML tree, through `npm run wasm` |
+| `firmware/src/resources/config.yml` | The repository's machine config, whose lamps, named groups and chains the drawing and the Studio show, and which the Machine view offers |
+| `firmware/card-resources.json` | The files the firmware takes from the card, with their sources, which Firmware files copies |
 | `games/*/game.yml` | The repository's games |
-| [`config/config.yml`](config/config.yml) | A machine config in the memory card's format. Its IR calibration and pull times are invented |
+| [`config/config.yml`](config/config.yml) | The IR calibration and the pull times the machine config does not hold yet, invented, in the memory card's format |
 | `firmware/src/components/config.schema.json` | The shared schema; the Arcade reports config entries it does not yet support |
-| [`config/machine.yml`](config/machine.yml) | The drawing's parts with their lamps, drivers and channels, and the ramps |
+| [`config/machine.yml`](config/machine.yml) | The drawing's strips with their lamp groups, its parts with their drivers and channels, and the ramps. A lamp of the drawing, such as `lamp-star-100`, is the config's lamp `star_100` |
 | [`config/figures.json`](config/figures.json) | The currents the readout adds up, from the models under `model/` |
 
 ## Layout
@@ -104,6 +107,8 @@ The app reads these files when it builds and holds no copy of them:
 | `src/sim/` | The WebAssembly module, the config check, the `.lights` player, and the display's colors and touches |
 | `src/three/` | The machine in 3D |
 | `src/ui/` | The views |
+| `src/ui/machine/` | The Machine view: the link to the Teensy, the rail and one file per page under `pages/`. Its [`CLAUDE.md`](src/ui/machine/CLAUDE.md) holds how a page is built |
+| `src/ui/studio/` | The studio: its bar, the registry of its tabs and the focus. Its [`CLAUDE.md`](src/ui/studio/CLAUDE.md) holds how a tab is built |
 | `lights/` | The light sequences |
 | `scripts/` | `build-wasm.mjs` for `npm run wasm`, `figures.py` for `config/figures.json` |
 | `tests/` | The Vitest tests, one file per part of the app |

@@ -38,12 +38,19 @@ controls::Tone toneOf(controls::Light light) {
 }
 }   // namespace
 
-void WarningLightsView::build(lv_obj_t* parent, const Tile* tiles, uint8_t count, Pressed pressed,
-                              void* context) {
+void WarningLightsView::build(lv_obj_t* parent, const Tile* tiles, uint8_t count, uint8_t warnings,
+                              Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     lv_obj_t* back = nullptr;
-    page(root, "STATUS", &back);
+    lv_obj_t* header = page(root, "STATUS", &back);
     bind(back, BACK);
+    if (warnings > 0) {
+        char text[COUNT_CHARS];
+        snprintf(text, sizeof(text), LV_SYMBOL_WARNING " %u", unsigned(warnings));
+        lv_obj_t* b = controls::headerButton(header, false, text);
+        lv_obj_set_style_text_color(lv_obj_get_child(b, 0), lv_color_hex(color::AMBER), 0);
+        bind(b, WARNINGS);
+    }
     for (uint8_t i = 0; i < count && i < TILES_MAX; ++i) {
         const Tile& t = tiles[i];
         lv_obj_t* o = controls::tile(root, toneOf(t.light), TILE_WIDTH, controls::TARGET_PX);
@@ -51,9 +58,11 @@ void WarningLightsView::build(lv_obj_t* parent, const Tile* tiles, uint8_t count
                        TILE_Y + (i / ACROSS) * (controls::TARGET_PX + TILE_GAP_PX));
         bind(o, TILE, i);
         lv_obj_align(controls::bulb(o, t.light), LV_ALIGN_LEFT_MID, TILE_BULB_X - HALF, 0);
-        lv_obj_t* name =
-            controls::label(o, t.name, &montserrat_bold_12,
-                            t.light == controls::Light::WORKS ? color::DIM_TEXT : color::CREAM);
+        lv_obj_t* name = controls::label(o, t.name, &montserrat_bold_12,
+                                         t.light == controls::Light::WORKS ||
+                                                 t.light == controls::Light::UNCONFIRMED
+                                             ? color::DIM_TEXT
+                                             : color::CREAM);
         lv_obj_set_width(name, TILE_WIDTH - TILE_TEXT_X - TILE_TEXT_INSET_PX);
         lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_align(name, LV_ALIGN_LEFT_MID, TILE_TEXT_X - HALF, 0);

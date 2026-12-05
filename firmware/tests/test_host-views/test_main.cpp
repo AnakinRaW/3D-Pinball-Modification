@@ -4,7 +4,7 @@
 //   score            a score groups its digits in threes
 //   notice           a card shows its lines and reports its buttons, and a modal one dims the page
 //   launch card      the launch card names the game and its high score
-//   curtain          the curtain closes on its plaque and opens again
+//   curtain          the curtain closes on its plaque and opens again, then hides
 //   game over        Game over lists the players by score with the winner first, shows a new high
 //                    score, gives a single player the score large, and goes on at a tap
 //   games            the game choice reports Play, the gear and the status bulb, turns its ring of
@@ -252,16 +252,19 @@ void testLaunchCard() {
     TEST_ASSERT_TRUE(a.x2 < W - 34);
 }
 
-// curtain: the curtain closes on its plaque and opens again.
+// curtain: the curtain closes on its plaque and opens again, and the open curtain hides with its
+// valance.
 void testCurtain() {
     Rig rig;
     CurtainView v;
     v.build(rig.parent);
     run();
     TEST_ASSERT_FALSE(v.isClosed());
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(v.root()));
     lv_obj_t* left = lv_obj_get_child(v.root(), 0);
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
     v.close("CLASSIC");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
     run(CurtainView::CLOSE_MS + STEP_MS);
     TEST_ASSERT_TRUE(v.isClosed());
     TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_x(left));
@@ -269,9 +272,14 @@ void testCurtain() {
     TEST_ASSERT_NOT_NULL(name);
     TEST_ASSERT_FALSE(lv_obj_is_visible(name) == false);
     v.open();
-    run(CurtainView::OPEN_MS + STEP_MS);
+    run(CurtainView::OPEN_MS / 2);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
+    run(CurtainView::OPEN_MS / 2 + STEP_MS);
     TEST_ASSERT_FALSE(v.isClosed());
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
+    // LVGL's animations step with its refresh, so the end of the opening comes a step later.
+    run(LV_DEF_REFR_PERIOD);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(v.root()));
 }
 
 // Counts the labels below @p obj that read @p text exactly.
@@ -385,16 +393,16 @@ void testGameOver() {
     TEST_ASSERT_NOT_NULL(find(v.root(), "your name"));
 }
 
-// games: the game choice reports Play, the gear and the status bulb, turns its ring of cards with
-// a tap on a neighbor or a drag past the snap, lets a short drag slide back, leads from the last
-// game back to the first, and keeps Play off for a game that cannot start.
+// games: the game choice reports Play, the gear, the speaker and the status bulb, turns its ring of
+// cards with a tap on a neighbor or a drag past the snap, lets a short drag slide back, leads from
+// the last game back to the first, and keeps Play off for a game that cannot start.
 void testGames() {
     Rig rig;
     GamesView v;
     const GamesView::Game games[] = {{"CLASSIC", 1352330, nullptr, false, "", ""},
                                      {"CROC RIDE", 0, nullptr, true, "game.yml line 42", "Unknown"},
                                      {"SPACE RUN", 845200, nullptr, false, "", ""}};
-    v.build(rig.parent, games, 3, 0, true, pressed, nullptr);
+    v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,352,330"));
     // both neighbors peek in, the game before the first being the last
@@ -405,6 +413,13 @@ void testGames() {
     TEST_ASSERT_EQUAL_INT32(0, last.value);
     tapText(v.root(), LV_SYMBOL_SETTINGS);
     TEST_ASSERT_EQUAL_INT32(GamesView::SETTINGS, last.action);
+    // The speaker beside the gear mutes, and shows crossed out once muted.
+    tapText(v.root(), LV_SYMBOL_VOLUME_MAX);
+    TEST_ASSERT_EQUAL_INT32(GamesView::MUTE, last.action);
+    v.setMuted(true);
+    TEST_ASSERT_NOT_NULL(find(v.root(), controls::ICON_MUTED));
+    v.setMuted(false);
+    TEST_ASSERT_NOT_NULL(find(v.root(), LV_SYMBOL_VOLUME_MAX));
     tapAt(22, 17);
     TEST_ASSERT_EQUAL_INT32(GamesView::STATUS, last.action);
     // the neighbor at the right turns the ring to the game that cannot start
@@ -458,7 +473,7 @@ void testGames() {
     TEST_ASSERT_EQUAL_UINT8((before + 1) % 3, v.shown());
 
     // Without a fault the status bulb stays away, and a single game has no neighbors.
-    v.build(rig.parent, games, 1, 0, false, pressed, nullptr);
+    v.build(rig.parent, games, 1, 0, false, false, pressed, nullptr);
     run();
     presses = 0;
     tapAt(22, 17);
@@ -478,7 +493,7 @@ void testGamesPreview() {
     const GamesView::Game games[] = {{"CLASSIC", 1352330, nullptr, false, "", ""},
                                      {"CROC RIDE", 0, nullptr, true, "game.yml line 42", "Unknown"},
                                      {"SPACE RUN", 845200, nullptr, false, "", ""}};
-    v.build(rig.parent, games, 3, 0, false, pressed, nullptr);
+    v.build(rig.parent, games, 3, 0, false, false, pressed, nullptr);
     presses = 0;
     run(GamesView::PREVIEW_MS - REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(0, presses);
@@ -748,27 +763,36 @@ void testCalibrateTouch() {
     TEST_ASSERT_EQUAL_INT32(CalibrateTouchView::CANCEL, last.action);
 }
 
-// warning lights: a tile per device reports its index.
+// warning lights: a tile per device reports its index, and the warnings' count in the header
+// reports the warnings.
 void testWarningLights() {
     Rig rig;
     WarningLightsView v;
     const WarningLightsView::Tile tiles[] = {{"Sea lion sensor", controls::Light::WORKS},
-                                             {"Drain beam", controls::Light::WORKS},
+                                             {"Drain beam", controls::Light::UNCONFIRMED},
                                              {"Bumpers", controls::Light::WORKS},
-                                             {"Ball sensors", controls::Light::FAILED},
-                                             {"3 warnings", controls::Light::WARNING}};
-    v.build(rig.parent, tiles, 5, pressed, nullptr);
+                                             {"Ball sensors", controls::Light::FAILED}};
+    v.build(rig.parent, tiles, 4, 3, pressed, nullptr);
     run();
     tapText(v.root(), "Ball sensors");
     TEST_ASSERT_EQUAL_INT32(WarningLightsView::TILE, last.action);
     TEST_ASSERT_EQUAL_INT32(3, last.value);
-    tapText(v.root(), "3 warnings");
-    TEST_ASSERT_EQUAL_INT32(4, last.value);
+    tapText(v.root(), LV_SYMBOL_WARNING " 3");
+    TEST_ASSERT_EQUAL_INT32(WarningLightsView::WARNINGS, last.action);
     lv_obj_t* failed = lv_obj_get_parent(find(v.root(), "Ball sensors"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::NEON,
                             hex(lv_obj_get_style_border_color(failed, LV_PART_MAIN)));
+    // The unconfirmed device's bulb is a green ring around a dark middle.
+    lv_obj_t* ring = lv_obj_get_child(lv_obj_get_parent(find(v.root(), "Drain beam")), 0);
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_bg_opa(ring, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GREEN,
+                            hex(lv_obj_get_style_border_color(ring, LV_PART_MAIN)));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(WarningLightsView::BACK, last.action);
+    // Without warnings the header holds no button for them.
+    v.build(rig.parent, tiles, 4, 0, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(find(v.root(), LV_SYMBOL_WARNING " 0"));
 }
 
 // warnings: the warnings show with their counts in a list that scrolls, with a fade at the foot

@@ -2,9 +2,9 @@
 // the download saves the picked ones on the computer.
 import { signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
-import { CONFIG_PATH, deleteEntries, joinPath, type CardEntry } from "../link/card-link";
-import { copyFromCard, copyToCard, type LocalDir, type LocalFile, type LocalHandle } from "../link/transfer";
-import { busy, cardChanged, configBroken, connection, noCard, progress, run } from "./card-connection";
+import { CONFIG_PATH, deleteEntries, joinPath, type CardEntry } from "../../../link/card-link";
+import { copyFromCard, copyToCard, type LocalDir, type LocalFile, type LocalHandle } from "../../../link/transfer";
+import { busy, cardChanged, configBroken, connection, noCard, progress, run } from "../connection";
 
 const cardDir = signal("/");
 const cardList = signal<CardEntry[]>([]);
@@ -140,7 +140,7 @@ function Crumbs({ parts, onPick }: { parts: string[]; onPick: (depth: number) =>
   );
 }
 
-export function CardFiles() {
+export function FilesPage() {
   const c = connection.value;
   const changed = cardChanged.value;
   useEffect(() => {

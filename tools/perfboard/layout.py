@@ -248,6 +248,9 @@ class Layout:
             if key == "resistor":
                 f = self.model.figure(d.value)
                 opt.setdefault("value", round(f.value.to("Ω"), 6))
+            elif PARTS[key]["kind"] in ("radial", "radial_round"):
+                f = self.model.figure(d.value)
+                opt.setdefault("value", f.value.to("F"))
         if key == "pads":
             hs = [B.hole(h) for h in holes]
             pins = tuple(str(i + 1) for i in range(len(hs)))

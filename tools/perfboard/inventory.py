@@ -76,11 +76,12 @@ INSULATED_MIN = 10.0          # mm; shorter, the insulation melts back while sol
 # kind: axial, radial, to220, header, socket, terminal
 PARTS = {
     "resistor": dict(
-        kind="axial", body_l=(6.3, 6.8), body_d=(2.4, 2.6), lead_d=(0.55, 0.60),
+        kind="axial", body_l=(6.3, 6.8), body_d=(2.4, 2.6), lead_d=(0.37, 0.37),
         color="#d8c49a",
         source="CFR-Yageo.pdf, Dimensions table, style CFR-25 (normal size, 0.25 W); the justPi "
                "kit JUS-19729 names no size, so the larger of the two 0.25 W bodies is taken, "
-               "at its maximum"),
+               "at its maximum. The lead is measured on the kit's resistors: 0.37 mm, so two "
+               "leads fit one hole"),
     "diode_do41": dict(
         kind="axial", body_l=(4.7, 5.2), body_d=(2.35, 2.70), lead_d=(0.79, 0.86),
         color="#1a1a1a", band="#c8c8c8",
@@ -88,16 +89,18 @@ PARTS = {
                "D 2.00 to 2.70, C 0.71 to 0.86",
         pins=("K", "A"), pin_note="the band marks the cathode"),
     "ceramic_k15": dict(
-        kind="radial", body_w=(4.0, 4.0), body_t=(2.6, 2.6), lead_d=(0.5, 0.5),
+        kind="radial", body_w=(4.0, 4.0), body_t=(2.6, 2.6), lead_d=(0.46, 0.46),
         lead_spacing=(2.5, 3.3), color="#1a1a1a",
         source="K-series-Vishay.pdf, page 2, Lead configuration and dimensions, size code 15: "
                "Wb max 4.0, T max 2.6; page 1: lead wires 0.5 mm, black epoxy coating; "
-               "ordering code digit 15 = 2 for 2.5 mm"),
+               "ordering code digit 15 = 2 for 2.5 mm; the lead is measured on the parts in stock: "
+               "0.46 mm"),
     "electrolytic_esl_c3": dict(
-        kind="radial_round", body_d=(5.0, 5.5), body_h=(11.0, 12.5), lead_d=(0.5, 0.5),
+        kind="radial_round", body_d=(5.0, 5.5), body_h=(11.0, 12.5), lead_d=(0.48, 0.48),
         lead_spacing=(2.0, 2.5), color="#1a1a1a", stripe="#c8c8c8",
         source="ESL-KEMET.pdf, page 3, Dimensions, size code C3: D 5.0 +-0.5, L 11.0 +1.5/-0, "
-               "P 2.0 +-0.5, d 0.5; page 21: black sleeve, polarity stripe on the minus side",
+               "P 2.0 +-0.5, d 0.5; page 21: black sleeve, polarity stripe on the minus side; the lead "
+               "is measured on the parts in stock: 0.48 mm",
         pins=("+", "-"), pin_note="the stripe marks minus; the plus lead is the longer one"),
     "to220": dict(
         roles=("in", "od", "other"),
@@ -260,18 +263,20 @@ PARTS.update({
         unverified="the 2.21 pitch is off the 2.54 grid; one lead pair has to be bent onto the grid"),
     # ---- passives of the other boards ----
     "electrolytic_zlh_8x20": dict(
-        kind="radial_round", body_d=(8.0, 8.5), body_h=(20.0, 22.0), lead_d=(0.6, 0.6),
+        kind="radial_round", body_d=(8.0, 8.5), body_h=(20.0, 22.0), lead_d=(0.58, 0.58),
         lead_spacing=(3.5, 4.0), color="#1a1a1a", stripe="#c8c8c8", pins=("+", "-"),
         pin_note="the plus lead is the longer one",
         source="ZLH-Rubycon.pdf, page 2 Dimensions: D + 0.5 max, L + 2.0 max for L >= 20, "
-               "F 3.5 +-0.5, d 0.6 for D 8; PET sleeve, black on the page 1 photo",
+               "F 3.5 +-0.5, d 0.6 for D 8; PET sleeve, black on the page 1 photo; the lead is "
+               "measured on the parts in stock: 0.58 mm",
         unverified="F 3.5 lands between one and two grid steps; the leads are bent onto 2 holes"),
     "ceramic_fg11": dict(
-        kind="radial", body_w=(5.5, 5.5), body_t=(4.0, 4.0), body_h=(7.0, 7.0), lead_d=(0.5, 0.6),
+        kind="radial", body_w=(5.5, 5.5), body_t=(4.0, 4.0), body_h=(7.0, 7.0), lead_d=(0.55, 0.55),
         lead_spacing=(2.5, 3.3), color="#2457c5",
         source="FG-series-TDK.pdf (TDK leadmlcc_halogenfree_fg 20241125), page 3 part number, "
                "page 40 FG11 shape and dimensions: 5.5 x 7.0 x 4.0 max, pitch 2.5 +-0.8, lead 0.5 "
-               "+0.10; blue coating from the page 40 drawing"),
+               "+0.10; blue coating from the page 40 drawing; the lead is measured on the parts in "
+               "stock: 0.55 mm"),
     # ---- mechanics ----
     "fuse_holder_5x20": dict(
         kind="fuse_holder", pitch=22.5, body_l=(22.5, 22.5), body_w=(9.6, 9.6),

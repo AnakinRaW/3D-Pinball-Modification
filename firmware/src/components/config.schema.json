@@ -17,6 +17,194 @@
         }
       }
     },
+    "lamps": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "perimeter_left": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": ["string", "null"],
+              "enum": ["A", "B", "C", "D", "E", "F", null],
+              "default": null,
+              "description": "Owned by the lamps component."
+            },
+            "leds": {
+              "type": ["integer", "null"],
+              "default": null,
+              "minimum": 0,
+              "maximum": 160,
+              "description": "Owned by the lamps component."
+            },
+            "gaps": {
+              "type": "array",
+              "items": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 160 } }
+            },
+            "heights": {
+              "type": "array",
+              "items": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 1000 } }
+            }
+          }
+        },
+        "perimeter_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": ["string", "null"],
+              "enum": ["A", "B", "C", "D", "E", "F", null],
+              "default": null,
+              "description": "Owned by the lamps component."
+            },
+            "leds": {
+              "type": ["integer", "null"],
+              "default": null,
+              "minimum": 0,
+              "maximum": 160,
+              "description": "Owned by the lamps component."
+            },
+            "gaps": {
+              "type": "array",
+              "items": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 160 } }
+            },
+            "heights": {
+              "type": "array",
+              "items": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 1000 } }
+            }
+          }
+        },
+        "ceiling": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": ["string", "null"],
+              "enum": ["A", "B", "C", "D", "E", "F", null],
+              "default": null,
+              "description": "Owned by the lamps component."
+            },
+            "leds": {
+              "type": ["integer", "null"],
+              "default": null,
+              "minimum": 0,
+              "maximum": 160,
+              "description": "Owned by the lamps component."
+            },
+            "gaps": {
+              "type": "array",
+              "items": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 160 } }
+            }
+          }
+        },
+        "playfield_lower": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": ["string", "null"],
+              "enum": ["A", "B", "C", "D", "E", "F", null],
+              "default": null,
+              "description": "Owned by the lamps component."
+            },
+            "leds": {
+              "type": ["integer", "null"],
+              "default": null,
+              "minimum": 0,
+              "maximum": 160,
+              "description": "Owned by the lamps component."
+            },
+            "lamps": {
+              "type": "object",
+              "additionalProperties": {
+                "type": ["integer", "array"],
+                "minimum": 0,
+                "maximum": 159,
+                "items": { "type": "integer", "minimum": 0, "maximum": 159 }
+              }
+            }
+          }
+        },
+        "playfield_middle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": ["string", "null"],
+              "enum": ["A", "B", "C", "D", "E", "F", null],
+              "default": null,
+              "description": "Owned by the lamps component."
+            },
+            "leds": {
+              "type": ["integer", "null"],
+              "default": null,
+              "minimum": 0,
+              "maximum": 160,
+              "description": "Owned by the lamps component."
+            },
+            "lamps": {
+              "type": "object",
+              "additionalProperties": {
+                "type": ["integer", "array"],
+                "minimum": 0,
+                "maximum": 159,
+                "items": { "type": "integer", "minimum": 0, "maximum": 159 }
+              }
+            }
+          }
+        },
+        "playfield_upper": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": ["string", "null"],
+              "enum": ["A", "B", "C", "D", "E", "F", null],
+              "default": null,
+              "description": "Owned by the lamps component."
+            },
+            "leds": {
+              "type": ["integer", "null"],
+              "default": null,
+              "minimum": 0,
+              "maximum": 160,
+              "description": "Owned by the lamps component."
+            },
+            "lamps": {
+              "type": "object",
+              "additionalProperties": {
+                "type": ["integer", "array"],
+                "minimum": 0,
+                "maximum": 159,
+                "items": { "type": "integer", "minimum": 0, "maximum": 159 }
+              }
+            }
+          }
+        },
+        "groups": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "playfield_brightness": {
+          "type": ["number", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the lamps component."
+        },
+        "ambient_brightness": {
+          "type": ["number", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the lamps component."
+        }
+      }
+    },
     "audio": {
       "type": "object",
       "additionalProperties": false,
@@ -103,6 +291,11 @@
       "additionalProperties": false,
       "properties": {
         "boot_film": {
+          "type": ["boolean", "null"],
+          "default": true,
+          "description": "Owned by the game host."
+        },
+        "animated": {
           "type": ["boolean", "null"],
           "default": true,
           "description": "Owned by the game host."

@@ -7,11 +7,11 @@ import { PortSplitter, type PortLine } from "./port-lines";
 // PJRC's USB vendor id, which every Teensy carries
 export const TEENSY_VID = 0x16c0;
 // the card service's answer to a greeting, which may arrive after the greeting gave up waiting
-const HELLO_READY = /^CARD HELLO \S+ READY$/;
+const HELLO_READY = /^CARD HELLO \S+ READY( .*)?$/;
 // ignored by USB serial, required by Web Serial
 const BAUD = 115200;
 
-// The connection to the card service that the Card view's panes use.
+// The connection to the card service that the Machine view's pages use.
 export interface Connection {
   link: CardLink;
   close(): Promise<void>;

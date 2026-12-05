@@ -21,12 +21,12 @@ export interface Model {
 
 export function loadModel(s: Sources): Model {
   const problems = schemaProblems(s.configYml);
-  if (problems.length > 0) console.warn("Arcade config does not match the firmware schema:", problems);
+  if (problems.length > 0) console.warn("The machine config does not match the firmware schema:", problems);
   const pf = loadPlayfield(s.playfieldJson);
   const features = loadFeatures(pf, s.featuresMd, s.readmeMd);
   return {
     pf,
-    hw: loadHardware(s.configYml, s.machineYml),
+    hw: loadHardware(s.configYml, s.machineYml, s.arcadeYml),
     features,
     all: [...features.placed, ...features.unplaced],
     svg: s.playfieldSvg,
@@ -41,7 +41,7 @@ export function createState(model: Model) {
   const inspected = signal<string | null>(null); // the part whose card shows instead of the feature's
   const feature = computed(() => model.all.find((f) => f.key === selected.value));
   const highlight = computed<Highlight>(() => planHighlight(model.pf, feature.value?.targets ?? [], model.hw.map.covers, model.hw.map.reveals));
-  const view = signal<"features" | "games" | "card" | "studio">("features");
+  const view = signal<"features" | "games" | "machine" | "studio">("features");
   // the colors the firmware's lamps show, by the drawing's lamp and LED ids, null outside the studio
   const glow = signal<Map<string, Rgb> | null>(null);
   // the part a click in the studio picked as the effect's target

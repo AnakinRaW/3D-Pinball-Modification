@@ -4,6 +4,7 @@ import {
   ByteReader,
   CardLink,
   CHUNK_BYTES,
+  SEND_BYTES,
   CONFIG_BACKUP,
   CONFIG_PART,
   CONFIG_PATH,
@@ -35,6 +36,11 @@ describe("hello", () => {
     expect(text(await link.get("/a"))).toBe("x");
   });
 
+  it("gets the firmware's version and build, and nothing from a firmware that names none", async () => {
+    expect(await new CardLink(new FakeProgram()).hello()).toBe("0.1.0 debug");
+    expect(await new CardLink(new FakeProgram({ version: "" })).hello()).toBe("");
+  });
+
   it("fails without a card, naming the reason", async () => {
     const link = new CardLink(new FakeProgram({ card: false }));
     await expect(link.hello()).rejects.toThrow("no card answers");
@@ -50,7 +56,7 @@ describe("hello", () => {
 describe("get", () => {
   it("reads a file of several chunks", async () => {
     const program = new FakeProgram();
-    const file = large(CHUNK_BYTES * 2 + 17);
+    const file = large(SEND_BYTES * 2 + 17);
     program.files.set("/log-a.txt", file);
     expect(await new CardLink(program).get("/log-a.txt")).toEqual(file);
   });

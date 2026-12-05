@@ -19,6 +19,8 @@
 #include "core/event-queue.h"
 #include "drivers/audio.h"
 #include "drivers/storage.h"
+#include "host/file-system-access.h"
+#include "host/sounds-access.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
@@ -119,20 +121,6 @@ private:
 };
 
 }   // namespace
-
-/// The host's calls to the file system and the sounds.
-class GameHost {
-public:
-    static void use(FileSystem& files, const char* game) { files.use(game); }
-    static void reset(Sounds& sounds) { sounds.reset(); }
-};
-
-/// The video player's calls to the sounds.
-class VideoPlayer {
-public:
-    static void sound(Sounds& sounds, const char* name) { sounds.videoSound(name, false); }
-    static bool sounding(const Sounds& sounds) { return sounds.videoSounding(); }
-};
 
 using test::audio;
 using test::files;
@@ -248,13 +236,13 @@ static bool ready() {
             return false;
         }
     }
-    GameHost::use(files, GAME);
+    FileSystemAccess::use(files, GAME);
     Sounds::Settings settings;
     settings.musicVolume = 1;
     settings.effectsVolume = 0;
     sounds.configure(settings);
     sounds.begin();
-    GameHost::reset(sounds);
+    SoundsAccess::reset(sounds);
     delay(SETTLE_MS);
     DriverEvent drop[EVENTS];
     while (events.read(drop, EVENTS) > 0) {
@@ -327,12 +315,12 @@ static void testHandover() {
     // The sounds pause the track where the driver's position stands right before the video's
     // sound.
     const uint32_t paused = audio.position(Sounds::MUSIC).played();
-    VideoPlayer::sound(sounds, VIDEO);
+    SoundsAccess::videoSound(sounds, VIDEO, false);
     pump(AFTER_MS);
     tap->stop();
-    const bool sounding = VideoPlayer::sounding(sounds);
+    const bool sounding = SoundsAccess::videoSounding(sounds);
     const bool ended = sounds.musicEnded(BASE);
-    GameHost::reset(sounds);
+    SoundsAccess::reset(sounds);
     if (sounding) {
         test::fail("the video's sound still plays", "its end handed to the sounds");
         return;
@@ -380,9 +368,9 @@ static void testResume() {
     }
     sounds.music(BASE, MELODY);
     pump(MELODY_MS);
-    VideoPlayer::sound(sounds, TONE);
+    SoundsAccess::videoSound(sounds, TONE, false);
     pump(REST_MS);
-    GameHost::reset(sounds);
+    SoundsAccess::reset(sounds);
     const test::Answer a = test::ask(
         "did the melody stop for the high tone and go on from the note where it stopped, without "
         "a click?",
