@@ -6,7 +6,8 @@ Every check is written into the test on the Teensy, so the runner judges nothing
 the debug lines a CHECK line asks it to check: those it counts, with the losses the debug
 output states, and answers with "checked". It
 fails a test that ends in FAIL or ERROR, outlasts its limit, or loses the serial port, and it reads
-PJRC's CrashReport, which the image prints as CRASH lines after a crash.
+PJRC's CrashReport, which the image prints as CRASH lines after a crash. The time a person takes to
+answer an ASK line does not count toward the limit.
 
 The Teensy restarts before each program, so each program starts from the state after power-up.
 A test that restarts the Teensy itself prints RESTART first, and the runner then sends
@@ -235,10 +236,11 @@ def answers(enabled):
 
 
 class Runner:
-    def __init__(self, image, soak, typed):
+    def __init__(self, image, soak, typed, bench):
         self.image = image
         self.soak = soak
         self.typed = typed
+        self.bench = bench       # a person at the bench answers the ASK lines
         self.results = []        # (test, result, detail, seconds)
 
     def command(self, verb, name):
@@ -282,10 +284,13 @@ class Runner:
             elif word == "DO":
                 print(f"DO    {rest}")
             elif word == "ASK":
+                # A person answers in their own time, which the test's limit does not count.
+                # Without a person the image's question times out by itself.
                 print(f"ASK   {rest}  [y/n]")
-                answer = self.wait_answer(deadline)
-                if answer:
-                    link.send(answer)
+                if self.bench:
+                    asked = time.monotonic()
+                    link.send(self.wait_answer())
+                    deadline += time.monotonic() - asked
             elif word == "RUN":
                 continue
             elif word == "CHECK":
@@ -296,15 +301,15 @@ class Runner:
                 seen.append(line)
                 print(f"      | {line}")
 
-    def wait_answer(self, deadline):
-        while time.monotonic() < deadline:
+    def wait_answer(self):
+        """Waits for y or n typed at the keyboard, as long as the person takes."""
+        while True:
             try:
                 typed = self.typed.get(timeout=0.2)
             except queue.Empty:
                 continue
             if typed[:1] in ("y", "n"):
                 return typed[:1]
-        return None
 
     def lost(self, name, start, result):
         """The port went away during a test: a crash when a crash report follows."""
@@ -399,7 +404,7 @@ def run(args):
         return 2
 
     start = time.monotonic()
-    runner = Runner(image, args.soak, answers(args.bench))
+    runner = Runner(image, args.soak, answers(args.bench), args.bench)
     hang = None
     try:
         runner.run(selected)

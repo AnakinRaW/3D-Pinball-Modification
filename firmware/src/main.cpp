@@ -13,6 +13,7 @@
 #include "components/config-settings-lamps.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
 #include "components/screen.h"
 #include "components/video-player.h"
@@ -25,6 +26,7 @@
 #include "drivers/break-beam.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
+#include "drivers/magnetic-rotary.h"
 #include "drivers/servo-driver.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
@@ -90,6 +92,8 @@ static Lighting lighting;
 static Lamps lamps(lighting);
 static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
+static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
+static RotatingSeaLion seaLion;
 static VideoPlayer videoPlayer(screen, files, sounds);
 static BreakBeamDriver breakBeam(events);
 static ToggleSwitch toggleSwitch(events, driverTick);
@@ -114,7 +118,7 @@ static void guardCard(const char* directory) {
     cardService.guard(directory);
 }
 
-static Machine machine{screen, sounds, lamps, videoPlayer, files};
+static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion};
 static GameHost host(machine, {nullptr, guardCard});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);
 
@@ -222,6 +226,14 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::TOUCH, touch)) {
         logWarning("main", "the device monitor does not watch the touch controller");
     }
+    // The device monitor watches a sensor missing at the start as well, so its first check reports
+    // it.
+    if (!rotary.begin()) {
+        logWarning("main", "the rotary sensor does not begin, so the sea lion reports no shot");
+    }
+    if (!deviceMonitor.watch(Device::ROTARY_SENSOR, rotary)) {
+        logWarning("main", "the device monitor does not watch the rotary sensor");
+    }
     if (!breakBeam.begin()) {
         logWarning("main", "the break beam does not begin, so no drained ball is seen");
     }
@@ -255,9 +267,11 @@ static void runMainTask(void*) {
 
     sounds.configure(soundSettings(config));
     sounds.begin();
+    // The sea lion counts from the sensor's first position.
+    seaLion.begin(rotary.position());
     // The components take a driver event in this order, and the first that takes it ends the
     // offer.
-    if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer)) {
+    if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion)) {
         logWarning("main", "the game host does not take every component");
     }
     // The host's screens lead to the first game after the boot film.

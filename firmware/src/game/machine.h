@@ -6,6 +6,7 @@
 
 class FileSystem;
 class Lamps;
+class RotatingSeaLion;
 class Screen;
 class Sounds;
 class VideoPlayer;
@@ -16,4 +17,5 @@ struct Machine {
     Lamps& lamps;               // the playfield's and the cabinet's lights
     VideoPlayer& videoPlayer;   // the videos in a viewport on the screen
     FileSystem& files;          // the files in the game's directory on the card
+    RotatingSeaLion& seaLion;   // the sea lion's shots and turns
 };
