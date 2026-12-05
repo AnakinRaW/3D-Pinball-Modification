@@ -284,6 +284,11 @@ describe("the Features view", () => {
       ).toBe(true);
     click($('.ramp-switch [data-ramp="all"]'));
     expect(state.hiddenRamps.value).toEqual([]);
+    // the bar folds into one button and opens again from it
+    click($('.ramp-switch [data-action="ramps-fold"]'));
+    expect($(".ramp-switch [data-ramp]")).toBeNull();
+    click($('.ramp-switch [data-action="ramps-open"]'));
+    expect($('.ramp-switch [data-ramp="all"]')).not.toBeNull();
   });
 
   it("steps to the next feature", () => {
@@ -440,6 +445,12 @@ describe.runIf(built)("the studio", () => {
     click($('.studio-bar [data-game="card:circus"]'));
     expect($(".studio-game")!.textContent).toContain("Circus");
     expect($(".studio-bar .game-list")).toBeNull();
+    click($('[data-action="pick-game"]'));
+    expect($(".studio-bar .game-list")).not.toBeNull();
+    act(() => {
+      $(".sub-tabs")!.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect($(".studio-bar .game-list")).toBeNull();
     const tabs = [...root.querySelectorAll(".sub-tabs .tab")] as HTMLButtonElement[];
     expect(tabs.map((t) => t.textContent)).toEqual(["Rules", "Screens", "Lights", "Sounds", "Play"]);
     expect(tabs.map((t) => t.disabled)).toEqual([false, false, false, false, false]);
@@ -471,6 +482,21 @@ describe.runIf(built)("the studio", () => {
     click(tab("Lights"));
     expect($("canvas.screen-canvas")).toBeNull();
     expect($(".studio-controls .actions")).not.toBeNull();
+  });
+
+  it("runs the machine's display with its scenes and the lights' brightness on Play", async () => {
+    await open();
+    const tab = (name: string) =>
+      [...root.querySelectorAll(".sub-tabs .tab")].find((t) => t.textContent === name)!;
+    click(tab("Play"));
+    expect($("[data-placeholder]")).toBeNull();
+    expect($("canvas.screen-canvas")).not.toBeNull();
+    expect($(".screen-events")).not.toBeNull();
+    expect($(".screen-scenes")).not.toBeNull();
+    expect($("[data-action=layout-text]")).toBeNull();
+    expect(root.textContent).toContain("Playfield");
+    expect(root.textContent).toContain("Ambient");
+    click(tab("Lights"));
   });
 
   it("resizes a side panel by dragging its bar", async () => {
@@ -582,7 +608,7 @@ describe.runIf(built)("the studio", () => {
       });
     const adapter = (a: number) =>
       click(
-        [...root.querySelectorAll(".studio-controls .seg button")].find(
+        [...root.querySelectorAll(".lights-adapter button")].find(
           (b) => b.textContent === `${a} A`,
         )!,
       );

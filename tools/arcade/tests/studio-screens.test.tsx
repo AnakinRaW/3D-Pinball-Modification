@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // The Screens tab's layout editor: edits of a layout file that change only their lines, the
-// completion of keys and values from the schema, the panel with its tree, palette, keys, Undo and
-// Save, the text beside the screen with the reader's mistakes, moving and sizing a widget with the
+// completion of keys and values from the schema, the file list with the tree, the add button, Undo
+// and Save, the scenes the file builds, the text behind its button with the reader's mistakes, the
+// keys of the picked widget and the mistakes in the right panel, moving and sizing a widget with the
 // mouse, and the dev server's writer of the files.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,10 +22,12 @@ import type { LayoutBox, LayoutProblem } from "../src/sim/layouts";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../src/sim/screen";
 import type { State } from "../src/state";
 import { addWidget, applyChange, removeWidget, setKey, valueOf, widgetsOf, type Change } from "../src/ui/studio/tabs/screens/layout-edit";
-import { LayoutPanel } from "../src/ui/studio/tabs/screens/LayoutEditor";
-import { layoutCompletions, type LayoutSchema } from "../src/ui/studio/tabs/screens/layout-schema";
-import { layoutName, layoutTexts, picked, repoLayouts, saved } from "../src/ui/studio/tabs/screens/layouts";
-import { boxAt, ScreenPanel } from "../src/ui/studio/tabs/screens/ScreenPanel";
+import { LayoutFiles, LayoutProperties } from "../src/ui/studio/tabs/screens/LayoutEditor";
+import { describeAt, layoutCompletions, type LayoutSchema } from "../src/ui/studio/tabs/screens/layout-schema";
+import { editFit, editScale, fitIn } from "../src/ui/studio/tabs/screens/ScreenPanel";
+import { boxes, layoutName, layoutTexts, picked, repoLayouts, saved } from "../src/ui/studio/tabs/screens/layouts";
+import { boxAt, cursorOf, gripAt, ScreenPanel, shareAt, splitGrid, textPlace, textShare } from "../src/ui/studio/tabs/screens/ScreenPanel";
+import { EDITOR_PX, editorPx } from "../src/ui/studio/editor-zoom";
 import { scene } from "../src/ui/studio/tabs/screens/screen-state";
 
 // jsdom lays nothing out, so the text editor measures ranges without rectangles
@@ -52,7 +55,7 @@ const SCHEMA: LayoutSchema = {
     animation: { type: "object", properties: { property: { enum: ["x", "y"] }, ms: { type: "integer", minimum: 0, maximum: 60000 } } },
     kind_label: {
       description: "a text",
-      properties: { type: { const: "label" }, name: { type: "string" }, x: { type: "integer", minimum: -640, maximum: 640 }, color: { $ref: "#/$defs/color" } },
+      properties: { type: { const: "label" }, name: { type: "string" }, x: { type: "integer", minimum: -640, maximum: 640, description: "pixels from the left" }, color: { $ref: "#/$defs/color" } },
     },
     kind_stack: {
       description: "widgets in a row or a column",
@@ -165,6 +168,22 @@ describe("the completion of a layout file", () => {
     expect(offer("widgets:\n  - {type: label, ")).toEqual(["name", "x", "color"]);
   });
 
+  it("says what a key under the mouse is, with its values, and what a kind is", () => {
+    const text = "widgets:\n  - type: label\n    x: 4\n  - {type: card, x: 2}\n";
+    const at = (word: string, nth = 0) => {
+      let i = -1;
+      for (let n = 0; n <= nth; n++) i = text.indexOf(word, i + 1);
+      return i + 1;
+    };
+    expect(describeAt(SCHEMA, text, at("x:"))).toEqual({ from: at("x:") - 1, to: at("x:"), text: "x: pixels from the left\n-640 to 640" });
+    expect(describeAt(SCHEMA, text, at("label"))!.text).toBe("label: a text");
+    expect(describeAt(SCHEMA, text, at("type"))!.text).toBe("type: what the widget is\nlabel / stack / card");
+    expect(describeAt(SCHEMA, text, at("widgets"))!.text).toBe("widgets: the widgets of the layout\nlist");
+    // a card takes no x, and a value names nothing
+    expect(describeAt(SCHEMA, text, at("x:", 1))).toBeNull();
+    expect(describeAt(SCHEMA, text, at("4"))).toBeNull();
+  });
+
   it("offers the values of the key before the cursor", () => {
     expect(offer("widgets:\n  - type: ")).toEqual(["label", "stack", "card"]);
     expect(offer("widgets:\n  - type: label\n    color: ")).toEqual(["cream", "gold"]);
@@ -186,13 +205,15 @@ function fakeModule(problems: (text: string) => LayoutProblem[] = () => []) {
     screenScenes: () => [
       { key: "games", label: "Games", inGame: false },
       { key: "restarted", label: "Restarted", inGame: false },
+      { key: "no-card", label: "No card", inGame: false },
     ],
     screenPlay: vi.fn(() => true),
     screenAnimate: vi.fn(),
     cardFile: vi.fn(),
     touch: vi.fn(),
     screenPixels: () => pixels,
-    screenRectangles: () => 0,
+    rectangles: 0,
+    screenRectangles: () => m.rectangles,
     screenEvents: () => [],
     screenFrames: () => [],
     screenReference: vi.fn(),
@@ -230,6 +251,8 @@ describe("the layout editor", () => {
     layoutName.value = "notice-view";
     picked.value = null;
     scene.value = "restarted";
+    editFit.value = false;
+    editScale.value = 2;
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       () =>
         ({
@@ -248,21 +271,66 @@ describe("the layout editor", () => {
     act(() =>
       render(
         <>
-          <LayoutPanel module={m} />
-          <ScreenPanel module={m} state={testState()} />
+          <LayoutFiles module={m} />
+          <ScreenPanel module={m} state={testState()} mode="edit" />
+          <LayoutProperties module={m} />
         </>,
         root,
       ),
     );
 
-  it("reads the repository's files into the module and shows the text beside the screen", () => {
+  it("reads the repository's files into the module and opens the text in a pane of the stage with its button", () => {
     expect(repoLayouts()["notice-view"]).toBe(notice);
     const m = fakeModule();
     both(m);
     expect(m.loads[0]).toEqual(["notice-view", notice]);
     expect(m.screenScene).toHaveBeenCalledWith("restarted");
-    expect($(".screen-work [data-editor=layout] .cm-content")!.textContent).toContain("type: rays");
+    const pane = $(".text-pane")!;
+    const editor = $(".text-pane [data-editor=layout]")!;
+    expect(pane.hidden).toBe(true);
+    expect($("[data-testid=text-split]")!.hidden).toBe(true);
+    click("[data-action=layout-text]");
+    expect(pane.hidden).toBe(false);
+    expect($("[data-testid=text-split]")!.hidden).toBe(false);
+    expect(editor.querySelector(".cm-content")!.textContent).toContain("type: rays");
+    click("[data-action=layout-text]");
+    expect(pane.hidden).toBe(true);
     expect($("[data-testid=layout-problems]")!.textContent).toBe("Reads without a mistake");
+  });
+
+  it("lists the host's layout files, marks the open one and an edited one, and shows the scenes it builds", () => {
+    const m = fakeModule();
+    scene.value = "games";
+    both(m);
+    // the editor moves a scene that builds no layout to the open file's first scene
+    expect(scene.value).toBe("start-report");
+    const file = $("[data-layout-file=notice-view]")!;
+    expect(file.getAttribute("aria-pressed")).toBe("true");
+    expect(file.textContent).toBe("notice-view.yml");
+    expect([...root.querySelectorAll("[data-preview]")].map((b) => b.getAttribute("data-preview"))).toEqual([
+      "start-report",
+      "restarted",
+      "no-card",
+      "end-game",
+      "failed-device",
+    ]);
+    expect($("[data-preview=no-card]")!.textContent).toBe("No card");
+    expect($(".screen-preview-row > span")!.textContent).toBe("Sample content");
+    click("[data-preview=no-card]");
+    expect(m.screenScene).toHaveBeenLastCalledWith("no-card");
+    expect($("[data-preview=no-card]")!.getAttribute("aria-pressed")).toBe("true");
+    click("[data-widget='0']");
+    click("[data-action=remove]");
+    expect($("[data-layout-file=notice-view]")!.textContent).toBe("notice-view.yml edited");
+  });
+
+  it("lists the reader's mistakes with their lines in the right panel", () => {
+    const m = fakeModule((t) => (t.includes("wobble") ? [{ file: "notice-view.yml", line: 6, column: 5, text: "wobble: unknown key of a rays" }] : []));
+    both(m);
+    expect($(".layout-problems")).toBeNull();
+    const view = EditorView.findFromDOM($(".cm-content")!)!;
+    act(() => view.dispatch({ changes: { from: notice.indexOf("    dim: true"), insert: "    wobble: 1\n" } }));
+    expect([...root.querySelectorAll(".layout-problems li")].map((li) => li.textContent)).toEqual(["6:5: wobble: unknown key of a rays"]);
   });
 
   it("shows the reader's mistakes at their lines as the text changes", async () => {
@@ -283,7 +351,11 @@ describe("the layout editor", () => {
     expect(rows.slice(0, 3)).toEqual(["rays rays", "backdrop backdrop", "card card"]);
     click("[data-widget='2']");
     expect(picked.value).toBe(2);
+    // the kinds show while the add button is pressed, and adding one hides them again
+    expect($("[data-kind=label]")).toBeNull();
+    click("[data-action=add-widget]");
     click("[data-kind=label]");
+    expect($("[data-kind=label]")).toBeNull();
     const added = picked.value!;
     expect(widgetsOf(text())[added]).toMatchObject({ type: "label", parent: 2 });
     const x = $("[data-key=x]") as HTMLInputElement;
@@ -307,6 +379,241 @@ describe("the layout editor", () => {
     expect(m.loads[m.loads.length - 1][1]).toBe(text());
   });
 
+  it("marks the widget the tree picks on the screen, on a sample that builds it", () => {
+    const m = fakeModule();
+    // the backdrop shows only in the sample without a card
+    const backdrop: LayoutBox = { index: 1, x: 0, y: 0, width: 320, height: 40 };
+    const plain = m.boxes;
+    m.layoutBoxes = () => (m.screenScene.mock.lastCall?.[0] === "no-card" ? [...plain, backdrop] : plain);
+    both(m);
+    expect($("[data-widget='1']")!.classList.contains("absent")).toBe(true);
+    expect($("[data-widget='2']")!.classList.contains("absent")).toBe(false);
+    click("[data-widget='2']");
+    expect(scene.value).toBe("restarted");
+    expect($("[data-testid=screen-pick]")!.style.width).toBe(`${292 * 2}px`);
+    click("[data-widget='1']");
+    expect(scene.value).toBe("no-card");
+    expect($("[data-preview=no-card]")!.getAttribute("aria-pressed")).toBe("true");
+    expect($("[data-testid=screen-pick]")!.style.height).toBe(`${40 * 2}px`);
+    expect($("[data-widget='1']")!.classList.contains("absent")).toBe(false);
+    // the editor shows no frame budget
+    expect($("[data-testid=screen-budget]")).toBeNull();
+  });
+
+  it("folds the widgets inside a widget away and opens them again, and keeps the picked one in sight", () => {
+    const m = fakeModule();
+    both(m);
+    const inner = widgetsOf(text()).filter((w) => w.parent === 2).map((w) => String(w.index));
+    expect(inner.length).toBeGreaterThan(0);
+    const rows = () => [...root.querySelectorAll("[data-widget]")].map((b) => b.getAttribute("data-widget"));
+    // only a widget with widgets inside it folds
+    expect($("[data-fold='0']")).toBeNull();
+    expect($("[data-fold='2']")!.getAttribute("aria-expanded")).toBe("true");
+    click("[data-fold='2']");
+    expect($("[data-fold='2']")!.getAttribute("aria-expanded")).toBe("false");
+    expect(rows().filter((r) => inner.includes(r!))).toEqual([]);
+    expect(rows()).toContain("2");
+    // a widget picked on the screen opens the widgets around it
+    act(() => {
+      picked.value = Number(inner[0]);
+    });
+    expect(rows()).toContain(inner[0]);
+    act(() => {
+      picked.value = null;
+    });
+    expect(rows()).not.toContain(inner[0]);
+    click("[data-fold='2']");
+    expect(rows().filter((r) => inner.includes(r!))).toEqual(inner);
+  });
+
+  it("puts the text on the side picked, with the share the separator is dragged to", () => {
+    expect(splitGrid("below", 0.4)).toEqual({
+      gridTemplateRows: "minmax(0, 0.6fr) 6px minmax(0, 0.4fr)",
+      gridTemplateColumns: "minmax(0, 1fr)",
+      gridTemplateAreas: '"screen" "split" "text"',
+    });
+    expect(splitGrid("left", 0.4)).toEqual({
+      gridTemplateColumns: "minmax(0, 0.4fr) 6px minmax(0, 0.6fr)",
+      gridTemplateRows: "minmax(0, 1fr)",
+      gridTemplateAreas: '"text split screen"',
+    });
+    const stage = { left: 100, top: 0, width: 1000, height: 800 };
+    expect(shareAt("right", stage, 700, 0)).toBeCloseTo(0.4);
+    expect(shareAt("left", stage, 400, 0)).toBeCloseTo(0.3);
+    expect(shareAt("below", stage, 0, 600)).toBeCloseTo(0.25);
+    expect(shareAt("above", stage, 0, 10)).toBe(0.15);
+    const m = fakeModule();
+    act(() => {
+      textPlace.value = "below";
+      textShare.value = 0.45;
+    });
+    both(m);
+    click("[data-action=layout-text]");
+    const stageEl = $(".screen-area")!;
+    expect([...root.querySelectorAll("[data-text-at]")].map((b) => b.getAttribute("data-text-at"))).toEqual(["below", "above", "right", "left"]);
+    click("[data-text-at=right]");
+    expect(stageEl.style.gridTemplateAreas).toBe('"screen split text"');
+    vi.spyOn(stageEl, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 1000, height: 800 } as DOMRect);
+    act(() => {
+      $("[data-testid=text-split]")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: 550 }));
+      window.dispatchEvent(new MouseEvent("mousemove", { clientX: 400 }));
+      window.dispatchEvent(new MouseEvent("mouseup", {}));
+    });
+    expect(textShare.value).toBeCloseTo(0.6);
+    expect(stageEl.style.gridTemplateColumns).toBe("minmax(0, 0.4fr) 6px minmax(0, 0.6fr)");
+    click("[data-action=layout-text]");
+    expect(stageEl.style.gridTemplateAreas).toBe("");
+  });
+
+  it("sizes the text with Ctrl and the wheel over the editor, and Ctrl+0 puts it back", () => {
+    const m = fakeModule();
+    act(() => {
+      editorPx.value = EDITOR_PX;
+    });
+    both(m);
+    const host = $("[data-editor=layout]")!;
+    const wheel = (deltaY: number, ctrlKey = true) =>
+      act(() => {
+        host.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey, deltaY }));
+      });
+    wheel(-100);
+    wheel(-100);
+    expect(editorPx.value).toBe(EDITOR_PX + 2);
+    expect(host.style.getPropertyValue("--editor-px")).toBe(`${EDITOR_PX + 2}px`);
+    wheel(100, false);
+    expect(editorPx.value).toBe(EDITOR_PX + 2);
+    act(() => {
+      host.querySelector(".cm-content")!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ctrlKey: true, key: "0" }));
+    });
+    expect(editorPx.value).toBe(EDITOR_PX);
+    for (let i = 0; i < 40; i++) wheel(100);
+    expect(editorPx.value).toBe(9);
+    act(() => {
+      editorPx.value = EDITOR_PX;
+    });
+  });
+
+  it("zooms the screen in the editor with its buttons and with Ctrl and the wheel, and fills the pane with Fit", () => {
+    // 32 px of padding and 20 px of frame around the screen
+    expect(fitIn(52 + 640, 52 + 480)).toBe(2);
+    expect(fitIn(52 + 960, 52 + 480)).toBe(2);
+    expect(fitIn(100, 100)).toBe(0.5);
+    const m = fakeModule();
+    act(() => {
+      editFit.value = false;
+      editScale.value = 2;
+    });
+    both(m);
+    const canvas = $("canvas.screen-canvas") as HTMLCanvasElement;
+    expect($(".screen-tools [data-action=layout-text]")).not.toBeNull();
+    expect($(".screen-bar")).toBeNull();
+    expect($("[data-testid=screen-zoom]")!.textContent).toBe("200 %");
+    click("[data-action=screen-zoom-in]");
+    expect(canvas.style.width).toBe(`${SCREEN_WIDTH * 2.5}px`);
+    act(() => {
+      $(".screen-pane")!.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true, deltaY: 100 }));
+    });
+    expect(editScale.value).toBeCloseTo(2.5 / 1.1);
+    // the place buttons stand in the bar while the text is closed as well, and take a press with it open
+    expect(root.querySelectorAll(".screen-tools [data-text-at]").length).toBe(4);
+    expect(($(".screen-tools [data-text-at]") as HTMLButtonElement).disabled).toBe(true);
+    click("[data-action=layout-text]");
+    expect(($(".screen-tools [data-text-at]") as HTMLButtonElement).disabled).toBe(false);
+    click("[data-action=screen-actual]");
+    expect(canvas.style.width).toBe(`${SCREEN_WIDTH}px`);
+    expect($("[data-action=screen-actual]")!.getAttribute("aria-pressed")).toBe("true");
+    click("[data-action=screen-fit]");
+    expect(editFit.value).toBe(true);
+    click("[data-action=layout-text]");
+    act(() => {
+      editFit.value = true;
+    });
+  });
+
+  it("names what each kind of widget in the tree is", () => {
+    const m = fakeModule();
+    both(m);
+    expect($("[data-widget='2']")!.title).toBe("a card");
+  });
+
+  it("takes Undo and Redo from Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z outside the fields", () => {
+    const m = fakeModule();
+    both(m);
+    const key = (target: Element, init: KeyboardEventInit) =>
+      act(() => {
+        target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ctrlKey: true, ...init }));
+      });
+    click("[data-widget='0']");
+    click("[data-action=remove]");
+    const removed = text();
+    key(document.body, { key: "z" });
+    expect(text()).toBe(notice);
+    key(document.body, { key: "y" });
+    expect(text()).toBe(removed);
+    key(document.body, { key: "z" });
+    key(document.body, { key: "Z", shiftKey: true });
+    expect(text()).toBe(removed);
+    // a field keeps the keys for what is typed into it
+    click("[data-widget='1']");
+    key($(".layout-fields input, .layout-fields select")!, { key: "z" });
+    expect(text()).toBe(removed);
+  });
+
+  it("takes the places of the widgets afresh with every frame the screen draws", async () => {
+    const m = fakeModule();
+    const laid = m.boxes;
+    // the view has not laid its widgets out when the editor opens
+    m.boxes = laid.map((b) => ({ ...b, width: 0, height: 0 }));
+    both(m);
+    m.boxes = laid;
+    m.rectangles = 1;
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    expect(boxes.value).toEqual(laid);
+    click("[data-widget='2']");
+    expect($("[data-testid=screen-pick]")!.style.width).toBe(`${292 * 2}px`);
+  });
+
+  it("takes hold of the edges and corners of the picked widget, and of its middle to move it", () => {
+    const card = { index: 2, x: 14, y: 40, width: 292, height: 160 };
+    expect(gripAt(card, 0, 0)).toBeNull();
+    expect(gripAt(card, 15, 41)).toEqual({ left: true, right: false, top: true, bottom: false });
+    expect(gripAt(card, 160, 199)).toEqual({ left: false, right: false, top: false, bottom: true });
+    expect(gripAt(card, 160, 120)).toEqual({ left: false, right: false, top: false, bottom: false });
+    // a small box keeps its middle third for moving
+    expect(gripAt({ index: 5, x: 0, y: 0, width: 9, height: 9 }, 4, 4)).toEqual({ left: false, right: false, top: false, bottom: false });
+    expect(gripAt({ index: 5, x: 0, y: 0, width: 9, height: 9 }, 8, 0)).toEqual({ left: false, right: true, top: true, bottom: false });
+    expect(cursorOf(gripAt(card, 15, 41))).toBe("nwse-resize");
+    expect(cursorOf(gripAt(card, 305, 41))).toBe("nesw-resize");
+    expect(cursorOf(gripAt(card, 15, 120))).toBe("ew-resize");
+    expect(cursorOf(gripAt(card, 160, 41))).toBe("ns-resize");
+    expect(cursorOf(gripAt(card, 160, 120))).toBe("move");
+    expect(cursorOf(null)).toBe("crosshair");
+    const m = fakeModule();
+    both(m);
+    const canvas = $("canvas.screen-canvas") as HTMLCanvasElement;
+    vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: SCREEN_WIDTH, height: SCREEN_HEIGHT } as DOMRect);
+    const pointer = (type: string, x: number, y: number) =>
+      act(() => {
+        canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
+      });
+    click("[data-widget='2']");
+    expect(root.querySelectorAll("[data-testid=screen-pick] .screen-handle").length).toBe(8);
+    // the left edge takes width away and moves the card by as much
+    pointer("pointermove", 15, 120);
+    expect(canvas.style.cursor).toBe("ew-resize");
+    pointer("pointerdown", 15, 120);
+    pointer("pointermove", 25, 120);
+    pointer("pointerup", 25, 120);
+    expect([valueOf(text(), 2, "x"), valueOf(text(), 2, "width")]).toEqual([10, 282]);
+    // the top edge takes height away and moves the card down by as much
+    m.boxes = [{ index: 2, x: 24, y: 40, width: 282, height: 160 }];
+    pointer("pointerdown", 160, 41);
+    pointer("pointermove", 160, 31);
+    pointer("pointerup", 160, 31);
+    expect([valueOf(text(), 2, "y"), valueOf(text(), 2, "height")]).toEqual([-10, 170]);
+  });
+
   it("takes the picked widget out", () => {
     const m = fakeModule();
     both(m);
@@ -321,7 +628,6 @@ describe("the layout editor", () => {
     expect(boxAt([{ index: 0, x: 0, y: 0, width: 10, height: 10 }], 20, 50)).toBeUndefined();
     const m = fakeModule();
     both(m);
-    click("[data-action=edit-layout]");
     const canvas = $("canvas.screen-canvas") as HTMLCanvasElement;
     vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: SCREEN_WIDTH, height: SCREEN_HEIGHT } as DOMRect);
     const pointer = (type: string, x: number, y: number) =>
@@ -350,10 +656,12 @@ describe("the layout editor", () => {
     expect([valueOf(text(), 2, "width"), valueOf(text(), 2, "x")]).toEqual([292, 5]);
     click("[data-action=undo]");
     expect(text()).toBe(notice);
-    // without Edit the mouse is the finger again
-    click("[data-action=edit-layout]");
+    // a press beside every widget picks none, and the editor never touches the screen
+    m.boxes = [];
     pointer("pointerdown", 100, 100);
-    expect(m.touch).toHaveBeenCalled();
+    pointer("pointerup", 100, 100);
+    expect(picked.value).toBeNull();
+    expect(m.touch).not.toHaveBeenCalled();
   });
 
   it("saves the file through the dev server and keeps Save off until the text changes", async () => {

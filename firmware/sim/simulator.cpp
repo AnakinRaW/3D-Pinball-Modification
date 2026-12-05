@@ -348,6 +348,14 @@ void showStart(uint8_t key, uint8_t priority) {
     show.start(Layer{key, priority}, millis());
 }
 
+// Starts the loaded show on the layer of key and priority as though it had begun ms ago: every
+// step due by then has started and every effect whose time is over has ended, so the lamps show
+// the show at that time.
+void showSeek(uint8_t key, uint8_t priority, uint32_t ms) {
+    show.start(Layer{key, priority}, millis() - ms);
+    show.update(millis());
+}
+
 void showStop() {
     show.stop();
 }
@@ -361,6 +369,7 @@ bool showPlaying() {
 EMSCRIPTEN_BINDINGS(simulator) {
     emscripten::function("showLoad", &showLoad);
     emscripten::function("showStart", &showStart);
+    emscripten::function("showSeek", &showSeek);
     emscripten::function("showStop", &showStop);
     emscripten::function("showPlaying", &showPlaying);
     emscripten::function("setUp", &setUp);

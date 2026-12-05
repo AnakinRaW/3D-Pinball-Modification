@@ -79,16 +79,37 @@ export function loadLayouts(module: EditorModule): void {
   }
 }
 
-// Shows the first scene of a layout where the screen shows none of its scenes.
-export function showLayout(module: EditorModule, name: string): void {
+// Opens a layout file and shows its first scene where the screen shows none of its scenes. A file
+// opened again keeps its picked widget where `unpick` is false.
+export function showLayout(module: EditorModule, name: string, unpick = true): void {
+  if (unpick || name !== layoutName.value) picked.value = null;
   layoutName.value = name;
-  picked.value = null;
   layoutProblems.value = module.layoutLoad(name, layoutTexts.value[name] ?? "").problems;
   const first = LAYOUT_SCENES[name]?.[0];
   if (!showsLayout(name) && first) {
     scene.value = first;
     module.screenScene(first);
   }
+  boxes.value = module.layoutBoxes();
+}
+
+// Picks a widget of the open file. Where the sample shown leaves it out, the screen turns to the
+// first sample of the file that builds it, so the screen can mark it.
+export function pickWidget(module: EditorModule, index: number | null): void {
+  picked.value = index;
+  if (index === null || boxes.value.some((b) => b.index === index)) return;
+  for (const key of LAYOUT_SCENES[layoutName.value] ?? []) {
+    if (key === scene.value) continue;
+    module.screenScene(key);
+    const found = module.layoutBoxes();
+    if (found.some((b) => b.index === index)) {
+      scene.value = key;
+      boxes.value = found;
+      return;
+    }
+  }
+  module.screenScene(scene.value);
+  boxes.value = module.layoutBoxes();
 }
 
 // Writes a layout file into the repository through the dev server. Returns what the server said.

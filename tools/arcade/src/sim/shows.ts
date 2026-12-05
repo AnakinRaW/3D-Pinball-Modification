@@ -23,6 +23,8 @@ export interface ShowInfo {
 export interface ShowModule {
   showLoad(yaml: string, file: string): ShowInfo;
   showStart(key: number, priority: number): void;
+  // starts the loaded show on the layer as though it had begun ms ago, so the lamps show it at ms
+  showSeek(key: number, priority: number, ms: number): void;
   showStop(): void;
   showPlaying(): boolean;
 }

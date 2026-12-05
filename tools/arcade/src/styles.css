@@ -108,6 +108,27 @@ button {
   color: inherit;
   cursor: pointer;
 }
+/* Every button of the studio wears the theme. The selectors weigh nothing, so a rule with a class
+   gives a list row, a swatch or a segment its look. */
+:where(.studio-view button) {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 12px;
+}
+:where(.studio-view button:hover:not(:disabled)) {
+  border-color: var(--accent);
+}
+:where(.studio-view button.on, .studio-view button[aria-pressed="true"]) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+:where(.studio-view button:disabled) {
+  color: var(--faint);
+  cursor: default;
+}
 
 a {
   color: var(--accent);
@@ -924,6 +945,19 @@ button.small:disabled {
 .ramp-pill.all {
   --ramp: var(--muted);
 }
+.ramp-fold {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ramp-fold:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
 .splitter {
   cursor: col-resize;
   background: var(--line);
@@ -1362,18 +1396,81 @@ body.dragging {
 }
 
 /* the machine's display in the studio */
+/* The stage holds the editor's bar above an area with the screen's pane and, while the text shows,
+   a separator and the text's pane. Each pane scrolls inside itself. */
 .screen-stage {
+  display: flex;
+  flex-direction: column;
+}
+.screen-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template: "screen" minmax(0, 1fr) / minmax(0, 1fr);
+}
+.screen-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.screen-pane {
+  grid-area: screen;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
   padding: 16px;
   overflow: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.screen-split {
+  grid-area: split;
+  background: var(--line);
+}
+.screen-split.across {
+  cursor: col-resize;
+}
+.screen-split.down {
+  cursor: row-resize;
+}
+.screen-split:hover {
+  background: var(--accent);
+}
+.text-pane {
+  grid-area: text;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.screen-split[hidden],
+.text-pane[hidden] {
+  display: none;
 }
 .screen-bar {
   display: flex;
   align-items: center;
   gap: 12px;
+  color: var(--muted);
+}
+.screen-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.screen-zoom {
+  min-width: 52px;
+  padding: 0 6px;
+  align-self: center;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 .screen-scene {
@@ -1433,11 +1530,9 @@ body.dragging {
 }
 .screen-work {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   align-items: flex-start;
   gap: 12px;
-  width: 100%;
 }
 .screen-frame {
   position: relative;
@@ -1459,28 +1554,80 @@ body.dragging {
 .screen-pick {
   position: absolute;
   margin: 10px;
-  outline: 1px dashed var(--accent);
+  outline: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
   pointer-events: none;
 }
 .screen-handle {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  transform: translate(-50%, -50%);
   background: var(--accent);
+  outline: 1px solid var(--stage);
 }
-.screen-bar button.on {
+.layout-hover {
+  max-width: 360px;
+  padding: 6px 8px;
+  white-space: pre-line;
+  font-size: 12px;
+}
+.layout-text .cm-scroller {
+  overflow: auto;
+}
+.layout-text[hidden] {
+  display: none;
+}
+/* the scenes the open layout file builds, above the screen, each filling the file with its content */
+.screen-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.screen-preview {
+  flex-wrap: wrap;
+}
+.screen-preview button.on {
   color: var(--text);
   border-color: var(--accent);
 }
-.layout-text {
-  flex: 1 1 320px;
-  min-width: 280px;
-  max-height: 520px;
+.layout-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.layout-files button,
+.layout-tree button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.layout-files button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.layout-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.layout-tree-head button.on {
+  border-color: var(--accent);
+}
+.layout-properties {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .layout-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* the widget tree takes the height the panel has left and scrolls inside it */
+  overflow: hidden;
 }
 .layout-panel > * {
   flex-shrink: 0;
@@ -1491,21 +1638,35 @@ body.dragging {
   flex-wrap: wrap;
   gap: 4px;
 }
+.layout-panel > .layout-tree {
+  flex: 1 1 0;
+  min-height: 120px;
+}
 .layout-tree {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 260px;
   overflow: auto;
 }
-.layout-tree button {
-  width: 100%;
-  text-align: left;
+.layout-tree li {
+  display: flex;
+  align-items: center;
+}
+.layout-tree li > button[data-widget] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.layout-tree .layout-fold {
+  flex: 0 0 18px;
+  width: 18px;
+  padding: 0;
+  border: none;
   background: transparent;
-  color: var(--text);
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 3px 8px;
+  color: var(--muted);
+  text-align: center;
+}
+.layout-tree button.absent {
+  color: var(--faint);
 }
 .layout-tree button.active {
   border-color: var(--accent);
@@ -1872,7 +2033,7 @@ button.link-pill:hover:not(:disabled) {
 .config-editor .cm-editor {
   height: 100%;
   color: var(--plate-text);
-  font-size: 13px;
+  font-size: var(--editor-px, 13px);
 }
 .config-editor .cm-gutters {
   background: var(--panel);

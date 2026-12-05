@@ -57,6 +57,22 @@ describe.runIf(built)("playing a show on the firmware's lamps", () => {
     expect(color("lamp-star-1000")).not.toEqual([255, 255, 255]);
   });
 
+  it("starts a show as though it had begun a time ago, with every step due by then started and every ended effect gone", () => {
+    m.showLoad(attract, "attract.lights");
+    m.showSeek(200, 10, 690);
+    m.step(10);
+    expect(m.showPlaying()).toBe(true);
+    expect(color("lamp-star-200")).toEqual([255, 120, 0]);
+    expect(color("lamp-star-300")).not.toEqual([255, 120, 0]);
+    // star_100 lasts from 500 ms for 2900 ms, so at 3500 ms it has ended
+    m.showSeek(200, 10, 3490);
+    m.step(10);
+    expect(color("lamp-star-100")).not.toEqual([255, 120, 0]);
+    m.showSeek(200, 10, 990);
+    m.step(10);
+    expect(color("lamp-star-100")).toEqual([255, 120, 0]);
+  });
+
   it("plays the whole attract show with no effect refused, and stop() leaves the lamps dark", () => {
     m.showLoad(attract, "attract.lights");
     m.showStart(200, 10);

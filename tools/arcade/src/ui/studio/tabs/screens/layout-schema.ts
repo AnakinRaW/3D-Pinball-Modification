@@ -1,7 +1,7 @@
 // The JSON Schema of a layout file, as the firmware's slide reader gives it from its tables: the
 // kinds of widgets, the keys each kind takes with their values, and the completion of the layout
 // editor, which offers the keys of the widget the cursor stands in and the values of the key
-// before it.
+// before it, and what the schema says of a key or a kind under the mouse.
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from "@codemirror/autocomplete";
 
 // a node of the schema as the editor reads it
@@ -129,6 +129,58 @@ function framesAbove(lines: string[], cursorLine: number): Frame[] {
   return frames;
 }
 
+// Gets the frame a place on line i stands in, with `before` the line's text up to the place, and the
+// keys that frame takes. Returns null where the place opens a list item outside a list.
+function keysAt(schema: LayoutSchema, lines: string[], i: number, before: string): { top: Frame; keys: KindKey[] } | null {
+  const indent = before.length - before.trimStart().length;
+  const frames = framesAbove(lines, i);
+  while (frames.length > 1 && frames[frames.length - 1].indent >= indent) frames.pop();
+  let top = frames[frames.length - 1];
+  if (before.trimStart().startsWith("-")) {
+    if (top.kind !== "list") return null;
+    top = { indent, kind: "widget", widget: typeOfItem(lines, i), keys: new Set() };
+  }
+  const keys: KindKey[] =
+    top.kind === "root"
+      ? [{ key: "widgets", node: { type: "array", description: "the widgets of the layout" } }]
+      : top.kind === "animation"
+        ? keysOf(schema, "animation")
+        : top.kind === "widget"
+          ? [{ key: "type", node: { enum: kindsOf(schema), description: "what the widget is" } }, ...(top.widget ? keysOf(schema, top.widget) : [])]
+          : [];
+  return { top, keys };
+}
+
+// What the schema says of a word in the text: where the word stands and the description.
+export interface Description {
+  from: number;
+  to: number;
+  text: string;
+}
+
+// Gets what the schema says of the word at a place in the text: of a key, with the values it takes,
+// or of the kind of widget a type names. Returns null for any other word.
+export function describeAt(schema: LayoutSchema, text: string, pos: number): Description | null {
+  const start = text.lastIndexOf("\n", pos - 1) + 1;
+  const lines = text.split("\n");
+  const i = text.slice(0, start).split("\n").length - 1;
+  const line = lines[i] ?? "";
+  const column = pos - start;
+  const word = [...line.matchAll(/[\w-]+/g)].find((m) => m.index <= column && column <= m.index + m[0].length);
+  if (!word) return null;
+  const from = start + word.index;
+  const to = from + word[0].length;
+  const before = line.slice(0, word.index);
+  if (/type:\s*$/.test(before)) {
+    const kind = schema.$defs[`kind_${word[0]}`]?.description;
+    return kind ? { from, to, text: `${word[0]}: ${kind}` } : null;
+  }
+  if (!/^\s*:/.test(line.slice(word.index + word[0].length))) return null;
+  const node = keysAt(schema, lines, i, before)?.keys.find((k) => k.key === word[0])?.node;
+  if (!node?.description) return null;
+  return { from, to, text: `${word[0]}: ${node.description}\n${detailOf(node)}` };
+}
+
 // Offers the keys of the widget the cursor stands in, and the values of the key before it.
 export function layoutCompletions(schema: LayoutSchema): CompletionSource {
   return (context: CompletionContext): CompletionResult | null => {
@@ -136,22 +188,9 @@ export function layoutCompletions(schema: LayoutSchema): CompletionSource {
     const line = doc.lineAt(context.pos);
     const lines = doc.toString().split("\n");
     const before = line.text.slice(0, context.pos - line.from);
-    const indent = before.length - before.trimStart().length;
-    const frames = framesAbove(lines, line.number - 1);
-    while (frames.length > 1 && frames[frames.length - 1].indent >= indent) frames.pop();
-    let top = frames[frames.length - 1];
-    if (before.trimStart().startsWith("-")) {
-      if (top.kind !== "list") return null;
-      top = { indent, kind: "widget", widget: typeOfItem(lines, line.number - 1), keys: new Set() };
-    }
-    const keys: KindKey[] =
-      top.kind === "root"
-        ? [{ key: "widgets", node: { type: "array", description: "the widgets of the layout" } }]
-        : top.kind === "animation"
-          ? keysOf(schema, "animation")
-          : top.kind === "widget"
-            ? [{ key: "type", node: { enum: kindsOf(schema), description: "what the widget is" } }, ...(top.widget ? keysOf(schema, top.widget) : [])]
-            : [];
+    const found = keysAt(schema, lines, line.number - 1, before);
+    if (!found) return null;
+    const { top, keys } = found;
     const value = /(?:^\s*|[{,]\s*|-\s*)([\w-]+)\s*:\s*([^,}#]*)$/.exec(before);
     if (value) {
       const node = keys.find((k) => k.key === value[1])?.node;
