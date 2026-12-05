@@ -16,7 +16,7 @@ The rear finger's slot through the track separates the front foil from the back 
 
 A stored ball rests on a floor foil and leans against the wall foil. It thereby ties that floor foil to GND. The track has to hold every ball in the store against the side wall, because a ball off the wall closes nothing.
 
-A ball touches the floor in a single point. It therefore never closes both floor foils at once, and one ball never reads as two. Two balls that touch each other change no reading, because each of them already ties its floor foil to the wall foil at GND.
+A ball touches the floor in a single point. It therefore never closes both floor foils at once. One ball never reads as two. Two balls that touch each other change no reading, because each of them already ties its floor foil to the wall foil at GND.
 
 ## Hit targets
 
@@ -28,7 +28,7 @@ The stock machine has two bells. To reuse them as hit targets, each bell needs t
 
 The bells therefore need to have their paint removed with sandpaper, so the ball meets bare metal there. The foil comes from the spare parts of the stock machine and is glued onto the playfield. Because of the targets' design, this foil must not touch the bumper foil.
 
-Bell 1 is wired to the input E-6 of the port expander and bell 2 to E-7. J-PE-BELLS on the [port expander board](../port-expander/design.md) carries a GND pin beside each bell's input, and both GND pins are wired to the foil.
+Bell 1 is wired to the input E-6 of the port expander and bell 2 to E-7. J-PE-BELLS on the [port expander board](../port-expander/design.md) carries a GND pin beside each bell's input. Both GND pins are wired to the foil.
 
 ### Stand-up targets
 

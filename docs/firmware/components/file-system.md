@@ -6,13 +6,13 @@ Each file is a [`FileWriter`](../drivers/storage.md#files) of the [storage drive
 
 ## Paths
 
-`open` opens a game its files by their path inside its directory `/games/<id>`. The path `best.txt` stands for `/games/<id>/best.txt`. The component puts the running game's directory in front of the path. 
+`open` opens a game's file by its path inside the game's directory `/games/<id>`. The path `best.txt` stands for `/games/<id>/best.txt`. The component puts the running game's directory in front of the path.
 
 A path that is empty, starts with `/`, holds `..` or is too long gives a file whose every request fails. The host names the running game with `use()`.
 
-Before the first game the host names the card's root with `useRoot()`, where the machine's files lie, such as the [boot film](../game-abstraction.md#host). A path then counts from the root, so `video/intro.rgb` stands for `/video/intro.rgb`. The same paths are refused. The next `use()` puts a game's directory in front again.
+The machine's files, such as the [boot film](../game-abstraction.md#host), lie in the card's root. Before the first game the host names the root with `useRoot()`. A path then counts from the root, so `video/intro.rgb` stands for `/video/intro.rgb`. The paths refused for a game are refused here as well. The next `use()` puts a game's directory in front again.
 
-`openFull()` opens files by its full path. This operation is not available to games but only other components and the host.
+`openFull()` opens a file by its full path. Only the host and the other components may call it.
 
 ## Interface
 

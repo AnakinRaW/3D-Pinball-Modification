@@ -1,6 +1,6 @@
 # Simulator
 
-A browser tool that shows the machine as the drawing in [`assets/playfield/`](../../assets/playfield/) and runs the firmware's game code behind it. Everything the machine shows comes from the firmware's code: the lights, the screen with its videos, and the sounds.
+The simulator is a browser tool. It shows the machine as the drawing in [`assets/playfield/`](../../assets/playfield/) and runs the firmware's game code behind it. Everything the machine shows comes from the firmware's code: the lights, the screen with its videos, and the sounds.
 
 | View | For | What it shows |
 |---|---|---|
@@ -12,7 +12,7 @@ A browser tool that shows the machine as the drawing in [`assets/playfield/`](..
 
 ## How it works
 
-The firmware's code above the drivers is compiled to WebAssembly, a binary format that browsers and Node.js run at close to native speed. [Emscripten](https://emscripten.org) is the compiler that turns C++ into WebAssembly. The core, the components, the game host, the games and LVGL run unchanged. Simulated drivers stand in for the hardware, with the interfaces of the real drivers, the same way the fakes of the `computer` tests do. The browser draws what the simulated drivers receive and feeds them what the user clicks.
+The firmware's code above the drivers is compiled to WebAssembly, a binary format that browsers and Node.js run at close to native speed. [Emscripten](https://emscripten.org) is the compiler that turns C++ into WebAssembly. The core, the components, the game host, the games and LVGL run unchanged. Simulated drivers with the interfaces of the real drivers stand in for the hardware, as the fakes of the `computer` tests do. The browser draws what the simulated drivers receive and feeds them every click.
 
 The tool is therefore one web page. The firmware's C++ runs inside it as a WebAssembly module, and the page around it is written in TypeScript. It starts with one command on `localhost` and needs no installation beyond the build tools.
 
@@ -75,7 +75,7 @@ The ball itself is not simulated. A test or a person decides where the ball goes
 
 ### Studio
 
-The view runs one mode of a game alone: it starts the mode, shows what the mode holds on each component, and plays its lights, its slide with its video, and its sounds on a timeline. A game's lights and animations are worked out here, faster than at the bench. The loop runs on the game's code: a change in the mode's C++ rebuilds the module in seconds, and the view starts the mode again to the same moment.
+The view runs one mode of a game alone: it starts the mode, shows what the mode holds on each component, and plays its lights, its slide with its video, and its sounds on a timeline. A game's lights and animations are worked out here, faster than at the bench. A change in the mode's C++ rebuilds the module in seconds. The view then starts the mode again at the same moment.
 
 What the studio shows has to be what the device shows. Four things carry that:
 

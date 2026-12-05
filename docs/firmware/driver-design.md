@@ -1,16 +1,16 @@
 # Driver design
 
-Drivers handle the machine's electrical hardware. They work in their own interrupts and do not rely on the main loop to update them. 
+Drivers handle the machine's electrical hardware. They work in their interrupts and need no update from the main loop.
 
-The storage driver works in a [task](general-design.md#execution-model) instead because the underlying sdfat driver is blocking.
+The storage driver works in a [task](general-design.md#execution-model) instead, because the SdFat library beneath it blocks.
 
-A driver hands its waiting to hardware. Where a transfer, a conversion or a frame takes time, a DMA channel or the peripheral itself moves the data and raises an interrupt when it is done, so the processor spends that time on something else. A job that cannot be handed over is split into pieces short enough that the loop still comes round in time.
+A driver leaves the waiting to the hardware. Where a transfer, a conversion or a frame takes time, a DMA channel or the peripheral moves the data and raises an interrupt when it is done. The processor spends that time on something else. A job that cannot be handed over is split into pieces short enough that the loop still comes round in time.
 
 Drivers report their state changes, not their current state. A state that persists over time produces no further event, and one physical change yields one event. Events are published to the [event queue](input-handling.md).
 
 The current state stays queryable regardless.
 
-Device faults reach the event queue through the [device monitor](error-handling.md#device-faults). It asks every driver every 100 ms which parts of its device have failed, and it publishes `DEVICE_FAILED` and `DEVICE_RECOVERED` whenever that answer changes.
+Device faults reach the event queue through the [device monitor](error-handling.md#device-faults). It asks every driver every 100 ms which parts of its device have failed. It publishes `DEVICE_FAILED` or `DEVICE_RECOVERED` whenever that answer changes.
 
 `begin()` returns false when it fails. Every later call to that driver answers at once with either `false` or empty data. This lets a game run without an SD card or a display installed, for example.
 
@@ -41,7 +41,7 @@ A component above the drivers can report failed parts as well. It implements `Fa
 
 ## Devices
 
-`Device` names the unique devices of the machine. A device may contain multiple parts or channels of the same kind, such as the sensed solenoids or the individual IR reflective channels. However, those parts are not represented by this enum. Every device has an entry, also one whose driver reports no faults.
+`Device` names the unique devices of the machine. A device may contain multiple parts or channels of the same kind, such as the sensed solenoids or the individual IR reflective channels. `Device` has no entry for those parts. Every device has an entry, also one whose driver reports no faults.
 
 [`firmware/src/core/device-monitor.h`](../../firmware/src/core/device-monitor.h) holds `Device`.
 
@@ -49,7 +49,7 @@ A component above the drivers can report failed parts as well. It implements `Fa
 
 A driver detects its events inside its interrupts.
 
-Things that cannot wait for the game loop to pick up are handled directly inside their own subsystem and get reported to the event queue afterwards. E.g., the interrupt of a sensed solenoid's contact triggers its coil. The game logic gets the hit through the event queue, as a pinball event of the bumpers' component.
+A job that cannot wait for the game loop is handled inside its subsystem and reported to the event queue afterwards. For example, the interrupt of a sensed solenoid's contact triggers its coil. The game logic gets the hit through the event queue, as a pinball event of the bumpers' component.
 
 Every interrupt's priority is set in the table of [general-design](general-design.md#interrupts).
 
@@ -57,8 +57,8 @@ Every interrupt's priority is set in the table of [general-design](general-desig
 
 The driver tick is one dedicated `IntervalTimer` that runs every 5 ms and serves every driver that needs a regular period. A driver can attach to this driver tick in its `begin()`, together with a callback function and the period it needs, a multiple of 5 ms.
 
-For example, on every tick the rotary sensor reads values, the solenoid driver checks whether a pull is due to end and the [device monitor](error-handling.md#device-faults) asks the drivers for failed parts every 100 ms. 
+For example, the rotary sensor reads values and the solenoid driver checks whether a pull is due to end on every tick. The [device monitor](error-handling.md#device-faults) asks the drivers for failed parts every 100 ms.
 
-The timer starts on the very first attached driver. Attaching does not need to be in any special order. The driver tick calls only the callbacks that are due.
+The timer starts when the first driver attaches. Drivers attach in any order. The driver tick calls only the callbacks that are due.
 
 [`firmware/src/drivers/driver-base.h`](../../firmware/src/drivers/driver-base.h) holds the driver tick, `Driver`, `FaultSource` and `Fault`.

@@ -6,7 +6,7 @@ The display can be used to show various things such as:
 
 - The player changes the game and machine settings on the display by touch.
 - The host shows device faults and debug values on the display, also over a running game.
-- A game shows videos from the SD card in a part of the screen or over the whole screen, with or without its own drawings in front.
+- A game shows videos from the SD card in a part of the screen or over the whole screen, with or without the game's drawings in front.
 - A full-screen movie plays at 25 frames a second while the sounds keep playing.
 
 ## Hardware
@@ -19,11 +19,9 @@ The touch controller is a CST026 at the I²C address 0x38.
 
 The module measures 81.3 mm by 62.5 mm. A printed frame holds the module by its four holes of 3 mm. The holes sit 76.2 mm by 57.2 mm apart. The module gets screwed into the diorama's background plate. The screen faces the player in landscape. 
 
-The part B20 from the stock machine either needs to be cut, removed or replicated with a different motif to not cover parts of the screen.
-
 ## Circuit
 
-A display board carries the Adafruit 757 and the FPC board A3. A flat flex cable runs from A3 to a second FPC board, A4, which lies flat beside the module. A4 is wired to the module's 8-bit header in reverse order, its pin 1 to the header's pin 20. Pins 13 to 20 also swap within their pairs, 13 with 14 and on to 19 with 20, so the wires that run down to the header do not cross.
+A display board carries the Adafruit 757 and the FPC board A3. A flat flex cable runs from A3 to a second FPC board, A4, which lies flat beside the module. A4 is wired to the module's 8-bit header in reverse order, its pin 1 to the header's pin 20. Pins 13 to 20 also swap within their pairs, so the wires that run down to the header do not cross. Pin 13 swaps with 14, and so on up to 19 with 20.
 
 ![Display schematic](display-schematic.svg)
 
@@ -43,7 +41,7 @@ IM0 to IM3, MISO and CD stay unconnected as well. The module's jumpers set the 8
 
 The touch controller sits on `Wire2`, with SDA on pin [25](../../pin-assignment.md "SDA to the touch controller") and SCL on pin [24](../../pin-assignment.md "SCL to the touch controller"). The bus runs at the Standard-mode rate of 100 kHz.
 
-Between the Teensy and the module both lines pass an Adafruit 757, a converter with a BSS138 and a 10 kΩ pull-up per line on each side. Its LV side takes the Teensy's 3.3 V over a third wire of the touch cable, its HV side the board's 5 V. The Teensy's pins therefore see only their own rail. Without the Teensy's 3.3 V the transistors are off, and their body diodes block toward the Teensy, so nothing reaches a Teensy that is off. On the module R13 and R14 pull the HV side to Vin as well. The converter's GND sits on the board's GND.
+Between the Teensy and the module both lines pass an Adafruit 757, a converter with a BSS138 and a 10 kΩ pull-up per line on each side. Its LV side takes the Teensy's 3.3 V over a third wire of the touch cable, its HV side the board's 5 V. The Teensy's pins therefore see only the Teensy's rail. Without the Teensy's 3.3 V the transistors are off. Their body diodes block toward the Teensy, so nothing reaches a Teensy that is off. On the module R13 and R14 pull the HV side to Vin as well. The converter's GND sits on the board's GND.
 
 ### Reset
 
@@ -51,7 +49,7 @@ After power-up, the module holds the panel and the touch controller in reset for
 
 ### Supply
 
-The module takes its 5 V from the power board's [J-DISP](../power/design.md#outputs) over the display board and makes its own 3.3 V. The display draws at most 198 mA from J-DISP.
+The module takes its 5 V from the power board's [J-DISP](../power/design.md#outputs) over the display board. A regulator on the module makes the 3.3 V. The display draws at most 198 mA from J-DISP.
 
 ### Backlight
 
@@ -81,11 +79,11 @@ The [display driver](../../firmware/drivers/display.md) sends what LVGL draws ov
 
 ## Limitations
 
-A moving picture can show a tear, since the module gives no signal when the panel builds its picture. A tear is a vertical line with the frame before on one side and the new frame on the other. A whole screen tears in 1.2 % of the screens sent. A video in a viewport tears more often.
+A moving picture can show a tear. A tear is a vertical line with the frame before on one side and the new frame on the other. It occurs because the module gives no signal when the panel builds its picture. A whole screen tears in 1.2 % of the screens sent. A video in a viewport tears more often.
 
 The screen is white from power-up until the firmware drives the backlight's pin, since R8 holds the backlight on while the pin floats.
 
-The video rate needs the card formatted with 32 KB clusters. SdFat costs one command per cluster in its DMA mode, and smaller clusters make a video stutter.
+The video rate needs the card formatted with 32 KB clusters. In its DMA mode SdFat costs one command per cluster. Smaller clusters therefore make a video stutter.
 
 ## Part list
 

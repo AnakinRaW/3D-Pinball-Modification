@@ -21,15 +21,15 @@ After a movement, the driver publishes `RotorStopped` once the position has stay
 
 The Teensy talks to the AS5600 over I²C at 100 kHz. The sensor gives the angle as a number from 0 to 4095 for one turn. After a full turn it starts again at 0. After each read the driver computes the difference to the last reading modulo 4096. This difference is the angle the rod turned between the two readings.
 
-The driver adds each step to the sum of all previous steps, so the rotating sea lion component keeps the right position even when an event gets lost to a full queue. A component that added up raw angles itself would miscount a whole turn in that case.
+The driver adds each step to the sum of all previous steps. The rotating sea lion component therefore keeps the right position even when a full queue holds an event back. A component that added up raw angles itself would miscount a whole turn in that case.
 
 The processor never waits for the sensor. Each 5 ms [driver tick](../driver-design.md#driver-intervaltimer) requests a read from the [I²C bus](../io/i2c-bus.md). A read occupies the bus for 290 µs. When it has ended, the bus calls the driver back with the two bytes. The driver then computes the step.
 
 ## Start-up
 
-`begin()` reads the AS5600's STATUS and AGC registers once through the bus. STATUS says whether a magnet was detected and whether it is too weak or too strong, and AGC sits mid-range at the right gap. `magnet()` reports both, so every start shows whether the gap is right.
+`begin()` reads the AS5600's STATUS and AGC registers once through the bus. STATUS says whether a magnet was detected and whether it is too weak or too strong. AGC is the gain the sensor settled on, which sits mid-range at the right gap. `magnet()` reports both, so every start shows whether the gap is right.
 
-`begin()` then reads the first angle, points the AS5600 at RAW ANGLE and attaches its read to the driver tick.
+`begin()` then reads the first angle and attaches the sensor's read to the driver tick.
 
 `begin()` returns false when the AS5600 does not answer. A missing magnet leaves the driver running and silent, and `magnet()` says why.
 
@@ -37,11 +37,11 @@ The processor never waits for the sensor. Each 5 ms [driver tick](../driver-desi
 
 A read that ends with an error is dropped. The next tick requests a new one.
 
-The sensor counts as failed once no angle has arrived for 1 s. Error cases are a sensor that does not answer, a line held low or a lost bus. The error code [`failed()`](../error-handling.md#device-faults) returns is the controller's error flags of the last failed read.
+The sensor counts as failed once no angle has arrived for 1 s. This covers a sensor that does not answer, a line held low and a lost bus. [`failed()`](../error-handling.md#device-faults) returns the controller's error flags of the last failed read as its error code.
 
 ## Existing libraries
 
-The driver reads the AS5600 through the I²C bus, since the AS5600 libraries wait in `Wire` until each read has ended. Those libraries are [RobTillaart/AS5600](https://github.com/RobTillaart/AS5600) and [Seeed_Arduino_AS5600](https://github.com/Seeed-Studio/Seeed_Arduino_AS5600). At 100 kHz a read costs 490 µs of waiting, 9.8 % of the processor's time at one read every 5 ms. Seeed's library also waits without a time limit, so a sensor that does not answer stops the whole firmware.
+The driver reads the AS5600 through the I²C bus, since the AS5600 libraries [RobTillaart/AS5600](https://github.com/RobTillaart/AS5600) and [Seeed_Arduino_AS5600](https://github.com/Seeed-Studio/Seeed_Arduino_AS5600) wait in `Wire` until each read has ended. At 100 kHz a read costs 490 µs of waiting, 9.8 % of the processor's time at one read every 5 ms. Seeed's library also waits without a time limit, so a sensor that does not answer stops the whole firmware.
 
 ## Driver
 

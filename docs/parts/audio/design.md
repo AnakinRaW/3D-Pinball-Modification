@@ -23,9 +23,9 @@ The DFR0954 sits on the [Teensy motherboard](../motherboard/design.md), beside t
 
 ### Signal
 
-The Teensy's I²S2 port drives the module over three lines: DIN, the sample data, from pin [2](../../pin-assignment.md "DIN to the DFR0954"), LRC, the frame clock that tells left from right, from pin [3](../../pin-assignment.md "LRC to the DFR0954"), and BCLK, the bit clock, from pin [4](../../pin-assignment.md "BCLK to the DFR0954").
+The Teensy's I²S2 port drives the module over three lines. DIN carries the sample data from pin [2](../../pin-assignment.md "DIN to the DFR0954"). LRC carries the frame clock from pin [3](../../pin-assignment.md "LRC to the DFR0954"). The frame clock tells left from right. BCLK carries the bit clock from pin [4](../../pin-assignment.md "BCLK to the DFR0954").
 
-The speaker connects to the module's two outputs, SPK+ and SPK−. 
+The speaker connects to the module's two outputs, SPK+ and SPK−.
 
 ### Level
 
@@ -35,11 +35,11 @@ The speaker carries no marking. Its size suggests a rating of 0.5 W to 1 W. The 
 
 ### Supply
 
-The module takes the machine's 5 V from the motherboard ahead of [D1](../motherboard/design.md#supply) and decouples its own supply pin. It therefore stays off while the Teensy runs on USB alone. Capped at 0.5 W, it draws at most 129 mA.
+The module takes the machine's 5 V from the motherboard ahead of [D1](../motherboard/design.md#supply) and decouples its supply pin. It therefore stays off while the Teensy runs on USB alone. Capped at 0.5 W, it draws at most 129 mA.
 
 A 3.3 V supply from the Teensy was rejected, because the other subsystems already take nearly all of its 3V3 pin.
 
-The Teensy drives the module's inputs directly, and the module's 5 V never reaches a Teensy pin.
+The Teensy drives the module's inputs directly. The module's 5 V never reaches a Teensy pin.
 
 ## Firmware
 
@@ -53,7 +53,7 @@ The Teensy drives the module's inputs directly, and the module's 5 V never reach
 | 1 | 100 kΩ resistor, 5 % or better | R4, on the motherboard from GAIN to VCC |
 ## Appendix: derivations
 
-Every figure below is recomputed by [`figures.py`](../../../model/parts/audio/figures.py) from the inputs it names, and `tools/figcheck.py` compares each one against the line that states it.
+[`figures.py`](../../../model/parts/audio/figures.py) computes the figures below.
 
 ### Speaker level
 
@@ -127,6 +127,6 @@ BUFFERS   the ring buffer of each channel, in
 
 - [`research/Rokr/5_sound.md`](../../research/Rokr/5_sound.md): the stock speaker, its impedance and the estimate of its rating, and the stock sounds
 - [`datasheets/MAX98357A-MAX98357B-Maxim.pdf`](../../datasheets/MAX98357A-MAX98357B-Maxim.pdf): the gain steps, the full-scale output, the input levels and ratings, and the interference measurement with 30 cm of speaker cable
-- [`datasheets/DFR0954-DFRobot-schematic.pdf`](../../datasheets/DFR0954-DFRobot-schematic.pdf): the module's own parts and the channel it plays
+- [`datasheets/DFR0954-DFRobot-schematic.pdf`](../../datasheets/DFR0954-DFRobot-schematic.pdf): the module's parts and the channel it plays
 - [DFRobot wiki, DFR0954](https://wiki.dfrobot.com/SKU_DFR0954_MAX98357_I2S_Amplifier_Module): what the module's GAIN pin selects
 - [`pin-assignment.md`](../../pin-assignment.md): the I²S2 pins

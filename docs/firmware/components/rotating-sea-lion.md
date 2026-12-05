@@ -1,6 +1,6 @@
 # Rotating sea lion component
 
-The rotating sea lion component gives a game access to the rotating sea lion. It reports a shot that turns the sea lion. The [magnetic rotary sensor driver](../drivers/magnetic-rotary.md) reports where the rod stands and when it comes to rest, and the host hands those events to this component alone, as [`game-abstraction.md`](../game-abstraction.md#playfield-components) describes.
+The rotating sea lion component gives a game access to the rotating sea lion. It reports a shot that turns the sea lion. The [magnetic rotary sensor driver](../drivers/magnetic-rotary.md) reports where the rod stands and when it comes to rest. The host hands those events to this component alone, as [`game-abstraction.md`](../game-abstraction.md#playfield-components) describes.
 
 ## Requirements
 
@@ -21,11 +21,11 @@ The machine's vibration, the rod's play and a nudge short of the set angle count
 |---|---|---|
 | `SeaLionShot` | The sea lion stands still again after a movement from rest that turned it at least the set angle | The whole angle of that movement in whole degrees, positive clockwise and negative counterclockwise, seen from above |
 
-A movement begins when the sea lion leaves its resting position and ends with the driver's `RotorStopped`. The component reads each movement from the `RotorStopped` event. Therefore a shot's angle is the difference between the resting position that `RotorStopped` carries and the one reported before. The component is initialized with the driver's start-up position, which it sets as the first reported resting position without ever reporting it. 
+A movement begins when the sea lion leaves its resting position and ends with the driver's `RotorStopped`. A shot's angle is the difference between the resting position after the movement and the one before it. The first movement counts from the position the driver reports at start-up. That position raises no event.
 
-After a `SeaLionShot`, `completedTurn()` tells whether that shot completed a full turn. The turn always runs in the shot's own direction, so the sign of the `SeaLionShot` gives it. `turns()` counts the full turns of all shots since `reset()`.
+After a `SeaLionShot`, `completedTurn()` tells whether that shot completed a full turn. The turn runs in the shot's direction, which the sign of the `SeaLionShot` gives. `turns()` counts the full turns of all shots since `reset()`.
 
-The game sets the angle a shot needs with `setShot()`. Vibration inside the driver's dead band starts no movement, and a movement short of the set angle is dropped, so neither adds to the turns.
+The game sets the angle a shot needs with `setShot()`. Vibration inside the driver's dead band starts no movement. A movement short of the set angle is dropped. Neither adds to the turns.
 
 ## Interface
 

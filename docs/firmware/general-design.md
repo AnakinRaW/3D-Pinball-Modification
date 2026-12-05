@@ -1,6 +1,6 @@
 # General design
 
-This document describes the general concepts of the firmware, which apply to all subsystems of this machine.
+The concepts below apply to every subsystem of the firmware.
 
 | Subsystem | File |
 |---|---|
@@ -26,7 +26,7 @@ The firmware keeps three layers apart.
 
 ![Firmware architecture](architecture.svg)
 
-The drivers work the hardware in their own interrupts and publish what they detect as driver events. A driver that shares a bus or takes its pins from the port expander goes through the I/O layer beneath the drivers, whose code sits in the namespace `io`. The I/O layer publishes no events and reports no faults.
+The drivers work the hardware in their interrupts and publish what they detect as driver events. A driver that shares a bus or takes its pins from the port expander goes through the I/O layer beneath the drivers. The I/O layer's code sits in the namespace `io`. The I/O layer publishes no events and reports no faults.
 
 The main loop carries the whole game logic. It lays out the game rules and orchestrates most of the hardware in reaction to what happens on the playfield. Game components represent logical elements of the playfield, such as the top roll-over lanes, and may combine several hardware parts. They run in the main loop as well.
 
@@ -42,19 +42,19 @@ Every driver publishes its events, each stamped with the moment of detection, to
 
 ## Execution model
 
-The ball moves fast, so nothing may hold up the detection and reaction to these events. Every driver therefore works in its interrupts. An interrupt notes an event the moment it happens and publishes it, whatever the main loop is doing, so a slow main loop only delays the game's reaction and never the detection.
+The ball moves fast, so nothing may hold up detecting what it does or reacting to it. Every driver therefore works in its interrupts. An interrupt notes an event the moment it happens and publishes it, whatever the main loop is doing. A slow main loop therefore delays only the game's reaction and never the detection.
 
-The SD card driver is one exception because the library SdFat internally waits for every call until the card has finished. The SD specification allows a card up to 500 ms for a write and such a wait should not happen in either a driver interrupt or the main loop.
+The SD card driver is the exception, because SdFat waits in every call until the card has finished. The SD specification allows a card up to 500 ms for a write. Such a wait must not happen in a driver interrupt or in the main loop.
 
-The solution to this is using [freertos-teensy](https://github.com/tsandmann/freertos-teensy), a small real-time scheduler for microcontrollers. FreeRTOS runs several tasks side by side on the one processor and organizes scheduling using SysTick and PendSV.
+The firmware therefore runs [freertos-teensy](https://github.com/tsandmann/freertos-teensy), a small real-time scheduler for microcontrollers. FreeRTOS runs several tasks side by side on the one processor and switches between them with SysTick and PendSV.
 
-The firmware runs two tasks at priority 1, the main task for the main loop and the storage task for the SD card. FreeRTOS switches between them every tick of 1 ms. While SdFat waits for the card, the storage task hands the processor to the main loop, so a card that hangs never stops the main loop. The drivers run in neither task, and their interrupts run ahead of both. Starting FreeRTOS sets every interrupt to priority 128, so each driver sets its priorities in its `begin()`.
+The firmware runs two tasks at priority 1, the main task for the main loop and the storage task for the SD card. FreeRTOS switches between them every tick of 1 ms. While SdFat waits for the card, the storage task hands the processor to the main loop. A card that hangs therefore never stops the main loop. The drivers run in neither task. Their interrupts run ahead of both. Starting FreeRTOS sets every interrupt to priority 128, so each driver sets its priorities in its `begin()`.
 
 [Zephyr](../research/zephyr-teensy-4.1.md) lost to FreeRTOS on the Teensy 4.1: its SD card driver aborted reads, its PSRAM driver read back only zeros, and LVGL drew more slowly.
 
 ## Interrupts
 
-A lower number is a higher priority, and a handler makes every interrupt of the same or a lower priority wait.
+A lower number is a higher priority. A handler makes every interrupt of the same or a lower priority wait.
 
 | Driver and job | Interrupt | Deadline | Calls FreeRTOS | Priority |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ The IR driver takes all four channels of QuadTimer3, because they share one inte
 
 ## Time measurement
 
-The firmware takes its times from GPT2, a hardware counter that counts microseconds from the board's crystal. `setup()` starts it before anything takes a time, and `nowUs()` reads it. Time measurement in this firmware goes through `elapsedUs()` or `elapsedMs()`, and every comparison of two times goes through `before()`. 
+The firmware takes its times from GPT2, a hardware counter that counts microseconds from the board's crystal. `setup()` starts it before anything takes a time. `nowUs()` reads it. Time measurement in this firmware goes through `elapsedUs()` or `elapsedMs()`. Every comparison of two times goes through `before()`.
 
 The two `elapsed` functions read the noted time before the current one, so an interrupt in between cannot make the difference negative. `nowUs()` wraps every 71.6 minutes. `before()` keeps two times in order across the wrap.
 
