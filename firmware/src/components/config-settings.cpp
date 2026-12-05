@@ -8,9 +8,8 @@ SolenoidDriver::Settings solenoidSettings(const Config& config) {
         ConfigKey::SOLENOID_PULL_MS_3};
     SolenoidDriver::Settings s;
     for (uint8_t c = 0; c < SolenoidDriver::COILS; ++c) {
-        s.pullMs[c] =
-            uint32_t(lround(config.get(KEYS[c], SolenoidDriver::PULL_DEFAULT_MS,
-                                       SolenoidDriver::PULL_MIN_MS, SolenoidDriver::PULL_MAX_MS)));
+        s.pullMs[c] = uint32_t(lround(config.get(KEYS[c], s.pullMs[c], SolenoidDriver::PULL_MIN_MS,
+                                                 SolenoidDriver::PULL_MAX_MS)));
     }
     return s;
 }

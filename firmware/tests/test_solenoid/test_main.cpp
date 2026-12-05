@@ -41,7 +41,10 @@ constexpr uint8_t SENSES = SolenoidDriver::SENSES;
 constexpr uint32_t US_PER_MS = 1000;
 constexpr uint32_t PERIOD_US = DriverTick::PERIOD_US;
 constexpr uint32_t PULL_MAX_US = SolenoidDriver::PULL_MAX_MS * US_PER_MS;
-constexpr uint32_t PULL_DEFAULT_US = SolenoidDriver::PULL_DEFAULT_MS * US_PER_MS;
+constexpr uint32_t BUMPER_US = SolenoidDriver::PULL_BUMPER_MS * US_PER_MS;
+// each coil's default pull: the three bumpers and the scoop
+constexpr uint32_t DEFAULT_US[] = {BUMPER_US, BUMPER_US, BUMPER_US,
+                                   SolenoidDriver::PULL_SCOOP_MS * US_PER_MS};
 constexpr uint32_t PULL_MIN_US = SolenoidDriver::PULL_MIN_MS * US_PER_MS;
 constexpr uint32_t COOL_US = SolenoidDriver::COOL_US;
 constexpr uint32_t LATE_US = SolenoidDriver::LATE_US;
@@ -318,8 +321,8 @@ static void testAtStart() {
     TEST_ASSERT_EQUAL_UINT32(COILS, pulls(p, COILS + 1));
     for (uint8_t c = 0; c < COILS; ++c) {
         TEST_ASSERT_EQUAL_UINT8(c, p[c].coil);
-        TEST_ASSERT_TRUE(p[c].offUs - p[c].onUs >= PULL_DEFAULT_US - PERIOD_US);
-        TEST_ASSERT_TRUE(p[c].offUs - p[c].onUs <= PULL_DEFAULT_US);
+        TEST_ASSERT_TRUE(p[c].offUs - p[c].onUs >= DEFAULT_US[c] - PERIOD_US);
+        TEST_ASSERT_TRUE(p[c].offUs - p[c].onUs <= DEFAULT_US[c]);
         if (c > 0) {
             TEST_ASSERT_TRUE(p[c].onUs - p[c - 1].onUs >= PULL_MAX_US + COOL_US);
         }
@@ -367,8 +370,8 @@ static void testPullLimit() {
             runUntil(t);
             const uint32_t at = nextTickUs + phase;
             const Pull p = pullAt(at, c);
-            TEST_ASSERT_TRUE(p.offUs - p.onUs >= PULL_DEFAULT_US - PERIOD_US);
-            TEST_ASSERT_TRUE(p.offUs - p.onUs <= PULL_DEFAULT_US);
+            TEST_ASSERT_TRUE(p.offUs - p.onUs >= DEFAULT_US[c] - PERIOD_US);
+            TEST_ASSERT_TRUE(p.offUs - p.onUs <= DEFAULT_US[c]);
             t = at + LONG_US + LONG_US;
         }
     }
@@ -402,7 +405,7 @@ static void testRearm() {
     // During the pull.
     runUntil(t + PERIOD_US);
     TEST_ASSERT_FALSE(coils.fire(3));
-    runUntil(t + PULL_DEFAULT_US);
+    runUntil(t + DEFAULT_US[3]);
     Pull p[1];
     TEST_ASSERT_EQUAL_UINT32(1, pulls(p, 1));
     // During the cool-down, up to its last microsecond.
@@ -492,10 +495,10 @@ static void testContactHeld() {
     const uint32_t fired = openUs + LONG_US;
     runUntil(fired);
     TEST_ASSERT_TRUE(coils.fire(1));
-    runUntil(fired + PULL_DEFAULT_US);
-    edge(fired + PULL_DEFAULT_US, 1, HIGH);
+    runUntil(fired + BUMPER_US);
+    edge(fired + BUMPER_US, 1, HIGH);
     TEST_ASSERT_EQUAL_UINT32(0, taken());
-    edge(fired + PULL_DEFAULT_US + BALL_US, 1, LOW);
+    edge(fired + BUMPER_US + BALL_US, 1, LOW);
     runUntil(fired + LONG_US);
     TEST_ASSERT_EQUAL_UINT32(1, pulls(p, 2));
     coils.arm(false);
@@ -544,11 +547,11 @@ static void testWrap() {
     runUntil(closedUs - LONG_US);
     edge(closedUs, 0, HIGH);
     // Coil 1's pull ends before the wrap, and its cool-down after it.
-    const uint32_t firedUs = UINT32_MAX - PULL_DEFAULT_US - WRAP_MARGIN_US;
+    const uint32_t firedUs = UINT32_MAX - BUMPER_US - WRAP_MARGIN_US;
     runUntil(firedUs);
     clearWrites();
     TEST_ASSERT_TRUE(coils.fire(1));
-    runUntil(firedUs + PULL_DEFAULT_US);
+    runUntil(firedUs + BUMPER_US);
     Pull cooled{};
     TEST_ASSERT_TRUE(findPull(1, cooled));
     // Coil 0's pull starts before the wrap and ends after it.
@@ -563,8 +566,8 @@ static void testWrap() {
     Pull across{};
     TEST_ASSERT_TRUE(findPull(0, across));
     TEST_ASSERT_TRUE(across.offUs < startUs);
-    TEST_ASSERT_TRUE(across.offUs - across.onUs >= PULL_DEFAULT_US - PERIOD_US);
-    TEST_ASSERT_TRUE(across.offUs - across.onUs <= PULL_DEFAULT_US);
+    TEST_ASSERT_TRUE(across.offUs - across.onUs >= BUMPER_US - PERIOD_US);
+    TEST_ASSERT_TRUE(across.offUs - across.onUs <= BUMPER_US);
     // The fault time runs across the wrap.
     runUntil(closedUs + FAIL_US - 1);
     TEST_ASSERT_EQUAL_UINT16(0, coils.failed().parts);
@@ -611,8 +614,8 @@ static void testWarnings() {
         logged(" W solenoid the driver tick refused the end of the pulls, so no coil fires\n"));
     TEST_ASSERT_TRUE(
         logged(" W solenoid the event queue takes no further queue, so no coil fires\n"));
-    TEST_ASSERT_TRUE(logged(" W solenoid coil 0 was still on after 51000 us, so no coil fires\n"));
-    TEST_ASSERT_TRUE(logged(" W solenoid pull_ms.0 0 lies outside 5 to 50, 2 in all\n"));
+    TEST_ASSERT_TRUE(logged(" W solenoid coil 0 was still on after 201000 us, so no coil fires\n"));
+    TEST_ASSERT_TRUE(logged(" W solenoid pull_ms.0 0 lies outside 5 to 200, 2 in all\n"));
     TEST_ASSERT_TRUE(
         logged(" W solenoid another solenoid driver holds the pins, so this one fires no coil\n"));
 }

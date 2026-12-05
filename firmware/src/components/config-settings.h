@@ -10,8 +10,8 @@
 
 /// Gets each coil's pull time from the config.
 ///
-/// A missing key gives SolenoidDriver::PULL_DEFAULT_MS. A value outside PULL_MIN_MS to
-/// PULL_MAX_MS gives the nearer end, rounded to whole milliseconds.
+/// A missing key gives the coil's default in SolenoidDriver::Settings. A value outside PULL_MIN_MS
+/// to PULL_MAX_MS gives the nearer end, rounded to whole milliseconds.
 ///
 /// @note  The main task calls it after the config's begin().
 SolenoidDriver::Settings solenoidSettings(const Config& config);

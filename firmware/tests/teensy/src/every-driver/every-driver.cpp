@@ -63,7 +63,7 @@ constexpr uint8_t SOLENOID_TRIGGER = 37;   // pin-assignment.md: Solenoid trigge
 constexpr uint32_t TOO_SHORT_PULL_MS = 0;
 constexpr uint32_t TOO_LONG_PULL_MS = 1000;
 constexpr uint32_t US_PER_MS = 1000;
-constexpr uint32_t PULL_WAIT_US = 100000;   // longer than every pull
+constexpr uint32_t PULL_WAIT_US = 250000;   // longer than every pull
 
 // What a driver's case saw and what it wanted, where it failed.
 struct Verdict {

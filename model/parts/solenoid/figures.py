@@ -113,9 +113,9 @@ dec("c_filter", 100, "nF", src="chosen with r_pulldown for a settling time under
 dec("t_contact_fail", 2, "s", src="how long a sensed solenoid's contact may stay closed before the "
     "driver reports DeviceFailed, far longer than a ball touches a shell")
 with MODEL.block("DUTY", section=COIL):
-    dec("t_on_max", 50, "ms", src="the ceiling the driver enforces on one pull-in and the top of "
-        "solenoid.pull_ms's range, which leaves room above the default to tune a coil's kick and "
-        "stays far below the seconds at which a mini solenoid overheats")
+    dec("t_on_max", 200, "ms", src="the ceiling the driver enforces on one pull-in and the top of "
+        "solenoid.pull_ms's range, twice the scoop's pull-in to leave room for tuning a coil on the "
+        "bench, and far below the seconds at which a mini solenoid overheats")
     dec("t_late", 1, "ms", src="how far past its pull-in a coil may still be on before the main "
         "loop counts it overdue and stops feeding the watchdog; the driver tick ends a pull-in by "
         "t_on_max, late only by the other functions on the same tick, far inside this")
@@ -123,10 +123,12 @@ with MODEL.block("DUTY", section=COIL):
         "fire again, and how long a sensed solenoid's contact has to stay open before that channel "
         "is armed; decided above the time the plunger takes to stroke and return, which no mass or "
         "spring figure lets us compute")
-dec("t_on_default", 30, "ms", src="the pull-in a coil gets without a config entry, at the top "
-    "of the 18 to 30 ms the Mission Pinball Framework's coil examples use, and above the stock "
-    "machine's visibly short pull: long enough to kick the ball away, short enough that a ball "
-    "cannot be fired back and forth between the three top bumpers")
+dec("t_on_scoop", 100, "ms", src="the pull-in the scoop's Adafruit 3992 gets without a config "
+    "entry, decided on the bench after pulls of 30, 50, 70, 100 and 150 ms, where 30 ms only "
+    "twitched its armature and 50 ms fell short")
+dec("t_on_bumper", 50, "ms", src="the pull-in a bumper gets without a config entry, the stock "
+    "machine's pull: a 240 fps video of a stock bumper shows its plunger travel in for about 8 ms "
+    "and stay in for about 42 ms")
 dec("t_hold_max", 5, "s", src="the longest any coil may stay energised, from the requirements in "
     "design.md, set because the solenoids' vendor and specifications are unknown", group="HOLD",
     section=COIL, stated=True)
@@ -334,8 +336,8 @@ with MODEL.block("DUTY", section=COIL):
     fig("duty_max", "%", "t_on_actual / t_cycle_min", moves="+t_on_max +t_late -t_rearm")
     fig("p_coil_avg", "W", "p_coil * duty_max", moves="+v_5v +i_coil +t_on_max +t_late -t_rearm")
 
-# A coil at the default pull time is switched off between these two.
-fig("t_on_default_min", "ms", "t_on_default - t_tick", moves="+t_on_default -t_tick",
+# A bumper at its default pull time is switched off between these two.
+fig("t_on_bumper_min", "ms", "t_on_bumper - t_tick", moves="+t_on_bumper -t_tick",
     stated=False)
 
 # The worst case is a coil the driver tick never releases: the loop feeds the watchdog
@@ -445,7 +447,8 @@ _I("the sense filter stays under the largest that still settles", "c_filter <= c
 _I("the window a contact has to stay open outlasts the contact one hit makes",
    "t_rearm > t_contact")
 _I("the overdue margin sits far inside the pull-in it is added to", "t_late < t_on_max")
-_I("the default pull-in lies inside the range the driver allows", "t_on_default <= t_on_max")
+_I("a bumper's default pull-in lies inside the range the driver allows", "t_on_bumper <= t_on_max")
+_I("the scoop's default pull-in lies inside the range the driver allows", "t_on_scoop <= t_on_max")
 _I("a coil the driver tick never releases is released by the restart inside the limit the "
    "requirements set", "t_hold_fault < t_hold_max")
 _I("the gate settles far inside the shortest pull-in the driver can command", "t_gate < t_on_min")
@@ -458,7 +461,8 @@ _I("R91 sits inside its window", "r_foil_min <= r_foil <= r_foil_max")
 # the driver's constants
 _DRIVER_H = "firmware/src/drivers/solenoid-driver.h"
 MODEL.in_code("t_on_max", file=_DRIVER_H, name="PULL_MAX_MS", unit="ms")
-MODEL.in_code("t_on_default", file=_DRIVER_H, name="PULL_DEFAULT_MS", unit="ms")
+MODEL.in_code("t_on_bumper", file=_DRIVER_H, name="PULL_BUMPER_MS", unit="ms")
+MODEL.in_code("t_on_scoop", file=_DRIVER_H, name="PULL_SCOOP_MS", unit="ms")
 MODEL.in_code("t_rearm", file=_DRIVER_H, name="COOL_US", unit="µs")
 MODEL.in_code("t_late", file=_DRIVER_H, name="LATE_US", unit="µs")
 MODEL.in_code("t_contact_fail", file=_DRIVER_H, name="FAIL_MS", unit="ms")

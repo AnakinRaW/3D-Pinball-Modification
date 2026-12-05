@@ -133,9 +133,10 @@ void tearDown() {}
 static void testDefaults() {
     Rig rig(nullptr);
     const SolenoidDriver::Settings coils = solenoidSettings(rig.config);
-    for (uint8_t c = 0; c < COILS; ++c) {
-        TEST_ASSERT_EQUAL_UINT32(SolenoidDriver::PULL_DEFAULT_MS, coils.pullMs[c]);
-    }
+    const uint32_t defaultMs[COILS] = {
+        SolenoidDriver::PULL_BUMPER_MS, SolenoidDriver::PULL_BUMPER_MS,
+        SolenoidDriver::PULL_BUMPER_MS, SolenoidDriver::PULL_SCOOP_MS};
+    TEST_ASSERT_EQUAL_UINT32_ARRAY(defaultMs, coils.pullMs, COILS);
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::MUSIC_VOLUME, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::EFFECTS_VOLUME, sounds.effectsVolume);

@@ -3,8 +3,8 @@
 //
 //   pins         begin() leaves the trigger pins low outputs and the sense pins inputs with
 //                hysteresis, without pull-up or keeper, and with an interrupt on both edges
-//   pull-length  every pull of every coil lasts from one tick period short of PULL_DEFAULT_MS up
-//                to PULL_DEFAULT_MS plus LATE_US, read back from the trigger pin
+//   pull-length  every pull of every coil lasts from one tick period short of its default pull
+//                up to that pull plus LATE_US, read back from the trigger pin
 //   cool-down    fire() is refused during the pull and the cool-down, and taken right after it
 //   hit          each contact closed once kicks its coil, as the person confirms, and gives one
 //                SOLENOID_HIT with its number (asks at the bench)
@@ -41,9 +41,10 @@ constexpr uint8_t SENSE_PINS[] = {36, 35, 34};         // pin-assignment.md: Sol
 constexpr uint8_t COILS = SolenoidDriver::COILS;
 constexpr uint8_t SENSES = SolenoidDriver::SENSES;
 constexpr uint32_t US_PER_MS = 1000;
-constexpr uint32_t PULL_DEFAULT_US = SolenoidDriver::PULL_DEFAULT_MS * US_PER_MS;
-constexpr uint32_t PULL_FLOOR_US = PULL_DEFAULT_US - DriverTick::PERIOD_US;
-constexpr uint32_t PULL_CEILING_US = PULL_DEFAULT_US + SolenoidDriver::LATE_US;
+constexpr uint32_t BUMPER_US = SolenoidDriver::PULL_BUMPER_MS * US_PER_MS;
+// each coil's default pull: the three bumpers and the scoop
+constexpr uint32_t DEFAULT_US[] = {BUMPER_US, BUMPER_US, BUMPER_US,
+                                   SolenoidDriver::PULL_SCOOP_MS * US_PER_MS};
 constexpr uint32_t COOL_US = SolenoidDriver::COOL_US;
 // cool-down: how far before and after its end the cool-down is tried, far more than polling the
 // pin takes
@@ -51,7 +52,7 @@ constexpr uint32_t EDGE_US = 100;
 constexpr uint32_t MS_PER_S = 1000;
 constexpr uint32_t PULLS_QUICK = 4;        // pull-length: pulls of each coil in a quick run
 constexpr uint32_t PULLS_SOAK = 250;       // pull-length: pulls of each coil in a soak run
-constexpr uint32_t OFF_WAIT_US = 100000;   // longer than every pull, past which a coil counts stuck
+constexpr uint32_t OFF_WAIT_US = 250000;   // longer than every pull, past which a coil counts stuck
 constexpr uint32_t AFTER_MS = 2000;        // hit, disarmed: the wait for an extra event at the end
 constexpr uint32_t WATCH_MS = 20000;   // held: how long the taps are watched after the first hit
 constexpr uint32_t HOLD_S = 3;         // held, failed: longer than SolenoidDriver::FAIL_MS
@@ -230,8 +231,6 @@ static void testPullLength() {
         return;
     }
     const uint32_t pulls = test::soak() ? PULLS_SOAK : PULLS_QUICK;
-    uint32_t shortestUs = UINT32_MAX;
-    uint32_t longestUs = 0;
     char seen[TEXT];
     char wanted[TEXT];
     for (uint32_t i = 0; i < pulls; ++i) {
@@ -250,21 +249,21 @@ static void testPullLength() {
                 test::fail(seen, "off");
                 return;
             }
-            shortestUs = min(shortestUs, highUs);
-            longestUs = max(longestUs, highUs);
+            if (highUs + DriverTick::PERIOD_US < DEFAULT_US[c] ||
+                highUs > DEFAULT_US[c] + SolenoidDriver::LATE_US) {
+                snprintf(seen, sizeof seen, "coil %u pulled %lu us", c, highUs);
+                snprintf(wanted, sizeof wanted, "%lu to %lu us",
+                         DEFAULT_US[c] - DriverTick::PERIOD_US,
+                         DEFAULT_US[c] + SolenoidDriver::LATE_US);
+                test::fail(seen, wanted);
+                return;
+            }
             if (solenoids.overdue() != 0) {
                 test::fail("overdue() not 0 after the pull", "0");
                 return;
             }
         }
     }
-    if (shortestUs < PULL_FLOOR_US || longestUs > PULL_CEILING_US) {
-        snprintf(seen, sizeof seen, "pulls of %lu to %lu us", shortestUs, longestUs);
-        snprintf(wanted, sizeof wanted, "%lu to %lu us", PULL_FLOOR_US, PULL_CEILING_US);
-        test::fail(seen, wanted);
-        return;
-    }
-    Serial.printf("pulls of %lu to %lu us\n", shortestUs, longestUs);
     test::pass();
 }
 
@@ -447,7 +446,7 @@ static void testDisarmed() {
         test::fail("fire() false while disarmed", "true");
         return;
     }
-    if (pinHighUs(COILS - 1, startUs) < PULL_FLOOR_US) {
+    if (pinHighUs(COILS - 1, startUs) + DriverTick::PERIOD_US < DEFAULT_US[COILS - 1]) {
         test::fail("no pull on the trigger pin", "a pull");
         return;
     }

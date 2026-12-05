@@ -26,9 +26,11 @@ public:
     /// The bumpers' contacts, sensed solenoid 0 to 2 for coil 0 to 2.
     static constexpr uint8_t SENSES = 3;   // solenoid design: three sense channels
     /// The longest pull solenoid.pull_ms allows.
-    static constexpr uint32_t PULL_MAX_MS = 50;   // solenoid model: t_on_max
-    /// solenoid.pull_ms's default.
-    static constexpr uint32_t PULL_DEFAULT_MS = 30;   // solenoid model: t_on_default
+    static constexpr uint32_t PULL_MAX_MS = 200;   // solenoid model: t_on_max
+    /// solenoid.pull_ms.0 to solenoid.pull_ms.2's default, the bumpers' pull.
+    static constexpr uint32_t PULL_BUMPER_MS = 50;   // solenoid model: t_on_bumper
+    /// solenoid.pull_ms.3's default, the scoop's pull.
+    static constexpr uint32_t PULL_SCOOP_MS = 100;   // solenoid model: t_on_scoop
     /// The shortest solenoid.pull_ms, one period of the driver tick that ends a pull.
     static constexpr uint32_t PULL_MIN_MS = DriverTick::PERIOD_US / US_PER_MS;
     /// The cool-down after a pull, and how long a contact stays open before its closing fires the
@@ -38,10 +40,10 @@ public:
     static constexpr uint32_t LATE_US = 1000;   // solenoid model: t_late
     /// How long a contact stays closed before it counts as failed.
     static constexpr uint32_t FAIL_MS = 2000;   // solenoid model: t_contact_fail
-    /// The config's solenoid.pull_ms.0 to solenoid.pull_ms.3, each PULL_DEFAULT_MS by default.
+    /// The config's solenoid.pull_ms.0 to solenoid.pull_ms.3, PULL_BUMPER_MS for the bumpers and
+    /// PULL_SCOOP_MS for the scoop by default.
     struct Settings {
-        uint32_t pullMs[COILS] = {PULL_DEFAULT_MS, PULL_DEFAULT_MS, PULL_DEFAULT_MS,
-                                  PULL_DEFAULT_MS};
+        uint32_t pullMs[COILS] = {PULL_BUMPER_MS, PULL_BUMPER_MS, PULL_BUMPER_MS, PULL_SCOOP_MS};
     };
 
     /// Creates a driver that publishes into @p queue and ends its pulls on @p tick.
@@ -68,7 +70,7 @@ public:
     /// Takes each coil's pull time.
     ///
     /// A pull time outside PULL_MIN_MS to PULL_MAX_MS counts as the nearer end. Without a call,
-    /// every coil pulls for PULL_DEFAULT_MS.
+    /// every coil pulls for its default in Settings.
     ///
     /// @param settings  The pull times in milliseconds, in the order of the trigger pins.
     /// @note            The main task calls it, before or after begin().
@@ -117,7 +119,8 @@ public:
 
 private:
     static constexpr uint32_t PULL_MAX_US = PULL_MAX_MS * US_PER_MS;
-    static constexpr uint32_t PULL_DEFAULT_US = PULL_DEFAULT_MS * US_PER_MS;
+    static constexpr uint32_t PULL_BUMPER_US = PULL_BUMPER_MS * US_PER_MS;
+    static constexpr uint32_t PULL_SCOOP_US = PULL_SCOOP_MS * US_PER_MS;
     /// an estimate: two hits of each sensed solenoid between two passes of the main loop, rounded
     /// up to a power of two
     static constexpr uint32_t QUEUE_DEPTH = 8;
@@ -170,8 +173,8 @@ private:
     volatile bool ready = false;     // a pull may start
     volatile bool sensing = false;   // the sense pins are inputs and their interrupts run
     volatile bool armed = false;     // a closing contact fires its coil and publishes the hit
-    volatile uint32_t pullUs[COILS] = {PULL_DEFAULT_US, PULL_DEFAULT_US, PULL_DEFAULT_US,
-                                       PULL_DEFAULT_US};
+    volatile uint32_t pullUs[COILS] = {PULL_BUMPER_US, PULL_BUMPER_US, PULL_BUMPER_US,
+                                       PULL_SCOOP_US};
     volatile uint32_t since[COILS] = {};       // nowUs() when the coil last switched on
     volatile uint32_t released[COILS] = {};    // nowUs() when the coil last switched off
     volatile uint32_t opened[SENSES] = {};     // nowUs() when the contact last opened

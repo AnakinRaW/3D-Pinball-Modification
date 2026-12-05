@@ -14,10 +14,10 @@ servo:
   speed_deg_s: 50
 solenoid:
   pull_ms:
-    "0": 30
-    "1": 30
-    "2": 30
-    "3": 30
+    "0": 50
+    "1": 50
+    "2": 50
+    "3": 100
 touch:
   left_edge: 327
   right_edge: 1
