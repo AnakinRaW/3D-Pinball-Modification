@@ -5,7 +5,7 @@
 #include "logging/logger.h"
 #include <inttypes.h>
 
-constexpr uint8_t TRIGGER_PINS[] = {40, 41, 30, 37};   // pin-assignment.md: Solenoid trigger 1 to 4
+constexpr uint8_t TRIGGER_PINS[] = {41, 40, 37, 30};   // pin-assignment.md: Solenoid trigger 1 to 4
 constexpr uint8_t SENSE_PINS[] = {36, 35, 34};         // pin-assignment.md: Solenoid sense 1 to 3
 static_assert(sizeof TRIGGER_PINS == SolenoidDriver::COILS, "one trigger pin per coil");
 static_assert(sizeof SENSE_PINS == SolenoidDriver::SENSES, "one sense pin per sensed solenoid");

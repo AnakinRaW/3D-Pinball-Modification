@@ -60,7 +60,7 @@ constexpr uint32_t TOO_SLOW_DEG_S = 0;
 constexpr uint32_t TOO_FAST_DEG_S = 5000;
 // the scoop's coil, whose trigger pin the solenoid cases pull, and pull times past both ends
 constexpr uint8_t SOLENOID_COIL = SolenoidDriver::COILS - 1;
-constexpr uint8_t SOLENOID_TRIGGER = 37;   // pin-assignment.md: Solenoid trigger 4
+constexpr uint8_t SOLENOID_TRIGGER = 30;   // pin-assignment.md: Solenoid trigger 4
 constexpr uint32_t TOO_SHORT_PULL_MS = 0;
 constexpr uint32_t TOO_LONG_PULL_MS = 1000;
 constexpr uint32_t US_PER_MS = 1000;

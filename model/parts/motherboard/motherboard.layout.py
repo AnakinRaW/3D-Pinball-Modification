@@ -4,13 +4,14 @@
 
 The Teensy lies across the middle with its USB end toward the left edge. Every line of its top row
 runs up to a header on the top edge and every line of its bottom row straight down to one on the
-bottom edge, the headers of the top edge one free column apart. Chain A leaves the bottom row at
+bottom edge, the headers of the top edge one free column apart. The scoop board's trigger leaves
+the bottom row for a pin in row U, since the bottom edge has no free column below it. Chain A leaves the bottom row at
 the Teensy's right end and crosses over in an insulated wire along row Z to the ambient header.
 The display's backlight line leaves the bottom row among the chains and reaches R1 and R8 at the
 display housing's left end on the top side, around the Teensy's left end. The IR isolator board's header
-takes lines from both rows and sits in pieces, one piece per row. The coil board's trigger 3 and the display's D/C, CS, D7 and D6
-leave the bottom row and reach their headers on the top edge in insulated wires around the Teensy's
-right end, the display's four on the top side, so they never pass between the Teensy and its
+takes lines from both rows and sits in pieces, one piece per row. The display's D/C, CS, D7 and D6
+leave the bottom row and reach their header on the top edge in insulated wires around the Teensy's
+right end on the top side, so they never pass between the Teensy and its
 sockets. The lines that have to leave at an end run under the Teensy between its rows of pins: to
 the left the bus to the port expander board and the servo's signal, to the right ground and 3.3 V
 for the sense board and the break beam.
@@ -53,19 +54,20 @@ L.piece("J-IR-TEENSY", "a", "jst_xh", ["A28", "A27", "A26", "A25", "A24"],
 for c in (24, 25, 26, 27):
     L.bare(f"J{c}", f"A{c}")
 L.bare("A28", "L28")                     # GND, on down under the Teensy to the right end
-# the coil board one column right of the IR housing: T2, T1 and T3, the last from the bottom row
-# in an insulated wire around the right end; T2 and T1 step one column right, T1 first. The scoop
-# board's T4 beside them goes straight up on its own pin
-L.piece("J-COIL-TEENSY", "a", "header_male", ["A30", "A31", "A32"], pins=[2, 1, 3],
-        title="J-COIL-TEENSY", sub="the coil board")
-L.part("J-SCOOP-TRIG", "header_male", ["A33"], title="J-SCOOP-TRIG", sub="the scoop board")
+# the coil board's XH header one column right of the IR housing: T1, T2 and T3 from the left,
+# pin 1 on the left, the latch off the board; T1 steps one column right in row F, T2 one column
+# right in row G, and T3 one column left in row E
+L.part("J-COIL-TEENSY", "jst_xh", ["A30", "A31", "A32"], front=(0, -1), title="J-COIL-TEENSY",
+       sub="the coil board")
 L.bare("J29", "F29")
 L.bare("F29", "F30")
-L.bare("F30", "A30")                     # T2
+L.bare("F30", "A30")                     # T1
 L.bare("J30", "G30")
 L.bare("G30", "G31")
-L.bare("G31", "A31")                     # T1
-L.bare("J33", "A33")                     # T4
+L.bare("G31", "A31")                     # T2
+L.bare("J33", "E33")
+L.bare("E33", "E32")
+L.bare("E32", "A32")                     # T3
 # the sense board's XH header one column right of the coil housing: S1, S2, S3, 3V3 and GND from
 # the left, pin 1 on the right; the senses step one column right, S3 first, ground comes down
 # column 39 to the right end's rail, and 3V3 crosses it in a short insulated wire to column 42
@@ -183,10 +185,9 @@ for start, low, right, high, end in ((31, "T", 41, "C", 16), (32, "S", 40, "D", 
                                                        f"{high}{end}"]
     L.wire(f"Q{start}", f"B{end}", via=via, side="top")
     L.tin(f"B{end}", f"A{end}")
-L.tin("P35", "O35")
-L.wire("O35", "C32", via=["O40", "C40"])   # T3 around the right end up to its housing
-L.tin("C32", "B32")
-L.tin("B32", "A32")
+# the scoop board's T4 straight down from the bottom row to its pin in row U
+L.part("J-SCOOP-TRIG", "header_male", ["U35"], title="J-SCOOP-TRIG", sub="the scoop board")
+L.bare("P35", "U35")
 # the break beam's emitter and receiver side by side, latch up, the emitter's ground over from
 # the receiver's in row AB, clear of the headers' bodies; then the receiver's pull-up
 L.part("J-MB-EMITTER", "jst_xh", ["AD33", "AD34"], front=(0, -1),

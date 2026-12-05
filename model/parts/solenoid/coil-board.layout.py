@@ -8,7 +8,7 @@ coil header sits under its anode, and the MOSFET stands below with its tab towar
 R1 hangs from the gate, R2 sits two columns right of it, and the source jogs one column right in
 front of the MOSFET and runs down to the ground rail of row Q. Every net of a channel is one chain of
 copper without a branch; only the rails take branches. Power enters on the XH header at the left
-edge, and each trigger runs left in a separate row to the Teensy header at the left edge.
+edge, and each trigger runs left in a separate row to the Teensy's XH header at the left edge.
 """
 from layout import Layout
 
@@ -32,7 +32,7 @@ L.bare("E4", "Q4")                       # down to the ground rail
 L.bare("I1", "I4")                       # the header's GND onto it
 L.bare("Q4", "Q23")                      # ground rail
 
-L.part("J-COIL-TEENSY", "header_male", ["O1", "N1", "M1"], title="J-COIL-TEENSY",
+L.part("J-COIL-TEENSY", "jst_xh", ["O1", "N1", "M1"], front=(-1, 0), title="J-COIL-TEENSY",
        sub="to the Teensy")
 
 for n in range(1, 4):
