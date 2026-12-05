@@ -14,7 +14,7 @@ SCHEMATIC = Schematic()
 
 COIL = SCHEMATIC.board("coil", "Coil board")
 SCOOP = SCHEMATIC.board("scoop", "Scoop board")
-COIL.part("J-COIL-TEENSY", "header_male", pins=3)
+COIL.part("J-COIL-TEENSY", "jst_xh", pins=3)
 COIL.part("J-COIL-PWR", "jst_xh", pins=2)
 COIL.part("C91", "electrolytic_esl_c3", type="KEMET ESL107M016AC3AA", value="c_c91")
 SCOOP.part("J-SCOOP-TRIG", "header_male", pins=1)

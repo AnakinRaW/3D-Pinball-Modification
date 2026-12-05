@@ -38,7 +38,7 @@ MB.part("J-MB-PLAYFIELD", "header_male", pins=3)
 MB.part("J-MB-TOUCH", "jst_xh", pins=3)
 MB.part("J-MB-DISPLAY", "header_male", pins=13)
 MB.part("J-IR-TEENSY", "jst_xh", pins=8)
-MB.part("J-COIL-TEENSY", "header_male", pins=3)
+MB.part("J-COIL-TEENSY", "jst_xh", pins=3)
 MB.part("J-SCOOP-TRIG", "header_male", pins=1)
 MB.part("J-SENSE-TEENSY", "jst_xh", pins=5)
 MB.part("J-PE-TEENSY", "jst_xh", pins=5)
@@ -109,7 +109,7 @@ MB.net("INT", "A1.1", "J-PE-TEENSY.5", color="green", label="INT",
        teensy="Interrupt from the port expander")
 
 # -- solenoids ----------------------------------------------------------------------------------
-for n, pin in ((1, 40), (2, 41), (3, 30), (4, 37)):
+for n, pin in ((1, 41), (2, 40), (3, 37), (4, 30)):
     MB.net(f"TRIGGER{n}", f"A1.{pin}", f"J-COIL-TEENSY.{n}" if n < 4 else "J-SCOOP-TRIG.1",
            color="blue", label=f"trigger {n}", teensy=f"Solenoid trigger {n}")
 for n, pin in ((1, 36), (2, 35), (3, 34)):

@@ -11,7 +11,7 @@
 
   <circle cx="240" cy="420" r="6" fill="#1f4fd1"/>
   <text x="225" y="416" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">TRIGGER 1</text>
-  <text x="225" y="432" text-anchor="end" font-size="11.5" fill="#777" data-pin="Solenoid trigger 1">pin 40</text>
+  <text x="225" y="432" text-anchor="end" font-size="11.5" fill="#777" data-pin="Solenoid trigger 1">pin 41</text>
 
   <text x="225" y="684" text-anchor="end" font-size="13" font-weight="700" fill="#8a6d0b" data-fig="v_3v3">3.3 V</text>
 
