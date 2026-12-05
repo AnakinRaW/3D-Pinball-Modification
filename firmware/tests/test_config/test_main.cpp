@@ -4,7 +4,7 @@
 //   defaults    without a file, with an empty one, one too large and one that does not parse,
 //               every read gets its default or no value. No file is written
 //   values      values in sections, lists of values and lists of sections read as the file holds
-//               them. count() gets each list's length
+//               them. count() gets each section's and each list's length
 //   clamp       a value outside its range reads as the nearer end, with a log line
 //   wrong       a switch and a section read as numbers take their defaults, with a log line
 //   switches    true and false read in any case. An integer read as a switch takes its default
@@ -13,6 +13,9 @@
 //               column
 //   schema      rejects the whole file on any YAML or schema problem, leaving every setting at
 //               its default. A valid file and an unset value are allowed
+//   free-names  a rule's * takes any name of a section and its # any entry of a list, a key may
+//               take a value or a list, a choice takes its texts alone, and name() and text()
+//               copy names and texts
 //   set         set() adds sections, lists and entries at a list's end. It refuses the rest
 //               without a change to the tree
 //   remove      remove() takes an entry with everything under it. A list closes its gap
@@ -20,6 +23,7 @@
 //   round-trip  a saved schema-valid file reads back as the same tree
 //   save-busy   a save during the previous one is refused. The file holds the first
 //   save-full   a tree whose text exceeds the file's limit is not saved
+//   source      source() tells a read file from a missing one and a rejected one
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -169,7 +173,7 @@ struct RuleSet {
         entries.reserve(source.size());
         for (const ConfigRule& rule : source) {
             keys.emplace_back(rule.key);
-            entries.push_back({nullptr, rule.kind, rule.minimum, rule.maximum});
+            entries.push_back({nullptr, rule.kind, rule.minimum, rule.maximum, rule.choices});
         }
     }
 
@@ -302,6 +306,32 @@ static void testDefaults() {
     }
 }
 
+static void testSource() {
+    {
+        Rig rig;
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::MISSING);
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::MISSING);
+    }
+    {
+        Rig rig("a: 1\nservo:\n  start_deg: [1, 2\n");
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
+    }
+    {
+        const std::string large = "a: 1\n" + std::string(Config::FILE_BYTES, '#');
+        Rig rig(large.c_str());
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
+    }
+    {
+        Rig rig("servo:\n  start_deg: 5\n");
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::FILE);
+    }
+    newLines();
+}
+
 static void testValues() {
     Rig rig("# the machine's settings\n"
             "servo:\n"
@@ -331,7 +361,8 @@ static void testValues() {
     TEST_ASSERT_EQUAL_DOUBLE(0.5, rig.config.get("top", 0, 0, 1));
     TEST_ASSERT_EQUAL_UINT16(3, rig.config.count("solenoid.pull_ms"));
     TEST_ASSERT_EQUAL_UINT16(2, rig.config.count("ir.channels"));
-    TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("servo"));
+    TEST_ASSERT_EQUAL_UINT16(2, rig.config.count("servo"));
+    TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("servo.start_deg"));
     TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("nothing"));
     TEST_ASSERT_FALSE(rig.config.get("solenoid.pull_ms.3", 0, 50).has_value());
     TEST_ASSERT_FALSE(rig.config.get("servo..start_deg", 0, 60).has_value());
@@ -604,6 +635,23 @@ static void testSet() {
     TEST_ASSERT_FALSE(full.config.set("more", 1));
 }
 
+// set-switch: a switch of the schema is set on and off and reads back, while a number key, an
+// unknown key and a number on the switch are refused.
+static void testSetSwitch() {
+    Rig rig("host:\n  boot_film: true\n");
+    rig.config.begin();
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_BOOT_FILM, false));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_BOOT_FILM, true));
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_ANIMATED, false));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_ANIMATED, true));
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_ANIMATED, true));
+    TEST_ASSERT_TRUE(rig.config.get(ConfigKey::HOST_ANIMATED, false));
+    TEST_ASSERT_FALSE(rig.config.setSwitch(ConfigKey::AUDIO_MUSIC_VOLUME, true));
+    TEST_ASSERT_FALSE(rig.config.setSwitch("host.unknown", true));
+    TEST_ASSERT_FALSE(rig.config.set(ConfigKey::HOST_BOOT_FILM, 1.0));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_BOOT_FILM, true));
+}
+
 static void testRemove() {
     Rig rig(
         "list: [10, 11, 12, 13]\nsection:\n  a: 1\n  b: {c: 2}\nkept: 5\n",
@@ -723,6 +771,56 @@ static void testSaveFull() {
                      std::string::npos);
 }
 
+// free-names: a section of free names whose entries take a number or a list of numbers, a choice
+// and lists of texts under free names.
+static void testFreeNames() {
+    const auto freeRules = [] {
+        return rules({{"a.*", ConfigRuleKind::INTEGER, 0, 9},
+                      {"a.*.#", ConfigRuleKind::INTEGER, 0, 9},
+                      {"b", ConfigRuleKind::CHOICE, 0, 0, "X|Y"},
+                      {"g.*.#", ConfigRuleKind::TEXT, 0, 0}});
+    };
+    {
+        Rig rig("a:\n  p: 1\n  q: [2, 3]\nb: X\ng:\n  r: [p, q]\n", freeRules());
+        rig.config.begin();
+        TEST_ASSERT_EQUAL_STRING("", newLines().c_str());
+        TEST_ASSERT_EQUAL_UINT16(2, rig.config.count("a"));
+        TEST_ASSERT_EQUAL_UINT16(2, rig.config.count("a.q"));
+        char out[8];
+        TEST_ASSERT_TRUE(rig.config.name("a", 1, out, sizeof out));
+        TEST_ASSERT_EQUAL_STRING("q", out);
+        TEST_ASSERT_FALSE(rig.config.name("a", 2, out, sizeof out));
+        TEST_ASSERT_FALSE(rig.config.name("b", 0, out, sizeof out));
+        TEST_ASSERT_FALSE(rig.config.name("a.q", 0, out, sizeof out));
+        TEST_ASSERT_EQUAL_DOUBLE(1, *rig.config.get("a.p", 0, 9));
+        TEST_ASSERT_EQUAL_DOUBLE(3, *rig.config.get("a.q.1", 0, 9));
+        TEST_ASSERT_TRUE(rig.config.text("b", out, sizeof out));
+        TEST_ASSERT_EQUAL_STRING("X", out);
+        TEST_ASSERT_TRUE(rig.config.text("g.r.1", out, sizeof out));
+        TEST_ASSERT_EQUAL_STRING("q", out);
+        TEST_ASSERT_FALSE(rig.config.text("a.q", out, sizeof out));
+        TEST_ASSERT_EQUAL_STRING("", out);
+        TEST_ASSERT_FALSE(rig.config.text("missing", out, sizeof out));
+        TEST_ASSERT_EQUAL_STRING("", newLines().c_str());
+        char tiny[1];
+        TEST_ASSERT_FALSE(rig.config.text("b", tiny, sizeof tiny));
+        TEST_ASSERT_TRUE(newLines().find("W config b holds a text of 1 bytes or more") !=
+                         std::string::npos);
+    }
+    const char* const files[] = {"b: Z\n", "a:\n  p: x\n", "g:\n  r: 5\n", "a: [1]\n",
+                                 "a:\n  p: [1, [2]]\n"};
+    const char* const problems[] = {": b: not one of the choices", ": a.p: not a number",
+                                    ": g.r: expected a section", ": a.0: unknown key",
+                                    ": a.p.1: expected a value"};
+    for (uint8_t i = 0; i < 5; ++i) {
+        Rig rig(files[i], freeRules());
+        rig.config.begin();
+        const std::string lines = newLines();
+        TEST_ASSERT_TRUE_MESSAGE(lines.find(problems[i]) != std::string::npos, problems[i]);
+        TEST_ASSERT_TRUE(lines.find("does not match the schema") != std::string::npos);
+    }
+}
+
 int main() {
     logger.begin(LogFileStart{}, LogFileStart{});
     UNITY_BEGIN();
@@ -734,11 +832,14 @@ int main() {
     RUN_TEST(testNumbers);
     RUN_TEST(testLimits);
     RUN_TEST(testSchema);
+    RUN_TEST(testFreeNames);
     RUN_TEST(testSet);
+    RUN_TEST(testSetSwitch);
     RUN_TEST(testRemove);
     RUN_TEST(testSave);
     RUN_TEST(testRoundTrip);
     RUN_TEST(testSaveBusy);
     RUN_TEST(testSaveFull);
+    RUN_TEST(testSource);
     return UNITY_END();
 }

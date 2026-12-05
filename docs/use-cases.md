@@ -1,12 +1,12 @@
 # Use cases
 
-**Not covered** marks a use case that no document realizes yet, followed by what is missing.
+A use case that no document realizes yet is marked **Not covered**, followed by what is missing.
 
 ## Playing a ball
 
 | Use case | Realized in |
 |---|---|
-| At power-up the machine shows the game choice, with the built-in game as the first card. A single game starts at once. Without a card, a warning shows and the built-in game starts. | [Host](firmware/game-abstraction.md#host), [game host tests](firmware/testing.md#game-host) |
+| At power-up the machine shows the game choice, with the built-in game as the first card. When the built-in game is the only one, it starts at once. Without a card, a warning shows and the built-in game starts. | [Host](firmware/game-abstraction.md#host), [game host tests](firmware/testing.md#game-host) |
 | A game is loaded anew once its post-game phase has ended. | [Host](firmware/game-abstraction.md#host), [game lifecycle](firmware/game-abstraction.md#game-lifecycle) |
 | A loaded game starts once its start conditions hold, as a rule once every ball lies in the drain's store. | [Game lifecycle](firmware/game-abstraction.md#game-lifecycle) |
 | A lane sensor sees even the fastest ball, one the plunger fires at full strength. | [IR ball sensing](parts/ir-reflective/design.md#requirements), [phase length](firmware/drivers/ir-sensing.md#phase-length) |
@@ -73,7 +73,7 @@
 | A skill shot, a ball save and a multiball run as modes of a game, several at the same time. | [Modes](firmware/game-abstraction.md#modes) |
 | Where two modes want the same hit, the mode of higher priority decides first. | [Modes](firmware/game-abstraction.md#modes) |
 | A multiball puts the second ball into play while the first is still on the playfield. | [Modes](firmware/game-abstraction.md#modes), [ball store](firmware/components/drain.md#ball-store) |
-| Each mode shows its lights, its slide and its music. What the mode below set comes back when it ends. | [Overlapping effects](firmware/components/lamps.md#overlapping-effects), [screen slides](firmware/components/screen.md#slides), [music](firmware/components/sounds.md#music) |
+| Each mode sets its lights, its slide on the screen and its music. When it ends, what the mode below set comes back. | [Overlapping effects](firmware/components/lamps.md#overlapping-effects), [screen slides](firmware/components/screen.md#slides), [music](firmware/components/sounds.md#music) |
 
 ## Rules
 
@@ -108,7 +108,7 @@
 | Background music plays during a game, once or over and over. A win or a loss plays music. | [Sounds](firmware/components/sounds.md#music-and-effects), [music](firmware/components/sounds.md#music) |
 | Effects such as a bumper hit or the drain play over the music, several at once. | [Sounds](firmware/components/sounds.md#music-and-effects), [audio driver](firmware/drivers/audio.md#channels) |
 | Each game brings sounds on the SD card. | [Sounds](firmware/components/sounds.md) |
-| Music and effects each have their own volume, which the game sets. No volume overdrives the speaker. | [Volume](firmware/components/sounds.md#volume), [audio](parts/audio/design.md#requirements), [audio driver](firmware/drivers/audio.md#volume) |
+| Music and effects each have a volume, which the game sets. No volume overdrives the speaker. | [Volume](firmware/components/sounds.md#volume), [audio](parts/audio/design.md#requirements), [audio driver](firmware/drivers/audio.md#volume) |
 | A sound starts, stops and changes its volume without a click. | [Audio driver](firmware/drivers/audio.md#volume) |
 | No sound drops out while the card writes the log or a high score. | [Channel player](firmware/drivers/audio.md#channel-player), [file channel](firmware/file-channel.md) |
 | A video's sound takes the place of the music. The music goes on where it stopped. | [Video player](firmware/components/video-player.md#playing), [music](firmware/components/sounds.md#music) |
@@ -137,7 +137,7 @@
 | The player changes the volumes and other settings on the display by touch. A changed setting survives a restart. | **Not covered.** The config can change and save a setting. No document designs the menu that does it. |
 | All games share settings such as the volumes, so no game needs code for them. | **Not covered.** The host is meant to provide them. No document says which settings or how. |
 | The operator edits the machine's settings on a computer in the config file on the SD card. | [Config](firmware/components/config.md) |
-| A missing or broken config file leaves every setting at its default. A value out of its range is held at the nearer end. Each case writes a line to the log. | [Config](firmware/components/config.md#reading) |
+| A missing or broken config file leaves every setting at its default. A value out of its range is set to the nearer limit. Each case writes a line to the log. | [Config](firmware/components/config.md#reading) |
 
 ## Start-up and power
 

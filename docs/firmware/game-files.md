@@ -8,7 +8,7 @@ A game described in `game.yml` becomes a `Game` with its `Mode`s, so the host, t
 
 A game lies in `/games/<id>`, with `game.yml` at its top. Each mode is a file in `modes/`, and the file's name is the mode's name, such as `modes/jackpot.yml`. Each slide is a file in `slides/` in the same way. Its sounds lie in `audio/`, its videos in `video/`, its light shows in `lights/` and its pictures in `pictures/`. The id is the directory's name.
 
-`game.yml` opens with the format's version, `format: 1`, and with the game's title. `players` gives the most players the game allows, at most four. `balls` gives the balls each player plays. `game.yml` also holds the variables, the groups, the shots, the combos, the settings and the phases. A picture `thumbnail.png` beside `game.yml` is the cover that the game's card in the [game choice](../../firmware/src/host/views/games-view.h) shows. The host shows the `thumbnail.img` that [`tools/picture.py`](../../tools/picture.py) writes beside it. Without a cover, the card shows the title alone. A video `video/preview.rgb` of 220 × 64 pixels without sound is the game's preview, which the card's cover plays over and over once the card stands in the middle. [Pictures, videos and sounds](../../assets/media.md#videos) gives how a video is made.
+`game.yml` opens with the format's version, `format: 1`, the game's version and its title. The game's version, such as `version: 1.2.0`, rises by hand with every change to the game and is independent of the firmware's. The Arcade compares it part by part as numbers with the version on the machine's card and offers the update when the repository's is higher. `players` gives the most players the game allows, at most four. `balls` gives the balls each player plays. `game.yml` also holds the variables, the groups, the shots, the combos, the settings and the phases. A picture `thumbnail.png` beside `game.yml` is the cover that the game's card in the [game choice](../../firmware/src/host/views/games-view.h) shows. The host shows the `thumbnail.img` that [`tools/picture.py`](../../tools/picture.py) writes beside it. Without a cover, the card shows the title alone. A video `video/preview.rgb` of 220 × 64 pixels without sound is the game's preview, which the card's cover plays over and over once the card stands in the middle. [Pictures, videos and sounds](../../assets/media.md#videos) gives how a video is made.
 
 ## Phases
 
@@ -90,6 +90,7 @@ The loader reads all files of a game and checks them before the game starts: eve
 
 ```yaml
 format: 1
+version: 1.0.0
 title: Star Hunt
 players: 4
 balls: 3

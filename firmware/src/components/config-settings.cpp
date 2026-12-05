@@ -31,6 +31,18 @@ static uint16_t touchEdge(const Config& config, const char* key, uint16_t fallba
     return uint16_t(lround(config.get(key, fallback, 0, Touch::RAW_MAX)));
 }
 
+ServoDriver::Settings servoSettings(const Config& config) {
+    ServoDriver::Settings s;
+    s.startDeg = uint8_t(lround(config.get(ConfigKey::SERVO_START_DEG, ServoDriver::START_DEG, 0,
+                                           ServoDriver::ANGLE_LIMIT_DEG)));
+    s.endDeg = uint8_t(lround(config.get(ConfigKey::SERVO_END_DEG, ServoDriver::Settings{}.endDeg,
+                                         0, ServoDriver::ANGLE_LIMIT_DEG)));
+    s.speedDegS =
+        uint32_t(lround(config.get(ConfigKey::SERVO_SPEED_DEG_S, ServoDriver::SPEED_DEG_S,
+                                   ServoDriver::SPEED_MIN_DEG_S, ServoDriver::SPEED_MAX_DEG_S)));
+    return s;
+}
+
 Touch::Settings touchSettings(const Config& config) {
     Touch::Settings s;
     s.rawLeft = touchEdge(config, ConfigKey::TOUCH_LEFT_EDGE, Touch::RAW_LEFT);

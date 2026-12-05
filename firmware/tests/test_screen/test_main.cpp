@@ -16,6 +16,7 @@
 //            new game starts with the overlay shown
 //   host-layer  the host's objects lie in front of the overlay and of a message box, take the touch
 //            there, give way once hidden and outlast a game switch
+//   release-off  a button let go off its area gives no click, one let go on it gives one
 //   swipe    a touch at the right edge moved to the left is the host's swipe and reaches no one
 //            else, while a tap, a hold or another move there goes on as anywhere else
 //   picture-covers  LVGL draws nothing behind a picture that holds no opacity, and draws what lies
@@ -32,6 +33,9 @@
 #include "components/sounds.h"
 #include "components/video-player.h"
 #include "drivers/touch.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
+#include "host/video-player-access.h"
 #include "io/psram.h"
 #include <initializer_list>
 #include "logging/logger.h"
@@ -99,46 +103,11 @@ static AudioDriver audio;
 static Sounds sounds(audio, files);
 static VideoPlayer player(screen, files, sounds);
 
-// What the host's takeGesture() gave.
-enum class Taken { NONE, TAP, HOLD };
+// What the host's takeGesture() gives.
+using Taken = ScreenAccess::Gesture;
 
-// What the host's edge() gave.
-enum class EdgeSeen { NONE, TOUCHED, SWIPING, LET_GO };
-
-// The host's calls to the screen, the file system and the video player.
-class GameHost {
-public:
-    static void use(const char* game) { files.use(game); }
-    static void reset() {
-        player.reset();
-        screen.reset();
-    }
-    static bool settled() { return screen.settled(); }
-    static void restart() { screen.restart(); }
-    static PictureMemory& pictures() { return screen.pictures; }
-    static lv_obj_t* top() { return screen.top(); }
-    static lv_obj_t* hostLayer() { return screen.hostLayer(); }
-    static EdgeSeen edge(uint16_t& x) {
-        switch (screen.edge(x)) {
-        case Screen::Edge::TOUCHED:
-            return EdgeSeen::TOUCHED;
-        case Screen::Edge::SWIPING:
-            return EdgeSeen::SWIPING;
-        case Screen::Edge::LET_GO:
-            return EdgeSeen::LET_GO;
-        default:
-            return EdgeSeen::NONE;
-        }
-    }
-    static void showHost(bool shown) { screen.showHost(shown); }
-    static Taken takeGesture(TouchPoint& at) {
-        const Screen::Gesture g = screen.takeGesture(at);
-        if (g == Screen::Gesture::TAP) {
-            return Taken::TAP;
-        }
-        return g == Screen::Gesture::HOLD ? Taken::HOLD : Taken::NONE;
-    }
-};
+// What the host's edge() gives.
+using EdgeSeen = ScreenAccess::Edge;
 
 static void put16(std::string& s, uint16_t v) {
     s.push_back(char(v & 0xFF));
@@ -232,13 +201,14 @@ void setUp() {
     if (!begun) {
         begun = true;
         service.mount();
-        GameHost::use(GAME);
+        FileSystemAccess::use(files, GAME);
         audio.begin();
         sounds.begin();
         screen.begin();
         player.begin();
     }
-    GameHost::reset();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
     settle();
     refresh();
     display.rects.clear();
@@ -291,12 +261,12 @@ static void testSlides() {
     lv_obj_t* c = screen.slide(middleLater);
     TEST_ASSERT_NOT_NULL(a);
     TEST_ASSERT_TRUE(a != b && b != c);
-    TEST_ASSERT_EQUAL_PTR(c, GameHost::top());
+    TEST_ASSERT_EQUAL_PTR(c, ScreenAccess::top(screen));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(a));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(b));
     TEST_ASSERT_FALSE(lv_obj_is_hidden(c));
     TEST_ASSERT_EQUAL_PTR(b, screen.slide(middle));
-    TEST_ASSERT_EQUAL_PTR(c, GameHost::top());
+    TEST_ASSERT_EQUAL_PTR(c, ScreenAccess::top(screen));
 
     // A button at the same place on each slide: LVGL finds only the one of the slide that shows.
     lv_obj_t* buttons[3];
@@ -311,15 +281,15 @@ static void testSlides() {
     TEST_ASSERT_EQUAL_PTR(buttons[2], lv_indev_search_obj(lv_screen_active(), &p));
 
     screen.remove(middleLater);
-    TEST_ASSERT_EQUAL_PTR(b, GameHost::top());
+    TEST_ASSERT_EQUAL_PTR(b, ScreenAccess::top(screen));
     TEST_ASSERT_FALSE(lv_obj_is_hidden(b));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(a));
     TEST_ASSERT_EQUAL_PTR(buttons[1], lv_indev_search_obj(lv_screen_active(), &p));
     screen.remove(middle);
-    TEST_ASSERT_EQUAL_PTR(a, GameHost::top());
+    TEST_ASSERT_EQUAL_PTR(a, ScreenAccess::top(screen));
     TEST_ASSERT_EQUAL_PTR(buttons[0], lv_indev_search_obj(lv_screen_active(), &p));
     screen.remove(low);
-    TEST_ASSERT_NULL(GameHost::top());
+    TEST_ASSERT_NULL(ScreenAccess::top(screen));
     TEST_ASSERT_NULL(lv_indev_search_obj(lv_screen_active(), &p));
 
     // An animation on each of two slides, and one started on the covered slide: only the slide
@@ -394,7 +364,7 @@ static void testMemory() {
     TEST_ASSERT_FALSE(small2.failed());
 
     // The frame lands where the full-screen picture lay.
-    PictureMemory& memory = GameHost::pictures();
+    PictureMemory& memory = ScreenAccess::pictures(screen);
     lv_obj_t* shown = full.show(screen.background());
     const auto* dsc = static_cast<const lv_image_dsc_t*>(lv_image_get_src(shown));
     TEST_ASSERT_NOT_NULL(dsc);
@@ -422,9 +392,10 @@ static void testMemory() {
     TEST_ASSERT_TRUE(refused);
     TEST_ASSERT_TRUE(more.size() - 1 >= fitting && more.size() - 1 <= fitting + 1);
     memory.give(frame);
-    GameHost::reset();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
     settle();
-    TEST_ASSERT_TRUE(GameHost::settled());
+    TEST_ASSERT_TRUE(ScreenAccess::settled(screen));
 }
 
 static void testReset() {
@@ -448,14 +419,15 @@ static void testReset() {
     TEST_ASSERT_TRUE(player.play(viewport, "m", false, false));
     TEST_ASSERT_TRUE(p.loading());
 
-    GameHost::reset();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
     TEST_ASSERT_FALSE(lv_obj_is_valid(s));
     TEST_ASSERT_FALSE(lv_obj_is_valid(back));
-    TEST_ASSERT_NULL(GameHost::top());
+    TEST_ASSERT_NULL(ScreenAccess::top(screen));
     TEST_ASSERT_FALSE(player.playing(viewport));
-    TEST_ASSERT_FALSE(GameHost::settled());
+    TEST_ASSERT_FALSE(ScreenAccess::settled(screen));
     settle();
-    TEST_ASSERT_TRUE(GameHost::settled());
+    TEST_ASSERT_TRUE(ScreenAccess::settled(screen));
     TEST_ASSERT_FALSE(p.loading());
 }
 
@@ -467,7 +439,7 @@ static void testRestart() {
     display.rects.clear();
     const uint32_t before = display.restarts;
     const uint32_t refusedBefore = display.refused;
-    GameHost::restart();
+    ScreenAccess::restart(screen);
     TEST_ASSERT_EQUAL_UINT32(before + 1, display.restarts);
 
     // LVGL rests while the display restarts, so a change meanwhile reaches no rectangle.
@@ -627,10 +599,10 @@ static void testGestures() {
     feed({touchAt(T::TOUCH_DOWN, 1000, 100, 100), touchAt(T::TOUCH_UP, 1000 + tapMs, 105, 96)},
          taps, holds);
     TEST_ASSERT_EQUAL_UINT32(1, taps);
-    TEST_ASSERT_TRUE(GameHost::takeGesture(at) == Taken::TAP);
+    TEST_ASSERT_TRUE(ScreenAccess::takeGesture(screen, at) == Taken::TAP);
     TEST_ASSERT_EQUAL_UINT16(100, at.x);
     TEST_ASSERT_EQUAL_UINT16(100, at.y);
-    TEST_ASSERT_TRUE(GameHost::takeGesture(at) == Taken::NONE);
+    TEST_ASSERT_TRUE(ScreenAccess::takeGesture(screen, at) == Taken::NONE);
 
     // A touch too long, one that moves away and comes back, and one that ends too far away make
     // no tap.
@@ -643,7 +615,7 @@ static void testGestures() {
          taps, holds);
     TEST_ASSERT_EQUAL_UINT32(1, taps);
     TEST_ASSERT_EQUAL_UINT32(0, holds);
-    TEST_ASSERT_TRUE(GameHost::takeGesture(at) == Taken::NONE);
+    TEST_ASSERT_TRUE(ScreenAccess::takeGesture(screen, at) == Taken::NONE);
 
     // A resting finger is a hold, and it makes no tap when it leaves.
     feed({touchAt(T::TOUCH_DOWN, 5000, 50, 60), touchAt(T::TOUCH_HELD, 6000, 52, 60),
@@ -651,7 +623,7 @@ static void testGestures() {
          taps, holds);
     TEST_ASSERT_EQUAL_UINT32(1, holds);
     TEST_ASSERT_EQUAL_UINT32(1, taps);
-    TEST_ASSERT_TRUE(GameHost::takeGesture(at) == Taken::HOLD);
+    TEST_ASSERT_TRUE(ScreenAccess::takeGesture(screen, at) == Taken::HOLD);
     TEST_ASSERT_EQUAL_UINT16(50, at.x);
     TEST_ASSERT_EQUAL_UINT16(60, at.y);
 
@@ -669,7 +641,7 @@ static void testGestures() {
          taps, holds);
     TEST_ASSERT_EQUAL_UINT32(1, taps);
     TEST_ASSERT_EQUAL_UINT32(1, holds);
-    TEST_ASSERT_TRUE(GameHost::takeGesture(at) == Taken::NONE);
+    TEST_ASSERT_TRUE(ScreenAccess::takeGesture(screen, at) == Taken::NONE);
 
     // A finger that comes down beside the button and slides onto it presses nothing.
     clicks = 0;
@@ -684,7 +656,7 @@ static void testGestures() {
     refresh();
     feed({touchAt(T::TOUCH_DOWN, 11000, 5, 5), touchAt(T::TOUCH_UP, 11100, 5, 5)}, taps, holds);
     TEST_ASSERT_EQUAL_UINT32(1, taps);
-    TEST_ASSERT_TRUE(GameHost::takeGesture(at) == Taken::NONE);
+    TEST_ASSERT_TRUE(ScreenAccess::takeGesture(screen, at) == Taken::NONE);
     lv_msgbox_close(modal);
     refresh();
     feed({touchAt(T::TOUCH_DOWN, 12000, 5, 5), touchAt(T::TOUCH_UP, 12100, 5, 5)}, taps, holds);
@@ -706,7 +678,8 @@ static void testGestures() {
     // and the next touches land as usual.
     clicks = 0;
     feed({touchAt(T::TOUCH_DOWN, 15000, 220, 120)}, taps, holds);
-    GameHost::reset();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
     feed({touchAt(T::TOUCH_UP, 15100, 220, 120)}, taps, holds);
     TEST_ASSERT_EQUAL_UINT32(0, clicks);
     TEST_ASSERT_EQUAL_UINT32(2, taps);
@@ -763,7 +736,8 @@ static void testHideOverlay() {
 
     // A new game starts with the overlay shown and empty.
     screen.showOverlay(false);
-    GameHost::reset();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
     settle();
     TEST_ASSERT_FALSE(lv_obj_is_valid(score));
     TEST_ASSERT_EQUAL_UINT32(0, lv_obj_get_child_count(screen.overlay()));
@@ -787,7 +761,7 @@ static void testHostLayer() {
     lv_obj_t* game = box(screen.overlay(), 100, 100, 60, 40);
     lv_obj_set_clickable(game, true);
     lv_obj_add_event_cb(game, countClick, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* menu = box(GameHost::hostLayer(), 100, 100, 60, 40);
+    lv_obj_t* menu = box(ScreenAccess::hostLayer(screen), 100, 100, 60, 40);
     lv_obj_set_style_bg_color(menu, lv_color_make(0xFF, 0, 0), 0);
     lv_obj_set_clickable(menu, true);
     lv_obj_add_event_cb(menu, countHostClick, LV_EVENT_CLICKED, nullptr);
@@ -800,7 +774,7 @@ static void testHostLayer() {
     TEST_ASSERT_EQUAL_UINT32(0, clicks);
 
     // Hidden, the host's layer gives way to the overlay.
-    GameHost::showHost(false);
+    ScreenAccess::showHost(screen, false);
     refresh();
     TEST_ASSERT_EQUAL_HEX16(0xFFFF, display.pixel(120, 120));
     feed({touchAt(T::TOUCH_DOWN, 1000, 120, 120), touchAt(T::TOUCH_UP, 1100, 120, 120)}, taps,
@@ -809,7 +783,7 @@ static void testHostLayer() {
     TEST_ASSERT_EQUAL_UINT32(1, clicks);
 
     // The host's layer lies in front of a modal message box as well.
-    GameHost::showHost(true);
+    ScreenAccess::showHost(screen, true);
     lv_obj_t* modal = lv_msgbox_create(nullptr);
     refresh();
     TEST_ASSERT_EQUAL_HEX16(0xF800, display.pixel(120, 120));
@@ -821,11 +795,35 @@ static void testHostLayer() {
     TEST_ASSERT_EQUAL_UINT32(0, taps);
 
     // A game switch leaves the host's objects in place.
-    GameHost::reset();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
     settle();
     TEST_ASSERT_FALSE(lv_obj_is_valid(game));
     TEST_ASSERT_TRUE(lv_obj_is_valid(menu));
     lv_obj_delete(menu);
+}
+
+// release-off: a button pressed and let go off its area gives no click, and one let go on it, also
+// after the finger slid off and back, gives one.
+static void testReleaseOff() {
+    using T = DriverEventType;
+    uint32_t taps = 0;
+    uint32_t holds = 0;
+    touchBaseMs = fakeMillis;
+    lv_obj_t* button = box(screen.overlay(), 100, 100, 60, 40);
+    lv_obj_set_clickable(button, true);
+    lv_obj_add_event_cb(button, countClick, LV_EVENT_CLICKED, nullptr);
+    clicks = 0;
+    refresh();
+    feed({touchAt(T::TOUCH_DOWN, 100, 120, 120), touchAt(T::TOUCH_MOVED, 150, 250, 120),
+          touchAt(T::TOUCH_UP, 200, 250, 120)},
+         taps, holds);
+    TEST_ASSERT_EQUAL_UINT32(0, clicks);
+    feed({touchAt(T::TOUCH_DOWN, 1000, 120, 120), touchAt(T::TOUCH_MOVED, 1050, 250, 120),
+          touchAt(T::TOUCH_MOVED, 1100, 130, 120), touchAt(T::TOUCH_UP, 1150, 130, 120)},
+         taps, holds);
+    TEST_ASSERT_EQUAL_UINT32(1, clicks);
+    lv_obj_delete(button);
 }
 
 static uint32_t presses = 0;
@@ -843,7 +841,7 @@ static EdgeSeen edgeAfter(const DriverEvent& e, uint32_t& taps, uint32_t& holds,
         taps += out.events[i].type == EventType::SCREEN_TAPPED ? 1 : 0;
         holds += out.events[i].type == EventType::SCREEN_HELD ? 1 : 0;
     }
-    return GameHost::edge(x);
+    return ScreenAccess::edge(screen, x);
 }
 
 static void testSwipe() {
@@ -864,7 +862,7 @@ static void testSwipe() {
     clicks = 0;
     presses = 0;
     // An earlier test's gesture leaves.
-    GameHost::takeGesture(at);
+    ScreenAccess::takeGesture(screen, at);
 
     // A swipe from the edge: the host follows the finger, and the button and the game get nothing.
     TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_DOWN, 100, W - 4, 110), taps, holds, x) ==
@@ -879,12 +877,12 @@ static void testSwipe() {
     TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_UP, 300, 190, 115), taps, holds, x) ==
                      EdgeSeen::LET_GO);
     TEST_ASSERT_EQUAL_UINT16(190, x);
-    TEST_ASSERT_TRUE(GameHost::edge(x) == EdgeSeen::NONE);
+    TEST_ASSERT_TRUE(ScreenAccess::edge(screen, x) == EdgeSeen::NONE);
     refresh();
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     TEST_ASSERT_EQUAL_UINT32(0, clicks);
     TEST_ASSERT_EQUAL_UINT32(0, taps);
-    TEST_ASSERT_TRUE(GameHost::takeGesture(at) == Taken::NONE);
+    TEST_ASSERT_TRUE(ScreenAccess::takeGesture(screen, at) == Taken::NONE);
 
     // A tap at the edge shows the edge while the finger lies there and reaches the game.
     TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_DOWN, 1000, W - 4, 20), taps, holds, x) ==
@@ -892,7 +890,7 @@ static void testSwipe() {
     TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_UP, 1100, W - 5, 21), taps, holds, x) ==
                      EdgeSeen::NONE);
     TEST_ASSERT_EQUAL_UINT32(1, taps);
-    TEST_ASSERT_TRUE(GameHost::takeGesture(at) == Taken::TAP);
+    TEST_ASSERT_TRUE(ScreenAccess::takeGesture(screen, at) == Taken::TAP);
     TEST_ASSERT_EQUAL_UINT16(W - 4, at.x);
 
     // A resting finger at the edge is a hold for the game.
@@ -919,7 +917,7 @@ static void testSwipe() {
     TEST_ASSERT_EQUAL_UINT32(1, taps);
 
     // An object of the host's layer at the edge takes its touch, and no swipe starts there.
-    lv_obj_t* menu = box(GameHost::hostLayer(), edge, 0, Screen::EDGE_PX, H);
+    lv_obj_t* menu = box(ScreenAccess::hostLayer(screen), edge, 0, Screen::EDGE_PX, H);
     lv_obj_set_clickable(menu, true);
     lv_obj_add_event_cb(menu, countHostClick, LV_EVENT_CLICKED, nullptr);
     refresh();
@@ -931,13 +929,13 @@ static void testSwipe() {
                      EdgeSeen::NONE);
     TEST_ASSERT_EQUAL_UINT32(1, hostClicks);
     // Hidden, the host's layer lets the swipe start again.
-    GameHost::showHost(false);
+    ScreenAccess::showHost(screen, false);
     TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_DOWN, 7000, W - 4, 20), taps, holds, x) ==
                      EdgeSeen::TOUCHED);
     edgeAfter(touchAt(T::TOUCH_MOVED, 7050, W - 4 - slop, 20), taps, holds, x);
     TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_UP, 7100, W - 4 - slop, 20), taps, holds, x) ==
                      EdgeSeen::LET_GO);
-    GameHost::showHost(true);
+    ScreenAccess::showHost(screen, true);
     lv_obj_delete(menu);
     TEST_ASSERT_EQUAL_UINT32(1, taps);
     TEST_ASSERT_EQUAL_UINT32(1, holds);
@@ -1001,6 +999,7 @@ int main() {
     RUN_TEST(testGestures);
     RUN_TEST(testHideOverlay);
     RUN_TEST(testHostLayer);
+    RUN_TEST(testReleaseOff);
     RUN_TEST(testSwipe);
     RUN_TEST(testWarnings);
     RUN_TEST(testBadPictures);

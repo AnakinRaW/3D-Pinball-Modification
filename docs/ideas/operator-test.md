@@ -1,6 +1,6 @@
 # Operator test
 
-A test mode in the host's service area that checks every device of the machine one at a time, as the test menus of real pinball machines do. Each device has a station. A station shows live what the device reports, triggers the actions of an actuator, and changes the device's settings where the [config](../firmware/components/config.md) holds them.
+The operator test is a test mode in the host's service area. It checks every device of the machine one at a time, as the test menus of real pinball machines do. Each device has a station. A station shows live what the device reports, triggers the actions of an actuator, and changes the device's settings where the [config](../firmware/components/config.md) holds them.
 
 ## Entry
 
@@ -21,7 +21,7 @@ graph LR
 
 ## The host's test state
 
-The [game host](../firmware/game-abstraction.md) gains a state TEST beside the game. Entering it stops the game the way `launch()` does and disarms the coil contacts. From then on every driver event goes to `OperatorTest` instead of to the components and the game. A game sees only components, while a test needs the raw values: the IR reading, the rotary sensor's steps, a coil armed by hand. A game's lifecycle and its high scores play no part in a test, so a built-in test game would carry them for nothing.
+The [game host](../firmware/game-abstraction.md) gains a state TEST beside the game. Entering it stops the game the way `launch()` does and disarms the coil contacts. From then on every driver event goes to `OperatorTest` instead of to the components and the game. A game sees only components, while a test needs the raw values: the IR reading, the rotary sensor's steps, a coil armed by hand. A built-in test game would carry a game's lifecycle and high scores for nothing, since neither plays a part in a test.
 
 Device faults keep going into the host's fault list, so the Status page stays correct while the test runs. Leaving the test shows the game choice. The next game start sets the components up again, so the [drain](../firmware/components/drain.md) counts the balls in the ball store anew instead of trusting a count from before the test.
 
@@ -93,7 +93,7 @@ The code would go to `firmware/src/host/operator-test.h`, the stations to `firmw
 └──────────────────────────────────┘
 ```
 
-A grid of tiles in the order of the Status tiles. A tile's bulb shows the device's fault state in the colors of the Status page, and it blinks for 1 s at every report of the device. `OperatorTest` counts the reports of all devices, not only those of the open station. Walking around the machine and touching each part therefore shows on the menu which parts answer, without opening a single station.
+The menu is a grid of tiles in the order of the Status tiles. Each tile carries a round status lamp, the bulb, which shows the device's fault state in the colors of the Status page. The bulb blinks for 1 s at every report of the device. `OperatorTest` counts the reports of all devices, not only those of the open station. Walking around the machine and touching each part therefore shows on the menu which parts answer, without opening a single station.
 
 ## Show or edit
 
@@ -105,15 +105,15 @@ A grid of tiles in the order of the Status tiles. A tile's bulb shows the device
 | Speaker | Live and SAVE: `audio.music_volume`, `audio.effects_volume` | A starting volume is chosen by ear |
 | Lights | Actions only | The adapter is chosen with ADAPTER on the Service page and takes effect after a restart. The lamp map is a YAML structure, edited on the computer |
 
-A change acts on the driver at once. SAVE calls `Config::set()` for every changed key and then `Config::save()`, which writes `/config.yml` without holding up the main loop. Leaving a station without SAVE hands the saved values back to the driver. The config refuses a second save while one is writing, and a toast says so.
+A change acts on the driver at once. SAVE calls `Config::set()` for every changed key and then `Config::save()`, which writes `/config.yml` without holding up the main loop. Leaving a station without SAVE hands the saved values back to the driver. The config refuses a second save while one is writing. A toast then says so.
 
 ## Safety
 
 - A coil pulls only through `SolenoidDriver::fire()`, so the [solenoid driver](../firmware/drivers/solenoid.md)'s pull-time limit and cool-down hold in the test as in a game. One coil pulls at a time.
-- The bumpers are armed only while the coil station is open. A neon red strip BUMPERS ARMED under the header shows it, and the bumpers disarm after 60 s without a touch. A coil without a documented heat limit must not be left armed by a forgotten screen.
-- The servo and the coils sit on separate stations and never work at the same time, which the power budget asks for.
-- ALL ON stays under the current cap of the [lighting driver](../firmware/drivers/lighting.md), which limits the current itself.
-- The main loop never blocks, and the watchdog runs as in a game. The views refresh every 50 ms.
+- The bumpers are armed only while the coil station is open. A red banner BUMPERS ARMED under the header shows it. The bumpers disarm after 60 s without a touch. A coil without a documented heat limit must not be left armed by a forgotten screen.
+- The servo and the coils sit on separate stations and never work at the same time. The power budget asks for that.
+- ALL ON stays under the current cap, since the [lighting driver](../firmware/drivers/lighting.md) limits the current.
+- The main loop never blocks. The watchdog runs as in a game. The views refresh every 50 ms.
 
 ## Station screens
 
@@ -170,7 +170,7 @@ A tap on a coil's name opens its detail: the pull time in large digits, [−] an
 └─────────────────────────────────┘
 ```
 
-The needle turns with the sea lion like a compass. The magnet's state tells a sea lion that turns but reports nothing from a magnet that sits too far from the sensor.
+The needle turns with the sea lion like a compass. When the sea lion turns and the sensor reports nothing, the magnet's state shows whether the magnet sits too far from the sensor.
 
 ### Ball sensors
 
@@ -183,7 +183,7 @@ The needle turns with the sea lion like a compass. The magnet's state tells a se
 └─────────────────────────────────┘
 ```
 
-The vertical mark in a bar is the channel's threshold. A ball rolled by hand through a lane shows how far its reading rises above the threshold, which tells a sensor about to fail before it misses a ball in a game.
+The vertical mark in a bar is the channel's threshold. A ball rolled by hand through a lane shows how far its reading rises above the threshold. A small rise reveals a sensor about to fail before it misses a ball in a game.
 
 ## What the drivers have to provide
 
@@ -206,7 +206,7 @@ The vertical mark in a bar is the channel's threshold. A ball rolled by hand thr
 
 ## Order of work
 
-The stations for the drivers that exist in [`firmware/src/`](../../firmware/src/) can come first: lights, separator, drain beam, toggle, speaker, memory card and screen. The coils, the IR sensors, the rotary sensor and the contacts exist only as documents and drafts in [`firmware/gist/`](../../firmware/gist/), and their stations come with their drivers.
+The stations for the drivers that exist in [`firmware/src/`](../../firmware/src/) can come first: lights, separator, drain beam, toggle, speaker, memory card and screen. The coils, the IR sensors, the rotary sensor and the contacts exist only as documents and drafts in [`firmware/gist/`](../../firmware/gist/). Their stations come with their drivers.
 
 ## Known limitations
 

@@ -5,11 +5,15 @@
 #define USE_ARDUINO_DEFINES
 #include "arduino_freertos.h"
 #include "core/clock.h"
+#include "components/card-resources.h"
 #include "components/card-service.h"
 #include "components/config.h"
 #include "components/config-keys.h"
 #include "components/config-settings.h"
+#include "components/config-settings-lamps.h"
 #include "components/file-system.h"
+#include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
 #include "components/screen.h"
 #include "components/video-player.h"
@@ -18,16 +22,26 @@
 #include "core/interrupt-priorities.h"
 #include "core/fault-handler.h"
 #include "core/watchdog.h"
-#include "game/component.h"
 #include "drivers/audio.h"
+#include "drivers/break-beam.h"
 #include "drivers/display.h"
+#include "drivers/lighting.h"
+#include "drivers/magnetic-rotary.h"
+#include "drivers/servo-driver.h"
 #include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
+#include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
+#include "game/machine.h"
+#include "host/game-host.h"
+#include "host/host-screens.h"
+#include "io/command-input.h"
 #include "io/i2c-bus.h"
 #include "io/usb-card-link.h"
+#include "io/usb-command-port.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <new>
 // FastLED's fl/gfx/colorutils.h turns warnings off twice and back on once, so without
 // the push and pop -Wunused-parameter and -Wreturn-type stay off for all code after it.
 #pragma GCC diagnostic push
@@ -39,10 +53,7 @@ constexpr uint32_t US_PER_MS = 1000;
 /// The most driver events one pass of the main loop hands on, an estimate. A debug build reports a
 /// pass that finds more waiting.
 constexpr uint32_t EVENTS_PER_PASS = 64;
-/// The boot film's layer. No game runs while the film plays, so no mode holds its key.
-constexpr Layer BOOT_LAYER = {1, 0};
-constexpr char BOOT_FILM[] = "intro";   // media.md: video/intro.rgb with audio/intro.wav
-constexpr bool BOOT_FILM_ON = true;     // host.boot_film's default
+constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
 
 /// PJRC's guard behind the static variables is 32 bytes, and an MPU region of 32 bytes has to start
 /// on a multiple of its size
@@ -79,9 +90,18 @@ static FileSystem files(storage);
 DMAMEM static Config config(files);
 static Sounds sounds(audio, files);
 static Display display;
+static Lighting lighting;
+static Lamps lamps(lighting);
 static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
+static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
+static RotatingSeaLion seaLion;
 static VideoPlayer videoPlayer(screen, files, sounds);
+static BreakBeamDriver breakBeam(events);
+static ToggleSwitch toggleSwitch(events, driverTick);
+static ServoDriver servo;
+static io::UsbCommandPort usbPort;
+static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
 
 /// Restarts the Teensy, as the card service does once the computer asks for it.
@@ -90,78 +110,41 @@ static void restartTeensy() {
 }
 
 /// A chunk of a file and a page of a listing take about 5.5 KB, which RAM2 holds instead of the
-/// main task's stack in RAM1.
-DMAMEM static CardService cardService(cardLink, storage, restartTeensy);
+/// main task's stack in RAM1. Its constructor runs at the start and sets the virtual table
+/// pointer, which the start-up copies into RAM1 alone.
+DMAMEM static CardService cardService(cardLink, storage, restartTeensy, CARD_RESOURCES,
+                                      CARD_RESOURCE_COUNT);
 
-/// The components a driver event is offered to, in this order. The first that takes it ends the
-/// offer, so a new component is one more entry here.
-static Component* const components[] = {&screen, &sounds};
+/// Guards the running game's directory against the computer's writes.
+static void guardCard(const char* directory) {
+    cardService.guard(directory);
+}
+
+static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion};
+static GameHost host(machine, {nullptr, guardCard});
+static HostScreens screens(host, screen, files, storage, config, sounds, touch);
+
+/// The games the firmware carries, the built-in game first.
+
+/// Gets why the machine restarted itself before this start, as the watchdog's begin() read it.
+static HostScreens::Restart restartOf(const Watchdog& w) {
+    if (w.lastCrashed()) {
+        return HostScreens::Restart::CRASH;
+    }
+    if (w.lastCause() == RestartCause::COIL) {
+        return HostScreens::Restart::COIL;
+    }
+    if (w.lastCause() == RestartCause::HANG) {
+        return HostScreens::Restart::HANG;
+    }
+    return w.lastByWatchdog() ? HostScreens::Restart::STOPPED : HostScreens::Restart::NONE;
+}
 
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
 /// which the firmware does not use.
 namespace freertos {
 void setup_event_responder() {}   // NOLINT(misc-use-internal-linkage): replaces the weak default
 }   // namespace freertos
-
-/// The game host's handling of a device fault, where the host's dispatch() stands in the main loop.
-class GameHost {
-public:
-    /// Takes a fault event of the device monitor, so no component sees it, and writes it into the
-    /// log.
-    ///
-    /// The touch controller shares the display module's power. Once it answers again, the display
-    /// has lost its setup, and the screen sets it up again.
-    ///
-    /// @param e  A driver event of any type.
-    /// @return   Whether @p e was DEVICE_FAILED or DEVICE_RECOVERED.
-    /// @note     The main loop calls it.
-    static bool takeFault(const DriverEvent& e) {
-        if (!logFault(e)) {
-            return false;
-        }
-        if (e.type == DriverEventType::DEVICE_RECOVERED && faultDevice(e.source) == Device::TOUCH) {
-            logInfo("main", "the display module answers again, so the display restarts");
-            screen.restart();
-        }
-        return true;
-    }
-
-    /// Plays the machine's boot film once, on the whole screen and with its sound.
-    ///
-    /// The film and its sound lie at the card's root. A card without the film ends it at once.
-    ///
-    /// @note  The main task calls it once at the start, after the begin() of the screen, the
-    ///        video player and the sounds.
-    static void playBootFilm() {
-        files.useRoot();
-        lv_obj_t* slide = screen.slide(BOOT_LAYER);
-        if (slide == nullptr) {
-            logWarning("main", "the screen has no slide for the boot film");
-            return;
-        }
-        lv_obj_t* viewport = lv_obj_create(slide);
-        lv_obj_remove_style_all(viewport);
-        lv_obj_set_size(viewport, Display::WIDTH, Display::HEIGHT);
-        if (!videoPlayer.play(viewport, BOOT_FILM, false, true)) {
-            logWarning("main", "the video player refuses the boot film");
-            screen.remove(BOOT_LAYER);
-        }
-    }
-
-    /// Takes the end of the boot film and removes its slide, so the screen is black again.
-    ///
-    /// @param made  The events of the video player's update().
-    /// @note        The main loop calls it.
-    static void takeEnded(const PinballEvents& made) {
-        for (uint8_t i = 0; i < made.count; ++i) {
-            const PinballEvent& e = made.events[i];
-            if (e.type == EventType::MOVIE_ENDED && e.source == BOOT_LAYER.key) {
-                logInfo("main", "the boot film has ended");
-                screen.remove(BOOT_LAYER);
-            }
-        }
-    }
-};
 
 /// Blocks the 32 bytes at @p at, as PJRC guards the end of the static variables.
 ///
@@ -222,6 +205,22 @@ static void runMainTask(void*) {
     // Without a card every setting takes its default.
     config.begin();
     solenoids.configure(solenoidSettings(config));
+    // The heap still has room for libyaml's buffers, which the lamps' and the lighting's memory
+    // splits up next.
+    screens.loadSaved(GAMES, GAME_COUNT);
+    // The lamps' settings point into this room until the lamps' begin(), so it comes from the heap
+    // for the start alone.
+    LampConfig* lampConfig = new (std::nothrow) LampConfig;
+    if (lampConfig != nullptr) {
+        lampSettings(config, *lampConfig);
+        lamps.configure(lampConfig->settings);
+        lighting.configure(lightingSettings(config, lampConfig->settings));
+    } else {
+        logWarning("main", "no room for the lamps' settings, so no lamp lights");
+    }
+    if (!lighting.begin()) {
+        logWarning("main", "the lighting does not begin, so no lamp lights");
+    }
 
     if (!audio.begin()) {
         logWarning("main", "the audio driver does not begin, so no sound plays");
@@ -238,19 +237,58 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::TOUCH, touch)) {
         logWarning("main", "the device monitor does not watch the touch controller");
     }
+    // The device monitor watches a sensor missing at the start as well, so its first check reports
+    // it.
+    if (!rotary.begin()) {
+        logWarning("main", "the rotary sensor does not begin, so the sea lion reports no shot");
+    }
+    if (!deviceMonitor.watch(Device::ROTARY_SENSOR, rotary)) {
+        logWarning("main", "the device monitor does not watch the rotary sensor");
+    }
+    if (!breakBeam.begin()) {
+        logWarning("main", "the break beam does not begin, so no drained ball is seen");
+    }
+    if (!deviceMonitor.watch(Device::BREAK_BEAM, breakBeam)) {
+        logWarning("main", "the device monitor does not watch the break beam");
+    }
+    if (!toggleSwitch.begin()) {
+        logWarning("main", "the toggle switch does not begin, so no game sees it flipped");
+    }
+    if (!deviceMonitor.watch(Device::TOGGLE_SWITCH, toggleSwitch)) {
+        logWarning("main", "the device monitor does not watch the toggle switch");
+    }
+    servo.configure(servoSettings(config));
+    if (!servo.begin()) {
+        logWarning("main", "the servo does not begin, so the drain's seesaw stays where it is");
+    }
+    if (!deviceMonitor.watch(Device::SERVO, servo)) {
+        logWarning("main", "the device monitor does not watch the servo");
+    }
 
     screen.begin();
     videoPlayer.begin();
+    if (!lamps.begin()) {
+        logWarning("main", "the lamps do not begin, so no lamp lights");
+    }
+    delete lampConfig;
     pinMode(LED_BUILTIN, OUTPUT);
+    if (!commands.add(CardService::PREFIX, cardService)) {
+        logWarning("main", "the card service takes no command from the computer");
+    }
 
-    // The sounds start at their starting volumes where the game host's begin() stands in the
-    // start order.
     sounds.configure(soundSettings(config));
     sounds.begin();
-    // The boot film plays where the host launches the first game.
-    if (config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON)) {
-        GameHost::playBootFilm();
+    // The sea lion counts from the sensor's first position.
+    seaLion.begin(rotary.position());
+    // The components take a driver event in this order, and the first that takes it ends the
+    // offer.
+    if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion)) {
+        logWarning("main", "the game host does not take every component");
     }
+    // The host's screens lead to the first game after the boot film.
+    host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
+    screens.restarted(restartOf(watchdog));
+    screens.begin();
 
     checkInterruptPriorities();
 
@@ -271,28 +309,19 @@ static void runMainTask(void*) {
             DEBUG_LOG("main: more than %lu driver events waited for one pass\n", EVENTS_PER_PASS);
         }
         for (uint32_t i = 0; i < taken; ++i) {
-            if (GameHost::takeFault(pending[i])) {
-                continue;
-            }
-            PinballEvents made;
-            for (Component* component : components) {
-                if (component->translate(pending[i], made)) {
-                    break;
-                }
-            }
+            host.dispatch(pending[i]);
         }
         carried = n - taken;
         if (carried != 0) {
             pending[0] = pending[EVENTS_PER_PASS];
         }
-        PinballEvents ended;
-        if (videoPlayer.update(nowUs(), ended)) {
-            GameHost::takeEnded(ended);
-        }
-        // No game runs in this firmware yet, so the card service keeps its writes allowed.
+        host.update(nowUs());
+        screens.update();
+        commands.update();
         cardService.update();
         logger.update();
         screen.render();
+        lamps.update(nowUs());
         sendDebugLog();
         yield();
         watchdog.check();

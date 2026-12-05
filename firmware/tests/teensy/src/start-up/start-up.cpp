@@ -6,8 +6,8 @@
 //   heap        a block from malloc() before main() and one in the main task both lie in RAM2,
 //               apart
 //
-// Wiring: the Teensy, with the display module for priorities. The image runs its tests in a
-// FreeRTOS task, as the firmware runs its main loop, and freertos-teensy brings an sbrk() for
+// Wiring: the Teensy, with the display module and the card for priorities. The image runs its tests
+// in a FreeRTOS task, as the firmware runs its main loop, and freertos-teensy brings an sbrk() for
 // malloc().
 
 #include <Arduino.h>
@@ -52,8 +52,10 @@ constexpr uint8_t MOVED_PRIORITY = 128;
 // Begins what the main task begins before its loop, checks the priorities, then moves the
 // display's interrupt off its row and checks again.
 static void testPriorities() {
+    // Without a card the SD controller's interrupt stays off, and the check passes over its row.
     if (!storage.begin()) {
-        Serial.printf("no card, so the SD controller's interrupt stays off\n");
+        test::skip("no card in the socket");
+        return;
     }
     if (!test::audio.begin() || !test::display.begin() || !test::touch.begin()) {
         test::fail("a driver's begin() false", "audio, display and touch begin");

@@ -59,9 +59,11 @@ struct BrowserCard : CardFiles {
 };
 
 // The storage service on the browser's card. The simulator runs one task, which serves the reads
-// itself, so the defaults that let every caller start and wait stand.
+// itself, and a caller that waits for a request serves it on the spot.
 struct BrowserService : StorageService {
     explicit BrowserService(CardFiles& card) : StorageService(card) {}
+
+    void pause() override { serveNext(); }
 };
 
 BrowserCard card;
@@ -108,6 +110,10 @@ FileSystem& videoFiles() {
 
 VideoPlayer* videoPlayer() {
     return player;
+}
+
+Sounds& videoSounds() {
+    return sounds;
 }
 
 EMSCRIPTEN_BINDINGS(video) {

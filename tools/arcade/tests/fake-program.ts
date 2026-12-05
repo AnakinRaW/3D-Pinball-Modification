@@ -1,6 +1,6 @@
 // A fake of the firmware's card service in firmware/src/components/card-service.h, with a card of
-// files in memory, for the tests of the link and of the Card view.
-import { ByteReader, CHUNK_BYTES, crc32, type Channel } from "../src/link/card-link";
+// files in memory, for the tests of the link and of the Machine view.
+import { ByteReader, crc32, SEND_BYTES, type Channel } from "../src/link/card-link";
 
 export const text = (b: Uint8Array) => new TextDecoder().decode(b);
 export const bytes = (s: string) => new TextEncoder().encode(s);
@@ -10,6 +10,10 @@ export interface FakeOptions {
   card?: boolean; // whether a card answers
   damageChunks?: number; // how many chunks of a PUT arrive with a wrong checksum
   pullAfterBytes?: number; // the bytes a PUT writes before the card is pulled
+  version?: string; // the version and build the greeting names, "0.1.0 debug" unless given; "" names none
+  // the files the firmware takes from the card, each with the bytes it expects; a seed counts as
+  // OK wherever the card holds it
+  resources?: { path: string; bytes: Uint8Array; seed?: boolean }[];
 }
 
 // The card service, fed the bytes the link writes.
@@ -58,7 +62,7 @@ export class FakeProgram implements Channel {
   private run(line: string, data: RegExpExecArray | null, chunk: Uint8Array) {
     const card = this.options.card ?? true;
     const hello = /^CARD HELLO (\S+)$/.exec(line);
-    if (hello) return this.say(`CARD HELLO ${hello[1]} ${card ? "READY" : "FAIL no card answers"}`);
+    if (hello) return this.say(`CARD HELLO ${hello[1]} ${card ? `READY ${this.options.version ?? "0.1.0 debug"}`.trim() : "FAIL no card answers"}`);
     if (!card) return this.say("CARD FAIL no card answers");
     const put = /^CARD PUT (\/.+) (\d+)$/.exec(line);
     if (put) {
@@ -95,8 +99,8 @@ export class FakeProgram implements Channel {
       // A missing file reads as empty.
       const file = this.files.get(get[1]) ?? new Uint8Array(0);
       this.say(`CARD SIZE ${file.length}`);
-      for (let at = 0; at < file.length; at += CHUNK_BYTES) {
-        const part = file.subarray(at, at + CHUNK_BYTES);
+      for (let at = 0; at < file.length; at += SEND_BYTES) {
+        const part = file.subarray(at, at + SEND_BYTES);
         this.say(`CARD DATA ${part.length} ${crc32(part).toString(16).padStart(8, "0")}`, part);
       }
       return this.say(`CARD DONE ${file.length}`);
@@ -133,6 +137,14 @@ export class FakeProgram implements Channel {
       const below = [...this.files.keys()].some((p) => p.startsWith(`${path}/`));
       if (below || !this.dirs.delete(path)) return this.say("CARD FAIL the path does not go");
       return this.say("CARD DELETED");
+    }
+    if (line === "CARD CHECK") {
+      for (const r of this.options.resources ?? []) {
+        const file = this.files.get(r.path);
+        const same = !!file && file.length === r.bytes.length && file.every((b, i) => b === r.bytes[i]);
+        this.say(`CARD RESOURCE ${!file || file.length === 0 ? "MISSING" : r.seed || same ? "OK" : "OUTDATED"} ${r.path}`);
+      }
+      return this.say(`CARD END ${this.options.resources?.length ?? 0}`);
     }
     if (line === "CARD RESTART") {
       this.restarts++;

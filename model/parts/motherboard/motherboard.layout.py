@@ -140,14 +140,6 @@ L.bare("AB19", "AB10")
 L.tin("P17", "Q17")
 L.wire("Q17", "AC11", via=["AC17"])       # DIN across LRC and BCLK
 L.tin("AC11", "AC10")
-# the speaker two columns right of the module, clear of its edge; SPK- under the module and
-# across SPK+ in an insulated wire
-L.part("J-MB-SPK", "header_male", ["AD12", "AD13"], title="J-MB-SPK", sub="the speaker")
-L.tin("AD10", "AD11")
-L.tin("AD11", "AD12")                    # SPK+
-L.tin("AD4", "AD5")
-L.wire("AD5", "AD14", via=["X5", "X15", "AD15"])
-L.tin("AD14", "AD13")                    # SPK-
 
 # ---- the right end: ground and 3.3 V from under the Teensy ------------------------------
 L.bare("L28", "L39")

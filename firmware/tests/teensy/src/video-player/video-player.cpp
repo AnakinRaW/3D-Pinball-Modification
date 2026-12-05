@@ -34,6 +34,10 @@
 #include "drivers/lighting.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
+#include "host/sounds-access.h"
+#include "host/video-player-access.h"
 #include "io/i2c-bus.h"
 #include "test-drivers.h"
 #include "test-harness.h"
@@ -124,26 +128,6 @@ private:
 
 }   // namespace
 
-/// The host's calls to the screen, the file system, the sounds and the video player.
-class GameHost {
-public:
-    static void use(FileSystem& f, const char* game) { f.use(game); }
-    static void reset(Screen& s, VideoPlayer& p, Sounds& sounds) {
-        p.reset();
-        s.reset();
-        sounds.reset();
-    }
-    static uint32_t played(const Sounds& sounds) {
-        uint32_t samples = 0;
-        sounds.videoPlayed(samples);
-        return samples;
-    }
-    static bool playing(const Sounds& sounds) {
-        uint32_t samples = 0;
-        return sounds.videoPlayed(samples);
-    }
-};
-
 using test::audio;
 using test::display;
 using test::files;
@@ -155,6 +139,13 @@ using test::videoPlayer;
 static Tap* tap = nullptr;
 static char seen[TEXT];
 static uint32_t movieEnded = 0;
+
+// Gets how many samples of the video's sound have played, 0 before it has started.
+static uint32_t played() {
+    uint32_t samples = 0;
+    SoundsAccess::videoPlayed(sounds, samples);
+    return samples;
+}
 
 // Begins the drivers and the components once, writes the test files and starts each test on an
 // empty screen with silent channels. Skips the test without a card.
@@ -182,9 +173,11 @@ static bool ready() {
         test::fail("writing the test files failed", "they reach the card");
         return false;
     }
-    GameHost::use(files, media::GAME);
+    FileSystemAccess::use(files, media::GAME);
     sounds.begin();
-    GameHost::reset(screen, videoPlayer, sounds);
+    VideoPlayerAccess::reset(videoPlayer);
+    ScreenAccess::reset(screen);
+    SoundsAccess::reset(sounds);
     // frames decodes the sum of all four channels at full scale. The sounds scale music and
     // effects at 1 down to a half each, so the test hands the driver its volumes directly.
     for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
@@ -263,8 +256,7 @@ static void onFlush(lv_event_t* e) {
         }
     }
     lastFrameUs = nowAt;
-    const int32_t sound =
-        int32_t(GameHost::played(sounds) / media::FRAME_SAMPLES) % int32_t(media::LOOP_FRAMES);
+    const int32_t sound = int32_t(played() / media::FRAME_SAMPLES) % int32_t(media::LOOP_FRAMES);
     if (lastFrame >= 0 && k != (lastFrame + 1) % int32_t(media::LOOP_FRAMES)) {
         framesSkipped = framesSkipped + 1;
         note("skip", k, sound);
@@ -319,6 +311,11 @@ static void testFrames() {
     if (!ready()) {
         return;
     }
+    // The touch driver's reads are part of the game's load, so the test needs the controller.
+    if (!touch.begin() || !touch.present()) {
+        test::skip("no touch controller answers");
+        return;
+    }
     // A file of several megabytes first, so the card has its housekeeping to do.
     char path[FILE_PATH_BYTES];
     media::pathOf("big.bin", path);
@@ -346,10 +343,6 @@ static void testFrames() {
             return;
         }
         fill_solid(lighting.chain(BENCH_CHAIN), lighting.leds(BENCH_CHAIN), CRGB::Black);
-        if (!touch.begin()) {
-            Serial.println(
-                "the touch controller does not answer, so frames runs without its reads");
-        }
         lv_display_add_event_cb(lv_display_get_default(), onFlush, LV_EVENT_FLUSH_START, nullptr);
         loadBegun = true;
     }

@@ -1,13 +1,14 @@
-// Tests on the computer the card service on a fake link and a fake card in memory. The test plays
-// the computer and the storage task, and moves the clock itself.
+// Tests on the computer the card service on a fake card in memory, with its commands coming
+// through the command input. The test plays the computer and the storage task, and moves the clock
+// itself.
 //
-//   hello       HELLO answers with its word, READY while the card works and FAIL once it failed
+//   hello       HELLO answers with its word, READY with the version while the card works and FAIL
+//               once it failed
 //   put         a file in several chunks lands on the card whole. A shorter file replaces it
 //   empty       a file of no bytes empties the file on the card
 //   checksum    a chunk whose checksum does not match is refused. Sent again, it lands. The
 //               checksum is the one zlib.crc32() computes
-//   refusals    a wrong path, a wrong command and a chunk past the file are refused. A line
-//               without CARD gets no answer
+//   refusals    a wrong path, a wrong command and a chunk past the file are refused
 //   card-fails  a write the card refuses ends the file
 //   quiet       a file with no byte for QUIET_MS ends with a failure
 //   restart     RESTART restarts the Teensy RESTART_MS after its answer
@@ -19,13 +20,22 @@
 //   no-room     an answer without room waits, then leaves once and whole, in order
 //   delete      a file and an empty directory go, while a directory that holds a file, a missing
 //               path and the root stay
-//   playing     with writes refused, PUT, DATA, MOVE and DELETE answer that the machine is
-//               playing
+//   guarded     PUT, DATA, MOVE and DELETE in the running game's directory, onto it and onto a
+//               directory that holds it answer that the game uses the path, while every other
+//               path, CHECK and GET go on
+//   check       CHECK reads each resource whole, CHUNK_BYTES at a time, and answers OK for a
+//               matching checksum, MISSING for an absent file, OUTDATED for another size or
+//               checksum, and OK for any seed on the card
+//   start-look  at the start, one warning names the count of resources missing or of another
+//               size and the first of them, and a card with every resource in place writes none
 //
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "components/card-service.h"
 #include "core/clock.h"
+#include "core/version.h"
+#include "io/command-input.h"
+#include "logging/warning-list.h"
 #include <Arduino.h>
 #include <algorithm>
 #include <map>
@@ -44,6 +54,7 @@ struct FakeCard : CardFiles {
     std::string slotPath[SLOTS];
     bool failWrites = false;
     bool present = true;
+    size_t largestRead = 0;   // the most bytes one read asked for
 
     bool mount() override { return present; }
     bool remount() override { return present; }
@@ -62,6 +73,7 @@ struct FakeCard : CardFiles {
     void close(uint8_t) override {}
     uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
     bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
+        largestRead = std::max(largestRead, n);
         const std::string& f = files[slotPath[slot]];
         got = at >= f.size() ? 0 : std::min(n, f.size() - at);
         f.copy(reinterpret_cast<char*>(to), got, at);
@@ -153,8 +165,9 @@ struct TestService : StorageService {
     }
 };
 
-// The computer's side: the bytes it sent that the service has not taken yet, and the answers.
-struct FakeLink : CardLink {
+// The computer's side: the bytes it sent that the input has not taken yet, and the answers of the
+// input and the service.
+struct FakeLink : io::CommandPort, CardLink {
     std::string sent;
     size_t taken = 0;
     size_t perRead = 1u << 20;   // the most bytes one read() hands over
@@ -215,20 +228,30 @@ struct Rig {
     FakeCard card;
     TestService storage{card};
     FakeLink link;
-    CardService service{link, storage, countRestart};
+    io::CommandInput input{link};
+    CardService service;
 
-    Rig() {
+    explicit Rig(const CardResource* resources = nullptr, size_t count = 0)
+        : service(link, storage, countRestart, resources, count) {
         TEST_ASSERT_TRUE(storage.mount());
+        TEST_ASSERT_TRUE(input.add(CardService::PREFIX, service));
         restarts = 0;
         GPT2_CNT = 0;
     }
 
-    // Sends bytes, then runs the service and the card until both have nothing left to do.
+    // Runs one pass of the main loop: the input, the service and the card.
+    void step() {
+        input.update();
+        service.update();
+        storage.serveAll();
+    }
+
+    // Sends bytes, then runs the input, the service and the card until all have nothing left to
+    // do.
     void send(const std::string& bytes) {
         link.sent += bytes;
         for (uint32_t i = 0; i < PASSES; ++i) {
-            service.update();
-            storage.serveAll();
+            step();
         }
     }
 
@@ -268,15 +291,23 @@ static std::string pattern(size_t n, uint32_t seed) {
 static void testHello() {
     Rig rig;
     rig.send("CARD HELLO k3x\n");
-    TEST_ASSERT_EQUAL_STRING("CARD HELLO k3x READY", rig.answers().c_str());
+    const std::string ready =
+        std::string("CARD HELLO k3x READY ") + FIRMWARE_VERSION + " " + FIRMWARE_BUILD;
+    TEST_ASSERT_EQUAL_STRING(ready.c_str(), rig.answers().c_str());
     FakeCard none;
     none.present = false;
     TestService storage(none);
     TEST_ASSERT_FALSE(storage.mount());
     FakeLink link;
+    io::CommandInput input(link);
     CardService service(link, storage, countRestart);
+    TEST_ASSERT_TRUE(input.add(CardService::PREFIX, service));
     link.sent = "CARD HELLO w\n";
-    service.update();
+    // The first pass holds the line until the service has begun.
+    for (int i = 0; i < 2; ++i) {
+        input.update();
+        service.update();
+    }
     TEST_ASSERT_EQUAL_STRING("CARD HELLO w FAIL no card answers\n", link.received.c_str());
 }
 
@@ -348,14 +379,13 @@ static void testRefusals() {
     TEST_ASSERT_EQUAL_STRING("CARD FAIL no file is being received", rig.answers().c_str());
     rig.send("CARD FORMAT\n");
     TEST_ASSERT_EQUAL_STRING("CARD FAIL unknown command", rig.answers().c_str());
-    rig.send("hello\n" + std::string(CardService::LINE_BYTES * 2, 'C') + "\n");
-    TEST_ASSERT_EQUAL_STRING("", rig.answers().c_str());
     // A chunk past the file, a chunk larger than CHUNK_BYTES and a malformed chunk end the file.
     rig.send("CARD PUT /config.yml 4\nCARD DATA 5 0\n");
     TEST_ASSERT_EQUAL_STRING("CARD OPEN|CARD FAIL the chunk is empty, too large or runs past "
                              "the file",
                              rig.answers().c_str());
-    rig.send("CARD PUT /big 10000\nCARD DATA 4097 0\n");
+    rig.send("CARD PUT /big 100000\nCARD DATA " + std::to_string(CardService::CHUNK_BYTES + 1) +
+             " 0\n");
     TEST_ASSERT_EQUAL_STRING("CARD OPEN|CARD FAIL the chunk is empty, too large or runs past "
                              "the file",
                              rig.answers().c_str());
@@ -417,8 +447,7 @@ static void testSlow() {
         "CARD PUT /slow.bin 5000\n" + chunk(file.substr(0, 4096)) + chunk(file.substr(4096));
     // A byte at a time takes a pass for every byte.
     for (size_t i = 0; i < rig.link.sent.size() * 2; ++i) {
-        rig.service.update();
-        rig.storage.serveAll();
+        rig.step();
     }
     TEST_ASSERT_EQUAL_STRING("CARD OPEN|CARD OK 4096|CARD DONE 5000", rig.answers().c_str());
     TEST_ASSERT_TRUE(rig.card.files["/slow.bin"] == file);
@@ -427,8 +456,8 @@ static void testSlow() {
 // Gets the answer GET gives for a file: its size, each chunk with its line, and the end.
 static std::string getAnswer(const std::string& file) {
     std::string out = "CARD SIZE " + std::to_string(file.size()) + "\n";
-    for (size_t at = 0; at < file.size(); at += CardService::CHUNK_BYTES) {
-        const std::string part = file.substr(at, CardService::CHUNK_BYTES);
+    for (size_t at = 0; at < file.size(); at += CardService::SEND_BYTES) {
+        const std::string part = file.substr(at, CardService::SEND_BYTES);
         char line[64];
         snprintf(line, sizeof line, "CARD DATA %u %08x\n", unsigned(part.size()),
                  unsigned(crc(part)));
@@ -448,8 +477,7 @@ static void testGet() {
     // A file that grows after the first chunk is sent at the size it had.
     rig.link.sent += "CARD GET /log-a.txt\n";
     for (int i = 0; i < 4; ++i) {
-        rig.service.update();
-        rig.storage.serveAll();
+        rig.step();
     }
     rig.card.files["/log-a.txt"] += "a line written meanwhile\n";
     rig.send("");
@@ -524,27 +552,110 @@ static void testDelete() {
     TEST_ASSERT_EQUAL_STRING("CARD FAIL the root stays", rig.answers().c_str());
 }
 
-static void testPlaying() {
+static void testGuarded() {
+    const std::string refused = "CARD FAIL the running game uses the path";
     Rig rig;
-    rig.card.files["/a"] = "1";
-    rig.send("CARD PUT /b 4\n");
+    rig.card.files["/games/a/game.yml"] = "1";
+    rig.card.files["/games/b/game.yml"] = "2";
+    rig.card.files["/c"] = "3";
+    rig.send("CARD PUT /games/a/new 4\n");
     TEST_ASSERT_EQUAL_STRING("CARD OPEN", rig.answers().c_str());
-    rig.service.allowWrites(false);
+    rig.service.guard("/games/a");
     rig.send(chunk("abcd"));
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
-    rig.send("CARD PUT /c 1\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
-    rig.send("CARD MOVE /a\t/d\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
-    rig.send("CARD DELETE /a\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the machine is playing", rig.answers().c_str());
-    TEST_ASSERT_EQUAL_UINT32(1, rig.card.files.count("/a"));
-    // Reading goes on while a game runs.
-    rig.send("CARD GET /a\n");
-    TEST_ASSERT_TRUE(rig.raw() == getAnswer("1"));
-    rig.service.allowWrites(true);
-    rig.send("CARD MOVE /a\t/d\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    // Inside the directory, onto it and onto a directory that holds it.
+    rig.send("CARD PUT /games/a/x 1\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD MOVE /c\t/games/a/c\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD MOVE /games/a\t/games/z\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD DELETE /games/a/game.yml\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD DELETE /games\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    TEST_ASSERT_EQUAL_UINT32(1, rig.card.files.count("/games/a/game.yml"));
+    TEST_ASSERT_EQUAL_UINT32(0, rig.card.files.count("/games/a/new"));
+    // Beside it, everything goes on.
+    rig.send("CARD MOVE /c\t/d\n");
     TEST_ASSERT_EQUAL_STRING("CARD MOVED", rig.answers().c_str());
+    rig.send("CARD DELETE /games/b/game.yml\n");
+    TEST_ASSERT_EQUAL_STRING("CARD DELETED", rig.answers().c_str());
+    rig.send("CARD CHECK\n");
+    TEST_ASSERT_EQUAL_STRING("CARD END 0", rig.answers().c_str());
+    rig.send("CARD GET /games/a/game.yml\n");
+    TEST_ASSERT_TRUE(rig.raw() == getAnswer("1"));
+    rig.service.guard(nullptr);
+    rig.send("CARD MOVE /d\t/games/a/d\n");
+    TEST_ASSERT_EQUAL_STRING("CARD MOVED", rig.answers().c_str());
+}
+
+// The resources of the check: a film of three reads, a sound, a file the card holds with other
+// bytes of the same size, one it holds shorter, and a config whose copy belongs to the machine.
+static const std::string FILM = pattern(2 * CardService::CHUNK_BYTES + 1000, 1);
+static const std::string OLD = pattern(300, 2);
+static CardResource checked[] = {
+    {"/video/film.rgb", uint32_t(FILM.size()), crc(FILM), false},
+    {"/audio/sound.wav", 5, 0x12345678, false},
+    {"/old.bin", uint32_t(OLD.size()), crc(OLD), false},
+    {"/short.bin", 99, 0, false},
+    {"/config.yml", 40, 0, true},
+};
+constexpr size_t CHECKED = sizeof checked / sizeof checked[0];
+
+static void fillCard(FakeCard& card) {
+    card.files["/video/film.rgb"] = FILM;
+    card.files["/old.bin"] = pattern(300, 3);
+    card.files["/short.bin"] = "abc";
+    card.files["/config.yml"] = "a: 1\n";
+}
+
+static void testCheck() {
+    Rig rig(checked, CHECKED);
+    fillCard(rig.card);
+    rig.send("CARD CHECK\n");
+    rig.send("");
+    TEST_ASSERT_EQUAL_STRING(
+        "CARD RESOURCE OK /video/film.rgb|CARD RESOURCE MISSING /audio/sound.wav|"
+        "CARD RESOURCE OUTDATED /old.bin|CARD RESOURCE OUTDATED /short.bin|"
+        "CARD RESOURCE OK /config.yml|CARD END 5",
+        rig.answers().c_str());
+    TEST_ASSERT_EQUAL_UINT32(CardService::CHUNK_BYTES, rig.card.largestRead);
+    rig.card.files.erase("/config.yml");
+    rig.send("CARD CHECK\n");
+    rig.send("");
+    TEST_ASSERT_NOT_NULL(strstr(rig.answers().c_str(), "CARD RESOURCE MISSING /config.yml"));
+}
+
+// Gets the count of the card's warning whose text starts with a beginning, 0 where none came.
+static uint32_t cardWarnings(const char* beginning) {
+    for (uint8_t i = 0; i < warningList.count(); ++i) {
+        WarningEntry e;
+        if (warningList.read(i, e) && strcmp(e.who, "card") == 0 &&
+            strncmp(e.text, beginning, strlen(beginning)) == 0) {
+            return e.count;
+        }
+    }
+    return 0;
+}
+
+static void testStartLook() {
+    const char* const text = "2 resources missing or of another size, first /audio/sound.wav";
+    const uint32_t before = cardWarnings(text);
+    {
+        Rig rig(checked, CHECKED);
+        fillCard(rig.card);
+        rig.send("");
+        TEST_ASSERT_EQUAL_UINT32(before + 1, cardWarnings(text));
+        // The look at the start answers nothing.
+        TEST_ASSERT_EQUAL_STRING("", rig.answers().c_str());
+    }
+    static CardResource inPlace[] = {{"/video/film.rgb", uint32_t(FILM.size()), crc(FILM), false}};
+    Rig rig(inPlace, 1);
+    fillCard(rig.card);
+    const uint8_t warnings = warningList.count();
+    rig.send("");
+    TEST_ASSERT_EQUAL_UINT8(warnings, warningList.count());
 }
 
 int main() {
@@ -563,6 +674,8 @@ int main() {
     RUN_TEST(testMove);
     RUN_TEST(testNoRoom);
     RUN_TEST(testDelete);
-    RUN_TEST(testPlaying);
+    RUN_TEST(testGuarded);
+    RUN_TEST(testCheck);
+    RUN_TEST(testStartLook);
     return UNITY_END();
 }

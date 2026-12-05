@@ -1,6 +1,7 @@
 #include "lamps.h"
 #include "logging/logger.h"
 #include <new>
+#include <string.h>
 
 /// The lighting model's pitch_strip: 6.25 mm from LED to LED at 160 LEDs/m, in quarter millimeters
 constexpr uint32_t PITCH_Q = 25;
@@ -34,19 +35,19 @@ static uint32_t notAfterNow(uint32_t startMs, uint8_t key) {
 
 LampRange LampRange::sub(uint16_t from, uint16_t n) const {
     if (from >= count) {
-        return {lamps, uint16_t(first + count), 0, layer};
+        return {lamps, members, uint16_t(first + count), 0, layer};
     }
     const uint16_t left = count - from;
-    return {lamps, uint16_t(first + from), n < left ? n : left, layer};
+    return {lamps, members, uint16_t(first + from), n < left ? n : left, layer};
 }
 
 LampRange& LampRange::fade(Paint c, uint16_t ms) {
     for (uint16_t i = 0; i < count; ++i) {
-        const Color now = toColor(lamps->playfieldFrame[first + i]);
-        Lamps::Entry* e = lamps->start(lamps->playfieldEffects[first + i], layer.key,
-                                       layer.priority, now, c, Fade(ms));
+        const Color now = toColor(lamps->playfieldFrame[at(i)]);
+        Lamps::Entry* e = lamps->start(lamps->playfieldEffects[at(i)], layer.key, layer.priority,
+                                       now, c, Fade(ms));
         if (e == nullptr) {
-            DEBUG_LOG("Lamps: lamp %u holds five effects and refuses a fade of key %u\n", first + i,
+            DEBUG_LOG("Lamps: lamp %u holds five effects and refuses a fade of key %u\n", at(i),
                       layer.key);
             continue;
         }
@@ -67,7 +68,7 @@ LampRange& LampRange::run(Pattern p, Direction d, Paint c, uint16_t stepMs, Pain
 LampRange& LampRange::since(uint32_t startMs) {
     startMs = notAfterNow(startMs, layer.key);
     for (uint16_t i = 0; i < count; ++i) {
-        Lamps::Entry* e = lamps->playfieldEffects[first + i].find(
+        Lamps::Entry* e = lamps->playfieldEffects[at(i)].find(
             [this](const Lamps::Entry& x) { return x.key == layer.key; });
         if (e != nullptr) {
             e->startMs = startMs;
@@ -79,7 +80,7 @@ LampRange& LampRange::since(uint32_t startMs) {
 void LampRange::lasting(uint16_t ms) {
     const uint32_t endMs = millis() + ms;
     for (uint16_t i = 0; i < count; ++i) {
-        Lamps::Entry* e = lamps->playfieldEffects[first + i].find(
+        Lamps::Entry* e = lamps->playfieldEffects[at(i)].find(
             [this](const Lamps::Entry& x) { return x.key == layer.key; });
         if (e != nullptr) {
             e->ends = true;
@@ -90,7 +91,7 @@ void LampRange::lasting(uint16_t ms) {
 
 void LampRange::clear() {
     for (uint16_t i = 0; i < count; ++i) {
-        lamps->playfieldEffects[first + i].removeIf(
+        lamps->playfieldEffects[at(i)].removeIf(
             [this](const Lamps::Entry& x) { return x.key == layer.key; });
     }
 }
@@ -191,90 +192,267 @@ bool Lamps::begin() {
         }
         placeHeights(g);
     }
-    const uint16_t lamps = walk(nullptr);
-    playfieldEffects = new (std::nothrow) Effects[lamps];
-    playfieldFrame = new (std::nothrow) CRGB[lamps]();
-    spans = new (std::nothrow) Span[lamps]();
+    if (!placeLamps() || !placeGroups()) {
+        return false;
+    }
+    playfieldEffects = new (std::nothrow) Effects[playfieldLamps];
+    playfieldFrame = new (std::nothrow) CRGB[playfieldLamps]();
     ambientFrame = new (std::nothrow) CRGB[ambientLeds]();
-    if (playfieldEffects == nullptr || playfieldFrame == nullptr || spans == nullptr ||
-        ambientFrame == nullptr) {
-        logWarning("lamps", "no room for %u playfield lamps and %u ambient LEDs", lamps,
+    if (playfieldEffects == nullptr || playfieldFrame == nullptr || ambientFrame == nullptr) {
+        logWarning("lamps", "no room for %u playfield lamps and %u ambient LEDs", playfieldLamps,
                    ambientLeds);
         return false;
     }
-    walk(spans);
-    playfieldLamps = lamps;
     return true;
 }
 
-/// A count of a section's lamps takes that many LEDs of its chain for one lamp.
+namespace {
+
+/// Counts the entries of the settings that show one kind of mistake, for the one warning after the
+/// loop
+struct Mistakes {
+    uint16_t count = 0;
+    const char* first = "";    // the name of the first entry
+    uint16_t firstIndex = 0;   // the place of the first entry in the settings
+
+    void add(const char* name, uint16_t index) {
+        if (count == 0) {
+            first = name != nullptr ? name : "";
+            firstIndex = index;
+        }
+        ++count;
+    }
+};
+
+/// Gets whether a name is missing or empty.
+bool unnamed(const char* name) {
+    return name == nullptr || name[0] == '\0';
+}
+
+}   // namespace
+
+/// Takes the playfield's lamps of the settings in their order, each with its name and its LEDs.
 ///
-/// A hidden LED belongs to no lamp: a lamp starts at the next LED that is not hidden, and a gap or
-/// the chain's end cuts a lamp short. The LEDs past the last count are one lamp each, and the
-/// counts past the last LED go unused.
+/// The room for the names and the LEDs is sized for every lamp of the settings, so a lamp left out
+/// leaves its room unused.
 ///
-/// @param out  Takes the spans when it is not nullptr.
-/// @return     How many lamps the walk found.
-uint16_t Lamps::walk(Span* out) const {
+/// @return  False when the heap has no room.
+bool Lamps::placeLamps() {
+    size_t nameBytes = 0;
+    uint32_t ledTotal = 0;
+    for (uint16_t i = 0; i < settings.lampCount; ++i) {
+        const LampSettings& l = settings.lamps[i];
+        nameBytes += unnamed(l.name) ? 0 : strlen(l.name) + 1;
+        ledTotal += l.ledCount;
+    }
+    for (uint16_t g = 0; g < settings.lampGroupCount; ++g) {
+        const LampGroupSettings& group = settings.lampGroups[g];
+        nameBytes += unnamed(group.name) ? 0 : strlen(group.name) + 1;
+    }
+    const uint16_t most = settings.lampCount > 0 ? settings.lampCount : 1;
+    spans = new (std::nothrow) Span[most]();
+    lampNames = new (std::nothrow) const char*[most]();
+    lampLeds = new (std::nothrow) uint16_t[ledTotal > 0 ? ledTotal : 1];
+    nameText = new (std::nothrow) char[nameBytes > 0 ? nameBytes : 1];
+    if (spans == nullptr || lampNames == nullptr || lampLeds == nullptr || nameText == nullptr) {
+        logWarning("lamps", "no room for %u playfield lamps", settings.lampCount);
+        return false;
+    }
+    // Each section's LEDs that a lamp takes, so a later lamp on one of them is left out.
+    bool taken[GROUPS - FIRST_SECTION][Lighting::MAX_CHAIN_LEDS] = {};
+    Mistakes noName;
+    Mistakes sameName;
+    Mistakes noLeds;
+    Mistakes pastLeds;
+    Mistakes takenLeds;
     uint16_t lamps = 0;
-    uint16_t zeroLamps = 0;   // lamps whose count of 0 takes 1 LED
-    uint16_t firstZero = 0;
-    uint16_t shortLamps = 0;   // lamps a gap or their chain's end cuts short
-    uint16_t firstShort = 0;
-    for (uint8_t g = FIRST_SECTION; g < GROUPS; ++g) {
-        const GroupSettings& section = settings.groups[g];
-        uint16_t next = 0;   // the next count of the section
-        uint16_t led = 0;
-        while (led < groupLeds[g]) {
-            if (hidden(g, led)) {
-                ++led;
+    uint16_t ledAt = 0;
+    char* text = nameText;
+    for (uint16_t i = 0; i < settings.lampCount; ++i) {
+        const LampSettings& l = settings.lamps[i];
+        const uint8_t section = uint8_t(l.section);
+        if (unnamed(l.name)) {
+            noName.add(l.name, i);
+            continue;
+        }
+        if (findLamp(l.name, lamps) != NO_LAMP) {
+            sameName.add(l.name, i);
+            continue;
+        }
+        if (l.ledCount == 0 || l.leds == nullptr) {
+            noLeds.add(l.name, i);
+            continue;
+        }
+        const bool playfield = section >= FIRST_SECTION && section < GROUPS;
+        bool past = !playfield;
+        bool twice = false;
+        for (uint16_t k = 0; k < l.ledCount && !past; ++k) {
+            const uint16_t led = l.leds[k];
+            if (led >= groupLeds[section] || led >= Lighting::MAX_CHAIN_LEDS) {
+                past = true;
+                break;
+            }
+            twice = twice || taken[section - FIRST_SECTION][led];
+            // An LED named twice by one lamp counts as taken as well.
+            for (uint16_t j = 0; j < k && !twice; ++j) {
+                twice = l.leds[j] == led;
+            }
+        }
+        if (past) {
+            pastLeds.add(l.name, i);
+            continue;
+        }
+        if (twice) {
+            takenLeds.add(l.name, i);
+            continue;
+        }
+        spans[lamps] = {groupChain[section], ledAt, l.ledCount};
+        for (uint16_t k = 0; k < l.ledCount; ++k) {
+            taken[section - FIRST_SECTION][l.leds[k]] = true;
+            lampLeds[ledAt++] = l.leds[k];
+        }
+        const size_t length = strlen(l.name) + 1;
+        memcpy(text, l.name, length);
+        lampNames[lamps++] = text;
+        text += length;
+    }
+    playfieldLamps = lamps;
+    nameEnd = text;
+    // One line covers every lamp of a kind, so a long list of lamps fills one warning.
+    if (noName.count > 0) {
+        logWarning("lamps", "%u playfield lamps have no name, the first is entry %u", noName.count,
+                   noName.firstIndex);
+    }
+    if (sameName.count > 0) {
+        logWarning("lamps", "%u playfield lamps take the name of an earlier one, the first is %s",
+                   sameName.count, sameName.first);
+    }
+    if (noLeds.count > 0) {
+        logWarning("lamps", "%u playfield lamps take no LED, the first is %s", noLeds.count,
+                   noLeds.first);
+    }
+    if (pastLeds.count > 0) {
+        logWarning("lamps",
+                   "%u playfield lamps take an LED past their section's LEDs, the first is %s",
+                   pastLeds.count, pastLeds.first);
+    }
+    if (takenLeds.count > 0) {
+        logWarning("lamps", "%u playfield lamps take an LED an earlier lamp takes, the first is %s",
+                   takenLeds.count, takenLeds.first);
+    }
+    return true;
+}
+
+/// Takes the named groups of the settings in their order, each with its lamps in their order.
+///
+/// @return  False when the heap has no room.
+bool Lamps::placeGroups() {
+    uint32_t memberTotal = 0;
+    for (uint16_t g = 0; g < settings.lampGroupCount; ++g) {
+        memberTotal += settings.lampGroups[g].lampCount;
+    }
+    const uint16_t most = settings.lampGroupCount > 0 ? settings.lampGroupCount : 1;
+    named = new (std::nothrow) NamedGroup[most]();
+    // One more than the names, so a list without names takes room as well.
+    const uint32_t memberRoom = memberTotal + 1;
+    members = new (std::nothrow) uint16_t[memberRoom];
+    if (named == nullptr || members == nullptr) {
+        logWarning("lamps", "no room for %u named groups", settings.lampGroupCount);
+        return false;
+    }
+    Mistakes noName;
+    Mistakes sameName;
+    Mistakes unknown;
+    uint16_t groups = 0;
+    uint16_t memberAt = 0;
+    char* text = nameEnd;
+    for (uint16_t g = 0; g < settings.lampGroupCount; ++g) {
+        const LampGroupSettings& group = settings.lampGroups[g];
+        if (unnamed(group.name)) {
+            noName.add(group.name, g);
+            continue;
+        }
+        bool taken = false;
+        for (uint16_t k = 0; k < groups && !taken; ++k) {
+            taken = strcmp(named[k].name, group.name) == 0;
+        }
+        if (taken) {
+            sameName.add(group.name, g);
+            continue;
+        }
+        const uint16_t first = memberAt;
+        for (uint16_t k = 0; k < group.lampCount; ++k) {
+            const char* wanted = group.lamps != nullptr ? group.lamps[k] : nullptr;
+            const uint16_t lamp = unnamed(wanted) ? NO_LAMP : findLamp(wanted, playfieldLamps);
+            if (lamp == NO_LAMP) {
+                unknown.add(wanted, g);
                 continue;
             }
-            uint16_t leds = 1;
-            if (next < section.lampCount) {
-                leds = section.lamps[next++];
-                if (leds == 0) {
-                    if (zeroLamps == 0) {
-                        firstZero = lamps;
-                    }
-                    ++zeroLamps;
-                    leds = 1;
-                }
+            // The room holds every name the settings list, as the sum above counted them.
+            if (memberAt < memberRoom) {
+                members[memberAt++] = lamp;
             }
-            uint16_t run = 0;
-            while (run < leds && led + run < groupLeds[g] && !hidden(g, led + run)) {
-                ++run;
-            }
-            if (run < leds) {
-                if (shortLamps == 0) {
-                    firstShort = lamps;
-                }
-                ++shortLamps;
-                leds = run;
-            }
-            if (out != nullptr) {
-                out[lamps] = {groupChain[g], led, leds};
-            }
-            led += leds;
-            ++lamps;
         }
-        if (next < section.lampCount && out == nullptr) {
-            logWarning("lamps", "%u lamp counts of group %u find no LEDs", section.lampCount - next,
-                       g);
+        const size_t length = strlen(group.name) + 1;
+        memcpy(text, group.name, length);
+        named[groups++] = {text, first, uint16_t(memberAt - first)};
+        text += length;
+    }
+    namedCount = groups;
+    if (noName.count > 0) {
+        logWarning("lamps", "%u named groups have no name, the first is entry %u", noName.count,
+                   noName.firstIndex);
+    }
+    if (sameName.count > 0) {
+        logWarning("lamps", "%u named groups take the name of an earlier one, the first is %s",
+                   sameName.count, sameName.first);
+    }
+    if (unknown.count > 0) {
+        logWarning("lamps", "%u names in named groups name no lamp, the first is %s", unknown.count,
+                   unknown.first);
+    }
+    return true;
+}
+
+/// Gets the place of a lamp in the playfield by its name.
+///
+/// @param name   The name to look for.
+/// @param lamps  How many of the playfield's first lamps count.
+/// @return       NO_LAMP where none of them has @p name.
+uint16_t Lamps::findLamp(const char* name, uint16_t lamps) const {
+    for (uint16_t i = 0; i < lamps; ++i) {
+        if (strcmp(lampNames[i], name) == 0) {
+            return i;
         }
     }
-    // walk() runs twice, once to count and once to place, so it warns on the count alone. One
-    // line covers every lamp of a kind, so a long list of lamps fills one warning.
-    if (out == nullptr && zeroLamps > 0) {
-        logWarning("lamps", "%u playfield lamps count as 1 LED in place of 0, the first is lamp %u",
-                   zeroLamps, firstZero);
+    return NO_LAMP;
+}
+
+LampRange Lamps::range(const char* name, Layer layer) {
+    for (uint16_t g = 0; name != nullptr && g < namedCount; ++g) {
+        if (strcmp(named[g].name, name) == 0) {
+            return {this, members, named[g].first, named[g].count, layer};
+        }
     }
-    if (out == nullptr && shortLamps > 0) {
-        logWarning("lamps",
-                   "%u playfield lamps end at a gap or their chain's end, the first is lamp %u",
-                   shortLamps, firstShort);
+    DEBUG_LOG("Lamps::range: no named group is called %s\n", name != nullptr ? name : "");
+    return {this, nullptr, 0, 0, layer};
+}
+
+Lamp Lamps::lamp(const char* name, Layer layer) {
+    const uint16_t found = name != nullptr ? findLamp(name, playfieldLamps) : NO_LAMP;
+    if (found == NO_LAMP) {
+        DEBUG_LOG("Lamps::lamp: no playfield lamp is called %s\n", name != nullptr ? name : "");
+        return Lamp(LampRange(this, nullptr, 0, 0, layer));
     }
-    return lamps;
+    return Lamp(LampRange(this, nullptr, found, 1, layer));
+}
+
+const char* Lamps::lampName(uint16_t lamp) const {
+    return lamp < playfieldLamps ? lampNames[lamp] : nullptr;
+}
+
+const char* Lamps::lampGroupName(uint16_t group) const {
+    return group < namedCount ? named[group].name : nullptr;
 }
 
 bool Lamps::chainLeds(const Settings& settings, uint16_t (&leds)[Lighting::CHAINS]) {
@@ -307,7 +485,7 @@ LampGroups Lamps::groups(Layer layer) {
     g.ceiling = Strip(this, CEILING, layer);
     g.perimeter = Strip(this, PERIMETER, layer);
     g.ambient = Strip(this, AMBIENT, layer);
-    g.playfield = LampRange(this, 0, playfieldLamps, layer);
+    g.playfield = LampRange(this, nullptr, 0, playfieldLamps, layer);
     return g;
 }
 
@@ -654,7 +832,7 @@ void Lamps::write() {
         color.nscale8(playfieldScale);
         CRGB* chain = lighting.chain(s.chain);
         for (uint16_t i = 0; i < s.leds; ++i) {
-            chain[s.led + i] = color;
+            chain[lampLeds[s.first + i]] = color;
         }
     }
 }

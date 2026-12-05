@@ -72,7 +72,7 @@ public:
 private:
     static constexpr uint32_t FRAME_RATE_HZ = 25;   // display model: f_movie
 
-    friend class GameHost;
+    friend class VideoPlayerAccess;
 
     static constexpr uint32_t US_PER_S = 1000000;
     static constexpr uint32_t FRAME_US = US_PER_S / FRAME_RATE_HZ;

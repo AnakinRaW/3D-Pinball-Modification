@@ -1,8 +1,9 @@
 // The games the Arcade lists: each is a folder with a game.yml, on the memory card as /games/<id>/,
 // in the repository as games/<id>/, or built into the firmware. This file reads the folders' game.yml
-// files far enough to name each game and its top-level sections; the rules themselves come later. A
-// picture named thumbnail.png, .jpg or .webp beside the game.yml is the game's thumbnail.
+// files far enough to name each game, its version and its top-level sections; the rules themselves
+// come later. A picture named thumbnail.png, .jpg or .webp beside the game.yml is the game's thumbnail.
 import { parse } from "yaml";
+import { joinPath, type CardLink } from "../link/card-link";
 
 export type GameSource = "card" | "repo" | "firmware";
 
@@ -12,14 +13,27 @@ export interface GameEntry {
   source: GameSource;
   path: string; // where the game.yml lies, for the card from its root
   title: string; // the game's name, or its id where the file names none
+  version?: string; // the game's version, such as "1.2.0", which rises with every change to it
   sections: string[]; // the file's top-level keys
   text: string;
   thumbnail?: string; // the URL of the game's thumbnail
   error?: string; // why the file could not be read
 }
 
-// the games built into the firmware; the firmware holds none yet
-export const FIRMWARE_GAMES: GameEntry[] = [];
+// the games built into the firmware, as "npm run wasm" lists them from the firmware's module, and
+// none before it has run
+const firmwareList = Object.values(
+  import.meta.glob<{ id: string; title: string }[]>("../wasm/firmware-games.json", { eager: true, import: "default" }),
+)[0];
+export const FIRMWARE_GAMES: GameEntry[] = (firmwareList ?? []).map(({ id, title }) => ({
+  key: `firmware:${id}`,
+  id,
+  source: "firmware",
+  path: "",
+  title,
+  sections: [],
+  text: "",
+}));
 
 // a game file's path and a thumbnail's, each with the game's id as the first group
 const GAME_FILE = /(?:^|\/)games\/([^/]+)\/game\.yml$/;
@@ -36,7 +50,13 @@ export function readGame(source: GameSource, id: string, path: string, text: str
     }
     const d = doc as Record<string, unknown>;
     const name = d.name ?? d.title;
-    return { ...entry, title: typeof name === "string" && name ? name : id, sections: Object.keys(d) };
+    const version = typeof d.version === "string" || typeof d.version === "number" ? String(d.version) : undefined;
+    return {
+      ...entry,
+      title: typeof name === "string" && name ? name : id,
+      sections: Object.keys(d),
+      ...(version ? { version } : {}),
+    };
   } catch (e) {
     return { ...entry, error: (e as Error).message.split("\n")[0] };
   }
@@ -63,6 +83,46 @@ export function gamesFromFiles(
     out.push(pictures.has(m[1]) ? { ...game, thumbnail: pictures.get(m[1]) } : game);
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// Compares two versions part by part as numbers, so 1.10 follows 1.9. Gets a negative number where
+// a is older, 0 where both are equal, a positive one where a is newer. A missing version is older
+// than any.
+export function compareVersions(a: string | undefined, b: string | undefined): number {
+  if (a === b) return 0;
+  if (a === undefined) return -1;
+  if (b === undefined) return 1;
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+// What the machine needs for a game of the repository: the game itself, a newer version, or nothing.
+export type Install = "install" | "update" | "current";
+
+export function installOf(repo: GameEntry, machine: GameEntry | undefined): Install {
+  if (!machine) return "install";
+  return compareVersions(repo.version, machine.version) > 0 ? "update" : "current";
+}
+
+// Reads the games on the machine's card through the firmware's card service.
+export async function readMachineGames(link: CardLink): Promise<GameEntry[]> {
+  let folders;
+  try {
+    folders = (await link.list("/games")).filter((e) => e.dir);
+  } catch {
+    return [];
+  }
+  const files: Record<string, string> = {};
+  for (const f of folders) {
+    const bytes = await link.get(joinPath(joinPath("/games", f.name), "game.yml"));
+    if (bytes.length > 0) files[`games/${f.name}/game.yml`] = new TextDecoder().decode(bytes);
+  }
+  return gamesFromFiles("card", files);
 }
 
 // The part of the browser's File System Access API the card reader uses.

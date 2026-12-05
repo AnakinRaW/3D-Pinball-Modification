@@ -4,10 +4,10 @@ The test shows whether slides described in YAML work on the screen. It runs in t
 
 ## Step 1: the slide class
 
-- Widget structs that mirror the entries of `game.yml` one to one: `label`, `image`, `video`, `animation` and `rect`, and the host's `button`, `card` and `bulb`. Each holds its place and its size. `animate` names a property, a start, a target and a time. A widget with a `name` is found by that name, so its user fills it and follows its presses.
+- Widget structs that mirror the entries of `game.yml` one to one: `label`, `image`, `video`, `animation` and `rect`, and the host's `button`, `card` and `bulb`. Each holds its place and its size. `animate` names a property, a start, a target and a time. A widget with a `name` is found by that name. The code that shows the slide fills it and follows its presses.
 - A class that builds LVGL objects from a list of widgets into the object it is handed. That object is a slide from `slide(layer)`, the overlay from `overlay()` or a host view. The caller deletes what the class built. When a mode ends, the mode deletes its overlay widgets and releases its pictures.
 - Placeholders such as `"{score}"` bind to variables through LVGL's subjects. A narrow interface maps a name to a subject until the variable store exists. The host hands its values through the same interface.
-- `button`, `card` and `bulb` draw through the host's controls. The controls move with the palette and the fonts from `host/views/` into `components/`, beside the screen. A game's slide then draws them without taking in the host.
+- `button`, `card` and `bulb` draw through the host's controls. The controls move with the palette and the fonts from `host/views/` into `components/`, beside the screen. A game's slide then draws them without depending on the host.
 - The labels take the host's fonts. Every widget takes the colors of the [host's palette](../firmware/host-screens.md#colors) by name, such as `gold`.
 - Computer tests beside `test_screen` with its fake display, and their rows in [`testing.md`](../firmware/testing.md).
 
@@ -17,11 +17,11 @@ The test shows whether slides described in YAML work on the screen. It runs in t
 2. A picture with a text that fades in.
 3. A video with a caption in front of it.
 4. A sequence of pictures.
-5. A card with a plaque button and a bulb, as the host's screens draw them.
+5. A card with a `button` and a `bulb`, as the host's screens draw them.
 
 ## Step 3: the screen in the Arcade
 
-The WebAssembly module in `firmware/sim` takes LVGL, the screen component, the picture memory, the video player and the file system on a card in memory. A simulated display driver copies LVGL's rectangles into a frame of 320 × 240 pixels, which the Arcade draws into a canvas. The whole game needs the same view later.
+The WebAssembly module in `firmware/sim` takes LVGL, the screen component, the picture memory, the video player and the file system with a card held in memory. A simulated display driver copies LVGL's rectangles into a frame of 320 × 240 pixels, which the Arcade draws into a canvas. The whole game needs the same view later.
 
 ## Step 4: the slide reader
 

@@ -109,7 +109,7 @@ private:
     static constexpr uint8_t MODES = 8;      // sounds.md: the modes that hold a track at once
     static constexpr float FULL_SCALE = 1;   // sounds.md: music and an effect together at most
 
-    friend class GameHost;
+    friend class SoundsAccess;
     friend class VideoPlayer;
 
     /// Above every priority a mode can have, which takes a byte.
@@ -150,6 +150,20 @@ private:
     /// Ends the video's sound. The track on top goes on.
     void stopVideoSound();
 
+    /// Plays an effect of the machine from the audio directory at the card's root, as play()
+    /// plays one of the running game.
+    ///
+    /// @param name  The file's name in /audio/, such as "bumper.wav".
+    void machineEffect(const char* name);
+
+    /// Plays a track of the machine from the audio directory at the card's root, as music() plays
+    /// one of the running game.
+    ///
+    /// @param layer  The track's key and priority.
+    /// @param name   The file's name in /audio/, such as "theme.wav".
+    /// @param loop   Plays the track over and over.
+    void machineMusic(Layer layer, const char* name, bool loop);
+
     /// Gets whether the video's sound plays, neither ended nor stopped.
     bool videoSounding() const;
 
@@ -172,8 +186,18 @@ private:
     /// they would overdrive the output.
     void balance();
 
-    /// Gets a sound of the running game by its name in the game's audio directory.
-    FileReader file(const char* name) const;
+    /// Gets a sound by its name in the running game's audio directory, or in the machine's.
+    ///
+    /// @param name     The file's name in the audio directory.
+    /// @param machine  True for the audio directory at the card's root.
+    FileReader file(const char* name, bool machine = false) const;
+
+    /// Plays an effect from a file on a free effect channel, or on the one whose effect started
+    /// first.
+    void effect(const char* name, const FileReader& from);
+
+    /// Starts a track of a mode from a file, as music() does.
+    void track(Layer layer, const char* name, const FileReader& from, bool loop);
 
     /// Gets a free effect channel, or the one whose effect started first.
     uint8_t pick() const;

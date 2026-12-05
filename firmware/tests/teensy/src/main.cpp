@@ -43,6 +43,7 @@ extern const Program LIGHTING;
 extern const Program BREAK_BEAM;
 extern const Program I2C_BUS;
 extern const Program CONTROLS;
+extern const Program MAGNETIC_ROTARY;
 extern const Program SERVO;
 extern const Program AUDIO;
 extern const Program DISPLAY_PROGRAM;
@@ -57,17 +58,18 @@ extern const Program VIDEO_PLAYER;
 extern const Program LOGGER;
 extern const Program WATCHDOG;
 extern const Program START_UP;
+extern const Program GAME_HOST;
 
 // the programs in the order their sections stand in testing.md
 static const Program* const PROGRAMS[] = {
-    &CLOCK,         &TASK_LOCK,    &DEBUG_OUTPUT,    &DEBUG_TRACE_PROGRAM,
-    &CARD_APPENDER, &EVENT_QUEUE,  &DRIVER_TICK,     &PSRAM,
-    &STORAGE,       &FILE_CHANNEL, &SOLENOID,        &WS2812_FLEXIO2,
-    &LIGHTING,      &BREAK_BEAM,   &I2C_BUS,         &CONTROLS,
-    &SERVO,         &AUDIO,        &DISPLAY_PROGRAM, &TOUCH_PROGRAM,
-    &EVERY_DRIVER,  &CONFIG,       &CARD_SERVICE,    &LAMPS,
-    &SOUNDS,        &SCREEN,       &VIDEO_PLAYER,    &LOGGER,
-    &WATCHDOG,      &START_UP};
+    &CLOCK,         &TASK_LOCK,    &DEBUG_OUTPUT, &DEBUG_TRACE_PROGRAM,
+    &CARD_APPENDER, &EVENT_QUEUE,  &DRIVER_TICK,  &PSRAM,
+    &STORAGE,       &FILE_CHANNEL, &SOLENOID,     &WS2812_FLEXIO2,
+    &LIGHTING,      &BREAK_BEAM,   &I2C_BUS,      &MAGNETIC_ROTARY,
+    &CONTROLS,      &SERVO,        &AUDIO,        &DISPLAY_PROGRAM,
+    &TOUCH_PROGRAM, &EVERY_DRIVER, &CONFIG,       &CARD_SERVICE,
+    &LAMPS,         &SOUNDS,       &SCREEN,       &VIDEO_PLAYER,
+    &LOGGER,        &WATCHDOG,     &START_UP,     &GAME_HOST};
 
 constexpr uint32_t LINE_BYTES = 256;         // the longest command line
 constexpr uint32_t MAX_WORDS = 16;           // words in one command line
@@ -100,6 +102,10 @@ static uint32_t testsRun = 0;
 static uint32_t passed = 0;
 static uint32_t failed = 0;
 static uint32_t skipped = 0;
+// The test task's stack lies in RAM1, as the firmware's main task's does, so RAM2's heap keeps
+// room for what the drivers take from it, such as the lighting's frame.
+static StackType_t testStack[TEST_STACK_BYTES / sizeof(StackType_t)];
+static StaticTask_t testTaskBlock;
 
 // Prints a text with a word in front of each of its lines, for the crash report.
 class LinePrefix : public Print {
@@ -468,11 +474,8 @@ void setup() {
         LinePrefix crash("CRASH ");
         crash.print(CrashReport);
     }
-    if (xTaskCreate(testTask, "tests", TEST_STACK_BYTES / sizeof(StackType_t), nullptr, 1,
-                    nullptr) != pdPASS) {
-        Serial.printf("ERROR no memory for the test task\n");
-        return;
-    }
+    xTaskCreateStatic(testTask, "tests", TEST_STACK_BYTES / sizeof(StackType_t), nullptr, 1,
+                      testStack, &testTaskBlock);
     vTaskStartScheduler();
 }
 

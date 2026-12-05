@@ -22,11 +22,11 @@ The SER0049 has no end stop and turns all the way round by hand. The mechanism's
 
 The mechanism has two end positions. The angle of each is set once on the assembled machine. One end is the start position.
 
-At power-up, the servo's position is unknown, and its first move runs at full speed whatever the pulse. The driver's first pulse points at the start position, where the servo rests between moves. A servo that stands there does not move at power-up.
+At power-up, the servo's position is unknown. Its first move runs at full speed whatever the pulse. The driver's first pulse points at the start position, where the servo rests between moves. A servo that stands there does not move at power-up.
 
 ## Circuit
 
-A servo board beside the Teensy carries U1, R1 to R3, C1 and C2, and the servo plugs into it. The board takes 5 V and GND from the power board's J-SERVO and the signal from the Teensy's pin [0](../../pin-assignment.md "Servo signal"). Its ground comes from the power board's star point, so no ground wire runs from the Teensy.
+A servo board beside the Teensy carries U1, R1 to R3, C1 and C2. The servo plugs into it. The board takes 5 V and GND from the power board's J-SERVO and the signal from the Teensy's pin [0](../../pin-assignment.md "Servo signal"). Its ground comes from the power board's star point, so no ground wire runs from the Teensy.
 
 ![Servo schematic](servo-schematic.svg)
 
@@ -50,7 +50,7 @@ The servo gets the machine's 5 V over the servo board. U1 takes its 5 V and its 
 
 | Signal | What the pin has to be |
 |---|---|
-| Servo signal | A pin that a channel X of FlexPWM1 drives, the only kind [PWMServoT4](../../firmware/drivers/servo.md) takes. PWMServo sets its timer to 50 Hz, and that holds for every pin on the timer. No other pin in use may sit on it. Pin [0](../../pin-assignment.md "Servo signal") shares its timer, FlexPWM1.1, only with pins 42 and 43, and the SD card holds both |
+| Servo signal | A pin that a channel X of FlexPWM1 drives, the only kind [PWMServoT4](../../firmware/drivers/servo.md) takes. PWMServo sets the timer to 50 Hz for every pin on it. No other pin in use may sit on it. Pin [0](../../pin-assignment.md "Servo signal") shares its timer FlexPWM1.1 only with pins 42 and 43. The SD card holds both |
 
 [`pin-assignment.md`](../../pin-assignment.md) lists what the pin costs elsewhere in the build.
 

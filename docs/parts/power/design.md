@@ -11,7 +11,7 @@ The power board takes the 5 V of an external adapter and passes it to every subs
 
 ## Adapter
 
-The adapter needs short-circuit and overload protection. A short on any output is the adapter's to interrupt. The overload protection shuts the adapter down under a lasting load above its rating, which the lighting's 6 A profile puts on a smaller adapter. At its full current it has to deliver at least 5.0 V at the jack. With no load it may put out up to 5.25 V. The 5.0 V are the starting point of every subsystem's lowest supply voltage.
+The adapter needs short-circuit and overload protection. A short on any output is the adapter's to interrupt. The overload protection shuts the adapter down under a lasting load above its rating. The lighting's 6 A profile puts such a load on a smaller adapter. At its full current the adapter has to deliver at least 5.0 V at the jack. With no load it may put out up to 5.25 V. Every subsystem's lowest supply voltage is derived from the 5.0 V.
 
 ## Loads
 
@@ -25,7 +25,7 @@ The adapter needs short-circuit and overload protection. A short on any output i
 | The most that draws at once, with the 3 A adapter's cap | 5.08 A |
 | The most that draws at once, with the 6 A adapter's cap | 6.0 A |
 
-One ball triggers at most two bumpers within one pull-in, however fast it is, while a second ball may sit in the scoop and be ejected at the same moment. Three coils are therefore the most that pull at once: two bumpers and the scoop. The servo moves only while no coil pulls, which the game holds to.
+One ball triggers at most two bumpers within one pull-in, however fast it is. A second ball may sit in the scoop and be ejected at the same moment. Three coils are therefore the most that pull at once: two bumpers and the scoop. The game moves the servo only while no coil pulls.
 
 ## Circuit
 
@@ -35,13 +35,13 @@ One ball triggers at most two bumpers within one pull-in, however fast it is, wh
 
 The adapter's plug goes into the machine's barrel jack, which has to be rated for the adapter's current. A 16 AWG pair of at most 30 cm takes the 5 V from the jack to the board.
 
-C1 and C2 keep the rail steady when the load steps. They are low-impedance electrolytics of 29 mΩ each. That keeps the rail above every subsystem's lowest supply voltage when the lighting, the coils or the servo start. Their 2000 µF keep the rail under the 5.5 V the Teensy's VIN takes when the whole load stops. They sit within 21 mm of the input.
+C1 and C2 keep the rail steady when the load steps. They are low-impedance electrolytics of 29 mΩ each. Their low impedance keeps the rail above every subsystem's lowest supply voltage when the lighting, the coils or the servo start. Their 2000 µF keep the rail under the 5.5 V the Teensy's VIN takes when the whole load stops. They sit within 21 mm of the input.
 
 ### Input protection
 
-The board proposes an optional protection against swapped polarity. Q1 protects the machine against swapped polarity at the input. It is an N-channel MOSFET in the ground line, with its drain at the adapter's negative and its source on the board's ground. R1 ties its gate to the 5 V bus, so Q1 conducts with the right polarity and stays off with swapped polarity. Q1 and R1 are optional. Without them a wire joins the input's negative to the board's ground. Every figure of this design is derived with Q1 fitted, and leaving it out only raises the bus.
+Q1 is an optional protection against swapped polarity at the input. It is an N-channel MOSFET in the ground line, with its drain at the adapter's negative and its source on the board's ground. R1 ties its gate to the 5 V bus, so Q1 conducts with the right polarity and stays off with swapped polarity. Q1 and R1 are optional. Without them a wire joins the input's negative to the board's ground. Every figure of this design is derived with Q1 fitted. Leaving Q1 out only raises the bus.
 
-F1 is an optional 2 A time-lag fuse in the 5 V of J-SERVO, J-MAIN, J-IR and J-DISP protecting their wires. Any T2A that drops at most 242 mV at 2 A fits. J-LIGHT1, J-LIGHT2, J-SOL and J-SCOOP stay without a fuse, because this would cost voltage that the coils and the lighting's buffers cannot spare.
+F1 is an optional 2 A time-lag fuse in the 5 V of J-SERVO, J-MAIN, J-IR and J-DISP. It protects their wires. Any T2A that drops at most 242 mV at 2 A fits. J-LIGHT1, J-LIGHT2, J-SOL and J-SCOOP stay without a fuse, because a fuse would cost voltage that the coils and the lighting's buffers cannot spare.
 
 > [!WARNING]
 > Without Q1, swapped polarity at the input reaches every subsystem. It destroys the Teensy and the ICs on the boards.
@@ -68,9 +68,9 @@ With the Teensy on USB, the USB cable connects the machine's ground to the compu
 
 ### Ground
 
-Every output carries its own ground wire back to one point at C1 and C2. The coils, the LEDs and the servo return their currents there.
+Every output carries a separate ground wire back to one point at C1 and C2. The coils, the LEDs and the servo return their currents there.
 
-The adapter's negative reaches the machine through Q1 or its wire alone.
+The adapter's negative reaches the machine only through Q1, or through the wire that replaces it.
 
 ### Teensy Supply
 
@@ -80,17 +80,17 @@ The Teensy's VUSB-VIN trace is cut, as [`teensy-4.1.md`](../../research/teensy-4
 
 ### IR board
 
-J-IR carries 5 V to the IR board. The Pololu D24V5F3 that makes the IR board's 3.3 V sits on the board there, as the [IR design](../ir-reflective/design.md#supply-and-input-filter) requires. The module works from 3.4 V, which the end of the pair stays far above.
+J-IR carries 5 V to the IR board. The Pololu D24V5F3 sits on the IR board and makes the board's 3.3 V, as the [IR design](../ir-reflective/design.md#supply-and-input-filter) requires. The module works from 3.4 V. The end of the pair stays far above that.
 
 ### Display
 
-J-DISP carries 5 V to the display module, whose own regulator makes its 3.3 V, as the [display design](../display/design.md#supply) describes. The end of the pair stays at 4.77 V with the 6 A adapter, far above the 3.49 V that regulator needs.
+J-DISP carries 5 V to the display module. A regulator on the module makes its 3.3 V, as the [display design](../display/design.md#supply) describes. The end of the pair stays at 4.77 V with the 6 A adapter, far above the 3.49 V that regulator needs.
 
 ### Wiring
 
 Every output is rated for 22 AWG wiring. A 22 AWG wire carries at most 7 A, more than the 6 A adapter is rated for. The two J-LIGHT pairs are 16 AWG, as the [lighting design](../lighting/design.md#supply) requires.
 
-For better performance, thicker wires can be used for DC-IN-to-board and the ground star point. 
+Thicker wires from the barrel jack to the board and at the ground star point improve the performance.
 
 For better convenience, thinner wires such as 26 AWG can be used for low current consumers.
 

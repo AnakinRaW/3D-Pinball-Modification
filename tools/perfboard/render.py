@@ -43,6 +43,14 @@ def ohms_text(v):
     return f"{s} {u}&#937;"
 
 
+def farads_text(v):
+    for scale, u in ((1e-6, "&#181;F"), (1e-9, "nF"), (1e-12, "pF")):
+        if v >= scale * 0.9999:
+            break
+    s = f"{v / scale:.1f}".rstrip("0").rstrip(".")
+    return f"{s} {u}"
+
+
 class View:
     def __init__(self, L, y_top, bottom, flip=None):
         """bottom: the view shows the bottom side's copper. flip: "rows" draws the board turned
@@ -154,7 +162,7 @@ def draw_part(o, V, p, nets):
     k, s = p.kind, p.spec
     if k == "axial":
         if p.key == "diode_do41":
-            o += d.diode(pts[0], pts[1], S)
+            o += d.diode(pts[0], pts[1], S, standing=p.opt.get("standing"))
         else:
             o += d.resistor(pts[0], pts[1], S, p.opt["value"], standing=p.opt.get("standing"))
     elif k == "radial":
@@ -167,7 +175,7 @@ def draw_part(o, V, p, nets):
         tab = p.opt.get("tab", 1) * (-1 if V.mirror else 1)
         o += d.to220(pts, S, tab)
     elif k == "to92":
-        flat = p.opt.get("flat", 1) * (-1 if V.mirror else 1)
+        flat = p.opt.get("flat", -1) * (-1 if V.mirror else 1)
         o += d.to92(pts, S, p.key, flat)
     elif k == "dip":
         if p.opt.get("socket", True):
@@ -252,6 +260,10 @@ def label_part(o, V, p):
         lines = [f"{p.ref} {ohms_text(p.opt['value'])}"]
         if p.opt.get("fig"):
             figs[0] = p.opt["fig"]
+    elif p.kind in ("radial", "radial_round") and "value" in p.opt:
+        lines = [p.ref, farads_text(p.opt["value"])]
+        if p.opt.get("fig"):
+            figs[1] = p.opt["fig"]
     if standing:
         cx, cy = _beside_body(V, p, lines)
     o += plate(cx, cy, lines, figs, size=9.5)
@@ -758,8 +770,16 @@ def _connector_label(o, V, frame, p, pts, pins, nets, placed):
             return x0 <= b[0] and b[2] <= x1 and y0 <= b[1] and b[3] <= y1
         # of the free spots on the board the one that hides the least copper, the order breaking
         # a tie
+        def overlap(spot):
+            # the area the plate shares with other plates and the connectors' bodies
+            b = plate_box(spot[0], spot[1], lines_)
+            return sum(max(0, min(b[2], q[2]) - max(b[0], q[0]))
+                       * max(0, min(b[3], q[3]) - max(b[1], q[1]))
+                       for q in getattr(V, "part_plates", []) + V.header_boxes)
+
+        # where no spot is free, the one that hides the least of another plate
         ok = ([s for s in spots if free(s) and inside(s)] or [s for s in spots if free(s)]
-              or spots[:1])
+              or [min(spots, key=overlap)])
         px_, py_ = min(ok, key=lambda s: (covered(s), ok.index(s)))
         # the next connector's plate keeps clear of this one too
         V.part_plates = getattr(V, "part_plates", []) + [plate_box(px_, py_, lines_)]

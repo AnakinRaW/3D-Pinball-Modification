@@ -61,23 +61,23 @@ Eleven figures accompany the table: power dissipation against ambient temperatur
 
 ### The two collector-current figures do not compare
 
-Forward current, collector voltage, reflector material and distance all differ between the conditions, and the CNY70 sheet publishes no curve that carries a reading from one condition to the other. Which part returns more from a 9 mm steel ball at the working distance the playfield imposes comes off the bench.
+Forward current, collector voltage, reflector material and distance all differ between the conditions. The CNY70 sheet publishes no curve that carries a reading from one condition to the other. Only the bench shows which part returns more from a 9 mm steel ball at the working distance the playfield imposes.
 
 ### Vishay publishes no switching figure of any kind for the CNY70
 
-No rise time, no fall time, no curve against load resistance. The settling models in the [channel model](../../parts/ir-reflective/channel-model/) that rest on Sharp's Figure 6 therefore have no counterpart here, and every τ for this part starts from a measurement. Two shapes carry that measurement to other pull-downs and bracket the answer: τ proportional to the load, which is the first-order relation a load resistance against a fixed capacitance gives, and τ flat, which is what the measurement alone states.
+No rise time, no fall time, no curve against load resistance. The settling models in the [channel model](../../parts/ir-reflective/channel-model/) that rest on Sharp's Figure 6 therefore have no counterpart here. Every τ for this part starts from a measurement. Two shapes carry that measurement to other pull-downs and bracket the answer. In one, τ is proportional to the load, the first-order relation a load resistance against a fixed capacitance gives. In the other, τ is flat, which is what the measurement alone states.
 
 ## Collector load
 
 ### The collector is not brought out, so the 1.585 kΩ cannot be a measuring resistor
 
-The board's three pins are the supply, the emitter and the LED cathode, and R1 bridges the supply and the collector, which reaches nothing outside the board. Both are meter readings on the stock board: `1 → B` and `1 → R1L` at 1.585 kΩ, `2 → A` at 0.10 Ω.
+The board's three pins are the supply, the emitter and the LED cathode. R1 bridges the supply and the collector. The collector reaches nothing outside the board. Both are meter readings on the stock board: `1 → B` and `1 → R1L` at 1.585 kΩ, `2 → A` at 0.10 Ω.
 
 ### What it does bound is the current the device can pass
 
-A phototransistor under strong infrared saturates, and Sharp publishes no V_CE(sat) for the GP2S700HCP, so nothing in the sheet bounds the branch once that happens. R1 bounds it at (5 − 0.6) V / 1585 Ω = 2.8 mA against the 20 mA I_C maximum, taking the 0.6 V that Pin 2 was measured to clamp at. Whatever is wired to Pin 2 is inside that bound as well.
+A phototransistor under strong infrared saturates. Sharp publishes no V_CE(sat) for the GP2S700HCP, so nothing in the sheet bounds the branch once that happens. R1 bounds it at (5 − 0.6) V / 1585 Ω = 2.8 mA against the 20 mA I_C maximum, taking the 0.6 V that Pin 2 was measured to clamp at. Whatever is wired to Pin 2 is inside that bound as well.
 
-The 0.6 V clamp is a scope reading, flat at every distance, so a base-emitter junction on the mainboard holds Pin 2 there. The mainboard itself was never probed: its circuit is [a reconstruction](../Rokr/2_ir-reflective-sensor-p33.md) from part markings and scope traces, one of its four resistors is unread, and whether a resistor sits at Pin 2 beside that junction is open. The clamp holds either way, so the bound above does not rest on it.
+The 0.6 V clamp is a scope reading and stays flat at every distance. A base-emitter junction on the mainboard therefore holds Pin 2 there. The mainboard itself was never probed. Its circuit is [a reconstruction](../Rokr/2_ir-reflective-sensor-p33.md) from part markings and scope traces. One of its four resistors is unread. Whether a resistor sits at Pin 2 beside that junction is open. The clamp holds either way, so the bound above does not rest on it.
 
 This modification puts a pull-down at that node, which alone bounds the current at 3.449 V / 4.7 kΩ = 734 µA. The rebuilt boards therefore carry no R1, and nothing in the CNY70's ratings asks for one.
 
@@ -92,7 +92,7 @@ detector dissipation, worst case at half the rail, at V_OUT max
   with the collector at the rail                       = 633 µW → 0.63 % of it
 ```
 
-What the resistor costs is range. The reading is ratiometric, so the divider's share of full scale is the node ceiling in converter steps whatever the rail does, and the rail enters only through V_CEsat, which is the largest share of it at V_OUT min:
+What the resistor costs is range. The reading is ratiometric, so the node's ceiling in converter steps is the divider's share of full scale, whatever the rail does. The rail enters only through V_CEsat, whose share is largest at V_OUT min:
 
 ```
 ceiling = 1024 · R_pd / (R_col + R_pd) · (1 − V_CEsat / V_OUT min), V_OUT min = 3.159 V
@@ -102,11 +102,11 @@ ceiling = 1024 · R_pd / (R_col + R_pd) · (1 − V_CEsat / V_OUT min), V_OUT mi
   R_pd 4.7 kΩ, collector at the rail                   = 926 steps
 ```
 
-A trial takes the collector to the rail and keeps the full 926 steps, which is what lets a measurement find the top of the part's range instead of the divider's.
+A trial takes the collector to the rail and keeps the full 926 steps. A measurement then finds the top of the part's range instead of the divider's.
 
 ## Readings off the curves
 
-Taken off the plotted curves in document 83751, which prints no table for either. A reading between two decades of a logarithmic axis carries perhaps 0.05 V or 10 % of the value.
+The readings are taken off the plotted curves in document 83751, which prints no table for them. A reading between two decades of a logarithmic axis is uncertain by perhaps 0.05 V or 10 % of the value.
 
 | Figure | Reading |
 |---|---|
@@ -116,13 +116,13 @@ Taken off the plotted curves in document 83751, which prints no table for either
 
 ## V_F, measured
 
-2.19 V across a 220 Ω from Pin 3 to ground at a supply read as 3.37 V, LED lit continuously, collector taken straight to Pin 1 without the stock board's 1.585 kΩ. That is 9.95 mA and **V_F = 1.18 V at 10 mA**.
+A 220 Ω from Pin 3 to ground drops 2.19 V at a supply read as 3.37 V. The LED is lit continuously. The collector goes straight to Pin 1 without the stock board's 1.585 kΩ. That is 9.95 mA and **V_F = 1.18 V at 10 mA**.
 
-Figure 3 reads 1.08 V there, so the part sits 0.10 V above the curve. Half of that is the reading error the figure carries on a logarithmic axis, the rest is ordinary spread between samples. A GP2S700HCP measured on the same bench at the same current gave 1.17 V, within 10 mV of the CNY70.
+Figure 3 reads 1.08 V there, so the part sits 0.10 V above the curve. Half of that is the reading error the figure carries on a logarithmic axis. The rest is ordinary spread between samples. A GP2S700HCP measured on the same bench at the same current gave 1.17 V, within 10 mV of the CNY70.
 
 ### A full board of CNY70 emitters costs about 2 mA more on the bus
 
-At 220 Ω from the rail maximum, the measured V_F of 1.18 V gives (3.449 − 1.15) V / 220 Ω = 10.4 mA per channel against the 10.3 mA the design derives for the GP2S700HCP, taking 2 mV/°C off V_F for the 40 °C the sensors are bounded at. Sixteen of them spend 167 mA of the 222.6 mA the emitters are allowed.
+At 220 Ω from the rail maximum, the measured V_F of 1.18 V gives (3.449 − 1.15) V / 220 Ω = 10.4 mA per channel. The formula takes 2 mV/°C off V_F for the 40 °C the sensors are bounded at. The design derives 10.3 mA for the GP2S700HCP. Sixteen of them spend 167 mA of the 222.6 mA the emitters are allowed.
 
 ### V_CE stays in the flat part of Figure 6
 
@@ -141,18 +141,18 @@ Free on the bench facing the ceiling, supply **3.37 V**, 220 Ω in the emitter l
 
 ## Ball signal, measured
 
-Sighted through a bore **5 mm across and 3.9 mm deep**, the playfield's own thickness, with the ball sitting on the hole. **100 Ω** in the emitter line, **4.7 kΩ** pull-down, collector at the rail, otherwise the arrangement measurement B uses.
+The sensor looks through a bore **5 mm across and 3.9 mm deep**, with the ball sitting on the hole. The depth is the playfield's thickness. **100 Ω** in the emitter line, **4.7 kΩ** pull-down, collector at the rail, otherwise the arrangement measurement B uses.
 
 | | clear track | ball |
 |---|---|---|
 | LED on | 140 mV | 860 mV |
 | LED off | 3 mV | 0.3 mV |
 
-The signal is **722.7 mV**, 153.8 µA through the 4.7 kΩ. A GP2S700HCP at the same emitter resistor and pull-down returned 171.9 mV, so through that hole the CNY70 gives **4.2× the signal**. Its 860 mV sits well inside the rail its collector hangs on, where a GP2S700HCP meets the 2.47 V ceiling of its 1.585 kΩ collector load.
+The signal is **722.7 mV**, 153.8 µA through the 4.7 kΩ. A GP2S700HCP at the same emitter resistor and pull-down returned 171.9 mV, so through that hole the CNY70 gives **4.2× the signal**. Its 860 mV sits well inside the rail its collector hangs on. A GP2S700HCP meets the 2.47 V ceiling of its 1.585 kΩ collector load.
 
-The 20 µs were taken at 91 µA of collector current, the 428 mV across the 4.7 kΩ. An installed GP2S700HCP returns 23 µA, and behind a bore the CNY70 would sit at some tens of microamps as well. A phototransistor gets faster the more current it carries, so installed it settles more slowly than 20 µs, and by how much nobody has measured. Its 128 mV dark reading comes from the same brightness and does not compare with the 2.1 mV of the stock board.
+The 20 µs were taken at 91 µA of collector current, the 428 mV across the 4.7 kΩ. An installed GP2S700HCP returns 23 µA, and behind a bore the CNY70 would sit at some tens of microamps as well. A phototransistor gets faster the more current it carries. Installed, it therefore settles more slowly than 20 µs, by an amount nobody has measured. Its 128 mV dark reading comes from the same brightness and does not compare with the 2.1 mV of the stock board.
 
-The ball signal above is unaffected, that one went through a real bore.
+The ball signal above is unaffected, since it went through a real bore.
 
 ## What the bench has to settle
 

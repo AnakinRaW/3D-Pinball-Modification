@@ -1,8 +1,8 @@
 # File channel
 
-A `FileChannel` reads files from the SD card for one driver, one file after another, through a buffer that refills itself. It is made for drivers that take a file's bytes in their interrupt. Since the interrupt itself cannot wait for the card, the file channel automatically reads ahead and keeps the file's next part in RAM.
+A `FileChannel` reads files from the SD card for one driver, one file after another, through a buffer that refills itself. It is made for drivers that take a file's bytes in their interrupt. The interrupt cannot wait for the card, so the file channel reads ahead and keeps the file's next part in RAM.
 
-A file channel reads each file from front to back, and starts it over when told to loop. When the next part has not arrived yet, the driver gets fewer bytes and asks again on its next run. 
+A file channel reads each file from front to back and starts it over when told to loop. When the next part has not arrived yet, the driver gets fewer bytes and asks again on its next run.
 
 Code in the main loop reads a large file with `read()` in pieces instead.
 
@@ -10,11 +10,11 @@ Code in the main loop reads a large file with `read()` in pieces instead.
 
 ## Ring buffer
 
-The file channel keeps the bytes it has read ahead in a ring buffer. The card fills the ring in chunks of equal size one after another. The driver empties the buffer in the same order. The ring belongs to the driver that reads the file. That driver sets how many chunks the ring holds when it declares the channel, as in `FileChannel<4>` for four chunks, and the size of a chunk in the constructor. A chunk is free again once `take()` has taken all its bytes.
+The file channel keeps the bytes it has read ahead in a ring buffer. The card fills the ring in chunks of equal size one after another. The driver empties the buffer in the same order. The ring belongs to the driver that reads the file. That driver sets how many chunks the ring holds when it declares the channel, as in `FileChannel<4>` for four chunks. It sets the size of a chunk in the constructor. A chunk is free again once `take()` has taken all its bytes.
 
 ## Reading a file
 
-`start()` sets the file to read and begins reading it at once, from its beginning or from a byte the caller names. With `loop` set, the file starts over whenever it ends. A new `start()` replaces the file at once, and the bytes of the previous file in the ring are gone. `stop()` drops the file in the same way and reads nothing. A piece of the old file that the card is still reading is thrown away when it arrives.
+`start()` sets the file to read and begins reading it at once, from its beginning or from a byte the caller names. With `loop` set, the file starts over whenever it ends. A new `start()` replaces the file at once and drops the previous file's bytes from the ring. `stop()` drops the file in the same way and reads nothing. A piece of the old file that the card is still reading is thrown away when it arrives.
 
 `take(to, n)` copies up to `n` bytes from the ring into `to` and returns the number it copied. That number may be smaller than `n` when the ring holds fewer bytes. With `to` set to `nullptr`, `take()` skips the bytes instead.
 

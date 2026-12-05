@@ -7,7 +7,7 @@ import { FIGURES as f, type Adapter } from "../src/model/current";
 import { sources } from "../src/sources";
 import { amps, CurrentReadout } from "../src/ui/CurrentReadout";
 
-const hw = loadHardware(sources.configYml, sources.machineYml);
+const hw = loadHardware(sources.configYml, sources.machineYml, sources.arcadeYml);
 let root: HTMLElement;
 
 const dark = [new Uint8Array(3 * 10)];

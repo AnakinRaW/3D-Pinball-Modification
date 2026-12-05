@@ -55,7 +55,7 @@ A port or a bus needs all of its pins at once, so taking one of its pins costs t
 |---|---|
 | I²S2 | Audio, pins 2, 3, 4, 33; display, pin 5 |
 | The whole SPI bus | Sensors, pins 11, 12, 13, 15 and 16. The IR sensing's isolator drives MISO whenever the Teensy is powered, so no second device can share the bus |
-| QuadTimer3, all four channels | Sensors, pin 14. Channel 3 starts the read block and has no pin, and channels 0 and 1 stay unused because all four share one interrupt |
+| QuadTimer3, all four channels | Sensors, pin 14. Channel 3 starts the read block and has no pin. Channels 0 and 1 stay unused because all four share one interrupt |
 | Serial3 and S/PDIF | Sensors, pins 14 and 15 |
 | Wire1 and Serial4 | Sensors, pin 16; display, pin 17 |
 | Wire | Rotary sensor and port expander, pins 18 and 19 |
@@ -75,13 +75,13 @@ A port or a bus needs all of its pins at once, so taking one of its pins costs t
 | 22 of 27 PWM pins | Audio 2, 3, 4, 33; sensors 11, 12, 13, 14, 15; rotary sensor 18, 19; servo 0; port expander 1; solenoids 36, 37; display 5, 22, 23, 24, 25, 28, 29 |
 | 18 of 18 analog inputs | A0, A1, A2 sensors; A3, A6 to A15 display; A4, A5 rotary sensor; A16, A17 solenoids |
 
-CLOCK takes pin 14 because it sits beside SCK on 13 and the chip selects on 15 and 16, so the whole sensor cable leaves the Teensy from one group of pins. The price is QuadTimer3, which drives pin 14. No other code may use QuadTimer3, `analogWrite()` on pins 14, 15, 18 and 19 included, as [`general-design.md`](firmware/general-design.md#exclusive-peripherals) sets out for the firmware.
+CLOCK takes pin 14, beside SCK on 13 and the chip selects on 15 and 16. The whole sensor cable then leaves the Teensy from one group of pins. The price is QuadTimer3, which drives pin 14. No other code may use QuadTimer3. That includes `analogWrite()` on pins 14, 15, 18 and 19, as [`general-design.md`](firmware/general-design.md#exclusive-peripherals) sets out for the firmware.
 
 Solenoid trigger 3 sits on 30, apart from the solenoids' other pins, because the display's data bus takes 38 and 39 between them.
 
 ## Reserved
 
-A reserved pin is held for a subsystem whose design is not finished yet. It is not free, and taking it means moving the subsystem that holds it.
+A reserved pin is held for a subsystem whose design is not finished yet. It is not free. Taking it means moving the subsystem that holds it.
 
 | Pin | Signal | Peripheral | Subsystem |
 |---|---|---|---|
@@ -110,12 +110,12 @@ No edge pin remains. On the underside, pin 51 remains, FlexSPI2's chip select fo
 | **RX**, **TX** | Receive and transmit. RX is a pin data arrives on, TX one it leaves on. Two devices are wired crossed, TX to RX and RX to TX |
 | **Serial** (RX, TX) | UART, a byte stream between exactly two devices with one wire per direction. It has no addressing, so each connected device needs a separate port |
 | **SPI** (SCK, MOSI, MISO, CS) | Synchronous bus sharing three wires across several devices. SCK carries the clock, MOSI (master out, slave in) the data leaving the Teensy, MISO (master in, slave out) the data arriving. Each device needs a separate CS (chip select) in addition, pulled low to address it. Fast, and costs 3 pins plus one per device |
-| **Wire** (SDA, SCL) | I²C, two wires shared by any number of devices, SDA for data and SCL for the clock. Each device answers to a separate address. Slower than SPI, and the pin cost stays at two however many devices hang on it |
+| **Wire** (SDA, SCL) | I²C, two wires shared by any number of devices, SDA for data and SCL for the clock. Each device answers to a separate address. Slower than SPI. The pin cost stays at two however many devices hang on it |
 | **CAN** (RX, TX) | Automotive differential bus. Needs an external transceiver chip |
 | **PWM** | A square wave the hardware generates at a set duty cycle. LED brightness, motor and solenoid drive |
 | **Analog in** (A0–A17) | The pin reads a voltage between 0 and 3.3 V as a number instead of only high or low |
 | **S/PDIF** | Digital audio in and out |
-| **FlexIO** | A programmable I/O block of the i.MX RT that clocks a parallel bus out on signals in a row |
+| **FlexIO** | A programmable I/O block of the i.MX RT that clocks out a parallel bus on consecutive signals |
 | **FlexSPI** (SS, SCLK, DATA) | The i.MX RT's controller for external memory chips. SS selects a chip. SCLK clocks it. DATA0 to DATA3 carry four bits a clock in either direction |
 | **LED** | The orange LED soldered to the board, on pin 13, which also carries SPI SCK. It takes roughly 3 of the 4 mA recommended per pin whenever the pin is high |
 
@@ -197,7 +197,7 @@ The bracket names the FlexIO3 signal a pin carries.
 - [Teensy 4.1 product page](https://www.pjrc.com/store/teensy41.html): pin counts, microSD via SDIO, Ethernet PHY, USB host
 - [PWM and tone on Teensy](https://www.pjrc.com/teensy/td_pulse.html): the PWM pin to timer table, that pins on one timer share a frequency, and that a lower frequency buys resolution
 - [`teensy4/pwm.c`](https://github.com/PaulStoffregen/cores/blob/master/teensy4/pwm.c) in PJRC's core: the timer and channel behind each PWM pin of the Teensy 4.1
-- [i.MX RT1060 reference manual](https://www.pjrc.com/teensy/IMXRT1060RM_rev3.pdf), Rev. 3, IOMUXC: the pads that carry FlexIO3. [`teensy4/core_pins.h`](https://github.com/PaulStoffregen/cores/blob/master/teensy4/core_pins.h) gives the pad behind each pin, and [`teensy4/imxrt.h`](https://github.com/PaulStoffregen/cores/blob/master/teensy4/imxrt.h) DMA requests for FlexIO1 and FlexIO2 only
+- [i.MX RT1060 reference manual](https://www.pjrc.com/teensy/IMXRT1060RM_rev3.pdf), Rev. 3, IOMUXC: the pads that carry FlexIO3. [`teensy4/core_pins.h`](https://github.com/PaulStoffregen/cores/blob/master/teensy4/core_pins.h) gives the pad behind each pin. [`teensy4/imxrt.h`](https://github.com/PaulStoffregen/cores/blob/master/teensy4/imxrt.h) gives DMA requests for FlexIO1 and FlexIO2 only
 - [`research/teensy-4.1.md`](research/teensy-4.1.md): electrical limits per pin
 
 Cross-check against PJRC's headline counts: 42 header pins + 6 microSD + 7 bottom pads = 55 total I/O, and 27 PWM on the headers + 8 on the underside = 35 PWM. Both match the product page. The [technical specifications table](https://www.pjrc.com/teensy/techspecs.html) lists 2 SPI ports where the product page says 3. SPI2 falls entirely on pins 42–54, which accounts for the difference.

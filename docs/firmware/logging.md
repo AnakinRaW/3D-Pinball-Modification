@@ -12,13 +12,13 @@ A debug line carries the milliseconds, the letter `D` and the text, such as `730
 
 ## Writers
 
-Every task may write a line, the main task and the storage task alike, through `logWarning()` or `logInfo()`. Before the log has begun, a debug build shows such a line on USB alone. Writing a line only puts it into the buffer. The file on the card is written by the storage task alone, once `update()` hands it the waiting lines. Lines from two tasks never mix, because a line enters the buffer whole under a lock. An interrupt never writes: its line is lost and counted. A driver reports a fault as an event. The host writes the line.
+The main task and the storage task both write lines through `logWarning()` or `logInfo()`. Before the log has begun, a debug build shows such a line on USB alone. Writing a line only puts it into the buffer. The file on the card is written by the storage task alone, once `update()` hands it the waiting lines. Lines from two tasks never mix, because a line enters the buffer whole under a lock. An interrupt never writes: its line is lost and counted. A driver reports a fault as an event. The host writes the line.
 
 ## Buffer
 
 The card serves the music and the movies as well. The SD specification allows a card up to half a second for each write. The log therefore collects its lines and writes them in few, large writes. The buffer is sized so that a burst of about a thousand lines, or a card that stalls for several seconds, loses no line. It lies in the PSRAM, since RAM2 is planned almost to its end.
 
-The log's buffer takes 64 KB in the PSRAM. `update()` in the main loop commands to write the waiting lines to the card once a second, or at once when half the buffer is taken. A write that fails keeps its lines in the buffer. The next write a second later tries them again at the same place.
+The log's buffer takes 64 KB in the PSRAM. `update()` in the main loop has the waiting lines written to the card once a second, or at once when half the buffer is taken. A write that fails keeps its lines in the buffer. The next write a second later tries them again at the same place.
 
 A line is lost only when it finds the buffer full. `lost()` counts it. Once a line fits again, the log states the count in a line such as `80211 W logger 3 lines lost`. A lost line is a fault that the host reports. A crash or a power cut loses the lines of the last second.
 
@@ -30,7 +30,7 @@ Each file starts with a head line that numbers it, such as `0 I logger file 7`. 
 
 ## Warnings
 
-The display shows every warning that `logWarning()` writes, also without a card. It lists the warnings since the start, since the config they mostly concern is read only then. A repeated warning shows once with its count. The first 16 different warnings keep their place, because the first is usually the cause. Further ones are counted and stay in the log.
+The display shows every warning that `logWarning()` writes, also without a card. It lists the warnings since the start, because the config that most of them concern is read only then. A repeated warning shows once with its count. The first 16 different warnings keep their place, because the first is usually the cause. Further ones are counted and stay in the log.
 
 A failed device has a separate light on the host's screen, which goes out once the device works again.
 

@@ -1,0 +1,91 @@
+// A game of the machine, which the host runs through its phases: Stopped, Intro, Play and
+// Post-game. The game holds the rules of play and reaches the playfield through the components the
+// host hands it in start(). GAMES lists the games the firmware carries.
+//
+// Design: docs/firmware/game-abstraction.md, A game.
+#pragma once
+#include "game/machine.h"
+#include "game/pinball-event.h"
+#include <stddef.h>
+#include <stdint.h>
+
+class Game {
+public:
+    /// The most players a game takes.
+    static constexpr uint8_t MAX_PLAYERS = 4;   // game-abstraction.md: at most four players
+
+    virtual ~Game() = default;
+
+    /// Gets the game's directory on the card, "a" for /games/a.
+    virtual const char* id() const = 0;
+
+    /// Gets the name the player sees.
+    virtual const char* title() const = 0;
+
+    /// Gets the picture the game's card in the game choice shows.
+    ///
+    /// The default has none, and the card shows the title alone.
+    ///
+    /// @return  The picture's path inside the game's directory, nullptr for none.
+    virtual const char* cover() const { return nullptr; }
+
+    /// Gets how many players play.
+    ///
+    /// @return  From 1 to MAX_PLAYERS.
+    /// @note    The host reads it once Play ends.
+    virtual uint8_t players() const = 0;
+
+    /// Gets a player's score.
+    ///
+    /// @param player  The player, counted from 0, below players().
+    /// @note          The host reads it once Play ends.
+    virtual int32_t score(uint8_t player) const = 0;
+
+    /// Starts a new game, from Stopped to Intro.
+    ///
+    /// The game sets itself up afresh and runs its intro through update().
+    ///
+    /// @param machine  The components the game reaches the playfield through. It stays valid until
+    ///                 stop().
+    virtual void start(Machine& machine) = 0;
+
+    /// Begins play, from Intro to Play.
+    ///
+    /// @note  The host calls it once done() returned true in Intro.
+    virtual void play() = 0;
+
+    /// Ends play, from Play to Post-game, where the game shows its score.
+    ///
+    /// A game that saves data writes it to the card here, since it writes nothing during Play.
+    ///
+    /// @note  The host calls it once done() returned true in Play.
+    virtual void end() = 0;
+
+    /// Stops the game from any phase. The game then gets no call until the next start().
+    virtual void stop() = 0;
+
+    /// Handles a pinball event of a component, or an event of a service the host passes on.
+    ///
+    /// @note  The host calls it in every phase but Stopped. It returns once its work is done.
+    virtual void event(const PinballEvent& e) = 0;
+
+    /// Runs the game's timed work.
+    ///
+    /// @param now  The time of this pass, as nowUs() gives it.
+    /// @note       The host calls it once per pass of the main loop, in every phase but Stopped,
+    ///             after the components' update(). It returns once its work is done.
+    virtual void update(uint32_t now) = 0;
+
+    /// Gets whether the current phase is done.
+    ///
+    /// Intro is done once the game has set itself up, Play once the last ball has drained, and
+    /// Post-game once the game has shown its score.
+    virtual bool done() const = 0;
+};
+
+/// The games the firmware carries, as game/games.cpp lists them. The first is the built-in game,
+/// which runs without a card and leads the game choice.
+extern Game* const GAMES[];
+
+/// How many games GAMES holds, at least 1.
+extern const size_t GAME_COUNT;

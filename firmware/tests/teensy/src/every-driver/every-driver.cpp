@@ -29,6 +29,7 @@
 #include "drivers/break-beam.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
+#include "drivers/magnetic-rotary.h"
 #include "drivers/servo-driver.h"
 #include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
@@ -633,6 +634,38 @@ static bool solenoidBeginFails(Verdict& v) {
     return solenoidEmpty(solenoidSecond, v);
 }
 
+// ---- the magnetic rotary sensor driver
+
+// before-begin: never begun
+static MagneticRotaryDriver rotaryFresh(io::wireBus, events, driverTick);
+// begin-fails: begins with the driver tick full
+static MagneticRotaryDriver rotaryStarved(io::wireBus, events, driverTick);
+
+// Gets whether a rotary driver answers every call at once with empty data.
+static bool rotaryEmpty(MagneticRotaryDriver& rotary, Verdict& v) {
+    int32_t position = 1;
+    const uint32_t us = timedUs([&] { position = rotary.position(); });
+    const MagnetState m = rotary.magnet();
+    if (position != 0 || m.detected || m.tooWeak || m.tooStrong || m.agc != 0 ||
+        rotary.failed().parts != 0) {
+        return v.want("position 0, no magnet, no failed part")
+            .saw("position %ld, magnet %d, gain %u, failed parts %u", long(position), m.detected,
+                 unsigned(m.agc), unsigned(rotary.failed().parts));
+    }
+    return atOnce(us, "position()", v);
+}
+
+static bool rotaryBeforeBegin(Verdict& v) {
+    return rotaryEmpty(rotaryFresh, v);
+}
+
+static bool rotaryBeginFails(Verdict& v) {
+    if (rotaryStarved.begin()) {
+        return v.want("false").saw("begin() true with the driver tick full");
+    }
+    return rotaryEmpty(rotaryStarved, v);
+}
+
 // ---- the register and the rows
 
 static const DriverCase DRIVERS[] = {
@@ -656,6 +689,8 @@ static const DriverCase DRIVERS[] = {
     // begin() pulls every trigger pin once. It fails when another solenoid driver holds the pins
     // or the driver tick is full
     {"solenoid", solenoidBeforeBegin, solenoidOutOfRange, solenoidAtOnce, solenoidBeginFails},
+    // the rotary sensor driver takes no settings and starts no long transfer
+    {"magnetic-rotary", rotaryBeforeBegin, nullptr, nullptr, rotaryBeginFails},
 };
 
 // Runs a row's case of every driver and reports the first failure, or PASS.

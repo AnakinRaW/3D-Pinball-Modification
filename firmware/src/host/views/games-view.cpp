@@ -49,7 +49,7 @@ void moveRing(void* ring, int32_t x) {
 }   // namespace
 
 void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t first, bool fault,
-                      Pressed pressed, void* context) {
+                      bool muted, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     games = list;
     count = n;
@@ -78,6 +78,14 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
         bind(status, STATUS);
     }
     bind(controls::headerButton(header, false, LV_SYMBOL_SETTINGS), SETTINGS);
+    // The speaker stands beside the gear, so the sound mutes from the game choice at any time.
+    lv_obj_t* mute = controls::headerButton(header, false, LV_SYMBOL_VOLUME_MAX);
+    lv_obj_align(mute, LV_ALIGN_RIGHT_MID, -controls::TARGET_PX, 0);
+    muteSymbol = lv_obj_get_child(mute, 0);
+    // A font of the screens finds the crossed-out speaker beside LVGL's symbols.
+    lv_obj_set_style_text_font(muteSymbol, &montserrat_bold_14, 0);
+    setMuted(muted);
+    bind(mute, MUTE);
 
     pages = controls::pager(root, count, index);
     lv_obj_align(pages, LV_ALIGN_TOP_MID, 0, PAGER_Y);
@@ -202,6 +210,12 @@ lv_obj_t* GamesView::card(const Game& g, int32_t x, bool middle) {
                      LV_ALIGN_TOP_MID, 0, SCORE_Y);
     }
     return c;
+}
+
+void GamesView::setMuted(bool muted) {
+    if (isOpen() && muteSymbol != nullptr) {
+        lv_label_set_text(muteSymbol, muted ? controls::ICON_MUTED : LV_SYMBOL_VOLUME_MAX);
+    }
 }
 
 void GamesView::step(bool forward) {
