@@ -4,6 +4,7 @@
 #include <string.h>
 #include "components/config.h"
 #include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 #include "core/clock.h"
 #include "drivers/lighting.h"
 #include "game/game.h"
@@ -21,6 +22,7 @@ struct CardIn : FaultSource {
 // The lamps run without a chain, since the Studio shows the machine's lamps.
 Lighting lighting;
 Lamps lamps(lighting);
+RotatingSeaLion seaLion;
 CardIn cardIn;
 GameHost* host = nullptr;
 HostScreens* screens = nullptr;
@@ -33,7 +35,7 @@ void hostBegin(Screen& screen, Touch& touch) {
     }
     static Config config(videoFiles());
     config.begin();
-    static Machine machine{screen, videoSounds(), lamps, *videoPlayer(), videoFiles()};
+    static Machine machine{screen, videoSounds(), lamps, *videoPlayer(), videoFiles(), seaLion};
     // The video player runs in videoPass(), so the host offers the events to the screen and the
     // sounds alone.
     static GameHost made(machine, {});

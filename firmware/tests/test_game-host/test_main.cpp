@@ -16,7 +16,8 @@
 //   film-first   the first game starts after the boot film's end, and the film's slide is gone
 //   free-play    the built-in game plays from its first passes on until it is launched again, and
 //                lights the left perimeter in a rainbow
-//   stop         a stopped game gets stop(), and no game starts until the next launch
+//   stop         a stopped game gets stop(), the sea lion counts no turn, and no game starts
+//                until the next launch
 //   choice       the game choice lists the firmware's games first and the card's others as games
 //                that cannot start, and without a card the notice leads to the built-in game
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
@@ -55,10 +56,12 @@
 #include "components/config.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 #include "components/screen.h"
 #include "components/sounds.h"
 #include "components/video-player.h"
 #include "core/device-monitor.h"
+#include "drivers/magnetic-rotary.h"
 #include "game/free-play.h"
 #include "host/game-host.h"
 #include "components/config-keys.h"
@@ -187,7 +190,8 @@ static Sounds sounds(audio, files);
 static VideoPlayer player(screen, files, sounds);
 static Lighting lighting;
 static Lamps lamps(lighting);
-static Machine machine{screen, sounds, lamps, player, files};
+static RotatingSeaLion seaLion;
+static Machine machine{screen, sounds, lamps, player, files, seaLion};
 static Config config(files);
 static io::I2cBus touchBus;
 static EventQueue touchEvents;
@@ -379,6 +383,8 @@ void setUp() {
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);
     SoundsAccess::reset(sounds);
+    seaLion.reset();
+    seaLion.begin(0);
     service.serveAll();
     screen.render();
     gameA.reset();
@@ -605,7 +611,7 @@ static void testFreePlay() {
     stripLamps.configure(groups);
     TEST_ASSERT_TRUE(stripLighting.begin());
     TEST_ASSERT_TRUE(stripLamps.begin());
-    Machine strip{screen, sounds, stripLamps, player, files};
+    Machine strip{screen, sounds, stripLamps, player, files, seaLion};
     freePlay.start(strip);
     TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
     const CRGB* leds = stripLighting.chain(0);
@@ -621,6 +627,12 @@ static void testStop() {
     pass(host);
     gameA.finished = true;
     pass(host);
+    // The game turns the sea lion a full turn, which the switch clears.
+    PinballEvents out;
+    const uint32_t turn = MagneticRotaryDriver::STEPS;
+    TEST_ASSERT_TRUE(seaLion.translate(driverEvent(DriverEventType::ROTOR_MOVED, 0, 1), out));
+    TEST_ASSERT_TRUE(seaLion.translate(driverEvent(DriverEventType::ROTOR_STOPPED, 0, turn), out));
+    TEST_ASSERT_EQUAL_INT32(1, seaLion.turns());
     host.stop();
     for (int i = 0; i < 4; ++i) {
         pass(host);
@@ -629,6 +641,8 @@ static void testStop() {
         {"guard /games/a", "a start settled", "arm", "a play", "a stop", "disarm", "guard none"});
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::STOPPED);
     TEST_ASSERT_NULL(host.game());
+    TEST_ASSERT_EQUAL_INT32(0, seaLion.turns());
+    TEST_ASSERT_FALSE(seaLion.completedTurn());
 }
 
 // Runs passes until the host's screens reach @p stage, at most MOST_PASSES times the curtain's

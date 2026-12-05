@@ -24,6 +24,7 @@
 // FastLED takes Arduino's macros, which arduino_freertos.h behind <mutex> in config.h hides, so the
 // lamps come first.
 #include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 
 #include "components/config-keys.h"
 #include "components/config.h"
@@ -78,6 +79,7 @@ using test::display;
 using test::files;
 using test::lighting;
 using test::screen;
+using test::seaLion;
 using test::sounds;
 using test::touch;
 using test::videoPlayer;
@@ -185,7 +187,7 @@ EXTMEM ColorGame green("GREEN", "host-green.img");
 ShowGame show;
 Game* const games[] = {&red, &green, &show};
 EXTMEM Lamps lamps(lighting);
-Machine machine{screen, sounds, lamps, videoPlayer, files};
+Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion};
 EXTMEM GameHost host(machine, {});
 // A host of its own, which begins with the boot film as the firmware's does
 EXTMEM GameHost filmHost(machine, {});
