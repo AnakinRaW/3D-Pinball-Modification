@@ -156,6 +156,13 @@ constexpr int32_t STRIP_PX = 30;   // a card's title strip
 ///                rest below it, STRIP_PX from the top.
 lv_obj_t* card(lv_obj_t* parent, Tone tone, const char* title, int32_t width, int32_t height);
 
+/// Creates a backdrop: a cover over the whole parent that takes every touch, so no control beneath
+/// it reacts.
+///
+/// @param shade  Dims what lies beneath in the night color. False gives a clear cover.
+/// @return       The backdrop, which holds what the caller places on it.
+lv_obj_t* backdrop(lv_obj_t* parent, bool shade);
+
 /// Creates a modal dialog: a card centered on the parent. A backdrop in the night color covers
 /// the whole parent behind the card, dims it and takes every touch beside the card, so no control
 /// beneath the dialog reacts while it shows.

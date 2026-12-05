@@ -793,6 +793,24 @@ The program `video-player` checks the [video player](components/video-player.md)
 | `missing-movie` | Teensy | Play a video the card does not hold | It ends at once with `MOVIE_ENDED`, and nothing else changes |
 | `sync` | bench | Play `sync` while music runs | Each flash comes with its click, and the music goes on where it stopped once the movie ends |
 
+### Slide
+
+The program `slide` checks the slide reader, which fills a slide's widgets from a game's slide or a host's layout, and the slide, which builds them into LVGL objects. Its computer tests run LVGL on a display that draws nowhere.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `read` | computer | Read a host's layout with every kind of widget, every key and widgets inside widgets | Every key reads as the file gives it, and the widgets keep their nesting |
+| `mistakes` | computer | Read a game's slide with one of each mistake the reader knows, a host's widget and a host's key among them | Each mistake is reported once with its line and column, and the widgets keep what was right in them |
+| `room` | computer | Read three widgets into a layout of two, with a text past its room for text | The text and the third widget are each reported, and the first two widgets read |
+| `depth` | computer | Read stacks nested one level deeper than a tree holds | The deepest stack is reported once, and the stacks above it read with their depths |
+| `build` | computer | Build a rectangle holding a centered label, a stack of two rectangles with a gap and a margin, and a hidden label | Each object stands in its place and parent with its size, color and font, the stack lines its widgets up with the gap and the margin, the hidden label is hidden, and each object is found by its name |
+| `skip` | computer | Skip the rectangle and build again | Neither the rectangle nor its label is built, and the stack is the first object |
+| `values` | computer | Build labels showing an integer value, a text value and a name without a value, then change both values | The labels show the values in place of the braces and follow their changes, and the name without a value shows the text |
+| `pictures` | computer | Build an image, an image whose picture is missing, an animation of three pictures and a video, and let one and a half pictures' time pass | Each file is asked for, the missing picture keeps an empty place, the video is handed its viewport, its name and its loop, and the animation shows its second picture |
+| `animate` | computer | Build a rectangle that moves from one x to another, and let half its time and then more than its time pass | It stands at the start at once, about halfway after half its time and at the target at the end |
+| `controls` | computer | Build each of the host's controls inside a backdrop | Each control stands in its place with its size, its text and its color, and the backdrop covers the parent and takes the touch |
+| `tables` | computer | Walk the kinds, the keys, the colors and the fonts | Every kind and key has a name and a text for the editor, no name is taken twice, a choice has choices, and the tables of colors and fonts match their lists |
+
 ### Host controls
 
 The program `host-controls` checks the [controls](host-screens.md#controls) every host screen is made of. Its computer tests run LVGL on a display that draws nowhere, with a pointer the test presses.
@@ -805,6 +823,7 @@ The program `host-controls` checks the [controls](host-screens.md#controls) ever
 | `row` | computer | Create a list row, press it and change its detail, then a menu row with an icon and no detail, give it a detail and take it away | The row shows its title in bold and its detail, takes the touch, and shows the new detail in its color. The menu row is a touch target high with its icon in its color, and its title stands in the row's middle while it has no detail and above the detail while it has one |
 | `slider` | computer | Press plus twice, minus three times, then plus near the top | Each press moves the value by one [step](host-screens.md#controls), stops at either end and tells the listeners |
 | `dialog` | computer | Create a dialog over a button, tap the button, close the dialog and tap the button again | The dialog is a night card centered on its parent, with a gold rim and its title in the red strip. A backdrop in the night color covers the parent at the storyboard's opacity. The button stays still while the dialog shows and takes the second tap |
+| `backdrop` | computer | Create a shaded backdrop over a button and tap the button, then a clear one and tap the button, then remove it and tap the button | Each backdrop covers the parent and holds the tap back. The shaded one darkens, the clear one draws nothing. The button takes the tap once the backdrop is gone |
 | `card` | computer | Create a card of a note, of a fault with a title, and of a device that works without one | Each rim takes its tone, the fault glows neon red, the strip holds the title, and the card without a title has no strip |
 | `tile` | computer | Create a tile of a device that works and one of a fault, and press the first | The tile of a device that works has a thin rim, the fault glows neon red, and the tile takes the touch |
 | `pager` | computer | Create a pager of three pages, then show the third | A bulb stands for each page, and only the page shown is lit |

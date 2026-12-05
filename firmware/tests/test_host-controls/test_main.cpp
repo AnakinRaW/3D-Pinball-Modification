@@ -10,6 +10,8 @@
 //   slider    minus and plus step the value, stop at the ends, and tell the listeners
 //   dialog    a dialog is a night card with its title in the strip, dims what lies beneath it,
 //             and no control beneath it takes a touch until it closes
+//   backdrop  a backdrop spans the parent, dims it in the night color or stays clear, and no
+//             control beneath it takes a touch
 //   card      a card's rim and strip take its tone, a fault glows neon red, and a toast has no
 //             strip
 //   tile      a tile takes the touch, a fault glows neon red, and a device that works has a thin
@@ -336,6 +338,33 @@ void testDialog() {
     TEST_ASSERT_EQUAL_UINT32(1, clicks);
 }
 
+// backdrop: a backdrop spans the parent, dims it in the night color or stays clear, and no control
+// beneath it takes a touch.
+void testBackdrop() {
+    Rig rig;
+    lv_obj_t* beneath = controls::button(rig.parent, controls::Plaque::GOLD, "PLAY", 100);
+    lv_obj_add_event_cb(beneath, counted, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* shaded = controls::backdrop(rig.parent, true);
+    settle();
+    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(shaded));
+    TEST_ASSERT_EQUAL_INT32(H, lv_obj_get_height(shaded));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::NIGHT,
+                            hex(lv_obj_get_style_bg_color(shaded, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_UINT8(184, lv_obj_get_style_bg_opa(shaded, LV_PART_MAIN));   // 0.72
+    tap(beneath);
+    TEST_ASSERT_EQUAL_UINT32(0, clicks);
+    lv_obj_delete(shaded);
+    lv_obj_t* clear = controls::backdrop(rig.parent, false);
+    settle();
+    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(clear));
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_bg_opa(clear, LV_PART_MAIN));
+    tap(beneath);
+    TEST_ASSERT_EQUAL_UINT32(0, clicks);
+    lv_obj_delete(clear);
+    tap(beneath);
+    TEST_ASSERT_EQUAL_UINT32(1, clicks);
+}
+
 // card: a card's rim and strip take its tone, a fault glows neon red, and a toast has no strip.
 void testCard() {
     Rig rig;
@@ -589,6 +618,7 @@ int main() {
     RUN_TEST(testRow);
     RUN_TEST(testSlider);
     RUN_TEST(testDialog);
+    RUN_TEST(testBackdrop);
     RUN_TEST(testCard);
     RUN_TEST(testTile);
     RUN_TEST(testPager);

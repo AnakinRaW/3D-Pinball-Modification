@@ -511,15 +511,20 @@ lv_obj_t* card(lv_obj_t* parent, Tone tone, const char* title, int32_t width, in
     return c;
 }
 
-lv_obj_t* dialog(lv_obj_t* parent, const char* title, int32_t width, int32_t height, Tone tone) {
+lv_obj_t* backdrop(lv_obj_t* parent, bool shade) {
     ensureStyles();
-    // A backdrop over the whole parent dims it and takes every touch beside the card.
-    lv_obj_t* backdrop = bare(parent);
-    lv_obj_set_size(backdrop, lv_pct(WHOLE_PERCENT), lv_pct(WHOLE_PERCENT));
-    lv_obj_set_clickable(backdrop, true);
-    lv_obj_set_style_bg_color(backdrop, rgb(color::NIGHT), 0);
-    lv_obj_set_style_bg_opa(backdrop, SHADE_OPA, 0);
-    lv_obj_t* c = card(backdrop, tone, title, width, height);
+    lv_obj_t* b = bare(parent);
+    lv_obj_set_size(b, lv_pct(WHOLE_PERCENT), lv_pct(WHOLE_PERCENT));
+    lv_obj_set_clickable(b, true);
+    if (shade) {
+        lv_obj_set_style_bg_color(b, rgb(color::NIGHT), 0);
+        lv_obj_set_style_bg_opa(b, SHADE_OPA, 0);
+    }
+    return b;
+}
+
+lv_obj_t* dialog(lv_obj_t* parent, const char* title, int32_t width, int32_t height, Tone tone) {
+    lv_obj_t* c = card(backdrop(parent, true), tone, title, width, height);
     lv_obj_center(c);
     return c;
 }

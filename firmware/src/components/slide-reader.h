@@ -1,0 +1,99 @@
+// SlideReader fills a slide's widgets from the tree of its file, a game's slide or a host's
+// layout, and names every mistake with the file, the line and the column. Its tables of widget
+// kinds and keys are the rules the file follows, from which the Arcade writes the JSON Schema of
+// its editor.
+//
+//   widgets:
+//     - type: card                 # a kind of KINDS
+//       name: card                 # found by this name
+//       tone: fault
+//       title: 2 FAULTS AT START
+//       width: 292                 # pixels, a share such as 100%, or content
+//       align: center
+//       widgets:                   # a rect, a stack, a card or a backdrop holds widgets
+//         - {type: label, text: "Score {score}", font: archivo_black_20, color: gold}
+//
+// Design: docs/firmware/game-files.md, Screen.
+#pragma once
+#include "components/file-report.h"
+#include "components/slide.h"
+#include "components/yaml-tree.h"
+#include <stddef.h>
+#include <stdint.h>
+
+class SlideReader {
+public:
+    /// What a file holds: a game's slide, or a host's layout, which takes the host's widgets and
+    /// keys as well.
+    enum class Format : uint8_t { SLIDE, HOST };
+
+    /// What a key's value is.
+    enum class Value : uint8_t {
+        NUMBER,      // a whole number from min to max
+        SIZE,        // pixels from min to max, a share such as "50%", or "content"
+        TEXT,        // any text
+        CHOICE,      // one of the key's choices
+        FLAG,        // true or false
+        COLOR,       // a color of the host's palette by its name
+        FONT,        // one of the host's fonts by its name
+        FILES,       // a list of picture files
+        WIDGETS,     // a list of widgets inside this one
+        ANIMATION,   // a section of ANIMATION_KEYS
+    };
+
+    /// One key a widget takes.
+    struct Key {
+        const char* name;
+        Value value;
+        int32_t min;
+        int32_t max;
+        const char* const* choices;   // CHOICE only, nullptr otherwise
+        uint8_t choiceCount;
+        bool host;           // a host's file only
+        const char* about;   // what the key sets, for the editor
+    };
+
+    /// One kind of widget with the keys it takes beside COMMON_KEYS.
+    struct Kind {
+        const char* name;
+        WidgetKind kind;
+        const Key* const* keys;
+        uint8_t keyCount;
+        bool host;   // a host's file only
+        const char* about;
+    };
+
+    /// How deep widgets lie inside widgets, the top included. Each widget takes a section and its
+    /// widgets a list, so a tree's levels beside its top hold this many.
+    static constexpr uint8_t DEPTH = (YamlTree::LEVELS - 1) / 2;
+
+    /// Fills @p layout from the tree of a file, in place of what it held.
+    ///
+    /// A key a kind does not take, a value outside its range or choices, a font or a color the
+    /// host lacks, a host's kind or key in a game's slide, a widget past the layout's room and a
+    /// text past its room for text each go to @p report with their line and column. The rest of
+    /// the file reads.
+    ///
+    /// @param tree    The file's tree, which the reader needs only during the call.
+    /// @param file    The file's name for the report.
+    /// @param format  What the file holds.
+    /// @param report  Takes every mistake found.
+    /// @return        False where the file holds a mistake.
+    static bool read(const YamlTree& tree, const char* file, Format format, SlideLayout& layout,
+                     FileReport& report);
+
+    /// Gets the kinds of widget.
+    static const Kind* kinds(size_t& count);
+
+    /// Gets the keys every widget takes.
+    static const Key* commonKeys(size_t& count);
+
+    /// Gets the keys of an animation.
+    static const Key* animationKeys(size_t& count);
+
+    /// Gets the names of the palette's colors, which COLOR takes.
+    static const char* colorName(size_t i);
+
+    /// Gets the names of the host's fonts, which FONT takes.
+    static const char* fontName(size_t i);
+};

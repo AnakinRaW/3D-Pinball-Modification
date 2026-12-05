@@ -1,0 +1,264 @@
+// A slide is a list of widgets that becomes LVGL objects on the screen: labels, pictures, videos,
+// sequences of pictures, rectangles, stacks that line their widgets up, and the controls of the
+// host's screens. SlideLayout holds the widgets with their places and their parameters, and Slide
+// builds them into any object it is handed, such as a mode's slide, the game's overlay or a host
+// view. A widget with a name is found by it, so its user changes it before a build and follows
+// its presses after one. A label shows a value in braces, such as "{score}", and follows its
+// changes.
+//
+// Design: docs/firmware/game-files.md, Screen.
+#pragma once
+#include "components/controls.h"
+#include <lvgl.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/// What a widget is.
+enum class WidgetKind : uint8_t {
+    LABEL,       // a text in one of the host's fonts
+    IMAGE,       // a picture file
+    VIDEO,       // a video that plays in the widget's place
+    ANIMATION,   // picture files shown one after another
+    RECT,        // a rectangle in a color of the palette, holding widgets
+    STACK,       // widgets lined up in a row or a column
+    BUTTON,      // a plaque button of the host's screens
+    CARD,        // a card of the host's screens, holding widgets below its title strip
+    BULB,        // a warning light
+    RAYS,        // the host's sunburst across the whole parent
+    BACKDROP,    // a cover across the whole parent that dims it and takes every touch
+};
+
+/// Where a widget stands on its parent. NONE takes x and y from the parent's top left corner.
+enum class WidgetAlign : uint8_t {
+    NONE,
+    CENTER,
+    TOP_LEFT,
+    TOP_MID,
+    TOP_RIGHT,
+    LEFT_MID,
+    RIGHT_MID,
+    BOTTOM_LEFT,
+    BOTTOM_MID,
+    BOTTOM_RIGHT,
+};
+
+/// What an animation of a widget changes.
+enum class AnimatedProperty : uint8_t { NONE, X, Y, OPACITY, WIDTH, HEIGHT };
+
+/// Moves one property of a widget from a start to a target over a time.
+struct WidgetAnimation {
+    AnimatedProperty property = AnimatedProperty::NONE;
+    int32_t from = 0;
+    int32_t to = 0;
+    uint16_t ms = 0;        // the time from start to target
+    uint16_t delayMs = 0;   // the wait before it starts
+    bool back = false;      // goes back to the start after reaching the target
+    bool repeat = false;    // runs over and over
+};
+
+/// One widget with its place, its size and its parameters. A parameter a kind does not take stays
+/// at its default.
+struct SlideWidget {
+    WidgetKind kind = WidgetKind::RECT;
+    const char* name = "";      // "" for none
+    const char* onPress = "";   // a host's file: the view's action a press reports, "" for none
+    uint16_t end = 0;    // one past the widget's last widget inside it, in the layout's order
+    uint8_t depth = 0;   // 0 for a widget of the layout's top
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = LV_SIZE_CONTENT;   // pixels, lv_pct() or LV_SIZE_CONTENT
+    int32_t height = LV_SIZE_CONTENT;
+    WidgetAlign align = WidgetAlign::NONE;
+    bool hidden = false;     // built, but not shown
+    bool skip = false;       // not built, with its widgets, as its user sets it before a build
+    int32_t marginTop = 0;   // the room above it inside a stack
+    uint8_t grow = 0;        // its share of a stack's free room, 0 for none
+    bool overflowVisible = false;   // draws past its edges, such as a bulb's glow
+    bool clickable = false;         // a rectangle that takes the touch
+
+    // A label's text, a button's text, a card's title, or a picture's or a video's file.
+    const char* text = "";
+    const lv_font_t* font = &montserrat_bold_14;
+    uint32_t color = controls::color::CREAM;   // a label's text, a rectangle's fill
+    uint8_t opacity = LV_OPA_COVER;
+    bool wrap = false;      // a label breaks its text at its width
+    bool recolor = false;   // a label takes colors written "#78ffe6 12,340#"
+    lv_text_align_t textAlign = LV_TEXT_ALIGN_AUTO;
+    int32_t radius = 0;
+    uint32_t borderColor = controls::color::GOLD;
+    int32_t borderWidth = 0;
+
+    controls::Plaque plaque = controls::Plaque::GOLD;
+    controls::Tone tone = controls::Tone::NOTE;
+    controls::Light light = controls::Light::LIT;
+    bool dim = true;     // the faint rays behind a page
+    bool shade = true;   // a backdrop that dims, false for one that only takes the touch
+    bool loop = true;    // a video or an animation starts again at its end
+
+    lv_flex_flow_t flow = LV_FLEX_FLOW_COLUMN;
+    int32_t gap = 0;
+    int32_t padTop = 0;
+    int32_t padBottom = 0;
+    int32_t padLeft = 0;
+    int32_t padRight = 0;
+    lv_flex_align_t mainAlign = LV_FLEX_ALIGN_START;    // along the stack
+    lv_flex_align_t crossAlign = LV_FLEX_ALIGN_START;   // across it
+
+    uint16_t firstFrame = 0;   // an animation: its first picture among the layout's frames
+    uint8_t frames = 0;        // an animation: how many pictures it shows
+    uint16_t frameMs = 0;      // an animation: how long each picture shows
+
+    WidgetAnimation animate;
+};
+
+/// The widgets of one slide or one host view, in the memory its user gives.
+class SlideLayout {
+public:
+    /// Creates an empty layout.
+    ///
+    /// @param widgets      Holds the widgets. It stays with the layout for its whole life.
+    /// @param count        How many widgets @p widgets holds.
+    /// @param text         Holds the names and the texts. It stays with the layout for its whole
+    ///                     life.
+    /// @param textBytes    The size of @p text.
+    SlideLayout(SlideWidget* widgets, uint16_t count, char* text, size_t textBytes);
+
+    /// Creates a layout without memory, which holds no widget until assign().
+    SlideLayout() = default;
+
+    SlideLayout(const SlideLayout&) = delete;
+    SlideLayout& operator=(const SlideLayout&) = delete;
+
+    /// Gives the layout memory, empty, in place of what it held.
+    ///
+    /// @param room       Holds the widgets. It stays with the layout until the next assign().
+    /// @param count      How many widgets @p room holds.
+    /// @param text       Holds the names and the texts. It stays with the layout until the next
+    ///                   assign().
+    /// @param textBytes  The size of @p text.
+    void assign(SlideWidget* room, uint16_t count, char* text, size_t textBytes);
+
+    /// Empties the layout.
+    void clear();
+
+    /// Gets how many widgets the layout holds.
+    uint16_t size() const { return used; }
+
+    /// Gets a widget by its place in the layout's order, in which a widget's widgets follow it.
+    SlideWidget& operator[](uint16_t i) { return widgets[i]; }
+    const SlideWidget& operator[](uint16_t i) const { return widgets[i]; }
+
+    /// Gets the first widget of a name.
+    ///
+    /// @return  nullptr where no widget has @p name.
+    SlideWidget* named(const char* name);
+
+    /// Gets the place of the first widget of a name, or NONE.
+    uint16_t find(const char* name) const;
+
+    /// Adds a widget at the end of the layout.
+    ///
+    /// @return  The new widget at its defaults, nullptr once the layout is full.
+    SlideWidget* add();
+
+    /// Copies a text into the layout.
+    ///
+    /// @param s       The text.
+    /// @param length  How many characters of @p s count.
+    /// @return        The copy, nullptr once the room for text is full.
+    const char* keep(const char* s, size_t length);
+
+    /// Gets a frame of an animation, the file of one of its pictures.
+    ///
+    /// @param i  The frame's place among the layout's frames, from SlideWidget::firstFrame.
+    const char* frame(uint16_t i) const { return i < frameCount ? frameFiles[i] : ""; }
+
+    /// Adds the file of a frame of an animation.
+    ///
+    /// @return  False once FRAMES frames stand in the layout.
+    bool addFrame(const char* file);
+
+    /// Gets how many frames the layout holds.
+    uint16_t frameTotal() const { return frameCount; }
+
+    static constexpr uint16_t NONE = 0xFFFF;   // no widget
+    static constexpr uint16_t FRAMES = 32;     // a decision: the pictures of a layout's animations
+
+private:
+    SlideWidget* widgets = nullptr;
+    uint16_t capacity = 0;
+    char* pool = nullptr;
+    size_t poolBytes = 0;
+    uint16_t used = 0;
+    size_t textUsed = 0;
+    const char* frameFiles[FRAMES] = {};
+    uint16_t frameCount = 0;
+};
+
+/// What a slide asks its user for: the values its labels show in braces, its pictures and its
+/// videos. A user without a kind of these keeps the defaults, which give none.
+class SlideContext {
+public:
+    /// Gets the value a label shows for a name in braces.
+    ///
+    /// @param name  The name inside the braces, such as "score".
+    /// @return      The value's subject, an integer or a text, nullptr where there is no such
+    /// value.
+    virtual lv_subject_t* value(const char* name);
+
+    /// Creates an image of a picture file inside @p parent.
+    ///
+    /// @param file  The picture file as the widget names it.
+    /// @return      The image, nullptr where the picture cannot show.
+    virtual lv_obj_t* picture(lv_obj_t* parent, const char* file);
+
+    /// Plays a video in @p viewport.
+    ///
+    /// @param name  The video's name as the widget names it.
+    /// @param loop  Plays it over and over.
+    virtual void video(lv_obj_t* viewport, const char* name, bool loop);
+
+protected:
+    ~SlideContext() = default;
+};
+
+/// Builds the widgets of a layout into an LVGL object and finds the objects it built by name.
+class Slide {
+public:
+    static constexpr uint16_t WIDGETS = 96;   // a decision: the widgets of one build
+
+    /// Builds every widget of @p layout that its user does not skip into @p parent.
+    ///
+    /// The objects stay with @p parent, which deletes them with itself. A label whose text holds a
+    /// name in braces shows the value @p context gives for it and follows its changes. A label
+    /// takes one name in braces, written as "Score {score}". A widget past WIDGETS is left out.
+    ///
+    /// @param parent   The object the widgets go into, such as a slide, the overlay or a view.
+    /// @param layout   The widgets. The slide reads it during the call alone.
+    /// @param context  Gives the values, the pictures and the videos.
+    /// @return         The widgets built.
+    uint16_t build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context);
+
+    /// Gets the object built for the widget at a place in the layout.
+    ///
+    /// @return  nullptr for a widget skipped or not built.
+    lv_obj_t* object(uint16_t i) const { return i < WIDGETS ? objects[i] : nullptr; }
+
+    /// Gets the object built for the first widget of a name in the layout of the last build.
+    ///
+    /// @return  nullptr where no widget has @p name or it was skipped.
+    lv_obj_t* object(const char* name) const;
+
+    /// Forgets the objects of the last build, as after its parent was deleted.
+    void forget();
+
+private:
+    lv_obj_t* create(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
+                     SlideContext& context);
+    void place(lv_obj_t* o, const SlideWidget& w);
+    void bindText(lv_obj_t* label, const char* text, SlideContext& context);
+    static void animate(lv_obj_t* o, const WidgetAnimation& a);
+
+    const SlideLayout* built = nullptr;
+    lv_obj_t* objects[WIDGETS] = {};
+};
