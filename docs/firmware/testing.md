@@ -942,7 +942,7 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `switch` | bench | Start a game, then switch to the other game while its background loads | Each background shows whole, and no picture of the stopped game stays on the screen |
 | `menu` | bench | Open the menu during a game that keeps drawing, then close it | The menu opens over the game, and the game overlay layer reappears with every change drawn meanwhile |
 | `menu-switch` | bench | Open the menu during a game, end the game, and pick the other game in the game choice | The picked game starts |
-| `setting` | bench | Change a setting in the menu, change it again at once, then restart | No save starts while one is written, and after the restart the value saved last stands |
+| `setting` | Teensy | Set the music's level, set it again at once while the first save is written, then read the config anew as the next start does | The config read anew holds the level set last |
 | `fault-list` | bench | Disconnect the rotary sensor during a game, then connect it again | The menu lists the sensor as failed and later as working, and the game goes on throughout |
 | `card-pulled` | bench | Pull the card during a game that plays music and a movie | The game goes on, the music and the movie stop, and the menu lists the card as failed until the same card is back |
 | `ball-carries-on` | machine | Switch games while a ball is on the playfield | The ball's events reach the new game |
