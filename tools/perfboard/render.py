@@ -162,7 +162,7 @@ def draw_part(o, V, p, nets):
     k, s = p.kind, p.spec
     if k == "axial":
         if p.key == "diode_do41":
-            o += d.diode(pts[0], pts[1], S)
+            o += d.diode(pts[0], pts[1], S, standing=p.opt.get("standing"))
         else:
             o += d.resistor(pts[0], pts[1], S, p.opt["value"], standing=p.opt.get("standing"))
     elif k == "radial":
@@ -175,7 +175,7 @@ def draw_part(o, V, p, nets):
         tab = p.opt.get("tab", 1) * (-1 if V.mirror else 1)
         o += d.to220(pts, S, tab)
     elif k == "to92":
-        flat = p.opt.get("flat", 1) * (-1 if V.mirror else 1)
+        flat = p.opt.get("flat", -1) * (-1 if V.mirror else 1)
         o += d.to92(pts, S, p.key, flat)
     elif k == "dip":
         if p.opt.get("socket", True):
