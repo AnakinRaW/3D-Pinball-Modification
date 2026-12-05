@@ -1,37 +1,23 @@
 #include "notice-view.h"
+#include "host/views/host-layouts.h"
+#include "logging/debug-log.h"
+#include <stdio.h>
 
 namespace {
-constexpr int32_t INSET_PX = 12;         // the card's texts and buttons from its sides
-constexpr int32_t TEXT_TOP_PX = 10;      // the first line below the strip
-constexpr int32_t LINE_GAP_PX = 10;      // between two lines, and before the buttons
-constexpr int32_t BULB_GAP_PX = 8;       // between a bulb and its texts
-constexpr int32_t BULB_DROP_PX = 3;      // a bulb below its line's top
-constexpr int32_t BUTTON_GAP_PX = 8;     // between two buttons
-constexpr int32_t WHOLE_PERCENT = 100;   // the card's whole width
 constexpr int32_t HALF = 2;
 constexpr int32_t TEXT_ROOM_PX = 16;   // a button's rim and the room inside it, both sides
+constexpr size_t NAME_BYTES = 16;      // a numbered widget's name, such as "detail_2"
 
-/// Creates a container without LVGL's theme, as wide as its parent, that grows with its content
-/// and stacks it in @p flow.
-lv_obj_t* stack(lv_obj_t* parent, lv_flex_flow_t flow, int32_t gap) {
-    lv_obj_t* o = lv_obj_create(parent);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, lv_pct(WHOLE_PERCENT), LV_SIZE_CONTENT);
-    lv_obj_set_scrollable(o, false);
-    lv_obj_set_clickable(o, false);
-    lv_obj_set_flex_flow(o, flow);
-    lv_obj_set_style_pad_row(o, gap, 0);
-    lv_obj_set_style_pad_column(o, gap, 0);
-    return o;
-}
+/// Gives the notice's labels no values, pictures or videos.
+class NoContext : public SlideContext {};
 
-/// Creates a label that wraps at its container's width.
-lv_obj_t* text(lv_obj_t* parent, const char* t, const lv_font_t* font, uint32_t rgb) {
-    lv_obj_t* l = controls::label(parent, t, font, rgb);
-    lv_obj_set_width(l, lv_pct(WHOLE_PERCENT));
-    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
-    lv_label_set_recolor(l, true);
-    return l;
+NoContext noContext;
+
+/// Gets the widget of a numbered name, such as "title_1", or nullptr.
+SlideWidget* numbered(SlideLayout& layout, const char* name, uint8_t i) {
+    char full[NAME_BYTES];
+    snprintf(full, sizeof full, "%s_%u", name, unsigned(i));
+    return layout.named(full);
 }
 
 /// Sets a button's text a size smaller where it would reach the plaque's rim, as the storyboard
@@ -49,45 +35,57 @@ void fit(lv_obj_t* button) {
 
 void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    lv_obj_t* card = nullptr;
-    if (notice.modal) {
-        card = controls::dialog(root, notice.title, notice.width, LV_SIZE_CONTENT, notice.tone);
-    } else {
-        controls::rays(root, true);
-        card = controls::card(root, notice.tone, notice.title, notice.width, LV_SIZE_CONTENT);
-        lv_obj_center(card);
+    SlideLayout* layout = HostLayouts::find("notice-view");
+    SlideWidget* rays = layout != nullptr ? layout->named("rays") : nullptr;
+    SlideWidget* backdrop = layout != nullptr ? layout->named("backdrop") : nullptr;
+    SlideWidget* card = layout != nullptr ? layout->named("card") : nullptr;
+    SlideWidget* body = layout != nullptr ? layout->named("body") : nullptr;
+    SlideWidget* buttons = layout != nullptr ? layout->named("buttons") : nullptr;
+    SlideWidget* primary = layout != nullptr ? layout->named("primary") : nullptr;
+    SlideWidget* secondary = layout != nullptr ? layout->named("secondary") : nullptr;
+    if (rays == nullptr || backdrop == nullptr || card == nullptr || body == nullptr ||
+        buttons == nullptr || primary == nullptr || secondary == nullptr) {
+        DEBUG_LOG("NoticeView: the layout lacks a widget the view fills\n");
+        return;
     }
-    // The body stands below the strip and holds the lines and then the buttons.
-    lv_obj_t* body = stack(card, LV_FLEX_FLOW_COLUMN, LINE_GAP_PX);
-    lv_obj_set_y(body, controls::STRIP_PX);
-    lv_obj_set_style_pad_hor(body, INSET_PX, 0);
-    lv_obj_set_style_pad_top(body, TEXT_TOP_PX, 0);
-    lv_obj_set_style_pad_bottom(body, INSET_PX, 0);
-    for (uint8_t i = 0; i < notice.count && i < LINES_MAX; ++i) {
-        const Line& line = notice.lines[i];
-        lv_obj_t* row = stack(body, LV_FLEX_FLOW_ROW, BULB_GAP_PX);
-        // A bulb's glow reaches past the line.
-        lv_obj_set_overflow_visible(row, true);
-        if (line.bulb) {
-            lv_obj_t* b = controls::bulb(row, line.light);
-            lv_obj_set_style_margin_top(b, BULB_DROP_PX, 0);
+    // A modal card dims the page beneath. Any other stands on the rays over a clear backdrop.
+    rays->skip = notice.modal;
+    backdrop->shade = notice.modal;
+    card->tone = notice.tone;
+    card->text = notice.title;
+    card->width = notice.width;
+    for (uint8_t i = 0; i < LINES_MAX; ++i) {
+        SlideWidget* row = numbered(*layout, "line", i);
+        SlideWidget* bulb = numbered(*layout, "bulb", i);
+        SlideWidget* title = numbered(*layout, "title", i);
+        SlideWidget* detail = numbered(*layout, "detail", i);
+        if (row == nullptr || bulb == nullptr || title == nullptr || detail == nullptr) {
+            continue;
         }
-        lv_obj_t* texts = stack(row, LV_FLEX_FLOW_COLUMN, 0);
-        lv_obj_set_flex_grow(texts, 1);
-        text(texts, line.title, &montserrat_bold_14, controls::color::CREAM);
-        if (line.detail[0] != '\0') {
-            text(texts, line.detail, &montserrat_semibold_12, controls::color::MUTED);
-        }
+        const bool used = i < notice.count;
+        const Line& line = notice.lines[used ? i : 0];
+        row->skip = !used;
+        bulb->skip = !line.bulb;
+        bulb->light = line.light;
+        title->text = line.title;
+        detail->text = line.detail;
+        detail->skip = line.detail[0] == '\0';
     }
-    lv_obj_t* buttons = stack(body, LV_FLEX_FLOW_ROW, BUTTON_GAP_PX);
-    lv_obj_set_flex_align(buttons, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
+    // Two buttons share the body's width beside the gap between them and their glow.
     const int32_t width =
-        (notice.width - INSET_PX * HALF - BUTTON_GAP_PX - controls::GAP_PX * HALF) / HALF;
+        (notice.width - body->padLeft - body->padRight - buttons->gap - controls::GAP_PX * HALF) /
+        HALF;
+    secondary->skip = notice.secondary == nullptr;
+    secondary->text = notice.secondary != nullptr ? notice.secondary : "";
+    secondary->width = width;
+    primary->text = notice.primary;
+    primary->plaque = notice.primaryPlaque;
+    primary->width = width;
+    slide.build(root, *layout, noContext);
     if (notice.secondary != nullptr) {
-        fit(controls::button(buttons, controls::Plaque::VIOLET, notice.secondary, width));
-        bind(lv_obj_get_child(buttons, -1), SECONDARY);
+        fit(slide.object("secondary"));
+        bind(slide.object("secondary"), SECONDARY);
     }
-    fit(controls::button(buttons, notice.primaryPlaque, notice.primary, width));
-    bind(lv_obj_get_child(buttons, -1), PRIMARY);
+    fit(slide.object("primary"));
+    bind(slide.object("primary"), PRIMARY);
 }

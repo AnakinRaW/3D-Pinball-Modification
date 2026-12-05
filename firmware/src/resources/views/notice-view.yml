@@ -1,0 +1,116 @@
+# The card of NoticeView: up to three lines, each with a warning light, a line in bold and a line of
+# detail, and one or two buttons below. The class fills the named widgets and skips those a notice
+# leaves out: the rays under a modal card, a line past the notice's last, a bulb a line leaves out,
+# an empty detail and a missing secondary button. A card that is not modal keeps a clear backdrop.
+widgets:
+  - type: rays
+    name: rays
+    dim: true
+  - type: backdrop
+    name: backdrop
+    widgets:
+      - type: card
+        name: card
+        title: NOTICE
+        width: 292
+        align: center
+        widgets:
+          # the lines and then the buttons, below the title strip
+          - type: stack
+            name: body
+            y: 30
+            width: 100%
+            pad_left: 12
+            pad_right: 12
+            pad_top: 10
+            pad_bottom: 12
+            gap: 10
+            widgets:
+              - type: stack
+                name: line_0
+                flow: row
+                width: 100%
+                gap: 8
+                overflow: visible
+                widgets:
+                  - {type: bulb, name: bulb_0, margin_top: 3}
+                  - type: stack
+                    width: 100%
+                    grow: 1
+                    widgets:
+                      - type: label
+                        name: title_0
+                        font: montserrat_bold_14
+                        color: cream
+                        width: 100%
+                        wrap: true
+                        recolor: true
+                      - type: label
+                        name: detail_0
+                        font: montserrat_semibold_12
+                        color: muted
+                        width: 100%
+                        wrap: true
+                        recolor: true
+              - type: stack
+                name: line_1
+                flow: row
+                width: 100%
+                gap: 8
+                overflow: visible
+                widgets:
+                  - {type: bulb, name: bulb_1, margin_top: 3}
+                  - type: stack
+                    width: 100%
+                    grow: 1
+                    widgets:
+                      - type: label
+                        name: title_1
+                        font: montserrat_bold_14
+                        color: cream
+                        width: 100%
+                        wrap: true
+                        recolor: true
+                      - type: label
+                        name: detail_1
+                        font: montserrat_semibold_12
+                        color: muted
+                        width: 100%
+                        wrap: true
+                        recolor: true
+              - type: stack
+                name: line_2
+                flow: row
+                width: 100%
+                gap: 8
+                overflow: visible
+                widgets:
+                  - {type: bulb, name: bulb_2, margin_top: 3}
+                  - type: stack
+                    width: 100%
+                    grow: 1
+                    widgets:
+                      - type: label
+                        name: title_2
+                        font: montserrat_bold_14
+                        color: cream
+                        width: 100%
+                        wrap: true
+                        recolor: true
+                      - type: label
+                        name: detail_2
+                        font: montserrat_semibold_12
+                        color: muted
+                        width: 100%
+                        wrap: true
+                        recolor: true
+              - type: stack
+                name: buttons
+                flow: row
+                width: 100%
+                gap: 8
+                main: center
+                cross: center
+                widgets:
+                  - {type: button, name: secondary, plaque: violet, text: BACK, width: 128}
+                  - {type: button, name: primary, plaque: gold, text: OK, width: 128}

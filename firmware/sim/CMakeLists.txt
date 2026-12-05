@@ -97,14 +97,17 @@ add_executable(simulator
     ${FIRMWARE}/src/components/file-system.cpp
     ${FIRMWARE}/src/components/sounds.cpp
     ${FIRMWARE}/src/components/video-player.cpp
+    ${FIRMWARE}/src/components/controls.cpp
+    ${FIRMWARE}/src/components/slide.cpp
+    ${FIRMWARE}/src/components/slide-reader.cpp
     ${FIRMWARE}/src/drivers/sound-channel.cpp
     ${FIRMWARE}/src/core/event-queue.cpp
     ${FIRMWARE}/src/drivers/driver-base.cpp
     ${FIRMWARE}/src/drivers/storage-service.cpp
     ${FIRMWARE}/src/drivers/touch.cpp
-    ${FIRMWARE}/src/components/controls.cpp
     ${HOST_VIEWS}
     view-gallery.cpp
+    reference-notice-view.cpp
     ${HOST_FONTS}
     ${FIRMWARE}/src/components/config.cpp
     ${FIRMWARE}/src/components/config-settings-lamps.cpp

@@ -2,6 +2,7 @@
 // press on a control notes its action and leads to the scene the host would show next, so the views
 // work as a click-through of the host. Back returns to the scene a page was opened from.
 #pragma once
+#include "components/slide.h"
 #include <lvgl.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -41,6 +42,14 @@ void galleryOpen(const char* key);
 
 /// Gets whether a scene stands over a running game, where the swipe opens the host's menu.
 bool galleryInGame(const char* key);
+
+/// Builds every notice as the C++ reference builds it, or from its layout file.
+void galleryReference(bool on);
+
+/// Gets the objects of the notice the scene shown built from its layout file.
+///
+/// @return  nullptr where the scene shows no notice or the C++ reference built it.
+const Slide* galleryBuilt();
 
 /// Stops what the scene shown runs, such as a countdown, before its objects go.
 void galleryLeave();

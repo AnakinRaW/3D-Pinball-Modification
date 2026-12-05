@@ -5,6 +5,7 @@
 // Design: docs/firmware/host-screens.md, Start-up, End the game and Failed device.
 #pragma once
 #include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
 /// A card of up to LINES_MAX lines, each with a warning light, a line in bold and a line of detail,
@@ -48,4 +49,12 @@ public:
     /// @param pressed  Runs with PRIMARY or SECONDARY when the player presses a button.
     /// @param context  Handed to @p pressed.
     void build(lv_obj_t* parent, const Notice& notice, Pressed pressed, void* context);
+
+    /// Gets the objects of the last build, one for each widget of notice-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    Slide slide;
 };

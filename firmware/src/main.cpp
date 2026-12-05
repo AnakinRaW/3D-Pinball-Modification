@@ -32,6 +32,7 @@
 #include "game/machine.h"
 #include "host/game-host.h"
 #include "host/host-screens.h"
+#include "host/views/host-layouts.h"
 #include "io/command-input.h"
 #include "io/i2c-bus.h"
 #include "io/usb-card-link.h"
@@ -119,6 +120,16 @@ static GameHost host(machine, {nullptr, guardCard});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);
 
 /// The games the firmware carries, the built-in game first.
+
+namespace {
+/// Writes each mistake of a host view's layout to the log.
+class LayoutWarnings : public FileReport {
+public:
+    void found(const FileProblem& p) override {
+        logWarning("host", "%s:%u:%u: %s", p.file, unsigned(p.line), unsigned(p.column), p.text);
+    }
+};
+}   // namespace
 
 /// Gets why the machine restarted itself before this start, as the watchdog's begin() read it.
 static HostScreens::Restart restartOf(const Watchdog& w) {
@@ -260,6 +271,9 @@ static void runMainTask(void*) {
     if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer)) {
         logWarning("main", "the game host does not take every component");
     }
+    // The host's views read their layouts now, since libyaml takes its buffers from the heap.
+    LayoutWarnings layoutWarnings;
+    HostLayouts::begin(layoutWarnings);
     // The host's screens lead to the first game after the boot film.
     host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
     screens.restarted(restartOf(watchdog));

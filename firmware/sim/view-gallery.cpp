@@ -13,6 +13,7 @@
 #include "host/views/notice-view.h"
 #include "host/views/settings-views.h"
 #include "host/views/stage-views.h"
+#include "reference-notice-view.h"
 
 namespace {
 
@@ -46,6 +47,10 @@ size_t depth = 0;
 
 NoticeView notice;
 NoticeView overNotice;   // a notice over a page built beneath it
+ReferenceNoticeView referenceNotice;   // the notices as C++ builds them, for the comparison
+ReferenceNoticeView referenceOver;
+bool reference = false;   // the notices come from the reference
+const Slide* built = nullptr;   // the notice the scene shown built from its layout file
 LaunchCardView launch;
 CurtainView curtain;
 GameOverView gameOver;
@@ -142,6 +147,17 @@ const Step REPORT_STEPS[] = {{"OK", "games"}, {"DETAILS", "warning-lights"}};
 const Step OK_GAMES[] = {{"OK", "games"}};
 const Step OK_LAUNCH[] = {{"OK", TO_LAUNCH}};
 
+/// Builds a notice from its layout file, or as the C++ reference builds it.
+void buildNotice(NoticeView& view, ReferenceNoticeView& code, lv_obj_t* parent,
+                 const NoticeView::Notice& n, const Step* steps) {
+    if (reference) {
+        code.build(parent, n, pressed, const_cast<Step*>(steps));
+    } else {
+        view.build(parent, n, pressed, const_cast<Step*>(steps));
+        built = &view.built();
+    }
+}
+
 void startReport(lv_obj_t* parent) {
     NoticeView::Notice n;
     n.tone = Tone::FAULT;
@@ -151,7 +167,7 @@ void startReport(lv_obj_t* parent) {
     n.lines[2] = {Light::WARNING, true, "3 warnings", "Config values held at their limits"};
     n.count = 3;
     n.secondary = "DETAILS";
-    notice.build(parent, n, pressed, const_cast<Step*>(REPORT_STEPS));
+    buildNotice(notice, referenceNotice, parent, n, REPORT_STEPS);
 }
 
 void restarted(lv_obj_t* parent) {
@@ -160,7 +176,7 @@ void restarted(lv_obj_t* parent) {
     n.lines[0] = {Light::WARNING, true, "The machine restarted itself after a fault.",
                   "Cause: a coil stayed on too long."};
     n.count = 1;
-    notice.build(parent, n, pressed, const_cast<Step*>(OK_GAMES));
+    buildNotice(notice, referenceNotice, parent, n, OK_GAMES);
 }
 
 void noCard(lv_obj_t* parent) {
@@ -170,7 +186,7 @@ void noCard(lv_obj_t* parent) {
     n.lines[0] = {Light::WARNING, true, "Only the built-in game can run.",
                   "Insert the card and restart."};
     n.count = 1;
-    notice.build(parent, n, pressed, const_cast<Step*>(OK_LAUNCH));
+    buildNotice(notice, referenceNotice, parent, n, OK_LAUNCH);
 }
 
 void launchCard(lv_obj_t* parent) {
@@ -300,7 +316,7 @@ void endGame(lv_obj_t* parent) {
     n.secondary = "KEEP PLAYING";
     n.modal = true;
     n.width = NoticeView::DIALOG_PX;
-    notice.build(parent, n, pressed, const_cast<Step*>(END_STEPS));
+    buildNotice(notice, referenceNotice, parent, n, END_STEPS);
 }
 
 void deviceFails(lv_obj_t* parent) {
@@ -480,7 +496,7 @@ void failedDevice(lv_obj_t* parent) {
     n.count = 2;
     n.modal = true;
     n.width = NoticeView::DIALOG_PX;
-    overNotice.build(parent, n, pressed, const_cast<Step*>(FAILED_STEPS));
+    buildNotice(overNotice, referenceOver, parent, n, FAILED_STEPS);
 }
 
 void warningsPage(lv_obj_t* parent) {
@@ -680,6 +696,7 @@ const char* galleryBuild(const char* key, lv_obj_t* parent, bool picked) {
         depth = 0;
         shown = nullptr;
     }
+    built = nullptr;
     e->build(parent);
     shown = e->scene.key;
     return shown;
@@ -692,6 +709,14 @@ bool galleryInGame(const char* key) {
 
 void galleryOpen(const char* key) {
     open(key);
+}
+
+void galleryReference(bool on) {
+    reference = on;
+}
+
+const Slide* galleryBuilt() {
+    return built;
 }
 
 void galleryLeave() {

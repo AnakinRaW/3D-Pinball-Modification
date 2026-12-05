@@ -61,6 +61,13 @@ try {
 } catch {
   fail("firmware/tools/config-schema.py could not generate config-keys.h, see above");
 }
+// The host's views take their layouts from view-layouts.h, which firmware/tools/view-layouts.py
+// writes from their files, as the firmware's build does before it compiles.
+try {
+  execFileSync("python", [join(sim, "..", "tools", "view-layouts.py")], { stdio: "inherit" });
+} catch {
+  fail("firmware/tools/view-layouts.py could not embed the host's layouts, see above");
+}
 if (!existsSync(join(build, "build.ninja"))) {
   run(join(emscripten, `emcmake${exe}`), ["cmake", "-G", "Ninja", "-S", ".", "-B", "build"]);
 }

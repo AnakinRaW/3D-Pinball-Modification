@@ -3,6 +3,10 @@
 //
 //   score            a score groups its digits in threes
 //   notice           a card shows its lines and reports its buttons, and a modal one dims the page
+//   notice objects   the objects of a notice's last build are found by their widgets' names
+//   layouts          every layout the firmware carries reads without a mistake
+//   replace          a layout read from a text takes the place of the one the firmware carries, and
+//                    a mistake in the text is reported with its line
 //   launch card      the launch card names the game and its high score
 //   curtain          the curtain closes on its plaque and opens again, then hides
 //   game over        Game over lists the players by score with the winner first, shows a new high
@@ -33,10 +37,12 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include <Arduino.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 #include "host/views/game-views.h"
 #include "host/views/games-view.h"
+#include "host/views/host-layouts.h"
 #include "host/views/machine-views.h"
 #include "host/views/name-views.h"
 #include "host/views/notice-view.h"
@@ -233,6 +239,82 @@ void testNotice() {
     TEST_ASSERT_EQUAL_INT32(c.x1 + 2, s.x1);
     v.close();
     TEST_ASSERT_FALSE(v.isOpen());
+}
+
+// notice objects: the objects of a notice's last build are found by their widgets' names, and a
+// widget the notice leaves out has none.
+void testNoticeObjects() {
+    Rig rig;
+    NoticeView v;
+    NoticeView::Notice n;
+    n.title = "NO CARD";
+    n.lines[0] = {controls::Light::FAILED, true, "No memory card", ""};
+    n.count = 1;
+    n.width = NoticeView::DIALOG_PX;
+    v.build(rig.parent, n, pressed, nullptr);
+    run();
+    lv_obj_t* card = v.built().object("card");
+    TEST_ASSERT_NOT_NULL(card);
+    TEST_ASSERT_EQUAL_INT32(NoticeView::DIALOG_PX, lv_obj_get_width(card));
+    TEST_ASSERT_NOT_NULL(v.built().object("primary"));
+    TEST_ASSERT_NULL(v.built().object("secondary"));
+    TEST_ASSERT_NULL(v.built().object("line_1"));
+    TEST_ASSERT_NULL(v.built().object("detail_0"));
+}
+
+// Counts the mistakes a layout reports and keeps the last.
+struct LayoutProblems : FileReport {
+    uint32_t count = 0;
+    uint16_t line = 0;
+    char text[128] = "";
+    void found(const FileProblem& p) override {
+        ++count;
+        line = p.line;
+        snprintf(text, sizeof text, "%s: %s", p.file, p.text);
+    }
+};
+
+// layouts: every layout the firmware carries reads without a mistake.
+void testLayouts() {
+    TEST_ASSERT_NOT_EQUAL(0, HostLayouts::count());
+    for (size_t i = 0; i < HostLayouts::count(); ++i) {
+        size_t bytes = 0;
+        const char* text = HostLayouts::text(i, bytes);
+        LayoutProblems problems;
+        TEST_ASSERT_TRUE_MESSAGE(HostLayouts::replace(HostLayouts::name(i), text, bytes, problems),
+                                 problems.text);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, problems.count, problems.text);
+        TEST_ASSERT_NOT_NULL(HostLayouts::find(HostLayouts::name(i)));
+    }
+    TEST_ASSERT_NULL(HostLayouts::name(HostLayouts::count()));
+    TEST_ASSERT_NULL(HostLayouts::find("no-view"));
+}
+
+// replace: a layout read from a text takes the place of the one the firmware carries, and a mistake
+// in the text is reported with its line.
+void testReplace() {
+    size_t bytes = 0;
+    const char* carried = HostLayouts::text(0, bytes);
+    TEST_ASSERT_EQUAL_STRING("notice-view", HostLayouts::name(0));
+    // The card in the text stands on the rays without its lines, with a key the card lacks.
+    const char* text = "widgets:\n"
+                       "  - {type: rays, name: rays}\n"
+                       "  - type: backdrop\n"
+                       "    name: backdrop\n"
+                       "    widgets:\n"
+                       "      - {type: card, name: card, width: 200, align: center, wobble: 3}\n";
+    LayoutProblems problems;
+    TEST_ASSERT_FALSE(HostLayouts::replace("notice-view", text, strlen(text), problems));
+    TEST_ASSERT_EQUAL_UINT32(1, problems.count);
+    TEST_ASSERT_EQUAL_UINT16(6, problems.line);
+    TEST_ASSERT_NOT_NULL(strstr(problems.text, "notice-view.yml: wobble"));
+    TEST_ASSERT_EQUAL_UINT16(3, HostLayouts::find("notice-view")->size());
+    TEST_ASSERT_FALSE(HostLayouts::replace("no-view", text, strlen(text), problems));
+    // The notice keeps what the firmware carries once its file reads again.
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(HostLayouts::replace("notice-view", carried, bytes, none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
 }
 
 // launch card: the launch card names the game and its high score.
@@ -955,6 +1037,9 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testScore);
     RUN_TEST(testNotice);
+    RUN_TEST(testNoticeObjects);
+    RUN_TEST(testLayouts);
+    RUN_TEST(testReplace);
     RUN_TEST(testLaunchCard);
     RUN_TEST(testCurtain);
     RUN_TEST(testGameOver);
