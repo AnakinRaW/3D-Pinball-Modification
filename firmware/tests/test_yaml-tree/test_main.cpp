@@ -59,14 +59,15 @@ struct Rig {
 void setUp() {}
 void tearDown() {}
 
-// The bytes of a file the test makes many times libyaml's input buffer of 1 KB, which
-// tools/libyaml-buffers.py sets.
-constexpr size_t LARGE_FILE_BYTES = 16 * 1024;
+// libyaml's input buffer, which tools/libyaml-buffers.py sets, and the file the test makes many
+// times its size.
+constexpr size_t INPUT_BUFFER_BYTES = 1024;
+constexpr size_t LARGE_FILE_BYTES = 16 * INPUT_BUFFER_BYTES;
 
 static void testLargeFile() {
     Rig rig(1024, 64 * 1024);
     std::string file;
-    std::string longText(3000, 'x');
+    std::string longText(3 * INPUT_BUFFER_BYTES, 'x');
     file += "long: " + longText + "\n";
     int n = 0;
     while (file.size() < LARGE_FILE_BYTES) {
