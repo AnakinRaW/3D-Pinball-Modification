@@ -410,7 +410,8 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
   const [cursor, setCursor] = useState("crosshair");
   const pane = useRef<HTMLDivElement>(null);
   const [paneSize, setPaneSize] = useState({ width: 0, height: 0 });
-  // the pane's size, which the zoom that fills it follows
+  // The pane's size, which the zoom that fills it follows. A change of size lands in the next frame,
+  // so the layout it causes is not observed in the same one.
   useLayoutEffect(() => {
     const el = pane.current;
     if (!el) return;
@@ -418,9 +419,16 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
       setPaneSize({ width: el.clientWidth, height: el.clientHeight });
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(measure);
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     watch.observe(el);
-    return () => watch.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
   }, [mode, module]);
 
   useEffect(() => {
@@ -548,7 +556,8 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
       )}
       <div class="screen-area" style={split ? splitGrid(textPlace.value, textShare.value) : undefined}>
       <div
-        class="screen-pane"
+        // a fitted screen shows no scroll bars, whose coming and going would change the fit again
+        class={`screen-pane${edit && editFit.value ? " fit" : ""}`}
         ref={pane}
         onWheel={(e) => {
           // Ctrl and the wheel zoom the screen in the editor in place of the page

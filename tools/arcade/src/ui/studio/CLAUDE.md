@@ -14,6 +14,7 @@ A tab is registered in [`tabs.tsx`](tabs.tsx) with up to three components, `left
 - **Rules and Play run on the firmware's game runtime in WebAssembly.** The runtime is not code yet, since `firmware/src/game/` holds only headers. Until it is, Rules stays a placeholder and Play runs the firmware's host with its screens. Nothing in the Arcade imitates the runtime.
 - **Rules edits each file of a game as a form, with a switch to its YAML text.** Both edit the same file, and the firmware's loader in WebAssembly reports each error with file, line and column.
 - **An editing tab has one frame.** The left panel lists the files and the parts of the open one, the stage previews the open file, and the right panel holds the properties of the part picked with the reader's mistakes. The file's YAML opens beside the preview with a Text button. A simulation that runs on its own clock belongs in Play.
+- **A text editor takes the theme's colors and the editor's zoom**, `editorColors` from `src/ui/editor-colors.ts` and `useEditorZoom` from [`editor-zoom.ts`](editor-zoom.ts). A tab with a history of changes takes Ctrl+Z and Ctrl+Y through `useUndoKeys` from [`undo-keys.ts`](undo-keys.ts).
 - **A tab shows controls and figures.** An explanation belongs in a code comment, not in the app.
 - **Each tab gets its tests** in `tests/studio-<key>.test.tsx`. `tests/app.test.tsx` keeps the bar and the tabs that existed before it.
 

@@ -207,14 +207,22 @@ export function Timeline() {
   const lengthMs = info?.ok ? info.lengthMs : show.lengthMs;
   const box = useRef<HTMLDivElement>(null);
   const [boxPx, setBoxPx] = useState(0);
-  // the timeline's width follows the stage, the separator beside the text and the text closing
+  // The timeline's width follows the stage, the separator beside the text and the text closing. A
+  // change of size lands in the next frame, so the layout it causes is not observed in the same one.
   useLayoutEffect(() => {
     const el = box.current!;
     setBoxPx(el.clientWidth);
     if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(() => setBoxPx(el.clientWidth));
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setBoxPx(el.clientWidth));
+    });
     watch.observe(el);
-    return () => watch.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
   }, []);
   const pxPerMs = zoomFit.value && boxPx > 0 ? fitScale(boxPx, lengthMs) : zoom.value;
   useLayoutEffect(() => {

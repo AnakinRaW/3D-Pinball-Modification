@@ -522,8 +522,11 @@ describe("the layout editor", () => {
     click("[data-action=screen-actual]");
     expect(canvas.style.width).toBe(`${SCREEN_WIDTH}px`);
     expect($("[data-action=screen-actual]")!.getAttribute("aria-pressed")).toBe("true");
+    expect($(".screen-pane")!.classList.contains("fit")).toBe(false);
     click("[data-action=screen-fit]");
     expect(editFit.value).toBe(true);
+    // a fitted screen shows no scroll bars
+    expect($(".screen-pane")!.classList.contains("fit")).toBe(true);
     click("[data-action=layout-text]");
     act(() => {
       editFit.value = true;
