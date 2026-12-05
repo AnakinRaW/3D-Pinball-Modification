@@ -20,9 +20,9 @@
 //   remove-dir    a file and then its emptied directory go, while a directory that holds a file
 //                 stays
 //   stack         the storage task leaves a quarter of its stack untouched after the tests above
-//   card-back     a pulled card fails every request and comes back once it is in again. The
-//                 storage task still leaves a quarter of its stack untouched (bench)
-//   no-card       a start without the card ends at once. Every request fails at once (bench)
+//   no-card       a start without the card ends at once. Every request fails at once, the log
+//                 does not begin, a line is lost and counted at once, and the card put back works
+//                 again (bench)
 //   readable      the computer's disk check finds no error on the card afterwards (bench)
 //
 // Wiring: none. The card sits in the Teensy's socket. The tests leave their files in
@@ -35,6 +35,7 @@
 #include <task.h>
 #include "drivers/driver-base.h"
 #include "drivers/storage.h"
+#include "logging/logger.h"
 #include "test-harness.h"
 
 constexpr uint32_t LIMIT_S = 30;
@@ -59,6 +60,10 @@ constexpr char ROUND[] = "/tests/storage/round.bin";
 constexpr char NONE[] = "/tests/storage/none.bin";
 constexpr char NESTED[] = "/tests/storage/made/new.bin";
 constexpr char PATTERN[] = "/tests/storage/pattern.bin";
+constexpr char MISSING_FIRST[] = "/tests/storage/missing-a.txt";   // no-card: the log's files
+constexpr char MISSING_SECOND[] = "/tests/storage/missing-b.txt";
+constexpr uint32_t LOST_LINE_US = 50;   // no-card: a write without the card returns at once
+EXTMEM static uint8_t missingBuffer[Logger::BUFFER_BYTES];
 constexpr char BIG[] = "/tests/storage/big.bin";
 constexpr char LISTED[] = "/tests/storage/listed";   // a directory of two files
 constexpr char LISTED_A[] = "/tests/storage/listed/a.bin";
@@ -492,39 +497,6 @@ static bool readsUntil(bool works) {
     return false;
 }
 
-static void testCardBack() {
-    if (!cardReady() || !writePattern()) {
-        return;
-    }
-    test::step("pull the card out of the socket");
-    if (!readsUntil(false)) {
-        test::fail("the card still answers", "a read fails once the card is out");
-        return;
-    }
-    // After the first card error the driver tries to start the card anew. The card counts as
-    // failed once that try has failed.
-    const uint32_t t0 = millis();
-    while (storage.failed().parts != 1 && millis() - t0 < PULL_MS) {
-        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
-    }
-    FileRequest r;
-    uint8_t into[16];
-    storage.open(PATTERN).read(0, into, sizeof into, r);
-    if (r.status() != FileStatus::FAILED || storage.failed().parts != 1) {
-        test::fail("a request that did not fail at once", "FAILED at once, the card failed");
-        return;
-    }
-    test::step("put the card back into the socket");
-    if (!readsUntil(true)) {
-        test::fail("the card stays failed", "the card works again");
-        return;
-    }
-    // The card errors went into the log, whose formatting is the deepest call of the task.
-    if (stackHolds()) {
-        test::pass();
-    }
-}
-
 static void testNoCard() {
     if (!cardReady()) {
         return;
@@ -548,13 +520,31 @@ static void resumeNoCard() {
     uint8_t into[16];
     storage.open(PATTERN).read(0, into, sizeof into, r);
     const Fault f = storage.failed();
-    test::step("put the card back into the socket");
+    // The main task begins the log only once the card is mounted, so a line has nowhere to go.
+    static CardFile first(storage.openWriter(MISSING_FIRST));
+    static CardFile second(storage.openWriter(MISSING_SECOND));
+    static Logger log(first, second, missingBuffer, sizeof missingBuffer);
+    const uint32_t t1 = micros();
+    const bool written = log.write(LogLevel::INFO, "missing", "a line without a card");
+    const uint32_t writeUs = micros() - t1;
+    // A card put in after a start without one stays unused until the next start. The next
+    // program starts the Teensy again, so the card has to be back before this test ends.
+    const test::Answer back = test::ask("put the card back into the socket: is it in?", PULL_MS);
     if (r.status() != FileStatus::FAILED || f.parts != 1 || beginMs > NO_CARD_BEGIN_MS) {
         snprintf(seen, sizeof seen, "request %u, parts %u, begin() %lu ms", unsigned(r.status()),
                  unsigned(f.parts), beginMs);
         snprintf(wanted, sizeof wanted, "FAILED at once, the card failed, begin() within %lu ms",
                  NO_CARD_BEGIN_MS);
         test::fail(seen, wanted);
+        return;
+    }
+    if (written || log.lost() != 1 || writeUs > LOST_LINE_US) {
+        snprintf(seen, sizeof seen, "written %d, lost %lu, %lu us", written, log.lost(), writeUs);
+        test::fail(seen, "no line written, one lost and counted at once");
+        return;
+    }
+    if (back != test::Answer::YES) {
+        test::fail("the card is not back", "the card back in the socket for the next test");
         return;
     }
     test::pass();
@@ -665,7 +655,6 @@ static const Test TESTS[] = {
     {"storage.list-move", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testListMove, nullptr},
     {"storage.remove-dir", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRemove, nullptr},
     {"storage.stack", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testStack, nullptr},
-    {"storage.card-back", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardBack, nullptr},
     {"storage.no-card", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testNoCard, resumeNoCard},
     {"storage.readable", RunsOn::BENCH, ASK_MS / 1000 + 10, ASK_MS / 1000 + 10, testReadable,
      nullptr},

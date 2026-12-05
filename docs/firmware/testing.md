@@ -297,8 +297,7 @@ The program `storage` checks the [storage driver](drivers/storage.md) against it
 | `list-move` | Teensy | Write two files into a directory, one with a space in its name, list it, then move one over a third | The listing names both files with their sizes, the moved file reads at its new path, and its old path reads empty |
 | `remove-dir` | Teensy | Write a file into a new directory, remove the directory, then the file, then the directory again | The first removal fails while the file lies in the directory, the other two work, and the directory is gone |
 | `stack` | Teensy | Read how much of its stack the storage task has used after the tests above | A quarter of the stack stays untouched |
-| `card-back` | bench | Pull the card while the program reads, then put it back | The reads fail, every request fails at once, and the card works again once it is back. A quarter of the storage task's stack stays untouched after the card errors |
-| `no-card` | bench | Pull the card and let the Teensy restart without it | `begin()` returns within a tenth of a second, every request fails at once, and the card is reported failed |
+| `no-card` | bench | Pull the card, let the Teensy restart without it, write a log line, then put the card back | `begin()` returns within a tenth of a second, every request fails at once, and the card is reported failed. The log does not begin, and the line is lost at once and counted |
 | `readable` | bench | Put the card into the computer after the other tests | The computer's disk check finds no error |
 
 ### File channel
@@ -862,7 +861,6 @@ The program `logger` checks the [logger](logging.md).
 | `warning-tasks` | Teensy | Write warnings from a task above the test task's priority in bursts while the test task writes its own, into the firmware's warning list. Half of each task's warnings share one text, the rest take ten texts of their writer, more than the list holds | The list is full, every entry holds a writer with its text, no two entries are equal, and the counts of the entries and the dropped warnings add up to every warning written. The longest call of the urgent task, its formatting included, is printed |
 | `order` | Teensy | Write numbered lines, restart twice, then read the log back | The lines stand in the order they were written. The lines of each restart follow those before |
 | `files` | Teensy | Put a log file at the [size limit](logging.md#files) on the card, then start and write | The other file starts anew with a higher number. The full file stays as it was |
-| `card-missing` | bench | Start without the card and write | The log does not begin. `write()` returns false at once. `lost()` counts the line |
 
 ### Watchdog
 
@@ -944,7 +942,7 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `menu-switch` | bench | Open the menu during a game, end the game, and pick the other game in the game choice | The picked game starts |
 | `setting` | Teensy | Set the music's level, set it again at once while the first save is written, then read the config anew as the next start does | The config read anew holds the level set last |
 | `fault-list` | bench | Disconnect the rotary sensor during a game, then connect it again | The menu lists the sensor as failed and later as working, and the game goes on throughout |
-| `card-pulled` | bench | Pull the card during a game that plays music and a movie | The game goes on, the music and the movie stop, and the menu lists the card as failed until the same card is back |
+| `card-pulled` | bench | Pull the card during a game that plays music and a movie, then put it back | The game goes on, the music and the movie stop, every request fails at once, and the menu lists the card as failed until the same card is back. The card then reads again, and a quarter of the storage task's stack stays untouched |
 | `ball-carries-on` | machine | Switch games while a ball is on the playfield | The ball's events reach the new game |
 
 ## Whole machine

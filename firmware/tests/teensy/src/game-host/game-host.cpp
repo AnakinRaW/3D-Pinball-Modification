@@ -11,8 +11,9 @@
 //                number once the menu has closed (asks at the bench)
 //   menu-switch  End game in the menu and Play on the other game's card start the other game
 //   setting      a level set twice at once stands in the config as set last
-//   card-pulled  a pulled card stops the music and the film while the game counts on, and it
-//                counts as failed until it is back (asks at the bench)
+//   card-pulled  a pulled card stops the music and the film while the game counts on, fails
+//                every request at once and counts as failed until it is back. It then reads again,
+//                and the storage task leaves a quarter of its stack untouched (asks at the bench)
 //
 // Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
 // pin-assignment.md gives them, and the card with the boot film at its root. No LED lights. The
@@ -47,14 +48,15 @@
 #include <stdio.h>
 
 constexpr uint32_t BENCH_LIMIT_S = 300;
-constexpr uint32_t ASK_MS = 120000;     // a person answers within two minutes
-constexpr uint32_t STEPS_MS = 120000;   // a person carries a step out within two minutes
-constexpr uint32_t LOAD_MS = 3000;      // far longer than a full-screen picture takes
-constexpr uint32_t FILM_MS = 60000;     // far longer than the boot film runs
-constexpr uint32_t SAVE_MS = 3000;      // far longer than a save of the config takes
-constexpr uint32_t WATCH_MS = 3000;     // how long the person watches the game after a step
-constexpr uint32_t NO_FILM_MS = 500;    // a few reads of the card, which find the film missing
-constexpr uint32_t COUNT_MS = 100;      // how often a test game counts up
+constexpr uint32_t ASK_MS = 120000;         // a person answers within two minutes
+constexpr uint32_t STEPS_MS = 120000;       // a person carries a step out within two minutes
+constexpr uint32_t LOAD_MS = 3000;          // far longer than a full-screen picture takes
+constexpr uint32_t FILM_MS = 60000;         // far longer than the boot film runs
+constexpr uint32_t SAVE_MS = 3000;          // far longer than a save of the config takes
+constexpr uint32_t WATCH_MS = 3000;         // how long the person watches the game after a step
+constexpr uint32_t NO_FILM_MS = 500;        // a few reads of the card, which find the film missing
+constexpr uint32_t STACK_MARGIN_PART = 4;   // a quarter of the storage task's stack stays untouched
+constexpr uint32_t COUNT_MS = 100;          // how often a test game counts up
 constexpr uint32_t EVENTS = 16;
 constexpr Layer GAME_LAYER = {1, 10};
 constexpr Layer SHOW_LAYER = {2, 10};   // SHOW's music and film
@@ -501,6 +503,11 @@ static void testCardPulled() {
         test::fail("the card does not count as failed", "failed once pulled");
         return;
     }
+    // A request to the failed card ends at once.
+    FileRequest r;
+    uint8_t probe = 0;
+    storage.open(FILM_FILES[0]).read(0, &probe, 1, r);
+    const bool failsAtOnce = r.status() == FileStatus::FAILED;
     pump(WATCH_MS);
     const test::Answer a = test::ask(
         "did the music and the small film stop while the number at the bottom counts on?", ASK_MS);
@@ -509,10 +516,21 @@ static void testCardPulled() {
         pumpUntil([] { return !host.failedDevices().anyFailed(Device::SD_CARD); }, STEPS_MS);
     host.stop();
     sounds.musicVolume(Sounds::MUSIC_VOLUME);
+    FileRequest again;
+    storage.open(FILM_FILES[0]).read(0, &probe, 1, again);
+    const bool readsAgain = again.wait();
+    // The card's errors went into the log, whose formatting is the deepest call of the task.
+    const uint32_t left = storage.stackLeftBytes();
     if (a != test::Answer::YES) {
         test::fail("the person saw or heard something else", "music and film stopped, count on");
-    } else if (!back) {
+    } else if (!failsAtOnce) {
+        test::fail("a request to the pulled card did not fail at once", "FAILED at once");
+    } else if (!back || !readsAgain) {
         test::fail("the card stays failed", "working once it is back");
+    } else if (left < Storage::STACK_BYTES / STACK_MARGIN_PART) {
+        char seen[NUMBER_CHARS * 2];
+        snprintf(seen, sizeof seen, "%lu stack bytes left", static_cast<unsigned long>(left));
+        test::fail(seen, "a quarter of the storage task's stack");
     } else {
         test::pass();
     }
