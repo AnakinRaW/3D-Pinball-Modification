@@ -4,7 +4,7 @@ The work comes in two stages. The first stage builds the light shows from `.ligh
 
 ## Stage 1: shows and slides
 
-The pieces of this stage need only code that exists: `Layer`, the lamps with [`since()`](../../firmware/src/components/lamps.h), the screen, the picture memory, the video player, the storage driver and the host's views.
+Every step of this stage stands as code. The pieces needed only code that existed before them: `Layer`, the lamps with [`since()`](../../firmware/src/components/lamps.h), the screen, the picture memory, the video player, the storage driver and the host's views.
 
 ### Step 1: the YAML tree and the lamp names
 
@@ -28,7 +28,7 @@ The build embeds the file unchanged in the flash. At start-up the host reads it 
 
 The Arcade's Screens tab shows the view from the file. A test in the WebAssembly module compares the view from the file pixel by pixel with the C++ view it replaces. The Arcade reads the file from the repository and builds the view again after each change, without a build.
 
-Reading the host's layouts at start-up has a budget of 100 ms. On the Teensy, reading `notice-view.yml` with its 4,073 bytes takes 2.9 ms. All of the host's layouts together come to 20–28 KB and take about 15–21 ms, a fifth of the budget.
+Reading the host's layouts at start-up has a budget of 100 ms. The debug build on the Teensy reads all 23 layouts with their 29,644 bytes in 89.7 ms. The card takes 41.6 ms of that, since the start asks it for a file of every layout and a card without layouts answers each request with a miss. Parsing the layouts the firmware carries takes the other 48.1 ms. A directory listing of `/views/` would save most of the card's share, and [stage 2](#step-1-classes-that-need-no-game-or-host-code) brings such a listing to the storage driver.
 
 ### Step 5: the editor in the Arcade
 

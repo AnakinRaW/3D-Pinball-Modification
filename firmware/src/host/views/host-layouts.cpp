@@ -1,6 +1,7 @@
 #include "host-layouts.h"
 #include "components/slide-reader.h"
 #include "components/yaml-tree.h"
+#include "core/clock.h"
 #include "host/file-system-access.h"
 #include "host/views/view-layouts.h"
 #include "logging/debug-log.h"
@@ -100,7 +101,10 @@ enum class CardLayout : uint8_t { MISSING, READ, REJECTED };
 /// Reads the layout at @p i from its file on the card, where the card holds one.
 ///
 /// A file that is missing or rejected leaves the layout without a read file.
-CardLayout readCard(size_t i, const FileSystem& files, FileReport& report) {
+///
+/// @param bytes  Gets the size of the file read, 0 where the card held none.
+CardLayout readCard(size_t i, const FileSystem& files, FileReport& report, size_t& bytes) {
+    bytes = 0;
     const char* path = VIEW_LAYOUT_FILES[i].path;
     FileRequest r;
     FileSystemAccess::openFull(files, path).read(0, cardText, sizeof cardText, r);
@@ -124,6 +128,7 @@ CardLayout readCard(size_t i, const FileSystem& files, FileReport& report) {
         return CardLayout::REJECTED;
     }
     logInfo(WHO, "%s takes the place of the firmware's layout", path);
+    bytes = r.bytes();
     return CardLayout::READ;
 }
 
@@ -143,15 +148,26 @@ void loadCarried() {
 bool HostLayouts::begin(const FileSystem& files, FileReport& report) {
     loaded = true;
     bool ok = true;
+    const uint32_t startedUs = nowUs();
+    size_t total = 0;      // the bytes of every file read
+    uint32_t cardUs = 0;   // the time the card's files took, read or missing
     for (size_t i = 0; i < VIEW_LAYOUT_COUNT; ++i) {
-        const CardLayout card = readCard(i, files, report);
+        size_t bytes = 0;
+        const uint32_t askedUs = nowUs();
+        const CardLayout card = readCard(i, files, report, bytes);
+        cardUs += nowUs() - askedUs;
         if (card == CardLayout::REJECTED) {
             ok = false;
         }
         if (card != CardLayout::READ) {
             ok = readCarried(i, report) && ok;
+            bytes = VIEW_LAYOUT_FILES[i].bytes;
         }
+        total += bytes;
     }
+    DEBUG_LOG("HostLayouts: %u layouts of %u bytes read in %lu us, %lu us of them on the card\n",
+              unsigned(VIEW_LAYOUT_COUNT), unsigned(total),
+              static_cast<unsigned long>(nowUs() - startedUs), static_cast<unsigned long>(cardUs));
     return ok;
 }
 
