@@ -16,7 +16,6 @@ class EdgeMenuView : public PressTarget {
 public:
     static constexpr int32_t SCREEN_WIDTH_PX = 320;   // the display's pixels across
     static constexpr int32_t SCREEN_HEIGHT_PX = 240;
-    static constexpr int32_t WIDTH_PX = 208;         // host-screens.md: the menu's drawer
     static constexpr int32_t PEEK_PX = 2;            // the drawer's gold rim the hint shows
     static constexpr uint32_t SNAP_MS = 150;         // a decision: the snap open or back
     static constexpr uint32_t HINT_IN_MS = 150;      // a decision: the hint's fade in
@@ -134,7 +133,14 @@ private:
     static void dragged(lv_event_t* e);
 
     Slide slide;
+    /// Gets the drawer's left edge out of sight, at the screen's right edge.
+    int32_t closedX() const { return SCREEN_WIDTH_PX; }
+
+    /// Gets the drawer's left edge while it is open, its whole width in sight.
+    int32_t openX() const { return SCREEN_WIDTH_PX - drawerWidth; }
+
     lv_obj_t* drawer = nullptr;
+    int32_t drawerWidth = 0;   // as edge-menu-view.yml gives it
     lv_obj_t* tab = nullptr;
     lv_obj_t* soundRow = nullptr;
     lv_obj_t* lightsRow = nullptr;

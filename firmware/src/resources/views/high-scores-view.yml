@@ -1,23 +1,27 @@
 # The high scores of HighScoresView: a line for each place of the game's list, each new entry lit,
 # with Games and Play again below. The class fills the header with the game's name and builds the
-# line once for each place of the list entries, each below the one before and closer where the
-# line of the players' scores follows. It skips that line where a score made the list, and writes
-# the countdown into Play again.
+# line once for each place of the list entries into the table, whose lines close up where the line
+# of the players' scores follows. It skips that line where a score made the list, and writes the
+# countdown into Play again.
 widgets:
   - type: sunburst_background
     dim: true
   - {type: header, name: header}
-  - type: score_line
-    name: line
-    repeat: entries
+  - type: stack
+    name: table
     x: 8
     y: 46
-    width: 304
+    gap: 1
     widgets:
-      - {type: label, name: place, font: display, size: 12, color: gold, v_align: center, margin: [7, 0, 0, 0]}
-      - {type: bulb, name: fresh, light: lit, width: 8, v_align: center, margin: [43, 0, 0, 0]}
-      - {type: label, name: holder, v_align: center, margin: [57, 0, 0, 0]}
-      - {type: label, name: score, font: mono, color: cyan, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
+      - type: score_line
+        name: line
+        repeat: entries
+        width: 304
+        widgets:
+          - {type: label, name: place, font: display, size: 12, color: gold, v_align: center, margin: [7, 0, 0, 0]}
+          - {type: bulb, name: fresh, light: lit, width: 8, v_align: center, margin: [43, 0, 0, 0]}
+          - {type: label, name: holder, v_align: center, margin: [57, 0, 0, 0]}
+          - {type: label, name: score, font: mono, color: cyan, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
   - {type: label, name: others, font: text, color: muted, width: 304, dots: true, x: 8, y: 168}
   - {type: button, name: games, plaque: violet, text: GAMES, width: 120, x: 8, y: 188, on_press: games}
   - {type: button, name: again, plaque: gold, width: 176, recolor: true, x: 136, y: 188, on_press: play_again}

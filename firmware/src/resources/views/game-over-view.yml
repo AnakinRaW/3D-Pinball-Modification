@@ -26,17 +26,20 @@ widgets:
       - {type: label, name: single_score, font: mono, size: 20, color: cyan, h_align: center, margin: [0, 13, 0, 0]}
   - {type: tag, name: single_top, text: TOP 5, font: display, size: 12, padding: [6, 0], h_align: center, margin: [0, 162, 0, 0]}
   - {type: label, name: footer_one, text: Tap to enter your name, font: text, color: muted, h_align: center, margin: [0, 218, 0, 0]}
-  - type: score_line
-    name: line
-    repeat: players
-    dark: true
+  - type: stack
     x: 30
     y: 106
-    width: 260
+    gap: 2
     widgets:
-      - {type: tag, name: winner, text: WINNER, font: display, size: 12, padding: [6, 0], v_align: center, margin: [5, 0, 0, 0]}
-      - {type: label, name: rank, font: display, size: 13, color: gold, v_align: center, margin: [13, 0, 0, 0]}
-      - {type: label, name: player, font: display, size: 13, v_align: center, margin: [83, 0, 0, 0]}
-      - {type: label, name: score, font: mono, color: cyan, v_align: center, margin: [109, 0, 0, 0]}
-      - {type: tag, name: top, text: TOP 5, font: display, size: 9, padding: [4, 0], h_align: right, v_align: center, margin: [0, 0, 6, 0]}
+      - type: score_line
+        name: line
+        repeat: players
+        dark: true
+        width: 260
+        widgets:
+          - {type: tag, name: winner, text: WINNER, font: display, size: 12, padding: [6, 0], v_align: center, margin: [5, 0, 0, 0]}
+          - {type: label, name: rank, font: display, size: 13, color: gold, v_align: center, margin: [13, 0, 0, 0]}
+          - {type: label, name: player, font: display, size: 13, v_align: center, margin: [83, 0, 0, 0]}
+          - {type: label, name: score, font: mono, color: cyan, v_align: center, margin: [109, 0, 0, 0]}
+          - {type: tag, name: top, text: TOP 5, font: display, size: 9, padding: [4, 0], h_align: right, v_align: center, margin: [0, 0, 6, 0]}
   - {type: label, name: footer_all, text: Tap to enter your names, font: text, color: muted, h_align: center, margin: [0, 218, 0, 0]}

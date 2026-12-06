@@ -3,16 +3,11 @@
 #include <string.h>
 
 namespace {
-constexpr int32_t CARD_X = 48;   // the middle card
-constexpr int32_t CARD_WIDTH = 224;
-constexpr int32_t CARD_GAP_PX = 8;   // between two cards of the ring
-constexpr int32_t CARD_STEP_PX = CARD_WIDTH + CARD_GAP_PX;
+constexpr int32_t HALF = 2;
 // The ring holds five cards, the middle one and two on each side, so a drag by a whole card still
 // brings a card in at the far side. It is as wide as they are, so LVGL redraws every card it moves.
 constexpr int32_t RING_SIDE = 2;   // the cards on each side of the middle one
 constexpr int32_t RING_CARDS = RING_SIDE * 2 + 1;
-constexpr int32_t RING_X = CARD_X - RING_SIDE * CARD_STEP_PX;   // the ring at rest
-constexpr int32_t MIDDLE_X = RING_SIDE * CARD_STEP_PX;          // the middle card in the ring
 constexpr lv_opa_t NEIGHBOR_OPA = 140;       // a neighbor stands back behind the middle card
 constexpr lv_opa_t BROKEN_COVER_OPA = 140;   // the storyboard's 0.55
 
@@ -40,7 +35,6 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     buildLayout(slide, root, *layout, ACTIONS);
     // The ring of cards lies under the header, so a neighbor slides in beneath it.
     ring = slide.object("ring");
-    lv_obj_set_width(ring, RING_CARDS * CARD_STEP_PX);
     // The speaker stands beside the gear, so the sound mutes from the game choice at any time.
     muteSymbol = lv_obj_get_child(slide.object("mute"), 0);
     setMuted(muted);
@@ -75,7 +69,6 @@ void GamesView::Cards::adjust(SlideWidget& w, uint16_t item) {
     turnTo(item);
     const bool broken = game->broken;
     if (w.is("card")) {
-        w.x = MIDDLE_X + side * CARD_STEP_PX;
         w.tone = broken ? controls::Tone::FAULT : controls::Tone::NOTE;
     } else if (w.is("picture")) {
         w.skip = game->cover == nullptr;
@@ -144,14 +137,24 @@ void GamesView::place() {
     cards.forget();
     middleCover = nullptr;
     previewed = false;
-    lv_obj_set_x(ring, RING_X);
     const SlideLayout* layout = HostLayouts::find("game-card");
     if (layout != nullptr) {
         cards.build(ring, *layout, fill);
     }
+    measure();
+    lv_obj_set_x(ring, restX);
     lv_obj_set_state(play, LV_STATE_DISABLED, games[index].broken);
     controls::setPage(pages, index);
     awaitPreview();
+}
+
+void GamesView::measure() {
+    lv_obj_update_layout(ring);
+    lv_obj_t* first = lv_obj_get_child(ring, 0);
+    const int32_t width = first != nullptr ? lv_obj_get_width(first) : 0;
+    cardStep = width + lv_obj_get_style_pad_column(ring, LV_PART_MAIN);
+    const int32_t sides = int32_t(lv_obj_get_child_count(ring)) / HALF;
+    restX = (lv_obj_get_width(lv_obj_get_parent(ring)) - width) / HALF - sides * cardStep;
 }
 
 lv_obj_t* GamesView::preview() const {
@@ -201,7 +204,7 @@ void GamesView::step(bool forward) {
     if (!ready() || count < 2 || sliding) {
         return;
     }
-    slideTo(forward ? -CARD_STEP_PX : CARD_STEP_PX, forward ? 1 : -1);
+    slideTo(forward ? -cardStep : cardStep, forward ? 1 : -1);
 }
 
 void GamesView::drag(int32_t dx) {
@@ -209,12 +212,12 @@ void GamesView::drag(int32_t dx) {
         return;
     }
     stopAwaiting();
-    const int32_t x = dx < -CARD_STEP_PX ? -CARD_STEP_PX : dx > CARD_STEP_PX ? CARD_STEP_PX : dx;
-    lv_obj_set_x(ring, RING_X + x);
+    const int32_t x = dx < -cardStep ? -cardStep : dx > cardStep ? cardStep : dx;
+    lv_obj_set_x(ring, restX + x);
 }
 
 int32_t GamesView::offset() const {
-    return ready() ? lv_obj_get_style_x(ring, LV_PART_MAIN) - RING_X : 0;
+    return ready() ? lv_obj_get_style_x(ring, LV_PART_MAIN) - restX : 0;
 }
 
 void GamesView::letGo() {
@@ -223,9 +226,9 @@ void GamesView::letGo() {
     }
     const int32_t x = offset();
     if (x <= -SNAP_PX) {
-        slideTo(-CARD_STEP_PX, 1);
+        slideTo(-cardStep, 1);
     } else if (x >= SNAP_PX) {
-        slideTo(CARD_STEP_PX, -1);
+        slideTo(cardStep, -1);
     } else {
         slideTo(0, 0);
     }
@@ -239,7 +242,7 @@ void GamesView::slideTo(int32_t to, int8_t turn) {
     lv_anim_init(&a);
     lv_anim_set_var(&a, ring);
     lv_anim_set_exec_cb(&a, moveRing);
-    lv_anim_set_values(&a, lv_obj_get_style_x(ring, LV_PART_MAIN), RING_X + to);
+    lv_anim_set_values(&a, lv_obj_get_style_x(ring, LV_PART_MAIN), restX + to);
     lv_anim_set_duration(&a, SLIDE_MS);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_set_completed_cb(&a, turned);
@@ -300,5 +303,6 @@ void GamesView::tapped(lv_event_t* e) {
         return;
     }
     lv_obj_t* c = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    v->step(lv_obj_get_x(c) > MIDDLE_X);
+    // The middle card stands at the middle of the ring.
+    v->step(int32_t(lv_obj_get_index(c)) > int32_t(lv_obj_get_child_count(v->ring)) / HALF);
 }

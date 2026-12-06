@@ -90,7 +90,13 @@ private:
 
     void adjust(SlideWidget& w, uint16_t item) override;
 
+    /// Sets the toast's size and place for a step of its shrink, from the whole toast down to 0.
+    static void shrinkTo(lv_anim_t* a, int32_t step);
+
     Slide slide;
     Shown shown;   // read while show() builds
     lv_obj_t* toast = nullptr;
+    lv_point_t full = {};   // the toast's size as built
+    int32_t right = 0;      // the toast's right edge, which stays while it shrinks
+    int32_t bulbPx = 0;     // the size of the toast's bulb, the end of the shrink
 };

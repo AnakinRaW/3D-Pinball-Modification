@@ -354,7 +354,8 @@ void HostScreens::askToEnd() {
     char score[View::SCORE_CHARS];
     View::score(uint32_t(host.game()->score(0)), score);
     snprintf(endTitle, sizeof endTitle, "END %s?", host.game()->title());
-    snprintf(endLine, sizeof endLine, "Its score of #78ffe6 %s# is not saved.", score);
+    snprintf(endLine, sizeof endLine, "Its score of #%06lx %s# is not saved.",
+             static_cast<unsigned long>(controls::color::CYAN), score);
     NoticeView::Notice n;
     n.title = endTitle;
     n.lines[0] = {controls::Light::WORKS, false, endLine, ""};

@@ -68,8 +68,8 @@ public:
     /// The names on_press takes for the actions.
     static constexpr const char* ACTIONS[] = {"skip", "key", "ok", "erase"};
     /// The widgets the view needs in its layout file.
-    static constexpr const char* WIDGETS[] = {"caption", "field",  "cursor", "length",
-                                              "skip",    "letter", "delete", "ok"};
+    static constexpr const char* WIDGETS[] = {"caption", "field",  "length", "skip",
+                                              "letter",  "delete", "ok"};
 
     /// Builds the keyboard with an empty name.
     void build(lv_obj_t* parent, const NameFor& who, Pressed pressed, void* context);
@@ -100,7 +100,6 @@ private:
     char letter[2] = {};        // the letter of the key being built
     char letters[LETTERS_MAX + 1] = {};
     lv_obj_t* field = nullptr;
-    lv_obj_t* cursor = nullptr;
     lv_obj_t* length = nullptr;
 };
 
@@ -115,8 +114,8 @@ public:
     /// The names on_press takes for the actions.
     static constexpr const char* ACTIONS[] = {"games", "play_again"};
     /// The widgets the view needs in its layout file.
-    static constexpr const char* WIDGETS[] = {"header", "line",   "place", "fresh", "holder",
-                                              "score",  "others", "games", "again"};
+    static constexpr const char* WIDGETS[] = {"header", "table", "line",   "place", "fresh",
+                                              "holder", "score", "others", "games", "again"};
 
     /// A place of the list.
     struct Entry {

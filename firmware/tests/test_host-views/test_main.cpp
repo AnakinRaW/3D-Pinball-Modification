@@ -1346,7 +1346,9 @@ void testHighScores() {
     // the lines stand 27 px apart from 46 px, and the layout's line names the last
     lv_obj_t* third = v.built().object("line");
     TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "LEA")), third);
-    TEST_ASSERT_EQUAL_INT32(46 + 2 * 27, lv_obj_get_y(third));
+    lv_area_t a;
+    lv_obj_get_coords(third, &a);
+    TEST_ASSERT_EQUAL_INT32(46 + 2 * 27, a.y1);
     TEST_ASSERT_NULL(v.built().object("others"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "3RD"));
     lv_obj_t* fresh = lv_obj_get_parent(find(v.root(), "MAXI"));
@@ -1367,7 +1369,8 @@ void testHighScores() {
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "P1 TOM 212,300"));
     // the lines then stand 24 px apart
-    TEST_ASSERT_EQUAL_INT32(46 + 2 * 24, lv_obj_get_y(v.built().object("line")));
+    lv_obj_get_coords(v.built().object("line"), &a);
+    TEST_ASSERT_EQUAL_INT32(46 + 2 * 24, a.y1);
 }
 
 int main() {

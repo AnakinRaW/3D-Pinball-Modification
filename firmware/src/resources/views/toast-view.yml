@@ -1,7 +1,7 @@
 # The toast of ToastView over a running game: a card without a title strip, rimmed red for a
 # failed device and green for one that works again, with its bulb, its title and its line of
-# detail. The class sets the tone, the bulb's light and the texts, drops the toast in and shrinks
-# it into the status bulb.
+# detail. The class sets the tone, the bulb's light and the texts, drops the toast in to its place
+# and shrinks it toward its top right corner to the size of its bulb.
 widgets:
   - type: card
     name: toast
@@ -10,6 +10,7 @@ widgets:
     width: 312
     height: 46
     x: 4
+    y: 4
     widgets:
       - {type: bulb, name: bulb, light: failed, width: 16, v_align: center, margin: [8, 0, 0, 0]}
       - {type: label, name: title, font: display, size: 12, x: 34, y: 4}

@@ -77,6 +77,7 @@
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
 #include "host/video-player-access.h"
+#include "host/views/host-layouts.h"
 #include "logging/logger.h"
 #include <algorithm>
 #include <map>
@@ -909,11 +910,12 @@ static void testMenuTap() {
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
     // A swipe from the right edge past half the drawer's width.
+    const int32_t drawer = HostLayouts::find("edge-menu-view")->named("drawer")->width;
     touchAt(host, screens, DriverEventType::TOUCH_DOWN, W - 2, H / 2);
-    for (uint16_t x = W - 2; x > W - EdgeMenuView::WIDTH_PX; x = uint16_t(x - SWIPE_STEP_PX)) {
+    for (uint16_t x = W - 2; x > W - drawer; x = uint16_t(x - SWIPE_STEP_PX)) {
         touchAt(host, screens, DriverEventType::TOUCH_MOVED, x, H / 2);
     }
-    touchAt(host, screens, DriverEventType::TOUCH_UP, W - EdgeMenuView::WIDTH_PX, H / 2);
+    touchAt(host, screens, DriverEventType::TOUCH_UP, uint16_t(W - drawer), H / 2);
     for (int i = 0; i < 4; ++i) {
         pass(host);
         screens.update();

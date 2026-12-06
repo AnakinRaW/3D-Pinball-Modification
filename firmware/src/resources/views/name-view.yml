@@ -1,7 +1,7 @@
 # The keyboard of NameView for a new name: a key for each letter from A to Z, seven across, with
 # delete and OK closing the last row, under the box that shows the name typed so far. The class
-# fills the box's caption, builds the key once for each letter of the list letters, and moves the
-# cursor behind the last letter.
+# fills the box's caption and builds the key once for each letter of the list letters. The cursor
+# follows the last letter in a row with the field.
 widgets:
   - {type: rect, color: night, width: 320, height: 240}
   - type: rect
@@ -16,8 +16,16 @@ widgets:
     opacity: 242
     widgets:
       - {type: label, name: caption, font: display, size: 9, color: gold, recolor: true, letter_space: 1, x: 6, y: 2}
-      - {type: label, name: field, font: mono, size: 20, color: cyan, letter_space: 2, x: 6, y: 15}
-      - {type: rect, name: cursor, color: bulb, width: 10, height: 20, glow: 6, glow_color: bulb}
+      # the room at the right and below holds the cursor's glow
+      - type: stack
+        flow: row
+        gap: 3
+        padding: [0, 0, 6, 6]
+        x: 6
+        y: 15
+        widgets:
+          - {type: label, name: field, font: mono, size: 20, color: cyan, letter_space: 2}
+          - {type: rect, name: cursor, color: bulb, width: 10, height: 20, glow: 6, glow_color: bulb, margin: [0, 2, 0, 0]}
       - {type: label, name: length, font: text, color: muted, h_align: right, margin: [0, 23, 6, 0]}
   # the button's text ends in LVGL's arrow to the right
   - {type: button, name: skip, plaque: violet, text: "SKIP ", width: 88, height: 46, h_align: right, margin: [0, 2, 2, 0], on_press: skip}

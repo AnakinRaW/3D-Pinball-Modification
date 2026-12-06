@@ -1,6 +1,6 @@
 # A card of GamesView's ring, built once for each card the ring shows: the game's cover, its name
 # and its high score, or for a game that cannot start its name in gray with the loader's first
-# error. The class places each card in the ring and sets its tone and its texts. It shows the cover
+# error. The ring lines the cards up, and the class sets each card's tone and its texts. It shows the cover
 # picture where the game has one, the rays otherwise, and dims the neighbors and a broken cover.
 widgets:
   - type: card

@@ -24,8 +24,8 @@ uint8_t numberOf(const SlideWidget& w, const char* stem) {
 void fit(lv_obj_t* button) {
     lv_obj_t* l = lv_obj_get_child(button, 0);
     lv_point_t size;
-    lv_text_get_size(&size, lv_label_get_text(l), &archivo_black_14, 0, 0, LV_COORD_MAX,
-                     LV_TEXT_FLAG_NONE);
+    lv_text_get_size(&size, lv_label_get_text(l), lv_obj_get_style_text_font(l, LV_PART_MAIN), 0, 0,
+                     LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     if (size.x > lv_obj_get_style_width(button, LV_PART_MAIN) - TEXT_ROOM_PX) {
         lv_obj_set_style_text_font(button, &archivo_black_12, 0);
     }

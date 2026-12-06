@@ -1,11 +1,11 @@
 # The game choice of GamesView, the host's screen while no game runs: the ring of cards under the
-# PINBALL header, with the pager and Play below. The class sizes the ring for five cards and builds
-# them into it from game-card.yml. It skips the status button while no device has failed and sets
+# PINBALL header, with the pager and Play below. The class builds five cards into the ring from
+# game-card.yml and centers the middle one. It skips the status button while no device has failed and sets
 # the pager's bulbs, the speaker and Play for the game in the middle.
 widgets:
   - type: sunburst_background
     dim: true
-  - {type: rect, name: ring, opacity: 0, y: 46, height: 134}
+  - {type: stack, name: ring, flow: row, gap: 8, y: 46, height: 134}
   - type: header
     name: header
     title: PINBALL

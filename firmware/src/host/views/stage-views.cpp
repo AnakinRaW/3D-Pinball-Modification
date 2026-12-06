@@ -2,11 +2,6 @@
 #include "host/views/host-layouts.h"
 #include <string.h>
 
-namespace {
-// Game over
-constexpr int32_t LINE_STEP_PX = 28;
-}   // namespace
-
 const char* placeName(uint8_t place) {
     static const char* const NAMES[] = {"", "1ST", "2ND", "3RD", "4TH", "5TH"};
     return place < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[place] : "";
@@ -123,12 +118,11 @@ void GameOverView::adjust(SlideWidget& w, uint16_t item) {
     }
 }
 
-// The winner's line is lit and names no rank, and each line stands below the one before.
+// The winner's line is lit and names no rank.
 void GameOverView::adjustLine(SlideWidget& w, uint16_t item) {
     const Player& p = players[order[item]];
     const bool first = item == 0;
     if (w.is("line")) {
-        w.y += LINE_STEP_PX * int32_t(item);
         w.lit = first;
     } else if (w.is("winner")) {
         w.skip = !first;

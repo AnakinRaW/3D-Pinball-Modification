@@ -13,14 +13,6 @@ class NoContext : public SlideContext {};
 NoContext noContext;
 }   // namespace
 
-static int32_t closedX() {
-    return EdgeMenuView::SCREEN_WIDTH_PX;
-}
-
-static int32_t openX() {
-    return EdgeMenuView::SCREEN_WIDTH_PX - EdgeMenuView::WIDTH_PX;
-}
-
 static void setX(void* obj, int32_t x) {
     lv_obj_set_x(static_cast<lv_obj_t*>(obj), x);
 }
@@ -55,6 +47,8 @@ void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
 
     // The drawer takes every touch on it, so a tap on the menu reaches no game.
     drawer = slide.object("drawer");
+    lv_obj_update_layout(drawer);
+    drawerWidth = lv_obj_get_width(drawer);
     lv_obj_set_x(drawer, closedX());
     lv_obj_set_style_opa(drawer, LV_OPA_TRANSP, 0);
     for (lv_event_code_t code :
@@ -99,14 +93,14 @@ void EdgeMenuView::dragged(lv_event_t* e) {
             self->dragging = true;
         }
         if (self->dragging) {
-            const int32_t left = openX() + (dx > 0 ? dx : 0);
-            self->moveTo(left < closedX() ? left : closedX(), false);
+            const int32_t left = self->openX() + (dx > 0 ? dx : 0);
+            self->moveTo(left < self->closedX() ? left : self->closedX(), false);
         }
         return;
     }
     if (self->dragging) {
-        self->open = dx < WIDTH_PX / HALF;
-        self->moveTo(self->open ? openX() : closedX(), true);
+        self->open = dx < self->drawerWidth / HALF;
+        self->moveTo(self->open ? self->openX() : self->closedX(), true);
     }
 }
 
@@ -160,7 +154,7 @@ bool EdgeMenuView::letGo(uint16_t x) {
     if (drawer == nullptr) {
         return false;
     }
-    open = int32_t(x) < closedX() - WIDTH_PX / HALF;
+    open = int32_t(x) < closedX() - drawerWidth / HALF;
     stopFades();
     lv_obj_set_style_opa(drawer, LV_OPA_COVER, 0);
     lv_obj_set_style_opa(tab, LV_OPA_TRANSP, 0);
@@ -241,7 +235,7 @@ void EdgeMenuView::fade(lv_anim_exec_xcb_t step, lv_opa_t to, uint32_t delayMs, 
 void EdgeMenuView::faded(lv_anim_t* a) {
     EdgeMenuView* self = static_cast<EdgeMenuView*>(lv_anim_get_user_data(a));
     if (!self->open && lv_obj_get_style_opa(self->drawer, LV_PART_MAIN) == LV_OPA_TRANSP) {
-        lv_obj_set_x(self->drawer, closedX());
+        lv_obj_set_x(self->drawer, self->closedX());
     }
 }
 

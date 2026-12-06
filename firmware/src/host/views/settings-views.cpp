@@ -97,8 +97,9 @@ void ServiceView::build(lv_obj_t* parent, const About& about, Pressed pressed, v
         return;
     }
     char lines[HALF][ABOUT_CHARS];
-    snprintf(lines[0], sizeof lines[0], "Firmware  #fff4d6 %s#", about.firmware);
-    snprintf(lines[1], sizeof lines[1], "Config  #fff4d6 %s#", about.config);
+    const auto cream = static_cast<unsigned long>(controls::color::CREAM);
+    snprintf(lines[0], sizeof lines[0], "Firmware  #%06lx %s#", cream, about.firmware);
+    snprintf(lines[1], sizeof lines[1], "Config  #%06lx %s#", cream, about.config);
     firmware = lines[0];
     config = lines[1];
     buildLayout(slide, root, *layout, ACTIONS);

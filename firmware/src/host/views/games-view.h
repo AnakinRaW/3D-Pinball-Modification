@@ -130,6 +130,9 @@ private:
     /// Places the card of the game in the middle and two on each side of it.
     void place();
 
+    /// Takes the ring's step and its place at rest from the cards built into it.
+    void measure();
+
     /// Gets whether the view is open with its layout built.
     bool ready() const { return isOpen() && ring != nullptr; }
 
@@ -161,6 +164,8 @@ private:
     bool previewed = false;   // the card in the middle has asked for its preview
     lv_obj_t* middleCover = nullptr;   // the cover of the card in the middle
     lv_obj_t* ring = nullptr;
+    int32_t cardStep = 0;   // a card's width and the ring's gap, as built
+    int32_t restX = 0;      // the ring's x with the middle card centered on the view
     lv_obj_t* pages = nullptr;
     lv_obj_t* muteSymbol = nullptr;
     lv_obj_t* play = nullptr;

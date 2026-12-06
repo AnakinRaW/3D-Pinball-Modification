@@ -2,16 +2,10 @@
 #include "host/views/host-layouts.h"
 
 namespace {
-constexpr int32_t HALF = 2;
-constexpr int32_t STATUS_BULB_PX = 16;   // the bulb the toast shrinks into
-
 constexpr uint8_t DOTS = 3;
 constexpr lv_opa_t DOT_OPAS[DOTS] = {LV_OPA_COVER, LV_OPA_50, LV_OPA_20};
 constexpr uint32_t DOT_STEP_MS = 300;   // a running dot moves on
 
-constexpr int32_t TOAST_INSET_PX = 4;
-constexpr int32_t TOAST_HEIGHT = 46;
-constexpr int32_t TOAST_WIDTH = controls::SCREEN_WIDTH_PX - TOAST_INSET_PX * HALF;
 constexpr int32_t SCALE_WHOLE = 256;   // the shrink's steps
 
 // The dots run by turning their opacities one place on.
@@ -31,19 +25,6 @@ void stopDots(lv_event_t* e) {
 
 void dropTo(void* o, int32_t y) {
     lv_obj_set_y(static_cast<lv_obj_t*>(o), y);
-}
-
-// The toast shrinks toward the status bulb at the screen's top right and fades as it goes. The
-// step runs from SCALE_WHOLE, the whole toast, down to 0.
-void shrinkTo(void* o, int32_t step) {
-    auto* toast = static_cast<lv_obj_t*>(o);
-    const int32_t width =
-        TOAST_WIDTH - (TOAST_WIDTH - STATUS_BULB_PX) * (SCALE_WHOLE - step) / SCALE_WHOLE;
-    const int32_t height =
-        TOAST_HEIGHT - (TOAST_HEIGHT - STATUS_BULB_PX) * (SCALE_WHOLE - step) / SCALE_WHOLE;
-    lv_obj_set_size(toast, width, height);
-    lv_obj_set_x(toast, TOAST_INSET_PX + TOAST_WIDTH - width);
-    lv_obj_set_style_opa(toast, step >= SCALE_WHOLE ? lv_opa_t(LV_OPA_COVER) : lv_opa_t(step), 0);
 }
 
 void shrunk(lv_anim_t* a) {
@@ -80,6 +61,18 @@ void StatusView::setWriting(bool writing) {
     }
 }
 
+// The toast shrinks toward its top right corner and fades as it goes. The step runs from
+// SCALE_WHOLE, the whole toast, down to 0.
+void ToastView::shrinkTo(lv_anim_t* a, int32_t step) {
+    auto* v = static_cast<ToastView*>(lv_anim_get_user_data(a));
+    const int32_t width = v->full.x - (v->full.x - v->bulbPx) * (SCALE_WHOLE - step) / SCALE_WHOLE;
+    const int32_t height = v->full.y - (v->full.y - v->bulbPx) * (SCALE_WHOLE - step) / SCALE_WHOLE;
+    lv_obj_set_size(v->toast, width, height);
+    lv_obj_set_x(v->toast, v->right - width);
+    lv_obj_set_style_opa(v->toast, step >= SCALE_WHOLE ? lv_opa_t(LV_OPA_COVER) : lv_opa_t(step),
+                         0);
+}
+
 void ToastView::build(lv_obj_t* parent, Pressed pressed, void* context) {
     create(parent, false, pressed, context);
     toast = nullptr;
@@ -105,22 +98,28 @@ void ToastView::show(bool failed, const char* title, const char* detail, bool at
     if (!failed) {
         lv_obj_set_clickable(toast, false);
     }
+    // The toast stands where its file places it, and shrinks to the size of its bulb.
+    lv_obj_update_layout(toast);
+    full = {lv_obj_get_width(toast), lv_obj_get_height(toast)};
+    right = lv_obj_get_x(toast) + full.x;
+    bulbPx = lv_obj_get_width(slide.object("bulb"));
+    const int32_t top = lv_obj_get_y(toast);
     if (at) {
-        lv_obj_set_y(toast, TOAST_INSET_PX);
         return;
     }
     lv_anim_t drop;
     lv_anim_init(&drop);
     lv_anim_set_var(&drop, toast);
     lv_anim_set_exec_cb(&drop, dropTo);
-    lv_anim_set_values(&drop, -TOAST_HEIGHT, TOAST_INSET_PX);
+    lv_anim_set_values(&drop, -full.y, top);
     lv_anim_set_duration(&drop, DROP_MS);
     lv_anim_set_path_cb(&drop, lv_anim_path_ease_out);
     lv_anim_start(&drop);
     lv_anim_t shrink;
     lv_anim_init(&shrink);
     lv_anim_set_var(&shrink, toast);
-    lv_anim_set_exec_cb(&shrink, shrinkTo);
+    lv_anim_set_custom_exec_cb(&shrink, shrinkTo);
+    lv_anim_set_user_data(&shrink, this);
     lv_anim_set_values(&shrink, SCALE_WHOLE, 0);
     lv_anim_set_delay(&shrink, DROP_MS + (failed ? FAULT_MS : WORKS_MS));
     lv_anim_set_duration(&shrink, DROP_MS);
