@@ -48,7 +48,7 @@ public:
     /// @param name  The file's name without .yml, such as "notice-view". A game's slide joins the
     ///              game's id and the file's name, such as "free-play/play".
     /// @return      nullptr where the firmware carries no such file.
-    static SlideLayout* find(const char* name);
+    static const SlideLayout* find(const char* name);
 
     /// Reads a layout from a text in place of the one the firmware carries, until the next call.
     ///

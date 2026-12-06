@@ -247,7 +247,7 @@ void ReferenceLevelsView::build(lv_obj_t* parent, const Levels& l, Pressed press
     }
 }
 
-int32_t ReferenceLevelsView::value(uint8_t which) const {
+int32_t ReferenceLevelsView::level(uint8_t which) const {
     return isOpen() && which < HALF ? lv_slider_get_value(controls::levelTrack(levels[which])) : 0;
 }
 

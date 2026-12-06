@@ -9,72 +9,78 @@ namespace color = controls::color;
 
 constexpr int32_t HALF = 2;
 constexpr int32_t MARK_PX = controls::MARK_INSET_PX * HALF;   // the mark's crosshair
-constexpr size_t TITLE_CHARS = 24;
-constexpr size_t LINE_CHARS = 64;
 constexpr size_t TEXT_CHARS = 64;
-
-class NoContext : public SlideContext {};
-NoContext noContext;
 }   // namespace
 
 void SettingsView::build(lv_obj_t* parent, const State& state, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    SlideLayout* layout = HostLayouts::find("settings-view");
+    const SlideLayout* layout = HostLayouts::find("settings-view");
     if (layout == nullptr) {
         return;
     }
-    SlideWidget* lines[] = {layout->named("sound_line"), layout->named("lights_line"),
-                            layout->named("status_line"), layout->named("options_line")};
-    const char* texts[] = {state.sound, state.lights, state.status, state.options};
-    for (size_t i = 0; i < sizeof lines / sizeof lines[0]; ++i) {
-        lines[i]->text = texts[i];
-    }
-    // A failed device rims the Status tile in red and writes its line in the fault's color.
-    layout->named("status")->tone = state.fault ? controls::Tone::FAULT : controls::Tone::NOTE;
-    layout->named("status_line")->color = state.fault ? color::FAULT_TEXT : color::MUTED;
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
-    // The layout keeps no text of this call.
-    for (SlideWidget* line : lines) {
-        line->text = "";
+    shown = &state;
+    buildLayout(slide, root, *layout, ACTIONS);
+}
+
+void SettingsView::adjust(SlideWidget& w, uint16_t) {
+    if (w.is("sound_line")) {
+        w.text = shown->sound;
+    } else if (w.is("lights_line")) {
+        w.text = shown->lights;
+    } else if (w.is("options_line")) {
+        w.text = shown->options;
+    } else if (w.is("status_line")) {
+        // A failed device rims the Status tile in red and writes its line in the fault's color.
+        w.text = shown->status;
+        w.color = shown->fault ? color::FAULT_TEXT : color::MUTED;
+    } else if (w.is("status")) {
+        w.tone = shown->fault ? controls::Tone::FAULT : controls::Tone::NOTE;
     }
 }
 
 void OptionsView::build(lv_obj_t* parent, const State& state, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    SlideLayout* layout = HostLayouts::find("options-view");
+    const SlideLayout* layout = HostLayouts::find("options-view");
     if (layout == nullptr) {
         return;
     }
-    layout->named("animated")->on = state.animated;
-    layout->named("boot_film")->on = state.bootFilm;
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
+    shown = state;
+    buildLayout(slide, root, *layout, ACTIONS);
+}
+
+void OptionsView::adjust(SlideWidget& w, uint16_t) {
+    if (w.is("animated")) {
+        w.on = shown.animated;
+    } else if (w.is("boot_film")) {
+        w.on = shown.bootFilm;
+    }
 }
 
 void LevelsView::build(lv_obj_t* parent, const Levels& l, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     levels[0] = levels[1] = nullptr;
-    SlideLayout* layout = HostLayouts::find("levels-view");
+    const SlideLayout* layout = HostLayouts::find("levels-view");
     if (layout == nullptr) {
         return;
     }
-    SlideWidget* header = layout->named("header");
-    SlideWidget* widgets[] = {layout->named("first"), layout->named("second")};
-    header->text = l.title;
-    for (uint8_t i = 0; i < HALF; ++i) {
-        widgets[i]->text = l.names[i];
-        widgets[i]->fill = l.fill;
-        widgets[i]->value = l.values[i];
-    }
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
-    // The layout keeps no text of this call.
-    header->text = "";
-    for (uint8_t i = 0; i < HALF; ++i) {
-        widgets[i]->text = "";
-        levels[i] = slide.object(i == 0 ? "first" : "second");
+    shown = &l;
+    buildLayout(slide, root, *layout, ACTIONS);
+    levels[0] = slide.object("first");
+    levels[1] = slide.object("second");
+}
+
+void LevelsView::adjust(SlideWidget& w, uint16_t) {
+    if (w.is("header")) {
+        w.text = shown->title;
+    } else if (w.is("first") || w.is("second")) {
+        const uint8_t i = w.is("first") ? 0 : 1;
+        w.text = shown->names[i];
+        w.fill = shown->fill;
+        w.value = shown->values[i];
     }
 }
 
-int32_t LevelsView::value(uint8_t which) const {
+int32_t LevelsView::level(uint8_t which) const {
     return isOpen() && which < HALF && levels[which] != nullptr
                ? lv_slider_get_value(controls::levelTrack(levels[which]))
                : 0;
@@ -86,21 +92,16 @@ void ServiceView::build(lv_obj_t* parent, const About& about, Pressed pressed, v
     adapterRow = nullptr;
     dialog = nullptr;
     dialogSlide.forget();
-    SlideLayout* layout = HostLayouts::find("service-view");
+    const SlideLayout* layout = HostLayouts::find("service-view");
     if (layout == nullptr) {
         return;
     }
-    SlideWidget* firmware = layout->named("firmware");
-    SlideWidget* config = layout->named("config");
-    char lines[HALF][LINE_CHARS];
+    char lines[HALF][ABOUT_CHARS];
     snprintf(lines[0], sizeof lines[0], "Firmware  #fff4d6 %s#", about.firmware);
     snprintf(lines[1], sizeof lines[1], "Config  #fff4d6 %s#", about.config);
-    firmware->text = lines[0];
-    config->text = lines[1];
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
-    // The layout keeps no text of this call.
-    firmware->text = "";
-    config->text = "";
+    firmware = lines[0];
+    config = lines[1];
+    buildLayout(slide, root, *layout, ACTIONS);
     adapterRow = slide.object("adapter");
     showAdapter();
 }
@@ -116,8 +117,16 @@ void ServiceView::pressed(uint8_t action, int32_t value) {
     }
 }
 
+void ServiceView::adjust(SlideWidget& w, uint16_t) {
+    if (w.is("firmware")) {
+        w.text = firmware;
+    } else if (w.is("config")) {
+        w.text = config;
+    }
+}
+
 void ServiceView::showAdapter() {
-    char detail[LINE_CHARS];
+    char detail[ABOUT_CHARS];
     snprintf(detail, sizeof(detail), "%u A adapter \xC2\xB7 changes at the next start",
              unsigned(adapterA));
     controls::setDetail(adapterRow, detail, color::MUTED);
@@ -129,15 +138,23 @@ void ServiceView::ask() {
     if (dialog != nullptr) {
         return;
     }
-    SlideLayout* layout = HostLayouts::find("adapter-dialog");
+    const SlideLayout* layout = HostLayouts::find("adapter-dialog");
     if (layout == nullptr) {
         return;
     }
     const bool larger = adapterA == SMALL_ADAPTER_A;
+    Question question(larger);
+    dialogSlide.build(root(), *layout, question);
+    dialog = dialogSlide.object("dialog");
+    // Which button keeps the rating and which changes it depends on the rating set, so the
+    // dialog's buttons are bound here and not in its file.
+    bind(dialogSlide.object(larger ? "left" : "right"), ANSWER, 0);
+    bind(dialogSlide.object(larger ? "right" : "left"), ANSWER, 1);
+}
+
+ServiceView::Question::Question(bool toLarger) : larger(toLarger) {
     const uint8_t to = larger ? LARGE_ADAPTER_A : SMALL_ADAPTER_A;
-    char title[TITLE_CHARS];
     snprintf(title, sizeof(title), "SWITCH TO %u A?", unsigned(to));
-    char text[TEXT_CHARS * HALF];
     if (larger) {
         snprintf(text, sizeof(text),
                  "Only with a %u A adapter. A %u A adapter cannot carry the brighter lights: it "
@@ -149,32 +166,23 @@ void ServiceView::ask() {
     }
     // 3 A stands at the left and 6 A at the right, whichever is set. The set one keeps it, the
     // other changes to it.
-    char small[TITLE_CHARS];
-    char large[TITLE_CHARS];
     snprintf(small, sizeof(small), "%s %u A", larger ? "KEEP" : "USE", unsigned(SMALL_ADAPTER_A));
     snprintf(large, sizeof(large), "%s %u A", larger ? "USE" : "KEEP", unsigned(LARGE_ADAPTER_A));
-    SlideWidget* card = layout->named("dialog");
-    SlideWidget* body = layout->named("text");
-    SlideWidget* left = layout->named("left");
-    SlideWidget* right = layout->named("right");
-    card->text = title;
-    card->tone = larger ? controls::Tone::WARNING : controls::Tone::NOTE;
-    body->text = text;
-    left->text = small;
-    left->plaque = larger ? controls::Plaque::VIOLET : controls::Plaque::GOLD;
-    right->text = large;
-    right->plaque = larger ? controls::Plaque::RED : controls::Plaque::VIOLET;
-    dialogSlide.build(root(), *layout, noContext);
-    // The layout keeps no text of this call.
-    card->text = "";
-    body->text = "";
-    left->text = "";
-    right->text = "";
-    dialog = dialogSlide.object("dialog");
-    // Which button keeps the rating and which changes it depends on the rating set, so the
-    // dialog's buttons are bound here and not in its file.
-    bind(dialogSlide.object(larger ? "left" : "right"), ANSWER, 0);
-    bind(dialogSlide.object(larger ? "right" : "left"), ANSWER, 1);
+}
+
+void ServiceView::Question::adjust(SlideWidget& w, uint16_t) {
+    if (w.is("dialog")) {
+        w.text = title;
+        w.tone = larger ? controls::Tone::WARNING : controls::Tone::NOTE;
+    } else if (w.is("text")) {
+        w.text = text;
+    } else if (w.is("left")) {
+        w.text = small;
+        w.plaque = larger ? controls::Plaque::VIOLET : controls::Plaque::GOLD;
+    } else if (w.is("right")) {
+        w.text = large;
+        w.plaque = larger ? controls::Plaque::RED : controls::Plaque::VIOLET;
+    }
 }
 
 // Either answer closes the dialog. The change reports the new rating.
@@ -189,53 +197,49 @@ void ServiceView::answer(bool change) {
     }
 }
 
-bool SensorsView::Rows::entry(const char* list, uint16_t i) {
-    if (strcmp(list, "sensors") != 0 || i >= count) {
-        return false;
-    }
-    const Sensor& sensor = sensors[i];
-    row->text = sensor.name;
-    row->detail = sensor.recorded == Recorded::YES     ? "Recorded"
-                  : sensor.recorded == Recorded::AGAIN ? "Record it again"
-                                                       : "Not recorded";
-    row->color = sensor.recorded == Recorded::YES ? color::MUTED : color::AMBER;
-    return true;
-}
-
-void SensorsView::build(lv_obj_t* parent, const Sensor* sensors, uint8_t count, Pressed pressed,
+void SensorsView::build(lv_obj_t* parent, const Sensor* list, uint8_t n, Pressed pressed,
                         void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    SlideLayout* layout = HostLayouts::find("sensors-view");
+    const SlideLayout* layout = HostLayouts::find("sensors-view");
     if (layout == nullptr) {
         return;
     }
-    fill.sensors = sensors;
-    fill.count = count;
-    fill.row = layout->named("sensor");
-    buildLayout(slide, root, *layout, fill, ACTIONS);
-    // The layout keeps no text of this call.
-    fill.row->text = "";
-    fill.row->detail = "";
+    sensors = list;
+    count = n;
+    buildLayout(slide, root, *layout, ACTIONS);
+}
+
+uint16_t SensorsView::items(const char* list) {
+    return strcmp(list, "sensors") == 0 ? count : 0;
+}
+
+void SensorsView::adjust(SlideWidget& w, uint16_t item) {
+    if (!w.is("sensor") || item >= count) {
+        return;
+    }
+    const Sensor& sensor = sensors[item];
+    w.text = sensor.name;
+    w.detail = sensor.recorded == Recorded::YES     ? "Recorded"
+               : sensor.recorded == Recorded::AGAIN ? "Record it again"
+                                                    : "Not recorded";
+    w.color = sensor.recorded == Recorded::YES ? color::MUTED : color::AMBER;
 }
 
 void RecordSensorView::build(lv_obj_t* parent, const char* sensor, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     text = note = bar = start = cancel = finish = nullptr;
     snprintf(name, sizeof(name), "%s", sensor);
-    SlideLayout* layout = HostLayouts::find("record-sensor-view");
+    const SlideLayout* layout = HostLayouts::find("record-sensor-view");
     if (layout == nullptr) {
         return;
     }
     // The header names the sensor in capitals, as every title stands.
-    char title[sizeof(name)] = {};
-    for (size_t i = 0; i + 1 < sizeof(title) && name[i] != '\0'; ++i) {
-        title[i] = char(toupper(static_cast<unsigned char>(name[i])));
+    char capitals[sizeof(name)] = {};
+    for (size_t i = 0; i + 1 < sizeof(capitals) && name[i] != '\0'; ++i) {
+        capitals[i] = char(toupper(static_cast<unsigned char>(name[i])));
     }
-    SlideWidget* header = layout->named("header");
-    header->text = title;
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
-    // The layout keeps no text of this call.
-    header->text = "";
+    title = capitals;
+    buildLayout(slide, root, *layout, ACTIONS);
     text = slide.object("text");
     note = slide.object("note");
     bar = slide.object("bar");
@@ -243,6 +247,12 @@ void RecordSensorView::build(lv_obj_t* parent, const char* sensor, Pressed press
     start = slide.object("start");
     finish = slide.object("done");
     setStage(Stage::CLEAR);
+}
+
+void RecordSensorView::adjust(SlideWidget& w, uint16_t) {
+    if (w.is("header")) {
+        w.text = title;
+    }
 }
 
 void RecordSensorView::setStage(Stage stage, const char* line) {
@@ -287,11 +297,11 @@ void RecordSensorView::setProgress(int32_t percent) {
 void CalibrateTouchView::build(lv_obj_t* parent, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     cross = pages = nullptr;
-    SlideLayout* layout = HostLayouts::find("calibrate-touch-view");
+    const SlideLayout* layout = HostLayouts::find("calibrate-touch-view");
     if (layout == nullptr) {
         return;
     }
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
+    buildLayout(slide, root, *layout, ACTIONS);
     cross = slide.object("mark");
     pages = slide.object("pages");
     setMark(0);

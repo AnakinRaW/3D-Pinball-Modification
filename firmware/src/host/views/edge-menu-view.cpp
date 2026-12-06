@@ -44,7 +44,7 @@ void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
         DEBUG_LOG("EdgeMenuView::build: built already\n");
         return;
     }
-    SlideLayout* layout = HostLayouts::find("edge-menu-view");
+    const SlideLayout* layout = HostLayouts::find("edge-menu-view");
     if (layout == nullptr) {
         return;
     }

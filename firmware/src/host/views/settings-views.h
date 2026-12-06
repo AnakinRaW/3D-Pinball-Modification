@@ -39,7 +39,11 @@ public:
     const Slide& built() const { return slide; }
 
 private:
+    /// Fills each tile's line, and the Status tile with the fault.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     Slide slide;
+    const State* shown = nullptr;   // read while build() builds
 };
 
 /// Options: a list of switches, one for each choice the host saves. The layout comes from
@@ -67,7 +71,11 @@ public:
     const Slide& built() const { return slide; }
 
 private:
+    /// Sets each switch as the state holds it.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     Slide slide;
+    State shown;   // read while build() builds
 };
 
 /// Sound or Lights: two levels under a header, each from 0 to 100 %. The layout comes from
@@ -94,7 +102,7 @@ public:
     /// Gets a level's value.
     ///
     /// @param which  0 for the first level, 1 for the second.
-    int32_t value(uint8_t which) const;
+    int32_t level(uint8_t which) const;
 
     /// Gets the objects of the last build, one for each widget of levels-view.yml.
     ///
@@ -102,7 +110,11 @@ public:
     const Slide& built() const { return slide; }
 
 private:
+    /// Fills the header and the two levels.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     Slide slide;
+    const Levels* shown = nullptr;   // read while build() builds
     lv_obj_t* levels[2] = {};
 };
 
@@ -154,6 +166,31 @@ public:
     void pressed(uint8_t action, int32_t value) override;
 
 private:
+    static constexpr size_t SHORT_CHARS = 24;       // a dialog's title or a button's text
+    static constexpr size_t ABOUT_CHARS = 64;       // the line of the firmware or the config
+    static constexpr size_t QUESTION_CHARS = 128;   // the dialog's question
+
+    /// Fills the dialog that asks to change the adapter to the other rating.
+    class Question final : public SlideContext {
+    public:
+        /// Writes the dialog's texts.
+        ///
+        /// @param toLarger  True asks to change to the larger adapter.
+        explicit Question(bool toLarger);
+
+        void adjust(SlideWidget& w, uint16_t item) override;
+
+    private:
+        bool larger = false;
+        char title[SHORT_CHARS] = {};
+        char text[QUESTION_CHARS] = {};
+        char small[SHORT_CHARS] = {};   // the left button, at the smaller adapter
+        char large[SHORT_CHARS] = {};   // the right button, at the larger adapter
+    };
+
+    /// Fills the lines of the firmware and the config.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     /// Opens the dialog that asks to change the adapter to the other rating.
     void ask();
 
@@ -165,6 +202,8 @@ private:
 
     Slide slide;
     Slide dialogSlide;
+    const char* firmware = "";   // read while build() builds
+    const char* config = "";
     uint8_t adapterA = SMALL_ADAPTER_A;
     lv_obj_t* adapterRow = nullptr;
     lv_obj_t* dialog = nullptr;
@@ -200,18 +239,15 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    /// Fills the layout's row for each sensor.
-    class Rows final : public SlideContext {
-    public:
-        bool entry(const char* list, uint16_t i) override;
+    /// Counts the sensors of the list sensors.
+    uint16_t items(const char* list) override;
 
-        const Sensor* sensors = nullptr;
-        uint8_t count = 0;
-        SlideWidget* row = nullptr;
-    };
+    /// Fills the layout's row for each sensor.
+    void adjust(SlideWidget& w, uint16_t item) override;
 
     Slide slide;
-    Rows fill;
+    const Sensor* sensors = nullptr;   // read while build() builds
+    uint8_t count = 0;
 };
 
 /// The recording of one ball sensor in two stages: every sensor clear, then a ball on this one.
@@ -250,8 +286,12 @@ public:
     const Slide& built() const { return slide; }
 
 private:
+    /// Names the sensor in the header.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     Slide slide;
     char name[24] = {};
+    const char* title = "";   // the sensor's name in capitals, read while build() builds
     lv_obj_t* text = nullptr;
     lv_obj_t* note = nullptr;
     lv_obj_t* bar = nullptr;

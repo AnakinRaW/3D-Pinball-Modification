@@ -174,7 +174,7 @@ bool HostLayouts::begin(const FileSystem& files, FileReport& report) {
     return ok;
 }
 
-SlideLayout* HostLayouts::find(const char* name) {
+const SlideLayout* HostLayouts::find(const char* name) {
     loadCarried();
     const size_t i = placeOf(name);
     if (i == VIEW_LAYOUT_COUNT) {

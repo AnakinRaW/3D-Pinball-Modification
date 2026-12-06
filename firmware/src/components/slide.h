@@ -12,6 +12,7 @@
 #include <lvgl.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 /// What a widget is.
 enum class WidgetKind : uint8_t {
@@ -104,10 +105,10 @@ struct SlideWidget {
     int32_t height = LV_SIZE_CONTENT;
     WidgetAlign hAlign = WidgetAlign::START;   // along the parent's width
     WidgetAlign vAlign = WidgetAlign::START;   // along the parent's height
-    Spacing margin;        // the room from the edge it aligns to, or around it in a stack
-    bool hidden = false;   // built, but not shown
-    bool skip = false;     // not built, with its widgets, as its user sets it before a build
-    uint8_t grow = 0;      // its share of a stack's free room, 0 for none
+    Spacing margin;                 // the room from the edge it aligns to, or around it in a stack
+    bool hidden = false;            // built, but not shown
+    bool skip = false;              // not built, with its widgets, as a context's adjust() sets it
+    uint8_t grow = 0;               // its share of a stack's free room, 0 for none
     bool overflowVisible = false;   // draws past its edges, such as a bulb's glow
     bool floating = false;          // stands outside a stack's order, aligned on the stack
     bool clickable = false;         // a rectangle that takes the touch
@@ -166,6 +167,9 @@ struct SlideWidget {
     uint16_t frameMs = 0;      // an animation: how long each picture shows
 
     WidgetAnimation animate;
+
+    /// Gets whether the widget has @p n as its name.
+    bool is(const char* n) const { return strcmp(name, n) == 0; }
 };
 
 /// The widgets of one slide or one host view, in the memory its user gives.
@@ -216,7 +220,7 @@ public:
     /// Gets the first widget of a name.
     ///
     /// @return  nullptr where no widget has @p name.
-    SlideWidget* named(const char* name);
+    const SlideWidget* named(const char* name) const;
 
     /// Gets the place of the first widget of a name, or NONE.
     uint16_t find(const char* name) const;
@@ -297,17 +301,24 @@ public:
     /// @param loop  Plays it over and over.
     virtual void video(lv_obj_t* viewport, const char* name, bool loop);
 
-    /// Fills the layout's widgets for an item of a list the user hands over, since a widget with
-    /// repeat builds once for each item.
+    /// Gets how many items a list the user hands over holds, since a widget with repeat builds
+    /// once for each item.
     ///
     /// @param list  The widget's repeat, such as "tiles".
-    /// @param i     The item, from 0 up.
-    /// @return      False past the last item, which ends the widget's builds.
-    virtual bool entry(const char* list, uint16_t i);
+    /// @return      The items, 0 for a list the user does not know.
+    virtual uint16_t items(const char* list);
 
-    /// Runs once the widgets of item @p i are built, while Slide::object() gives that item's
-    /// objects.
-    virtual void entryBuilt(const char* list, uint16_t i);
+    /// Changes a widget for one build, such as its text or whether it is built.
+    ///
+    /// The slide hands over a copy of the layout's widget and builds the copy, so the layout stays
+    /// as it was read.
+    ///
+    /// @param w     The copy. Its skip leaves it out with its widgets.
+    /// @param item  The item of the nearest list the widget is built for, 0 outside a list.
+    virtual void adjust(SlideWidget& w, uint16_t item);
+
+    /// Runs once the widgets of an item are built, while Slide::object() gives that item's objects.
+    virtual void itemBuilt(const char* list, uint16_t item);
 
 protected:
     ~SlideContext() = default;
@@ -334,16 +345,16 @@ public:
     static constexpr uint8_t GRID_COLUMNS = 6;   // a decision: the most columns of a grid
     static constexpr uint8_t GRID_ROWS = 16;     // a decision: the most rows of a grid
 
-    /// Builds every widget of @p layout that its user does not skip into @p parent.
+    /// Builds every widget of @p layout into @p parent, each as @p context's adjust() changes it.
     ///
     /// The objects stay with @p parent, which deletes them with itself. A label whose text holds a
     /// name in braces shows the value @p context gives for it and follows its changes. A label
     /// takes one name in braces, written as "Score {score}". A widget past WIDGETS is left out.
-    /// A widget with repeat builds once for each item @p context's entry() takes, with its widgets.
+    /// A widget with repeat builds once for each of the items @p context counts, with its widgets.
     ///
     /// @param parent   The object the widgets go into, such as a slide, the overlay or a view.
-    /// @param layout   The widgets. The slide reads it during the call alone.
-    /// @param context  Gives the values, the pictures and the videos.
+    /// @param layout   The widgets. The slide reads it during the call alone and changes nothing.
+    /// @param context  Gives the values, the pictures, the videos, the lists and the changes.
     /// @param presses  Takes the object of each widget with on_press, nullptr for none.
     /// @return         The widgets built.
     uint16_t build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context,
@@ -397,7 +408,7 @@ public:
 
 private:
     lv_obj_t* buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint16_t end,
-                          const SlideLayout& layout, SlideContext& context);
+                          const SlideWidget& w, const SlideLayout& layout, SlideContext& context);
     lv_obj_t* create(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
                      SlideContext& context);
     void place(lv_obj_t* o, const SlideWidget& w);

@@ -1,6 +1,5 @@
 #include "games-view.h"
 #include "host/views/host-layouts.h"
-#include <initializer_list>
 #include <string.h>
 
 namespace {
@@ -17,9 +16,6 @@ constexpr int32_t MIDDLE_X = RING_SIDE * CARD_STEP_PX;          // the middle ca
 constexpr lv_opa_t NEIGHBOR_OPA = 140;       // a neighbor stands back behind the middle card
 constexpr lv_opa_t BROKEN_COVER_OPA = 140;   // the storyboard's 0.55
 
-class NoContext : public SlideContext {};
-NoContext noContext;
-
 void moveRing(void* ring, int32_t x) {
     lv_obj_set_x(static_cast<lv_obj_t*>(ring), x);
 }
@@ -30,26 +26,18 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     lv_obj_t* root = create(parent, true, pressed, context);
     games = list;
     count = n;
+    failed = fault;
     index = first < n ? first : 0;
     turning = 0;
     sliding = false;
     dragged = false;
     middleCover = nullptr;
     ring = pages = muteSymbol = play = nullptr;
-    SlideLayout* layout = HostLayouts::find("games-view");
+    const SlideLayout* layout = HostLayouts::find("games-view");
     if (layout == nullptr || HostLayouts::find("game-card") == nullptr) {
         return;
     }
-    SlideWidget* status = layout->named("status");
-    SlideWidget* pager = layout->named("pages");
-    status->skip = !fault;
-    pager->pages = count;
-    pager->value = index;
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
-    // The layout keeps no status and no page of this call.
-    status->skip = false;
-    pager->pages = 1;
-    pager->value = 0;
+    buildLayout(slide, root, *layout, ACTIONS);
     // The ring of cards lies under the header, so a neighbor slides in beneath it.
     ring = slide.object("ring");
     lv_obj_set_width(ring, RING_CARDS * CARD_STEP_PX);
@@ -65,29 +53,65 @@ void GamesView::pressed(uint8_t action, int32_t value) {
     report(action, action == PLAY ? int32_t(index) : value);
 }
 
-bool GamesView::Cards::entry(const char* list, uint16_t i) {
-    // A single game shows its card alone, more show two on each side of the middle one.
-    if (strcmp(list, "cards") != 0 || i >= (view->count > 1 ? RING_CARDS : 1)) {
-        return false;
+// The status bulb shows while a device is failed, and the pager has a bulb for each game.
+void GamesView::adjust(SlideWidget& w, uint16_t) {
+    if (w.is("status")) {
+        w.skip = !failed;
+    } else if (w.is("pages")) {
+        w.pages = count;
+        w.value = index;
     }
-    side = view->count > 1 ? int32_t(i) - RING_SIDE : 0;
-    const int32_t n = view->count;
-    game = &view->games[(int32_t(view->index) + side % n + n) % n];
-    card->x = MIDDLE_X + side * CARD_STEP_PX;
-    card->tone = game->broken ? controls::Tone::FAULT : controls::Tone::NOTE;
-    image->skip = game->cover == nullptr;
-    rays->skip = game->cover != nullptr;
-    name->skip = caption->skip = score->skip = game->broken;
-    brokenName->skip = errorBulb->skip = errorAt->skip = error->skip = !game->broken;
-    name->text = brokenName->text = game->name;
-    View::score(game->highScore, digits);
-    score->text = digits;
-    errorAt->text = game->errorAt;
-    error->text = game->error;
-    return true;
 }
 
-void GamesView::Cards::entryBuilt(const char*, uint16_t) {
+uint16_t GamesView::Cards::items(const char* list) {
+    // A single game shows its card alone, more show two on each side of the middle one.
+    if (strcmp(list, "cards") != 0) {
+        return 0;
+    }
+    return view->count > 1 ? RING_CARDS : 1;
+}
+
+void GamesView::Cards::adjust(SlideWidget& w, uint16_t item) {
+    turnTo(item);
+    const bool broken = game->broken;
+    if (w.is("card")) {
+        w.x = MIDDLE_X + side * CARD_STEP_PX;
+        w.tone = broken ? controls::Tone::FAULT : controls::Tone::NOTE;
+    } else if (w.is("picture")) {
+        w.skip = game->cover == nullptr;
+    } else if (w.is("rays")) {
+        w.skip = game->cover != nullptr;
+    } else if (w.is("name")) {
+        w.skip = broken;
+        w.text = game->name;
+    } else if (w.is("caption")) {
+        w.skip = broken;
+    } else if (w.is("score")) {
+        w.skip = broken;
+        View::score(game->highScore, digits);
+        w.text = digits;
+    } else if (w.is("broken_name")) {
+        w.skip = !broken;
+        w.text = game->name;
+    } else if (w.is("error_bulb")) {
+        w.skip = !broken;
+    } else if (w.is("error_at")) {
+        w.skip = !broken;
+        w.text = game->errorAt;
+    } else if (w.is("error")) {
+        w.skip = !broken;
+        w.text = game->error;
+    }
+}
+
+void GamesView::Cards::turnTo(uint16_t item) {
+    side = view->count > 1 ? int32_t(item) - RING_SIDE : 0;
+    const int32_t n = view->count;
+    game = &view->games[(int32_t(view->index) + side % n + n) % n];
+}
+
+void GamesView::Cards::itemBuilt(const char*, uint16_t item) {
+    turnTo(item);
     lv_obj_t* c = view->cards.object("card");
     lv_obj_t* cover = view->cards.object("cover");
     // Every card takes the touch, so a finger on it drags the ring and a tap on a neighbor turns
@@ -121,31 +145,9 @@ void GamesView::place() {
     middleCover = nullptr;
     previewed = false;
     lv_obj_set_x(ring, RING_X);
-    SlideLayout* layout = HostLayouts::find("game-card");
+    const SlideLayout* layout = HostLayouts::find("game-card");
     if (layout != nullptr) {
-        fill.view = this;
-        fill.card = layout->named("card");
-        fill.image = layout->named("picture");
-        fill.rays = layout->named("rays");
-        fill.name = layout->named("name");
-        fill.caption = layout->named("caption");
-        fill.score = layout->named("score");
-        fill.brokenName = layout->named("broken_name");
-        fill.errorBulb = layout->named("error_bulb");
-        fill.errorAt = layout->named("error_at");
-        fill.error = layout->named("error");
-        const int32_t x = fill.card->x;
-        const controls::Tone tone = fill.card->tone;
         cards.build(ring, *layout, fill);
-        // The layout keeps no place, no tone, no text and nothing skipped of this call.
-        fill.card->x = x;
-        fill.card->tone = tone;
-        for (SlideWidget* w : {fill.image, fill.rays, fill.name, fill.caption, fill.score,
-                               fill.brokenName, fill.errorBulb, fill.errorAt, fill.error}) {
-            w->skip = false;
-        }
-        fill.name->text = fill.brokenName->text = fill.score->text = "";
-        fill.errorAt->text = fill.error->text = "";
     }
     lv_obj_set_state(play, LV_STATE_DISABLED, games[index].broken);
     controls::setPage(pages, index);

@@ -9,7 +9,6 @@ constexpr int32_t RIM_PX = 2;   // the name box's rim
 
 // the box naming the player
 constexpr int32_t BOX_TEXT_X = 8;
-constexpr size_t CAPTION_CHARS = 48;
 
 // the keys
 constexpr char FIRST_LETTER = 'A';
@@ -26,7 +25,7 @@ constexpr int32_t TABLE_STEP_SHORT_PX = 24;   // the table's step with a line of
 constexpr size_t AGAIN_CHARS = 32;
 
 /// Writes the caption of the box that names the player, the place and the score.
-void captionOf(const NameFor& who, char (&caption)[CAPTION_CHARS]) {
+void captionOf(const NameFor& who, char (&caption)[NameFor::CAPTION_CHARS]) {
     char digits[View::SCORE_CHARS];
     View::score(who.score, digits);
     if (who.place != 0) {
@@ -39,67 +38,52 @@ void captionOf(const NameFor& who, char (&caption)[CAPTION_CHARS]) {
 }
 }   // namespace
 
-bool ChooseNameView::Keys::entry(const char* list, uint16_t i) {
-    if (strcmp(list, "names") != 0 || i >= count || i >= NAMES_MAX) {
-        return false;
-    }
-    // The name this player entered last is lit, with its bulb.
-    const bool first = lit && i == 0;
-    player->text = names[i];
-    key->lit = first;
-    last->skip = !first;
-    return true;
-}
-
-void ChooseNameView::build(lv_obj_t* parent, const NameFor& who, const char* const* names,
-                           uint8_t count, bool lit, Pressed pressed, void* context) {
+void ChooseNameView::build(lv_obj_t* parent, const NameFor& who, const char* const* list, uint8_t n,
+                           bool first, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    SlideLayout* layout = HostLayouts::find("choose-name-view");
+    const SlideLayout* layout = HostLayouts::find("choose-name-view");
     if (layout == nullptr) {
         return;
     }
-    char caption[CAPTION_CHARS];
-    captionOf(who, caption);
-    SlideWidget* captionWidget = layout->named("caption");
-    captionWidget->text = caption;
-    fill.names = names;
-    fill.count = count;
-    fill.lit = lit;
-    fill.key = layout->named("name");
-    fill.player = layout->named("player");
-    fill.last = layout->named("last");
-    buildLayout(slide, root, *layout, fill, ACTIONS);
-    // The layout keeps no text of this call.
-    captionWidget->text = "";
-    fill.player->text = "";
+    char text[NameFor::CAPTION_CHARS];
+    captionOf(who, text);
+    caption = text;
+    names = list;
+    count = n < NAMES_MAX ? n : NAMES_MAX;
+    lit = first;
+    buildLayout(slide, root, *layout, ACTIONS);
 }
 
-bool NameView::Keys::entry(const char* list, uint16_t i) {
-    if (strcmp(list, "letters") != 0 || i > uint16_t(LAST_LETTER - FIRST_LETTER)) {
-        return false;
+uint16_t ChooseNameView::items(const char* list) {
+    return strcmp(list, "names") == 0 ? count : 0;
+}
+
+void ChooseNameView::adjust(SlideWidget& w, uint16_t item) {
+    // The name this player entered last is lit, with its bulb.
+    const bool last = lit && item == 0;
+    if (w.is("caption")) {
+        w.text = caption;
+    } else if (w.is("name")) {
+        w.lit = last;
+    } else if (w.is("player") && item < count) {
+        w.text = names[item];
+    } else if (w.is("last")) {
+        w.skip = !last;
     }
-    text[0] = char(FIRST_LETTER + i);
-    key->text = text;
-    return true;
 }
 
 void NameView::build(lv_obj_t* parent, const NameFor& who, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     memset(letters, 0, sizeof(letters));
     field = cursor = length = nullptr;
-    SlideLayout* layout = HostLayouts::find("name-view");
+    const SlideLayout* layout = HostLayouts::find("name-view");
     if (layout == nullptr) {
         return;
     }
-    char caption[CAPTION_CHARS];
-    captionOf(who, caption);
-    SlideWidget* captionWidget = layout->named("caption");
-    captionWidget->text = caption;
-    fill.key = layout->named("letter");
-    buildLayout(slide, root, *layout, fill, ACTIONS);
-    // The layout keeps no text of this call.
-    captionWidget->text = "";
-    fill.key->text = "";
+    char text[NameFor::CAPTION_CHARS];
+    captionOf(who, text);
+    caption = text;
+    buildLayout(slide, root, *layout, ACTIONS);
     field = slide.object("field");
     cursor = slide.object("cursor");
     length = slide.object("length");
@@ -131,6 +115,19 @@ void NameView::pressed(uint8_t action, int32_t value) {
     }
 }
 
+uint16_t NameView::items(const char* list) {
+    return strcmp(list, "letters") == 0 ? uint16_t(LAST_LETTER - FIRST_LETTER + 1) : 0;
+}
+
+void NameView::adjust(SlideWidget& w, uint16_t item) {
+    if (w.is("caption")) {
+        w.text = caption;
+    } else if (w.is("letter")) {
+        letter[0] = char(FIRST_LETTER + item);
+        w.text = letter;
+    }
+}
+
 void NameView::showName() {
     if (field == nullptr) {
         return;
@@ -145,54 +142,53 @@ void NameView::showName() {
     lv_label_set_text(length, text);
 }
 
-bool HighScoresView::Lines::entry(const char* list, uint16_t i) {
-    if (strcmp(list, "entries") != 0 || i >= count || i >= PLACES) {
-        return false;
-    }
-    const Entry& e = entries[i];
-    line->y = top + step * int32_t(i);
-    line->lit = e.fresh;
-    place->text = placeName(uint8_t(i + 1));
-    fresh->skip = !e.fresh;
-    holder->text = e.name;
-    View::score(e.score, digits);
-    points->text = digits;
-    return true;
-}
-
-void HighScoresView::build(lv_obj_t* parent, const char* game, const Entry* entries, uint8_t count,
+void HighScoresView::build(lv_obj_t* parent, const char* game, const Entry* list, uint8_t n,
                            const char* others, uint8_t seconds, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     again = nullptr;
-    SlideLayout* layout = HostLayouts::find("high-scores-view");
+    const SlideLayout* layout = HostLayouts::find("high-scores-view");
     if (layout == nullptr) {
         return;
     }
-    SlideWidget* header = layout->named("header");
-    SlideWidget* othersWidget = layout->named("others");
-    header->text = game;
-    othersWidget->text = others != nullptr ? others : "";
-    othersWidget->skip = others == nullptr;
-    fill.entries = entries;
-    fill.count = count;
-    fill.line = layout->named("line");
-    fill.place = layout->named("place");
-    fill.fresh = layout->named("fresh");
-    fill.holder = layout->named("holder");
-    fill.points = layout->named("score");
-    // The lines stand closer where the line of the players' scores follows them.
-    fill.top = fill.line->y;
-    fill.step = others != nullptr ? TABLE_STEP_SHORT_PX : TABLE_STEP_PX;
-    buildLayout(slide, root, *layout, fill, ACTIONS);
-    // The layout keeps no text and no place of this call.
-    fill.line->y = fill.top;
-    header->text = "";
-    othersWidget->text = "";
-    fill.place->text = "";
-    fill.holder->text = "";
-    fill.points->text = "";
+    shown = {game, list, n < PLACES ? n : PLACES, others};
+    buildLayout(slide, root, *layout, ACTIONS);
     again = slide.object("again");
     setCountdown(seconds);
+}
+
+uint16_t HighScoresView::items(const char* list) {
+    return strcmp(list, "entries") == 0 ? shown.count : 0;
+}
+
+void HighScoresView::adjust(SlideWidget& w, uint16_t item) {
+    if (w.is("header")) {
+        w.text = shown.game;
+        return;
+    }
+    if (w.is("others")) {
+        w.text = shown.others != nullptr ? shown.others : "";
+        w.skip = shown.others == nullptr;
+        return;
+    }
+    if (item >= shown.count) {
+        return;
+    }
+    const Entry& e = shown.entries[item];
+    if (w.is("line")) {
+        // The lines stand closer where the line of the players' scores follows them.
+        const int32_t step = shown.others != nullptr ? TABLE_STEP_SHORT_PX : TABLE_STEP_PX;
+        w.y += step * int32_t(item);
+        w.lit = e.fresh;
+    } else if (w.is("place")) {
+        w.text = placeName(uint8_t(item + 1));
+    } else if (w.is("fresh")) {
+        w.skip = !e.fresh;
+    } else if (w.is("holder")) {
+        w.text = e.name;
+    } else if (w.is("score")) {
+        View::score(e.score, digits);
+        w.text = digits;
+    }
 }
 
 void HighScoresView::setCountdown(uint8_t seconds) {

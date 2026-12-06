@@ -9,7 +9,8 @@
 //   depth      widgets deeper than a tree holds are reported, and those above them read
 //   build      the widgets become objects in their places and parents, a stack lines its widgets
 //              up, a hidden widget is built hidden, and each object is found by its name
-//   skip       a widget its user skips is not built, with the widgets inside it
+//   adjust     a build takes each widget as its context changes it: a skipped widget is not built,
+//              with the widgets inside it, and the layout stays as it was read
 //   values     a label shows the value its braces name and follows its changes, and a name
 //              without a value shows the text
 //   pictures   an image, an animation and a video ask the context for their files, an animation
@@ -553,17 +554,46 @@ void testBuild() {
     TEST_ASSERT_NULL(slide.object("nothing"));
 }
 
-// skip: a widget its user skips is not built, with the widgets inside it.
-void testSkip() {
-    Context context;
+// Skips the widget box, makes the rect a taller and writes into the label ghost, and notes each
+// widget it is asked for.
+struct Adjusting : Context {
+    uint8_t asked = 0;
+    void adjust(SlideWidget& w, uint16_t item) override {
+        ++asked;
+        TEST_ASSERT_EQUAL_UINT16(0, item);
+        if (w.is("box")) {
+            w.skip = true;
+        } else if (w.is("a")) {
+            w.height = 30;
+        } else if (w.is("ghost")) {
+            w.text = "CHANGED";
+        }
+    }
+};
+
+// adjust: a build takes each widget as its context changes it. A skipped widget is not built,
+// with the widgets inside it, and the layout stays as it was read.
+void testAdjust() {
+    Adjusting adjusting;
     Rig rig;
     TEST_ASSERT_TRUE(read(BUILD));
-    layout.named("box")->skip = true;
-    TEST_ASSERT_EQUAL_UINT16(4, slide.build(rig.parent, layout, context));
+    TEST_ASSERT_EQUAL_UINT16(4, slide.build(rig.parent, layout, adjusting));
+    // The box's label is not asked for, since the box with its widgets is left out.
+    TEST_ASSERT_EQUAL_UINT8(layout.size() - 1, adjusting.asked);
     TEST_ASSERT_NULL(slide.object("box"));
     TEST_ASSERT_NULL(slide.object("caption"));
     TEST_ASSERT_NOT_NULL(slide.object("column"));
     TEST_ASSERT_EQUAL_PTR(slide.object("column"), lv_obj_get_child(rig.parent, 0));
+    TEST_ASSERT_EQUAL_STRING("CHANGED", lv_label_get_text(slide.object("ghost")));
+    lv_obj_update_layout(rig.parent);
+    TEST_ASSERT_EQUAL_INT32(30, lv_obj_get_height(slide.object("a")));
+    TEST_ASSERT_FALSE(layout.named("box")->skip);
+    TEST_ASSERT_EQUAL_INT32(10, layout.named("a")->height);
+    TEST_ASSERT_EQUAL_STRING("x", layout.named("ghost")->text);
+    Context plain;
+    TEST_ASSERT_EQUAL_UINT16(6, slide.build(rig.parent, layout, plain));
+    TEST_ASSERT_NOT_NULL(slide.object("caption"));
+    TEST_ASSERT_EQUAL_STRING("x", lv_label_get_text(slide.object("ghost")));
 }
 
 // values: a label shows the value its braces name and follows its changes, and a name without a
@@ -880,16 +910,18 @@ struct Items : Context {
     lv_obj_t* entries[ITEMS] = {};
     bool extras[ITEMS] = {};
 
-    bool entry(const char* list, uint16_t i) override {
+    uint16_t items(const char* list) override {
         ++asked;
-        if (strcmp(list, "items") != 0 || i >= count) {
-            return false;
-        }
-        layout.named("caption")->text = names[i];
-        layout.named("extra")->skip = i == 1;
-        return true;
+        return strcmp(list, "items") == 0 ? count : 0;
     }
-    void entryBuilt(const char*, uint16_t i) override {
+    void adjust(SlideWidget& w, uint16_t item) override {
+        if (w.is("caption")) {
+            w.text = names[item];
+        } else if (w.is("extra")) {
+            w.skip = item == 1;
+        }
+    }
+    void itemBuilt(const char*, uint16_t i) override {
         entries[i] = slide.object("entry");
         extras[i] = slide.object("extra") != nullptr;
     }
@@ -1075,14 +1107,14 @@ void testMenu() {
                       lv_obj_get_style_border_side(slide.object("rim"), LV_PART_MAIN));
 }
 
-// repeat: a widget with repeat builds with its widgets once for each item its context takes, in
+// repeat: a widget with repeat builds with its widgets once for each item its context counts, in
 // order, an item skips what its context leaves out, and an empty list builds no entry.
 void testRepeat() {
     Items items;
     Rig rig;
     TEST_ASSERT_TRUE(read(REPEAT));
     TEST_ASSERT_EQUAL_UINT16(10, slide.build(rig.parent, layout, items));
-    TEST_ASSERT_EQUAL_UINT8(4, items.asked);
+    TEST_ASSERT_EQUAL_UINT8(1, items.asked);
     lv_obj_t* column = slide.object("column");
     TEST_ASSERT_EQUAL_UINT32(3, lv_obj_get_child_count(column));
     for (uint8_t i = 0; i < Items::ITEMS; ++i) {
@@ -1427,11 +1459,9 @@ void testContract() {
     TEST_ASSERT_EQUAL_UINT8(3, SlideReader::actionOf(CONTRACT_ACTIONS, 3, "halt"));
 }
 
-// Takes two items of the list "entries".
+// Counts two items in the list "entries".
 struct TwoItems : SlideContext {
-    bool entry(const char* list, uint16_t i) override {
-        return strcmp(list, "entries") == 0 && i < 2;
-    }
+    uint16_t items(const char* list) override { return strcmp(list, "entries") == 0 ? 2 : 0; }
 };
 
 // Notes each object a build hands over.
@@ -1495,7 +1525,7 @@ int main() {
     RUN_TEST(testRoom);
     RUN_TEST(testDepth);
     RUN_TEST(testBuild);
-    RUN_TEST(testSkip);
+    RUN_TEST(testAdjust);
     RUN_TEST(testValues);
     RUN_TEST(testPictures);
     RUN_TEST(testAnimate);

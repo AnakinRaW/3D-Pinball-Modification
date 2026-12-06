@@ -109,25 +109,23 @@ private:
     /// Fills game-card.yml's card for each card of the ring and binds each card built.
     class Cards final : public SlideContext {
     public:
-        bool entry(const char* list, uint16_t i) override;
-        void entryBuilt(const char* list, uint16_t i) override;
+        explicit Cards(GamesView& view) : view(&view) {}
+        uint16_t items(const char* list) override;
+        void adjust(SlideWidget& w, uint16_t item) override;
+        void itemBuilt(const char* list, uint16_t item) override;
         lv_obj_t* picture(lv_obj_t* parent, const char* file) override;
 
-        GamesView* view = nullptr;
+    private:
+        /// Takes the side and the game of the card at @p item of the ring.
+        void turnTo(uint16_t item);
+
+        GamesView* view;
         int32_t side = 0;   // the card being built, counted from the middle, negative to the left
         const Game* game = nullptr;   // the game of the card being built
-        SlideWidget* card = nullptr;
-        SlideWidget* image = nullptr;
-        SlideWidget* rays = nullptr;
-        SlideWidget* name = nullptr;
-        SlideWidget* caption = nullptr;
-        SlideWidget* score = nullptr;
-        SlideWidget* brokenName = nullptr;
-        SlideWidget* errorBulb = nullptr;
-        SlideWidget* errorAt = nullptr;
-        SlideWidget* error = nullptr;
         char digits[SCORE_CHARS] = {};
     };
+
+    void adjust(SlideWidget& w, uint16_t item) override;
 
     /// Places the card of the game in the middle and two on each side of it.
     void place();
@@ -151,9 +149,10 @@ private:
 
     Slide slide;
     Slide cards;
-    Cards fill;
+    Cards fill{*this};
     const Game* games = nullptr;
     uint8_t count = 0;
+    bool failed = false;   // a device is failed, so the status bulb shows
     uint8_t index = 0;
     int8_t turning = 0;       // the step the ring is turning, 0 while it stands
     bool sliding = false;     // the ring slides to a card or back

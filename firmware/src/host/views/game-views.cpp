@@ -14,9 +14,6 @@ constexpr int32_t TOAST_HEIGHT = 46;
 constexpr int32_t TOAST_WIDTH = controls::SCREEN_WIDTH_PX - TOAST_INSET_PX * HALF;
 constexpr int32_t SCALE_WHOLE = 256;   // the shrink's steps
 
-class NoContext : public SlideContext {};
-NoContext noContext;
-
 // The dots run by turning their opacities one place on.
 void runDots(lv_timer_t* t) {
     auto* card = static_cast<lv_obj_t*>(lv_timer_get_user_data(t));
@@ -57,11 +54,11 @@ void shrunk(lv_anim_t* a) {
 void StatusView::build(lv_obj_t* parent, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, false, pressed, context);
     status = card = nullptr;
-    SlideLayout* layout = HostLayouts::find("status-view");
+    const SlideLayout* layout = HostLayouts::find("status-view");
     if (layout == nullptr) {
         return;
     }
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
+    buildLayout(slide, root, *layout, ACTIONS);
     status = slide.object("status");
     card = slide.object("card");
     // The icon is the card's first child, and the dots follow it from index 1.
@@ -92,7 +89,7 @@ void ToastView::show(bool failed, const char* title, const char* detail, bool at
     if (!isOpen()) {
         return;
     }
-    SlideLayout* layout = HostLayouts::find("toast-view");
+    const SlideLayout* layout = HostLayouts::find("toast-view");
     if (layout == nullptr) {
         return;
     }
@@ -101,22 +98,8 @@ void ToastView::show(bool failed, const char* title, const char* detail, bool at
         lv_obj_delete(toast);
         toast = nullptr;
     }
-    SlideWidget* card = layout->named("toast");
-    SlideWidget* bulb = layout->named("bulb");
-    SlideWidget* titleWidget = layout->named("title");
-    SlideWidget* detailWidget = layout->named("detail");
-    const controls::Tone tone = card->tone;
-    const controls::Light light = bulb->light;
-    card->tone = failed ? controls::Tone::FAULT : controls::Tone::WORKS;
-    bulb->light = failed ? controls::Light::FAILED : controls::Light::WORKS;
-    titleWidget->text = title;
-    detailWidget->text = detail;
-    buildLayout(slide, root(), *layout, noContext, ACTIONS);
-    // The layout keeps no text, no tone and no light of this call.
-    card->tone = tone;
-    bulb->light = light;
-    titleWidget->text = "";
-    detailWidget->text = "";
+    shown = {failed, title, detail};
+    buildLayout(slide, root(), *layout, ACTIONS);
     toast = slide.object("toast");
     // Only the toast of a failed device opens the warning lights.
     if (!failed) {
@@ -144,6 +127,19 @@ void ToastView::show(bool failed, const char* title, const char* detail, bool at
     lv_anim_set_path_cb(&shrink, lv_anim_path_ease_in);
     lv_anim_set_completed_cb(&shrink, shrunk);
     lv_anim_start(&shrink);
+}
+
+// A failed device's toast is red, one that works again green.
+void ToastView::adjust(SlideWidget& w, uint16_t) {
+    if (w.is("toast")) {
+        w.tone = shown.failed ? controls::Tone::FAULT : controls::Tone::WORKS;
+    } else if (w.is("bulb")) {
+        w.light = shown.failed ? controls::Light::FAILED : controls::Light::WORKS;
+    } else if (w.is("title")) {
+        w.text = shown.title;
+    } else if (w.is("detail")) {
+        w.text = shown.detail;
+    }
 }
 
 bool ToastView::isShowing() const {

@@ -1,23 +1,22 @@
 #include "notice-view.h"
 #include "host/views/host-layouts.h"
-#include "logging/debug-log.h"
-#include <stdio.h>
+#include <string.h>
 
 namespace {
 constexpr int32_t HALF = 2;
 constexpr int32_t TEXT_ROOM_PX = 16;   // a button's rim and the room inside it, both sides
-constexpr size_t NAME_BYTES = 16;      // a numbered widget's name, such as "detail_2"
+constexpr uint8_t NOT_NUMBERED = 0xFF;
 
-/// Gives the notice's labels no values, pictures or videos.
-class NoContext : public SlideContext {};
-
-NoContext noContext;
-
-/// Gets the widget of a numbered name, such as "title_1", or nullptr.
-SlideWidget* numbered(SlideLayout& layout, const char* name, uint8_t i) {
-    char full[NAME_BYTES];
-    snprintf(full, sizeof full, "%s_%u", name, unsigned(i));
-    return layout.named(full);
+/// Gets the number of a widget named @p stem with a number, such as 1 for "title_1".
+///
+/// @return  NOT_NUMBERED for any other name.
+uint8_t numberOf(const SlideWidget& w, const char* stem) {
+    const size_t n = strlen(stem);
+    if (strncmp(w.name, stem, n) != 0 || w.name[n] != '_' || w.name[n + 1] < '0' ||
+        w.name[n + 1] > '9' || w.name[n + 2] != '\0') {
+        return NOT_NUMBERED;
+    }
+    return uint8_t(w.name[n + 1] - '0');
 }
 
 /// Sets a button's text a size smaller where it would reach the plaque's rim, as the storyboard
@@ -35,54 +34,64 @@ void fit(lv_obj_t* button) {
 
 void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    SlideLayout* layout = HostLayouts::find("notice-view");
+    const SlideLayout* layout = HostLayouts::find("notice-view");
     if (layout == nullptr) {
         return;
     }
-    SlideWidget* background = layout->named("background");
-    SlideWidget* backdrop = layout->named("backdrop");
-    SlideWidget* card = layout->named("card");
-    SlideWidget* body = layout->named("body");
-    SlideWidget* buttons = layout->named("buttons");
-    SlideWidget* primary = layout->named("primary");
-    SlideWidget* secondary = layout->named("secondary");
-    // A modal card dims the page beneath. Any other stands on the sunburst background over a clear
-    // backdrop.
-    background->skip = notice.modal;
-    backdrop->shade = notice.modal;
-    card->tone = notice.tone;
-    card->text = notice.title;
-    card->width = notice.width;
-    for (uint8_t i = 0; i < LINES_MAX; ++i) {
-        SlideWidget* row = numbered(*layout, "line", i);
-        SlideWidget* bulb = numbered(*layout, "bulb", i);
-        SlideWidget* title = numbered(*layout, "title", i);
-        SlideWidget* detail = numbered(*layout, "detail", i);
-        if (row == nullptr || bulb == nullptr || title == nullptr || detail == nullptr) {
-            continue;
-        }
-        const bool used = i < notice.count;
-        const Line& line = notice.lines[used ? i : 0];
-        row->skip = !used;
-        bulb->skip = !line.bulb;
-        bulb->light = line.light;
-        title->text = line.title;
-        detail->text = line.detail;
-        detail->skip = line.detail[0] == '\0';
-    }
+    const SlideWidget* body = layout->named("body");
+    const SlideWidget* buttons = layout->named("buttons");
     // Two buttons share the body's width beside the gap between them and their glow.
-    const int32_t width = (notice.width - body->padding.left - body->padding.right - buttons->gap -
-                           controls::GAP_PX * HALF) /
-                          HALF;
-    secondary->skip = notice.secondary == nullptr;
-    secondary->text = notice.secondary != nullptr ? notice.secondary : "";
-    secondary->width = width;
-    primary->text = notice.primary;
-    primary->plaque = notice.primaryPlaque;
-    primary->width = width;
-    buildLayout(slide, root, *layout, noContext, ACTIONS);
+    buttonWidth = (notice.width - body->padding.left - body->padding.right - buttons->gap -
+                   controls::GAP_PX * HALF) /
+                  HALF;
+    shown = &notice;
+    buildLayout(slide, root, *layout, ACTIONS);
     if (notice.secondary != nullptr) {
         fit(slide.object("secondary"));
     }
     fit(slide.object("primary"));
+}
+
+void NoticeView::adjust(SlideWidget& w, uint16_t) {
+    const Notice& notice = *shown;
+    if (w.is("background")) {
+        // A modal card dims the page beneath. Any other stands on the sunburst background over a
+        // clear backdrop.
+        w.skip = notice.modal;
+    } else if (w.is("backdrop")) {
+        w.shade = notice.modal;
+    } else if (w.is("card")) {
+        w.tone = notice.tone;
+        w.text = notice.title;
+        w.width = notice.width;
+    } else if (w.is("secondary")) {
+        w.skip = notice.secondary == nullptr;
+        w.text = notice.secondary != nullptr ? notice.secondary : "";
+        w.width = buttonWidth;
+    } else if (w.is("primary")) {
+        w.text = notice.primary;
+        w.plaque = notice.primaryPlaque;
+        w.width = buttonWidth;
+    } else {
+        adjustLine(w);
+    }
+}
+
+// The rows past the notice's lines are left out, and a line without detail shows none.
+void NoticeView::adjustLine(SlideWidget& w) const {
+    const uint8_t row = numberOf(w, "line");
+    const uint8_t bulb = numberOf(w, "bulb");
+    const uint8_t title = numberOf(w, "title");
+    const uint8_t detail = numberOf(w, "detail");
+    if (row != NOT_NUMBERED) {
+        w.skip = row >= shown->count;
+    } else if (bulb < shown->count) {
+        w.skip = !shown->lines[bulb].bulb;
+        w.light = shown->lines[bulb].light;
+    } else if (title < shown->count) {
+        w.text = shown->lines[title].title;
+    } else if (detail < shown->count) {
+        w.text = shown->lines[detail].detail;
+        w.skip = shown->lines[detail].detail[0] == '\0';
+    }
 }

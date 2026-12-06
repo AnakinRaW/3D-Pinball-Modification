@@ -26,7 +26,12 @@ public:
     const Slide& built() const { return slide; }
 
 private:
+    /// Fills the game's name and its high score.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     Slide slide;
+    const char* game = "";   // read while build() builds
+    const char* digits = "";
 };
 
 /// The curtain between the host and a game, with a gold plaque naming where the machine goes. The
@@ -109,28 +114,24 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    /// Fills the layout's line for each player by rank and places it below the line before.
-    class Lines final : public SlideContext {
-    public:
-        bool entry(const char* list, uint16_t i) override;
+    /// Counts the lines of the list players.
+    uint16_t items(const char* list) override;
 
-        const Player* players = nullptr;
-        uint8_t order[PLAYERS_MAX] = {};   // the players by score, the winner first
-        uint8_t count = 0;                 // 0 for a single player, who gets no line
-        int32_t firstY = 0;                // the first line's place from the top
-        SlideWidget* line = nullptr;
-        SlideWidget* winner = nullptr;
-        SlideWidget* rank = nullptr;
-        SlideWidget* player = nullptr;
-        SlideWidget* points = nullptr;
-        SlideWidget* badge = nullptr;
-        char number[2] = {};   // the rank of the line being built
-        char name[3] = {};     // its player, such as P2
-        char digits[SCORE_CHARS] = {};
-    };
+    /// Fills the banner, the single player's score and the footers.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
+    /// Fills the layout's line for the player at @p item by rank and places it below the line
+    /// before.
+    void adjustLine(SlideWidget& w, uint16_t item);
 
     Slide slide;
-    Lines fill;
+    const Player* players = nullptr;   // read while build() builds
+    uint8_t count = 0;
+    bool best = false;                 // a player made the game's best score
+    uint8_t order[PLAYERS_MAX] = {};   // the players by score, the winner first
+    char number[2] = {};               // the rank of the line being built
+    char name[3] = {};                 // its player, such as P2
+    char digits[SCORE_CHARS] = {};
 };
 
 /// Gets a place's short name, "1ST" to "5TH", or "" for a place outside the list.

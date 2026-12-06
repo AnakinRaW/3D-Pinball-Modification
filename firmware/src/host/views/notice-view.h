@@ -61,5 +61,13 @@ public:
     const Slide& built() const { return slide; }
 
 private:
+    /// Fills the card, its lines and its buttons with the notice.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
+    /// Fills a numbered widget of a line, such as "title_1", with that line.
+    void adjustLine(SlideWidget& w) const;
+
     Slide slide;
+    const Notice* shown = nullptr;   // read while build() builds
+    int32_t buttonWidth = 0;
 };

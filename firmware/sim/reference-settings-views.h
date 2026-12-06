@@ -20,7 +20,7 @@ public:
 class ReferenceLevelsView : public LevelsView {
 public:
     void build(lv_obj_t* parent, const Levels& levels, Pressed pressed, void* context);
-    int32_t value(uint8_t which) const;
+    int32_t level(uint8_t which) const;
 
 private:
     lv_obj_t* levels[2] = {};

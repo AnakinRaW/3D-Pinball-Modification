@@ -245,7 +245,7 @@ SlideTransition* SlideLayout::addTransition() {
     return &moves[moveUsed++];
 }
 
-SlideWidget* SlideLayout::named(const char* name) {
+const SlideWidget* SlideLayout::named(const char* name) const {
     const uint16_t i = find(name);
     return i == NONE ? nullptr : &widgets[i];
 }
@@ -300,11 +300,13 @@ lv_obj_t* SlideContext::picture(lv_obj_t*, const char*) {
 
 void SlideContext::video(lv_obj_t*, const char*, bool) {}
 
-bool SlideContext::entry(const char*, uint16_t) {
-    return false;
+uint16_t SlideContext::items(const char*) {
+    return 0;
 }
 
-void SlideContext::entryBuilt(const char*, uint16_t) {}
+void SlideContext::adjust(SlideWidget&, uint16_t) {}
+
+void SlideContext::itemBuilt(const char*, uint16_t) {}
 
 Slide::Watch Slide::watcher = nullptr;
 
@@ -754,8 +756,8 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
 }
 
 lv_obj_t* Slide::buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint16_t end,
-                             const SlideLayout& layout, SlideContext& context) {
-    const SlideWidget& w = layout[i];
+                             const SlideWidget& w, const SlideLayout& layout,
+                             SlideContext& context) {
     // An item of a list may skip what the item before it built.
     for (uint16_t k = i; k < end; ++k) {
         objects[k] = nullptr;
@@ -785,75 +787,83 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
     }
     // A stack of frames walks the widgets without recursion. A frame of a list builds the widgets
     // from next up to to into parent. A frame of a repeated widget builds the widget at next once
-    // for each item its context takes, and a frame of its widgets lies on it while one item builds.
+    // for each of its items, and a frame of its widgets lies on it while one item builds.
     struct Frame {
         lv_obj_t* parent;
         uint16_t owner;   // the widget whose widgets the frame builds, NONE for the top
         uint16_t next;
         uint16_t to;
         bool repeated;
-        uint16_t item;   // a repeated widget's next item
+        uint16_t item;    // a repeated widget's next item
+        uint16_t items;   // a repeated widget's items, as its context counts them
     };
     Frame frames[FRAMES_MAX];
     uint8_t depth = 1;
     const uint16_t to = layout.size() < WIDGETS ? layout.size() : WIDGETS;
-    frames[0] = {parent, SlideLayout::NONE, 0, to, false, 0};
+    frames[0] = {parent, SlideLayout::NONE, 0, to, false, 0, 0};
+    // The item of the nearest repeated widget below the frame on top, which counted it on already.
+    const auto itemOf = [&frames](uint8_t d) {
+        for (; d > 0; --d) {
+            if (frames[d - 1].repeated) {
+                return uint16_t(frames[d - 1].item - 1);
+            }
+        }
+        return uint16_t(0);
+    };
+    // The copy of the widget being built, which the context changes for this build.
+    SlideWidget w;
     uint16_t count = 0;
     while (depth > 0) {
         Frame& f = frames[depth - 1];
         const uint16_t i = f.next;
         lv_obj_t* made = nullptr;
         if (f.repeated) {
-            const SlideWidget& w = layout[i];
+            const SlideWidget& original = layout[i];
             if (f.item > 0) {
-                context.entryBuilt(w.repeat, uint16_t(f.item - 1));
+                context.itemBuilt(original.repeat, uint16_t(f.item - 1));
             }
-            if (!context.entry(w.repeat, f.item)) {
+            if (f.item >= f.items) {
                 --depth;
                 continue;
             }
             ++f.item;
-            made = buildWidget(f.parent, f.owner, i, f.to, layout, context);
+            w = original;
+            context.adjust(w, uint16_t(f.item - 1));
+            made = buildWidget(f.parent, f.owner, i, f.to, w, layout, context);
         } else {
             if (i >= f.to) {
                 --depth;
                 continue;
             }
-            const SlideWidget& w = layout[i];
-            uint16_t end = w.end > i ? w.end : uint16_t(i + 1);
+            const SlideWidget& original = layout[i];
+            uint16_t end = original.end > i ? original.end : uint16_t(i + 1);
             end = end < f.to ? end : f.to;
             f.next = end;
-            if (w.skip || w.depth >= DEPTH_MAX) {
+            if (original.depth >= DEPTH_MAX) {
                 continue;
             }
-            if (w.repeat[0] != '\0') {
-                frames[depth++] = {f.parent, f.owner, i, end, true, 0};
+            if (original.repeat[0] != '\0') {
+                frames[depth++] = {
+                    f.parent, f.owner, i, end, true, 0, context.items(original.repeat)};
                 continue;
             }
-            made = buildWidget(f.parent, f.owner, i, end, layout, context);
+            w = original;
+            context.adjust(w, itemOf(depth));
+            made = buildWidget(f.parent, f.owner, i, end, w, layout, context);
         }
         if (made == nullptr) {
             continue;
         }
         ++count;
-        const SlideWidget& w = layout[i];
         if (presses != nullptr && w.onPress[0] != '\0') {
-            // The item is that of the nearest repeated widget below, which counted it on already.
-            uint16_t item = 0;
-            for (uint8_t d = depth; d > 0; --d) {
-                if (frames[d - 1].repeated) {
-                    item = uint16_t(frames[d - 1].item - 1);
-                    break;
-                }
-            }
-            presses->pressable(w, made, item);
+            presses->pressable(w, made, itemOf(depth));
         }
         const uint16_t end =
             frames[depth - 1].repeated ? frames[depth - 1].to : frames[depth - 1].next;
         if (uint16_t(i + 1) < end) {
             // A header's widgets go into its band.
             lv_obj_t* inner = w.kind == WidgetKind::HEADER ? lv_obj_get_child(made, 0) : made;
-            frames[depth++] = {inner, i, uint16_t(i + 1), end, false, 0};
+            frames[depth++] = {inner, i, uint16_t(i + 1), end, false, 0, 0};
         }
     }
     if (layout.size() > WIDGETS) {

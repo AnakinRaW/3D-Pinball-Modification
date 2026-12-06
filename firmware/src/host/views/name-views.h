@@ -9,6 +9,8 @@
 
 /// Whose name a page asks for: the player, the place the score made and the score.
 struct NameFor {
+    static constexpr size_t CAPTION_CHARS = 48;   // the caption of the box naming the player
+
     uint8_t player = 1;   // 1 to 4
     uint8_t place = 0;    // 1 to 5, 0 where the score missed the list
     uint32_t score = 0;
@@ -40,21 +42,17 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    /// Fills the layout's key for each name.
-    class Keys final : public SlideContext {
-    public:
-        bool entry(const char* list, uint16_t i) override;
+    /// Counts the names of the list names.
+    uint16_t items(const char* list) override;
 
-        const char* const* names = nullptr;
-        uint8_t count = 0;
-        bool lit = false;
-        SlideWidget* key = nullptr;
-        SlideWidget* player = nullptr;
-        SlideWidget* last = nullptr;
-    };
+    /// Fills the caption and the layout's key for each name.
+    void adjust(SlideWidget& w, uint16_t item) override;
 
     Slide slide;
-    Keys fill;
+    const char* const* names = nullptr;   // read while build() builds
+    uint8_t count = 0;
+    bool lit = false;
+    const char* caption = "";   // read while build() builds
 };
 
 /// The keyboard for a new name of up to LETTERS_MAX letters from A to Z. The layout comes from
@@ -89,19 +87,17 @@ public:
     void pressed(uint8_t action, int32_t value) override;
 
 private:
-    /// Fills the layout's key for each letter.
-    class Keys final : public SlideContext {
-    public:
-        bool entry(const char* list, uint16_t i) override;
+    /// Counts the letters of the list letters.
+    uint16_t items(const char* list) override;
 
-        SlideWidget* key = nullptr;
-        char text[2] = {};   // the letter of the key being built
-    };
+    /// Fills the caption and the layout's key for each letter.
+    void adjust(SlideWidget& w, uint16_t item) override;
 
     void showName();
 
     Slide slide;
-    Keys fill;
+    const char* caption = "";   // read while build() builds
+    char letter[2] = {};        // the letter of the key being built
     char letters[LETTERS_MAX + 1] = {};
     lv_obj_t* field = nullptr;
     lv_obj_t* cursor = nullptr;
@@ -148,24 +144,23 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    /// Fills the layout's line for each place and places it below the line before.
-    class Lines final : public SlideContext {
-    public:
-        bool entry(const char* list, uint16_t i) override;
-
+    /// The list build() builds.
+    struct Shown {
+        const char* game = "";
         const Entry* entries = nullptr;
         uint8_t count = 0;
-        int32_t top = 0;    // the first line's place from the top
-        int32_t step = 0;   // from one line to the next
-        SlideWidget* line = nullptr;
-        SlideWidget* place = nullptr;
-        SlideWidget* fresh = nullptr;
-        SlideWidget* holder = nullptr;
-        SlideWidget* points = nullptr;
-        char digits[SCORE_CHARS] = {};
+        const char* others = nullptr;
     };
 
+    /// Counts the places of the list entries.
+    uint16_t items(const char* list) override;
+
+    /// Fills the header, the line of the players' scores and the layout's line for each place,
+    /// below the line before.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     Slide slide;
-    Lines fill;
+    Shown shown;   // read while build() builds
+    char digits[SCORE_CHARS] = {};
     lv_obj_t* again = nullptr;
 };

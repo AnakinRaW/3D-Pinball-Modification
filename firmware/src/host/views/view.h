@@ -7,6 +7,9 @@
 // user data of every control stays with the control. A layout file binds a widget by naming one
 // of its view's actions with on_press.
 //
+// A view fills its layout as the layout's context: the slide hands it a copy of each widget to
+// change for the build, so the layout serves every build as it was read.
+//
 // Design: docs/firmware/host-screens.md.
 #pragma once
 #include "components/slide.h"
@@ -64,8 +67,8 @@ public:
     static uint8_t used();
 };
 
-/// A page or an overlay of the host's screens.
-class View : public PressTarget {
+/// A page or an overlay of the host's screens, and the context its layout builds with.
+class View : public PressTarget, public SlideContext {
 public:
     /// Runs when the player presses a control of a view or moves one of its sliders.
     ///
@@ -108,12 +111,12 @@ protected:
     /// @return      The root, which the view builds into.
     lv_obj_t* create(lv_obj_t* parent, bool page, Pressed pressed, void* context);
 
-    /// Builds a layout into @p parent and binds each widget that names one of @p actions with
-    /// on_press, as Presses::build() does.
+    /// Builds a layout into @p parent with the view as its context and binds each widget that
+    /// names one of @p actions with on_press, as Presses::build() does.
     template <size_t N>
     uint16_t buildLayout(Slide& slide, lv_obj_t* parent, const SlideLayout& layout,
-                         SlideContext& context, const char* const (&actions)[N]) {
-        return Presses::build(slide, parent, layout, context, *this, actions, uint8_t(N));
+                         const char* const (&actions)[N]) {
+        return Presses::build(slide, parent, layout, *this, *this, actions, uint8_t(N));
     }
 
     /// Makes a press on @p control report @p action with @p value.

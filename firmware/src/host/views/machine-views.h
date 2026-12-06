@@ -38,20 +38,19 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    /// Fills the layout's tile for each device.
-    class Tiles final : public SlideContext {
-    public:
-        bool entry(const char* list, uint16_t i) override;
+    static constexpr size_t COUNT_CHARS = 4;   // a count of warnings up to 255 and its end
 
-        const Tile* tiles = nullptr;
-        uint8_t count = 0;
-        SlideWidget* tile = nullptr;
-        SlideWidget* bulb = nullptr;
-        SlideWidget* device = nullptr;
-    };
+    /// Counts the tiles of the list tiles.
+    uint16_t items(const char* list) override;
+
+    /// Fills the header's count of warnings and the layout's tile for each device.
+    void adjust(SlideWidget& w, uint16_t item) override;
 
     Slide slide;
-    Tiles fill;
+    const Tile* tiles = nullptr;   // read while build() builds
+    uint8_t count = 0;
+    uint8_t warningTotal = 0;
+    char warningCount[COUNT_CHARS] = {};
 };
 
 /// The warnings since start, equal lines counted, in a list that scrolls. The layout comes from
@@ -83,20 +82,17 @@ public:
 
 private:
     static constexpr size_t TIMES_CHARS = 12;   // "×65535" and its end
+    static constexpr size_t COUNT_CHARS = 4;    // a count of warnings up to 255 and its end
 
-    /// Fills the layout's entry for each warning.
-    class Entries final : public SlideContext {
-    public:
-        bool entry(const char* list, uint16_t i) override;
+    /// Counts the entries of the list warnings.
+    uint16_t items(const char* list) override;
 
-        const Warning* warnings = nullptr;
-        uint8_t count = 0;
-        SlideWidget* source = nullptr;
-        SlideWidget* times = nullptr;
-        SlideWidget* text = nullptr;
-        char timesText[TIMES_CHARS] = {};
-    };
+    /// Fills the header's count and the layout's entry for each warning.
+    void adjust(SlideWidget& w, uint16_t item) override;
 
     Slide slide;
-    Entries fill;
+    const Warning* warnings = nullptr;   // read while build() builds
+    uint8_t count = 0;
+    char total[COUNT_CHARS] = {};
+    char times[TIMES_CHARS] = {};
 };

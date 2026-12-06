@@ -81,6 +81,16 @@ public:
     const Slide& built() const { return slide; }
 
 private:
+    /// The toast show() builds.
+    struct Shown {
+        bool failed = false;
+        const char* title = "";
+        const char* detail = "";
+    };
+
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     Slide slide;
+    Shown shown;   // read while show() builds
     lv_obj_t* toast = nullptr;
 };

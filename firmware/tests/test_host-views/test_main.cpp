@@ -502,18 +502,14 @@ public:
 
     void build(lv_obj_t* parent, const SlideLayout& layout) {
         lv_obj_t* root = create(parent, true, ::pressed, nullptr);
-        buildLayout(slide, root, layout, items, ACTIONS);
+        buildLayout(slide, root, layout, ACTIONS);
     }
 
     Slide slide;
 
 private:
-    // Takes three items of the list "items".
-    struct Items final : SlideContext {
-        bool entry(const char* list, uint16_t i) override {
-            return strcmp(list, "items") == 0 && i < 3;
-        }
-    } items;
+    // Counts three items in the list "items".
+    uint16_t items(const char* list) override { return strcmp(list, "items") == 0 ? 3 : 0; }
 };
 
 // Drops what the tree reports.
@@ -1005,11 +1001,11 @@ void testLevels() {
     tapAt(W - 30, 60 + 20 + 22);
     TEST_ASSERT_EQUAL_INT32(LevelsView::FIRST, last.action);
     TEST_ASSERT_EQUAL_INT32(55, last.value);
-    TEST_ASSERT_EQUAL_INT32(55, v.value(0));
+    TEST_ASSERT_EQUAL_INT32(55, v.level(0));
     // the second level reaches the end of its track whatever the first one holds
     tapAt(W - 30, 146 + 20 + 22);
     TEST_ASSERT_EQUAL_INT32(LevelsView::SECOND, last.action);
-    TEST_ASSERT_EQUAL_INT32(controls::SLIDER_MAX, v.value(1));
+    TEST_ASSERT_EQUAL_INT32(controls::SLIDER_MAX, v.level(1));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(LevelsView::BACK, last.action);
 }
