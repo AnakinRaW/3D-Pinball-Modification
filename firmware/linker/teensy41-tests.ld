@@ -35,6 +35,8 @@ SECTIONS
 		*liblvgl.a:*(.text*)   /* LVGL's code, all but its FASTRUN loops */
 		*libyaml.a:*(.text*)   /* libyaml's code */
 		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
+		*slide-reader.cpp.o(.text*) *:slide-reader.cpp.o(.text*)
+		*host-layouts.cpp.o(.text*) *:host-layouts.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
@@ -55,6 +57,8 @@ SECTIONS
 		*liblvgl.a:*(.rodata*) /* LVGL's tables and strings */
 		*libyaml.a:*(.rodata*) /* libyaml's tables and strings */
 		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
+		*slide-reader.cpp.o(.rodata*) *:slide-reader.cpp.o(.rodata*)
+		*host-layouts.cpp.o(.rodata*) *:host-layouts.cpp.o(.rodata*)
 		*libsrc.a:archivo_black_*.c.o(.rodata*) *libsrc.a:host_icons_*.c.o(.rodata*)   /* the host's fonts */
 		*libsrc.a:jetbrains_mono_*.c.o(.rodata*) *libsrc.a:montserrat_*.c.o(.rodata*)
 		:*teensy41?src?*.o(.rodata*)   /* the test programs' tables and texts */

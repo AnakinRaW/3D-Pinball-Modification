@@ -5,11 +5,11 @@
 namespace controls {
 
 // The shades the storyboard's CSS sets beside the colors of host-screens.md's table.
-constexpr uint32_t RED_TOP = 0xc8323f;       // a red plaque's top
-constexpr uint32_t GOLD_TOP = 0xf6dc72;      // a gold plaque's top
-constexpr uint32_t BOARD_DARK = 0xb39344;    // a gold plaque's bottom, the light fill's bottom
-constexpr uint32_t BAND_BOTTOM = 0x8a1a22;   // the header band's and the strip's bottom
-constexpr uint32_t OFF_FILL = 0x2a2430;      // a disabled plaque
+constexpr uint32_t RED_TOP = 0xc8323f;   // a red plaque's top
+constexpr uint32_t GOLD_TOP = color::GOLD_LIGHT;
+constexpr uint32_t BOARD_DARK = color::GOLD_DARK;   // the light fill's bottom as well
+constexpr uint32_t BAND_BOTTOM = 0x8a1a22;          // the header band's and the strip's bottom
+constexpr uint32_t OFF_FILL = 0x2a2430;             // a disabled plaque
 constexpr uint32_t OFF_RIM = 0x5a5260;
 constexpr uint32_t OFF_TEXT = 0x8a8290;
 constexpr uint32_t TRACK = 0x1a0a2a;   // a slider's track
@@ -18,7 +18,7 @@ constexpr uint32_t RAMP_LIGHT = 0x6fb2ec;    // the sound fill's top
 constexpr uint32_t STEEL_LIGHT = 0xe9eef2;   // the knob's steel ball
 constexpr uint32_t STEEL_DARK = 0x3c3f47;
 constexpr uint32_t INK = 0x17171b;   // the knob's rim
-constexpr uint32_t BLACK = 0x000000;
+constexpr uint32_t BLACK = color::BLACK;
 // the warning lights: top, bottom and glow of each Light
 constexpr uint32_t LIGHT_TOP[] = {0xfff6d8, 0x8a6a3a, 0x5ad08a, 0xffc070, 0xff5a66, 0x5ad08a};
 constexpr uint32_t LIGHT_BOTTOM[] = {0xc8901a, 0x2a1a0e, 0x1f6a3e, 0xa85a10, 0xa3232c, 0x1f6a3e};
@@ -61,6 +61,7 @@ constexpr lv_opa_t SHADE_OPA = 184;   // the storyboard's 0.72, a dialog's backd
 constexpr uint32_t TILE_TOP = 0x3c105c;   // a tile's and a key's top, above the velvet
 constexpr lv_opa_t WORKS_RIM_OPA = 115;   // the storyboard's 0.45, a tile of a device that works
 constexpr int32_t KEY_CORNER_PX = 6;
+constexpr int32_t TAG_CORNER_PX = 4;
 constexpr lv_opa_t KEY_RIM_OPA = 153;   // the storyboard's 0.6
 // a lit plaque: its gold mixed into its dark, strong at its top and fainter at its foot, so it
 // reads as a gold plaque that nothing shows through
@@ -396,13 +397,18 @@ static void placeTitle(lv_obj_t* title, int32_t x, bool alone) {
     }
 }
 
+lv_obj_t* plaque(lv_obj_t* parent, int32_t width, int32_t height) {
+    ensureStyles();
+    lv_obj_t* p = bare(parent);
+    lv_obj_set_size(p, width, height);
+    lv_obj_add_style(p, &rowStyle, 0);
+    lv_obj_add_style(p, &pressedStyle, LV_STATE_PRESSED);
+    return p;
+}
+
 lv_obj_t* row(lv_obj_t* parent, const char* title, const char* detail, int32_t width,
               int32_t height, const char* icon, uint32_t iconRgb) {
-    ensureStyles();
-    lv_obj_t* r = bare(parent);
-    lv_obj_set_size(r, width, height);
-    lv_obj_add_style(r, &rowStyle, 0);
-    lv_obj_add_style(r, &pressedStyle, LV_STATE_PRESSED);
+    lv_obj_t* r = plaque(parent, width, height);
     const int32_t x = icon == nullptr ? TEXT_X_PX : ICON_TEXT_X_PX;
     // The detail comes first, so setDetail() finds it as the row's first child.
     lv_obj_set_pos(label(r, detail, &montserrat_semibold_12, color::MUTED), x, DETAIL_Y_PX);
@@ -993,6 +999,72 @@ lv_obj_t* scoreLine(lv_obj_t* parent, int32_t width, bool lit, bool dark) {
     }
     lv_obj_set_style_radius(l, LINE_CORNER_PX, 0);
     return l;
+}
+
+constexpr int32_t MARK_PX = MARK_INSET_PX * HALF;   // a touch mark's crosshair
+constexpr int32_t MARK_RING_PX = 18;
+constexpr int32_t MARK_DOT_PX = 5;
+
+// The mark is a gold ring with a crosshair and a dot in the bulb's yellow, drawn in one object. A
+// held mark carries itself as its user data.
+static void drawMark(lv_event_t* e) {
+    lv_obj_t* o = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    const bool held = lv_obj_get_user_data(o) != nullptr;
+    lv_layer_t* layer = lv_event_get_layer(e);
+    lv_area_t box;
+    lv_obj_get_coords(o, &box);
+    const int32_t cx = box.x1 + MARK_PX / HALF;
+    const int32_t cy = box.y1 + MARK_PX / HALF;
+    const lv_color_t ring = rgb(held ? color::GREEN : color::GOLD);
+    const lv_color_t cross = rgb(held ? color::GREEN : color::BULB);
+    lv_draw_rect_dsc_t r;
+    lv_draw_rect_dsc_init(&r);
+    r.radius = LV_RADIUS_CIRCLE;
+    r.bg_opa = LV_OPA_TRANSP;
+    r.border_width = 2;
+    r.border_color = ring;
+    const lv_area_t around = {cx - MARK_RING_PX / HALF, cy - MARK_RING_PX / HALF,
+                              cx + MARK_RING_PX / HALF, cy + MARK_RING_PX / HALF};
+    lv_draw_rect(layer, &r, &around);
+    lv_draw_line_dsc_t l;
+    lv_draw_line_dsc_init(&l);
+    l.color = cross;
+    l.width = 2;
+    l.p1 = {box.x1, cy};
+    l.p2 = {box.x2, cy};
+    lv_draw_line(layer, &l);
+    l.p1 = {cx, box.y1};
+    l.p2 = {cx, box.y2};
+    lv_draw_line(layer, &l);
+    r.bg_opa = LV_OPA_COVER;
+    r.bg_color = cross;
+    r.border_width = 0;
+    const lv_area_t dot = {cx - MARK_DOT_PX / HALF, cy - MARK_DOT_PX / HALF,
+                           cx + MARK_DOT_PX / HALF, cy + MARK_DOT_PX / HALF};
+    lv_draw_rect(layer, &r, &dot);
+}
+
+lv_obj_t* tag(lv_obj_t* parent, const char* text, const lv_font_t* font, int32_t padPx) {
+    lv_obj_t* t = label(parent, text, font, color::ON_GOLD);
+    lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(t, rgb(color::GOLD), 0);
+    lv_obj_set_style_radius(t, TAG_CORNER_PX, 0);
+    lv_obj_set_style_pad_hor(t, padPx, 0);
+    return t;
+}
+
+lv_obj_t* touchMark(lv_obj_t* parent) {
+    lv_obj_t* m = lv_obj_create(parent);
+    lv_obj_remove_style_all(m);
+    lv_obj_set_size(m, MARK_PX + 1, MARK_PX + 1);
+    lv_obj_set_clickable(m, false);
+    lv_obj_add_event_cb(m, drawMark, LV_EVENT_DRAW_MAIN_END, nullptr);
+    return m;
+}
+
+void holdTouchMark(lv_obj_t* mark, bool held) {
+    lv_obj_set_user_data(mark, held ? mark : nullptr);
+    lv_obj_invalidate(mark);
 }
 
 }   // namespace controls

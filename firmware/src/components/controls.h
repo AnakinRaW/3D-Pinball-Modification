@@ -69,6 +69,13 @@ constexpr uint32_t FAULT_TEXT = 0xffb0b6;   // the storyboard's line of a fault
 constexpr uint32_t ON_GOLD = 0x2a0610;      // text on a gold plaque
 constexpr uint32_t GRAY = 0x8a8290;         // the name of a game that cannot start
 constexpr uint32_t DIM_TEXT = 0xe8dcc0;     // the name on a tile of a device that works
+constexpr uint32_t SKY = 0x6fb2ec;          // the speaker on the Sound tile
+constexpr uint32_t SILVER = 0xcfd4da;       // the gear on the Options tile
+constexpr uint32_t COAL = 0x08040e;         // the box that names the player after a game
+constexpr uint32_t GOLD_LIGHT = 0xf6dc72;   // a gold plaque's top
+constexpr uint32_t GOLD_DARK = 0xb39344;    // a gold plaque's bottom
+constexpr uint32_t BLACK = 0x000000;
+constexpr uint32_t NEON_TITLE = 0xffd0d4;   // the PINBALL neon of the games' header
 }   // namespace color
 
 /// What a plaque says: red is the normal button, gold the one the page is for, violet the way out.
@@ -129,6 +136,11 @@ void setLight(lv_obj_t* bulb, Light light);
 ///                 line of detail.
 lv_obj_t* row(lv_obj_t* parent, const char* title, const char* detail, int32_t width,
               int32_t height = ROW_PX, const char* icon = nullptr, uint32_t iconRgb = color::CREAM);
+
+/// Creates a list row's velvet plaque without its texts, which the caller fills.
+///
+/// @return  The plaque, which sinks to the shadow red while pressed where it takes the touch.
+lv_obj_t* plaque(lv_obj_t* parent, int32_t width, int32_t height);
 
 /// Changes a row's line of detail and its color. "" sets the title in the row's middle.
 void setDetail(lv_obj_t* row, const char* detail, uint32_t rgb);
@@ -283,5 +295,19 @@ constexpr int32_t SCORE_LINE_PX = 26;   // a line of a list of scores
 ///
 /// @param dark  True gives an unlit line the near-black of the stage, false the velvet of a page.
 lv_obj_t* scoreLine(lv_obj_t* parent, int32_t width, bool lit, bool dark);
+
+/// Creates a gold tag with its text in the dark red on gold, such as WINNER or TOP 5.
+///
+/// @param padPx  The room on each side of the text.
+lv_obj_t* tag(lv_obj_t* parent, const char* text, const lv_font_t* font, int32_t padPx);
+
+constexpr int32_t MARK_INSET_PX = 12;   // a touch mark's center from its top and its left side
+
+/// Creates the mark of the touch calibration: a gold ring with a crosshair and a dot in the bulb's
+/// yellow. The mark is MARK_INSET_PX * 2 + 1 pixels square and takes no touch.
+lv_obj_t* touchMark(lv_obj_t* parent);
+
+/// Turns a touch mark green while a finger holds it long enough, gold otherwise.
+void holdTouchMark(lv_obj_t* mark, bool held);
 
 }   // namespace controls

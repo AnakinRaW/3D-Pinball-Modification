@@ -7,6 +7,11 @@ namespace {
 constexpr size_t BOUND_TEXT_BYTES = 96;   // a decision: a bound label's text, and a value
 constexpr size_t SHOWN_BYTES = 2 * BOUND_TEXT_BYTES;   // the text with the value in its braces
 constexpr uint8_t DEPTH_MAX = 16;   // a decision: widgets inside widgets, the top included
+// The frames of a build: a list and a repeated widget at each depth, and the top.
+constexpr uint8_t FRAMES_MAX = 2 * DEPTH_MAX + 1;
+constexpr size_t SYMBOL_TEXT_BYTES = 32;   // a decision: a symbol with the text after it
+constexpr int32_t WHOLE_PERCENT = 100;
+constexpr int32_t WHOLE_SCALE = 256;   // LVGL's transform scale of the whole size
 
 /// Gets the LVGL alignment of a widget's place.
 lv_align_t alignOf(WidgetAlign a) {
@@ -95,6 +100,32 @@ void setWidth(void* var, int32_t v) {
 void setHeight(void* var, int32_t v) {
     lv_obj_set_height(static_cast<lv_obj_t*>(var), v);
 }
+/// Lines up a stack's or a plaque's widgets in its flow, with its gap and its padding.
+/// Sets the glow a widget casts around it, where it has one.
+void glow(lv_obj_t* o, const SlideWidget& w) {
+    if (w.glow == 0) {
+        return;
+    }
+    lv_obj_set_style_shadow_width(o, w.glow, 0);
+    lv_obj_set_style_shadow_color(o, lv_color_hex(w.glowColor), 0);
+    if (w.glowOpacity != LV_OPA_COVER) {
+        lv_obj_set_style_shadow_opa(o, w.glowOpacity, 0);
+    }
+}
+
+void lineUp(lv_obj_t* o, const SlideWidget& w) {
+    lv_obj_set_flex_flow(o, w.flow);
+    lv_obj_set_style_pad_row(o, w.rowGap >= 0 ? w.rowGap : w.gap, 0);
+    lv_obj_set_style_pad_column(o, w.gap, 0);
+    lv_obj_set_style_pad_top(o, w.padTop, 0);
+    lv_obj_set_style_pad_bottom(o, w.padBottom, 0);
+    lv_obj_set_style_pad_left(o, w.padLeft, 0);
+    lv_obj_set_style_pad_right(o, w.padRight, 0);
+    if (w.mainAlign != LV_FLEX_ALIGN_START || w.crossAlign != LV_FLEX_ALIGN_START) {
+        lv_obj_set_flex_align(o, w.mainAlign, w.crossAlign, w.crossAlign);
+    }
+}
+
 }   // namespace
 
 SlideLayout::SlideLayout(SlideWidget* widgets, uint16_t count, char* text, size_t textBytes)
@@ -168,6 +199,14 @@ lv_obj_t* SlideContext::picture(lv_obj_t*, const char*) {
 }
 
 void SlideContext::video(lv_obj_t*, const char*, bool) {}
+
+bool SlideContext::entry(const char*, uint16_t) {
+    return false;
+}
+
+void SlideContext::entryBuilt(const char*, uint16_t) {}
+
+Slide::Watch Slide::watcher = nullptr;
 
 void Slide::forget() {
     built = nullptr;
@@ -243,9 +282,22 @@ void Slide::place(lv_obj_t* o, const SlideWidget& w) {
     // The controls of the host's screens size themselves from their parameters.
     const bool sized = w.kind == WidgetKind::BUTTON || w.kind == WidgetKind::CARD ||
                        w.kind == WidgetKind::BULB || w.kind == WidgetKind::SUNBURST_BACKGROUND ||
-                       w.kind == WidgetKind::BACKDROP;
+                       w.kind == WidgetKind::BACKDROP || w.kind == WidgetKind::HEADER ||
+                       w.kind == WidgetKind::HEADER_BUTTON || w.kind == WidgetKind::SCROLL_LIST ||
+                       w.kind == WidgetKind::ROW || w.kind == WidgetKind::TOGGLE ||
+                       w.kind == WidgetKind::LEVEL || w.kind == WidgetKind::PROGRESS ||
+                       w.kind == WidgetKind::PAGER || w.kind == WidgetKind::TOUCH_MARK ||
+                       w.kind == WidgetKind::KEY || w.kind == WidgetKind::SCORE_LINE ||
+                       w.kind == WidgetKind::CURTAIN || w.kind == WidgetKind::VALANCE ||
+                       w.kind == WidgetKind::LETTERING;
     if (!sized) {
         lv_obj_set_size(o, w.width, w.height);
+    } else if (w.kind == WidgetKind::BULB && w.width != LV_SIZE_CONTENT) {
+        // A bulb given a width is a round one of that size.
+        lv_obj_set_size(o, w.width, w.width);
+    } else if ((w.kind == WidgetKind::BUTTON || w.kind == WidgetKind::KEY) &&
+               w.height != LV_SIZE_CONTENT) {
+        lv_obj_set_height(o, w.height);
     }
     if (w.align != WidgetAlign::NONE) {
         lv_obj_align(o, alignOf(w.align), w.x, w.y);
@@ -261,6 +313,9 @@ void Slide::place(lv_obj_t* o, const SlideWidget& w) {
     if (w.overflowVisible) {
         lv_obj_set_overflow_visible(o, true);
     }
+    if (w.floating) {
+        lv_obj_set_ignore_layout(o, true);
+    }
     if (w.hidden) {
         lv_obj_set_hidden(o, true);
     }
@@ -270,8 +325,11 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
                         SlideContext& context) {
     lv_obj_t* o = nullptr;
     switch (w.kind) {
-    case WidgetKind::LABEL:
-        o = controls::label(parent, w.text, w.font, w.color);
+    case WidgetKind::LABEL: {
+        char t[SYMBOL_TEXT_BYTES];
+        snprintf(t, sizeof t, "%s%s%s", w.symbol,
+                 w.symbol[0] != '\0' && w.text[0] != '\0' ? " " : "", w.text);
+        o = controls::label(parent, w.symbol[0] != '\0' ? t : w.text, w.font, w.color);
         if (w.wrap) {
             lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
         }
@@ -284,8 +342,20 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
         if (w.opacity != LV_OPA_COVER) {
             lv_obj_set_style_opa(o, w.opacity, 0);
         }
+        if (w.dots) {
+            lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+        }
+        if (w.letterSpace != 0) {
+            lv_obj_set_style_text_letter_space(o, w.letterSpace, 0);
+        }
+        if (w.scale != WHOLE_PERCENT) {
+            lv_obj_set_style_transform_scale(o, int32_t(w.scale) * WHOLE_SCALE / WHOLE_PERCENT, 0);
+            lv_obj_set_style_transform_pivot_x(o, 0, 0);
+            lv_obj_set_style_transform_pivot_y(o, 0, 0);
+        }
         bindText(o, w.text, context);
         break;
+    }
     case WidgetKind::IMAGE:
         o = context.picture(parent, w.text);
         if (o == nullptr) {
@@ -326,22 +396,28 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
         lv_obj_set_style_radius(o, w.radius, 0);
         lv_obj_set_style_border_width(o, w.borderWidth, 0);
         lv_obj_set_style_border_color(o, lv_color_hex(w.borderColor), 0);
+        if (w.borderSide != LV_BORDER_SIDE_FULL) {
+            lv_obj_set_style_border_side(o, w.borderSide, 0);
+        }
+        if (w.gradient != SlideWidget::NO_GRADIENT) {
+            lv_obj_set_style_bg_grad_color(o, lv_color_hex(w.gradient), 0);
+            lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+        }
+        glow(o, w);
         break;
     case WidgetKind::STACK:
         o = bare(parent);
-        lv_obj_set_flex_flow(o, w.flow);
-        lv_obj_set_style_pad_row(o, w.gap, 0);
-        lv_obj_set_style_pad_column(o, w.gap, 0);
-        lv_obj_set_style_pad_top(o, w.padTop, 0);
-        lv_obj_set_style_pad_bottom(o, w.padBottom, 0);
-        lv_obj_set_style_pad_left(o, w.padLeft, 0);
-        lv_obj_set_style_pad_right(o, w.padRight, 0);
-        if (w.mainAlign != LV_FLEX_ALIGN_START || w.crossAlign != LV_FLEX_ALIGN_START) {
-            lv_obj_set_flex_align(o, w.mainAlign, w.crossAlign, w.crossAlign);
-        }
+        lineUp(o, w);
+        break;
+    case WidgetKind::PLAQUE:
+        o = controls::plaque(parent, w.width, w.height);
+        lineUp(o, w);
         break;
     case WidgetKind::BUTTON:
         o = controls::button(parent, w.plaque, w.text, w.width);
+        if (w.recolor) {
+            lv_label_set_recolor(lv_obj_get_child(o, 0), true);
+        }
         break;
     case WidgetKind::CARD:
         o = controls::card(parent, w.tone, w.text[0] != '\0' ? w.text : nullptr, w.width, w.height);
@@ -354,6 +430,76 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
         break;
     case WidgetKind::BACKDROP:
         o = controls::backdrop(parent, w.shade);
+        break;
+    case WidgetKind::HEADER:
+        o = controls::header(parent, w.text, w.centered);
+        if (w.color != controls::color::CREAM) {
+            // The title stands in the band, the header's first child.
+            lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_child(o, 0), 0),
+                                        lv_color_hex(w.color), 0);
+        }
+        break;
+    case WidgetKind::HEADER_BUTTON: {
+        char t[SYMBOL_TEXT_BYTES];
+        snprintf(t, sizeof t, "%s%s%s", w.symbol,
+                 w.symbol[0] != '\0' && w.text[0] != '\0' ? " " : "", w.text);
+        // A header's widgets stand in its band, whose parent is the header.
+        o = controls::headerButton(lv_obj_get_parent(parent), !w.right, t);
+        lv_obj_set_style_text_color(lv_obj_get_child(o, 0), lv_color_hex(w.color), 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(o, 0), w.font, 0);
+        break;
+    }
+    case WidgetKind::TILE:
+        o = controls::tile(parent, w.tone, w.width, w.height);
+        break;
+    case WidgetKind::SCROLL_LIST:
+        o = controls::scrollList(parent, w.y, w.height);
+        break;
+    case WidgetKind::ROW:
+        o = controls::row(parent, w.text, w.detail, w.width,
+                          w.height == LV_SIZE_CONTENT ? controls::TARGET_PX : w.height,
+                          w.icon ? w.symbol : nullptr, w.iconColor);
+        if (w.color != controls::color::MUTED) {
+            controls::setDetail(o, w.detail, w.color);
+        }
+        break;
+    case WidgetKind::TOGGLE:
+        o = controls::toggle(parent, w.text, w.on, w.width);
+        break;
+    case WidgetKind::LEVEL:
+        o = controls::level(parent, w.text, w.fill, w.value, w.width);
+        break;
+    case WidgetKind::PROGRESS:
+        o = controls::progress(parent, w.width);
+        lv_bar_set_value(o, w.value, LV_ANIM_OFF);
+        break;
+    case WidgetKind::PAGER:
+        o = controls::pager(parent, w.pages, uint8_t(w.value));
+        break;
+    case WidgetKind::TOUCH_MARK:
+        o = controls::touchMark(parent);
+        break;
+    case WidgetKind::KEY:
+        o = controls::key(parent, w.text, w.width, w.lit);
+        break;
+    case WidgetKind::SCORE_LINE:
+        o = controls::scoreLine(parent, w.width, w.lit, w.dark);
+        break;
+    case WidgetKind::CURTAIN:
+        o = controls::curtain(parent, w.width);
+        glow(o, w);
+        break;
+    case WidgetKind::VALANCE:
+        o = controls::valance(parent);
+        break;
+    case WidgetKind::LETTERING:
+        o = controls::lettering(parent, w.text, w.font, w.outline);
+        break;
+    case WidgetKind::TAG:
+        o = controls::tag(parent, w.text, w.font, w.padLeft);
+        if (w.padRight != w.padLeft) {
+            lv_obj_set_style_pad_right(o, w.padRight, 0);
+        }
         break;
     }
     place(o, w);
@@ -368,23 +514,96 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
     return o;
 }
 
+lv_obj_t* Slide::buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint16_t end,
+                             const SlideLayout& layout, SlideContext& context) {
+    const SlideWidget& w = layout[i];
+    // An item of a list may skip what the item before it built.
+    for (uint16_t k = i; k < end; ++k) {
+        objects[k] = nullptr;
+    }
+    if (w.skip) {
+        return nullptr;
+    }
+    if (w.kind == WidgetKind::HEADER_BUTTON &&
+        (owner == SlideLayout::NONE || layout[owner].kind != WidgetKind::HEADER)) {
+        DEBUG_LOG("Slide: a header button stands outside a header and is left out\n");
+        return nullptr;
+    }
+    lv_obj_t* o = create(parent, layout, w, context);
+    objects[i] = o;
+    if (watcher != nullptr && o != nullptr) {
+        watcher(*this, i, o);
+    }
+    return o;
+}
+
 uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context) {
     forget();
     built = &layout;
-    lv_obj_t* parents[DEPTH_MAX + 1] = {parent};
+    if (watcher != nullptr) {
+        watcher(*this, SlideLayout::NONE, nullptr);
+    }
+    // A stack of frames walks the widgets without recursion. A frame of a list builds the widgets
+    // from next up to to into parent. A frame of a repeated widget builds the widget at next once
+    // for each item its context takes, and a frame of its widgets lies on it while one item builds.
+    struct Frame {
+        lv_obj_t* parent;
+        uint16_t owner;   // the widget whose widgets the frame builds, NONE for the top
+        uint16_t next;
+        uint16_t to;
+        bool repeated;
+        uint16_t item;   // a repeated widget's next item
+    };
+    Frame frames[FRAMES_MAX];
+    uint8_t depth = 1;
+    const uint16_t to = layout.size() < WIDGETS ? layout.size() : WIDGETS;
+    frames[0] = {parent, SlideLayout::NONE, 0, to, false, 0};
     uint16_t count = 0;
-    uint16_t i = 0;
-    while (i < layout.size() && i < WIDGETS) {
-        const SlideWidget& w = layout[i];
-        if (w.skip || w.depth >= DEPTH_MAX) {
-            i = w.end > i ? w.end : uint16_t(i + 1);
+    while (depth > 0) {
+        Frame& f = frames[depth - 1];
+        const uint16_t i = f.next;
+        lv_obj_t* made = nullptr;
+        if (f.repeated) {
+            const SlideWidget& w = layout[i];
+            if (f.item > 0) {
+                context.entryBuilt(w.repeat, uint16_t(f.item - 1));
+            }
+            if (!context.entry(w.repeat, f.item)) {
+                --depth;
+                continue;
+            }
+            ++f.item;
+            made = buildWidget(f.parent, f.owner, i, f.to, layout, context);
+        } else {
+            if (i >= f.to) {
+                --depth;
+                continue;
+            }
+            const SlideWidget& w = layout[i];
+            uint16_t end = w.end > i ? w.end : uint16_t(i + 1);
+            end = end < f.to ? end : f.to;
+            f.next = end;
+            if (w.skip || w.depth >= DEPTH_MAX) {
+                continue;
+            }
+            if (w.repeat[0] != '\0') {
+                frames[depth++] = {f.parent, f.owner, i, end, true, 0};
+                continue;
+            }
+            made = buildWidget(f.parent, f.owner, i, end, layout, context);
+        }
+        if (made == nullptr) {
             continue;
         }
-        lv_obj_t* o = create(parents[w.depth], layout, w, context);
-        objects[i] = o;
-        parents[w.depth + 1] = o;
         ++count;
-        ++i;
+        const SlideWidget& w = layout[i];
+        const uint16_t end =
+            frames[depth - 1].repeated ? frames[depth - 1].to : frames[depth - 1].next;
+        if (uint16_t(i + 1) < end) {
+            // A header's widgets go into its band.
+            lv_obj_t* inner = w.kind == WidgetKind::HEADER ? lv_obj_get_child(made, 0) : made;
+            frames[depth++] = {inner, i, uint16_t(i + 1), end, false, 0};
+        }
     }
     if (layout.size() > WIDGETS) {
         DEBUG_LOG("Slide::build: leaves out %u widgets past %u\n",

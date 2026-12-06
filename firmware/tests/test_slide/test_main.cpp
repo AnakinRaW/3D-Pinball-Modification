@@ -16,6 +16,12 @@
 //              shows its pictures one after another, and a missing picture keeps its place
 //   animate    an animation moves its property from the start to the target over its time
 //   controls   a host's button, card, bulb, sunburst background and backdrop take their parameters
+//   keys       a key, a score line, a stack's row gap, a label's letter space and dots, a rect's
+//              glow and a button's recolored text take their parameters
+//   stage      a curtain, the valance, a lettering, a tag and a rect's gradient take their
+//              parameters
+//   menu       a header's title color, a header button's font and widgets, a row's icon or room
+//              for one, and a rect's rim on one side take their parameters
 //   tables     every kind and key has a name and a text for the editor, no name is taken twice, and
 //              the palette and the fonts are listed to their end
 //
@@ -241,10 +247,20 @@ void testRead() {
                        "  - {type: card, tone: warning, title: HEADS UP, width: 200}\n"
                        "  - {type: bulb, light: unconfirmed}\n"
                        "  - {type: sunburst_background, dim: false}\n"
-                       "  - {type: backdrop, shade: false}\n";
+                       "  - {type: backdrop, shade: false}\n"
+                       "  - type: header\n"
+                       "    title: STATUS\n"
+                       "    centered: false\n"
+                       "    widgets:\n"
+                       "      - {type: header_button, side: right, symbol: warning, text: \"3\", "
+                       "color: amber}\n"
+                       "      - {type: header_button}\n"
+                       "  - {type: tile, tone: fault, repeat: tiles, floating: true}\n"
+                       "  - {type: plaque, pad_left: 30}\n"
+                       "  - {type: scroll_list, height: 194}\n";
     TEST_ASSERT_TRUE(read(yaml));
     TEST_ASSERT_EQUAL_UINT8(0, problems.count);
-    TEST_ASSERT_EQUAL_UINT16(11, layout.size());
+    TEST_ASSERT_EQUAL_UINT16(17, layout.size());
 
     const SlideWidget& box = layout[0];
     TEST_ASSERT_EQUAL(WidgetKind::RECT, box.kind);
@@ -322,6 +338,29 @@ void testRead() {
     TEST_ASSERT_EQUAL(controls::Light::UNCONFIRMED, layout[8].light);
     TEST_ASSERT_FALSE(layout[9].dim);
     TEST_ASSERT_FALSE(layout[10].shade);
+
+    const SlideWidget& header = layout[11];
+    TEST_ASSERT_EQUAL(WidgetKind::HEADER, header.kind);
+    TEST_ASSERT_EQUAL_STRING("STATUS", header.text);
+    TEST_ASSERT_FALSE(header.centered);
+    TEST_ASSERT_EQUAL_UINT16(14, header.end);
+    TEST_ASSERT_EQUAL(WidgetKind::HEADER_BUTTON, layout[12].kind);
+    TEST_ASSERT_TRUE(layout[12].right);
+    TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_WARNING, layout[12].symbol);
+    TEST_ASSERT_EQUAL_STRING("3", layout[12].text);
+    TEST_ASSERT_EQUAL_HEX32(controls::color::AMBER, layout[12].color);
+    // a header button without a color takes the header's gold
+    TEST_ASSERT_FALSE(layout[13].right);
+    TEST_ASSERT_EQUAL_STRING("", layout[13].symbol);
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD, layout[13].color);
+    TEST_ASSERT_EQUAL(WidgetKind::TILE, layout[14].kind);
+    TEST_ASSERT_EQUAL(controls::Tone::FAULT, layout[14].tone);
+    TEST_ASSERT_EQUAL_STRING("tiles", layout[14].repeat);
+    TEST_ASSERT_TRUE(layout[14].floating);
+    TEST_ASSERT_EQUAL(WidgetKind::PLAQUE, layout[15].kind);
+    TEST_ASSERT_EQUAL_INT32(30, layout[15].padLeft);
+    TEST_ASSERT_EQUAL(WidgetKind::SCROLL_LIST, layout[16].kind);
+    TEST_ASSERT_EQUAL_INT32(194, layout[16].height);
     TEST_ASSERT_EQUAL_UINT16(1, layout.find("box") + 1);
     TEST_ASSERT_EQUAL_UINT16(SlideLayout::NONE, layout.find("nothing"));
 }
@@ -329,24 +368,24 @@ void testRead() {
 // mistakes: each mistake of a file is reported once with its line and column, and the rest of the
 // file reads.
 void testMistakes() {
-    const char* yaml = "widgets:\n"               // 1
-                       "  - type: label\n"        // 2
-                       "    size: 3\n"            // 3
-                       "    x: 9999\n"            // 4
-                       "    align: middle\n"      // 5
-                       "    color: pink\n"        // 6
-                       "    font: comic\n"        // 7
-                       "    width: 50px\n"        // 8
-                       "    wrap: maybe\n"        // 9
+    const char* yaml = "widgets:\n"                        // 1
+                       "  - type: label\n"                 // 2
+                       "    size: 3\n"                     // 3
+                       "    x: 9999\n"                     // 4
+                       "    align: middle\n"               // 5
+                       "    color: pink\n"                 // 6
+                       "    font: comic\n"                 // 7
+                       "    width: 50px\n"                 // 8
+                       "    wrap: maybe\n"                 // 9
                        "  - type: sunburst_background\n"   // 10
-                       "  - type: rect\n"         // 11
-                       "    on_press: go\n"       // 12
-                       "  - type: wheel\n"        // 13
-                       "  - name: nameless\n"     // 14
-                       "  - type: label\n"        // 15
-                       "    text: fine\n"         // 16
-                       "    animate: {to: 3}\n"   // 17
-                       "title: none\n";           // 18
+                       "  - type: rect\n"                  // 11
+                       "    on_press: go\n"                // 12
+                       "  - type: wheel\n"                 // 13
+                       "  - name: nameless\n"              // 14
+                       "  - type: label\n"                 // 15
+                       "    text: fine\n"                  // 16
+                       "    animate: {to: 3}\n"            // 17
+                       "title: none\n";                    // 18
     TEST_ASSERT_FALSE(read(yaml, SlideReader::Format::SLIDE));
     TEST_ASSERT_EQUAL_UINT8(13, problems.count);
     expectProblem(0, 18, 1, "title: unknown key of a slide");
@@ -370,6 +409,23 @@ void testMistakes() {
     TEST_ASSERT_EQUAL_STRING("", layout[1].onPress);
     TEST_ASSERT_EQUAL_STRING("fine", layout[2].text);
     TEST_ASSERT_EQUAL(AnimatedProperty::NONE, layout[2].animate.property);
+
+    // A header button outside a header, a list and a touch mark in a game's slide and a pager
+    // without bulbs are each reported.
+    TEST_ASSERT_FALSE(read("widgets:\n"
+                           "  - {type: header_button}\n"
+                           "  - {type: tile, repeat: tiles}\n"
+                           "  - {type: touch_mark}\n"
+                           "  - {type: pager, pages: 0}\n",
+                           SlideReader::Format::SLIDE));
+    TEST_ASSERT_EQUAL_UINT8(4, problems.count);
+    expectProblem(0, 2, 0, "a header_button stands in a header's widgets");
+    expectProblem(1, 3, 0, "repeat belongs to a host's layout");
+    expectProblem(2, 4, 0, "touch_mark belongs to a host's layout");
+    expectProblem(3, 5, 0, "pages takes a whole number from 1 to 16");
+    TEST_ASSERT_EQUAL_UINT16(2, layout.size());
+    TEST_ASSERT_EQUAL_STRING("", layout[0].repeat);
+    TEST_ASSERT_EQUAL_UINT8(1, layout[1].pages);
 }
 
 // room: a widget past the layout's room and a text past its room for text are each reported.
@@ -606,6 +662,399 @@ void testControls() {
     TEST_ASSERT_EQUAL_PTR(card, lv_obj_get_parent(slide.object("bulb")));
 }
 
+// inputs: a row shows its title and its detail in its color, a switch stands on, a level shows its
+// name and its value, a progress bar stands at its value, a pager lights the bulb it shows, a label
+// shows its symbol before its text at its scale, and a touch mark is 25 px square.
+void testInputs() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(read(
+        "widgets:\n"
+        "  - {type: row, name: row, title: Scoop, detail: Not recorded, color: amber, width: 300}\n"
+        "  - {type: row, name: plain, title: Service, detail: Set up, width: 300, height: 50}\n"
+        "  - {type: toggle, name: switch, text: Boot film, on: true, width: 300}\n"
+        "  - {type: level, name: level, text: MUSIC, fill: light, value: 40, width: 300}\n"
+        "  - {type: progress, name: bar, value: 30, width: 200}\n"
+        "  - {type: pager, name: pager, pages: 4, shown: 2}\n"
+        "  - {type: label, name: icon, symbol: volume, text: Sound, font: montserrat_14, "
+        "scale: 200}\n"
+        "  - {type: touch_mark, name: mark}\n"));
+    TEST_ASSERT_EQUAL_UINT16(8, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    lv_obj_t* row = slide.object("row");
+    TEST_ASSERT_EQUAL_INT32(300, lv_obj_get_width(row));
+    TEST_ASSERT_EQUAL_INT32(controls::TARGET_PX, lv_obj_get_height(row));
+    lv_obj_t* detail = lv_obj_get_child(row, 0);
+    TEST_ASSERT_EQUAL_STRING("Not recorded", lv_label_get_text(detail));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::AMBER,
+                            hex(lv_obj_get_style_text_color(detail, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_STRING("Scoop", lv_label_get_text(lv_obj_get_child(row, 1)));
+    // a row's detail is muted where the file names no color
+    lv_obj_t* plain = slide.object("plain");
+    TEST_ASSERT_EQUAL_INT32(50, lv_obj_get_height(plain));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::MUTED, hex(lv_obj_get_style_text_color(
+                                                        lv_obj_get_child(plain, 0), LV_PART_MAIN)));
+    TEST_ASSERT_TRUE(controls::isOn(slide.object("switch")));
+    TEST_ASSERT_EQUAL_INT32(controls::TARGET_PX, lv_obj_get_height(slide.object("switch")));
+    lv_obj_t* level = slide.object("level");
+    TEST_ASSERT_EQUAL_INT32(40, lv_slider_get_value(controls::levelTrack(level)));
+    TEST_ASSERT_EQUAL_STRING("MUSIC", lv_label_get_text(lv_obj_get_child(level, 0)));
+    lv_obj_t* bar = slide.object("bar");
+    TEST_ASSERT_EQUAL_INT32(30, lv_bar_get_value(bar));
+    TEST_ASSERT_EQUAL_INT32(200, lv_obj_get_width(bar));
+    lv_obj_t* pager = slide.object("pager");
+    TEST_ASSERT_EQUAL_UINT32(4, lv_obj_get_child_count(pager));
+    TEST_ASSERT_EQUAL_INT32(
+        0, lv_obj_get_style_shadow_width(lv_obj_get_child(pager, 1), LV_PART_MAIN));
+    TEST_ASSERT_NOT_EQUAL(0,
+                          lv_obj_get_style_shadow_width(lv_obj_get_child(pager, 2), LV_PART_MAIN));
+    lv_obj_t* icon = slide.object("icon");
+    TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_VOLUME_MAX " Sound", lv_label_get_text(icon));
+    TEST_ASSERT_EQUAL_INT32(512, lv_obj_get_style_transform_scale_x(icon, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_style_transform_pivot_x(icon, LV_PART_MAIN));
+    lv_obj_t* mark = slide.object("mark");
+    TEST_ASSERT_EQUAL_INT32(controls::MARK_INSET_PX * 2 + 1, lv_obj_get_width(mark));
+    TEST_ASSERT_EQUAL_INT32(controls::MARK_INSET_PX * 2 + 1, lv_obj_get_height(mark));
+    TEST_ASSERT_FALSE(lv_obj_is_clickable(mark));
+}
+
+// Fills a list's entry for each of three names, leaves out the second entry's extra label, and
+// notes the objects of each entry once it is built.
+struct Items : Context {
+    static constexpr uint8_t ITEMS = 3;
+    const char* names[ITEMS] = {"A", "B", "C"};
+    uint8_t count = ITEMS;
+    uint8_t asked = 0;
+    lv_obj_t* entries[ITEMS] = {};
+    bool extras[ITEMS] = {};
+
+    bool entry(const char* list, uint16_t i) override {
+        ++asked;
+        if (strcmp(list, "items") != 0 || i >= count) {
+            return false;
+        }
+        layout.named("caption")->text = names[i];
+        layout.named("extra")->skip = i == 1;
+        return true;
+    }
+    void entryBuilt(const char*, uint16_t i) override {
+        entries[i] = slide.object("entry");
+        extras[i] = slide.object("extra") != nullptr;
+    }
+};
+
+const char* const REPEAT = "widgets:\n"
+                           "  - type: stack\n"
+                           "    name: column\n"
+                           "    widgets:\n"
+                           "      - type: rect\n"
+                           "        name: entry\n"
+                           "        repeat: items\n"
+                           "        width: 40\n"
+                           "        height: 10\n"
+                           "        widgets:\n"
+                           "          - {type: label, name: caption}\n"
+                           "          - {type: label, name: extra, text: more}\n"
+                           "  - {type: label, name: after, text: end}\n";
+
+// keys: a key stands in its size with its letter and lights where it is lit, a stack's rows stand
+// their row gap apart, a score line takes the velvet of a page or the dark of the stage, a label
+// spaces its letters and cuts its text with dots, a rect glows, and a button recolors its text.
+void testKeys() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(
+        read("widgets:\n"
+             "  - type: stack\n"
+             "    flow: row_wrap\n"
+             "    width: 100\n"
+             "    gap: 2\n"
+             "    row_gap: 5\n"
+             "    widgets:\n"
+             "      - {type: key, name: key, text: A, lit: true, width: 44, height: 30}\n"
+             "      - {type: key, name: other, text: B, width: 44}\n"
+             "      - {type: key, name: third, text: C, width: 44}\n"
+             "  - {type: score_line, name: line, width: 200, y: 120}\n"
+             "  - {type: score_line, name: stage, dark: true, width: 200, y: 150}\n"
+             "  - {type: label, name: dotted, text: A long name, width: 30, dots: true, "
+             "letter_space: 3}\n"
+             "  - {type: rect, name: cursor, width: 10, height: 20, glow: 6, "
+             "glow_color: bulb}\n"
+             "  - {type: button, name: again, plaque: gold, text: AGAIN, recolor: true, "
+             "width: 100}\n"));
+    TEST_ASSERT_EQUAL_UINT16(9, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    lv_obj_t* key = slide.object("key");
+    lv_obj_t* other = slide.object("other");
+    TEST_ASSERT_EQUAL_INT32(44, lv_obj_get_width(key));
+    TEST_ASSERT_EQUAL_INT32(30, lv_obj_get_height(key));
+    TEST_ASSERT_EQUAL_STRING("A", lv_label_get_text(lv_obj_get_child(key, 0)));
+    TEST_ASSERT_EQUAL_INT32(controls::TARGET_PX, lv_obj_get_height(other));
+    TEST_ASSERT_NOT_EQUAL(hex(lv_obj_get_style_bg_color(key, LV_PART_MAIN)),
+                          hex(lv_obj_get_style_bg_color(other, LV_PART_MAIN)));
+    // the third key wraps below the taller second one
+    TEST_ASSERT_EQUAL_INT32(controls::TARGET_PX + 5, lv_obj_get_y(slide.object("third")));
+    lv_obj_t* line = slide.object("line");
+    TEST_ASSERT_EQUAL_INT32(controls::SCORE_LINE_PX, lv_obj_get_height(line));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::VELVET,
+                            hex(lv_obj_get_style_bg_color(line, LV_PART_MAIN)));
+    TEST_ASSERT_NOT_EQUAL(controls::color::VELVET,
+                          hex(lv_obj_get_style_bg_color(slide.object("stage"), LV_PART_MAIN)));
+    lv_obj_t* dotted = slide.object("dotted");
+    TEST_ASSERT_EQUAL_INT32(3, lv_obj_get_style_text_letter_space(dotted, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT(LV_LABEL_LONG_MODE_DOTS, lv_label_get_long_mode(dotted));
+    TEST_ASSERT_EQUAL_INT32(30, lv_obj_get_width(dotted));
+    lv_obj_t* cursor = slide.object("cursor");
+    TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_shadow_width(cursor, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
+                            hex(lv_obj_get_style_shadow_color(cursor, LV_PART_MAIN)));
+    TEST_ASSERT_TRUE(lv_label_get_recolor(lv_obj_get_child(slide.object("again"), 0)));
+}
+
+// stage: a curtain spans the parent's height and casts its glow at its opacity, the valance spans
+// the parent's width, a lettering fits its text with its outline, a tag pads its text on gold, and
+// a rect fades down to its gradient.
+void testStage() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - {type: curtain, name: curtain, width: 34, glow: 6, glow_color: "
+                          "black, glow_opacity: 153}\n"
+                          "  - {type: valance, name: valance}\n"
+                          "  - {type: lettering, name: lettering, text: CLASSIC, font: "
+                          "archivo_black_40, outline: 2}\n"
+                          "  - {type: tag, name: tag, text: WINNER, font: archivo_black_12, "
+                          "pad_left: 6, pad_right: 4}\n"
+                          "  - {type: rect, name: board, width: 128, height: 48, color: "
+                          "gold_light, gradient: gold_dark}\n"));
+    TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    lv_obj_t* curtain = slide.object("curtain");
+    TEST_ASSERT_EQUAL_INT32(34, lv_obj_get_width(curtain));
+    TEST_ASSERT_EQUAL_INT32(H, lv_obj_get_height(curtain));
+    TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_shadow_width(curtain, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BLACK,
+                            hex(lv_obj_get_style_shadow_color(curtain, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_UINT8(153, lv_obj_get_style_shadow_opa(curtain, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(slide.object("valance")));
+    lv_point_t text;
+    lv_text_get_size(&text, "CLASSIC", &archivo_black_40, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    TEST_ASSERT_EQUAL_INT32(text.x + 4, lv_obj_get_width(slide.object("lettering")));
+    lv_obj_t* tag = slide.object("tag");
+    TEST_ASSERT_EQUAL_STRING("WINNER", lv_label_get_text(tag));
+    TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_pad_left(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(4, lv_obj_get_style_pad_right(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
+                            hex(lv_obj_get_style_bg_color(tag, LV_PART_MAIN)));
+    lv_obj_t* board = slide.object("board");
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD_LIGHT,
+                            hex(lv_obj_get_style_bg_color(board, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD_DARK,
+                            hex(lv_obj_get_style_bg_grad_color(board, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL(LV_GRAD_DIR_VER, lv_obj_get_style_bg_grad_dir(board, LV_PART_MAIN));
+}
+
+// menu: a header's title takes its color, a header button its font and the widgets inside it, a
+// row its icon in a color or room for one, and a rect's rim runs along the sides it names.
+void testMenu() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(
+        read("widgets:\n"
+             "  - type: header\n"
+             "    name: header\n"
+             "    title: PINBALL\n"
+             "    color: neon_title\n"
+             "    widgets:\n"
+             "      - type: header_button\n"
+             "        name: button\n"
+             "        symbol: volume\n"
+             "        font: montserrat_bold_14\n"
+             "        widgets:\n"
+             "          - {type: bulb, name: inside, width: 16, align: center}\n"
+             "      - {type: header_button, name: plain, side: right, symbol: settings}\n"
+             "  - {type: row, name: icon, title: Sound, symbol: volume, icon_color: ramp, width: "
+             "194, y: 48}\n"
+             "  - type: row\n"
+             "    name: room\n"
+             "    title: Status\n"
+             "    symbol: none\n"
+             "    width: 194\n"
+             "    y: 96\n"
+             "    widgets:\n"
+             "      - {type: bulb, name: room_bulb, align: left_mid, x: 12}\n"
+             "  - {type: row, name: plain_row, title: Plain, width: 194, y: 144}\n"
+             "  - {type: rect, name: rim, width: 40, height: 40, border_width: 2, border_side: "
+             "left}\n"));
+    TEST_ASSERT_EQUAL_UINT16(9, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    lv_obj_t* title = lv_obj_get_child(lv_obj_get_child(slide.object("header"), 0), 0);
+    TEST_ASSERT_EQUAL_HEX32(controls::color::NEON_TITLE,
+                            hex(lv_obj_get_style_text_color(title, LV_PART_MAIN)));
+    lv_obj_t* button = slide.object("button");
+    TEST_ASSERT_EQUAL_PTR(&montserrat_bold_14,
+                          lv_obj_get_style_text_font(lv_obj_get_child(button, 0), LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_PTR(
+        &lv_font_montserrat_14,
+        lv_obj_get_style_text_font(lv_obj_get_child(slide.object("plain"), 0), LV_PART_MAIN));
+    lv_obj_t* inside = slide.object("inside");
+    TEST_ASSERT_EQUAL_PTR(button, lv_obj_get_parent(inside));
+    TEST_ASSERT_EQUAL_INT32(16, lv_obj_get_width(inside));
+    // The icon stands after the detail, the title and the chevron, and moves the texts right as
+    // far as the room for it does.
+    lv_obj_t* icon = slide.object("icon");
+    lv_obj_t* room = slide.object("room");
+    lv_obj_t* plain = slide.object("plain_row");
+    TEST_ASSERT_EQUAL_UINT32(4, lv_obj_get_child_count(icon));
+    lv_obj_t* symbol = lv_obj_get_child(icon, 3);
+    TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_VOLUME_MAX, lv_label_get_text(symbol));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::RAMP,
+                            hex(lv_obj_get_style_text_color(symbol, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_UINT32(3, lv_obj_get_child_count(plain));
+    const int32_t iconTitleX = lv_obj_get_x(lv_obj_get_child(icon, 1));
+    TEST_ASSERT_EQUAL_INT32(iconTitleX, lv_obj_get_x(lv_obj_get_child(room, 1)));
+    TEST_ASSERT_GREATER_THAN_INT32(lv_obj_get_x(lv_obj_get_child(plain, 1)), iconTitleX);
+    TEST_ASSERT_EQUAL_PTR(room, lv_obj_get_parent(slide.object("room_bulb")));
+    TEST_ASSERT_EQUAL_UINT32(4, lv_obj_get_child_count(room));
+    TEST_ASSERT_EQUAL(LV_BORDER_SIDE_LEFT,
+                      lv_obj_get_style_border_side(slide.object("rim"), LV_PART_MAIN));
+}
+
+// repeat: a widget with repeat builds with its widgets once for each item its context takes, in
+// order, an item skips what its context leaves out, and an empty list builds no entry.
+void testRepeat() {
+    Items items;
+    Rig rig;
+    TEST_ASSERT_TRUE(read(REPEAT));
+    TEST_ASSERT_EQUAL_UINT16(10, slide.build(rig.parent, layout, items));
+    TEST_ASSERT_EQUAL_UINT8(4, items.asked);
+    lv_obj_t* column = slide.object("column");
+    TEST_ASSERT_EQUAL_UINT32(3, lv_obj_get_child_count(column));
+    for (uint8_t i = 0; i < Items::ITEMS; ++i) {
+        lv_obj_t* entry = lv_obj_get_child(column, i);
+        TEST_ASSERT_EQUAL_PTR(entry, items.entries[i]);
+        TEST_ASSERT_EQUAL_STRING(items.names[i], lv_label_get_text(lv_obj_get_child(entry, 0)));
+        TEST_ASSERT_EQUAL_UINT32(i == 1 ? 1 : 2, lv_obj_get_child_count(entry));
+    }
+    TEST_ASSERT_TRUE(items.extras[0]);
+    TEST_ASSERT_FALSE(items.extras[1]);
+    TEST_ASSERT_TRUE(items.extras[2]);
+    // the objects of a repeated widget are those of the last item
+    TEST_ASSERT_EQUAL_PTR(items.entries[2], slide.object("entry"));
+    TEST_ASSERT_EQUAL_PTR(rig.parent, lv_obj_get_parent(slide.object("after")));
+    items.count = 0;
+    TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, items));
+    TEST_ASSERT_EQUAL_UINT32(0, lv_obj_get_child_count(slide.object("column")));
+    TEST_ASSERT_NULL(slide.object("entry"));
+}
+
+// The places a watcher took, the build's opening included.
+constexpr uint8_t WATCHED_MAX = 16;
+uint16_t watched[WATCHED_MAX];
+lv_obj_t* watchedObjects[WATCHED_MAX];
+uint8_t watchedCount = 0;
+
+void note(const Slide&, uint16_t i, lv_obj_t* object) {
+    if (watchedCount < WATCHED_MAX) {
+        watched[watchedCount] = i;
+        watchedObjects[watchedCount] = object;
+    }
+    ++watchedCount;
+}
+
+// watch: a watcher takes the opening of a build with no object, then every object the build
+// creates with its widget's place, every item of a repeated widget included, and a build after the
+// watcher is taken away hands it nothing.
+void testWatch() {
+    Items items;
+    Rig rig;
+    TEST_ASSERT_TRUE(read(REPEAT));
+    watchedCount = 0;
+    Slide::watch(note);
+    TEST_ASSERT_EQUAL_UINT16(10, slide.build(rig.parent, layout, items));
+    Slide::watch(nullptr);
+    const uint16_t places[] = {SlideLayout::NONE, 0, 1, 2, 3, 1, 2, 1, 2, 3, 4};
+    TEST_ASSERT_EQUAL_UINT8(sizeof places / sizeof places[0], watchedCount);
+    TEST_ASSERT_EQUAL_UINT16_ARRAY(places, watched, watchedCount);
+    TEST_ASSERT_NULL(watchedObjects[0]);
+    TEST_ASSERT_EQUAL_PTR(items.entries[0], watchedObjects[2]);
+    TEST_ASSERT_EQUAL_PTR(items.entries[1], watchedObjects[5]);
+    TEST_ASSERT_EQUAL_PTR(items.entries[2], watchedObjects[7]);
+    TEST_ASSERT_EQUAL_PTR(slide.object("after"), watchedObjects[10]);
+    slide.build(rig.parent, layout, items);
+    TEST_ASSERT_EQUAL_UINT8(sizeof places / sizeof places[0], watchedCount);
+}
+
+// page: a header holds its widgets in its band, a header button shows its symbol and its text in
+// its color, a tile is rimmed in its tone, a floating widget keeps its place outside a plaque's
+// order, a scroll list stands at its y with its height, and a header button outside a header is
+// left out.
+void testPage() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(
+        read("widgets:\n"
+             "  - type: header\n"
+             "    name: header\n"
+             "    title: STATUS\n"
+             "    centered: false\n"
+             "    widgets:\n"
+             "      - {type: header_button, name: back, symbol: left}\n"
+             "      - {type: header_button, name: count, side: right, symbol: warning, "
+             "text: \"3\", color: amber}\n"
+             "      - {type: label, name: total, text: \"8\", align: center}\n"
+             "  - {type: tile, name: tile, tone: fault, width: 100, height: 44, y: 50}\n"
+             "  - type: plaque\n"
+             "    name: plaque\n"
+             "    y: 100\n"
+             "    width: 200\n"
+             "    pad_left: 30\n"
+             "    widgets:\n"
+             "      - {type: bulb, name: bulb, floating: true, x: 4, y: 2}\n"
+             "      - {type: label, name: line, text: Config}\n"
+             "  - {type: scroll_list, name: list, y: 46, height: 194}\n"));
+    TEST_ASSERT_EQUAL_UINT16(9, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    lv_obj_t* band = lv_obj_get_child(slide.object("header"), 0);
+    TEST_ASSERT_EQUAL_PTR(band, lv_obj_get_parent(slide.object("back")));
+    TEST_ASSERT_EQUAL_PTR(band, lv_obj_get_parent(slide.object("total")));
+    lv_area_t a;
+    lv_obj_get_coords(lv_obj_get_child(band, 0), &a);
+    TEST_ASSERT_TRUE(a.x1 < W / 4);
+    lv_obj_t* count = lv_obj_get_child(slide.object("count"), 0);
+    TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_WARNING " 3", lv_label_get_text(count));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::AMBER,
+                            hex(lv_obj_get_style_text_color(count, LV_PART_MAIN)));
+    lv_obj_get_coords(slide.object("count"), &a);
+    TEST_ASSERT_EQUAL_INT32(W - 1, a.x2);
+    lv_obj_t* back = lv_obj_get_child(slide.object("back"), 0);
+    TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_LEFT, lv_label_get_text(back));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
+                            hex(lv_obj_get_style_text_color(back, LV_PART_MAIN)));
+    lv_obj_t* tile = slide.object("tile");
+    TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_width(tile));
+    TEST_ASSERT_EQUAL_INT32(44, lv_obj_get_height(tile));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::NEON,
+                            hex(lv_obj_get_style_border_color(tile, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::VELVET,
+                            hex(lv_obj_get_style_bg_color(slide.object("plaque"), LV_PART_MAIN)));
+    // the floating bulb stands at its x and y, and the label leads the plaque's column
+    TEST_ASSERT_EQUAL_INT32(4, lv_obj_get_x(slide.object("bulb")));
+    TEST_ASSERT_EQUAL_INT32(2, lv_obj_get_y(slide.object("bulb")));
+    TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_y(slide.object("line")));
+    lv_obj_t* list = slide.object("list");
+    TEST_ASSERT_EQUAL_INT32(46, lv_obj_get_y(list));
+    TEST_ASSERT_EQUAL_INT32(194, lv_obj_get_height(list));
+    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(list));
+
+    // A layout put together in code may hold a header button outside a header.
+    SlideWidget room[1];
+    char text[4];
+    SlideLayout loose(room, 1, text, sizeof text);
+    loose.add()->kind = WidgetKind::HEADER_BUTTON;
+    TEST_ASSERT_EQUAL_UINT16(0, slide.build(rig.parent, loose, context));
+}
+
 // tables: every kind and key has a name and a text for the editor, no name is taken twice, and the
 // palette and the fonts are listed to their end.
 void testTables() {
@@ -615,7 +1064,7 @@ void testTables() {
     const SlideReader::Kind* kinds = SlideReader::kinds(kindCount);
     const SlideReader::Key* common = SlideReader::commonKeys(commonCount);
     const SlideReader::Key* animation = SlideReader::animationKeys(animationCount);
-    TEST_ASSERT_EQUAL_size_t(11, kindCount);
+    TEST_ASSERT_EQUAL_size_t(28, kindCount);
     for (size_t i = 0; i < kindCount; ++i) {
         TEST_ASSERT_NOT_EQUAL(0, strlen(kinds[i].about));
         for (size_t j = 0; j < i; ++j) {
@@ -639,11 +1088,11 @@ void testTables() {
     TEST_ASSERT_EQUAL_size_t(7, animationCount);
     TEST_ASSERT_EQUAL_STRING("property", animation[0].name);
     TEST_ASSERT_EQUAL_STRING("night", SlideReader::colorName(0));
-    TEST_ASSERT_EQUAL_STRING("dim_text", SlideReader::colorName(20));
-    TEST_ASSERT_NULL(SlideReader::colorName(21));
+    TEST_ASSERT_EQUAL_STRING("neon_title", SlideReader::colorName(27));
+    TEST_ASSERT_NULL(SlideReader::colorName(28));
     TEST_ASSERT_EQUAL_STRING("archivo_black_9", SlideReader::fontName(0));
-    TEST_ASSERT_EQUAL_STRING("montserrat_bold_16", SlideReader::fontName(15));
-    TEST_ASSERT_NULL(SlideReader::fontName(16));
+    TEST_ASSERT_EQUAL_STRING("montserrat_14", SlideReader::fontName(16));
+    TEST_ASSERT_NULL(SlideReader::fontName(17));
 }
 
 int main() {
@@ -658,6 +1107,13 @@ int main() {
     RUN_TEST(testPictures);
     RUN_TEST(testAnimate);
     RUN_TEST(testControls);
+    RUN_TEST(testRepeat);
+    RUN_TEST(testWatch);
+    RUN_TEST(testPage);
+    RUN_TEST(testInputs);
+    RUN_TEST(testKeys);
+    RUN_TEST(testStage);
+    RUN_TEST(testMenu);
     RUN_TEST(testTables);
     return UNITY_END();
 }

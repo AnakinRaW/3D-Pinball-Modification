@@ -21,6 +21,11 @@ constexpr int32_t BORDER_MAX = 20;
 constexpr int32_t TIME_MAX_MS = 60000;   // a decision: an animation's longest time
 constexpr int32_t VALUE_MIN = -1000;     // an animation's start and target, places included
 constexpr int32_t VALUE_MAX = 1000;
+constexpr int32_t SCALE_MIN = 10;   // a decision: a label's smallest and largest size in percent
+constexpr int32_t SCALE_MAX = 400;
+constexpr int32_t LETTER_SPACE_MAX = 20;   // a decision: the widest room between two letters
+constexpr int32_t GLOW_MAX = 40;           // a decision: the widest glow around a rectangle
+constexpr int32_t OUTLINE_MAX = 8;         // a decision: the widest outline of a lettering
 
 /// Gets how many entries a table holds, as a key's choices or a kind's keys count them.
 template <typename T, size_t N> constexpr uint8_t countOf(const T (&)[N]) {
@@ -39,109 +44,340 @@ const char* const PLAQUES[] = {"red", "gold", "violet"};
 const char* const TONES[] = {"note", "fault", "warning", "works"};
 const char* const LIGHTS[] = {"lit", "unlit", "works", "warning", "failed", "unconfirmed"};
 const char* const PROPERTIES[] = {"x", "y", "opacity", "width", "height"};
+const char* const SIDES[] = {"left", "right"};
+const char* const BORDER_SIDES[] = {"full", "left", "right", "top", "bottom"};
+const char* const FILLS[] = {"sound", "light"};
+const char* const SYMBOLS[] = {"none", "left", "right",    "up",     "down",   "warning", "close",
+                               "ok",   "home", "settings", "volume", "charge", "sd_card"};
+const char* const SYMBOL_TEXTS[] = {"",
+                                    LV_SYMBOL_LEFT,
+                                    LV_SYMBOL_RIGHT,
+                                    LV_SYMBOL_UP,
+                                    LV_SYMBOL_DOWN,
+                                    LV_SYMBOL_WARNING,
+                                    LV_SYMBOL_CLOSE,
+                                    LV_SYMBOL_OK,
+                                    LV_SYMBOL_HOME,
+                                    LV_SYMBOL_SETTINGS,
+                                    LV_SYMBOL_VOLUME_MAX,
+                                    LV_SYMBOL_CHARGE,
+                                    LV_SYMBOL_SD_CARD};
+static_assert(sizeof SYMBOLS == sizeof SYMBOL_TEXTS, "a symbol's text for each of its names");
 
 const Key COMMON[] = {
-    {"name", Value::TEXT, 0, 0, nullptr, 0, false, "finds the widget"},
+    {"name", Value::TEXT, 0, 0, nullptr, 0, false, "The name the view finds the widget by."},
     {"x", Value::NUMBER, PLACE_MIN, PLACE_MAX, nullptr, 0, false,
-     "pixels from the left or the align"},
+     "Pixels to the right of the parent's left edge, or of the point align picks."},
     {"y", Value::NUMBER, PLACE_MIN, PLACE_MAX, nullptr, 0, false,
-     "pixels from the top or the align"},
-    {"width", Value::SIZE, 0, SIZE_MAX_PX, nullptr, 0, false, "pixels, a share or content"},
-    {"height", Value::SIZE, 0, SIZE_MAX_PX, nullptr, 0, false, "pixels, a share or content"},
-    {"align", Value::CHOICE, 0, 0, ALIGNS, countOf(ALIGNS), false, "the place on the parent"},
-    {"hidden", Value::FLAG, 0, 0, nullptr, 0, false, "built but not shown"},
-    {"margin_top", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0, false, "room above it in a stack"},
-    {"grow", Value::NUMBER, 0, GROW_MAX, nullptr, 0, false, "its share of a stack's free room"},
-    {"overflow", Value::CHOICE, 0, 0, OVERFLOWS, countOf(OVERFLOWS), false, "draws past its edges"},
-    {"animate", Value::ANIMATION, 0, 0, nullptr, 0, false, "moves one property over a time"},
-    {"on_press", Value::TEXT, 0, 0, nullptr, 0, true, "the view's action a press reports"},
+     "Pixels down from the parent's top edge, or from the point align picks."},
+    {"width", Value::SIZE, 0, SIZE_MAX_PX, nullptr, 0, false,
+     "Pixels, a percentage of the parent such as 50%, or content to fit what the widget holds."},
+    {"height", Value::SIZE, 0, SIZE_MAX_PX, nullptr, 0, false,
+     "Pixels, a percentage of the parent such as 50%, or content to fit what the widget holds."},
+    {"align", Value::CHOICE, 0, 0, ALIGNS, countOf(ALIGNS), false,
+     "The point of the parent the widget stands at. x and y move it from there."},
+    {"hidden", Value::FLAG, 0, 0, nullptr, 0, false,
+     "Built but not shown until the view shows it."},
+    {"margin_top", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0, false,
+     "Extra pixels above the widget in a stack."},
+    {"grow", Value::NUMBER, 0, GROW_MAX, nullptr, 0, false,
+     "The widget's share of the room a stack has left over. 0 takes none."},
+    {"overflow", Value::CHOICE, 0, 0, OVERFLOWS, countOf(OVERFLOWS), false,
+     "visible lets the widget draw past its edges, such as a glow."},
+    {"floating", Value::FLAG, 0, 0, nullptr, 0, false,
+     "Stands at its x and y, outside the stack's order."},
+    {"animate", Value::ANIMATION, 0, 0, nullptr, 0, false,
+     "Moves one property from a start to an end over a time."},
+    {"on_press", Value::TEXT, 0, 0, nullptr, 0, true,
+     "The view's action that a press on the widget reports."},
+    {"repeat", Value::TEXT, 0, 0, nullptr, 0, true,
+     "The view's list. The widget is built once for each of its items."},
 };
 const Key ANIMATION[] = {
-    {"property", Value::CHOICE, 0, 0, PROPERTIES, countOf(PROPERTIES), false, "what changes"},
-    {"from", Value::NUMBER, VALUE_MIN, VALUE_MAX, nullptr, 0, false, "the start"},
-    {"to", Value::NUMBER, VALUE_MIN, VALUE_MAX, nullptr, 0, false, "the target"},
-    {"ms", Value::NUMBER, 1, TIME_MAX_MS, nullptr, 0, false, "the time from start to target"},
-    {"delay", Value::NUMBER, 0, TIME_MAX_MS, nullptr, 0, false, "the wait before it starts"},
-    {"back", Value::FLAG, 0, 0, nullptr, 0, false, "goes back to the start"},
-    {"repeat", Value::FLAG, 0, 0, nullptr, 0, false, "runs over and over"},
+    {"property", Value::CHOICE, 0, 0, PROPERTIES, countOf(PROPERTIES), false,
+     "The property that moves."},
+    {"from", Value::NUMBER, VALUE_MIN, VALUE_MAX, nullptr, 0, false, "The value at the start."},
+    {"to", Value::NUMBER, VALUE_MIN, VALUE_MAX, nullptr, 0, false, "The value at the end."},
+    {"ms", Value::NUMBER, 1, TIME_MAX_MS, nullptr, 0, false,
+     "Milliseconds from the start to the end."},
+    {"delay", Value::NUMBER, 0, TIME_MAX_MS, nullptr, 0, false,
+     "Milliseconds of waiting before the start."},
+    {"back", Value::FLAG, 0, 0, nullptr, 0, false,
+     "Moves back to the start after reaching the end."},
+    {"repeat", Value::FLAG, 0, 0, nullptr, 0, false, "Runs again and again."},
 };
 
-const Key TEXT = {"text", Value::TEXT, 0, 0, nullptr, 0, false, "the text, a value in braces"};
-const Key FONT = {"font", Value::FONT, 0, 0, nullptr, 0, false, "one of the host's fonts"};
-const Key COLOR = {"color", Value::COLOR, 0, 0, nullptr, 0, false, "a color of the palette"};
-const Key OPACITY = {"opacity", Value::NUMBER, 0, OPACITY_MAX, nullptr, 0, false, "0 to 255"};
-const Key WRAP = {"wrap", Value::FLAG, 0, 0, nullptr, 0, false, "breaks the text at the width"};
-const Key RECOLOR = {"recolor", Value::FLAG, 0,     0,
-                     nullptr,   0,           false, "takes colors written #78ffe6 text#"};
-const Key TEXT_ALIGN = {"text_align", Value::CHOICE,        0,     0,
-                        TEXT_ALIGNS,  countOf(TEXT_ALIGNS), false, "the text's place in the label"};
-const Key FILE_KEY = {"file",  Value::TEXT, 0,     0,
-                      nullptr, 0,           false, "the picture's or video's file"};
-const Key LOOP = {"loop", Value::FLAG, 0, 0, nullptr, 0, false, "starts again at its end"};
-const Key FRAMES = {"frames", Value::FILES, 0, 0, nullptr, 0, false, "the pictures in order"};
-const Key FRAME_MS = {
-    "frame_ms", Value::NUMBER, 1, TIME_MAX_MS, nullptr, 0, false, "how long each picture shows"};
-const Key RADIUS = {"radius", Value::NUMBER, 0, RADIUS_MAX, nullptr, 0, false, "rounded corners"};
-const Key BORDER_COLOR = {"border_color", Value::COLOR, 0, 0, nullptr, 0, false, "the rim"};
-const Key BORDER_WIDTH = {"border_width", Value::NUMBER,     0, BORDER_MAX, nullptr, 0,
-                          false,          "the rim's pixels"};
-const Key CLICKABLE = {"clickable", Value::FLAG, 0, 0, nullptr, 0, false, "takes the touch"};
-const Key WIDGETS = {"widgets", Value::WIDGETS, 0, 0, nullptr, 0, false, "the widgets inside"};
-const Key FLOW = {"flow", Value::CHOICE, 0, 0, FLOWS, countOf(FLOWS), false, "a column or a row"};
-const Key GAP = {"gap", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0, false, "between two widgets"};
-const Key PAD_TOP = {"pad_top", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0, false, "room inside"};
-const Key PAD_BOTTOM = {"pad_bottom", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0,
-                        false,        "room inside"};
-const Key PAD_LEFT = {"pad_left", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0, false, "room inside"};
-const Key PAD_RIGHT = {"pad_right", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0,
-                       false,       "room inside"};
-const Key MAIN = {"main", Value::CHOICE,  0,     0,
-                  MAINS,  countOf(MAINS), false, "the widgets along it"};
+const Key TEXT = {
+    "text",  Value::TEXT, 0,     0,
+    nullptr, 0,           false, "The text. A name in braces, such as {score}, shows that value."};
+const Key FONT = {"font", Value::FONT, 0, 0, nullptr, 0, false, "One of the screen's fonts."};
+const Key COLOR = {"color", Value::COLOR, 0, 0, nullptr, 0, false, "A color of the palette."};
+const Key OPACITY = {"opacity", Value::NUMBER,
+                     0,         OPACITY_MAX,
+                     nullptr,   0,
+                     false,     "0 is invisible. 255 is fully opaque."};
+const Key WRAP = {"wrap",  Value::FLAG, 0,     0,
+                  nullptr, 0,           false, "Breaks the text into lines at the width."};
+const Key RECOLOR = {
+    "recolor", Value::FLAG, 0,     0,
+    nullptr,   0,           false, "Colors a part of the text written as #78ffe6 12,340#."};
+const Key TEXT_ALIGN = {
+    "text_align", Value::CHOICE,        0,     0,
+    TEXT_ALIGNS,  countOf(TEXT_ALIGNS), false, "The text's place inside the label's width."};
+const Key FILE_KEY = {"file", Value::TEXT, 0, 0, nullptr, 0, false, "The picture or video file."};
+const Key LOOP = {"loop", Value::FLAG, 0, 0, nullptr, 0, false, "Starts again at the end."};
+const Key FRAMES = {
+    "frames", Value::FILES, 0, 0, nullptr, 0, false, "The picture files, shown in this order."};
+const Key FRAME_MS = {"frame_ms", Value::NUMBER,
+                      1,          TIME_MAX_MS,
+                      nullptr,    0,
+                      false,      "Milliseconds each picture shows."};
+const Key RADIUS = {"radius", Value::NUMBER,
+                    0,        RADIUS_MAX,
+                    nullptr,  0,
+                    false,    "Pixels of rounding at the corners."};
+const Key BORDER_COLOR = {"border_color", Value::COLOR,         0, 0, nullptr, 0,
+                          false,          "The border's color."};
+const Key BORDER_WIDTH = {"border_width",
+                          Value::NUMBER,
+                          0,
+                          BORDER_MAX,
+                          nullptr,
+                          0,
+                          false,
+                          "The border's width in pixels. 0 draws none."};
+const Key BORDER_SIDE = {
+    "border_side", Value::CHOICE,         0,     0,
+    BORDER_SIDES,  countOf(BORDER_SIDES), false, "The sides the border runs along."};
+const Key CLICKABLE = {
+    "clickable", Value::FLAG, 0,     0,
+    nullptr,     0,           false, "Takes a touch, so a press reaches nothing beneath it."};
+const Key WIDGETS = {"widgets",
+                     Value::WIDGETS,
+                     0,
+                     0,
+                     nullptr,
+                     0,
+                     false,
+                     "The widgets inside this one. A widget is one element of the screen, such as "
+                     "a text, a picture or a button. Its x and y count from this widget's corner."};
+const Key FLOW = {"flow", Value::CHOICE,
+                  0,      0,
+                  FLOWS,  countOf(FLOWS),
+                  false,  "Lines the widgets up in a column or a row, with or without wrapping."};
+const Key GAP = {
+    "gap", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0, false, "Pixels between two widgets."};
+const Key PAD_TOP = {"pad_top", Value::NUMBER,
+                     0,         ROOM_MAX_PX,
+                     nullptr,   0,
+                     false,     "Pixels between the top edge and the widgets inside."};
+const Key PAD_BOTTOM = {"pad_bottom",
+                        Value::NUMBER,
+                        0,
+                        ROOM_MAX_PX,
+                        nullptr,
+                        0,
+                        false,
+                        "Pixels between the bottom edge and the widgets inside."};
+const Key PAD_LEFT = {"pad_left", Value::NUMBER,
+                      0,          ROOM_MAX_PX,
+                      nullptr,    0,
+                      false,      "Pixels between the left edge and the widgets inside."};
+const Key PAD_RIGHT = {"pad_right", Value::NUMBER,
+                       0,           ROOM_MAX_PX,
+                       nullptr,     0,
+                       false,       "Pixels between the right edge and the widgets inside."};
+const Key MAIN = {
+    "main", Value::CHOICE,
+    0,      0,
+    MAINS,  countOf(MAINS),
+    false,  "Where the widgets stand along the line, such as center or space_between."};
 const Key CROSS = {"cross", Value::CHOICE,    0,     0,
-                   CROSSES, countOf(CROSSES), false, "the widgets across it"};
-const Key PLAQUE = {"plaque", Value::CHOICE,    0,     0,
-                    PLAQUES,  countOf(PLAQUES), false, "the plaque's color"};
-const Key TITLE = {"title", Value::TEXT, 0,     0,
-                   nullptr, 0,           false, "the strip's text, none if empty"};
-const Key TONE = {"tone", Value::CHOICE, 0, 0, TONES, countOf(TONES), false, "the rim's color"};
+                   CROSSES, countOf(CROSSES), false, "Where the widgets stand across the line."};
+const Key PLAQUE = {
+    "plaque",
+    Value::CHOICE,
+    0,
+    0,
+    PLAQUES,
+    countOf(PLAQUES),
+    false,
+    "The button's color: red for most, gold for the one the page is for, violet for the way back."};
+const Key TITLE = {
+    "title", Value::TEXT, 0,     0,
+    nullptr, 0,           false, "The text in the card's title strip. Empty leaves the strip out."};
+const Key TONE = {"tone", Value::CHOICE,  0,     0,
+                  TONES,  countOf(TONES), false, "The rim's color: note, fault, warning or works."};
 const Key LIGHT = {"light", Value::CHOICE,   0,     0,
-                   LIGHTS,  countOf(LIGHTS), false, "what the bulb shows"};
-const Key DIM = {"dim", Value::FLAG, 0, 0, nullptr, 0, false, "the faint rays behind a page"};
-const Key SHADE = {"shade", Value::FLAG, 0, 0, nullptr, 0, false, "dims what lies beneath"};
+                   LIGHTS,  countOf(LIGHTS), false, "What the bulb shows."};
+const Key DIM = {"dim",   Value::FLAG, 0,     0,
+                 nullptr, 0,           false, "Draws the rays faint, as behind a page."};
+const Key SHADE = {
+    "shade", Value::FLAG, 0,     0,
+    nullptr, 0,           false, "Darkens what lies beneath. false only takes the touch."};
+const Key LETTER_SPACE = {"letter_space",
+                          Value::NUMBER,
+                          0,
+                          LETTER_SPACE_MAX,
+                          nullptr,
+                          0,
+                          false,
+                          "Pixels between two letters."};
+const Key DOTS = {"dots",  Value::FLAG, 0,     0,
+                  nullptr, 0,           false, "Cuts the text at the width and ends it with dots."};
+const Key GLOW = {"glow",  Value::NUMBER,
+                  0,       GLOW_MAX,
+                  nullptr, 0,
+                  false,   "Pixels of glow around the edges. 0 draws none."};
+const Key GLOW_COLOR = {"glow_color", Value::COLOR, 0, 0, nullptr, 0, false, "The glow's color."};
+const Key GLOW_OPACITY = {"glow_opacity",
+                          Value::NUMBER,
+                          0,
+                          OPACITY_MAX,
+                          nullptr,
+                          0,
+                          false,
+                          "The glow's opacity. 0 is invisible. 255 is fully opaque."};
+const Key GRADIENT = {
+    "gradient", Value::COLOR,
+    0,          0,
+    nullptr,    0,
+    false,      "The color at the bottom, blending from the fill color at the top."};
+const Key OUTLINE = {"outline", Value::NUMBER,
+                     0,         OUTLINE_MAX,
+                     nullptr,   0,
+                     false,     "Pixels of red outline around the letters."};
+const Key ROW_GAP = {
+    "row_gap", Value::NUMBER,
+    0,         ROOM_MAX_PX,
+    nullptr,   0,
+    false,     "Pixels between two rows of a wrapping stack. Without it, gap applies."};
+const Key LIT = {
+    "lit",   Value::FLAG, 0,     0,
+    nullptr, 0,           false, "Lit in gold, as a choice made before or a new score."};
+const Key DARK = {"dark",  Value::FLAG,
+                  0,       0,
+                  nullptr, 0,
+                  false,   "Drawn for the stage's near black. false draws it for a page's velvet."};
+const Key BAND_TITLE = {"title", Value::TEXT, 0, 0, nullptr, 0, false, "The text in the band."};
+const Key CENTERED = {
+    "centered", Value::FLAG, 0,     0,
+    nullptr,    0,           false, "The title in the middle. false sets it at the left."};
+const Key SIDE = {"side", Value::CHOICE,  0,     0,
+                  SIDES,  countOf(SIDES), false, "The end of the band the button stands at."};
+const Key SYMBOL = {"symbol", Value::CHOICE,    0,     0,
+                    SYMBOLS,  countOf(SYMBOLS), false, "A symbol before the text."};
+const Key SCALE = {"scale",   Value::NUMBER,
+                   SCALE_MIN, SCALE_MAX,
+                   nullptr,   0,
+                   false,     "The size in percent, grown from the top left corner."};
+const Key ICON = {
+    "symbol", Value::CHOICE,
+    0,        0,
+    SYMBOLS,  countOf(SYMBOLS),
+    false,    "The icon before the texts. none keeps its room free for a widget inside."};
+const Key ICON_COLOR = {"icon_color", Value::COLOR, 0, 0, nullptr, 0, false, "The icon's color."};
+const Key ROW_TITLE = {"title", Value::TEXT, 0, 0, nullptr, 0, false, "The line in bold."};
+const Key DETAIL = {"detail", Value::TEXT, 0,     0,
+                    nullptr,  0,           false, "The second line, under the title."};
+const Key ON = {"on", Value::FLAG, 0, 0, nullptr, 0, false, "The switch stands on."};
+const Key FILL = {"fill", Value::CHOICE,  0,     0,
+                  FILLS,  countOf(FILLS), false, "The slider's fill color: sound or light."};
+const Key LEVEL_VALUE = {"value", Value::NUMBER,           0, PERCENT_MAX, nullptr, 0,
+                         false,   "The value, 0 to 100 %."};
+const Key PAGES = {"pages", Value::NUMBER,
+                   1,       controls::PAGES_MAX,
+                   nullptr, 0,
+                   false,   "How many bulbs the pager shows."};
+const Key SHOWN = {"shown", Value::NUMBER,
+                   0,       controls::PAGES_MAX - 1,
+                   nullptr, 0,
+                   false,   "The lit bulb, counted from 0."};
 
-const Key* const LABEL_KEYS[] = {&TEXT, &FONT, &COLOR, &OPACITY, &WRAP, &RECOLOR, &TEXT_ALIGN};
+const Key* const LABEL_KEYS[] = {&TEXT,       &FONT,   &COLOR, &OPACITY,      &WRAP, &RECOLOR,
+                                 &TEXT_ALIGN, &SYMBOL, &SCALE, &LETTER_SPACE, &DOTS};
 const Key* const IMAGE_KEYS[] = {&FILE_KEY};
 const Key* const VIDEO_KEYS[] = {&FILE_KEY, &LOOP};
 const Key* const ANIMATION_KEYS[] = {&FRAMES, &FRAME_MS, &LOOP};
-const Key* const RECT_KEYS[] = {&COLOR,        &OPACITY,   &RADIUS, &BORDER_COLOR,
-                                &BORDER_WIDTH, &CLICKABLE, &WIDGETS};
-const Key* const STACK_KEYS[] = {&FLOW,      &GAP,  &PAD_TOP, &PAD_BOTTOM, &PAD_LEFT,
-                                 &PAD_RIGHT, &MAIN, &CROSS,   &WIDGETS};
-const Key* const BUTTON_KEYS[] = {&TEXT, &PLAQUE};
+const Key* const RECT_KEYS[] = {&COLOR,        &OPACITY,   &RADIUS,      &BORDER_COLOR,
+                                &BORDER_WIDTH, &CLICKABLE, &GLOW,        &GLOW_COLOR,
+                                &GLOW_OPACITY, &GRADIENT,  &BORDER_SIDE, &WIDGETS};
+const Key* const STACK_KEYS[] = {&FLOW,     &GAP,       &ROW_GAP, &PAD_TOP, &PAD_BOTTOM,
+                                 &PAD_LEFT, &PAD_RIGHT, &MAIN,    &CROSS,   &WIDGETS};
+const Key* const BUTTON_KEYS[] = {&TEXT, &PLAQUE, &RECOLOR};
 const Key* const CARD_KEYS[] = {&TITLE, &TONE, &WIDGETS};
 const Key* const BULB_KEYS[] = {&LIGHT};
 const Key* const SUNBURST_BACKGROUND_KEYS[] = {&DIM};
 const Key* const BACKDROP_KEYS[] = {&SHADE, &WIDGETS};
+const Key* const HEADER_KEYS[] = {&BAND_TITLE, &CENTERED, &COLOR, &WIDGETS};
+const Key* const HEADER_BUTTON_KEYS[] = {&SIDE, &SYMBOL, &TEXT, &FONT, &COLOR, &WIDGETS};
+const Key* const TILE_KEYS[] = {&TONE, &WIDGETS};
+const Key* const SCROLL_LIST_KEYS[] = {&WIDGETS};
+const Key* const ROW_KEYS[] = {&ROW_TITLE, &DETAIL, &COLOR, &ICON, &ICON_COLOR, &WIDGETS};
+const Key* const TOGGLE_KEYS[] = {&TEXT, &ON};
+const Key* const LEVEL_KEYS[] = {&TEXT, &FILL, &LEVEL_VALUE};
+const Key* const PROGRESS_KEYS[] = {&LEVEL_VALUE};
+const Key* const PAGER_KEYS[] = {&PAGES, &SHOWN};
+const Key* const KEY_KEYS[] = {&TEXT, &LIT, &WIDGETS};
+const Key* const SCORE_LINE_KEYS[] = {&LIT, &DARK, &WIDGETS};
+const Key* const CURTAIN_KEYS[] = {&GLOW, &GLOW_COLOR, &GLOW_OPACITY};
+const Key* const LETTERING_KEYS[] = {&TEXT, &FONT, &OUTLINE};
+const Key* const TAG_KEYS[] = {&TEXT, &FONT, &PAD_LEFT, &PAD_RIGHT};
 
 const Kind KINDS[] = {
     {"label", WidgetKind::LABEL, LABEL_KEYS, countOf(LABEL_KEYS), false,
-     "a text in one of the host's fonts"},
-    {"image", WidgetKind::IMAGE, IMAGE_KEYS, countOf(IMAGE_KEYS), false, "a picture file"},
+     "A text in one of the screen's fonts."},
+    {"image", WidgetKind::IMAGE, IMAGE_KEYS, countOf(IMAGE_KEYS), false, "A picture from a file."},
     {"video", WidgetKind::VIDEO, VIDEO_KEYS, countOf(VIDEO_KEYS), false,
-     "a video in the widget's place"},
+     "A video that plays in the widget's place."},
     {"animation", WidgetKind::ANIMATION, ANIMATION_KEYS, countOf(ANIMATION_KEYS), false,
-     "pictures one after another"},
-    {"rect", WidgetKind::RECT, RECT_KEYS, countOf(RECT_KEYS), false, "a rectangle holding widgets"},
+     "Pictures shown one after another."},
+    {"rect", WidgetKind::RECT, RECT_KEYS, countOf(RECT_KEYS), false,
+     "A rectangle in a color, holding widgets."},
     {"stack", WidgetKind::STACK, STACK_KEYS, countOf(STACK_KEYS), false,
-     "widgets in a row or a column"},
+     "Lines its widgets up in a row or a column."},
     {"button", WidgetKind::BUTTON, BUTTON_KEYS, countOf(BUTTON_KEYS), false,
-     "a plaque button 44 px high"},
-    {"card", WidgetKind::CARD, CARD_KEYS, countOf(CARD_KEYS), false, "a card with a title strip"},
-    {"bulb", WidgetKind::BULB, BULB_KEYS, countOf(BULB_KEYS), false, "a warning light"},
+     "A plaque button, 44 px high."},
+    {"card", WidgetKind::CARD, CARD_KEYS, countOf(CARD_KEYS), false,
+     "A card with a title strip, holding widgets."},
+    {"bulb", WidgetKind::BULB, BULB_KEYS, countOf(BULB_KEYS), false, "A warning light."},
     {"sunburst_background", WidgetKind::SUNBURST_BACKGROUND, SUNBURST_BACKGROUND_KEYS,
-     countOf(SUNBURST_BACKGROUND_KEYS), true, "the turning sunburst behind the parent's widgets"},
+     countOf(SUNBURST_BACKGROUND_KEYS), true,
+     "The turning sunburst across the whole parent, behind its widgets."},
     {"backdrop", WidgetKind::BACKDROP, BACKDROP_KEYS, countOf(BACKDROP_KEYS), true,
-     "a cover across the parent that takes every touch"},
+     "A cover across the whole parent that takes every touch, holding widgets."},
+    {"header", WidgetKind::HEADER, HEADER_KEYS, countOf(HEADER_KEYS), false,
+     "The red band with its title across the top, over a strip of marquee bulbs."},
+    {"header_button", WidgetKind::HEADER_BUTTON, HEADER_BUTTON_KEYS, countOf(HEADER_BUTTON_KEYS),
+     false, "A button 44 px wide at an end of the header's band."},
+    {"tile", WidgetKind::TILE, TILE_KEYS, countOf(TILE_KEYS), false,
+     "A velvet plaque rimmed in its tone's color, holding widgets."},
+    {"plaque", WidgetKind::PLAQUE, STACK_KEYS, countOf(STACK_KEYS), false,
+     "A list row's velvet plaque. It lines its widgets up as a stack does."},
+    {"scroll_list", WidgetKind::SCROLL_LIST, SCROLL_LIST_KEYS, countOf(SCROLL_LIST_KEYS), false,
+     "A list a finger scrolls, from y down by its height."},
+    {"row", WidgetKind::ROW, ROW_KEYS, countOf(ROW_KEYS), false,
+     "A list row with a title, a second line and a chevron."},
+    {"toggle", WidgetKind::TOGGLE, TOGGLE_KEYS, countOf(TOGGLE_KEYS), false,
+     "A row 44 px high with a switch."},
+    {"level", WidgetKind::LEVEL, LEVEL_KEYS, countOf(LEVEL_KEYS), false,
+     "A name with its value over a slider."},
+    {"progress", WidgetKind::PROGRESS, PROGRESS_KEYS, countOf(PROGRESS_KEYS), false,
+     "A bar that fills from 0 to 100 %."},
+    {"pager", WidgetKind::PAGER, PAGER_KEYS, countOf(PAGER_KEYS), false,
+     "A row of small bulbs with one lit."},
+    {"touch_mark", WidgetKind::TOUCH_MARK, nullptr, 0, true,
+     "The target of the touch calibration, 25 px square."},
+    {"key", WidgetKind::KEY, KEY_KEYS, countOf(KEY_KEYS), false,
+     "A keyboard key, 44 px high, with its text in the middle."},
+    {"score_line", WidgetKind::SCORE_LINE, SCORE_LINE_KEYS, countOf(SCORE_LINE_KEYS), false,
+     "A line of a list of scores, 26 px high."},
+    {"curtain", WidgetKind::CURTAIN, CURTAIN_KEYS, countOf(CURTAIN_KEYS), true,
+     "A stage curtain over the parent's whole height."},
+    {"valance", WidgetKind::VALANCE, nullptr, 0, true, "The stage's valance across the top."},
+    {"lettering", WidgetKind::LETTERING, LETTERING_KEYS, countOf(LETTERING_KEYS), false,
+     "Gold text with a red outline and a shadow."},
+    {"tag", WidgetKind::TAG, TAG_KEYS, countOf(TAG_KEYS), false, "A small gold tag with its text."},
 };
 
 struct NamedColor {
@@ -149,17 +385,34 @@ struct NamedColor {
     uint32_t rgb;
 };
 const NamedColor COLORS[] = {
-    {"night", controls::color::NIGHT},       {"velvet", controls::color::VELVET},
-    {"ray", controls::color::RAY},           {"frame", controls::color::FRAME},
-    {"cabinet", controls::color::CABINET},   {"shadow", controls::color::SHADOW},
-    {"gold", controls::color::GOLD},         {"bulb", controls::color::BULB},
-    {"bulb_off", controls::color::BULB_OFF}, {"cream", controls::color::CREAM},
-    {"cyan", controls::color::CYAN},         {"ramp", controls::color::RAMP},
-    {"board", controls::color::BOARD},       {"green", controls::color::GREEN},
-    {"neon", controls::color::NEON},         {"amber", controls::color::AMBER},
-    {"muted", controls::color::MUTED},       {"fault_text", controls::color::FAULT_TEXT},
-    {"on_gold", controls::color::ON_GOLD},   {"gray", controls::color::GRAY},
+    {"night", controls::color::NIGHT},
+    {"velvet", controls::color::VELVET},
+    {"ray", controls::color::RAY},
+    {"frame", controls::color::FRAME},
+    {"cabinet", controls::color::CABINET},
+    {"shadow", controls::color::SHADOW},
+    {"gold", controls::color::GOLD},
+    {"bulb", controls::color::BULB},
+    {"bulb_off", controls::color::BULB_OFF},
+    {"cream", controls::color::CREAM},
+    {"cyan", controls::color::CYAN},
+    {"ramp", controls::color::RAMP},
+    {"board", controls::color::BOARD},
+    {"green", controls::color::GREEN},
+    {"neon", controls::color::NEON},
+    {"amber", controls::color::AMBER},
+    {"muted", controls::color::MUTED},
+    {"fault_text", controls::color::FAULT_TEXT},
+    {"on_gold", controls::color::ON_GOLD},
+    {"gray", controls::color::GRAY},
     {"dim_text", controls::color::DIM_TEXT},
+    {"sky", controls::color::SKY},
+    {"silver", controls::color::SILVER},
+    {"coal", controls::color::COAL},
+    {"gold_light", controls::color::GOLD_LIGHT},
+    {"gold_dark", controls::color::GOLD_DARK},
+    {"black", controls::color::BLACK},
+    {"neon_title", controls::color::NEON_TITLE},
 };
 
 struct NamedFont {
@@ -183,6 +436,7 @@ const NamedFont FONTS[] = {
     {"montserrat_bold_12", &montserrat_bold_12},
     {"montserrat_bold_14", &montserrat_bold_14},
     {"montserrat_bold_16", &montserrat_bold_16},
+    {"montserrat_14", &lv_font_montserrat_14},
 };
 
 /// Reads one file's widgets and reports each mistake with its place.
@@ -205,7 +459,7 @@ private:
     const char* text(YamlTree::Id id);
     void apply(SlideWidget& w, YamlTree::Id id, const Key& key);
     void animation(SlideWidget& w, YamlTree::Id id);
-    uint16_t widget(YamlTree::Id item, uint8_t depth, YamlTree::Id& children);
+    uint16_t widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTree::Id& children);
 
     const YamlTree& tree;
     const char* file;
@@ -389,6 +643,22 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
             w.padLeft = v;
         } else if (is("pad_right")) {
             w.padRight = v;
+        } else if (is("value") || is("shown")) {
+            w.value = v;
+        } else if (is("pages")) {
+            w.pages = uint8_t(v);
+        } else if (is("scale")) {
+            w.scale = uint16_t(v);
+        } else if (is("letter_space")) {
+            w.letterSpace = v;
+        } else if (is("glow")) {
+            w.glow = v;
+        } else if (is("glow_opacity")) {
+            w.glowOpacity = uint8_t(v);
+        } else if (is("outline")) {
+            w.outline = v;
+        } else if (is("row_gap")) {
+            w.rowGap = v;
         }
         return;
     case Value::SIZE:
@@ -402,6 +672,10 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
             w.name = t;
         } else if (is("on_press")) {
             w.onPress = t;
+        } else if (is("repeat")) {
+            w.repeat = t;
+        } else if (is("detail")) {
+            w.detail = t;
         } else {
             w.text = t;
         }
@@ -426,6 +700,18 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
             w.dim = f;
         } else if (is("shade")) {
             w.shade = f;
+        } else if (is("floating")) {
+            w.floating = f;
+        } else if (is("centered")) {
+            w.centered = f;
+        } else if (is("on")) {
+            w.on = f;
+        } else if (is("dots")) {
+            w.dots = f;
+        } else if (is("lit")) {
+            w.lit = f;
+        } else if (is("dark")) {
+            w.dark = f;
         }
         return;
     }
@@ -457,12 +743,28 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
             w.tone = controls::Tone(c);
         } else if (is("light")) {
             w.light = controls::Light(c);
+        } else if (is("side")) {
+            w.right = c == 1;
+        } else if (is("symbol")) {
+            w.symbol = SYMBOL_TEXTS[c];
+            w.icon = w.kind == WidgetKind::ROW;
+        } else if (is("border_side")) {
+            const lv_border_side_t sides[] = {LV_BORDER_SIDE_FULL, LV_BORDER_SIDE_LEFT,
+                                              LV_BORDER_SIDE_RIGHT, LV_BORDER_SIDE_TOP,
+                                              LV_BORDER_SIDE_BOTTOM};
+            w.borderSide = sides[c];
+        } else if (is("fill")) {
+            w.fill = controls::Fill(c);
         }
         return;
     case Value::COLOR:
         for (const NamedColor& nc : COLORS) {
             if (strcmp(nc.name, tree.text(id)) == 0) {
-                (is("color") ? w.color : w.borderColor) = nc.rgb;
+                (is("color")        ? w.color
+                 : is("glow_color") ? w.glowColor
+                 : is("gradient")   ? w.gradient
+                 : is("icon_color") ? w.iconColor
+                                    : w.borderColor) = nc.rgb;
                 return;
             }
         }
@@ -499,7 +801,7 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
     }
 }
 
-uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, YamlTree::Id& children) {
+uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTree::Id& children) {
     children = YamlTree::NONE;
     if (tree.kind(item) != YamlTree::Kind::SECTION) {
         problem(item, "a widget is a section of keys");
@@ -519,6 +821,10 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, YamlTree::Id& children
         problem(type, "%s belongs to a host's layout", kind->name);
         return SlideLayout::NONE;
     }
+    if (kind->kind == WidgetKind::HEADER_BUTTON && !inHeader) {
+        problem(type, "a header_button stands in a header's widgets");
+        return SlideLayout::NONE;
+    }
     SlideWidget* w = layout.add();
     if (w == nullptr) {
         problem(item, "the layout holds no more widgets");
@@ -527,6 +833,13 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, YamlTree::Id& children
     const uint16_t at = uint16_t(layout.size() - 1);
     w->kind = kind->kind;
     w->depth = depth;
+    if (kind->kind == WidgetKind::HEADER_BUTTON) {
+        // The header's symbols are gold, in LVGL's font of its symbols.
+        w->color = controls::color::GOLD;
+        w->font = &lv_font_montserrat_14;
+    } else if (kind->kind == WidgetKind::ROW) {
+        w->color = controls::color::MUTED;   // a row's detail
+    }
     for (YamlTree::Id k = tree.first(item); k != YamlTree::NONE; k = tree.next(k)) {
         const char* name = tree.name(k);
         if (strcmp(name, "type") == 0) {
@@ -584,7 +897,9 @@ bool Reader::read() {
         const YamlTree::Id item = level.item;
         level.item = tree.next(item);
         YamlTree::Id children = YamlTree::NONE;
-        const uint16_t at = widget(item, uint8_t(depth - 1), children);
+        const bool inHeader =
+            level.owner != SlideLayout::NONE && layout[level.owner].kind == WidgetKind::HEADER;
+        const uint16_t at = widget(item, uint8_t(depth - 1), inHeader, children);
         if (at == SlideLayout::NONE || children == YamlTree::NONE ||
             tree.first(children) == YamlTree::NONE) {
             continue;

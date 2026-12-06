@@ -15,17 +15,34 @@
 
 /// What a widget is.
 enum class WidgetKind : uint8_t {
-    LABEL,       // a text in one of the host's fonts
-    IMAGE,       // a picture file
-    VIDEO,       // a video that plays in the widget's place
-    ANIMATION,   // picture files shown one after another
-    RECT,        // a rectangle in a color of the palette, holding widgets
-    STACK,       // widgets lined up in a row or a column
-    BUTTON,      // a plaque button of the host's screens
-    CARD,        // a card of the host's screens, holding widgets below its title strip
-    BULB,        // a warning light
+    LABEL,                 // a text in one of the host's fonts
+    IMAGE,                 // a picture file
+    VIDEO,                 // a video that plays in the widget's place
+    ANIMATION,             // picture files shown one after another
+    RECT,                  // a rectangle in a color of the palette, holding widgets
+    STACK,                 // widgets lined up in a row or a column
+    BUTTON,                // a plaque button of the host's screens
+    CARD,                  // a card of the host's screens, holding widgets below its title strip
+    BULB,                  // a warning light
     SUNBURST_BACKGROUND,   // the host's turning sunburst across the whole parent
-    BACKDROP,    // a cover across the whole parent that dims it and takes every touch
+    BACKDROP,              // a cover across the whole parent that dims it and takes every touch
+    HEADER,                // the host's red band with its title over a strip of marquee bulbs
+    HEADER_BUTTON,         // a button at an end of a header's band
+    TILE,                  // a velvet plaque rimmed in the color of a tone, holding widgets
+    PLAQUE,                // a list row's velvet plaque, lining up its widgets as a stack does
+    SCROLL_LIST,           // a list that a finger scrolls, with a fade at an edge where more lies
+    ROW,                   // a list row with a title, a line of detail and a chevron
+    TOGGLE,                // a row with its title and a switch
+    LEVEL,                 // a name with its value over a slider
+    PROGRESS,              // a bar that fills from 0 to 100 %
+    PAGER,                 // a row of small bulbs with one lit
+    TOUCH_MARK,            // the mark of the touch calibration
+    KEY,                   // a key of a keyboard, holding widgets
+    SCORE_LINE,            // a line of a list of scores, holding widgets
+    CURTAIN,               // a stage curtain over the parent's whole height
+    VALANCE,               // the stage's valance across the parent's top
+    LETTERING,             // gold text with a red outline and a shadow
+    TAG,                   // a gold tag with its text
 };
 
 /// Where a widget stands on its parent. NONE takes x and y from the parent's top left corner.
@@ -62,6 +79,7 @@ struct SlideWidget {
     WidgetKind kind = WidgetKind::RECT;
     const char* name = "";      // "" for none
     const char* onPress = "";   // a host's file: the view's action a press reports, "" for none
+    const char* repeat = "";    // a host's file: the view's list, one build for each item
     uint16_t end = 0;    // one past the widget's last widget inside it, in the layout's order
     uint8_t depth = 0;   // 0 for a widget of the layout's top
     int32_t x = 0;
@@ -74,7 +92,14 @@ struct SlideWidget {
     int32_t marginTop = 0;   // the room above it inside a stack
     uint8_t grow = 0;        // its share of a stack's free room, 0 for none
     bool overflowVisible = false;   // draws past its edges, such as a bulb's glow
+    bool floating = false;          // stands outside a stack's order, at its x and y
     bool clickable = false;         // a rectangle that takes the touch
+    int32_t glow = 0;               // a rectangle's or a curtain's glow in pixels, 0 for none
+    uint32_t glowColor = controls::color::BULB;
+    uint8_t glowOpacity = LV_OPA_COVER;
+    static constexpr uint32_t NO_GRADIENT = 0xFFFFFFFF;
+    uint32_t gradient = NO_GRADIENT;   // a rectangle's color at its foot, fading down from its fill
+    int32_t outline = 0;               // a lettering's red outline in pixels
 
     // A label's text, a button's text, a card's title, or a picture's or a video's file.
     const char* text = "";
@@ -84,19 +109,36 @@ struct SlideWidget {
     bool wrap = false;      // a label breaks its text at its width
     bool recolor = false;   // a label takes colors written "#78ffe6 12,340#"
     lv_text_align_t textAlign = LV_TEXT_ALIGN_AUTO;
+    int32_t letterSpace = 0;   // a label's room between two letters
+    bool dots = false;         // a label cuts its text at its width with dots
     int32_t radius = 0;
     uint32_t borderColor = controls::color::GOLD;
     int32_t borderWidth = 0;
+    lv_border_side_t borderSide = LV_BORDER_SIDE_FULL;   // the sides a rectangle's rim runs along
 
     controls::Plaque plaque = controls::Plaque::GOLD;
     controls::Tone tone = controls::Tone::NOTE;
     controls::Light light = controls::Light::LIT;
-    bool dim = true;     // the faint rays behind a page
-    bool shade = true;   // a backdrop that dims, false for one that only takes the touch
-    bool loop = true;    // a video or an animation starts again at its end
+    bool dim = true;           // the faint rays behind a page
+    bool shade = true;         // a backdrop that dims, false for one that only takes the touch
+    bool loop = true;          // a video or an animation starts again at its end
+    bool centered = true;      // a header's title in the band's middle, false at its left
+    bool right = false;        // a header button at the band's right end
+    const char* symbol = "";   // a symbol before a header button's or a label's text, a row's icon
+    bool icon = false;         // a row keeps room for its icon before its texts
+    uint32_t iconColor = controls::color::CREAM;   // a row's icon
+    const char* detail = "";                       // a row's second line
+    bool on = false;                               // a switch stands on
+    controls::Fill fill = controls::Fill::SOUND;   // a level's fill
+    int32_t value = 0;      // a level's or a progress bar's value, the lit bulb of a pager
+    uint8_t pages = 1;      // a pager's bulbs
+    uint16_t scale = 100;   // a label's size in percent, grown from its top left corner
+    bool lit = false;       // a key of a choice made before, a score line of a new score
+    bool dark = false;      // a score line on the stage's near-black, false on a page's velvet
 
     lv_flex_flow_t flow = LV_FLEX_FLOW_COLUMN;
     int32_t gap = 0;
+    int32_t rowGap = -1;   // between two rows of a wrapping stack, -1 for gap
     int32_t padTop = 0;
     int32_t padBottom = 0;
     int32_t padLeft = 0;
@@ -218,6 +260,18 @@ public:
     /// @param loop  Plays it over and over.
     virtual void video(lv_obj_t* viewport, const char* name, bool loop);
 
+    /// Fills the layout's widgets for an item of a list the user hands over, since a widget with
+    /// repeat builds once for each item.
+    ///
+    /// @param list  The widget's repeat, such as "tiles".
+    /// @param i     The item, from 0 up.
+    /// @return      False past the last item, which ends the widget's builds.
+    virtual bool entry(const char* list, uint16_t i);
+
+    /// Runs once the widgets of item @p i are built, while Slide::object() gives that item's
+    /// objects.
+    virtual void entryBuilt(const char* list, uint16_t i);
+
 protected:
     ~SlideContext() = default;
 };
@@ -232,6 +286,7 @@ public:
     /// The objects stay with @p parent, which deletes them with itself. A label whose text holds a
     /// name in braces shows the value @p context gives for it and follows its changes. A label
     /// takes one name in braces, written as "Score {score}". A widget past WIDGETS is left out.
+    /// A widget with repeat builds once for each item @p context's entry() takes, with its widgets.
     ///
     /// @param parent   The object the widgets go into, such as a slide, the overlay or a view.
     /// @param layout   The widgets. The slide reads it during the call alone.
@@ -240,6 +295,8 @@ public:
     uint16_t build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context);
 
     /// Gets the object built for the widget at a place in the layout.
+    ///
+    /// A widget built once for each item of a list gives the object of the last item built.
     ///
     /// @return  nullptr for a widget skipped or not built.
     lv_obj_t* object(uint16_t i) const { return i < WIDGETS ? objects[i] : nullptr; }
@@ -252,12 +309,25 @@ public:
     /// Forgets the objects of the last build, as after its parent was deleted.
     void forget();
 
+    /// Takes each object a build creates, with the widget's place in the layout.
+    using Watch = void (*)(const Slide& slide, uint16_t i, lv_obj_t* object);
+
+    /// Hands every object any slide builds to @p w, nullptr for none.
+    ///
+    /// A build opens by handing @p w SlideLayout::NONE and no object. A widget built once for each
+    /// item of a list hands over the object of every item.
+    static void watch(Watch w) { watcher = w; }
+
 private:
+    lv_obj_t* buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint16_t end,
+                          const SlideLayout& layout, SlideContext& context);
     lv_obj_t* create(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
                      SlideContext& context);
     void place(lv_obj_t* o, const SlideWidget& w);
     void bindText(lv_obj_t* label, const char* text, SlideContext& context);
     static void animate(lv_obj_t* o, const WidgetAnimation& a);
+
+    static Watch watcher;
 
     const SlideLayout* built = nullptr;
     lv_obj_t* objects[WIDGETS] = {};

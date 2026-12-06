@@ -22,8 +22,9 @@
 //   scroll-list  a list that holds more than it shows scrolls, with a fade at the edge more lies
 //             beyond
 //   animated  the sunburst turns while the background is animated and stands still otherwise
-//   stage     the rays, a curtain, the valance, the lettering, a key and a score line take their
-//             sizes and let the touch through, but for the key
+//   stage     the rays, a curtain, the valance, the lettering, a tag, a key and a score line take
+//             their sizes and let the touch through, but for the key, and a tag pads its text on
+//             gold
 //   fonts     every font holds the printable characters with three signs and finds LVGL's
 //             symbols in its fallback
 //
@@ -417,6 +418,24 @@ void testPager() {
     TEST_ASSERT_TRUE(lit(2));
 }
 
+// touch mark: the mark is 25 px square and takes no touch, and it carries its hold until it is let
+// go, drawn in either state.
+void testTouchMark() {
+    Rig rig;
+    lv_obj_t* m = controls::touchMark(rig.parent);
+    settle();
+    TEST_ASSERT_EQUAL_INT32(controls::MARK_INSET_PX * 2 + 1, lv_obj_get_width(m));
+    TEST_ASSERT_EQUAL_INT32(controls::MARK_INSET_PX * 2 + 1, lv_obj_get_height(m));
+    TEST_ASSERT_FALSE(lv_obj_is_clickable(m));
+    TEST_ASSERT_NULL(lv_obj_get_user_data(m));
+    controls::holdTouchMark(m, true);
+    TEST_ASSERT_EQUAL_PTR(m, lv_obj_get_user_data(m));
+    settle();
+    controls::holdTouchMark(m, false);
+    TEST_ASSERT_NULL(lv_obj_get_user_data(m));
+    settle();
+}
+
 // level: a level shows its value, steps with minus and plus up to the end of its track, and takes
 // a value set from outside.
 void testLevel() {
@@ -539,6 +558,7 @@ void testStage() {
     lv_obj_t* lettering = controls::lettering(rig.parent, "CLASSIC", &archivo_black_40, 2);
     lv_obj_t* line = controls::scoreLine(rig.parent, 240, true, true);
     lv_obj_t* bar = controls::progress(rig.parent, 292);
+    lv_obj_t* tag = controls::tag(rig.parent, "WINNER", &archivo_black_12, 6);
     settle();
     TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(rays));
     TEST_ASSERT_EQUAL_INT32(H, lv_obj_get_height(rays));
@@ -550,7 +570,13 @@ void testStage() {
     TEST_ASSERT_EQUAL_INT32(text.x + 4, lv_obj_get_width(lettering));
     TEST_ASSERT_EQUAL_INT32(controls::SCORE_LINE_PX, lv_obj_get_height(line));
     TEST_ASSERT_EQUAL_INT32(controls::SLIDER_MAX, lv_bar_get_max_value(bar));
-    for (lv_obj_t* o : {rays, curtain, valance, lettering, line}) {
+    TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_pad_left(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_pad_right(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
+                            hex(lv_obj_get_style_bg_color(tag, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::ON_GOLD,
+                            hex(lv_obj_get_style_text_color(tag, LV_PART_MAIN)));
+    for (lv_obj_t* o : {rays, curtain, valance, lettering, line, tag}) {
         TEST_ASSERT_FALSE(lv_obj_is_clickable(o));
     }
     lv_obj_t* key = controls::key(rig.parent, "A", controls::TARGET_PX, false);
@@ -622,6 +648,7 @@ int main() {
     RUN_TEST(testCard);
     RUN_TEST(testTile);
     RUN_TEST(testPager);
+    RUN_TEST(testTouchMark);
     RUN_TEST(testLevel);
     RUN_TEST(testToggle);
     RUN_TEST(testScrollList);
