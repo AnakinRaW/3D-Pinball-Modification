@@ -282,7 +282,6 @@ function fakeModule(problems: (text: string) => LayoutProblem[] = () => []) {
     screenRectangles: () => m.rectangles,
     screenEvents: () => [],
     screenFrames: () => [],
-    screenReference: vi.fn(),
     layoutNames: () => ["notice-view"],
     layoutText: () => notice,
     layoutValues: (name: string) => (name === "free-play/play" ? ["score"] : []),

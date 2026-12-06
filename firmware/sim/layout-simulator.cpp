@@ -1,7 +1,6 @@
 // The host views' layouts in the Arcade: the files the firmware carries, a text read in place of
 // one so the Screens tab shows an edited file at once, the places of the widgets the scene shows,
-// the JSON Schema the editor completes and checks a file with, and the C++ reference of the views
-// for the pixel comparison.
+// the JSON Schema the editor completes and checks a file with.
 #include <emscripten/bind.h>
 #include <string>
 #include <vector>
@@ -349,5 +348,4 @@ EMSCRIPTEN_BINDINGS(layouts) {
     emscripten::function("layoutBoxes", &layoutBoxes);
     emscripten::function("layoutTransitions", &layoutTransitions);
     emscripten::function("layoutPlay", &layoutPlay);
-    emscripten::function("screenReference", &galleryReference);
 }

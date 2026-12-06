@@ -26,7 +26,7 @@ The view [`notice-view`](../../firmware/src/host/views/notice-view.h) reports th
 
 The build embeds the file unchanged in the flash. At start-up the host reads it into a `YamlTree`. The slide reader of [`slide-test.md`](slide-test.md#step-4-the-slide-reader) fills the widgets from the tree. The slide class builds them. A computer test reads every embedded file in the same way and fails on any error. A broken layout therefore never reaches a build that CI passes.
 
-The Arcade's Screens tab shows the view from the file. A test in the WebAssembly module compares the view from the file pixel by pixel with the C++ view it replaces. The Arcade reads the file from the repository and builds the view again after each change, without a build.
+The Arcade's Screens tab shows the view from the file. The Arcade reads the file from the repository and builds the view again after each change, without a build.
 
 Reading the host's layouts at start-up has a budget of 100 ms. The debug build on the Teensy reads all 23 layouts with their 29,644 bytes in 89.7 ms. The card takes 41.6 ms of that, since the start asks it for a file of every layout and a card without layouts answers each request with a miss. Parsing the layouts the firmware carries takes the other 48.1 ms. A directory listing of `/views/` would save most of the card's share, and [stage 2](#step-1-classes-that-need-no-game-or-host-code) brings such a listing to the storage driver.
 
@@ -40,7 +40,7 @@ The editor then grows a palette of the widgets, a tree of the file and a panel w
 
 ### Step 6: the host's other views
 
-The host's other views take their layouts from files, as the notice did in [step 4](#step-4-the-first-host-layout). They go one view at a time, in the order `machine-views`, `settings-views`, `name-views`, `stage-views` and `game-views`. The pixel comparison checks each against its C++ view. `repeat` builds an entry for each item the host hands over, such as a tile for each device or a row for each ball sensor. Three widgets follow the finger: the ring of game cards, the menu at the right edge and the mark of the touch calibration. C++ draws them. The file places them and sets their parameters. The game choice and the menu come last, since they need those widgets.
+The host's other views take their layouts from files, as the notice did in [step 4](#step-4-the-first-host-layout). They go one view at a time, in the order `machine-views`, `settings-views`, `name-views`, `stage-views` and `game-views`. `repeat` builds an entry for each item the host hands over, such as a tile for each device or a row for each ball sensor. Three widgets follow the finger: the ring of game cards, the menu at the right edge and the mark of the touch calibration. C++ draws them. The file places them and sets their parameters. The game choice and the menu come last, since they need those widgets.
 
 ## Stage 2: complete games
 

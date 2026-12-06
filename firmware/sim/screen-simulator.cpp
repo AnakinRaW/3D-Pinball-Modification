@@ -25,7 +25,6 @@
 #include "components/controls.h"
 #include "host/views/edge-menu-view.h"
 #include "logging/debug-log.h"
-#include "reference-edge-menu-view.h"
 #include "video-simulator.h"
 #include "view-gallery.h"
 
@@ -33,18 +32,16 @@ using emscripten::val;
 
 /// The host's menu at the right edge for the gallery's scenes of a running game. It follows the
 /// swipe and gives the menu's rows made-up figures. It reaches the host's layer and the swipe
-/// through ScreenAccess. The menu comes from its layout file, or as the C++ reference builds it for
-/// the Arcade's comparison.
+/// through ScreenAccess. The menu comes from its layout file.
 class MenuStandIn {
 public:
     /// Places the menu at the right edge on the host's layer, built from its layout file.
     static void build(Screen& screen);
 
-    /// Builds the menu afresh and opens it over the gallery's scene, from its layout file or as the
-    /// reference builds it.
+    /// Builds the menu afresh from its layout file and opens it over the gallery's scene.
     ///
-    /// @return  The objects of the menu built from its file, nullptr for the reference's.
-    static const Slide* open(bool reference);
+    /// @return  The objects of the menu built from its file.
+    static const Slide* open();
 
     /// Gets the host's layer, which the pages of the gallery stand on.
     static lv_obj_t* layer(Screen& screen) { return ScreenAccess::hostLayer(screen); }
@@ -84,24 +81,17 @@ private:
     /// Hands the menu its rows' made-up figures and whether the sound is muted.
     static void showStatus();
 
-    /// Builds the menu in place of the one standing, from its layout file or by the reference.
-    static void rebuild(bool reference);
-
-    /// Runs @p f with the menu that stands, the view's or the reference's.
-    template <typename F> static auto with(F f) {
-        return referenceMenu ? f(*referenceMenu) : f(*menu);
-    }
+    /// Builds the menu from its layout file in place of the one standing.
+    static void rebuild();
 
     static Screen* hostScreen;   // the screen build() placed the menu on
     static std::unique_ptr<EdgeMenuView> menu;
-    static std::unique_ptr<ReferenceEdgeMenuView> referenceMenu;   // stands in place of menu
     static ScreenAccess::Edge last;
     static bool muted;
 };
 
 Screen* MenuStandIn::hostScreen = nullptr;
 std::unique_ptr<EdgeMenuView> MenuStandIn::menu;
-std::unique_ptr<ReferenceEdgeMenuView> MenuStandIn::referenceMenu;
 ScreenAccess::Edge MenuStandIn::last = ScreenAccess::Edge::NONE;
 bool MenuStandIn::muted = false;
 
@@ -650,10 +640,10 @@ void screenPass() {
 
 void MenuStandIn::build(Screen& s) {
     hostScreen = &s;
-    rebuild(false);
+    rebuild();
 }
 
-void MenuStandIn::rebuild(bool reference) {
+void MenuStandIn::rebuild() {
     lv_obj_t* layer = ScreenAccess::hostLayer(*hostScreen);
     if (menu != nullptr) {
         for (const char* name : {"drawer", "tab"}) {
@@ -663,20 +653,9 @@ void MenuStandIn::rebuild(bool reference) {
             }
         }
     }
-    if (referenceMenu != nullptr) {
-        lv_obj_delete(referenceMenu->drawerObject());
-        lv_obj_delete(referenceMenu->tabObject());
-    }
-    menu.reset();
-    referenceMenu.reset();
     const uint32_t first = lv_obj_get_child_count(layer);
-    if (reference) {
-        referenceMenu = std::make_unique<ReferenceEdgeMenuView>();
-        referenceMenu->build(layer, chosen, nullptr);
-    } else {
-        menu = std::make_unique<EdgeMenuView>();
-        menu->build(layer, chosen, nullptr);
-    }
+    menu = std::make_unique<EdgeMenuView>();
+    menu->build(layer, chosen, nullptr);
     // The menu's objects come first on the host's layer, ahead of what the host places there.
     for (uint32_t i = first; i < lv_obj_get_child_count(layer); ++i) {
         lv_obj_move_to_index(lv_obj_get_child(layer, int32_t(i)), int32_t(i - first));
@@ -685,13 +664,13 @@ void MenuStandIn::rebuild(bool reference) {
 }
 
 void MenuStandIn::raise() {
-    with([](auto& m) { m.raise(); });
+    menu->raise();
 }
 
-const Slide* MenuStandIn::open(bool reference) {
-    rebuild(reference);
-    with([](auto& m) { return m.letGo(0); });
-    return menu != nullptr ? &menu->built() : nullptr;
+const Slide* MenuStandIn::open() {
+    rebuild();
+    menu->letGo(0);
+    return &menu->built();
 }
 
 void MenuStandIn::showStatus() {
@@ -704,7 +683,7 @@ void MenuStandIn::showStatus() {
     status.devices = "1 fault";
     status.fault = true;
     status.muted = muted;
-    with([&status](auto& m) { m.show(status); });
+    menu->show(status);
 }
 
 void MenuStandIn::follow(Screen& screen, bool inGame) {
@@ -713,22 +692,22 @@ void MenuStandIn::follow(Screen& screen, bool inGame) {
     const ScreenAccess::Edge e = inGame ? ScreenAccess::edge(screen, x) : ScreenAccess::Edge::NONE;
     if (e == ScreenAccess::Edge::TOUCHED && last != ScreenAccess::Edge::TOUCHED) {
         note("edgeTouched", x, 0);
-        with([](auto& m) { m.hint(); });
+        menu->hint();
     } else if (e == ScreenAccess::Edge::SWIPING) {
         if (last != ScreenAccess::Edge::SWIPING) {
             note("swipeStarted", x, 0);
         }
-        with([x](auto& m) { m.follow(x); });
+        menu->follow(x);
     } else if (e == ScreenAccess::Edge::LET_GO) {
         note("swipeLetGo", x, 0);
-        const bool was = with([](auto& m) { return m.isOpen(); });
-        const bool opens = with([x](auto& m) { return m.letGo(x); });
+        const bool was = menu->isOpen();
+        const bool opens = menu->letGo(x);
         if (opens != was) {
             note(opens ? "menuOpened" : "menuClosed", 0, 0);
         }
     } else if (e == ScreenAccess::Edge::NONE && last == ScreenAccess::Edge::TOUCHED) {
         // A tap or a rest at the edge lets the hint stand and fade, and the game gets its touch.
-        with([](auto& m) { m.releaseHint(); });
+        menu->releaseHint();
     }
     last = e == ScreenAccess::Edge::LET_GO ? ScreenAccess::Edge::NONE : e;
 }
@@ -768,18 +747,18 @@ void MenuStandIn::playPreview(lv_obj_t* viewport, const char* game) {
 }
 
 void MenuStandIn::leave() {
-    if (!with([](auto& m) { return m.isOpen(); })) {
+    if (!menu->isOpen()) {
         return;
     }
-    rebuild(referenceMenu != nullptr);
+    rebuild();
     note("menuClosed", 0, 0);
 }
 
 void MenuStandIn::tapped() {
-    if (!with([](auto& m) { return m.isOpen(); })) {
+    if (!menu->isOpen()) {
         return;
     }
-    with([](auto& m) { m.close(); });
+    menu->close();
     note("menuClosed", 0, 0);
 }
 

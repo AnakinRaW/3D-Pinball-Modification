@@ -25,10 +25,8 @@ using GalleryPreview = void (*)(lv_obj_t* viewport, const char* game);
 
 /// Opens the host's menu over a scene of a running game.
 ///
-/// @param reference  True builds the menu as the C++ reference builds it, false from its layout
-///                   file.
-/// @return           The objects of the menu built from its file, nullptr for the reference's.
-using GalleryMenu = const Slide* (*)(bool reference);
+/// @return  The objects of the menu built from its layout file.
+using GalleryMenu = const Slide* (*)();
 
 /// Takes the functions the gallery notes presses, leads to scenes, plays previews and opens the
 /// host's menu with.
@@ -51,9 +49,6 @@ void galleryOpen(const char* key);
 /// Gets whether a scene stands over a running game, where the swipe opens the host's menu.
 bool galleryInGame(const char* key);
 
-/// Builds every view that has a layout file as the C++ reference builds it, or from its file.
-void galleryReference(bool on);
-
 /// An object a view built from its layout file, with the place of its widget in the layout.
 struct GalleryObject {
     uint16_t index;
@@ -66,8 +61,7 @@ struct GalleryObject {
 ///
 /// @param layout  The file's name, such as "notice-view".
 /// @param count   Takes the number of objects.
-/// @return        nullptr where the scene shows no view of that file or the C++ reference built
-///                it.
+/// @return        nullptr where the scene shows no view of that file.
 const GalleryObject* galleryObjects(const char* layout, size_t& count);
 
 /// Plays a transition on the view the scene shown built from a layout file, such as the curtain's
@@ -75,8 +69,7 @@ const GalleryObject* galleryObjects(const char* layout, size_t& count);
 ///
 /// @param layout      The file's name, such as "curtain-view".
 /// @param transition  The transition's name, such as "open".
-/// @return            False where the scene shows no view of that file or the C++ reference built
-///                    it.
+/// @return            False where the scene shows no view of that file.
 bool galleryPlay(const char* layout, const char* transition);
 
 /// Stops what the scene shown runs, such as a countdown, before its objects go.

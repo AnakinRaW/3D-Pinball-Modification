@@ -30,7 +30,6 @@ export interface LayoutModule {
   layoutBoxes(name: string): LayoutBox[]; // the widgets of the file's view the scene shows, none where it shows none
   layoutTransitions(name: string): string[]; // the transitions the file holds, such as "close", each once
   layoutPlay(name: string, transition: string): boolean; // false where the scene shows no view of the file
-  screenReference(on: boolean): void; // the views with a layout file as the C++ reference builds them
 }
 
 // the scenes of the gallery that show a view or a game's slide built from a layout file, by the
