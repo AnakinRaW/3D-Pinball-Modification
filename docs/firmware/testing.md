@@ -349,6 +349,9 @@ The program `ws2812-flexio2` checks the [FlexIO2 output](drivers/lighting.md#how
 | `clock` | Teensy | Move the clock root FlexIO2 and FlexIO3 share to another rate. Start an output with FlexIO3 enabled, then one with FlexIO3 off | The first start is refused and leaves the root alone. The second sets the root back to the rate the bit timing needs and starts, and a frame goes out afterwards |
 | `shared` | Teensy | Send a frame through one output, then send through a second output while the frame goes out, and again once it is out | The second output is busy while the first one's frame goes out and refuses its send at once. Afterwards its send goes through |
 | `setup` | Teensy | Start an output and read FlexIO2's timer registers back | The registers hold the timer setup the start wrote |
+| `blank` | Teensy | Send a black frame of the longest chain the lighting allows on chain F without an output object, and check each bit as it comes back | Every bit comes back as a 0 with the encoder's high for a 0, and the line is low after the frame |
+| `blank-refusals` | Teensy | Ask for a black frame on a pin that does not reach FlexIO2, while an output's frame goes out, and once it has gone out | The first two are refused, and the last one goes out |
+| `blank-latch` | Teensy | Send a black frame of the longest chain on chain F and time how long the output stays busy | It stays busy for the frame and the reset time that ends a frame for the LEDs |
 
 ### Ambient brightness
 
@@ -376,6 +379,7 @@ The program `lighting` checks the [lighting driver](drivers/lighting.md). Its te
 | `layout-3a` | Teensy | Sum the whole light layout at full white within the limits of the smaller adapter's profile for that layout with FastLED's power functions | The sum stays under the profile's cap, so the driver dims nothing |
 | `layout-6a` | Teensy | Do the same with the larger adapter's profile | The same |
 | `ramp` | Teensy | Start the driver of `counts` with the longest chain on chain F, show full white frame after frame at the lamps' frame period, then a dark frame | Each frame draws at most a third of the cap more than the frame before and stays under the cap, the third reaches the brightness the cap alone gives, and the dark frame goes out undimmed |
+| `blank` | Teensy | Send the black frame without `configure()` or `begin()` | It starts at once, every output is busy while it goes out, every chain's pin belongs to FlexIO2, and the outputs are free again afterwards |
 | `chains` | bench | Run one lit device along each chain from its start, chain after chain, with the chain's number on the serial monitor | Each chain lights all its devices in order, and no device of another chain lights |
 | `current` | bench | Limit the bench supply to just above the [budget](../parts/lighting/design.md#current-ceiling), connect every chain and set every device to full white | The supply never reaches its limit |
 

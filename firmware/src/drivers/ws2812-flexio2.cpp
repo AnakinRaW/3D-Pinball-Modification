@@ -93,6 +93,13 @@ DMAChannel dma(false);
 bool flexioReady = false;
 bool sending = false;
 
+/// blank()'s second run, the zero words after the black ones, which the DMA loads once the first
+/// run has gone out, RM eDMA, scatter/gather.
+DMASetting latchRun;
+/// The two words a black frame consists of, in RAM1, which the DMA reads without delay.
+uint32_t blackWord = ws2812::pairWord(0);
+uint32_t zeroWord = 0;
+
 volatile uint32_t& shiftbuf(uint8_t n) {
     return (&FLEXIO2_SHIFTBUF0)[n];
 }
@@ -213,31 +220,120 @@ bool startFlexio() {
     return true;
 }
 
+/// Brings FlexIO2's clock root to its rate and sets FlexIO2 and its DMA channel up once.
+bool flexioStarted() {
+    if (!clockAt120()) {
+        return false;
+    }
+    if (!flexioReady) {
+        if (!startFlexio()) {
+            return false;
+        }
+        flexioReady = true;
+    }
+    return true;
+}
+
+/// Gets the FlexIO2 signal of each lane's pin and the LEDs of the longest lane.
+///
+/// @return  False when the count or a lane is refused, with the reason in the log.
+bool lanesValid(const Ws2812Flexio2::Lane* lanes, uint8_t count, uint8_t* signals,
+                uint16_t& longest) {
+    if (count == 0 || count > MAX_LANES) {
+        logWarning("leds", "%u lanes, where 1 to %u fit", count, MAX_LANES);
+        return false;
+    }
+    longest = 0;
+    for (uint8_t lane = 0; lane < count; ++lane) {
+        const uint8_t signal = Ws2812Flexio2::signalOf(lanes[lane].pin);
+        if (signal == Ws2812Flexio2::NO_SIGNAL) {
+            logWarning("leds", "pin %u does not reach FlexIO2", lanes[lane].pin);
+            return false;
+        }
+        for (uint8_t other = 0; other < lane; ++other) {
+            if (lanes[other].pin == lanes[lane].pin) {
+                logWarning("leds", "pin %u carries two lanes", lanes[lane].pin);
+                return false;
+            }
+        }
+        signals[lane] = signal;
+        longest = lanes[lane].leds > longest ? lanes[lane].leds : longest;
+    }
+    return true;
+}
+
+/// Hands a lane's pin to FlexIO2, driven as pinMode(OUTPUT) drives it.
+void toFlexio(uint8_t pin) {
+    *portConfigRegister(pin) = ALT_FLEXIO2;
+    *portControlRegister(pin) = PAD_OUTPUT;
+}
+
+/// Points a TCD at one run of words for the lanes' shifters, one word for every lane on each
+/// request, and lets the channel stop after the run.
+///
+/// @param tcd        The TCD.
+/// @param from       The run's first word.
+/// @param step       How far the source moves from one word to the next: a word's bytes to read
+///                   the words one after the other, 0 to read one word for every write.
+/// @param perLane    The words of each lane.
+/// @param laneCount  How many lanes the frame has.
+void setRun(DMABaseClass::TCD_t* tcd, const uint32_t* from, int16_t step, uint32_t perLane,
+            uint8_t laneCount) {
+    tcd->SADDR = from;
+    tcd->SOFF = step;
+    tcd->ATTR = DMA_TCD_ATTR_SSIZE(2) | DMA_TCD_ATTR_DSIZE(2);
+    // RM eDMA, NBYTES with minor loop offsets: each request writes one word a lane downward from
+    // the last lane's shifter buffer, then the destination moves back up by as much
+    tcd->NBYTES_MLOFFYES = DMA_TCD_NBYTES_DMLOE |
+                           DMA_TCD_NBYTES_MLOFFYES_MLOFF(sizeof(uint32_t) * laneCount) |
+                           DMA_TCD_NBYTES_MLOFFYES_NBYTES(sizeof(uint32_t) * laneCount);
+    tcd->SLAST = 0;
+    tcd->DADDR = &shiftbuf(laneCount - 1);
+    tcd->DOFF = -int16_t(sizeof(uint32_t));
+    tcd->CITER_ELINKNO = perLane;
+    tcd->BITER_ELINKNO = perLane;
+    tcd->DLASTSGA = 0;
+    tcd->CSR = DMA_TCD_CSR_DREQ;
+}
+
+/// Starts the frame the channel's TCD points at.
+///
+/// @param laneCount  How many lanes the frame has.
+/// @param signals    The FlexIO2 signal of each lane's pin.
+void startFrame(uint8_t laneCount, const uint8_t* signals) {
+    // Stopping the timer and switching each shifter off and on drops whatever a cut-off latch
+    // left in them. Shifter l drives lane l's pin, and the shifters past the lanes stay off.
+    FLEXIO2_TIMCTL0 = 0;
+    for (uint8_t shifter = 0; shifter < MAX_LANES; ++shifter) {
+        shiftctl(shifter) = 0;
+        if (shifter < laneCount) {
+            shiftctl(shifter) = shifterCtl(signals[shifter]);
+        }
+    }
+    dma.clearComplete();
+    dma.enable();
+    FLEXIO2_TIMCTL0 = TIMER_CTL;
+    sending = true;
+}
+
+/// Gets whether a frame of any object still goes out.
+///
+/// A black frame's first run sets the channel's DONE flag before its second run has gone out. The
+/// last run of every frame clears the channel's request enable as it ends, RM eDMA, TCD CSR DREQ,
+/// so the enable marks the end of either kind of frame.
+bool anyBusy() {
+    return sending && (!dma.complete() || (DMA_ERQ & (1u << dma.channel)) != 0);
+}
+
 }   // namespace
 
 bool Ws2812Flexio2::begin(const Lane* lanes, uint8_t count) {
     // The lanes and their words come from the heap, once, during the start, so a later begin()
     // keeps the lanes of the first.
     if (!allocated) {
-        if (count == 0 || count > MAX_LANES) {
-            logWarning("leds", "%u lanes, where 1 to %u fit", count, MAX_LANES);
-            return false;
-        }
         uint16_t longest = 0;
-        for (uint8_t lane = 0; lane < count; ++lane) {
-            const uint8_t signal = Ws2812Flexio2::signalOf(lanes[lane].pin);
-            if (signal == NO_SIGNAL) {
-                logWarning("leds", "pin %u does not reach FlexIO2", lanes[lane].pin);
-                return false;
-            }
-            for (uint8_t other = 0; other < lane; ++other) {
-                if (lanes[other].pin == lanes[lane].pin) {
-                    logWarning("leds", "pin %u carries two lanes", lanes[lane].pin);
-                    return false;
-                }
-            }
-            signals[lane] = signal;
-            longest = lanes[lane].leds > longest ? lanes[lane].leds : longest;
+        if (!lanesValid(lanes, count, signals, longest)) {
+            return false;
         }
         if (longest > 0) {
             wordCount = uint32_t(longest) * ws2812::WORDS_PER_LED + LATCH_WORDS;
@@ -262,26 +358,19 @@ bool Ws2812Flexio2::begin(const Lane* lanes, uint8_t count) {
     if (words == nullptr) {
         return true;
     }
-    if (!clockAt120()) {
+    if (!flexioStarted()) {
         return false;
-    }
-    if (!flexioReady) {
-        if (!startFlexio()) {
-            return false;
-        }
-        flexioReady = true;
     }
     for (uint8_t lane = 0; lane < laneCount; ++lane) {
         if (counts[lane] > 0) {
-            *portConfigRegister(pins[lane]) = ALT_FLEXIO2;
-            *portControlRegister(pins[lane]) = PAD_OUTPUT;
+            toFlexio(pins[lane]);
         }
     }
     return true;
 }
 
 bool Ws2812Flexio2::busy() const {
-    return sending && !dma.complete();
+    return anyBusy();
 }
 
 bool Ws2812Flexio2::send(const uint8_t* const* rgb, uint8_t brightness) {
@@ -289,7 +378,7 @@ bool Ws2812Flexio2::send(const uint8_t* const* rgb, uint8_t brightness) {
         DEBUG_LOG("Ws2812Flexio2::send: no LEDs to send\n");
         return false;
     }
-    if (busy()) {
+    if (anyBusy()) {
         DEBUG_LOG("Ws2812Flexio2::send: the last frame still goes out\n");
         return false;
     }
@@ -301,36 +390,36 @@ bool Ws2812Flexio2::send(const uint8_t* const* rgb, uint8_t brightness) {
         ws2812::encodeLane(rgb[lane], counts[lane], brightness, words + (laneCount - 1 - lane),
                            laneCount, wordCount);
     }
-    const size_t bytes = size_t(wordCount) * laneCount * sizeof(uint32_t);
-    arm_dcache_flush(words, bytes);
-    // Stopping the timer and switching each shifter off and on drops whatever a cut-off latch
-    // left in them. Shifter l drives lane l's pin, and the shifters past the lanes stay off.
-    FLEXIO2_TIMCTL0 = 0;
-    for (uint8_t shifter = 0; shifter < MAX_LANES; ++shifter) {
-        shiftctl(shifter) = 0;
-        if (shifter < laneCount) {
-            shiftctl(shifter) = shifterCtl(signals[shifter]);
-        }
+    arm_dcache_flush(words, size_t(wordCount) * laneCount * sizeof(uint32_t));
+    setRun(dma.TCD, words, sizeof(uint32_t), wordCount, laneCount);
+    startFrame(laneCount, signals);
+    return true;
+}
+
+bool Ws2812Flexio2::blank(const Lane* lanes, uint8_t count) {
+    uint8_t signals[MAX_LANES] = {};
+    uint16_t longest = 0;
+    if (!lanesValid(lanes, count, signals, longest)) {
+        return false;
     }
-    dma.TCD->SADDR = words;
-    dma.TCD->SOFF = sizeof(uint32_t);
-    dma.TCD->ATTR = DMA_TCD_ATTR_SSIZE(2) | DMA_TCD_ATTR_DSIZE(2);
-    // RM eDMA, NBYTES with minor loop offsets: each request writes one word a lane downward from
-    // the last lane's shifter buffer, then the destination moves back up by as much
-    dma.TCD->NBYTES_MLOFFYES = DMA_TCD_NBYTES_DMLOE |
-                               DMA_TCD_NBYTES_MLOFFYES_MLOFF(sizeof(uint32_t) * laneCount) |
-                               DMA_TCD_NBYTES_MLOFFYES_NBYTES(sizeof(uint32_t) * laneCount);
-    dma.TCD->SLAST = 0;
-    dma.TCD->DADDR = &shiftbuf(laneCount - 1);
-    dma.TCD->DOFF = -int16_t(sizeof(uint32_t));
-    dma.TCD->CITER_ELINKNO = wordCount;
-    dma.TCD->BITER_ELINKNO = wordCount;
-    dma.TCD->DLASTSGA = 0;
-    dma.TCD->CSR = DMA_TCD_CSR_DREQ;
-    dma.clearComplete();
-    dma.enable();
-    FLEXIO2_TIMCTL0 = TIMER_CTL;
-    sending = true;
+    if (anyBusy()) {
+        DEBUG_LOG("Ws2812Flexio2::blank: the last frame still goes out\n");
+        return false;
+    }
+    if (!flexioStarted()) {
+        return false;
+    }
+    for (uint8_t lane = 0; lane < count; ++lane) {
+        toFlexio(lanes[lane].pin);
+    }
+    // Every word of a black LED is the word of two 0 bits, and every word after the longest lane
+    // is 0. Each run reads its one word for every write, and the first run hands over to the
+    // second, which stops the channel.
+    setRun(latchRun.TCD, &zeroWord, 0, LATCH_WORDS, count);
+    setRun(dma.TCD, &blackWord, 0, uint32_t(longest) * ws2812::WORDS_PER_LED, count);
+    dma.TCD->CSR = 0;
+    dma.replaceSettingsOnCompletion(latchRun);
+    startFrame(count, signals);
     return true;
 }
 

@@ -17,9 +17,13 @@
 //              120 MHz while FlexIO3 is not
 //   shared     while one output's frame goes out, another output is busy and refuses to send
 //   setup      FlexIO2 holds the timer setup the first start wrote
+//   blank      a black frame without an object sends every bit of the long lane as a 0
+//   blank-refusals  a black frame on a pin without FlexIO2 or while a frame goes out is refused,
+//              and one after the frame goes out
+//   blank-latch  the output stays busy after a black frame until the LEDs' reset time has passed
 //
 // Wiring: none. LEDs on chain A may stay connected. Its first LEDs show the wave's colors for a
-// moment and go dark again. long, load and latch send on chain F, where no LED is wired.
+// moment and go dark again. long, load, latch and blank send on chain F, where no LED is wired.
 
 #include <Arduino.h>
 #include <DMAChannel.h>
@@ -388,17 +392,19 @@ static bool longStarted() {
 // out of the extremes. With flexio3, the reading also writes FlexIO3's eight shifter buffers about
 // once every display burst, as the display driver refills them, so the processor loads the
 // peripheral bus as a sending display does. FlexIO3 stays disabled, so no pin moves.
-FASTRUN static Reading readLong(bool flexio3 = false) {
+FASTRUN static Reading readLong(bool flexio3 = false, bool black = false) {
     Reading r = {0, 0, 0, UINT32_MAX, 0, UINT32_MAX, 0, false};
     const uint32_t pin = 1u << Ws2812Flexio2::signalOf(PINS[CHAIN_F]);
     const uint32_t bits = uint32_t(LONG_LEDS) * ws2812::BITS_PER_LED;
     const uint8_t* rgb[1] = {longColors};
+    const Lane lane = {PINS[CHAIN_F], LONG_LEDS};
     bool high = false;
     uint32_t rise = 0;
     __disable_irq();
     const uint32_t c0 = ARM_DWT_CYCCNT;
     rise = c0;
-    if (!longOutput.send(rgb, FULL)) {
+    const bool started = black ? Ws2812Flexio2::blank(&lane, 1) : longOutput.send(rgb, FULL);
+    if (!started) {
         __enable_irq();
         r.errors = UINT32_MAX;
         return r;
@@ -708,6 +714,88 @@ static void testSetup() {
     test::pass();
 }
 
+// blank: a black frame of the long lane, sent without an object, comes back as every bit a 0
+// with the encoder's T0H, and the line rests low after it.
+static void testBlank() {
+    delay(SETTLE_MS);
+    memset(longSent, 0, sizeof longSent);
+    const Reading r = readLong(false, true);
+    const uint32_t bits = uint32_t(LONG_LEDS) * ws2812::BITS_PER_LED;
+    Serial.printf("%lu bits, 0s high %lu to %lu ns, %lu ones\n", r.bits, r.zeroMin, r.zeroMax,
+                  r.errors);
+    char seen[96];
+    char wanted[64];
+    if (r.errors == UINT32_MAX) {
+        test::fail("blank() false", "blank() true");
+        return;
+    }
+    if (r.bits != bits || r.errors != 0 || r.oneMax != 0 || !r.lowAfter) {
+        snprintf(seen, sizeof seen, "%lu bits, %lu ones from bit %lu, low after %d", r.bits,
+                 r.errors, r.firstError, r.lowAfter);
+        snprintf(wanted, sizeof wanted, "%lu bits, every one a 0, low after", bits);
+        test::fail(seen, wanted);
+        return;
+    }
+    if (r.zeroMin + READ_TOL_NS < T0H_NS || r.zeroMax > T0H_NS + READ_TOL_NS) {
+        snprintf(seen, sizeof seen, "0s %lu to %lu ns", r.zeroMin, r.zeroMax);
+        snprintf(wanted, sizeof wanted, "%lu ns within %lu ns", T0H_NS, READ_TOL_NS);
+        test::fail(seen, wanted);
+        return;
+    }
+    test::pass();
+}
+
+// blank-refusals: blank() refuses a pin that does not reach FlexIO2 and a frame while another one
+// goes out. Once that frame is out, it takes the next.
+static void testBlankRefusals() {
+    if (!longStarted()) {
+        return;
+    }
+    delay(SETTLE_MS);
+    const Lane lane = {PINS[CHAIN_F], LONG_LEDS};
+    const Lane wrong = {NOT_FLEXIO2, LONG_LEDS};
+    const bool notFlexio = Ws2812Flexio2::blank(&wrong, 1);
+    fillLong(0);
+    const uint8_t* rgb[1] = {longColors};
+    const bool sent = longOutput.send(rgb, FULL);
+    const bool during = Ws2812Flexio2::blank(&lane, 1);
+    delay(SETTLE_MS);
+    const bool after = Ws2812Flexio2::blank(&lane, 1);
+    delay(SETTLE_MS);
+    if (notFlexio || !sent || during || !after) {
+        char seen[64];
+        snprintf(seen, sizeof seen, "not FlexIO2 %d, send %d, during %d, after %d", notFlexio, sent,
+                 during, after);
+        test::fail(seen, "not FlexIO2 0, send 1, during 0, after 1");
+        return;
+    }
+    test::pass();
+}
+
+// blank-latch: a black frame of the long lane keeps the output busy until its LEDs' bits and the
+// LEDs' reset time after them have passed, so a frame sent the moment it is free starts a new frame
+// for the LEDs.
+static void testBlankLatch() {
+    static Ws2812Flexio2 probe;   // never begun, it reads the busy state every output shares
+    delay(SETTLE_MS);
+    const Lane lane = {PINS[CHAIN_F], LONG_LEDS};
+    const uint32_t t0Us = micros();
+    const bool sent = Ws2812Flexio2::blank(&lane, 1);
+    while (probe.busy() && micros() - t0Us < SETTLE_MS * US_PER_MS) {
+    }
+    const uint32_t busyUs = micros() - t0Us;
+    char seen[64];
+    char wanted[64];
+    if (!sent || busyUs < LONG_FRAME_US + RESET_US || busyUs >= SETTLE_MS * US_PER_MS) {
+        snprintf(seen, sizeof seen, "blank %d, busy for %lu us", sent, busyUs);
+        snprintf(wanted, sizeof wanted, "blank 1, busy from %lu us, under %lu ms",
+                 LONG_FRAME_US + RESET_US, SETTLE_MS);
+        test::fail(seen, wanted);
+        return;
+    }
+    test::pass();
+}
+
 static const Test TESTS[] = {
     {"ws2812-flexio2.wave", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWave, nullptr},
     {"ws2812-flexio2.two-lanes", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testTwoLanes, nullptr},
@@ -721,6 +809,9 @@ static const Test TESTS[] = {
     {"ws2812-flexio2.clock", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testClock, nullptr},
     {"ws2812-flexio2.shared", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testShared, nullptr},
     {"ws2812-flexio2.setup", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testSetup, nullptr},
+    {"ws2812-flexio2.blank", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testBlank, nullptr},
+    {"ws2812-flexio2.blank-refusals", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testBlankRefusals, nullptr},
+    {"ws2812-flexio2.blank-latch", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testBlankLatch, nullptr},
 };
 
 extern const Program WS2812_FLEXIO2 = {TESTS, sizeof TESTS / sizeof TESTS[0]};

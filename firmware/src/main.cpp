@@ -185,6 +185,11 @@ static void runMainTask(void*) {
     useCoreFaultHandler();
     NVIC_SET_PRIORITY(IRQ_TEMPERATURE_PANIC, TEMPERATURE_PANIC_PRIORITY);
     NVIC_SET_PRIORITY(IRQ_GPIO6789, PIN_PRIORITY);
+    // LEDs may light up in any color at power-on, so every chain turns black before the start
+    // reads the card.
+    if (!Lighting::blank()) {
+        logWarning("main", "the LED chains get no black frame, so they keep their power-on colors");
+    }
 
     // Without a card the log does not begin. Every line is then lost.
     const bool card = storage.begin();

@@ -10,6 +10,7 @@
 //   layout-6a  the same at 6 A
 //   ramp       full white on a long chain without LEDs rises to the cap over three frames, at
 //              most a third of the cap a frame, and dark goes out at once
+//   blank      the black frame goes out on every chain's pin without configure() or begin()
 //
 // Wiring: BENCH_LEDS WS2812B on chain A behind the lighting board's level shifter, and the Teensy's
 // ground joined to the lighting board's. Chains B to F stay empty, so ramp sends on chain F. A
@@ -46,6 +47,11 @@ constexpr uint32_t ASK_TIMEOUT_MS = 60000;
 constexpr uint8_t RAMP_CHAIN = 5;     // chain F, where no LED is wired
 constexpr uint32_t FRAME_MS = 10;     // lamps.md: the frame period
 constexpr uint32_t SEND_TRIES = 10;   // shows tried a millisecond apart while a frame goes out
+// blank: the chains' pins and how long the black frame of the longest chains takes at most
+constexpr uint8_t CHAIN_PINS[Lighting::CHAINS] = {32, 6, 7, 8, 9, 10};   // pin-assignment.md
+constexpr uint32_t ALT_FLEXIO2 = 4;   // RM IOMUXC, SW_MUX_CTL_PAD_GPIO_B0 and B1: ALT4 is FlexIO2
+constexpr uint32_t MUX_MODE = 0x0F;   // RM IOMUXC, SW_MUX_CTL_PAD: the pad's mode in bits 0 to 3
+constexpr uint32_t BLANK_MS = 10;     // longer than MAX_CHAIN_LEDS LEDs and the zero words after
 constexpr uint8_t HUE_STEP = 256 / BENCH_LEDS;   // one color per LED, spread over the color wheel
 // the longest each test takes: its holds and its question with room to spare
 constexpr uint32_t TEENSY_LIMIT_S = 10;
@@ -519,6 +525,29 @@ static void testRamp() {
     test::pass();
 }
 
+// blank: blank() starts the black frame at once without configure() or begin(). The output is
+// busy while it goes out, every chain's pin is FlexIO2's, and the output is free again after it.
+static void testBlank() {
+    static Ws2812Flexio2 probe;   // never begun, it reads the busy state every output shares
+    delay(BLANK_MS);
+    const bool started = Lighting::blank();
+    const bool during = probe.busy();
+    uint8_t taken = 0;
+    for (const uint8_t pin : CHAIN_PINS) {
+        taken += (*portConfigRegister(pin) & MUX_MODE) == ALT_FLEXIO2 ? 1 : 0;
+    }
+    delay(BLANK_MS);
+    const bool after = probe.busy();
+    if (!started || !during || taken != Lighting::CHAINS || after) {
+        char seen[64];
+        snprintf(seen, sizeof seen, "blank %d, busy %d, %u pins FlexIO2's, busy %d", started,
+                 during, taken, after);
+        test::fail(seen, "blank 1, busy 1, 6 pins FlexIO2's, busy 0");
+        return;
+    }
+    test::pass();
+}
+
 static const Test TESTS[] = {
     {"lighting.profiles", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testProfiles, nullptr},
     {"lighting.begin", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testBegin, nullptr},
@@ -529,6 +558,7 @@ static const Test TESTS[] = {
     {"lighting.layout-3a", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testLayout3a, nullptr},
     {"lighting.layout-6a", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testLayout6a, nullptr},
     {"lighting.ramp", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testRamp, nullptr},
+    {"lighting.blank", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testBlank, nullptr},
 };
 
 extern const Program LIGHTING = {TESTS, sizeof TESTS / sizeof TESTS[0]};

@@ -9,6 +9,14 @@ constexpr uint8_t FULL_BRIGHTNESS = 255;   // FastLED's brightness at full value
 // show() hands the output each chain's colors as bytes, three to an LED, red, green, blue
 static_assert(sizeof(CRGB) == 3, "FastLED's CRGB holds an LED in three bytes");
 
+bool Lighting::blank() {
+    Ws2812Flexio2::Lane lanes[CHAINS];
+    for (uint8_t c = 0; c < CHAINS; ++c) {
+        lanes[c] = {PINS[c], MAX_CHAIN_LEDS};
+    }
+    return Ws2812Flexio2::blank(lanes, CHAINS);
+}
+
 void Lighting::configure(const Settings& given) {
     settings = given;
     if (given.adapterA < ADAPTER_MIN_A || given.adapterA > ADAPTER_MAX_A) {

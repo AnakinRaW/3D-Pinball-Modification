@@ -9,6 +9,7 @@
 - **No recursion and no variable-length arrays**, so every stack's depth can be computed.
 - **An object in `DMAMEM` or `EXTMEM` needs a constructor that runs at the start.** The start-up copies no initial values into RAM2 or the PSRAM. A class the compiler can build at compile time, such as one with only default member values, therefore arrives there without its values and without its virtual table pointer, and its first virtual call crashes. Such an object stays in RAM1 and keeps its large buffers in the PSRAM.
 - **A buffer names its memory**, `DMAMEM` or `EXTMEM`. Where DMA reads or writes a buffer the cache serves, the cache over it is cleaned or invalidated around the transfer.
+- **A DMA that has to keep pace reads from RAM1 or RAM2, never from the PSRAM.** A frame of 160 LEDs that the LED output's DMA read from the PSRAM lost 12 of its bits on the bench, since the PSRAM answered too slowly to keep FlexIO2's shifters filled.
 
 ## Tests
 

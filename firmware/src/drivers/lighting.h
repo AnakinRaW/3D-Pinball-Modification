@@ -6,7 +6,7 @@
 //
 // Driver comes from drivers/driver-base.h. The main task hands the adapter's rating and the LEDs
 // of each chain from the config to configure() before begin(). A bench program configures the
-// LEDs it has. A chain of no LEDs leaves its pin as it is.
+// LEDs it has. begin() leaves the pin of a chain of no LEDs as it is, which blank() leaves low.
 //
 // Design: docs/firmware/drivers/lighting.md.
 #pragma once
@@ -77,6 +77,15 @@ public:
     /// @param adapterA  The adapter's rating. 6 A and more selects PROFILE_6A, less PROFILE_3A.
     /// @param layout    The LEDs of the layout.
     static Profile profileFor(uint8_t adapterA, const ambient::Layout& layout);
+
+    /// Starts sending black to MAX_CHAIN_LEDS LEDs on each of the six chains, so every LED a chain
+    /// can hold turns dark, whatever the config names.
+    ///
+    /// It needs no configure() and no begin(). show() is refused until the frame has gone out.
+    ///
+    /// @return  False when the output does not start the frame.
+    /// @note    The main task calls it first at the start. Returns at once.
+    static bool blank();
 
     /// Takes the adapter's rating and the LEDs of each chain.
     ///
