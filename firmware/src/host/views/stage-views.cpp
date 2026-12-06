@@ -18,7 +18,7 @@ const char* placeName(uint8_t place) {
 
 void LaunchCardView::build(lv_obj_t* parent, const char* name, uint32_t highScore) {
     lv_obj_t* root = create(parent, true, nullptr, nullptr);
-    SlideLayout* layout = HostLayouts::findWith("launch-card-view", {"name", "score"});
+    SlideLayout* layout = HostLayouts::find("launch-card-view");
     if (layout == nullptr) {
         return;
     }
@@ -37,7 +37,7 @@ void LaunchCardView::build(lv_obj_t* parent, const char* name, uint32_t highScor
 void CurtainView::build(lv_obj_t* parent) {
     lv_obj_t* root = create(parent, false, nullptr, nullptr);
     plaque = where = nullptr;
-    SlideLayout* layout = HostLayouts::findWith("curtain-view", {"plaque", "where"});
+    SlideLayout* layout = HostLayouts::find("curtain-view");
     if (layout == nullptr) {
         return;
     }
@@ -98,9 +98,7 @@ void GameOverView::build(lv_obj_t* parent, const Player* players, uint8_t count,
                          void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     bind(root, GO_ON);
-    SlideLayout* layout = HostLayouts::findWith(
-        "game-over-view", {"banner", "single", "single_score", "single_top", "footer_one", "line",
-                           "winner", "rank", "player", "score", "top", "footer_all"});
+    SlideLayout* layout = HostLayouts::find("game-over-view");
     if (layout == nullptr) {
         return;
     }

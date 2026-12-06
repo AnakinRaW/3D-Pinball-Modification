@@ -107,5 +107,5 @@ widgets:
                 main: center
                 cross: center
                 widgets:
-                  - {type: button, name: secondary, plaque: violet, text: BACK, width: 128}
-                  - {type: button, name: primary, plaque: gold, text: OK, width: 128}
+                  - {type: button, name: secondary, plaque: violet, text: BACK, width: 128, on_press: secondary}
+                  - {type: button, name: primary, plaque: gold, text: OK, width: 128, on_press: primary}

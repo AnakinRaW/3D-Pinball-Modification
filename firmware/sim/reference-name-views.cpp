@@ -173,13 +173,11 @@ void ReferenceNameView::build(lv_obj_t* parent, const NameFor& who, Pressed pres
         lv_obj_t* k = controls::key(root, text, controls::TARGET_PX, false);
         placed(k, (i % ACROSS) * KEY_STEP_X, KEYS_Y + (i / ACROSS) * KEY_STEP_Y);
         bind(k, KEY, c);
-        lv_obj_add_event_cb(k, typed, LV_EVENT_CLICKED, this);
     }
     lv_obj_t* del =
         controls::button(root, controls::Plaque::RED, LV_SYMBOL_BACKSPACE, controls::TARGET_PX);
     placed(del, (i % ACROSS) * KEY_STEP_X, KEYS_Y + (i / ACROSS) * KEY_STEP_Y);
     bind(del, KEY, DELETE_KEY);
-    lv_obj_add_event_cb(del, typed, LV_EVENT_CLICKED, this);
     ++i;
     lv_obj_t* ok = controls::button(root, controls::Plaque::GOLD, "OK", controls::TARGET_PX);
     placed(ok, (i % ACROSS) * KEY_STEP_X, KEYS_Y + (i / ACROSS) * KEY_STEP_Y);
@@ -194,21 +192,20 @@ void ReferenceNameView::build(lv_obj_t* parent, const NameFor& who, Pressed pres
 }
 
 // A letter key adds its letter while the name has room, and delete takes the last one off. The
-// key's binding then tells the host.
-void ReferenceNameView::typed(lv_event_t* e) {
-    auto* v = static_cast<ReferenceNameView*>(lv_event_get_user_data(e));
-    lv_obj_t* k = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    const auto packed = reinterpret_cast<uintptr_t>(lv_obj_get_user_data(k));
-    const auto letter = char(packed >> 8);
-    const size_t n = strlen(v->letters);
-    if (letter == DELETE_KEY) {
-        if (n > 0) {
-            v->letters[n - 1] = '\0';
+// host then hears the key.
+void ReferenceNameView::pressed(uint8_t action, int32_t value) {
+    if (action == KEY) {
+        const size_t n = strlen(letters);
+        if (value == DELETE_KEY) {
+            if (n > 0) {
+                letters[n - 1] = '\0';
+            }
+        } else if (n < LETTERS_MAX) {
+            letters[n] = char(value);
         }
-    } else if (n < LETTERS_MAX) {
-        v->letters[n] = letter;
+        showName();
     }
-    v->showName();
+    report(action, value);
 }
 
 void ReferenceNameView::showName() {

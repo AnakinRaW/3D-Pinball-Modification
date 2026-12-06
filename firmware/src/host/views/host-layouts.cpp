@@ -3,6 +3,7 @@
 #include "components/yaml-tree.h"
 #include "core/clock.h"
 #include "host/file-system-access.h"
+#include "host/views/view-contracts.h"
 #include "host/views/view-layouts.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
@@ -83,7 +84,8 @@ bool read(size_t i, const char* file, const char* yaml, size_t bytes, FileReport
     }
     const SlideReader::Format format =
         VIEW_LAYOUT_FILES[i].slide ? SlideReader::Format::SLIDE : SlideReader::Format::HOST;
-    const bool ok = SlideReader::read(tree, file, format, layouts[i], report);
+    const bool ok = SlideReader::read(tree, file, format, layouts[i], report,
+                                      viewContract(VIEW_LAYOUT_FILES[i].name));
     tree.clear();
     return ok;
 }
@@ -182,20 +184,6 @@ SlideLayout* HostLayouts::find(const char* name) {
     return &layouts[i];
 }
 
-SlideLayout* HostLayouts::findWith(const char* name, std::initializer_list<const char*> widgets) {
-    SlideLayout* layout = find(name);
-    if (layout == nullptr) {
-        return nullptr;
-    }
-    for (const char* widget : widgets) {
-        if (layout->named(widget) == nullptr) {
-            DEBUG_LOG("HostLayouts::findWith: %s lacks the widget %s\n", name, widget);
-            return nullptr;
-        }
-    }
-    return layout;
-}
-
 bool HostLayouts::replace(const char* name, const char* yaml, size_t bytes, FileReport& report) {
     const size_t i = placeOf(name);
     if (i == VIEW_LAYOUT_COUNT) {
@@ -205,7 +193,14 @@ bool HostLayouts::replace(const char* name, const char* yaml, size_t bytes, File
     loadCarried();
     char file[FILE_NAME_BYTES];
     snprintf(file, sizeof file, "%s.yml", name);
-    return read(i, file, yaml, bytes, report);
+    const bool ok = read(i, file, yaml, bytes, report);
+    // A view fills its widgets without a check, so a text that lacks one leaves the carried file.
+    const SlideReader::Contract* contract = viewContract(name);
+    if (contract != nullptr && !SlideReader::meets(layouts[i], *contract)) {
+        Silent silent;
+        readCarried(i, silent);
+    }
+    return ok;
 }
 
 size_t HostLayouts::count() {

@@ -15,6 +15,10 @@ public:
 
     /// What the player can press. TILE comes with the tile's index.
     enum Action : uint8_t { BACK, TILE, WARNINGS };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"back", "tile", "warnings"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"back", "warnings", "tile", "bulb", "device"};
 
     /// A tile: a device and what its bulb shows.
     struct Tile {
@@ -34,13 +38,11 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    /// Fills the layout's tile for each device and binds each tile built.
+    /// Fills the layout's tile for each device.
     class Tiles final : public SlideContext {
     public:
         bool entry(const char* list, uint16_t i) override;
-        void entryBuilt(const char* list, uint16_t i) override;
 
-        WarningLightsView* view = nullptr;
         const Tile* tiles = nullptr;
         uint8_t count = 0;
         SlideWidget* tile = nullptr;
@@ -58,6 +60,10 @@ class WarningsView : public View {
 public:
     /// What the player can press.
     enum Action : uint8_t { BACK };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"back"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"back", "count", "source", "times", "text"};
 
     /// A warning: where it came from, what it says and how often it came.
     struct Warning {

@@ -5,6 +5,7 @@
 widgets:
   - type: rect
     name: status
+    on_press: status
     width: 44
     height: 38
     h_align: right

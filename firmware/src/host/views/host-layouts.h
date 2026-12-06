@@ -1,15 +1,15 @@
 // HostLayouts holds the layouts of the host's views and the slides of the built-in games, which the
 // firmware carries as their YAML files unchanged. It reads them at the start through the slide
 // reader, so a view or a game builds its widgets from its file and fills the widgets the file
-// names. A file of the same name on the card takes the place of the one the
-// firmware carries, so a layout changes without a new firmware.
+// names. A file of the same name on the card takes the place of the one the firmware carries, so a
+// layout changes without a new firmware. A view's layout always holds every widget the view needs,
+// so the view fills them without a check.
 //
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
 #include "components/file-report.h"
 #include "components/file-system.h"
 #include "components/slide.h"
-#include <initializer_list>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -29,9 +29,10 @@ public:
     /// /games/free-play/slides/play.yml. Each reads from the file the firmware carries where the
     /// card holds no such file. A file on the card with a mistake, one larger than
     /// CARD_FILE_BYTES and one the card cannot read leave the layout the firmware carries, with a
-    /// warning in the log. Each mistake of a file goes to
-    /// @p report with the file's path, its line and its column. A later call reads every layout
-    /// again.
+    /// warning in the log. A view's file that lacks a widget the view needs, that leaves an action
+    /// of the view without a widget or that names an action the view lacks holds a mistake. Each
+    /// mistake of a file goes to @p report with the file's path, its line and its column. A later
+    /// call reads every layout again.
     ///
     /// @param files  The file system the card's files come from.
     /// @return       False where a file holds a mistake, on the card or in the firmware.
@@ -49,20 +50,14 @@ public:
     /// @return      nullptr where the firmware carries no such file.
     static SlideLayout* find(const char* name);
 
-    /// Gets the layout of a view by its file's name, where it holds every widget a view fills.
-    ///
-    /// @param name     The file's name without .yml, such as "notice-view".
-    /// @param widgets  The names of the widgets the view fills or binds.
-    /// @return         nullptr where the firmware carries no such file or where the layout lacks
-    ///                 one of @p widgets, with a line in the debug output.
-    static SlideLayout* findWith(const char* name, std::initializer_list<const char*> widgets);
-
     /// Reads a layout from a text in place of the one the firmware carries, until the next call.
     ///
     /// @param name   The file's name without .yml, such as "notice-view".
     /// @param yaml   The file's text, which the layouts keep nothing of.
     /// @return       False where no file has @p name, where the text is no valid YAML or where it
-    ///               holds a mistake. The layout holds what of the text was right.
+    ///               holds a mistake, which begin() names. The layout holds what of the text was
+    ///               right, and the file the firmware carries where the text lacks a widget the
+    ///               view needs.
     static bool replace(const char* name, const char* yaml, size_t bytes, FileReport& report);
 
     /// Gets how many layouts the firmware carries.

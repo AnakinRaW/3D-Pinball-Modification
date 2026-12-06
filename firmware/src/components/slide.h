@@ -313,6 +313,20 @@ protected:
     ~SlideContext() = default;
 };
 
+/// Takes the objects of the widgets that name an action with on_press, while a slide builds them.
+class SlidePresses {
+public:
+    /// Runs for each object built for a widget whose onPress names an action.
+    ///
+    /// @param w       The widget.
+    /// @param object  The object built for it.
+    /// @param item    The item of the nearest list the widget is built for, 0 outside a list.
+    virtual void pressable(const SlideWidget& w, lv_obj_t* object, uint16_t item) = 0;
+
+protected:
+    ~SlidePresses() = default;
+};
+
 /// Builds the widgets of a layout into an LVGL object and finds the objects it built by name.
 class Slide {
 public:
@@ -330,8 +344,10 @@ public:
     /// @param parent   The object the widgets go into, such as a slide, the overlay or a view.
     /// @param layout   The widgets. The slide reads it during the call alone.
     /// @param context  Gives the values, the pictures and the videos.
+    /// @param presses  Takes the object of each widget with on_press, nullptr for none.
     /// @return         The widgets built.
-    uint16_t build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context);
+    uint16_t build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context,
+                   SlidePresses* presses = nullptr);
 
     /// Gets the object built for the widget at a place in the layout.
     ///

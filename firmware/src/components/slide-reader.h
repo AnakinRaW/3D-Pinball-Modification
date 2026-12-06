@@ -67,6 +67,16 @@ public:
         const char* about;
     };
 
+    /// What a host's view needs of its layout: the widgets it fills by name, and the actions that
+    /// on_press may name, in the order of the view's Action values. An action without a name,
+    /// nullptr, is one no press reports. Every action with a name needs a widget that names it.
+    struct Contract {
+        const char* const* widgets;
+        uint8_t widgetCount;
+        const char* const* actions;
+        uint8_t actionCount;
+    };
+
     /// How deep widgets lie inside widgets, the top included. Each widget takes a section and its
     /// widgets a list, so a tree's levels beside its top hold this many.
     static constexpr uint8_t DEPTH = (YamlTree::LEVELS - 1) / 2;
@@ -78,13 +88,26 @@ public:
     /// text past its room for text each go to @p report with their line and column. The rest of
     /// the file reads.
     ///
-    /// @param tree    The file's tree, which the reader needs only during the call.
-    /// @param file    The file's name for the report.
-    /// @param format  What the file holds.
-    /// @param report  Takes every mistake found.
-    /// @return        False where the file holds a mistake.
+    /// With a contract, a widget it names that the file lacks, an action no on_press names and an
+    /// on_press that names none of its actions are mistakes as well.
+    ///
+    /// @param tree      The file's tree, which the reader needs only during the call.
+    /// @param file      The file's name for the report.
+    /// @param format    What the file holds.
+    /// @param report    Takes every mistake found.
+    /// @param contract  What the view of a host's layout needs of it, nullptr for nothing.
+    /// @return          False where the file holds a mistake.
     static bool read(const YamlTree& tree, const char* file, Format format, SlideLayout& layout,
-                     FileReport& report);
+                     FileReport& report, const Contract* contract = nullptr);
+
+    /// Gets whether a layout holds every widget a contract names.
+    static bool meets(const SlideLayout& layout, const Contract& contract);
+
+    /// Gets the place of an action's name among a view's names.
+    ///
+    /// @param actions  The names, nullptr for an action without one.
+    /// @return         @p count where no action has @p name.
+    static uint8_t actionOf(const char* const* actions, uint8_t count, const char* name);
 
     /// Gets the kinds of widget.
     static const Kind* kinds(size_t& count);

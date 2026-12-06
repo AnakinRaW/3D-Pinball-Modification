@@ -24,6 +24,16 @@ public:
 
     /// What the player can press.
     enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE };
+    /// The names on_press takes for the actions, nullptr for an action no press reports.
+    static constexpr const char* ACTIONS[] = {"play",  "settings", "status",
+                                              nullptr, nullptr,    "mute"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"ring", "status", "settings",
+                                              "mute", "pages",  "play"};
+    /// The widgets the view needs in the layout file of a card.
+    static constexpr const char* CARD_WIDGETS[] = {
+        "card",  "cover",       "picture",    "rays",     "name", "caption",
+        "score", "broken_name", "error_bulb", "error_at", "error"};
 
     /// A game's card.
     struct Game {
@@ -91,6 +101,9 @@ public:
     ///
     /// @note The objects stay valid until the ring turns or the view closes.
     const Slide& builtCards() const { return cards; }
+
+    /// Reports a press, Play with the index of the game in the middle.
+    void pressed(uint8_t action, int32_t value) override;
 
 private:
     /// Fills game-card.yml's card for each card of the ring and binds each card built.

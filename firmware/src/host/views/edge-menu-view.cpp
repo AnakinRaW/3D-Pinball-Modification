@@ -44,15 +44,14 @@ void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
         DEBUG_LOG("EdgeMenuView::build: built already\n");
         return;
     }
-    SlideLayout* layout =
-        HostLayouts::findWith("edge-menu-view", {"drawer", "header", "close", "mute", "sound",
-                                                 "lights", "status", "status_bulb", "end", "tab"});
+    SlideLayout* layout = HostLayouts::find("edge-menu-view");
     if (layout == nullptr) {
         return;
     }
     chosen = chosenFn;
     context = contextArg;
-    slide.build(parent, *layout, noContext);
+    Presses::build(slide, parent, *layout, noContext, *this, ACTIONS,
+                   uint8_t(sizeof ACTIONS / sizeof ACTIONS[0]));
 
     // The drawer takes every touch on it, so a tap on the menu reaches no game.
     drawer = slide.object("drawer");
@@ -65,27 +64,19 @@ void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
     // A press on the header or on a control in the drawer reaches the drawer as well, which the
     // drag follows.
     lv_obj_set_event_bubble(slide.object("header"), true);
-    choose(slide.object("close"), Item::CLOSE);
-    lv_obj_t* mute = slide.object("mute");
-    muteSymbol = lv_obj_get_child(mute, 0);
-    choose(mute, Item::MUTE);
+    for (uint16_t i = 0; i < layout->size(); ++i) {
+        if ((*layout)[i].onPress[0] != '\0' && slide.object(i) != nullptr) {
+            lv_obj_set_event_bubble(slide.object(i), true);
+        }
+    }
+    muteSymbol = lv_obj_get_child(slide.object("mute"), 0);
     soundRow = slide.object("sound");
     lightsRow = slide.object("lights");
     statusRow = slide.object("status");
     statusBulb = slide.object("status_bulb");
-    choose(soundRow, Item::SOUND);
-    choose(lightsRow, Item::LIGHTS);
-    choose(statusRow, Item::STATUS);
-    choose(slide.object("end"), Item::END_GAME);
 
     tab = slide.object("tab");
     lv_obj_set_style_opa(tab, LV_OPA_TRANSP, 0);
-}
-
-void EdgeMenuView::choose(lv_obj_t* control, Item item) {
-    lv_obj_set_user_data(control, reinterpret_cast<void*>(uintptr_t(item)));
-    lv_obj_add_event_cb(control, clicked, LV_EVENT_CLICKED, this);
-    lv_obj_set_event_bubble(control, true);
 }
 
 void EdgeMenuView::dragged(lv_event_t* e) {
@@ -254,14 +245,8 @@ void EdgeMenuView::faded(lv_anim_t* a) {
     }
 }
 
-void EdgeMenuView::clicked(lv_event_t* e) {
-    EdgeMenuView* self = static_cast<EdgeMenuView*>(lv_event_get_user_data(e));
-    if (self->dragging) {
-        return;
-    }
-    lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    const Item item = Item(uintptr_t(lv_obj_get_user_data(target)));
-    if (self->chosen != nullptr) {
-        self->chosen(item, self->context);
+void EdgeMenuView::pressed(uint8_t action, int32_t) {
+    if (!dragging && chosen != nullptr) {
+        chosen(Item(action), context);
     }
 }

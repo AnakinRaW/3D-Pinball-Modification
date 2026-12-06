@@ -1,0 +1,93 @@
+#include "view-contracts.h"
+#include "host/views/edge-menu-view.h"
+#include "host/views/game-views.h"
+#include "host/views/games-view.h"
+#include "host/views/machine-views.h"
+#include "host/views/name-views.h"
+#include "host/views/notice-view.h"
+#include "host/views/settings-views.h"
+#include "host/views/stage-views.h"
+#include <string.h>
+
+namespace {
+template <size_t N> constexpr uint8_t countOf(const char* const (&)[N]) {
+    return uint8_t(N);
+}
+
+template <size_t W, size_t A>
+constexpr SlideReader::Contract needs(const char* const (&widgets)[W],
+                                      const char* const (&actions)[A]) {
+    return {widgets, countOf(widgets), actions, countOf(actions)};
+}
+
+template <size_t W> constexpr SlideReader::Contract needs(const char* const (&widgets)[W]) {
+    return {widgets, countOf(widgets), nullptr, 0};
+}
+
+// The names stand in the order of the actions, so each view's last action closes its names.
+static_assert(countOf(EdgeMenuView::ACTIONS) == uint8_t(EdgeMenuView::Item::MUTE) + 1, "names");
+static_assert(countOf(StatusView::ACTIONS) == StatusView::STATUS + 1, "names");
+static_assert(countOf(ToastView::ACTIONS) == ToastView::OPEN + 1, "names");
+static_assert(countOf(GamesView::ACTIONS) == GamesView::MUTE + 1, "names");
+static_assert(countOf(WarningLightsView::ACTIONS) == WarningLightsView::WARNINGS + 1, "names");
+static_assert(countOf(WarningsView::ACTIONS) == WarningsView::BACK + 1, "names");
+static_assert(countOf(ChooseNameView::ACTIONS) == ChooseNameView::OTHER + 1, "names");
+static_assert(countOf(NameView::ACTIONS) == NameView::ERASE + 1, "names");
+static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::PLAY_AGAIN + 1, "names");
+static_assert(countOf(NoticeView::ACTIONS) == NoticeView::SECONDARY + 1, "names");
+static_assert(countOf(SettingsView::ACTIONS) == SettingsView::OPTIONS + 1, "names");
+static_assert(countOf(OptionsView::ACTIONS) == OptionsView::BOOT_FILM + 1, "names");
+static_assert(countOf(LevelsView::ACTIONS) == LevelsView::SECOND + 1, "names");
+static_assert(countOf(ServiceView::ACTIONS) == ServiceView::ANSWER + 1, "names");
+static_assert(countOf(SensorsView::ACTIONS) == SensorsView::SENSOR + 1, "names");
+static_assert(countOf(RecordSensorView::ACTIONS) == RecordSensorView::DONE + 1, "names");
+static_assert(countOf(CalibrateTouchView::ACTIONS) == CalibrateTouchView::CANCEL + 1, "names");
+static_assert(countOf(GameOverView::ACTIONS) == GameOverView::GO_ON + 1, "names");
+
+struct Row {
+    const char* layout;
+    SlideReader::Contract contract;
+};
+
+const Row ROWS[] = {
+    {"adapter-dialog", needs(ServiceView::DIALOG_WIDGETS)},
+    {"calibrate-touch-view", needs(CalibrateTouchView::WIDGETS, CalibrateTouchView::ACTIONS)},
+    {"choose-name-view", needs(ChooseNameView::WIDGETS, ChooseNameView::ACTIONS)},
+    {"curtain-view", needs(CurtainView::WIDGETS)},
+    {"edge-menu-view", needs(EdgeMenuView::WIDGETS, EdgeMenuView::ACTIONS)},
+    {"game-card", needs(GamesView::CARD_WIDGETS)},
+    {"game-over-view", needs(GameOverView::WIDGETS, GameOverView::ACTIONS)},
+    {"games-view", needs(GamesView::WIDGETS, GamesView::ACTIONS)},
+    {"high-scores-view", needs(HighScoresView::WIDGETS, HighScoresView::ACTIONS)},
+    {"launch-card-view", needs(LaunchCardView::WIDGETS)},
+    {"levels-view", needs(LevelsView::WIDGETS, LevelsView::ACTIONS)},
+    {"name-view", needs(NameView::WIDGETS, NameView::ACTIONS)},
+    {"notice-view", needs(NoticeView::WIDGETS, NoticeView::ACTIONS)},
+    {"options-view", needs(OptionsView::WIDGETS, OptionsView::ACTIONS)},
+    {"record-sensor-view", needs(RecordSensorView::WIDGETS, RecordSensorView::ACTIONS)},
+    {"sensors-view", needs(SensorsView::WIDGETS, SensorsView::ACTIONS)},
+    {"service-view", needs(ServiceView::WIDGETS, ServiceView::ACTIONS)},
+    {"settings-view", needs(SettingsView::WIDGETS, SettingsView::ACTIONS)},
+    {"status-view", needs(StatusView::WIDGETS, StatusView::ACTIONS)},
+    {"toast-view", needs(ToastView::WIDGETS, ToastView::ACTIONS)},
+    {"warning-lights-view", needs(WarningLightsView::WIDGETS, WarningLightsView::ACTIONS)},
+    {"warnings-view", needs(WarningsView::WIDGETS, WarningsView::ACTIONS)},
+};
+}   // namespace
+
+const SlideReader::Contract* viewContract(const char* layout) {
+    for (const Row& row : ROWS) {
+        if (strcmp(row.layout, layout) == 0) {
+            return &row.contract;
+        }
+    }
+    return nullptr;
+}
+
+size_t viewContractCount() {
+    return sizeof ROWS / sizeof ROWS[0];
+}
+
+const char* viewContractLayout(size_t i) {
+    return i < viewContractCount() ? ROWS[i].layout : nullptr;
+}

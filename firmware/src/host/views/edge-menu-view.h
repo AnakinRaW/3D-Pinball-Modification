@@ -5,13 +5,14 @@
 // Design: docs/firmware/host-screens.md, In a game.
 #pragma once
 #include "components/slide.h"
+#include "host/views/view.h"
 #include <lvgl.h>
 #include <stdint.h>
 
 /// The menu over a running game: a drawer of Sound, Lights, Status and End game under a header with
 /// the mute button and the close, with the gold tab and the drawer's edge as the hint at the right
 /// edge. The layout comes from edge-menu-view.yml.
-class EdgeMenuView {
+class EdgeMenuView : public PressTarget {
 public:
     static constexpr int32_t SCREEN_WIDTH_PX = 320;   // the display's pixels across
     static constexpr int32_t SCREEN_HEIGHT_PX = 240;
@@ -26,6 +27,12 @@ public:
     /// What the player can choose in the menu. MUTE leaves the menu open, the host decides the
     /// rest.
     enum class Item : uint8_t { SOUND, LIGHTS, STATUS, END_GAME, CLOSE, MUTE };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"sound",    "lights", "status",
+                                              "end_game", "close",  "mute"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"drawer", "header", "close",       "mute", "sound",
+                                              "lights", "status", "status_bulb", "end",  "tab"};
 
     /// What the rows show under their names, which the host sets from the machine's state.
     struct Status {
@@ -43,6 +50,7 @@ public:
     using Chosen = void (*)(Item item, void* context);
 
     EdgeMenuView() = default;
+    virtual ~EdgeMenuView() = default;
     EdgeMenuView(const EdgeMenuView&) = delete;
     EdgeMenuView& operator=(const EdgeMenuView&) = delete;
 
@@ -106,10 +114,10 @@ public:
     /// @note The objects stay valid while the parent of the build stands.
     const Slide& built() const { return slide; }
 
-private:
-    /// Makes a press on @p control name @p item to the host.
-    void choose(lv_obj_t* control, Item item);
+    /// Names the item of a press to the host, unless the finger drags the drawer.
+    void pressed(uint8_t action, int32_t value) override;
 
+private:
     /// Moves the drawer's left edge to @p x, at once or in SNAP_MS.
     void moveTo(int32_t x, bool snap);
 
@@ -122,7 +130,6 @@ private:
     /// Stops every fade of the tab and the drawer where it stands.
     void stopFades();
 
-    static void clicked(lv_event_t* e);
     static void faded(lv_anim_t* a);
     static void dragged(lv_event_t* e);
 

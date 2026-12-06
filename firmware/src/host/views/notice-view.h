@@ -18,6 +18,11 @@ public:
 
     /// What the player can press.
     enum Action : uint8_t { PRIMARY, SECONDARY };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"primary", "secondary"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"background", "backdrop", "card",     "body",
+                                              "buttons",    "primary",  "secondary"};
 
     /// A line of the card.
     struct Line {

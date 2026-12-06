@@ -22,6 +22,10 @@ public:
 
     /// What the player can press. NAME comes with the name's index.
     enum Action : uint8_t { SKIP, NAME, OTHER };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"skip", "name", "other"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"caption", "skip", "name", "player", "last", "other"};
 
     /// @param names  The names, the one this player entered last first.
     /// @param count  The names, up to NAMES_MAX.
@@ -36,13 +40,11 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    /// Fills the layout's key for each name and binds each key built.
+    /// Fills the layout's key for each name.
     class Keys final : public SlideContext {
     public:
         bool entry(const char* list, uint16_t i) override;
-        void entryBuilt(const char* list, uint16_t i) override;
 
-        ChooseNameView* view = nullptr;
         const char* const* names = nullptr;
         uint8_t count = 0;
         bool lit = false;
@@ -62,8 +64,14 @@ public:
     static constexpr uint8_t LETTERS_MAX = 10;   // host-screens.md: a name's letters
 
     /// What the player can press. KEY comes with the letter, or 0 for delete, and OK with the
-    /// name's length.
-    enum Action : uint8_t { SKIP, KEY, OK };
+    /// name's length. ERASE stays in the view: the delete key reports it, and the view reports KEY
+    /// with 0.
+    enum Action : uint8_t { SKIP, KEY, OK, ERASE };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"skip", "key", "ok", "erase"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"caption", "field",  "cursor", "length",
+                                              "skip",    "letter", "delete", "ok"};
 
     /// Builds the keyboard with an empty name.
     void build(lv_obj_t* parent, const NameFor& who, Pressed pressed, void* context);
@@ -77,19 +85,19 @@ public:
     /// @note The objects stay valid while the parent of the last build stands.
     const Slide& built() const { return slide; }
 
+    /// Types a letter or deletes one, and reports every press.
+    void pressed(uint8_t action, int32_t value) override;
+
 private:
-    /// Fills the layout's key for each letter and binds each key built.
+    /// Fills the layout's key for each letter.
     class Keys final : public SlideContext {
     public:
         bool entry(const char* list, uint16_t i) override;
-        void entryBuilt(const char* list, uint16_t i) override;
 
-        NameView* view = nullptr;
         SlideWidget* key = nullptr;
         char text[2] = {};   // the letter of the key being built
     };
 
-    static void typed(lv_event_t* e);
     void showName();
 
     Slide slide;
@@ -108,6 +116,11 @@ public:
 
     /// What the player can press.
     enum Action : uint8_t { GAMES, PLAY_AGAIN };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"games", "play_again"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"header", "line",   "place", "fresh", "holder",
+                                              "score",  "others", "games", "again"};
 
     /// A place of the list.
     struct Entry {

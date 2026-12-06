@@ -5,6 +5,7 @@
 widgets:
   - type: card
     name: toast
+    on_press: open
     tone: fault
     width: 312
     height: 46

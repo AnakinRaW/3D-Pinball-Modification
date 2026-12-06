@@ -11,6 +11,9 @@
 /// curtains, with the swipe for the menu named below. The layout comes from launch-card-view.yml.
 class LaunchCardView : public View {
 public:
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"name", "score"};
+
     /// Builds the card into @p parent. It has nothing to press.
     ///
     /// @param name       The game's name, in capitals.
@@ -30,6 +33,9 @@ private:
 /// layout comes from curtain-view.yml, which moves the halves with its transitions close and open.
 class CurtainView : public View {
 public:
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"plaque", "where"};
+
     /// Builds the curtain into @p parent, open and hidden with its valance. It has nothing to
     /// press.
     void build(lv_obj_t* parent);
@@ -73,8 +79,14 @@ class GameOverView : public View {
 public:
     static constexpr uint8_t PLAYERS_MAX = 4;   // host-screens.md: a game's players
 
-    /// What the player can press.
+    /// What the player can press. A tap anywhere on the page reports GO_ON.
     enum Action : uint8_t { GO_ON };
+    /// The names on_press takes for the actions, nullptr for an action no press reports.
+    static constexpr const char* ACTIONS[] = {nullptr};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"banner",     "single", "single_score", "single_top",
+                                              "footer_one", "line",   "winner",       "rank",
+                                              "player",     "score",  "top",          "footer_all"};
 
     /// A player's result.
     struct Player {

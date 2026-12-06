@@ -776,7 +776,8 @@ lv_obj_t* Slide::buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint1
     return o;
 }
 
-uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context) {
+uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context,
+                      SlidePresses* presses) {
     forget();
     built = &layout;
     if (watcher != nullptr) {
@@ -836,6 +837,17 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
         }
         ++count;
         const SlideWidget& w = layout[i];
+        if (presses != nullptr && w.onPress[0] != '\0') {
+            // The item is that of the nearest repeated widget below, which counted it on already.
+            uint16_t item = 0;
+            for (uint8_t d = depth; d > 0; --d) {
+                if (frames[d - 1].repeated) {
+                    item = uint16_t(frames[d - 1].item - 1);
+                    break;
+                }
+            }
+            presses->pressable(w, made, item);
+        }
         const uint16_t end =
             frames[depth - 1].repeated ? frames[depth - 1].to : frames[depth - 1].next;
         if (uint16_t(i + 1) < end) {

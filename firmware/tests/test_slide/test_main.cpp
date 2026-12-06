@@ -27,6 +27,10 @@
 //              for one, and a rect's rim on one side take their parameters
 //   tables     every kind and key has a name and a text for the editor, no name is taken twice, and
 //              the palette and the fonts are listed to their end
+//   contract   a host's layout read with its view's contract reports a widget it lacks, an action
+//              no widget names and an on_press that names none of the actions
+//   pressable  a build hands each object of a widget with on_press to its user, with the item of
+//              the list it stands in
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -1377,6 +1381,113 @@ void testTables() {
     TEST_ASSERT_EQUAL_size_t(3, SlideReader::standardFont());
 }
 
+// A view's needs: two widgets, and three actions of which the second has no name.
+const char* const CONTRACT_WIDGETS[] = {"button", "title"};
+const char* const CONTRACT_ACTIONS[] = {"go", nullptr, "stop"};
+const SlideReader::Contract CONTRACT = {CONTRACT_WIDGETS, 2, CONTRACT_ACTIONS, 3};
+
+// Reads @p yaml into the layout with the contract and gets what the reader said.
+static bool readContracted(const char* yaml) {
+    problems.count = 0;
+    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems), "the file parses");
+    return SlideReader::read(tree, "test.yml", SlideReader::Format::HOST, layout, problems,
+                             &CONTRACT);
+}
+
+// contract: a host's layout read with its view's contract reports a widget it lacks, an action no
+// widget names and an on_press that names none of the actions, and a layout that meets it reads.
+void testContract() {
+    const char* lacking = "widgets:\n"
+                          "  - {type: button, name: button, on_press: go}\n"
+                          "  - {type: label, name: other, on_press: stop}\n";
+    TEST_ASSERT_FALSE(readContracted(lacking));
+    TEST_ASSERT_EQUAL_UINT8(1, problems.count);
+    expectProblem(0, 1, 0, "the view needs a widget named title");
+    TEST_ASSERT_FALSE(SlideReader::meets(layout, CONTRACT));
+    const char* halting = "widgets:\n"
+                          "  - {type: button, name: button, on_press: go}\n"
+                          "  - {type: label, name: title, on_press: halt}\n";
+    TEST_ASSERT_FALSE(readContracted(halting));
+    TEST_ASSERT_EQUAL_UINT8(2, problems.count);
+    expectProblem(0, 3, 0, "on_press \"halt\" is none of the view's actions");
+    expectProblem(1, 1, 0, "no widget names the view's action stop with on_press");
+    TEST_ASSERT_TRUE(SlideReader::meets(layout, CONTRACT));
+    // Without a contract, on_press takes any name.
+    TEST_ASSERT_TRUE(read(halting));
+    TEST_ASSERT_EQUAL_UINT8(0, problems.count);
+    const char* meeting = "widgets:\n"
+                          "  - {type: button, name: button, on_press: go}\n"
+                          "  - {type: label, name: title, on_press: stop}\n";
+    TEST_ASSERT_TRUE(readContracted(meeting));
+    TEST_ASSERT_EQUAL_UINT8(0, problems.count);
+    TEST_ASSERT_EQUAL_STRING("stop", layout.named("title")->onPress);
+    // The action without a name is found by no name.
+    TEST_ASSERT_EQUAL_UINT8(0, SlideReader::actionOf(CONTRACT_ACTIONS, 3, "go"));
+    TEST_ASSERT_EQUAL_UINT8(2, SlideReader::actionOf(CONTRACT_ACTIONS, 3, "stop"));
+    TEST_ASSERT_EQUAL_UINT8(3, SlideReader::actionOf(CONTRACT_ACTIONS, 3, "halt"));
+}
+
+// Takes two items of the list "entries".
+struct TwoItems : SlideContext {
+    bool entry(const char* list, uint16_t i) override {
+        return strcmp(list, "entries") == 0 && i < 2;
+    }
+};
+
+// Notes each object a build hands over.
+struct Pressables : SlidePresses {
+    static constexpr uint8_t MAX = 8;
+    const char* actions[MAX] = {};
+    lv_obj_t* objects[MAX] = {};
+    uint16_t items[MAX] = {};
+    uint8_t count = 0;
+
+    void pressable(const SlideWidget& w, lv_obj_t* object, uint16_t item) override {
+        if (count < MAX) {
+            actions[count] = w.onPress;
+            objects[count] = object;
+            items[count] = item;
+        }
+        ++count;
+    }
+};
+
+// pressable: a build hands each object of a widget with on_press to its user, with the item of the
+// list it stands in, also for a widget inside a repeated one, and a build without a user hands
+// nothing over.
+void testPressable() {
+    TwoItems items;
+    Rig rig;
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - {type: button, name: top, on_press: go}\n"
+                          "  - type: stack\n"
+                          "    name: column\n"
+                          "    widgets:\n"
+                          "      - type: rect\n"
+                          "        name: entry\n"
+                          "        repeat: entries\n"
+                          "        on_press: pick\n"
+                          "        widgets:\n"
+                          "          - {type: label, name: inner, text: A, on_press: tap}\n"
+                          "  - {type: label, name: plain, text: B}\n"));
+    Pressables presses;
+    slide.build(rig.parent, layout, items, &presses);
+    TEST_ASSERT_EQUAL_UINT8(5, presses.count);
+    const char* actions[] = {"go", "pick", "tap", "pick", "tap"};
+    const uint16_t expected[] = {0, 0, 0, 1, 1};
+    for (uint8_t i = 0; i < 5; ++i) {
+        TEST_ASSERT_EQUAL_STRING(actions[i], presses.actions[i]);
+        TEST_ASSERT_EQUAL_UINT16(expected[i], presses.items[i]);
+    }
+    lv_obj_t* column = slide.object("column");
+    TEST_ASSERT_EQUAL_PTR(slide.object("top"), presses.objects[0]);
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(column, 0), presses.objects[1]);
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(lv_obj_get_child(column, 0), 0), presses.objects[2]);
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(column, 1), presses.objects[3]);
+    slide.build(rig.parent, layout, items);
+    TEST_ASSERT_EQUAL_UINT8(5, presses.count);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testRead);
@@ -1403,5 +1514,7 @@ int main() {
     RUN_TEST(testLayoutMistakes);
     RUN_TEST(testPlacement);
     RUN_TEST(testTables);
+    RUN_TEST(testContract);
+    RUN_TEST(testPressable);
     return UNITY_END();
 }

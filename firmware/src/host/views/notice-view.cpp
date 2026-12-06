@@ -36,18 +36,16 @@ void fit(lv_obj_t* button) {
 void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     SlideLayout* layout = HostLayouts::find("notice-view");
-    SlideWidget* background = layout != nullptr ? layout->named("background") : nullptr;
-    SlideWidget* backdrop = layout != nullptr ? layout->named("backdrop") : nullptr;
-    SlideWidget* card = layout != nullptr ? layout->named("card") : nullptr;
-    SlideWidget* body = layout != nullptr ? layout->named("body") : nullptr;
-    SlideWidget* buttons = layout != nullptr ? layout->named("buttons") : nullptr;
-    SlideWidget* primary = layout != nullptr ? layout->named("primary") : nullptr;
-    SlideWidget* secondary = layout != nullptr ? layout->named("secondary") : nullptr;
-    if (background == nullptr || backdrop == nullptr || card == nullptr || body == nullptr ||
-        buttons == nullptr || primary == nullptr || secondary == nullptr) {
-        DEBUG_LOG("NoticeView: the layout lacks a widget the view fills\n");
+    if (layout == nullptr) {
         return;
     }
+    SlideWidget* background = layout->named("background");
+    SlideWidget* backdrop = layout->named("backdrop");
+    SlideWidget* card = layout->named("card");
+    SlideWidget* body = layout->named("body");
+    SlideWidget* buttons = layout->named("buttons");
+    SlideWidget* primary = layout->named("primary");
+    SlideWidget* secondary = layout->named("secondary");
     // A modal card dims the page beneath. Any other stands on the sunburst background over a clear
     // backdrop.
     background->skip = notice.modal;
@@ -82,11 +80,9 @@ void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, 
     primary->text = notice.primary;
     primary->plaque = notice.primaryPlaque;
     primary->width = width;
-    slide.build(root, *layout, noContext);
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
     if (notice.secondary != nullptr) {
         fit(slide.object("secondary"));
-        bind(slide.object("secondary"), SECONDARY);
     }
     fit(slide.object("primary"));
-    bind(slide.object("primary"), PRIMARY);
 }

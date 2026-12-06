@@ -18,12 +18,13 @@ widgets:
         title: MENU
         centered: false
         widgets:
-          - {type: header_button, name: close, side: right, text: "\uF054\uF054"}
-          - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0]}
-      - {type: row, name: sound, title: Sound, symbol: volume, icon_color: ramp, width: 194, x: 6, y: 48}
-      - {type: row, name: lights, title: Lights, symbol: charge, icon_color: board, width: 194, x: 6, y: 96}
+          - {type: header_button, name: close, side: right, text: "\uF054\uF054", on_press: close}
+          - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0], on_press: mute}
+      - {type: row, name: sound, title: Sound, symbol: volume, icon_color: ramp, width: 194, x: 6, y: 48, on_press: sound}
+      - {type: row, name: lights, title: Lights, symbol: charge, icon_color: board, width: 194, x: 6, y: 96, on_press: lights}
       - type: row
         name: status
+        on_press: status
         title: Status
         symbol: none
         width: 194
@@ -31,7 +32,7 @@ widgets:
         y: 144
         widgets:
           - {type: bulb, name: status_bulb, light: works, v_align: center, margin: [12, 0, 0, 0]}
-      - {type: button, name: end, plaque: red, text: "\uF053  END GAME", width: 194, h_align: center, v_align: bottom, margin: [0, 0, 0, 4], x: 1}
+      - {type: button, name: end, plaque: red, text: "\uF053  END GAME", width: 194, h_align: center, v_align: bottom, margin: [0, 0, 0, 4], x: 1, on_press: end_game}
   - type: rect
     name: tab
     color: gold

@@ -15,9 +15,9 @@ public:
 class ReferenceNameView : public NameView {
 public:
     void build(lv_obj_t* parent, const NameFor& who, Pressed pressed, void* context);
+    void pressed(uint8_t action, int32_t value) override;
 
 private:
-    static void typed(lv_event_t* e);
     void showName();
 
     char letters[LETTERS_MAX + 1] = {};

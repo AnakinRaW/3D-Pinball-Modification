@@ -3,14 +3,69 @@
 // its controls the player pressed. The view keeps no state of the machine: the host fills it, and
 // the Arcade fills it with made-up data.
 //
+// A press reaches its view through a binding, which LVGL hands to the press's callback, so the
+// user data of every control stays with the control. A layout file binds a widget by naming one
+// of its view's actions with on_press.
+//
 // Design: docs/firmware/host-screens.md.
 #pragma once
+#include "components/slide.h"
 #include <lvgl.h>
 #include <stddef.h>
 #include <stdint.h>
 
+/// Takes the presses that a binding routes to it.
+class PressTarget {
+public:
+    /// Runs when the player presses a bound control or moves a bound switch or slider.
+    ///
+    /// @param action  The binding's action.
+    /// @param value   The binding's value, a switch's state or a slider's value.
+    virtual void pressed(uint8_t action, int32_t value) = 0;
+
+protected:
+    ~PressTarget() = default;
+};
+
+/// Routes the presses on controls to their targets, through one table of bindings for every view.
+class Presses {
+public:
+    static constexpr uint8_t BINDINGS = 64;   // a decision: the keyboard's 29 keys, the menu's 6
+
+    /// What a binding follows.
+    enum class Kind : uint8_t {
+        CLICK,    // a press, which reports the binding's value
+        SWITCH,   // a switch row turned over, which reports 1 for on and 0 for off
+        LEVEL,    // a slider moved, which reports its value
+    };
+
+    /// Makes a press or a change of @p control reach @p target with @p action.
+    ///
+    /// The binding lasts until the control is deleted.
+    ///
+    /// @param control  A switch row for SWITCH, a slider's track for LEVEL, any object for CLICK.
+    /// @param value    What CLICK reports with the action.
+    /// @return         False once BINDINGS bindings stand, which leaves the control unbound.
+    static bool bind(lv_obj_t* control, PressTarget& target, uint8_t action, int32_t value = 0,
+                     Kind kind = Kind::CLICK);
+
+    /// Builds a layout and binds each widget that names an action with on_press.
+    ///
+    /// A switch row reports its state, a level its slider's value, and any other widget the item
+    /// of the list it is built for, 0 outside a list. Such a widget takes the touch.
+    ///
+    /// @param actions  The names on_press takes, in the order of the actions they stand for.
+    /// @return         The widgets built.
+    static uint16_t build(Slide& slide, lv_obj_t* parent, const SlideLayout& layout,
+                          SlideContext& context, PressTarget& target, const char* const* actions,
+                          uint8_t actionCount);
+
+    /// Gets how many bindings stand.
+    static uint8_t used();
+};
+
 /// A page or an overlay of the host's screens.
-class View {
+class View : public PressTarget {
 public:
     /// Runs when the player presses a control of a view or moves one of its sliders.
     ///
@@ -38,6 +93,11 @@ public:
     /// Writes a score with a comma between each group of three digits, as "1,352,330".
     static void score(uint32_t value, char (&out)[SCORE_CHARS]);
 
+    /// Reports a press of one of the view's controls to the host.
+    ///
+    /// A view that answers a press itself, such as a key that types, overrides it.
+    void pressed(uint8_t action, int32_t value) override;
+
 protected:
     ~View() = default;
 
@@ -48,9 +108,15 @@ protected:
     /// @return      The root, which the view builds into.
     lv_obj_t* create(lv_obj_t* parent, bool page, Pressed pressed, void* context);
 
+    /// Builds a layout into @p parent and binds each widget that names one of @p actions with
+    /// on_press, as Presses::build() does.
+    template <size_t N>
+    uint16_t buildLayout(Slide& slide, lv_obj_t* parent, const SlideLayout& layout,
+                         SlideContext& context, const char* const (&actions)[N]) {
+        return Presses::build(slide, parent, layout, context, *this, actions, uint8_t(N));
+    }
+
     /// Makes a press on @p control report @p action with @p value.
-    ///
-    /// @param control  A control the view built. Its user data holds the action and the value.
     void bind(lv_obj_t* control, uint8_t action, int32_t value = 0);
 
     /// Makes every change of @p track report @p action with its value.
@@ -62,15 +128,9 @@ protected:
     void report(uint8_t action, int32_t value) const;
 
 private:
-    static constexpr uint8_t TRACKS_MAX = 2;   // the sliders a view reports at most
-
-    static void clicked(lv_event_t* e);
-    static void changed(lv_event_t* e);
     static void deleted(lv_event_t* e);
 
     lv_obj_t* root_ = nullptr;
     Pressed pressed_ = nullptr;
     void* context_ = nullptr;
-    lv_obj_t* tracks_[TRACKS_MAX] = {};
-    uint8_t trackActions_[TRACKS_MAX] = {};
 };

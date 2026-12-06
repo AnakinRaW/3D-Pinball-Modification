@@ -57,14 +57,13 @@ void shrunk(lv_anim_t* a) {
 void StatusView::build(lv_obj_t* parent, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, false, pressed, context);
     status = card = nullptr;
-    SlideLayout* layout = HostLayouts::findWith("status-view", {"status", "card"});
+    SlideLayout* layout = HostLayouts::find("status-view");
     if (layout == nullptr) {
         return;
     }
-    slide.build(root, *layout, noContext);
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
     status = slide.object("status");
     card = slide.object("card");
-    bind(status, STATUS);
     // The icon is the card's first child, and the dots follow it from index 1.
     lv_timer_t* t = lv_timer_create(runDots, DOT_STEP_MS, card);
     lv_obj_add_event_cb(card, stopDots, LV_EVENT_DELETE, t);
@@ -93,7 +92,7 @@ void ToastView::show(bool failed, const char* title, const char* detail, bool at
     if (!isOpen()) {
         return;
     }
-    SlideLayout* layout = HostLayouts::findWith("toast-view", {"toast", "bulb", "title", "detail"});
+    SlideLayout* layout = HostLayouts::find("toast-view");
     if (layout == nullptr) {
         return;
     }
@@ -112,16 +111,15 @@ void ToastView::show(bool failed, const char* title, const char* detail, bool at
     bulb->light = failed ? controls::Light::FAILED : controls::Light::WORKS;
     titleWidget->text = title;
     detailWidget->text = detail;
-    slide.build(root(), *layout, noContext);
+    buildLayout(slide, root(), *layout, noContext, ACTIONS);
     // The layout keeps no text, no tone and no light of this call.
     card->tone = tone;
     bulb->light = light;
     titleWidget->text = "";
     detailWidget->text = "";
     toast = slide.object("toast");
-    if (failed) {
-        bind(toast, OPEN);
-    } else {
+    // Only the toast of a failed device opens the warning lights.
+    if (!failed) {
         lv_obj_set_clickable(toast, false);
     }
     if (at) {

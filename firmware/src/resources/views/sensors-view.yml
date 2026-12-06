@@ -7,9 +7,9 @@ widgets:
   - type: header
     title: BALL SENSORS
     widgets:
-      - {type: header_button, name: back, symbol: left}
+      - {type: header_button, name: back, symbol: left, on_press: back}
   - type: scroll_list
     y: 46
     height: 194
     widgets:
-      - {type: row, name: sensor, repeat: sensors, width: 100%, height: 44}
+      - {type: row, name: sensor, repeat: sensors, width: 100%, height: 44, on_press: sensor}

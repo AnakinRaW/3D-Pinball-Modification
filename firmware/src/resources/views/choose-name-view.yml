@@ -18,7 +18,7 @@ widgets:
       - {type: label, name: caption, font: display, size: 9, color: gold, recolor: true, letter_space: 1, x: 6, y: 2}
       - {type: label, text: Who played?, font: text_bold, size: 16, x: 6, y: 17}
   # the button's text ends in LVGL's arrow to the right
-  - {type: button, name: skip, plaque: violet, text: "SKIP ", width: 88, height: 46, h_align: right, margin: [0, 2, 2, 0]}
+  - {type: button, name: skip, plaque: violet, text: "SKIP ", width: 88, height: 46, h_align: right, margin: [0, 2, 2, 0], on_press: skip}
   - type: stack
     flow: row_wrap
     # the stack starts above the keys, so it holds the lit key's glow
@@ -30,10 +30,11 @@ widgets:
     widgets:
       - type: key
         name: name
+        on_press: name
         repeat: names
         width: 158
         widgets:
           - {type: label, name: player, font: text_bold, size: 16, letter_space: 1, v_align: center, margin: [28, 0, 0, 0]}
           - {type: bulb, name: last, light: lit, width: 12, v_align: center, margin: [8, 0, 0, 0]}
   # the button's text starts with LVGL's keyboard
-  - {type: button, name: other, plaque: violet, text: "  OTHER NAME", width: 320, y: 192}
+  - {type: button, name: other, plaque: violet, text: "  OTHER NAME", width: 320, y: 192, on_press: other}

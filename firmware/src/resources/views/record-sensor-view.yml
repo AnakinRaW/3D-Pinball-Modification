@@ -8,6 +8,6 @@ widgets:
   - {type: label, name: text, width: 292, wrap: true, x: 14, y: 56}
   - {type: label, name: note, font: text, color: amber, width: 292, wrap: true, x: 14, y: 110}
   - {type: progress, name: bar, width: 292, x: 14, y: 140}
-  - {type: button, name: cancel, plaque: violet, text: CANCEL, width: 120, x: 36, y: 184}
-  - {type: button, name: start, plaque: gold, text: START, width: 120, x: 164, y: 184}
-  - {type: button, name: done, plaque: gold, text: DONE, width: 120, h_align: center, margin: [0, 184, 0, 0]}
+  - {type: button, name: cancel, plaque: violet, text: CANCEL, width: 120, x: 36, y: 184, on_press: cancel}
+  - {type: button, name: start, plaque: gold, text: START, width: 120, x: 164, y: 184, on_press: start}
+  - {type: button, name: done, plaque: gold, text: DONE, width: 120, h_align: center, margin: [0, 184, 0, 0], on_press: done}

@@ -8,7 +8,7 @@ widgets:
   - type: header
     title: WARNINGS
     widgets:
-      - {type: header_button, name: back, symbol: left}
+      - {type: header_button, name: back, symbol: left, on_press: back}
       - type: label
         name: count
         font: mono

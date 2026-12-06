@@ -14,6 +14,13 @@ class SettingsView : public View {
 public:
     /// What the player can press.
     enum Action : uint8_t { BACK, SOUND, LIGHTS, STATUS, SERVICE, OPTIONS };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"back",   "sound",   "lights",
+                                              "status", "service", "options"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {
+        "back",    "sound",      "lights",      "status",      "options",
+        "service", "sound_line", "lights_line", "status_line", "options_line"};
 
     /// What the tiles show, each in one line.
     struct State {
@@ -41,6 +48,10 @@ class OptionsView : public View {
 public:
     /// What the player can press. ANIMATED and BOOT_FILM come with 1 for on and 0 for off.
     enum Action : uint8_t { BACK, ANIMATED, BOOT_FILM };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"back", "animated", "boot_film"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"back", "animated", "boot_film"};
 
     /// What the switches show.
     struct State {
@@ -65,6 +76,10 @@ class LevelsView : public View {
 public:
     /// What the player can press or move. FIRST and SECOND come with their level's value.
     enum Action : uint8_t { BACK, FIRST, SECOND };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"back", "first", "second"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"header", "back", "first", "second"};
 
     /// What the page shows.
     struct Levels {
@@ -99,9 +114,17 @@ public:
     static constexpr uint8_t SMALL_ADAPTER_A = 3;   // lighting.md: the two adapter profiles
     static constexpr uint8_t LARGE_ADAPTER_A = 6;
 
-    /// What the player can press. ADAPTER comes with the adapter's new rating in amperes, once
-    /// the dialog confirmed it.
-    enum Action : uint8_t { BACK, RECORD, CALIBRATE, ADAPTER };
+    /// What the player can press. A press on the adapter's row opens the dialog, and ADAPTER
+    /// comes with the adapter's new rating in amperes once the dialog confirmed it. ANSWER stays in
+    /// the view: the dialog's buttons report it, with 1 for the change.
+    enum Action : uint8_t { BACK, RECORD, CALIBRATE, ADAPTER, ANSWER };
+    /// The names on_press takes for the actions, nullptr for an action no press reports.
+    static constexpr const char* ACTIONS[] = {"back", "record", "calibrate", "adapter", nullptr};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"back",    "record",   "calibrate",
+                                              "adapter", "firmware", "config"};
+    /// The widgets the view needs in the layout file of the adapter's dialog.
+    static constexpr const char* DIALOG_WIDGETS[] = {"backdrop", "dialog", "text", "left", "right"};
 
     /// What the page names.
     struct About {
@@ -126,14 +149,19 @@ public:
     /// @note The objects stay valid while the dialog shows.
     const Slide& asked() const { return dialogSlide; }
 
+    /// Opens the dialog on a press of the adapter's row and answers it, and reports every other
+    /// press.
+    void pressed(uint8_t action, int32_t value) override;
+
 private:
     /// Opens the dialog that asks to change the adapter to the other rating.
     void ask();
 
+    /// Closes the dialog, and with @p change sets the other rating and reports it.
+    void answer(bool change);
+
     /// Shows the adapter's rating in its row.
     void showAdapter();
-
-    static void answered(lv_event_t* e);
 
     Slide slide;
     Slide dialogSlide;
@@ -148,6 +176,10 @@ class SensorsView : public View {
 public:
     /// What the player can press. SENSOR comes with the sensor's index.
     enum Action : uint8_t { BACK, SENSOR };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"back", "sensor"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"back", "sensor"};
 
     /// What a sensor's line says about its recording.
     enum class Recorded : uint8_t { YES, NO, AGAIN };
@@ -168,13 +200,11 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    /// Fills the layout's row for each sensor and binds each row built.
+    /// Fills the layout's row for each sensor.
     class Rows final : public SlideContext {
     public:
         bool entry(const char* list, uint16_t i) override;
-        void entryBuilt(const char* list, uint16_t i) override;
 
-        SensorsView* view = nullptr;
         const Sensor* sensors = nullptr;
         uint8_t count = 0;
         SlideWidget* row = nullptr;
@@ -191,6 +221,11 @@ class RecordSensorView : public View {
 public:
     /// What the player can press.
     enum Action : uint8_t { CANCEL, START, DONE };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"cancel", "start", "done"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"header", "text",  "note", "bar",
+                                              "cancel", "start", "done"};
 
     /// Where the recording stands.
     enum class Stage : uint8_t { CLEAR, MEASURING_CLEAR, BALL, MEASURING_BALL, DONE };
@@ -235,6 +270,10 @@ public:
 
     /// What the player can press.
     enum Action : uint8_t { CANCEL };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"cancel"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"mark", "pages", "cancel"};
 
     void build(lv_obj_t* parent, Pressed pressed, void* context);
 

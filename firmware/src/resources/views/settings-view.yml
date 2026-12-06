@@ -8,7 +8,7 @@ widgets:
   - type: header
     title: SETTINGS
     widgets:
-      - {type: header_button, name: back, symbol: left}
+      - {type: header_button, name: back, symbol: left, on_press: back}
   # the four tiles fill a grid of two columns, whose padding holds the Status tile's glow
   - type: stack
     flow: grid
@@ -20,6 +20,7 @@ widgets:
     widgets:
       - type: tile
         name: sound
+        on_press: sound
         h_align: stretch
         height: 68
         widgets:
@@ -29,6 +30,7 @@ widgets:
           - {type: label, name: sound_line, font: text, color: muted, x: 10, y: 46}
       - type: tile
         name: lights
+        on_press: lights
         h_align: stretch
         height: 68
         widgets:
@@ -37,6 +39,7 @@ widgets:
           - {type: label, name: lights_line, font: text, color: muted, x: 10, y: 46}
       - type: tile
         name: status
+        on_press: status
         h_align: stretch
         height: 68
         widgets:
@@ -48,6 +51,7 @@ widgets:
           - {type: label, name: status_line, font: text, color: muted, x: 10, y: 46}
       - type: tile
         name: options
+        on_press: options
         h_align: stretch
         height: 68
         widgets:
@@ -56,6 +60,7 @@ widgets:
           - {type: label, name: options_line, font: text, color: muted, x: 10, y: 46}
   - type: row
     name: service
+    on_press: service
     title: Service
     detail: Set up this machine
     x: 8

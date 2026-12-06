@@ -36,9 +36,8 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     dragged = false;
     middleCover = nullptr;
     ring = pages = muteSymbol = play = nullptr;
-    SlideLayout* layout = HostLayouts::findWith(
-        "games-view", {"ring", "status", "settings", "mute", "pages", "play"});
-    if (layout == nullptr || HostLayouts::findWith("game-card", {"card"}) == nullptr) {
+    SlideLayout* layout = HostLayouts::find("games-view");
+    if (layout == nullptr || HostLayouts::find("game-card") == nullptr) {
         return;
     }
     SlideWidget* status = layout->named("status");
@@ -46,7 +45,7 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     status->skip = !fault;
     pager->pages = count;
     pager->value = index;
-    slide.build(root, *layout, noContext);
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
     // The layout keeps no status and no page of this call.
     status->skip = false;
     pager->pages = 1;
@@ -54,25 +53,16 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     // The ring of cards lies under the header, so a neighbor slides in beneath it.
     ring = slide.object("ring");
     lv_obj_set_width(ring, RING_CARDS * CARD_STEP_PX);
-    if (fault) {
-        bind(slide.object("status"), STATUS);
-    }
-    bind(slide.object("settings"), SETTINGS);
     // The speaker stands beside the gear, so the sound mutes from the game choice at any time.
-    lv_obj_t* mute = slide.object("mute");
-    muteSymbol = lv_obj_get_child(mute, 0);
+    muteSymbol = lv_obj_get_child(slide.object("mute"), 0);
     setMuted(muted);
-    bind(mute, MUTE);
     pages = slide.object("pages");
     play = slide.object("play");
-    lv_obj_add_event_cb(
-        play,
-        [](lv_event_t* e) {
-            const auto* v = static_cast<const GamesView*>(lv_event_get_user_data(e));
-            v->report(PLAY, v->index);
-        },
-        LV_EVENT_CLICKED, this);
     place();
+}
+
+void GamesView::pressed(uint8_t action, int32_t value) {
+    report(action, action == PLAY ? int32_t(index) : value);
 }
 
 bool GamesView::Cards::entry(const char* list, uint16_t i) {
@@ -131,9 +121,7 @@ void GamesView::place() {
     middleCover = nullptr;
     previewed = false;
     lv_obj_set_x(ring, RING_X);
-    SlideLayout* layout = HostLayouts::findWith(
-        "game-card", {"card", "cover", "picture", "rays", "name", "caption", "score", "broken_name",
-                      "error_bulb", "error_at", "error"});
+    SlideLayout* layout = HostLayouts::find("game-card");
     if (layout != nullptr) {
         fill.view = this;
         fill.card = layout->named("card");

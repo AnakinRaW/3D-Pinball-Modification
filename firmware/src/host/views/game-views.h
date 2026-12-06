@@ -14,6 +14,10 @@ class StatusView : public View {
 public:
     /// What the player can press.
     enum Action : uint8_t { STATUS };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"status"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"status", "card"};
 
     /// Builds the overlay into @p parent, with nothing showing.
     ///
@@ -47,6 +51,10 @@ public:
 
     /// What the player can press.
     enum Action : uint8_t { OPEN };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"open"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"toast", "bulb", "title", "detail"};
 
     /// Builds the overlay into @p parent, with no toast showing.
     ///

@@ -11,4 +11,4 @@ widgets:
     h_align: center
     margin: [0, 104, 0, 0]
   - {type: pager, name: pages, pages: 4, h_align: center, margin: [0, 132, 0, 0]}
-  - {type: button, name: cancel, plaque: violet, text: CANCEL, width: 120, h_align: center, margin: [0, 176, 0, 0]}
+  - {type: button, name: cancel, plaque: violet, text: CANCEL, width: 120, h_align: center, margin: [0, 176, 0, 0], on_press: cancel}

@@ -13,10 +13,11 @@ widgets:
     widgets:
       - type: header_button
         name: status
+        on_press: status
         side: left
         widgets:
           - {type: bulb, light: failed, width: 16, h_align: center, v_align: center}
-      - {type: header_button, name: settings, side: right, symbol: settings}
-      - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0]}
+      - {type: header_button, name: settings, side: right, symbol: settings, on_press: settings}
+      - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0], on_press: mute}
   - {type: pager, name: pages, h_align: center, margin: [0, 184, 0, 0]}
-  - {type: button, name: play, plaque: gold, text: PLAY, width: 140, h_align: center, margin: [0, 194, 0, 0]}
+  - {type: button, name: play, plaque: gold, text: PLAY, width: 140, h_align: center, margin: [0, 194, 0, 0], on_press: play}

@@ -19,9 +19,7 @@ NoContext noContext;
 
 void SettingsView::build(lv_obj_t* parent, const State& state, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    SlideLayout* layout = HostLayouts::findWith(
-        "settings-view", {"back", "sound", "lights", "status", "options", "service", "sound_line",
-                          "lights_line", "status_line", "options_line"});
+    SlideLayout* layout = HostLayouts::find("settings-view");
     if (layout == nullptr) {
         return;
     }
@@ -34,56 +32,28 @@ void SettingsView::build(lv_obj_t* parent, const State& state, Pressed pressed, 
     // A failed device rims the Status tile in red and writes its line in the fault's color.
     layout->named("status")->tone = state.fault ? controls::Tone::FAULT : controls::Tone::NOTE;
     layout->named("status_line")->color = state.fault ? color::FAULT_TEXT : color::MUTED;
-    slide.build(root, *layout, noContext);
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
     // The layout keeps no text of this call.
     for (SlideWidget* line : lines) {
         line->text = "";
-    }
-    const struct {
-        const char* name;
-        Action action;
-    } presses[] = {{"back", BACK},     {"sound", SOUND},     {"lights", LIGHTS},
-                   {"status", STATUS}, {"options", OPTIONS}, {"service", SERVICE}};
-    for (const auto& p : presses) {
-        bind(slide.object(p.name), p.action);
     }
 }
 
 void OptionsView::build(lv_obj_t* parent, const State& state, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    SlideLayout* layout = HostLayouts::findWith("options-view", {"back", "animated", "boot_film"});
+    SlideLayout* layout = HostLayouts::find("options-view");
     if (layout == nullptr) {
         return;
     }
     layout->named("animated")->on = state.animated;
     layout->named("boot_film")->on = state.bootFilm;
-    slide.build(root, *layout, noContext);
-    bind(slide.object("back"), BACK);
-    const struct {
-        const char* name;
-        Action action;
-    } switches[] = {{"animated", ANIMATED}, {"boot_film", BOOT_FILM}};
-    for (const auto& sw : switches) {
-        lv_obj_t* s = slide.object(sw.name);
-        // The switch carries its action, which a change reports with the switch's state.
-        lv_obj_set_user_data(s, reinterpret_cast<void*>(uintptr_t(sw.action)));
-        lv_obj_add_event_cb(
-            s,
-            [](lv_event_t* e) {
-                const auto* v = static_cast<const OptionsView*>(lv_event_get_user_data(e));
-                auto* o = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-                const auto action = uint8_t(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(o)));
-                v->report(action, controls::isOn(o) ? 1 : 0);
-            },
-            LV_EVENT_VALUE_CHANGED, this);
-    }
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
 }
 
 void LevelsView::build(lv_obj_t* parent, const Levels& l, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     levels[0] = levels[1] = nullptr;
-    SlideLayout* layout =
-        HostLayouts::findWith("levels-view", {"header", "back", "first", "second"});
+    SlideLayout* layout = HostLayouts::find("levels-view");
     if (layout == nullptr) {
         return;
     }
@@ -95,15 +65,12 @@ void LevelsView::build(lv_obj_t* parent, const Levels& l, Pressed pressed, void*
         widgets[i]->fill = l.fill;
         widgets[i]->value = l.values[i];
     }
-    slide.build(root, *layout, noContext);
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
     // The layout keeps no text of this call.
     header->text = "";
-    bind(slide.object("back"), BACK);
-    const Action actions[] = {FIRST, SECOND};
     for (uint8_t i = 0; i < HALF; ++i) {
         widgets[i]->text = "";
         levels[i] = slide.object(i == 0 ? "first" : "second");
-        bindValue(controls::levelTrack(levels[i]), actions[i]);
     }
 }
 
@@ -119,8 +86,7 @@ void ServiceView::build(lv_obj_t* parent, const About& about, Pressed pressed, v
     adapterRow = nullptr;
     dialog = nullptr;
     dialogSlide.forget();
-    SlideLayout* layout = HostLayouts::findWith(
-        "service-view", {"back", "record", "calibrate", "adapter", "firmware", "config"});
+    SlideLayout* layout = HostLayouts::find("service-view");
     if (layout == nullptr) {
         return;
     }
@@ -131,19 +97,23 @@ void ServiceView::build(lv_obj_t* parent, const About& about, Pressed pressed, v
     snprintf(lines[1], sizeof lines[1], "Config  #fff4d6 %s#", about.config);
     firmware->text = lines[0];
     config->text = lines[1];
-    slide.build(root, *layout, noContext);
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
     // The layout keeps no text of this call.
     firmware->text = "";
     config->text = "";
-    bind(slide.object("back"), BACK);
-    bind(slide.object("record"), RECORD);
-    bind(slide.object("calibrate"), CALIBRATE);
     adapterRow = slide.object("adapter");
-    lv_obj_add_event_cb(
-        adapterRow,
-        [](lv_event_t* e) { static_cast<ServiceView*>(lv_event_get_user_data(e))->ask(); },
-        LV_EVENT_CLICKED, this);
     showAdapter();
+}
+
+// The adapter's row opens the dialog, and the dialog's answer reaches the host as ADAPTER.
+void ServiceView::pressed(uint8_t action, int32_t value) {
+    if (action == ADAPTER) {
+        ask();
+    } else if (action == ANSWER) {
+        answer(value != 0);
+    } else {
+        report(action, value);
+    }
 }
 
 void ServiceView::showAdapter() {
@@ -159,8 +129,7 @@ void ServiceView::ask() {
     if (dialog != nullptr) {
         return;
     }
-    SlideLayout* layout =
-        HostLayouts::findWith("adapter-dialog", {"backdrop", "dialog", "text", "left", "right"});
+    SlideLayout* layout = HostLayouts::find("adapter-dialog");
     if (layout == nullptr) {
         return;
     }
@@ -202,26 +171,21 @@ void ServiceView::ask() {
     left->text = "";
     right->text = "";
     dialog = dialogSlide.object("dialog");
-    lv_obj_t* no = dialogSlide.object(larger ? "left" : "right");
-    lv_obj_t* yes = dialogSlide.object(larger ? "right" : "left");
-    lv_obj_set_user_data(no, nullptr);
-    lv_obj_set_user_data(yes, yes);
-    lv_obj_add_event_cb(no, answered, LV_EVENT_CLICKED, this);
-    lv_obj_add_event_cb(yes, answered, LV_EVENT_CLICKED, this);
+    // Which button keeps the rating and which changes it depends on the rating set, so the
+    // dialog's buttons are bound here and not in its file.
+    bind(dialogSlide.object(larger ? "left" : "right"), ANSWER, 0);
+    bind(dialogSlide.object(larger ? "right" : "left"), ANSWER, 1);
 }
 
 // Either answer closes the dialog. The change reports the new rating.
-void ServiceView::answered(lv_event_t* e) {
-    auto* v = static_cast<ServiceView*>(lv_event_get_user_data(e));
-    lv_obj_t* button = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    const bool change = lv_obj_get_user_data(button) != nullptr;
-    lv_obj_delete_async(v->dialogSlide.object("backdrop"));
-    v->dialogSlide.forget();
-    v->dialog = nullptr;
+void ServiceView::answer(bool change) {
+    lv_obj_delete_async(dialogSlide.object("backdrop"));
+    dialogSlide.forget();
+    dialog = nullptr;
     if (change) {
-        v->adapterA = v->adapterA == SMALL_ADAPTER_A ? LARGE_ADAPTER_A : SMALL_ADAPTER_A;
-        v->showAdapter();
-        v->report(ADAPTER, v->adapterA);
+        adapterA = adapterA == SMALL_ADAPTER_A ? LARGE_ADAPTER_A : SMALL_ADAPTER_A;
+        showAdapter();
+        report(ADAPTER, adapterA);
     }
 }
 
@@ -238,34 +202,27 @@ bool SensorsView::Rows::entry(const char* list, uint16_t i) {
     return true;
 }
 
-void SensorsView::Rows::entryBuilt(const char*, uint16_t i) {
-    view->bind(view->slide.object("sensor"), SENSOR, i);
-}
-
 void SensorsView::build(lv_obj_t* parent, const Sensor* sensors, uint8_t count, Pressed pressed,
                         void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    SlideLayout* layout = HostLayouts::findWith("sensors-view", {"back", "sensor"});
+    SlideLayout* layout = HostLayouts::find("sensors-view");
     if (layout == nullptr) {
         return;
     }
-    fill.view = this;
     fill.sensors = sensors;
     fill.count = count;
     fill.row = layout->named("sensor");
-    slide.build(root, *layout, fill);
+    buildLayout(slide, root, *layout, fill, ACTIONS);
     // The layout keeps no text of this call.
     fill.row->text = "";
     fill.row->detail = "";
-    bind(slide.object("back"), BACK);
 }
 
 void RecordSensorView::build(lv_obj_t* parent, const char* sensor, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     text = note = bar = start = cancel = finish = nullptr;
     snprintf(name, sizeof(name), "%s", sensor);
-    SlideLayout* layout = HostLayouts::findWith(
-        "record-sensor-view", {"header", "text", "note", "bar", "cancel", "start", "done"});
+    SlideLayout* layout = HostLayouts::find("record-sensor-view");
     if (layout == nullptr) {
         return;
     }
@@ -276,7 +233,7 @@ void RecordSensorView::build(lv_obj_t* parent, const char* sensor, Pressed press
     }
     SlideWidget* header = layout->named("header");
     header->text = title;
-    slide.build(root, *layout, noContext);
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
     // The layout keeps no text of this call.
     header->text = "";
     text = slide.object("text");
@@ -285,9 +242,6 @@ void RecordSensorView::build(lv_obj_t* parent, const char* sensor, Pressed press
     cancel = slide.object("cancel");
     start = slide.object("start");
     finish = slide.object("done");
-    bind(cancel, CANCEL);
-    bind(start, START);
-    bind(finish, DONE);
     setStage(Stage::CLEAR);
 }
 
@@ -333,15 +287,13 @@ void RecordSensorView::setProgress(int32_t percent) {
 void CalibrateTouchView::build(lv_obj_t* parent, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     cross = pages = nullptr;
-    SlideLayout* layout =
-        HostLayouts::findWith("calibrate-touch-view", {"mark", "pages", "cancel"});
+    SlideLayout* layout = HostLayouts::find("calibrate-touch-view");
     if (layout == nullptr) {
         return;
     }
-    slide.build(root, *layout, noContext);
+    buildLayout(slide, root, *layout, noContext, ACTIONS);
     cross = slide.object("mark");
     pages = slide.object("pages");
-    bind(slide.object("cancel"), CANCEL);
     setMark(0);
 }
 

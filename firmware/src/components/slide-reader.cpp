@@ -471,9 +471,9 @@ constexpr uint8_t TEXT_BOLD = 3;   // the place of text_bold among FONTS, a widg
 class Reader {
 public:
     Reader(const YamlTree& tree, const char* file, SlideReader::Format format, SlideLayout& layout,
-           FileReport& report)
+           FileReport& report, const SlideReader::Contract* contract)
         : tree(tree), file(file), host(format == SlideReader::Format::HOST), layout(layout),
-          report(report) {}
+          report(report), contract(contract) {}
 
     bool read();
 
@@ -497,6 +497,7 @@ private:
     bool host;
     SlideLayout& layout;
     FileReport& report;
+    const SlideReader::Contract* contract;
     bool ok = true;
 };
 
@@ -800,6 +801,11 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
             w.name = t;
         } else if (is("on_press")) {
             w.onPress = t;
+            if (contract != nullptr && t != nullptr &&
+                SlideReader::actionOf(contract->actions, contract->actionCount, t) ==
+                    contract->actionCount) {
+                problem(id, "on_press \"%s\" is none of the view's actions", t);
+            }
         } else if (is("repeat")) {
             w.repeat = t;
         } else if (is("detail")) {
@@ -1065,14 +1071,49 @@ bool Reader::read() {
         }
         levels[depth++] = {tree.first(children), at};
     }
+    if (contract != nullptr) {
+        for (uint8_t i = 0; i < contract->widgetCount; ++i) {
+            if (layout.find(contract->widgets[i]) == SlideLayout::NONE) {
+                problem(top, "the view needs a widget named %s", contract->widgets[i]);
+            }
+        }
+        for (uint8_t a = 0; a < contract->actionCount; ++a) {
+            const char* action = contract->actions[a];
+            uint16_t i = 0;
+            while (action != nullptr && i < layout.size() &&
+                   strcmp(layout[i].onPress, action) != 0) {
+                ++i;
+            }
+            if (action != nullptr && i == layout.size()) {
+                problem(top, "no widget names the view's action %s with on_press", action);
+            }
+        }
+    }
     return ok;
 }
 }   // namespace
 
 bool SlideReader::read(const YamlTree& tree, const char* file, Format format, SlideLayout& layout,
-                       FileReport& report) {
-    Reader reader(tree, file, format, layout, report);
+                       FileReport& report, const Contract* contract) {
+    Reader reader(tree, file, format, layout, report, contract);
     return reader.read();
+}
+
+uint8_t SlideReader::actionOf(const char* const* actions, uint8_t count, const char* name) {
+    uint8_t a = 0;
+    while (a < count && (actions[a] == nullptr || strcmp(actions[a], name) != 0)) {
+        ++a;
+    }
+    return a;
+}
+
+bool SlideReader::meets(const SlideLayout& layout, const Contract& contract) {
+    for (uint8_t i = 0; i < contract.widgetCount; ++i) {
+        if (layout.find(contract.widgets[i]) == SlideLayout::NONE) {
+            return false;
+        }
+    }
+    return true;
 }
 
 const SlideReader::Kind* SlideReader::kinds(size_t& count) {

@@ -8,8 +8,8 @@ widgets:
   - type: header
     title: STATUS
     widgets:
-      - {type: header_button, name: back, symbol: left}
-      - {type: header_button, name: warnings, side: right, symbol: warning, color: amber}
+      - {type: header_button, name: back, symbol: left, on_press: back}
+      - {type: header_button, name: warnings, side: right, symbol: warning, color: amber, on_press: warnings}
   # the tiles, three across and 4 px apart, with room at the sides for the glow of a fault
   - type: stack
     flow: row_wrap
@@ -20,6 +20,7 @@ widgets:
     widgets:
       - type: tile
         name: tile
+        on_press: tile
         repeat: tiles
         width: 100
         height: 44

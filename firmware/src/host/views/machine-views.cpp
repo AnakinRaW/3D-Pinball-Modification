@@ -30,38 +30,26 @@ bool WarningLightsView::Tiles::entry(const char* list, uint16_t i) {
     return true;
 }
 
-void WarningLightsView::Tiles::entryBuilt(const char*, uint16_t i) {
-    view->bind(view->slide.object("tile"), TILE, i);
-}
-
 void WarningLightsView::build(lv_obj_t* parent, const Tile* tiles, uint8_t count, uint8_t warnings,
                               Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     SlideLayout* layout = HostLayouts::find("warning-lights-view");
-    SlideWidget* back = layout != nullptr ? layout->named("back") : nullptr;
-    SlideWidget* button = layout != nullptr ? layout->named("warnings") : nullptr;
-    fill.view = this;
-    fill.tiles = tiles;
-    fill.count = count;
-    fill.tile = layout != nullptr ? layout->named("tile") : nullptr;
-    fill.bulb = layout != nullptr ? layout->named("bulb") : nullptr;
-    fill.device = layout != nullptr ? layout->named("device") : nullptr;
-    if (back == nullptr || button == nullptr || fill.tile == nullptr || fill.bulb == nullptr ||
-        fill.device == nullptr) {
-        DEBUG_LOG("WarningLightsView: the layout lacks a widget the view fills\n");
+    if (layout == nullptr) {
         return;
     }
+    SlideWidget* button = layout->named("warnings");
+    fill.tiles = tiles;
+    fill.count = count;
+    fill.tile = layout->named("tile");
+    fill.bulb = layout->named("bulb");
+    fill.device = layout->named("device");
     char text[COUNT_CHARS];
     snprintf(text, sizeof text, "%u", unsigned(warnings));
     button->skip = warnings == 0;
     button->text = text;
-    slide.build(root, *layout, fill);
+    buildLayout(slide, root, *layout, fill, ACTIONS);
     // The layout keeps no text of this call.
     button->text = "";
-    bind(slide.object("back"), BACK);
-    if (warnings > 0) {
-        bind(slide.object("warnings"), WARNINGS);
-    }
 }
 
 bool WarningsView::Entries::entry(const char* list, uint16_t i) {
@@ -81,26 +69,22 @@ void WarningsView::build(lv_obj_t* parent, const Warning* warnings, uint8_t coun
                          void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     SlideLayout* layout = HostLayouts::find("warnings-view");
-    SlideWidget* back = layout != nullptr ? layout->named("back") : nullptr;
-    SlideWidget* total = layout != nullptr ? layout->named("count") : nullptr;
-    fill.warnings = warnings;
-    fill.count = count;
-    fill.source = layout != nullptr ? layout->named("source") : nullptr;
-    fill.times = layout != nullptr ? layout->named("times") : nullptr;
-    fill.text = layout != nullptr ? layout->named("text") : nullptr;
-    if (back == nullptr || total == nullptr || fill.source == nullptr || fill.times == nullptr ||
-        fill.text == nullptr) {
-        DEBUG_LOG("WarningsView: the layout lacks a widget the view fills\n");
+    if (layout == nullptr) {
         return;
     }
+    SlideWidget* total = layout->named("count");
+    fill.warnings = warnings;
+    fill.count = count;
+    fill.source = layout->named("source");
+    fill.times = layout->named("times");
+    fill.text = layout->named("text");
     char n[COUNT_CHARS];
     snprintf(n, sizeof n, "%u", unsigned(count));
     total->text = n;
-    slide.build(root, *layout, fill);
+    buildLayout(slide, root, *layout, fill, ACTIONS);
     // The layout keeps no text of this call.
     total->text = "";
     fill.source->text = "";
     fill.text->text = "";
     fill.times->text = "";
-    bind(slide.object("back"), BACK);
 }
