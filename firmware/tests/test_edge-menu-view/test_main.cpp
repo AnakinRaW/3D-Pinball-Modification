@@ -6,8 +6,8 @@
 //   follow     the drawer's left edge follows the finger between open and closed, the hint goes
 //   let-go     a finger let go past half the drawer's width snaps it open, before that back, and
 //              close() snaps it back
-//   choose     a press on a row, on End game and on the close in the header names its item, and
-//              the rows show the host's status
+//   choose     a press on a row, on End game and on the close in the header names its item, the
+//              rows show the host's status, and the layout's objects name the controls
 //   while-open an open menu takes no hint
 //   raise      raise() brings the menu in front of an overlay placed after it
 //   drag-back  a finger that drags the open drawer to the right moves it, snaps it open again
@@ -231,6 +231,10 @@ void testChoose() {
     status.muted = true;
     rig.view.show(status);
     TEST_ASSERT_EQUAL_STRING(controls::ICON_MUTED, lv_label_get_text(lv_obj_get_child(mute, 0)));
+    // The layout's mute names the mute button, and its Status row holds the bulb.
+    TEST_ASSERT_EQUAL_PTR(mute, rig.view.built().object("mute"));
+    TEST_ASSERT_EQUAL_PTR(rig.view.built().object("status"),
+                          lv_obj_get_parent(rig.view.built().object("status_bulb")));
 }
 
 // while-open: an open menu takes no hint, and follow() leaves it where it stands.

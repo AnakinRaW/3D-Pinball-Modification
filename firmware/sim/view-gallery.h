@@ -23,10 +23,18 @@ using GalleryGo = void (*)(const char* key);
 /// directory.
 using GalleryPreview = void (*)(lv_obj_t* viewport, const char* game);
 
-/// Takes the functions the gallery notes presses, leads to scenes and plays previews with.
-void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview);
+/// Opens the host's menu over a scene of a running game.
+///
+/// @param reference  True builds the menu as the C++ reference builds it, false from its layout
+///                   file.
+/// @return           The objects of the menu built from its file, nullptr for the reference's.
+using GalleryMenu = const Slide* (*)(bool reference);
 
-/// Gets the gallery's scenes in the order of host-screens.md.
+/// Takes the functions the gallery notes presses, leads to scenes, plays previews and opens the
+/// host's menu with.
+void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview, GalleryMenu menu);
+
+/// Gets the gallery's scenes in the order of host-screens.md, then the built-in game's slide.
 const GalleryScene* galleryScenes(size_t& count);
 
 /// Builds the scene of @p key into @p parent, a full-screen object on the host's layer.
@@ -43,13 +51,24 @@ void galleryOpen(const char* key);
 /// Gets whether a scene stands over a running game, where the swipe opens the host's menu.
 bool galleryInGame(const char* key);
 
-/// Builds every notice as the C++ reference builds it, or from its layout file.
+/// Builds every view that has a layout file as the C++ reference builds it, or from its file.
 void galleryReference(bool on);
 
-/// Gets the objects of the notice the scene shown built from its layout file.
+/// An object a view built from its layout file, with the place of its widget in the layout.
+struct GalleryObject {
+    uint16_t index;
+    lv_obj_t* object;
+};
+
+/// Gets every object the view the scene shown built from a layout file, in the order of the build.
 ///
-/// @return  nullptr where the scene shows no notice or the C++ reference built it.
-const Slide* galleryBuilt();
+/// A widget built once for each item of a list gives an object for every item.
+///
+/// @param layout  The file's name, such as "notice-view".
+/// @param count   Takes the number of objects.
+/// @return        nullptr where the scene shows no view of that file or the C++ reference built
+///                it.
+const GalleryObject* galleryObjects(const char* layout, size_t& count);
 
 /// Stops what the scene shown runs, such as a countdown, before its objects go.
 void galleryLeave();

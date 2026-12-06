@@ -1,0 +1,13 @@
+# The recording of one ball sensor of RecordSensorView. The class fills the header with the
+# sensor's name in capitals and, at each stage, the text, the note, the progress and which buttons
+# show.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - {type: header, name: header}
+  - {type: label, name: text, font: montserrat_bold_14, width: 292, wrap: true, x: 14, y: 56}
+  - {type: label, name: note, font: montserrat_semibold_12, color: amber, width: 292, wrap: true, x: 14, y: 110}
+  - {type: progress, name: bar, width: 292, x: 14, y: 140}
+  - {type: button, name: cancel, plaque: violet, text: CANCEL, width: 120, x: 36, y: 184}
+  - {type: button, name: start, plaque: gold, text: START, width: 120, x: 164, y: 184}
+  - {type: button, name: done, plaque: gold, text: DONE, width: 120, align: top_mid, y: 184}

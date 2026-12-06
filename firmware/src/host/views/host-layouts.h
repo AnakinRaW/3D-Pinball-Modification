@@ -1,13 +1,15 @@
-// HostLayouts holds the layouts of the host's views, which the firmware carries as their YAML files
-// unchanged. It reads them at the start through the slide reader, so a view builds its widgets from
-// its file and fills the widgets the file names. A file of the same name in /views/ on the card
-// takes the place of the one the firmware carries, so a layout changes without a new firmware.
+// HostLayouts holds the layouts of the host's views and the slides of the built-in games, which the
+// firmware carries as their YAML files unchanged. It reads them at the start through the slide
+// reader, so a view or a game builds its widgets from its file and fills the widgets the file
+// names. A file of the same name on the card takes the place of the one the
+// firmware carries, so a layout changes without a new firmware.
 //
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
 #include "components/file-report.h"
 #include "components/file-system.h"
 #include "components/slide.h"
+#include <initializer_list>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -21,10 +23,12 @@ public:
 
     /// Reads every layout, from the card where it holds the layout's file.
     ///
-    /// A layout reads from /views/<name>.yml on the card, such as /views/notice-view.yml, and
-    /// from the file the firmware carries where the card holds no such file. A file on the card
-    /// with a mistake, one larger than CARD_FILE_BYTES and one the card cannot read leave the
-    /// layout the firmware carries, with a warning in the log. Each mistake of a file goes to
+    /// A view's layout reads from /views/<name>.yml on the card, such as /views/notice-view.yml.
+    /// A game's slide reads from /games/<id>/slides/<name>.yml, such as
+    /// /games/free-play/slides/play.yml. Each reads from the file the firmware carries where the
+    /// card holds no such file. A file on the card with a mistake, one larger than
+    /// CARD_FILE_BYTES and one the card cannot read leave the layout the firmware carries, with a
+    /// warning in the log. Each mistake of a file goes to
     /// @p report with the file's path, its line and its column. A later call reads every layout
     /// again.
     ///
@@ -39,9 +43,18 @@ public:
     /// Before begin() the layouts the firmware carries are read now, with every mistake written
     /// to the debug output.
     ///
-    /// @param name  The file's name without .yml, such as "notice-view".
+    /// @param name  The file's name without .yml, such as "notice-view". A game's slide joins the
+    ///              game's id and the file's name, such as "free-play/play".
     /// @return      nullptr where the firmware carries no such file.
     static SlideLayout* find(const char* name);
+
+    /// Gets the layout of a view by its file's name, where it holds every widget a view fills.
+    ///
+    /// @param name     The file's name without .yml, such as "notice-view".
+    /// @param widgets  The names of the widgets the view fills or binds.
+    /// @return         nullptr where the firmware carries no such file or where the layout lacks
+    ///                 one of @p widgets, with a line in the debug output.
+    static SlideLayout* findWith(const char* name, std::initializer_list<const char*> widgets);
 
     /// Reads a layout from a text in place of the one the firmware carries, until the next call.
     ///

@@ -1,0 +1,15 @@
+# Options of OptionsView: a switch for each choice the host saves, in a list that scrolls. The class
+# sets each switch to the saved choice and reports each change.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: OPTIONS
+    widgets:
+      - {type: header_button, name: back, symbol: left}
+  - type: scroll_list
+    y: 46
+    height: 194
+    widgets:
+      - {type: toggle, name: animated, text: Animated background, width: 100%}
+      - {type: toggle, name: boot_film, text: Boot film, width: 100%}

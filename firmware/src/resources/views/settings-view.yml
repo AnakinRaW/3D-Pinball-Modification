@@ -1,0 +1,63 @@
+# Settings of SettingsView: tiles for Sound, Lights, Status and Options, two across and two down,
+# each with its icon, its name and its state in one line, and the row that leads to Service below
+# them. The class fills the four lines. A failed device rims the Status tile in red and writes its
+# line in the fault's color.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: SETTINGS
+    widgets:
+      - {type: header_button, name: back, symbol: left}
+  - type: tile
+    name: sound
+    x: 8
+    y: 46
+    width: 149
+    height: 68
+    widgets:
+      - {type: label, text: SOUND, font: archivo_black_14, x: 46, y: 12}
+      # LVGL's symbols come at 14 px, drawn here at twice the size
+      - {type: label, symbol: volume, font: montserrat_14, color: sky, scale: 200, x: 10, y: 10}
+      - {type: label, name: sound_line, font: montserrat_semibold_12, color: muted, x: 10, y: 46}
+  - type: tile
+    name: lights
+    x: 163
+    y: 46
+    width: 149
+    height: 68
+    widgets:
+      - {type: label, text: LIGHTS, font: archivo_black_14, x: 46, y: 12}
+      - {type: label, symbol: charge, font: montserrat_14, color: board, scale: 200, x: 10, y: 10}
+      - {type: label, name: lights_line, font: montserrat_semibold_12, color: muted, x: 10, y: 46}
+  - type: tile
+    name: status
+    x: 8
+    y: 120
+    width: 149
+    height: 68
+    widgets:
+      - {type: label, text: STATUS, font: archivo_black_14, x: 46, y: 12}
+      # three bulbs stand for the warning lights: a failed device, a warning and one that works
+      - {type: bulb, light: failed, x: 12, y: 10}
+      - {type: bulb, light: warning, x: 12, y: 30}
+      - {type: bulb, light: works, x: 26, y: 20}
+      - {type: label, name: status_line, font: montserrat_semibold_12, color: muted, x: 10, y: 46}
+  - type: tile
+    name: options
+    x: 163
+    y: 120
+    width: 149
+    height: 68
+    widgets:
+      - {type: label, text: OPTIONS, font: archivo_black_14, x: 46, y: 12}
+      - {type: label, symbol: settings, font: montserrat_14, color: silver, scale: 200, x: 10, y: 10}
+      - {type: label, name: options_line, font: montserrat_semibold_12, color: muted, x: 10, y: 46}
+  - type: row
+    name: service
+    title: Service
+    detail: Set up this machine
+    x: 8
+    y: 192
+    width: 304
+    height: 44

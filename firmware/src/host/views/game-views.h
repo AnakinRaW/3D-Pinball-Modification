@@ -5,9 +5,11 @@
 // Design: docs/firmware/host-screens.md, In a game.
 #pragma once
 #include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
-/// The status bulb top right and the card indicator bottom left, over the game.
+/// The status bulb top right and the card indicator bottom left, over the game. The layout comes
+/// from status-view.yml.
 class StatusView : public View {
 public:
     /// What the player can press.
@@ -24,12 +26,19 @@ public:
     /// Shows the card indicator, its dots running, while the card is written.
     void setWriting(bool writing);
 
+    /// Gets the objects of the last build, one for each widget of status-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
 private:
+    Slide slide;
     lv_obj_t* status = nullptr;
     lv_obj_t* card = nullptr;
 };
 
-/// A toast that drops in from the top, stays, and shrinks into the status bulb.
+/// A toast that drops in from the top, stays, and shrinks into the status bulb. The layout comes
+/// from toast-view.yml.
 class ToastView : public View {
 public:
     static constexpr uint32_t DROP_MS = 200;     // host-screens.md: t_toast_drop
@@ -58,6 +67,12 @@ public:
     /// Gets whether a toast shows.
     bool isShowing() const;
 
+    /// Gets the objects of the last toast shown, one for each widget of toast-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the toast stands.
+    const Slide& built() const { return slide; }
+
 private:
+    Slide slide;
     lv_obj_t* toast = nullptr;
 };

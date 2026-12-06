@@ -4,6 +4,7 @@
 // Design: docs/firmware/host-screens.md, After a game.
 #pragma once
 #include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
 /// Whose name a page asks for: the player, the place the score made and the score.
@@ -13,7 +14,8 @@ struct NameFor {
     uint32_t score = 0;
 };
 
-/// The known names for a player, the last one entered first and lit, with Other name and Skip.
+/// The known names for a player, the last one entered first and lit, with Other name and Skip. The
+/// layout comes from choose-name-view.yml.
 class ChooseNameView : public View {
 public:
     static constexpr uint8_t NAMES_MAX = 6;   // host-screens.md: the six names entered most often
@@ -26,9 +28,35 @@ public:
     /// @param lit    True lights the first name as the one this player entered last.
     void build(lv_obj_t* parent, const NameFor& who, const char* const* names, uint8_t count,
                bool lit, Pressed pressed, void* context);
+
+    /// Gets the objects of the last build, one for each widget of choose-name-view.yml,
+    /// those of a key from the last name.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    /// Fills the layout's key for each name and binds each key built.
+    class Keys final : public SlideContext {
+    public:
+        bool entry(const char* list, uint16_t i) override;
+        void entryBuilt(const char* list, uint16_t i) override;
+
+        ChooseNameView* view = nullptr;
+        const char* const* names = nullptr;
+        uint8_t count = 0;
+        bool lit = false;
+        SlideWidget* key = nullptr;
+        SlideWidget* player = nullptr;
+        SlideWidget* last = nullptr;
+    };
+
+    Slide slide;
+    Keys fill;
 };
 
-/// The keyboard for a new name of up to LETTERS_MAX letters from A to Z.
+/// The keyboard for a new name of up to LETTERS_MAX letters from A to Z. The layout comes from
+/// name-view.yml.
 class NameView : public View {
 public:
     static constexpr uint8_t LETTERS_MAX = 10;   // host-screens.md: a name's letters
@@ -43,17 +71,37 @@ public:
     /// Gets the name typed so far.
     const char* name() const { return letters; }
 
+    /// Gets the objects of the last build, one for each widget of name-view.yml, those of
+    /// a key from Z.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
 private:
+    /// Fills the layout's key for each letter and binds each key built.
+    class Keys final : public SlideContext {
+    public:
+        bool entry(const char* list, uint16_t i) override;
+        void entryBuilt(const char* list, uint16_t i) override;
+
+        NameView* view = nullptr;
+        SlideWidget* key = nullptr;
+        char text[2] = {};   // the letter of the key being built
+    };
+
     static void typed(lv_event_t* e);
     void showName();
 
+    Slide slide;
+    Keys fill;
     char letters[LETTERS_MAX + 1] = {};
     lv_obj_t* field = nullptr;
     lv_obj_t* cursor = nullptr;
     lv_obj_t* length = nullptr;
 };
 
-/// The game's list of high scores, each new entry lit, with Games and Play again.
+/// The game's list of high scores, each new entry lit, with Games and Play again. The layout comes
+/// from high-scores-view.yml.
 class HighScoresView : public View {
 public:
     static constexpr uint8_t PLACES = 5;   // host-screens.md: a game's list
@@ -80,6 +128,31 @@ public:
     /// Shows the countdown's seconds on Play again.
     void setCountdown(uint8_t seconds);
 
+    /// Gets the objects of the last build, one for each widget of high-scores-view.yml,
+    /// those of a line from the last place.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
 private:
+    /// Fills the layout's line for each place and places it below the line before.
+    class Lines final : public SlideContext {
+    public:
+        bool entry(const char* list, uint16_t i) override;
+
+        const Entry* entries = nullptr;
+        uint8_t count = 0;
+        int32_t top = 0;    // the first line's place from the top
+        int32_t step = 0;   // from one line to the next
+        SlideWidget* line = nullptr;
+        SlideWidget* place = nullptr;
+        SlideWidget* fresh = nullptr;
+        SlideWidget* holder = nullptr;
+        SlideWidget* points = nullptr;
+        char digits[SCORE_CHARS] = {};
+    };
+
+    Slide slide;
+    Lines fill;
     lv_obj_t* again = nullptr;
 };

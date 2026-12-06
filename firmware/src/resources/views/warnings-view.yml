@@ -1,0 +1,45 @@
+# The warnings of WarningsView: the warnings since the start, equal lines counted, in a list that
+# scrolls, under a header with their count at its right end. The class builds the entry once for
+# each warning of the list warnings and fills its source, its count and its text. It skips the count
+# of a warning that came once.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: WARNINGS
+    widgets:
+      - {type: header_button, name: back, symbol: left}
+      - type: label
+        name: count
+        font: jetbrains_mono_bold_12
+        color: cyan
+        align: right_mid
+        x: -10
+  - type: scroll_list
+    y: 46
+    height: 194
+    widgets:
+      - type: plaque
+        name: entry
+        repeat: warnings
+        width: 100%
+        pad_top: 6
+        pad_bottom: 6
+        pad_left: 30
+        pad_right: 8
+        widgets:
+          # the bulb in the room left of the texts
+          - {type: bulb, light: warning, floating: true, x: -22, y: 2}
+          - {type: label, name: source, font: montserrat_bold_12, color: amber}
+          - type: label
+            name: times
+            font: jetbrains_mono_bold_12
+            color: amber
+            floating: true
+            align: top_right
+          - type: label
+            name: text
+            font: montserrat_semibold_12
+            color: cream
+            width: 100%
+            wrap: true

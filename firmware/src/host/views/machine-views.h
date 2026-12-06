@@ -4,10 +4,11 @@
 // Design: docs/firmware/host-screens.md, Status and service.
 #pragma once
 #include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
 /// The warning lights: a tile per device, three across, each with its bulb, and the count of the
-/// warnings in amber at the header's right end.
+/// warnings in amber at the header's right end. The layout comes from warning-lights-view.yml.
 class WarningLightsView : public View {
 public:
     static constexpr uint8_t TILES_MAX = 12;   // host-screens.md: twelve tiles
@@ -25,9 +26,34 @@ public:
     /// @param warnings  The warnings since the start. 0 leaves the header without their button.
     void build(lv_obj_t* parent, const Tile* tiles, uint8_t count, uint8_t warnings,
                Pressed pressed, void* context);
+
+    /// Gets the objects of the last build, one for each widget of warning-lights-view.yml, those
+    /// of a tile from the last tile.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    /// Fills the layout's tile for each device and binds each tile built.
+    class Tiles final : public SlideContext {
+    public:
+        bool entry(const char* list, uint16_t i) override;
+        void entryBuilt(const char* list, uint16_t i) override;
+
+        WarningLightsView* view = nullptr;
+        const Tile* tiles = nullptr;
+        uint8_t count = 0;
+        SlideWidget* tile = nullptr;
+        SlideWidget* bulb = nullptr;
+        SlideWidget* device = nullptr;
+    };
+
+    Slide slide;
+    Tiles fill;
 };
 
-/// The warnings since start, equal lines counted, in a list that scrolls.
+/// The warnings since start, equal lines counted, in a list that scrolls. The layout comes from
+/// warnings-view.yml.
 class WarningsView : public View {
 public:
     /// What the player can press.
@@ -42,4 +68,29 @@ public:
 
     void build(lv_obj_t* parent, const Warning* warnings, uint8_t count, Pressed pressed,
                void* context);
+
+    /// Gets the objects of the last build, one for each widget of warnings-view.yml, those of an
+    /// entry from the last entry.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    static constexpr size_t TIMES_CHARS = 12;   // "×65535" and its end
+
+    /// Fills the layout's entry for each warning.
+    class Entries final : public SlideContext {
+    public:
+        bool entry(const char* list, uint16_t i) override;
+
+        const Warning* warnings = nullptr;
+        uint8_t count = 0;
+        SlideWidget* source = nullptr;
+        SlideWidget* times = nullptr;
+        SlideWidget* text = nullptr;
+        char timesText[TIMES_CHARS] = {};
+    };
+
+    Slide slide;
+    Entries fill;
 };

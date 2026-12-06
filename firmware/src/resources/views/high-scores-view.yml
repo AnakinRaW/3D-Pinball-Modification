@@ -1,0 +1,23 @@
+# The high scores of HighScoresView: a line for each place of the game's list, each new entry lit,
+# with Games and Play again below. The class fills the header with the game's name and builds the
+# line once for each place of the list entries, each below the one before and closer where the
+# line of the players' scores follows. It skips that line where a score made the list, and writes
+# the countdown into Play again.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - {type: header, name: header}
+  - type: score_line
+    name: line
+    repeat: entries
+    x: 8
+    y: 46
+    width: 304
+    widgets:
+      - {type: label, name: place, font: archivo_black_12, color: gold, align: left_mid, x: 7}
+      - {type: bulb, name: fresh, light: lit, width: 8, align: left_mid, x: 43}
+      - {type: label, name: holder, font: montserrat_bold_14, align: left_mid, x: 57}
+      - {type: label, name: score, font: jetbrains_mono_bold_16, color: cyan, align: right_mid, x: -8}
+  - {type: label, name: others, font: montserrat_semibold_12, color: muted, width: 304, dots: true, x: 8, y: 168}
+  - {type: button, name: games, plaque: violet, text: GAMES, width: 120, x: 8, y: 188}
+  - {type: button, name: again, plaque: gold, width: 176, recolor: true, x: 136, y: 188}

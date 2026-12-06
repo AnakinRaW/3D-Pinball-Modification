@@ -1,0 +1,34 @@
+# The launch card of LaunchCardView: the game's name in gold lettering and its high score between
+# the open curtains, with the swipe for the menu named below. The class fills the name and the
+# score.
+widgets:
+  - {type: sunburst_background, dim: false}
+  - {type: curtain, width: 34}
+  - {type: curtain, width: 34, x: 286}
+  - {type: valance}
+  - {type: label, text: NOW PLAYING, font: archivo_black_12, color: gold, letter_space: 3, align: top_mid, y: 58}
+  - {type: lettering, name: name, font: archivo_black_40, outline: 2, align: top_mid, y: 74}
+  - type: rect
+    x: 70
+    y: 136
+    width: 180
+    height: 40
+    color: coal
+    opacity: 230
+    radius: 8
+    border_width: 2
+    border_color: gold
+    widgets:
+      - {type: label, text: HIGH SCORE, font: archivo_black_9, color: gold, letter_space: 2, align: top_mid, y: 3}
+      - {type: label, name: score, font: jetbrains_mono_bold_20, color: cyan, align: top_mid, y: 13}
+  # the line stays between the curtains, in two lines where one does not fit
+  - type: label
+    text: "MENU: SWIPE IN FROM THE RIGHT"
+    font: archivo_black_9
+    color: muted
+    letter_space: 1
+    width: 228
+    wrap: true
+    text_align: center
+    align: top_mid
+    y: 200

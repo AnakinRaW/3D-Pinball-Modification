@@ -4,12 +4,13 @@
 //
 // Design: docs/firmware/host-screens.md, In a game.
 #pragma once
+#include "components/slide.h"
 #include <lvgl.h>
 #include <stdint.h>
 
 /// The menu over a running game: a drawer of Sound, Lights, Status and End game under a header with
 /// the mute button and the close, with the gold tab and the drawer's edge as the hint at the right
-/// edge.
+/// edge. The layout comes from edge-menu-view.yml.
 class EdgeMenuView {
 public:
     static constexpr int32_t SCREEN_WIDTH_PX = 320;   // the display's pixels across
@@ -100,10 +101,12 @@ public:
     /// Gets how opaque the hint is, LV_OPA_TRANSP while it is out of sight.
     lv_opa_t hintOpacity() const;
 
-private:
-    /// Creates a row that opens a page: an icon, a name, its status and a chevron.
-    lv_obj_t* row(const char* symbol, uint32_t rgb, const char* name, Item item);
+    /// Gets the objects of the build, one for each widget of edge-menu-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the build stands.
+    const Slide& built() const { return slide; }
 
+private:
     /// Makes a press on @p control name @p item to the host.
     void choose(lv_obj_t* control, Item item);
 
@@ -123,6 +126,7 @@ private:
     static void faded(lv_anim_t* a);
     static void dragged(lv_event_t* e);
 
+    Slide slide;
     lv_obj_t* drawer = nullptr;
     lv_obj_t* tab = nullptr;
     lv_obj_t* soundRow = nullptr;

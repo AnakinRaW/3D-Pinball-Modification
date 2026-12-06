@@ -579,6 +579,14 @@ static void testFreePlay() {
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
     TEST_ASSERT_EQUAL_INT32(0, freePlay.score(0));
     TEST_ASSERT_EQUAL_STRING("FREE PLAY", freePlay.title());
+    // The game's slide shows the score in braces, and a game that names no value has none.
+    size_t values = 0;
+    const char* const* names = freePlay.slideValues(values);
+    TEST_ASSERT_EQUAL_size_t(1, values);
+    TEST_ASSERT_EQUAL_STRING("score", names[0]);
+    TestGame plain("plain");
+    TEST_ASSERT_NULL(plain.slideValues(values));
+    TEST_ASSERT_EQUAL_size_t(0, values);
     // Each tap and each move of the toggle switch scores, the score shows in the middle of the
     // screen, and a finger that rests on the screen ends play.
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});

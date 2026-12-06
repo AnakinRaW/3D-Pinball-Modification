@@ -1,4 +1,4 @@
-# Embeds the host views' layout files before PlatformIO collects the sources to compile, through
+# Embeds the host views' layout files and the built-in games' slides before PlatformIO collects the sources to compile, through
 # view-layouts.py, which writes view-layouts.h only where a file changed.
 import sys
 from importlib.util import module_from_spec, spec_from_file_location

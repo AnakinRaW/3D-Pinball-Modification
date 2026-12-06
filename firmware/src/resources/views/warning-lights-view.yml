@@ -1,0 +1,36 @@
+# The warning lights of WarningLightsView: a tile for each device, three across, with its bulb and
+# its name, under a header with the count of the warnings at its right end. The class builds the
+# tile once for each device of the list tiles and fills its tone, its bulb and its name. It skips
+# the warnings' button while no warning came.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: STATUS
+    widgets:
+      - {type: header_button, name: back, symbol: left}
+      - {type: header_button, name: warnings, side: right, symbol: warning, color: amber}
+  # the tiles, three across and 4 px apart, with room at the sides for the glow of a fault
+  - type: stack
+    flow: row_wrap
+    y: 46
+    width: 320
+    pad_left: 6
+    pad_right: 6
+    gap: 4
+    widgets:
+      - type: tile
+        name: tile
+        repeat: tiles
+        width: 100
+        height: 44
+        widgets:
+          - {type: bulb, name: bulb, align: left_mid, x: 5}
+          - type: label
+            name: device
+            font: montserrat_bold_12
+            color: dim_text
+            width: 69
+            wrap: true
+            align: left_mid
+            x: 25

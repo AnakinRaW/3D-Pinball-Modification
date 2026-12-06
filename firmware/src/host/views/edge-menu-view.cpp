@@ -1,21 +1,17 @@
 #include "edge-menu-view.h"
 #include "components/controls.h"
+#include "host/views/host-layouts.h"
 #include "logging/debug-log.h"
 #include <initializer_list>
 
-using controls::color::CREAM;
 using controls::color::FAULT_TEXT;
-using controls::color::GOLD;
 using controls::color::MUTED;
-using controls::color::NIGHT;
-using controls::color::SHADOW;
-constexpr int32_t RIM_PX = 2;          // host-screens.md, Controls: a button's gold rim
-constexpr int32_t CORNER_PX = 8;       // host-screens.md, Controls: a button's corners
-constexpr int32_t INSET_PX = 6;        // the rows' distance from the drawer's sides
-constexpr int32_t TAB_WIDTH_PX = 16;   // the gold tab of the hint
-constexpr int32_t TAB_HEIGHT_PX = 56;
-constexpr int32_t BULB_X_PX = 12;   // the Status row's bulb from its left side
 constexpr int32_t HALF = 2;
+
+namespace {
+class NoContext : public SlideContext {};
+NoContext noContext;
+}   // namespace
 
 static int32_t closedX() {
     return EdgeMenuView::SCREEN_WIDTH_PX;
@@ -48,75 +44,42 @@ void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
         DEBUG_LOG("EdgeMenuView::build: built already\n");
         return;
     }
+    SlideLayout* layout =
+        HostLayouts::findWith("edge-menu-view", {"drawer", "header", "close", "mute", "sound",
+                                                 "lights", "status", "status_bulb", "end", "tab"});
+    if (layout == nullptr) {
+        return;
+    }
     chosen = chosenFn;
     context = contextArg;
+    slide.build(parent, *layout, noContext);
 
     // The drawer takes every touch on it, so a tap on the menu reaches no game.
-    drawer = lv_obj_create(parent);
-    lv_obj_remove_style_all(drawer);
-    lv_obj_set_size(drawer, WIDTH_PX, SCREEN_HEIGHT_PX);
-    lv_obj_set_pos(drawer, closedX(), 0);
-    lv_obj_set_scrollable(drawer, false);
-    lv_obj_set_style_bg_color(drawer, lv_color_hex(NIGHT), 0);
-    lv_obj_set_style_bg_opa(drawer, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(drawer, lv_color_hex(GOLD), 0);
-    lv_obj_set_style_border_width(drawer, RIM_PX, 0);
-    lv_obj_set_style_border_side(drawer, LV_BORDER_SIDE_LEFT, 0);
+    drawer = slide.object("drawer");
+    lv_obj_set_x(drawer, closedX());
     lv_obj_set_style_opa(drawer, LV_OPA_TRANSP, 0);
     for (lv_event_code_t code :
          {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST}) {
         lv_obj_add_event_cb(drawer, dragged, code, this);
     }
-
-    lv_obj_t* header = controls::header(drawer, "MENU", false);
     // A press on the header or on a control in the drawer reaches the drawer as well, which the
     // drag follows.
-    lv_obj_set_event_bubble(header, true);
-    lv_obj_t* close = controls::headerButton(header, false, LV_SYMBOL_RIGHT LV_SYMBOL_RIGHT);
-    choose(close, Item::CLOSE);
-    // The mute button stands beside the close, since the title takes the header's left end.
-    lv_obj_t* mute = controls::headerButton(header, false, LV_SYMBOL_VOLUME_MAX);
-    lv_obj_align(mute, LV_ALIGN_RIGHT_MID, -controls::TARGET_PX, 0);
+    lv_obj_set_event_bubble(slide.object("header"), true);
+    choose(slide.object("close"), Item::CLOSE);
+    lv_obj_t* mute = slide.object("mute");
     muteSymbol = lv_obj_get_child(mute, 0);
-    // A font of the screens finds the crossed-out speaker beside LVGL's symbols.
-    lv_obj_set_style_text_font(muteSymbol, &montserrat_bold_14, 0);
     choose(mute, Item::MUTE);
+    soundRow = slide.object("sound");
+    lightsRow = slide.object("lights");
+    statusRow = slide.object("status");
+    statusBulb = slide.object("status_bulb");
+    choose(soundRow, Item::SOUND);
+    choose(lightsRow, Item::LIGHTS);
+    choose(statusRow, Item::STATUS);
+    choose(slide.object("end"), Item::END_GAME);
 
-    lv_obj_t* sound = row(LV_SYMBOL_VOLUME_MAX, controls::color::RAMP, "Sound", Item::SOUND);
-    lv_obj_t* lights = row(LV_SYMBOL_CHARGE, controls::color::BOARD, "Lights", Item::LIGHTS);
-    lv_obj_t* status = row("", CREAM, "Status", Item::STATUS);
-    soundRow = sound;
-    lightsRow = lights;
-    statusRow = status;
-    statusBulb = controls::bulb(status, controls::Light::WORKS);
-    lv_obj_align(statusBulb, LV_ALIGN_LEFT_MID, BULB_X_PX, 0);
-
-    lv_obj_t* end = controls::button(drawer, controls::Plaque::RED, LV_SYMBOL_LEFT "  END GAME",
-                                     WIDTH_PX - INSET_PX * HALF - RIM_PX);
-    lv_obj_align(end, LV_ALIGN_BOTTOM_MID, RIM_PX / HALF, -controls::GAP_PX);
-    choose(end, Item::END_GAME);
-
-    tab = lv_obj_create(parent);
-    lv_obj_remove_style_all(tab);
-    lv_obj_set_size(tab, TAB_WIDTH_PX, TAB_HEIGHT_PX);
-    lv_obj_align(tab, LV_ALIGN_RIGHT_MID, -PEEK_PX, 0);
-    lv_obj_set_style_bg_color(tab, lv_color_hex(GOLD), 0);
-    lv_obj_set_style_bg_opa(tab, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(tab, CORNER_PX, 0);
+    tab = slide.object("tab");
     lv_obj_set_style_opa(tab, LV_OPA_TRANSP, 0);
-    lv_obj_set_clickable(tab, false);
-    lv_obj_center(controls::label(tab, LV_SYMBOL_LEFT, &lv_font_montserrat_14, SHADOW));
-}
-
-lv_obj_t* EdgeMenuView::row(const char* symbol, uint32_t rgb, const char* name, Item item) {
-    // The rows stand below the header, a touch target and a gap apart.
-    const int32_t first = controls::HEADER_PX + controls::BULBS_PX + controls::GAP_PX * HALF;
-    const int32_t at = first + int32_t(item) * (controls::TARGET_PX + controls::GAP_PX);
-    lv_obj_t* r = controls::row(drawer, name, "", WIDTH_PX - INSET_PX * HALF - RIM_PX,
-                                controls::TARGET_PX, symbol, rgb);
-    lv_obj_set_pos(r, INSET_PX, at);
-    choose(r, item);
-    return r;
 }
 
 void EdgeMenuView::choose(lv_obj_t* control, Item item) {

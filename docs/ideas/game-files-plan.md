@@ -1,6 +1,6 @@
 # Game files: plan
 
-The work comes in two stages. The first stage builds the light shows from `.lights` files and the slides on the screen through LVGL. It ends with the first of the host's screens drawn from a file and with an editor for such files in the Arcade. Complete games in `game.yml` follow in the second stage, later, together with the host's other screens. [`game-files.md`](../firmware/game-files.md) gives the game files, the host's layouts and the classes. Each piece comes with computer tests and its rows in [`testing.md`](../firmware/testing.md).
+The work comes in two stages. The first stage builds the light shows from `.lights` files and the slides on the screen through LVGL. It ends with the host's screens drawn from files and with an editor for such files in the Arcade. Complete games in `game.yml` follow in the second stage, later. [`game-files.md`](../firmware/game-files.md) gives the game files, the host's layouts and the classes. Each piece comes with computer tests and its rows in [`testing.md`](../firmware/testing.md).
 
 ## Stage 1: shows and slides
 
@@ -38,6 +38,10 @@ The editor starts as the text of a file beside the screen. The text takes the sc
 
 The editor then grows a palette of the widgets, a tree of the file and a panel with the parameters of the selected widget. The schema gives the panel its fields. A widget moves and changes its size under the mouse. Undo takes a change back. A click on the screen selects the widget in the text. The editor writes the file in the repository through the Arcade's development server. The text stays the source of what the screen shows.
 
+### Step 6: the host's other views
+
+The host's other views take their layouts from files, as the notice did in [step 4](#step-4-the-first-host-layout). They go one view at a time, in the order `machine-views`, `settings-views`, `name-views`, `stage-views` and `game-views`. The pixel comparison checks each against its C++ view. `repeat` builds an entry for each item the host hands over, such as a tile for each device or a row for each ball sensor. Three widgets follow the finger: the ring of game cards, the menu at the right edge and the mark of the touch calibration. C++ draws them. The file places them and sets their parameters. The game choice and the menu come last, since they need those widgets.
+
 ## Stage 2: complete games
 
 ### Step 1: classes that need no game or host code
@@ -57,8 +61,6 @@ The host takes the work every game shares:
 - At power-up it shows the game choice, with the built-in game as the first card. A single game starts at once. Without a card, a warning shows and the built-in game starts.
 - After every game it asks each player for a name. The host then compares every score with the game's list and writes `highscores.yml`. Without a card, the built-in game's list stays in RAM until power-off.
 - A swipe from the right edge opens its menu.
-
-The host's other views take their layouts from files, as the report did in the [first stage](#step-4-the-first-host-layout). They go one view at a time, in the order `machine-views`, `settings-views`, `name-views`, `stage-views` and `game-views`. The pixel comparison checks each against its C++ view. Three widgets follow the finger: the ring of game cards, the menu at the right edge and the mark of the touch calibration. C++ draws them. The file places them and sets their parameters. `repeat` builds an entry for each item the host hands over, such as a card for each game or a row for each ball sensor. The game choice and the menu come last, since they need those widgets.
 
 ### Step 3: the game interpreter
 

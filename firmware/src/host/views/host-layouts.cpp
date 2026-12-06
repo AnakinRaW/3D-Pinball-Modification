@@ -78,7 +78,9 @@ bool read(size_t i, const char* file, const char* yaml, size_t bytes, FileReport
         DEBUG_LOG("HostLayouts: %s does not parse\n", file);
         return false;
     }
-    const bool ok = SlideReader::read(tree, file, SlideReader::Format::HOST, layouts[i], report);
+    const SlideReader::Format format =
+        VIEW_LAYOUT_FILES[i].slide ? SlideReader::Format::SLIDE : SlideReader::Format::HOST;
+    const bool ok = SlideReader::read(tree, file, format, layouts[i], report);
     tree.clear();
     return ok;
 }
@@ -97,8 +99,7 @@ enum class CardLayout : uint8_t { MISSING, READ, REJECTED };
 ///
 /// A file that is missing or rejected leaves the layout without a read file.
 CardLayout readCard(size_t i, const FileSystem& files, FileReport& report) {
-    char path[FILE_NAME_BYTES];
-    snprintf(path, sizeof path, "/views/%s.yml", VIEW_LAYOUT_FILES[i].name);
+    const char* path = VIEW_LAYOUT_FILES[i].path;
     FileRequest r;
     FileSystemAccess::openFull(files, path).read(0, cardText, sizeof cardText, r);
     // A card that does not read is reported by the storage, so the layout takes the firmware's
@@ -160,6 +161,20 @@ SlideLayout* HostLayouts::find(const char* name) {
         return nullptr;
     }
     return &layouts[i];
+}
+
+SlideLayout* HostLayouts::findWith(const char* name, std::initializer_list<const char*> widgets) {
+    SlideLayout* layout = find(name);
+    if (layout == nullptr) {
+        return nullptr;
+    }
+    for (const char* widget : widgets) {
+        if (layout->named(widget) == nullptr) {
+            DEBUG_LOG("HostLayouts::findWith: %s lacks the widget %s\n", name, widget);
+            return nullptr;
+        }
+    }
+    return layout;
 }
 
 bool HostLayouts::replace(const char* name, const char* yaml, size_t bytes, FileReport& report) {

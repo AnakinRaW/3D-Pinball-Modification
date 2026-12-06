@@ -7,10 +7,12 @@
 // Design: docs/firmware/host-screens.md, Games and A game that cannot start.
 #pragma once
 #include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
 /// The game choice under the PINBALL header, with the gear for Settings, the speaker that mutes
-/// the sound beside it, and the status bulb while a device is failed.
+/// the sound beside it, and the status bulb while a device is failed. The layout comes from
+/// games-view.yml, each card of the ring from game-card.yml.
 class GamesView : public View {
 public:
     static constexpr uint32_t SLIDE_MS = 150;     // host-screens.md: t_page_slide
@@ -79,15 +81,49 @@ public:
     /// @return  Null while the ring is dragged or turns, and while the view is closed.
     lv_obj_t* preview() const;
 
+    /// Gets the objects of the last build, one for each widget of games-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+    /// Gets the objects of the cards the ring shows, one for each widget of game-card.yml, those of
+    /// a card from the last card built.
+    ///
+    /// @note The objects stay valid until the ring turns or the view closes.
+    const Slide& builtCards() const { return cards; }
+
 private:
+    /// Fills game-card.yml's card for each card of the ring and binds each card built.
+    class Cards final : public SlideContext {
+    public:
+        bool entry(const char* list, uint16_t i) override;
+        void entryBuilt(const char* list, uint16_t i) override;
+        lv_obj_t* picture(lv_obj_t* parent, const char* file) override;
+
+        GamesView* view = nullptr;
+        int32_t side = 0;   // the card being built, counted from the middle, negative to the left
+        const Game* game = nullptr;   // the game of the card being built
+        SlideWidget* card = nullptr;
+        SlideWidget* image = nullptr;
+        SlideWidget* rays = nullptr;
+        SlideWidget* name = nullptr;
+        SlideWidget* caption = nullptr;
+        SlideWidget* score = nullptr;
+        SlideWidget* brokenName = nullptr;
+        SlideWidget* errorBulb = nullptr;
+        SlideWidget* errorAt = nullptr;
+        SlideWidget* error = nullptr;
+        char digits[SCORE_CHARS] = {};
+    };
+
     /// Places the card of the game in the middle and two on each side of it.
     void place();
 
-    /// Creates a game's card at @p x in the ring.
-    lv_obj_t* card(const Game& g, int32_t x, bool middle);
+    /// Gets whether the view is open with its layout built.
+    bool ready() const { return isOpen() && ring != nullptr; }
 
     /// Slides the ring from where it stands to @p to in SLIDE_MS, turning it by @p turn cards.
-    void slide(int32_t to, int8_t turn);
+    void slideTo(int32_t to, int8_t turn);
 
     /// Waits PREVIEW_MS with the card in the middle before it asks for its preview.
     void awaitPreview();
@@ -100,6 +136,9 @@ private:
     static void turned(lv_anim_t* a);
     static void waited(lv_anim_t* a);
 
+    Slide slide;
+    Slide cards;
+    Cards fill;
     const Game* games = nullptr;
     uint8_t count = 0;
     uint8_t index = 0;

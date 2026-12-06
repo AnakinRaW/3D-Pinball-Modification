@@ -5,10 +5,11 @@
 // Design: docs/firmware/host-screens.md, Settings, Sound and lights, and Status and service.
 #pragma once
 #include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
 /// Settings: tiles for Sound, Lights, Status and Options, each with its current state, and the row
-/// that leads to Service below them.
+/// that leads to Service below them. The layout comes from settings-view.yml.
 class SettingsView : public View {
 public:
     /// What the player can press.
@@ -24,9 +25,18 @@ public:
     };
 
     void build(lv_obj_t* parent, const State& state, Pressed pressed, void* context);
+
+    /// Gets the objects of the last build, one for each widget of settings-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    Slide slide;
 };
 
-/// Options: a list of switches, one for each choice the host saves.
+/// Options: a list of switches, one for each choice the host saves. The layout comes from
+/// options-view.yml.
 class OptionsView : public View {
 public:
     /// What the player can press. ANIMATED and BOOT_FILM come with 1 for on and 0 for off.
@@ -39,9 +49,18 @@ public:
     };
 
     void build(lv_obj_t* parent, const State& state, Pressed pressed, void* context);
+
+    /// Gets the objects of the last build, one for each widget of options-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    Slide slide;
 };
 
-/// Sound or Lights: two levels under a header, each from 0 to 100 %.
+/// Sound or Lights: two levels under a header, each from 0 to 100 %. The layout comes from
+/// levels-view.yml.
 class LevelsView : public View {
 public:
     /// What the player can press or move. FIRST and SECOND come with their level's value.
@@ -62,12 +81,19 @@ public:
     /// @param which  0 for the first level, 1 for the second.
     int32_t value(uint8_t which) const;
 
+    /// Gets the objects of the last build, one for each widget of levels-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
 private:
+    Slide slide;
     lv_obj_t* levels[2] = {};
 };
 
 /// Service: the operator's steps, the adapter the lights run from, and the firmware and the config
 /// below them. A change of the adapter asks first in a dialog that warns of an adapter too weak.
+/// The layouts come from service-view.yml and adapter-dialog.yml.
 class ServiceView : public View {
 public:
     static constexpr uint8_t SMALL_ADAPTER_A = 3;   // lighting.md: the two adapter profiles
@@ -89,6 +115,17 @@ public:
     /// Gets the adapter's rating the page shows, in amperes.
     uint8_t adapter() const { return adapterA; }
 
+    /// Gets the objects of the last build, one for each widget of service-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+    /// Gets the objects of the dialog that asks to change the adapter, one for each widget of
+    /// adapter-dialog.yml.
+    ///
+    /// @note The objects stay valid while the dialog shows.
+    const Slide& asked() const { return dialogSlide; }
+
 private:
     /// Opens the dialog that asks to change the adapter to the other rating.
     void ask();
@@ -98,13 +135,15 @@ private:
 
     static void answered(lv_event_t* e);
 
+    Slide slide;
+    Slide dialogSlide;
     uint8_t adapterA = SMALL_ADAPTER_A;
     lv_obj_t* adapterRow = nullptr;
     lv_obj_t* dialog = nullptr;
 };
 
 /// The ball sensors in a list that scrolls, each with whether it is recorded. A tap on a sensor
-/// records it again.
+/// records it again. The layout comes from sensors-view.yml.
 class SensorsView : public View {
 public:
     /// What the player can press. SENSOR comes with the sensor's index.
@@ -121,10 +160,33 @@ public:
 
     void build(lv_obj_t* parent, const Sensor* sensors, uint8_t count, Pressed pressed,
                void* context);
+
+    /// Gets the objects of the last build, one for each widget of sensors-view.yml, those
+    /// of a row from the last sensor.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    /// Fills the layout's row for each sensor and binds each row built.
+    class Rows final : public SlideContext {
+    public:
+        bool entry(const char* list, uint16_t i) override;
+        void entryBuilt(const char* list, uint16_t i) override;
+
+        SensorsView* view = nullptr;
+        const Sensor* sensors = nullptr;
+        uint8_t count = 0;
+        SlideWidget* row = nullptr;
+    };
+
+    Slide slide;
+    Rows fill;
 };
 
 /// The recording of one ball sensor in two stages: every sensor clear, then a ball on this one.
-/// Each stage starts with Start, and the measurement then shows its progress.
+/// Each stage starts with Start, and the measurement then shows its progress. The layout comes from
+/// record-sensor-view.yml.
 class RecordSensorView : public View {
 public:
     /// What the player can press.
@@ -147,7 +209,13 @@ public:
     /// Shows how far a measurement has come, 0 to controls::SLIDER_MAX.
     void setProgress(int32_t percent);
 
+    /// Gets the objects of the last build, one for each widget of record-sensor-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
 private:
+    Slide slide;
     char name[24] = {};
     lv_obj_t* text = nullptr;
     lv_obj_t* note = nullptr;
@@ -157,12 +225,13 @@ private:
     lv_obj_t* finish = nullptr;
 };
 
-/// The touch calibration: a gold mark at one corner after the other, and Cancel.
+/// The touch calibration: a gold mark at one corner after the other, and Cancel. The layout comes
+/// from calibrate-touch-view.yml.
 class CalibrateTouchView : public View {
 public:
     static constexpr uint8_t MARKS = 4;   // host-screens.md: one mark per corner
     /// How far a mark's center lies in from the two edges of its corner, in pixels
-    static constexpr uint16_t MARK_INSET_PX = 12;
+    static constexpr uint16_t MARK_INSET_PX = controls::MARK_INSET_PX;
 
     /// What the player can press.
     enum Action : uint8_t { CANCEL };
@@ -175,7 +244,13 @@ public:
     /// Turns the mark green while the finger holds it long enough, gold otherwise.
     void setHeld(bool held);
 
+    /// Gets the objects of the last build, one for each widget of calibrate-touch-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
 private:
+    Slide slide;
     lv_obj_t* cross = nullptr;
     lv_obj_t* pages = nullptr;
 };

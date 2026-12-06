@@ -4,10 +4,11 @@
 // Design: docs/firmware/host-screens.md, Launch card, Curtain and Game over.
 #pragma once
 #include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
 /// The launch card: the game's name in gold lettering and its high score between the open
-/// curtains, with the swipe for the menu named below.
+/// curtains, with the swipe for the menu named below. The layout comes from launch-card-view.yml.
 class LaunchCardView : public View {
 public:
     /// Builds the card into @p parent. It has nothing to press.
@@ -15,9 +16,18 @@ public:
     /// @param name       The game's name, in capitals.
     /// @param highScore  The game's high score.
     void build(lv_obj_t* parent, const char* name, uint32_t highScore);
+
+    /// Gets the objects of the last build, one for each widget of launch-card-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    Slide slide;
 };
 
-/// The curtain between the host and a game, with a gold plaque naming where the machine goes.
+/// The curtain between the host and a game, with a gold plaque naming where the machine goes. The
+/// layout comes from curtain-view.yml.
 class CurtainView : public View {
 public:
     static constexpr uint32_t CLOSE_MS = 250;   // host-screens.md: t_curtain_close
@@ -40,20 +50,27 @@ public:
     /// Gets whether the curtain is closed or closing.
     bool isClosed() const { return closed; }
 
+    /// Gets the objects of the last build, one for each widget of curtain-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
 private:
     void move(bool closing, uint32_t ms);
 
     /// Hides the whole curtain once its left half has opened.
     static void opened(lv_anim_t* a);
 
+    Slide slide;
     lv_obj_t* left = nullptr;
     lv_obj_t* right = nullptr;
     lv_obj_t* plaque = nullptr;
+    lv_obj_t* where = nullptr;
     bool closed = false;
 };
 
 /// Game over: every player's score between curtains drawn to the screen's edges, each marked TOP 5
-/// where it made the game's list. A tap anywhere goes on.
+/// where it made the game's list. A tap anywhere goes on. The layout comes from game-over-view.yml.
 class GameOverView : public View {
 public:
     static constexpr uint8_t PLAYERS_MAX = 4;   // host-screens.md: a game's players
@@ -74,6 +91,36 @@ public:
     /// @param pressed  Runs with GO_ON on a tap anywhere.
     void build(lv_obj_t* parent, const Player* players, uint8_t count, Pressed pressed,
                void* context);
+
+    /// Gets the objects of the last build, one for each widget of game-over-view.yml,
+    /// those of a line from the last player.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    /// Fills the layout's line for each player by rank and places it below the line before.
+    class Lines final : public SlideContext {
+    public:
+        bool entry(const char* list, uint16_t i) override;
+
+        const Player* players = nullptr;
+        uint8_t order[PLAYERS_MAX] = {};   // the players by score, the winner first
+        uint8_t count = 0;                 // 0 for a single player, who gets no line
+        int32_t firstY = 0;                // the first line's place from the top
+        SlideWidget* line = nullptr;
+        SlideWidget* winner = nullptr;
+        SlideWidget* rank = nullptr;
+        SlideWidget* player = nullptr;
+        SlideWidget* points = nullptr;
+        SlideWidget* badge = nullptr;
+        char number[2] = {};   // the rank of the line being built
+        char name[3] = {};     // its player, such as P2
+        char digits[SCORE_CHARS] = {};
+    };
+
+    Slide slide;
+    Lines fill;
 };
 
 /// Gets a place's short name, "1ST" to "5TH", or "" for a place outside the list.

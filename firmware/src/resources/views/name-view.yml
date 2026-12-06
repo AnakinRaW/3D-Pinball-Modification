@@ -1,0 +1,34 @@
+# The keyboard of NameView for a new name: a key for each letter from A to Z, seven across, with
+# delete and OK closing the last row, under the box that shows the name typed so far. The class
+# fills the box's caption, builds the key once for each letter of the list letters, and moves the
+# cursor behind the last letter.
+widgets:
+  - {type: rect, color: night, width: 320, height: 240}
+  - type: rect
+    x: 2
+    y: 2
+    width: 224
+    height: 46
+    radius: 8
+    border_width: 2
+    border_color: gold
+    color: coal
+    opacity: 242
+    widgets:
+      - {type: label, name: caption, font: archivo_black_9, color: gold, recolor: true, letter_space: 1, x: 6, y: 2}
+      - {type: label, name: field, font: jetbrains_mono_bold_20, color: cyan, letter_space: 2, x: 6, y: 15}
+      - {type: rect, name: cursor, color: bulb, width: 10, height: 20, glow: 6, glow_color: bulb}
+      - {type: label, name: length, font: montserrat_semibold_12, color: muted, align: top_right, x: -6, y: 23}
+  # the button's text ends in LVGL's arrow to the right
+  - {type: button, name: skip, plaque: violet, text: "SKIP ", width: 88, height: 46, align: top_right, x: -2, y: 2}
+  - type: stack
+    flow: row_wrap
+    y: 51
+    width: 320
+    gap: 2
+    row_gap: 3
+    widgets:
+      - {type: key, name: letter, repeat: letters, width: 44}
+      # LVGL's backspace
+      - {type: button, name: delete, plaque: red, text: "", width: 44}
+      - {type: button, name: ok, plaque: gold, text: OK, width: 44}

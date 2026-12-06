@@ -295,15 +295,24 @@ void testLayouts() {
     }
     TEST_ASSERT_NULL(HostLayouts::name(HostLayouts::count()));
     TEST_ASSERT_NULL(HostLayouts::find("no-view"));
+    TEST_ASSERT_EQUAL_PTR(HostLayouts::find("notice-view"),
+                          HostLayouts::findWith("notice-view", {"card", "primary"}));
+    TEST_ASSERT_NULL(HostLayouts::findWith("notice-view", {"card", "no-widget"}));
+    TEST_ASSERT_NULL(HostLayouts::findWith("no-view", {}));
 }
 
 // replace: a layout read from a text takes the place of the one the firmware carries, and a mistake
 // in the text is reported with its line.
 void testReplace() {
+    size_t notice = 0;
+    while (notice < HostLayouts::count() && strcmp(HostLayouts::name(notice), "notice-view") != 0) {
+        ++notice;
+    }
     size_t bytes = 0;
-    const char* carried = HostLayouts::text(0, bytes);
-    TEST_ASSERT_EQUAL_STRING("notice-view", HostLayouts::name(0));
-    // The card in the text stands on the sunburst background without its lines, with a key the card lacks.
+    const char* carried = HostLayouts::text(notice, bytes);
+    TEST_ASSERT_EQUAL_STRING("notice-view", HostLayouts::name(notice));
+    // The card in the text stands on the sunburst background without its lines, with a key the card
+    // lacks.
     const char* text = "widgets:\n"
                        "  - {type: sunburst_background, name: background}\n"
                        "  - type: backdrop\n"
@@ -379,7 +388,8 @@ void testCardLayouts() {
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
     TEST_ASSERT_EQUAL_UINT16(1, HostLayouts::find("notice-view")->size());
     // A mistake is reported under the card's path, and the firmware's layout stands.
-    card.files[PATH] = "widgets:\n  - {type: sunburst_background, name: background}\n  - {type: card, wobble: 3}\n";
+    card.files[PATH] = "widgets:\n  - {type: sunburst_background, name: background}\n  - {type: "
+                       "card, wobble: 3}\n";
     LayoutProblems problems;
     TEST_ASSERT_FALSE(HostLayouts::begin(files, problems));
     TEST_ASSERT_EQUAL_UINT32(1, problems.count);
@@ -412,6 +422,7 @@ void testLaunchCard() {
     lv_obj_get_coords(swipe, &a);
     TEST_ASSERT_TRUE(a.x1 >= 34);
     TEST_ASSERT_TRUE(a.x2 < W - 34);
+    TEST_ASSERT_NOT_NULL(v.built().object("name"));
 }
 
 // curtain: the curtain closes on its plaque and opens again, and the open curtain hides with its
@@ -424,6 +435,7 @@ void testCurtain() {
     TEST_ASSERT_FALSE(v.isClosed());
     TEST_ASSERT_TRUE(lv_obj_is_hidden(v.root()));
     lv_obj_t* left = lv_obj_get_child(v.root(), 0);
+    TEST_ASSERT_EQUAL_PTR(left, v.built().object("left"));
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
     v.close("CLASSIC");
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
@@ -483,6 +495,9 @@ void testGameOver() {
     lv_obj_get_coords(find(v.root(), "212,300"), &third);
     TEST_ASSERT_TRUE(first.y1 < second.y1);
     TEST_ASSERT_TRUE(second.y1 < third.y1);
+    // the layout's line names the last line, and a group's page builds no single score
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "212,300")), v.built().object("line"));
+    TEST_ASSERT_NULL(v.built().object("single"));
     lv_obj_t* winner = lv_obj_get_parent(find(v.root(), "WINNER"));
     TEST_ASSERT_EQUAL_PTR(winner, lv_obj_get_parent(find(v.root(), "P2")));
     TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
@@ -539,6 +554,7 @@ void testGameOver() {
     TEST_ASSERT_NULL(find(v.root(), "NEW HIGH SCORE"));
     TEST_ASSERT_NULL(find(v.root(), "WINNER"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "your name"));
+    TEST_ASSERT_NULL(v.built().object("line"));
 
     // a single best score shows the banner alone, and a score off the list no mark
     const GameOverView::Player singleBest[] = {{1402760, 1}};
@@ -566,6 +582,11 @@ void testGames() {
                                      {"SPACE RUN", 845200, nullptr, false, "", ""}};
     v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
     run();
+    // The ring holds five cards, and the cards' objects name the last one built into it.
+    lv_obj_t* ring = v.built().object("ring");
+    TEST_ASSERT_EQUAL_UINT32(5, lv_obj_get_child_count(ring));
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(ring, 4), v.builtCards().object("card"));
+    TEST_ASSERT_NOT_NULL(v.built().object("status"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,352,330"));
     // both neighbors peek in, the game before the first being the last
     TEST_ASSERT_NOT_NULL(find(v.root(), "845,200"));
@@ -643,6 +664,8 @@ void testGames() {
     run(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     TEST_ASSERT_NULL(find(v.root(), "845,200"));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_obj_get_child_count(v.built().object("ring")));
+    TEST_ASSERT_NULL(v.built().object("status"));
 }
 
 // games preview: a card that can start asks for its preview once it has stood PREVIEW_MS in the
@@ -724,6 +747,8 @@ void testSettings() {
     lv_obj_t* status = lv_obj_get_parent(find(v.root(), "STATUS"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::NEON,
                             hex(lv_obj_get_style_border_color(status, LV_PART_MAIN)));
+    // the tiles come from settings-view.yml
+    TEST_ASSERT_EQUAL_PTR(status, v.built().object("status"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1 fault"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "Set up this machine"));
     // a tile's detail with its icons stands in one line inside the tile
@@ -764,6 +789,9 @@ void testOptions() {
     run();
     TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Boot film"))));
     TEST_ASSERT_TRUE(controls::isOn(lv_obj_get_parent(find(v.root(), "Animated background"))));
+    // the switches come from options-view.yml
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Boot film")),
+                          v.built().object("boot_film"));
 }
 
 // levels: the levels show and report their values, each from 0 to 100 %.
@@ -780,6 +808,8 @@ void testLevels() {
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "50 %"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "95 %"));
+    // the levels come from levels-view.yml
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "EFFECTS")), v.built().object("second"));
     // the first level's plus, at the right end of its slider
     tapAt(W - 30, 60 + 20 + 22);
     TEST_ASSERT_EQUAL_INT32(LevelsView::FIRST, last.action);
@@ -807,6 +837,9 @@ void testService() {
     TEST_ASSERT_NOT_NULL(find(v.root(), "5835ccf"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "/config.yml"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "3 A adapter"));
+    // the rows come from service-view.yml
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Lights adapter")),
+                          v.built().object("adapter"));
     tapText(v.root(), "Ball sensors");
     TEST_ASSERT_EQUAL_INT32(ServiceView::RECORD, last.action);
     tapText(v.root(), "Calibrate touch");
@@ -816,10 +849,13 @@ void testService() {
     tapText(v.root(), "Lights adapter");
     TEST_ASSERT_NOT_NULL(find(v.root(), "SWITCH TO 6 A?"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "runs hot"));
+    // the dialog comes from adapter-dialog.yml
+    TEST_ASSERT_NOT_NULL(v.asked().object("dialog"));
     tapText(v.root(), "KEEP 3 A");
     run();
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     TEST_ASSERT_NULL(find(v.root(), "SWITCH TO 6 A?"));
+    TEST_ASSERT_NULL(v.asked().object("dialog"));
     TEST_ASSERT_EQUAL_UINT8(ServiceView::SMALL_ADAPTER_A, v.adapter());
     // confirmed, it reports the larger adapter and shows it
     tapText(v.root(), "Lights adapter");
@@ -868,6 +904,8 @@ void testSensors() {
     TEST_ASSERT_EQUAL_INT32(1, last.value);
     lv_obj_t* rows = lv_obj_get_parent(lv_obj_get_parent(find(v.root(), "Top lane 2")));
     TEST_ASSERT_TRUE(lv_obj_get_scroll_bottom(rows) > 0);
+    // the rows come from sensors-view.yml, and its row gives the objects of the last
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(rows, 9), v.built().object("sensor"));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(SensorsView::BACK, last.action);
 }
@@ -881,6 +919,9 @@ void testRecordSensor() {
     v.build(rig.parent, "Top lane 2", pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "Keep every ball off the sensors"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "TOP LANE 2"));
+    // the page comes from record-sensor-view.yml
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "START")), v.built().object("start"));
     tapText(v.root(), "START");
     TEST_ASSERT_EQUAL_INT32(RecordSensorView::START, last.action);
     v.setStage(Stage::MEASURING_CLEAR);
@@ -906,7 +947,9 @@ void testCalibrateTouch() {
     CalibrateTouchView v;
     v.build(rig.parent, pressed, nullptr);
     run();
-    lv_obj_t* mark = lv_obj_get_child(v.root(), 0);
+    // the page comes from calibrate-touch-view.yml
+    lv_obj_t* mark = v.built().object("mark");
+    TEST_ASSERT_NOT_NULL(mark);
     lv_area_t a;
     lv_obj_get_coords(mark, &a);
     TEST_ASSERT_EQUAL_INT32(0, a.x1);
@@ -951,10 +994,14 @@ void testWarningLights() {
                             hex(lv_obj_get_style_border_color(ring, LV_PART_MAIN)));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(WarningLightsView::BACK, last.action);
+    // The tiles come from warning-lights-view.yml, and its tile gives the objects of the last.
+    TEST_ASSERT_EQUAL_PTR(failed, v.built().object("tile"));
+    TEST_ASSERT_NOT_NULL(v.built().object("warnings"));
     // Without warnings the header holds no button for them.
     v.build(rig.parent, tiles, 4, 0, pressed, nullptr);
     run();
     TEST_ASSERT_NULL(find(v.root(), LV_SYMBOL_WARNING " 0"));
+    TEST_ASSERT_NULL(v.built().object("warnings"));
 }
 
 // warnings: the warnings show with their counts in a list that scrolls, with a fade at the foot
@@ -984,6 +1031,9 @@ void testWarnings() {
     TEST_ASSERT_TRUE(lv_obj_is_hidden(foot));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(WarningsView::BACK, last.action);
+    // The entries come from warnings-view.yml, and its entry gives the objects of the last.
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(entries, 7), v.built().object("entry"));
+    TEST_ASSERT_NULL(v.built().object("times"));
 }
 
 // status: the status bulb shows for a fault and reports a tap, and the card indicator shows while
@@ -999,6 +1049,8 @@ void testStatus() {
     tapAt(W - 10, 10);
     TEST_ASSERT_EQUAL_INT32(StatusView::STATUS, last.action);
     lv_obj_t* card = lv_obj_get_child(v.root(), 1);
+    TEST_ASSERT_EQUAL_PTR(card, v.built().object("card"));
+    TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_SD_CARD, lv_label_get_text(lv_obj_get_child(card, 0)));
     TEST_ASSERT_FALSE(lv_obj_is_visible(card));
     v.setWriting(true);
     run();
@@ -1019,6 +1071,10 @@ void testToast() {
     v.show(true, "BALL SENSOR FAILED", "Top lane 2");
     run(ToastView::DROP_MS + STEP_MS);
     TEST_ASSERT_TRUE(v.isShowing());
+    lv_obj_t* toast = v.built().object("toast");
+    TEST_ASSERT_EQUAL_PTR(toast, lv_obj_get_parent(find(v.root(), "BALL SENSOR FAILED")));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::NEON,
+                            hex(lv_obj_get_style_border_color(toast, LV_PART_MAIN)));
     tapText(v.root(), "BALL SENSOR FAILED");
     TEST_ASSERT_EQUAL_INT32(ToastView::OPEN, last.action);
     run(ToastView::FAULT_MS + 2 * ToastView::DROP_MS);
@@ -1027,6 +1083,10 @@ void testToast() {
     presses = 0;
     v.show(false, "BALL SENSOR WORKS AGAIN", "Top lane 2");
     run(ToastView::DROP_MS + STEP_MS);
+    // the second toast replaces the first, rimmed green
+    TEST_ASSERT_NULL(find(v.root(), "BALL SENSOR FAILED"));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GREEN, hex(lv_obj_get_style_border_color(
+                                                        v.built().object("toast"), LV_PART_MAIN)));
     tapText(v.root(), "WORKS AGAIN");
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     run(ToastView::WORKS_MS + 2 * ToastView::DROP_MS);
@@ -1052,6 +1112,8 @@ void testChooseName() {
     lv_obj_t* lit = lv_obj_get_parent(find(v.root(), "LEA"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
                             hex(lv_obj_get_style_border_color(lit, LV_PART_MAIN)));
+    // the layout's key names the key of the last name
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "MAXI")), v.built().object("name"));
 }
 
 // name: the keys type a name of up to ten letters, delete takes one off, OK reports the length.
@@ -1061,6 +1123,7 @@ void testName() {
     v.build(rig.parent, NameFor{2, 2, 1288450}, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "0 / 10"));
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Z")), v.built().object("letter"));
     // the keys of the first row stand 46 px apart from the left edge, 51 px from the top
     const auto key = [](char c) { tapAt(22 + 46 * ((c - 'A') % 7), 73 + 47 * ((c - 'A') / 7)); };
     key('M');
@@ -1093,6 +1156,11 @@ void testHighScores() {
     v.build(rig.parent, "CLASSIC", entries, 3, nullptr, 15, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,288,450"));
+    // the lines stand 27 px apart from 46 px, and the layout's line names the last
+    lv_obj_t* third = v.built().object("line");
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "LEA")), third);
+    TEST_ASSERT_EQUAL_INT32(46 + 2 * 27, lv_obj_get_y(third));
+    TEST_ASSERT_NULL(v.built().object("others"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "3RD"));
     lv_obj_t* fresh = lv_obj_get_parent(find(v.root(), "MAXI"));
     lv_obj_t* old = lv_obj_get_parent(find(v.root(), "ANNA"));
@@ -1111,6 +1179,8 @@ void testHighScores() {
     v.build(rig.parent, "CLASSIC", entries, 3, "P1 TOM 212,300", 15, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "P1 TOM 212,300"));
+    // the lines then stand 24 px apart
+    TEST_ASSERT_EQUAL_INT32(46 + 2 * 24, lv_obj_get_y(v.built().object("line")));
 }
 
 int main() {

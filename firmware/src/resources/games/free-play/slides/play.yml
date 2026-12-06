@@ -1,0 +1,11 @@
+# The slide of free play, the firmware's built-in game: its score in the middle of the screen and
+# the hint below it. The game hands over the score, which the label shows and follows.
+widgets:
+  - {type: label, name: score, text: "{score}", font: jetbrains_mono_bold_20, color: cyan, align: center}
+  - type: label
+    name: hint
+    text: Tap to score, hold to end
+    font: montserrat_semibold_12
+    color: muted
+    align: center
+    y: 30

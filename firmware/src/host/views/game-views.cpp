@@ -1,35 +1,21 @@
 #include "game-views.h"
+#include "host/views/host-layouts.h"
 
 namespace {
-namespace color = controls::color;
-
 constexpr int32_t HALF = 2;
-constexpr int32_t STATUS_BULB_PX = 16;
-constexpr int32_t STATUS_INSET_PX = 6;   // the bulb from the screen's top right corner
-constexpr int32_t STATUS_AREA_HEIGHT = 38;
+constexpr int32_t STATUS_BULB_PX = 16;   // the bulb the toast shrinks into
 
-constexpr int32_t CARD_X = 6;   // the card indicator, from the bottom left corner
-constexpr int32_t CARD_BOTTOM_PX = 4;
-constexpr int32_t CARD_WIDTH = 44;
-constexpr int32_t CARD_HEIGHT = 18;
-constexpr int32_t CARD_CORNER_PX = 4;
-constexpr lv_opa_t CARD_OPA = 217;   // the storyboard's 0.85
-constexpr int32_t ICON_X = 3;
-constexpr int32_t DOT_X = 18;
-constexpr int32_t DOT_STEP_PX = 7;
-constexpr int32_t DOT_PX = 5;
 constexpr uint8_t DOTS = 3;
 constexpr lv_opa_t DOT_OPAS[DOTS] = {LV_OPA_COVER, LV_OPA_50, LV_OPA_20};
 constexpr uint32_t DOT_STEP_MS = 300;   // a running dot moves on
 
 constexpr int32_t TOAST_INSET_PX = 4;
 constexpr int32_t TOAST_HEIGHT = 46;
-constexpr int32_t TOAST_BULB_X = 10;
-constexpr int32_t TOAST_TEXT_X = 36;
-constexpr int32_t TOAST_TITLE_Y = 6;
-constexpr int32_t TOAST_DETAIL_Y = 24;
 constexpr int32_t TOAST_WIDTH = controls::SCREEN_WIDTH_PX - TOAST_INSET_PX * HALF;
 constexpr int32_t SCALE_WHOLE = 256;   // the shrink's steps
+
+class NoContext : public SlideContext {};
+NoContext noContext;
 
 // The dots run by turning their opacities one place on.
 void runDots(lv_timer_t* t) {
@@ -70,37 +56,15 @@ void shrunk(lv_anim_t* a) {
 
 void StatusView::build(lv_obj_t* parent, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, false, pressed, context);
-    // The status bulb's touch area is a target wide and reaches the screen's top right corner.
-    status = lv_obj_create(root);
-    lv_obj_remove_style_all(status);
-    lv_obj_set_size(status, controls::TARGET_PX, STATUS_AREA_HEIGHT);
-    lv_obj_align(status, LV_ALIGN_TOP_RIGHT, 0, 0);
-    lv_obj_t* b = controls::bulb(status, controls::Light::FAILED);
-    lv_obj_set_size(b, STATUS_BULB_PX, STATUS_BULB_PX);
-    lv_obj_align(b, LV_ALIGN_TOP_RIGHT, -STATUS_INSET_PX, STATUS_INSET_PX + HALF);
-    bind(status, STATUS);
-
-    card = lv_obj_create(root);
-    lv_obj_remove_style_all(card);
-    lv_obj_set_size(card, CARD_WIDTH, CARD_HEIGHT);
-    lv_obj_align(card, LV_ALIGN_BOTTOM_LEFT, CARD_X, -CARD_BOTTOM_PX);
-    lv_obj_set_clickable(card, false);
-    lv_obj_set_style_radius(card, CARD_CORNER_PX, 0);
-    lv_obj_set_style_bg_color(card, lv_color_hex(color::NIGHT), 0);
-    lv_obj_set_style_bg_opa(card, CARD_OPA, 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, lv_color_hex(color::GOLD), 0);
-    lv_obj_align(controls::label(card, LV_SYMBOL_SD_CARD, &lv_font_montserrat_14, color::GOLD),
-                 LV_ALIGN_LEFT_MID, ICON_X, 0);
-    for (uint8_t i = 0; i < DOTS; ++i) {
-        lv_obj_t* dot = lv_obj_create(card);
-        lv_obj_remove_style_all(dot);
-        lv_obj_set_size(dot, DOT_PX, DOT_PX);
-        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(dot, lv_color_hex(color::CYAN), 0);
-        lv_obj_set_style_bg_opa(dot, DOT_OPAS[i], 0);
-        lv_obj_align(dot, LV_ALIGN_LEFT_MID, DOT_X - 1 + DOT_STEP_PX * i, 0);
+    status = card = nullptr;
+    SlideLayout* layout = HostLayouts::findWith("status-view", {"status", "card"});
+    if (layout == nullptr) {
+        return;
     }
+    slide.build(root, *layout, noContext);
+    status = slide.object("status");
+    card = slide.object("card");
+    bind(status, STATUS);
     // The icon is the card's first child, and the dots follow it from index 1.
     lv_timer_t* t = lv_timer_create(runDots, DOT_STEP_MS, card);
     lv_obj_add_event_cb(card, stopDots, LV_EVENT_DELETE, t);
@@ -109,13 +73,13 @@ void StatusView::build(lv_obj_t* parent, Pressed pressed, void* context) {
 }
 
 void StatusView::setFault(bool fault) {
-    if (isOpen()) {
+    if (isOpen() && status != nullptr) {
         lv_obj_set_hidden(status, !fault);
     }
 }
 
 void StatusView::setWriting(bool writing) {
-    if (isOpen()) {
+    if (isOpen() && card != nullptr) {
         lv_obj_set_hidden(card, !writing);
     }
 }
@@ -129,20 +93,32 @@ void ToastView::show(bool failed, const char* title, const char* detail, bool at
     if (!isOpen()) {
         return;
     }
+    SlideLayout* layout = HostLayouts::findWith("toast-view", {"toast", "bulb", "title", "detail"});
+    if (layout == nullptr) {
+        return;
+    }
     if (toast != nullptr) {
         lv_anim_delete(toast, nullptr);
         lv_obj_delete(toast);
+        toast = nullptr;
     }
-    toast = controls::card(root(), failed ? controls::Tone::FAULT : controls::Tone::WORKS, nullptr,
-                           TOAST_WIDTH, TOAST_HEIGHT);
-    lv_obj_set_x(toast, TOAST_INSET_PX);
-    lv_obj_t* b = controls::bulb(toast, failed ? controls::Light::FAILED : controls::Light::WORKS);
-    lv_obj_set_size(b, STATUS_BULB_PX, STATUS_BULB_PX);
-    lv_obj_align(b, LV_ALIGN_LEFT_MID, TOAST_BULB_X - HALF, 0);
-    lv_obj_set_pos(controls::label(toast, title, &archivo_black_12, color::CREAM),
-                   TOAST_TEXT_X - HALF, TOAST_TITLE_Y - HALF);
-    lv_obj_set_pos(controls::label(toast, detail, &montserrat_semibold_12, color::MUTED),
-                   TOAST_TEXT_X - HALF, TOAST_DETAIL_Y - HALF);
+    SlideWidget* card = layout->named("toast");
+    SlideWidget* bulb = layout->named("bulb");
+    SlideWidget* titleWidget = layout->named("title");
+    SlideWidget* detailWidget = layout->named("detail");
+    const controls::Tone tone = card->tone;
+    const controls::Light light = bulb->light;
+    card->tone = failed ? controls::Tone::FAULT : controls::Tone::WORKS;
+    bulb->light = failed ? controls::Light::FAILED : controls::Light::WORKS;
+    titleWidget->text = title;
+    detailWidget->text = detail;
+    slide.build(root(), *layout, noContext);
+    // The layout keeps no text, no tone and no light of this call.
+    card->tone = tone;
+    bulb->light = light;
+    titleWidget->text = "";
+    detailWidget->text = "";
+    toast = slide.object("toast");
     if (failed) {
         bind(toast, OPEN);
     } else {

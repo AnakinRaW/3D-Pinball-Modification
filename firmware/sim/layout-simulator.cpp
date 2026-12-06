@@ -1,11 +1,12 @@
-// The host views' layouts in the Arcade: the files the firmware carries, a text read in place of one
-// so the Screens tab shows an edited file at once, the places of the widgets the scene shows, the
-// JSON Schema the editor completes and checks a file with, and the C++ reference of the notices for
-// the pixel comparison.
+// The host views' layouts in the Arcade: the files the firmware carries, a text read in place of
+// one so the Screens tab shows an edited file at once, the places of the widgets the scene shows,
+// the JSON Schema the editor completes and checks a file with, and the C++ reference of the views
+// for the pixel comparison.
 #include <emscripten/bind.h>
 #include <string>
 #include <vector>
 #include "components/slide-reader.h"
+#include "game/game.h"
 #include "host/views/host-layouts.h"
 #include "view-gallery.h"
 
@@ -126,6 +127,29 @@ std::string layoutText(std::string name) {
     return "";
 }
 
+// Gets the names of the values a layout shows in braces, such as "score" for "{score}". A game's
+// slide, named "<id>/<slide>", takes the values its game names. A host's view takes none, since
+// its class fills the texts.
+val layoutValues(std::string name) {
+    val out = val::array();
+    const size_t slash = name.find('/');
+    if (slash == std::string::npos) {
+        return out;
+    }
+    const std::string id = name.substr(0, slash);
+    for (size_t i = 0; i < GAME_COUNT; ++i) {
+        if (id != GAMES[i]->id()) {
+            continue;
+        }
+        size_t count = 0;
+        const char* const* values = GAMES[i]->slideValues(count);
+        for (size_t v = 0; v < count; ++v) {
+            out.call<void>("push", std::string(values[v]));
+        }
+    }
+    return out;
+}
+
 // Reads a text in place of a layout the firmware carries, until the next call. Returns {ok,
 // problems}, each problem {file, line, column, text}. The view takes it at its next build.
 val layoutLoad(std::string name, std::string yaml) {
@@ -137,25 +161,21 @@ val layoutLoad(std::string name, std::string yaml) {
     return out;
 }
 
-// Gets the places of the widgets of the notice the scene shown built from its layout file, each
-// {index, x, y, width, height} in the screen's pixels, by the widget's place in the layout's order.
-// A widget the notice left out has none. The list is empty where the scene shows no such notice.
-val layoutBoxes() {
+// Gets the places of the widgets of the view the scene shown built from a layout file, each
+// {index, x, y, width, height} in the screen's pixels, with index the widget's place in the
+// layout's order. A widget the view left out has none. A widget built for each item of a list gives
+// a place for every item, in the order of the items. The list is empty where the scene shows no
+// view of that file.
+val layoutBoxes(std::string name) {
     val out = val::array();
-    const Slide* slide = galleryBuilt();
-    if (slide == nullptr) {
-        return out;
-    }
+    size_t count = 0;
+    const GalleryObject* objects = galleryObjects(name.c_str(), count);
     lv_obj_update_layout(lv_screen_active());
-    for (uint16_t i = 0; i < Slide::WIDGETS; ++i) {
-        lv_obj_t* o = slide->object(i);
-        if (o == nullptr) {
-            continue;
-        }
+    for (size_t k = 0; k < count; ++k) {
         lv_area_t a;
-        lv_obj_get_coords(o, &a);
+        lv_obj_get_coords(objects[k].object, &a);
         val box = val::object();
-        box.set("index", i);
+        box.set("index", objects[k].index);
         box.set("x", a.x1);
         box.set("y", a.y1);
         box.set("width", lv_area_get_width(&a));
@@ -183,7 +203,9 @@ std::string layoutSchema(bool host) {
         animationKeys.push_back(&animation[i]);
     }
     std::string kindNames;
-    std::string oneOf;
+    // A widget's type picks the keys of its kind. Each kind is checked only where the type names
+    // it, so a file checks in one pass through its widgets, however deep they lie.
+    std::string kindChecks;
     std::string defs;
     bool firstKind = true;
     for (size_t k = 0; k < kindCount; ++k) {
@@ -192,8 +214,9 @@ std::string layoutSchema(bool host) {
             continue;
         }
         kindNames += (firstKind ? "" : ", ") + quoted(kind.name);
-        oneOf += std::string(firstKind ? "" : ", ") + "{\"$ref\": \"#/$defs/kind_" + kind.name +
-                 "\"}";
+        kindChecks += std::string(firstKind ? "" : ", ") +
+                      "{\"if\": {\"properties\": {\"type\": {\"const\": " + quoted(kind.name) +
+                      "}}}, \"then\": {\"$ref\": \"#/$defs/kind_" + kind.name + "\"}}";
         firstKind = false;
         bool first = false;
         defs += std::string(", \"kind_") + kind.name +
@@ -214,7 +237,7 @@ std::string layoutSchema(bool host) {
            "\"widgets\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/widget\"}}, "
            "\"widget\": {\"type\": \"object\", \"required\": [\"type\"], \"properties\": "
            "{\"type\": {\"enum\": [" +
-           kindNames + "]}}, \"oneOf\": [" + oneOf +
+           kindNames + "]}}, \"allOf\": [" + kindChecks +
            "]}, "
            "\"color\": {\"enum\": [" +
            names(SlideReader::colorName) +
@@ -232,6 +255,7 @@ std::string layoutSchema(bool host) {
 EMSCRIPTEN_BINDINGS(layouts) {
     emscripten::function("layoutNames", &layoutNames);
     emscripten::function("layoutText", &layoutText);
+    emscripten::function("layoutValues", &layoutValues);
     emscripten::function("layoutLoad", &layoutLoad);
     emscripten::function("layoutSchema", &layoutSchema);
     emscripten::function("layoutBoxes", &layoutBoxes);

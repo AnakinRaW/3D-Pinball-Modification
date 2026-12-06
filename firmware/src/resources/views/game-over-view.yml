@@ -1,0 +1,42 @@
+# Game over of GameOverView: every player's score between curtains drawn to the screen's edges.
+# The class skips the banner unless a score is the game's best. A single player sees the score in
+# a box, tagged TOP 5 where it made the list below the best. Several players stand by their scores
+# on one line each, the winner first and lit, and the class builds the line once for each player
+# of the list players, skipping on each the widgets that do not apply.
+widgets:
+  - {type: sunburst_background, dim: false}
+  - {type: curtain, width: 26}
+  - {type: curtain, width: 26, x: 294}
+  - {type: valance}
+  - {type: lettering, text: GAME OVER, font: archivo_black_30, outline: 2, align: top_mid, y: 40}
+  - {type: tag, name: banner, text: NEW HIGH SCORE, font: archivo_black_12, pad_left: 6, pad_right: 6, align: top_mid, y: 82}
+  - type: rect
+    name: single
+    align: top_mid
+    y: 114
+    width: 180
+    height: 40
+    color: coal
+    opacity: 230
+    radius: 8
+    border_width: 2
+    border_color: gold
+    widgets:
+      - {type: label, text: YOUR SCORE, font: archivo_black_9, color: gold, letter_space: 2, align: top_mid, y: 3}
+      - {type: label, name: single_score, font: jetbrains_mono_bold_20, color: cyan, align: top_mid, y: 13}
+  - {type: tag, name: single_top, text: TOP 5, font: archivo_black_12, pad_left: 6, pad_right: 6, align: top_mid, y: 162}
+  - {type: label, name: footer_one, text: Tap to enter your name, font: montserrat_semibold_12, color: muted, align: top_mid, y: 218}
+  - type: score_line
+    name: line
+    repeat: players
+    dark: true
+    x: 30
+    y: 106
+    width: 260
+    widgets:
+      - {type: tag, name: winner, text: WINNER, font: archivo_black_12, pad_left: 6, pad_right: 6, align: left_mid, x: 5}
+      - {type: label, name: rank, font: archivo_black_13, color: gold, align: left_mid, x: 13}
+      - {type: label, name: player, font: archivo_black_13, align: left_mid, x: 83}
+      - {type: label, name: score, font: jetbrains_mono_bold_16, color: cyan, align: left_mid, x: 109}
+      - {type: tag, name: top, text: TOP 5, font: archivo_black_9, pad_left: 4, pad_right: 4, align: right_mid, x: -6}
+  - {type: label, name: footer_all, text: Tap to enter your names, font: montserrat_semibold_12, color: muted, align: top_mid, y: 218}

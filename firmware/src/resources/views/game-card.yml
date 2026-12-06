@@ -1,0 +1,26 @@
+# A card of GamesView's ring, built once for each card the ring shows: the game's cover, its name
+# and its high score, or for a game that cannot start its name in gray with the loader's first
+# error. The class places each card in the ring and sets its tone and its texts. It shows the cover
+# picture where the game has one, the rays otherwise, and dims the neighbors and a broken cover.
+widgets:
+  - type: card
+    name: card
+    repeat: cards
+    width: 224
+    height: 134
+    widgets:
+      - type: rect
+        name: cover
+        width: 100%
+        height: 64
+        opacity: 0
+        widgets:
+          - {type: image, name: picture, align: center}
+          - {type: sunburst_background, name: rays, dim: false}
+      - {type: lettering, name: name, font: archivo_black_20, outline: 1, align: top_mid, y: 67}
+      - {type: label, name: caption, text: HIGH SCORE, font: archivo_black_9, color: gold, letter_space: 2, align: top_mid, y: 96}
+      - {type: label, name: score, font: jetbrains_mono_bold_16, color: cyan, align: top_mid, y: 106}
+      - {type: label, name: broken_name, font: archivo_black_20, color: gray, align: top_mid, y: 68}
+      - {type: bulb, name: error_bulb, light: failed, width: 12, x: 10, y: 100}
+      - {type: label, name: error_at, font: montserrat_bold_12, color: fault_text, width: 188, dots: true, x: 28, y: 96}
+      - {type: label, name: error, font: montserrat_semibold_12, color: muted, width: 188, dots: true, x: 28, y: 110}

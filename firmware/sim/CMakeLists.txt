@@ -109,6 +109,14 @@ add_executable(simulator
     ${HOST_VIEWS}
     view-gallery.cpp
     reference-notice-view.cpp
+    reference-machine-views.cpp
+    reference-settings-views.cpp
+    reference-name-views.cpp
+    reference-stage-views.cpp
+    reference-game-views.cpp
+    reference-games-view.cpp
+    reference-edge-menu-view.cpp
+    reference-free-play.cpp
     layout-simulator.cpp
     ${HOST_FONTS}
     ${FIRMWARE}/src/components/config.cpp

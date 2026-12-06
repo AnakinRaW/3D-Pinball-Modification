@@ -1,0 +1,44 @@
+# The menu of EdgeMenuView that a swipe from the right edge pulls in over a running game: the
+# drawer with Sound, Lights, Status and End game under a header with the close and the mute
+# button, and the gold tab of the hint at the edge. The class places the drawer out of sight at the
+# screen's right edge, hides the drawer and the tab until the hint or the swipe, and writes the
+# rows' lines of detail, the Status bulb and the speaker.
+widgets:
+  - type: rect
+    name: drawer
+    color: night
+    border_width: 2
+    border_side: left
+    width: 208
+    height: 240
+    clickable: true
+    widgets:
+      - type: header
+        name: header
+        title: MENU
+        centered: false
+        widgets:
+          - {type: header_button, name: close, side: right, text: "\uF054\uF054"}
+          - {type: header_button, name: mute, side: right, symbol: volume, font: montserrat_bold_14, align: right_mid, x: -44}
+      - {type: row, name: sound, title: Sound, symbol: volume, icon_color: ramp, width: 194, x: 6, y: 48}
+      - {type: row, name: lights, title: Lights, symbol: charge, icon_color: board, width: 194, x: 6, y: 96}
+      - type: row
+        name: status
+        title: Status
+        symbol: none
+        width: 194
+        x: 6
+        y: 144
+        widgets:
+          - {type: bulb, name: status_bulb, light: works, align: left_mid, x: 12}
+      - {type: button, name: end, plaque: red, text: "\uF053  END GAME", width: 194, align: bottom_mid, x: 1, y: -4}
+  - type: rect
+    name: tab
+    color: gold
+    radius: 8
+    width: 16
+    height: 56
+    align: right_mid
+    x: -2
+    widgets:
+      - {type: label, symbol: left, font: montserrat_14, color: shadow, align: center}

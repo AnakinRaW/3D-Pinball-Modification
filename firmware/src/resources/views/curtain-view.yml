@@ -1,0 +1,28 @@
+# The curtain of CurtainView between the host and a game: two halves that close from the sides,
+# the valance over them, and a gold plaque between two lit bulbs naming where the machine goes.
+# The class moves the halves, fills the plaque and shows it once the curtain is closed.
+widgets:
+  - {type: curtain, name: left, width: 162, glow: 6, glow_color: black, glow_opacity: 153}
+  - {type: curtain, name: right, width: 162, glow: 6, glow_color: black, glow_opacity: 153}
+  - {type: valance}
+  - type: stack
+    name: plaque
+    flow: row
+    gap: 4
+    main: center
+    cross: center
+    align: center
+    hidden: true
+    widgets:
+      - {type: bulb, light: lit, width: 8}
+      - type: rect
+        width: 128
+        height: 48
+        radius: 8
+        border_width: 2
+        border_color: bulb
+        color: gold_light
+        gradient: gold_dark
+        widgets:
+          - {type: label, name: where, font: archivo_black_17, color: shadow, align: center}
+      - {type: bulb, light: lit, width: 8}

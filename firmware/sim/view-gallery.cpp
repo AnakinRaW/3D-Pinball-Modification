@@ -4,8 +4,11 @@
 // player is asked for a name in turn.
 #include "view-gallery.h"
 #include <initializer_list>
+#include <map>
 #include <stdio.h>
 #include <string.h>
+#include <vector>
+#include "game/free-play.h"
 #include "host/views/game-views.h"
 #include "host/views/games-view.h"
 #include "host/views/machine-views.h"
@@ -13,7 +16,14 @@
 #include "host/views/notice-view.h"
 #include "host/views/settings-views.h"
 #include "host/views/stage-views.h"
+#include "reference-free-play.h"
+#include "reference-game-views.h"
+#include "reference-games-view.h"
+#include "reference-machine-views.h"
+#include "reference-name-views.h"
 #include "reference-notice-view.h"
+#include "reference-settings-views.h"
+#include "reference-stage-views.h"
 
 namespace {
 
@@ -34,10 +44,12 @@ constexpr char NEXT_PLAYER[] = "<next>";       // a step to the next player's na
 constexpr char TO_LAUNCH[] = "<launch>";       // a step through the curtain to the launch card
 constexpr char TO_GAMES[] = "<games>";         // a step through the curtain to the games
 constexpr char PLAY_PREVIEW[] = "<preview>";   // a step that plays the game's preview
+constexpr int32_t FREE_PLAY_TAPS = 3;          // the taps the made-up free play has scored
 
 GalleryNote noteFn = nullptr;
 GalleryGo goFn = nullptr;
 GalleryPreview previewFn = nullptr;
+GalleryMenu menuFn = nullptr;
 lv_timer_t* timer = nullptr;          // what the scene shown runs, such as a countdown
 lv_timer_t* curtainTimer = nullptr;   // the curtain's steps, apart from what the scenes run
 uint32_t ticks = 0;
@@ -46,15 +58,55 @@ const char* history[HISTORY_MAX] = {};
 size_t depth = 0;
 
 NoticeView notice;
-NoticeView overNotice;   // a notice over a page built beneath it
+NoticeView overNotice;                 // a notice over a page built beneath it
 ReferenceNoticeView referenceNotice;   // the notices as C++ builds them, for the comparison
 ReferenceNoticeView referenceOver;
-bool reference = false;   // the notices come from the reference
-const Slide* built = nullptr;   // the notice the scene shown built from its layout file
+bool reference = false;   // the views with a layout file come from the reference
+
+/// A view the scene shown built from its layout file.
+struct Built {
+    const char* layout;   // the file's name, such as "notice-view"
+    const Slide* slide;
+};
+constexpr size_t BUILT_MAX = 4;   // the views with a layout file a scene shows at once
+Built built[BUILT_MAX];
+size_t builtCount = 0;
+
+/// The objects each slide created in its last build, every item of a list included.
+std::map<const Slide*, std::vector<GalleryObject>> created;
+
+void watchSlides(const Slide& slide, uint16_t i, lv_obj_t* object) {
+    std::vector<GalleryObject>& objects = created[&slide];
+    if (i == SlideLayout::NONE) {
+        objects.clear();
+    } else {
+        objects.push_back({i, object});
+    }
+}
+
+/// Notes the objects a view built from its layout file, in place of what the scene noted for it.
+void noteBuilt(const char* layout, const Slide& slide) {
+    for (size_t i = 0; i < builtCount; ++i) {
+        if (strcmp(built[i].layout, layout) == 0) {
+            built[i].slide = &slide;
+            return;
+        }
+    }
+    if (builtCount < BUILT_MAX) {
+        built[builtCount++] = {layout, &slide};
+    }
+}
 LaunchCardView launch;
 CurtainView curtain;
+CurtainView closedCurtain;   // the closed curtain as a picture
 GameOverView gameOver;
+ReferenceLaunchCardView referenceLaunch;   // the stage as C++ builds it
+ReferenceCurtainView referenceCurtain;
+ReferenceGameOverView referenceGameOver;
 GamesView games;
+ReferenceGamesView referenceGames;     // the game choice as C++ builds it
+FreePlay freePlay;                     // the built-in game, whose slide the gallery shows
+ReferenceFreePlay referenceFreePlay;   // its slide as C++ builds it
 SettingsView settings;
 OptionsView options;
 LevelsView levels;
@@ -62,13 +114,27 @@ ServiceView service;
 SensorsView sensors;
 RecordSensorView recordSensor;
 CalibrateTouchView calibrate;
+ReferenceSettingsView referenceSettings;   // the settings and service pages as C++ builds them
+ReferenceOptionsView referenceOptions;
+ReferenceLevelsView referenceLevels;
+ReferenceServiceView referenceService;
+ReferenceSensorsView referenceSensors;
+ReferenceRecordSensorView referenceRecord;
+ReferenceCalibrateTouchView referenceCalibrate;
 WarningLightsView warningLights;
 WarningsView warnings;
+ReferenceWarningLightsView referenceLights;
+ReferenceWarningsView referenceWarnings;
 StatusView status;
 ToastView toast;
+ReferenceStatusView referenceStatus;   // the overlays of a running game as C++ builds them
+ReferenceToastView referenceToast;
 ChooseNameView chooseName;
 NameView nameEntry;
 HighScoresView highScores;
+ReferenceChooseNameView referenceChoose;   // the pages after a game as C++ builds them
+ReferenceNameView referenceName;
+ReferenceHighScoresView referenceScores;
 
 /// What a press on a scene's control names and where it leads: one entry per action, in the
 /// order of the view's Action.
@@ -154,7 +220,7 @@ void buildNotice(NoticeView& view, ReferenceNoticeView& code, lv_obj_t* parent,
         code.build(parent, n, pressed, const_cast<Step*>(steps));
     } else {
         view.build(parent, n, pressed, const_cast<Step*>(steps));
-        built = &view.built();
+        noteBuilt("notice-view", view.built());
     }
 }
 
@@ -190,7 +256,12 @@ void noCard(lv_obj_t* parent) {
 }
 
 void launchCard(lv_obj_t* parent) {
+    if (reference) {
+        referenceLaunch.build(parent, "CLASSIC", 1352330);
+        return;
+    }
     launch.build(parent, "CLASSIC", 1352330);
+    noteBuilt("launch-card-view", launch.built());
     every(LAUNCH_MS, [](lv_timer_t*) {
         depth = 0;
         replace("game-runs");
@@ -214,7 +285,7 @@ const Step GAMES_STEPS[] = {{"PLAY", TO_LAUNCH},          {"SETTINGS", "settings
                             {"PREVIEW", PLAY_PREVIEW},    {"MUTE", nullptr}};
 
 void playPreview(int32_t index) {
-    lv_obj_t* viewport = games.preview();
+    lv_obj_t* viewport = reference ? referenceGames.preview() : games.preview();
     if (previewFn != nullptr && viewport != nullptr && index >= 0 &&
         size_t(index) < sizeof(GAME_IDS) / sizeof(GAME_IDS[0])) {
         previewFn(viewport, GAME_IDS[index]);
@@ -222,8 +293,15 @@ void playPreview(int32_t index) {
 }
 
 void gameChoice(lv_obj_t* parent, uint8_t first) {
+    if (reference) {
+        referenceGames.build(parent, GAMES, sizeof(GAMES) / sizeof(GAMES[0]), first, true, false,
+                             pressed, const_cast<Step*>(GAMES_STEPS));
+        return;
+    }
     games.build(parent, GAMES, sizeof(GAMES) / sizeof(GAMES[0]), first, true, false, pressed,
                 const_cast<Step*>(GAMES_STEPS));
+    noteBuilt("games-view", games.built());
+    noteBuilt("game-card", games.builtCards());
 }
 
 // The curtain closes over the scene it was called from, holds with its plaque while the scene to
@@ -242,6 +320,31 @@ void openCurtain(lv_timer_t* t) {
     lv_timer_set_period(t, CurtainView::OPEN_MS);
 }
 
+/// Lets a free play score its taps, once, so its slide shows a score.
+void scoreTaps(FreePlay& game) {
+    game.play();
+    while (game.score(0) < FREE_PLAY_TAPS * FreePlay::POINTS) {
+        game.event({0, EventType::SCREEN_TAPPED, 0, 0});
+    }
+}
+
+/// Shows free play's slide over black, as the game's slide stands over the screen's background.
+void freePlayScene(lv_obj_t* parent) {
+    lv_obj_t* back = lv_obj_create(parent);
+    lv_obj_remove_style_all(back);
+    lv_obj_set_size(back, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(back, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(back, LV_OPA_COVER, 0);
+    if (reference) {
+        scoreTaps(referenceFreePlay);
+        referenceFreePlay.buildSlide(back);
+        return;
+    }
+    scoreTaps(freePlay);
+    freePlay.buildSlide(back);
+    noteBuilt("free-play/play", freePlay.built());
+}
+
 void curtainScene(lv_obj_t* parent) {
     beneath = lv_obj_create(parent);
     lv_obj_remove_style_all(beneath);
@@ -255,7 +358,20 @@ void curtainScene(lv_obj_t* parent) {
     }
     curtain.build(parent);
     curtain.close(curtainName);
+    noteBuilt("curtain-view", curtain.built());
     curtainTimer = lv_timer_create(openCurtain, CurtainView::CLOSE_MS + CURTAIN_HOLD_MS, nullptr);
+}
+
+/// Shows the curtain closed, with its plaque, over nothing.
+void curtainClosed(lv_obj_t* parent) {
+    if (reference) {
+        referenceCurtain.build(parent);
+        referenceCurtain.close("CLASSIC", true);
+        return;
+    }
+    closedCurtain.build(parent);
+    closedCurtain.close("CLASSIC", true);
+    noteBuilt("curtain-view", closedCurtain.built());
 }
 
 const Step SETTINGS_STEPS[] = {{"BACK", BACK},         {"SOUND", "sound"},
@@ -283,14 +399,24 @@ void settingsPage(lv_obj_t* parent) {
     s.lights = lights;
     s.status = "1 fault \xC2\xB7 3 warnings";
     s.fault = true;
+    if (reference) {
+        referenceSettings.build(parent, s, pressed, const_cast<Step*>(SETTINGS_STEPS));
+        return;
+    }
     settings.build(parent, s, pressed, const_cast<Step*>(SETTINGS_STEPS));
+    noteBuilt("settings-view", settings.built());
 }
 
 void optionsPage(lv_obj_t* parent) {
     OptionsView::State s;
     s.animated = controls::isAnimated();
     s.bootFilm = bootFilm;
+    if (reference) {
+        referenceOptions.build(parent, s, optionsPressed, const_cast<Step*>(OPTIONS_STEPS));
+        return;
+    }
     options.build(parent, s, optionsPressed, const_cast<Step*>(OPTIONS_STEPS));
+    noteBuilt("options-view", options.built());
 }
 
 // -- in a game
@@ -301,9 +427,28 @@ const Step END_STEPS[] = {{"END GAME", TO_GAMES}, {"KEEP PLAYING", BACK}};
 const Step TOAST_STEPS[] = {{"OPEN", "failed-device"}};
 
 void gameRuns(lv_obj_t* parent) {
+    if (reference) {
+        referenceStatus.build(parent, pressed, const_cast<Step*>(STATUS_STEPS));
+        referenceStatus.setFault(true);
+        referenceStatus.setWriting(true);
+        return;
+    }
     status.build(parent, pressed, const_cast<Step*>(STATUS_STEPS));
     status.setFault(true);
     status.setWriting(true);
+    noteBuilt("status-view", status.built());
+}
+
+/// Drops a toast in over the game, from its layout file or as the C++ reference builds it.
+void showToast(lv_obj_t* parent, bool failed, const char* title) {
+    if (reference) {
+        referenceToast.build(parent, pressed, const_cast<Step*>(TOAST_STEPS));
+        referenceToast.show(failed, title, "Top lane 2");
+        return;
+    }
+    toast.build(parent, pressed, const_cast<Step*>(TOAST_STEPS));
+    toast.show(failed, title, "Top lane 2");
+    noteBuilt("toast-view", toast.built());
 }
 
 void endGame(lv_obj_t* parent) {
@@ -319,16 +464,23 @@ void endGame(lv_obj_t* parent) {
     buildNotice(notice, referenceNotice, parent, n, END_STEPS);
 }
 
+/// Opens the host's menu over the running game.
+void menuScene(lv_obj_t* parent) {
+    gameRuns(parent);
+    const Slide* menu = menuFn != nullptr ? menuFn(reference) : nullptr;
+    if (menu != nullptr) {
+        noteBuilt("edge-menu-view", *menu);
+    }
+}
+
 void deviceFails(lv_obj_t* parent) {
     gameRuns(parent);
-    toast.build(parent, pressed, const_cast<Step*>(TOAST_STEPS));
-    toast.show(true, "BALL SENSOR FAILED", "Top lane 2");
+    showToast(parent, true, "BALL SENSOR FAILED");
 }
 
 void deviceWorks(lv_obj_t* parent) {
     gameRuns(parent);
-    toast.build(parent, pressed, const_cast<Step*>(TOAST_STEPS));
-    toast.show(false, "BALL SENSOR WORKS AGAIN", "Top lane 2");
+    showToast(parent, false, "BALL SENSOR WORKS AGAIN");
 }
 
 // -- after a game
@@ -360,7 +512,12 @@ template <uint8_t N> void showGameOver(lv_obj_t* parent, const NameFor (&players
     for (uint8_t i = 0; i < N; ++i) {
         results[i] = {players[i].score, players[i].place};
     }
+    if (reference) {
+        referenceGameOver.build(parent, results, N, pressed, const_cast<Step*>(OVER_STEPS));
+        return;
+    }
     gameOver.build(parent, results, N, pressed, const_cast<Step*>(OVER_STEPS));
+    noteBuilt("game-over-view", gameOver.built());
 }
 
 void gameOverPage(lv_obj_t* parent) {
@@ -385,12 +542,24 @@ void gameOverSingleMissed(lv_obj_t* parent) {
 
 void chooseNamePage(lv_obj_t* parent) {
     static const char* const NAMES[] = {"LEA", "ANNA", "MAXI", "JULE", "TOM", "PAPA"};
+    if (reference) {
+        referenceChoose.build(parent, ended[asking % endedCount], NAMES, 6, true, pressed,
+                              const_cast<Step*>(CHOOSE_STEPS));
+        return;
+    }
     chooseName.build(parent, ended[asking % endedCount], NAMES, 6, true, pressed,
                      const_cast<Step*>(CHOOSE_STEPS));
+    noteBuilt("choose-name-view", chooseName.built());
 }
 
 void namePage(lv_obj_t* parent) {
+    if (reference) {
+        referenceName.build(parent, ended[asking % endedCount], pressed,
+                            const_cast<Step*>(NAME_STEPS));
+        return;
+    }
     nameEntry.build(parent, ended[asking % endedCount], pressed, const_cast<Step*>(NAME_STEPS));
+    noteBuilt("name-view", nameEntry.built());
 }
 
 void countDown(lv_timer_t*) {
@@ -408,8 +577,14 @@ void highScoresPage(lv_obj_t* parent) {
                                              {"LEA", 980120, true},
                                              {"JULE", 744600, false},
                                              {"TOM", 512090, false}};
+    if (reference) {
+        referenceScores.build(parent, "CLASSIC", entries, 5, nullptr, COUNTDOWN_S, pressed,
+                              const_cast<Step*>(SCORES_STEPS));
+        return;
+    }
     highScores.build(parent, "CLASSIC", entries, 5, nullptr, COUNTDOWN_S, pressed,
                      const_cast<Step*>(SCORES_STEPS));
+    noteBuilt("high-scores-view", highScores.built());
     every(COUNTDOWN_MS, countDown);
 }
 
@@ -419,6 +594,16 @@ void highScoresPage(lv_obj_t* parent) {
 const Step SOUND_STEPS[] = {{"BACK", BACK}, {"MUSIC", nullptr}, {"EFFECTS", nullptr}};
 const Step LIGHTS_STEPS[] = {{"BACK", BACK}, {"PLAYFIELD", nullptr}, {"AMBIENT", nullptr}};
 
+/// Builds Sound or Lights from its layout file, or as the C++ reference builds it.
+void buildLevels(lv_obj_t* parent, const LevelsView::Levels& l, const Step* steps) {
+    if (reference) {
+        referenceLevels.build(parent, l, pressed, const_cast<Step*>(steps));
+        return;
+    }
+    levels.build(parent, l, pressed, const_cast<Step*>(steps));
+    noteBuilt("levels-view", levels.built());
+}
+
 void soundPage(lv_obj_t* parent) {
     LevelsView::Levels l;
     l.title = "SOUND";
@@ -427,7 +612,7 @@ void soundPage(lv_obj_t* parent) {
     l.names[1] = "EFFECTS";
     l.values[0] = 50;
     l.values[1] = 70;
-    levels.build(parent, l, pressed, const_cast<Step*>(SOUND_STEPS));
+    buildLevels(parent, l, SOUND_STEPS);
 }
 
 void lightsPage(lv_obj_t* parent) {
@@ -438,7 +623,7 @@ void lightsPage(lv_obj_t* parent) {
     l.names[1] = "AMBIENT";
     l.values[0] = 80;
     l.values[1] = 60;
-    levels.build(parent, l, pressed, const_cast<Step*>(LIGHTS_STEPS));
+    buildLevels(parent, l, LIGHTS_STEPS);
 }
 
 // -- machine and service
@@ -481,8 +666,14 @@ void tilePressed(uint8_t action, int32_t value, void* context) {
 }
 
 void warningLightsPage(lv_obj_t* parent) {
+    if (reference) {
+        referenceLights.build(parent, TILES, sizeof(TILES) / sizeof(TILES[0]), WARNINGS_COUNT,
+                              tilePressed, const_cast<Step*>(TILES_STEPS));
+        return;
+    }
     warningLights.build(parent, TILES, sizeof(TILES) / sizeof(TILES[0]), WARNINGS_COUNT,
                         tilePressed, const_cast<Step*>(TILES_STEPS));
+    noteBuilt("warning-lights-view", warningLights.built());
 }
 
 void failedDevice(lv_obj_t* parent) {
@@ -510,8 +701,14 @@ void warningsPage(lv_obj_t* parent) {
         {"Lamps", "Group \"ramps\" is empty", 1},
         {"Config", "servo.speed_deg_s is 900, held at 600", 1},
     };
+    if (reference) {
+        referenceWarnings.build(parent, list, sizeof(list) / sizeof(list[0]), pressed,
+                                const_cast<Step*>(WARNINGS_STEPS));
+        return;
+    }
     warnings.build(parent, list, sizeof(list) / sizeof(list[0]), pressed,
                    const_cast<Step*>(WARNINGS_STEPS));
+    noteBuilt("warnings-view", warnings.built());
 }
 
 void servicePage(lv_obj_t* parent) {
@@ -519,7 +716,23 @@ void servicePage(lv_obj_t* parent) {
     a.firmware = "5835ccf";
     a.config = "/config.yml \xC2\xB7 saved";
     a.adapterA = adapterA;
+    if (reference) {
+        referenceService.build(parent, a, servicePressed, const_cast<Step*>(SERVICE_STEPS));
+        return;
+    }
     service.build(parent, a, servicePressed, const_cast<Step*>(SERVICE_STEPS));
+    noteBuilt("service-view", service.built());
+}
+
+// Service with the dialog that asks to change the adapter, as a tap on its row opens it.
+void adapterDialog(lv_obj_t* parent) {
+    servicePage(parent);
+    if (reference) {
+        referenceService.askAdapter();
+        return;
+    }
+    lv_obj_send_event(service.built().object("adapter"), LV_EVENT_CLICKED, nullptr);
+    noteBuilt("adapter-dialog", service.asked());
 }
 
 SensorsView::Sensor SENSORS[] = {
@@ -541,7 +754,13 @@ void sensorPressed(uint8_t action, int32_t value, void* context) {
 }
 
 void sensorsPage(lv_obj_t* parent) {
+    if (reference) {
+        referenceSensors.build(parent, SENSORS, SENSOR_COUNT, sensorPressed,
+                               const_cast<Step*>(SENSORS_STEPS));
+        return;
+    }
     sensors.build(parent, SENSORS, SENSOR_COUNT, sensorPressed, const_cast<Step*>(SENSORS_STEPS));
+    noteBuilt("sensors-view", sensors.built());
 }
 
 RecordSensorView::Stage stage = RecordSensorView::Stage::CLEAR;
@@ -586,8 +805,14 @@ void recordPressed(uint8_t action, int32_t value, void* context) {
 
 void recordPage(lv_obj_t* parent) {
     stage = RecordSensorView::Stage::CLEAR;
+    if (reference) {
+        referenceRecord.build(parent, SENSORS[chosenSensor].name, recordPressed,
+                              const_cast<Step*>(RECORD_STEPS));
+        return;
+    }
     recordSensor.build(parent, SENSORS[chosenSensor].name, recordPressed,
                        const_cast<Step*>(RECORD_STEPS));
+    noteBuilt("record-sensor-view", recordSensor.built());
 }
 
 void markStep(lv_timer_t*) {
@@ -601,7 +826,13 @@ void markStep(lv_timer_t*) {
 }
 
 void calibratePage(lv_obj_t* parent) {
+    // The reference shows the first mark, which the comparison takes before the marks move.
+    if (reference) {
+        referenceCalibrate.build(parent, pressed, const_cast<Step*>(CALIBRATE_STEPS));
+        return;
+    }
     calibrate.build(parent, pressed, const_cast<Step*>(CALIBRATE_STEPS));
+    noteBuilt("calibrate-touch-view", calibrate.built());
     every(MARK_STEP_MS, markStep);
 }
 
@@ -613,9 +844,11 @@ const Entry SCENES[] = {
     {{"games", "Games"}, [](lv_obj_t* p) { gameChoice(p, 0); }, false},
     {{"broken-game", "A game that cannot start"}, [](lv_obj_t* p) { gameChoice(p, 1); }, false},
     {{"curtain", "Curtain"}, curtainScene, false},
+    {{"curtain-closed", "Curtain, closed"}, curtainClosed, false},
     {{"settings", "Settings"}, settingsPage, false},
     {{"options", "Options"}, optionsPage, false},
     {{"game-runs", "Game runs"}, gameRuns, true},
+    {{"menu", "Menu"}, menuScene, true},
     {{"end-game", "End the game"}, endGame, true},
     {{"device-fails", "A device fails"}, deviceFails, true},
     {{"device-works", "A device works again"}, deviceWorks, true},
@@ -635,9 +868,11 @@ const Entry SCENES[] = {
     {{"failed-device", "Failed device"}, failedDevice, false},
     {{"warnings", "Warnings"}, warningsPage, false},
     {{"service", "Service"}, servicePage, false},
+    {{"adapter-dialog", "Adapter dialog"}, adapterDialog, false},
     {{"ball-sensors", "Ball sensors"}, sensorsPage, false},
     {{"record-sensor", "Record a sensor"}, recordPage, false},
     {{"calibrate-touch", "Calibrate touch"}, calibratePage, false},
+    {{"free-play", "Free play"}, freePlayScene, false},
 };
 constexpr size_t SCENE_COUNT = sizeof(SCENES) / sizeof(SCENES[0]);
 GalleryScene table[SCENE_COUNT];
@@ -673,10 +908,12 @@ void follow(const char* to) {
 
 }   // namespace
 
-void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview) {
+void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview, GalleryMenu menu) {
     previewFn = preview;
+    menuFn = menu;
     noteFn = note;
     goFn = go;
+    Slide::watch(watchSlides);
 }
 
 const GalleryScene* galleryScenes(size_t& count) {
@@ -696,7 +933,7 @@ const char* galleryBuild(const char* key, lv_obj_t* parent, bool picked) {
         depth = 0;
         shown = nullptr;
     }
-    built = nullptr;
+    builtCount = 0;
     e->build(parent);
     shown = e->scene.key;
     return shown;
@@ -715,8 +952,16 @@ void galleryReference(bool on) {
     reference = on;
 }
 
-const Slide* galleryBuilt() {
-    return built;
+const GalleryObject* galleryObjects(const char* layout, size_t& count) {
+    count = 0;
+    for (size_t i = 0; i < builtCount; ++i) {
+        if (strcmp(built[i].layout, layout) == 0) {
+            const std::vector<GalleryObject>& objects = created[built[i].slide];
+            count = objects.size();
+            return objects.data();
+        }
+    }
+    return nullptr;
 }
 
 void galleryLeave() {

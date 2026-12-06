@@ -1,14 +1,11 @@
 #include "games-view.h"
+#include "host/views/host-layouts.h"
 #include <initializer_list>
+#include <string.h>
 
 namespace {
-namespace color = controls::color;
-
-constexpr uint32_t NEON_TITLE = 0xffd0d4;   // the PINBALL neon of the header
-constexpr int32_t CARD_X = 48;              // the middle card
-constexpr int32_t CARD_Y = 46;
+constexpr int32_t CARD_X = 48;   // the middle card
 constexpr int32_t CARD_WIDTH = 224;
-constexpr int32_t CARD_HEIGHT = 134;
 constexpr int32_t CARD_GAP_PX = 8;   // between two cards of the ring
 constexpr int32_t CARD_STEP_PX = CARD_WIDTH + CARD_GAP_PX;
 // The ring holds five cards, the middle one and two on each side, so a drag by a whole card still
@@ -17,31 +14,11 @@ constexpr int32_t RING_SIDE = 2;   // the cards on each side of the middle one
 constexpr int32_t RING_CARDS = RING_SIDE * 2 + 1;
 constexpr int32_t RING_X = CARD_X - RING_SIDE * CARD_STEP_PX;   // the ring at rest
 constexpr int32_t MIDDLE_X = RING_SIDE * CARD_STEP_PX;          // the middle card in the ring
-constexpr lv_opa_t NEIGHBOR_OPA = 140;   // a neighbor stands back behind the middle card
-constexpr int32_t COVER_HEIGHT = 64;
-constexpr int32_t NAME_Y = 68;
-constexpr int32_t NAME_OUTLINE_PX = 1;
-constexpr int32_t CAPTION_Y = 96;
-constexpr int32_t CAPTION_SPACE_PX = 2;
-constexpr int32_t SCORE_Y = 106;
+constexpr lv_opa_t NEIGHBOR_OPA = 140;       // a neighbor stands back behind the middle card
 constexpr lv_opa_t BROKEN_COVER_OPA = 140;   // the storyboard's 0.55
-constexpr int32_t ERROR_BULB_X = 10;
-constexpr int32_t ERROR_BULB_Y = 100;
-constexpr int32_t ERROR_BULB_PX = 12;
-constexpr int32_t ERROR_X = 28;
-constexpr int32_t ERROR_AT_Y = 96;
-constexpr int32_t ERROR_Y = 110;
-constexpr int32_t ERROR_INSET_PX = 8;
-constexpr int32_t PAGER_Y = 184;
-constexpr int32_t PLAY_Y = 194;
-constexpr int32_t PLAY_WIDTH = 140;
-constexpr int32_t STATUS_BULB_PX = 16;
-constexpr int32_t WHOLE_PERCENT = 100;
 
-lv_obj_t* placed(lv_obj_t* o, int32_t x, int32_t y) {
-    lv_obj_set_pos(o, x, y);
-    return o;
-}
+class NoContext : public SlideContext {};
+NoContext noContext;
 
 void moveRing(void* ring, int32_t x) {
     lv_obj_set_x(static_cast<lv_obj_t*>(ring), x);
@@ -58,39 +35,36 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     sliding = false;
     dragged = false;
     middleCover = nullptr;
-    controls::rays(root, true);
-    // The ring of cards lies under the header, so a neighbor slides in beneath it.
-    ring = lv_obj_create(root);
-    lv_obj_remove_style_all(ring);
-    lv_obj_set_size(ring, RING_CARDS * CARD_STEP_PX, CARD_HEIGHT);
-    lv_obj_set_pos(ring, RING_X, CARD_Y);
-    lv_obj_set_clickable(ring, false);
-    lv_obj_set_scrollable(ring, false);
-
-    lv_obj_t* header = controls::header(root, "PINBALL", true);
-    lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_child(header, 0), 0),
-                                lv_color_hex(NEON_TITLE), 0);
-    if (fault) {
-        lv_obj_t* status = controls::headerButton(header, true, "");
-        lv_obj_t* b = controls::bulb(status, controls::Light::FAILED);
-        lv_obj_set_size(b, STATUS_BULB_PX, STATUS_BULB_PX);
-        lv_obj_center(b);
-        bind(status, STATUS);
+    ring = pages = muteSymbol = play = nullptr;
+    SlideLayout* layout = HostLayouts::findWith(
+        "games-view", {"ring", "status", "settings", "mute", "pages", "play"});
+    if (layout == nullptr || HostLayouts::findWith("game-card", {"card"}) == nullptr) {
+        return;
     }
-    bind(controls::headerButton(header, false, LV_SYMBOL_SETTINGS), SETTINGS);
+    SlideWidget* status = layout->named("status");
+    SlideWidget* pager = layout->named("pages");
+    status->skip = !fault;
+    pager->pages = count;
+    pager->value = index;
+    slide.build(root, *layout, noContext);
+    // The layout keeps no status and no page of this call.
+    status->skip = false;
+    pager->pages = 1;
+    pager->value = 0;
+    // The ring of cards lies under the header, so a neighbor slides in beneath it.
+    ring = slide.object("ring");
+    lv_obj_set_width(ring, RING_CARDS * CARD_STEP_PX);
+    if (fault) {
+        bind(slide.object("status"), STATUS);
+    }
+    bind(slide.object("settings"), SETTINGS);
     // The speaker stands beside the gear, so the sound mutes from the game choice at any time.
-    lv_obj_t* mute = controls::headerButton(header, false, LV_SYMBOL_VOLUME_MAX);
-    lv_obj_align(mute, LV_ALIGN_RIGHT_MID, -controls::TARGET_PX, 0);
+    lv_obj_t* mute = slide.object("mute");
     muteSymbol = lv_obj_get_child(mute, 0);
-    // A font of the screens finds the crossed-out speaker beside LVGL's symbols.
-    lv_obj_set_style_text_font(muteSymbol, &montserrat_bold_14, 0);
     setMuted(muted);
     bind(mute, MUTE);
-
-    pages = controls::pager(root, count, index);
-    lv_obj_align(pages, LV_ALIGN_TOP_MID, 0, PAGER_Y);
-    play = controls::button(root, controls::Plaque::GOLD, "PLAY", PLAY_WIDTH);
-    lv_obj_align(play, LV_ALIGN_TOP_MID, 0, PLAY_Y);
+    pages = slide.object("pages");
+    play = slide.object("play");
     lv_obj_add_event_cb(
         play,
         [](lv_event_t* e) {
@@ -101,17 +75,89 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     place();
 }
 
+bool GamesView::Cards::entry(const char* list, uint16_t i) {
+    // A single game shows its card alone, more show two on each side of the middle one.
+    if (strcmp(list, "cards") != 0 || i >= (view->count > 1 ? RING_CARDS : 1)) {
+        return false;
+    }
+    side = view->count > 1 ? int32_t(i) - RING_SIDE : 0;
+    const int32_t n = view->count;
+    game = &view->games[(int32_t(view->index) + side % n + n) % n];
+    card->x = MIDDLE_X + side * CARD_STEP_PX;
+    card->tone = game->broken ? controls::Tone::FAULT : controls::Tone::NOTE;
+    image->skip = game->cover == nullptr;
+    rays->skip = game->cover != nullptr;
+    name->skip = caption->skip = score->skip = game->broken;
+    brokenName->skip = errorBulb->skip = errorAt->skip = error->skip = !game->broken;
+    name->text = brokenName->text = game->name;
+    View::score(game->highScore, digits);
+    score->text = digits;
+    errorAt->text = game->errorAt;
+    error->text = game->error;
+    return true;
+}
+
+void GamesView::Cards::entryBuilt(const char*, uint16_t) {
+    lv_obj_t* c = view->cards.object("card");
+    lv_obj_t* cover = view->cards.object("cover");
+    // Every card takes the touch, so a finger on it drags the ring and a tap on a neighbor turns
+    // the ring.
+    lv_obj_set_clickable(c, true);
+    lv_obj_add_event_cb(c, touched, LV_EVENT_ALL, view);
+    if (side != 0) {
+        lv_obj_set_style_opa(c, NEIGHBOR_OPA, 0);
+        lv_obj_add_event_cb(c, tapped, LV_EVENT_CLICKED, view);
+    } else {
+        view->middleCover = cover;
+    }
+    if (game->broken) {
+        lv_obj_set_style_opa(cover, BROKEN_COVER_OPA, 0);
+    }
+}
+
+lv_obj_t* GamesView::Cards::picture(lv_obj_t* parent, const char*) {
+    lv_obj_t* p = lv_image_create(parent);
+    lv_image_set_src(p, game->cover);
+    return p;
+}
+
 void GamesView::place() {
+    if (ring == nullptr) {
+        return;
+    }
     // Cleaning the ring deletes the cover, with the wait and any video in it.
     lv_obj_clean(ring);
+    cards.forget();
     middleCover = nullptr;
     previewed = false;
     lv_obj_set_x(ring, RING_X);
-    for (int32_t k = -RING_SIDE; k <= RING_SIDE; ++k) {
-        if (k == 0 || count > 1) {
-            const int32_t at = (int32_t(index) + k % count + count) % count;
-            card(games[at], MIDDLE_X + k * CARD_STEP_PX, k == 0);
+    SlideLayout* layout = HostLayouts::findWith(
+        "game-card", {"card", "cover", "picture", "rays", "name", "caption", "score", "broken_name",
+                      "error_bulb", "error_at", "error"});
+    if (layout != nullptr) {
+        fill.view = this;
+        fill.card = layout->named("card");
+        fill.image = layout->named("picture");
+        fill.rays = layout->named("rays");
+        fill.name = layout->named("name");
+        fill.caption = layout->named("caption");
+        fill.score = layout->named("score");
+        fill.brokenName = layout->named("broken_name");
+        fill.errorBulb = layout->named("error_bulb");
+        fill.errorAt = layout->named("error_at");
+        fill.error = layout->named("error");
+        const int32_t x = fill.card->x;
+        const controls::Tone tone = fill.card->tone;
+        cards.build(ring, *layout, fill);
+        // The layout keeps no place, no tone, no text and nothing skipped of this call.
+        fill.card->x = x;
+        fill.card->tone = tone;
+        for (SlideWidget* w : {fill.image, fill.rays, fill.name, fill.caption, fill.score,
+                               fill.brokenName, fill.errorBulb, fill.errorAt, fill.error}) {
+            w->skip = false;
         }
+        fill.name->text = fill.brokenName->text = fill.score->text = "";
+        fill.errorAt->text = fill.error->text = "";
     }
     lv_obj_set_state(play, LV_STATE_DISABLED, games[index].broken);
     controls::setPage(pages, index);
@@ -119,7 +165,7 @@ void GamesView::place() {
 }
 
 lv_obj_t* GamesView::preview() const {
-    if (!isOpen() || sliding || offset() != 0) {
+    if (!ready() || sliding || offset() != 0) {
         return nullptr;
     }
     return middleCover;
@@ -155,78 +201,21 @@ void GamesView::waited(lv_anim_t* a) {
     v->report(PREVIEW, v->index);
 }
 
-lv_obj_t* GamesView::card(const Game& g, int32_t x, bool middle) {
-    lv_obj_t* c = controls::card(ring, g.broken ? controls::Tone::FAULT : controls::Tone::NOTE,
-                                 nullptr, CARD_WIDTH, CARD_HEIGHT);
-    lv_obj_set_pos(c, x, 0);
-    // Every card takes the touch, so a finger on it drags the ring and a tap on a neighbor turns
-    // the ring.
-    lv_obj_set_clickable(c, true);
-    lv_obj_add_event_cb(c, touched, LV_EVENT_ALL, this);
-    if (!middle) {
-        lv_obj_set_style_opa(c, NEIGHBOR_OPA, 0);
-        lv_obj_add_event_cb(c, tapped, LV_EVENT_CLICKED, this);
-    }
-
-    lv_obj_t* cover = lv_obj_create(c);
-    lv_obj_remove_style_all(cover);
-    lv_obj_set_size(cover, lv_pct(WHOLE_PERCENT), COVER_HEIGHT);
-    lv_obj_set_clickable(cover, false);
-    lv_obj_set_scrollable(cover, false);
-    if (middle) {
-        middleCover = cover;
-    }
-    if (g.cover != nullptr) {
-        lv_obj_t* picture = lv_image_create(cover);
-        lv_image_set_src(picture, g.cover);
-        lv_obj_center(picture);
-    } else {
-        controls::rays(cover, false);
-    }
-    if (g.broken) {
-        lv_obj_set_style_opa(cover, BROKEN_COVER_OPA, 0);
-        lv_obj_t* name = controls::label(c, g.name, &archivo_black_20, color::GRAY);
-        lv_obj_align(name, LV_ALIGN_TOP_MID, 0, NAME_Y);
-        lv_obj_t* b =
-            placed(controls::bulb(c, controls::Light::FAILED), ERROR_BULB_X, ERROR_BULB_Y);
-        lv_obj_set_size(b, ERROR_BULB_PX, ERROR_BULB_PX);
-        lv_obj_t* at = placed(controls::label(c, g.errorAt, &montserrat_bold_12, color::FAULT_TEXT),
-                              ERROR_X, ERROR_AT_Y);
-        lv_obj_t* what = placed(controls::label(c, g.error, &montserrat_semibold_12, color::MUTED),
-                                ERROR_X, ERROR_Y);
-        for (lv_obj_t* l : {at, what}) {
-            lv_obj_set_width(l, CARD_WIDTH - ERROR_X - ERROR_INSET_PX);
-            lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
-        }
-    } else {
-        lv_obj_align(controls::lettering(c, g.name, &archivo_black_20, NAME_OUTLINE_PX),
-                     LV_ALIGN_TOP_MID, 0, NAME_Y - NAME_OUTLINE_PX);
-        lv_obj_t* caption = controls::label(c, "HIGH SCORE", &archivo_black_9, color::GOLD);
-        lv_obj_set_style_text_letter_space(caption, CAPTION_SPACE_PX, 0);
-        lv_obj_align(caption, LV_ALIGN_TOP_MID, 0, CAPTION_Y);
-        char digits[SCORE_CHARS];
-        score(g.highScore, digits);
-        lv_obj_align(controls::label(c, digits, &jetbrains_mono_bold_16, color::CYAN),
-                     LV_ALIGN_TOP_MID, 0, SCORE_Y);
-    }
-    return c;
-}
-
 void GamesView::setMuted(bool muted) {
-    if (isOpen() && muteSymbol != nullptr) {
+    if (ready() && muteSymbol != nullptr) {
         lv_label_set_text(muteSymbol, muted ? controls::ICON_MUTED : LV_SYMBOL_VOLUME_MAX);
     }
 }
 
 void GamesView::step(bool forward) {
-    if (!isOpen() || count < 2 || sliding) {
+    if (!ready() || count < 2 || sliding) {
         return;
     }
-    slide(forward ? -CARD_STEP_PX : CARD_STEP_PX, forward ? 1 : -1);
+    slideTo(forward ? -CARD_STEP_PX : CARD_STEP_PX, forward ? 1 : -1);
 }
 
 void GamesView::drag(int32_t dx) {
-    if (!isOpen() || count < 2 || sliding) {
+    if (!ready() || count < 2 || sliding) {
         return;
     }
     stopAwaiting();
@@ -235,24 +224,24 @@ void GamesView::drag(int32_t dx) {
 }
 
 int32_t GamesView::offset() const {
-    return isOpen() ? lv_obj_get_style_x(ring, LV_PART_MAIN) - RING_X : 0;
+    return ready() ? lv_obj_get_style_x(ring, LV_PART_MAIN) - RING_X : 0;
 }
 
 void GamesView::letGo() {
-    if (!isOpen() || count < 2 || sliding) {
+    if (!ready() || count < 2 || sliding) {
         return;
     }
     const int32_t x = offset();
     if (x <= -SNAP_PX) {
-        slide(-CARD_STEP_PX, 1);
+        slideTo(-CARD_STEP_PX, 1);
     } else if (x >= SNAP_PX) {
-        slide(CARD_STEP_PX, -1);
+        slideTo(CARD_STEP_PX, -1);
     } else {
-        slide(0, 0);
+        slideTo(0, 0);
     }
 }
 
-void GamesView::slide(int32_t to, int8_t turn) {
+void GamesView::slideTo(int32_t to, int8_t turn) {
     stopAwaiting();
     sliding = true;
     turning = turn;
