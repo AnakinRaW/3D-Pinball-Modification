@@ -17,6 +17,7 @@ SCOOP = SCHEMATIC.board("scoop", "Scoop board")
 COIL.part("J-COIL-TEENSY", "jst_xh", pins=3)
 COIL.part("J-COIL-PWR", "jst_xh", pins=2)
 COIL.part("C91", "electrolytic_esl_c3", type="KEMET ESL107M016AC3AA", value="c_c91")
+COIL.part("C93", "electrolytic_zlh_8x20", type="Rubycon 16ZLH1000MEFC8X20", value="c_c93")
 SCOOP.part("J-SCOOP-TRIG", "header_male", pins=1)
 SCOOP.part("J-SCOOP-PWR", "jst_xh", pins=2)
 SCOOP.part("C92", "electrolytic_esl_c3", type="KEMET ESL107M016AC3AA", value="c_c91")
@@ -31,9 +32,9 @@ for n in range(1, 5):
           teensy=f"Solenoid trigger {n}")
     b.net(f"GATE{n}", f"R1{n}.2", f"R2{n}.1", f"Q{n}.G", color="blue", label=f"GATE {n}")
     b.net(f"DRAIN{n}", f"Q{n}.D", f"D{n}.A", f"J-C{n}.2", label=f"DRAIN {n}")
-COIL.net("5V", "J-COIL-PWR.1", "C91.+", *(f"D{n}.K" for n in range(1, 4)),
+COIL.net("5V", "J-COIL-PWR.1", "C91.+", "C93.+", *(f"D{n}.K" for n in range(1, 4)),
          *(f"J-C{n}.1" for n in range(1, 4)), color="red", label="5 V", rail="5V")
-COIL.net("PGND", "J-COIL-PWR.2", "C91.-", *(f"Q{n}.S" for n in range(1, 4)),
+COIL.net("PGND", "J-COIL-PWR.2", "C91.-", "C93.-", *(f"Q{n}.S" for n in range(1, 4)),
          *(f"R2{n}.2" for n in range(1, 4)), color="black", label="GND", rail="gnd")
 SCOOP.net("5V-SCOOP", "J-SCOOP-PWR.1", "C92.+", "D4.K", "J-C4.1", color="red", label="5 V",
           rail="5V")

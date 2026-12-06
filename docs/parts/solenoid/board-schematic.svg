@@ -81,7 +81,7 @@
   <text x="878" y="350" text-anchor="end" font-size="12.5" font-weight="700" fill="#1a1a1a">D1</text>
   <text x="878" y="366" text-anchor="end" font-size="11.5" fill="#666">1N5819</text>
 
-  <!-- the 5 V rail from J-COIL-PWR to D1, J-C1 and C91 -->
+  <!-- the 5 V rail from J-COIL-PWR to D1, J-C1, C93 and C91 -->
   <line x1="900" y1="320" x2="1114" y2="320" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="J-COIL-PWR.1"/>
   <text x="920" y="312" font-size="13" font-weight="700" fill="#c0392b" data-fig="v_5v">5 V</text>
   <circle cx="1000" cy="320" r="4" fill="#c0392b"/>
@@ -95,7 +95,15 @@
   <line x1="1080" y1="362" x2="1080" y2="400" stroke="#1a1a1a" stroke-width="2.5" data-net="PGND" data-ends="C91.-"/>
   <text x="1054" y="356" text-anchor="end" font-size="13" font-weight="700" fill="#1a1a1a">C91</text>
   <text x="1054" y="372" text-anchor="end" font-size="13" font-weight="700" fill="#1a1a1a" data-fig="c_c91">100 &#181;F</text>
-  <line x1="1080" y1="400" x2="1200" y2="400" stroke="#1a1a1a" stroke-width="2.5" data-net="PGND"/>
+  <circle cx="960" cy="320" r="4" fill="#c0392b"/>
+  <line x1="960" y1="320" x2="960" y2="350" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="C93.+"/>
+  <line x1="942" y1="350" x2="978" y2="350" stroke="#1a1a1a" stroke-width="3" data-part="C93"/>
+  <path d="M 942 368 Q 960 356 978 368" fill="none" stroke="#1a1a1a" stroke-width="3" data-part="C93"/>
+  <text x="984" y="356" font-size="19" font-weight="700" fill="#1a1a1a">+</text>
+  <line x1="960" y1="362" x2="960" y2="400" stroke="#1a1a1a" stroke-width="2.5" data-net="PGND" data-ends="C93.-"/>
+  <text x="960" y="420" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a">C93</text>
+  <text x="960" y="436" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a" data-fig="c_c93">1000 &#181;F</text>
+  <line x1="960" y1="400" x2="1200" y2="400" stroke="#1a1a1a" stroke-width="2.5" data-net="PGND"/>
   <circle cx="1080" cy="400" r="4" fill="#1a1a1a"/>
   <circle cx="1200" cy="400" r="4" fill="#1a1a1a"/>
 
@@ -265,6 +273,9 @@
   <text x="40" y="1394" font-size="11.5" fill="#444">C91</text>
   <text x="270" y="1394" font-size="11.5" fill="#444" data-fig="c_c91 v_c91_rating">KEMET ESL107M016AC3AA, 100 &#181;F, 16 V</text>
   <text x="590" y="1394" font-size="11.5" fill="#444">1</text>
+  <text x="40" y="1416" font-size="11.5" fill="#444">C93</text>
+  <text x="270" y="1416" font-size="11.5" fill="#444" data-fig="c_c93 v_c93_rating">Rubycon 16ZLH1000MEFC8X20, 1000 &#181;F, 16 V</text>
+  <text x="590" y="1416" font-size="11.5" fill="#444">1</text>
 
   <!-- ===== Placement ===== -->
   <text x="820" y="1210" font-size="13" font-weight="700" fill="#1a1a1a">Placement</text>

@@ -107,6 +107,10 @@ with MODEL.block("C_BULK", section=SUPPLY):
         "67 µF the stock ratio below asks for")
     ds("z_c91", 230, "mΩ", src=f"{C91}, ESR at 100 kHz, as DigiKey lists it from the ESL sheet")
     ds("v_c91_rating", 16, "V", src=f"{C91}, rated voltage")
+dec("c_c93", 1000, "µF", src="C93, Rubycon 16ZLH1000MEFC8X20 beside C91 on the coil board, the "
+    "part the power board's bulk uses: it carries the coils' current for the first fraction of a "
+    "millisecond of a kick, before the feed pair takes over")
+ds("v_c93_rating", 16, "V", src="Rubycon 16ZLH1000MEFC8X20, rated voltage")
 dec("c_filter", 100, "nF", src="chosen with r_pulldown for a settling time under how long a ball "
     "rests on a shell, at the value every other ceramic of the build has", group="T_SENSE",
     section=SENSE, stated=True)

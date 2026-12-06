@@ -40,7 +40,7 @@ Each board has a separate ground net. The sense channels sit on the signal groun
 
 > On the bench, with the Teensy on USB, the coil board's and the scoop board's GND must be joined with the Teensy's GND.
 
-C91 and C92 are 100 µF each. They sit at the coil board's and the scoop board's supply input. When a coil switches off, they absorb the feed cable's inductive kick and keep it off the boards' copper. The derivation takes the scoop's coil at C92, since it carries the largest current.
+C91 and C92 are 100 µF each. They sit at the coil board's and the scoop board's supply input. When a coil switches off, they absorb the feed cable's inductive kick and keep it off the boards' copper. The derivation takes the scoop's coil at C92, since it carries the largest current. C93 sits beside C91 with 1000 µF. It carries the bumpers' current for the first fraction of a millisecond of a kick, before the feed pair takes over.
 
 The [power board](../power/design.md) holds the rail. With two bumpers and the scoop pulling at once, the coil board's input stays above the 4.4 V a stock coil needs for its kick, and the scoop board's above the 4.4 V the scoop's coil needs.
 
@@ -111,6 +111,7 @@ Interrupt handlers control the hardware. A sensed solenoid fires as soon as its 
 | 3 | 100 nF ceramic capacitor | **C1** to **C3**, sense filter |
 | 1 | 330 Ω resistor | **R91**, foil feed |
 | 2 | KEMET ESL107M016AC3AA, 100 µF, 16 V | **C91**, bulk at J-COIL-PWR, and **C92**, bulk at J-SCOOP-PWR |
+| 1 | Rubycon 16ZLH1000MEFC8X20, 1000 µF, 16 V | **C93**, second bulk at J-COIL-PWR |
 
 ## Appendix: derivations
 
