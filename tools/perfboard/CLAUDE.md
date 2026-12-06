@@ -43,7 +43,7 @@ The checker reports each as an error.
 | V1 | The copper makes exactly the netlist the layout declares, pin by pin |
 | V2 | Every distance limit holds, measured straight from hole to hole |
 | S13 | A screw terminal sits in the outermost holes, its pin row parallel to the edge, the wire openings facing off the board |
-| H20 | Every XH header has pin 1 on the same side of its latch: seen from above with the latch at the bottom, pin 1 is on the right. One cable then fits every header of a kind the same way round |
+| H20 | Every XH header has pin 1 on the same side of its latch: seen from above with the latch at the bottom, pin 1 is on the left. One cable then fits every header of a kind the same way round. An XH header that carries GND carries it on pin 1. A screw terminal seen from above with its wire openings at the bottom has pin 1 on the right, so a supply's GND is on the left at every connector. Every housing numbers its pins in order along its row, the pieces of a header one by one. A connector of a board built before this order held names why in `reversed`, and the check lists it as a note |
 | H21 | No connector sits under a daughter board, since its plug goes in from above |
 
 ## House style
@@ -113,4 +113,4 @@ An adapter placed with `carries=True` holds the chip the netlist declares under 
 
 A layout file names its holes by row letter down the short side and column number along the long side, whatever the board prints. A board that prints otherwise has its printed labels in `LABELS` in [`inventory.py`](inventory.py), and its drawing writes those labels at the edges.
 
-`L.piece(ref, name, key, holes, pins)` places one piece of a header the netlist declares as one part, and `pins` names the netlist's pins of that piece in the order of `holes`. The pieces of one designator together hold every pin once, so a header can take its pins from both rows of the Teensy, its cable meeting each piece with a housing. A single piece places a whole header in a pin order other than its numbering. A module joins its pins of one name on the module's board, such as the Teensy's three GND pins, so the copper needs to reach only one of them.
+`L.piece(ref, name, key, holes, pins)` places one piece of a header the netlist declares as one part, and `pins` names the netlist's pins of that piece in the order of `holes`. The pieces of one designator together hold every pin once, so a header can take its pins from both rows of the Teensy, its cable meeting each piece with a housing. A single piece places a whole header with its numbering running the other way along its holes, as `pins=[3, 2, 1]`. A module joins its pins of one name on the module's board, such as the Teensy's three GND pins, so the copper needs to reach only one of them.

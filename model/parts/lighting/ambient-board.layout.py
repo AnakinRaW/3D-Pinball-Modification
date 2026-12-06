@@ -3,14 +3,15 @@
     python tools/perfboard/build.py model/parts/lighting/ambient-board.layout.py
 
 U1 stands upright in the upper half, the input resistors beside its inputs, the chains coming down
-from the Teensy header at the top edge. Power enters on the screw terminal at the right edge. 5 V
-runs along row K, ground along the bottom edge in row N, and the three chain headers stand in
-row M between them, each the same way round: 5 V, data, ground. A header's 5 V pin is wired up onto
-row K, its ground pin tinned down onto row N, and its data pin meets the output resistor, which
-lies across row K from row H. C2 stands across from row K to row M between the second and the
-third header. The terminal's ground reaches the bottom edge in one insulated wire. U1's ground runs
-down the socket's middle onto a short ground rail along row I, which reaches the bottom edge along
-the left edge. U1's 5 V rises from row K in column 18 and runs along row B to its supply pin.
+from the Teensy header at the top edge. Power enters on the screw terminal at the right edge, 5 V
+on its upper pin. 5 V runs along row K, ground along the bottom edge in row N, and the three chain
+headers stand in row M between them, each the same way round: 5 V, data, ground. A header's 5 V pin
+is wired up onto row K, its ground pin tinned down onto row N, and its data pin meets the output
+resistor, which lies across row K from row H. C2 stands across from row K to row M between the
+second and the third header. The terminal's ground reaches the bottom edge in tin down column 20.
+U1's ground runs down the socket's middle onto a short ground rail along row I, which reaches the
+bottom edge along the left edge. The terminal's 5 V crosses onto column 18, which carries it down
+to row K and up to row B, along which it reaches U1's supply pin.
 """
 from layout import Layout
 
@@ -19,7 +20,7 @@ L.figure("5 V", "v_rail")
 
 L.part("J-AMBIENT-TEENSY", "header_male", ["A5", "A6", "A7"], title="J-AMBIENT-TEENSY",
        sub="to the Teensy")
-L.part("J-AMBIENT-PWR", "terminal_5mm", ["K20", "I20"], entry=(1, 0), title="J-AMBIENT-PWR",
+L.part("J-AMBIENT-PWR", "terminal_5mm", ["I20", "K20"], entry=(1, 0), title="J-AMBIENT-PWR",
        sub="5 V and GND from the power board")
 L.part("U1", "cd74hct125e", pin1="B11", along=(0, 1))
 L.part("C1", "ceramic_k15", ["B16", "C16"])
@@ -34,11 +35,15 @@ L.part("J-LA", "header_male", ["M3", "M4", "M5"], title="J-LA", sub="chain A")
 L.part("J-LB", "header_male", ["M8", "M9", "M10"], title="J-LB", sub="chain B")
 L.part("J-LC", "header_male", ["M16", "M17", "M18"], title="J-LC", sub="chain C")
 
-# 5 V along row K from the terminal; the terminal's ground down to the bottom edge in an insulated
-# wire, along it to the left edge and up to the short ground rail of row I
-L.bare("K20", "K3")
+# 5 V from the terminal's upper pin across onto column 18, which carries it down to row K and up to
+# row B; 5 V along row K. The terminal's ground down column 20 to the bottom edge, along it to the
+# left edge and up to the short ground rail of row I
 L.tin("I20", "I19")
-L.wire("I19", "M19")
+L.tin("I19", "I18")
+L.bare("K18", "K3")
+L.tin("K20", "L20")
+L.tin("L20", "M20")
+L.tin("M20", "M19")
 L.tin("M19", "N19")
 L.bare("N19", "N1")
 L.bare("N1", "I1")

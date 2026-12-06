@@ -22,7 +22,7 @@ def h(row, idx):
 
 
 # power entry: XH header on the left edge, C91 above it, the Teensy header below it
-L.part("J-COIL-PWR", "jst_xh", ["H1", "I1"], front=(1, 0), title="J-COIL-PWR",
+L.part("J-COIL-PWR", "jst_xh", ["I1", "H1"], front=(1, 0), title="J-COIL-PWR",
        sub="5 V and GND in")
 L.part("C91", "electrolytic_esl_c3", ["E2", "E3"])
 L.part("C93", "electrolytic_zlh_8x20", ["B24", "D24"])
@@ -38,7 +38,7 @@ L.bare("E4", "Q4")                       # down to the ground rail
 L.bare("I1", "I4")                       # the header's GND onto it
 L.bare("Q4", "Q23")                      # ground rail
 
-L.part("J-COIL-TEENSY", "jst_xh", ["O1", "N1", "M1"], front=(-1, 0), title="J-COIL-TEENSY",
+L.part("J-COIL-TEENSY", "jst_xh", ["M1", "N1", "O1"], front=(-1, 0), title="J-COIL-TEENSY",
        sub="to the Teensy")
 
 for n in range(1, 4):

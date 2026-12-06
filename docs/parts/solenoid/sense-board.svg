@@ -436,8 +436,8 @@
 <rect x="1266.5" y="429.7" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(0.0 1290.8 438.8)"/>
 <rect x="1266.5" y="462.7" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(0.0 1290.8 471.8)"/>
 <rect x="338.5" y="341.9" width="74.8" height="193.7" rx="1.5" fill="#ece6d6" stroke="#8a8270" stroke-width="1"/>
-<rect x="356.7" y="349.7" width="48.8" height="178.1" fill="#c9c1ad"/>
-<rect x="342.4" y="428.4" width="10.4" height="20.8" fill="#8a8270"/>
+<rect x="346.3" y="349.7" width="48.8" height="178.1" fill="#c9c1ad"/>
+<rect x="399.0" y="428.4" width="10.4" height="20.8" fill="#8a8270"/>
 <rect x="378.6" y="500.7" width="8.3" height="8.3" fill="#d9b54a"/>
 <rect x="378.6" y="467.6" width="8.3" height="8.3" fill="#d9b54a"/>
 <rect x="378.6" y="434.6" width="8.3" height="8.3" fill="#d9b54a"/>
@@ -948,8 +948,8 @@
 <circle cx="1274.3" cy="931.0" r="4.5" fill="#ffffff"/>
 <g opacity="0.22">
 <rect data-svgcheck="a part on the other side, faint under the copper" x="338.5" y="900.1" width="74.8" height="193.7" rx="1.5" fill="#ece6d6" stroke="#8a8270" stroke-width="1"/>
-<rect data-svgcheck="a part on the other side, faint under the copper" x="356.7" y="907.9" width="48.8" height="178.1" fill="#c9c1ad"/>
-<rect data-svgcheck="a part on the other side, faint under the copper" x="342.4" y="986.6" width="10.4" height="20.8" fill="#8a8270"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="346.3" y="907.9" width="48.8" height="178.1" fill="#c9c1ad"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="399.0" y="986.6" width="10.4" height="20.8" fill="#8a8270"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="378.6" y="926.8" width="8.3" height="8.3" fill="#d9b54a"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="378.6" y="959.8" width="8.3" height="8.3" fill="#d9b54a"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="378.6" y="992.8" width="8.3" height="8.3" fill="#d9b54a"/>

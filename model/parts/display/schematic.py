@@ -10,10 +10,11 @@ module. The flat flex cable joins pin n of A3 to pin n of A4, and a wire joins p
 13 to 20 swap within their pairs, 13 with 14 and on to 19 with 20, because those pairs' wires run
 down to the header and would otherwise cross.
 
-Connector pin orders: J-DISP-PWR carries 5 V on pin 1 and GND on pin 2. J-TOUCH carries the
-Teensy's 3V3, SCL and SDA on pins 1 to 3, as J-MB-TOUCH does. J-DISP-BUS mates with J-MB-DISPLAY
-pin for pin: GND, D1, D0, D3, D2, WR, D5, D4, D/C, CS, D7, D6 and the backlight line on pins 1 to
-13.
+Connector pin orders: J-DISP-PWR carries GND on pin 1 and 5 V on pin 2. J-TOUCH carries the
+Teensy's SDA, SCL and 3V3 on pins 1 to 3, as J-MB-TOUCH does. J-DISP-BUS carries CS, WR, GND, D1,
+D3, D5 and D7 on pins 1 to 7 in one housing, and D6, D4, D2, D0, D/C and the backlight line on
+pins 8 to 13 in the other. Each housing counts along its row, so the cable joins the two ends by
+signal.
 """
 from figcheck import TEENSY_RAIL, Schematic
 
@@ -48,32 +49,32 @@ DISPLAY.part("Q1", "to92_bc550c", type="BC550C")
 # the bus: from the Teensy over J-DISP-BUS, the flat flex cable and A4 to the 8-bit header; the
 # FPC boards' pin n is the header's pin 21 - n, since A4 lies beside the header with its pin 1
 # level with the header's pin 20
-BUS = (("D0", 3, 8), ("D1", 2, 7), ("D2", 5, 6), ("D3", 4, 5), ("D4", 8, 4),
-       ("D5", 7, 3), ("D6", 12, 2), ("D7", 11, 1))
+BUS = (("D0", 11, 8), ("D1", 4, 7), ("D2", 10, 6), ("D3", 5, 5), ("D4", 9, 4),
+       ("D5", 6, 3), ("D6", 8, 2), ("D7", 7, 1))
 for sig, bus, fpc in BUS:
     DISPLAY.net(sig, f"J-DISP-BUS.{bus}", f"A3.{fpc}", f"A4.{fpc}", f"A1.{sig}", color="blue",
                 label=sig, teensy=f"{sig} to the display")
-DISPLAY.net("WR", "J-DISP-BUS.6", "A3.15", "A4.15", "A1.WR", color="blue", label="WR",
+DISPLAY.net("WR", "J-DISP-BUS.2", "A3.15", "A4.15", "A1.WR", color="blue", label="WR",
             teensy="WR to the display")
-DISPLAY.net("D/C", "J-DISP-BUS.9", "A3.18", "A4.18", "A1.C/D", color="blue", label="D/C",
+DISPLAY.net("D/C", "J-DISP-BUS.12", "A3.18", "A4.18", "A1.C/D", color="blue", label="D/C",
             teensy="D/C to the display")
-DISPLAY.net("CS", "J-DISP-BUS.10", "A3.17", "A4.17", "A1.CS", color="blue", label="CS",
+DISPLAY.net("CS", "J-DISP-BUS.1", "A3.17", "A4.17", "A1.CS", color="blue", label="CS",
             teensy="CS to the display controller")
 
 # the touch bus through the converter
 DISPLAY.net("SCL", "J-TOUCH.2", "A2.A1", color="white", label="SCL",
             teensy="SCL to the touch controller")
-DISPLAY.net("SDA", "J-TOUCH.3", "A2.A2", color="white", label="SDA",
+DISPLAY.net("SDA", "J-TOUCH.1", "A2.A2", color="white", label="SDA",
             teensy="SDA to the touch controller")
-DISPLAY.net("3V3", "J-TOUCH.1", "A2.LV", color="yellow", label="3V3", rail=TEENSY_RAIL)
+DISPLAY.net("3V3", "J-TOUCH.3", "A2.LV", color="yellow", label="3V3", rail=TEENSY_RAIL)
 DISPLAY.net("SCL-MOD", "A2.B1", "A3.11", "A4.11", "A1.SCL", color="white", label="SCL")
 DISPLAY.net("SDA-MOD", "A2.B2", "A3.10", "A4.10", "A1.SDA", color="white", label="SDA")
 
 # the supply: 5 V on Vin's line and on RD's, which the display board joins; ground on the
 # header's pins 1 and 12
-DISPLAY.net("5V", "J-DISP-PWR.1", "A2.HV", "A3.20", "A4.20", "A1.Vin", "A3.16", "A4.16", "A1.RD",
+DISPLAY.net("5V", "J-DISP-PWR.2", "A2.HV", "A3.20", "A4.20", "A1.Vin", "A3.16", "A4.16", "A1.RD",
             color="red", label="5 V", rail="5V")
-DISPLAY.net("GND", "J-DISP-PWR.2", "J-DISP-BUS.1", "A2.GND#2", "A3.19", "A3.9", "A4.19", "A4.9",
+DISPLAY.net("GND", "J-DISP-PWR.1", "J-DISP-BUS.3", "A2.GND#2", "A3.19", "A3.9", "A4.19", "A4.9",
             "A1.GND", "A1.GND#2", "Q1.E", color="black", label="GND", rail="gnd")
 
 # the SPI header's ties: CCS to 3.3Vout, MOSI to GND at pin 1

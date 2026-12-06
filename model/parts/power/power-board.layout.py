@@ -25,7 +25,8 @@ L.unfitted("R1", why="Q1's gate resistor, left out with Q1")
 
 # J-IN at the top edge, its leads straight down through C1 and C2 and round the corner into the
 # rails, which run to the lights' terminals at the right edge
-L.part("J-IN", "terminal_5mm", ["A5", "A3"], entry=(0, -1), title="J-IN", sub="the adapter")
+L.part("J-IN", "terminal_5mm", ["A5", "A3"], entry=(0, -1), title="J-IN", sub="the adapter",
+       reversed="the board was built before the order of H20 held for screw terminals")
 L.bare("A5", "I5", gauge="1.3 mm")       # 5 V down
 L.bare("I5", "I24", gauge="1.3 mm")      # 5 V rail
 L.bare("A3", "M3", gauge="1.3 mm")       # ground down
@@ -35,7 +36,7 @@ L.part("C2", "electrolytic_zlh_8x20", ["I5", "I3"])
 
 # the coils' outputs between the rails, latch up: 5 V wired up, ground wired down
 for x, ref, sub in ((8, "J-SCOOP", "the scoop board"), (12, "J-SOL", "the coil board")):
-    L.part(ref, "jst_xh", [f"K{x}", f"K{x + 1}"], front=(0, -1), title=ref, sub=sub)
+    L.part(ref, "jst_xh", [f"K{x + 1}", f"K{x}"], front=(0, -1), title=ref, sub=sub)
     L.bare(f"K{x}", f"I{x}")
     L.bare(f"K{x + 1}", f"M{x + 1}")
 
@@ -47,7 +48,7 @@ L.bare("R5", "R20")
 # up, 5 V wired down
 for x, ref, sub in ((4, "J-SERVO", "the servo board"), (8, "J-MAIN", "the motherboard"),
                     (12, "J-IR", "the IR board"), (16, "J-DISP", "the display board")):
-    L.part(ref, "jst_xh", [f"P{x + 1}", f"P{x}"], front=(0, 1), title=ref, sub=sub)
+    L.part(ref, "jst_xh", [f"P{x}", f"P{x + 1}"], front=(0, 1), title=ref, sub=sub)
     L.bare(f"P{x}", f"M{x}")
     L.bare(f"P{x + 1}", f"R{x + 1}")
 
