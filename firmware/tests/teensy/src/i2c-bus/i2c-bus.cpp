@@ -6,6 +6,8 @@
 //   wire2-turns   two transfers to the controller, one requested every tick and one after each
 //                 run of the first, each run once per request and without an error
 //   wire2-repeat  requests during a run add exactly one run
+//   wire2-wait-timeout  a wait the bus's interrupt never answers ends after WAIT_US, and the next
+//                 read works
 //   wire2-held-low  SCL held at GND ends the reads with the line held low as their error, and
 //                 the reads work again once SCL is free (a person holds the wire at the bench)
 //
@@ -34,6 +36,8 @@ constexpr uint32_t WORKING_MS = 500;          // reads without an error that cou
 constexpr uint32_t LIMIT_S = 10;
 constexpr uint32_t HELD_LOW_LIMIT_S = 150;
 constexpr uint32_t TURNS_SOAK_LIMIT_S = 75;
+/// wire2-wait-timeout: the latest a wait may end past WAIT_US, a decision far above a loop's pass
+constexpr uint32_t TIMEOUT_SLACK_US = 1000;
 
 static uint8_t touchBytes[TOUCH_BYTES];
 static uint8_t modeByte;
@@ -145,6 +149,31 @@ static void testRepeat() {
     test::pass();
 }
 
+static void testWaitTimeout() {
+    char seen[96];
+    io::wire2Bus.attach(readMode);
+    delay(SETTLE_MS);
+    // The interrupt never serves the request, so the wait has to give up by itself. Taking the
+    // transfer back lets the interrupt in again.
+    NVIC_DISABLE_IRQ(IRQ_LPI2C4);
+    const uint32_t startedUs = micros();
+    const uint32_t blocked = io::wire2Bus.requestAndWait(readMode);
+    const uint32_t waitedUs = micros() - startedUs;
+    NVIC_ENABLE_IRQ(IRQ_LPI2C4);
+    delay(SETTLE_MS);
+    const uint32_t free = io::wire2Bus.requestAndWait(readMode);
+    Serial.printf("blocked: errors 0x%lx after %lu us; free: errors 0x%lx
+                  ", blocked, waitedUs,
+                  free);
+    if (blocked != io::I2cBus::TIMED_OUT || waitedUs < io::I2cBus::WAIT_US ||
+        waitedUs > io::I2cBus::WAIT_US + TIMEOUT_SLACK_US || free != 0) {
+        snprintf(seen, sizeof seen, "0x%lx after %lu us, then 0x%lx", blocked, waitedUs, free);
+        test::fail(seen, "TIMED_OUT after WAIT_US, then 0");
+        return;
+    }
+    test::pass();
+}
+
 // wire2-held-low: reads every tick while a person holds SCL at GND and lets it go again.
 static void testHeldLow() {
     char seen[96];
@@ -199,6 +228,7 @@ static const Test TESTS[] = {
     {"i2c-bus.wire2-probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testProbe, nullptr},
     {"i2c-bus.wire2-turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testTurns, nullptr},
     {"i2c-bus.wire2-repeat", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRepeat, nullptr},
+    {"i2c-bus.wire2-wait-timeout", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWaitTimeout, nullptr},
     {"i2c-bus.wire2-held-low", RunsOn::BENCH, HELD_LOW_LIMIT_S, HELD_LOW_LIMIT_S, testHeldLow,
      nullptr},
 };

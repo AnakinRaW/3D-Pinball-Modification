@@ -435,6 +435,7 @@ The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows on `Wire` n
 | `wire2-probe` | Teensy | Run a transfer with neither part on `Wire2`, once to the touch controller's address and once to an address no device answers at | The first ends without an error. The second ends with the missing answer |
 | `wire2-turns` | Teensy | Request a read of the touch controller's five touch bytes every driver tick, and a read of its first register each time the first read ends | Every request is followed by one run and one call of its done function, and no transfer ends with an error |
 | `wire2-repeat` | Teensy | Request a read three times before the bus starts it, then three times more while it runs | The read runs twice |
+| `wire2-wait-timeout` | Teensy | Block the bus's interrupt, read the touch controller's first register with `requestAndWait()`, then let the interrupt in and read it again | The first read returns `TIMED_OUT` once `WAIT_US` has passed, within a millisecond of it. The second read works |
 | `wire2-held-low` | bench | Request a read of the touch controller every driver tick, hold SCL on `Wire2` at GND with a wire for about a second, then let go | The reads end with the line held low as their error. Reads work again once SCL is free |
 
 ### Magnetic rotary sensor

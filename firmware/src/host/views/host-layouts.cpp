@@ -148,6 +148,7 @@ void loadCarried() {
 bool HostLayouts::begin(const FileSystem& files, FileReport& report) {
     loaded = true;
     bool ok = true;
+    // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores): only the debug build's log line reads it
     const uint32_t startedUs = nowUs();
     size_t total = 0;      // the bytes of every file read
     uint32_t cardUs = 0;   // the time the card's files took, read or missing
