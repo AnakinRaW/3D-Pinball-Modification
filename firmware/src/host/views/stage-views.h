@@ -27,28 +27,30 @@ private:
 };
 
 /// The curtain between the host and a game, with a gold plaque naming where the machine goes. The
-/// layout comes from curtain-view.yml.
+/// layout comes from curtain-view.yml, which moves the halves with its transitions close and open.
 class CurtainView : public View {
 public:
-    static constexpr uint32_t CLOSE_MS = 250;   // host-screens.md: t_curtain_close
-    static constexpr uint32_t OPEN_MS = 300;    // host-screens.md: t_curtain_open
-
     /// Builds the curtain into @p parent, open and hidden with its valance. It has nothing to
     /// press.
     void build(lv_obj_t* parent);
 
-    /// Shows the curtain with its valance and closes it in CLOSE_MS. The plaque shows once it is
-    /// closed.
+    /// Shows the curtain with its valance and closes it in closeMs(). The plaque shows at once.
     ///
-    /// @param where  What the plaque names, such as the game's name, in capitals.
-    /// @param at     True closes it at once, as a picture of the closed curtain.
-    void close(const char* where, bool at = false);
+    /// @param name  What the plaque names, such as the game's name, in capitals.
+    /// @param at    True closes it at once, as a picture of the closed curtain.
+    void close(const char* name, bool at = false);
 
-    /// Opens the curtain in OPEN_MS and then hides it with its valance. The plaque goes at once.
+    /// Opens the curtain in openMs() and then hides it with its valance. The plaque goes at once.
     void open();
 
     /// Gets whether the curtain is closed or closing.
     bool isClosed() const { return closed; }
+
+    /// Gets how long the curtain takes to close, as the layout's transition close gives it.
+    uint32_t closeMs() const { return slide.length("close"); }
+
+    /// Gets how long the curtain takes to open, as the layout's transition open gives it.
+    uint32_t openMs() const { return slide.length("open"); }
 
     /// Gets the objects of the last build, one for each widget of curtain-view.yml.
     ///
@@ -56,14 +58,10 @@ public:
     const Slide& built() const { return slide; }
 
 private:
-    void move(bool closing, uint32_t ms);
-
-    /// Hides the whole curtain once its left half has opened.
-    static void opened(lv_anim_t* a);
+    /// Hides the whole curtain once it has opened.
+    static void opened(void* user);
 
     Slide slide;
-    lv_obj_t* left = nullptr;
-    lv_obj_t* right = nullptr;
     lv_obj_t* plaque = nullptr;
     lv_obj_t* where = nullptr;
     bool closed = false;

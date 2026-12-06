@@ -71,7 +71,7 @@ function valuesOf(node: SchemaNode): string[] {
   return [];
 }
 
-type FrameKind = "root" | "list" | "widget" | "animation";
+type FrameKind = "root" | "list" | "widget" | "animation" | "transitions";
 
 interface Frame {
   indent: number;
@@ -101,10 +101,13 @@ function typeOfItem(lines: string[], i: number): string {
 // The frames the lines above the cursor's line have opened, from the top down.
 function framesAbove(lines: string[], cursorLine: number): Frame[] {
   const frames: Frame[] = [{ indent: -1, kind: "root", widget: "", keys: new Set() }];
+  // a transition's name opens an animation inside the transitions, whatever the name is
   const open = (key: string, rest: string, indent: number) => {
     if (rest.trim()) return;
+    const inTransitions = frames[frames.length - 1].kind === "transitions";
     if (key === "widgets") frames.push({ indent, kind: "list", widget: "", keys: new Set() });
-    if (key === "animate") frames.push({ indent, kind: "animation", widget: "", keys: new Set() });
+    if (key === "animate" || inTransitions) frames.push({ indent, kind: "animation", widget: "", keys: new Set() });
+    else if (key === "transitions") frames.push({ indent, kind: "transitions", widget: "", keys: new Set() });
   };
   for (let i = 0; i < cursorLine; i++) {
     const text = strip(lines[i]);

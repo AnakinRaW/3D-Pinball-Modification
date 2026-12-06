@@ -15,6 +15,9 @@
 //   pictures   an image, an animation and a video ask the context for their files, an animation
 //              shows its pictures one after another, and a missing picture keeps its place
 //   animate    an animation moves its property from the start to the target over its time
+//   ease       an animation eased in starts slow and one eased out starts fast
+//   transitions  a transition is read with its name and its widget, starts by its name from where
+//              its widget stands, tells its user once the last ends, and a later play stops it
 //   controls   a host's button, card, bulb, sunburst background and backdrop take their parameters
 //   keys       a key, a score line, a stack's row gap, a label's letter space and dots, a rect's
 //              glow and a button's recolored text take their parameters
@@ -45,6 +48,7 @@ constexpr size_t LAYOUT_TEXT_BYTES = 4096;
 constexpr uint8_t PROBLEMS = 32;
 constexpr size_t PROBLEM_BYTES = 128;
 constexpr size_t FILE_BYTES = 2048;
+constexpr uint8_t MOVES = 4;
 
 static uint8_t buffer[W * BUFFER_ROWS * 2];
 static bool started = false;
@@ -53,7 +57,8 @@ static char treeText[TREE_TEXT_BYTES];
 static YamlTree tree(entries, ENTRIES, treeText, TREE_TEXT_BYTES);
 static SlideWidget widgets[WIDGETS];
 static char layoutText[LAYOUT_TEXT_BYTES];
-static SlideLayout layout(widgets, WIDGETS, layoutText, LAYOUT_TEXT_BYTES);
+static SlideTransition moves[MOVES];
+static SlideLayout layout(widgets, WIDGETS, layoutText, LAYOUT_TEXT_BYTES, moves, MOVES);
 static Slide slide;
 
 static uint32_t tick() {
@@ -613,6 +618,135 @@ void testAnimate() {
     TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(mover));
 }
 
+// ease: an animation eased in starts slow and one eased out starts fast.
+void testEase() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - {type: rect, name: in, width: 10, height: 10, "
+                          "animate: {property: x, from: 0, to: 100, ms: 200, ease: in}}\n"
+                          "  - {type: rect, name: out, width: 10, height: 10, "
+                          "animate: {property: x, from: 0, to: 100, ms: 200, ease: out}}\n"));
+    TEST_ASSERT_TRUE(layout[0].animate.ease == Ease::IN);
+    TEST_ASSERT_TRUE(layout[1].animate.ease == Ease::OUT);
+    slide.build(rig.parent, layout, context);
+    run(100);
+    TEST_ASSERT_TRUE(lv_obj_get_x(slide.object("in")) < 40);
+    TEST_ASSERT_TRUE(lv_obj_get_x(slide.object("out")) > 55);
+    run(150);
+    TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(slide.object("in")));
+    TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(slide.object("out")));
+}
+
+// Counts how often a play() tells its user.
+static void countDone(void* user) {
+    ++*static_cast<uint8_t*>(user);
+}
+
+// transitions: a transition is read with its name and its widget, starts by its name from where
+// its widget stands, tells its user once the last ends, and a later play stops it.
+void testTransitions() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - type: rect\n"
+                          "    name: door\n"
+                          "    width: 10\n"
+                          "    height: 10\n"
+                          "    x: 4\n"
+                          "    transitions:\n"
+                          "      close: {property: x, to: 100, ms: 200}\n"
+                          "      open: {property: x, from: 50, to: 0, ms: 100, delay: 100}\n"
+                          "  - type: rect\n"
+                          "    name: lamp\n"
+                          "    transitions:\n"
+                          "      close: {property: opacity, to: 0, ms: 100}\n"));
+    TEST_ASSERT_EQUAL_UINT8(3, layout.transitionTotal());
+    TEST_ASSERT_EQUAL_STRING("close", layout.transition(0).name);
+    TEST_ASSERT_EQUAL_UINT16(0, layout.transition(1).widget);
+    TEST_ASSERT_EQUAL_STRING("open", layout.transition(1).name);
+    TEST_ASSERT_TRUE(layout.transition(1).move.hasFrom);
+    TEST_ASSERT_FALSE(layout.transition(0).move.hasFrom);
+    TEST_ASSERT_EQUAL_UINT16(1, layout.transition(2).widget);
+    TEST_ASSERT_TRUE(layout.transition(2).move.property == AnimatedProperty::OPACITY);
+    slide.build(rig.parent, layout, context);
+    lv_obj_t* door = slide.object("door");
+    lv_obj_t* lamp = slide.object("lamp");
+    TEST_ASSERT_EQUAL_UINT32(200, slide.length("close"));
+    TEST_ASSERT_EQUAL_UINT32(200, slide.length("open"));
+    TEST_ASSERT_EQUAL_UINT32(0, slide.length("none"));
+    // The door closes from where it stands and tells once both have ended.
+    uint8_t done = 0;
+    slide.play("close", false, countDone, &done);
+    run(100);
+    TEST_ASSERT_INT32_WITHIN(10, 52, lv_obj_get_x(door));
+    TEST_ASSERT_EQUAL_UINT8(0, done);
+    run(150);
+    TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(door));
+    TEST_ASSERT_EQUAL_UINT8(0, lv_obj_get_style_opa(lamp, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_UINT8(1, done);
+    // A transition with a start stands there through its delay.
+    slide.play("open");
+    run(50);
+    TEST_ASSERT_EQUAL_INT32(50, lv_obj_get_x(door));
+    run(200);
+    TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_x(door));
+    // Now puts the door at its target and tells at once, as does a name without transitions.
+    slide.play("close", true, countDone, &done);
+    TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_style_x(door, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_UINT8(2, done);
+    slide.play("none", false, countDone, &done);
+    TEST_ASSERT_EQUAL_UINT8(3, done);
+    // A later play stops the door, and the earlier play tells no one.
+    slide.play("open", false, countDone, &done);
+    run(150);
+    slide.play("close");
+    run(300);
+    TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(door));
+    TEST_ASSERT_EQUAL_UINT8(3, done);
+    // The lamp's earlier play waits on and tells no one after a play that moves only the door.
+    slide.play("close", false, countDone, &done);
+    slide.play("open");
+    run(300);
+    TEST_ASSERT_EQUAL_UINT8(3, done);
+}
+
+// transition mistakes: transitions in a game's slide, transitions that are not a section, a
+// transition without its time and one past the layout's room are each reported.
+void testTransitionMistakes() {
+    TEST_ASSERT_FALSE(read("widgets:\n"
+                           "  - type: rect\n"
+                           "    transitions:\n"
+                           "      close: {property: x, to: 1, ms: 9}\n",
+                           SlideReader::Format::SLIDE));
+    TEST_ASSERT_EQUAL_UINT8(1, problems.count);
+    expectProblem(0, 3, 5, "transitions belongs to a host's layout");
+    TEST_ASSERT_FALSE(read("widgets:\n"
+                           "  - type: rect\n"
+                           "    transitions: 3\n"
+                           "  - type: rect\n"
+                           "    transitions:\n"
+                           "      close: {property: x, to: 1}\n"
+                           "      open: {property: x, to: 1, ms: 9}\n"));
+    TEST_ASSERT_EQUAL_UINT8(2, problems.count);
+    expectProblem(0, 3, 0, "transitions is a section");
+    expectProblem(1, 6, 0, "an animation needs property and ms");
+    TEST_ASSERT_EQUAL_UINT8(1, layout.transitionTotal());
+    SlideWidget room[2];
+    char text[64];
+    SlideTransition one[1];
+    SlideLayout small(room, 2, text, sizeof text, one, 1);
+    TEST_ASSERT_FALSE(read("widgets:\n"
+                           "  - type: rect\n"
+                           "    transitions:\n"
+                           "      close: {property: x, to: 1, ms: 9}\n"
+                           "      open: {property: x, to: 1, ms: 9}\n",
+                           SlideReader::Format::HOST, small));
+    TEST_ASSERT_EQUAL_UINT8(1, problems.count);
+    expectProblem(0, 5, 0, "no room for the transition open");
+    TEST_ASSERT_EQUAL_UINT8(1, small.transitionTotal());
+}
+
 // controls: a host's button, card, bulb, sunburst background and backdrop take their parameters.
 void testControls() {
     Context context;
@@ -1085,7 +1219,7 @@ void testTables() {
     for (size_t i = 0; i < commonCount; ++i) {
         TEST_ASSERT_NOT_EQUAL(0, strlen(common[i].about));
     }
-    TEST_ASSERT_EQUAL_size_t(7, animationCount);
+    TEST_ASSERT_EQUAL_size_t(8, animationCount);
     TEST_ASSERT_EQUAL_STRING("property", animation[0].name);
     TEST_ASSERT_EQUAL_STRING("night", SlideReader::colorName(0));
     TEST_ASSERT_EQUAL_STRING("neon_title", SlideReader::colorName(27));
@@ -1106,6 +1240,9 @@ int main() {
     RUN_TEST(testValues);
     RUN_TEST(testPictures);
     RUN_TEST(testAnimate);
+    RUN_TEST(testEase);
+    RUN_TEST(testTransitions);
+    RUN_TEST(testTransitionMistakes);
     RUN_TEST(testControls);
     RUN_TEST(testRepeat);
     RUN_TEST(testWatch);

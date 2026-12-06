@@ -13,9 +13,18 @@ export function undoKeyOf(e: KeyboardEvent): UndoKey | null {
   return null;
 }
 
-// A field and the text editor answer the keys with the history of what is typed into them.
+// The fields that hold typing their change has not taken yet. A field of a panel takes what is
+// typed on its change, which enters the tab's history, so the field's history covers only the
+// typing before it.
+const typing = new WeakSet<EventTarget>();
+const typed = (e: Event) => e.target && typing.add(e.target);
+const taken = (e: Event) => e.target && typing.delete(e.target);
+
+// The text editor answers the keys with its history, and a field with the history of what is typed
+// into it until its change takes it.
 const answersItself = (target: EventTarget | null) =>
-  target instanceof Element && !!target.closest("input, textarea, select, [contenteditable], .cm-editor");
+  target instanceof Element &&
+  (!!target.closest("[contenteditable], .cm-editor") || (!!target.closest("input, textarea, select") && typing.has(target)));
 
 // Takes Undo and Redo from the keys anywhere on the page while the component that calls it shows.
 export function useUndoKeys(undo: () => void, redo: () => void): void {
@@ -28,7 +37,13 @@ export function useUndoKeys(undo: () => void, redo: () => void): void {
       e.preventDefault();
       latest.current[asked]();
     };
+    document.addEventListener("input", typed, true);
+    document.addEventListener("change", taken, true);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("input", typed, true);
+      document.removeEventListener("change", taken, true);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 }

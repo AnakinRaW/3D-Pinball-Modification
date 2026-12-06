@@ -52,6 +52,20 @@ describe.runIf(built)("the host's layout files", () => {
     expect(m.layoutValues("no-game/play")).toEqual([]);
   });
 
+  it("names the transitions of a file and plays one on the view the scene shows", () => {
+    m.layoutLoad("curtain-view", file("curtain-view"));
+    expect(m.layoutTransitions("curtain-view")).toEqual(["close", "open"]);
+    expect(m.layoutTransitions("notice-view")).toEqual([]);
+    const closed = draw("curtain-closed");
+    expect(m.layoutPlay("notice-view", "open")).toBe(false);
+    expect(m.layoutPlay("curtain-view", "open")).toBe(true);
+    m.step(400);
+    expect(Uint8Array.from(m.screenPixels())).not.toEqual(closed);
+    expect(m.layoutPlay("curtain-view", "close")).toBe(true);
+    m.step(400);
+    expect(Uint8Array.from(m.screenPixels())).toEqual(closed);
+  });
+
   it("carries each file of the repository unchanged and reads it without a mistake", () => {
     expect(m.layoutNames()).toEqual(Object.keys(LAYOUT_SCENES));
     for (const name of m.layoutNames()) {

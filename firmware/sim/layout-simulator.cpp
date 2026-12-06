@@ -5,6 +5,7 @@
 #include <emscripten/bind.h>
 #include <string>
 #include <vector>
+#include <string.h>
 #include "components/slide-reader.h"
 #include "game/game.h"
 #include "host/views/host-layouts.h"
@@ -80,6 +81,10 @@ std::string valueSchema(const SlideReader::Key& key) {
         return "{\"$ref\": \"#/$defs/widgets\"" + about + "}";
     case Value::ANIMATION:
         return "{\"$ref\": \"#/$defs/animation\"" + about + "}";
+    case Value::TRANSITIONS:
+        return "{\"type\": \"object\", \"additionalProperties\": {\"$ref\": "
+               "\"#/$defs/animation\"}" +
+               about + "}";
     }
     return "{}";
 }
@@ -185,6 +190,29 @@ val layoutBoxes(std::string name) {
     return out;
 }
 
+// Gets the names of the transitions a layout holds, each once, in the order of its file.
+val layoutTransitions(std::string name) {
+    val out = val::array();
+    const SlideLayout* layout = HostLayouts::find(name.c_str());
+    for (uint8_t t = 0; layout != nullptr && t < layout->transitionTotal(); ++t) {
+        const char* n = layout->transition(t).name;
+        bool seen = false;
+        for (uint8_t e = 0; e < t; ++e) {
+            seen = seen || strcmp(layout->transition(e).name, n) == 0;
+        }
+        if (!seen) {
+            out.call<void>("push", std::string(n));
+        }
+    }
+    return out;
+}
+
+// Plays a transition on the view of a layout file the scene shows. Returns false where it shows
+// none.
+bool layoutPlay(std::string name, std::string transition) {
+    return galleryPlay(name.c_str(), transition.c_str());
+}
+
 // Gets the JSON Schema of a host's layout, or of a game's slide where host is false, from the
 // slide reader's tables.
 std::string layoutSchema(bool host) {
@@ -259,5 +287,7 @@ EMSCRIPTEN_BINDINGS(layouts) {
     emscripten::function("layoutLoad", &layoutLoad);
     emscripten::function("layoutSchema", &layoutSchema);
     emscripten::function("layoutBoxes", &layoutBoxes);
+    emscripten::function("layoutTransitions", &layoutTransitions);
+    emscripten::function("layoutPlay", &layoutPlay);
     emscripten::function("screenReference", &galleryReference);
 }

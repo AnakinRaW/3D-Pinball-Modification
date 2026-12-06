@@ -38,7 +38,7 @@ public:
     static constexpr size_t ID_BYTES = 32;
     /// The room for one page of the card's listing of /games, a decision.
     static constexpr size_t LISTING_BYTES = 1024;
-    static constexpr uint32_t CURTAIN_HOLD_MS = 200;   // firmware model: t_curtain_hold
+    static constexpr uint32_t CURTAIN_HOLD_MS = 200;   // a decision: the closed curtain's stand
     static constexpr uint32_t LAUNCH_MS = 1500;        // firmware model: t_launch_card
     /// The room for the question's line before a game ends, a decision.
     static constexpr size_t LINE_BYTES = 64;

@@ -44,6 +44,7 @@ const char* const PLAQUES[] = {"red", "gold", "violet"};
 const char* const TONES[] = {"note", "fault", "warning", "works"};
 const char* const LIGHTS[] = {"lit", "unlit", "works", "warning", "failed", "unconfirmed"};
 const char* const PROPERTIES[] = {"x", "y", "opacity", "width", "height"};
+const char* const EASES[] = {"linear", "in", "out", "in_out"};
 const char* const SIDES[] = {"left", "right"};
 const char* const BORDER_SIDES[] = {"full", "left", "right", "top", "bottom"};
 const char* const FILLS[] = {"sound", "light"};
@@ -88,6 +89,8 @@ const Key COMMON[] = {
      "Stands at its x and y, outside the stack's order."},
     {"animate", Value::ANIMATION, 0, 0, nullptr, 0, false,
      "Moves one property from a start to an end over a time."},
+    {"transitions", Value::TRANSITIONS, 0, 0, nullptr, 0, true,
+     "Animations the view starts by their names, such as close and open."},
     {"on_press", Value::TEXT, 0, 0, nullptr, 0, true,
      "The view's action that a press on the widget reports."},
     {"repeat", Value::TEXT, 0, 0, nullptr, 0, true,
@@ -96,7 +99,8 @@ const Key COMMON[] = {
 const Key ANIMATION[] = {
     {"property", Value::CHOICE, 0, 0, PROPERTIES, countOf(PROPERTIES), false,
      "The property that moves."},
-    {"from", Value::NUMBER, VALUE_MIN, VALUE_MAX, nullptr, 0, false, "The value at the start."},
+    {"from", Value::NUMBER, VALUE_MIN, VALUE_MAX, nullptr, 0, false,
+     "The value at the start. A transition without it starts where the widget stands."},
     {"to", Value::NUMBER, VALUE_MIN, VALUE_MAX, nullptr, 0, false, "The value at the end."},
     {"ms", Value::NUMBER, 1, TIME_MAX_MS, nullptr, 0, false,
      "Milliseconds from the start to the end."},
@@ -105,6 +109,8 @@ const Key ANIMATION[] = {
     {"back", Value::FLAG, 0, 0, nullptr, 0, false,
      "Moves back to the start after reaching the end."},
     {"repeat", Value::FLAG, 0, 0, nullptr, 0, false, "Runs again and again."},
+    {"ease", Value::CHOICE, 0, 0, EASES, countOf(EASES), false,
+     "How the speed runs: the same throughout, slow at the start, slow at the end, or both."},
 };
 
 const Key TEXT = {
@@ -458,7 +464,8 @@ private:
     bool choice(YamlTree::Id id, const Key& key, uint8_t& v);
     const char* text(YamlTree::Id id);
     void apply(SlideWidget& w, YamlTree::Id id, const Key& key);
-    void animation(SlideWidget& w, YamlTree::Id id);
+    bool animation(WidgetAnimation& a, YamlTree::Id id, const char* what);
+    void transitions(const SlideWidget& w, YamlTree::Id id);
     uint16_t widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTree::Id& children);
 
     const YamlTree& tree;
@@ -567,12 +574,11 @@ const char* Reader::text(YamlTree::Id id) {
     return copy;
 }
 
-void Reader::animation(SlideWidget& w, YamlTree::Id id) {
+bool Reader::animation(WidgetAnimation& a, YamlTree::Id id, const char* what) {
     if (tree.kind(id) != YamlTree::Kind::SECTION) {
-        problem(id, "animate is a section of property, from, to and ms");
-        return;
+        problem(id, "%s is a section of property, from, to and ms", what);
+        return false;
     }
-    WidgetAnimation& a = w.animate;
     for (YamlTree::Id k = tree.first(id); k != YamlTree::NONE; k = tree.next(k)) {
         const char* name = tree.name(k);
         const Key* key = nullptr;
@@ -586,12 +592,17 @@ void Reader::animation(SlideWidget& w, YamlTree::Id id) {
         int32_t v = 0;
         uint8_t c = 0;
         if (key->value == Value::CHOICE && choice(k, *key, c)) {
-            a.property = AnimatedProperty(c + 1);
+            if (strcmp(name, "ease") == 0) {
+                a.ease = Ease(c);
+            } else {
+                a.property = AnimatedProperty(c + 1);
+            }
         } else if (key->value == Value::FLAG) {
             flag(k, strcmp(name, "back") == 0 ? a.back : a.repeat);
         } else if (key->value == Value::NUMBER && number(k, *key, v)) {
             if (strcmp(name, "from") == 0) {
                 a.from = v;
+                a.hasFrom = true;
             } else if (strcmp(name, "to") == 0) {
                 a.to = v;
             } else if (strcmp(name, "ms") == 0) {
@@ -604,6 +615,30 @@ void Reader::animation(SlideWidget& w, YamlTree::Id id) {
     if (a.property == AnimatedProperty::NONE || a.ms == 0) {
         problem(id, "an animation needs property and ms");
         a.property = AnimatedProperty::NONE;
+        return false;
+    }
+    return true;
+}
+
+void Reader::transitions(const SlideWidget& w, YamlTree::Id id) {
+    if (tree.kind(id) != YamlTree::Kind::SECTION) {
+        problem(id, "transitions is a section of animations, each under its name");
+        return;
+    }
+    for (YamlTree::Id k = tree.first(id); k != YamlTree::NONE; k = tree.next(k)) {
+        WidgetAnimation move;
+        if (!animation(move, k, tree.name(k))) {
+            continue;
+        }
+        const char* name = layout.keep(tree.name(k), strlen(tree.name(k)));
+        SlideTransition* t = name != nullptr ? layout.addTransition() : nullptr;
+        if (t == nullptr) {
+            problem(k, "the layout has no room for the transition %s", tree.name(k));
+            continue;
+        }
+        t->name = name;
+        t->widget = uint16_t(&w - &layout[0]);
+        t->move = move;
     }
 }
 
@@ -794,7 +829,10 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
         }
         return;
     case Value::ANIMATION:
-        animation(w, id);
+        animation(w.animate, id, "animate");
+        return;
+    case Value::TRANSITIONS:
+        transitions(w, id);
         return;
     case Value::WIDGETS:
         return;

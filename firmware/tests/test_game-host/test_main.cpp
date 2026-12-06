@@ -83,7 +83,8 @@ constexpr uint32_t PASS_US = 5000;   // a pass of the main loop in the tests
 constexpr uint32_t FRAME_US = 40000;
 constexpr uint8_t MAGIC = 0x19;   // LV_IMAGE_HEADER_MAGIC
 constexpr uint32_t FILM_FRAMES = 5;
-constexpr uint32_t MOST_PASSES = 200;   // far more than any test needs
+constexpr uint32_t MOST_PASSES = 200;        // far more than any test needs
+constexpr uint32_t CURTAIN_MOST_MS = 1000;   // longer than the curtain of curtain-view.yml closes
 constexpr uint32_t FAULT_CODE = 7;
 constexpr uint16_t SWIPE_STEP_PX = 20;   // a swipe's finger between two touch reads
 constexpr uint16_t TAP_X = 40;           // on the game, left of the open menu
@@ -653,12 +654,11 @@ static void testStop() {
     TEST_ASSERT_FALSE(seaLion.completedTurn());
 }
 
-// Runs passes until the host's screens reach @p stage, at most MOST_PASSES times the curtain's
+// Runs passes until the host's screens reach @p stage, at most MOST_PASSES beyond the curtain's
 // and the launch card's time.
 static void passUntil(GameHost& host, HostScreens& screens, HostScreens::Stage stage) {
     const uint32_t most =
-        (CurtainView::CLOSE_MS + HostScreens::CURTAIN_HOLD_MS + HostScreens::LAUNCH_MS) * 1000 /
-            PASS_US +
+        (CURTAIN_MOST_MS + HostScreens::CURTAIN_HOLD_MS + HostScreens::LAUNCH_MS) * 1000 / PASS_US +
         MOST_PASSES;
     for (uint32_t i = 0; i < most && screens.stage() != stage; ++i) {
         pass(host);

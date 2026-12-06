@@ -1,25 +1,14 @@
 #include "stage-views.h"
 #include "host/views/host-layouts.h"
 #include <initializer_list>
-#include <utility>
 #include <string.h>
 
 namespace {
-using controls::SCREEN_WIDTH_PX;
-
-// the curtain
-constexpr int32_t HALF_CURTAIN_PX = 162;   // each half, overlapping the other by OVERLAP_PX
-constexpr int32_t OVERLAP_PX = 4;
-
 // Game over
 constexpr int32_t LINE_STEP_PX = 28;
 
 class NoContext : public SlideContext {};
 NoContext noContext;
-
-void slideTo(void* object, int32_t x) {
-    lv_obj_set_x(static_cast<lv_obj_t*>(object), x);
-}
 }   // namespace
 
 const char* placeName(uint8_t place) {
@@ -47,67 +36,36 @@ void LaunchCardView::build(lv_obj_t* parent, const char* name, uint32_t highScor
 
 void CurtainView::build(lv_obj_t* parent) {
     lv_obj_t* root = create(parent, false, nullptr, nullptr);
-    left = right = plaque = where = nullptr;
-    SlideLayout* layout =
-        HostLayouts::findWith("curtain-view", {"left", "right", "plaque", "where"});
+    plaque = where = nullptr;
+    SlideLayout* layout = HostLayouts::findWith("curtain-view", {"plaque", "where"});
     if (layout == nullptr) {
         return;
     }
     slide.build(root, *layout, noContext);
-    left = slide.object("left");
-    right = slide.object("right");
     plaque = slide.object("plaque");
     where = slide.object("where");
     lv_obj_set_hidden(plaque, true);
-    closed = true;
-    move(false, 0);
+    closed = false;
+    slide.play("open", true);
+    lv_obj_set_hidden(root, true);
 }
 
-void CurtainView::close(const char* where, bool at) {
-    lv_obj_t* name = lv_obj_get_child(lv_obj_get_child(plaque, 1), 0);
-    lv_label_set_text(name, where);
+void CurtainView::close(const char* name, bool at) {
+    lv_label_set_text(where, name);
     lv_obj_set_hidden(plaque, false);
     lv_obj_set_hidden(root(), false);
-    move(true, at ? 0 : CLOSE_MS);
+    closed = true;
+    slide.play("close", at);
 }
 
 void CurtainView::open() {
     lv_obj_set_hidden(plaque, true);
-    move(false, OPEN_MS);
+    closed = false;
+    slide.play("open", false, opened, this);
 }
 
-void CurtainView::move(bool closing, uint32_t ms) {
-    closed = closing;
-    const int32_t leftTo = closing ? 0 : -HALF_CURTAIN_PX;
-    const int32_t rightTo = closing ? HALF_CURTAIN_PX - OVERLAP_PX : SCREEN_WIDTH_PX;
-    for (const auto& [o, to] : {std::pair<lv_obj_t*, int32_t>{left, leftTo}, {right, rightTo}}) {
-        lv_anim_delete(o, slideTo);
-        if (ms == 0) {
-            lv_obj_set_x(o, to);
-            continue;
-        }
-        lv_anim_t a;
-        lv_anim_init(&a);
-        lv_anim_set_var(&a, o);
-        lv_anim_set_exec_cb(&a, slideTo);
-        lv_anim_set_values(&a, lv_obj_get_x(o), to);
-        lv_anim_set_duration(&a, ms);
-        lv_anim_set_path_cb(&a, closing ? lv_anim_path_ease_out : lv_anim_path_ease_in);
-        // The valance stands over the whole screen's top, so the open curtain goes out of sight
-        // with it.
-        if (!closing && o == left) {
-            lv_anim_set_completed_cb(&a, opened);
-            lv_anim_set_user_data(&a, this);
-        }
-        lv_anim_start(&a);
-    }
-    if (!closing && ms == 0) {
-        lv_obj_set_hidden(root(), true);
-    }
-}
-
-void CurtainView::opened(lv_anim_t* a) {
-    auto* v = static_cast<CurtainView*>(lv_anim_get_user_data(a));
+void CurtainView::opened(void* user) {
+    auto* v = static_cast<CurtainView*>(user);
     if (!v->closed && v->root() != nullptr) {
         lv_obj_set_hidden(v->root(), true);
     }

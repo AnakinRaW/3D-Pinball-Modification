@@ -13,10 +13,11 @@ namespace {
 constexpr size_t FILE_NAME_BYTES = 48;   // a decision: a layout's path on the card
 constexpr char WHO[] = "layouts";        // the writer's name in the log
 
-// The widgets, the texts and the tree lie in the PSRAM. The layouts and the tree stay in RAM1,
-// since their constructors have to run at the start.
+// The widgets, the texts, the transitions and the tree lie in the PSRAM. The layouts and the tree
+// stay in RAM1, since their constructors have to run at the start.
 EXTMEM SlideWidget widgets[VIEW_LAYOUT_COUNT][HostLayouts::WIDGETS];
 EXTMEM char texts[VIEW_LAYOUT_COUNT][HostLayouts::TEXT_BYTES];
+EXTMEM SlideTransition moves[VIEW_LAYOUT_COUNT][HostLayouts::TRANSITIONS];
 EXTMEM YamlTree::Entry entries[HostLayouts::TREE_ENTRIES];
 EXTMEM char treeText[HostLayouts::TREE_TEXT_BYTES];
 EXTMEM char cardText[HostLayouts::CARD_FILE_BYTES];
@@ -72,7 +73,8 @@ size_t placeOf(const char* name) {
 
 /// Reads a text into the layout at @p i, with @p file the name its problems carry.
 bool read(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report) {
-    layouts[i].assign(widgets[i], HostLayouts::WIDGETS, texts[i], HostLayouts::TEXT_BYTES);
+    layouts[i].assign(widgets[i], HostLayouts::WIDGETS, texts[i], HostLayouts::TEXT_BYTES, moves[i],
+                      HostLayouts::TRANSITIONS);
     TreeReport treeReport(file, report);
     if (!tree.parse(yaml, bytes, treeReport)) {
         DEBUG_LOG("HostLayouts: %s does not parse\n", file);

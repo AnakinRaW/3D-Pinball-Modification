@@ -41,9 +41,9 @@ private:
 /// from toast-view.yml.
 class ToastView : public View {
 public:
-    static constexpr uint32_t DROP_MS = 200;     // host-screens.md: t_toast_drop
-    static constexpr uint32_t FAULT_MS = 4000;   // host-screens.md: t_toast_fault
-    static constexpr uint32_t WORKS_MS = 3000;   // host-screens.md: t_toast_recovered
+    static constexpr uint32_t DROP_MS = 200;     // a decision: the drop from the top
+    static constexpr uint32_t FAULT_MS = 4000;   // a decision: the stand of a failed device
+    static constexpr uint32_t WORKS_MS = 3000;   // a decision: the stand of a device that works
 
     /// What the player can press.
     enum Action : uint8_t { OPEN };

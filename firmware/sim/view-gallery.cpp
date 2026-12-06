@@ -9,6 +9,7 @@
 #include <string.h>
 #include <vector>
 #include "game/free-play.h"
+#include "host/host-screens.h"
 #include "host/views/game-views.h"
 #include "host/views/games-view.h"
 #include "host/views/machine-views.h"
@@ -31,12 +32,12 @@ using controls::Light;
 using controls::Plaque;
 using controls::Tone;
 
-constexpr uint32_t COUNTDOWN_MS = 1000;        // a second of the high scores' countdown
-constexpr uint32_t PROGRESS_STEP_MS = 50;      // a step of a made-up measurement
-constexpr int32_t PROGRESS_STEP = 4;           // percent a step, so a measurement takes 1.25 s
-constexpr uint32_t MARK_STEP_MS = 1500;        // a mark of the made-up touch calibration
-constexpr uint32_t LAUNCH_MS = 1500;           // host-screens.md: t_launch_card
-constexpr uint32_t CURTAIN_HOLD_MS = 200;      // host-screens.md: t_curtain_hold
+constexpr uint32_t COUNTDOWN_MS = 1000;     // a second of the high scores' countdown
+constexpr uint32_t PROGRESS_STEP_MS = 50;   // a step of a made-up measurement
+constexpr int32_t PROGRESS_STEP = 4;        // percent a step, so a measurement takes 1.25 s
+constexpr uint32_t MARK_STEP_MS = 1500;     // a mark of the made-up touch calibration
+constexpr uint32_t LAUNCH_MS = 1500;        // host-screens.md: t_launch_card
+constexpr uint32_t CURTAIN_HOLD_MS = HostScreens::CURTAIN_HOLD_MS;
 constexpr uint8_t COUNTDOWN_S = 15;            // host-screens.md: t_play_again
 constexpr size_t HISTORY_MAX = 16;             // the pages Back can return through
 constexpr char BACK[] = "<back>";              // a step that returns to the page before
@@ -317,7 +318,7 @@ void openCurtain(lv_timer_t* t) {
     lv_obj_clean(beneath);
     find(curtainTo)->build(beneath);
     curtain.open();
-    lv_timer_set_period(t, CurtainView::OPEN_MS);
+    lv_timer_set_period(t, curtain.openMs());
 }
 
 /// Lets a free play score its taps, once, so its slide shows a score.
@@ -359,7 +360,7 @@ void curtainScene(lv_obj_t* parent) {
     curtain.build(parent);
     curtain.close(curtainName);
     noteBuilt("curtain-view", curtain.built());
-    curtainTimer = lv_timer_create(openCurtain, CurtainView::CLOSE_MS + CURTAIN_HOLD_MS, nullptr);
+    curtainTimer = lv_timer_create(openCurtain, curtain.closeMs() + CURTAIN_HOLD_MS, nullptr);
 }
 
 /// Shows the curtain closed, with its plaque, over nothing.
@@ -962,6 +963,18 @@ const GalleryObject* galleryObjects(const char* layout, size_t& count) {
         }
     }
     return nullptr;
+}
+
+bool galleryPlay(const char* layout, const char* transition) {
+    for (size_t i = 0; i < builtCount; ++i) {
+        if (strcmp(built[i].layout, layout) == 0) {
+            // A view hands out its slide to read only. The slide stays the view's, and only the
+            // play changes where its objects stand.
+            const_cast<Slide*>(built[i].slide)->play(transition);
+            return true;
+        }
+    }
+    return false;
 }
 
 void galleryLeave() {

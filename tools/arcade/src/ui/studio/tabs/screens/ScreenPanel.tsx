@@ -27,7 +27,7 @@ import type { LayoutBox } from "../../../../sim/layouts";
 import { setKey, valueOf } from "./layout-edit";
 import { LayoutText, revealPicked } from "./LayoutEditor";
 import { LAYOUT_SCENES } from "../../../../sim/layouts";
-import { boxes, commitLayout, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, previewLayout, showLayout, showsLayout, type EditorModule } from "./layouts";
+import { boxes, commitLayout, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, playTransition, previewLayout, showLayout, showsLayout, transitionsOf, type EditorModule } from "./layouts";
 import { scene, scenes } from "./screen-state";
 
 const EVENTS_SHOWN = 14;
@@ -412,6 +412,26 @@ function PreviewStates({ module }: { module: EditorModule }) {
   );
 }
 
+// A button for each transition of the open layout file, which plays it on the screen.
+function Transitions({ module }: { module: EditorModule }) {
+  // the text read into the module, which the transitions follow
+  void layoutTexts.value[layoutName.value];
+  const names = transitionsOf(module, layoutName.value);
+  if (names.length === 0) return null;
+  return (
+    <div class="screen-preview-row">
+      <span>Transitions</span>
+      <div class="screen-preview seg" aria-label="Transitions">
+        {names.map((t) => (
+          <button key={t} data-transition={t} title={`Play ${t}`} onClick={() => playTransition(module, t)}>
+            ▶ {t}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenModule | null; state: ScreenState; mode?: "play" | "edit" }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<TouchInput | null>(null);
@@ -522,6 +542,7 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
       {edit && (
         <div class="screen-toolbar">
         <PreviewStates module={module as EditorModule} />
+        <Transitions module={module as EditorModule} />
         <div class="screen-tools">
           <div class="seg" aria-label="Zoom">
             <button data-action="screen-zoom-out" title="Zoom out" disabled={s <= EDIT_MIN} onClick={() => zoomEdit(s, 1 / EDIT_STEP)}>

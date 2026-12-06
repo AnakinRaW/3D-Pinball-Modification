@@ -141,7 +141,7 @@ void HostScreens::update() {
         return;
     case Stage::CLOSING:
     case Stage::RETURNING:
-        if (millis() - stageMs >= CurtainView::CLOSE_MS + CURTAIN_HOLD_MS) {
+        if (millis() - stageMs >= curtain.closeMs() + CURTAIN_HOLD_MS) {
             behindCurtain();
         }
         return;

@@ -17,6 +17,7 @@ class HostLayouts {
 public:
     static constexpr uint16_t WIDGETS = 96;          // Slide::WIDGETS, the widgets of one build
     static constexpr size_t TEXT_BYTES = 2048;       // a decision: one layout's names and texts
+    static constexpr uint8_t TRANSITIONS = 8;        // a decision: one layout's transitions
     static constexpr uint16_t TREE_ENTRIES = 1024;   // a decision: the entries of one file
     static constexpr size_t TREE_TEXT_BYTES = 16384;
     static constexpr size_t CARD_FILE_BYTES = 16384;   // a decision: the largest file on the card

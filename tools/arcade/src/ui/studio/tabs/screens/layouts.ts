@@ -80,11 +80,26 @@ export function loadLayouts(module: EditorModule): void {
   }
 }
 
-// Opens a layout file and shows its first scene where the screen shows none of its scenes. A file
-// opened again keeps its picked widget where `unpick` is false.
 // Gets the values a layout file shows in braces, such as "score", none for a module without them.
 export const valuesOf = (module: EditorModule, name: string): string[] => module.layoutValues?.(name) ?? [];
 
+// Gets the transitions a layout file holds, none for a module without them.
+export const transitionsOf = (module: EditorModule, name: string): string[] => module.layoutTransitions?.(name) ?? [];
+
+// Plays a transition of the open layout file on the screen, in its first scene where the screen
+// shows none of the file's scenes.
+export function playTransition(module: EditorModule, transition: string): void {
+  const name = layoutName.value;
+  const first = LAYOUT_SCENES[name]?.[0];
+  if (!showsLayout(name) && first) {
+    scene.value = first;
+    module.screenScene(first);
+  }
+  module.layoutPlay(name, transition);
+}
+
+// Opens a layout file and shows its first scene where the screen shows none of its scenes. A file
+// opened again keeps its picked widget where `unpick` is false.
 export function showLayout(module: EditorModule, name: string, unpick = true): void {
   if (unpick || name !== layoutName.value) picked.value = null;
   layoutName.value = name;

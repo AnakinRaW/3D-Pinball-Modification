@@ -439,16 +439,18 @@ void testCurtain() {
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
     v.close("CLASSIC");
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
-    run(CurtainView::CLOSE_MS + STEP_MS);
+    TEST_ASSERT_TRUE(v.closeMs() > 0);
+    run(v.closeMs() + STEP_MS);
     TEST_ASSERT_TRUE(v.isClosed());
     TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_x(left));
     lv_obj_t* name = find(v.root(), "CLASSIC");
     TEST_ASSERT_NOT_NULL(name);
     TEST_ASSERT_FALSE(lv_obj_is_visible(name) == false);
     v.open();
-    run(CurtainView::OPEN_MS / 2);
+    TEST_ASSERT_TRUE(v.openMs() > 0);
+    run(v.openMs() / 2);
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
-    run(CurtainView::OPEN_MS / 2 + STEP_MS);
+    run(v.openMs() / 2 + STEP_MS);
     TEST_ASSERT_FALSE(v.isClosed());
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
     // LVGL's animations step with its refresh, so the end of the opening comes a step later.

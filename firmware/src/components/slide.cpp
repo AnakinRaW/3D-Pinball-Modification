@@ -126,16 +126,39 @@ void lineUp(lv_obj_t* o, const SlideWidget& w) {
     }
 }
 
+/// Gets the value of a property where a widget stands now.
+int32_t standing(lv_obj_t* o, AnimatedProperty p) {
+    switch (p) {
+    case AnimatedProperty::X:
+        return lv_obj_get_style_x(o, LV_PART_MAIN);
+    case AnimatedProperty::Y:
+        return lv_obj_get_style_y(o, LV_PART_MAIN);
+    case AnimatedProperty::OPACITY:
+        return lv_obj_get_style_opa(o, LV_PART_MAIN);
+    case AnimatedProperty::WIDTH:
+        return lv_obj_get_width(o);
+    case AnimatedProperty::HEIGHT:
+        return lv_obj_get_height(o);
+    case AnimatedProperty::NONE:
+        break;
+    }
+    return 0;
+}
 }   // namespace
 
-SlideLayout::SlideLayout(SlideWidget* widgets, uint16_t count, char* text, size_t textBytes)
-    : widgets(widgets), capacity(count), pool(text), poolBytes(textBytes) {}
+SlideLayout::SlideLayout(SlideWidget* widgets, uint16_t count, char* text, size_t textBytes,
+                         SlideTransition* moves, uint8_t moveCount)
+    : widgets(widgets), capacity(count), pool(text), poolBytes(textBytes), moves(moves),
+      moveCapacity(moves != nullptr ? moveCount : 0) {}
 
-void SlideLayout::assign(SlideWidget* room, uint16_t count, char* text, size_t textBytes) {
+void SlideLayout::assign(SlideWidget* room, uint16_t count, char* text, size_t textBytes,
+                         SlideTransition* moveRoom, uint8_t moveCount) {
     widgets = room;
     capacity = count;
     pool = text;
     poolBytes = textBytes;
+    moves = moveRoom;
+    moveCapacity = moveRoom != nullptr ? moveCount : 0;
     clear();
 }
 
@@ -143,6 +166,17 @@ void SlideLayout::clear() {
     used = 0;
     textUsed = 0;
     frameCount = 0;
+    moveUsed = 0;
+}
+
+SlideTransition* SlideLayout::addTransition() {
+    if (moveUsed >= moveCapacity) {
+        DEBUG_LOG("SlideLayout::addTransition: holds %u transitions already\n",
+                  unsigned(moveCapacity));
+        return nullptr;
+    }
+    moves[moveUsed] = SlideTransition{};
+    return &moves[moveUsed++];
 }
 
 SlideWidget* SlideLayout::named(const char* name) {
@@ -210,6 +244,8 @@ Slide::Watch Slide::watcher = nullptr;
 
 void Slide::forget() {
     built = nullptr;
+    done = nullptr;
+    waiting = nullptr;
     for (lv_obj_t*& o : objects) {
         o = nullptr;
     }
@@ -241,8 +277,7 @@ void Slide::bindText(lv_obj_t* label, const char* text, SlideContext& context) {
     lv_subject_add_observer_obj(subject, showValue, label, const_cast<char*>(text));
 }
 
-void Slide::animate(lv_obj_t* o, const WidgetAnimation& a) {
-    lv_anim_t anim;
+bool Slide::start(lv_obj_t* o, const WidgetAnimation& a, int32_t from, lv_anim_t& anim) {
     lv_anim_init(&anim);
     lv_anim_set_var(&anim, o);
     switch (a.property) {
@@ -262,9 +297,23 @@ void Slide::animate(lv_obj_t* o, const WidgetAnimation& a) {
         lv_anim_set_exec_cb(&anim, setHeight);
         break;
     case AnimatedProperty::NONE:
-        return;
+        return false;
     }
-    lv_anim_set_values(&anim, a.from, a.to);
+    switch (a.ease) {
+    case Ease::LINEAR:
+        lv_anim_set_path_cb(&anim, lv_anim_path_linear);
+        break;
+    case Ease::IN:
+        lv_anim_set_path_cb(&anim, lv_anim_path_ease_in);
+        break;
+    case Ease::OUT:
+        lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
+        break;
+    case Ease::IN_OUT:
+        lv_anim_set_path_cb(&anim, lv_anim_path_ease_in_out);
+        break;
+    }
+    lv_anim_set_values(&anim, from, a.to);
     lv_anim_set_duration(&anim, a.ms);
     lv_anim_set_delay(&anim, a.delayMs);
     if (a.back) {
@@ -273,9 +322,85 @@ void Slide::animate(lv_obj_t* o, const WidgetAnimation& a) {
     if (a.repeat) {
         lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
     }
+    return true;
+}
+
+void Slide::animate(lv_obj_t* o, const WidgetAnimation& a) {
+    lv_anim_t anim;
+    if (!start(o, a, a.from, anim)) {
+        return;
+    }
     // The start shows before the first frame is drawn, also while a delay runs.
     anim.exec_cb(o, a.from);
     lv_anim_start(&anim);
+}
+
+void Slide::ended(lv_anim_t* a) {
+    auto* s = static_cast<Slide*>(lv_anim_get_user_data(a));
+    const Done d = s->done;
+    s->done = nullptr;
+    s->waiting = nullptr;
+    if (d != nullptr) {
+        d(s->doneUser);
+    }
+}
+
+void Slide::play(const char* name, bool now, Done whenDone, void* user) {
+    // The animation an earlier play() waits for runs on and tells no one.
+    lv_anim_t* earlier = waiting != nullptr ? lv_anim_get(waiting, waitingExec) : nullptr;
+    if (earlier != nullptr && earlier->completed_cb == ended) {
+        lv_anim_set_completed_cb(earlier, nullptr);
+    }
+    done = nullptr;
+    waiting = nullptr;
+    const uint32_t longest = now ? 0 : length(name);
+    bool waits = false;
+    for (uint8_t t = 0; built != nullptr && t < built->transitionTotal(); ++t) {
+        const SlideTransition& m = built->transition(t);
+        lv_obj_t* o = object(m.widget);
+        if (o == nullptr || strcmp(m.name, name) != 0) {
+            continue;
+        }
+        lv_anim_t anim;
+        if (!start(o, m.move, m.move.hasFrom ? m.move.from : standing(o, m.move.property), anim)) {
+            continue;
+        }
+        lv_anim_delete(o, anim.exec_cb);
+        if (now) {
+            anim.exec_cb(o, m.move.to);
+            continue;
+        }
+        if (m.move.hasFrom) {
+            anim.exec_cb(o, m.move.from);
+        }
+        // The transition that ends last tells the user, once.
+        if (!waits && whenDone != nullptr && uint32_t(m.move.delayMs) + m.move.ms == longest) {
+            waits = true;
+            lv_anim_set_completed_cb(&anim, ended);
+            lv_anim_set_user_data(&anim, this);
+            waiting = o;
+            waitingExec = anim.exec_cb;
+        }
+        lv_anim_start(&anim);
+    }
+    if (waits) {
+        done = whenDone;
+        doneUser = user;
+    } else if (whenDone != nullptr) {
+        whenDone(user);
+    }
+}
+
+uint32_t Slide::length(const char* name) const {
+    uint32_t longest = 0;
+    for (uint8_t t = 0; built != nullptr && t < built->transitionTotal(); ++t) {
+        const SlideTransition& m = built->transition(t);
+        if (strcmp(m.name, name) == 0) {
+            const uint32_t ms = uint32_t(m.move.delayMs) + m.move.ms;
+            longest = ms > longest ? ms : longest;
+        }
+    }
+    return longest;
 }
 
 void Slide::place(lv_obj_t* o, const SlideWidget& w) {

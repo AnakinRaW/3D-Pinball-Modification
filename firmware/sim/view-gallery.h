@@ -70,5 +70,14 @@ struct GalleryObject {
 ///                it.
 const GalleryObject* galleryObjects(const char* layout, size_t& count);
 
+/// Plays a transition on the view the scene shown built from a layout file, such as the curtain's
+/// open on the closed curtain.
+///
+/// @param layout      The file's name, such as "curtain-view".
+/// @param transition  The transition's name, such as "open".
+/// @return            False where the scene shows no view of that file or the C++ reference built
+///                    it.
+bool galleryPlay(const char* layout, const char* transition);
+
 /// Stops what the scene shown runs, such as a countdown, before its objects go.
 void galleryLeave();

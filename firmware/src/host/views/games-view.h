@@ -15,10 +15,10 @@
 /// games-view.yml, each card of the ring from game-card.yml.
 class GamesView : public View {
 public:
-    static constexpr uint32_t SLIDE_MS = 150;     // host-screens.md: t_page_slide
+    static constexpr uint32_t SLIDE_MS = 150;     // a decision: a page's slide
     static constexpr int32_t DRAG_SLOP_PX = 10;   // a finger moved this far drags the ring
     static constexpr int32_t SNAP_PX = 56;   // a drag this far turns the ring, else it goes back
-    static constexpr uint32_t PREVIEW_MS = 500;     // host-screens.md: t_preview_wait
+    static constexpr uint32_t PREVIEW_MS = 500;     // a decision: a card's stand before its preview
     static constexpr int32_t PREVIEW_WIDTH = 220;   // a preview's frame, the cover inside the rim
     static constexpr int32_t PREVIEW_HEIGHT = 64;
 

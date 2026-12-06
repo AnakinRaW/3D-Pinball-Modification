@@ -13,6 +13,9 @@ public:
 /// Builds a CurtainView's curtain from code and moves it, as the view did before its layout file.
 class ReferenceCurtainView : public CurtainView {
 public:
+    static constexpr uint32_t CLOSE_MS = 250;   // the time the view took to close
+    static constexpr uint32_t OPEN_MS = 300;    // the time the view took to open
+
     void build(lv_obj_t* parent);
     void close(const char* where, bool at = false);
     void open();

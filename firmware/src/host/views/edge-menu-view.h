@@ -17,10 +17,10 @@ public:
     static constexpr int32_t SCREEN_HEIGHT_PX = 240;
     static constexpr int32_t WIDTH_PX = 208;         // host-screens.md: the menu's drawer
     static constexpr int32_t PEEK_PX = 2;            // the drawer's gold rim the hint shows
-    static constexpr uint32_t SNAP_MS = 150;         // host-screens.md: t_menu_snap
-    static constexpr uint32_t HINT_IN_MS = 150;      // host-screens.md: t_hint_in
-    static constexpr uint32_t HINT_STAY_MS = 1000;   // host-screens.md: t_hint_stay
-    static constexpr uint32_t HINT_FADE_MS = 300;    // host-screens.md: t_hint_fade
+    static constexpr uint32_t SNAP_MS = 150;         // a decision: the snap open or back
+    static constexpr uint32_t HINT_IN_MS = 150;      // a decision: the hint's fade in
+    static constexpr uint32_t HINT_STAY_MS = 1000;   // a decision: the hint's stand
+    static constexpr uint32_t HINT_FADE_MS = 300;    // a decision: the hint's fade out
     static constexpr int32_t DRAG_SLOP_PX = 10;      // a finger moved this far drags the drawer
 
     /// What the player can choose in the menu. MUTE leaves the menu open, the host decides the

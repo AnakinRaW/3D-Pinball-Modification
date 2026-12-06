@@ -29,16 +29,17 @@ public:
 
     /// What a key's value is.
     enum class Value : uint8_t {
-        NUMBER,      // a whole number from min to max
-        SIZE,        // pixels from min to max, a share such as "50%", or "content"
-        TEXT,        // any text
-        CHOICE,      // one of the key's choices
-        FLAG,        // true or false
-        COLOR,       // a color of the host's palette by its name
-        FONT,        // one of the host's fonts by its name
-        FILES,       // a list of picture files
-        WIDGETS,     // a list of widgets inside this one
-        ANIMATION,   // a section of ANIMATION_KEYS
+        NUMBER,        // a whole number from min to max
+        SIZE,          // pixels from min to max, a share such as "50%", or "content"
+        TEXT,          // any text
+        CHOICE,        // one of the key's choices
+        FLAG,          // true or false
+        COLOR,         // a color of the host's palette by its name
+        FONT,          // one of the host's fonts by its name
+        FILES,         // a list of picture files
+        WIDGETS,       // a list of widgets inside this one
+        ANIMATION,     // a section of ANIMATION_KEYS
+        TRANSITIONS,   // a section of animations, each under the name its view starts it by
     };
 
     /// One key a widget takes.

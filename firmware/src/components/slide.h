@@ -62,15 +62,32 @@ enum class WidgetAlign : uint8_t {
 /// What an animation of a widget changes.
 enum class AnimatedProperty : uint8_t { NONE, X, Y, OPACITY, WIDTH, HEIGHT };
 
+/// How an animation's speed runs from its start to its target.
+enum class Ease : uint8_t {
+    LINEAR,   // the same speed throughout
+    IN,       // starts slow and speeds up
+    OUT,      // starts fast and slows down
+    IN_OUT,   // starts slow, speeds up and slows down again
+};
+
 /// Moves one property of a widget from a start to a target over a time.
 struct WidgetAnimation {
     AnimatedProperty property = AnimatedProperty::NONE;
+    Ease ease = Ease::LINEAR;
+    bool back = false;      // goes back to the start after reaching the target
+    bool repeat = false;    // runs over and over
+    bool hasFrom = false;   // a transition without from starts where the widget stands
     int32_t from = 0;
     int32_t to = 0;
     uint16_t ms = 0;        // the time from start to target
     uint16_t delayMs = 0;   // the wait before it starts
-    bool back = false;      // goes back to the start after reaching the target
-    bool repeat = false;    // runs over and over
+};
+
+/// An animation of a host's widget that its view starts by name, such as the curtain's "close".
+struct SlideTransition {
+    const char* name = "";
+    uint16_t widget = 0;   // the widget's place in the layout's order
+    WidgetAnimation move;
 };
 
 /// One widget with its place, its size and its parameters. A parameter a kind does not take stays
@@ -163,7 +180,11 @@ public:
     /// @param text         Holds the names and the texts. It stays with the layout for its whole
     ///                     life.
     /// @param textBytes    The size of @p text.
-    SlideLayout(SlideWidget* widgets, uint16_t count, char* text, size_t textBytes);
+    /// @param moves        Holds the transitions, nullptr for none. It stays with the layout for
+    ///                     its whole life.
+    /// @param moveCount    How many transitions @p moves holds.
+    SlideLayout(SlideWidget* widgets, uint16_t count, char* text, size_t textBytes,
+                SlideTransition* moves = nullptr, uint8_t moveCount = 0);
 
     /// Creates a layout without memory, which holds no widget until assign().
     SlideLayout() = default;
@@ -178,7 +199,11 @@ public:
     /// @param text       Holds the names and the texts. It stays with the layout until the next
     ///                   assign().
     /// @param textBytes  The size of @p text.
-    void assign(SlideWidget* room, uint16_t count, char* text, size_t textBytes);
+    /// @param moves      Holds the transitions, nullptr for none. It stays with the layout until
+    ///                   the next assign().
+    /// @param moveCount  How many transitions @p moves holds.
+    void assign(SlideWidget* room, uint16_t count, char* text, size_t textBytes,
+                SlideTransition* moves = nullptr, uint8_t moveCount = 0);
 
     /// Empties the layout.
     void clear();
@@ -223,6 +248,17 @@ public:
     /// Gets how many frames the layout holds.
     uint16_t frameTotal() const { return frameCount; }
 
+    /// Adds a transition at the end of the layout.
+    ///
+    /// @return  The new transition at its defaults, nullptr once the room for transitions is full.
+    SlideTransition* addTransition();
+
+    /// Gets how many transitions the layout holds.
+    uint8_t transitionTotal() const { return moveUsed; }
+
+    /// Gets a transition by its place, in the order the file gives them.
+    const SlideTransition& transition(uint8_t i) const { return moves[i]; }
+
     static constexpr uint16_t NONE = 0xFFFF;   // no widget
     static constexpr uint16_t FRAMES = 32;     // a decision: the pictures of a layout's animations
 
@@ -235,6 +271,9 @@ private:
     size_t textUsed = 0;
     const char* frameFiles[FRAMES] = {};
     uint16_t frameCount = 0;
+    SlideTransition* moves = nullptr;
+    uint8_t moveCapacity = 0;
+    uint8_t moveUsed = 0;
 };
 
 /// What a slide asks its user for: the values its labels show in braces, its pictures and its
@@ -309,6 +348,28 @@ public:
     /// Forgets the objects of the last build, as after its parent was deleted.
     void forget();
 
+    /// Runs once the last animation a play() started ends.
+    using Done = void (*)(void* user);
+
+    /// Starts every transition of a name on the objects of the last build.
+    ///
+    /// A transition without a start moves from where its object stands. An animation of the same
+    /// property that still runs on the object stops without reaching its end. A widget built once
+    /// for each item of a list moves the object of the last item built.
+    ///
+    /// @param name  The transition's name, such as "close".
+    /// @param now   True puts each object at its target at once.
+    /// @param done  Runs once the last of the transitions ends, at once where none moves. nullptr
+    ///              for nothing.
+    /// @param user  Handed to @p done.
+    /// @note The layout of the last build has to stand.
+    void play(const char* name, bool now = false, Done done = nullptr, void* user = nullptr);
+
+    /// Gets how long the transitions of a name take together, the longest with its delay.
+    ///
+    /// @return  Milliseconds, 0 where the layout of the last build holds no transition of @p name.
+    uint32_t length(const char* name) const;
+
     /// Takes each object a build creates, with the widget's place in the layout.
     using Watch = void (*)(const Slide& slide, uint16_t i, lv_obj_t* object);
 
@@ -326,9 +387,15 @@ private:
     void place(lv_obj_t* o, const SlideWidget& w);
     void bindText(lv_obj_t* label, const char* text, SlideContext& context);
     static void animate(lv_obj_t* o, const WidgetAnimation& a);
+    static bool start(lv_obj_t* o, const WidgetAnimation& a, int32_t from, lv_anim_t& anim);
+    static void ended(lv_anim_t* a);
 
     static Watch watcher;
 
     const SlideLayout* built = nullptr;
     lv_obj_t* objects[WIDGETS] = {};
+    Done done = nullptr;
+    void* doneUser = nullptr;
+    lv_obj_t* waiting = nullptr;   // the object of the animation done waits for
+    lv_anim_exec_xcb_t waitingExec = nullptr;
 };

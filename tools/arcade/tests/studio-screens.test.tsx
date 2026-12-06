@@ -171,6 +171,14 @@ describe("the completion of a layout file", () => {
     expect(offer("widgets:\n  - {type: label, ")).toEqual(["name", "x", "color", "text"]);
   });
 
+  it("offers an animation's keys under animate and under each transition's name, and no name for a transition", () => {
+    const label = "widgets:\n  - type: label\n";
+    expect(offer(`${label}    animate:\n      `)).toEqual(["property", "ms"]);
+    expect(offer(`${label}    transitions:\n      `)).toEqual([]);
+    expect(offer(`${label}    transitions:\n      close:\n        property: x\n        `)).toEqual(["ms"]);
+    expect(offer(`${label}    transitions:\n      close:\n        ms: 9\n      open:\n        `)).toEqual(["property", "ms"]);
+  });
+
   it("offers the file's values inside a text's braces and closes the brace", () => {
     const complete = (text: string, after = "") => {
       const state = EditorState.create({ doc: text + after, extensions: [yaml()] });
@@ -254,6 +262,8 @@ function fakeModule(problems: (text: string) => LayoutProblem[] = () => []) {
     },
     layoutSchema: () => JSON.stringify(SCHEMA),
     layoutBoxes: () => m.boxes,
+    layoutTransitions: (name: string) => (name === "curtain-view" ? ["close", "open"] : []),
+    layoutPlay: vi.fn((_name: string, _transition: string) => true),
   };
   return m;
 }
@@ -456,6 +466,23 @@ describe("the layout editor", () => {
     expect($("[data-value]")).toBeNull();
   });
 
+  it("plays each transition of the open file on the screen from a button, in the file's scene", () => {
+    const m = fakeModule();
+    both(m);
+    const transitions = () => [...root.querySelectorAll("[data-transition]")].map((b) => b.getAttribute("data-transition"));
+    expect(transitions()).toEqual([]);
+    click("[data-action=pick-layout]");
+    click("[data-layout-file=curtain-view]");
+    expect(transitions()).toEqual(["close", "open"]);
+    m.screenScene.mockClear();
+    act(() => {
+      scene.value = "games";
+    });
+    click("[data-transition=open]");
+    expect(m.screenScene).toHaveBeenCalledWith("curtain-closed");
+    expect(m.layoutPlay).toHaveBeenCalledWith("curtain-view", "open");
+  });
+
   it("lists the widgets, adds one from the palette into the picked widget, sets a key and takes both back with Undo", () => {
     const m = fakeModule();
     both(m);
@@ -652,7 +679,7 @@ describe("the layout editor", () => {
     expect($("[data-widget='2']")!.title).toBe("a card");
   });
 
-  it("takes Undo and Redo from Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z outside the fields", () => {
+  it("takes Undo and Redo from Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z outside the typing in a field", () => {
     const m = fakeModule();
     both(m);
     const key = (target: Element, init: KeyboardEventInit) =>
@@ -669,10 +696,24 @@ describe("the layout editor", () => {
     key(document.body, { key: "z" });
     key(document.body, { key: "Z", shiftKey: true });
     expect(text()).toBe(removed);
-    // a field keeps the keys for what is typed into it
+    // a field keeps the keys for what is typed into it, and gives them back once its change took it
     click("[data-widget='1']");
-    key($(".layout-fields input, .layout-fields select")!, { key: "z" });
+    const field = $(".layout-fields input") as HTMLInputElement;
+    act(() => {
+      field.value = "moved";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    key(field, { key: "z" });
     expect(text()).toBe(removed);
+    act(() => {
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const changed = text();
+    expect(changed).not.toBe(removed);
+    key(field, { key: "z" });
+    expect(text()).toBe(removed);
+    key(field, { key: "y" });
+    expect(text()).toBe(changed);
   });
 
   it("takes the places of the widgets afresh with every frame the screen draws", async () => {
