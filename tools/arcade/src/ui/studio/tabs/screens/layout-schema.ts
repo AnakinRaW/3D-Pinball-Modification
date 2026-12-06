@@ -12,6 +12,11 @@ export interface SchemaNode {
   minimum?: number;
   maximum?: number;
   anyOf?: SchemaNode[];
+  allOf?: SchemaNode[];
+  if?: SchemaNode;
+  then?: SchemaNode;
+  not?: SchemaNode;
+  required?: string[];
   $ref?: string;
   description?: string;
   properties?: Record<string, SchemaNode>;
@@ -52,11 +57,53 @@ export const holdsWidgets = (schema: LayoutSchema, kind: string) => keysOf(schem
 // Gets whether a key's value is a list or a mapping, which the parameters leave to the text.
 export const isNested = (node: SchemaNode) => node.type === "array" || node.type === "object" || !!node.properties;
 
+// Gets whether a key takes a margin's or a padding's numbers: one, or a list of two or four.
+export const isSpacing = (node: SchemaNode) => !!node.anyOf?.some((n) => n.type === "array");
+
+// Gets the sizes a font comes in, the standard font's where the widget names no font.
+export function sizesFor(schema: LayoutSchema, font: string | undefined): number[] {
+  for (const check of schema.$defs.widget?.allOf ?? []) {
+    const named = check.if?.properties?.font?.const;
+    const sizes = check.then?.properties?.size?.enum;
+    if (!sizes) continue;
+    if (font === undefined ? !!check.if?.not : named === font) return sizes.map(Number);
+  }
+  return [];
+}
+
+// Gets the keys whose values are choices, with the choices each takes in any kind of widget, and
+// the type with the kinds.
+export function choicesByKey(schema: LayoutSchema): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>([["type", new Set(kindsOf(schema))]]);
+  for (const kind of [...kindsOf(schema), "animation"]) {
+    for (const { key, node } of keysOf(schema, kind)) {
+      if (!node.enum) continue;
+      const set = out.get(key) ?? new Set<string>();
+      for (const v of node.enum) set.add(String(v));
+      out.set(key, set);
+    }
+  }
+  return out;
+}
+
+// Gets the keys that take a color of the palette.
+export function colorKeys(schema: LayoutSchema): Set<string> {
+  const out = new Set<string>();
+  for (const kind of kindsOf(schema)) {
+    const def = schema.$defs[`kind_${kind}`];
+    for (const [key, node] of Object.entries(def?.properties ?? {})) {
+      if (node.$ref === "#/$defs/color") out.add(key);
+    }
+  }
+  return out;
+}
+
 // Writes what a key takes in a few words: its choices, its range or its kind of value.
 export function detailOf(node: SchemaNode): string {
   if (node.enum) return node.enum.map(String).join(" / ");
   if (node.type === "boolean") return "true / false";
   if (node.type === "integer") return `${String(node.minimum)} to ${String(node.maximum)}`;
+  if (isSpacing(node)) return "pixels, [left and right, top and bottom] or [left, top, right, bottom]";
   if (node.anyOf) return "pixels, a share or content";
   if (node.type === "array") return "list";
   if (isNested(node)) return "mapping";
@@ -67,8 +114,25 @@ export function detailOf(node: SchemaNode): string {
 function valuesOf(node: SchemaNode): string[] {
   if (node.enum) return node.enum.map(String);
   if (node.type === "boolean") return ["true", "false"];
+  if (isSpacing(node)) return [];
   if (node.anyOf) return ["content", "100%"];
   return [];
+}
+
+// Finds the font the widget around line i names, in its flow mapping on the line or in its block.
+function fontAt(lines: string[], i: number, before: string): string | undefined {
+  const line = lines[i] ?? "";
+  if (/\{/.test(before)) return /[{,]\s*font:\s*([\w-]+)/.exec(line)?.[1];
+  const indent = before.length - before.trimStart().length;
+  let start = i;
+  while (start > 0 && !new RegExp(`^\\s{${indent - 2}}-\\s`).test(lines[start] ?? "")) start--;
+  for (let j = start; j < lines.length; j++) {
+    const text = strip(lines[j] ?? "");
+    if (j > start && text.trim() && text.length - text.trimStart().length < indent) break;
+    const found = new RegExp(`^(?:\\s{${indent}}|\\s{${indent - 2}}-\\s)font:\\s*([\\w-]+)`).exec(text);
+    if (found) return found[1];
+  }
+  return undefined;
 }
 
 type FrameKind = "root" | "list" | "widget" | "animation" | "transitions";
@@ -226,7 +290,9 @@ export function layoutCompletions(schema: LayoutSchema, values: () => string[] =
     const value = /(?:^\s*|[{,]\s*|-\s*)([\w-]+)\s*:\s*([^,}#]*)$/.exec(before);
     if (value) {
       const node = keys.find((k) => k.key === value[1])?.node;
-      const options: Completion[] = node ? valuesOf(node).map((label) => ({ label, type: "enum" })) : [];
+      // a size offers only the sizes the widget's font comes in
+      const offered = value[1] === "size" ? sizesFor(schema, fontAt(lines, line.number - 1, before)).map(String) : node ? valuesOf(node) : [];
+      const options: Completion[] = offered.map((label) => ({ label, type: "enum" }));
       if (!options.length) return null;
       const token = context.matchBefore(/[^\s,{}:]*$/);
       return { from: token?.from ?? context.pos, options };

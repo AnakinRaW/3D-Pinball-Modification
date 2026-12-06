@@ -15,12 +15,12 @@ widgets:
     color: coal
     opacity: 242
     widgets:
-      - {type: label, name: caption, font: archivo_black_9, color: gold, recolor: true, letter_space: 1, x: 6, y: 2}
-      - {type: label, name: field, font: jetbrains_mono_bold_20, color: cyan, letter_space: 2, x: 6, y: 15}
+      - {type: label, name: caption, font: display, size: 9, color: gold, recolor: true, letter_space: 1, x: 6, y: 2}
+      - {type: label, name: field, font: mono, size: 20, color: cyan, letter_space: 2, x: 6, y: 15}
       - {type: rect, name: cursor, color: bulb, width: 10, height: 20, glow: 6, glow_color: bulb}
-      - {type: label, name: length, font: montserrat_semibold_12, color: muted, align: top_right, x: -6, y: 23}
+      - {type: label, name: length, font: text, color: muted, h_align: right, margin: [0, 23, 6, 0]}
   # the button's text ends in LVGL's arrow to the right
-  - {type: button, name: skip, plaque: violet, text: "SKIP ", width: 88, height: 46, align: top_right, x: -2, y: 2}
+  - {type: button, name: skip, plaque: violet, text: "SKIP ", width: 88, height: 46, h_align: right, margin: [0, 2, 2, 0]}
   - type: stack
     flow: row_wrap
     y: 51

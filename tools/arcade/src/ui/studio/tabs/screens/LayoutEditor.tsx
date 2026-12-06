@@ -14,7 +14,23 @@ import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { addWidget, removeWidget, setKey, valueOf, widgetsOf, type Value } from "./layout-edit";
-import { describeAt, detailOf, holdsWidgets, isNested, keysOf, kindsOf, layoutCompletions, valuesUsed, type LayoutSchema, type SchemaNode } from "./layout-schema";
+import {
+  choicesByKey,
+  colorKeys,
+  describeAt,
+  detailOf,
+  holdsWidgets,
+  isNested,
+  isSpacing,
+  keysOf,
+  kindsOf,
+  layoutCompletions,
+  sizesFor,
+  valuesUsed,
+  type LayoutSchema,
+  type SchemaNode,
+} from "./layout-schema";
+import { layoutMarks } from "./layout-marks";
 import { editorColors } from "../../../editor-colors";
 import { editorPx, useEditorZoom } from "../../editor-zoom";
 import { useUndoKeys } from "../../undo-keys";
@@ -78,6 +94,20 @@ export function revealPicked(): void {
   editor.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
 }
 
+// Gets the innermost widget whose lines hold a place in the text, null outside every widget.
+export function widgetAt(text: string, pos: number): number | null {
+  const lineFrom = text.lastIndexOf("\n", pos - 1) + 1;
+  const end = text.indexOf("\n", pos);
+  const lineTo = end < 0 ? text.length : end;
+  let found: number | null = null;
+  for (const w of widgetsOf(text)) {
+    const range = w.map.range;
+    // a widget's first line starts with the "- " before its first key
+    if (range && range[0] <= lineTo && lineFrom < range[1]) found = w.index;
+  }
+  return found;
+}
+
 export function LayoutText({ module, hidden = false }: { module: EditorModule; hidden?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const name = layoutName.value;
@@ -111,8 +141,14 @@ export function LayoutText({ module, hidden = false }: { module: EditorModule; h
             },
           };
         }),
+        layoutMarks(choicesByKey(schemaOf(module)), colorKeys(schemaOf(module)), module.layoutColors()),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) applyLayout(module, name, u.state.doc.toString());
+          // a click or a cursor move onto a widget's lines picks the widget on the screen
+          if (u.selectionSet && u.transactions.some((t) => t.isUserEvent("select"))) {
+            const at = widgetAt(u.state.doc.toString(), u.state.selection.main.head);
+            if (at !== null && at !== picked.value) pickWidget(module, at);
+          }
         }),
       ],
     });
@@ -128,19 +164,36 @@ export function LayoutText({ module, hidden = false }: { module: EditorModule; h
 }
 
 // Reads what a field holds as the value its key takes: a number where the key takes whole numbers
-// or pixels, a flag, or the text.
+// or pixels, the numbers of a margin or a padding, a flag, or the text.
 function valueFrom(node: SchemaNode, raw: string): Value | undefined {
   if (raw === "") return undefined;
   if (node.type === "boolean") return raw === "true";
-  if ((node.type === "integer" || node.anyOf) && /^-?\d+$/.test(raw)) return Number(raw);
+  if (isSpacing(node)) {
+    const numbers = raw.replace(/[[\]]/g, "").split(/[\s,]+/).filter(Boolean);
+    if (numbers.every((n) => /^-?\d+$/.test(n)) && [1, 2, 4].includes(numbers.length)) {
+      return numbers.length === 1 ? Number(numbers[0]) : numbers.map(Number);
+    }
+    return raw;
+  }
+  const numeric = node.enum?.every((v) => typeof v === "number") ?? false;
+  if ((node.type === "integer" || node.anyOf || numeric) && /^-?\d+$/.test(raw)) return Number(raw);
   return raw;
 }
 
 function Field({ module, index, k, node }: { module: EditorModule; index: number; k: string; node: SchemaNode }) {
   const current = valueOf(textOf(), index, k);
-  const shown = current === undefined ? "" : String(current);
+  const shown = current === undefined ? "" : Array.isArray(current) ? `[${current.join(", ")}]` : String(current);
   const set = (raw: string) => editLayout(module, setKey(textOf(), index, k, valueFrom(node, raw)));
-  const choices = node.enum ? node.enum.map(String) : node.type === "boolean" ? ["true", "false"] : null;
+  // a size offers the sizes the widget's font comes in
+  const font = valueOf(textOf(), index, "font");
+  const choices =
+    k === "size"
+      ? sizesFor(schemaOf(module), typeof font === "string" ? font : undefined).map(String)
+      : node.enum
+        ? node.enum.map(String)
+        : node.type === "boolean"
+          ? ["true", "false"]
+          : null;
   // the values a text shows in braces, which a press adds to its end
   const values = valuesOf(module, layoutName.value);
   return (

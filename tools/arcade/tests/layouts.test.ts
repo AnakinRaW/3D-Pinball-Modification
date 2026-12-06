@@ -94,7 +94,7 @@ describe.runIf(built)("the host's layout files", () => {
   });
 
   it("draws an edited file at once and names each mistake with its line and column", () => {
-    const lower = file("notice-view").replace("pad_top: 10", "pad_top: 30");
+    const lower = file("notice-view").replace("padding: [12, 10, 12, 12]", "padding: [12, 30, 12, 12]");
     m.layoutLoad("notice-view", file("notice-view"));
     const before = draw("restarted");
     expect(m.layoutLoad("notice-view", lower).ok).toBe(true);
@@ -144,7 +144,18 @@ describe.runIf(built)("the host's layout files", () => {
     }
     expect(host({ widgets: [{ type: "card", wobble: 3 }] })).toBe(false);
     const slide = ajv.compile(JSON.parse(m.layoutSchema(false)));
-    expect(slide({ widgets: [{ type: "label", text: "Score {score}", font: "archivo_black_20", color: "gold" }] })).toBe(true);
+    expect(slide({ widgets: [{ type: "label", text: "Score {score}", font: "display", size: 20, color: "gold" }] })).toBe(true);
+    // a size is one its font comes in, the standard font's where the widget names none
+    expect(slide({ widgets: [{ type: "label", font: "mono", size: 20 }] })).toBe(true);
+    expect(slide({ widgets: [{ type: "label", font: "mono", size: 14 }] })).toBe(false);
+    expect(slide({ widgets: [{ type: "label", size: 16 }] })).toBe(true);
+    expect(slide({ widgets: [{ type: "label", size: 9 }] })).toBe(false);
+    expect(slide({ widgets: [{ type: "label", font: "archivo_black_20" }] })).toBe(false);
+    // a margin and a padding take one number, two or four
+    expect(slide({ widgets: [{ type: "rect", margin: 4, padding: [4, 8] }] })).toBe(true);
+    expect(slide({ widgets: [{ type: "rect", margin: [1, 2, 3, 4] }] })).toBe(true);
+    expect(slide({ widgets: [{ type: "rect", margin: [1, 2, 3] }] })).toBe(false);
+    expect(slide({ widgets: [{ type: "stack", flow: "grid", columns: 2, widgets: [{ type: "rect", h_align: "stretch" }] }] })).toBe(true);
     expect(slide({ widgets: [{ type: "sunburst_background" }] })).toBe(false);
     expect(slide({ widgets: [{ type: "button", on_press: "go" }] })).toBe(false);
     expect(slide({ widgets: [{ type: "tile", repeat: "tiles" }] })).toBe(false);

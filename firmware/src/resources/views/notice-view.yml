@@ -13,17 +13,15 @@ widgets:
         name: card
         title: NOTICE
         width: 292
-        align: center
+        h_align: center
+        v_align: center
         widgets:
           # the lines and then the buttons, below the title strip
           - type: stack
             name: body
             y: 30
             width: 100%
-            pad_left: 12
-            pad_right: 12
-            pad_top: 10
-            pad_bottom: 12
+            padding: [12, 10, 12, 12]
             gap: 10
             widgets:
               - type: stack
@@ -33,21 +31,20 @@ widgets:
                 gap: 8
                 overflow: visible
                 widgets:
-                  - {type: bulb, name: bulb_0, margin_top: 3}
+                  - {type: bulb, name: bulb_0, margin: [0, 3, 0, 0]}
                   - type: stack
                     width: 100%
                     grow: 1
                     widgets:
                       - type: label
                         name: title_0
-                        font: montserrat_bold_14
                         color: cream
                         width: 100%
                         wrap: true
                         recolor: true
                       - type: label
                         name: detail_0
-                        font: montserrat_semibold_12
+                        font: text
                         color: muted
                         width: 100%
                         wrap: true
@@ -59,21 +56,20 @@ widgets:
                 gap: 8
                 overflow: visible
                 widgets:
-                  - {type: bulb, name: bulb_1, margin_top: 3}
+                  - {type: bulb, name: bulb_1, margin: [0, 3, 0, 0]}
                   - type: stack
                     width: 100%
                     grow: 1
                     widgets:
                       - type: label
                         name: title_1
-                        font: montserrat_bold_14
                         color: cream
                         width: 100%
                         wrap: true
                         recolor: true
                       - type: label
                         name: detail_1
-                        font: montserrat_semibold_12
+                        font: text
                         color: muted
                         width: 100%
                         wrap: true
@@ -85,21 +81,20 @@ widgets:
                 gap: 8
                 overflow: visible
                 widgets:
-                  - {type: bulb, name: bulb_2, margin_top: 3}
+                  - {type: bulb, name: bulb_2, margin: [0, 3, 0, 0]}
                   - type: stack
                     width: 100%
                     grow: 1
                     widgets:
                       - type: label
                         name: title_2
-                        font: montserrat_bold_14
                         color: cream
                         width: 100%
                         wrap: true
                         recolor: true
                       - type: label
                         name: detail_2
-                        font: montserrat_semibold_12
+                        font: text
                         color: muted
                         width: 100%
                         wrap: true

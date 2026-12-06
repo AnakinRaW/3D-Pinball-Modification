@@ -20,6 +20,7 @@
   --syn-value: #d7a8ff;
   --syn-punctuation: #c6ccd8;
   --syn-keyword: #76c7e8;
+  --syn-choice: #4ec9b0;
   --editor-selection: #31577d;
   --editor-search: #624f24;
   --editor-error: #ff6b73;
@@ -54,6 +55,7 @@
   --syn-value: #7136a8;
   --syn-punctuation: #50596a;
   --syn-keyword: #075f89;
+  --syn-choice: #00796b;
   --editor-selection: #b6d6f4;
   --editor-search: #f4dda0;
   --editor-error: #c62828;
@@ -83,6 +85,7 @@
     --syn-value: #7136a8;
     --syn-punctuation: #50596a;
     --syn-keyword: #075f89;
+    --syn-choice: #00796b;
     --editor-selection: #b6d6f4;
     --editor-search: #f4dda0;
     --editor-error: #c62828;
@@ -1585,6 +1588,20 @@ body.dragging {
   padding: 6px 8px;
   white-space: pre-line;
   font-size: 12px;
+}
+/* a value that is one of its key's choices, and the swatch before a color of the palette */
+.layout-text .cm-layout-choice,
+.layout-text .cm-layout-choice span {
+  color: var(--syn-choice);
+}
+.cm-layout-swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 4px;
+  border: 1px solid var(--syn-punctuation);
+  border-radius: 2px;
+  vertical-align: -0.05em;
 }
 .layout-text .cm-scroller {
   overflow: auto;

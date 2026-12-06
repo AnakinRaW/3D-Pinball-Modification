@@ -11,5 +11,5 @@ widgets:
   - {type: row, name: record, title: Ball sensors, detail: Record a sensor again, x: 6, y: 48, width: 308, height: 44}
   - {type: row, name: calibrate, title: Calibrate touch, detail: Four marks at the corners, x: 6, y: 96, width: 308, height: 44}
   - {type: row, name: adapter, title: Lights adapter, x: 6, y: 144, width: 308, height: 44}
-  - {type: label, name: firmware, font: montserrat_semibold_12, color: muted, recolor: true, x: 12, y: 196}
-  - {type: label, name: config, font: montserrat_semibold_12, color: muted, recolor: true, x: 12, y: 214}
+  - {type: label, name: firmware, font: text, color: muted, recolor: true, x: 12, y: 196}
+  - {type: label, name: config, font: text, color: muted, recolor: true, x: 12, y: 214}

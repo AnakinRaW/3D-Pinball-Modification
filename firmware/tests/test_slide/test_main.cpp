@@ -211,7 +211,9 @@ void testRead() {
                        "    y: 20\n"
                        "    width: 50%\n"
                        "    height: content\n"
-                       "    align: bottom_right\n"
+                       "    h_align: right\n"
+                       "    v_align: bottom\n"
+                       "    margin: [1, 2, 3, 4]\n"
                        "    color: velvet\n"
                        "    opacity: 128\n"
                        "    radius: 6\n"
@@ -222,21 +224,19 @@ void testRead() {
                        "      - type: stack\n"
                        "        flow: row_wrap\n"
                        "        gap: 4\n"
-                       "        pad_top: 1\n"
-                       "        pad_bottom: 2\n"
-                       "        pad_left: 3\n"
-                       "        pad_right: 5\n"
+                       "        padding: [3, 1, 5, 2]\n"
                        "        main: space_between\n"
                        "        cross: end\n"
                        "        widgets:\n"
                        "          - type: label\n"
                        "            text: Score {score}\n"
-                       "            font: archivo_black_20\n"
+                       "            font: display\n"
+                       "            size: 20\n"
                        "            color: gold\n"
                        "            wrap: true\n"
                        "            recolor: true\n"
                        "            text_align: center\n"
-                       "            margin_top: 3\n"
+                       "            margin: [0, 3]\n"
                        "            grow: 1\n"
                        "            overflow: visible\n"
                        "            hidden: true\n"
@@ -261,7 +261,7 @@ void testRead() {
                        "color: amber}\n"
                        "      - {type: header_button}\n"
                        "  - {type: tile, tone: fault, repeat: tiles, floating: true}\n"
-                       "  - {type: plaque, pad_left: 30}\n"
+                       "  - {type: plaque, padding: 30}\n"
                        "  - {type: scroll_list, height: 194}\n";
     TEST_ASSERT_TRUE(read(yaml));
     TEST_ASSERT_EQUAL_UINT8(0, problems.count);
@@ -276,7 +276,12 @@ void testRead() {
     TEST_ASSERT_EQUAL_INT32(20, box.y);
     TEST_ASSERT_EQUAL_INT32(lv_pct(50), box.width);
     TEST_ASSERT_EQUAL_INT32(LV_SIZE_CONTENT, box.height);
-    TEST_ASSERT_EQUAL(WidgetAlign::BOTTOM_RIGHT, box.align);
+    TEST_ASSERT_EQUAL(WidgetAlign::END, box.hAlign);
+    TEST_ASSERT_EQUAL(WidgetAlign::END, box.vAlign);
+    TEST_ASSERT_EQUAL_INT32(1, box.margin.left);
+    TEST_ASSERT_EQUAL_INT32(2, box.margin.top);
+    TEST_ASSERT_EQUAL_INT32(3, box.margin.right);
+    TEST_ASSERT_EQUAL_INT32(4, box.margin.bottom);
     TEST_ASSERT_EQUAL_HEX32(controls::color::VELVET, box.color);
     TEST_ASSERT_EQUAL_UINT8(128, box.opacity);
     TEST_ASSERT_EQUAL_INT32(6, box.radius);
@@ -290,10 +295,10 @@ void testRead() {
     TEST_ASSERT_EQUAL_UINT16(3, stack.end);
     TEST_ASSERT_EQUAL(LV_FLEX_FLOW_ROW_WRAP, stack.flow);
     TEST_ASSERT_EQUAL_INT32(4, stack.gap);
-    TEST_ASSERT_EQUAL_INT32(1, stack.padTop);
-    TEST_ASSERT_EQUAL_INT32(2, stack.padBottom);
-    TEST_ASSERT_EQUAL_INT32(3, stack.padLeft);
-    TEST_ASSERT_EQUAL_INT32(5, stack.padRight);
+    TEST_ASSERT_EQUAL_INT32(1, stack.padding.top);
+    TEST_ASSERT_EQUAL_INT32(2, stack.padding.bottom);
+    TEST_ASSERT_EQUAL_INT32(3, stack.padding.left);
+    TEST_ASSERT_EQUAL_INT32(5, stack.padding.right);
     TEST_ASSERT_EQUAL(LV_FLEX_ALIGN_SPACE_BETWEEN, stack.mainAlign);
     TEST_ASSERT_EQUAL(LV_FLEX_ALIGN_END, stack.crossAlign);
 
@@ -307,7 +312,10 @@ void testRead() {
     TEST_ASSERT_TRUE(label.wrap);
     TEST_ASSERT_TRUE(label.recolor);
     TEST_ASSERT_EQUAL(LV_TEXT_ALIGN_CENTER, label.textAlign);
-    TEST_ASSERT_EQUAL_INT32(3, label.marginTop);
+    TEST_ASSERT_EQUAL_INT32(0, label.margin.left);
+    TEST_ASSERT_EQUAL_INT32(3, label.margin.top);
+    TEST_ASSERT_EQUAL_INT32(0, label.margin.right);
+    TEST_ASSERT_EQUAL_INT32(3, label.margin.bottom);
     TEST_ASSERT_EQUAL_UINT8(1, label.grow);
     TEST_ASSERT_TRUE(label.overflowVisible);
     TEST_ASSERT_TRUE(label.hidden);
@@ -363,7 +371,8 @@ void testRead() {
     TEST_ASSERT_EQUAL_STRING("tiles", layout[14].repeat);
     TEST_ASSERT_TRUE(layout[14].floating);
     TEST_ASSERT_EQUAL(WidgetKind::PLAQUE, layout[15].kind);
-    TEST_ASSERT_EQUAL_INT32(30, layout[15].padLeft);
+    TEST_ASSERT_EQUAL_INT32(30, layout[15].padding.left);
+    TEST_ASSERT_EQUAL_INT32(30, layout[15].padding.bottom);
     TEST_ASSERT_EQUAL(WidgetKind::SCROLL_LIST, layout[16].kind);
     TEST_ASSERT_EQUAL_INT32(194, layout[16].height);
     TEST_ASSERT_EQUAL_UINT16(1, layout.find("box") + 1);
@@ -377,7 +386,7 @@ void testMistakes() {
                        "  - type: label\n"                 // 2
                        "    size: 3\n"                     // 3
                        "    x: 9999\n"                     // 4
-                       "    align: middle\n"               // 5
+                       "    h_align: middle\n"             // 5
                        "    color: pink\n"                 // 6
                        "    font: comic\n"                 // 7
                        "    width: 50px\n"                 // 8
@@ -392,20 +401,20 @@ void testMistakes() {
                        "    animate: {to: 3}\n"            // 17
                        "title: none\n";                    // 18
     TEST_ASSERT_FALSE(read(yaml, SlideReader::Format::SLIDE));
-    TEST_ASSERT_EQUAL_UINT8(13, problems.count);
+    TEST_ASSERT_EQUAL_UINT8(12, problems.count);
     expectProblem(0, 18, 1, "title: unknown key of a slide");
-    expectProblem(1, 3, 5, "size: unknown key of a label");
-    expectProblem(2, 4, 5, "x takes a whole number from -640 to 640");
-    expectProblem(3, 5, 5, "align \"middle\" unknown");
-    expectProblem(4, 6, 5, "color \"pink\" is none of the palette's");
-    expectProblem(5, 7, 5, "font \"comic\" is none of the host's");
-    expectProblem(6, 8, 5, "width takes pixels");
-    expectProblem(7, 9, 5, "wrap is true or false");
-    expectProblem(8, 10, 5, "sunburst_background belongs to a host's layout");
-    expectProblem(9, 12, 5, "on_press belongs to a host's layout");
-    expectProblem(10, 13, 5, "type \"wheel\" is no kind of widget");
-    expectProblem(11, 14, 0, "is no kind of widget");
-    expectProblem(12, 17, 5, "an animation needs property and ms");
+    expectProblem(1, 4, 5, "x takes a whole number from -640 to 640");
+    expectProblem(2, 5, 5, "h_align \"middle\" unknown");
+    expectProblem(3, 6, 5, "color \"pink\" is none of the palette's");
+    expectProblem(4, 8, 5, "width takes pixels");
+    expectProblem(5, 9, 5, "wrap is true or false");
+    // the font is read once the widget's keys are, so its mistake follows theirs
+    expectProblem(6, 7, 5, "font \"comic\" is none of display, mono, text and text_bold");
+    expectProblem(7, 10, 5, "sunburst_background belongs to a host's layout");
+    expectProblem(8, 12, 5, "on_press belongs to a host's layout");
+    expectProblem(9, 13, 5, "type \"wheel\" is no kind of widget");
+    expectProblem(10, 14, 0, "is no kind of widget");
+    expectProblem(11, 17, 5, "an animation needs property and ms");
     // the label, the rect and the second label read, each with what was right in it
     TEST_ASSERT_EQUAL_UINT16(3, layout.size());
     TEST_ASSERT_EQUAL(WidgetKind::LABEL, layout[0].kind);
@@ -473,30 +482,33 @@ void testDepth() {
     TEST_ASSERT_EQUAL_UINT16(SlideReader::DEPTH, layout[0].end);
 }
 
-const char* const BUILD = "widgets:\n"
-                          "  - type: rect\n"
-                          "    name: box\n"
-                          "    x: 10\n"
-                          "    y: 20\n"
-                          "    width: 100\n"
-                          "    height: 50\n"
-                          "    color: velvet\n"
-                          "    widgets:\n"
-                          "      - type: label\n"
-                          "        name: caption\n"
-                          "        text: HELLO\n"
-                          "        font: archivo_black_20\n"
-                          "        color: gold\n"
-                          "        align: center\n"
-                          "  - type: stack\n"
-                          "    name: column\n"
-                          "    gap: 4\n"
-                          "    y: 100\n"
-                          "    width: 200\n"
-                          "    widgets:\n"
-                          "      - {type: rect, name: a, width: 20, height: 10}\n"
-                          "      - {type: rect, name: b, width: 20, height: 10, margin_top: 3}\n"
-                          "  - {type: label, name: ghost, text: x, hidden: true}\n";
+const char* const BUILD =
+    "widgets:\n"
+    "  - type: rect\n"
+    "    name: box\n"
+    "    x: 10\n"
+    "    y: 20\n"
+    "    width: 100\n"
+    "    height: 50\n"
+    "    color: velvet\n"
+    "    widgets:\n"
+    "      - type: label\n"
+    "        name: caption\n"
+    "        text: HELLO\n"
+    "        font: display\n"
+    "        size: 20\n"
+    "        color: gold\n"
+    "        h_align: center\n"
+    "        v_align: center\n"
+    "  - type: stack\n"
+    "    name: column\n"
+    "    gap: 4\n"
+    "    y: 100\n"
+    "    width: 200\n"
+    "    widgets:\n"
+    "      - {type: rect, name: a, width: 20, height: 10}\n"
+    "      - {type: rect, name: b, width: 20, height: 10, margin: [0, 3, 0, 0]}\n"
+    "  - {type: label, name: ghost, text: x, hidden: true}\n";
 
 // build: the widgets become objects in their places and parents, a stack lines its widgets up, a
 // hidden widget is built hidden, and each object is found by its name.
@@ -763,11 +775,12 @@ void testControls() {
                           "        title: TWO FAULTS\n"
                           "        width: 200\n"
                           "        height: 120\n"
-                          "        align: center\n"
+                          "        h_align: center\n"
+                          "        v_align: center\n"
                           "        widgets:\n"
                           "          - {type: bulb, name: bulb, light: failed, x: 8, y: 40}\n"
                           "          - {type: button, name: yes, plaque: red, text: YES, "
-                          "width: 90, align: bottom_mid, y: -8}\n"));
+                          "width: 90, h_align: center, v_align: bottom, margin: [0, 0, 0, 8]}\n"));
     TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
     run(STEP_MS);
     lv_obj_t* cover = slide.object("cover");
@@ -810,8 +823,7 @@ void testInputs() {
         "  - {type: level, name: level, text: MUSIC, fill: light, value: 40, width: 300}\n"
         "  - {type: progress, name: bar, value: 30, width: 200}\n"
         "  - {type: pager, name: pager, pages: 4, shown: 2}\n"
-        "  - {type: label, name: icon, symbol: volume, text: Sound, font: montserrat_14, "
-        "scale: 200}\n"
+        "  - {type: label, name: icon, symbol: volume, text: Sound, scale: 200}\n"
         "  - {type: touch_mark, name: mark}\n"));
     TEST_ASSERT_EQUAL_UINT16(8, slide.build(rig.parent, layout, context));
     run(STEP_MS);
@@ -844,6 +856,8 @@ void testInputs() {
                           lv_obj_get_style_shadow_width(lv_obj_get_child(pager, 2), LV_PART_MAIN));
     lv_obj_t* icon = slide.object("icon");
     TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_VOLUME_MAX " Sound", lv_label_get_text(icon));
+    // a label with a symbol and no font takes LVGL's font of the symbols
+    TEST_ASSERT_EQUAL_PTR(&lv_font_montserrat_14, lv_obj_get_style_text_font(icon, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_INT32(512, lv_obj_get_style_transform_scale_x(icon, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_style_transform_pivot_x(icon, LV_PART_MAIN));
     lv_obj_t* mark = slide.object("mark");
@@ -956,9 +970,9 @@ void testStage() {
                           "black, glow_opacity: 153}\n"
                           "  - {type: valance, name: valance}\n"
                           "  - {type: lettering, name: lettering, text: CLASSIC, font: "
-                          "archivo_black_40, outline: 2}\n"
-                          "  - {type: tag, name: tag, text: WINNER, font: archivo_black_12, "
-                          "pad_left: 6, pad_right: 4}\n"
+                          "display, size: 40, outline: 2}\n"
+                          "  - {type: tag, name: tag, text: WINNER, font: display, size: 12, "
+                          "padding: [6, 1, 4, 2]}\n"
                           "  - {type: rect, name: board, width: 128, height: 48, color: "
                           "gold_light, gradient: gold_dark}\n"));
     TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
@@ -978,6 +992,9 @@ void testStage() {
     TEST_ASSERT_EQUAL_STRING("WINNER", lv_label_get_text(tag));
     TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_pad_left(tag, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_INT32(4, lv_obj_get_style_pad_right(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(1, lv_obj_get_style_pad_top(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(2, lv_obj_get_style_pad_bottom(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_PTR(&archivo_black_12, lv_obj_get_style_text_font(tag, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
                             hex(lv_obj_get_style_bg_color(tag, LV_PART_MAIN)));
     lv_obj_t* board = slide.object("board");
@@ -1003,9 +1020,9 @@ void testMenu() {
              "      - type: header_button\n"
              "        name: button\n"
              "        symbol: volume\n"
-             "        font: montserrat_bold_14\n"
+             "        font: text_bold\n"
              "        widgets:\n"
-             "          - {type: bulb, name: inside, width: 16, align: center}\n"
+             "          - {type: bulb, name: inside, width: 16, h_align: center, v_align: center}\n"
              "      - {type: header_button, name: plain, side: right, symbol: settings}\n"
              "  - {type: row, name: icon, title: Sound, symbol: volume, icon_color: ramp, width: "
              "194, y: 48}\n"
@@ -1016,7 +1033,7 @@ void testMenu() {
              "    width: 194\n"
              "    y: 96\n"
              "    widgets:\n"
-             "      - {type: bulb, name: room_bulb, align: left_mid, x: 12}\n"
+             "      - {type: bulb, name: room_bulb, v_align: center, margin: [12, 0, 0, 0]}\n"
              "  - {type: row, name: plain_row, title: Plain, width: 194, y: 144}\n"
              "  - {type: rect, name: rim, width: 40, height: 40, border_width: 2, border_side: "
              "left}\n"));
@@ -1136,13 +1153,13 @@ void testPage() {
              "      - {type: header_button, name: back, symbol: left}\n"
              "      - {type: header_button, name: count, side: right, symbol: warning, "
              "text: \"3\", color: amber}\n"
-             "      - {type: label, name: total, text: \"8\", align: center}\n"
+             "      - {type: label, name: total, text: \"8\", h_align: center, v_align: center}\n"
              "  - {type: tile, name: tile, tone: fault, width: 100, height: 44, y: 50}\n"
              "  - type: plaque\n"
              "    name: plaque\n"
              "    y: 100\n"
              "    width: 200\n"
-             "    pad_left: 30\n"
+             "    padding: [30, 0, 0, 0]\n"
              "    widgets:\n"
              "      - {type: bulb, name: bulb, floating: true, x: 4, y: 2}\n"
              "      - {type: label, name: line, text: Config}\n"
@@ -1189,6 +1206,129 @@ void testPage() {
     TEST_ASSERT_EQUAL_UINT16(0, slide.build(rig.parent, loose, context));
 }
 
+// fonts: a font and a size pick the font converted for them, a size alone the standard font's, and
+// a widget without either the standard font, or LVGL's font of the symbols for a header button and
+// a label of a symbol alone. A size its font does not come in is reported with the sizes it does.
+void testFonts() {
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - {type: label, font: display, size: 30}\n"
+                          "  - {type: label, font: mono}\n"
+                          "  - {type: label, size: 16}\n"
+                          "  - {type: label, text: plain}\n"
+                          "  - {type: label, symbol: left}\n"
+                          "  - {type: label, symbol: left, font: text}\n"
+                          "  - {type: tag, font: display, size: 9}\n"
+                          "  - {type: lettering, font: display}\n"));
+    TEST_ASSERT_EQUAL_PTR(&archivo_black_30, layout[0].font);
+    TEST_ASSERT_EQUAL_PTR(&jetbrains_mono_bold_16, layout[1].font);
+    TEST_ASSERT_EQUAL_PTR(&montserrat_bold_16, layout[2].font);
+    TEST_ASSERT_EQUAL_PTR(&montserrat_bold_14, layout[3].font);
+    TEST_ASSERT_EQUAL_PTR(&lv_font_montserrat_14, layout[4].font);
+    TEST_ASSERT_EQUAL_PTR(&montserrat_semibold_12, layout[5].font);
+    TEST_ASSERT_EQUAL_PTR(&archivo_black_9, layout[6].font);
+    TEST_ASSERT_EQUAL_PTR(&archivo_black_14, layout[7].font);
+
+    TEST_ASSERT_FALSE(read("widgets:\n"
+                           "  - {type: label, font: mono, size: 14}\n"
+                           "  - {type: label, size: 9}\n"
+                           "  - {type: label, font: text, size: big}\n"));
+    TEST_ASSERT_EQUAL_UINT8(3, problems.count);
+    expectProblem(0, 2, 0, "size of mono is one of 12, 16, 20");
+    expectProblem(1, 2 + 1, 0, "size of text_bold is one of 12, 14, 16");
+    expectProblem(2, 2 + 2, 0, "size of text is one of 12, 14");
+    // a widget with a wrong size keeps its font by default
+    TEST_ASSERT_EQUAL_PTR(&montserrat_bold_14, layout[0].font);
+}
+
+// layout mistakes: a margin of three numbers, columns without a grid, more columns than a grid
+// takes, and an alignment inside a stack's flow are each reported, while a floating widget and a
+// grid's cell align.
+void testLayoutMistakes() {
+    TEST_ASSERT_FALSE(read("widgets:\n"                                                 // 1
+                           "  - {type: rect, margin: [1, 2, 3]}\n"                      // 2
+                           "  - {type: rect, padding: [1, x]}\n"                        // 3
+                           "  - {type: stack, columns: 2}\n"                            // 4
+                           "  - {type: stack, flow: grid, columns: 7}\n"                // 5
+                           "  - type: stack\n"                                          // 6
+                           "    widgets:\n"                                             // 7
+                           "      - {type: rect, h_align: center}\n"                    // 8
+                           "      - {type: rect, v_align: stretch, floating: true}\n"   // 9
+                           "  - type: stack\n"                                          // 10
+                           "    flow: grid\n"                                           // 11
+                           "    widgets:\n"                                             // 12
+                           "      - {type: rect, h_align: stretch}\n"));                // 13
+    TEST_ASSERT_EQUAL_UINT8(5, problems.count);
+    expectProblem(0, 2, 0,
+                  "margin is one number, [left and right, top and bottom] or four numbers");
+    expectProblem(1, 3, 0, "padding takes a whole number from 0 to 240");
+    expectProblem(2, 4, 0, "columns needs flow: grid");
+    expectProblem(3, 5, 0, "columns takes a whole number from 1 to 6");
+    expectProblem(4, 8, 0, "h_align: a stack's flow places its widgets");
+    TEST_ASSERT_EQUAL_UINT8(0, layout[2].columns);
+    // a grid whose columns are refused keeps one column
+    TEST_ASSERT_EQUAL_UINT8(1, layout[3].columns);
+    TEST_ASSERT_EQUAL(WidgetAlign::STRETCH, layout[6].vAlign);
+    TEST_ASSERT_EQUAL(WidgetAlign::STRETCH, layout[8].hAlign);
+}
+
+// placement: a widget stands at the edge or the middle it aligns to, its margins counted from the
+// parent's padding, a stretched widget fills the parent between its margins, and a grid puts each
+// widget into the next cell, past a floating one, aligned in the cell.
+void testPlacement() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(
+        read("widgets:\n"
+             "  - type: rect\n"
+             "    width: 200\n"
+             "    height: 100\n"
+             "    padding: 10\n"
+             "    widgets:\n"
+             "      - {type: rect, name: corner, width: 20, height: 10, h_align: right, "
+             "v_align: bottom, margin: [0, 0, 5, 6]}\n"
+             "      - {type: rect, name: middle, width: 20, height: 10, h_align: "
+             "center, margin: [10, 4, 0, 0]}\n"
+             "      - {type: rect, name: wide, height: 10, h_align: stretch, margin: "
+             "[3, 0, 7, 0]}\n"
+             "      - {type: rect, name: full, height: 10, h_align: stretch, y: 50}\n"
+             "  - type: stack\n"
+             "    flow: grid\n"
+             "    columns: 2\n"
+             "    gap: 4\n"
+             "    width: 100\n"
+             "    y: 120\n"
+             "    widgets:\n"
+             "      - {type: rect, name: first, height: 10, h_align: stretch}\n"
+             "      - {type: rect, name: aside, width: 5, height: 5, floating: true}\n"
+             "      - {type: rect, name: second, width: 20, height: 10, h_align: right}\n"
+             "      - {type: rect, name: third, width: 20, height: 10, margin: [2, 0, 0, "
+             "0]}\n"));
+    slide.build(rig.parent, layout, context);
+    run(STEP_MS);
+    const auto at = [](const char* name) {
+        lv_area_t a;
+        lv_obj_get_coords(slide.object(name), &a);
+        return a;
+    };
+    // the parent's content runs from 10 to 189 across and from 10 to 89 down
+    TEST_ASSERT_EQUAL_INT32(200 - 10 - 5 - 20, at("corner").x1);
+    TEST_ASSERT_EQUAL_INT32(100 - 10 - 6 - 10, at("corner").y1);
+    TEST_ASSERT_EQUAL_INT32(10 + (180 - 20) / 2 + 10 / 2, at("middle").x1);
+    TEST_ASSERT_EQUAL_INT32(10 + 4, at("middle").y1);
+    TEST_ASSERT_EQUAL_INT32(10 + 3, at("wide").x1);
+    TEST_ASSERT_EQUAL_INT32(180 - 3 - 7, lv_obj_get_width(slide.object("wide")));
+    TEST_ASSERT_EQUAL_INT32(180, lv_obj_get_width(slide.object("full")));
+    TEST_ASSERT_EQUAL_INT32(10 + 50, at("full").y1);
+    // each column is half the grid's width beside the gap
+    TEST_ASSERT_EQUAL_INT32(0, at("first").x1);
+    TEST_ASSERT_EQUAL_INT32((100 - 4) / 2, lv_obj_get_width(slide.object("first")));
+    TEST_ASSERT_EQUAL_INT32(120, at("first").y1);
+    TEST_ASSERT_EQUAL_INT32(100 - 20, at("second").x1);
+    TEST_ASSERT_EQUAL_INT32(120, at("second").y1);
+    TEST_ASSERT_EQUAL_INT32(2, at("third").x1);
+    TEST_ASSERT_EQUAL_INT32(120 + 10 + 4, at("third").y1);
+}
+
 // tables: every kind and key has a name and a text for the editor, no name is taken twice, and the
 // palette and the fonts are listed to their end.
 void testTables() {
@@ -1224,9 +1364,17 @@ void testTables() {
     TEST_ASSERT_EQUAL_STRING("night", SlideReader::colorName(0));
     TEST_ASSERT_EQUAL_STRING("neon_title", SlideReader::colorName(27));
     TEST_ASSERT_NULL(SlideReader::colorName(28));
-    TEST_ASSERT_EQUAL_STRING("archivo_black_9", SlideReader::fontName(0));
-    TEST_ASSERT_EQUAL_STRING("montserrat_14", SlideReader::fontName(16));
-    TEST_ASSERT_NULL(SlideReader::fontName(17));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::NIGHT, SlideReader::colorRgb(0));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::NEON_TITLE, SlideReader::colorRgb(27));
+    TEST_ASSERT_EQUAL_HEX32(0, SlideReader::colorRgb(28));
+    TEST_ASSERT_EQUAL_STRING("display", SlideReader::fontName(0));
+    TEST_ASSERT_EQUAL_STRING("text_bold", SlideReader::fontName(3));
+    TEST_ASSERT_NULL(SlideReader::fontName(4));
+    TEST_ASSERT_EQUAL_UINT8(9, SlideReader::fontSize(0, 0));
+    TEST_ASSERT_EQUAL_UINT8(40, SlideReader::fontSize(0, 7));
+    TEST_ASSERT_EQUAL_UINT8(0, SlideReader::fontSize(0, 8));
+    TEST_ASSERT_EQUAL_UINT8(0, SlideReader::fontSize(4, 0));
+    TEST_ASSERT_EQUAL_size_t(3, SlideReader::standardFont());
 }
 
 int main() {
@@ -1251,6 +1399,9 @@ int main() {
     RUN_TEST(testKeys);
     RUN_TEST(testStage);
     RUN_TEST(testMenu);
+    RUN_TEST(testFonts);
+    RUN_TEST(testLayoutMistakes);
+    RUN_TEST(testPlacement);
     RUN_TEST(testTables);
     return UNITY_END();
 }

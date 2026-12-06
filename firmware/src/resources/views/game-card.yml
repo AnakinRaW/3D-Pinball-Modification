@@ -15,12 +15,12 @@ widgets:
         height: 64
         opacity: 0
         widgets:
-          - {type: image, name: picture, align: center}
+          - {type: image, name: picture, h_align: center, v_align: center}
           - {type: sunburst_background, name: rays, dim: false}
-      - {type: lettering, name: name, font: archivo_black_20, outline: 1, align: top_mid, y: 67}
-      - {type: label, name: caption, text: HIGH SCORE, font: archivo_black_9, color: gold, letter_space: 2, align: top_mid, y: 96}
-      - {type: label, name: score, font: jetbrains_mono_bold_16, color: cyan, align: top_mid, y: 106}
-      - {type: label, name: broken_name, font: archivo_black_20, color: gray, align: top_mid, y: 68}
+      - {type: lettering, name: name, font: display, size: 20, outline: 1, h_align: center, margin: [0, 67, 0, 0]}
+      - {type: label, name: caption, text: HIGH SCORE, font: display, size: 9, color: gold, letter_space: 2, h_align: center, margin: [0, 96, 0, 0]}
+      - {type: label, name: score, font: mono, color: cyan, h_align: center, margin: [0, 106, 0, 0]}
+      - {type: label, name: broken_name, font: display, size: 20, color: gray, h_align: center, margin: [0, 68, 0, 0]}
       - {type: bulb, name: error_bulb, light: failed, width: 12, x: 10, y: 100}
-      - {type: label, name: error_at, font: montserrat_bold_12, color: fault_text, width: 188, dots: true, x: 28, y: 96}
-      - {type: label, name: error, font: montserrat_semibold_12, color: muted, width: 188, dots: true, x: 28, y: 110}
+      - {type: label, name: error_at, font: text_bold, size: 12, color: fault_text, width: 188, dots: true, x: 28, y: 96}
+      - {type: label, name: error, font: text, color: muted, width: 188, dots: true, x: 28, y: 110}

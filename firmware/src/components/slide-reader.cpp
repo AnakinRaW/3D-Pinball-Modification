@@ -32,11 +32,12 @@ template <typename T, size_t N> constexpr uint8_t countOf(const T (&)[N]) {
     return uint8_t(N);
 }
 
-const char* const ALIGNS[] = {"none",     "center",    "top_left",    "top_mid",    "top_right",
-                              "left_mid", "right_mid", "bottom_left", "bottom_mid", "bottom_right"};
+const char* const H_ALIGNS[] = {"left", "center", "right", "stretch"};
+const char* const V_ALIGNS[] = {"top", "center", "bottom", "stretch"};
 const char* const OVERFLOWS[] = {"hidden", "visible"};
 const char* const TEXT_ALIGNS[] = {"auto", "left", "center", "right"};
-const char* const FLOWS[] = {"column", "row", "column_wrap", "row_wrap"};
+const char* const FLOWS[] = {"column", "row", "column_wrap", "row_wrap", "grid"};
+constexpr uint8_t GRID_FLOW = 4;   // the place of "grid" among FLOWS
 const char* const MAINS[] = {"start",         "center",       "end",
                              "space_between", "space_around", "space_evenly"};
 const char* const CROSSES[] = {"start", "center", "end"};
@@ -68,25 +69,28 @@ static_assert(sizeof SYMBOLS == sizeof SYMBOL_TEXTS, "a symbol's text for each o
 const Key COMMON[] = {
     {"name", Value::TEXT, 0, 0, nullptr, 0, false, "The name the view finds the widget by."},
     {"x", Value::NUMBER, PLACE_MIN, PLACE_MAX, nullptr, 0, false,
-     "Pixels to the right of the parent's left edge, or of the point align picks."},
+     "Pixels to the right of the place h_align and margin give, which a transition moves."},
     {"y", Value::NUMBER, PLACE_MIN, PLACE_MAX, nullptr, 0, false,
-     "Pixels down from the parent's top edge, or from the point align picks."},
+     "Pixels down from the place v_align and margin give, which a transition moves."},
     {"width", Value::SIZE, 0, SIZE_MAX_PX, nullptr, 0, false,
      "Pixels, a percentage of the parent such as 50%, or content to fit what the widget holds."},
     {"height", Value::SIZE, 0, SIZE_MAX_PX, nullptr, 0, false,
      "Pixels, a percentage of the parent such as 50%, or content to fit what the widget holds."},
-    {"align", Value::CHOICE, 0, 0, ALIGNS, countOf(ALIGNS), false,
-     "The point of the parent the widget stands at. x and y move it from there."},
+    {"h_align", Value::CHOICE, 0, 0, H_ALIGNS, countOf(H_ALIGNS), false,
+     "Where the widget stands across the parent's width. stretch fills it between the margins."},
+    {"v_align", Value::CHOICE, 0, 0, V_ALIGNS, countOf(V_ALIGNS), false,
+     "Where the widget stands across the parent's height. stretch fills it between the margins."},
+    {"margin", Value::SPACING, 0, ROOM_MAX_PX, nullptr, 0, false,
+     "Pixels from the parent's edges the widget aligns to, or around it in a stack: one for all "
+     "four sides, [left and right, top and bottom] or [left, top, right, bottom]."},
     {"hidden", Value::FLAG, 0, 0, nullptr, 0, false,
      "Built but not shown until the view shows it."},
-    {"margin_top", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0, false,
-     "Extra pixels above the widget in a stack."},
     {"grow", Value::NUMBER, 0, GROW_MAX, nullptr, 0, false,
      "The widget's share of the room a stack has left over. 0 takes none."},
     {"overflow", Value::CHOICE, 0, 0, OVERFLOWS, countOf(OVERFLOWS), false,
      "visible lets the widget draw past its edges, such as a glow."},
     {"floating", Value::FLAG, 0, 0, nullptr, 0, false,
-     "Stands at its x and y, outside the stack's order."},
+     "Stands outside the stack's order, aligned as on a parent without one."},
     {"animate", Value::ANIMATION, 0, 0, nullptr, 0, false,
      "Moves one property from a start to an end over a time."},
     {"transitions", Value::TRANSITIONS, 0, 0, nullptr, 0, true,
@@ -116,7 +120,19 @@ const Key ANIMATION[] = {
 const Key TEXT = {
     "text",  Value::TEXT, 0,     0,
     nullptr, 0,           false, "The text. A name in braces, such as {score}, shows that value."};
-const Key FONT = {"font", Value::FONT, 0, 0, nullptr, 0, false, "One of the screen's fonts."};
+const Key FONT = {"font",
+                  Value::FONT,
+                  0,
+                  0,
+                  nullptr,
+                  0,
+                  false,
+                  "The font: display, mono, text or text_bold. A symbol alone takes LVGL's font of "
+                  "the symbols."};
+const Key FONT_SIZE = {"size",  Value::FONT_SIZE,
+                       0,       0,
+                       nullptr, 0,
+                       false,   "The font's size in pixels, one of the sizes its font comes in."};
 const Key COLOR = {"color", Value::COLOR, 0, 0, nullptr, 0, false, "A color of the palette."};
 const Key OPACITY = {"opacity", Value::NUMBER,
                      0,         OPACITY_MAX,
@@ -167,32 +183,31 @@ const Key WIDGETS = {"widgets",
                      false,
                      "The widgets inside this one. A widget is one element of the screen, such as "
                      "a text, a picture or a button. Its x and y count from this widget's corner."};
-const Key FLOW = {"flow", Value::CHOICE,
-                  0,      0,
-                  FLOWS,  countOf(FLOWS),
-                  false,  "Lines the widgets up in a column or a row, with or without wrapping."};
+const Key FLOW = {"flow",
+                  Value::CHOICE,
+                  0,
+                  0,
+                  FLOWS,
+                  countOf(FLOWS),
+                  false,
+                  "Lines the widgets up in a column or a row, with or without wrapping, "
+                  "or in the cells of a grid."};
 const Key GAP = {
     "gap", Value::NUMBER, 0, ROOM_MAX_PX, nullptr, 0, false, "Pixels between two widgets."};
-const Key PAD_TOP = {"pad_top", Value::NUMBER,
-                     0,         ROOM_MAX_PX,
-                     nullptr,   0,
-                     false,     "Pixels between the top edge and the widgets inside."};
-const Key PAD_BOTTOM = {"pad_bottom",
-                        Value::NUMBER,
-                        0,
-                        ROOM_MAX_PX,
-                        nullptr,
-                        0,
-                        false,
-                        "Pixels between the bottom edge and the widgets inside."};
-const Key PAD_LEFT = {"pad_left", Value::NUMBER,
-                      0,          ROOM_MAX_PX,
-                      nullptr,    0,
-                      false,      "Pixels between the left edge and the widgets inside."};
-const Key PAD_RIGHT = {"pad_right", Value::NUMBER,
-                       0,           ROOM_MAX_PX,
-                       nullptr,     0,
-                       false,       "Pixels between the right edge and the widgets inside."};
+const Key PADDING = {"padding",
+                     Value::SPACING,
+                     0,
+                     ROOM_MAX_PX,
+                     nullptr,
+                     0,
+                     false,
+                     "Pixels between the edges and the widgets inside: one for all four sides, "
+                     "[left and right, top and bottom] or [left, top, right, bottom]."};
+const Key COLUMNS = {
+    "columns", Value::NUMBER,
+    1,         Slide::GRID_COLUMNS,
+    nullptr,   0,
+    false,     "The columns of a grid, all of one width. A widget fills the next cell."};
 const Key MAIN = {
     "main", Value::CHOICE,
     0,      0,
@@ -300,23 +315,24 @@ const Key SHOWN = {"shown", Value::NUMBER,
                    nullptr, 0,
                    false,   "The lit bulb, counted from 0."};
 
-const Key* const LABEL_KEYS[] = {&TEXT,       &FONT,   &COLOR, &OPACITY,      &WRAP, &RECOLOR,
-                                 &TEXT_ALIGN, &SYMBOL, &SCALE, &LETTER_SPACE, &DOTS};
+const Key* const LABEL_KEYS[] = {&TEXT,    &FONT,       &FONT_SIZE, &COLOR, &OPACITY,      &WRAP,
+                                 &RECOLOR, &TEXT_ALIGN, &SYMBOL,    &SCALE, &LETTER_SPACE, &DOTS};
 const Key* const IMAGE_KEYS[] = {&FILE_KEY};
 const Key* const VIDEO_KEYS[] = {&FILE_KEY, &LOOP};
 const Key* const ANIMATION_KEYS[] = {&FRAMES, &FRAME_MS, &LOOP};
-const Key* const RECT_KEYS[] = {&COLOR,        &OPACITY,   &RADIUS,      &BORDER_COLOR,
-                                &BORDER_WIDTH, &CLICKABLE, &GLOW,        &GLOW_COLOR,
-                                &GLOW_OPACITY, &GRADIENT,  &BORDER_SIDE, &WIDGETS};
-const Key* const STACK_KEYS[] = {&FLOW,     &GAP,       &ROW_GAP, &PAD_TOP, &PAD_BOTTOM,
-                                 &PAD_LEFT, &PAD_RIGHT, &MAIN,    &CROSS,   &WIDGETS};
+const Key* const RECT_KEYS[] = {&COLOR,       &OPACITY, &RADIUS,     &BORDER_COLOR, &BORDER_WIDTH,
+                                &CLICKABLE,   &GLOW,    &GLOW_COLOR, &GLOW_OPACITY, &GRADIENT,
+                                &BORDER_SIDE, &PADDING, &WIDGETS};
+const Key* const STACK_KEYS[] = {&FLOW,    &COLUMNS, &GAP,   &ROW_GAP,
+                                 &PADDING, &MAIN,    &CROSS, &WIDGETS};
 const Key* const BUTTON_KEYS[] = {&TEXT, &PLAQUE, &RECOLOR};
 const Key* const CARD_KEYS[] = {&TITLE, &TONE, &WIDGETS};
 const Key* const BULB_KEYS[] = {&LIGHT};
 const Key* const SUNBURST_BACKGROUND_KEYS[] = {&DIM};
 const Key* const BACKDROP_KEYS[] = {&SHADE, &WIDGETS};
 const Key* const HEADER_KEYS[] = {&BAND_TITLE, &CENTERED, &COLOR, &WIDGETS};
-const Key* const HEADER_BUTTON_KEYS[] = {&SIDE, &SYMBOL, &TEXT, &FONT, &COLOR, &WIDGETS};
+const Key* const HEADER_BUTTON_KEYS[] = {&SIDE,      &SYMBOL, &TEXT,   &FONT,
+                                         &FONT_SIZE, &COLOR,  &WIDGETS};
 const Key* const TILE_KEYS[] = {&TONE, &WIDGETS};
 const Key* const SCROLL_LIST_KEYS[] = {&WIDGETS};
 const Key* const ROW_KEYS[] = {&ROW_TITLE, &DETAIL, &COLOR, &ICON, &ICON_COLOR, &WIDGETS};
@@ -327,8 +343,8 @@ const Key* const PAGER_KEYS[] = {&PAGES, &SHOWN};
 const Key* const KEY_KEYS[] = {&TEXT, &LIT, &WIDGETS};
 const Key* const SCORE_LINE_KEYS[] = {&LIT, &DARK, &WIDGETS};
 const Key* const CURTAIN_KEYS[] = {&GLOW, &GLOW_COLOR, &GLOW_OPACITY};
-const Key* const LETTERING_KEYS[] = {&TEXT, &FONT, &OUTLINE};
-const Key* const TAG_KEYS[] = {&TEXT, &FONT, &PAD_LEFT, &PAD_RIGHT};
+const Key* const LETTERING_KEYS[] = {&TEXT, &FONT, &FONT_SIZE, &OUTLINE};
+const Key* const TAG_KEYS[] = {&TEXT, &FONT, &FONT_SIZE, &PADDING};
 
 const Kind KINDS[] = {
     {"label", WidgetKind::LABEL, LABEL_KEYS, countOf(LABEL_KEYS), false,
@@ -421,29 +437,35 @@ const NamedColor COLORS[] = {
     {"neon_title", controls::color::NEON_TITLE},
 };
 
-struct NamedFont {
-    const char* name;
+/// One size of a font, with the font converted for it.
+struct FontSize {
+    uint8_t px;
     const lv_font_t* font;
 };
-const NamedFont FONTS[] = {
-    {"archivo_black_9", &archivo_black_9},
-    {"archivo_black_12", &archivo_black_12},
-    {"archivo_black_13", &archivo_black_13},
-    {"archivo_black_14", &archivo_black_14},
-    {"archivo_black_17", &archivo_black_17},
-    {"archivo_black_20", &archivo_black_20},
-    {"archivo_black_30", &archivo_black_30},
-    {"archivo_black_40", &archivo_black_40},
-    {"jetbrains_mono_bold_12", &jetbrains_mono_bold_12},
-    {"jetbrains_mono_bold_16", &jetbrains_mono_bold_16},
-    {"jetbrains_mono_bold_20", &jetbrains_mono_bold_20},
-    {"montserrat_semibold_12", &montserrat_semibold_12},
-    {"montserrat_semibold_14", &montserrat_semibold_14},
-    {"montserrat_bold_12", &montserrat_bold_12},
-    {"montserrat_bold_14", &montserrat_bold_14},
-    {"montserrat_bold_16", &montserrat_bold_16},
-    {"montserrat_14", &lv_font_montserrat_14},
+const FontSize DISPLAY_SIZES[] = {{9, &archivo_black_9},   {12, &archivo_black_12},
+                                  {13, &archivo_black_13}, {14, &archivo_black_14},
+                                  {17, &archivo_black_17}, {20, &archivo_black_20},
+                                  {30, &archivo_black_30}, {40, &archivo_black_40}};
+const FontSize MONO_SIZES[] = {
+    {12, &jetbrains_mono_bold_12}, {16, &jetbrains_mono_bold_16}, {20, &jetbrains_mono_bold_20}};
+const FontSize TEXT_SIZES[] = {{12, &montserrat_semibold_12}, {14, &montserrat_semibold_14}};
+const FontSize TEXT_BOLD_SIZES[] = {
+    {12, &montserrat_bold_12}, {14, &montserrat_bold_14}, {16, &montserrat_bold_16}};
+
+/// A font by the name a file gives it, with its sizes and the size a widget takes without one.
+struct FontFamily {
+    const char* name;
+    uint8_t standardPx;
+    const FontSize* sizes;
+    uint8_t count;
 };
+const FontFamily FONTS[] = {
+    {"display", 14, DISPLAY_SIZES, countOf(DISPLAY_SIZES)},
+    {"mono", 16, MONO_SIZES, countOf(MONO_SIZES)},
+    {"text", 12, TEXT_SIZES, countOf(TEXT_SIZES)},
+    {"text_bold", 14, TEXT_BOLD_SIZES, countOf(TEXT_BOLD_SIZES)},
+};
+constexpr uint8_t TEXT_BOLD = 3;   // the place of text_bold among FONTS, a widget's font by default
 
 /// Reads one file's widgets and reports each mistake with its place.
 class Reader {
@@ -462,11 +484,13 @@ private:
     bool size(YamlTree::Id id, const Key& key, int32_t& v);
     bool flag(YamlTree::Id id, bool& v);
     bool choice(YamlTree::Id id, const Key& key, uint8_t& v);
+    bool spacing(YamlTree::Id id, const Key& key, Spacing& v);
+    void font(SlideWidget& w, YamlTree::Id family, YamlTree::Id size);
     const char* text(YamlTree::Id id);
     void apply(SlideWidget& w, YamlTree::Id id, const Key& key);
     bool animation(WidgetAnimation& a, YamlTree::Id id, const char* what);
     void transitions(const SlideWidget& w, YamlTree::Id id);
-    uint16_t widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTree::Id& children);
+    uint16_t widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTree::Id& children);
 
     const YamlTree& tree;
     const char* file;
@@ -564,6 +588,83 @@ bool Reader::choice(YamlTree::Id id, const Key& key, uint8_t& v) {
     return false;
 }
 
+bool Reader::spacing(YamlTree::Id id, const Key& key, Spacing& v) {
+    int32_t sides[4] = {};
+    uint8_t n = 0;
+    if (tree.kind(id) == YamlTree::Kind::VALUE) {
+        n = number(id, key, sides[0]) ? 1 : 0;
+        if (n == 0) {
+            return false;
+        }
+    } else if (tree.kind(id) == YamlTree::Kind::LIST) {
+        for (YamlTree::Id e = tree.first(id); e != YamlTree::NONE; e = tree.next(e)) {
+            if (n == countOf(sides)) {
+                n = 0;
+                break;
+            }
+            // number() reports a side that is no whole number in range.
+            if (!number(e, key, sides[n])) {
+                return false;
+            }
+            ++n;
+        }
+    }
+    // One value stands for all four sides, two for left and right then top and bottom, and four
+    // run left, top, right and bottom.
+    if (n == 1) {
+        v = {sides[0], sides[0], sides[0], sides[0]};
+    } else if (n == 2) {
+        v = {sides[0], sides[1], sides[0], sides[1]};
+    } else if (n == countOf(sides)) {
+        v = {sides[0], sides[1], sides[2], sides[3]};
+    } else {
+        problem(id, "%s is one number, [left and right, top and bottom] or four numbers", key.name);
+        return false;
+    }
+    return true;
+}
+
+void Reader::font(SlideWidget& w, YamlTree::Id family, YamlTree::Id size) {
+    uint8_t f = TEXT_BOLD;
+    if (family != YamlTree::NONE) {
+        f = countOf(FONTS);
+        for (uint8_t i = 0; i < countOf(FONTS); ++i) {
+            f = strcmp(FONTS[i].name, tree.text(family)) == 0 ? i : f;
+        }
+        if (f == countOf(FONTS)) {
+            problem(family, "font \"%s\" is none of display, mono, text and text_bold",
+                    tree.text(family));
+            return;
+        }
+    } else if (size == YamlTree::NONE) {
+        // A header button's symbols and a label of a symbol alone take LVGL's font of the symbols.
+        if (w.kind == WidgetKind::HEADER_BUTTON ||
+            (w.kind == WidgetKind::LABEL && w.symbol[0] != '\0')) {
+            w.font = &lv_font_montserrat_14;
+        }
+        return;
+    }
+    const FontFamily& ff = FONTS[f];
+    double px = ff.standardPx;
+    if (size != YamlTree::NONE &&
+        (tree.kind(size) != YamlTree::Kind::VALUE || !YamlTree::readNumber(tree.text(size), px))) {
+        px = 0;
+    }
+    for (uint8_t i = 0; i < ff.count; ++i) {
+        if (double(ff.sizes[i].px) == px) {
+            w.font = ff.sizes[i].font;
+            return;
+        }
+    }
+    char sizes[PROBLEM_BYTES] = "";
+    for (uint8_t i = 0; i < ff.count; ++i) {
+        const size_t used = strlen(sizes);
+        snprintf(sizes + used, sizeof sizes - used, "%s%u", i > 0 ? ", " : "",
+                 unsigned(ff.sizes[i].px));
+    }
+    problem(size, "size of %s is one of %s", ff.name, sizes);
+}
+
 const char* Reader::text(YamlTree::Id id) {
     const char* t = tree.text(id);
     const char* copy = layout.keep(t, strlen(t));
@@ -656,8 +757,6 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
             w.x = v;
         } else if (is("y")) {
             w.y = v;
-        } else if (is("margin_top")) {
-            w.marginTop = v;
         } else if (is("grow")) {
             w.grow = uint8_t(v);
         } else if (is("opacity")) {
@@ -670,14 +769,8 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
             w.borderWidth = v;
         } else if (is("gap")) {
             w.gap = v;
-        } else if (is("pad_top")) {
-            w.padTop = v;
-        } else if (is("pad_bottom")) {
-            w.padBottom = v;
-        } else if (is("pad_left")) {
-            w.padLeft = v;
-        } else if (is("pad_right")) {
-            w.padRight = v;
+        } else if (is("columns")) {
+            w.columns = uint8_t(v);
         } else if (is("value") || is("shown")) {
             w.value = v;
         } else if (is("pages")) {
@@ -754,14 +847,16 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
         if (!choice(id, key, c)) {
             return;
         }
-        if (is("align")) {
-            w.align = WidgetAlign(c);
+        if (is("h_align") || is("v_align")) {
+            (is("h_align") ? w.hAlign : w.vAlign) = WidgetAlign(c);
         } else if (is("overflow")) {
             w.overflowVisible = c == 1;
         } else if (is("text_align")) {
             const lv_text_align_t aligns[] = {LV_TEXT_ALIGN_AUTO, LV_TEXT_ALIGN_LEFT,
                                               LV_TEXT_ALIGN_CENTER, LV_TEXT_ALIGN_RIGHT};
             w.textAlign = aligns[c];
+        } else if (is("flow") && c == GRID_FLOW) {
+            w.columns = w.columns > 0 ? w.columns : 1;
         } else if (is("flow")) {
             const lv_flex_flow_t flows[] = {LV_FLEX_FLOW_COLUMN, LV_FLEX_FLOW_ROW,
                                             LV_FLEX_FLOW_COLUMN_WRAP, LV_FLEX_FLOW_ROW_WRAP};
@@ -805,14 +900,8 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
         }
         problem(id, "color \"%s\" is none of the palette's", tree.text(id));
         return;
-    case Value::FONT:
-        for (const NamedFont& nf : FONTS) {
-            if (strcmp(nf.name, tree.text(id)) == 0) {
-                w.font = nf.font;
-                return;
-            }
-        }
-        problem(id, "font \"%s\" is none of the host's", tree.text(id));
+    case Value::SPACING:
+        spacing(id, key, is("margin") ? w.margin : w.padding);
         return;
     case Value::FILES:
         if (tree.kind(id) != YamlTree::Kind::LIST) {
@@ -834,12 +923,14 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
     case Value::TRANSITIONS:
         transitions(w, id);
         return;
+    case Value::FONT:
+    case Value::FONT_SIZE:
     case Value::WIDGETS:
         return;
     }
 }
 
-uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTree::Id& children) {
+uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTree::Id& children) {
     children = YamlTree::NONE;
     if (tree.kind(item) != YamlTree::Kind::SECTION) {
         problem(item, "a widget is a section of keys");
@@ -859,7 +950,9 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTre
         problem(type, "%s belongs to a host's layout", kind->name);
         return SlideLayout::NONE;
     }
-    if (kind->kind == WidgetKind::HEADER_BUTTON && !inHeader) {
+    const SlideWidget* holder = owner != SlideLayout::NONE ? &layout[owner] : nullptr;
+    if (kind->kind == WidgetKind::HEADER_BUTTON &&
+        (holder == nullptr || holder->kind != WidgetKind::HEADER)) {
         problem(type, "a header_button stands in a header's widgets");
         return SlideLayout::NONE;
     }
@@ -872,12 +965,15 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTre
     w->kind = kind->kind;
     w->depth = depth;
     if (kind->kind == WidgetKind::HEADER_BUTTON) {
-        // The header's symbols are gold, in LVGL's font of its symbols.
-        w->color = controls::color::GOLD;
-        w->font = &lv_font_montserrat_14;
+        w->color = controls::color::GOLD;   // the header's symbols
     } else if (kind->kind == WidgetKind::ROW) {
         w->color = controls::color::MUTED;   // a row's detail
     }
+    YamlTree::Id family = YamlTree::NONE;
+    YamlTree::Id size = YamlTree::NONE;
+    YamlTree::Id aligned = YamlTree::NONE;   // the widget's h_align or v_align
+    YamlTree::Id columns = YamlTree::NONE;
+    YamlTree::Id flow = YamlTree::NONE;
     for (YamlTree::Id k = tree.first(item); k != YamlTree::NONE; k = tree.next(k)) {
         const char* name = tree.name(k);
         if (strcmp(name, "type") == 0) {
@@ -888,6 +984,10 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTre
             problem(k, "%s: unknown key of a %s", name, kind->name);
         } else if (key->host && !host) {
             problem(k, "%s belongs to a host's layout", name);
+        } else if (key->value == Value::FONT) {
+            family = k;
+        } else if (key->value == Value::FONT_SIZE) {
+            size = k;
         } else if (key->value == Value::WIDGETS) {
             if (tree.kind(k) != YamlTree::Kind::LIST) {
                 problem(k, "widgets is a list of widgets");
@@ -895,8 +995,27 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, bool inHeader, YamlTre
                 children = k;
             }
         } else {
+            aligned = strcmp(name, "h_align") == 0 || strcmp(name, "v_align") == 0 ? k : aligned;
+            columns = strcmp(name, "columns") == 0 ? k : columns;
+            flow = strcmp(name, "flow") == 0 ? k : flow;
             apply(*w, k, *key);
         }
+    }
+    font(*w, family, size);
+    if (flow == YamlTree::NONE || strcmp(tree.text(flow), FLOWS[GRID_FLOW]) != 0) {
+        if (columns != YamlTree::NONE) {
+            problem(columns, "columns needs flow: grid");
+        }
+        w->columns = 0;
+    }
+    // A stack's flow places its widgets, so only a grid's cell and a floating widget align.
+    const bool flowing =
+        holder != nullptr &&
+        (holder->kind == WidgetKind::STACK || holder->kind == WidgetKind::PLAQUE) &&
+        holder->columns == 0;
+    if (aligned != YamlTree::NONE && flowing && !w->floating) {
+        problem(aligned, "%s: a stack's flow places its widgets, main and cross align them",
+                tree.name(aligned));
     }
     return at;
 }
@@ -935,9 +1054,7 @@ bool Reader::read() {
         const YamlTree::Id item = level.item;
         level.item = tree.next(item);
         YamlTree::Id children = YamlTree::NONE;
-        const bool inHeader =
-            level.owner != SlideLayout::NONE && layout[level.owner].kind == WidgetKind::HEADER;
-        const uint16_t at = widget(item, uint8_t(depth - 1), inHeader, children);
+        const uint16_t at = widget(item, uint8_t(depth - 1), level.owner, children);
         if (at == SlideLayout::NONE || children == YamlTree::NONE ||
             tree.first(children) == YamlTree::NONE) {
             continue;
@@ -977,6 +1094,18 @@ const char* SlideReader::colorName(size_t i) {
     return i < sizeof COLORS / sizeof COLORS[0] ? COLORS[i].name : nullptr;
 }
 
+uint32_t SlideReader::colorRgb(size_t i) {
+    return i < countOf(COLORS) ? COLORS[i].rgb : 0;
+}
+
 const char* SlideReader::fontName(size_t i) {
-    return i < sizeof FONTS / sizeof FONTS[0] ? FONTS[i].name : nullptr;
+    return i < countOf(FONTS) ? FONTS[i].name : nullptr;
+}
+
+size_t SlideReader::standardFont() {
+    return TEXT_BOLD;
+}
+
+uint8_t SlideReader::fontSize(size_t font, size_t i) {
+    return font < countOf(FONTS) && i < FONTS[font].count ? FONTS[font].sizes[i].px : 0;
 }

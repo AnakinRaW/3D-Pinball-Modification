@@ -318,7 +318,8 @@ void testReplace() {
                        "  - type: backdrop\n"
                        "    name: backdrop\n"
                        "    widgets:\n"
-                       "      - {type: card, name: card, width: 200, align: center, wobble: 3}\n";
+                       "      - {type: card, name: card, width: 200, h_align: center, "
+                       "v_align: center, wobble: 3}\n";
     LayoutProblems problems;
     TEST_ASSERT_FALSE(HostLayouts::replace("notice-view", text, strlen(text), problems));
     TEST_ASSERT_EQUAL_UINT32(1, problems.count);

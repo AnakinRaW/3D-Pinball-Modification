@@ -9,9 +9,10 @@
 //       tone: fault
 //       title: 2 FAULTS AT START
 //       width: 292                 # pixels, a share such as 100%, or content
-//       align: center
+//       h_align: center            # left, center, right or stretch
+//       margin: [0, 8]             # from the edges it aligns to: left and right, top and bottom
 //       widgets:                   # a rect, a stack, a card or a backdrop holds widgets
-//         - {type: label, text: "Score {score}", font: archivo_black_20, color: gold}
+//         - {type: label, text: "Score {score}", font: display, size: 20, color: gold}
 //
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
@@ -36,6 +37,8 @@ public:
         FLAG,          // true or false
         COLOR,         // a color of the host's palette by its name
         FONT,          // one of the host's fonts by its name
+        FONT_SIZE,     // one of the sizes of the widget's font, in pixels
+        SPACING,       // pixels from min to max for all four sides, or a list of two or four
         FILES,         // a list of picture files
         WIDGETS,       // a list of widgets inside this one
         ANIMATION,     // a section of ANIMATION_KEYS
@@ -95,6 +98,21 @@ public:
     /// Gets the names of the palette's colors, which COLOR takes.
     static const char* colorName(size_t i);
 
+    /// Gets the color of the palette at a place in the order of colorName(), as 0xRRGGBB.
+    ///
+    /// @return  0 past the last color.
+    static uint32_t colorRgb(size_t i);
+
     /// Gets the names of the host's fonts, which FONT takes.
     static const char* fontName(size_t i);
+
+    /// Gets a size a font comes in, which FONT_SIZE takes.
+    ///
+    /// @param font  The font's place in the order of fontName().
+    /// @param i     The size's place, from the smallest up.
+    /// @return      The size in pixels, 0 past the last.
+    static uint8_t fontSize(size_t font, size_t i);
+
+    /// Gets the place in the order of fontName() of the font a widget takes without one.
+    static size_t standardFont();
 };

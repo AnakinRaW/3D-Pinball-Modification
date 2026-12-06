@@ -45,18 +45,17 @@ enum class WidgetKind : uint8_t {
     TAG,                   // a gold tag with its text
 };
 
-/// Where a widget stands on its parent. NONE takes x and y from the parent's top left corner.
-enum class WidgetAlign : uint8_t {
-    NONE,
-    CENTER,
-    TOP_LEFT,
-    TOP_MID,
-    TOP_RIGHT,
-    LEFT_MID,
-    RIGHT_MID,
-    BOTTOM_LEFT,
-    BOTTOM_MID,
-    BOTTOM_RIGHT,
+/// Where a widget stands along one axis of its parent: at the start, which is the left or the top
+/// edge, in the middle, at the end, which is the right or the bottom edge, or across the whole
+/// parent.
+enum class WidgetAlign : uint8_t { START, CENTER, END, STRETCH };
+
+/// Room on the four sides of a widget, a margin outside it or a padding inside it, in pixels.
+struct Spacing {
+    int32_t left = 0;
+    int32_t top = 0;
+    int32_t right = 0;
+    int32_t bottom = 0;
 };
 
 /// What an animation of a widget changes.
@@ -103,13 +102,14 @@ struct SlideWidget {
     int32_t y = 0;
     int32_t width = LV_SIZE_CONTENT;   // pixels, lv_pct() or LV_SIZE_CONTENT
     int32_t height = LV_SIZE_CONTENT;
-    WidgetAlign align = WidgetAlign::NONE;
-    bool hidden = false;     // built, but not shown
-    bool skip = false;       // not built, with its widgets, as its user sets it before a build
-    int32_t marginTop = 0;   // the room above it inside a stack
-    uint8_t grow = 0;        // its share of a stack's free room, 0 for none
+    WidgetAlign hAlign = WidgetAlign::START;   // along the parent's width
+    WidgetAlign vAlign = WidgetAlign::START;   // along the parent's height
+    Spacing margin;        // the room from the edge it aligns to, or around it in a stack
+    bool hidden = false;   // built, but not shown
+    bool skip = false;     // not built, with its widgets, as its user sets it before a build
+    uint8_t grow = 0;      // its share of a stack's free room, 0 for none
     bool overflowVisible = false;   // draws past its edges, such as a bulb's glow
-    bool floating = false;          // stands outside a stack's order, at its x and y
+    bool floating = false;          // stands outside a stack's order, aligned on the stack
     bool clickable = false;         // a rectangle that takes the touch
     int32_t glow = 0;               // a rectangle's or a curtain's glow in pixels, 0 for none
     uint32_t glowColor = controls::color::BULB;
@@ -154,12 +154,10 @@ struct SlideWidget {
     bool dark = false;      // a score line on the stage's near-black, false on a page's velvet
 
     lv_flex_flow_t flow = LV_FLEX_FLOW_COLUMN;
+    uint8_t columns = 0;   // a stack's grid columns, 0 for a flow
     int32_t gap = 0;
-    int32_t rowGap = -1;   // between two rows of a wrapping stack, -1 for gap
-    int32_t padTop = 0;
-    int32_t padBottom = 0;
-    int32_t padLeft = 0;
-    int32_t padRight = 0;
+    int32_t rowGap = -1;   // between two rows of a wrapping stack or a grid, -1 for gap
+    Spacing padding;       // the room between a container's edges and the widgets inside
     lv_flex_align_t mainAlign = LV_FLEX_ALIGN_START;    // along the stack
     lv_flex_align_t crossAlign = LV_FLEX_ALIGN_START;   // across it
 
@@ -318,7 +316,9 @@ protected:
 /// Builds the widgets of a layout into an LVGL object and finds the objects it built by name.
 class Slide {
 public:
-    static constexpr uint16_t WIDGETS = 96;   // a decision: the widgets of one build
+    static constexpr uint16_t WIDGETS = 96;      // a decision: the widgets of one build
+    static constexpr uint8_t GRID_COLUMNS = 6;   // a decision: the most columns of a grid
+    static constexpr uint8_t GRID_ROWS = 16;     // a decision: the most rows of a grid
 
     /// Builds every widget of @p layout that its user does not skip into @p parent.
     ///

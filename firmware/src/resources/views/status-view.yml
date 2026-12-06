@@ -7,25 +7,24 @@ widgets:
     name: status
     width: 44
     height: 38
-    align: top_right
+    h_align: right
     opacity: 0
     clickable: true
     widgets:
-      - {type: bulb, light: failed, width: 16, align: top_right, x: -6, y: 8}
+      - {type: bulb, light: failed, width: 16, h_align: right, margin: [0, 8, 6, 0]}
   - type: rect
     name: card
     width: 44
     height: 18
-    align: bottom_left
-    x: 6
-    y: -4
+    v_align: bottom
+    margin: [6, 0, 0, 4]
     radius: 4
     color: night
     opacity: 217
     border_width: 1
     border_color: gold
     widgets:
-      - {type: label, symbol: sd_card, font: montserrat_14, color: gold, align: left_mid, x: 3}
-      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, align: left_mid, x: 17}
-      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, opacity: 127, align: left_mid, x: 24}
-      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, opacity: 51, align: left_mid, x: 31}
+      - {type: label, symbol: sd_card, color: gold, v_align: center, margin: [3, 0, 0, 0]}
+      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, v_align: center, margin: [17, 0, 0, 0]}
+      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, opacity: 127, v_align: center, margin: [24, 0, 0, 0]}
+      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, opacity: 51, v_align: center, margin: [31, 0, 0, 0]}

@@ -26,7 +26,8 @@ widgets:
     gap: 4
     main: center
     cross: center
-    align: center
+    h_align: center
+    v_align: center
     hidden: true
     widgets:
       - {type: bulb, light: lit, width: 8}
@@ -39,5 +40,5 @@ widgets:
         color: gold_light
         gradient: gold_dark
         widgets:
-          - {type: label, name: where, font: archivo_black_17, color: shadow, align: center}
+          - {type: label, name: where, font: display, size: 17, color: shadow, h_align: center, v_align: center}
       - {type: bulb, light: lit, width: 8}

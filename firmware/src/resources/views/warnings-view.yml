@@ -11,10 +11,12 @@ widgets:
       - {type: header_button, name: back, symbol: left}
       - type: label
         name: count
-        font: jetbrains_mono_bold_12
+        font: mono
+        size: 12
         color: cyan
-        align: right_mid
-        x: -10
+        h_align: right
+        v_align: center
+        margin: [0, 0, 10, 0]
   - type: scroll_list
     y: 46
     height: 194
@@ -23,23 +25,21 @@ widgets:
         name: entry
         repeat: warnings
         width: 100%
-        pad_top: 6
-        pad_bottom: 6
-        pad_left: 30
-        pad_right: 8
+        padding: [30, 6, 8, 6]
         widgets:
           # the bulb in the room left of the texts
           - {type: bulb, light: warning, floating: true, x: -22, y: 2}
-          - {type: label, name: source, font: montserrat_bold_12, color: amber}
+          - {type: label, name: source, font: text_bold, size: 12, color: amber}
           - type: label
             name: times
-            font: jetbrains_mono_bold_12
+            font: mono
+            size: 12
             color: amber
             floating: true
-            align: top_right
+            h_align: right
           - type: label
             name: text
-            font: montserrat_semibold_12
+            font: text
             color: cream
             width: 100%
             wrap: true

@@ -3,12 +3,12 @@
 widgets:
   - {type: rect, color: night, width: 320, height: 240}
   - {type: touch_mark, name: mark}
-  - {type: label, text: TOUCH THE GOLD MARK, font: archivo_black_14, color: gold, align: top_mid, y: 80}
+  - {type: label, text: TOUCH THE GOLD MARK, font: display, color: gold, h_align: center, margin: [0, 80, 0, 0]}
   - type: label
     text: Tap its center, and it moves to the next corner
-    font: montserrat_semibold_12
+    font: text
     color: muted
-    align: top_mid
-    y: 104
-  - {type: pager, name: pages, pages: 4, align: top_mid, y: 132}
-  - {type: button, name: cancel, plaque: violet, text: CANCEL, width: 120, align: top_mid, y: 176}
+    h_align: center
+    margin: [0, 104, 0, 0]
+  - {type: pager, name: pages, pages: 4, h_align: center, margin: [0, 132, 0, 0]}
+  - {type: button, name: cancel, plaque: violet, text: CANCEL, width: 120, h_align: center, margin: [0, 176, 0, 0]}

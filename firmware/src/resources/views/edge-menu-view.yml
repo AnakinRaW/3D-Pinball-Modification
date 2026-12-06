@@ -19,7 +19,7 @@ widgets:
         centered: false
         widgets:
           - {type: header_button, name: close, side: right, text: "\uF054\uF054"}
-          - {type: header_button, name: mute, side: right, symbol: volume, font: montserrat_bold_14, align: right_mid, x: -44}
+          - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0]}
       - {type: row, name: sound, title: Sound, symbol: volume, icon_color: ramp, width: 194, x: 6, y: 48}
       - {type: row, name: lights, title: Lights, symbol: charge, icon_color: board, width: 194, x: 6, y: 96}
       - type: row
@@ -30,15 +30,16 @@ widgets:
         x: 6
         y: 144
         widgets:
-          - {type: bulb, name: status_bulb, light: works, align: left_mid, x: 12}
-      - {type: button, name: end, plaque: red, text: "\uF053  END GAME", width: 194, align: bottom_mid, x: 1, y: -4}
+          - {type: bulb, name: status_bulb, light: works, v_align: center, margin: [12, 0, 0, 0]}
+      - {type: button, name: end, plaque: red, text: "\uF053  END GAME", width: 194, h_align: center, v_align: bottom, margin: [0, 0, 0, 4], x: 1}
   - type: rect
     name: tab
     color: gold
     radius: 8
     width: 16
     height: 56
-    align: right_mid
-    x: -2
+    h_align: right
+    v_align: center
+    margin: [0, 0, 2, 0]
     widgets:
-      - {type: label, symbol: left, font: montserrat_14, color: shadow, align: center}
+      - {type: label, symbol: left, color: shadow, h_align: center, v_align: center}

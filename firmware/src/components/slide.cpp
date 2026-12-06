@@ -13,31 +13,69 @@ constexpr size_t SYMBOL_TEXT_BYTES = 32;   // a decision: a symbol with the text
 constexpr int32_t WHOLE_PERCENT = 100;
 constexpr int32_t WHOLE_SCALE = 256;   // LVGL's transform scale of the whole size
 
-/// Gets the LVGL alignment of a widget's place.
-lv_align_t alignOf(WidgetAlign a) {
+/// Gets the LVGL alignment of a widget's place on a parent without a layout. A stretched widget
+/// stands at the start of its axis.
+lv_align_t alignOf(WidgetAlign h, WidgetAlign v) {
+    const lv_align_t aligns[3][3] = {
+        {LV_ALIGN_TOP_LEFT, LV_ALIGN_TOP_MID, LV_ALIGN_TOP_RIGHT},
+        {LV_ALIGN_LEFT_MID, LV_ALIGN_CENTER, LV_ALIGN_RIGHT_MID},
+        {LV_ALIGN_BOTTOM_LEFT, LV_ALIGN_BOTTOM_MID, LV_ALIGN_BOTTOM_RIGHT},
+    };
+    const auto step = [](WidgetAlign a) { return a == WidgetAlign::STRETCH ? 0 : int(a); };
+    return aligns[step(v)][step(h)];
+}
+
+/// Gets the offset along one axis from the point a widget aligns to, from its margins on the two
+/// sides and the place it is moved by.
+int32_t offsetOf(WidgetAlign a, int32_t start, int32_t end, int32_t moved) {
     switch (a) {
     case WidgetAlign::CENTER:
-        return LV_ALIGN_CENTER;
-    case WidgetAlign::TOP_LEFT:
-        return LV_ALIGN_TOP_LEFT;
-    case WidgetAlign::TOP_MID:
-        return LV_ALIGN_TOP_MID;
-    case WidgetAlign::TOP_RIGHT:
-        return LV_ALIGN_TOP_RIGHT;
-    case WidgetAlign::LEFT_MID:
-        return LV_ALIGN_LEFT_MID;
-    case WidgetAlign::RIGHT_MID:
-        return LV_ALIGN_RIGHT_MID;
-    case WidgetAlign::BOTTOM_LEFT:
-        return LV_ALIGN_BOTTOM_LEFT;
-    case WidgetAlign::BOTTOM_MID:
-        return LV_ALIGN_BOTTOM_MID;
-    case WidgetAlign::BOTTOM_RIGHT:
-        return LV_ALIGN_BOTTOM_RIGHT;
-    case WidgetAlign::NONE:
+        return moved + (start - end) / 2;
+    case WidgetAlign::END:
+        return moved - end;
+    case WidgetAlign::START:
+    case WidgetAlign::STRETCH:
         break;
     }
-    return LV_ALIGN_DEFAULT;
+    return moved + start;
+}
+
+/// Gets the LVGL alignment of a widget in its grid cell.
+lv_grid_align_t cellAlignOf(WidgetAlign a) {
+    const lv_grid_align_t aligns[] = {LV_GRID_ALIGN_START, LV_GRID_ALIGN_CENTER, LV_GRID_ALIGN_END,
+                                      LV_GRID_ALIGN_STRETCH};
+    return aligns[uint8_t(a)];
+}
+
+/// The tracks of a grid. LVGL keeps a grid's arrays of tracks for the grid's whole life, so they
+/// stand in the flash, a row of equal columns for each count and rows that fit what they hold.
+struct GridTracks {
+    int32_t columns[Slide::GRID_COLUMNS][Slide::GRID_COLUMNS + 1];
+    int32_t rows[Slide::GRID_ROWS + 1];
+};
+
+constexpr GridTracks gridTracks() {
+    GridTracks t{};
+    for (uint8_t n = 0; n < Slide::GRID_COLUMNS; ++n) {
+        for (uint8_t k = 0; k <= Slide::GRID_COLUMNS; ++k) {
+            t.columns[n][k] = k <= n ? LV_GRID_FR(1) : LV_GRID_TEMPLATE_LAST;
+        }
+    }
+    for (uint8_t k = 0; k < Slide::GRID_ROWS; ++k) {
+        t.rows[k] = LV_GRID_CONTENT;
+    }
+    t.rows[Slide::GRID_ROWS] = LV_GRID_TEMPLATE_LAST;
+    return t;
+}
+
+constexpr GridTracks GRID_TRACKS = gridTracks();
+
+/// Sets a container's padding.
+void pad(lv_obj_t* o, const Spacing& p) {
+    lv_obj_set_style_pad_top(o, p.top, 0);
+    lv_obj_set_style_pad_bottom(o, p.bottom, 0);
+    lv_obj_set_style_pad_left(o, p.left, 0);
+    lv_obj_set_style_pad_right(o, p.right, 0);
 }
 
 /// Creates an object without LVGL's theme that neither scrolls nor takes the touch.
@@ -100,7 +138,6 @@ void setWidth(void* var, int32_t v) {
 void setHeight(void* var, int32_t v) {
     lv_obj_set_height(static_cast<lv_obj_t*>(var), v);
 }
-/// Lines up a stack's or a plaque's widgets in its flow, with its gap and its padding.
 /// Sets the glow a widget casts around it, where it has one.
 void glow(lv_obj_t* o, const SlideWidget& w) {
     if (w.glow == 0) {
@@ -113,17 +150,46 @@ void glow(lv_obj_t* o, const SlideWidget& w) {
     }
 }
 
+/// Lines up a stack's or a plaque's widgets in its flow or its grid, with its gaps and its
+/// padding.
 void lineUp(lv_obj_t* o, const SlideWidget& w) {
-    lv_obj_set_flex_flow(o, w.flow);
+    if (w.columns > 0) {
+        lv_obj_set_grid_dsc_array(o, GRID_TRACKS.columns[w.columns - 1], GRID_TRACKS.rows);
+    } else {
+        lv_obj_set_flex_flow(o, w.flow);
+    }
     lv_obj_set_style_pad_row(o, w.rowGap >= 0 ? w.rowGap : w.gap, 0);
     lv_obj_set_style_pad_column(o, w.gap, 0);
-    lv_obj_set_style_pad_top(o, w.padTop, 0);
-    lv_obj_set_style_pad_bottom(o, w.padBottom, 0);
-    lv_obj_set_style_pad_left(o, w.padLeft, 0);
-    lv_obj_set_style_pad_right(o, w.padRight, 0);
-    if (w.mainAlign != LV_FLEX_ALIGN_START || w.crossAlign != LV_FLEX_ALIGN_START) {
+    pad(o, w.padding);
+    if (w.columns == 0 &&
+        (w.mainAlign != LV_FLEX_ALIGN_START || w.crossAlign != LV_FLEX_ALIGN_START)) {
         lv_obj_set_flex_align(o, w.mainAlign, w.crossAlign, w.crossAlign);
     }
+}
+
+/// Puts a widget into the next cell of its grid, counted over the widgets before it that the grid
+/// lines up.
+void cell(lv_obj_t* o, const SlideWidget& w) {
+    lv_obj_t* parent = lv_obj_get_parent(o);
+    const int32_t index = lv_obj_get_index(o);
+    uint32_t n = 0;
+    for (int32_t k = 0; k < index; ++k) {
+        n += lv_obj_is_ignore_layout(lv_obj_get_child(parent, k)) ? 0 : 1;
+    }
+    uint32_t columns = 0;
+    while (lv_obj_get_style_grid_column_dsc_array(parent, LV_PART_MAIN)[columns] !=
+           LV_GRID_TEMPLATE_LAST) {
+        ++columns;
+    }
+    // The reader gives every grid a column at least, so this guards only a grid set up elsewhere.
+    columns = columns > 0 ? columns : 1;
+    if (n / columns >= Slide::GRID_ROWS) {
+        DEBUG_LOG("Slide: a grid holds %u rows, a widget past them stands in its last cell\n",
+                  unsigned(Slide::GRID_ROWS));
+        n = Slide::GRID_ROWS * columns - 1;
+    }
+    lv_obj_set_grid_cell(o, cellAlignOf(w.hAlign), int32_t(n % columns), 1, cellAlignOf(w.vAlign),
+                         int32_t(n / columns), 1);
 }
 
 /// Gets the value of a property where a widget stands now.
@@ -403,6 +469,35 @@ uint32_t Slide::length(const char* name) const {
     return longest;
 }
 
+namespace {
+/// Gets the size that fills a parent's content between two margins, along its width or its height.
+int32_t stretched(lv_obj_t* parent, int32_t start, int32_t end, bool across) {
+    if (start == 0 && end == 0) {
+        return lv_pct(WHOLE_PERCENT);
+    }
+    lv_obj_update_layout(parent);
+    const int32_t whole =
+        across ? lv_obj_get_content_width(parent) : lv_obj_get_content_height(parent);
+    return whole - start - end > 0 ? whole - start - end : 0;
+}
+
+/// Sets the margins a stack or a grid keeps around a widget, where they are not 0.
+void margins(lv_obj_t* o, const Spacing& m) {
+    if (m.left != 0) {
+        lv_obj_set_style_margin_left(o, m.left, 0);
+    }
+    if (m.top != 0) {
+        lv_obj_set_style_margin_top(o, m.top, 0);
+    }
+    if (m.right != 0) {
+        lv_obj_set_style_margin_right(o, m.right, 0);
+    }
+    if (m.bottom != 0) {
+        lv_obj_set_style_margin_bottom(o, m.bottom, 0);
+    }
+}
+}   // namespace
+
 void Slide::place(lv_obj_t* o, const SlideWidget& w) {
     // The controls of the host's screens size themselves from their parameters.
     const bool sized = w.kind == WidgetKind::BUTTON || w.kind == WidgetKind::CARD ||
@@ -424,13 +519,33 @@ void Slide::place(lv_obj_t* o, const SlideWidget& w) {
                w.height != LV_SIZE_CONTENT) {
         lv_obj_set_height(o, w.height);
     }
-    if (w.align != WidgetAlign::NONE) {
-        lv_obj_align(o, alignOf(w.align), w.x, w.y);
-    } else if (w.x != 0 || w.y != 0) {
-        lv_obj_set_pos(o, w.x, w.y);
+    lv_obj_t* parent = lv_obj_get_parent(o);
+    const uint32_t layout =
+        w.floating ? uint32_t(LV_LAYOUT_NONE) : lv_obj_get_style_layout(parent, LV_PART_MAIN);
+    const Spacing& m = w.margin;
+    if (layout == LV_LAYOUT_GRID) {
+        cell(o, w);
+    } else if (w.hAlign == WidgetAlign::STRETCH && !sized) {
+        lv_obj_set_width(o, layout == LV_LAYOUT_NONE ? stretched(parent, m.left, m.right, true)
+                                                     : lv_pct(WHOLE_PERCENT));
     }
-    if (w.marginTop != 0) {
-        lv_obj_set_style_margin_top(o, w.marginTop, 0);
+    if (layout != LV_LAYOUT_GRID && w.vAlign == WidgetAlign::STRETCH && !sized) {
+        lv_obj_set_height(o, layout == LV_LAYOUT_NONE ? stretched(parent, m.top, m.bottom, false)
+                                                      : lv_pct(WHOLE_PERCENT));
+    }
+    if (layout != LV_LAYOUT_NONE) {
+        // A stack and a grid keep the margins as room around the widget.
+        margins(o, m);
+    }
+    // A layout places its widgets itself and leaves their place aside.
+    const int32_t dx = offsetOf(w.hAlign, m.left, m.right, w.x);
+    const int32_t dy = offsetOf(w.vAlign, m.top, m.bottom, w.y);
+    const bool corner = (w.hAlign == WidgetAlign::START || w.hAlign == WidgetAlign::STRETCH) &&
+                        (w.vAlign == WidgetAlign::START || w.vAlign == WidgetAlign::STRETCH);
+    if (!corner) {
+        lv_obj_align(o, alignOf(w.hAlign, w.vAlign), dx, dy);
+    } else if (dx != 0 || dy != 0) {
+        lv_obj_set_pos(o, dx, dy);
     }
     if (w.grow != 0) {
         lv_obj_set_flex_grow(o, w.grow);
@@ -515,6 +630,7 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
         break;
     case WidgetKind::RECT:
         o = bare(parent);
+        pad(o, w.padding);
         lv_obj_set_clickable(o, w.clickable);
         lv_obj_set_style_bg_color(o, lv_color_hex(w.color), 0);
         lv_obj_set_style_bg_opa(o, w.opacity, 0);
@@ -621,10 +737,8 @@ lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const Slide
         o = controls::lettering(parent, w.text, w.font, w.outline);
         break;
     case WidgetKind::TAG:
-        o = controls::tag(parent, w.text, w.font, w.padLeft);
-        if (w.padRight != w.padLeft) {
-            lv_obj_set_style_pad_right(o, w.padRight, 0);
-        }
+        o = controls::tag(parent, w.text, w.font, w.padding.left);
+        pad(o, w.padding);
         break;
     }
     place(o, w);

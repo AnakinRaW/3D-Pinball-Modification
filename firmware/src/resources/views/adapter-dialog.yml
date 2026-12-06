@@ -9,8 +9,9 @@ widgets:
         name: dialog
         width: 280
         height: 170
-        align: center
+        h_align: center
+        v_align: center
         widgets:
-          - {type: label, name: text, font: montserrat_semibold_14, width: 252, wrap: true, x: 12, y: 38}
-          - {type: button, name: left, width: 120, align: bottom_left, x: 12, y: -12}
-          - {type: button, name: right, width: 120, align: bottom_right, x: -12, y: -12}
+          - {type: label, name: text, font: text, size: 14, width: 252, wrap: true, x: 12, y: 38}
+          - {type: button, name: left, width: 120, v_align: bottom, margin: [12, 0, 0, 12]}
+          - {type: button, name: right, width: 120, h_align: right, v_align: bottom, margin: [0, 0, 12, 12]}

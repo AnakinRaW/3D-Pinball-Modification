@@ -73,9 +73,9 @@ void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, 
         detail->skip = line.detail[0] == '\0';
     }
     // Two buttons share the body's width beside the gap between them and their glow.
-    const int32_t width =
-        (notice.width - body->padLeft - body->padRight - buttons->gap - controls::GAP_PX * HALF) /
-        HALF;
+    const int32_t width = (notice.width - body->padding.left - body->padding.right - buttons->gap -
+                           controls::GAP_PX * HALF) /
+                          HALF;
     secondary->skip = notice.secondary == nullptr;
     secondary->text = notice.secondary != nullptr ? notice.secondary : "";
     secondary->width = width;

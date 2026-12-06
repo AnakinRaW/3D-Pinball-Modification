@@ -6,8 +6,8 @@ widgets:
   - {type: curtain, width: 34}
   - {type: curtain, width: 34, x: 286}
   - {type: valance}
-  - {type: label, text: NOW PLAYING, font: archivo_black_12, color: gold, letter_space: 3, align: top_mid, y: 58}
-  - {type: lettering, name: name, font: archivo_black_40, outline: 2, align: top_mid, y: 74}
+  - {type: label, text: NOW PLAYING, font: display, size: 12, color: gold, letter_space: 3, h_align: center, margin: [0, 58, 0, 0]}
+  - {type: lettering, name: name, font: display, size: 40, outline: 2, h_align: center, margin: [0, 74, 0, 0]}
   - type: rect
     x: 70
     y: 136
@@ -19,16 +19,17 @@ widgets:
     border_width: 2
     border_color: gold
     widgets:
-      - {type: label, text: HIGH SCORE, font: archivo_black_9, color: gold, letter_space: 2, align: top_mid, y: 3}
-      - {type: label, name: score, font: jetbrains_mono_bold_20, color: cyan, align: top_mid, y: 13}
+      - {type: label, text: HIGH SCORE, font: display, size: 9, color: gold, letter_space: 2, h_align: center, margin: [0, 3, 0, 0]}
+      - {type: label, name: score, font: mono, size: 20, color: cyan, h_align: center, margin: [0, 13, 0, 0]}
   # the line stays between the curtains, in two lines where one does not fit
   - type: label
     text: "MENU: SWIPE IN FROM THE RIGHT"
-    font: archivo_black_9
+    font: display
+    size: 9
     color: muted
     letter_space: 1
     width: 228
     wrap: true
     text_align: center
-    align: top_mid
-    y: 200
+    h_align: center
+    margin: [0, 200, 0, 0]

@@ -22,7 +22,8 @@ export interface WidgetNode {
   list: YAMLSeq;
 }
 
-export type Value = string | number | boolean;
+// a value of a key: a text, a number, a flag, or the numbers of a margin or a padding
+export type Value = string | number | boolean | number[];
 
 export const applyChange = (text: string, c: Change) => text.slice(0, c.from) + c.insert + text.slice(c.to);
 
@@ -73,12 +74,14 @@ export function widgetsOf(text: string): WidgetNode[] {
 export function valueOf(text: string, index: number, key: string): Value | undefined {
   const w = widgetsOf(text)[index];
   const v = w && pairOf(w.map, key)?.value;
+  if (isSeq(v)) return v.items.map((i) => (isScalar(i) ? Number(i.value) : NaN));
   return isScalar(v) ? (v.value as Value) : undefined;
 }
 
 // Writes a value as YAML writes it, quoted where a plain text would read as another value. Inside
 // a flow mapping a comma or a brace ends a plain text, so such a text is quoted there.
 function written(value: Value, flow: boolean): string {
+  if (Array.isArray(value)) return `[${value.join(", ")}]`;
   if (typeof value === "string" && flow && /[,{}[\]]/.test(value)) return JSON.stringify(value);
   return stringify(value).trimEnd();
 }
@@ -94,7 +97,9 @@ export function setKey(text: string, index: number, key: string, value: Value | 
   const flow = !!map.flow;
   if (pair) {
     const v = pair.value;
-    if (!isScalar(v) || !v.range || !isScalar(pair.key) || !pair.key.range) return null;
+    // a key holds a text, a number or a flag, or a list written on its line such as a margin's
+    const inline = isScalar(v) || (isSeq(v) && v.flow);
+    if (!inline || !v.range || !isScalar(pair.key) || !pair.key.range) return null;
     if (value !== undefined) return { from: v.range[0], to: v.range[1], insert: written(value, flow) };
     const items = map.items as Pair[];
     const at = items.indexOf(pair);
@@ -122,7 +127,7 @@ export function setKey(text: string, index: number, key: string, value: Value | 
   const indent = " ".repeat(column(text, map.range![0]));
   const line = `${key}: ${written(value, false)}`;
   // a scalar key goes before the widgets and the animation, which close a widget
-  const nested = items.find((p) => !isScalar(p.value) && p !== items[0]);
+  const nested = items.find((p) => !isScalar(p.value) && !(isSeq(p.value) && p.value.flow) && p !== items[0]);
   if (nested && isScalar(nested.key) && nested.key.range) {
     const at = lineStart(text, nested.key.range[0]);
     return { from: at, to: at, insert: `${indent}${line}\n` };

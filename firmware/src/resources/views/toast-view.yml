@@ -10,6 +10,6 @@ widgets:
     height: 46
     x: 4
     widgets:
-      - {type: bulb, name: bulb, light: failed, width: 16, align: left_mid, x: 8}
-      - {type: label, name: title, font: archivo_black_12, x: 34, y: 4}
-      - {type: label, name: detail, font: montserrat_semibold_12, color: muted, x: 34, y: 22}
+      - {type: bulb, name: bulb, light: failed, width: 16, v_align: center, margin: [8, 0, 0, 0]}
+      - {type: label, name: title, font: display, size: 12, x: 34, y: 4}
+      - {type: label, name: detail, font: text, color: muted, x: 34, y: 22}

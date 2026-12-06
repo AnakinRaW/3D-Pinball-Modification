@@ -5,6 +5,7 @@
 #include <emscripten/bind.h>
 #include <string>
 #include <vector>
+#include <stdio.h>
 #include <string.h>
 #include "components/slide-reader.h"
 #include "game/game.h"
@@ -75,6 +76,17 @@ std::string valueSchema(const SlideReader::Key& key) {
         return "{\"$ref\": \"#/$defs/color\"" + about + "}";
     case Value::FONT:
         return "{\"$ref\": \"#/$defs/font\"" + about + "}";
+    case Value::FONT_SIZE:
+        return "{\"$ref\": \"#/$defs/size\"" + about + "}";
+    case Value::SPACING: {
+        const std::string side = "{\"type\": \"integer\", \"minimum\": " +
+                                 std::to_string(key.min) +
+                                 ", \"maximum\": " + std::to_string(key.max) + "}";
+        return "{\"anyOf\": [" + side + ", {\"type\": \"array\", \"items\": " + side +
+               ", \"minItems\": 2, \"maxItems\": 4, \"not\": {\"minItems\": 3, "
+               "\"maxItems\": 3}}]" +
+               about + "}";
+    }
     case Value::FILES:
         return "{\"type\": \"array\", \"items\": {\"type\": \"string\"}" + about + "}";
     case Value::WIDGETS:
@@ -215,6 +227,17 @@ bool layoutPlay(std::string name, std::string transition) {
 
 // Gets the JSON Schema of a host's layout, or of a game's slide where host is false, from the
 // slide reader's tables.
+// Gets the palette's colors by their names, each as "#rrggbb", for the editor's swatches.
+val layoutColors() {
+    val out = val::object();
+    for (size_t i = 0; SlideReader::colorName(i) != nullptr; ++i) {
+        char hex[sizeof "#rrggbb"];
+        snprintf(hex, sizeof hex, "#%06lx", static_cast<unsigned long>(SlideReader::colorRgb(i)));
+        out.set(SlideReader::colorName(i), std::string(hex));
+    }
+    return out;
+}
+
 std::string layoutSchema(bool host) {
     size_t kindCount = 0;
     size_t commonCount = 0;
@@ -255,6 +278,39 @@ std::string layoutSchema(bool host) {
                 properties(commonKeys.data(), commonKeys.size(), host, first) +
                 properties(kind.keys, kind.keyCount, host, first) + "}}";
     }
+    // A font's sizes are those it comes in. A widget without a font takes the standard font's.
+    std::string allSizes;
+    std::vector<uint8_t> seen;
+    for (size_t f = 0; SlideReader::fontName(f) != nullptr; ++f) {
+        std::string sizes;
+        for (size_t i = 0; SlideReader::fontSize(f, i) != 0; ++i) {
+            const uint8_t px = SlideReader::fontSize(f, i);
+            sizes += (i > 0 ? ", " : "") + std::to_string(px);
+            bool known = false;
+            for (uint8_t p : seen) {
+                known = known || p == px;
+            }
+            if (!known) {
+                seen.push_back(px);
+                allSizes += (allSizes.empty() ? "" : ", ") + std::to_string(px);
+            }
+        }
+        const std::string when =
+            f == SlideReader::standardFont()
+                ? "{\"not\": {\"required\": [\"font\"]}}"
+                : "{\"required\": [\"font\"], \"properties\": {\"font\": {\"const\": " +
+                      quoted(SlideReader::fontName(f)) + "}}}";
+        kindChecks += ", {\"if\": " + when +
+                      ", \"then\": {\"properties\": {\"size\": {\"enum\": [" + sizes +
+                      "]}}}}";
+        if (f == SlideReader::standardFont()) {
+            kindChecks += ", {\"if\": {\"required\": [\"font\"], \"properties\": "
+                          "{\"font\": {\"const\": " +
+                          quoted(SlideReader::fontName(f)) +
+                          "}}}, \"then\": {\"properties\": {\"size\": {\"enum\": [" + sizes +
+                          "]}}}}";
+        }
+    }
     bool firstAnimation = true;
     const std::string animationProperties =
         properties(animationKeys.data(), animationKeys.size(), host, firstAnimation);
@@ -273,6 +329,9 @@ std::string layoutSchema(bool host) {
            "\"font\": {\"enum\": [" +
            names(SlideReader::fontName) +
            "]}, "
+           "\"size\": {\"enum\": [" +
+           allSizes +
+           "]}, "
            "\"animation\": {\"type\": \"object\", \"additionalProperties\": false, "
            "\"required\": [\"property\", \"ms\"], \"properties\": {" +
            animationProperties + "}}" + defs + "}}";
@@ -286,6 +345,7 @@ EMSCRIPTEN_BINDINGS(layouts) {
     emscripten::function("layoutValues", &layoutValues);
     emscripten::function("layoutLoad", &layoutLoad);
     emscripten::function("layoutSchema", &layoutSchema);
+    emscripten::function("layoutColors", &layoutColors);
     emscripten::function("layoutBoxes", &layoutBoxes);
     emscripten::function("layoutTransitions", &layoutTransitions);
     emscripten::function("layoutPlay", &layoutPlay);

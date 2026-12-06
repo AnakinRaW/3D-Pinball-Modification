@@ -15,8 +15,7 @@ widgets:
     flow: row_wrap
     y: 46
     width: 320
-    pad_left: 6
-    pad_right: 6
+    padding: [6, 0]
     gap: 4
     widgets:
       - type: tile
@@ -25,12 +24,13 @@ widgets:
         width: 100
         height: 44
         widgets:
-          - {type: bulb, name: bulb, align: left_mid, x: 5}
+          - {type: bulb, name: bulb, v_align: center, margin: [5, 0, 0, 0]}
           - type: label
             name: device
-            font: montserrat_bold_12
+            font: text_bold
+            size: 12
             color: dim_text
             width: 69
             wrap: true
-            align: left_mid
-            x: 25
+            v_align: center
+            margin: [25, 0, 0, 0]

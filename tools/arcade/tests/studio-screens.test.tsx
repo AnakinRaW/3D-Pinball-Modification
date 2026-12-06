@@ -23,7 +23,7 @@ import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../src/sim/screen";
 import type { State } from "../src/state";
 import { addWidget, applyChange, removeWidget, setKey, valueOf, widgetsOf, type Change } from "../src/ui/studio/tabs/screens/layout-edit";
 import { LayoutFiles, LayoutProperties } from "../src/ui/studio/tabs/screens/LayoutEditor";
-import { describeAt, layoutCompletions, valuesUsed, type LayoutSchema } from "../src/ui/studio/tabs/screens/layout-schema";
+import { choicesByKey, colorKeys, describeAt, detailOf, keysOf, layoutCompletions, sizesFor, valuesUsed, type LayoutSchema } from "../src/ui/studio/tabs/screens/layout-schema";
 import { editFit, editScale, fitIn, textShown } from "../src/ui/studio/tabs/screens/ScreenPanel";
 
 // the text pane as the Screens tab opens it, before a test closes it
@@ -53,12 +53,21 @@ const SCHEMA: LayoutSchema = {
   properties: { widgets: { $ref: "#/$defs/widgets" } },
   $defs: {
     widgets: { type: "array" },
-    widget: { properties: { type: { enum: ["label", "stack", "card"] } } },
+    widget: {
+      properties: { type: { enum: ["label", "stack", "card"] } },
+      allOf: [
+        { if: { not: { required: ["font"] } }, then: { properties: { size: { enum: [12, 14] } } } },
+        { if: { required: ["font"], properties: { font: { const: "display" } } }, then: { properties: { size: { enum: [9, 20] } } } },
+        { if: { required: ["font"], properties: { font: { const: "mono" } } }, then: { properties: { size: { enum: [16] } } } },
+      ],
+    },
     color: { enum: ["cream", "gold"] },
+    font: { enum: ["display", "mono"] },
+    size: { enum: [9, 12, 14, 16, 20] },
     animation: { type: "object", properties: { property: { enum: ["x", "y"] }, ms: { type: "integer", minimum: 0, maximum: 60000 } } },
     kind_label: {
       description: "a text",
-      properties: { type: { const: "label" }, name: { type: "string" }, x: { type: "integer", minimum: -640, maximum: 640, description: "pixels from the left" }, color: { $ref: "#/$defs/color" }, text: { type: "string" } },
+      properties: { type: { const: "label" }, name: { type: "string" }, x: { type: "integer", minimum: -640, maximum: 640, description: "pixels from the left" }, color: { $ref: "#/$defs/color" }, text: { type: "string" }, font: { $ref: "#/$defs/font" }, size: { $ref: "#/$defs/size" }, margin: { anyOf: [{ type: "integer" }, { type: "array" }] } },
     },
     kind_stack: {
       description: "widgets in a row or a column",
@@ -96,10 +105,10 @@ describe("an edit of a layout file", () => {
     const widgets = widgetsOf(notice);
     const card = widgets.find((w) => w.name === "card")!.index;
     const hidden = edit(notice, setKey(notice, card, "hidden", true));
-    expect(hidden).toContain("        align: center\n        hidden: true\n        widgets:");
+    expect(hidden).toContain("        v_align: center\n        hidden: true\n        widgets:");
     const bulb = widgets.find((w) => w.name === "bulb_0")!.index;
     const lit = edit(notice, setKey(notice, bulb, "light", "failed"));
-    expect(lit).toContain("{type: bulb, name: bulb_0, margin_top: 3, light: failed}");
+    expect(lit).toContain("{type: bulb, name: bulb_0, margin: [0, 3, 0, 0], light: failed}");
     const named = edit(notice, setKey(notice, bulb, "name", "a, b"));
     expect(valueOf(named, bulb, "name")).toBe("a, b");
     // the sunburst background ends the file's first widget, so the key follows its last line
@@ -110,11 +119,14 @@ describe("an edit of a layout file", () => {
   it("takes a key out of a block widget and out of a flow widget, but not the type a list item opens with", () => {
     const widgets = widgetsOf(notice);
     const card = widgets.find((w) => w.name === "card")!.index;
-    const plain = edit(notice, setKey(notice, card, "align", undefined));
-    expect(valueOf(plain, card, "align")).toBeUndefined();
+    const plain = edit(notice, setKey(notice, card, "v_align", undefined));
+    expect(valueOf(plain, card, "v_align")).toBeUndefined();
     expect(plain.split("\n").length).toBe(notice.split("\n").length - 1);
     const bulb = widgets.find((w) => w.name === "bulb_0")!.index;
-    expect(edit(notice, setKey(notice, bulb, "margin_top", undefined))).toContain("{type: bulb, name: bulb_0}");
+    expect(edit(notice, setKey(notice, bulb, "margin", undefined))).toContain("{type: bulb, name: bulb_0}");
+    // a margin reads and writes as its list of numbers
+    expect(valueOf(notice, bulb, "margin")).toEqual([0, 3, 0, 0]);
+    expect(edit(notice, setKey(notice, bulb, "margin", [0, 4]))).toContain("{type: bulb, name: bulb_0, margin: [0, 4]}");
     expect(setKey(notice, card, "type", undefined)).toBeNull();
     expect(setKey(notice, card, "widgets", 3)).toBeNull();
     expect(setKey(notice, 999, "x", 1)).toBeNull();
@@ -166,9 +178,9 @@ describe("the completion of a layout file", () => {
   it("offers the keys of the widget the cursor stands in, without those written", () => {
     expect(offer("")).toEqual(["widgets"]);
     expect(offer("widgets:\n  - type: card\n    title: A\n    ")).toEqual(["wrap", "widgets"]);
-    expect(offer("widgets:\n  - type: stack\n    widgets:\n      - type: label\n        ")).toEqual(["name", "x", "color", "text"]);
+    expect(offer("widgets:\n  - type: stack\n    widgets:\n      - type: label\n        ")).toEqual(["name", "x", "color", "text", "font", "size", "margin"]);
     expect(offer("widgets:\n  - type: stack\n    widgets:\n      - type: label\n    ")).toEqual(["name", "width"]);
-    expect(offer("widgets:\n  - {type: label, ")).toEqual(["name", "x", "color", "text"]);
+    expect(offer("widgets:\n  - {type: label, ")).toEqual(["name", "x", "color", "text", "font", "size", "margin"]);
   });
 
   it("offers an animation's keys under animate and under each transition's name, and no name for a transition", () => {
@@ -225,6 +237,25 @@ describe("the completion of a layout file", () => {
     expect(offer("widgets:\n  - type: card\n    wrap: ")).toEqual(["true", "false"]);
     expect(offer("widgets:\n  - {type: label, color: ")).toEqual(["cream", "gold"]);
     expect(offer("widgets:\n  - type: label\n    x: ")).toEqual([]);
+    expect(offer("widgets:\n  - type: label\n    margin: ")).toEqual([]);
+  });
+
+  it("offers only the sizes the widget's font comes in, the standard font's without one", () => {
+    expect(offer("widgets:\n  - {type: label, font: display, size: ")).toEqual(["9", "20"]);
+    expect(offer("widgets:\n  - {type: label, size: ")).toEqual(["12", "14"]);
+    expect(offer("widgets:\n  - type: label\n    font: mono\n    size: ")).toEqual(["16"]);
+    expect(offer("widgets:\n  - type: label\n    font: display\n  - type: label\n    size: ")).toEqual(["12", "14"]);
+    expect(sizesFor(SCHEMA, "mono")).toEqual([16]);
+    expect(sizesFor(SCHEMA, "comic")).toEqual([]);
+  });
+
+  it("names the choices of each key and the keys that take a color", () => {
+    const choices = choicesByKey(SCHEMA);
+    expect([...choices.get("type")!]).toEqual(["label", "stack", "card"]);
+    expect([...choices.get("font")!]).toEqual(["display", "mono"]);
+    expect(choices.has("x")).toBe(false);
+    expect([...colorKeys(SCHEMA)]).toEqual(["color"]);
+    expect(detailOf(keysOf(SCHEMA, "label").find((k) => k.key === "margin")!.node)).toContain("[left, top, right, bottom]");
   });
 });
 
@@ -261,6 +292,7 @@ function fakeModule(problems: (text: string) => LayoutProblem[] = () => []) {
       return { ok: !found.length, problems: found };
     },
     layoutSchema: () => JSON.stringify(SCHEMA),
+    layoutColors: () => ({ cream: "#fff3d6", gold: "#ffc94a" }),
     layoutBoxes: () => m.boxes,
     layoutTransitions: (name: string) => (name === "curtain-view" ? ["close", "open"] : []),
     layoutPlay: vi.fn((_name: string, _transition: string) => true),
@@ -443,6 +475,28 @@ describe("the layout editor", () => {
     expect($("[data-testid=layout-problems]")!.textContent).toBe("1 problem");
     await act(() => new Promise((r) => setTimeout(r, 250)));
     expect($(".cm-lintRange-error")).not.toBeNull();
+  });
+
+  it("colors the values that are choices, puts a swatch before a palette's color, and picks the widget of the line clicked", () => {
+    const m = fakeModule();
+    both(m);
+    const view = EditorView.findFromDOM($(".cm-content")!)!;
+    const doc = "widgets:\n  - {type: label, color: gold, text: card}\n  - type: stack\n    widgets:\n      - {type: card, title: A}\n";
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } }));
+    const marked = [...root.querySelectorAll(".cm-layout-choice")].map((e) => e.textContent);
+    expect(marked).toEqual(["label", "gold", "stack", "card"]);
+    const swatches = [...root.querySelectorAll<HTMLElement>(".cm-layout-swatch")];
+    expect(swatches.map((s) => s.style.background)).toEqual(["rgb(255, 201, 74)"]);
+    const select = (word: string) => act(() => view.dispatch({ selection: { anchor: doc.indexOf(word) }, userEvent: "select.pointer" }));
+    select("title: A");
+    expect(picked.value).toBe(2);
+    select("widgets:\n      -");
+    expect(picked.value).toBe(1);
+    select("color: gold");
+    expect(picked.value).toBe(0);
+    // a cursor the program moves picks nothing
+    act(() => view.dispatch({ selection: { anchor: doc.indexOf("title: A") } }));
+    expect(picked.value).toBe(0);
   });
 
   it("offers a slide's values at the text of a widget and warns of a name in braces that is none of them", async () => {
