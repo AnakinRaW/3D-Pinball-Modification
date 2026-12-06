@@ -49,8 +49,6 @@
 #include <FastLED.h>
 #pragma GCC diagnostic pop
 
-constexpr uint32_t BLINK_MS = 500;   // half the LED's blink period
-constexpr uint32_t US_PER_MS = 1000;
 /// The most driver events one pass of the main loop hands on, an estimate. A debug build reports a
 /// pass that finds more waiting.
 constexpr uint32_t EVENTS_PER_PASS = 64;
@@ -279,7 +277,6 @@ static void runMainTask(void*) {
         logWarning("main", "the lamps do not begin, so no lamp lights");
     }
     delete lampConfig;
-    pinMode(LED_BUILTIN, OUTPUT);
     if (!commands.add(CardService::PREFIX, cardService)) {
         logWarning("main", "the card service takes no command from the computer");
     }
@@ -304,12 +301,7 @@ static void runMainTask(void*) {
     checkInterruptPriorities();
 
     watchdog.loopStarts();
-    uint32_t toggledUs = nowUs();
     for (;;) {
-        if (elapsedMs(toggledUs, BLINK_MS)) {
-            toggledUs += BLINK_MS * US_PER_MS;
-            digitalToggleFast(LED_BUILTIN);
-        }
         // One event past the cap shows that more waited. It stays first for the next pass, so the
         // order holds.
         static DriverEvent pending[EVENTS_PER_PASS + 1];
