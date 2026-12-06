@@ -179,8 +179,8 @@ public:
     ///
     /// @param widgets      Holds the widgets. It stays with the layout for its whole life.
     /// @param count        How many widgets @p widgets holds.
-    /// @param text         Holds the names and the texts. It stays with the layout for its whole
-    ///                     life.
+    /// @param text         Holds the names, the texts and the list of the animations' pictures.
+    ///                     It stays with the layout for its whole life.
     /// @param textBytes    The size of @p text.
     /// @param moves        Holds the transitions, nullptr for none. It stays with the layout for
     ///                     its whole life.
@@ -198,8 +198,8 @@ public:
     ///
     /// @param room       Holds the widgets. It stays with the layout until the next assign().
     /// @param count      How many widgets @p room holds.
-    /// @param text       Holds the names and the texts. It stays with the layout until the next
-    ///                   assign().
+    /// @param text       Holds the names, the texts and the list of the animations' pictures. It
+    ///                   stays with the layout until the next assign().
     /// @param textBytes  The size of @p text.
     /// @param moves      Holds the transitions, nullptr for none. It stays with the layout until
     ///                   the next assign().
@@ -234,18 +234,23 @@ public:
     ///
     /// @param s       The text.
     /// @param length  How many characters of @p s count.
-    /// @return        The copy, nullptr once the room for text is full.
+    /// @return        The copy, nullptr once the room for text is full, which the frames share.
     const char* keep(const char* s, size_t length);
 
     /// Gets a frame of an animation, the file of one of its pictures.
     ///
     /// @param i  The frame's place among the layout's frames, from SlideWidget::firstFrame.
-    const char* frame(uint16_t i) const { return i < frameCount ? frameFiles[i] : ""; }
+    const char* frame(uint16_t i) const { return i < frameCount ? frameEnd()[-1 - i] : ""; }
 
-    /// Adds the file of a frame of an animation.
+    /// Copies the file of a frame of an animation into the layout and adds the frame.
     ///
-    /// @return  False once FRAMES frames stand in the layout.
-    bool addFrame(const char* file);
+    /// The frames take their places from the end of the room for text, and the texts from its
+    /// start.
+    ///
+    /// @param file    The file's name.
+    /// @param length  How many characters of @p file count.
+    /// @return        False where the room for text lacks room for the name and the frame's place.
+    bool addFrame(const char* file, size_t length);
 
     /// Gets how many frames the layout holds.
     uint16_t frameTotal() const { return frameCount; }
@@ -262,16 +267,21 @@ public:
     const SlideTransition& transition(uint8_t i) const { return moves[i]; }
 
     static constexpr uint16_t NONE = 0xFFFF;   // no widget
-    static constexpr uint16_t FRAMES = 32;     // a decision: the pictures of a layout's animations
 
 private:
+    /// Gets the end of the room for text, rounded down to a frame's place, where frame 0 stands
+    /// just below.
+    const char** frameEnd() const;
+
+    /// Gets how many bytes of the room for text lie below the frames.
+    size_t textRoom() const;
+
     SlideWidget* widgets = nullptr;
     uint16_t capacity = 0;
     char* pool = nullptr;
     size_t poolBytes = 0;
     uint16_t used = 0;
     size_t textUsed = 0;
-    const char* frameFiles[FRAMES] = {};
     uint16_t frameCount = 0;
     SlideTransition* moves = nullptr;
     uint8_t moveCapacity = 0;
@@ -341,16 +351,24 @@ protected:
 /// Builds the widgets of a layout into an LVGL object and finds the objects it built by name.
 class Slide {
 public:
-    static constexpr uint16_t WIDGETS = 96;      // a decision: the widgets of one build
     static constexpr uint8_t GRID_COLUMNS = 6;   // a decision: the most columns of a grid
     static constexpr uint8_t GRID_ROWS = 16;     // a decision: the most rows of a grid
+
+    Slide() = default;
+    Slide(const Slide&) = delete;
+    Slide& operator=(const Slide&) = delete;
+    ~Slide();
 
     /// Builds every widget of @p layout into @p parent, each as @p context's adjust() changes it.
     ///
     /// The objects stay with @p parent, which deletes them with itself. A label whose text holds a
     /// name in braces shows the value @p context gives for it and follows its changes. A label
-    /// takes one name in braces, written as "Score {score}". A widget past WIDGETS is left out.
-    /// A widget with repeat builds once for each of the items @p context counts, with its widgets.
+    /// takes one name in braces, written as "Score {score}". A widget with repeat builds once
+    /// for each of the items @p context counts, with its widgets.
+    ///
+    /// The objects' places take a pointer for each widget of @p layout from LVGL's heap, which
+    /// they keep until the next build or forget(). Where the heap lacks that room, nothing is
+    /// built.
     ///
     /// @param parent   The object the widgets go into, such as a slide, the overlay or a view.
     /// @param layout   The widgets. The slide reads it during the call alone and changes nothing.
@@ -365,14 +383,15 @@ public:
     /// A widget built once for each item of a list gives the object of the last item built.
     ///
     /// @return  nullptr for a widget skipped or not built.
-    lv_obj_t* object(uint16_t i) const { return i < WIDGETS ? objects[i] : nullptr; }
+    lv_obj_t* object(uint16_t i) const { return i < places ? objects[i] : nullptr; }
 
     /// Gets the object built for the first widget of a name in the layout of the last build.
     ///
     /// @return  nullptr where no widget has @p name or it was skipped.
     lv_obj_t* object(const char* name) const;
 
-    /// Forgets the objects of the last build, as after its parent was deleted.
+    /// Forgets the objects of the last build, as after its parent was deleted, and gives their
+    /// places back to LVGL's heap.
     void forget();
 
     /// Runs once the last animation a play() started ends.
@@ -420,7 +439,8 @@ private:
     static Watch watcher;
 
     const SlideLayout* built = nullptr;
-    lv_obj_t* objects[WIDGETS] = {};
+    lv_obj_t** objects = nullptr;   // in LVGL's heap, a place for each widget of the last build
+    uint16_t places = 0;
     Done done = nullptr;
     void* doneUser = nullptr;
     lv_obj_t* waiting = nullptr;   // the object of the animation done waits for

@@ -269,8 +269,21 @@ SlideWidget* SlideLayout::add() {
     return &widgets[used++];
 }
 
+const char** SlideLayout::frameEnd() const {
+    const uintptr_t end = uintptr_t(pool + poolBytes);
+    return reinterpret_cast<const char**>(end - end % alignof(const char*));
+}
+
+size_t SlideLayout::textRoom() const {
+    if (pool == nullptr) {
+        return 0;
+    }
+    const char* below = reinterpret_cast<const char*>(frameEnd() - frameCount);
+    return below > pool ? size_t(below - pool) : 0;
+}
+
 const char* SlideLayout::keep(const char* s, size_t length) {
-    if (textUsed + length + 1 > poolBytes) {
+    if (textUsed + length + 1 > textRoom()) {
         DEBUG_LOG("SlideLayout::keep: no room for %u more characters\n", unsigned(length));
         return nullptr;
     }
@@ -281,12 +294,14 @@ const char* SlideLayout::keep(const char* s, size_t length) {
     return copy;
 }
 
-bool SlideLayout::addFrame(const char* file) {
-    if (frameCount >= FRAMES) {
-        DEBUG_LOG("SlideLayout::addFrame: holds %u frames already\n", unsigned(FRAMES));
+bool SlideLayout::addFrame(const char* file, size_t length) {
+    if (textRoom() < textUsed + length + 1 + sizeof(const char*)) {
+        DEBUG_LOG("SlideLayout::addFrame: no room for frame %u\n", unsigned(frameCount));
         return false;
     }
-    frameFiles[frameCount++] = file;
+    const char* copy = keep(file, length);
+    ++frameCount;
+    frameEnd()[-int32_t(frameCount)] = copy;
     return true;
 }
 
@@ -310,13 +325,17 @@ void SlideContext::itemBuilt(const char*, uint16_t) {}
 
 Slide::Watch Slide::watcher = nullptr;
 
+Slide::~Slide() {
+    lv_free(static_cast<void*>(objects));
+}
+
 void Slide::forget() {
     built = nullptr;
     done = nullptr;
     waiting = nullptr;
-    for (lv_obj_t*& o : objects) {
-        o = nullptr;
-    }
+    lv_free(static_cast<void*>(objects));
+    objects = nullptr;
+    places = 0;
 }
 
 lv_obj_t* Slide::object(const char* name) const {
@@ -781,6 +800,15 @@ lv_obj_t* Slide::buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint1
 uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context,
                       SlidePresses* presses) {
     forget();
+    if (layout.size() > 0) {
+        objects = static_cast<lv_obj_t**>(lv_malloc_zeroed(layout.size() * sizeof(lv_obj_t*)));
+        if (objects == nullptr) {
+            DEBUG_LOG("Slide::build: LVGL's heap has no room for %u widgets\n",
+                      unsigned(layout.size()));
+            return 0;
+        }
+        places = layout.size();
+    }
     built = &layout;
     if (watcher != nullptr) {
         watcher(*this, SlideLayout::NONE, nullptr);
@@ -799,8 +827,7 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
     };
     Frame frames[FRAMES_MAX];
     uint8_t depth = 1;
-    const uint16_t to = layout.size() < WIDGETS ? layout.size() : WIDGETS;
-    frames[0] = {parent, SlideLayout::NONE, 0, to, false, 0, 0};
+    frames[0] = {parent, SlideLayout::NONE, 0, layout.size(), false, 0, 0};
     // The item of the nearest repeated widget below the frame on top, which counted it on already.
     const auto itemOf = [&frames](uint8_t d) {
         for (; d > 0; --d) {
@@ -865,10 +892,6 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
             lv_obj_t* inner = w.kind == WidgetKind::HEADER ? lv_obj_get_child(made, 0) : made;
             frames[depth++] = {inner, i, uint16_t(i + 1), end, false, 0, 0};
         }
-    }
-    if (layout.size() > WIDGETS) {
-        DEBUG_LOG("Slide::build: leaves out %u widgets past %u\n",
-                  unsigned(layout.size() - WIDGETS), unsigned(WIDGETS));
     }
     return count;
 }

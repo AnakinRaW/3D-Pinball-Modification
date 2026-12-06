@@ -916,8 +916,9 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
         }
         w.firstFrame = layout.frameTotal();
         for (YamlTree::Id f = tree.first(id); f != YamlTree::NONE; f = tree.next(f)) {
-            if (!layout.addFrame(text(f))) {
-                problem(f, "the layout holds no more frames");
+            const char* file = tree.text(f);
+            if (!layout.addFrame(file, strlen(file))) {
+                problem(f, "the layout has no room for the frame \"%s\"", file);
                 return;
             }
             ++w.frames;

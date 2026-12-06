@@ -6,9 +6,12 @@
 //   mistakes   each mistake of a file is reported once with its line and column, and the rest of
 //              the file reads
 //   room       a widget past the layout's room and a text past its room for text are each reported
+//   frame-room  an animation's frames take places in the room for text, and a frame past it is
+//              reported
 //   depth      widgets deeper than a tree holds are reported, and those above them read
 //   build      the widgets become objects in their places and parents, a stack lines its widgets
 //              up, a hidden widget is built hidden, and each object is found by its name
+//   large      a layout of many widgets builds every one, and the slide finds the last of them
 //   adjust     a build takes each widget as its context changes it: a skipped widget is not built,
 //              with the widgets inside it, and the layout stays as it was read
 //   values     a label shows the value its braces name and follows its changes, and a name
@@ -465,6 +468,27 @@ void testRoom() {
     TEST_ASSERT_EQUAL_STRING("", tight[1].text);
 }
 
+// frame-room: an animation's frames take places in the room for text, and a frame past it is
+// reported.
+void testFrameRoom() {
+    SlideWidget one[1];
+    // Room for the names and the places of two frames, rounded up to a frame's place.
+    constexpr size_t PLACE = sizeof(const char*);
+    constexpr size_t TWO = 2 * (sizeof "a.bin" + PLACE);
+    alignas(const char*) char text[(TWO + PLACE - 1) / PLACE * PLACE];
+    SlideLayout tight(one, 1, text, sizeof text);
+    TEST_ASSERT_FALSE(read("widgets:\n"
+                           "  - {type: animation, frames: [a.bin, b.bin, c.bin], frame_ms: 100}\n",
+                           SlideReader::Format::SLIDE, tight));
+    TEST_ASSERT_EQUAL_UINT8(1, problems.count);
+    expectProblem(0, 2, 0, "no room for the frame \"c.bin\"");
+    TEST_ASSERT_EQUAL_UINT16(2, tight.frameTotal());
+    TEST_ASSERT_EQUAL_UINT8(2, tight[0].frames);
+    TEST_ASSERT_EQUAL_STRING("a.bin", tight.frame(tight[0].firstFrame));
+    TEST_ASSERT_EQUAL_STRING("b.bin", tight.frame(tight[0].firstFrame + 1));
+    TEST_ASSERT_EQUAL_STRING("", tight.frame(2));
+}
+
 // depth: widgets deeper than a tree holds are reported, and those above them read.
 void testDepth() {
     static char yaml[FILE_BYTES];
@@ -552,6 +576,33 @@ void testBuild() {
     TEST_ASSERT_TRUE(lv_obj_is_hidden(slide.object("ghost")));
     TEST_ASSERT_FALSE(lv_obj_is_hidden(box));
     TEST_ASSERT_NULL(slide.object("nothing"));
+}
+
+// large: a layout of many widgets builds every one, and the slide finds the last of them.
+void testLarge() {
+    constexpr uint16_t MANY = 120;   // more than any host's layout holds
+    static SlideWidget many[MANY];
+    static char manyText[16];
+    SlideLayout big(many, MANY, manyText, sizeof manyText);
+    for (uint16_t i = 0; i < MANY; ++i) {
+        SlideWidget* w = big.add();
+        TEST_ASSERT_NOT_NULL(w);
+        w->width = 2;
+        w->height = 2;
+    }
+    big[MANY - 1].name = big.keep("last", 4);
+    Context context;
+    Rig rig;
+    TEST_ASSERT_EQUAL_UINT16(MANY, slide.build(rig.parent, big, context));
+    TEST_ASSERT_EQUAL_UINT32(MANY, lv_obj_get_child_count(rig.parent));
+    TEST_ASSERT_NOT_NULL(slide.object(MANY - 1));
+    TEST_ASSERT_EQUAL_PTR(slide.object(MANY - 1), slide.object("last"));
+    TEST_ASSERT_NULL(slide.object(MANY));
+    // A smaller layout built after it leaves no place of the larger one.
+    TEST_ASSERT_TRUE(read(BUILD));
+    slide.build(rig.parent, layout, context);
+    TEST_ASSERT_NOT_NULL(slide.object(uint16_t(0)));
+    TEST_ASSERT_NULL(slide.object(MANY - 1));
 }
 
 // Skips the widget box, makes the rect a taller and writes into the label ghost, and notes each
@@ -1523,8 +1574,10 @@ int main() {
     RUN_TEST(testRead);
     RUN_TEST(testMistakes);
     RUN_TEST(testRoom);
+    RUN_TEST(testFrameRoom);
     RUN_TEST(testDepth);
     RUN_TEST(testBuild);
+    RUN_TEST(testLarge);
     RUN_TEST(testAdjust);
     RUN_TEST(testValues);
     RUN_TEST(testPictures);
