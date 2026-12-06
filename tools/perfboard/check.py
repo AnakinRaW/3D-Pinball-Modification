@@ -12,6 +12,55 @@ MARGIN = 0.3            # mm a lead keeps from a foreign body
 
 
 # ---- footprints ----------------------------------------------------------------------------
+def diagonal(L, p):
+    """Whether a lying axial part runs at an angle to the grid, its leads in no one row or column."""
+    return (p.kind == "axial" and not p.opt.get("standing")
+            and run_holes(p.holes[0], p.holes[1]) is None)
+
+
+def body_poly(L, p, r):
+    """The part's body seen from above as the four corners of a rectangle, turned with the part
+    where it runs at an angle; r is its footprint, the box around it."""
+    if not diagonal(L, p):
+        return [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
+    (x1, y1), (x2, y2) = (L.board.xy(h) for h in p.holes[:2])
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    d = math.dist((x1, y1), (x2, y2))
+    ux, uy = (x2 - x1) / d, (y2 - y1) / d
+    hl, hw = p.spec["body_l"][1] / 2, p.spec["body_d"][1] / 2
+    return [(cx + sa * hl * ux - sb * hw * uy, cy + sa * hl * uy + sb * hw * ux)
+            for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def _poly_overlap(a, b):
+    """Whether two convex polygons overlap, by the separating axis of each edge."""
+    for poly in (a, b):
+        for i in range(len(poly)):
+            (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
+            nx, ny = y1 - y2, x2 - x1
+            pa = [nx * x + ny * y for x, y in a]
+            pb = [nx * x + ny * y for x, y in b]
+            if min(max(pa), max(pb)) - max(min(pa), min(pb)) <= 1e-6 * math.hypot(nx, ny):
+                return False
+    return True
+
+
+def _in_poly(pt, poly, m=0.0):
+    """Whether a point lies inside a convex polygon grown by m on every side."""
+    x, y = pt
+    n = len(poly)
+    sign = 0
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        cross = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)
+        edge = math.hypot(x2 - x1, y2 - y1)
+        if sign == 0:
+            sign = 1 if cross > 0 else -1
+        if cross * sign < -m * edge:
+            return False
+    return True
+
+
 def _rect_between(a, b, along, across):
     (x1, y1), (x2, y2) = a, b
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
@@ -33,6 +82,10 @@ def footprint(L, p):
             x, y = pts[0]
             r = s["body_d"][1] / 2
             return (x - r, y - r, x + r, y + r)
+        if diagonal(L, p):
+            corners = body_poly(L, p, None)
+            return (min(x for x, _ in corners), min(y for _, y in corners),
+                    max(x for x, _ in corners), max(y for _, y in corners))
         return _rect_between(pts[0], pts[1], s["body_l"][1], s["body_d"][1])
     if k == "radial":
         return _rect_between(pts[0], pts[1], s["body_w"][1], s["body_t"][1])
@@ -174,13 +227,14 @@ def check(L):
     for p in L.parts:
         E += _geometry(L, p)
 
-    # bodies
+    # bodies, a part at an angle to the grid by its turned outline
     refs = [p for p in L.parts if fps[p.ref]]
+    polys = {p.ref: body_poly(L, p, fps[p.ref]) for p in refs}
     for i, a in enumerate(refs):
         for b in refs[i + 1:]:
             if {a.kind, b.kind} & {"module"}:
                 continue
-            if _overlap(fps[a.ref], fps[b.ref]):
+            if _overlap(fps[a.ref], fps[b.ref]) and _poly_overlap(polys[a.ref], polys[b.ref]):
                 E.append(f"bodies of {a.ref} and {b.ref} overlap")
     # seen on its printed face with the leads down, a TO-220 has pin 1 on the left, so its tab
     # always sits left of the way from pin 1 to pin 3. A TO-92 has pin 1 on the left of its flat
@@ -210,7 +264,8 @@ def check(L):
         for h, who in lead_of.items():
             if who.split(".")[0] == p.netref and h in p.holes:
                 continue
-            if _inside(B.xy(h), r, MARGIN):
+            if _inside(B.xy(h), r, MARGIN) and _in_poly(B.xy(h), polys.get(p.ref, []) or
+                                                        body_poly(L, p, r), MARGIN):
                 E.append(f"{who} in {nm(h)} sits under the body of {p.ref}")
     for p in L.parts:
         if p.kind != "module":
@@ -484,7 +539,16 @@ def _geometry(L, p):
         line = run_holes(a, b)
         return None if line is None else len(line) - 1
 
-    if k == "axial":
+    if k == "axial" and diagonal(L, p):
+        # at an angle the leads need the body's length and a straight bit of lead at each end
+        # between them, and no more than the longest straight span
+        d = math.dist(B.xy(hs[0]), B.xy(hs[1]))
+        least = s["body_l"][1] + 2 * 0.8
+        most = span_range(p.key)[1] * PITCH
+        if not (least <= d <= most):
+            errs.append(f"{p.ref}: lying at an angle, its leads {nm(hs[0])}-{nm(hs[1])} are "
+                        f"{d:.1f} mm apart, where {least:.1f} to {most:.1f} mm fit")
+    elif k == "axial":
         n = span(*hs)
         lo, hi = span_range(p.key, standing=bool(p.opt.get("standing")))
         if n is None or not (lo <= n <= hi):

@@ -36,7 +36,7 @@ The checker reports each as an error.
 | H10 | A link is bare wire through two holes; every hole it spans is free or on the link's net |
 | H13 | Parts sit on the top unless a sensor has to face another way |
 | H14 | No lead sits under another part's body; bodies do not overlap |
-| H16 | A part's leads span what its inventory entry allows: a lying resistor 4 to 6 holes, standing 1 to 2; radial parts 1 to 2; headers and TO-220 in neighboring holes; a screw terminal every second hole |
+| H16 | A part's leads span what its inventory entry allows: a lying resistor 4 to 6 holes in a row or a column, standing 1 to 2. A lying resistor at an angle keeps its leads at least its body length and 1.6 mm apart and at most 6 holes; radial parts 1 to 2; headers and TO-220 in neighboring holes; a screw terminal every second hole |
 | H17 | Sizes and pinouts come from the inventory |
 | H18 | A breakout board stands as a daughter board on socket headers |
 | H19 | A 90° header sits at the board edge, its pins pointing off the board |
@@ -53,7 +53,7 @@ The checker reports each as a note where the layout leaves it.
 | Rule | |
 |---|---|
 | S1 | One free hole between holes of different nets, except between the pins of one part |
-| S2 | Parts lie along the grid, never at an angle |
+| S2 | Parts lie along the grid. Only a lying axial part, such as a resistor, may run at an angle, within the span H16 gives it |
 | S3 | A resistor lies with its leads 4 holes apart; standing only where room or a distance limit asks for it |
 | S4 | A ceramic sits on neighboring holes, its legs bent out only where S1 gains by it |
 | S5 | Parts of one kind face one way: diode bands, electrolytic plus, MOSFET tabs |
