@@ -33,19 +33,19 @@ import { scene, scenes } from "./screen-state";
 const EVENTS_SHOWN = 14;
 const BUDGET_EVERY_MS = 250; // how often the budget readout follows the frames
 const scale = signal<Scale>(2);
-// The layout file's text in the Screens tab, closed at first. It stands on a side of the screen's
+// The layout file's text in the Screens tab, open at first. It stands on a side of the screen's
 // pane and takes a share of the stage, which the separator between the two panes sets.
-const textShown = signal(false);
+export const textShown = signal(true);
 export type TextPlace = "below" | "above" | "right" | "left";
 export const PLACES: TextPlace[] = ["below", "above", "right", "left"];
 export const textPlace = signal<TextPlace>("below");
 export const textShare = signal(0.45);
 const PLACE_LABELS: Record<TextPlace, string> = { below: "▁", above: "▔", right: "▕", left: "▏" };
 
-// The editor's zoom of the screen: it fills the screen's pane until a zoom sets the scale, and Fit
-// fills it again.
-export const editScale = signal(2);
-export const editFit = signal(true);
+// The editor's zoom of the screen: it opens at 100 %, a zoom sets the scale, and Fit fills the
+// screen's pane.
+export const editScale = signal(1);
+export const editFit = signal(false);
 const EDIT_MIN = 0.5;
 const EDIT_MAX = 8;
 const EDIT_STEP = 1.25; // a zoom button
@@ -278,6 +278,18 @@ export function gripAt(b: LayoutBox, x: number, y: number): Grip | null {
   return { left, right: !left && x >= b.x + b.width - across, top, bottom: !top && y >= b.y + b.height - down };
 }
 
+// Gets the box of the picked widget under a point with the edges a press there takes hold of. A
+// widget built for each item of a list has a box for every item, and the press finds the one under
+// it.
+export function gripOn(list: LayoutBox[], index: number | null, x: number, y: number): { box: LayoutBox; grip: Grip } | null {
+  for (const box of list) {
+    if (box.index !== index) continue;
+    const grip = gripAt(box, x, y);
+    if (grip) return { box, grip };
+  }
+  return null;
+}
+
 // the squares on the picked widget, as fractions of its width and height
 const HANDLES = [0, 0.5, 1].flatMap((x) => [0, 0.5, 1].filter((y) => x !== 0.5 || y !== 0.5).map((y) => [x, y] as const));
 
@@ -318,11 +330,11 @@ function setKeys(module: EditorModule, d: Drag, values: Record<string, number>):
 function startDrag(module: EditorModule, p: { x: number; y: number }): Drag | null {
   const text = layoutTexts.value[layoutName.value] ?? "";
   // the scene may have changed since the last edit, so the boxes are read afresh
-  boxes.value = module.layoutBoxes();
-  const shown = boxes.value.find((b) => b.index === picked.value);
-  const grip = shown ? gripAt(shown, p.x, p.y) : null;
+  boxes.value = module.layoutBoxes(layoutName.value);
+  const held = gripOn(boxes.value, picked.value, p.x, p.y);
+  const grip = held?.grip ?? null;
   const sizing = sizes(grip);
-  const box = sizing ? shown : boxAt(boxes.value, p.x, p.y);
+  const box = sizing ? held?.box : boxAt(boxes.value, p.x, p.y);
   if (!box) {
     picked.value = null;
     return null;
@@ -389,7 +401,7 @@ function PreviewStates({ module }: { module: EditorModule }) {
           onClick={() => {
             scene.value = key;
             module.screenScene(key);
-            boxes.value = module.layoutBoxes();
+            boxes.value = module.layoutBoxes(layoutName.value);
           }}
         >
           {scenes.value.find((s) => s.key === key)?.label ?? key}
@@ -458,7 +470,7 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
         // A view builds its widgets and lays them out over several frames, so the places of the
         // widgets follow every frame drawn.
         if (editing) {
-          const fresh = (module as EditorModule).layoutBoxes();
+          const fresh = (module as EditorModule).layoutBoxes(layoutName.value);
           if (JSON.stringify(fresh) !== JSON.stringify(boxes.value)) boxes.value = fresh;
         }
       }
@@ -491,7 +503,8 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
   const s = edit ? fitted : scale.value;
   // the mouse moves and sizes widgets where the screen shows a view of the open layout file
   const editable = edit && showsLayout(layoutName.value);
-  const pickedBox = boxes.value.find((b) => b.index === picked.value);
+  // a widget built for each item of a list is marked on every item
+  const pickedBoxes = boxes.value.filter((b) => b.index === picked.value);
 
   if (!hasScreen(module)) {
     return (
@@ -610,7 +623,7 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
             else if (drag.current) moveDrag(module as EditorModule, drag.current, at(e));
             else {
               const p = at(e);
-              setCursor(cursorOf(pickedBox ? gripAt(pickedBox, p.x, p.y) : null));
+              setCursor(cursorOf(gripOn(boxes.value, picked.value, p.x, p.y)?.grip ?? null));
             }
           }}
           onPointerUp={(e) => {
@@ -634,8 +647,9 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
             input.current?.up(e.pointerId);
           }}
         />
-        {edit && pickedBox && (
+        {edit && pickedBoxes.map((pickedBox, k) => (
           <div
+            key={k}
             class="screen-pick"
             data-testid="screen-pick"
             style={{ left: `${pickedBox.x * s}px`, top: `${pickedBox.y * s}px`, width: `${pickedBox.width * s}px`, height: `${pickedBox.height * s}px` }}
@@ -648,7 +662,7 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
               />
             ))}
           </div>
-        )}
+        ))}
       </div>
       </div>
       {begun === false && <p class="screen-failed">The touch driver did not begin</p>}

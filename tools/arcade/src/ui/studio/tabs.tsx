@@ -33,7 +33,7 @@ export const TABS: Tab[] = [
   {
     key: "screens",
     label: "Screens",
-    left: () => <LayoutFiles module={studio.lights.value} />,
+    left: ({ state }) => <LayoutFiles module={studio.lights.value} state={state} />,
     stage: ({ state }) => <ScreenPanel module={studio.lights.value} state={state} mode="edit" />,
     side: () => <LayoutProperties module={studio.lights.value} />,
   },

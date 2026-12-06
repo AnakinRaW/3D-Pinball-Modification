@@ -11,12 +11,15 @@ import { indentUnit } from "@codemirror/language";
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
 import { EditorView, hoverTooltip, keymap } from "@codemirror/view";
 import { signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { addWidget, removeWidget, setKey, valueOf, widgetsOf, type Value } from "./layout-edit";
-import { describeAt, detailOf, holdsWidgets, isNested, keysOf, kindsOf, layoutCompletions, type LayoutSchema, type SchemaNode } from "./layout-schema";
+import { describeAt, detailOf, holdsWidgets, isNested, keysOf, kindsOf, layoutCompletions, valuesUsed, type LayoutSchema, type SchemaNode } from "./layout-schema";
 import { editorColors } from "../../../editor-colors";
 import { editorPx, useEditorZoom } from "../../editor-zoom";
 import { useUndoKeys } from "../../undo-keys";
+import { gameOfLayout } from "../../../../sim/layouts";
+import type { State } from "../../../../state";
 import {
   applyLayout,
   editLayout,
@@ -31,6 +34,7 @@ import {
   saveLayout,
   showLayout,
   takeChanges,
+  valuesOf,
   type EditorModule,
 } from "./layouts";
 
@@ -49,15 +53,22 @@ export function schemaOf(module: EditorModule): LayoutSchema {
 
 const textOf = () => layoutTexts.value[layoutName.value] ?? "";
 
-// The slide reader's mistakes at their places in the text.
-function diagnostics(view: EditorView): Diagnostic[] {
+// The slide reader's mistakes at their places in the text, and a warning on each name in braces
+// that is none of the file's values.
+const diagnosticsFor = (module: EditorModule, name: string) => (view: EditorView): Diagnostic[] => {
   const doc = view.state.doc;
-  return layoutProblems.value.map((p) => {
+  const mistakes: Diagnostic[] = layoutProblems.value.map((p) => {
     const line = doc.line(Math.min(Math.max(p.line, 1), doc.lines));
     const from = Math.min(line.from + Math.max(p.column - 1, 0), line.to);
     return { from, to: Math.max(from, line.to), severity: "error", message: p.text };
   });
-}
+  const values = valuesOf(module, name);
+  const takes = values.length ? `the file takes ${values.map((v) => `{${v}}`).join(", ")}` : "the file takes no value";
+  for (const used of valuesUsed(doc.toString())) {
+    if (!values.includes(used.name)) mistakes.push({ from: used.from, to: used.to, severity: "warning", message: `{${used.name}} is unknown, ${takes}` });
+  }
+  return mistakes;
+};
 
 // Puts the cursor on the picked widget's first line, so the text shows what the panel edits.
 export function revealPicked(): void {
@@ -81,9 +92,9 @@ export function LayoutText({ module, hidden = false }: { module: EditorModule; h
         keymap.of([indentWithTab]),
         indentUnit.of("  "),
         yaml(),
-        yamlLanguage.data.of({ autocomplete: layoutCompletions(schemaOf(module)) }),
+        yamlLanguage.data.of({ autocomplete: layoutCompletions(schemaOf(module), () => valuesOf(module, name)) }),
         lintGutter(),
-        linter(diagnostics, { delay: 100 }),
+        linter(diagnosticsFor(module, name), { delay: 100 }),
         // the mouse over a key or a kind shows what the slide reader's schema says of it
         hoverTooltip((view, pos) => {
           const said = describeAt(schemaOf(module), view.state.doc.toString(), pos);
@@ -130,6 +141,8 @@ function Field({ module, index, k, node }: { module: EditorModule; index: number
   const shown = current === undefined ? "" : String(current);
   const set = (raw: string) => editLayout(module, setKey(textOf(), index, k, valueFrom(node, raw)));
   const choices = node.enum ? node.enum.map(String) : node.type === "boolean" ? ["true", "false"] : null;
+  // the values a text shows in braces, which a press adds to its end
+  const values = valuesOf(module, layoutName.value);
   return (
     <label class="layout-field" title={node.description}>
       <span>{k}</span>
@@ -151,6 +164,15 @@ function Field({ module, index, k, node }: { module: EditorModule; index: number
           onChange={(e) => set((e.currentTarget as HTMLInputElement).value)}
         />
       )}
+      {k === "text" && values.length > 0 && (
+        <span class="layout-values">
+          {values.map((v) => (
+            <button key={v} data-value={v} title="Add the value to the text" onClick={() => set(`${shown}{${v}}`)}>
+              {`{${v}}`}
+            </button>
+          ))}
+        </span>
+      )}
     </label>
   );
 }
@@ -170,7 +192,110 @@ function Unbuilt({ class: cls }: { class: string }) {
   );
 }
 
-export function LayoutFiles({ module }: { module: unknown }) {
+// The two kinds of file the picker keeps apart: the host's views and the slides of a game.
+type Scope = "host" | "game";
+const scopeOf = (name: string): Scope => (gameOfLayout(name) === null ? "host" : "game");
+const pickerOpen = signal(false);
+const search = signal("");
+// the file each scope had open last, which a switch back opens again
+const lastOf: Partial<Record<Scope, string>> = {};
+const fileLabel = (name: string) => `${name.replace(/^.*\//, "")}.yml`;
+
+// The open file: a switch between the host's views and the slides of the game the studio edits,
+// and a button that opens the files of that side with a search field.
+function LayoutPicker({ module, state, children }: { module: EditorModule; state: Pick<State, "game">; children?: ComponentChildren }) {
+  const box = useRef<HTMLDivElement>(null);
+  // A press anywhere outside the picker closes its list.
+  useEffect(() => {
+    if (!pickerOpen.value) return;
+    const close = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) pickerOpen.value = false;
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [pickerOpen.value]);
+  const game = state.game.value;
+  const name = layoutName.value;
+  const scope = scopeOf(name);
+  const names = Object.keys(layoutTexts.value);
+  const filesOf = (s: Scope) => names.filter((n) => (s === "host" ? gameOfLayout(n) === null : gameOfLayout(n) === game?.id));
+  const query = search.value.trim().toLowerCase();
+  const shown = filesOf(scope).filter((n) => fileLabel(n).toLowerCase().includes(query));
+  const edited = (n: string) => layoutTexts.value[n] !== saved.value[n];
+  const open = (n: string | undefined) => {
+    pickerOpen.value = false;
+    search.value = "";
+    if (!n) return;
+    adding.value = false;
+    lastOf[scopeOf(n)] = n;
+    showLayout(module, n);
+  };
+  const switchTo = (to: Scope) => {
+    if (to === scope) return;
+    lastOf[scope] = name;
+    const files = filesOf(to);
+    const last = lastOf[to];
+    open(last && files.includes(last) ? last : files[0]);
+  };
+  return (
+    <div class="layout-picker" ref={box}>
+      <div class="seg layout-scope">
+        <button class={scope === "host" ? "on" : ""} data-scope="host" aria-pressed={scope === "host"} onClick={() => switchTo("host")}>
+          Host
+        </button>
+        <button
+          class={scope === "game" ? "on" : ""}
+          data-scope="game"
+          aria-pressed={scope === "game"}
+          disabled={filesOf("game").length === 0}
+          title={!game ? "Pick a game" : filesOf("game").length ? undefined : "No slides"}
+          onClick={() => switchTo("game")}
+        >
+          {game?.title ?? "Game"}
+        </button>
+      </div>
+      <div class="layout-file-row">
+        <button class="layout-file" data-action="pick-layout" aria-expanded={pickerOpen.value} onClick={() => (pickerOpen.value = !pickerOpen.value)}>
+          <span>
+            {fileLabel(name)}
+            {edited(name) && <span class="muted"> edited</span>}
+          </span>
+          <span class="chevron">{pickerOpen.value ? "▴" : "▾"}</span>
+        </button>
+        {children}
+      </div>
+      {pickerOpen.value && (
+        <div class="layout-picker-menu">
+          <input
+            type="search"
+            data-action="search-layout"
+            placeholder="Search"
+            value={search.value}
+            ref={(input) => input?.focus()}
+            onInput={(e) => (search.value = (e.currentTarget as HTMLInputElement).value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") open(shown[0]);
+              if (e.key === "Escape") open(undefined);
+            }}
+          />
+          <ul>
+            {shown.map((n) => (
+              <li key={n}>
+                <button class={n === name ? "active" : ""} data-layout-file={n} aria-pressed={n === name} onClick={() => open(n)}>
+                  {fileLabel(n)}
+                  {edited(n) && <span class="muted"> edited</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {shown.length === 0 && <p class="muted">No match</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LayoutFiles({ module, state }: { module: unknown; state: Pick<State, "game"> }) {
   const [said, setSaid] = useState("");
   useUndoKeys(
     () => editor && undo(editor),
@@ -213,44 +338,33 @@ export function LayoutFiles({ module }: { module: unknown }) {
   };
   return (
     <aside class="list studio-controls layout-panel">
-      <div class="layout-actions">
-        <button data-action="undo" onClick={() => editor && undo(editor)}>
-          Undo
-        </button>
-        <button data-action="redo" onClick={() => editor && redo(editor)}>
-          Redo
-        </button>
-        <button data-action="save" disabled={text === saved.value[name]} onClick={() => void saveLayout(name, text).then(setSaid)}>
+      <LayoutPicker module={module} state={state}>
+        {/* Save belongs to the file and stands out while the file holds changes. */}
+        <button
+          class={text === saved.value[name] ? "" : "on"}
+          data-action="save"
+          disabled={text === saved.value[name]}
+          title="Save the file into the repository"
+          onClick={() => void saveLayout(name, text).then(setSaid)}
+        >
           Save
         </button>
-      </div>
+      </LayoutPicker>
       {said && <p class="muted layout-said">{said}</p>}
 
-      <h3>Host</h3>
-      <ul class="layout-files">
-        {Object.keys(layoutTexts.value).map((n) => (
-          <li key={n}>
-            <button
-              class={n === name ? "active" : ""}
-              data-layout-file={n}
-              aria-pressed={n === name}
-              onClick={() => {
-                adding.value = false;
-                showLayout(module, n);
-              }}
-            >
-              {n}.yml
-              {layoutTexts.value[n] !== saved.value[n] && <span class="muted"> edited</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-
       <div class="layout-tree-head">
-        <h3>Widgets</h3>
-        <button class={adding.value ? "on" : ""} data-action="add-widget" aria-pressed={adding.value} title="Add a widget" onClick={() => (adding.value = !adding.value)}>
-          +
-        </button>
+        <h3 title="A widget is one element of the screen, such as a text, a picture or a button.">Widgets</h3>
+        <span class="layout-tree-tools">
+          <button class="icon" data-action="undo" title="Undo (Ctrl+Z)" aria-label="Undo" onClick={() => editor && undo(editor)}>
+            ↶
+          </button>
+          <button class="icon" data-action="redo" title="Redo (Ctrl+Y)" aria-label="Redo" onClick={() => editor && redo(editor)}>
+            ↷
+          </button>
+          <button class={`icon${adding.value ? " on" : ""}`} data-action="add-widget" aria-pressed={adding.value} title="Add a widget" onClick={() => (adding.value = !adding.value)}>
+            +
+          </button>
+        </span>
       </div>
       {adding.value && (
         <div class="layout-palette">
@@ -326,9 +440,9 @@ export function LayoutProperties({ module }: { module: unknown }) {
       ) : (
         <p class="muted">No widget picked</p>
       )}
-      <h4>Mistakes</h4>
+      <h4>Problems</h4>
       <p class={problems.length ? "screen-failed" : "muted"} data-testid="layout-problems">
-        {problems.length ? `${problems.length} mistakes` : "Reads without a mistake"}
+        {problems.length ? `${problems.length} ${problems.length === 1 ? "problem" : "problems"}` : "No problems"}
       </p>
       {problems.length > 0 && (
         <ul class="errors layout-problems">

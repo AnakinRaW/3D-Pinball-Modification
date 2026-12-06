@@ -24,7 +24,12 @@ try {
 }
 
 const REFRESH_MS = 40; // longer than LVGL's refresh period, which its animations step at
-const file = (name: string) => readFileSync(resolve(`../../firmware/src/resources/views/${name}.yml`), "utf8").replace(/\r\n/g, "\n");
+// A toast drops in over 200 ms and the menu snaps open in 150 ms. A frame inside a movement
+// depends on where LVGL's timers stood at its start, so these scenes draw once the movement ends.
+const SETTLE_MS: Record<string, number> = { "device-fails": 400, "device-works": 400, menu: 400 };
+// A view's file stands in views/, a game's slide "<id>/<slide>" in games/<id>/slides/.
+const pathOf = (name: string) => (name.includes("/") ? `games/${name.replace("/", "/slides/")}` : `views/${name}`);
+const file = (name: string) => readFileSync(resolve(`../../firmware/src/resources/${pathOf(name)}.yml`), "utf8").replace(/\r\n/g, "\n");
 
 describe.runIf(built)("the host's layout files", () => {
   let m: Module;
@@ -37,9 +42,15 @@ describe.runIf(built)("the host's layout files", () => {
   // Draws a scene and copies its pixels.
   const draw = (key: string) => {
     expect(m.screenScene(key), key).toBe(true);
-    m.step(2 * REFRESH_MS);
+    m.step(SETTLE_MS[key] ?? 2 * REFRESH_MS);
     return Uint8Array.from(m.screenPixels());
   };
+
+  it("names the values a game's slide shows in braces, and none for a view", () => {
+    expect(m.layoutValues("free-play/play")).toEqual(["score"]);
+    expect(m.layoutValues("notice-view")).toEqual([]);
+    expect(m.layoutValues("no-game/play")).toEqual([]);
+  });
 
   it("carries each file of the repository unchanged and reads it without a mistake", () => {
     expect(m.layoutNames()).toEqual(Object.keys(LAYOUT_SCENES));
@@ -83,20 +94,31 @@ describe.runIf(built)("the host's layout files", () => {
     expect(draw("restarted")).toEqual(before);
   });
 
-  it("gives the place of each widget a notice built from its file, and none where the scene shows no notice", () => {
+  it("gives the place of each widget a view built from its file, and none where the scene shows no such view", () => {
     m.layoutLoad("notice-view", file("notice-view"));
     draw("restarted");
-    const boxes = m.layoutBoxes();
+    const boxes = m.layoutBoxes("notice-view");
     const card = boxes.find((b) => b.index === 2)!;
     // the card stands in the middle of the screen, and the sunburst background fills it
     expect(card.x + card.width / 2).toBeCloseTo(160, 0);
     expect(boxes.find((b) => b.index === 0)).toMatchObject({ x: 0, y: 0, width: 320, height: 240 });
     expect(boxes.every((b) => b.index < 96)).toBe(true);
+    expect(m.layoutBoxes("warning-lights-view")).toEqual([]);
+    // the notice over the warning lights gives the boxes of each file, and the tile a box for each
+    // of the eleven tiles, three to a row, the last the second of the fourth row
+    m.layoutLoad("warning-lights-view", file("warning-lights-view"));
+    draw("failed-device");
+    expect(m.layoutBoxes("notice-view").length).toBeGreaterThan(0);
+    const tiles = m.layoutBoxes("warning-lights-view").filter((b) => b.index === 5);
+    expect(tiles.length).toBe(11);
+    expect(tiles[0]).toMatchObject({ x: 6, y: 46, width: 100, height: 44 });
+    expect(tiles[2]).toMatchObject({ x: 214, y: 46 });
+    expect(tiles[10]).toMatchObject({ x: 110, y: 190, width: 100, height: 44 });
     draw("games");
-    expect(m.layoutBoxes()).toEqual([]);
+    expect(m.layoutBoxes("notice-view")).toEqual([]);
     m.screenReference(true);
     draw("restarted");
-    expect(m.layoutBoxes()).toEqual([]);
+    expect(m.layoutBoxes("notice-view")).toEqual([]);
     m.screenReference(false);
   });
 
@@ -111,5 +133,7 @@ describe.runIf(built)("the host's layout files", () => {
     expect(slide({ widgets: [{ type: "label", text: "Score {score}", font: "archivo_black_20", color: "gold" }] })).toBe(true);
     expect(slide({ widgets: [{ type: "sunburst_background" }] })).toBe(false);
     expect(slide({ widgets: [{ type: "button", on_press: "go" }] })).toBe(false);
-  });
+    expect(slide({ widgets: [{ type: "tile", repeat: "tiles" }] })).toBe(false);
+    // compiling the two schemas takes seconds while the other tests run
+  }, 20_000);
 });

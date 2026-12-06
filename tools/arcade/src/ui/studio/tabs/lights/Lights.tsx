@@ -416,7 +416,7 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
           </p>
           {info && info.problems.length > 0 && (
             <>
-              <h3>Mistakes</h3>
+              <h3>Problems</h3>
               <ul class="errors" data-testid="show-problems">
                 {info.problems.map((p) => {
                   const line = problemLine(`${open}.lights`, p);

@@ -19,7 +19,7 @@ function commit(): string {
 }
 
 export default defineConfig({
-  plugins: [preact(), teensyRelay(), layoutFiles(join(repoRoot, "firmware/src/resources/views")), lightFiles(join(repoRoot, "tools/arcade/lights"))],
+  plugins: [preact(), teensyRelay(), layoutFiles(join(repoRoot, "firmware/src/resources")), lightFiles(join(repoRoot, "tools/arcade/lights"))],
   define: { __COMMIT__: JSON.stringify(commit()) },
   // relative paths, so the built page opens from any folder
   base: "./",

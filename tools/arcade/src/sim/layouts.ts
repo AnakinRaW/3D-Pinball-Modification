@@ -23,19 +23,50 @@ export interface LayoutBox {
 export interface LayoutModule {
   layoutNames(): string[]; // the layouts the firmware carries, such as "notice-view"
   layoutText(name: string): string; // the file the firmware carries
+  layoutValues(name: string): string[]; // the values the layout shows in braces, such as "score"
   layoutLoad(name: string, yaml: string): { ok: boolean; problems: LayoutProblem[] };
   layoutSchema(host: boolean): string; // a host's layout, or a game's slide where host is false
-  layoutBoxes(): LayoutBox[]; // the widgets of the notice the scene shows, none where it shows none
-  screenReference(on: boolean): void; // the notices as the C++ reference builds them
+  layoutBoxes(name: string): LayoutBox[]; // the widgets of the file's view the scene shows, none where it shows none
+  screenReference(on: boolean): void; // the views with a layout file as the C++ reference builds them
 }
 
-// the scenes of the gallery that show a view built from a layout file, by the file's name
+// the scenes of the gallery that show a view or a game's slide built from a layout file, by the
+// file's name
 export const LAYOUT_SCENES: Record<string, string[]> = {
+  "adapter-dialog": ["adapter-dialog"],
+  "calibrate-touch-view": ["calibrate-touch"],
+  "choose-name-view": ["choose-name"],
+  "curtain-view": ["curtain-closed"],
+  "edge-menu-view": ["menu"],
+  "game-card": ["games", "broken-game"],
+  "game-over-view": ["game-over", "game-over-best", "game-over-single", "game-over-single-best", "game-over-single-missed"],
+  "games-view": ["games", "broken-game"],
+  "high-scores-view": ["high-scores"],
+  "launch-card-view": ["launch-card"],
+  "levels-view": ["sound", "lights"],
+  "name-view": ["name"],
   "notice-view": ["start-report", "restarted", "no-card", "end-game", "failed-device"],
+  "options-view": ["options"],
+  "record-sensor-view": ["record-sensor"],
+  "sensors-view": ["ball-sensors"],
+  "service-view": ["service", "adapter-dialog"],
+  "settings-view": ["settings"],
+  "status-view": ["game-runs", "device-fails", "device-works"],
+  "toast-view": ["device-fails", "device-works"],
+  "warning-lights-view": ["warning-lights", "failed-device"],
+  "warnings-view": ["warnings"],
+  "free-play/play": ["free-play"],
 };
 
-// Gets the name of a layout file from its path, "notice-view" from ".../views/notice-view.yml".
-export const layoutNameOf = (path: string) => path.replace(/^.*\//, "").replace(/\.yml$/, "");
+// Gets the name of a layout file from its path: "notice-view" from ".../views/notice-view.yml", and
+// "free-play/play" from a game's slide ".../games/free-play/slides/play.yml".
+export function layoutNameOf(path: string): string {
+  const slide = /\/games\/([^/]+)\/slides\/([^/]+)\.yml$/.exec(path);
+  return slide ? `${slide[1]}/${slide[2]}` : path.replace(/^.*\//, "").replace(/\.yml$/, "");
+}
+
+// Gets the game a layout file belongs to, "free-play" from "free-play/play", null for a host's view.
+export const gameOfLayout = (name: string): string | null => (name.includes("/") ? name.slice(0, name.indexOf("/")) : null);
 
 // Writes a problem as an editor and a log show it: "notice-view.yml:12:5: wobble: unknown key".
 export const layoutProblemLine = (p: LayoutProblem) => `${p.file}:${p.line}:${p.column}: ${p.text}`;

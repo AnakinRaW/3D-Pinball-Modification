@@ -108,6 +108,19 @@ button {
   color: inherit;
   cursor: pointer;
 }
+/* Every text field and list of the studio wears the theme, as its buttons do. */
+:where(.studio-view input:not([type="checkbox"], [type="color"], [type="range"]), .studio-view select) {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font: inherit;
+}
+:where(.studio-view input:focus-visible, .studio-view select:focus-visible) {
+  outline: none;
+  border-color: var(--accent);
+}
 /* Every button of the studio wears the theme. The selectors weigh nothing, so a rule with a class
    gives a list row, a swatch or a segment its look. */
 :where(.studio-view button) {
@@ -1593,13 +1606,58 @@ body.dragging {
   color: var(--text);
   border-color: var(--accent);
 }
-.layout-files {
+/* the open file: the switch between the host and the game, the file's button and its list */
+.layout-picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.layout-scope button {
+  flex: 1;
+}
+.layout-scope button:disabled {
+  color: var(--muted);
+}
+.layout-file-row {
+  display: flex;
+  gap: 6px;
+}
+.layout-file {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+}
+.layout-picker-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin-top: 4px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.layout-picker-menu input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 4px;
+}
+.layout-picker-menu ul {
   list-style: none;
   margin: 0;
   padding: 0;
+  max-height: 50vh;
+  overflow: auto;
 }
-.layout-files button,
-.layout-tree button {
+.layout-picker-menu button {
   width: 100%;
   text-align: left;
   background: transparent;
@@ -1608,9 +1666,18 @@ body.dragging {
   border-radius: 4px;
   padding: 3px 8px;
 }
-.layout-files button.active {
+.layout-picker-menu button.active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.layout-tree button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
 }
 .layout-tree-head {
   display: flex;
@@ -1635,11 +1702,15 @@ body.dragging {
 .layout-panel > * {
   flex-shrink: 0;
 }
-.layout-actions,
 .layout-palette {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+/* the kinds stand small, so an open palette leaves the widget tree its room */
+.layout-palette button {
+  padding: 1px 6px;
+  font-size: 12px;
 }
 .layout-panel > .layout-tree {
   flex: 1 1 0;
@@ -1684,6 +1755,30 @@ body.dragging {
   grid-template-columns: 96px minmax(0, 1fr);
   align-items: center;
   gap: 6px;
+}
+/* the editing tools beside the widget tree's heading: Undo, Redo and the palette's switch */
+.layout-tree-tools {
+  display: flex;
+  gap: 4px;
+}
+.layout-tree-tools button.icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+}
+/* the values a text shows in braces, under its field */
+.layout-values {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.layout-values button {
+  padding: 1px 6px;
+  font-family: Consolas, monospace;
+  font-size: 12px;
 }
 .layout-field input,
 .layout-field select {

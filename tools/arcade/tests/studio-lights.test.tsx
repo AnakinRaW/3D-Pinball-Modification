@@ -251,7 +251,7 @@ describe.runIf(built)("a show in the Lights tab", () => {
     expect($('[data-testid="show-summary"]')!.textContent).toBe("attract · 3 tracks · 26 effects");
     // a show without a mistake lists none
     expect($('[data-testid="show-problems"]')).toBeNull();
-    expect($$("h3").map((h) => h.textContent)).not.toContain("Mistakes");
+    expect($$("h3").map((h) => h.textContent)).not.toContain("Problems");
   });
 
   it("moves a step by dragging its bar, keeps the step after it at its time, and takes the drag back with Undo", async () => {

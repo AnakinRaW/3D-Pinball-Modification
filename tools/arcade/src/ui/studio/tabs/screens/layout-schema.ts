@@ -181,13 +181,42 @@ export function describeAt(schema: LayoutSchema, text: string, pos: number): Des
   return { from, to, text: `${word[0]}: ${node.description}\n${detailOf(node)}` };
 }
 
-// Offers the keys of the widget the cursor stands in, and the values of the key before it.
-export function layoutCompletions(schema: LayoutSchema): CompletionSource {
+// A text's opening brace and the name typed after it, at the end of the line before the cursor.
+const OPEN_VALUE = /\btext\s*:\s*["']?[^"'#]*\{(\w*)$/;
+
+// Finds every name in braces inside a text value of a layout: its name and where it stands.
+export function valuesUsed(text: string): { name: string; from: number; to: number }[] {
+  const found: { name: string; from: number; to: number }[] = [];
+  let at = 0;
+  for (const line of text.split("\n")) {
+    const key = /\btext\s*:\s*/.exec(line);
+    if (key) {
+      const start = key.index + key[0].length;
+      for (const m of line.slice(start).matchAll(/\{(\w+)\}/g)) {
+        const from = at + start + (m.index ?? 0);
+        found.push({ name: m[1]!, from, to: from + m[0].length });
+      }
+    }
+    at += line.length + 1;
+  }
+  return found;
+}
+
+// Offers the keys of the widget the cursor stands in, the values of the key before it, and inside a
+// text's braces the values the file takes.
+export function layoutCompletions(schema: LayoutSchema, values: () => string[] = () => []): CompletionSource {
   return (context: CompletionContext): CompletionResult | null => {
     const doc = context.state.doc;
     const line = doc.lineAt(context.pos);
     const lines = doc.toString().split("\n");
     const before = line.text.slice(0, context.pos - line.from);
+    // Inside a text's braces the file's values complete, closed by a brace where none follows.
+    const open = OPEN_VALUE.exec(before);
+    if (open) {
+      const closed = line.text.slice(context.pos - line.from).startsWith("}");
+      const options: Completion[] = values().map((v) => ({ label: v, type: "variable", apply: closed ? v : `${v}}` }));
+      return options.length ? { from: context.pos - open[1]!.length, options, validFor: /^\w*$/ } : null;
+    }
     const found = keysAt(schema, lines, line.number - 1, before);
     if (!found) return null;
     const { top, keys } = found;

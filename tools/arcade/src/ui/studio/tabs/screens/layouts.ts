@@ -1,10 +1,10 @@
-// The layout files of the host's views in the Screens tab: the text of each file as the editor holds
-// it, the mistakes the firmware's slide reader finds in it, the widget picked, and the places of the
-// widgets the screen shows. A text read into the module draws at once, and a file is written back
-// into the repository through the dev server.
+// The layout files of the host's views and the built-in games' slides in the Screens tab: the text
+// of each file as the editor holds it, the mistakes the firmware's slide reader finds in it, the
+// widget picked, and the places of the widgets the screen shows. A text read into the module draws
+// at once, and a file is written back into the repository through the dev server.
 import { signal } from "@preact/signals";
 import { sources } from "../../../../sources";
-import { LAYOUT_SCENES, layoutNameOf, type LayoutBox, type LayoutModule, type LayoutProblem } from "../../../../sim/layouts";
+import { gameOfLayout, LAYOUT_SCENES, layoutNameOf, type LayoutBox, type LayoutModule, type LayoutProblem } from "../../../../sim/layouts";
 import type { ScreenModule } from "../../../../sim/screen";
 import { applyChange, changeBetween, type Change } from "./layout-edit";
 import { scene } from "./screen-state";
@@ -19,7 +19,8 @@ export const repoLayouts = (): Record<string, string> =>
   Object.fromEntries(Object.entries(sources.hostLayouts).map(([path, text]) => [layoutNameOf(path), text.replace(/\r\n?/g, "\n")]));
 
 export const layoutTexts = signal<Record<string, string>>(repoLayouts());
-export const layoutName = signal(Object.keys(layoutTexts.value)[0] ?? "");
+// The editor opens on the first of the host's views.
+export const layoutName = signal(Object.keys(layoutTexts.value).find((n) => gameOfLayout(n) === null) ?? "");
 export const layoutProblems = signal<LayoutProblem[]>([]);
 export const picked = signal<number | null>(null);
 export const boxes = signal<LayoutBox[]>([]);
@@ -41,7 +42,7 @@ export function applyLayout(module: EditorModule, name: string, text: string): L
   const read = module.layoutLoad(name, text);
   if (name === layoutName.value) layoutProblems.value = read.problems;
   if (showsLayout(name)) module.screenScene(scene.value);
-  boxes.value = module.layoutBoxes();
+  boxes.value = module.layoutBoxes(layoutName.value);
   return read.problems;
 }
 
@@ -81,6 +82,9 @@ export function loadLayouts(module: EditorModule): void {
 
 // Opens a layout file and shows its first scene where the screen shows none of its scenes. A file
 // opened again keeps its picked widget where `unpick` is false.
+// Gets the values a layout file shows in braces, such as "score", none for a module without them.
+export const valuesOf = (module: EditorModule, name: string): string[] => module.layoutValues?.(name) ?? [];
+
 export function showLayout(module: EditorModule, name: string, unpick = true): void {
   if (unpick || name !== layoutName.value) picked.value = null;
   layoutName.value = name;
@@ -90,7 +94,7 @@ export function showLayout(module: EditorModule, name: string, unpick = true): v
     scene.value = first;
     module.screenScene(first);
   }
-  boxes.value = module.layoutBoxes();
+  boxes.value = module.layoutBoxes(layoutName.value);
 }
 
 // Picks a widget of the open file. Where the sample shown leaves it out, the screen turns to the
@@ -101,7 +105,7 @@ export function pickWidget(module: EditorModule, index: number | null): void {
   for (const key of LAYOUT_SCENES[layoutName.value] ?? []) {
     if (key === scene.value) continue;
     module.screenScene(key);
-    const found = module.layoutBoxes();
+    const found = module.layoutBoxes(layoutName.value);
     if (found.some((b) => b.index === index)) {
       scene.value = key;
       boxes.value = found;
@@ -109,7 +113,7 @@ export function pickWidget(module: EditorModule, index: number | null): void {
     }
   }
   module.screenScene(scene.value);
-  boxes.value = module.layoutBoxes();
+  boxes.value = module.layoutBoxes(layoutName.value);
 }
 
 // Writes a layout file into the repository through the dev server. Returns what the server said.

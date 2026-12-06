@@ -1,6 +1,8 @@
-// The dev server's writer of the host's layout files. The Screens tab's editor posts a file's text
-// under /layouts/<name>, and the writer puts it into firmware/src/resources/views/<name>.yml, a file that
-// stands there already, with the line ends that file has. The page already holds what it wrote, so
+// The dev server's writer of the host's layout files and the built-in games' slides. The Screens
+// tab's editor posts a file's text under /layouts/<name>. The writer puts a view's layout into
+// firmware/src/resources/views/<name>.yml and a game's slide, named "<id>/<slide>", into
+// firmware/src/resources/games/<id>/slides/<slide>.yml. It writes only a file that stands there
+// already, with the line ends that file has. The page already holds what it wrote, so
 // the file's change reloads nothing. An edit made elsewhere reloads the page.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -17,7 +19,16 @@ type Next = (error?: unknown) => void;
 const written = new Set<string>();
 const keyOf = (file: string) => resolve(file).replace(/\\/g, "/").toLowerCase();
 
-// Answers a request under /layouts/. Returns false for any other path.
+// Gets the file a layout's name stands for below the resources' folder, null for a name that is
+// neither a view's nor a game's slide.
+export function layoutFileOf(folder: string, name: string): string | null {
+  if (/^[a-z0-9-]+$/.test(name)) return join(folder, "views", `${name}.yml`);
+  const slide = /^([a-z0-9-]+)\/([a-z0-9-]+)$/.exec(name);
+  return slide ? join(folder, "games", slide[1], "slides", `${slide[2]}.yml`) : null;
+}
+
+// Answers a request under /layouts/, with the files below the resources' folder. Returns false for
+// any other path.
 export function writeLayout(folder: string, request: IncomingMessage, response: ServerResponse): boolean {
   const url = request.url ?? "";
   if (!url.startsWith(LAYOUT_PATH)) return false;
@@ -31,8 +42,8 @@ export function writeLayout(folder: string, request: IncomingMessage, response: 
     answer(405, "a layout file is written with POST");
     return true;
   }
-  const file = join(folder, `${name}.yml`);
-  if (!/^[a-z0-9-]+$/.test(name) || !existsSync(file)) {
+  const file = layoutFileOf(folder, name);
+  if (!file || !existsSync(file)) {
     answer(404, `no layout file is called ${name}`);
     return true;
   }
