@@ -158,6 +158,12 @@ public:
     /// @param index  The card, counted from 0. A card whose game cannot start is left alone.
     void play(uint8_t index);
 
+    /// Turns the game choice by one card, as a swipe does. Away from the game choice it does
+    /// nothing.
+    ///
+    /// @param forward  True turns to the next card, false to the card before.
+    void turn(bool forward);
+
     /// Answers the notice that shows: OK on the missing card, End game or Keep playing on the
     /// question before the game ends.
     ///
@@ -388,6 +394,10 @@ private:
     static void scoresPressed(uint8_t action, int32_t value, void* context);
 
     static void gamesPressed(uint8_t action, int32_t value, void* context);
+
+    /// Runs the host's lights along the turn of the game choice that brought @p shown into the
+    /// middle: up for the next card, down for the card before.
+    void turned(uint8_t shown);
     static void noticePressed(uint8_t action, int32_t value, void* context);
     static void menuChosen(EdgeMenuView::Item item, void* context);
 
@@ -424,6 +434,7 @@ private:
     GamesView::Game cards[MAX_GAMES];
     Game* cardGame[MAX_GAMES] = {};   // the firmware's game of each card, nullptr for one it lacks
     uint8_t cardCount = 0;
+    uint8_t shownCard = 0;                // the card in the middle of the game choice
     char ids[MAX_GAMES][ID_BYTES] = {};   // the card's game ids, in capitals
     char listing[LISTING_BYTES] = {};
     FileWriter directory;

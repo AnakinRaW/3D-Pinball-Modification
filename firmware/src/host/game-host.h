@@ -1,7 +1,8 @@
 // Runs the games on the machine. The host hands every driver event to the components and their
 // pinball events to the running game, moves the game through its phases and starts the next game
 // once the screen has cleared the last one's pictures. It keeps the list of failed devices, so no
-// component and no game sees a fault, and it plays the boot film before the first game.
+// component and no game sees a fault, and it plays the boot film before the first game. While no
+// game runs, it plays the host's lights.
 //
 // Design: docs/firmware/game-abstraction.md, Host.
 #pragma once
@@ -14,6 +15,8 @@
 #include "game/machine.h"
 #include <stddef.h>
 #include <stdint.h>
+
+class HostLights;
 
 class GameHost {
 public:
@@ -36,6 +39,9 @@ public:
         /// service. The host names the running game's directory, such as "/games/a", from the
         /// game's start until it stops, and nullptr while no game runs.
         void (*guard)(const char* directory) = nullptr;
+        /// The lights the host plays while no game runs, nullptr for none: the boot film's show
+        /// while the film plays, and the host's show once it has ended and no game runs.
+        HostLights* lights = nullptr;
     };
 
     /// Creates the host of a machine. No game runs yet.
@@ -82,7 +88,8 @@ public:
     ///
     /// A game whose done() turns true goes from Intro to Play, from Play to Post-game, and after
     /// Post-game it starts anew unless holdPostGame() holds it. A launched game starts once the
-    /// screen has settled.
+    /// screen has settled. The links' lights play the boot film's show while the film plays,
+    /// and the host's show once it has ended and no game runs or starts.
     ///
     /// @param now  The time of this pass, as nowUs() gives it.
     /// @note       The main loop calls it once per pass, after dispatch().
@@ -90,16 +97,16 @@ public:
 
     /// Stops the running game and starts @p next.
     ///
-    /// The host stops the running game, clears the lamps, the video, the screen and the sounds,
-    /// and starts @p next in a later update() once the screen has settled. Before the boot film
-    /// has ended it does nothing.
+    /// The host stops the running game and the host's lights. It clears the lamps, the video, the
+    /// screen and the sounds, and starts @p next in a later update() once the screen has settled.
+    /// Before the boot film has ended it does nothing.
     ///
     /// @param next  The game to start, one of the games begin() took. It may be the running one.
     /// @note        The main loop calls it.
     void launch(Game& next);
 
     /// Stops the running game and clears the lamps, the video, the screen and the sounds, so no
-    /// game runs until the next launch().
+    /// game runs until the next launch(). The host's show plays from the next update() on.
     ///
     /// @note  The main loop calls it.
     void stop();
@@ -134,6 +141,18 @@ public:
 
     /// Gets the failed parts of every device, as the device monitor reported them.
     const FailedDevices& failedDevices() const { return failed; }
+
+    /// Runs the host's lights along a turn of the game choice, as HostLights::turn() does.
+    ///
+    /// @param forward  True for a turn to the next game.
+    /// @note           Without lights in the links it does nothing.
+    void lightTurn(bool forward);
+
+    /// Flickers the host's lights until the next launch() or stop(), as HostLights::flicker()
+    /// does.
+    ///
+    /// @note  Without lights in the links it does nothing.
+    void lightFlicker();
 
 private:
     /// Takes a fault event into the log and the list of failed devices.

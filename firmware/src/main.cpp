@@ -33,6 +33,7 @@
 #include "drivers/touch.h"
 #include "game/machine.h"
 #include "host/game-host.h"
+#include "host/host-lights.h"
 #include "host/host-screens.h"
 #include "host/views/host-layouts.h"
 #include "io/command-input.h"
@@ -120,7 +121,9 @@ static void guardCard(const char* directory) {
 }
 
 static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion};
-static GameHost host(machine, {nullptr, guardCard});
+// The host's show player holds its steps in RAM2. Its constructor runs at the start.
+DMAMEM static HostLights hostLights(lamps);
+static GameHost host(machine, {nullptr, guardCard, &hostLights});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);
 
 /// The games the firmware carries, the built-in game first.

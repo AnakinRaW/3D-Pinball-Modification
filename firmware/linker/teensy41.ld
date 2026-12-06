@@ -2,7 +2,8 @@
    keep its code and its constant data in the flash. A function marked FASTRUN still goes into
    ITCM. The C library's text formatting and parsing stays in the flash as well, since only debug
    lines and tests take it. The firmware's files named here run only while a file is read or
-   written. Everything else is PJRC's script unchanged. */
+   written, but for the host's lights, which check once per pass whether their show plays.
+   Everything else is PJRC's script unchanged. */
 
 MEMORY
 {
@@ -34,6 +35,7 @@ SECTIONS
 		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
 		*slide-reader.cpp.o(.text*) *:slide-reader.cpp.o(.text*)
 		*host-layouts.cpp.o(.text*) *:host-layouts.cpp.o(.text*)
+		*host-lights.cpp.o(.text*) *:host-lights.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
@@ -55,6 +57,7 @@ SECTIONS
 		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
 		*slide-reader.cpp.o(.rodata*) *:slide-reader.cpp.o(.rodata*)
 		*host-layouts.cpp.o(.rodata*) *:host-layouts.cpp.o(.rodata*)
+		*host-lights.cpp.o(.rodata*) *:host-lights.cpp.o(.rodata*)
 		*config.cpp.o(.rodata*) *:config.cpp.o(.rodata*)
 		. = ALIGN(4);
 	} > FLASH

@@ -315,6 +315,7 @@ void HostScreens::showChoice() {
     logInfo("host", "the game choice shows %u games", unsigned(cardCount));
     games.build(ScreenAccess::hostLayer(screen), cards, cardCount, 0, anyFailed(), mute,
                 gamesPressed, this);
+    shownCard = 0;
     lv_obj_move_foreground(curtain.root());
     current = Stage::CHOICE;
     theme(true);
@@ -330,6 +331,14 @@ void HostScreens::play(uint8_t index) {
     }
     starting = cardGame[index];
     closeCurtain(starting->title(), Stage::CLOSING);
+    // The lamps flicker in gold until the launch behind the curtain clears them.
+    host.lightFlicker();
+}
+
+void HostScreens::turn(bool forward) {
+    if (current == Stage::CHOICE) {
+        games.step(forward);
+    }
 }
 
 void HostScreens::askToEnd() {
@@ -417,6 +426,7 @@ void HostScreens::behindCurtain() {
         host.stop();
         controls::holdTurning(false);
         games.build(layer, cards, cardCount, 0, anyFailed(), mute, gamesPressed, this);
+        shownCard = 0;
         current = Stage::CHOICE;
         theme(true);
     }
@@ -1224,11 +1234,22 @@ void HostScreens::gamesPressed(uint8_t action, int32_t value, void* context) {
     HostScreens* self = static_cast<HostScreens*>(context);
     if (action == GamesView::PLAY && value >= 0) {
         self->play(uint8_t(value));
+    } else if (action == GamesView::SHOWN && value >= 0) {
+        self->turned(uint8_t(value));
     } else if (action == GamesView::SETTINGS) {
         self->openSettings();
     } else if (action == GamesView::MUTE) {
         self->toggleMute();
     }
+}
+
+void HostScreens::turned(uint8_t shown) {
+    if (shown == shownCard || cardCount == 0) {
+        return;
+    }
+    const bool forward = shown == (shownCard + 1) % cardCount;
+    shownCard = shown;
+    host.lightTurn(forward);
 }
 
 void HostScreens::settingsPressed(uint8_t action, int32_t value, void* context) {

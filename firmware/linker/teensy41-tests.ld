@@ -5,7 +5,8 @@
    reads go into the flash too, since only the tests parse text with it. Everything else is
    teensy41.ld unchanged. A pattern that starts with a colon matches a file outside an archive, so
    the members of the firmware's archive that share a name with a test program stay out of it. The
-   host's fonts go into the flash as well, since the test image's code leaves RAM1 no room for them. */
+   host's fonts go into the flash as well, since the test image's code leaves RAM1 no room for them.
+   The show player's code goes there too, since in ITCM it would take a further bank of 32 KB. */
 
 MEMORY
 {
@@ -37,6 +38,8 @@ SECTIONS
 		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
 		*slide-reader.cpp.o(.text*) *:slide-reader.cpp.o(.text*)
 		*host-layouts.cpp.o(.text*) *:host-layouts.cpp.o(.text*)
+		*host-lights.cpp.o(.text*) *:host-lights.cpp.o(.text*)
+		*show-player.cpp.o(.text*) *:show-player.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
@@ -59,6 +62,7 @@ SECTIONS
 		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
 		*slide-reader.cpp.o(.rodata*) *:slide-reader.cpp.o(.rodata*)
 		*host-layouts.cpp.o(.rodata*) *:host-layouts.cpp.o(.rodata*)
+		*host-lights.cpp.o(.rodata*) *:host-lights.cpp.o(.rodata*)
 		*libsrc.a:archivo_black_*.c.o(.rodata*) *libsrc.a:host_icons_*.c.o(.rodata*)   /* the host's fonts */
 		*libsrc.a:jetbrains_mono_*.c.o(.rodata*) *libsrc.a:montserrat_*.c.o(.rodata*)
 		:*teensy41?src?*.o(.rodata*)   /* the test programs' tables and texts */
