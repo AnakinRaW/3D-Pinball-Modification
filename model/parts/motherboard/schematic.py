@@ -2,18 +2,22 @@
 Every part on a board is listed by the subsystem it serves, and its value is that subsystem's
 figure.
 
-Connector pin orders: J-MB-PWR carries 5 V on pin 1 and GND on pin 2. J-IR-TEENSY, J-COIL-TEENSY,
-J-SCOOP-TRIG and J-SENSE-TEENSY mate with the headers of the same name on the IR isolator board
-and the solenoid boards, pin for pin. J-MB-AMBIENT carries chains A to C and J-MB-PLAYFIELD chains
-D to F on pins 1 to 3. J-MB-TOUCH carries 3V3, SCL and SDA on pins 1 to 3. J-MB-DISPLAY carries
-GND, D1, D0, D3, D2, WR, D5, D4, D/C, CS, D7, D6 and the backlight line on pins 1 to 13.
-J-PE-TEENSY joins the two boards and carries GND, 3V3, SCL, SDA and INT on pins 1 to 5, pin for
-pin at both ends. J-MB-ROTARY carries SDA, SCL,
-3V3 and GND on pins 1 to 4. J-PE-STORE carries E-1, E-2 and the wall foil's GND on pins 1 to 3.
+Connector pin orders: every housing counts its pins along its row, and an XH header carries GND
+on pin 1. J-MB-PWR carries GND on pin 1 and 5 V on pin 2. J-IR-TEENSY carries GND, SCK, CLOCK,
+CS-A and CS-B on pins 1 to 5 in one housing and MOSI, MISO and 3V3 on pins 6 to 8 in the other.
+Its isolator board end orders them differently, as design.md's J-IR-TEENSY table gives. J-COIL-TEENSY
+carries trigger 2, trigger 1 and trigger 3 on pins 1 to 3. The coil board's end carries trigger 1
+to 3 on pins 1 to 3. J-SCOOP-TRIG and J-SENSE-TEENSY mate pin for pin with the headers of the same name
+on the solenoid boards, J-SENSE-TEENSY with GND, 3V3 and sense 3 to 1 on pins 1 to 5.
+J-MB-AMBIENT carries chains A to C and J-MB-PLAYFIELD chains D to F on pins 1 to 3. J-MB-TOUCH
+carries SDA, SCL and 3V3 on pins 1 to 3. J-MB-DISPLAY carries the backlight line, D4, D/C, CS, D7,
+GND, D6, D1, D0, D3, D2, D5 and WR on pins 1 to 13. J-PE-TEENSY joins the two boards and carries
+GND, 3V3, SCL, SDA and INT on pins 1 to 5, pin for pin at both ends. J-MB-ROTARY carries GND, 3V3,
+SCL and SDA on pins 1 to 4. J-PE-STORE carries the wall foil's GND, E-1 and E-2 on pins 1 to 3.
 J-PE-SWITCH carries the toggle switch's E-3 on pin 1 and its GND on pin 2. J-PE-STANDUP carries
 E-4, GND, E-5 and GND on pins 1 to 4, a GND beside each stand-up target's input, and J-PE-BELLS
-carries E-6, GND, E-7 and GND the same way for the two bells. J-MB-EMITTER carries the feed behind R2 and
-J-MB-RECEIVER the receiver's output on pin 1, each with GND on pin 2.
+carries E-6, GND, E-7 and GND the same way for the two bells. J-MB-EMITTER carries GND on pin 1
+and the feed behind R2 on pin 2, J-MB-RECEIVER GND on pin 1 and the receiver's output on pin 2.
 J-MB-SERVO carries the servo board's signal on a single Dupont pin.
 """
 from figcheck import TEENSY_RAIL, Schematic
@@ -47,13 +51,13 @@ MB.part("J-MB-EMITTER", "jst_xh", pins=2)
 MB.part("J-MB-RECEIVER", "jst_xh", pins=2)
 
 # -- supply -------------------------------------------------------------------------------------
-MB.net("5V", "J-MB-PWR.1", "D1.A", "A2.VCC#2", "R4.1", color="red", label="5 V", rail="5V")
+MB.net("5V", "J-MB-PWR.2", "D1.A", "A2.VCC#2", "R4.1", color="red", label="5 V", rail="5V")
 MB.net("VIN", "D1.K", "D2.K", "A1.Vin", "R2.1", color="red", label="VIN", rail="VIN")
-MB.net("GND", "J-MB-PWR.2", "A1.GND", "A1.GND#2", "A1.GND#3", "A2.GND", "J-MB-DISPLAY.1",
-       "J-IR-TEENSY.8", "J-SENSE-TEENSY.1", "J-PE-TEENSY.1", "J-MB-ROTARY.4", "J-MB-EMITTER.2", "J-MB-RECEIVER.2",
+MB.net("GND", "J-MB-PWR.1", "A1.GND", "A1.GND#2", "A1.GND#3", "A2.GND", "J-MB-DISPLAY.6",
+       "J-IR-TEENSY.1", "J-SENSE-TEENSY.1", "J-PE-TEENSY.1", "J-MB-ROTARY.1", "J-MB-EMITTER.1", "J-MB-RECEIVER.1",
        "R8.1", color="black", label="GND", rail="gnd")
-MB.net("3V3", "R3.2", "J-MB-TOUCH.1", "J-IR-TEENSY.7", "J-SENSE-TEENSY.2", "J-PE-TEENSY.2",
-       "J-MB-ROTARY.3",
+MB.net("3V3", "R3.2", "J-MB-TOUCH.3", "J-IR-TEENSY.8", "J-SENSE-TEENSY.2", "J-PE-TEENSY.2",
+       "J-MB-ROTARY.2",
        "A1.3.3V", "A1.3.3V#2", color="yellow", label="3V3", rail=TEENSY_RAIL)
 MB.unconnected("D2.A", why="D2 is soldered onto the Teensy, from its VUSB hole, which the "
                "inventory's teensy41 entry does not hold among its pins, to its VIN pin")
@@ -83,42 +87,42 @@ for i, (chain, pin) in enumerate(zip("ABCDEF", (32, 6, 7, 8, 9, 10))):
            label=f"chain {chain}", teensy=f"LED chain {chain}")
 
 # -- IR sensing ---------------------------------------------------------------------------------
-for pin, sig, n, color in ((13, "SCK", 1, "blue"), (11, "MOSI", 2, "blue"),
-                           (15, "CS-A", 3, "blue"), (16, "CS-B", 4, "blue"),
-                           (14, "CLOCK", 5, "blue"), (12, "MISO", 6, "green")):
+for pin, sig, n, color in ((13, "SCK", 2, "blue"), (11, "MOSI", 6, "blue"),
+                           (15, "CS-A", 4, "blue"), (16, "CS-B", 5, "blue"),
+                           (14, "CLOCK", 3, "blue"), (12, "MISO", 7, "green")):
     MB.net(sig, f"A1.{pin}", f"J-IR-TEENSY.{n}", color=color, label=sig, teensy=sig)
 
 # -- display ------------------------------------------------------------------------------------
-for pin, sig, n in ((23, "D1", 2), (22, "D0", 3), (21, "D3", 4), (20, "D2", 5), (17, "WR", 6),
-                    (39, "D5", 7), (38, "D4", 8), (29, "D/C", 9), (28, "CS", 10), (27, "D7", 11),
-                    (26, "D6", 12)):
+for pin, sig, n in ((23, "D1", 8), (22, "D0", 9), (21, "D3", 10), (20, "D2", 11), (17, "WR", 13),
+                    (39, "D5", 12), (38, "D4", 2), (29, "D/C", 3), (28, "CS", 4), (27, "D7", 5),
+                    (26, "D6", 7)):
     MB.net(f"DISP-{sig.replace('/', '')}", f"A1.{pin}", f"J-MB-DISPLAY.{n}", color="blue",
            label=sig, teensy=f"{sig} to the display" if sig != "CS" else
            "CS to the display controller")
 MB.net("BACKLIGHT", "A1.5", "R1.1", color="blue", label="backlight", teensy="Backlight")
-MB.net("BACKLIGHT-R1", "R1.2", "R8.2", "J-MB-DISPLAY.13", color="blue", label="backlight")
+MB.net("BACKLIGHT-R1", "R1.2", "R8.2", "J-MB-DISPLAY.1", color="blue", label="backlight")
 MB.net("TOUCH-SCL", "A1.24", "J-MB-TOUCH.2", color="white", label="SCL",
        teensy="SCL to the touch controller")
-MB.net("TOUCH-SDA", "A1.25", "J-MB-TOUCH.3", color="white", label="SDA",
+MB.net("TOUCH-SDA", "A1.25", "J-MB-TOUCH.1", color="white", label="SDA",
        teensy="SDA to the touch controller")
 
 # -- Wire: the rotary sensor, and over J-PE-TEENSY the port expander board --------------------------------------
-MB.net("SDA", "A1.18", "J-PE-TEENSY.4", "J-MB-ROTARY.1", color="white", label="SDA", teensy="SDA on Wire")
-MB.net("SCL", "A1.19", "J-PE-TEENSY.3", "J-MB-ROTARY.2", color="white", label="SCL", teensy="SCL on Wire")
+MB.net("SDA", "A1.18", "J-PE-TEENSY.4", "J-MB-ROTARY.4", color="white", label="SDA", teensy="SDA on Wire")
+MB.net("SCL", "A1.19", "J-PE-TEENSY.3", "J-MB-ROTARY.3", color="white", label="SCL", teensy="SCL on Wire")
 MB.net("INT", "A1.1", "J-PE-TEENSY.5", color="green", label="INT",
        teensy="Interrupt from the port expander")
 
 # -- solenoids ----------------------------------------------------------------------------------
 for n, pin in ((1, 40), (2, 41), (3, 30), (4, 37)):
-    MB.net(f"TRIGGER{n}", f"A1.{pin}", f"J-COIL-TEENSY.{n}" if n < 4 else "J-SCOOP-TRIG.1",
+    MB.net(f"TRIGGER{n}", f"A1.{pin}", f"J-COIL-TEENSY.{(2, 1, 3)[n - 1]}" if n < 4 else "J-SCOOP-TRIG.1",
            color="blue", label=f"trigger {n}", teensy=f"Solenoid trigger {n}")
 for n, pin in ((1, 36), (2, 35), (3, 34)):
     MB.net(f"SENSE{n}", f"A1.{pin}", f"J-SENSE-TEENSY.{6 - n}", color="green",
            label=f"sense {n}", teensy=f"Solenoid sense {n}")
 
 # -- break beam ---------------------------------------------------------------------------------
-MB.net("FEED", "R2.2", "J-MB-EMITTER.1", color="red", label="feed")
-MB.net("RECEIVER", "A1.31", "R3.1", "J-MB-RECEIVER.1", color="green", label="receiver",
+MB.net("FEED", "R2.2", "J-MB-EMITTER.2", color="red", label="feed")
+MB.net("RECEIVER", "A1.31", "R3.1", "J-MB-RECEIVER.2", color="green", label="receiver",
        teensy="Receiver output of the ball drain gate")
 
 # -- the port expander board ------------------------------------------------------------------
@@ -133,7 +137,7 @@ PE.part("J-PE-SWITCH", "header_male", pins=2)
 PE.part("J-PE-STANDUP", "header_male", pins=4)
 PE.part("J-PE-BELLS", "header_male", pins=4)
 
-PE.net("GND", "J-PE-TEENSY.1", "U1.3", "U1.4", "U1.5", "U1.9", "C1.2", "J-PE-STORE.3",
+PE.net("GND", "J-PE-TEENSY.1", "U1.3", "U1.4", "U1.5", "U1.9", "C1.2", "J-PE-STORE.1",
        "J-PE-SWITCH.2", "J-PE-STANDUP.2", "J-PE-STANDUP.4", "J-PE-BELLS.2", "J-PE-BELLS.4",
        color="black", label="GND", rail="gnd")
 PE.net("3V3", "J-PE-TEENSY.2", "U1.6", "U1.18", "C1.1", "R5.2", "R6.2", color="yellow",
@@ -147,12 +151,12 @@ PE.net("INT", "J-PE-TEENSY.5", "U1.8", color="green", label="INT",
 PE.unconnected("U1.7", why="NC, DS20001919F Table 1-1")
 
 # -- contacts on the port expander --------------------------------------------------------------
-for n, conn, pin in ((1, "J-PE-STORE", 1), (2, "J-PE-STORE", 2), (3, "J-PE-SWITCH", 1),
+for n, conn, pin in ((1, "J-PE-STORE", 2), (2, "J-PE-STORE", 3), (3, "J-PE-SWITCH", 1),
                      (4, "J-PE-STANDUP", 1), (5, "J-PE-STANDUP", 3), (6, "J-PE-BELLS", 1),
                      (7, "J-PE-BELLS", 3)):
     PE.net(f"E-{n}", f"U1.{9 + n}", f"{conn}.{pin}", color="green", label=f"E-{n}")
-PE.contact("J-PE-STORE.1", "J-PE-STORE.3", what="a stored ball between the front and the wall foil")
-PE.contact("J-PE-STORE.2", "J-PE-STORE.3", what="a stored ball between the back and the wall foil")
+PE.contact("J-PE-STORE.2", "J-PE-STORE.1", what="a stored ball between the front and the wall foil")
+PE.contact("J-PE-STORE.3", "J-PE-STORE.1", what="a stored ball between the back and the wall foil")
 PE.contact("J-PE-SWITCH.1", "J-PE-SWITCH.2", what="the toggle switch in position 1")
 PE.contact("J-PE-BELLS.1", "J-PE-BELLS.2", what="the ball between bell 1 and the bell foil")
 PE.contact("J-PE-BELLS.3", "J-PE-BELLS.4", what="the ball between bell 2 and the bell foil")

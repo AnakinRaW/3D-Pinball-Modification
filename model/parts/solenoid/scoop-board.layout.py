@@ -18,7 +18,7 @@ L = Layout("10x24", title="Scoop board", cut=(1, 13),
            netlist=("model/parts/solenoid/figures.py", "scoop"))
 L.figure("5 V", "v_5v")
 
-L.part("J-SCOOP-PWR", "jst_xh", ["C1", "D1"], front=(1, 0), title="J-SCOOP-PWR",
+L.part("J-SCOOP-PWR", "jst_xh", ["D1", "C1"], front=(1, 0), title="J-SCOOP-PWR",
        sub="5 V and GND from the power board")
 L.part("C92", "electrolytic_esl_c3", ["C4", "D4"])
 L.part("J-SCOOP-TRIG", "header_male", ["G1"], title="J-SCOOP-TRIG", sub="trigger 4 from the Teensy")

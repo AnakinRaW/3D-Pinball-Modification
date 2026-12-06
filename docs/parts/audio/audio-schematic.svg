@@ -12,8 +12,8 @@
   <text x="150" y="137" text-anchor="end" font-size="12.5" font-weight="700" fill="#c0392b" data-fig="v_dd">5 V</text>
   <circle cx="160" cy="158" r="6" fill="#1a1a1a"/>
   <text x="150" y="163" text-anchor="end" font-size="12.5" font-weight="700" fill="#1a1a1a">GND</text>
-  <line x1="166" y1="132" x2="224" y2="132" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="J-MB-PWR.1"/>
-  <line x1="166" y1="158" x2="224" y2="158" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-MB-PWR.2"/>
+  <line x1="166" y1="132" x2="224" y2="132" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="J-MB-PWR.2"/>
+  <line x1="166" y1="158" x2="224" y2="158" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-MB-PWR.1"/>
 
   <!-- ===== Teensy motherboard ===== -->
   <rect x="200" y="66" width="840" height="510" rx="12" fill="none" stroke="#8a6d0b" stroke-width="1.5"/>
@@ -30,14 +30,14 @@
   <text x="275" y="162" text-anchor="middle" font-size="12" font-weight="700" fill="#1a1a1a">GND</text>
 
   <!-- J-MB-PWR's GND onto the board's ground -->
-  <line x1="326" y1="158" x2="340" y2="158" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-MB-PWR.2"/>
+  <line x1="326" y1="158" x2="340" y2="158" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-MB-PWR.1"/>
   <line x1="340" y1="158" x2="340" y2="172" stroke="#1a1a1a" stroke-width="2.5" data-net="GND"/>
   <line x1="326" y1="172" x2="354" y2="172" stroke="#1a1a1a" stroke-width="3" data-rail="GND"/>
   <line x1="331" y1="178" x2="349" y2="178" stroke="#1a1a1a" stroke-width="2.5" data-rail="GND"/>
   <line x1="336" y1="184" x2="344" y2="184" stroke="#1a1a1a" stroke-width="2" data-rail="GND"/>
 
   <!-- 5 V to D1 and the Teensy's VIN, to VCC, and through R4 to GAIN -->
-  <line x1="326" y1="132" x2="780" y2="132" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="J-MB-PWR.1"/>
+  <line x1="326" y1="132" x2="780" y2="132" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="J-MB-PWR.2"/>
   <circle cx="380" cy="132" r="4" fill="#c0392b"/>
   <line x1="380" y1="132" x2="380" y2="152" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="D1.A"/>
   <polygon points="369,152 391,152 380,172" fill="#1a1a1a" data-part="D1"/>

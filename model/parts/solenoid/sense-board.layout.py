@@ -9,7 +9,7 @@ reach the nearer ground rail: R31 lies across to the bottom, R32 and R33 stand.
 from layout import Layout
 
 L = Layout("6x28", title="Sense board", netlist=("model/parts/solenoid/figures.py", "sense"))
-L.part("J-SENSE-TEENSY", "jst_xh", ["F1", "E1", "D1", "C1", "B1"], front=(-1, 0),
+L.part("J-SENSE-TEENSY", "jst_xh", ["F1", "E1", "D1", "C1", "B1"], front=(1, 0),
        title="J-SENSE-TEENSY",
        sub="to the Teensy")
 L.part("J-M", "pads", ["B>", "C>", "D>", "E>"], title="J-M", sub="playfield wires on the edge pads")

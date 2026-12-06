@@ -710,11 +710,19 @@ def _connector_label(o, V, frame, p, pts, pins, nets, placed):
         w = max(len(t) for t in lines_) * 10.5 * 0.58 + 8
         xs_, ys_ = [x for x, _ in pts], [y for _, y in pts]
         py_ = sum(ys_) / len(ys_)
-        right_ = max(xs_) + 0.8 * P + w / 2
-        left_ = min(xs_) - 0.8 * P - w / 2
+        # the plate stands beside the connector's body where it has one, else beside its pins
+        ex0, ey0 = min(xs_) - 0.8 * P, min(ys_) - 0.8 * P
+        ex1, ey1 = max(xs_) + 0.8 * P, max(ys_) + 0.8 * P
+        f_ = footprint(L, p) if p.kind in ("header", "socket", "terminal", "xh") else None
+        if f_:
+            (fx0, fy0), (fx1, fy1) = V.mm_to_px(f_[0], f_[1]), V.mm_to_px(f_[2], f_[3])
+            ex0, ex1 = min(ex0, min(fx0, fx1) - 0.3 * P), max(ex1, max(fx0, fx1) + 0.3 * P)
+            ey0, ey1 = min(ey0, min(fy0, fy1) - 0.3 * P), max(ey1, max(fy0, fy1) + 0.3 * P)
+        right_ = ex1 + w / 2
+        left_ = ex0 - w / 2
         _, h0, _, h1 = plate_box(0, 0, lines_)
-        above_ = (sum(xs_) / len(xs_), min(ys_) - 0.8 * P + h0)
-        below_ = (sum(xs_) / len(xs_), max(ys_) + 0.8 * P + h1)
+        above_ = (sum(xs_) / len(xs_), ey0 + h0)
+        below_ = (sum(xs_) / len(xs_), ey1 + h1)
         # toward the board's middle first, then the other side, then across the pins
         if side == "left":
             spots = [(right_, py_), (left_, py_), above_, below_]

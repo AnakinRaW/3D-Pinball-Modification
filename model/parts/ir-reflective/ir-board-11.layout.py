@@ -119,7 +119,7 @@ L.part("R38", "resistor", [h(7, 15), h(7, 16)], standing=True)
 L.tin(h(7, 15), h(7, 14))
 L.tin(h(7, 14), h(7, 13))
 L.bare(h(8, 17), h(8, 13))                              # SCK
-L.piece("J-IR-ISO", "b", "header_male", [h(r, 13) for r in range(5, 9)], pins=[7, 6, 8, 5],
+L.piece("J-IR-ISO", "b", "header_male", [h(r, 13) for r in range(5, 9)], pins=[8, 9, 10, 11],
         title="J-IR-ISO", sub="U2's lines")
 
 # ---- U1's lines right and down to the first housing of J-IR-ISO, DOUT through R37 ---------
@@ -137,7 +137,7 @@ L.bare(h(18, 20), h(24, 20))                            # SCK
 L.tin(h(22, 16), h(23, 16))                             # U1's DGND on to the housing's GND
 L.tin(h(23, 16), h(24, 16))
 L.piece("J-IR-ISO", "a", "header_male", [h(24, c) for c in range(16, 23)],
-        pins=[11, 3, 2, 4, 1, 10, 9], title="J-IR-ISO", sub="U1's lines, the supply and CLOCK")
+        pins=[1, 2, 3, 4, 5, 6, 7], title="J-IR-ISO", sub="U1's lines, the supply and CLOCK")
 L.tin(h(24, 21), h(25, 21))                             # 3V3 from the bottom rail
 
 # ---- the regulator on row S, the module lying over the free corner below it ---------------

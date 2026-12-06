@@ -137,19 +137,18 @@ PARTS = {
         unverified="the row the key sits beside is read from the triangle on the keyed face; "
                    "the drawing gives no pin numbers"),
     "jst_xh": dict(
-        kind="xh", pitch=2.50, end=2.45, back=2.35, front=3.40, body_h=(7.0, 7.0),
+        kind="xh", pitch=2.50, end=2.45, back=3.40, front=2.35, body_h=(7.0, 7.0),
         pin=(0.64, 0.64), color="#ece6d6",
         source="XH-JST.pdf, page 3 Header, top entry type B2B-XH-A to B6B-XH-A: B = A + 4.9, the "
-               "posts 2.45 in from each end, 5.75 deep with the post row 2.35 from the back and "
-               "3.4 from the front, 7 high, posts 0.64 square, pitch 2.5; page 1: 3 A at AWG 22, "
+               "posts 2.45 in from each end, 5.75 deep with the post row 2.35 from the front and "
+               "3.4 from the back, 7 high, posts 0.64 square, pitch 2.5; page 1: 3 A at AWG 22, "
                "contact resistance 10 mOhm initial, 20 mOhm after the environmental tests; white "
                "PA 66",
         pin_note="pin 1 at the end the housing's circuit-1 mark meets; the front face carries the "
                  "latch, so the housing goes in one way only",
         unverified="the posts stand on 2.5 mm and the board's holes on 2.54 mm, 0.04 mm more for "
-                   "each step, which a 2- or 3-pin header takes up in its holes; the front is read "
-                   "off the side view as a third-angle projection; the set in stock carries no "
-                   "maker, so JST's header is the reference part"),
+                   "each step, which a 2- or 3-pin header takes up in its holes; the set in stock "
+                   "carries no maker, so JST's header is the reference part"),
     "terminal_5mm": dict(
         kind="terminal", pitch=5.00, body_depth=(7.60, 7.85), body_h=(10.0, 10.0),
         pin_d=(1.00, 1.00), hole=1.30, pins_from_back=4.10, color="#2a6fcf",

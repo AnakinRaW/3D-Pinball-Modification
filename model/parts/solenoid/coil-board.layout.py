@@ -21,7 +21,7 @@ def h(row, idx):
 
 
 # power entry: XH header on the left edge, C91 above it, the Teensy header below it
-L.part("J-COIL-PWR", "jst_xh", ["H1", "I1"], front=(1, 0), title="J-COIL-PWR",
+L.part("J-COIL-PWR", "jst_xh", ["I1", "H1"], front=(1, 0), title="J-COIL-PWR",
        sub="5 V and GND in")
 L.part("C91", "electrolytic_esl_c3", ["E2", "E3"])
 L.tin("H1", "H2")

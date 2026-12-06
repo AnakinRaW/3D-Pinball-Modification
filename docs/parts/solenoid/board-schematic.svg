@@ -82,7 +82,7 @@
   <text x="878" y="366" text-anchor="end" font-size="11.5" fill="#666">1N5819</text>
 
   <!-- the 5 V rail from J-COIL-PWR to D1, J-C1 and C91 -->
-  <line x1="900" y1="320" x2="1114" y2="320" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="J-COIL-PWR.1"/>
+  <line x1="900" y1="320" x2="1114" y2="320" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="J-COIL-PWR.2"/>
   <text x="920" y="312" font-size="13" font-weight="700" fill="#c0392b" data-fig="v_5v">5 V</text>
   <circle cx="1000" cy="320" r="4" fill="#c0392b"/>
   <line x1="1000" y1="320" x2="1000" y2="292" stroke="#c0392b" stroke-width="2.5" data-net="5V" data-ends="J-C1.1"/>
@@ -113,7 +113,7 @@
   <text x="1175" y="326" text-anchor="middle" font-size="15" font-weight="700" fill="#333333">J-COIL-PWR</text>
   <circle cx="1120" cy="320" r="6" fill="#c0392b"/>
   <circle cx="1200" cy="360" r="6" fill="#1a1a1a"/>
-  <line x1="1200" y1="366" x2="1200" y2="550" stroke="#1a1a1a" stroke-width="2.5" data-net="PGND" data-ends="J-COIL-PWR.2"/>
+  <line x1="1200" y1="366" x2="1200" y2="550" stroke="#1a1a1a" stroke-width="2.5" data-net="PGND" data-ends="J-COIL-PWR.1"/>
 
   <!-- power GND -->
   <line x1="620" y1="550" x2="1200" y2="550" stroke="#1a1a1a" stroke-width="2.5" data-net="PGND"/>

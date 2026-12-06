@@ -363,15 +363,44 @@ def check(L):
             if r and not (r[2] <= m[0] or r[0] >= m[2] or r[3] <= m[1] or r[1] >= m[3]):
                 E.append(f"{p.ref} sits under {ref}, so its plug cannot go in from above")
 
-    # every XH header has pin 1 on the same side of its latch, so one cable fits all of them the
-    # same way round: seen from above with the latch at the bottom, pin 1 is on the right
+    # every XH header counts its pins the same way round, so one cable fits all of them: seen from
+    # above with the latch at the bottom, pin 1 is on the left, and a header that carries ground
+    # carries it on pin 1. A screw terminal seen from above with its wire openings at the bottom
+    # has pin 1 on the right, so a supply's GND sits on the left at every connector
+    gnd_pins = {pin for n, pins in nets_made.items() if "GND" in n.upper() for pin in pins}
     for p in L.parts:
-        if p.kind == "xh" and len(p.holes) > 1:
-            (x1, y1), (x2, y2) = B.xy(p.holes[0]), B.xy(p.holes[1])
-            fx, fy = p.opt["front"]
-            if (x2 - x1) * fy - (y2 - y1) * fx >= 0:
-                E.append(f"{p.ref}: pin 1 sits on the wrong side of the latch; seen from above "
-                         f"with the latch at the bottom, pin 1 is on the right")
+        if p.kind in ("xh", "terminal") and len(p.holes) > 1:
+            hs = [h for _, h in sorted(zip(p.pins, p.holes), key=lambda t: _pin_key(t[0]))]
+            (x1, y1), (x2, y2) = B.xy(hs[0]), B.xy(hs[1])
+            fx, fy = p.opt["front" if p.kind == "xh" else "entry"]
+            cross = (x2 - x1) * fy - (y2 - y1) * fx
+            if (cross > 0) if p.kind == "xh" else (cross < 0):
+                continue
+            face, side = ("latch", "left") if p.kind == "xh" else ("wire openings", "right")
+            msg = (f"{p.ref}: pin 1 sits on the wrong side; seen from above with the {face} at "
+                   f"the bottom, pin 1 is on the {side}")
+            if p.opt.get("reversed"):
+                W.append(f"H20: {msg}, accepted: {p.opt['reversed']}")
+            else:
+                E.append(msg)
+    housings = {}
+    for p in L.parts:
+        if p.kind in ("xh", "header") and len(p.holes) > 1:
+            housings.setdefault(p.opt.get("of") or p.ref, []).append(p)
+    for ref, ps in housings.items():
+        if ps[0].kind == "xh":
+            g = [pin for p in ps for pin in p.pins if f"{ref}.{pin}" in gnd_pins]
+            if g and "1" not in g:
+                E.append(f"{ref} carries GND on pin {g[0]}; an XH header carries it on pin 1")
+        # the pins of a housing count along its row, so its numbers follow its holes
+        for p in ps:
+            try:
+                nums = [int(x) for x in p.pins]
+            except ValueError:
+                continue
+            steps = {b - a for a, b in zip(nums, nums[1:])}
+            if steps not in ({1}, {-1}):
+                E.append(f"{p.ref}: its pins {', '.join(p.pins)} do not count along its row")
 
     # connectors at the edge, cables leaving off the board
     for p in L.parts:
@@ -510,6 +539,10 @@ def _geometry(L, p):
         if max(rs) - min(rs) >= max(fan) + 1 or max(cs) - min(cs) >= max(fan) + 1:
             errs.append(f"{p.ref}: its pins spread wider than the legs reach")
     return errs
+
+
+def _pin_key(pin):
+    return (0, int(pin), "") if pin.isdigit() else (1, 0, pin)
 
 
 def report(L, full=False):

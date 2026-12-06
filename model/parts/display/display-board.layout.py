@@ -32,13 +32,13 @@ L.offboard("A4", "the FPC board at the module, the cable's other end")
 # A3's odd pins on row K, its even pins on row L, pins 1 and 2 in column 12
 L.part("A3", "quarkzman_fpc20", at="K12", rot=0)
 L.part("A2", "adafruit757", at="O3", rot=270)
-L.part("J-TOUCH", "jst_xh", ["E1", "F1", "G1"], front=(1, 0), title="J-TOUCH",
+L.part("J-TOUCH", "jst_xh", ["G1", "F1", "E1"], front=(1, 0), title="J-TOUCH",
        sub="to the Teensy")
 L.piece("J-DISP-BUS", "a", "header_male", [f"{r}9" for r in "BCDEFGH"],
-        pins=[10, 6, 1, 2, 4, 7, 11], title="J-DISP-BUS", sub="to the Teensy")
+        pins=[1, 2, 3, 4, 5, 6, 7], title="J-DISP-BUS", sub="to the Teensy")
 L.piece("J-DISP-BUS", "b", "header_male", [f"R{c}" for c in range(12, 18)],
-        pins=[12, 8, 5, 3, 9, 13], title="J-DISP-BUS", sub="to the Teensy")
-L.part("J-DISP-PWR", "jst_xh", ["A22", "A21"], front=(0, 1), title="J-DISP-PWR",
+        pins=[8, 9, 10, 11, 12, 13], title="J-DISP-BUS", sub="to the Teensy")
+L.part("J-DISP-PWR", "jst_xh", ["A21", "A22"], front=(0, 1), title="J-DISP-PWR",
        sub="5 V and GND from the power board")
 
 # the odd pins' lines step up under A3 and turn left: CS, WR, ground, D1, D3, D5 and D7

@@ -33,7 +33,7 @@ L.bare("J15", "A15")
 # bottom row on the top side; WR steps one column left, so column 23 stays free before the IR
 # housing
 L.piece("J-MB-DISPLAY", "a", "header_male",
-        [f"A{c}" for c in range(10, 23)], pins=[13, 8, 9, 10, 11, 1, 12, 2, 3, 4, 5, 7, 6],
+        [f"A{c}" for c in range(10, 23)], pins=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
         title="J-MB-DISPLAY", sub="the display")
 for c in (17, 18, 19, 20):
     L.bare(f"J{c}", f"A{c}")
@@ -48,7 +48,7 @@ L.wire("I32", "B11", via=["H32", "H11"])
 L.tin("B11", "A11")
 # the IR isolator board's first housing: CS-B, CS-A, CLOCK, SCK and GND
 L.piece("J-IR-TEENSY", "a", "jst_xh", ["A28", "A27", "A26", "A25", "A24"],
-        pins=[8, 1, 5, 3, 4], front=(0, 1), title="J-IR-TEENSY",
+        pins=[1, 2, 3, 4, 5], front=(0, -1), title="J-IR-TEENSY",
         sub="the IR isolator board, first housing")
 for c in (24, 25, 26, 27):
     L.bare(f"J{c}", f"A{c}")
@@ -56,7 +56,7 @@ L.bare("A28", "L28")                     # GND, on down under the Teensy to the 
 # the coil board one column right of the IR housing: T2, T1 and T3, the last from the bottom row
 # in an insulated wire around the right end; T2 and T1 step one column right, T1 first. The scoop
 # board's T4 beside them goes straight up on its own pin
-L.piece("J-COIL-TEENSY", "a", "header_male", ["A30", "A31", "A32"], pins=[2, 1, 3],
+L.piece("J-COIL-TEENSY", "a", "header_male", ["A30", "A31", "A32"], pins=[1, 2, 3],
         title="J-COIL-TEENSY", sub="the coil board")
 L.part("J-SCOOP-TRIG", "header_male", ["A33"], title="J-SCOOP-TRIG", sub="the scoop board")
 L.bare("J29", "F29")
@@ -69,7 +69,7 @@ L.bare("J33", "A33")                     # T4
 # the sense board's XH header one column right of the coil housing: S1, S2, S3, 3V3 and GND from
 # the left, pin 1 on the right; the senses step one column right, S3 first, ground comes down
 # column 39 to the right end's rail, and 3V3 crosses it in a short insulated wire to column 42
-L.part("J-SENSE-TEENSY", "jst_xh", ["A39", "A38", "A37", "A36", "A35"], front=(0, 1),
+L.part("J-SENSE-TEENSY", "jst_xh", ["A39", "A38", "A37", "A36", "A35"], front=(0, -1),
        title="J-SENSE-TEENSY", sub="the sense board")
 for c, r in ((34, "F"), (35, "G"), (36, "H")):
     L.bare(f"J{c}", f"{r}{c}")
@@ -98,9 +98,9 @@ L.bare("O16", "O2")
 L.bare("O2", "A2")                       # INT
 L.bare("E15", "E6")
 L.bare("E6", "A6")                       # GND
-L.part("J-PE-TEENSY", "jst_xh", ["A6", "A5", "A4", "A3", "A2"], front=(0, 1),
+L.part("J-PE-TEENSY", "jst_xh", ["A6", "A5", "A4", "A3", "A2"], front=(0, -1),
        title="J-PE-TEENSY", sub="the port expander board")
-L.part("J-MB-ROTARY", "jst_xh", ["E3", "E4", "E5", "E6"], front=(0, -1),
+L.part("J-MB-ROTARY", "jst_xh", ["E6", "E5", "E4", "E3"], front=(0, -1),
        title="J-MB-ROTARY", sub="the rotary sensor")
 # D2 sits on the Teensy itself, from the VUSB hole onto the head of the Vin pin; the drawing
 # shows it there
@@ -120,7 +120,7 @@ L.tin("Q11", "Q12")
 # VIN runs to R2 at the emitter's header beside the receiver's
 L.tin("Q5", "R5")
 L.wire("R5", "W33", via=["V5", "V33"])
-L.part("J-MB-PWR", "jst_xh", ["U2", "T2"], front=(-1, 0), title="J-MB-PWR",
+L.part("J-MB-PWR", "jst_xh", ["T2", "U2"], front=(-1, 0), title="J-MB-PWR",
        sub="5 V from the power board")
 L.tin("T2", "S2")                        # its ground onto the ground run
 L.bare("P14", "Z14")                     # ground down from the Teensy's bottom ground pin
@@ -165,11 +165,11 @@ L.tin("Y37", "Z37")
 L.wire("Z37", "AC20", via=["Z20"])
 L.tin("AC20", "AD20")
 # the IR isolator board's second housing: MOSI, MISO and 3V3, one row in from the edge
-L.piece("J-IR-TEENSY", "b", "jst_xh", ["X28", "X27", "X26"], pins=[7, 6, 2],
+L.piece("J-IR-TEENSY", "b", "jst_xh", ["X28", "X27", "X26"], pins=[8, 7, 6],
         front=(0, 1), title="J-IR-TEENSY", sub="second housing")
 L.bare("P26", "X26")
 L.bare("P27", "X27")
-L.part("J-MB-TOUCH", "jst_xh", ["AD28", "AD29", "AD30"], front=(0, -1),
+L.part("J-MB-TOUCH", "jst_xh", ["AD30", "AD29", "AD28"], front=(0, -1),
        title="J-MB-TOUCH", sub="the touch controller")
 L.bare("P29", "AD29")
 L.bare("P30", "AD30")
@@ -189,7 +189,7 @@ L.tin("C32", "B32")
 L.tin("B32", "A32")
 # the break beam's emitter and receiver side by side, latch up, the emitter's ground over from
 # the receiver's in row AB, clear of the headers' bodies; then the receiver's pull-up
-L.part("J-MB-EMITTER", "jst_xh", ["AD33", "AD34"], front=(0, -1),
+L.part("J-MB-EMITTER", "jst_xh", ["AD34", "AD33"], front=(0, -1),
        title="J-MB-EMITTER", sub="the break beam's emitter")
 L.tin("W33", "X33")
 L.part("R2", "resistor", ["X33", "AB33"])
@@ -200,7 +200,7 @@ L.tin("AC34", "AB34")
 L.wire("AB34", "AB38")
 L.tin("AB38", "AC38")
 L.tin("AC38", "AD38")
-L.part("J-MB-RECEIVER", "jst_xh", ["AD36", "AD37"], front=(0, -1), title="J-MB-RECEIVER",
+L.part("J-MB-RECEIVER", "jst_xh", ["AD37", "AD36"], front=(0, -1), title="J-MB-RECEIVER",
        sub="the receiver")
 L.bare("P36", "AD36")
 L.part("R3", "resistor", ["U36", "U42"])
