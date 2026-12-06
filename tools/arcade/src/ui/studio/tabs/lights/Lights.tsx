@@ -1,9 +1,11 @@
 // The studio's Lights tab on the firmware's lamps component, lighting driver and show player in
-// WebAssembly. The left panel lists the playground and the light shows of tools/arcade/lights, with
-// the tracks and steps of the open show, Undo, Redo and Save. The stage shows the machine and, under
-// it, the open show as a timeline with its YAML beside it. The right panel holds the properties of
-// the step picked with the player's mistakes, or the playground's effects, and the current the
-// machine draws. The Screens tab runs on the same module.
+// WebAssembly. The left panel lists the playground and the light shows of tools/arcade/lights. Below
+// the list it holds the playground's effect and its stack of running effects with a way into the LED
+// places, the strips' anchors of the LED places, or the tracks and steps of the open show with Undo,
+// Redo and Save. The stage shows the machine and, under it, the open show as a timeline with its YAML
+// beside it. The right panel holds the playground's clock and profile, the picked anchor, or the
+// properties of the step picked with the player's mistakes, and the current the machine draws. The
+// Screens tab runs on the same module.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ADAPTERS } from "../../../../model/current";
 import { problemLine } from "../../../../sim/shows";
@@ -32,6 +34,7 @@ import {
   clearPlayground,
   EffectPanel,
   hidePlayground,
+  PlaygroundEffects,
   layers,
   pickPlaygroundTarget,
   PlaygroundStatus,
@@ -65,6 +68,7 @@ import {
   textWidth,
   undoShow,
 } from "./show-state";
+import { closePlaces, openPlaces, PlaceProps, placesChanged, PlacesList, placesOpen, redoPlaces, undoPlaces, usePlacePicks } from "./Places";
 import { ShowText } from "./ShowText";
 import { StepProps, setStepTarget } from "./StepProps";
 import { shiftDown, targetOf, trackShift } from "./targets";
@@ -78,6 +82,7 @@ const MAX_STEP_MS = 100; // a pass of the loop never advances the clock further,
 // Opens a show by its name, or the playground for null. A show puts the clock at its start and
 // pauses it, and the playground's effects leave the lamps until the playground opens again.
 export function openLightsFile(name: string | null): void {
+  closePlaces();
   if (openShow.value === name) return;
   const m = lights.value;
   const fromPlayground = openShow.value === null;
@@ -115,9 +120,12 @@ function addDefaultStep(): void {
   selectedStep.value = added.index;
 }
 
-export function LightsFiles(_: { model: Model; state: State }) {
+export function LightsFiles({ model, state }: { model: Model; state: State }) {
   const [said, setSaid] = useState("");
-  useUndoKeys(undoShow, redoShow);
+  useUndoKeys(
+    () => (placesOpen.value ? undoPlaces(state) : undoShow()),
+    () => (placesOpen.value ? redoPlaces(state) : redoShow()),
+  );
   const name = openShow.value;
   const text = openText();
   const show = showOf(text);
@@ -141,16 +149,27 @@ export function LightsFiles(_: { model: Model; state: State }) {
           </li>
         ))}
       </ul>
-      {name === null ? (
-        <div class="actions">
-          <button
-            onClick={() => {
-              if (m) clearPlayground(m);
-            }}
-          >
-            Clear
+      {name === null && placesOpen.value ? (
+        <PlacesList state={state} model={model} />
+      ) : name === null ? (
+        <>
+          <div class="actions">
+            <button
+              onClick={() => {
+                if (m) clearPlayground(m);
+              }}
+            >
+              Clear
+            </button>
+          </div>
+          <h3>Effect</h3>
+          <EffectPanel />
+          <PlaygroundEffects />
+          <button class="lights-places-open" data-action="led-places" title="Where the perimeter LEDs lie on the machine in 3D" onClick={() => openPlaces(state, () => openLightsFile(null))}>
+            LED places
+            {placesChanged(model, state) && " •"}
           </button>
-        </div>
+        </>
       ) : (
         <>
           <div class="actions">
@@ -372,6 +391,7 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
   const seen = useRef(picked);
 
   useEffect(trackShift, []);
+  usePlacePicks(model, state);
   // The open show goes back onto the lamps at the playhead as the tab shows, which also covers a
   // module that came up after the show was opened, and leaves them while another tab shows.
   useEffect(() => {
@@ -387,6 +407,7 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
     seen.current = picked;
     const t = targetOf(model, picked);
     if (!t) return;
+    if (placesOpen.value) return;
     if (openShow.value === null) {
       pickPlaygroundTarget(t, shiftDown());
       return;
@@ -401,11 +422,15 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
     <div class="lights-side">
       {open === null ? (
         <>
-          <h3>Effect</h3>
-          <EffectPanel />
           <PlaygroundStatus model={model} state={state} />
-          <h3>Add as step</h3>
-          <AddAsStep />
+          {placesOpen.value ? (
+            <PlaceProps state={state} model={model} />
+          ) : (
+            <>
+              <h3>Add as step</h3>
+              <AddAsStep />
+            </>
+          )}
         </>
       ) : (
         <>

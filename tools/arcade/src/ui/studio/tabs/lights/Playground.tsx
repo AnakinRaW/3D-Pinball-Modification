@@ -359,7 +359,19 @@ export function Pace() {
   );
 }
 
-// The clock, the profile the adapter gives, the part picked and the stack of running effects.
+// The running effects, the top of the stack first.
+export function PlaygroundEffects() {
+  const m = lights.value;
+  if (!m) return null;
+  return (
+    <>
+      <h3>Effects</h3>
+      <Stack m={m} />
+    </>
+  );
+}
+
+// The clock, the profile the adapter gives and the part picked.
 export function PlaygroundStatus({ model, state }: { model: Model; state: State }) {
   const m = lights.value;
   if (!m) return null;
@@ -395,8 +407,6 @@ export function PlaygroundStatus({ model, state }: { model: Model; state: State 
           </>
         )}
       </dl>
-      <h4>Effects</h4>
-      <Stack m={m} />
     </section>
   );
 }

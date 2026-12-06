@@ -59,7 +59,7 @@ export function setStepTarget(text: string, s: StepNode, t: TargetRef, add: bool
 // into onInput. A field here takes the browser's change event instead, so a value enters the text
 // once the field loses the focus or takes Enter, as one step of Undo. The field holds what is typed
 // and starts again from the file's value whenever that value changes.
-function useChange<T extends HTMLInputElement>(value: unknown, handler: (el: T) => void) {
+export function useChange<T extends HTMLInputElement>(value: unknown, handler: (el: T) => void) {
   const ref = useRef<T>(null);
   const latest = useRef(handler);
   latest.current = handler;

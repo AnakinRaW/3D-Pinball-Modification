@@ -3,7 +3,7 @@
 // profile. A pass of the clock hands the drawing and the current readout the chains' colors.
 import { signal } from "@preact/signals";
 import type { Adapter } from "../../../../model/current";
-import { drawingColors, loadLights, readChains, type LightsModule } from "../../../../sim/lights";
+import { drawingColors, fillSkipped, loadLights, readChains, type LightsModule } from "../../../../sim/lights";
 import type { Model, State } from "../../../../state";
 
 export type Status = "loading" | "missing" | "failed" | "ready";
@@ -51,13 +51,17 @@ export const setView = (v: { model: Model; state: State } | null) => {
   view = v;
 };
 
-// Runs the main loop for ms of simulated time and hands the drawing and the readout the colors.
+// Runs the main loop for ms of simulated time and hands the drawing and the readout the colors. The
+// drawing shows the perimeter LEDs the profile leaves dark in the color of their lit neighbor.
 export function advance(m: LightsModule, ms: number): void {
   m.step(ms);
   nowMs.value = m.nowMs();
   cap.value = m.capBrightness();
   chains.value = readChains(m);
-  if (view) view.state.glow.value = drawingColors(view.model.pf, view.model.hw, chains.value);
+  if (view) {
+    const { pf, hw } = view.model;
+    view.state.glow.value = fillSkipped(drawingColors(pf, hw, chains.value), pf, hw, m.profile().perimeterStep);
+  }
 }
 
 // A hot update of this module would leave the studio's clock running on the old signals, so the page

@@ -6,7 +6,9 @@
   margin: 0;
   padding: 0;
 }
-.lights-files li button {
+.lights-file-list li button,
+.lights-tracks li button,
+.lights-anchors li button {
   width: 100%;
   text-align: left;
   background: transparent;
@@ -15,12 +17,51 @@
   border-radius: 4px;
   padding: 3px 8px;
 }
-.lights-files li button.active {
+.lights-file-list li button.active,
+.lights-tracks li button.active,
+.lights-anchors li button.active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .lights-files .actions button:disabled {
   opacity: 0.5;
+}
+/* The panel stacks its parts from the top, and the way into the place editor sits at its bottom.
+   The place editor's strips, anchors and hidden stretches follow. */
+.lights-files {
+  display: flex;
+  flex-direction: column;
+}
+.lights-files > * {
+  flex-shrink: 0;
+}
+.lights-places-open {
+  margin-top: auto;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 24px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lights-place-strips {
+  margin-top: 12px;
+}
+.lights-anchors button {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lights-hidden li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.lights-hidden input,
+.lights-anchor input {
+  width: 72px;
 }
 .lights-tracks-head {
   display: flex;

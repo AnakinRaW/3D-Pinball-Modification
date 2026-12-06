@@ -238,6 +238,90 @@ describe.runIf(built)("the Lights tab's playground", () => {
   });
 });
 
+describe.runIf(built)("the Lights tab's LED places", () => {
+  const LEFT = "lights-perimeter-left";
+  const RIGHT = "lights-perimeter-right";
+  const anchors = (strip = LEFT) => [...state.places.value[strip].anchors].sort((a, b) => a[0] - b[0]);
+  const openPlaces = async () => {
+    await open();
+    click($('[data-action="led-places"]'));
+  };
+  const typeInto = (sel: string, value: string) =>
+    act(() => {
+      const el = $(sel) as HTMLInputElement;
+      el.value = value;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+  it("keeps the playground's effect and its stack in the left panel, and its clock and the current in the right", async () => {
+    await open();
+    expect($(".lights-files .lights-effect")).not.toBeNull();
+    expect($(".lights-files .layers")).not.toBeNull();
+    expect($(".lights-side .lights-effect")).toBeNull();
+    expect($(".lights-side .pace")).not.toBeNull();
+    expect($(".lights-side .lights-adapter")).not.toBeNull();
+  });
+
+  it("lists a strip's anchors, marks every LED it shows on the machine, and switches the strip", async () => {
+    await openPlaces();
+    expect($$("[data-anchor]").length).toBe(anchors().length);
+    const left = model.pf.items.get(LEFT) as { leds: { hidden: boolean }[] };
+    expect(state.placeMarks.value!.leds.length).toBe(left.leds.filter((l) => !l.hidden).length);
+    expect(state.placeMarks.value!.anchors.length).toBe(anchors().length);
+    click($(`[data-strip="${RIGHT}"]`));
+    expect($$("[data-anchor]").length).toBe(anchors(RIGHT).length);
+    // Done goes back to the playground and takes the marks off the machine
+    click($('[data-action="close-places"]'));
+    expect(state.placeMarks.value).toBeNull();
+    expect($(".lights-files .lights-effect")).not.toBeNull();
+  });
+
+  it("moves the picked anchor to a click on the machine, takes the move back with Undo, and marks the places changed", async () => {
+    await openPlaces();
+    click($('[data-anchor="1"]'));
+    const led = anchors()[1][0];
+    act(() => void (state.pointed.value = [12.34, 300.06]));
+    expect(anchors()[1]).toEqual([led, 12.3, 300.1]);
+    expect(state.placeMarks.value!.picked).toBe(1);
+    expect(($('[data-action="save"]') as HTMLButtonElement).disabled).toBe(false);
+
+    click($('[data-action="undo"]'));
+    expect(anchors()).toEqual(model.places[LEFT].anchors);
+    click($('[data-action="redo"]'));
+    expect(anchors()[1]).toEqual([led, 12.3, 300.1]);
+    click($('[data-action="close-places"]'));
+    expect($('[data-action="led-places"]')!.textContent).toContain("•");
+  });
+
+  it("keeps an anchor's LED between its neighbors', adds an anchor halfway and deletes the picked one", async () => {
+    await openPlaces();
+    click($('[data-anchor="0"]'));
+    const [first, second] = anchors();
+    typeInto('[data-field="anchor-led"]', "500");
+    expect(anchors()[0][0]).toBe(second[0] - 1);
+    typeInto('[data-field="anchor-led"]', String(first[0]));
+    typeInto('[data-field="anchor-x"]', "50.04");
+    expect(anchors()[0]).toEqual([first[0], 50, first[2]]);
+    const count = anchors().length;
+    click($('[data-action="add-anchor"]'));
+    expect(anchors().length).toBe(count + 1);
+    expect(anchors()[1][0]).toBe(Math.round((first[0] + second[0]) / 2));
+    click($('[data-action="delete-anchor"]'));
+    expect(anchors().length).toBe(count);
+  });
+
+  it("hides the LEDs of a stretch added, and puts the drawing's places back with Reset", async () => {
+    await openPlaces();
+    const shown = state.placeMarks.value!.leds.length;
+    click($('[data-action="add-hidden"]'));
+    const runs = $$("[data-hidden]");
+    typeInto(`[data-hidden="${runs.length - 1}"] [data-field="hidden-count"]`, "5");
+    expect(state.placeMarks.value!.leds.length).toBe(shown - 5);
+    click($('[data-action="reset"]'));
+    expect(state.placeMarks.value!.leds.length).toBe(shown);
+  });
+});
+
 describe.runIf(built)("a show in the Lights tab", () => {
   it("lists the playground and the shows, and the open show's tracks with their steps", async () => {
     await open();

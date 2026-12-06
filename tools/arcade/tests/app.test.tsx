@@ -422,7 +422,7 @@ describe.runIf(built)("the studio", () => {
     advance();
     const colors = state.glow.value!;
     expect(colors.get("lamp-scoop")!.some((v) => v > 0)).toBe(true);
-    expect($(".studio-status")!.textContent).toContain("Pulse · Playfield");
+    expect($(".lights-files .layers")!.textContent).toContain("Pulse · Playfield");
   });
 
   it("picks the game it edits, with a tab for each part of a game", async () => {
