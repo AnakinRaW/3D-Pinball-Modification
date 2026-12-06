@@ -17,6 +17,7 @@ constexpr char NEWER_FIRMWARE[] = "needs a newer firmware";
 constexpr char GAME_FILE[] = "game.yml";
 constexpr double PERCENT = 100;       // a level's full range on its slider
 constexpr bool ANIMATED_ON = true;    // host.animated's default
+constexpr bool MUTED_OFF = false;     // host.muted's default
 constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
 /// The config's key of each level, in the order of HostScreens::Level
 const char* const LEVEL_KEYS[] = {ConfigKey::AUDIO_MUSIC_VOLUME, ConfigKey::AUDIO_EFFECTS_VOLUME,
@@ -94,6 +95,10 @@ void HostScreens::begin() {
     }
     host.brightness(float(levels[PLAYFIELD] / PERCENT), float(levels[AMBIENT] / PERCENT));
     controls::setAnimated(config.get(ConfigKey::HOST_ANIMATED, ANIMATED_ON));
+    mute = config.get(ConfigKey::HOST_MUTED, MUTED_OFF);
+    if (mute) {
+        applyVolumes();
+    }
     showLevels();
     // A game that has ended waits in its post-game phase until every player has a name.
     host.holdPostGame(true);
@@ -889,6 +894,8 @@ void HostScreens::toggleMute() {
     applyVolumes();
     showLevels();
     games.setMuted(mute);
+    config.setSwitch(ConfigKey::HOST_MUTED, mute);
+    save();
 }
 
 void HostScreens::applyVolumes() {

@@ -1064,6 +1064,39 @@ static void testChoiceMute() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static void testSavedMute() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    // A game the firmware lacks keeps the host on the game choice.
+    card.files["/games/x/game.yml"] = "title: X";
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        screens.toggleMute();
+        TEST_ASSERT_TRUE(config.get(ConfigKey::HOST_MUTED, false));
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    // The next start finds the mute in the config.
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_TRUE(screens.muted());
+    for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
+        TEST_ASSERT_EQUAL_FLOAT(0, audio.levels[c]);
+    }
+    TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), controls::ICON_MUTED));
+    screens.toggleMute();
+    TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_MUTED, true));
+    TEST_ASSERT_TRUE(audio.levels[0] > 0);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 static void testMenuLevels() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -1552,6 +1585,7 @@ int main() {
     RUN_TEST(testLevels);
     RUN_TEST(testTheme);
     RUN_TEST(testChoiceMute);
+    RUN_TEST(testSavedMute);
     RUN_TEST(testMenuLevels);
     RUN_TEST(testOptions);
     RUN_TEST(testTouchCalibration);

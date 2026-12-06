@@ -128,7 +128,7 @@ public:
     /// and takes the levels and the options from the config.
     ///
     /// The lights take their brightness at once, and the sounds keep the volumes their
-    /// configure() took from the same config.
+    /// configure() took from the same config. A mute the config keeps silences them at once.
     ///
     /// @note  The main task calls it once, after the screen's begin() and the host's begin().
     void begin();
@@ -272,6 +272,8 @@ public:
 
     /// Mutes the sound or lets it sound again at its levels, as the menu's mute button does. The
     /// levels stay as they are.
+    ///
+    /// The config keeps the mute as host.muted, so a later start begins muted as well.
     void toggleMute();
 
     /// Gets whether the sound is muted.
