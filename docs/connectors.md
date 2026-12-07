@@ -33,7 +33,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | J-IR-TEENSY at the isolator board | 8 | pin header | The cable ends in one Dupont housing, which takes the lines in the isolator's order |
 | | J-S1 to J-S16 | 3 each | pin header | 3.3 V, with no Teensy pin behind it. The stock sensors' cables end in Dupont plugs. A new sensor board's cable is soldered at the sensor |
 | Solenoids | J-COIL-PWR of the coil board | 2 | XH header | The coils' current |
-| | J-COIL-TEENSY of the coil board, both ends | 3 | pin header | The bumpers' three triggers |
+| | J-COIL-TEENSY of the coil board, both ends | 3 | XH header | The bumpers' three triggers |
 | | J-SCOOP-TRIG of the scoop board, both ends | 1 | pin header | The scoop's trigger |
 | | J-SCOOP-PWR of the scoop board | 2 | XH header | The scoop's coil current |
 | | J-C1 to J-C3 | 2 each | pin header | A coil has no polarity. The stock coils' cables end in Dupont plugs |
@@ -69,7 +69,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
 | 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 4 (J-PE-SWITCH, J-C1 to J-C3) | the toggle switch |
-| 3 | | 3 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing) | 2 J-COIL-TEENSY, J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
+| 3 | | 5 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY) | J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
 | 4 | | 1 (J-MB-ROTARY) | 3 (J-PE-STANDUP, J-PE-BELLS, the D24V5F3's socket) | the rotary sensor's Grove plug |
 | 5 | | 5 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, J-IR-TEENSY's first housing) | | |
 | 6 | | | 4 socket headers, two for the Adafruit 757 and two for the DFR0954, and the display bus's housing for D0, D2, D4, D6, D/C and the backlight at the display board | |

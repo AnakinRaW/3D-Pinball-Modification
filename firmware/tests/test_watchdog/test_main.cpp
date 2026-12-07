@@ -21,7 +21,7 @@ constexpr uint32_t DETAIL = 0x12345678;    // note-seal: a detail with every nib
 constexpr uint8_t NOTES = 8;
 
 // Coils that report the overdue coils a test sets.
-class TestCoils : public OverdueCoils {
+class TestCoils : public WatchdogCondition {
 public:
     uint8_t overdue() const override { return coils; }
 

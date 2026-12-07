@@ -6,8 +6,7 @@ Connector pin orders: every housing counts its pins along its row, and an XH hea
 on pin 1. J-MB-PWR carries GND on pin 1 and 5 V on pin 2. J-IR-TEENSY carries GND, SCK, CLOCK,
 CS-A and CS-B on pins 1 to 5 in one housing and MOSI, MISO and 3V3 on pins 6 to 8 in the other.
 Its isolator board end orders them differently, as design.md's J-IR-TEENSY table gives. J-COIL-TEENSY
-carries trigger 2, trigger 1 and trigger 3 on pins 1 to 3. The coil board's end carries trigger 1
-to 3 on pins 1 to 3. J-SCOOP-TRIG and J-SENSE-TEENSY mate pin for pin with the headers of the same name
+carries trigger 3 to 1 on pins 1 to 3, as the coil board's end does. J-SCOOP-TRIG and J-SENSE-TEENSY mate pin for pin with the headers of the same name
 on the solenoid boards, J-SENSE-TEENSY with GND, 3V3 and sense 3 to 1 on pins 1 to 5.
 J-MB-AMBIENT carries chains A to C and J-MB-PLAYFIELD chains D to F on pins 1 to 3. J-MB-TOUCH
 carries SDA, SCL and 3V3 on pins 1 to 3. J-MB-DISPLAY carries the backlight line, D4, D/C, CS, D7,
@@ -42,7 +41,7 @@ MB.part("J-MB-PLAYFIELD", "header_male", pins=3)
 MB.part("J-MB-TOUCH", "jst_xh", pins=3)
 MB.part("J-MB-DISPLAY", "header_male", pins=13)
 MB.part("J-IR-TEENSY", "jst_xh", pins=8)
-MB.part("J-COIL-TEENSY", "header_male", pins=3)
+MB.part("J-COIL-TEENSY", "jst_xh", pins=3)
 MB.part("J-SCOOP-TRIG", "header_male", pins=1)
 MB.part("J-SENSE-TEENSY", "jst_xh", pins=5)
 MB.part("J-PE-TEENSY", "jst_xh", pins=5)
@@ -113,8 +112,8 @@ MB.net("INT", "A1.1", "J-PE-TEENSY.5", color="green", label="INT",
        teensy="Interrupt from the port expander")
 
 # -- solenoids ----------------------------------------------------------------------------------
-for n, pin in ((1, 40), (2, 41), (3, 30), (4, 37)):
-    MB.net(f"TRIGGER{n}", f"A1.{pin}", f"J-COIL-TEENSY.{(2, 1, 3)[n - 1]}" if n < 4 else "J-SCOOP-TRIG.1",
+for n, pin in ((1, 41), (2, 40), (3, 37), (4, 30)):
+    MB.net(f"TRIGGER{n}", f"A1.{pin}", f"J-COIL-TEENSY.{4 - n}" if n < 4 else "J-SCOOP-TRIG.1",
            color="blue", label=f"trigger {n}", teensy=f"Solenoid trigger {n}")
 for n, pin in ((1, 36), (2, 35), (3, 34)):
     MB.net(f"SENSE{n}", f"A1.{pin}", f"J-SENSE-TEENSY.{6 - n}", color="green",
