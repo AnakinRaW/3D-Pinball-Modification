@@ -47,6 +47,8 @@
 //                touch calibration sets the touch driver and the config at once
 //   restart      a restart after a fault shows its notice before the game choice, and a start
 //                without one shows none
+//   out-of-memory  a screen that lacked memory closes behind the curtain, and the game choice
+//                shows the notice, which leads on to it
 //   start-report a device failed at the start shows the start report, whose Details lead to the
 //                warning lights and on to the game choice
 //   status       the warning lights show the failed devices and the warnings, open a failed
@@ -1320,6 +1322,33 @@ static void testRestart() {
     card.files.erase("/games/x/game.yml");
 }
 
+static void testOutOfMemory() {
+    card.files["/games/x/game.yml"] = "title: X";
+    Game* const games[] = {&gameA, &gameB};
+    CardFault inserted;
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        host.begin(games, 2, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        // A build into no parent misses its widgets, as one without room in LVGL's heap does.
+        Slide starved;
+        struct : SlideContext {
+        } none;
+        const SlideLayout* layout = viewFiles().find("notice-view");
+        TEST_ASSERT_NOT_NULL(layout);
+        starved.build(nullptr, *layout, none);
+        Presses::noteMissed(starved, *layout);
+        passUntil(host, screens, HostScreens::Stage::OUT_OF_MEMORY);
+        TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), "OUT OF MEMORY"));
+        screens.answer(true);
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    card.files.erase("/games/x/game.yml");
+}
+
 static void testStartReport() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -1593,6 +1622,7 @@ int main() {
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
     RUN_TEST(testRestart);
+    RUN_TEST(testOutOfMemory);
     RUN_TEST(testStartReport);
     RUN_TEST(testStatus);
     RUN_TEST(testPostGame);

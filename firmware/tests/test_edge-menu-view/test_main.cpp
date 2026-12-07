@@ -23,8 +23,8 @@
 #include <string>
 #include <vector>
 
-constexpr int32_t W = EdgeMenuView::SCREEN_WIDTH_PX;
-constexpr int32_t H = EdgeMenuView::SCREEN_HEIGHT_PX;
+constexpr int32_t W = controls::SCREEN_WIDTH_PX;
+constexpr int32_t H = controls::SCREEN_HEIGHT_PX;
 constexpr uint32_t STEP_MS = 5;   // one pass of LVGL's timers
 constexpr uint32_t REFRESH_MS =
     40;   // longer than LVGL's refresh period, which its animations step at
@@ -42,6 +42,17 @@ static Pointer pointer;
 // Gets the drawer's width as edge-menu-view.yml gives it.
 static int32_t drawerWidth() {
     return viewFiles().find("edge-menu-view")->named("drawer")->width;
+}
+
+// Gets the time of the drawer's snap, as the transition open of edge-menu-view.yml gives it.
+static uint32_t snapMs() {
+    const SlideLayout* layout = viewFiles().find("edge-menu-view");
+    for (uint8_t t = 0; t < layout->transitionTotal(); ++t) {
+        if (strcmp(layout->transition(t).name, "open") == 0) {
+            return layout->transition(t).move.ms;
+        }
+    }
+    return 0;
 }
 
 // Gets the drawer's left edge while it is open.
@@ -171,26 +182,26 @@ void testFollow() {
     TEST_ASSERT_FALSE(rig.view.isOpen());
 }
 
-// let-go: a finger let go past half the drawer's width snaps it open in SNAP_MS, one let go before
+// let-go: a finger let go past half the drawer's width snaps it open in its time, one let go before
 // that lets it slide back, and close() snaps an open drawer back.
 void testLetGo() {
     Rig rig;
     rig.view.follow(200);
     TEST_ASSERT_FALSE(rig.view.letGo(W - drawerWidth() / 2 + 10));
-    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    run(snapMs() + REFRESH_MS);
     TEST_ASSERT_EQUAL_INT32(W, rig.view.menuLeft());
 
     rig.view.follow(180);
     TEST_ASSERT_TRUE(rig.view.letGo(180));
     TEST_ASSERT_TRUE(rig.view.isOpen());
-    run(EdgeMenuView::SNAP_MS / 2);
+    run(snapMs() / 2);
     TEST_ASSERT_TRUE(rig.view.menuLeft() < 180 && rig.view.menuLeft() > openX());
-    run(EdgeMenuView::SNAP_MS);
+    run(snapMs());
     TEST_ASSERT_EQUAL_INT32(openX(), rig.view.menuLeft());
 
     rig.view.close();
     TEST_ASSERT_FALSE(rig.view.isOpen());
-    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    run(snapMs() + REFRESH_MS);
     TEST_ASSERT_EQUAL_INT32(W, rig.view.menuLeft());
 }
 
@@ -200,7 +211,7 @@ void testChoose() {
     Rig rig;
     rig.view.follow(openX());
     rig.view.letGo(openX());
-    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    run(snapMs() + REFRESH_MS);
     // the rows from the header down, End game at the bottom, the close at the header's right end
     tap(openX() + 150, 68);
     tap(openX() + 150, 116);
@@ -252,7 +263,7 @@ void testWhileOpen() {
     Rig rig;
     rig.view.follow(openX());
     rig.view.letGo(openX());
-    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    run(snapMs() + REFRESH_MS);
     rig.view.hint();
     rig.view.follow(250);
     run(EdgeMenuView::HINT_IN_MS + REFRESH_MS);
@@ -270,7 +281,7 @@ void testRaise() {
     lv_obj_align(overlay, LV_ALIGN_TOP_RIGHT, 0, 0);
     rig.view.follow(openX());
     rig.view.letGo(openX());
-    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    run(snapMs() + REFRESH_MS);
     tap(W - 10, 17);
     TEST_ASSERT_EQUAL_UINT32(0, chosen.size());
     rig.view.raise();
@@ -283,7 +294,7 @@ void testRaise() {
 static void drag(int32_t fromX, int32_t toX, int32_t y) {
     pointer = {true, fromX, y};
     lv_indev_read(indev);
-    const int32_t step = toX > fromX ? EdgeMenuView::DRAG_SLOP_PX : -EdgeMenuView::DRAG_SLOP_PX;
+    const int32_t step = toX > fromX ? controls::DRAG_SLOP_PX : -controls::DRAG_SLOP_PX;
     for (int32_t x = fromX; (step > 0 ? x < toX : x > toX); x += step) {
         pointer.x = x;
         lv_indev_read(indev);
@@ -300,16 +311,16 @@ void testDragBack() {
     Rig rig;
     rig.view.follow(openX());
     rig.view.letGo(openX());
-    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    run(snapMs() + REFRESH_MS);
     // The finger comes down on the Sound row.
     const int32_t y = 80;
     drag(openX() + 40, openX() + 40 + drawerWidth() / 4, y);
     TEST_ASSERT_TRUE(rig.view.isOpen());
-    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    run(snapMs() + REFRESH_MS);
     TEST_ASSERT_EQUAL_INT32(openX(), rig.view.menuLeft());
     drag(openX() + 20, openX() + 20 + drawerWidth() * 3 / 4, y);
     TEST_ASSERT_FALSE(rig.view.isOpen());
-    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    run(snapMs() + REFRESH_MS);
     TEST_ASSERT_EQUAL_INT32(W, rig.view.menuLeft());
     TEST_ASSERT_EQUAL_UINT32(0, chosen.size());
 }

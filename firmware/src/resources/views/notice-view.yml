@@ -1,7 +1,8 @@
 # The card of NoticeView: up to three lines, each with a warning light, a line in bold and a line of
-# detail, and one or two buttons below. The class fills the named widgets and skips those a notice
-# leaves out: the sunburst background under a modal card, a line past the notice's last, a bulb a line leaves out,
-# an empty detail and a missing secondary button. A card that is not modal keeps a clear backdrop.
+# detail, and one or two buttons below. The class builds the line once for each line of the list
+# lines and fills the named widgets. It skips those a notice leaves out: the sunburst background
+# under a modal card, a bulb a line leaves out, an empty detail and a missing secondary button. A
+# card that is not modal keeps a clear backdrop.
 widgets:
   - type: sunburst_background
     name: background
@@ -25,75 +26,26 @@ widgets:
             gap: 10
             widgets:
               - type: stack
-                name: line_0
+                name: line
+                repeat: lines
                 flow: row
                 width: 100%
                 gap: 8
                 overflow: visible
                 widgets:
-                  - {type: bulb, name: bulb_0, margin: [0, 3, 0, 0]}
+                  - {type: bulb, name: bulb, margin: [0, 3, 0, 0]}
                   - type: stack
                     width: 100%
                     grow: 1
                     widgets:
                       - type: label
-                        name: title_0
+                        name: title
                         color: cream
                         width: 100%
                         wrap: true
                         recolor: true
                       - type: label
-                        name: detail_0
-                        font: text
-                        color: muted
-                        width: 100%
-                        wrap: true
-                        recolor: true
-              - type: stack
-                name: line_1
-                flow: row
-                width: 100%
-                gap: 8
-                overflow: visible
-                widgets:
-                  - {type: bulb, name: bulb_1, margin: [0, 3, 0, 0]}
-                  - type: stack
-                    width: 100%
-                    grow: 1
-                    widgets:
-                      - type: label
-                        name: title_1
-                        color: cream
-                        width: 100%
-                        wrap: true
-                        recolor: true
-                      - type: label
-                        name: detail_1
-                        font: text
-                        color: muted
-                        width: 100%
-                        wrap: true
-                        recolor: true
-              - type: stack
-                name: line_2
-                flow: row
-                width: 100%
-                gap: 8
-                overflow: visible
-                widgets:
-                  - {type: bulb, name: bulb_2, margin: [0, 3, 0, 0]}
-                  - type: stack
-                    width: 100%
-                    grow: 1
-                    widgets:
-                      - type: label
-                        name: title_2
-                        color: cream
-                        width: 100%
-                        wrap: true
-                        recolor: true
-                      - type: label
-                        name: detail_2
+                        name: detail
                         font: text
                         color: muted
                         width: 100%

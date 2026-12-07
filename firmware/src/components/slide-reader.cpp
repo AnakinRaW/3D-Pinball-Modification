@@ -1,4 +1,5 @@
 #include "slide-reader.h"
+#include "components/fonts/fonts.h"
 #include "logging/debug-log.h"
 #include <stdio.h>
 #include <string.h>
@@ -262,7 +263,9 @@ constexpr Key COMMON[] = {
     readerKey("animate", Value::ANIMATION,
               "Moves one property from a start to an end over a time."),
     readerKey("transitions", Value::TRANSITIONS,
-              "Animations the view starts by their names, such as close and open.", true),
+              "Animations the view starts by their names, such as close and open. A name holds "
+              "one animation or a list of them.",
+              true),
     textKey("on_press", put<&SlideWidget::onPress>,
             "The view's action that a press on the widget reports.", true),
     textKey("repeat", put<&SlideWidget::repeat>,
@@ -582,35 +585,8 @@ const NamedColor COLORS[] = {
     {"neon_title", controls::color::NEON_TITLE},
 };
 
-/// One size of a font, with the font converted for it.
-struct FontSize {
-    uint8_t px;
-    const lv_font_t* font;
-};
-const FontSize DISPLAY_SIZES[] = {{9, &archivo_black_9},   {12, &archivo_black_12},
-                                  {13, &archivo_black_13}, {14, &archivo_black_14},
-                                  {17, &archivo_black_17}, {20, &archivo_black_20},
-                                  {30, &archivo_black_30}, {40, &archivo_black_40}};
-const FontSize MONO_SIZES[] = {
-    {12, &jetbrains_mono_bold_12}, {16, &jetbrains_mono_bold_16}, {20, &jetbrains_mono_bold_20}};
-const FontSize TEXT_SIZES[] = {{12, &montserrat_semibold_12}, {14, &montserrat_semibold_14}};
-const FontSize TEXT_BOLD_SIZES[] = {
-    {12, &montserrat_bold_12}, {14, &montserrat_bold_14}, {16, &montserrat_bold_16}};
-
-/// A font by the name a file gives it, with its sizes and the size a widget takes without one.
-struct FontFamily {
-    const char* name;
-    uint8_t standardPx;
-    const FontSize* sizes;
-    uint8_t count;
-};
-const FontFamily FONTS[] = {
-    {"display", 14, DISPLAY_SIZES, countOf(DISPLAY_SIZES)},
-    {"mono", 16, MONO_SIZES, countOf(MONO_SIZES)},
-    {"text", 12, TEXT_SIZES, countOf(TEXT_SIZES)},
-    {"text_bold", 14, TEXT_BOLD_SIZES, countOf(TEXT_BOLD_SIZES)},
-};
-constexpr uint8_t TEXT_BOLD = 3;   // the place of text_bold among FONTS, a widget's font by default
+// FONT_FAMILIES in components/fonts/fonts.h holds the font families a file names, which
+// tools/fonts.py writes with the fonts it converts.
 
 /// Reads one file's widgets and reports each mistake with its place.
 class Reader {
@@ -785,13 +761,13 @@ bool Reader::spacing(YamlTree::Id id, const Key& key, Spacing& v) {
 }
 
 void Reader::font(SlideWidget& w, YamlTree::Id family, YamlTree::Id size) {
-    uint8_t f = TEXT_BOLD;
+    uint8_t f = DEFAULT_FONT_FAMILY;
     if (family != YamlTree::NONE) {
-        f = countOf(FONTS);
-        for (uint8_t i = 0; i < countOf(FONTS); ++i) {
-            f = strcmp(FONTS[i].name, tree.text(family)) == 0 ? i : f;
+        f = FONT_FAMILY_COUNT;
+        for (uint8_t i = 0; i < FONT_FAMILY_COUNT; ++i) {
+            f = strcmp(FONT_FAMILIES[i].name, tree.text(family)) == 0 ? i : f;
         }
-        if (f == countOf(FONTS)) {
+        if (f == FONT_FAMILY_COUNT) {
             problem(family, "font \"%s\" is none of display, mono, text and text_bold",
                     tree.text(family));
             return;
@@ -804,7 +780,7 @@ void Reader::font(SlideWidget& w, YamlTree::Id family, YamlTree::Id size) {
         }
         return;
     }
-    const FontFamily& ff = FONTS[f];
+    const FontFamily& ff = FONT_FAMILIES[f];
     double px = ff.standardPx;
     if (size != YamlTree::NONE &&
         (tree.kind(size) != YamlTree::Kind::VALUE || !YamlTree::readNumber(tree.text(size), px))) {
@@ -869,19 +845,24 @@ void Reader::transitions(const SlideWidget& w, YamlTree::Id id) {
         return;
     }
     for (YamlTree::Id k = tree.first(id); k != YamlTree::NONE; k = tree.next(k)) {
-        WidgetAnimation move;
-        if (!animation(move, k, tree.name(k))) {
-            continue;
+        // A name holds one animation, or a list of them that start together.
+        const bool list = tree.kind(k) == YamlTree::Kind::LIST;
+        for (YamlTree::Id a = list ? tree.first(k) : k; a != YamlTree::NONE;
+             a = list ? tree.next(a) : YamlTree::NONE) {
+            WidgetAnimation move;
+            if (!animation(move, a, tree.name(k))) {
+                continue;
+            }
+            const char* name = layout.keep(tree.name(k), strlen(tree.name(k)));
+            SlideTransition* t = name != nullptr ? layout.addTransition() : nullptr;
+            if (t == nullptr) {
+                problem(a, "the layout has no room for the transition %s", tree.name(k));
+                continue;
+            }
+            t->name = name;
+            t->widget = uint16_t(&w - &layout[0]);
+            t->move = move;
         }
-        const char* name = layout.keep(tree.name(k), strlen(tree.name(k)));
-        SlideTransition* t = name != nullptr ? layout.addTransition() : nullptr;
-        if (t == nullptr) {
-            problem(k, "the layout has no room for the transition %s", tree.name(k));
-            continue;
-        }
-        t->name = name;
-        t->widget = uint16_t(&w - &layout[0]);
-        t->move = move;
     }
 }
 
@@ -1155,13 +1136,15 @@ uint32_t SlideReader::colorRgb(size_t i) {
 }
 
 const char* SlideReader::fontName(size_t i) {
-    return i < countOf(FONTS) ? FONTS[i].name : nullptr;
+    return i < FONT_FAMILY_COUNT ? FONT_FAMILIES[i].name : nullptr;
 }
 
 size_t SlideReader::standardFont() {
-    return TEXT_BOLD;
+    return DEFAULT_FONT_FAMILY;
 }
 
 uint8_t SlideReader::fontSize(size_t font, size_t i) {
-    return font < countOf(FONTS) && i < FONTS[font].count ? FONTS[font].sizes[i].px : 0;
+    return font < FONT_FAMILY_COUNT && i < FONT_FAMILIES[font].count
+               ? FONT_FAMILIES[font].sizes[i].px
+               : 0;
 }

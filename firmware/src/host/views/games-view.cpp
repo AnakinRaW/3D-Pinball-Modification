@@ -3,17 +3,12 @@
 #include <string.h>
 
 namespace {
-constexpr int32_t HALF = 2;
 // The ring holds five cards, the middle one and two on each side, so a drag by a whole card still
 // brings a card in at the far side. It is as wide as they are, so LVGL redraws every card it moves.
 constexpr int32_t RING_SIDE = 2;   // the cards on each side of the middle one
 constexpr int32_t RING_CARDS = RING_SIDE * 2 + 1;
 constexpr lv_opa_t NEIGHBOR_OPA = 140;       // a neighbor stands back behind the middle card
 constexpr lv_opa_t BROKEN_COVER_OPA = 140;   // the storyboard's 0.55
-
-void moveRing(void* ring, int32_t x) {
-    lv_obj_set_x(static_cast<lv_obj_t*>(ring), x);
-}
 }   // namespace
 
 void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t first, bool fault,
@@ -25,7 +20,7 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     index = first < n ? first : 0;
     turning = 0;
     sliding = false;
-    dragged = false;
+    finger = {};
     middleCover = nullptr;
     ring = pages = muteSymbol = play = nullptr;
     const SlideLayout* layout = viewFiles().find("games-view");
@@ -36,7 +31,7 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     // The ring of cards lies under the header, so a neighbor slides in beneath it.
     ring = slide.object("ring");
     // The speaker stands beside the gear, so the sound mutes from the game choice at any time.
-    muteSymbol = lv_obj_get_child(slide.object("mute"), 0);
+    muteSymbol = controls::buttonLabel(slide.object("mute"));
     setMuted(muted);
     pages = slide.object("pages");
     play = slide.object("play");
@@ -123,7 +118,7 @@ void GamesView::Cards::itemBuilt(const char*, uint16_t item) {
 }
 
 lv_obj_t* GamesView::Cards::picture(lv_obj_t* parent, const char*) {
-    lv_obj_t* p = lv_image_create(parent);
+    lv_obj_t* p = controls::inside(parent, lv_image_create);
     lv_image_set_src(p, game->cover);
     return p;
 }
@@ -139,7 +134,9 @@ void GamesView::place() {
     previewed = false;
     const SlideLayout* layout = viewFiles().find("game-card");
     if (layout != nullptr) {
+        keep(cards);
         cards.build(ring, *layout, fill);
+        Presses::noteMissed(cards, *layout);
     }
     measure();
     lv_obj_set_x(ring, restX);
@@ -153,8 +150,8 @@ void GamesView::measure() {
     lv_obj_t* first = lv_obj_get_child(ring, 0);
     const int32_t width = first != nullptr ? lv_obj_get_width(first) : 0;
     cardStep = width + lv_obj_get_style_pad_column(ring, LV_PART_MAIN);
-    const int32_t sides = int32_t(lv_obj_get_child_count(ring)) / HALF;
-    restX = (lv_obj_get_width(lv_obj_get_parent(ring)) - width) / HALF - sides * cardStep;
+    const int32_t sides = int32_t(lv_obj_get_child_count(ring)) / controls::HALF;
+    restX = (lv_obj_get_width(lv_obj_get_parent(ring)) - width) / controls::HALF - sides * cardStep;
 }
 
 lv_obj_t* GamesView::preview() const {
@@ -241,7 +238,7 @@ void GamesView::slideTo(int32_t to, int8_t turn) {
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, ring);
-    lv_anim_set_exec_cb(&a, moveRing);
+    lv_anim_set_exec_cb(&a, controls::setX);
     lv_anim_set_values(&a, lv_obj_get_style_x(ring, LV_PART_MAIN), restX + to);
     lv_anim_set_duration(&a, SLIDE_MS);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
@@ -265,29 +262,25 @@ void GamesView::turned(lv_anim_t* a) {
     v->report(SHOWN, v->index);
 }
 
-// A finger on a card drags the ring once it moved DRAG_SLOP_PX, and lets it go when it lifts. A
-// finger that dragged makes no tap.
+// A finger on a card drags the ring once it moved controls::DRAG_SLOP_PX, and lets it go when it
+// lifts. A finger that dragged makes no tap.
 void GamesView::touched(lv_event_t* e) {
     auto* v = static_cast<GamesView*>(lv_event_get_user_data(e));
     lv_point_t at;
     switch (lv_event_get_code(e)) {
     case LV_EVENT_PRESSED:
         lv_indev_get_point(lv_indev_active(), &at);
-        v->pressX = at.x;
-        v->dragged = false;
+        v->finger.press(at.x);
         break;
     case LV_EVENT_PRESSING:
         lv_indev_get_point(lv_indev_active(), &at);
-        if (at.x - v->pressX >= DRAG_SLOP_PX || v->pressX - at.x >= DRAG_SLOP_PX) {
-            v->dragged = true;
-        }
-        if (v->dragged) {
-            v->drag(at.x - v->pressX);
+        if (v->finger.follow(at.x, false)) {
+            v->drag(v->finger.moved(at.x));
         }
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
-        if (v->dragged) {
+        if (v->finger.dragging) {
             v->letGo();
         }
         break;
@@ -299,10 +292,11 @@ void GamesView::touched(lv_event_t* e) {
 // A tap on a neighbor turns the ring toward it.
 void GamesView::tapped(lv_event_t* e) {
     auto* v = static_cast<GamesView*>(lv_event_get_user_data(e));
-    if (v->dragged) {
+    if (v->finger.dragging) {
         return;
     }
     lv_obj_t* c = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
     // The middle card stands at the middle of the ring.
-    v->step(int32_t(lv_obj_get_index(c)) > int32_t(lv_obj_get_child_count(v->ring)) / HALF);
+    v->step(int32_t(lv_obj_get_index(c)) >
+            int32_t(lv_obj_get_child_count(v->ring)) / controls::HALF);
 }

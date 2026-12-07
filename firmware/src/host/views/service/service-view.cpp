@@ -7,7 +7,6 @@
 namespace {
 namespace color = controls::color;
 
-constexpr int32_t HALF = 2;
 }   // namespace
 
 void ServiceView::build(lv_obj_t* parent, const About& about, Pressed pressed, void* context) {
@@ -20,7 +19,7 @@ void ServiceView::build(lv_obj_t* parent, const About& about, Pressed pressed, v
     if (layout == nullptr) {
         return;
     }
-    char lines[HALF][ABOUT_CHARS];
+    char lines[controls::HALF][ABOUT_CHARS];
     const auto cream = static_cast<unsigned long>(controls::color::CREAM);
     snprintf(lines[0], sizeof lines[0], "Firmware  #%06lx %s#", cream, about.firmware);
     snprintf(lines[1], sizeof lines[1], "Config  #%06lx %s#", cream, about.config);

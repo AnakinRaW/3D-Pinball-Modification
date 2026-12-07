@@ -30,7 +30,7 @@ public:
     static constexpr uint16_t WIDGETS = 96;          // a decision: one layout's widgets
     static constexpr uint16_t ALL_WIDGETS = 512;     // a decision: the widgets of every layout
     static constexpr size_t TEXT_BYTES = 2048;       // a decision: one layout's names and texts
-    static constexpr uint8_t TRANSITIONS = 8;        // a decision: one layout's transitions
+    static constexpr uint8_t TRANSITIONS = 12;       // a decision: one layout's transitions
     static constexpr uint16_t TREE_ENTRIES = 1024;   // a decision: the entries of one file
     static constexpr size_t TREE_TEXT_BYTES = 16384;
     static constexpr size_t CARD_FILE_BYTES = 16384;   // a decision: the largest file on the card

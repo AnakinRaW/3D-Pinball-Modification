@@ -4,9 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-namespace {
-constexpr int32_t HALF = 2;
-}   // namespace
+namespace {}   // namespace
 
 void LevelsView::build(lv_obj_t* parent, const Levels& l, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
@@ -33,7 +31,7 @@ void LevelsView::adjust(SlideWidget& w, uint16_t) {
 }
 
 int32_t LevelsView::level(uint8_t which) const {
-    return isOpen() && which < HALF && levels[which] != nullptr
+    return isOpen() && which < controls::HALF && levels[which] != nullptr
                ? lv_slider_get_value(controls::levelTrack(levels[which]))
                : 0;
 }

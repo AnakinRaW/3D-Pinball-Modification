@@ -16,7 +16,7 @@ public:
     /// The names on_press takes for the actions.
     static constexpr const char* ACTIONS[] = {"status"};
     /// The widgets the view needs in its layout file.
-    static constexpr const char* WIDGETS[] = {"status", "card"};
+    static constexpr const char* WIDGETS[] = {"status", "card", "dot_1", "dot_2", "dot_3"};
 
     /// Builds the overlay into @p parent, with nothing showing.
     ///
@@ -35,7 +35,14 @@ public:
     const Slide& built() const { return slide; }
 
 private:
+    static constexpr uint8_t DOTS = 3;   // the card indicator's running dots
+
+    /// Turns the dots' opacities one place on, so they run.
+    static void runDots(lv_timer_t* t);
+
     Slide slide;
     lv_obj_t* status = nullptr;
     lv_obj_t* card = nullptr;
+    lv_obj_t* dots[DOTS] = {};
+    uint8_t phase = 0;   // the dot that shows fully
 };

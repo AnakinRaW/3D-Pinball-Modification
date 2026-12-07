@@ -4,6 +4,9 @@
 //   score            a score groups its digits in threes
 //   notice           a card shows its lines and reports its buttons, and a modal one dims the page
 //   notice objects   the objects of a notice's last build are found by their widgets' names
+//   starved          a build without room in LVGL's heap counts as starved, a control without
+//                    room stays unbound, and a closed view forgets its objects
+//   gone             a view that goes before its parent closes and frees its bindings
 //   layouts          every layout the firmware carries reads without a mistake
 //   contracts        every view's layout has a contract, and every contract has a layout
 //   shared room      the layouts read over and over, more widgets in all than their shared room
@@ -311,8 +314,81 @@ void testNoticeObjects() {
     TEST_ASSERT_EQUAL_INT32(NoticeView::DIALOG_PX, lv_obj_get_width(card));
     TEST_ASSERT_NOT_NULL(v.built().object("primary"));
     TEST_ASSERT_NULL(v.built().object("secondary"));
-    TEST_ASSERT_NULL(v.built().object("line_1"));
-    TEST_ASSERT_NULL(v.built().object("detail_0"));
+    // the body holds the one line and the buttons
+    TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(v.built().object("body")));
+    TEST_ASSERT_NOT_NULL(v.built().object("title"));
+    TEST_ASSERT_NULL(v.built().object("detail"));
+}
+
+// Takes LVGL's heap whole, so the next object finds no room, and gives it back when it goes.
+struct FullHeap {
+    static constexpr size_t BLOCKS = 4096;
+    void* blocks[BLOCKS] = {};
+    size_t count = 0;
+    FullHeap() {
+        for (size_t size = 4096; size >= 8; size /= 2) {
+            void* p = nullptr;
+            while (count < BLOCKS && (p = lv_malloc(size)) != nullptr) {
+                blocks[count++] = p;
+            }
+        }
+    }
+    ~FullHeap() {
+        for (size_t i = 0; i < count; ++i) {
+            lv_free(blocks[i]);
+        }
+    }
+};
+
+// starved: a build without room in LVGL's heap counts as starved and a whole one does not, a
+// control without room for its callbacks stays unbound and takes no binding, and a closed view
+// forgets its objects.
+void testStarved() {
+    Rig rig;
+    NoticeView v;
+    NoticeView::Notice n;
+    n.title = "FULL";
+    n.lines[0] = {controls::Light::FAILED, true, "No room", ""};
+    n.count = 1;
+    const uint16_t before = Presses::starved();
+    {
+        FullHeap full;
+        v.build(rig.parent, n, pressed, nullptr);
+    }
+    TEST_ASSERT_EQUAL_UINT16(before + 1, Presses::starved());
+    v.build(rig.parent, n, pressed, nullptr);
+    run();
+    TEST_ASSERT_EQUAL_UINT16(before + 1, Presses::starved());
+    TEST_ASSERT_NOT_NULL(v.built().object("card"));
+    // a control that finds no room for its callbacks stays unbound
+    lv_obj_t* control = lv_obj_create(rig.parent);
+    const uint8_t used = Presses::used();
+    {
+        FullHeap full;
+        TEST_ASSERT_FALSE(Presses::bind(control, v, NoticeView::PRIMARY));
+    }
+    TEST_ASSERT_EQUAL_UINT8(used, Presses::used());
+    lv_obj_delete(control);
+    TEST_ASSERT_EQUAL_UINT8(used, Presses::used());
+    v.close();
+    TEST_ASSERT_NULL(v.built().object("card"));
+}
+
+// gone: a view that goes before its parent closes, which frees its bindings, and the parent's
+// deletion afterwards reaches nothing of it.
+void testGone() {
+    Rig rig;
+    const uint8_t used = Presses::used();
+    {
+        NoticeView v;
+        NoticeView::Notice n;
+        n.title = "GONE";
+        n.count = 0;
+        v.build(rig.parent, n, pressed, nullptr);
+        TEST_ASSERT_TRUE(Presses::used() > used);
+    }
+    TEST_ASSERT_EQUAL_UINT8(used, Presses::used());
+    TEST_ASSERT_EQUAL_UINT32(0, lv_obj_get_child_count(rig.parent));
 }
 
 // Counts the mistakes a layout reports and keeps the last.
@@ -1365,7 +1441,7 @@ void testToast() {
     run();
     TEST_ASSERT_FALSE(v.isShowing());
     v.show(true, "BALL SENSOR FAILED", "Top lane 2");
-    run(ToastView::DROP_MS + STEP_MS);
+    run(v.built().length("drop") + STEP_MS);
     TEST_ASSERT_TRUE(v.isShowing());
     lv_obj_t* toast = v.built().object("toast");
     TEST_ASSERT_EQUAL_PTR(toast, lv_obj_get_parent(find(v.root(), "BALL SENSOR FAILED")));
@@ -1373,19 +1449,20 @@ void testToast() {
                             hex(lv_obj_get_style_border_color(toast, LV_PART_MAIN)));
     tapText(v.root(), "BALL SENSOR FAILED");
     TEST_ASSERT_EQUAL_INT32(ToastView::OPEN, last.action);
-    run(ToastView::FAULT_MS + 2 * ToastView::DROP_MS);
+    run(v.built().length("leave_failed"));
     TEST_ASSERT_FALSE(v.isShowing());
     // a toast of a device that works again takes no tap and goes sooner
+    TEST_ASSERT_LESS_THAN_UINT32(v.built().length("leave_failed"), v.built().length("leave_works"));
     presses = 0;
     v.show(false, "BALL SENSOR WORKS AGAIN", "Top lane 2");
-    run(ToastView::DROP_MS + STEP_MS);
+    run(v.built().length("drop") + STEP_MS);
     // the second toast replaces the first, rimmed green
     TEST_ASSERT_NULL(find(v.root(), "BALL SENSOR FAILED"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::GREEN, hex(lv_obj_get_style_border_color(
                                                         v.built().object("toast"), LV_PART_MAIN)));
     tapText(v.root(), "WORKS AGAIN");
     TEST_ASSERT_EQUAL_UINT32(0, presses);
-    run(ToastView::WORKS_MS + 2 * ToastView::DROP_MS);
+    run(v.built().length("leave_works"));
     TEST_ASSERT_FALSE(v.isShowing());
 }
 
@@ -1489,6 +1566,8 @@ int main() {
     RUN_TEST(testCaption);
     RUN_TEST(testNotice);
     RUN_TEST(testNoticeObjects);
+    RUN_TEST(testStarved);
+    RUN_TEST(testGone);
     RUN_TEST(testLayouts);
     RUN_TEST(testContracts);
     RUN_TEST(testSharedRoom);

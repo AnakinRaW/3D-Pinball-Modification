@@ -2,10 +2,10 @@
 #include "components/controls.h"
 #include "components/slide-reader.h"
 #include "logging/debug-log.h"
+#include "logging/logger.h"
 #include <stdint.h>
 
 namespace {
-constexpr int32_t WHOLE_PERCENT = 100;   // the parent's whole size
 
 /// A control's binding: where its press goes, with what. A free binding has no target.
 struct Binding {
@@ -16,6 +16,7 @@ struct Binding {
 };
 
 Binding bindings[Presses::BINDINGS];
+uint16_t starvedBuilds = 0;   // the builds that missed a widget for lack of room in LVGL's heap
 
 // A press hands its binding to the target. The target may delete the control, which frees the
 // binding, so the press reads the binding first.
@@ -70,11 +71,22 @@ bool Presses::bind(lv_obj_t* control, PressTarget& target, uint8_t action, int32
                    Kind kind) {
     for (Binding& b : bindings) {
         if (b.target == nullptr) {
-            b = {&target, action, kind, value};
+            // The binding is taken once both callbacks stand, so the control's deletion always
+            // frees it. Where LVGL's heap has no room for one, the control stays unbound.
+            if (lv_obj_add_event_cb(control, released, LV_EVENT_DELETE, &b) == nullptr) {
+                DEBUG_LOG("Presses::bind: no room in LVGL's heap, action %u stays unbound\n",
+                          unsigned(action));
+                return false;
+            }
             const lv_event_code_t code =
                 kind == Kind::CLICK ? LV_EVENT_CLICKED : LV_EVENT_VALUE_CHANGED;
-            lv_obj_add_event_cb(control, routed, code, &b);
-            lv_obj_add_event_cb(control, released, LV_EVENT_DELETE, &b);
+            if (lv_obj_add_event_cb(control, routed, code, &b) == nullptr) {
+                lv_obj_remove_event_cb_with_user_data(control, released, &b);
+                DEBUG_LOG("Presses::bind: no room in LVGL's heap, action %u stays unbound\n",
+                          unsigned(action));
+                return false;
+            }
+            b = {&target, action, kind, value};
             return true;
         }
     }
@@ -87,7 +99,38 @@ uint16_t Presses::build(Slide& slide, lv_obj_t* parent, const SlideLayout& layou
                         SlideContext& context, PressTarget& target, const char* const* actions,
                         uint8_t actionCount) {
     Binder binder(target, actions, actionCount);
-    return slide.build(parent, layout, context, &binder);
+    const uint16_t built = slide.build(parent, layout, context, &binder);
+    noteMissed(slide, layout);
+#if defined(DEBUG)
+    // The heap after every build, so a walk through the pages measures its margin.
+    lv_mem_monitor_t heap;
+    lv_mem_monitor(&heap);
+    DEBUG_LOG("host: a build of %u widgets leaves LVGL's heap with %lu bytes free, %lu in the "
+              "largest block, %u %% fragmented, and %lu bytes used at most\n",
+              unsigned(built), static_cast<unsigned long>(heap.free_size),
+              static_cast<unsigned long>(heap.free_biggest_size), unsigned(heap.frag_pct),
+              static_cast<unsigned long>(heap.max_used));
+#endif
+    return built;
+}
+
+void Presses::noteMissed(const Slide& slide, const SlideLayout& layout) {
+    if (slide.missed() == 0) {
+        return;
+    }
+    lv_mem_monitor_t heap;
+    lv_mem_monitor(&heap);
+    logWarning("host",
+               "LVGL's heap had no room for %u of %u widgets: %lu bytes free, %lu in the largest "
+               "block",
+               unsigned(slide.missed()), unsigned(layout.size()),
+               static_cast<unsigned long>(heap.free_size),
+               static_cast<unsigned long>(heap.free_biggest_size));
+    ++starvedBuilds;
+}
+
+uint16_t Presses::starved() {
+    return starvedBuilds;
 }
 
 uint8_t Presses::used() {
@@ -126,11 +169,43 @@ void View::score(uint32_t value, char (&out)[SCORE_CHARS]) {
     out[n] = '\0';
 }
 
+View::~View() {
+    // The slides are members of the class built on this one and have gone before it.
+    for (Slide*& s : slides_) {
+        s = nullptr;
+    }
+    close();
+}
+
 void View::close() {
     if (root_ != nullptr) {
         lv_obj_t* r = root_;
         root_ = nullptr;
+        forgetSlides();
         lv_obj_delete(r);
+    }
+}
+
+void View::keep(Slide& slide) {
+    for (Slide*& s : slides_) {
+        if (s == &slide) {
+            return;
+        }
+    }
+    for (Slide*& s : slides_) {
+        if (s == nullptr) {
+            s = &slide;
+            return;
+        }
+    }
+    DEBUG_LOG("View::keep: all %u slides kept, one more keeps its objects\n", unsigned(SLIDES));
+}
+
+void View::forgetSlides() {
+    for (Slide* s : slides_) {
+        if (s != nullptr) {
+            s->forget();
+        }
     }
 }
 
@@ -138,9 +213,9 @@ lv_obj_t* View::create(lv_obj_t* parent, bool page, Pressed pressed, void* conte
     close();
     pressed_ = pressed;
     context_ = context;
-    root_ = lv_obj_create(parent);
+    root_ = controls::inside(parent, lv_obj_create);
     lv_obj_remove_style_all(root_);
-    lv_obj_set_size(root_, lv_pct(WHOLE_PERCENT), lv_pct(WHOLE_PERCENT));
+    lv_obj_set_size(root_, lv_pct(controls::WHOLE_PERCENT), lv_pct(controls::WHOLE_PERCENT));
     lv_obj_set_scrollable(root_, false);
     lv_obj_set_clickable(root_, page);
     // A parent deleted with the view inside it leaves the view closed.
@@ -170,5 +245,6 @@ void View::deleted(lv_event_t* e) {
     auto* view = static_cast<View*>(lv_event_get_user_data(e));
     if (lv_event_get_current_target(e) == view->root_) {
         view->root_ = nullptr;
+        view->forgetSlides();
     }
 }

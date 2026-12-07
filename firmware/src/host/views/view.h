@@ -57,11 +57,21 @@ public:
     /// A switch row reports its state, a level its slider's value, and any other widget the item
     /// of the list it is built for, 0 outside a list. Such a widget takes the touch.
     ///
+    /// A build that LVGL's heap lacks room for logs a warning with the heap's figures and counts
+    /// in starved().
+    ///
     /// @param actions  The names on_press takes, in the order of the actions they stand for.
     /// @return         The widgets built.
     static uint16_t build(Slide& slide, lv_obj_t* parent, const SlideLayout& layout,
                           SlideContext& context, PressTarget& target, const char* const* actions,
                           uint8_t actionCount);
+
+    /// Gets how many builds since the start missed a widget for lack of room in LVGL's heap.
+    static uint16_t starved();
+
+    /// Logs a warning with the heap's figures and counts in starved() where the last build of
+    /// @p slide missed a widget, for a build that went past build().
+    static void noteMissed(const Slide& slide, const SlideLayout& layout);
 
     /// Gets how many bindings stand.
     static uint8_t used();
@@ -105,7 +115,8 @@ public:
     void pressed(uint8_t action, int32_t value) override;
 
 protected:
-    ~View() = default;
+    /// Closes the view, so a parent deleted later reaches no view that has gone.
+    ~View();
 
     /// Starts building the view: closes what stood and creates its root over the whole parent.
     ///
@@ -119,8 +130,13 @@ protected:
     template <size_t N>
     uint16_t buildLayout(Slide& slide, lv_obj_t* parent, const SlideLayout& layout,
                          const char* const (&actions)[N]) {
+        keep(slide);
         return Presses::build(slide, parent, layout, *this, *this, actions, uint8_t(N));
     }
+
+    /// Makes the view forget the objects of @p slide once its root goes, which gives their places
+    /// back to LVGL's heap. buildLayout() does it for the slides it builds.
+    void keep(Slide& slide);
 
     /// Makes a press on @p control report @p action with @p value.
     void bind(lv_obj_t* control, uint8_t action, int32_t value = 0);
@@ -134,8 +150,14 @@ protected:
     void report(uint8_t action, int32_t value) const;
 
 private:
+    static constexpr uint8_t SLIDES = 2;   // a decision: the game choice's page and its cards
+
     static void deleted(lv_event_t* e);
 
+    /// Forgets the objects of every slide the view keeps.
+    void forgetSlides();
+
+    Slide* slides_[SLIDES] = {};
     lv_obj_t* root_ = nullptr;
     Pressed pressed_ = nullptr;
     void* context_ = nullptr;

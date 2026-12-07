@@ -6,14 +6,10 @@
 #include "components/slide.h"
 #include "host/views/view.h"
 
-/// A toast that drops in from the top, stays, and shrinks into the status bulb. The layout comes
-/// from toast-view.yml.
+/// A toast that drops in from the top, stays, and shrinks into the status bulb. The layout and its
+/// moves come from toast-view.yml.
 class ToastView : public View {
 public:
-    static constexpr uint32_t DROP_MS = 200;     // a decision: the drop from the top
-    static constexpr uint32_t FAULT_MS = 4000;   // a decision: the stand of a failed device
-    static constexpr uint32_t WORKS_MS = 3000;   // a decision: the stand of a device that works
-
     /// What the player can press.
     enum Action : uint8_t { OPEN };
     /// The names on_press takes for the actions.
@@ -26,8 +22,8 @@ public:
     /// @param pressed  Runs with OPEN on a tap on the toast of a failed device.
     void build(lv_obj_t* parent, Pressed pressed, void* context);
 
-    /// Drops a toast in. It stays FAULT_MS for a failed device and WORKS_MS for one that works
-    /// again, and then shrinks away in DROP_MS. A toast still showing gives way to it.
+    /// Drops a toast in, which stands and shrinks away as the transitions drop and leave_failed or
+    /// leave_works of toast-view.yml move it. A toast still showing gives way to it.
     ///
     /// The view copies the texts.
     ///
@@ -55,13 +51,10 @@ private:
 
     void adjust(SlideWidget& w, uint16_t item) override;
 
-    /// Sets the toast's size and place for a step of its shrink, from the whole toast down to 0.
-    static void shrinkTo(lv_anim_t* a, int32_t step);
+    /// Hides the toast once it has shrunk away.
+    static void left(void* user);
 
     Slide slide;
     Shown shown;   // read while show() builds
     lv_obj_t* toast = nullptr;
-    lv_point_t full = {};   // the toast's size as built
-    int32_t right = 0;      // the toast's right edge, which stays while it shrinks
-    int32_t bulbPx = 0;     // the size of the toast's bulb, the end of the shrink
 };

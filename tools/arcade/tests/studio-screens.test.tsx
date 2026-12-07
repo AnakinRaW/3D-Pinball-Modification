@@ -89,7 +89,7 @@ describe("an edit of a layout file", () => {
       ["card", "card", 1],
       ["stack", "body", 2],
     ]);
-    expect(widgets.find((w) => w.name === "bulb_0")?.parent).toBe(widgets.find((w) => w.name === "line_0")?.index);
+    expect(widgets.find((w) => w.name === "bulb")?.parent).toBe(widgets.find((w) => w.name === "line")?.index);
     expect(widgetsOf("widgets: [")).toEqual([]);
   });
 
@@ -106,9 +106,9 @@ describe("an edit of a layout file", () => {
     const card = widgets.find((w) => w.name === "card")!.index;
     const hidden = edit(notice, setKey(notice, card, "hidden", true));
     expect(hidden).toContain("        v_align: center\n        hidden: true\n        widgets:");
-    const bulb = widgets.find((w) => w.name === "bulb_0")!.index;
+    const bulb = widgets.find((w) => w.name === "bulb")!.index;
     const lit = edit(notice, setKey(notice, bulb, "light", "failed"));
-    expect(lit).toContain("{type: bulb, name: bulb_0, margin: [0, 3, 0, 0], light: failed}");
+    expect(lit).toContain("{type: bulb, name: bulb, margin: [0, 3, 0, 0], light: failed}");
     const named = edit(notice, setKey(notice, bulb, "name", "a, b"));
     expect(valueOf(named, bulb, "name")).toBe("a, b");
     // the sunburst background ends the file's first widget, so the key follows its last line
@@ -122,11 +122,11 @@ describe("an edit of a layout file", () => {
     const plain = edit(notice, setKey(notice, card, "v_align", undefined));
     expect(valueOf(plain, card, "v_align")).toBeUndefined();
     expect(plain.split("\n").length).toBe(notice.split("\n").length - 1);
-    const bulb = widgets.find((w) => w.name === "bulb_0")!.index;
-    expect(edit(notice, setKey(notice, bulb, "margin", undefined))).toContain("{type: bulb, name: bulb_0}");
+    const bulb = widgets.find((w) => w.name === "bulb")!.index;
+    expect(edit(notice, setKey(notice, bulb, "margin", undefined))).toContain("{type: bulb, name: bulb}");
     // a margin reads and writes as its list of numbers
     expect(valueOf(notice, bulb, "margin")).toEqual([0, 3, 0, 0]);
-    expect(edit(notice, setKey(notice, bulb, "margin", [0, 4]))).toContain("{type: bulb, name: bulb_0, margin: [0, 4]}");
+    expect(edit(notice, setKey(notice, bulb, "margin", [0, 4]))).toContain("{type: bulb, name: bulb, margin: [0, 4]}");
     expect(setKey(notice, card, "type", undefined)).toBeNull();
     expect(setKey(notice, card, "widgets", 3)).toBeNull();
     expect(setKey(notice, 999, "x", 1)).toBeNull();

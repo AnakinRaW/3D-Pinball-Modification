@@ -6,31 +6,17 @@
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
+#include "components/fonts/fonts.h"
 #include <lvgl.h>
 #include <stdint.h>
-
-LV_FONT_DECLARE(archivo_black_9)
-LV_FONT_DECLARE(archivo_black_12)
-LV_FONT_DECLARE(archivo_black_13)
-LV_FONT_DECLARE(archivo_black_14)
-LV_FONT_DECLARE(archivo_black_17)
-LV_FONT_DECLARE(archivo_black_20)
-LV_FONT_DECLARE(archivo_black_30)
-LV_FONT_DECLARE(archivo_black_40)
-LV_FONT_DECLARE(jetbrains_mono_bold_12)
-LV_FONT_DECLARE(jetbrains_mono_bold_16)
-LV_FONT_DECLARE(jetbrains_mono_bold_20)
-LV_FONT_DECLARE(montserrat_semibold_12)
-LV_FONT_DECLARE(montserrat_semibold_14)
-LV_FONT_DECLARE(montserrat_bold_12)
-LV_FONT_DECLARE(montserrat_bold_14)
-LV_FONT_DECLARE(montserrat_bold_16)
-LV_FONT_DECLARE(host_icons_14)
 
 namespace controls {
 
 constexpr int32_t SCREEN_WIDTH_PX = 320;   // the display's pixels across
 constexpr int32_t SCREEN_HEIGHT_PX = 240;
+constexpr int32_t HALF = 2;              // halves a size
+constexpr int32_t WHOLE_PERCENT = 100;   // the parent's whole size, as lv_pct() takes it
+constexpr int32_t DRAG_SLOP_PX = 10;     // a finger moved this far drags, short of it taps
 
 constexpr int32_t TARGET_PX = 44;   // host-screens.md, Controls: the least touch target
 /// The icons beyond LVGL's symbols, which every font of the screens finds in host_icons_14, in
@@ -93,6 +79,56 @@ enum class Fill : uint8_t { SOUND, LIGHT };
 /// device that works in green.
 enum class Tone : uint8_t { NOTE, FAULT, WARNING, WORKS };
 
+/// Creates an object of an LVGL class inside @p parent, such as with lv_label_create.
+///
+/// LVGL makes an object without a parent a screen, which nothing shows and nothing deletes. A
+/// parent that LVGL's heap had no room for therefore gets no children.
+///
+/// @param create  The class's create function.
+/// @return        The object, nullptr where @p parent is nullptr or LVGL's heap has no room.
+lv_obj_t* inside(lv_obj_t* parent, lv_obj_t* (*create)(lv_obj_t*));
+
+/// Creates an object without LVGL's theme that does not scroll, which a control draws itself.
+///
+/// @return  nullptr where @p parent is nullptr or LVGL's heap has no room.
+lv_obj_t* bare(lv_obj_t* parent);
+
+/// Sets an object's x, as a step of an animation whose var is the object.
+void setX(void* obj, int32_t x);
+
+/// Sets an object's y, as a step of an animation whose var is the object.
+void setY(void* obj, int32_t y);
+
+/// Sets an object's opacity, as a step of an animation whose var is the object.
+void setOpacity(void* obj, int32_t opacity);
+
+/// Sets an object's width, as a step of an animation whose var is the object.
+void setWidth(void* obj, int32_t width);
+
+/// Sets an object's height, as a step of an animation whose var is the object.
+void setHeight(void* obj, int32_t height);
+
+/// Tells a finger that drags along the screen's width from one that taps.
+struct Drag {
+    /// Notes where the finger came down, and that it does not drag yet.
+    void press(int32_t x);
+
+    /// Notes where the finger stands, and gets whether it drags.
+    ///
+    /// A finger drags once it has moved DRAG_SLOP_PX from where it came down, and goes on dragging
+    /// until the next press.
+    ///
+    /// @param rightOnly  True counts a move to the right alone.
+    /// @return           Whether the finger drags.
+    bool follow(int32_t x, bool rightOnly);
+
+    /// Gets how far the finger stands right of where it came down, negative to its left.
+    int32_t moved(int32_t x) const { return x - from; }
+
+    bool dragging = false;   // the finger drags, so its lift chooses nothing
+    int32_t from = 0;        // where the finger came down
+};
+
 /// Creates a label in a font and a color.
 lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint32_t rgb);
 
@@ -106,12 +142,21 @@ lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint3
 /// @return       The button. Its only child is its label.
 lv_obj_t* button(lv_obj_t* parent, Plaque plaque, const char* text, int32_t width);
 
+/// Gets the label of a button that button() or headerButton() created.
+lv_obj_t* buttonLabel(lv_obj_t* button);
+
 /// Creates the header: the frame's red band across @p parent's width with its title in
 /// Archivo Black, over a strip of marquee bulbs, lit and unlit in turn.
 ///
 /// @param centered  True centers the title. False sets it at the left, as the menu has it.
 /// @return          The header, HEADER_PX plus BULBS_PX high.
 lv_obj_t* header(lv_obj_t* parent, const char* title, bool centered);
+
+/// Gets the red band of a header that header() created, which holds its title and its buttons.
+lv_obj_t* headerBand(lv_obj_t* header);
+
+/// Gets the title of a header that header() created.
+lv_obj_t* headerTitle(lv_obj_t* header);
 
 /// Creates a button of the header at its left or right end, 44 px wide, with a symbol in gold.
 ///

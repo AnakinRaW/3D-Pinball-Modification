@@ -1,17 +1,18 @@
 #include "slide.h"
+#include "components/slide-reader.h"
 #include "logging/debug-log.h"
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
 namespace {
-constexpr size_t BOUND_TEXT_BYTES = 96;   // a decision: a bound label's text, and a value
-constexpr size_t SHOWN_BYTES = 2 * BOUND_TEXT_BYTES;   // the text with the value in its braces
-constexpr uint8_t DEPTH_MAX = 16;   // a decision: widgets inside widgets, the top included
+constexpr size_t BOUND_NAME_BYTES = 96;   // a decision: the name of a bound label's value
+// A layout holds no deeper widgets than the reader follows.
+constexpr uint8_t DEPTH_MAX = SlideReader::DEPTH;
 // The frames of a build: a list and a repeated widget at each depth, and the top.
 constexpr uint8_t FRAMES_MAX = 2 * DEPTH_MAX + 1;
 constexpr size_t SYMBOL_TEXT_BYTES = 32;   // a decision: a symbol with the text after it
-constexpr int32_t WHOLE_PERCENT = 100;
-constexpr int32_t WHOLE_SCALE = 256;   // LVGL's transform scale of the whole size
+constexpr int32_t WHOLE_SCALE = 256;       // LVGL's transform scale of the whole size
 
 /// Gets the LVGL alignment of a widget's place on a parent without a layout. A stretched widget
 /// stands at the start of its axis.
@@ -79,38 +80,35 @@ void pad(lv_obj_t* o, const Spacing& p) {
 }
 
 /// Creates an object without LVGL's theme that neither scrolls nor takes the touch.
-lv_obj_t* bare(lv_obj_t* parent) {
-    lv_obj_t* o = lv_obj_create(parent);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_scrollable(o, false);
+lv_obj_t* inert(lv_obj_t* parent) {
+    lv_obj_t* o = controls::bare(parent);
     lv_obj_set_clickable(o, false);
     return o;
 }
 
-/// Writes a bound label's text with the value of its subject in place of the braces.
-///
-/// The label's user data holds the text as the layout gives it.
-void showValue(lv_observer_t* observer, lv_subject_t* subject) {
-    lv_obj_t* label = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
-    const char* text = static_cast<const char*>(lv_observer_get_user_data(observer));
-    const char* open = strchr(text, '{');
-    const char* close = open != nullptr ? strchr(open, '}') : nullptr;
-    if (close == nullptr) {
-        return;
+/// Gives a bound label's format back to LVGL's heap once the label is deleted.
+void freeFormat(lv_event_t* e) {
+    lv_free(lv_event_get_user_data(e));
+}
+
+/// Writes @p n characters of @p text into @p to with each % doubled, and gets the place after them.
+char* escaped(char* to, const char* text, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        if (text[i] == '%') {
+            *to++ = '%';
+        }
+        *to++ = text[i];
     }
-    char value[BOUND_TEXT_BYTES];
-    if (subject->type == LV_SUBJECT_TYPE_INT) {
-        snprintf(value, sizeof value, "%ld", static_cast<long>(lv_subject_get_int(subject)));
-    } else if (subject->type == LV_SUBJECT_TYPE_STRING) {
-        const char* s = lv_subject_get_string(subject);
-        snprintf(value, sizeof value, "%s", s != nullptr ? s : "");
-    } else {
-        value[0] = '\0';
+    return to;
+}
+
+/// Counts the % among @p n characters of @p text.
+size_t percents(const char* text, size_t n) {
+    size_t count = 0;
+    for (size_t i = 0; i < n; ++i) {
+        count += text[i] == '%' ? 1 : 0;
     }
-    char shown[SHOWN_BYTES];
-    snprintf(shown, sizeof shown, "%.*s%s%s", static_cast<int>(open - text), text, value,
-             close + 1);
-    lv_label_set_text(label, shown);
+    return count;
 }
 
 /// Shows the frame of an animation that its value names and hides the others.
@@ -123,21 +121,6 @@ void showFrame(void* var, int32_t v) {
     }
 }
 
-void setX(void* var, int32_t v) {
-    lv_obj_set_x(static_cast<lv_obj_t*>(var), v);
-}
-void setY(void* var, int32_t v) {
-    lv_obj_set_y(static_cast<lv_obj_t*>(var), v);
-}
-void setOpacity(void* var, int32_t v) {
-    lv_obj_set_style_opa(static_cast<lv_obj_t*>(var), lv_opa_t(v), 0);
-}
-void setWidth(void* var, int32_t v) {
-    lv_obj_set_width(static_cast<lv_obj_t*>(var), v);
-}
-void setHeight(void* var, int32_t v) {
-    lv_obj_set_height(static_cast<lv_obj_t*>(var), v);
-}
 /// Sets the glow a widget casts around it, where it has one.
 void glow(lv_obj_t* o, const SlideWidget& w) {
     if (w.glow == 0) {
@@ -202,8 +185,11 @@ int32_t standing(lv_obj_t* o, AnimatedProperty p) {
     case AnimatedProperty::OPACITY:
         return lv_obj_get_style_opa(o, LV_PART_MAIN);
     case AnimatedProperty::WIDTH:
+        // A size stands once LVGL has laid the object out, which a build leaves for later.
+        lv_obj_update_layout(o);
         return lv_obj_get_width(o);
     case AnimatedProperty::HEIGHT:
+        lv_obj_update_layout(o);
         return lv_obj_get_height(o);
     case AnimatedProperty::NONE:
         break;
@@ -336,7 +322,7 @@ void SlideContext::itemBuilt(const char*, uint16_t) {}
 Slide::Watch Slide::watcher = nullptr;
 
 Slide::~Slide() {
-    lv_free(static_cast<void*>(objects));
+    forget();
 }
 
 void Slide::forget() {
@@ -346,6 +332,7 @@ void Slide::forget() {
     lv_free(static_cast<void*>(objects));
     objects = nullptr;
     places = 0;
+    missing = 0;
 }
 
 lv_obj_t* Slide::object(const char* name) const {
@@ -361,19 +348,19 @@ bool Slide::start(lv_obj_t* o, const WidgetAnimation& a, int32_t from, lv_anim_t
     lv_anim_set_var(&anim, o);
     switch (a.property) {
     case AnimatedProperty::X:
-        lv_anim_set_exec_cb(&anim, setX);
+        lv_anim_set_exec_cb(&anim, controls::setX);
         break;
     case AnimatedProperty::Y:
-        lv_anim_set_exec_cb(&anim, setY);
+        lv_anim_set_exec_cb(&anim, controls::setY);
         break;
     case AnimatedProperty::OPACITY:
-        lv_anim_set_exec_cb(&anim, setOpacity);
+        lv_anim_set_exec_cb(&anim, controls::setOpacity);
         break;
     case AnimatedProperty::WIDTH:
-        lv_anim_set_exec_cb(&anim, setWidth);
+        lv_anim_set_exec_cb(&anim, controls::setWidth);
         break;
     case AnimatedProperty::HEIGHT:
-        lv_anim_set_exec_cb(&anim, setHeight);
+        lv_anim_set_exec_cb(&anim, controls::setHeight);
         break;
     case AnimatedProperty::NONE:
         return false;
@@ -470,6 +457,22 @@ void Slide::play(const char* name, bool now, Done whenDone, void* user) {
     }
 }
 
+void Slide::stop(const char* name) {
+    for (uint8_t t = 0; built != nullptr && t < built->transitionTotal(); ++t) {
+        const SlideTransition& m = built->transition(t);
+        lv_obj_t* o = object(m.widget);
+        lv_anim_t anim;
+        if (o == nullptr || strcmp(m.name, name) != 0 || !start(o, m.move, 0, anim)) {
+            continue;
+        }
+        if (o == waiting && anim.exec_cb == waitingExec) {
+            done = nullptr;
+            waiting = nullptr;
+        }
+        lv_anim_delete(o, anim.exec_cb);
+    }
+}
+
 uint32_t Slide::length(const char* name) const {
     uint32_t longest = 0;
     for (uint8_t t = 0; built != nullptr && t < built->transitionTotal(); ++t) {
@@ -486,7 +489,7 @@ namespace {
 /// Gets the size that fills a parent's content between two margins, along its width or its height.
 int32_t stretched(lv_obj_t* parent, int32_t start, int32_t end, bool across) {
     if (start == 0 && end == 0) {
-        return lv_pct(WHOLE_PERCENT);
+        return lv_pct(controls::WHOLE_PERCENT);
     }
     lv_obj_update_layout(parent);
     const int32_t whole =
@@ -518,16 +521,43 @@ void bindText(lv_obj_t* label, const char* text, SlideContext& context) {
     if (close == nullptr) {
         return;
     }
-    char name[BOUND_TEXT_BYTES];
+    char name[BOUND_NAME_BYTES];
     snprintf(name, sizeof name, "%.*s", static_cast<int>(close - open - 1), open + 1);
     lv_subject_t* subject = context.value(name);
     if (subject == nullptr) {
         DEBUG_LOG("Slide: no value is called %s, the label shows its text\n", name);
         return;
     }
-    // The observer formats the text at once and again on every change of the value. It ends with
-    // the label.
-    lv_subject_add_observer_obj(subject, showValue, label, const_cast<char*>(text));
+    const char* conversion = subject->type == LV_SUBJECT_TYPE_INT      ? "%" PRId32
+                             : subject->type == LV_SUBJECT_TYPE_STRING ? "%s"
+                                                                       : nullptr;
+    if (conversion == nullptr) {
+        DEBUG_LOG("Slide: the value %s is neither a number nor a text, the label shows its text\n",
+                  name);
+        return;
+    }
+    // The braces turn into the conversion of the value, and every other % stays a character.
+    const auto before = size_t(open - text);
+    const size_t after = strlen(close + 1);
+    const size_t bytes = before + percents(text, before) + strlen(conversion) + after +
+                         percents(close + 1, after) + 1;
+    auto* format = static_cast<char*>(lv_malloc(bytes));
+    if (format == nullptr) {
+        DEBUG_LOG("Slide: no room for the format of %s, the label shows its text\n", name);
+        return;
+    }
+    char* end = escaped(format, text, before);
+    memcpy(end, conversion, strlen(conversion));
+    end += strlen(conversion);
+    end = escaped(end, close + 1, after);
+    *end = '\0';
+    if (lv_obj_add_event_cb(label, freeFormat, LV_EVENT_DELETE, format) == nullptr) {
+        lv_free(format);
+        DEBUG_LOG("Slide: no room for the format of %s, the label shows its text\n", name);
+        return;
+    }
+    // LVGL formats the text at once and again on every change of the value, until the label goes.
+    lv_label_bind_text(label, subject, format);
 }
 
 /// Writes a widget's symbol and its text after it into @p t, with a space between the two.
@@ -559,8 +589,9 @@ lv_obj_t* createLabel(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w
     if (w.letterSpace != 0) {
         lv_obj_set_style_text_letter_space(o, w.letterSpace, 0);
     }
-    if (w.scale != WHOLE_PERCENT) {
-        lv_obj_set_style_transform_scale(o, int32_t(w.scale) * WHOLE_SCALE / WHOLE_PERCENT, 0);
+    if (w.scale != controls::WHOLE_PERCENT) {
+        lv_obj_set_style_transform_scale(
+            o, int32_t(w.scale) * WHOLE_SCALE / controls::WHOLE_PERCENT, 0);
         lv_obj_set_style_transform_pivot_x(o, 0, 0);
         lv_obj_set_style_transform_pivot_y(o, 0, 0);
     }
@@ -572,20 +603,20 @@ lv_obj_t* createImage(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w
                       SlideContext& context) {
     lv_obj_t* o = context.picture(parent, w.text);
     // An empty place keeps the widgets after it where the file puts them.
-    return o != nullptr ? o : bare(parent);
+    return o != nullptr ? o : inert(parent);
 }
 
 lv_obj_t* createBare(lv_obj_t* parent, const SlideLayout&, const SlideWidget&, SlideContext&) {
-    return bare(parent);
+    return inert(parent);
 }
 
 lv_obj_t* createAnimation(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
                           SlideContext& context) {
-    lv_obj_t* o = bare(parent);
+    lv_obj_t* o = inert(parent);
     for (uint8_t f = 0; f < w.frames; ++f) {
         lv_obj_t* image = context.picture(o, layout.frame(uint16_t(w.firstFrame + f)));
         if (image == nullptr) {
-            image = bare(o);
+            image = inert(o);
         }
         lv_obj_set_hidden(image, f > 0);
     }
@@ -605,7 +636,7 @@ lv_obj_t* createAnimation(lv_obj_t* parent, const SlideLayout& layout, const Sli
 }
 
 lv_obj_t* createRect(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
-    lv_obj_t* o = bare(parent);
+    lv_obj_t* o = inert(parent);
     pad(o, w.padding);
     lv_obj_set_clickable(o, w.clickable);
     lv_obj_set_style_bg_color(o, lv_color_hex(w.color), 0);
@@ -625,7 +656,7 @@ lv_obj_t* createRect(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
 }
 
 lv_obj_t* createStack(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
-    lv_obj_t* o = bare(parent);
+    lv_obj_t* o = inert(parent);
     lineUp(o, w);
     return o;
 }
@@ -639,7 +670,7 @@ lv_obj_t* createPlaque(lv_obj_t* parent, const SlideLayout&, const SlideWidget& 
 lv_obj_t* createButton(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
     lv_obj_t* o = controls::button(parent, w.plaque, w.text, w.width);
     if (w.recolor) {
-        lv_label_set_recolor(lv_obj_get_child(o, 0), true);
+        lv_label_set_recolor(controls::buttonLabel(o), true);
     }
     return o;
 }
@@ -665,9 +696,7 @@ lv_obj_t* createBackdrop(lv_obj_t* parent, const SlideLayout&, const SlideWidget
 lv_obj_t* createHeader(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
     lv_obj_t* o = controls::header(parent, w.text, w.centered);
     if (w.color != controls::color::CREAM) {
-        // The title stands in the band, the header's first child.
-        lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_child(o, 0), 0),
-                                    lv_color_hex(w.color), 0);
+        lv_obj_set_style_text_color(controls::headerTitle(o), lv_color_hex(w.color), 0);
     }
     return o;
 }
@@ -678,8 +707,8 @@ lv_obj_t* createHeaderButton(lv_obj_t* parent, const SlideLayout&, const SlideWi
     symbolText(t, w);
     // A header's widgets stand in its band, whose parent is the header.
     lv_obj_t* o = controls::headerButton(lv_obj_get_parent(parent), !w.right, t);
-    lv_obj_set_style_text_color(lv_obj_get_child(o, 0), lv_color_hex(w.color), 0);
-    lv_obj_set_style_text_font(lv_obj_get_child(o, 0), w.font, 0);
+    lv_obj_set_style_text_color(controls::buttonLabel(o), lv_color_hex(w.color), 0);
+    lv_obj_set_style_text_font(controls::buttonLabel(o), w.font, 0);
     return o;
 }
 
@@ -831,11 +860,11 @@ void Slide::place(lv_obj_t* o, const SlideWidget& w) {
         cell(o, w);
     } else if (w.hAlign == WidgetAlign::STRETCH && !sized) {
         lv_obj_set_width(o, layout == LV_LAYOUT_NONE ? stretched(parent, m.left, m.right, true)
-                                                     : lv_pct(WHOLE_PERCENT));
+                                                     : lv_pct(controls::WHOLE_PERCENT));
     }
     if (layout != LV_LAYOUT_GRID && w.vAlign == WidgetAlign::STRETCH && !sized) {
         lv_obj_set_height(o, layout == LV_LAYOUT_NONE ? stretched(parent, m.top, m.bottom, false)
-                                                      : lv_pct(WHOLE_PERCENT));
+                                                      : lv_pct(controls::WHOLE_PERCENT));
     }
     if (layout != LV_LAYOUT_NONE) {
         // A stack and a grid keep the margins as room around the widget.
@@ -897,6 +926,7 @@ lv_obj_t* Slide::buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint1
     }
     lv_obj_t* o = create(parent, layout, w, context);
     objects[i] = o;
+    missing += o == nullptr ? 1 : 0;
     if (watcher != nullptr && o != nullptr) {
         watcher(*this, i, o);
     }
@@ -906,11 +936,17 @@ lv_obj_t* Slide::buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint1
 uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context,
                       SlidePresses* presses) {
     forget();
+    if (parent == nullptr) {
+        DEBUG_LOG("Slide::build: no parent, so nothing is built\n");
+        missing = layout.size();
+        return 0;
+    }
     if (layout.size() > 0) {
         objects = static_cast<lv_obj_t**>(lv_malloc_zeroed(layout.size() * sizeof(lv_obj_t*)));
         if (objects == nullptr) {
             DEBUG_LOG("Slide::build: LVGL's heap has no room for %u widgets\n",
                       unsigned(layout.size()));
+            missing = layout.size();
             return 0;
         }
         places = layout.size();
@@ -995,7 +1031,7 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
             frames[depth - 1].repeated ? frames[depth - 1].to : frames[depth - 1].next;
         if (uint16_t(i + 1) < end) {
             // A header's widgets go into its band.
-            lv_obj_t* inner = w.kind == WidgetKind::HEADER ? lv_obj_get_child(made, 0) : made;
+            lv_obj_t* inner = w.kind == WidgetKind::HEADER ? controls::headerBand(made) : made;
             frames[depth++] = {inner, i, uint16_t(i + 1), end, false, 0, 0};
         }
     }

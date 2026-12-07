@@ -352,6 +352,10 @@ lv_obj_t* Screen::slide(Layer layer) {
         return nullptr;
     }
     lv_obj_t* box = lv_obj_create(deck);
+    if (box == nullptr) {
+        DEBUG_LOG("screen: a slide for key %u refused, LVGL's heap has no room\n", layer.key);
+        return nullptr;
+    }
     lv_obj_remove_style_all(box);
     lv_obj_set_size(box, Display::WIDTH, Display::HEIGHT);
     lv_obj_set_scrollable(box, false);
@@ -523,7 +527,11 @@ void Picture::start() {
 }
 
 lv_obj_t* Picture::show(lv_obj_t* parent) {
-    lv_obj_t* shown = lv_image_create(parent);
+    // An image without a parent would be a screen of LVGL's, which nothing deletes.
+    lv_obj_t* shown = parent != nullptr ? lv_image_create(parent) : nullptr;
+    if (shown == nullptr) {
+        return nullptr;
+    }
     lv_obj_set_user_data(shown, images);
     images = shown;
     lv_obj_add_event_cb(shown, forget, LV_EVENT_DELETE, this);

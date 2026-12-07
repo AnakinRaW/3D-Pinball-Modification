@@ -64,6 +64,6 @@ void HighScoresView::setCountdown(uint8_t seconds) {
         char text[AGAIN_CHARS];
         snprintf(text, sizeof(text), "PLAY AGAIN  #%06lx %u#",
                  static_cast<unsigned long>(controls::color::SHADOW), unsigned(seconds));
-        lv_label_set_text(lv_obj_get_child(again, 0), text);
+        lv_label_set_text(controls::buttonLabel(again), text);
     }
 }

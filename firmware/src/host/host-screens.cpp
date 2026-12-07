@@ -50,6 +50,11 @@ HostScreens::Stage HostScreens::stage() const {
 }
 
 void HostScreens::update() {
+    if (Presses::starved() != starvedSeen) {
+        starvedSeen = Presses::starved();
+        outOfMemory();
+        return;
+    }
     settings.update();
     if (!pages.empty()) {
         pages.update();
@@ -290,6 +295,10 @@ void HostScreens::answer(bool primary) {
         restartCause = Restart::NONE;
         current = Stage::WAITING;
         return;
+    case Stage::OUT_OF_MEMORY:
+        notice.close();
+        current = Stage::CHOICE;
+        return;
     case Stage::REPORT:
         notice.close();
         if (primary) {
@@ -347,6 +356,9 @@ void HostScreens::behindCurtain() {
         shownCard = 0;
         current = Stage::CHOICE;
         theme(true);
+        if (memoryNotice) {
+            showOutOfMemory();
+        }
     }
     lv_obj_move_foreground(curtain.root());
     curtain.open();
@@ -497,6 +509,37 @@ void HostScreens::showRestart() {
     notice.build(ScreenAccess::hostLayer(screen), n, noticePressed, this);
     lv_obj_move_foreground(curtain.root());
     current = Stage::RESTARTED;
+}
+
+// The curtain closes over every view and page, which frees their room in LVGL's heap. Before the
+// game choice has stood, the screens wait for the start, and the warning alone is left. A starved
+// build behind the curtain or of the notice leads nowhere new.
+void HostScreens::outOfMemory() {
+    if (cardCount == 0 || memoryNotice || current == Stage::OUT_OF_MEMORY) {
+        return;
+    }
+    memoryNotice = true;
+    if (current == Stage::RETURNING) {
+        return;
+    }
+    // A launch behind the curtain gives way to the game choice.
+    if (current == Stage::CLOSING) {
+        current = Stage::RETURNING;
+        return;
+    }
+    closeCurtain(CHOICE_PLAQUE, Stage::RETURNING);
+}
+
+void HostScreens::showOutOfMemory() {
+    memoryNotice = false;
+    NoticeView::Notice n;
+    n.tone = controls::Tone::FAULT;
+    n.title = "OUT OF MEMORY";
+    n.lines[0] = {controls::Light::FAILED, true, "A screen lacked memory and closed.",
+                  "The game choice stands in its place."};
+    n.count = 1;
+    notice.build(ScreenAccess::hostLayer(screen), n, noticePressed, this);
+    current = Stage::OUT_OF_MEMORY;
 }
 
 bool HostScreens::showReport() {

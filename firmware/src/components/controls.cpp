@@ -48,8 +48,6 @@ constexpr lv_opa_t DIVIDER_OPA = 90;         // the storyboard's 0.35
 constexpr lv_opa_t BULB_RIM_OPA = 153;       // the storyboard's 0.6
 constexpr lv_opa_t CARD_SHADOW_OPA = 179;    // the storyboard's 0.7
 constexpr lv_opa_t CARD_OUTLINE_OPA = 204;   // the storyboard's 0.8
-constexpr int32_t HALF = 2;
-constexpr int32_t WHOLE_PERCENT = 100;   // the parent's whole width
 // cards: the rim of each Tone, and the top and the bottom of its title strip
 constexpr uint32_t TONE_RIM[] = {color::GOLD, color::NEON, color::GOLD, color::GREEN};
 constexpr uint32_t STRIP_TOP[] = {color::FRAME, 0xa3232c, 0xc7741e, color::FRAME};
@@ -264,16 +262,50 @@ static void ensureStyles() {
     lv_style_set_shadow_opa(&litStyle, LIT_GLOW_OPA);
 }
 
-/// Creates an object without LVGL's theme, which the controls draw themselves.
-static lv_obj_t* bare(lv_obj_t* parent) {
-    lv_obj_t* o = lv_obj_create(parent);
+lv_obj_t* inside(lv_obj_t* parent, lv_obj_t* (*create)(lv_obj_t*)) {
+    return parent != nullptr ? create(parent) : nullptr;
+}
+
+lv_obj_t* bare(lv_obj_t* parent) {
+    lv_obj_t* o = inside(parent, lv_obj_create);
     lv_obj_remove_style_all(o);
     lv_obj_set_scrollable(o, false);
     return o;
 }
 
+void setX(void* obj, int32_t x) {
+    lv_obj_set_x(static_cast<lv_obj_t*>(obj), x);
+}
+
+void setY(void* obj, int32_t y) {
+    lv_obj_set_y(static_cast<lv_obj_t*>(obj), y);
+}
+
+void setOpacity(void* obj, int32_t opacity) {
+    lv_obj_set_style_opa(static_cast<lv_obj_t*>(obj), lv_opa_t(opacity), 0);
+}
+
+void setWidth(void* obj, int32_t width) {
+    lv_obj_set_width(static_cast<lv_obj_t*>(obj), width);
+}
+
+void setHeight(void* obj, int32_t height) {
+    lv_obj_set_height(static_cast<lv_obj_t*>(obj), height);
+}
+
+void Drag::press(int32_t x) {
+    from = x;
+    dragging = false;
+}
+
+bool Drag::follow(int32_t x, bool rightOnly) {
+    const int32_t dx = moved(x);
+    dragging = dragging || dx >= DRAG_SLOP_PX || (!rightOnly && -dx >= DRAG_SLOP_PX);
+    return dragging;
+}
+
 lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint32_t hex) {
-    lv_obj_t* l = lv_label_create(parent);
+    lv_obj_t* l = inside(parent, lv_label_create);
     lv_label_set_text(l, text);
     lv_obj_set_style_text_font(l, font, 0);
     lv_obj_set_style_text_color(l, rgb(hex), 0);
@@ -293,7 +325,7 @@ lv_obj_t* button(lv_obj_t* parent, Plaque plaque, const char* text, int32_t widt
     lv_obj_add_style(b, &pressedStyle, LV_STATE_PRESSED);
     lv_obj_add_style(b, &disabledStyle, LV_STATE_DISABLED);
     // The label takes its font and its color from the plaque, so a state changes both.
-    lv_obj_t* l = lv_label_create(b);
+    lv_obj_t* l = inside(b, lv_label_create);
     lv_label_set_text(l, text);
     lv_obj_center(l);
     return b;
@@ -346,9 +378,23 @@ lv_obj_t* header(lv_obj_t* parent, const char* title, bool centered) {
     return h;
 }
 
+// button() and headerButton() create the label as the button's first child.
+lv_obj_t* buttonLabel(lv_obj_t* button) {
+    return lv_obj_get_child(button, 0);
+}
+
+// header() creates the band as the header's first child, and the title as the band's.
+lv_obj_t* headerBand(lv_obj_t* header) {
+    return lv_obj_get_child(header, 0);
+}
+
+lv_obj_t* headerTitle(lv_obj_t* header) {
+    return lv_obj_get_child(headerBand(header), 0);
+}
+
 lv_obj_t* headerButton(lv_obj_t* header, bool left, const char* symbol) {
     ensureStyles();
-    lv_obj_t* band = lv_obj_get_child(header, 0);
+    lv_obj_t* band = headerBand(header);
     lv_obj_t* b = bare(band);
     lv_obj_set_size(b, TARGET_PX, HEADER_PX);
     lv_obj_align(b, left ? LV_ALIGN_LEFT_MID : LV_ALIGN_RIGHT_MID, 0, 0);
@@ -451,7 +497,7 @@ lv_obj_t* slider(lv_obj_t* parent, Fill fill, int32_t width) {
     for (lv_obj_t* b : {minus, plus}) {
         lv_obj_set_style_text_font(b, &archivo_black_20, 0);
     }
-    lv_obj_t* track = lv_slider_create(frame);
+    lv_obj_t* track = inside(frame, lv_slider_create);
     lv_obj_remove_style_all(track);
     lv_obj_set_size(track, width - (TARGET_PX + TRACK_GAP_PX) * HALF, TRACK_PX);
     lv_obj_align(track, LV_ALIGN_CENTER, 0, 0);
@@ -859,7 +905,7 @@ static void showCues(lv_event_t* e) {
 
 lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height) {
     // The list takes the touch, so a finger scrolls it.
-    lv_obj_t* list = lv_obj_create(parent);
+    lv_obj_t* list = inside(parent, lv_obj_create);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 0, y);
     lv_obj_set_size(list, lv_pct(WHOLE_PERCENT), height);
@@ -894,7 +940,7 @@ lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height) {
 
 lv_obj_t* progress(lv_obj_t* parent, int32_t width) {
     ensureStyles();
-    lv_obj_t* b = lv_bar_create(parent);
+    lv_obj_t* b = inside(parent, lv_bar_create);
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, width, PROGRESS_PX);
     lv_obj_add_style(b, &trackStyle, LV_PART_MAIN);
@@ -1054,7 +1100,7 @@ lv_obj_t* tag(lv_obj_t* parent, const char* text, const lv_font_t* font, int32_t
 }
 
 lv_obj_t* touchMark(lv_obj_t* parent) {
-    lv_obj_t* m = lv_obj_create(parent);
+    lv_obj_t* m = inside(parent, lv_obj_create);
     lv_obj_remove_style_all(m);
     lv_obj_set_size(m, MARK_PX + 1, MARK_PX + 1);
     lv_obj_set_clickable(m, false);

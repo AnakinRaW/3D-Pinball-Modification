@@ -3,26 +3,16 @@
 #include <string.h>
 
 namespace {
-constexpr int32_t HALF = 2;
 constexpr int32_t TEXT_ROOM_PX = 16;   // a button's rim and the room inside it, both sides
-constexpr uint8_t NOT_NUMBERED = 0xFF;
-
-/// Gets the number of a widget named @p stem with a number, such as 1 for "title_1".
-///
-/// @return  NOT_NUMBERED for any other name.
-uint8_t numberOf(const SlideWidget& w, const char* stem) {
-    const size_t n = strlen(stem);
-    if (strncmp(w.name, stem, n) != 0 || w.name[n] != '_' || w.name[n + 1] < '0' ||
-        w.name[n + 1] > '9' || w.name[n + 2] != '\0') {
-        return NOT_NUMBERED;
-    }
-    return uint8_t(w.name[n + 1] - '0');
-}
 
 /// Sets a button's text a size smaller where it would reach the plaque's rim, as the storyboard
 /// does for KEEP PLAYING.
 void fit(lv_obj_t* button) {
-    lv_obj_t* l = lv_obj_get_child(button, 0);
+    lv_obj_t* l = controls::buttonLabel(button);
+    // A button or a label that found no room in LVGL's heap has no text to fit.
+    if (l == nullptr) {
+        return;
+    }
     lv_point_t size;
     lv_text_get_size(&size, lv_label_get_text(l), lv_obj_get_style_text_font(l, LV_PART_MAIN), 0, 0,
                      LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -42,8 +32,8 @@ void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, 
     const SlideWidget* buttons = layout->named("buttons");
     // Two buttons share the body's width beside the gap between them and their glow.
     buttonWidth = (notice.width - body->padding.left - body->padding.right - buttons->gap -
-                   controls::GAP_PX * HALF) /
-                  HALF;
+                   controls::GAP_PX * controls::HALF) /
+                  controls::HALF;
     shown = &notice;
     buildLayout(slide, root, *layout, ACTIONS);
     if (notice.secondary != nullptr) {
@@ -52,7 +42,11 @@ void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, 
     fit(slide.object("primary"));
 }
 
-void NoticeView::adjust(SlideWidget& w, uint16_t) {
+uint16_t NoticeView::items(const char* list) {
+    return strcmp(list, "lines") == 0 ? shown->count : 0;
+}
+
+void NoticeView::adjust(SlideWidget& w, uint16_t item) {
     const Notice& notice = *shown;
     if (w.is("background")) {
         // A modal card dims the page beneath. Any other stands on the sunburst background over a
@@ -72,26 +66,17 @@ void NoticeView::adjust(SlideWidget& w, uint16_t) {
         w.text = notice.primary;
         w.plaque = notice.primaryPlaque;
         w.width = buttonWidth;
-    } else {
-        adjustLine(w);
-    }
-}
-
-// The rows past the notice's lines are left out, and a line without detail shows none.
-void NoticeView::adjustLine(SlideWidget& w) const {
-    const uint8_t row = numberOf(w, "line");
-    const uint8_t bulb = numberOf(w, "bulb");
-    const uint8_t title = numberOf(w, "title");
-    const uint8_t detail = numberOf(w, "detail");
-    if (row != NOT_NUMBERED) {
-        w.skip = row >= shown->count;
-    } else if (bulb < shown->count) {
-        w.skip = !shown->lines[bulb].bulb;
-        w.light = shown->lines[bulb].light;
-    } else if (title < shown->count) {
-        w.text = shown->lines[title].title;
-    } else if (detail < shown->count) {
-        w.text = shown->lines[detail].detail;
-        w.skip = shown->lines[detail].detail[0] == '\0';
+    } else if (item < notice.count) {
+        // A line without detail shows none.
+        const Line& line = notice.lines[item];
+        if (w.is("bulb")) {
+            w.skip = !line.bulb;
+            w.light = line.light;
+        } else if (w.is("title")) {
+            w.text = line.title;
+        } else if (w.is("detail")) {
+            w.text = line.detail;
+            w.skip = line.detail[0] == '\0';
+        }
     }
 }

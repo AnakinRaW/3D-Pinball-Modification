@@ -402,6 +402,11 @@ public:
     /// @return  nullptr where no widget has @p name or it was skipped.
     lv_obj_t* object(const char* name) const;
 
+    /// Gets how many widgets of the last build LVGL's heap had no room for, every widget of the
+    /// layout where it had none for the build's places or the build had no parent. A widget
+    /// missing counts once, with the widgets inside it.
+    uint16_t missed() const { return missing; }
+
     /// Forgets the objects of the last build, as after its parent was deleted, and gives their
     /// places back to LVGL's heap.
     void forget();
@@ -422,6 +427,14 @@ public:
     /// @param user  Handed to @p done.
     /// @note The layout of the last build has to stand.
     void play(const char* name, bool now = false, Done done = nullptr, void* user = nullptr);
+
+    /// Stops every transition of a name that still runs, and leaves each object where it stands.
+    ///
+    /// A play() that waits for one of them tells no one.
+    ///
+    /// @param name  The transition's name, such as "close".
+    /// @note The layout of the last build has to stand.
+    void stop(const char* name);
 
     /// Gets how long the transitions of a name take together, the longest with its delay.
     ///
@@ -452,6 +465,7 @@ private:
     const SlideLayout* built = nullptr;
     lv_obj_t** objects = nullptr;   // in LVGL's heap, a place for each widget of the last build
     uint16_t places = 0;
+    uint16_t missing = 0;   // the widgets of the last build LVGL's heap had no room for
     Done done = nullptr;
     void* doneUser = nullptr;
     lv_obj_t* waiting = nullptr;   // the object of the animation done waits for

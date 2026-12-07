@@ -95,7 +95,7 @@ describe.runIf(built)("the host's layout files", () => {
     const broken = lower.replace("        title: NOTICE\n", "        title: NOTICE\n        wobble: 3\n");
     const read = m.layoutLoad("notice-view", broken);
     expect(read.ok).toBe(false);
-    expect(read.problems.map(layoutProblemLine)).toEqual(["notice-view.yml:15:9: wobble: unknown key of a card"]);
+    expect(read.problems.map(layoutProblemLine)).toEqual(["notice-view.yml:16:9: wobble: unknown key of a card"]);
     expect(m.layoutLoad("no-view", lower).ok).toBe(false);
     m.layoutLoad("notice-view", file("notice-view"));
     expect(draw("restarted")).toEqual(before);

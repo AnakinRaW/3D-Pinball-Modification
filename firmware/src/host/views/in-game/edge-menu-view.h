@@ -14,14 +14,10 @@
 /// edge. The layout comes from edge-menu-view.yml.
 class EdgeMenuView : public PressTarget {
 public:
-    static constexpr int32_t SCREEN_WIDTH_PX = 320;   // the display's pixels across
-    static constexpr int32_t SCREEN_HEIGHT_PX = 240;
     static constexpr int32_t PEEK_PX = 2;            // the drawer's gold rim the hint shows
-    static constexpr uint32_t SNAP_MS = 150;         // a decision: the snap open or back
     static constexpr uint32_t HINT_IN_MS = 150;      // a decision: the hint's fade in
     static constexpr uint32_t HINT_STAY_MS = 1000;   // a decision: the hint's stand
     static constexpr uint32_t HINT_FADE_MS = 300;    // a decision: the hint's fade out
-    static constexpr int32_t DRAG_SLOP_PX = 10;      // a finger moved this far drags the drawer
 
     /// What the player can choose in the menu. MUTE leaves the menu open, the host decides the
     /// rest.
@@ -82,13 +78,14 @@ public:
     /// @param x  The finger's x. The drawer stays between closed and open.
     void follow(uint16_t x);
 
-    /// Snaps the drawer open or back in SNAP_MS once the swipe's finger lets go.
+    /// Snaps the drawer open or back once the swipe's finger lets go, as the transitions open and
+    /// close of edge-menu-view.yml move it.
     ///
     /// @param x  Where the finger left the screen. Past half the drawer's width opens it.
     /// @return   Whether the menu is open.
     bool letGo(uint16_t x);
 
-    /// Snaps an open drawer back in SNAP_MS, for a tap on the game or 20 s without a touch.
+    /// Snaps an open drawer back, for a tap on the game or 20 s without a touch.
     ///
     /// A finger that drags the open drawer to the right moves it with itself. Let go past half the
     /// drawer's width, the drawer snaps back as close() does, and before that it snaps open again.
@@ -102,7 +99,7 @@ public:
     /// Gets whether the menu is open or snapping open.
     bool isOpen() const { return open; }
 
-    /// Gets the drawer's left edge, SCREEN_WIDTH_PX while it is out of sight.
+    /// Gets the drawer's left edge, controls::SCREEN_WIDTH_PX while it is out of sight.
     int32_t menuLeft() const;
 
     /// Gets how opaque the hint is, LV_OPA_TRANSP while it is out of sight.
@@ -117,8 +114,11 @@ public:
     void pressed(uint8_t action, int32_t value) override;
 
 private:
-    /// Moves the drawer's left edge to @p x, at once or in SNAP_MS.
-    void moveTo(int32_t x, bool snap);
+    /// Moves the drawer's left edge to @p x at once, and stops a snap that runs.
+    void moveTo(int32_t x);
+
+    /// Snaps the drawer open or back, as the transitions open and close move it.
+    void snap(bool toOpen);
 
     /// Fades the tab and the drawer to @p to in @p ms, after @p delayMs.
     ///
@@ -134,10 +134,10 @@ private:
 
     Slide slide;
     /// Gets the drawer's left edge out of sight, at the screen's right edge.
-    int32_t closedX() const { return SCREEN_WIDTH_PX; }
+    int32_t closedX() const { return controls::SCREEN_WIDTH_PX; }
 
     /// Gets the drawer's left edge while it is open, its whole width in sight.
-    int32_t openX() const { return SCREEN_WIDTH_PX - drawerWidth; }
+    int32_t openX() const { return controls::SCREEN_WIDTH_PX - drawerWidth; }
 
     lv_obj_t* drawer = nullptr;
     int32_t drawerWidth = 0;   // as edge-menu-view.yml gives it
@@ -150,6 +150,5 @@ private:
     Chosen chosen = nullptr;
     void* context = nullptr;
     bool open = false;
-    int32_t pressX = 0;      // where the finger came down on the open drawer
-    bool dragging = false;   // the finger on the drawer drags it, so its lift chooses nothing
+    controls::Drag finger;   // the finger on the open drawer, which drags it to the right
 };

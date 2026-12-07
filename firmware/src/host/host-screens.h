@@ -287,6 +287,13 @@ private:
     /// Shows the notice of a restart after a fault.
     void showRestart();
 
+    /// Closes the curtain over whatever shows and leads back to the game choice, which tells the
+    /// player that a screen lacked memory.
+    void outOfMemory();
+
+    /// Shows the notice that a screen lacked memory and closed, over the game choice.
+    void showOutOfMemory();
+
     /// Shows the start report where a device failed at the start, and gets whether it did.
     bool showReport();
 
@@ -317,7 +324,9 @@ private:
     SettingsPages settings;
     PostGamePages postGame;
     Restart restartCause = Restart::NONE;
-    bool reported = false;   // the start report has had its turn
+    bool reported = false;       // the start report has had its turn
+    uint16_t starvedSeen = 0;    // the starved builds the host has answered
+    bool memoryNotice = false;   // the game choice behind the curtain tells of a starved screen
     char warningsText[LINE_BYTES] = {};
     bool themePlaying = false;   // the game choice's music plays
     // The screen beneath the pages, which a page leaves the player to: the game choice, the game,

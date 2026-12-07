@@ -5,8 +5,7 @@
 #include <string.h>
 
 namespace {
-constexpr int32_t HALF = 2;
-constexpr int32_t MARK_PX = controls::MARK_INSET_PX * HALF;   // the mark's crosshair
+constexpr int32_t MARK_PX = controls::MARK_INSET_PX * controls::HALF;   // the mark's crosshair
 }   // namespace
 
 void CalibrateTouchView::build(lv_obj_t* parent, Pressed pressed, void* context) {
@@ -27,8 +26,8 @@ void CalibrateTouchView::setMark(uint8_t mark) {
         return;
     }
     // The mark's center lies MARK_PX / 2 in from the corner's two edges.
-    const bool right = mark == 1 || mark == HALF;
-    const bool bottom = mark >= HALF;
+    const bool right = mark == 1 || mark == controls::HALF;
+    const bool bottom = mark >= controls::HALF;
     lv_obj_set_pos(cross, right ? controls::SCREEN_WIDTH_PX - MARK_PX - 1 : 0,
                    bottom ? controls::SCREEN_HEIGHT_PX - MARK_PX - 1 : 0);
     controls::setPage(pages, mark);

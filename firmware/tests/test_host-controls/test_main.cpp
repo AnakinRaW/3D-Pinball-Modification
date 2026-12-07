@@ -27,6 +27,10 @@
 //             gold
 //   fonts     every font holds the printable characters with three signs and finds LVGL's
 //             symbols in its fallback
+//   steps     a bare object has no theme and does not scroll, each step sets its property, and
+//             nothing is created inside a missing parent
+//   drag      a finger drags once it moved the slop, rightward alone where asked, until the next
+//             press
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -139,9 +143,9 @@ void testButton() {
     settle();
     TEST_ASSERT_EQUAL_INT32(controls::TARGET_PX, lv_obj_get_height(red));
     TEST_ASSERT_EQUAL_INT32(WIDTH, lv_obj_get_width(red));
-    TEST_ASSERT_EQUAL_STRING("START", lv_label_get_text(lv_obj_get_child(red, 0)));
+    TEST_ASSERT_EQUAL_STRING("START", lv_label_get_text(controls::buttonLabel(red)));
     TEST_ASSERT_EQUAL_PTR(&archivo_black_14,
-                          lv_obj_get_style_text_font(lv_obj_get_child(red, 0), LV_PART_MAIN));
+                          lv_obj_get_style_text_font(controls::buttonLabel(red), LV_PART_MAIN));
     TEST_ASSERT_EQUAL_HEX32(controls::color::CABINET,
                             hex(lv_obj_get_style_bg_grad_color(red, LV_PART_MAIN)));
     TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
@@ -178,7 +182,9 @@ void testHeader() {
     settle();
     TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(h));
     TEST_ASSERT_EQUAL_INT32(controls::HEADER_PX + controls::BULBS_PX, lv_obj_get_height(h));
-    lv_obj_t* title = lv_obj_get_child(lv_obj_get_child(h, 0), 0);
+    TEST_ASSERT_EQUAL_INT32(controls::HEADER_PX, lv_obj_get_height(controls::headerBand(h)));
+    lv_obj_t* title = controls::headerTitle(h);
+    TEST_ASSERT_EQUAL_STRING("SOUND", lv_label_get_text(title));
     TEST_ASSERT_EQUAL_PTR(&archivo_black_17, lv_obj_get_style_text_font(title, LV_PART_MAIN));
     lv_area_t t;
     lv_obj_get_coords(title, &t);
@@ -196,7 +202,7 @@ void testHeader() {
     lv_obj_t* left = controls::header(rig.parent, "MENU", false);
     lv_obj_set_y(left, 100);
     settle();
-    lv_obj_get_coords(lv_obj_get_child(lv_obj_get_child(left, 0), 0), &t);
+    lv_obj_get_coords(controls::headerTitle(left), &t);
     TEST_ASSERT_TRUE(t.x1 < W / 4);
 }
 
@@ -636,6 +642,46 @@ void testFonts() {
     TEST_ASSERT_EQUAL_UINT32(icons[2], decoded(controls::ICON_MUTED));
 }
 
+// steps: a bare object has no theme and does not scroll, each step of an animation sets its
+// property, and nothing is created inside a missing parent.
+void testSteps() {
+    Rig rig;
+    TEST_ASSERT_NULL(controls::inside(nullptr, lv_label_create));
+    TEST_ASSERT_NULL(controls::bare(nullptr));
+    TEST_ASSERT_NOT_NULL(controls::inside(rig.parent, lv_label_create));
+    lv_obj_t* o = controls::bare(rig.parent);
+    TEST_ASSERT_FALSE(lv_obj_is_scrollable(o));
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_bg_opa(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_style_border_width(o, LV_PART_MAIN));
+    controls::setX(o, 12);
+    controls::setY(o, 34);
+    controls::setWidth(o, 56);
+    controls::setHeight(o, 78);
+    controls::setOpacity(o, 90);
+    TEST_ASSERT_EQUAL_INT32(12, lv_obj_get_style_x(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(34, lv_obj_get_style_y(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(56, lv_obj_get_style_width(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(78, lv_obj_get_style_height(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_UINT8(90, lv_obj_get_style_opa(o, LV_PART_MAIN));
+}
+
+// drag: a finger drags once it has moved the slop in either direction, or to the right alone where
+// asked, and goes on dragging until the next press.
+void testDrag() {
+    controls::Drag d;
+    d.press(100);
+    TEST_ASSERT_FALSE(d.follow(100 + controls::DRAG_SLOP_PX - 1, false));
+    TEST_ASSERT_EQUAL_INT32(controls::DRAG_SLOP_PX - 1, d.moved(100 + controls::DRAG_SLOP_PX - 1));
+    TEST_ASSERT_TRUE(d.follow(100 - controls::DRAG_SLOP_PX, false));
+    // back near where it came down, it still drags
+    TEST_ASSERT_TRUE(d.follow(101, false));
+    TEST_ASSERT_TRUE(d.dragging);
+    d.press(100);
+    TEST_ASSERT_FALSE(d.dragging);
+    TEST_ASSERT_FALSE(d.follow(100 - controls::DRAG_SLOP_PX, true));
+    TEST_ASSERT_TRUE(d.follow(100 + controls::DRAG_SLOP_PX, true));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testButton);
@@ -655,5 +701,7 @@ int main() {
     RUN_TEST(testAnimated);
     RUN_TEST(testStage);
     RUN_TEST(testFonts);
+    RUN_TEST(testSteps);
+    RUN_TEST(testDrag);
     return UNITY_END();
 }

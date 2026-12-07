@@ -26,6 +26,6 @@ widgets:
     border_color: gold
     widgets:
       - {type: label, symbol: sd_card, color: gold, v_align: center, margin: [3, 0, 0, 0]}
-      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, v_align: center, margin: [17, 0, 0, 0]}
-      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, opacity: 127, v_align: center, margin: [24, 0, 0, 0]}
-      - {type: rect, width: 5, height: 5, radius: 3, color: cyan, opacity: 51, v_align: center, margin: [31, 0, 0, 0]}
+      - {type: rect, name: dot_1, width: 5, height: 5, radius: 3, color: cyan, v_align: center, margin: [17, 0, 0, 0]}
+      - {type: rect, name: dot_2, width: 5, height: 5, radius: 3, color: cyan, opacity: 127, v_align: center, margin: [24, 0, 0, 0]}
+      - {type: rect, name: dot_3, width: 5, height: 5, radius: 3, color: cyan, opacity: 51, v_align: center, margin: [31, 0, 0, 0]}

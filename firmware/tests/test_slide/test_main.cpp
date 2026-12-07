@@ -16,14 +16,17 @@
 //   large      a layout of many widgets builds every one, and the slide finds the last of them
 //   adjust     a build takes each widget as its context changes it: a skipped widget is not built,
 //              with the widgets inside it, and the layout stays as it was read
-//   values     a label shows the value its braces name and follows its changes, and a name
-//              without a value shows the text
+//   values     a label shows the value its braces name and follows its changes, a percent sign
+//              in its text stays, and a name without a value shows the text
 //   pictures   an image, an animation and a video ask the context for their files, an animation
 //              shows its pictures one after another, and a missing picture keeps its place
 //   animate    an animation moves its property from the start to the target over its time
 //   ease       an animation eased in starts slow and one eased out starts fast
-//   transitions  a transition is read with its name and its widget, starts by its name from where
-//              its widget stands, tells its user once the last ends, and a later play stops it
+//   missed     a build into no parent and one without room in LVGL's heap count the widgets they
+//              miss, and a whole build misses none
+//   transitions  a transition is read with its name and its widget, a name holds one animation or
+//              a list, a play starts it by its name from where its widget stands, tells its user
+//              once the last ends, and a later play or a stop stops it
 //   controls   a host's button, card, bulb, sunburst background and backdrop take their parameters
 //   keys       a key, a score line, a stack's row gap, a label's letter space and dots, a rect's
 //              glow and a button's recolored text take their parameters
@@ -58,7 +61,7 @@ constexpr size_t LAYOUT_TEXT_BYTES = 4096;
 constexpr uint8_t PROBLEMS = 32;
 constexpr size_t PROBLEM_BYTES = 128;
 constexpr size_t FILE_BYTES = 2048;
-constexpr uint8_t MOVES = 4;
+constexpr uint8_t MOVES = 5;
 
 static uint8_t buffer[W * BUFFER_ROWS * 2];
 static bool started = false;
@@ -669,23 +672,26 @@ void testAdjust() {
     TEST_ASSERT_EQUAL_STRING("x", lv_label_get_text(slide.object("ghost")));
 }
 
-// values: a label shows the value its braces name and follows its changes, and a name without a
-// value shows the text.
+// values: a label shows the value its braces name and follows its changes, a percent sign in its
+// text stays, and a name without a value shows the text.
 void testValues() {
     Context context;
     Rig rig;
     TEST_ASSERT_TRUE(read("widgets:\n"
                           "  - {type: label, name: score, text: \"Score {score} pts\"}\n"
                           "  - {type: label, name: player, text: \"{player} plays\"}\n"
-                          "  - {type: label, name: none, text: \"{nothing}\"}\n"));
+                          "  - {type: label, name: none, text: \"{nothing}\"}\n"
+                          "  - {type: label, name: share, text: \"100% of {score}%\"}\n"));
     slide.build(rig.parent, layout, context);
     TEST_ASSERT_EQUAL_STRING("Score 12 pts", lv_label_get_text(slide.object("score")));
     TEST_ASSERT_EQUAL_STRING("ADA plays", lv_label_get_text(slide.object("player")));
     TEST_ASSERT_EQUAL_STRING("{nothing}", lv_label_get_text(slide.object("none")));
+    TEST_ASSERT_EQUAL_STRING("100% of 12%", lv_label_get_text(slide.object("share")));
     lv_subject_set_int(context.score, 340);
     lv_subject_set_string(context.player, "BOB");
     TEST_ASSERT_EQUAL_STRING("Score 340 pts", lv_label_get_text(slide.object("score")));
     TEST_ASSERT_EQUAL_STRING("BOB plays", lv_label_get_text(slide.object("player")));
+    TEST_ASSERT_EQUAL_STRING("100% of 340%", lv_label_get_text(slide.object("share")));
 }
 
 // pictures: an image, an animation and a video ask the context for their files, an animation shows
@@ -757,13 +763,55 @@ void testEase() {
     TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(slide.object("out")));
 }
 
+// Takes LVGL's heap whole, so the next object finds no room, and gives it back when it goes.
+struct FullHeap {
+    static constexpr size_t BLOCKS = 4096;
+    void* blocks[BLOCKS] = {};
+    size_t count = 0;
+    FullHeap() {
+        for (size_t size = 4096; size >= 8; size /= 2) {
+            void* p = nullptr;
+            while (count < BLOCKS && (p = lv_malloc(size)) != nullptr) {
+                blocks[count++] = p;
+            }
+        }
+    }
+    ~FullHeap() {
+        for (size_t i = 0; i < count; ++i) {
+            lv_free(blocks[i]);
+        }
+    }
+};
+
+// missed: a build into no parent and one without room in LVGL's heap count the widgets they miss,
+// and a whole build misses none.
+void testMissed() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - {type: rect, name: a, width: 10, height: 10}\n"
+                          "  - {type: label, name: b, text: B}\n"));
+    TEST_ASSERT_EQUAL_UINT16(0, slide.build(nullptr, layout, context));
+    TEST_ASSERT_EQUAL_UINT16(2, slide.missed());
+    TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, context));
+    TEST_ASSERT_EQUAL_UINT16(0, slide.missed());
+    {
+        FullHeap full;
+        slide.build(rig.parent, layout, context);
+        TEST_ASSERT_TRUE(slide.missed() > 0);
+    }
+    slide.forget();
+    TEST_ASSERT_EQUAL_UINT16(0, slide.missed());
+}
+
 // Counts how often a play() tells its user.
 static void countDone(void* user) {
     ++*static_cast<uint8_t*>(user);
 }
 
-// transitions: a transition is read with its name and its widget, starts by its name from where
-// its widget stands, tells its user once the last ends, and a later play stops it.
+// transitions: a transition is read with its name and its widget, a name holds one animation or a
+// list, a play starts it by its name from where its widget stands, tells its user once the last
+// ends, and a later play or a stop stops it.
 void testTransitions() {
     Context context;
     Rig rig;
@@ -779,8 +827,16 @@ void testTransitions() {
                           "  - type: rect\n"
                           "    name: lamp\n"
                           "    transitions:\n"
-                          "      close: {property: opacity, to: 0, ms: 100}\n"));
-    TEST_ASSERT_EQUAL_UINT8(3, layout.transitionTotal());
+                          "      close: {property: opacity, to: 0, ms: 100}\n"
+                          "  - type: rect\n"
+                          "    name: flap\n"
+                          "    width: 10\n"
+                          "    height: 10\n"
+                          "    transitions:\n"
+                          "      swing:\n"
+                          "        - {property: width, to: 30, ms: 100}\n"
+                          "        - {property: height, to: 40, ms: 100}\n"));
+    TEST_ASSERT_EQUAL_UINT8(5, layout.transitionTotal());
     TEST_ASSERT_EQUAL_STRING("close", layout.transition(0).name);
     TEST_ASSERT_EQUAL_UINT16(0, layout.transition(1).widget);
     TEST_ASSERT_EQUAL_STRING("open", layout.transition(1).name);
@@ -788,6 +844,11 @@ void testTransitions() {
     TEST_ASSERT_FALSE(layout.transition(0).move.hasFrom);
     TEST_ASSERT_EQUAL_UINT16(1, layout.transition(2).widget);
     TEST_ASSERT_TRUE(layout.transition(2).move.property == AnimatedProperty::OPACITY);
+    // a list under one name gives a transition for each of its animations
+    TEST_ASSERT_EQUAL_STRING("swing", layout.transition(3).name);
+    TEST_ASSERT_EQUAL_STRING("swing", layout.transition(4).name);
+    TEST_ASSERT_EQUAL_UINT16(2, layout.transition(4).widget);
+    TEST_ASSERT_TRUE(layout.transition(4).move.property == AnimatedProperty::HEIGHT);
     slide.build(rig.parent, layout, context);
     lv_obj_t* door = slide.object("door");
     lv_obj_t* lamp = slide.object("lamp");
@@ -827,6 +888,20 @@ void testTransitions() {
     slide.play("close", false, countDone, &done);
     slide.play("open");
     run(300);
+    TEST_ASSERT_EQUAL_UINT8(3, done);
+    // The animations of a list run together.
+    slide.play("swing", true);
+    TEST_ASSERT_EQUAL_INT32(30, lv_obj_get_style_width(slide.object("flap"), LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(40, lv_obj_get_style_height(slide.object("flap"), LV_PART_MAIN));
+    // A stop leaves the door where the play has moved it, and the play tells no one.
+    slide.play("open", true);
+    slide.play("close", false, countDone, &done);
+    run(100);
+    slide.stop("close");
+    const int32_t stopped = lv_obj_get_style_x(door, LV_PART_MAIN);
+    TEST_ASSERT_TRUE(stopped > 0 && stopped < 100);
+    run(300);
+    TEST_ASSERT_EQUAL_INT32(stopped, lv_obj_get_style_x(door, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_UINT8(3, done);
 }
 
@@ -1606,6 +1681,7 @@ int main() {
     RUN_TEST(testPictures);
     RUN_TEST(testAnimate);
     RUN_TEST(testEase);
+    RUN_TEST(testMissed);
     RUN_TEST(testTransitions);
     RUN_TEST(testTransitionMistakes);
     RUN_TEST(testControls);

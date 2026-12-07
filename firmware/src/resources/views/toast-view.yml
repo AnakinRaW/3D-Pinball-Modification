@@ -1,7 +1,7 @@
 # The toast of ToastView over a running game: a card without a title strip, rimmed red for a
 # failed device and green for one that works again, with its bulb, its title and its line of
-# detail. The class sets the tone, the bulb's light and the texts, drops the toast in to its place
-# and shrinks it toward its top right corner to the size of its bulb.
+# detail. The class sets the tone, the bulb's light and the texts, and plays drop with leave_failed
+# or leave_works.
 widgets:
   - type: card
     name: toast
@@ -11,6 +11,20 @@ widgets:
     height: 46
     x: 4
     y: 4
+    transitions:
+      drop: {property: y, from: -46, to: 4, ms: 200, ease: out}
+      # A failed device's toast stands 4 s and one that works again 3 s. Then it shrinks toward its
+      # top right corner to the size of its bulb and fades.
+      leave_failed:
+        - {property: width, to: 16, ms: 200, delay: 4200, ease: in}
+        - {property: height, to: 16, ms: 200, delay: 4200, ease: in}
+        - {property: x, to: 300, ms: 200, delay: 4200, ease: in}
+        - {property: opacity, to: 0, ms: 200, delay: 4200, ease: in}
+      leave_works:
+        - {property: width, to: 16, ms: 200, delay: 3200, ease: in}
+        - {property: height, to: 16, ms: 200, delay: 3200, ease: in}
+        - {property: x, to: 300, ms: 200, delay: 3200, ease: in}
+        - {property: opacity, to: 0, ms: 200, delay: 3200, ease: in}
     widgets:
       - {type: bulb, name: bulb, light: failed, width: 16, v_align: center, margin: [8, 0, 0, 0]}
       - {type: label, name: title, font: display, size: 12, x: 34, y: 4}

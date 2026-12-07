@@ -15,9 +15,8 @@
 /// games-view.yml, each card of the ring from game-card.yml.
 class GamesView : public View {
 public:
-    static constexpr uint32_t SLIDE_MS = 150;     // a decision: a page's slide
-    static constexpr int32_t DRAG_SLOP_PX = 10;   // a finger moved this far drags the ring
-    static constexpr int32_t SNAP_PX = 56;   // a drag this far turns the ring, else it goes back
+    static constexpr uint32_t SLIDE_MS = 150;   // a decision: a page's slide
+    static constexpr int32_t SNAP_PX = 56;      // a drag this far turns the ring, else it goes back
     static constexpr uint32_t PREVIEW_MS = 500;     // a decision: a card's stand before its preview
     static constexpr int32_t PREVIEW_WIDTH = 220;   // a preview's frame, the cover inside the rim
     static constexpr int32_t PREVIEW_HEIGHT = 64;
@@ -157,11 +156,10 @@ private:
     uint8_t count = 0;
     bool failed = false;   // a device is failed, so the status bulb shows
     uint8_t index = 0;
-    int8_t turning = 0;       // the step the ring is turning, 0 while it stands
-    bool sliding = false;     // the ring slides to a card or back
-    int32_t pressX = 0;       // where the finger came down on a card
-    bool dragged = false;     // the finger on a card has dragged the ring, so its lift is no tap
-    bool previewed = false;   // the card in the middle has asked for its preview
+    int8_t turning = 0;                // the step the ring is turning, 0 while it stands
+    bool sliding = false;              // the ring slides to a card or back
+    controls::Drag finger;             // the finger on a card, which drags the ring or taps
+    bool previewed = false;            // the card in the middle has asked for its preview
     lv_obj_t* middleCover = nullptr;   // the cover of the card in the middle
     lv_obj_t* ring = nullptr;
     int32_t cardStep = 0;   // a card's width and the ring's gap, as built

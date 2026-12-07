@@ -92,8 +92,10 @@ std::string valueSchema(const SlideReader::Key& key) {
     case Value::ANIMATION:
         return "{\"$ref\": \"#/$defs/animation\"" + about + "}";
     case Value::TRANSITIONS:
-        return "{\"type\": \"object\", \"additionalProperties\": {\"$ref\": "
-               "\"#/$defs/animation\"}" +
+        // A name holds one animation or a list of them.
+        return "{\"type\": \"object\", \"additionalProperties\": {\"anyOf\": [{\"$ref\": "
+               "\"#/$defs/animation\"}, {\"type\": \"array\", \"items\": {\"$ref\": "
+               "\"#/$defs/animation\"}, \"minItems\": 1}]}" +
                about + "}";
     }
     return "{}";

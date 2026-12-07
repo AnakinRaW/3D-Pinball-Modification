@@ -6,29 +6,20 @@
 
 using controls::color::FAULT_TEXT;
 using controls::color::MUTED;
-constexpr int32_t HALF = 2;
 
 namespace {
 class NoContext : public SlideContext {};
 NoContext noContext;
 }   // namespace
 
-static void setX(void* obj, int32_t x) {
-    lv_obj_set_x(static_cast<lv_obj_t*>(obj), x);
-}
-
-static void setOpacity(void* obj, int32_t opa) {
-    lv_obj_set_style_opa(static_cast<lv_obj_t*>(obj), lv_opa_t(opa), 0);
-}
-
 // The hint fades in and out through two functions, so a fade-out waiting to start leaves a fade-in
 // still running alone.
 static void fadeIn(void* obj, int32_t opa) {
-    setOpacity(obj, opa);
+    controls::setOpacity(obj, opa);
 }
 
 static void fadeOut(void* obj, int32_t opa) {
-    setOpacity(obj, opa);
+    controls::setOpacity(obj, opa);
 }
 
 void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
@@ -63,7 +54,7 @@ void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
             lv_obj_set_event_bubble(slide.object(i), true);
         }
     }
-    muteSymbol = lv_obj_get_child(slide.object("mute"), 0);
+    muteSymbol = controls::buttonLabel(slide.object("mute"));
     soundRow = slide.object("sound");
     lightsRow = slide.object("lights");
     statusRow = slide.object("status");
@@ -83,24 +74,20 @@ void EdgeMenuView::dragged(lv_event_t* e) {
     lv_indev_get_point(indev, &p);
     const lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_PRESSED) {
-        self->pressX = p.x;
-        self->dragging = false;
+        self->finger.press(p.x);
         return;
     }
-    const int32_t dx = p.x - self->pressX;
+    const int32_t dx = self->finger.moved(p.x);
     if (code == LV_EVENT_PRESSING) {
-        if (!self->dragging && dx >= DRAG_SLOP_PX) {
-            self->dragging = true;
-        }
-        if (self->dragging) {
+        if (self->finger.follow(p.x, true)) {
             const int32_t left = self->openX() + (dx > 0 ? dx : 0);
-            self->moveTo(left < self->closedX() ? left : self->closedX(), false);
+            self->moveTo(left < self->closedX() ? left : self->closedX());
         }
         return;
     }
-    if (self->dragging) {
-        self->open = dx < self->drawerWidth / HALF;
-        self->moveTo(self->open ? self->openX() : self->closedX(), true);
+    if (self->finger.dragging) {
+        self->open = dx < self->drawerWidth / controls::HALF;
+        self->snap(self->open);
     }
 }
 
@@ -120,7 +107,8 @@ void EdgeMenuView::hint() {
     if (drawer == nullptr || open) {
         return;
     }
-    lv_anim_delete(drawer, setX);
+    slide.stop("open");
+    slide.stop("close");
     // A hint from out of sight starts transparent, one still fading goes on from where it stands.
     if (menuLeft() >= closedX()) {
         lv_obj_set_style_opa(drawer, LV_OPA_TRANSP, 0);
@@ -147,18 +135,18 @@ void EdgeMenuView::follow(uint16_t x) {
     lv_obj_set_style_opa(drawer, LV_OPA_COVER, 0);
     lv_obj_set_style_opa(tab, LV_OPA_TRANSP, 0);
     const int32_t left = int32_t(x) < openX() ? openX() : int32_t(x);
-    moveTo(left > closedX() ? closedX() : left, false);
+    moveTo(left > closedX() ? closedX() : left);
 }
 
 bool EdgeMenuView::letGo(uint16_t x) {
     if (drawer == nullptr) {
         return false;
     }
-    open = int32_t(x) < closedX() - drawerWidth / HALF;
+    open = int32_t(x) < closedX() - drawerWidth / controls::HALF;
     stopFades();
     lv_obj_set_style_opa(drawer, LV_OPA_COVER, 0);
     lv_obj_set_style_opa(tab, LV_OPA_TRANSP, 0);
-    moveTo(open ? openX() : closedX(), true);
+    snap(open);
     return open;
 }
 
@@ -174,7 +162,7 @@ void EdgeMenuView::close() {
         return;
     }
     open = false;
-    moveTo(closedX(), true);
+    snap(false);
 }
 
 int32_t EdgeMenuView::menuLeft() const {
@@ -185,20 +173,15 @@ lv_opa_t EdgeMenuView::hintOpacity() const {
     return tab == nullptr ? lv_opa_t(LV_OPA_TRANSP) : lv_obj_get_style_opa(tab, LV_PART_MAIN);
 }
 
-void EdgeMenuView::moveTo(int32_t x, bool snap) {
-    lv_anim_delete(drawer, setX);
-    if (!snap) {
-        lv_obj_set_x(drawer, x);
-        return;
-    }
-    lv_anim_t a{};
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, drawer);
-    lv_anim_set_exec_cb(&a, setX);
-    lv_anim_set_values(&a, menuLeft(), x);
-    lv_anim_set_duration(&a, SNAP_MS);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
+void EdgeMenuView::moveTo(int32_t x) {
+    slide.stop("open");
+    slide.stop("close");
+    lv_obj_set_x(drawer, x);
+}
+
+// A snap that still runs stops where it stands, and the new one goes on from there.
+void EdgeMenuView::snap(bool toOpen) {
+    slide.play(toOpen ? "open" : "close");
 }
 
 void EdgeMenuView::stopFades() {
@@ -240,7 +223,7 @@ void EdgeMenuView::faded(lv_anim_t* a) {
 }
 
 void EdgeMenuView::pressed(uint8_t action, int32_t) {
-    if (!dragging && chosen != nullptr) {
+    if (!finger.dragging && chosen != nullptr) {
         chosen(Item(action), context);
     }
 }
