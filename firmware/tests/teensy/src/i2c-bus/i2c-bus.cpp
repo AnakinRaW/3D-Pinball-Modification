@@ -162,8 +162,7 @@ static void testWaitTimeout() {
     NVIC_ENABLE_IRQ(IRQ_LPI2C4);
     delay(SETTLE_MS);
     const uint32_t free = io::wire2Bus.requestAndWait(readMode);
-    Serial.printf("blocked: errors 0x%lx after %lu us; free: errors 0x%lx
-                  ", blocked, waitedUs,
+    Serial.printf("blocked: errors 0x%lx after %lu us; free: errors 0x%lx\n", blocked, waitedUs,
                   free);
     if (blocked != io::I2cBus::TIMED_OUT || waitedUs < io::I2cBus::WAIT_US ||
         waitedUs > io::I2cBus::WAIT_US + TIMEOUT_SLACK_US || free != 0) {

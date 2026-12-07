@@ -235,6 +235,16 @@ void SlideLayout::clear() {
     moveUsed = 0;
 }
 
+void SlideLayout::moveWidgets(SlideWidget* to) {
+    // Copying from the first widget up keeps every widget that a lower place overlaps until it
+    // has been copied.
+    for (uint16_t i = 0; to != widgets && i < used; ++i) {
+        to[i] = widgets[i];
+    }
+    widgets = to;
+    capacity = used;
+}
+
 SlideTransition* SlideLayout::addTransition() {
     if (moveUsed >= moveCapacity) {
         DEBUG_LOG("SlideLayout::addTransition: holds %u transitions already\n",

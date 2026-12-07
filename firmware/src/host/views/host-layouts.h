@@ -3,7 +3,8 @@
 // reader, so a view or a game builds its widgets from its file and fills the widgets the file
 // names. A file of the same name on the card takes the place of the one the firmware carries, so a
 // layout changes without a new firmware. A view's layout always holds every widget the view needs,
-// so the view fills them without a check.
+// so the view fills them without a check. The layouts share one room for their widgets, from which
+// each takes as many as its file holds.
 //
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
@@ -16,6 +17,7 @@
 class HostLayouts {
 public:
     static constexpr uint16_t WIDGETS = 96;          // a decision: one layout's widgets
+    static constexpr uint16_t ALL_WIDGETS = 512;     // a decision: the widgets of every layout
     static constexpr size_t TEXT_BYTES = 2048;       // a decision: one layout's names and texts
     static constexpr uint8_t TRANSITIONS = 8;        // a decision: one layout's transitions
     static constexpr uint16_t TREE_ENTRIES = 1024;   // a decision: the entries of one file

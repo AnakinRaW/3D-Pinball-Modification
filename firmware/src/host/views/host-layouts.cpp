@@ -16,8 +16,9 @@ constexpr size_t FILE_NAME_BYTES = 48;   // a decision: a layout's path on the c
 constexpr char WHO[] = "layouts";        // the writer's name in the log
 
 // The widgets, the texts, the transitions and the tree lie in the PSRAM. The layouts and the tree
-// stay in RAM1, since their constructors have to run at the start.
-EXTMEM SlideWidget widgets[VIEW_LAYOUT_COUNT][HostLayouts::WIDGETS];
+// stay in RAM1, since their constructors have to run at the start. The layouts take their widgets
+// from one room, each a run of it, where the rooms for text and transitions are one to a layout.
+EXTMEM SlideWidget widgets[HostLayouts::ALL_WIDGETS];
 EXTMEM char texts[VIEW_LAYOUT_COUNT][HostLayouts::TEXT_BYTES];
 EXTMEM SlideTransition moves[VIEW_LAYOUT_COUNT][HostLayouts::TRANSITIONS];
 EXTMEM YamlTree::Entry entries[HostLayouts::TREE_ENTRIES];
@@ -25,7 +26,8 @@ EXTMEM char treeText[HostLayouts::TREE_TEXT_BYTES];
 EXTMEM char cardText[HostLayouts::CARD_FILE_BYTES];
 YamlTree tree(entries, HostLayouts::TREE_ENTRIES, treeText, HostLayouts::TREE_TEXT_BYTES);
 SlideLayout layouts[VIEW_LAYOUT_COUNT];
-bool loaded = false;   // the layouts hold a read file each
+uint16_t starts[VIEW_LAYOUT_COUNT] = {};   // each layout's first widget in widgets
+bool loaded = false;                       // the layouts hold a read file each
 
 /// Hands what the tree finds to a file report under the file's name.
 class TreeReport : public YamlTree::Report {
@@ -73,20 +75,53 @@ size_t placeOf(const char* name) {
     return VIEW_LAYOUT_COUNT;
 }
 
-/// Reads a text into the layout at @p i, with @p file the name its problems carry.
-bool read(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report) {
-    layouts[i].assign(widgets[i], HostLayouts::WIDGETS, texts[i], HostLayouts::TEXT_BYTES, moves[i],
-                      HostLayouts::TRANSITIONS);
-    TreeReport treeReport(file, report);
-    if (!tree.parse(yaml, bytes, treeReport)) {
-        DEBUG_LOG("HostLayouts: %s does not parse\n", file);
-        return false;
+/// Moves the widgets of every layout but the one at @p skip together at the start of the room, in
+/// the order they lie in, and gets the first widget past them.
+uint16_t pack(size_t skip) {
+    bool moved[VIEW_LAYOUT_COUNT] = {};
+    uint16_t end = 0;
+    for (;;) {
+        size_t next = VIEW_LAYOUT_COUNT;
+        for (size_t i = 0; i < VIEW_LAYOUT_COUNT; ++i) {
+            if (i != skip && !moved[i] && layouts[i].size() != 0 &&
+                (next == VIEW_LAYOUT_COUNT || starts[i] < starts[next])) {
+                next = i;
+            }
+        }
+        if (next == VIEW_LAYOUT_COUNT) {
+            return end;
+        }
+        // The runs below this one have moved down already, so its new start lies at or below
+        // its old.
+        moved[next] = true;
+        layouts[next].moveWidgets(&widgets[end]);
+        starts[next] = end;
+        end = uint16_t(end + layouts[next].size());
     }
-    const SlideReader::Format format =
-        VIEW_LAYOUT_FILES[i].slide ? SlideReader::Format::SLIDE : SlideReader::Format::HOST;
-    const bool ok = SlideReader::read(tree, file, format, layouts[i], report,
-                                      viewContract(VIEW_LAYOUT_FILES[i].name));
-    tree.clear();
+}
+
+/// Reads a text into the layout at @p i, with @p file the name its problems carry.
+///
+/// The layout's earlier widgets give their room back, and the new ones take the room's free end.
+bool read(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report) {
+    const uint16_t start = pack(i);
+    const uint16_t free = uint16_t(HostLayouts::ALL_WIDGETS - start);
+    starts[i] = start;
+    layouts[i].assign(&widgets[start], free < HostLayouts::WIDGETS ? free : HostLayouts::WIDGETS,
+                      texts[i], HostLayouts::TEXT_BYTES, moves[i], HostLayouts::TRANSITIONS);
+    TreeReport treeReport(file, report);
+    bool ok = tree.parse(yaml, bytes, treeReport);
+    if (ok) {
+        const SlideReader::Format format =
+            VIEW_LAYOUT_FILES[i].slide ? SlideReader::Format::SLIDE : SlideReader::Format::HOST;
+        ok = SlideReader::read(tree, file, format, layouts[i], report,
+                               viewContract(VIEW_LAYOUT_FILES[i].name));
+        tree.clear();
+    } else {
+        DEBUG_LOG("HostLayouts: %s does not parse\n", file);
+    }
+    // The layout ends its run at the widgets it holds, so the next read takes the rest.
+    layouts[i].moveWidgets(&widgets[start]);
     return ok;
 }
 
@@ -153,6 +188,7 @@ bool HostLayouts::begin(const FileSystem& files, FileReport& report) {
     // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores): only the debug build's log line reads it
     const uint32_t startedUs = nowUs();
     size_t total = 0;      // the bytes of every file read
+    size_t held = 0;       // the widgets of every layout
     uint32_t cardUs = 0;   // the time the card's files took, read or missing
     for (size_t i = 0; i < VIEW_LAYOUT_COUNT; ++i) {
         size_t bytes = 0;
@@ -167,10 +203,13 @@ bool HostLayouts::begin(const FileSystem& files, FileReport& report) {
             bytes = VIEW_LAYOUT_FILES[i].bytes;
         }
         total += bytes;
+        held += layouts[i].size();
     }
-    DEBUG_LOG("HostLayouts: %u layouts of %u bytes read in %lu us, %lu us of them on the card\n",
-              unsigned(VIEW_LAYOUT_COUNT), unsigned(total),
-              static_cast<unsigned long>(nowUs() - startedUs), static_cast<unsigned long>(cardUs));
+    DEBUG_LOG("HostLayouts: %u layouts of %u bytes and %u of %u widgets read in %lu us, %lu us of "
+              "them on the card\n",
+              unsigned(VIEW_LAYOUT_COUNT), unsigned(total), unsigned(held),
+              unsigned(HostLayouts::ALL_WIDGETS), static_cast<unsigned long>(nowUs() - startedUs),
+              static_cast<unsigned long>(cardUs));
     return ok;
 }
 

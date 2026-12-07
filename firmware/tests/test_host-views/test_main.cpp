@@ -6,6 +6,8 @@
 //   notice objects   the objects of a notice's last build are found by their widgets' names
 //   layouts          every layout the firmware carries reads without a mistake
 //   contracts        every view's layout has a contract, and every contract has a layout
+//   shared room      the layouts read over and over, more widgets in all than their shared room
+//                    holds, each find room and keep the widgets of their files
 //   replace          a layout read from a text takes the place of the one the firmware carries, a
 //                    mistake in the text is reported with its line, and a text that lacks a widget
 //                    the view needs leaves the carried layout
@@ -51,6 +53,7 @@
 #include <string.h>
 #include <string>
 #include <unity.h>
+#include <vector>
 #include "components/file-system.h"
 #include "components/slide-reader.h"
 #include "components/yaml-tree.h"
@@ -357,6 +360,59 @@ static std::string changed(const std::string& text, const char* what, const char
     TEST_ASSERT_NOT_EQUAL(std::string::npos, at);
     out.replace(at, strlen(what), with);
     return out;
+}
+
+/// Gets a sum over each widget's kind, place, size, name and text, which tells two reads of a
+/// layout apart where a widget moved or changed.
+uint32_t widgetSum(const SlideLayout& layout) {
+    uint32_t sum = 2166136261U;                                             // FNV-1a's offset basis
+    const auto add = [&sum](uint32_t v) { sum = (sum ^ v) * 16777619U; };   // FNV-1a's prime
+    for (uint16_t w = 0; w < layout.size(); ++w) {
+        add(uint32_t(layout[w].kind));
+        add(uint32_t(layout[w].x));
+        add(uint32_t(layout[w].y));
+        add(uint32_t(layout[w].width));
+        add(uint32_t(layout[w].height));
+        for (const char* c = layout[w].name; *c != '\0'; ++c) {
+            add(uint8_t(*c));
+        }
+        for (const char* c = layout[w].text; *c != '\0'; ++c) {
+            add(uint8_t(*c));
+        }
+    }
+    return sum;
+}
+
+// shared-room: the layouts read over and over, more widgets in all than their shared room holds,
+// each find room and keep the widgets of their files.
+void testSharedRoom() {
+    std::vector<uint16_t> sizes;
+    std::vector<uint32_t> sums;
+    size_t all = 0;
+    for (size_t i = 0; i < HostLayouts::count(); ++i) {
+        const SlideLayout* layout = HostLayouts::find(HostLayouts::name(i));
+        sizes.push_back(layout->size());
+        sums.push_back(widgetSum(*layout));
+        all += layout->size();
+    }
+    TEST_ASSERT_LESS_THAN_size_t(HostLayouts::ALL_WIDGETS, all);
+    const size_t rounds = HostLayouts::ALL_WIDGETS / all + 2;
+    for (size_t r = 0; r < rounds; ++r) {
+        // Each round reads the layouts in another order, so a run moves between others.
+        for (size_t k = 0; k < HostLayouts::count(); ++k) {
+            const size_t i = (k * (r + 1)) % HostLayouts::count();
+            size_t bytes = 0;
+            const char* text = HostLayouts::text(i, bytes);
+            LayoutProblems problems;
+            TEST_ASSERT_TRUE_MESSAGE(
+                HostLayouts::replace(HostLayouts::name(i), text, bytes, problems), problems.text);
+        }
+    }
+    for (size_t i = 0; i < HostLayouts::count(); ++i) {
+        const SlideLayout* layout = HostLayouts::find(HostLayouts::name(i));
+        TEST_ASSERT_EQUAL_UINT16_MESSAGE(sizes[i], layout->size(), HostLayouts::name(i));
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(sums[i], widgetSum(*layout), HostLayouts::name(i));
+    }
 }
 
 // replace: a layout read from a text takes the place of the one the firmware carries, a mistake in
@@ -1380,6 +1436,7 @@ int main() {
     RUN_TEST(testNoticeObjects);
     RUN_TEST(testLayouts);
     RUN_TEST(testContracts);
+    RUN_TEST(testSharedRoom);
     RUN_TEST(testReplace);
     RUN_TEST(testCardLayouts);
     RUN_TEST(testPresses);

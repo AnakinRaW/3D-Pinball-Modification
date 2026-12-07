@@ -8,6 +8,8 @@
 //   room       a widget past the layout's room and a text past its room for text are each reported
 //   frame-room  an animation's frames take places in the room for text, and a frame past it is
 //              reported
+//   move-widgets  a layout's widgets move down in their memory in their order, and their room ends
+//              at them
 //   depth      widgets deeper than a tree holds are reported, and those above them read
 //   build      the widgets become objects in their places and parents, a stack lines its widgets
 //              up, a hidden widget is built hidden, and each object is found by its name
@@ -487,6 +489,26 @@ void testFrameRoom() {
     TEST_ASSERT_EQUAL_STRING("a.bin", tight.frame(tight[0].firstFrame));
     TEST_ASSERT_EQUAL_STRING("b.bin", tight.frame(tight[0].firstFrame + 1));
     TEST_ASSERT_EQUAL_STRING("", tight.frame(2));
+}
+
+// move-widgets: a layout's widgets move down in their memory in their order, and their room ends at
+// them.
+void testMoveWidgets() {
+    SlideWidget room[5];
+    char text[16];
+    SlideLayout moving(&room[2], 3, text, sizeof text);
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - {type: label, text: a}\n"
+                          "  - {type: label, text: b}\n"
+                          "  - {type: label, text: c}\n",
+                          SlideReader::Format::SLIDE, moving));
+    moving.moveWidgets(&room[0]);
+    TEST_ASSERT_EQUAL_UINT16(3, moving.size());
+    TEST_ASSERT_EQUAL_STRING("a", room[0].text);
+    TEST_ASSERT_EQUAL_STRING("b", room[1].text);
+    TEST_ASSERT_EQUAL_STRING("c", room[2].text);
+    TEST_ASSERT_EQUAL_PTR(&room[2], &moving[2]);
+    TEST_ASSERT_NULL(moving.add());
 }
 
 // depth: widgets deeper than a tree holds are reported, and those above them read.
@@ -1575,6 +1597,7 @@ int main() {
     RUN_TEST(testMistakes);
     RUN_TEST(testRoom);
     RUN_TEST(testFrameRoom);
+    RUN_TEST(testMoveWidgets);
     RUN_TEST(testDepth);
     RUN_TEST(testBuild);
     RUN_TEST(testLarge);

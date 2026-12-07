@@ -213,6 +213,15 @@ public:
     /// Empties the layout.
     void clear();
 
+    /// Moves the widgets to other memory and ends their room at the widgets the layout holds.
+    ///
+    /// The texts and the transitions stay, since a widget points only into them. A later add()
+    /// finds no room until the next assign().
+    ///
+    /// @param to  Takes size() widgets. It lies below the widgets' memory, at it, or apart from
+    ///            it.
+    void moveWidgets(SlideWidget* to);
+
     /// Gets how many widgets the layout holds.
     uint16_t size() const { return used; }
 
