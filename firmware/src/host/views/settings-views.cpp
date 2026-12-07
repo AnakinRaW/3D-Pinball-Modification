@@ -71,7 +71,7 @@ constexpr int32_t RECORD_BUTTON_GAP_PX = 8;
 constexpr size_t TEXT_CHARS = 64;
 
 // the touch calibration
-constexpr int32_t MARK_PX = 24;   // the mark's crosshair, its center MARK_PX / 2 in
+constexpr int32_t MARK_PX = CalibrateTouchView::MARK_INSET_PX * 2;   // the mark's crosshair
 constexpr int32_t MARK_RING_PX = 18;
 constexpr int32_t MARK_DOT_PX = 5;
 constexpr int32_t CALIBRATE_TITLE_Y = 80;
@@ -460,7 +460,7 @@ void CalibrateTouchView::build(lv_obj_t* parent, Pressed pressed, void* context)
     lv_obj_set_clickable(cross, false);
     lv_obj_add_event_cb(cross, drawMark, LV_EVENT_DRAW_MAIN_END, nullptr);
     centered(root, "TOUCH THE GOLD MARK", &archivo_black_14, color::GOLD, CALIBRATE_TITLE_Y);
-    centered(root, "Hold the finger on its center until it turns green", &montserrat_semibold_12,
+    centered(root, "Tap its center, and it moves to the next corner", &montserrat_semibold_12,
              color::MUTED, CALIBRATE_TEXT_Y);
     pages = controls::pager(root, MARKS, 0);
     lv_obj_align(pages, LV_ALIGN_TOP_MID, 0, CALIBRATE_PAGER_Y);

@@ -1,5 +1,5 @@
 # Resources
 
-The files in this folder go onto the root of the machine's memory card, each with its path below this folder. `config.yml` becomes `/config.yml`, the [machine config](../../../docs/firmware/components/config.md).
+`config.yml` here is the [machine config](../../../docs/firmware/components/config.md) a new memory card starts with. It goes onto the card as `/config.yml` only where the card has none, since the machine's screens and the Arcade write the card's copy.
 
-`python -m platformio run -t uploadcard` puts them onto the card in the Teensy over USB, through the firmware's [card service](../../../docs/firmware/components/card-service.md). This README stays behind.
+[`firmware/card-resources.json`](../../card-resources.json) lists every file the firmware takes from the card, with its source in the repository. `python -m platformio run -t uploadcard` and the Arcade's Machine view copy the ones the firmware reports missing or outdated, through its [card service](../../../docs/firmware/components/card-service.md).

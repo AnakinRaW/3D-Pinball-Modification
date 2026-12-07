@@ -1,6 +1,6 @@
 # Lighting
 
-The following light sources exist in the stock machine
+The stock machine carries these light sources.
 
 ## Discrete LEDs
 
@@ -18,7 +18,7 @@ All LEDs are mounted directly on PCBs. The package appearance of the RGB LED is 
 
 ## LED strips
 
-Three flexible strips ship with the stock machine, 2.5 mm wide and 0.9 mm high, each with a 2-pin connection. The LED color is a yellowish white.
+Three flexible strips ship with the stock machine. Each is 2.5 mm wide and 0.9 mm high and has a 2-pin connection. The LED color is a yellowish white.
 
 | Length | Pitch | LEDs on strip |
 |---|---|---|
@@ -33,7 +33,7 @@ Three flexible strips ship with the stock machine, 2.5 mm wide and 0.9 mm high, 
 
 The short strip is mounted in the ceiling of the diorama with double-sided tape.
 
-The two long strips run left and right around the playfield, threaded into a trench in clear plastic housings so that the LEDs face the playfield. The trench follows the playfield's framing and measures 3.15 mm deep by 1.7 mm wide. LED strips are directed under the playfield to connect the plasic housings.
+The two long strips run left and right around the playfield, threaded into a trench in clear plastic housings so that the LEDs face the playfield. The trench follows the playfield's framing and measures 3.15 mm deep by 1.7 mm wide. The strips run under the playfield from one plastic housing to the other.
 
 ## Circuit
 
@@ -54,7 +54,7 @@ Many LEDs, especially those on P29 and P30, are driven by the same circuit layou
 
 | Position | Marking | Value |
 |---|---|---|
-| Resistor | `01B` | 1.00 kΩ, 1 %., probably as the base resistor |
+| Resistor | `01B` | 1.00 kΩ, 1 %, probably the base resistor |
 | Switch | `J3Y` | S8050 NPN in SOT-23 ([datasheet](../../datasheets/S8050.PDF)) |
 | Resistor | `unknown` | - |
 
@@ -66,15 +66,15 @@ Many LEDs, especially those on P29 and P30, are driven by the same circuit layou
 
 ### Ball count board (P28)
 
-*The building instruction calls this board "Score board", which imo does not fit its use.*
+*The building instruction calls this board "Score board", a name that does not fit its use.*
 
-On the board there are six amber LEDs, a 7-pin connector and no other components. Current limiting and switching both sit off the board.
+The board carries six amber LEDs, a 7-pin connector and no other components. Current limiting and switching both sit off the board.
 
 ![P28 ball count board](4_P28-ball-count-schematic.svg)
 
 #### Pin 7 is the common cathode, pins 1 to 6 are the six anodes
 
-Each of pins 1 to 6 reads 1.831 V in the diode range against pin 7 and blocks in the other direction, and every remaining combination reads OL in the diode range as well as in the resistance range. The six LEDs therefore share one node, and it is the one the meter's negative lead sits on. The connector carries six segment lines and one grid line, which is how a common-cathode display is wired: the six can be set individually, and they light only while their own grid is selected. The same 1.831 V appears across a single LED's own two pads, where the meter's test current also lights it.
+Each of pins 1 to 6 reads 1.831 V in the diode range against pin 7 and blocks in the other direction. Every remaining combination reads OL in the diode range as well as in the resistance range. The six LEDs therefore share one node, the one the meter's negative lead sits on. The connector carries six segment lines and one grid line, which is how a common-cathode display is wired. Each segment line feeds a single LED and can be set individually. The grid line is the shared cathode. An LED lights only while its grid is selected. The same 1.831 V appears across a single LED's two pads, where the meter's test current also lights it.
 
 #### The six LEDs are multiplexed
 
@@ -82,7 +82,7 @@ On the running machine with all six lit, a DC voltmeter across one LED reads 2.7
 
 The LEDs apparently blink too fast for a voltmeter, so it most likely shows the average. Always on would read +1.8 V, never on would read −5.212 V. One LED reads −2.7 V, which is 36 % of the way between the two, so it is on **36 %** of the time.
 
-Three grids at full brightness spend 33 % and fit. Two grids spend 50 % and are excluded, unless the brightness control dims at the same time.
+With three grids at full brightness, each grid is on 33 % of the time, which fits. With two grids, each is on 50 %, which is excluded unless the brightness control dims at the same time.
 
 ### LED Display driver
 
@@ -92,7 +92,7 @@ The mainboard carries a **TM1617**, a Titan Micro LED display driver ([translate
 
 Which mode the stock machine uses is unknown. The on-time bound measured at P28 fits the three-digit mode at full brightness and rules out the two-digit one, unless the brightness control dims as well.
 
-P28 is the most likely load. No group of six discrete driver stages was found on the mainboard for the ball count board, and the segment current is set inside the IC, 20 to 60 mA at V<sub>O</sub> = V<sub>DD</sub> − 3 V, which accounts for the absence of a series resistor anywhere in that path.
+P28 is the most likely load. No group of six discrete driver stages was found on the mainboard for the ball count board. The segment current is set inside the IC, 20 to 60 mA at V<sub>O</sub> = V<sub>DD</sub> − 3 V. That accounts for the absence of a series resistor anywhere in that path.
 
 ![Reconstructed TM1617 display matrix](4_tm1617-matrix.svg)
 
@@ -103,7 +103,7 @@ P28's common pin measures as the cathode of all six LEDs, which is the polarity 
 ## Sources
 
 - Visual reading of the mainboard, P28, P29 and P30: part markings, connector pin counts, LED placement
-- Meter readings on P28: diode range and resistance range over every pin pair out of circuit, across one LED's own pads, and DC volts across one LED on the running machine
+- Meter readings on P28: diode range and resistance range over every pin pair out of circuit, across one LED's pads, and DC volts across one LED on the running machine
 - [BL Galaxy Electrical S8050 datasheet](../../datasheets/S8050.PDF), document BL/SSSTC079 Rev. A: J3Y in the ordering information
 - [EIA-96 resistor code table](https://www.hobby-hour.com/electronics/eia96-smd-resistors.php): `01B` resolves as index 01 (100) × 10
 - [Titan Micro TM1617](../../datasheets/TM1617-TitanMicro.md), document V1.2, translated from the Chinese original: pin functions, drive polarity, display modes, segment and grid currents

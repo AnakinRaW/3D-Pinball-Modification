@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CHAINS, lampSpans } from "../src/model/config";
 import { hiddenStretches, type Strip } from "../src/model/playfield";
-import { drawingColors, groupSetups, lightsOptions, loadLights, readChains, type LightsModule } from "../src/sim/lights";
+import { drawingColors, lightsOptions, loadLights, readChains, type LightsModule } from "../src/sim/lights";
 import { sources } from "../src/sources";
 import { loadModel } from "../src/state";
 
@@ -18,13 +18,14 @@ const built = (await loadLights()) !== null;
 const RED = { r: 255, g: 0, b: 0 };
 const WHITE = { r: 255, g: 255, b: 255 };
 const FRAME_MS = 10; // the lamps component hands the driver a frame every 10 ms
+const RAMP_FRAMES = 3; // lighting.h: a rise from dark to the cap takes this many frames
 
 let m: LightsModule;
 
 beforeEach(async () => {
   if (!built) return;
   m = (await loadLights())!;
-  expect(m.setUp(hw.config.adapterA, groupSetups(hw.config))).toBe(true);
+  expect(m.setUp(hw.configText)).toBe(true);
 });
 
 const lit = (chains: Uint8Array[]) => {
@@ -44,16 +45,29 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
     for (const g of Object.values(hw.config.groups)) expect(chains[CHAINS.indexOf(g.chain as never)].length).toBe(3 * g.leds);
   });
 
-  it("cuts the playfield into the lamps the Arcade's walk gives, each on its chain and LED", () => {
-    const spans = lampSpans(hw.config).flat();
-    expect(m.playfieldLamps()).toBe(spans.length);
+  it("takes the playfield's lamps the Arcade's model gives, by name, each on its chain and LEDs", () => {
+    const spans = lampSpans(hw.config);
+    expect(m.adapterA()).toBe(hw.config.adapterA);
+    expect(m.lampNames()).toEqual(spans.map((s) => s.name));
     for (const span of spans) {
       m.clearLamps();
       m.effect({ target: "playfield", first: span.index, count: 1, key: 1, priority: 1, kind: "set", a: RED });
       m.step(FRAME_MS);
       const on = lit(readChains(m));
-      const want = Array.from({ length: span.count }, (_, i) => [CHAINS.indexOf(span.chain as never), span.first + i]);
-      expect(on, `lamp ${span.index}`).toEqual(want);
+      const want = [...span.leds].sort((a, b) => a - b).map((led) => [CHAINS.indexOf(span.chain as never), led]);
+      expect(on, span.name).toEqual(want);
+    }
+  });
+
+  it("takes the named groups the Arcade's model gives, and runs an effect along a group in its order", () => {
+    expect(m.lampGroups()).toEqual([...hw.groups].map(([name, lamps]) => ({ name, size: lamps.length })));
+    const [name, lamps] = [...hw.groups].find(([, l]) => l.length > 2)!;
+    m.effect({ target: "group", group: name, key: 1, priority: 1, kind: "run", pattern: "chase", a: RED, b: { r: 0, g: 0, b: 0 }, step: 40 });
+    for (const lamp of lamps) {
+      m.step(FRAME_MS);
+      const span = hw.lamps[lamp];
+      expect(lit(readChains(m)), span.name).toEqual([...span.leds].sort((a, b) => a - b).map((led) => [CHAINS.indexOf(span.chain as never), led]));
+      m.step(40 - FRAME_MS);
     }
   });
 
@@ -141,13 +155,17 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
     m.setAdapter(adapter);
     m.effect({ target: "playfield", key: 1, priority: 1, kind: "set", a: WHITE });
     m.effect({ target: "ambient", key: 1, priority: 1, kind: "set", a: WHITE });
+    // the first frame from dark lies under the ramp, and the frames after it reach full
     m.step(FRAME_MS);
+    expect(m.capBrightness()).toBeLessThan(255);
+    m.step(RAMP_FRAMES * FRAME_MS);
     expect(m.capBrightness()).toBe(255);
   });
 
   it("blinks on the simulated clock", () => {
     m.effect({ target: "playfield", first: 0, count: 1, key: 1, priority: 1, kind: "blink", a: RED, onMs: 100, offMs: 100, dark: true });
-    const red = () => readChains(m)[CHAINS.indexOf(lampSpans(hw.config)[0][0].chain as never)][0];
+    const first = lampSpans(hw.config)[0];
+    const red = () => readChains(m)[CHAINS.indexOf(first.chain as never)][3 * first.leds[0]];
     m.step(50);
     expect(red()).toBe(255);
     m.step(100);

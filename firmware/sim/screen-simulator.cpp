@@ -1,10 +1,11 @@
 // The screen in the Arcade's WebAssembly module. The firmware's screen component draws with LVGL
 // into the simulated display, whose pixels the browser reads. The firmware's touch driver reads the
 // simulated touch controller, which answers with the finger the browser reports, so taps, holds
-// and moves come out of the driver as they do on the machine. Until a host and a game draw on the
-// screen, a stand-in for a game fills the game's layers, a page shows every control of the host's
-// screens, the gallery shows every view of the host with made-up data, and a stand-in for the host
-// drives the host's menu at the right edge from the swipe while a game runs.
+// and moves come out of the driver as they do on the machine. The scene "host" runs the firmware's
+// game host with its screens and the built-in game. Beside it, a stand-in for a game fills the
+// game's layers, a page shows every control of the host's screens, the gallery shows every view of
+// the host with made-up data, and a stand-in for the host's menu follows the swipe at the right
+// edge while a scene of a running game shows.
 #include "screen-simulator.h"
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
@@ -17,6 +18,9 @@
 #include "drivers/display.h"
 #include "drivers/driver-base.h"
 #include "drivers/touch.h"
+#include "host-simulator.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
 #include "host/views/controls.h"
 #include "host/views/edge-menu-view.h"
 #include "logging/debug-log.h"
@@ -25,16 +29,16 @@
 
 using emscripten::val;
 
-/// The host's part of the Arcade's screen, until the firmware's host is built. It drives the
-/// host's menu at the right edge from the swipe and gives its rows made-up figures. It takes the
-/// host's name, under which the screen hands out the host's layer and the swipe.
-class GameHost {
+/// The host's menu at the right edge for the gallery's scenes of a running game. It follows the
+/// swipe and gives the menu's rows made-up figures. It reaches the host's layer and the swipe
+/// through ScreenAccess.
+class MenuStandIn {
 public:
     /// Places the menu at the right edge on the host's layer.
     static void build(Screen& screen);
 
     /// Gets the host's layer, which the pages of the gallery stand on.
-    static lv_obj_t* layer(Screen& screen) { return screen.hostLayer(); }
+    static lv_obj_t* layer(Screen& screen) { return ScreenAccess::hostLayer(screen); }
 
     /// Brings the menu in front of a scene placed after it.
     static void raise() { menu.raise(); }
@@ -68,13 +72,13 @@ private:
     static void showStatus();
 
     static EdgeMenuView menu;
-    static Screen::Edge last;
+    static ScreenAccess::Edge last;
     static bool muted;
 };
 
-EdgeMenuView GameHost::menu;
-Screen::Edge GameHost::last = Screen::Edge::NONE;
-bool GameHost::muted = false;
+EdgeMenuView MenuStandIn::menu;
+ScreenAccess::Edge MenuStandIn::last = ScreenAccess::Edge::NONE;
+bool MenuStandIn::muted = false;
 
 namespace {
 
@@ -97,6 +101,7 @@ constexpr Layer BOOT_LAYER = {2, 2};
 constexpr char BOOT_FILM[] = "intro";   // media.md: video/intro.rgb at the card's root
 constexpr char BOOT_FILM_SCENE[] = "boot-film";
 constexpr char PREVIEW[] = "preview";   // game-files.md: a game's video/preview.rgb
+constexpr char HOST_SCENE[] = "host";   // the firmware's game host
 constexpr uint32_t NIGHT = 0x0e061a;    // host-screens.md: the screen's background
 constexpr int32_t GAME_TITLE_Y = 64;    // the stand-in game's lettering and its score
 constexpr int32_t GAME_SCORE_Y = 140;
@@ -154,6 +159,29 @@ bool gameRunning = false;           // a game runs, also beneath a page the menu
 bool fromMenu = false;              // the scene to come is a page the menu opened
 lv_obj_t* openDialog = nullptr;     // the dialog START opens on the controls page
 bool begun = false;
+bool hostShown = false;        // the firmware's host runs and leads the screen
+uint32_t standInObjects = 0;   // the host layer's objects of the stand-in's menu, which come first
+std::vector<lv_obj_t*> hostHidden;   // the host's objects hidden while the gallery shows
+
+/// Hides the objects the firmware's host placed on the host's layer, so a scene of the gallery
+/// shows alone, or shows them again.
+void hideHost(bool hidden) {
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    if (!hidden) {
+        for (lv_obj_t* o : hostHidden) {
+            lv_obj_set_hidden(o, false);
+        }
+        hostHidden.clear();
+        return;
+    }
+    for (uint32_t i = standInObjects; i < lv_obj_get_child_count(layer); ++i) {
+        lv_obj_t* o = lv_obj_get_child(layer, int32_t(i));
+        if (!lv_obj_is_hidden(o)) {
+            lv_obj_set_hidden(o, true);
+            hostHidden.push_back(o);
+        }
+    }
+}
 std::string pendingScene;   // the scene a press leads to, shown on the next pass
 
 void note(const char* type, uint16_t x, uint16_t y) {
@@ -212,7 +240,7 @@ void showGesture(const PinballEvent& e) {
         tap ? payload<EventType::SCREEN_TAPPED>(e) : payload<EventType::SCREEN_HELD>(e);
     note(tap ? "screenTapped" : "screenHeld", at.x, at.y);
     if (tap) {
-        GameHost::tapped();
+        MenuStandIn::tapped();
     }
 }
 
@@ -355,9 +383,10 @@ bool screenBegin() {
     screen.begin();
     videoBegin(screen);
     buildGame();
-    GameHost::build(screen);
+    MenuStandIn::build(screen);
+    standInObjects = lv_obj_get_child_count(ScreenAccess::hostLayer(screen));
     galleryBegin([](const char* name, int32_t value) { noteControl(name, uint16_t(value)); },
-                 [](const char* key) { pendingScene = key; }, GameHost::playPreview);
+                 [](const char* key) { pendingScene = key; }, MenuStandIn::playPreview);
     result = true;
     return true;
 }
@@ -372,7 +401,7 @@ void noteScene(const char* key) {
 /// Takes the controls page or a view away, with what the view runs.
 void leaveScene() {
     galleryLeave();
-    GameHost::stopBootFilm(screen);
+    MenuStandIn::stopBootFilm(screen);
     if (scene != nullptr) {
         lv_obj_delete(scene);
         scene = nullptr;
@@ -385,6 +414,20 @@ void leaveScene() {
 ///
 /// @param picked  True for a scene picked in the Arcade, false for one a press led to.
 bool showScene(const std::string& name, bool picked) {
+    if (name == HOST_SCENE) {
+        leaveScene();
+        MenuStandIn::tapped();
+        // The stand-in's menu stays closed while the host runs, which has its own. The stand-in
+        // game's slide would cover the slide of the host's game.
+        screen.remove(Layer{GAME_LAYER_KEY, GAME_LAYER_PRIORITY});
+        inGame = false;
+        gameRunning = false;
+        hostShown = true;
+        hideHost(false);
+        hostBegin(screen, touch);
+        noteScene(HOST_SCENE);
+        return true;
+    }
     if (name != "controls" && name != BOOT_FILM_SCENE && !galleryInGame(name.c_str())) {
         size_t count = 0;
         const GalleryScene* scenes = galleryScenes(count);
@@ -398,9 +441,15 @@ bool showScene(const std::string& name, bool picked) {
         }
     }
     leaveScene();
+    // The host stops where it stands, and its screens lie beneath the scene until it shows again.
+    if (hostShown) {
+        hostShown = false;
+        hideHost(true);
+        buildGame();
+    }
     // A page covers the game and the menu at the edge, so the menu closes under it.
-    GameHost::tapped();
-    scene = lv_obj_create(GameHost::layer(screen));
+    MenuStandIn::tapped();
+    scene = lv_obj_create(MenuStandIn::layer(screen));
     lv_obj_remove_style_all(scene);
     lv_obj_set_size(scene, lv_pct(SCENE_PERCENT), lv_pct(SCENE_PERCENT));
     lv_obj_set_clickable(scene, false);
@@ -416,7 +465,7 @@ bool showScene(const std::string& name, bool picked) {
         inGame = false;
         gameRunning = false;
         controls::holdTurning(false);
-        GameHost::playBootFilm(screen);
+        MenuStandIn::playBootFilm(screen);
         noteScene(BOOT_FILM_SCENE);
         return true;
     }
@@ -427,7 +476,7 @@ bool showScene(const std::string& name, bool picked) {
     fromMenu = false;
     controls::holdTurning(gameRunning);
     noteScene(galleryBuild(name.c_str(), scene, picked));
-    GameHost::raise();
+    MenuStandIn::raise();
     return true;
 }
 
@@ -455,6 +504,13 @@ val screenScenes() {
         add(scenes[i].key, scenes[i].label, galleryInGame(scenes[i].key));
     }
     return out;
+}
+
+// Runs the firmware's host and starts a game the firmware carries, such as "free-play", once the
+// game choice shows. Returns false for an id the firmware carries no game of.
+bool screenPlay(std::string id) {
+    showScene(HOST_SCENE, true);
+    return hostPlay(id.c_str());
 }
 
 // Sets the finger the simulated touch controller reports from its next read on, held inside the
@@ -535,6 +591,10 @@ void screenPass() {
             const TouchPoint at = payload<DriverEventType::TOUCH_DOWN>(e);
             note(name, at.x, at.y);
         }
+        if (hostShown) {
+            hostDispatch(e);
+            continue;
+        }
         PinballEvents made;
         if (!screen.translate(e, made)) {
             continue;
@@ -543,7 +603,11 @@ void screenPass() {
             showGesture(made.events[k]);
         }
     }
-    GameHost::follow(screen, inGame);
+    if (hostShown) {
+        hostPass();
+    } else {
+        MenuStandIn::follow(screen, inGame);
+    }
     if (!pendingScene.empty()) {
         const std::string to = pendingScene;
         pendingScene.clear();
@@ -558,12 +622,12 @@ void screenPass() {
     }
 }
 
-void GameHost::build(Screen& screen) {
-    menu.build(screen.hostLayer(), chosen, nullptr);
+void MenuStandIn::build(Screen& screen) {
+    menu.build(ScreenAccess::hostLayer(screen), chosen, nullptr);
     showStatus();
 }
 
-void GameHost::showStatus() {
+void MenuStandIn::showStatus() {
     // Made-up figures stand in for the machine's, as the menu's storyboard shows them.
     EdgeMenuView::Status status;
     status.sound = muted ? "Muted" : LV_SYMBOL_AUDIO " 50 %   " LV_SYMBOL_BELL " 70 %";
@@ -576,40 +640,40 @@ void GameHost::showStatus() {
     menu.show(status);
 }
 
-void GameHost::follow(Screen& screen, bool inGame) {
+void MenuStandIn::follow(Screen& screen, bool inGame) {
     uint16_t x = 0;
     // The host's menu belongs to a running game. On a page the edge is a part of the page.
-    const Screen::Edge e = inGame ? screen.edge(x) : Screen::Edge::NONE;
-    if (e == Screen::Edge::TOUCHED && last != Screen::Edge::TOUCHED) {
+    const ScreenAccess::Edge e = inGame ? ScreenAccess::edge(screen, x) : ScreenAccess::Edge::NONE;
+    if (e == ScreenAccess::Edge::TOUCHED && last != ScreenAccess::Edge::TOUCHED) {
         note("edgeTouched", x, 0);
         menu.hint();
-    } else if (e == Screen::Edge::SWIPING) {
-        if (last != Screen::Edge::SWIPING) {
+    } else if (e == ScreenAccess::Edge::SWIPING) {
+        if (last != ScreenAccess::Edge::SWIPING) {
             note("swipeStarted", x, 0);
         }
         menu.follow(x);
-    } else if (e == Screen::Edge::LET_GO) {
+    } else if (e == ScreenAccess::Edge::LET_GO) {
         note("swipeLetGo", x, 0);
         const bool was = menu.isOpen();
         const bool opens = menu.letGo(x);
         if (opens != was) {
             note(opens ? "menuOpened" : "menuClosed", 0, 0);
         }
-    } else if (e == Screen::Edge::NONE && last == Screen::Edge::TOUCHED) {
+    } else if (e == ScreenAccess::Edge::NONE && last == ScreenAccess::Edge::TOUCHED) {
         // A tap or a rest at the edge lets the hint stand and fade, and the game gets its touch.
         menu.releaseHint();
     }
-    last = e == Screen::Edge::LET_GO ? Screen::Edge::NONE : e;
+    last = e == ScreenAccess::Edge::LET_GO ? ScreenAccess::Edge::NONE : e;
 }
 
-bool GameHost::playBootFilm(Screen& screen) {
+bool MenuStandIn::playBootFilm(Screen& screen) {
     VideoPlayer* player = videoPlayer();
     lv_obj_t* slide = screen.slide(BOOT_LAYER);
     if (player == nullptr || slide == nullptr) {
         DEBUG_LOG("simulator: no slide or no video player for the boot film\n");
         return false;
     }
-    videoFiles().useRoot();
+    FileSystemAccess::useRoot(videoFiles());
     lv_obj_t* viewport = lv_obj_create(slide);
     lv_obj_remove_style_all(viewport);
     lv_obj_set_size(viewport, Display::WIDTH, Display::HEIGHT);
@@ -621,22 +685,22 @@ bool GameHost::playBootFilm(Screen& screen) {
     return true;
 }
 
-void GameHost::stopBootFilm(Screen& screen) {
+void MenuStandIn::stopBootFilm(Screen& screen) {
     screen.remove(BOOT_LAYER);
 }
 
-void GameHost::playPreview(lv_obj_t* viewport, const char* game) {
+void MenuStandIn::playPreview(lv_obj_t* viewport, const char* game) {
     VideoPlayer* player = videoPlayer();
     if (player == nullptr) {
         return;
     }
-    videoFiles().use(game);
+    FileSystemAccess::use(videoFiles(), game);
     if (!player->play(viewport, PREVIEW, true, false)) {
         DEBUG_LOG("simulator: the video player refuses the preview of %s\n", game);
     }
 }
 
-void GameHost::tapped() {
+void MenuStandIn::tapped() {
     if (!menu.isOpen()) {
         return;
     }
@@ -644,7 +708,7 @@ void GameHost::tapped() {
     note("menuClosed", 0, 0);
 }
 
-void GameHost::chosen(EdgeMenuView::Item item, void*) {
+void MenuStandIn::chosen(EdgeMenuView::Item item, void*) {
     static const char* const NAMES[] = {"sound", "lights", "status", "endGame", "close", "mute"};
     // The items lead to the gallery's pages, as the host's menu opens them. Mute leaves the menu
     // open on the muted or unmuted sound.
@@ -672,5 +736,6 @@ EMSCRIPTEN_BINDINGS(screen) {
     emscripten::function("screenFrames", &screenFrames);
     emscripten::function("screenScene", &screenScene);
     emscripten::function("screenScenes", &screenScenes);
+    emscripten::function("screenPlay", &screenPlay);
     emscripten::function("screenAnimate", &controls::setAnimated);
 }

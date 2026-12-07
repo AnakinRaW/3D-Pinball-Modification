@@ -1,14 +1,18 @@
 """Copies the repository's files for the memory card onto the card in the Teensy, over USB.
 
-The script checks the machine config against its schema first. The firmware's card service then
-takes the files while the machine runs, as the Arcade's Card view does. Each file goes in chunks with a checksum to a part file, which takes the file's place once it
-is whole, so a pulled cable leaves the old file standing. Every file under firmware/src/resources/
-but its README goes to the card's root with its path below that folder, so config.yml becomes
-/config.yml. Every file under games/ goes to /games/ with its path. A file on the card that the copy
-writes is replaced. Every other file on the card stays. The Teensy restarts at the end and starts
-with the new files.
+The firmware's card service takes the files while the machine runs, as the Arcade's Machine view
+does. Each file goes in chunks with a checksum to a part file, which takes the file's place once it
+is whole, so a pulled cable leaves the old file standing.
 
-    python firmware/tools/card-upload.py                   firmware/src/resources/ and games/
+Without named files the copy asks the firmware which of its resources, which
+firmware/card-resources.json lists, are missing on the card or outdated, and copies exactly those.
+A seed such as the machine config goes only onto a card that lacks it. Every file under games/ goes
+to /games/ with its path. A named file is copied whatever the card holds: a resource's source to
+the resource's path, and a file of games/ to /games/. The machine config is checked against its
+schema before it is copied. A file on the card that the copy writes is replaced. Every other file
+on the card stays. The Teensy restarts at the end and starts with the new files.
+
+    python firmware/tools/card-upload.py                   the missing and outdated resources, games/
     python firmware/tools/card-upload.py <file>            the named files of the repository
     python firmware/tools/card-upload.py --port COM3       a given port instead of the first Teensy
     python firmware/tools/card-upload.py --no-restart      leaves the machine running
@@ -33,14 +37,21 @@ import serial.tools.list_ports
 
 import arcade_port
 
+from importlib.util import module_from_spec, spec_from_file_location
+
+_spec = spec_from_file_location(
+    "card_resources", os.path.join(os.path.dirname(os.path.abspath(__file__)), "card-resources.py"))
+card_resources = module_from_spec(_spec)
+_spec.loader.exec_module(card_resources)
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-RESOURCES = os.path.join(ROOT, "firmware", "src", "resources")    # the card's root
 GAMES = os.path.join(ROOT, "games")                               # the card's /games/
-SKIPPED = {"README.md"}    # the folder's description, which stays in the repository
+CONFIG = "/config.yml"     # the machine config, checked against its schema before it goes
 TEENSY_VID = 0x16C0        # PJRC's USB vendor id
 BAUD = 115200              # ignored by USB serial, needed by pyserial
-CHUNK_BYTES = 4096         # CardService::CHUNK_BYTES
+CHUNK_BYTES = 32768        # CardService::CHUNK_BYTES
 ANSWER_TIMEOUT_S = 10      # longer than any write of a chunk takes on the card
+CHECK_TIMEOUT_S = 120      # the Arcade's CHECK_TIMEOUT_MS: CHECK reads the 40 MB boot film whole
 OPEN_TIMEOUT_S = 20        # the Teensy's start after a flash
 RETRIES = 3                # the times a chunk whose checksum failed is sent again
 PREFIX = "CARD "
@@ -80,9 +91,9 @@ class Link:
     def send(self, data):
         self.port.write(data)
 
-    def answer(self):
+    def answer(self, timeout_s=ANSWER_TIMEOUT_S):
         """Gets the next line that starts with CARD, without the prefix."""
-        deadline = time.monotonic() + ANSWER_TIMEOUT_S
+        deadline = time.monotonic() + timeout_s
         while True:
             while b"\n" not in self.buffer:
                 if time.monotonic() > deadline:
@@ -101,7 +112,7 @@ class Link:
             answer = self.answer()
             if answer.startswith(f"HELLO {word} "):
                 result = answer[len(f"HELLO {word} "):]
-                if result != "READY":
+                if result.split(" ")[0] != "READY":
                     raise Failure(result)
                 return
 
@@ -130,6 +141,21 @@ def put(link, card_path, data):
             raise Failure(f"{card_path}: {answer}")
 
 
+def check(link):
+    """Gets the card paths of the resources the firmware reports missing or outdated."""
+    link.send(f"{PREFIX}CHECK\n".encode())
+    stale = []
+    while True:
+        answer = link.answer(CHECK_TIMEOUT_S)
+        if answer.startswith("END "):
+            return stale
+        if not answer.startswith("RESOURCE "):
+            raise Failure(f"CHECK: {answer}")
+        verdict, path = answer[len("RESOURCE "):].split(" ", 1)
+        if verdict != "OK":
+            stale.append(path)
+
+
 def upload(link, card_path, data):
     """Writes one file onto the card through a part file that takes its place once whole."""
     part = card_path + ".part"
@@ -140,25 +166,33 @@ def upload(link, card_path, data):
         raise Failure(f"{card_path}: {answer}")
 
 
+def resources():
+    """Gets each resource's source in the repository by its path on the card."""
+    return {e["card"]: os.path.normpath(os.path.join(ROOT, e["source"])) for e in card_resources.load()}
+
+
 def card_path(path):
     """Gets a repository file's path on the card."""
-    for folder, prefix in ((RESOURCES, "/"), (GAMES, "/games/")):
-        relative = os.path.relpath(path, folder).replace("\\", "/")
-        if not relative.startswith("..") and os.path.basename(path) not in SKIPPED:
-            return prefix + relative
-    raise Failure(f"{path} lies outside firmware/src/resources/ and games/")
+    for card, source in resources().items():
+        if os.path.normcase(os.path.normpath(source)) == os.path.normcase(path):
+            return card
+    relative = os.path.relpath(path, GAMES).replace("\\", "/")
+    if not relative.startswith(".."):
+        return "/games/" + relative
+    raise Failure(f"{path} is no resource of firmware/card-resources.json and lies outside games/")
 
 
-def card_files(named):
-    """Gets each repository file with its path on the card."""
-    if named:
-        paths = [os.path.abspath(p) for p in named]
-    else:
-        paths = []
-        for top in (RESOURCES, GAMES):
-            for folder, _, names in os.walk(top):
-                paths += [os.path.join(folder, n) for n in sorted(names) if n not in SKIPPED]
+def game_files():
+    """Gets every file under games/ with its path on the card."""
+    paths = []
+    for folder, _, names in os.walk(GAMES):
+        paths += [os.path.join(folder, n) for n in sorted(names)]
     return [(path, card_path(path)) for path in paths]
+
+
+def named_files(named):
+    """Gets each named repository file with its path on the card."""
+    return [(os.path.abspath(p), card_path(os.path.abspath(p))) for p in named]
 
 
 def check_config():
@@ -180,7 +214,10 @@ def check_config():
 
 
 def copy(port_name, files, restart):
-    """Sends the files to the card service and gets how many failed, None where none went."""
+    """Sends the files to the card service and gets how many failed, None where none went.
+
+    Without files it copies the resources the firmware reports missing or outdated, then games/.
+    """
     port = open_port(port_name)
     if port is None:
         print("no Teensy on USB serial")
@@ -193,7 +230,23 @@ def copy(port_name, files, restart):
         except Failure as e:
             print(e)
             return None
+        if files is None:
+            try:
+                sources = resources()
+                files = [(sources[card], card) for card in check(link)] + game_files()
+            except Failure as e:
+                print(e)
+                return None
+            if not files:
+                print("every resource is on the card")
+        if any(card == CONFIG for _, card in files) and not check_config():
+            print("the machine config does not match its schema")
+            return None
         for path, card in files:
+            if card_resources.lfs_pointer(path):
+                print(f"{card}: {os.path.relpath(path, ROOT)} is an LFS pointer, git lfs pull fetches it")
+                failed += 1
+                continue
             with open(path, "rb") as f:
                 data = f.read()
             try:
@@ -213,20 +266,17 @@ def copy(port_name, files, restart):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("files", nargs="*", help="files under firmware/src/resources/ or games/, "
-                        "by default all of them")
+    parser.add_argument("files", nargs="*", help="resources' sources or files under games/, by "
+                        "default the missing and outdated resources and games/")
     parser.add_argument("--port", help="the Teensy's serial port, by default the first one found")
     parser.add_argument("--no-restart", action="store_true",
                         help="leaves the machine running with the files it read at its start")
     args = parser.parse_args()
 
     try:
-        files = card_files(args.files)
-    except Failure as e:
+        files = named_files(args.files) if args.files else None
+    except (Failure, OSError, KeyError, card_resources.ResourceError) as e:
         print(e)
-        return 1
-    if not check_config():
-        print("the machine config does not match its schema")
         return 1
     # the Arcade's page holds the port while it is connected
     with arcade_port.released("the card upload"):

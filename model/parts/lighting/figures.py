@@ -30,7 +30,7 @@ asm("len_sides_ceiling", 115.5, "cm", src="the strip the side panels and the dio
 asm("len_other_stock", 45, "cm", src="the strip the other stock positions take, a rough length")
 dec("hole_min", 6, "mm", src="the narrowest hole a new playfield light gets")
 dec("hole_max", 10, "mm", src="the widest hole a new playfield light gets")
-dec("n_leds", 244, "", src="every LED the light layout table plans")
+dec("n_leds", 241, "", src="every LED the light layout table plans")
 dec("n_perimeter", 158, "", src="the LEDs of the two perimeter chains, A and B, in the light layout table")
 dec("n_perimeter_lit_3a", 80, "", src="the perimeter LEDs the 3 A adapter lights, every second of A and "
     "B, 40 each in the light layout table")
@@ -417,11 +417,17 @@ for _key, _name, _unit in (("pm_red", "RED_MW", "mW"), ("pm_green", "GREEN_MW", 
                            ("pm_blue", "BLUE_MW", "mW"), ("pm_dark", "DARK_MW", "mW"),
                            ("v_rail", "VOLTS", "V"),
                            ("i_supply_3a", "ADAPTER_MIN_A", "A"), ("i_supply_6a", "ADAPTER_MAX_A", "A"),
-                           ("ambient_max_3a", "PROFILE_3A[1]", ""), ("playfield_max", "PROFILE_3A[2]", ""),
-                           ("i_budget", "PROFILE_3A[3]", "mA"),
-                           ("ambient_max_6a", "PROFILE_6A[1]", ""), ("playfield_max", "PROFILE_6A[2]", ""),
-                           ("i_budget_6a", "PROFILE_6A[3]", "mA")):
+                           ("ambient_ceiling", "AMBIENT_CEILING", ""), ("playfield_max", "PROFILE_3A[2]", ""),
+                           ("i_budget", "PROFILE_3A[3]", "mA"), ("playfield_max", "PROFILE_6A[2]", ""),
+                           ("i_budget_6a", "PROFILE_6A[3]", "mA"), ("n_ramp", "RAMP_FRAMES", "")):
     MODEL.in_code(_key, file=LIGHTING_H, name=_name, unit=_unit)
+# The driver works out the ambient brightness from the configured LEDs at start-up. Its test holds
+# the planned layout to the profiles' figures.
+AMBIENT_TEST = "firmware/tests/test_ambient-brightness/test_main.cpp"
+for _key, _name in (("n_leds", "DESIGN_LEDS"), ("n_ceiling", "DESIGN_CEILING_LEDS"),
+                    ("ambient_max_3a", "AMBIENT_MAX_3A"), ("ambient_max_6a", "AMBIENT_MAX_6A"),
+                    ("ambient_ceiling", "MOST")):
+    MODEL.in_code(_key, file=AMBIENT_TEST, name=_name, unit="")
 
 # -- the frame ----------------------------------------------------------------
 DRIVER = "firmware/src/drivers/ws2812-color-encoder.h"

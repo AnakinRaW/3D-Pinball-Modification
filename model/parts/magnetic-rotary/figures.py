@@ -92,11 +92,14 @@ with MODEL.block("READ", section=READ):
 fig("t_still", "ms", "n_still * t_tick", moves="+n_still +t_tick", stated=False)
 
 # -- the magnet ---------------------------------------------------------------
-dec("gap_min", 0.5, "mm", src="the near end of the gap between magnet and AS5600 that the Seeed "
-    "wiki gives for the 101020692, adopted")
-dec("gap_max", 3, "mm", src="the far end of that gap, adopted from the Seeed wiki")
-dec("d_magnet", 6, "mm", src="the magnet diameter the AS5600 datasheet quotes its axis "
-    "displacement for, adopted")
+dec("d_magnet", 6, "mm", src="the 6 x 2.5 mm N35 disc magnet of the build, the diameter the "
+    "AS5600 datasheet quotes its axis displacement for")
+dec("t_magnet", 2.5, "mm", src="the height of that magnet")
+dec("gap_min", 0, "mm", src="the near end of the gap between the magnet's face and the AS5600's "
+    "package that magnet-model/index.html computes for the 6 x 2.5 mm N35, with 30 to 90 mT on "
+    "the Hall circle (AS5600 datasheet, Figure 11): even touching stays under 90 mT")
+dec("gap_max", 1.9, "mm", src="the far end of that gap from the same computation, 1.948 mm with "
+    "the weakest N35 and the deepest die, rounded down")
 
 # -- the supply ---------------------------------------------------------------
 with MODEL.block("SUPPLY", section=SUPPLY):
@@ -146,3 +149,11 @@ MODEL.net("SCL, the pull-ups",
 MODEL.draws("i_dd", pool=TEENSY_RAIL)   # the module, fed from the Teensy's 3V3
 MODEL.draws(pool="driver tick")      # one read requested on every tick
 MODEL.draws(pool="device monitor")
+
+# -- the driver's constants -----------------------------------------------------
+ROTARY_H = "firmware/src/drivers/magnetic-rotary.h"
+for _key, _name, _unit in (("n_steps", "STEPS", "steps"),
+                           ("n_dead", "DEAD_STEPS", "steps"),
+                           ("n_still", "STILL_READS", ""),
+                           ("t_fail", "FAIL_MS", "ms")):
+    MODEL.in_code(_key, file=ROTARY_H, name=_name, unit=_unit)

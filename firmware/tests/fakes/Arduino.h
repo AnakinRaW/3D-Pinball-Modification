@@ -38,9 +38,6 @@ inline void interrupts() {}
 #ifndef INPUT
 #define INPUT 0
 #endif
-#ifndef OUTPUT
-#define OUTPUT 1
-#endif
 #ifndef CHANGE
 #define CHANGE 4
 #endif
@@ -55,7 +52,6 @@ struct FakePin {
     uint32_t pad = 0;          // the pad's control register, which pinMode() writes anew
     void (*isr)() = nullptr;   // the function attachInterrupt() took
     int interruptMode = -1;    // the mode attachInterrupt() took, -1 before any
-    uint8_t written = LOW;     // the last digitalWriteFast()
     int duty = -1;             // the last analogWrite(), -1 before any and after pinMode()
     uint32_t dutyBits = 0;     // the resolution at the last analogWrite()
     float frequencyHz = 0;     // the last analogWriteFrequency(), 0 before any
@@ -72,25 +68,21 @@ inline void pinMode(uint8_t pin, int mode) {
     fakePins[pin].duty = -1;
 }
 
-inline void digitalWriteFast(uint8_t pin, uint8_t level) {
-    fakePins[pin].written = level;
-}
-
 /// The resolution analogWrite() takes its value at, one setting for every pin. The Teensy core
 /// starts it at 8 bits.
-inline uint32_t fakeWriteBits = 8;
+inline uint32_t fakeAnalogBits = 8;
 
 /// Sets the resolution and gives the one before, as the Teensy core does.
 inline uint32_t analogWriteResolution(uint32_t bits) {
-    const uint32_t old = fakeWriteBits;
-    fakeWriteBits = bits;
+    const uint32_t old = fakeAnalogBits;
+    fakeAnalogBits = bits;
     return old;
 }
 
 /// Hands the pin to its timer with the value and the resolution at the call.
 inline void analogWrite(uint8_t pin, int value) {
     fakePins[pin].duty = value;
-    fakePins[pin].dutyBits = fakeWriteBits;
+    fakePins[pin].dutyBits = fakeAnalogBits;
 }
 
 inline void analogWriteFrequency(uint8_t pin, float frequencyHz) {
@@ -145,3 +137,52 @@ inline FakeSerial Serial;
 #ifndef INPUT_PULLUP
 #define INPUT_PULLUP 2
 #endif
+
+// The output side of a pin and the busy wait. A pin keeps the level the code drives in
+// fakeOutputs, and fakeWrites notes every write with its time. A wait runs fakeWait where a test
+// sets it, so a test can run the driver tick while the code waits.
+#ifndef OUTPUT
+#define OUTPUT 1
+#endif
+
+/// The output data register of each pin, bit 0 the level the code drives.
+inline volatile uint32_t fakeOutputs[FAKE_PINS] = {};
+
+/// One call of digitalWriteFast() with the level it wrote and the time GPT2_CNT gave.
+struct FakeWrite {
+    uint8_t pin;
+    uint8_t level;
+    uint32_t timeUs;
+};
+/// The writes fakeWrites keeps. A write past them is counted in fakeWriteCount and not kept.
+constexpr size_t FAKE_WRITES = 256;
+inline FakeWrite fakeWrites[FAKE_WRITES];
+inline size_t fakeWriteCount = 0;
+
+inline void digitalWriteFast(uint8_t pin, uint8_t level) {
+    fakeOutputs[pin] = level != LOW ? 1 : 0;
+    if (fakeWriteCount < FAKE_WRITES) {
+        fakeWrites[fakeWriteCount] = {pin, level, GPT2_CNT};
+    }
+    fakeWriteCount = fakeWriteCount + 1;
+}
+
+inline volatile uint32_t* portOutputRegister(uint8_t pin) {
+    return &fakeOutputs[pin];
+}
+
+inline uint32_t digitalPinToBitMask(uint8_t) {
+    return 1;
+}
+
+/// Runs in place of a wait, with the microseconds the wait takes. Without it, a wait moves GPT2_CNT
+/// on by its length.
+inline void (*fakeWait)(uint32_t us) = nullptr;
+
+inline void delayMicroseconds(uint32_t us) {
+    if (fakeWait != nullptr) {
+        fakeWait(us);
+        return;
+    }
+    GPT2_CNT = GPT2_CNT + us;
+}

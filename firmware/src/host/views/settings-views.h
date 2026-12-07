@@ -169,6 +169,8 @@ private:
 class CalibrateTouchView : public View {
 public:
     static constexpr uint8_t MARKS = 4;   // host-screens.md: one mark per corner
+    /// How far a mark's center lies in from the two edges of its corner, in pixels
+    static constexpr uint16_t MARK_INSET_PX = 12;
 
     /// What the player can press.
     enum Action : uint8_t { CANCEL };

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { featureAt } from "../model/features";
 import { resolveItem } from "../model/part-card";
 import { RampSwitch } from "./RampSwitch";
-import { targetOf } from "./Studio";
+import { targetOf } from "./studio/tabs/lights/Lights";
 import type { Point } from "../model/playfield";
 import { placeLabels, LABEL_FONT, type Ring } from "../model/highlight";
 import type { Model, State } from "../state";

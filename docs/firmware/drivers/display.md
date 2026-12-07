@@ -12,6 +12,14 @@ The caller hands `send()` a function. The driver calls it from its interrupt onc
 
 The driver sends a rectangle column by column, as the panel builds its picture. A whole screen then [tears](../../parts/display/design.md#limitations) in only 1.2 % of the screens sent. The pixels have to lie in RAM1 or RAM2, since the PSRAM serves reads down the columns too slowly.
 
+## The pixel the panel keeps
+
+The panel writes a pixel only once the next one arrives. It keeps a rectangle's last pixel and writes it at the start of the next rectangle. Every pixel there then lands one place further on. The ILI9341's datasheet does not describe this.
+
+The driver therefore sends a rectangle from its second pixel on and adds one burst. That burst wraps to the rectangle's start and ends with the first pixel.
+
+While a rectangle goes out, its top left pixel shows that of the rectangle sent before.
+
 ## Start-up
 
 `begin()` waits until 285 ms after power-up, as [`design.md`](../../parts/display/design.md#appendix-derivations) derives. It then resets the panel by command, since a restart of the Teensy can find the panel awake. It sends the power, frame rate and gamma setup that the ILI9341 libraries send, sets the panel to RGB565 in landscape and ends with a black screen.
@@ -38,7 +46,7 @@ The driver publishes no events.
 
 The panel never answers, since its read line RD is tied high. The driver therefore cannot tell whether the panel works and reports no fault.
 
-The panel shares the module's supervisor with the touch controller. If the module's 3.3 V falls below 3 V, the supervisor resets both. The panel then comes back asleep with its display off. The [touch driver](touch.md#device-faults) reports the controller failed while it is silent and recovered once it answers again. The host then calls the [screen](../components/screen.md)'s `restart()`, which calls the driver's. The driver sends the panel the same setup as `begin()`. Until the panel is back, `restarting()` is true. The screen runs no LVGL meanwhile. Then it sends the whole picture again. While the panel waits during the setup, the processor goes on with other work.
+The panel shares the module's supervisor with the touch controller. If the module's 3.3 V falls below 3 V, the supervisor resets both. The panel then comes back asleep with its display off. The [touch driver](touch.md#device-faults) reports the controller failed while it is silent and recovered once it answers again. The host then restarts the [screen](../components/screen.md), which sends the panel the same setup as `begin()`. The screen runs no LVGL until the panel is back. It then sends the whole picture again. The processor goes on with other work while the panel waits during the setup.
 
 ## Backlight
 

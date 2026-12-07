@@ -1,6 +1,7 @@
-// The top bar, the feature list, the feature card and a part's card.
+// The top bar with the link pill, the feature list, the feature card and a part's card.
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
+import { LinkPill } from "./machine/LinkPill";
 import { applyTheme, storedTheme, systemTheme, type Theme } from "./theme";
 import type { Inline } from "../model/markdown";
 import { card } from "../model/part-card";
@@ -23,12 +24,12 @@ export function InlineText({ tokens }: { tokens: Inline[] }) {
 
 // the views on the top bar's left in their order, and the studio on its right; a view without a value
 // comes with a later phase
-type View = "features" | "games" | "card" | "studio";
+type View = "features" | "games" | "machine" | "studio";
 const VIEWS: { value?: View; label: string }[] = [
   { value: "features", label: "Features" },
   { value: "games", label: "Games" },
   { label: "Replays" },
-  { value: "card", label: "Card" },
+  { value: "machine", label: "Machine" },
 ];
 
 function ViewTab({ state, value, label }: { state: State; value?: View; label: string }) {
@@ -70,6 +71,7 @@ export function TopBar({ state }: { state: State }) {
       <nav class="tabs studio-tab">
         <ViewTab state={state} value="studio" label="Studio" />
       </nav>
+      <LinkPill openMachine={() => (state.view.value = "machine")} />
     </header>
   );
 }

@@ -14,7 +14,7 @@ Figures are quoted from the Amazon listing B0D846Z73P, which gives no drawing an
 | Size | 26 × 33 mm |
 | Pack | 4 boards |
 
-The silkscreen numbers the header and the socket. The even pins sit on the row at the board's edge, and each odd pin sits beside its even pin, toward the socket. Header pin n carries socket contact n, and pin 1 lies at the end where the socket has contact 1. The header's position on the board is not stated and has not been measured.
+The silkscreen numbers the header and the socket. The even pins sit on the row at the board's edge. Each odd pin sits beside its even pin, toward the socket. Header pin n carries socket contact n. Pin 1 lies at the end where the socket has contact 1. The header's position on the board is not stated and has not been measured.
 
 ## Flat flex cable
 

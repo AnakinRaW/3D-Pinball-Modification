@@ -2,6 +2,7 @@
 
 #include "test-drivers.h"
 #include "components/file-system.h"
+#include "components/rotating-sea-lion.h"
 #include "components/screen.h"
 #include "components/sounds.h"
 #include "components/video-player.h"
@@ -11,6 +12,8 @@
 #include "drivers/break-beam.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
+#include "drivers/solenoid-driver.h"
+#include "drivers/magnetic-rotary.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
@@ -26,8 +29,11 @@ Display display;
 Touch touch(io::wire2Bus, events, driverTick);
 Screen screen(display);
 VideoPlayer videoPlayer(screen, files, sounds);
+SolenoidDriver solenoids(events, driverTick);
 Lighting lighting;
 BreakBeamDriver breakBeam(events);
 ToggleSwitch toggleSwitch(events, driverTick);
+MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
+RotatingSeaLion seaLion;
 
 }   // namespace test

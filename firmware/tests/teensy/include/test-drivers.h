@@ -12,7 +12,10 @@ class ToggleSwitch;
 class Display;
 class FileSystem;
 class Lighting;
+class MagneticRotaryDriver;
+class RotatingSeaLion;
 class Screen;
+class SolenoidDriver;
 class Sounds;
 class Touch;
 class VideoPlayer;
@@ -30,5 +33,8 @@ extern VideoPlayer videoPlayer;
 extern Lighting lighting;
 extern BreakBeamDriver breakBeam;
 extern ToggleSwitch toggleSwitch;
+extern SolenoidDriver solenoids;
+extern MagneticRotaryDriver rotary;
+extern RotatingSeaLion seaLion;
 
 }   // namespace test

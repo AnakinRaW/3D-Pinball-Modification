@@ -20,6 +20,7 @@ public:
     static constexpr uint32_t HINT_IN_MS = 150;      // host-screens.md: t_hint_in
     static constexpr uint32_t HINT_STAY_MS = 1000;   // host-screens.md: t_hint_stay
     static constexpr uint32_t HINT_FADE_MS = 300;    // host-screens.md: t_hint_fade
+    static constexpr int32_t DRAG_SLOP_PX = 10;      // a finger moved this far drags the drawer
 
     /// What the player can choose in the menu. MUTE leaves the menu open, the host decides the
     /// rest.
@@ -80,6 +81,10 @@ public:
     bool letGo(uint16_t x);
 
     /// Snaps an open drawer back in SNAP_MS, for a tap on the game or 20 s without a touch.
+    ///
+    /// A finger that drags the open drawer to the right moves it with itself. Let go past half the
+    /// drawer's width, the drawer snaps back as close() does, and before that it snaps open again.
+    /// A drag chooses no item.
     void close();
 
     /// Brings the drawer and the hint in front of everything else on the parent, so overlays the
@@ -116,6 +121,7 @@ private:
 
     static void clicked(lv_event_t* e);
     static void faded(lv_anim_t* a);
+    static void dragged(lv_event_t* e);
 
     lv_obj_t* drawer = nullptr;
     lv_obj_t* tab = nullptr;
@@ -127,4 +133,6 @@ private:
     Chosen chosen = nullptr;
     void* context = nullptr;
     bool open = false;
+    int32_t pressX = 0;      // where the finger came down on the open drawer
+    bool dragging = false;   // the finger on the drawer drags it, so its lift chooses nothing
 };

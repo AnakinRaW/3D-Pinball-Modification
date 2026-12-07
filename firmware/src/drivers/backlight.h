@@ -18,7 +18,7 @@ public:
     /// The range of the screen's level, a share of its slider.
     static constexpr float LEVEL_MIN = 0;
     static constexpr float LEVEL_MAX = 1;
-    static constexpr float LEVEL_DEFAULT = 1;   // display.brightness's default
+    static constexpr float LEVEL_DEFAULT = 1;   // backlight.brightness's default
 
     /// Drives the backlight's pin high, which turns the backlight off.
     ///

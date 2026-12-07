@@ -12,6 +12,7 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "components/file-system.h"
+#include "host/file-system-access.h"
 #include <string>
 #include <unity.h>
 
@@ -35,16 +36,6 @@ struct Service : StorageService {
     ~Service() = default;
 };
 
-// The host's side of the file system, as the game host reaches it.
-class GameHost {
-public:
-    static void use(FileSystem& files, const char* game) { files.use(game); }
-    static void useRoot(FileSystem& files) { files.useRoot(); }
-    static FileWriter openFull(const FileSystem& files, const char* path) {
-        return files.openFull(path);
-    }
-};
-
 void setUp() {}
 void tearDown() {}
 
@@ -53,7 +44,7 @@ static void testPaths() {
     Service storage(card);
     FileSystem files(storage);
     TEST_ASSERT_EQUAL_STRING("", files.open("best").name());
-    GameHost::use(files, "a");
+    FileSystemAccess::use(files, "a");
     TEST_ASSERT_EQUAL_STRING("/games/a/best", files.open("best").name());
     TEST_ASSERT_EQUAL_STRING("/games/a/audio/1.wav", files.open("audio/1.wav").name());
     TEST_ASSERT_EQUAL_STRING("", files.open("").name());
@@ -70,16 +61,17 @@ static void testPaths() {
     uint8_t into[1];
     files.open("").read(0, into, sizeof into, r);
     TEST_ASSERT_TRUE(r.status() == FileStatus::FAILED);
-    TEST_ASSERT_EQUAL_STRING("/config.yml", GameHost::openFull(files, "/config.yml").name());
+    TEST_ASSERT_EQUAL_STRING("/config.yml",
+                             FileSystemAccess::openFull(files, "/config.yml").name());
 }
 
 static void testSwitch() {
     NoCard card;
     Service storage(card);
     FileSystem files(storage);
-    GameHost::use(files, "a");
+    FileSystemAccess::use(files, "a");
     const FileWriter first = files.open("best");
-    GameHost::use(files, "b");
+    FileSystemAccess::use(files, "b");
     const FileWriter second = files.open("best");
     TEST_ASSERT_EQUAL_STRING("/games/a/best", first.name());
     TEST_ASSERT_EQUAL_STRING("/games/b/best", second.name());
@@ -89,7 +81,7 @@ static void testRoot() {
     NoCard card;
     Service storage(card);
     FileSystem files(storage);
-    GameHost::useRoot(files);
+    FileSystemAccess::useRoot(files);
     const FileWriter film = files.open("video/intro.rgb");
     TEST_ASSERT_EQUAL_STRING("/video/intro.rgb", film.name());
     TEST_ASSERT_EQUAL_STRING("", files.open("").name());
@@ -100,7 +92,7 @@ static void testRoot() {
     TEST_ASSERT_EQUAL_STRING(("/" + longest).c_str(), files.open(longest.c_str()).name());
     const std::string tooLong = longest + "x";
     TEST_ASSERT_EQUAL_STRING("", files.open(tooLong.c_str()).name());
-    GameHost::use(files, "a");
+    FileSystemAccess::use(files, "a");
     TEST_ASSERT_EQUAL_STRING("/games/a/video/intro.rgb", files.open("video/intro.rgb").name());
     TEST_ASSERT_EQUAL_STRING("/video/intro.rgb", film.name());
 }

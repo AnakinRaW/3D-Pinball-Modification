@@ -41,7 +41,7 @@ The component checks in its `update()` whether the time is up. The [host](../gam
 
 `release()` refuses while a release is running and while the store is empty.
 
-`BallStored` is raised when `front` or `back` reports a ball that was not in the store before. The component keeps the number of balls it has counted in. That number starts with the balls in the store when the main loop begins, after the [start-up](../general-design.md#main-program) with every coil's first pull. When `stored()` rises above that number, it raises one `BallStored` for each ball more. A `BallReleased` takes one ball off the number. A ball that rolls from `back` up to `front` takes up to 2 s for it. On the way it crosses the rear finger's slot between the two foils. While it is there, `stored()` reads one ball less. `stored()` never rises above the number, so that ball raises no `BallStored`. Two balls that drain together and cross the break beam as one `Drained` still raise two `BallStored`.
+`BallStored` is raised once for each ball that arrives in the store. The balls that lie in the store when the main loop begins raise none. The main loop begins after the [start-up](../general-design.md#main-program) with every coil's first pull. A ball that rolls from `back` up to `front` takes up to 2 s for it. On the way it crosses the rear finger's slot between the two foils. While it is there, `stored()` reads one ball less. The ball raises no `BallStored` when it reaches `front`. Two balls that drain together and cross the break beam as one `Drained` still raise two `BallStored`.
 
 ## Drain lamp
 

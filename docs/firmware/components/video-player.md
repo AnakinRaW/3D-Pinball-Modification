@@ -1,20 +1,24 @@
 # Video player component
 
-The video player plays videos in a viewport. The viewport is an LVGL object that the game creates on its [slide](screen.md#slides) and the host on its layer, sized and placed by its creator. A video may bring its sound, which then plays through the [sounds](sounds.md) over the music.
+The video player plays videos in a viewport. The viewport is an LVGL object that the game creates on its [slide](screen.md#slides) or the host on its layer. Its creator sizes and places it. A video may bring its sound, which then plays through the [sounds](sounds.md) over the music.
 
 ## Playing
 
 `play()` plays a video in a viewport. The video takes the viewport's size and place when it starts. A viewport over the whole screen plays it fullscreen. LVGL draws the objects of a slide in the order the game created them. The video is drawn inside its viewport. Objects created before the viewport lie behind the video. A background larger than the viewport shows around the video. Objects created after the viewport lie in front of the video, such as a caption or a frame over its edge. The game overlay layer and the host's layer lie in front of every video. LVGL draws them over each frame.
 
-A video named `jackpot` is the file `video/jackpot.rgb` in the game's directory. With `sound`, its sound `audio/jackpot.wav` plays as a [track](sounds.md#music) over every track of the game. The track that played is paused meanwhile. With `loop`, the video and its sound repeat. The sound repeats without a gap, and each of its passes starts a pass of the video. A sound longer than the video holds the video's last frame until it starts over.
+A video named `jackpot` is the file `video/jackpot.rgb` in the game's directory. With `sound`, its sound `audio/jackpot.wav` plays as a [track](sounds.md#music) over every track of the game. The track that played is paused meanwhile. With `loop`, the video and its sound repeat. The sound repeats without a gap. Each of its passes starts a pass of the video. A sound longer than the video holds the video's last frame until it starts over.
 
 The video player shows each frame as an LVGL image. It reserves memory for one second of frames in the screen's [picture memory](screen.md#pictures) when the video starts and frees it when the video ends or stops. A full-screen frame takes 150 KB. When the picture memory is full, `play()` plays nothing and returns false.
 
-The video player runs as an LVGL timer. The [screen](screen.md)'s `render()` runs it in every pass of the main loop. The card reads the frames ahead while LVGL draws the frame that is due. It reads each frame in one go with the [storage priority](../drivers/storage.md#requests) `RAISED`. The second of frames read ahead carries the video through a card that stalls while it writes, which on the bench took up to 953 ms. When a frame is due, the video player makes LVGL redraw the screen right away, without waiting for LVGL's own refresh. The frame LVGL has drawn from then takes the next read. While a video on a slide plays, LVGL's own refresh pauses. The screen is then redrawn only with each frame of the video. A change elsewhere on the screen, such as a new score, appears with the next frame. A video with sound takes its time from its sound. The sound starts once the first four frames have landed, so picture and sound start together. It shows the frame that belongs to how far the sound has played, so a sound that stalls holds the video with it. When the sound ends before the video, the video switches to the clock and plays on from the frame it shows. A video without sound takes its time from its start. A frame that the card brings late stays on the screen longer. The video then skips to the frame that is due.
+The [screen](screen.md)'s `render()` runs the video player in every pass of the main loop. The card reads the frames ahead while LVGL draws the frame that is due. It reads each frame in one go with the [storage priority](../drivers/storage.md#requests) `RAISED`. The second of frames read ahead carries the video through a card that stalls while it writes. Such a stall took up to 953 ms on the bench.
+
+A frame shows as soon as it is due. While a video on a slide plays, LVGL's regular refresh pauses. The screen is then redrawn only with each frame of the video. A change elsewhere on the screen, such as a new score, appears with the next frame.
+
+A video with sound takes its time from its sound. The sound starts once the first four frames have landed, so picture and sound start together. The video shows the frame that belongs to how far the sound has played, so a sound that stalls holds the video with it. When the sound ends before the video, the video plays on by the clock from the frame it shows. A video without sound takes its time from its start. A frame that the card brings late stays on the screen longer. The video then skips to the frame that is due.
 
 ## Owner
 
-A video belongs to the slide or the host's layer its viewport lies on. It plays only while that shows, and `play()` returns false for any other viewport. When another slide covers the video's slide or the host's layer is hidden, the video stops with its sound. A mode that wants its video back starts it again once its slide shows. Objects and layers in front of the video leave it playing, however much of it they hide. When the viewport is deleted or its slide removed, the video stops as well. It then ends its sound and frees its frame in the picture memory. A video on the host's layer keeps LVGL's refresh running, so the rest of the host's page goes on drawing while the card brings no frame.
+A video belongs to the slide or the host's layer its viewport lies on. It plays only while that slide or layer shows. `play()` returns false for any other viewport. When another slide covers the video's slide or the host's layer is hidden, the video stops with its sound. A mode that wants its video back starts it again once its slide shows. Objects and layers in front of the video leave it playing, however much of it they hide. When the viewport is deleted or its slide removed, the video stops as well. It then ends its sound and frees its frame in the picture memory. A video on the host's layer keeps LVGL's refresh running, so the rest of the host's page goes on drawing while the card brings no frame.
 
 One video plays at a time. A new video replaces it. `stop()` stops the video in a viewport and its sound. When a video with sound ends or stops, its sound ends with it. The paused track then resumes.
 
@@ -22,7 +26,7 @@ One video plays at a time. A new video replaces it. `stop()` stops the video in 
 
 `playing()` tells whether a video still plays in a viewport. When it has played to its end, the video player ends its sound and makes `MOVIE_ENDED`. A video that loops never ends and makes none. A video that is stopped, replaced or hidden makes none either, nor does one on the host's layer.
 
-The timer detects the end. The video player hands `MOVIE_ENDED` to the game in its next `update()`, as every [component with timed work](../game-abstraction.md#playfield-components) does.
+The video player hands `MOVIE_ENDED` to the game in its next `update()`, as every [component with timed work](../game-abstraction.md#playfield-components) does.
 
 | Event | When | Payload |
 |---|---|---|

@@ -1,0 +1,183 @@
+// Runs the games on the machine. The host hands every driver event to the components and their
+// pinball events to the running game, moves the game through its phases and starts the next game
+// once the screen has cleared the last one's pictures. It keeps the list of failed devices, so no
+// component and no game sees a fault, and it plays the boot film before the first game.
+//
+// Design: docs/firmware/game-abstraction.md, Host.
+#pragma once
+#include "core/device-monitor.h"
+#include "core/event-queue.h"
+#include "drivers/storage-service.h"
+#include "game/component.h"
+#include "game/game.h"
+#include "game/layer.h"
+#include "game/machine.h"
+#include <stddef.h>
+#include <stdint.h>
+
+class GameHost {
+public:
+    /// The most components add() takes, a decision with room for every playfield component.
+    static constexpr size_t MAX_COMPONENTS = 16;
+    /// The boot film's layer. No game runs while the film plays, so no mode holds its key.
+    static constexpr Layer BOOT_LAYER = {1, 0};
+    /// The boot film's name: video/intro.rgb with audio/intro.wav at the card's root.
+    static constexpr const char* BOOT_FILM = "intro";   // media.md: the boot film
+
+    /// Where the running game stands in its lifecycle.
+    enum class Phase : uint8_t { STOPPED, INTRO, PLAY, POST_GAME };
+
+    /// What the host drives beyond the Machine.
+    struct Links {
+        /// Arms the solenoids' contacts with true and disarms them with false, nullptr without
+        /// solenoids. The host arms them exactly while a game is in Play.
+        void (*arm)(bool armed) = nullptr;
+        /// Guards a directory of the card against the computer's writes, nullptr without a card
+        /// service. The host names the running game's directory, such as "/games/a", from the
+        /// game's start until it stops, and nullptr while no game runs.
+        void (*guard)(const char* directory) = nullptr;
+    };
+
+    /// Creates the host of a machine. No game runs yet.
+    ///
+    /// @param machine  The components every game gets in start().
+    /// @param links    What the host drives beyond @p machine.
+    GameHost(Machine& machine, const Links& links) : machine(machine), links(links) {}
+
+    GameHost(const GameHost&) = delete;
+    GameHost& operator=(const GameHost&) = delete;
+
+    /// Offers the driver events to a further component, after those added before.
+    ///
+    /// @return  False when MAX_COMPONENTS are added already, and the component gets no event.
+    /// @note    The main task calls it at the start, before begin().
+    bool add(Component& component);
+
+    /// Starts the host with the games the firmware carries.
+    ///
+    /// With @p bootFilm, the boot film plays on the whole screen first, and ready() turns true
+    /// after its end. A card without the film ends it at once.
+    ///
+    /// @param games       The games, the built-in game first. They stay valid while the host runs.
+    /// @param count       How many games @p games holds, at least 1.
+    /// @param bootFilm    Plays the boot film, host.boot_film's setting.
+    /// @param startFirst  Launches the first of @p games once ready() turns true. Without it, the
+    ///                    host's screens launch the first game.
+    /// @note              The main task calls it once at the start, after the begin() of the
+    ///                    screen, the video player and the sounds.
+    void begin(Game* const* games, size_t count, bool bootFilm, bool startFirst = true);
+
+    /// Hands a driver event to the components and their pinball events to the running game.
+    ///
+    /// DEVICE_FAILED and DEVICE_RECOVERED reach neither. They go into the log and the list of
+    /// failed devices, and the touch controller's recovery sets the display up again. Every other
+    /// event goes to the components in the order add() took them, until one takes it. An event
+    /// no component takes reaches the game only when a service sent it, such as TOGGLE_SWITCHED.
+    /// A stopped game gets no event.
+    ///
+    /// @note  The main loop calls it for every driver event, in the order the queue gives them.
+    void dispatch(const DriverEvent& e);
+
+    /// Runs the components' timed work, then the running game's, and moves the game on.
+    ///
+    /// A game whose done() turns true goes from Intro to Play, from Play to Post-game, and after
+    /// Post-game it starts anew unless holdPostGame() holds it. A launched game starts once the
+    /// screen has settled.
+    ///
+    /// @param now  The time of this pass, as nowUs() gives it.
+    /// @note       The main loop calls it once per pass, after dispatch().
+    void update(uint32_t now);
+
+    /// Stops the running game and starts @p next.
+    ///
+    /// The host stops the running game, clears the lamps, the video, the screen and the sounds,
+    /// and starts @p next in a later update() once the screen has settled. Before the boot film
+    /// has ended it does nothing.
+    ///
+    /// @param next  The game to start, one of the games begin() took. It may be the running one.
+    /// @note        The main loop calls it.
+    void launch(Game& next);
+
+    /// Stops the running game and clears the lamps, the video, the screen and the sounds, so no
+    /// game runs until the next launch().
+    ///
+    /// @note  The main loop calls it.
+    void stop();
+
+    /// Keeps every game in Post-game, done or not, until launch() or stop() ends it, so the
+    /// host's screens can ask for the players' names first.
+    ///
+    /// @param hold  True holds the games. False lets a game that is done start anew.
+    void holdPostGame(bool hold) { postGameHeld = hold; }
+
+    /// Sets how bright the playfield lights and the ambient lights are, now and after every game
+    /// switch, which clears the lamps.
+    ///
+    /// @param playfield  From 0 to 1, as the lamps' brightness() takes it.
+    /// @param ambient    From 0 to 1, as for @p playfield.
+    void brightness(float playfield, float ambient);
+
+    /// Gets whether the host has begun and the boot film has ended, so launch() starts a game.
+    bool ready() const { return begun && !filmPlaying; }
+
+    /// Gets the games begin() took.
+    Game* const* allGames() const { return games; }
+
+    /// Gets how many games begin() took.
+    size_t allGameCount() const { return gameCount; }
+
+    /// Gets the game launch() chose last, nullptr before the first.
+    const Game* game() const { return running; }
+
+    /// Gets the phase of the game launch() chose last. It is STOPPED until the game has started.
+    Phase phase() const { return current; }
+
+    /// Gets the failed parts of every device, as the device monitor reported them.
+    const FailedDevices& failedDevices() const { return failed; }
+
+private:
+    /// Takes a fault event into the log and the list of failed devices.
+    ///
+    /// @return  Whether @p e was DEVICE_FAILED or DEVICE_RECOVERED.
+    bool takeFault(const DriverEvent& e);
+
+    /// Copies an event of a service into the pinball event the game gets for it.
+    ///
+    /// @return  False for an event of no service.
+    static bool fromService(const DriverEvent& in, PinballEvent& out);
+
+    /// Hands pinball events to the running game, and takes the boot film's end out of them.
+    void handOn(const PinballEvents& made);
+
+    /// Plays the boot film on a slide that fills the screen.
+    ///
+    /// @return  False when the film cannot play, so it counts as ended.
+    bool playBootFilm();
+
+    /// Clears what the stopped game left: the lamps, the video, the screen and the sounds.
+    void clearMachine();
+
+    /// Starts the game launch() chose, once the screen has settled.
+    void startLaunched();
+
+    /// Moves the running game into @p next and tells the links.
+    void enter(Phase next);
+
+    Machine& machine;
+    Links links;
+    Component* components[MAX_COMPONENTS] = {};
+    size_t componentCount = 0;
+    Game* const* games = nullptr;
+    size_t gameCount = 0;
+    Game* running = nullptr;
+    Phase current = Phase::STOPPED;
+    bool begun = false;
+    bool filmPlaying = false;    // the boot film plays, and no game starts until its end
+    bool firstDue = false;       // the boot film has ended, and the first game is still to launch
+    bool starting = false;       // launch() chose running, which has not started yet
+    bool postGameHeld = false;   // a game stays in Post-game once it is done there
+    char directory[FILE_PATH_BYTES] = {};   // the running game's directory on the card
+    float playfieldShare = 1;   // the brightness of the playfield lights, from the host's menu
+    float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
+    FailedDevices failed;
+};

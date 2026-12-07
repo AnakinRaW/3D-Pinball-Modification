@@ -51,7 +51,8 @@ public:
     /// Sends a rectangle of pixels to the screen and returns at once.
     ///
     /// The pixels lie row by row, each pixel two bytes of RGB565, high byte first. The screen
-    /// keeps them until a later rectangle covers them.
+    /// keeps them until a later rectangle covers them. While a rectangle goes out, its top left
+    /// pixel shows the top left pixel of the rectangle sent before.
     ///
     /// @param x       The left edge, a multiple of STEP_PX.
     /// @param y       The top edge.
@@ -96,9 +97,11 @@ private:
     bool begunOk = false;
 
     // the rectangle; send() writes it while sending is false, and the interrupt reads it after
+    const uint8_t* first = nullptr;    // the rectangle's first pixel
     const uint8_t* column = nullptr;   // the top pixel of the column that goes out
     const uint8_t* at = nullptr;       // the next pixel to load
     uint32_t rowsLeft = 0;             // the pixels still to load of that column
+    uint32_t columnsLeft = 0;          // the columns still to load, that column included
     uint32_t left = 0;                 // the bursts still to load
     uint16_t rectX = 0;
     uint16_t rectY = 0;

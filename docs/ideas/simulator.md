@@ -1,6 +1,6 @@
 # Simulator
 
-A browser tool that shows the machine as the drawing in [`assets/playfield/`](../../assets/playfield/) and runs the firmware's game code behind it. Everything the machine shows comes from the firmware's code: the lights, the screen with its videos, and the sounds.
+The simulator is a browser tool. It shows the machine as the drawing in [`assets/playfield/`](../../assets/playfield/) and runs the firmware's game code behind it. Everything the machine shows comes from the firmware's code: the lights, the screen with its videos, and the sounds.
 
 | View | For | What it shows |
 |---|---|---|
@@ -12,7 +12,7 @@ A browser tool that shows the machine as the drawing in [`assets/playfield/`](..
 
 ## How it works
 
-The firmware's code above the drivers is compiled to WebAssembly, a binary format that browsers and Node.js run at close to native speed. [Emscripten](https://emscripten.org) is the compiler that turns C++ into WebAssembly. The core, the components, the game host, the games and LVGL run unchanged. Simulated drivers stand in for the hardware, with the interfaces of the real drivers, the same way the fakes of the `computer` tests do. The browser draws what the simulated drivers receive and feeds them what the user clicks.
+The firmware's code above the drivers is compiled to WebAssembly, a binary format that browsers and Node.js run at close to native speed. [Emscripten](https://emscripten.org) is the compiler that turns C++ into WebAssembly. The core, the components, the game host, the games and LVGL run unchanged. Simulated drivers with the interfaces of the real drivers stand in for the hardware, as the fakes of the `computer` tests do. The browser draws what the simulated drivers receive and feeds them every click.
 
 The tool is therefore one web page. The firmware's C++ runs inside it as a WebAssembly module, and the page around it is written in TypeScript. It starts with one command on `localhost` and needs no installation beyond the build tools.
 
@@ -75,7 +75,7 @@ The ball itself is not simulated. A test or a person decides where the ball goes
 
 ### Studio
 
-The view runs one mode of a game alone: it starts the mode, shows what the mode holds on each component, and plays its lights, its slide with its video, and its sounds on a timeline. A game's lights and animations are worked out here, faster than at the bench. The loop runs on the game's code: a change in the mode's C++ rebuilds the module in seconds, and the view starts the mode again to the same moment.
+The view runs one mode of a game alone: it starts the mode, shows what the mode holds on each component, and plays its lights, its slide with its video, and its sounds on a timeline. A game's lights and animations are worked out here, faster than at the bench. A change in the mode's C++ rebuilds the module in seconds. The view then starts the mode again at the same moment.
 
 What the studio shows has to be what the device shows. Four things carry that:
 
@@ -129,7 +129,7 @@ A bar at the top of every view switches between the views and holds the simulate
 | C++ to JavaScript | embind, with the module built as an ES module (`MODULARIZE`, `EXPORT_ES6`) | Exposes `step()`, the inputs, the chains, the frame and the game's state to TypeScript with types |
 | LVGL in the browser | LVGL 9.6 compiled into the module, display flush into a buffer | [lv_web_emscripten](https://github.com/lvgl/lv_web_emscripten) and LVGL's [browser guide](https://docs.lvgl.io/9.5/integration/pc/browser.html) show the build. SDL stays out, since the screen draws into a canvas of the page |
 | Frontend | TypeScript 5, Vite, Preact with `@preact/signals` | Small runtime, JSX, and reactive state for the panels |
-| Drawing | `playfield.svg` inline in the page for the parts, a canvas over it for the LED glow, a canvas for the screen | The DOM gives hit testing and ids. A canvas paints the 244 LEDs of the [light layout](../parts/lighting/design.md#light-layout) every frame faster than SVG attributes |
+| Drawing | `playfield.svg` inline in the page for the parts, a canvas over it for the LED glow, a canvas for the screen | The DOM gives hit testing and ids. A canvas paints the LEDs of the [light layout](../parts/lighting/design.md#light-layout) every frame faster than SVG attributes |
 | Sound | Web Audio API, one gain node per channel | Plays the same files the card holds |
 | Card and USB | The File System Access API for a card in the reader, the Web Serial API for the Teensy over USB | Both run in Chrome and Edge, which the tool takes as its browsers |
 | Tests | Node.js 22 with Vitest | Runs the same module as the browser |

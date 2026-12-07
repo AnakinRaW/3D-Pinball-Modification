@@ -188,7 +188,8 @@ bool Screen::translate(const DriverEvent& in, PinballEvents& out) {
     if (in.type == DriverEventType::TOUCH_DOWN) {
         // Only the point where the finger comes down decides, so a finger that slides onto a
         // control afterwards does not press it.
-        onControl = controlAt(at) != nullptr;
+        downControl = controlAt(at);
+        onControl = downControl != nullptr;
         downAt = at;
         downUs = in.time;
         strayed = false;
@@ -205,6 +206,12 @@ bool Screen::translate(const DriverEvent& in, PinballEvents& out) {
     }
     if (handed) {
         // LVGL holds a long press by itself and needs no TOUCH_HELD.
+        if (in.type == DriverEventType::TOUCH_UP && controlAt(at) != downControl) {
+            // LVGL keeps a control pressed while the finger slides off and would still click it
+            // on the lift. A control counts as pressed only when the finger leaves the screen on
+            // it, so the lift off it ends the press without a click.
+            lv_indev_wait_release(pointer);
+        }
         if (in.type != DriverEventType::TOUCH_HELD) {
             press(at, in.type != DriverEventType::TOUCH_UP);
         }

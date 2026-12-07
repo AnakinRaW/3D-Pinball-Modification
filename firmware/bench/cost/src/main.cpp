@@ -39,6 +39,7 @@
 #include "drivers/display.h"
 #include "drivers/lighting.h"
 #include "drivers/storage.h"
+#include "host/screen-access.h"
 #include "host/views/controls.h"
 #include "host/views/settings-views.h"
 #include "logging/debug-log.h"
@@ -102,12 +103,6 @@ DMAMEM static uint8_t black[uint32_t(SCREEN_W) * BAND_ROWS * PIXEL_BYTES]
 EXTMEM static uint8_t gamePixels[FRAME_BYTES] __attribute__((aligned(32)));
 EXTMEM static uint8_t silence[SILENCE_BYTES];
 static lv_image_dsc_t gameImage;
-
-/// The host's calls to the screen.
-class GameHost {
-public:
-    static lv_obj_t* hostLayer(Screen& s) { return s.hostLayer(); }
-};
 
 static inline uint32_t cycles() {
     return ARM_DWT_CYCCNT;
@@ -308,7 +303,7 @@ static void showPage(Page p) {
     constexpr int32_t EFFECTS = 70;
     settings.close();
     levels.close();
-    lv_obj_t* host = GameHost::hostLayer(screen);
+    lv_obj_t* host = ScreenAccess::hostLayer(screen);
     if (p == Page::SETTINGS) {
         SettingsView::State st;
         st.sound = "MUSIC 80 %  EFFECTS 70 %";

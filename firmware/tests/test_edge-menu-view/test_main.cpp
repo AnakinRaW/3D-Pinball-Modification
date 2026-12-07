@@ -10,6 +10,8 @@
 //              the rows show the host's status
 //   while-open an open menu takes no hint
 //   raise      raise() brings the menu in front of an overlay placed after it
+//   drag-back  a finger that drags the open drawer to the right moves it, snaps it open again
+//              before half its width and closes it past that, and chooses no row
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -263,6 +265,41 @@ void testRaise() {
     TEST_ASSERT_EQUAL_UINT8(uint8_t(EdgeMenuView::Item::CLOSE), uint8_t(chosen[0]));
 }
 
+// Drags the pointer from @p fromX to @p toX at row @p y, in steps, and lets it go.
+static void drag(int32_t fromX, int32_t toX, int32_t y) {
+    pointer = {true, fromX, y};
+    lv_indev_read(indev);
+    const int32_t step = toX > fromX ? EdgeMenuView::DRAG_SLOP_PX : -EdgeMenuView::DRAG_SLOP_PX;
+    for (int32_t x = fromX; (step > 0 ? x < toX : x > toX); x += step) {
+        pointer.x = x;
+        lv_indev_read(indev);
+    }
+    pointer.x = toX;
+    lv_indev_read(indev);
+    pointer.down = false;
+    lv_indev_read(indev);
+}
+
+// drag-back: a drag of the open drawer moves it with the finger. Let go before half its width it
+// snaps open again, past that it closes, and neither chooses the row the finger came down on.
+void testDragBack() {
+    Rig rig;
+    rig.view.follow(OPEN_X);
+    rig.view.letGo(OPEN_X);
+    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    // The finger comes down on the Sound row.
+    const int32_t y = 80;
+    drag(OPEN_X + 40, OPEN_X + 40 + EdgeMenuView::WIDTH_PX / 4, y);
+    TEST_ASSERT_TRUE(rig.view.isOpen());
+    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    TEST_ASSERT_EQUAL_INT32(OPEN_X, rig.view.menuLeft());
+    drag(OPEN_X + 20, OPEN_X + 20 + EdgeMenuView::WIDTH_PX * 3 / 4, y);
+    TEST_ASSERT_FALSE(rig.view.isOpen());
+    run(EdgeMenuView::SNAP_MS + REFRESH_MS);
+    TEST_ASSERT_EQUAL_INT32(W, rig.view.menuLeft());
+    TEST_ASSERT_EQUAL_UINT32(0, chosen.size());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testHint);
@@ -271,5 +308,6 @@ int main() {
     RUN_TEST(testChoose);
     RUN_TEST(testWhileOpen);
     RUN_TEST(testRaise);
+    RUN_TEST(testDragBack);
     return UNITY_END();
 }

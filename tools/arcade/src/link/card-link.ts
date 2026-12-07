@@ -2,8 +2,10 @@
 // card while the machine runs. The commands and the answers are the ones its card-service.h gives:
 // every line starts with CARD, and a chunk of a file follows its DATA line with its CRC-32.
 
-// the largest chunk the program takes and sends, its CHUNK_BYTES
-export const CHUNK_BYTES = 4096;
+// the largest chunk the program takes, its CHUNK_BYTES
+export const CHUNK_BYTES = 32768;
+// the chunk the program sends for GET, its SEND_BYTES
+export const SEND_BYTES = 4096;
 // longer than any write of a chunk takes on the card, as card-upload.py waits
 export const ANSWER_TIMEOUT_MS = 10000;
 // the times a chunk whose checksum failed is sent again, as card-upload.py sends it
@@ -15,7 +17,19 @@ export const CONFIG_PATH = "/config.yml";
 export const CONFIG_PART = "/config.yml.part";
 export const CONFIG_BACKUP = "/config.yml.bak";
 
+// the longest the firmware takes to read one resource whole for CHECK, the boot film's 40 MB
+// included; an estimate with a wide margin, since the card's read speed is not measured
+export const CHECK_TIMEOUT_MS = 120000;
+
 export class LinkError extends Error {}
+
+// How a file the firmware takes from the card stands there.
+export type ResourceState = "OK" | "MISSING" | "OUTDATED";
+
+export interface ResourceCheck {
+  path: string;
+  state: ResourceState;
+}
 
 // an entry of a directory on the card
 export interface CardEntry {
@@ -127,7 +141,7 @@ export class CardLink {
   }
 
   // The commands, one at a time. What each does stands at the method below that carries it out.
-  hello(timeoutMs = ANSWER_TIMEOUT_MS): Promise<void> {
+  hello(timeoutMs = ANSWER_TIMEOUT_MS): Promise<string> {
     return this.exclusive(() => this.helloNow(timeoutMs));
   }
 
@@ -155,6 +169,10 @@ export class CardLink {
     return this.exclusive(() => this.deleteNow(path));
   }
 
+  check(): Promise<ResourceCheck[]> {
+    return this.exclusive(() => this.checkNow());
+  }
+
   private send(text: string, after?: Uint8Array) {
     const head = encoder.encode(text);
     if (!after) return this.channel.write(head);
@@ -172,9 +190,10 @@ export class CardLink {
     }
   }
 
-  // Greets the card service. Fails where it does not answer within `timeoutMs` or its card has
-  // failed. Whatever the port held before is passed over.
-  private async helloNow(timeoutMs: number): Promise<void> {
+  // Greets the card service and gets the firmware's version and build, such as "0.1.0 debug", empty
+  // for a firmware that names none. Fails where it does not answer within `timeoutMs` or its card
+  // has failed. Whatever the port held before is passed over.
+  private async helloNow(timeoutMs: number): Promise<string> {
     const word = Math.random().toString(36).slice(2, 10);
     await this.send(`${PREFIX}HELLO ${word}\n`);
     const deadline = Date.now() + timeoutMs;
@@ -182,8 +201,9 @@ export class CardLink {
       const text = await this.answer(Math.max(0, deadline - Date.now()));
       if (!text.startsWith(`HELLO ${word} `)) continue;
       const result = text.slice(`HELLO ${word} `.length);
-      if (result !== "READY") throw new LinkError(result.replace(/^FAIL /, ""));
-      return;
+      const ready = /^READY(?: (.*))?$/.exec(result);
+      if (!ready) throw new LinkError(result.replace(/^FAIL /, ""));
+      return ready[1] ?? "";
     }
   }
 
@@ -272,6 +292,20 @@ export class CardLink {
     await this.send(`${PREFIX}DELETE ${path}\n`);
     const answer = await this.answer();
     if (answer !== "DELETED") throw new LinkError(`${path}: ${answer.replace(/^FAIL /, "")}`);
+  }
+
+  // Asks the firmware how each of its resources stands on the card. It reads every resource
+  // whole for its checksum, so an answer may take seconds.
+  private async checkNow(): Promise<ResourceCheck[]> {
+    await this.send(`${PREFIX}CHECK\n`);
+    const out: ResourceCheck[] = [];
+    for (;;) {
+      const answer = await this.answer(CHECK_TIMEOUT_MS);
+      if (answer.startsWith("END ")) return out;
+      const r = /^RESOURCE (OK|MISSING|OUTDATED) (\/.+)$/.exec(answer);
+      if (!r) throw new LinkError(answer.replace(/^FAIL /, ""));
+      out.push({ state: r[1] as ResourceState, path: r[2] });
+    }
   }
 }
 

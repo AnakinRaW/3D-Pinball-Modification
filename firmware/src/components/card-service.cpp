@@ -1,6 +1,8 @@
 #include "card-service.h"
 #include "core/clock.h"
+#include "core/version.h"
 #include "logging/debug-log.h"
+#include "logging/logger.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,10 +13,8 @@
 constexpr uint32_t CRC_POLYNOMIAL = 0xEDB88320;
 constexpr uint32_t CRC_START = 0xFFFFFFFF;
 constexpr uint8_t BITS = 8;
-constexpr size_t LINE_STEP_BYTES = 64;   // the bytes of a command one step takes at most
 constexpr int RADIX_HEX = 16;
 constexpr int RADIX_DECIMAL = 10;
-constexpr char PREFIX[] = "CARD ";
 constexpr char HELLO[] = "HELLO ";
 constexpr char LIST[] = "LIST ";
 constexpr char GET[] = "GET ";
@@ -23,18 +23,48 @@ constexpr char DATA[] = "DATA ";
 constexpr char MOVE[] = "MOVE ";
 constexpr char DELETE[] = "DELETE ";
 constexpr char RESTART[] = "RESTART";
-constexpr char PLAYING[] = "the machine is playing";
+constexpr char CHECK[] = "CHECK";
+constexpr char WHO[] = "card";   // the writer's name in the log
+constexpr char GUARDED[] = "the running game uses the path";
 
-/// Gets the CRC-32 of a run of bytes.
-static uint32_t crc32(const uint8_t* data, size_t n) {
-    uint32_t crc = CRC_START;
-    for (size_t i = 0; i < n; ++i) {
-        crc ^= data[i];
+constexpr size_t BYTE_VALUES = 256;
+constexpr uint32_t LOW_BYTE = 0xFF;
+
+namespace {
+
+/// The CRC-32 of every byte value, so the checksum takes a byte in one step.
+struct CrcTable {
+    uint32_t entry[BYTE_VALUES];
+};
+
+}   // namespace
+
+/// Computes the table bit by bit, at compile time.
+static constexpr CrcTable makeCrcTable() {
+    CrcTable t{};
+    for (size_t v = 0; v < BYTE_VALUES; ++v) {
+        uint32_t crc = uint32_t(v);
         for (uint8_t b = 0; b < BITS; ++b) {
             crc = (crc >> 1) ^ (CRC_POLYNOMIAL & (0u - (crc & 1u)));
         }
+        t.entry[v] = crc;
     }
-    return ~crc;
+    return t;
+}
+
+static constexpr CrcTable CRC_TABLE = makeCrcTable();
+
+/// Carries a CRC-32 on over a run of bytes. A checksum starts at CRC_START and ends inverted.
+static uint32_t crcUpdate(uint32_t crc, const uint8_t* data, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        crc = CRC_TABLE.entry[(crc ^ data[i]) & LOW_BYTE] ^ (crc >> BITS);
+    }
+    return crc;
+}
+
+/// Gets the CRC-32 of a run of bytes.
+static uint32_t crc32(const uint8_t* data, size_t n) {
+    return ~crcUpdate(CRC_START, data, n);
 }
 
 /// Reads a number that fills a text up to its end or a space.
@@ -55,7 +85,7 @@ static bool readNumber(const char* text, int base, uint32_t& value, const char*&
 }
 
 /// Gets whether a command starts with a word, and the text behind it.
-static bool startsWith(char* text, const char* word, size_t wordBytes, char*& rest) {
+static bool startsWith(const char* text, const char* word, size_t wordBytes, const char*& rest) {
     if (strncmp(text, word, wordBytes - 1) != 0) {
         return false;
     }
@@ -64,6 +94,15 @@ static bool startsWith(char* text, const char* word, size_t wordBytes, char*& re
 }
 
 void CardService::update() {
+    // The look at the resources runs once, before the first command. A failed card has its own
+    // warning, so it is left alone.
+    if (!startLooked && state == State::LINE && !inFile) {
+        startLooked = true;
+        if (resourceCount > 0 && !storage.failedCard()) {
+            startCheck(false);
+            return;
+        }
+    }
     switch (state) {
     case State::RESTART:
         // The wait lets the answer leave over USB before the restart cuts it off.
@@ -112,7 +151,7 @@ void CardService::update() {
             reply(State::LINE, nullptr, 0, "CARD DONE %lu\n", static_cast<unsigned long>(sent));
             return;
         }
-        source.read(sent, chunk, total - sent < CHUNK_BYTES ? total - sent : CHUNK_BYTES, request);
+        source.read(sent, chunk, total - sent < SEND_BYTES ? total - sent : SEND_BYTES, request);
         state = State::READING;
         return;
     case State::LISTING:
@@ -154,50 +193,34 @@ void CardService::update() {
             reply(State::LINE, nullptr, 0, "CARD FAIL the path does not go\n");
         }
         return;
+    case State::CHECKING:
+        if (request.ended()) {
+            checkRead();
+        }
+        return;
+    case State::CHECKED:
+        ++checkAt;
+        checkNext();
+        return;
     case State::LINE:
-        readCommands();
+        if (inFile && elapsedMs(heardUs, QUIET_MS)) {
+            fail("no byte for too long");
+        }
         return;
     }
 }
 
-void CardService::readCommands() {
-    // A command is read one byte at a time, so the bytes of a chunk behind it stay for DATA.
-    for (size_t i = 0; i < LINE_STEP_BYTES; ++i) {
-        uint8_t c = 0;
-        if (link.read(&c, 1) == 0) {
-            break;
-        }
-        heardUs = nowUs();
-        if (c == '\n') {
-            line[lineLength] = '\0';
-            const bool whole = !lineTooLong;
-            lineLength = 0;
-            lineTooLong = false;
-            if (whole && strncmp(line, PREFIX, sizeof PREFIX - 1) == 0) {
-                command(line + sizeof PREFIX - 1);
-            }
-            return;
-        }
-        if (c == '\r') {
-            continue;
-        }
-        if (lineLength + 1 < LINE_BYTES) {
-            line[lineLength++] = char(c);
-        } else {
-            lineTooLong = true;
-        }
+void CardService::takeBytes(const uint8_t* bytes, size_t n) {
+    if (state != State::DATA || n > chunkBytes - chunkGot) {
+        DEBUG_LOG("card service: %u bytes refused outside a chunk\n", unsigned(n));
+        return;
     }
-    if (inFile && elapsedMs(heardUs, QUIET_MS)) {
-        fail("no byte for too long");
-    }
+    memcpy(chunk + chunkGot, bytes, n);
+    chunkGot += n;
+    heardUs = nowUs();
 }
 
 void CardService::receive() {
-    const size_t got = link.read(chunk + chunkGot, chunkBytes - chunkGot);
-    if (got > 0) {
-        chunkGot += got;
-        heardUs = nowUs();
-    }
     if (chunkGot < chunkBytes) {
         if (elapsedMs(heardUs, QUIET_MS)) {
             fail("no byte for too long");
@@ -205,8 +228,8 @@ void CardService::receive() {
         return;
     }
     // The chunk's bytes are taken before a refusal, so none of them is read as a command.
-    if (!writesAllowed) {
-        fail(PLAYING);
+    if (inGuarded(file.name())) {
+        fail(GUARDED);
         return;
     }
     if (crc32(chunk, chunkBytes) != chunkCrc) {
@@ -222,8 +245,15 @@ void CardService::receive() {
     state = State::WRITING;
 }
 
-void CardService::command(char* text) {
-    char* rest = nullptr;
+void CardService::command(const char* line) {
+    heardUs = nowUs();
+    if (strncmp(line, PREFIX, sizeof PREFIX - 1) != 0) {
+        DEBUG_LOG("card service: the line %s refused, it lacks CARD\n", line);
+        reply(State::LINE, nullptr, 0, "CARD FAIL unknown command\n");
+        return;
+    }
+    const char* const text = line + sizeof PREFIX - 1;
+    const char* rest = nullptr;
     if (startsWith(text, HELLO, sizeof HELLO, rest)) {
         hello(rest);
     } else if (startsWith(text, LIST, sizeof LIST, rest)) {
@@ -238,6 +268,8 @@ void CardService::command(char* text) {
         move(rest);
     } else if (startsWith(text, DELETE, sizeof DELETE, rest)) {
         remove(rest);
+    } else if (strcmp(text, CHECK) == 0) {
+        startCheck(true);
     } else if (strcmp(text, RESTART) == 0) {
         if (inFile) {
             inFile = false;
@@ -246,6 +278,7 @@ void CardService::command(char* text) {
         restartUs = nowUs();
         reply(State::RESTART, nullptr, 0, "CARD RESTARTING\n");
     } else {
+        DEBUG_LOG("card service: the command %s refused, it is unknown\n", text);
         reply(State::LINE, nullptr, 0, "CARD FAIL unknown command\n");
     }
 }
@@ -255,7 +288,37 @@ void CardService::hello(const char* word) {
         reply(State::LINE, nullptr, 0, "CARD HELLO %s FAIL no card answers\n", word);
         return;
     }
-    reply(State::LINE, nullptr, 0, "CARD HELLO %s READY\n", word);
+    reply(State::LINE, nullptr, 0, "CARD HELLO %s READY %s %s\n", word, FIRMWARE_VERSION,
+          FIRMWARE_BUILD);
+}
+
+void CardService::guard(const char* directory) {
+    const size_t n = directory == nullptr ? 0 : strlen(directory);
+    if (n >= FILE_PATH_BYTES) {
+        DEBUG_LOG("card service: the guard of %s refused, the path is too long\n", directory);
+        guarded[0] = '\0';
+        return;
+    }
+    memcpy(guarded, directory == nullptr ? "" : directory, n + 1);
+}
+
+bool CardService::inGuarded(const char* full) const {
+    const size_t g = strlen(guarded);
+    if (g == 0) {
+        return false;
+    }
+    const size_t n = strlen(full);
+    // The path is the directory or lies inside it.
+    if (n >= g && strncmp(full, guarded, g) == 0 && (full[g] == '\0' || full[g] == '/')) {
+        DEBUG_LOG("card service: %s refused, the running game uses it\n", full);
+        return true;
+    }
+    // The path is a directory that holds the guarded one. The root holds every directory.
+    if (g > n && strncmp(guarded, full, n) == 0 && (guarded[n] == '/' || full[n - 1] == '/')) {
+        DEBUG_LOG("card service: %s refused, it holds the running game's directory\n", full);
+        return true;
+    }
+    return false;
 }
 
 bool CardService::takePath(const char* text, size_t length, char (&to)[FILE_PATH_BYTES]) {
@@ -318,7 +381,7 @@ void CardService::get(const char* path) {
     total = 0;
     sent = 0;
     sizeSent = false;
-    source.read(0, chunk, CHUNK_BYTES, request);
+    source.read(0, chunk, SEND_BYTES, request);
     state = State::READING;
 }
 
@@ -356,21 +419,21 @@ void CardService::readEnded() {
     state = State::SENDING;
 }
 
-void CardService::put(char* args) {
-    char* space = strrchr(args, ' ');
+void CardService::put(const char* args) {
+    const char* space = strrchr(args, ' ');
     uint32_t bytes = 0;
     const char* end = nullptr;
     if (space == nullptr || !readNumber(space + 1, RADIX_DECIMAL, bytes, end) || *end != '\0') {
         fail("PUT takes a path and a size");
         return;
     }
-    if (!writesAllowed) {
-        fail(PLAYING);
-        return;
-    }
     char full[FILE_PATH_BYTES];
     inFile = false;
     if (!takePath(args, size_t(space - args), full)) {
+        return;
+    }
+    if (inGuarded(full)) {
+        fail(GUARDED);
         return;
     }
     file = storage.openWriter(full);
@@ -411,19 +474,19 @@ void CardService::data(const char* args) {
     state = State::DATA;
 }
 
-void CardService::move(char* args) {
-    char* tab = strchr(args, '\t');
+void CardService::move(const char* args) {
+    const char* tab = strchr(args, '\t');
     if (tab == nullptr || strchr(tab + 1, '\t') != nullptr) {
         reply(State::LINE, nullptr, 0, "CARD FAIL MOVE takes two full paths\n");
-        return;
-    }
-    if (!writesAllowed) {
-        reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", PLAYING);
         return;
     }
     char from[FILE_PATH_BYTES];
     if (!takePath(args, size_t(tab - args), from) ||
         !takePath(tab + 1, strlen(tab + 1), moveTarget)) {
+        return;
+    }
+    if (inGuarded(from) || inGuarded(moveTarget)) {
+        reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", GUARDED);
         return;
     }
     file = storage.openWriter(from);
@@ -432,12 +495,12 @@ void CardService::move(char* args) {
 }
 
 void CardService::remove(const char* path) {
-    if (!writesAllowed) {
-        reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", PLAYING);
-        return;
-    }
     char full[FILE_PATH_BYTES];
     if (!takePath(path, strlen(path), full)) {
+        return;
+    }
+    if (inGuarded(full)) {
+        reply(State::LINE, nullptr, 0, "CARD FAIL %s\n", GUARDED);
         return;
     }
     if (strcmp(full, "/") == 0) {
@@ -471,4 +534,84 @@ void CardService::reply(State next, const uint8_t* body, size_t bodyBytes, const
     }
     afterAnswer = next;
     state = State::ANSWER;
+}
+
+void CardService::startCheck(bool whole) {
+    wholeCheck = whole;
+    checkAt = 0;
+    faulty = 0;
+    firstFaulty = nullptr;
+    checkNext();
+}
+
+void CardService::checkNext() {
+    if (checkAt >= resourceCount) {
+        if (wholeCheck) {
+            reply(State::LINE, nullptr, 0, "CARD END %u\n", unsigned(resourceCount));
+            return;
+        }
+        if (faulty > 0) {
+            logWarning(WHO, "%u resources missing or of another size, first %s", unsigned(faulty),
+                       firstFaulty);
+        }
+        state = State::LINE;
+        return;
+    }
+    source = storage.open(resources[checkAt].path);
+    hashed = 0;
+    runningCrc = CRC_START;
+    // The size comes with any read, so the look at the start reads a single byte.
+    source.read(0, chunk, wholeCheck ? CHUNK_BYTES : 1, request);
+    state = State::CHECKING;
+}
+
+void CardService::checkRead() {
+    const CardResource& r = resources[checkAt];
+    const uint32_t bytes = request.status() == FileStatus::SUCCEEDED ? request.fileSize() : 0;
+    // No resource is empty, so a size of 0 is a missing file.
+    if (bytes == 0) {
+        judge("MISSING");
+        return;
+    }
+    if (r.seed) {
+        judge("OK");
+        return;
+    }
+    if (bytes != r.bytes) {
+        judge("OUTDATED");
+        return;
+    }
+    if (!wholeCheck) {
+        judge("OK");
+        return;
+    }
+    const size_t got = request.bytes();
+    if (got == 0) {
+        judge("OUTDATED");
+        return;
+    }
+    runningCrc = crcUpdate(runningCrc, chunk, got);
+    hashed += uint32_t(got);
+    if (hashed < bytes) {
+        const uint32_t left = bytes - hashed;
+        source.read(hashed, chunk, left < CHUNK_BYTES ? left : CHUNK_BYTES, request);
+        return;
+    }
+    judge(~runningCrc == r.crc ? "OK" : "OUTDATED");
+}
+
+void CardService::judge(const char* verdict) {
+    const char* path = resources[checkAt].path;
+    if (wholeCheck) {
+        reply(State::CHECKED, nullptr, 0, "CARD RESOURCE %s %s\n", verdict, path);
+        return;
+    }
+    if (strcmp(verdict, "OK") != 0) {
+        if (firstFaulty == nullptr) {
+            firstFaulty = path;
+        }
+        ++faulty;
+    }
+    ++checkAt;
+    checkNext();
 }

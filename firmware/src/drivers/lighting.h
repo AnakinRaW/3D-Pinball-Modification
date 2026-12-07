@@ -1,7 +1,8 @@
 // The lighting driver sends the colors of six LED chains under the cap of the adapter's profile.
 // FastLED provides the colors and the strip's measured power model, by which the driver dims a
-// frame that would draw past the cap. drivers/ws2812-flexio2.h sends the frames, all six chains
-// at once, each on its pin.
+// frame that would draw past the cap. A rise of the lights' current is spread over several
+// frames, while a fall goes out at once. drivers/ws2812-flexio2.h sends the frames, all six
+// chains at once, each on its pin.
 //
 // Driver comes from drivers/driver-base.h. The main task hands the adapter's rating and the LEDs
 // of each chain from the config to configure() before begin(). A bench program configures the
@@ -16,6 +17,8 @@
 #include <FastLED.h>
 #pragma GCC diagnostic pop
 #include "logging/debug-log.h"
+#include "drivers/ambient-brightness.h"
+#include "drivers/current-ramp.h"
 #include "drivers/driver-base.h"
 #include "drivers/ws2812-flexio2.h"
 
@@ -34,10 +37,13 @@ public:
     /// The lighting model's n_chain_limit: one meter of the 160 LEDs/m strip.
     static constexpr uint16_t MAX_CHAIN_LEDS = 160;
 
-    /// The two profiles of design.md, Current ceiling: the playfield at full brightness, the
-    /// ambient lights at what the cap leaves in FastLED's sum with the whole layout at full white.
-    static constexpr Profile PROFILE_3A = {2, 102, 255, 2000};
-    static constexpr Profile PROFILE_6A = {1, 128, 255, 2920};
+    /// The most brightness the ambient lights need, the lighting model's ambient_ceiling
+    static constexpr uint8_t AMBIENT_CEILING = 128;
+    /// The two profiles of design.md, Current ceiling: the playfield at full brightness and the
+    /// ambient lights at AMBIENT_CEILING. begin() lowers the ambient brightness to what the cap
+    /// leaves in FastLED's sum with every configured LED at full white.
+    static constexpr Profile PROFILE_3A = {2, AMBIENT_CEILING, 255, 2000};
+    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2920};
 
     /// What one LED of the strip draws at full value, in mW at 5 V and rounded up, from the
     /// currents measured in docs/research/Custom/sezo-ws2812b-strip.md.
@@ -47,16 +53,30 @@ public:
     static constexpr uint8_t DARK_MW = 3;
     static constexpr uint8_t VOLTS = 5;   // the machine's rail
 
+    /// How many frames a rise of the lights' current from dark to the cap takes at least. From
+    /// one frame to the next the current rises by at most this part of the cap.
+    static constexpr uint8_t RAMP_FRAMES = 3;   // lighting model: n_ramp
+
     /// lighting.adapter_a's range, the two adapters the design derives.
     static constexpr uint8_t ADAPTER_MIN_A = 3;
     static constexpr uint8_t ADAPTER_MAX_A = 6;
 
-    /// The config's lighting.adapter_a, 3 A by default, and each chain's LEDs, which the main task
-    /// takes from the lamp groups of the config.
+    /// The config's lighting.adapter_a, 3 A by default, each chain's LEDs and those of the two
+    /// perimeters and the ceiling, which the main task takes from the lamp groups of the config.
     struct Settings {
         uint8_t adapterA = ADAPTER_MIN_A;
         uint16_t leds[CHAINS] = {};
+        uint16_t perimeterLeftLeds = 0;
+        uint16_t perimeterRightLeds = 0;
+        uint16_t ceilingLeds = 0;
     };
+
+    /// Gets an adapter's profile for a layout, with the ambient lights as bright as the cap
+    /// leaves them with every LED of the layout at full white.
+    ///
+    /// @param adapterA  The adapter's rating. 6 A and more selects PROFILE_6A, less PROFILE_3A.
+    /// @param layout    The LEDs of the layout.
+    static Profile profileFor(uint8_t adapterA, const ambient::Layout& layout);
 
     /// Takes the adapter's rating and the LEDs of each chain.
     ///
@@ -67,8 +87,8 @@ public:
     /// @note            The main task calls it before begin().
     void configure(const Settings& settings);
 
-    /// Selects the profile for the adapter, sets FastLED's power model, takes the colors from the
-    /// heap and starts the output on the chains with LEDs.
+    /// Selects the profile for the adapter and the configured LEDs, sets FastLED's power model,
+    /// takes the colors from the heap and starts the output on the chains with LEDs.
     ///
     /// A later call keeps the chains of the first.
     ///
@@ -92,16 +112,27 @@ public:
     /// @param c  The chain, 0 to 5.
     CRGB* chain(uint8_t c);
 
-    /// Scales the colors of every LED under the profile's cap and starts sending them.
+    /// Scales the colors of every LED under the profile's cap and the ramp, and starts sending
+    /// them.
+    ///
+    /// The ramp lets the lights' current rise by at most one part in RAMP_FRAMES of the cap
+    /// above what the last frame sent drew, so a step from dark to full takes RAMP_FRAMES frames.
+    /// A frame that draws less than the last goes out undimmed by the ramp. After begin() the
+    /// ramp starts from dark LEDs. The current is the one FastLED's power model gives.
     ///
     /// @return  False, with nothing sent, before begin(), without LEDs and while the last frame
     ///          still goes out.
     /// @note    Returns at once.
     bool show();
 
-    /// Gets the brightness the last show() scaled every color by, 255 where the cap dimmed
-    /// nothing.
+    /// Gets the brightness the last show() scaled every color by, 255 where neither the cap nor
+    /// the ramp dimmed anything.
     uint8_t brightness() const { return shown; }
+
+    /// Gets what the frame the last show() sent draws by FastLED's power model, in mW at 5 V.
+    ///
+    /// Gets the dark LEDs' draw after begin() and before the first frame.
+    uint32_t drawMw() const { return ramp.drawnMw(); }
 
     /// Gets the brightness of 0 to 255 at which the LEDs stay under a cap, by FastLED's power
     /// model.
@@ -114,6 +145,9 @@ public:
     static uint8_t brightnessUnder(const CRGB* leds, uint16_t count, uint32_t capMa);
 
 private:
+    /// Gets what the colors draw at a brightness by FastLED's power model, in mW.
+    uint32_t drawMwAt(uint8_t brightness) const;
+
     Settings settings;   // what configure() took
     Profile current = PROFILE_3A;
     bool allocated = false;
@@ -122,5 +156,6 @@ private:
     CRGB* colors = nullptr;   // the LEDs of every chain, chain after chain
     uint16_t total = 0;       // the LEDs of every chain together
     uint8_t shown = 255;
+    CurrentRamp ramp{RAMP_FRAMES};
     Ws2812Flexio2 output;
 };

@@ -24,6 +24,10 @@ public:
     static constexpr uint16_t ENTRIES = 512;             // config.md: the entries the tree holds
     static constexpr double VALUE_LIMIT = 1e12;          // config.md: set() takes less in magnitude
 
+    /// Where the settings came from at begin(): the file, or the defaults for a file that was
+    /// missing or empty, or for one that was rejected.
+    enum class Source : uint8_t { FILE, MISSING, REJECTED };
+
     /// Creates an empty tree, in which every setting takes its default.
     ///
     /// @param files      Gives the file on the card.
@@ -34,7 +38,7 @@ public:
                     const ConfigRule* rules = CONFIG_SCHEMA_RULES,
                     size_t ruleCount = sizeof CONFIG_SCHEMA_RULES / sizeof CONFIG_SCHEMA_RULES[0])
         : files(files), path(path), rules(rules), ruleCount(ruleCount),
-          tree(entries, ENTRIES + 1, text, sizeof text) {}
+          tree(entries, ENTRIES + 1, treeText, sizeof treeText) {}
 
     Config(const Config&) = delete;
     Config& operator=(const Config&) = delete;
@@ -50,6 +54,9 @@ public:
     ///        back before it returns. The main task calls it once at start-up, right after the
     ///        logger's begin().
     void begin();
+
+    /// Gets where the settings came from at begin(), MISSING before it.
+    Source source() const { return from; }
 
     /// Gets the number under a key, held inside a range, or a default.
     ///
@@ -92,12 +99,35 @@ public:
     ///                  the tree.
     bool get(const char* key, bool fallback) const;
 
-    /// Gets how many entries the list under a key holds.
+    /// Gets how many entries the section or the list under a key holds.
     ///
     /// @param key  The key, as for get().
-    /// @return     0 where the key is missing or holds no list.
+    /// @return     0 where the key is missing or holds a value.
     /// @note       Any task, never an interrupt. It waits as get() does.
     uint16_t count(const char* key) const;
+
+    /// Copies the name of an entry of the section under a key, in the file's order.
+    ///
+    /// @param key   The key, as for get().
+    /// @param i     The entry's place in the section, counted from 0.
+    /// @param out   Takes the name with its end.
+    /// @param room  The size of @p out.
+    /// @return      False where the key holds no section, where @p i lies past its last entry
+    ///              and where the name does not fit @p room.
+    /// @note        Any task, never an interrupt. It waits as get() does.
+    bool name(const char* key, uint16_t i, char* out, size_t room) const;
+
+    /// Copies the text under a key as the file holds it, such as a name or a letter.
+    ///
+    /// A text that does not fit @p room writes a line to the log.
+    ///
+    /// @param key   The key, as for get().
+    /// @param out   Takes the text with its end, and the empty text where it gives false.
+    /// @param room  The size of @p out.
+    /// @return      False where the key is missing, holds a section, a list, ~, null or
+    ///              nothing, and where the text does not fit.
+    /// @note        Any task, never an interrupt. It waits as get() does.
+    bool text(const char* key, char* out, size_t room) const;
 
     /// Sets the number under a key, creating the sections and the lists above it.
     ///
@@ -116,6 +146,15 @@ public:
     ///               tree has no room for what is missing. The tree then stays as it was.
     /// @note         Any task, never an interrupt. It waits as get() does.
     bool set(const char* key, double value);
+
+    /// Sets a switch under a key, as set() sets a number.
+    ///
+    /// @param key  The key, as for get(). Only a known switch of the schema is accepted.
+    /// @param on   Writes true or false.
+    /// @return     False where the key is no switch of the schema, and where the tree has no room
+    ///             for what is missing. The tree then stays as it was.
+    /// @note       Any task, never an interrupt. It waits as get() does.
+    bool setSwitch(const char* key, bool on);
 
     /// Removes the entry under a key with everything under it.
     ///
@@ -164,12 +203,13 @@ private:
     bool checkSchema();
 
     FileSystem& files;
+    Source from = Source::MISSING;
     const char* const path;
     const ConfigRule* const rules;
     const size_t ruleCount;
     mutable std::mutex mutex;               // guards the tree, buffer and saving
     YamlTree::Entry entries[ENTRIES + 1];   // the tree's entries, its top included
-    char text[TEXT_BYTES];                  // the tree's names and values
+    char treeText[TEXT_BYTES];              // the tree's names and values
     YamlTree tree;
     /// The file's text, which begin() reads and save() writes.
     alignas(CACHE_LINE_BYTES) char buffer[FILE_BYTES];

@@ -33,7 +33,8 @@ static Backlight backlight;
 
 void setUp() {
     fakePins[PIN] = FakePin{};
-    fakeWriteBits = CORE_BITS;
+    fakeOutputs[PIN] = LOW;
+    fakeAnalogBits = CORE_BITS;
 }
 
 void tearDown() {}
@@ -41,7 +42,7 @@ void tearDown() {}
 // Checks that the pin is a plain output at a level, with no timer driving it.
 static void assertPlain(uint8_t level) {
     TEST_ASSERT_EQUAL_INT(OUTPUT, fakePins[PIN].mode);
-    TEST_ASSERT_EQUAL_UINT8(level, fakePins[PIN].written);
+    TEST_ASSERT_EQUAL_UINT32(level, fakeOutputs[PIN]);
     TEST_ASSERT_EQUAL_INT(-1, fakePins[PIN].duty);
 }
 
@@ -50,7 +51,7 @@ static void assertPlain(uint8_t level) {
 static void assertTimer(int duty) {
     TEST_ASSERT_EQUAL_INT(duty, fakePins[PIN].duty);
     TEST_ASSERT_EQUAL_UINT32(DUTY_BITS, fakePins[PIN].dutyBits);
-    TEST_ASSERT_EQUAL_UINT32(CORE_BITS, fakeWriteBits);
+    TEST_ASSERT_EQUAL_UINT32(CORE_BITS, fakeAnalogBits);
 }
 
 void testSwitchOff() {

@@ -97,8 +97,8 @@
   <text x="1254" y="2084" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="D/C to the display">29</text>
   <text x="1228" y="2072" text-anchor="end" font-size="11" font-weight="700" fill="#1f4fd1">D/C</text>
   <circle cx="1240" cy="2144" r="6" fill="#1f4fd1"/>
-  <text x="1254" y="2148" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 3">30</text>
-  <text x="1228" y="2136" text-anchor="end" font-size="11" font-weight="700" fill="#1f4fd1">trigger 3</text>
+  <text x="1254" y="2148" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 4">30</text>
+  <text x="1228" y="2136" text-anchor="end" font-size="11" font-weight="700" fill="#1f4fd1">trigger 4</text>
   <circle cx="1240" cy="2208" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
   <text x="1254" y="2212" font-size="12" font-weight="700" fill="#1f7a33" data-pin="Receiver output of the ball drain gate">31</text>
   <text x="1228" y="2200" text-anchor="end" font-size="11" font-weight="700" fill="#1f7a33">receiver</text>
@@ -147,11 +147,11 @@
   <circle cx="1520" cy="1696" r="6" fill="#1a1a1a"/>
   <text x="1506" y="1700" text-anchor="end" font-size="11" font-weight="700" fill="#1a1a1a">GND</text>
   <circle cx="1520" cy="1760" r="6" fill="#1f4fd1"/>
-  <text x="1506" y="1764" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 2">41</text>
-  <text x="1532" y="1752" font-size="11" font-weight="700" fill="#1f4fd1">trigger 2</text>
+  <text x="1506" y="1764" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 1">41</text>
+  <text x="1532" y="1752" font-size="11" font-weight="700" fill="#1f4fd1">trigger 1</text>
   <circle cx="1520" cy="1824" r="6" fill="#1f4fd1"/>
-  <text x="1506" y="1828" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 1">40</text>
-  <text x="1532" y="1816" font-size="11" font-weight="700" fill="#1f4fd1">trigger 1</text>
+  <text x="1506" y="1828" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 2">40</text>
+  <text x="1532" y="1816" font-size="11" font-weight="700" fill="#1f4fd1">trigger 2</text>
   <circle cx="1520" cy="1888" r="6" fill="#1f4fd1"/>
   <text x="1506" y="1892" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="D5 to the display">39</text>
   <text x="1532" y="1880" font-size="11" font-weight="700" fill="#1f4fd1">D5</text>
@@ -159,8 +159,8 @@
   <text x="1506" y="1956" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="D4 to the display">38</text>
   <text x="1532" y="1944" font-size="11" font-weight="700" fill="#1f4fd1">D4</text>
   <circle cx="1520" cy="2016" r="6" fill="#1f4fd1"/>
-  <text x="1506" y="2020" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 4">37</text>
-  <text x="1532" y="2008" font-size="11" font-weight="700" fill="#1f4fd1">trigger 4</text>
+  <text x="1506" y="2020" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 3">37</text>
+  <text x="1532" y="2008" font-size="11" font-weight="700" fill="#1f4fd1">trigger 3</text>
   <circle cx="1520" cy="2080" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
   <text x="1506" y="2084" text-anchor="end" font-size="12" font-weight="700" fill="#1f7a33" data-pin="Solenoid sense 1">36</text>
   <text x="1532" y="2072" font-size="11" font-weight="700" fill="#1f7a33">sense 1</text>
@@ -179,10 +179,10 @@
   <text x="356" y="209" text-anchor="end" font-size="11.5" font-weight="700" fill="#1a1a1a">GND</text>
   <circle cx="370" cy="245" r="6" fill="#c0392b"/>
   <text x="356" y="249" text-anchor="end" font-size="12" font-weight="700" fill="#c0392b" data-fig="lighting:v_rail">5 V</text>
-  <line x1="376" y1="205" x2="400" y2="205" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-PWR.2"/>
+  <line x1="376" y1="205" x2="400" y2="205" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-PWR.1"/>
   <line x1="400" y1="205" x2="400" y2="110" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="400" cy="110" r="4" fill="#1a1a1a"/>
-  <line x1="376" y1="245" x2="420" y2="245" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="5V" data-ends="J-MB-PWR.1"/>
+  <line x1="376" y1="245" x2="420" y2="245" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="5V" data-ends="J-MB-PWR.2"/>
   <line x1="420" y1="245" x2="420" y2="380" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="5V"/>
   <line x1="420" y1="380" x2="860" y2="380" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="5V" data-ends="D1.A"/>
   <polygon points="860,369 860,391 882,380" fill="#1a1a1a" data-part="D1"/>
@@ -202,10 +202,10 @@
   <text x="1096" y="209" text-anchor="end" font-size="11.5" font-weight="700" fill="#1a1a1a">GND</text>
   <circle cx="1110" cy="245" r="6" fill="#c0392b"/>
   <text x="1096" y="249" text-anchor="end" font-size="11.5" font-weight="700" fill="#c0392b">feed</text>
-  <line x1="1116" y1="205" x2="1160" y2="205" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-EMITTER.2"/>
+  <line x1="1116" y1="205" x2="1160" y2="205" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-EMITTER.1"/>
   <line x1="1160" y1="205" x2="1160" y2="110" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="1160" cy="110" r="4" fill="#1a1a1a"/>
-  <line x1="1116" y1="245" x2="1140" y2="245" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="FEED" data-ends="J-MB-EMITTER.1"/>
+  <line x1="1116" y1="245" x2="1140" y2="245" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="FEED" data-ends="J-MB-EMITTER.2"/>
   <line x1="1140" y1="245" x2="1140" y2="296" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="FEED" data-ends="R2.2"/>
   <rect x="1127" y="296" width="26" height="60" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R2"/>
   <text x="1124" y="322" text-anchor="end" font-size="13" font-weight="700" fill="#1a1a1a">R2</text>
@@ -260,29 +260,11 @@
   <circle cx="400" cy="1140" r="6" fill="#1a1a1a"/>
   <text x="386" y="1144" text-anchor="end" font-size="11.5" font-weight="700" fill="#1a1a1a">GND</text>
   <line x1="406" y1="1140" x2="440" y2="1140" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="A2.GND"/>
-  <circle cx="140" cy="1060" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
-  <text x="154" y="1064" font-size="11.5" font-weight="700" fill="#4d4d4d">SPK−</text>
-  <circle cx="140" cy="1096" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
-  <text x="154" y="1100" font-size="11.5" font-weight="700" fill="#4d4d4d">SPK+</text>
-  <line x1="134" y1="1060" x2="96" y2="1060" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SPK-"/>
-  <line x1="96" y1="1060" x2="96" y2="1650" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SPK-"/>
-  <line x1="96" y1="1650" x2="134" y2="1650" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SPK-"/>
-  <line x1="134" y1="1060" x2="96" y2="1060" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SPK-" data-ends="A2.SPK-"/>
-  <line x1="96" y1="1060" x2="96" y2="1650" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SPK-"/>
-  <line x1="96" y1="1650" x2="134" y2="1650" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SPK-" data-ends="J-MB-SPK.2"/>
-  <line x1="134" y1="1096" x2="110" y2="1096" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SPK+"/>
-  <line x1="110" y1="1096" x2="110" y2="1620" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SPK+"/>
-  <line x1="110" y1="1620" x2="134" y2="1620" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SPK+"/>
-  <line x1="134" y1="1096" x2="110" y2="1096" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SPK+" data-ends="A2.SPK+"/>
-  <line x1="110" y1="1096" x2="110" y2="1620" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SPK+"/>
-  <line x1="110" y1="1620" x2="134" y2="1620" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SPK+" data-ends="J-MB-SPK.1"/>
-  <rect x="140" y="1594" width="240" height="84" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-MB-SPK"/>
-  <text x="368" y="1624" text-anchor="end" font-size="13" font-weight="700" fill="#333333">Speaker</text>
-  <text x="368" y="1640" text-anchor="end" font-size="11" fill="#666">the stock speaker</text>
-  <circle cx="140" cy="1620" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
-  <text x="154" y="1624" font-size="12" font-weight="700" fill="#4d4d4d">SPK+</text>
-  <circle cx="140" cy="1650" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
-  <text x="154" y="1654" font-size="12" font-weight="700" fill="#4d4d4d">SPK−</text>
+  <circle cx="140" cy="1060" r="6" fill="#9a9a9a"/>
+  <text x="154" y="1064" font-size="11.5" font-weight="700" fill="#8a8a8a">SPK−</text>
+  <circle cx="140" cy="1096" r="6" fill="#9a9a9a"/>
+  <text x="154" y="1100" font-size="11.5" font-weight="700" fill="#8a8a8a">SPK+</text>
+  <text x="154" y="1118" font-size="11" fill="#666">the speaker's plug</text>
   <rect x="140" y="1166" width="240" height="190" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-MB-AMBIENT"/>
   <text x="152" y="1257.0" font-size="13" font-weight="700" fill="#333333">Lighting, ambient</text>
   <text x="152" y="1273.0" font-size="11" fill="#666">data to the board</text>
@@ -325,11 +307,11 @@
   <text x="322" y="1828" text-anchor="end" font-size="12" font-weight="700" fill="#4d4d4d">SDA</text>
   <text x="368" y="1828" text-anchor="end" font-size="11" fill="#777" data-pin="SDA to the touch controller">pin 25</text>
   <line x1="1234" y1="1824" x2="386" y2="1824" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="TOUCH-SDA"/>
-  <line x1="1234" y1="1824" x2="386" y2="1824" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="TOUCH-SDA" data-ends="A1.25 J-MB-TOUCH.3"/>
+  <line x1="1234" y1="1824" x2="386" y2="1824" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="TOUCH-SDA" data-ends="A1.25 J-MB-TOUCH.1"/>
   <circle cx="380" cy="1856" r="6" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
   <text x="366" y="1860" text-anchor="end" font-size="12" font-weight="700" fill="#8a6d0b">3V3</text>
   <line x1="386" y1="1856" x2="440" y2="1856" stroke="#9a7d0a" stroke-width="5.0" stroke-linecap="square" data-net="3V3"/>
-  <line x1="386" y1="1856" x2="440" y2="1856" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="J-MB-TOUCH.1"/>
+  <line x1="386" y1="1856" x2="440" y2="1856" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="J-MB-TOUCH.3"/>
   <circle cx="440" cy="1856" r="4" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
   <line x1="1234" y1="928" x2="1180" y2="928" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="INT"/>
   <line x1="1180" y1="928" x2="1180" y2="440" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="INT"/>
@@ -425,42 +407,42 @@
   <circle cx="2400" cy="558" r="6" fill="#1f4fd1"/>
   <text x="2414" y="562" font-size="12" font-weight="700" fill="#1f4fd1">backlight</text>
   <text x="2608" y="562" text-anchor="end" font-size="11" fill="#777" data-pin="Backlight">pin 5</text>
-  <line x1="2394" y1="222" x2="2380" y2="222" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-DISPLAY.1"/>
+  <line x1="2394" y1="222" x2="2380" y2="222" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-DISPLAY.6"/>
   <line x1="2380" y1="222" x2="2380" y2="110" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="2380" cy="110" r="4" fill="#1a1a1a"/>
   <line x1="1526" y1="992" x2="1584" y2="992" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D1" data-ends="A1.23"/>
   <line x1="1584" y1="992" x2="1584" y2="250" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D1"/>
-  <line x1="1584" y1="250" x2="2394" y2="250" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D1" data-ends="J-MB-DISPLAY.2"/>
+  <line x1="1584" y1="250" x2="2394" y2="250" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D1" data-ends="J-MB-DISPLAY.8"/>
   <line x1="1526" y1="1056" x2="1598" y2="1056" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D0" data-ends="A1.22"/>
   <line x1="1598" y1="1056" x2="1598" y2="278" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D0"/>
-  <line x1="1598" y1="278" x2="2394" y2="278" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D0" data-ends="J-MB-DISPLAY.3"/>
+  <line x1="1598" y1="278" x2="2394" y2="278" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D0" data-ends="J-MB-DISPLAY.9"/>
   <line x1="1526" y1="1120" x2="1612" y2="1120" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D3" data-ends="A1.21"/>
   <line x1="1612" y1="1120" x2="1612" y2="306" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D3"/>
-  <line x1="1612" y1="306" x2="2394" y2="306" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D3" data-ends="J-MB-DISPLAY.4"/>
+  <line x1="1612" y1="306" x2="2394" y2="306" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D3" data-ends="J-MB-DISPLAY.10"/>
   <line x1="1526" y1="1184" x2="1626" y2="1184" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D2" data-ends="A1.20"/>
   <line x1="1626" y1="1184" x2="1626" y2="334" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D2"/>
-  <line x1="1626" y1="334" x2="2394" y2="334" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D2" data-ends="J-MB-DISPLAY.5"/>
+  <line x1="1626" y1="334" x2="2394" y2="334" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D2" data-ends="J-MB-DISPLAY.11"/>
   <line x1="1526" y1="1376" x2="1660" y2="1376" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-WR" data-ends="A1.17"/>
   <line x1="1660" y1="1376" x2="1660" y2="362" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-WR"/>
-  <line x1="1660" y1="362" x2="2394" y2="362" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-WR" data-ends="J-MB-DISPLAY.6"/>
+  <line x1="1660" y1="362" x2="2394" y2="362" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-WR" data-ends="J-MB-DISPLAY.13"/>
   <line x1="2722" y1="648" x2="2290" y2="648" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D5"/>
   <line x1="2290" y1="648" x2="2290" y2="390" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D5"/>
-  <line x1="2290" y1="390" x2="2394" y2="390" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D5" data-ends="J-MB-DISPLAY.7"/>
+  <line x1="2290" y1="390" x2="2394" y2="390" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D5" data-ends="J-MB-DISPLAY.12"/>
   <line x1="2736" y1="636" x2="2306" y2="636" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D4"/>
   <line x1="2306" y1="636" x2="2306" y2="418" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D4"/>
-  <line x1="2306" y1="418" x2="2394" y2="418" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D4" data-ends="J-MB-DISPLAY.8"/>
+  <line x1="2306" y1="418" x2="2394" y2="418" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D4" data-ends="J-MB-DISPLAY.2"/>
   <line x1="2750" y1="624" x2="2322" y2="624" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC"/>
   <line x1="2322" y1="624" x2="2322" y2="446" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC"/>
-  <line x1="2322" y1="446" x2="2394" y2="446" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC" data-ends="J-MB-DISPLAY.9"/>
+  <line x1="2322" y1="446" x2="2394" y2="446" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC" data-ends="J-MB-DISPLAY.3"/>
   <line x1="2764" y1="612" x2="2338" y2="612" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-CS"/>
   <line x1="2338" y1="612" x2="2338" y2="474" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-CS"/>
-  <line x1="2338" y1="474" x2="2394" y2="474" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-CS" data-ends="J-MB-DISPLAY.10"/>
+  <line x1="2338" y1="474" x2="2394" y2="474" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-CS" data-ends="J-MB-DISPLAY.4"/>
   <line x1="2778" y1="600" x2="2354" y2="600" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D7"/>
   <line x1="2354" y1="600" x2="2354" y2="502" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D7"/>
-  <line x1="2354" y1="502" x2="2394" y2="502" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D7" data-ends="J-MB-DISPLAY.11"/>
+  <line x1="2354" y1="502" x2="2394" y2="502" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D7" data-ends="J-MB-DISPLAY.5"/>
   <line x1="2792" y1="588" x2="2370" y2="588" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D6"/>
   <line x1="2370" y1="588" x2="2370" y2="530" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D6"/>
-  <line x1="2370" y1="530" x2="2394" y2="530" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D6" data-ends="J-MB-DISPLAY.12"/>
+  <line x1="2370" y1="530" x2="2394" y2="530" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D6" data-ends="J-MB-DISPLAY.7"/>
   <rect x="2400" y="1204" width="220" height="152" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-MB-ROTARY"/>
   <text x="2412" y="1226" font-size="13" font-weight="700" fill="#333333">Rotary sensor</text>
   <text x="2412" y="1242" font-size="11" fill="#666">to the AS5600 module</text>
@@ -469,112 +451,112 @@
   <text x="2608" y="1268" text-anchor="end" font-size="11" fill="#777" data-pin="SDA on Wire">pin 18</text>
   <circle cx="1740" cy="1264" r="4" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
   <line x1="1740" y1="1264" x2="2394" y2="1264" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SDA"/>
-  <line x1="1740" y1="1264" x2="2394" y2="1264" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SDA" data-ends="J-MB-ROTARY.1"/>
+  <line x1="1740" y1="1264" x2="2394" y2="1264" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SDA" data-ends="J-MB-ROTARY.4"/>
   <circle cx="2400" cy="1290" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
   <text x="2414" y="1294" font-size="12" font-weight="700" fill="#4d4d4d">SCL</text>
   <text x="2608" y="1294" text-anchor="end" font-size="11" fill="#777" data-pin="SCL on Wire">pin 19</text>
   <circle cx="1720" cy="1248" r="4" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
   <line x1="1720" y1="1290" x2="2394" y2="1290" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SCL"/>
-  <line x1="1720" y1="1290" x2="2394" y2="1290" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SCL" data-ends="J-MB-ROTARY.2"/>
+  <line x1="1720" y1="1290" x2="2394" y2="1290" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SCL" data-ends="J-MB-ROTARY.3"/>
   <circle cx="2400" cy="1316" r="6" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
   <text x="2414" y="1320" font-size="12" font-weight="700" fill="#8a6d0b">3V3</text>
   <line x1="2394" y1="1316" x2="2250" y2="1316" stroke="#9a7d0a" stroke-width="5.0" stroke-linecap="square" data-net="3V3"/>
-  <line x1="2394" y1="1316" x2="2250" y2="1316" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="J-MB-ROTARY.3"/>
+  <line x1="2394" y1="1316" x2="2250" y2="1316" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="J-MB-ROTARY.2"/>
   <circle cx="2250" cy="1316" r="4" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
   <circle cx="2400" cy="1342" r="6" fill="#1a1a1a"/>
   <text x="2414" y="1346" font-size="12" font-weight="700" fill="#1a1a1a">GND</text>
-  <line x1="2394" y1="1342" x2="2380" y2="1342" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-ROTARY.4"/>
+  <line x1="2394" y1="1342" x2="2380" y2="1342" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-ROTARY.1"/>
   <line x1="2380" y1="1342" x2="2380" y2="1368" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <line x1="2380" y1="1368" x2="2660" y2="1368" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="2660" cy="1368" r="4" fill="#1a1a1a"/>
   <rect x="2400" y="1400" width="220" height="284" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-IR-TEENSY"/>
   <text x="2412" y="1422" font-size="13" font-weight="700" fill="#333333">J-IR-TEENSY</text>
   <circle cx="2400" cy="1440" r="6" fill="#1f4fd1"/>
-  <text x="2414" y="1444" font-size="11" fill="#777">1</text>
+  <text x="2414" y="1444" font-size="11" fill="#777">2</text>
   <text x="2432" y="1444" font-size="12" font-weight="700" fill="#1f4fd1">SCK</text>
   <text x="2608" y="1444" text-anchor="end" font-size="11" fill="#777" data-pin="SCK">pin 13</text>
   <circle cx="2400" cy="1472" r="6" fill="#1f4fd1"/>
-  <text x="2414" y="1476" font-size="11" fill="#777">2</text>
+  <text x="2414" y="1476" font-size="11" fill="#777">6</text>
   <text x="2432" y="1476" font-size="12" font-weight="700" fill="#1f4fd1">MOSI</text>
   <text x="2608" y="1476" text-anchor="end" font-size="11" fill="#777" data-pin="MOSI">pin 11</text>
   <circle cx="2400" cy="1504" r="6" fill="#1f4fd1"/>
-  <text x="2414" y="1508" font-size="11" fill="#777">3</text>
+  <text x="2414" y="1508" font-size="11" fill="#777">4</text>
   <text x="2432" y="1508" font-size="12" font-weight="700" fill="#1f4fd1">CS-A</text>
   <text x="2608" y="1508" text-anchor="end" font-size="11" fill="#777" data-pin="CS-A">pin 15</text>
   <circle cx="2400" cy="1536" r="6" fill="#1f4fd1"/>
-  <text x="2414" y="1540" font-size="11" fill="#777">4</text>
+  <text x="2414" y="1540" font-size="11" fill="#777">5</text>
   <text x="2432" y="1540" font-size="12" font-weight="700" fill="#1f4fd1">CS-B</text>
   <text x="2608" y="1540" text-anchor="end" font-size="11" fill="#777" data-pin="CS-B">pin 16</text>
   <circle cx="2400" cy="1568" r="6" fill="#1f4fd1"/>
-  <text x="2414" y="1572" font-size="11" fill="#777">5</text>
+  <text x="2414" y="1572" font-size="11" fill="#777">3</text>
   <text x="2432" y="1572" font-size="12" font-weight="700" fill="#1f4fd1">CLOCK</text>
   <text x="2608" y="1572" text-anchor="end" font-size="11" fill="#777" data-pin="CLOCK">pin 14</text>
   <circle cx="2400" cy="1600" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="2414" y="1604" font-size="11" fill="#777">6</text>
+  <text x="2414" y="1604" font-size="11" fill="#777">7</text>
   <text x="2432" y="1604" font-size="12" font-weight="700" fill="#1f7a33">MISO</text>
   <text x="2608" y="1604" text-anchor="end" font-size="11" fill="#777" data-pin="MISO">pin 12</text>
   <circle cx="2400" cy="1632" r="6" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
-  <text x="2414" y="1636" font-size="11" fill="#777">7</text>
+  <text x="2414" y="1636" font-size="11" fill="#777">8</text>
   <text x="2432" y="1636" font-size="12" font-weight="700" fill="#8a6d0b">3V3</text>
   <circle cx="2400" cy="1664" r="6" fill="#1a1a1a"/>
-  <text x="2414" y="1668" font-size="11" fill="#777">8</text>
+  <text x="2414" y="1668" font-size="11" fill="#777">1</text>
   <text x="2432" y="1668" font-size="12" font-weight="700" fill="#1a1a1a">GND</text>
   <line x1="1526" y1="1440" x2="1800" y2="1440" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="CS-B" data-ends="A1.16"/>
   <line x1="1800" y1="1440" x2="1800" y2="1536" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="CS-B"/>
-  <line x1="1800" y1="1536" x2="2394" y2="1536" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="CS-B" data-ends="J-IR-TEENSY.4"/>
-  <line x1="1526" y1="1504" x2="2394" y2="1504" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="CS-A" data-ends="A1.15 J-IR-TEENSY.3"/>
-  <line x1="1526" y1="1568" x2="2394" y2="1568" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="CLOCK" data-ends="A1.14 J-IR-TEENSY.5"/>
+  <line x1="1800" y1="1536" x2="2394" y2="1536" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="CS-B" data-ends="J-IR-TEENSY.5"/>
+  <line x1="1526" y1="1504" x2="2394" y2="1504" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="CS-A" data-ends="A1.15 J-IR-TEENSY.4"/>
+  <line x1="1526" y1="1568" x2="2394" y2="1568" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="CLOCK" data-ends="A1.14 J-IR-TEENSY.3"/>
   <line x1="1526" y1="1632" x2="1900" y2="1632" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="SCK" data-ends="A1.13"/>
   <line x1="1900" y1="1632" x2="1900" y2="1440" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="SCK"/>
-  <line x1="1900" y1="1440" x2="2394" y2="1440" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="SCK" data-ends="J-IR-TEENSY.1"/>
+  <line x1="1900" y1="1440" x2="2394" y2="1440" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="SCK" data-ends="J-IR-TEENSY.2"/>
   <line x1="2394" y1="1632" x2="2250" y2="1632" stroke="#9a7d0a" stroke-width="5.0" stroke-linecap="square" data-net="3V3"/>
-  <line x1="2394" y1="1632" x2="2250" y2="1632" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="J-IR-TEENSY.7"/>
+  <line x1="2394" y1="1632" x2="2250" y2="1632" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="J-IR-TEENSY.8"/>
   <circle cx="2250" cy="1632" r="4" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
-  <line x1="2394" y1="1664" x2="2386" y2="1664" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-IR-TEENSY.8"/>
+  <line x1="2394" y1="1664" x2="2386" y2="1664" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-IR-TEENSY.1"/>
   <line x1="2386" y1="1664" x2="2386" y2="1696" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="2386" cy="1696" r="4" fill="#1a1a1a"/>
   <line x1="1526" y1="1696" x2="2660" y2="1696" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="A1.GND#2"/>
   <circle cx="2660" cy="1696" r="4" fill="#1a1a1a"/>
   <line x1="2820" y1="1380" x2="2380" y2="1380" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="MOSI"/>
   <line x1="2380" y1="1380" x2="2380" y2="1472" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="MOSI"/>
-  <line x1="2380" y1="1472" x2="2394" y2="1472" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="MOSI" data-ends="J-IR-TEENSY.2"/>
+  <line x1="2380" y1="1472" x2="2394" y2="1472" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="MOSI" data-ends="J-IR-TEENSY.6"/>
   <line x1="2806" y1="1726" x2="2370" y2="1726" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="MISO"/>
   <line x1="2370" y1="1726" x2="2370" y2="1600" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="MISO"/>
   <line x1="2370" y1="1600" x2="2394" y2="1600" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="MISO"/>
   <line x1="2806" y1="1726" x2="2370" y2="1726" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="MISO"/>
   <line x1="2370" y1="1726" x2="2370" y2="1600" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="MISO"/>
-  <line x1="2370" y1="1600" x2="2394" y2="1600" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="MISO" data-ends="J-IR-TEENSY.6"/>
+  <line x1="2370" y1="1600" x2="2394" y2="1600" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="MISO" data-ends="J-IR-TEENSY.7"/>
   <rect x="2400" y="1740" width="220" height="120" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-COIL-TEENSY"/>
   <text x="2412" y="1762" font-size="13" font-weight="700" fill="#333333">J-COIL-TEENSY</text>
   <circle cx="2400" cy="1790" r="6" fill="#1f4fd1"/>
-  <text x="2414" y="1794" font-size="11" fill="#777">1</text>
+  <text x="2414" y="1794" font-size="11" fill="#777">3</text>
   <text x="2432" y="1794" font-size="12" font-weight="700" fill="#1f4fd1">trigger 1</text>
-  <text x="2608" y="1794" text-anchor="end" font-size="11" fill="#777" data-pin="Solenoid trigger 1">pin 40</text>
+  <text x="2608" y="1794" text-anchor="end" font-size="11" fill="#777" data-pin="Solenoid trigger 1">pin 41</text>
   <circle cx="2400" cy="1818" r="6" fill="#1f4fd1"/>
   <text x="2414" y="1822" font-size="11" fill="#777">2</text>
   <text x="2432" y="1822" font-size="12" font-weight="700" fill="#1f4fd1">trigger 2</text>
-  <text x="2608" y="1822" text-anchor="end" font-size="11" fill="#777" data-pin="Solenoid trigger 2">pin 41</text>
+  <text x="2608" y="1822" text-anchor="end" font-size="11" fill="#777" data-pin="Solenoid trigger 2">pin 40</text>
   <circle cx="2400" cy="1846" r="6" fill="#1f4fd1"/>
-  <text x="2414" y="1850" font-size="11" fill="#777">3</text>
+  <text x="2414" y="1850" font-size="11" fill="#777">1</text>
   <text x="2432" y="1850" font-size="12" font-weight="700" fill="#1f4fd1">trigger 3</text>
-  <text x="2608" y="1850" text-anchor="end" font-size="11" fill="#777" data-pin="Solenoid trigger 3">pin 30</text>
+  <text x="2608" y="1850" text-anchor="end" font-size="11" fill="#777" data-pin="Solenoid trigger 3">pin 37</text>
   <rect x="2400" y="1864" width="220" height="26" rx="6" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-SCOOP-TRIG"/>
   <circle cx="2400" cy="1874" r="6" fill="#1f4fd1"/>
   <text x="2414" y="1878" font-size="11" fill="#777">1</text>
   <text x="2432" y="1881" font-size="11" font-weight="700" fill="#1f4fd1">J-SCOOP-TRIG, trigger 4</text>
-  <text x="2608" y="1878" text-anchor="end" font-size="11" fill="#777" data-pin="Solenoid trigger 4">pin 37</text>
-  <line x1="1526" y1="1760" x2="1820" y2="1760" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER2" data-ends="A1.41"/>
-  <line x1="1820" y1="1760" x2="1820" y2="1818" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER2"/>
+  <text x="2608" y="1878" text-anchor="end" font-size="11" fill="#777" data-pin="Solenoid trigger 4">pin 30</text>
+  <line x1="1526" y1="1760" x2="1780" y2="1760" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER1" data-ends="A1.41"/>
+  <line x1="1780" y1="1760" x2="1780" y2="1790" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER1"/>
+  <line x1="1780" y1="1790" x2="2394" y2="1790" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER1" data-ends="J-COIL-TEENSY.3"/>
+  <line x1="1526" y1="1824" x2="1820" y2="1824" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER2" data-ends="A1.40"/>
+  <line x1="1820" y1="1824" x2="1820" y2="1818" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER2"/>
   <line x1="1820" y1="1818" x2="2394" y2="1818" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER2" data-ends="J-COIL-TEENSY.2"/>
-  <line x1="1526" y1="1824" x2="1780" y2="1824" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER1" data-ends="A1.40"/>
-  <line x1="1780" y1="1824" x2="1780" y2="1790" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER1"/>
-  <line x1="1780" y1="1790" x2="2394" y2="1790" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER1" data-ends="J-COIL-TEENSY.1"/>
-  <line x1="1526" y1="2016" x2="1900" y2="2016" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4" data-ends="A1.37"/>
-  <line x1="1900" y1="2016" x2="1900" y2="1874" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4"/>
-  <line x1="1900" y1="1874" x2="2394" y2="1874" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4" data-ends="J-SCOOP-TRIG.1"/>
-  <line x1="2708" y1="1930" x2="2380" y2="1930" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3"/>
-  <line x1="2380" y1="1930" x2="2380" y2="1846" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3"/>
-  <line x1="2380" y1="1846" x2="2394" y2="1846" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3" data-ends="J-COIL-TEENSY.3"/>
+  <line x1="1526" y1="2016" x2="1900" y2="2016" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3" data-ends="A1.37"/>
+  <line x1="1900" y1="2016" x2="1900" y2="1846" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3"/>
+  <line x1="1900" y1="1846" x2="2394" y2="1846" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3" data-ends="J-COIL-TEENSY.1"/>
+  <line x1="2708" y1="1930" x2="2380" y2="1930" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4"/>
+  <line x1="2380" y1="1930" x2="2380" y2="1874" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4"/>
+  <line x1="2380" y1="1874" x2="2394" y2="1874" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4" data-ends="J-SCOOP-TRIG.1"/>
   <line x1="1526" y1="1888" x2="1700" y2="1888" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D5" data-ends="A1.39"/>
   <line x1="1700" y1="1888" x2="1700" y2="1960" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D5"/>
   <line x1="1700" y1="1960" x2="2722" y2="1960" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-D5"/>
@@ -630,7 +612,7 @@
   <line x1="2370" y1="2430" x2="2394" y2="2430" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="2694" y1="2350" x2="2370" y2="2350" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="2370" y1="2350" x2="2370" y2="2430" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2370" y1="2430" x2="2394" y2="2430" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER" data-ends="J-MB-RECEIVER.1"/>
+  <line x1="2370" y1="2430" x2="2394" y2="2430" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER" data-ends="J-MB-RECEIVER.2"/>
   <circle cx="2370" cy="2400" r="4" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
   <line x1="2370" y1="2400" x2="2340" y2="2400" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="2370" y1="2400" x2="2340" y2="2400" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER" data-ends="R3.1"/>
@@ -640,7 +622,7 @@
   <line x1="2270" y1="2400" x2="2250" y2="2400" stroke="#9a7d0a" stroke-width="5.0" stroke-linecap="square" data-net="3V3"/>
   <line x1="2270" y1="2400" x2="2250" y2="2400" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="R3.2"/>
   <circle cx="2250" cy="2400" r="4" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
-  <line x1="2394" y1="2458" x2="2380" y2="2458" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-RECEIVER.2"/>
+  <line x1="2394" y1="2458" x2="2380" y2="2458" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-RECEIVER.1"/>
   <line x1="2380" y1="2458" x2="2380" y2="2500" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <line x1="2380" y1="2500" x2="2660" y2="2500" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="2660" cy="2500" r="4" fill="#1a1a1a"/>
@@ -658,8 +640,8 @@
   <line x1="1044" y1="2016" x2="1044" y2="2756" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-CS"/>
   <line x1="1234" y1="2080" x2="1058" y2="2080" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC" data-ends="A1.29"/>
   <line x1="1058" y1="2080" x2="1058" y2="2742" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC"/>
-  <line x1="1234" y1="2144" x2="1072" y2="2144" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3" data-ends="A1.30"/>
-  <line x1="1072" y1="2144" x2="1072" y2="2728" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3"/>
+  <line x1="1234" y1="2144" x2="1072" y2="2144" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4" data-ends="A1.30"/>
+  <line x1="1072" y1="2144" x2="1072" y2="2728" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4"/>
   <line x1="1234" y1="2272" x2="1180" y2="2272" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT" data-ends="A1.5 R1.1"/>
   <rect x="1110" y="2262" width="70" height="20" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R1"/>
   <text x="1145" y="2256" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a">R1</text>
@@ -680,7 +662,7 @@
   <line x1="2680" y1="2700" x2="2680" y2="660" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT-R1"/>
   <line x1="2680" y1="660" x2="2386" y2="660" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT-R1"/>
   <line x1="2386" y1="660" x2="2386" y2="558" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT-R1"/>
-  <line x1="2386" y1="558" x2="2394" y2="558" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT-R1" data-ends="J-MB-DISPLAY.13"/>
+  <line x1="2386" y1="558" x2="2394" y2="558" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT-R1" data-ends="J-MB-DISPLAY.1"/>
   <line x1="1234" y1="2208" x2="1086" y2="2208" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="1086" y1="2208" x2="1086" y2="2714" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="1234" y1="2208" x2="1086" y2="2208" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER" data-ends="A1.31"/>
@@ -689,8 +671,8 @@
   <line x1="2694" y1="2714" x2="2694" y2="2350" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="1086" y1="2714" x2="2694" y2="2714" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="2694" y1="2714" x2="2694" y2="2350" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="1072" y1="2728" x2="2708" y2="2728" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3"/>
-  <line x1="2708" y1="2728" x2="2708" y2="1930" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER3"/>
+  <line x1="1072" y1="2728" x2="2708" y2="2728" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4"/>
+  <line x1="2708" y1="2728" x2="2708" y2="1930" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4"/>
   <line x1="1058" y1="2742" x2="2750" y2="2742" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC"/>
   <line x1="2750" y1="2742" x2="2750" y2="624" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC"/>
   <line x1="1044" y1="2756" x2="2764" y2="2756" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-CS"/>
