@@ -21,7 +21,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Subsystem | Connection | Poles | Made with | Reason |
 |---|---|---|---|---|
 | Power board | J-IN | 2 | screw terminal | The adapter's full current on 16 AWG, which fits no XH contact. Without Q1, a swapped pair destroys the Teensy and the ICs |
-| | J-LIGHT1, J-LIGHT2 | 2 each | screw terminal | The [lighting design](parts/lighting/design.md#supply) requires a 16 AWG pair, which fits no XH contact. With a terminal at both ends of the pair, the buffers still get enough supply voltage, because the lighting driver spreads a rise over three frames |
+| | J-LIGHT1, J-LIGHT2 | 2 each | screw terminal | The [lighting design](parts/lighting/design.md#supply) requires an 18 AWG pair, which fits no XH contact. With a terminal at both ends of the pair, the buffers still get enough supply voltage, because the lighting driver spreads a rise over three frames |
 | | J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR, J-DISP | 2 each | XH header | 5 V. The coils' pulse through J-SOL stays under the contact's 3 A |
 | Teensy motherboard | the Teensy | 2 × 24 | socket headers | The Teensy stays pluggable |
 | | J-MB-PWR, from J-MAIN | 2 | XH header | 5 V |

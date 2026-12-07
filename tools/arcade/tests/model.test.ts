@@ -134,11 +134,7 @@ describe("config", () => {
 
   it("reports only the Arcade sections not yet in the firmware schema", () => {
     const problems = schemaProblems(sources.arcadeYml);
-    expect(problems).toHaveLength(2);
-    expect(problems).toEqual(expect.arrayContaining([
-      "ir: unknown key",
-      "solenoid: unknown key",
-    ]));
+    expect(problems).toEqual(["ir: unknown key"]);
   });
 
   it("reports out-of-range values and unknown keys", () => {
