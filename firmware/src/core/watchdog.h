@@ -33,8 +33,8 @@ public:
     /// From here on the Teensy restarts TIMEOUT_S after the last feed. WDOG1 cannot be stopped
     /// again. A second call does nothing.
     ///
-    /// @note  The main task calls it once, after the storage driver's mount and before the
-    ///        solenoids' begin().
+    /// @note  The main task calls it once, after the layouts' reads from the card and before
+    ///        the solenoids' begin().
     void begin();
 
     /// Ends the feeds from FreeRTOS's idle task, so the main loop alone feeds the watchdog.

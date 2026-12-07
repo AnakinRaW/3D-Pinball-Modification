@@ -3,10 +3,9 @@
 import { basicSetup } from "codemirror";
 import { indentWithTab } from "@codemirror/commands";
 import { yaml, yamlLanguage } from "@codemirror/lang-yaml";
-import { HighlightStyle, indentService, indentUnit, syntaxHighlighting, type IndentContext } from "@codemirror/language";
+import { indentService, indentUnit, type IndentContext } from "@codemirror/language";
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
 import { EditorView, keymap } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
 import { signal } from "@preact/signals";
 import { configCompletions, schemaProblemsAt } from "../../../model/config-schema";
 import { useEffect, useRef } from "preact/hooks";
@@ -15,19 +14,11 @@ import { CONFIG_PATH, writeConfig } from "../../../link/card-link";
 import type { Connection } from "../../../link/web-serial";
 import type { ConfigProblem } from "../../../sim/config-check";
 import { busy, checker, connection, progress, run, status } from "../connection";
+import { editorColors } from "../../editor-colors";
 
 const config = signal<string>("");
 const problems = signal<ConfigProblem[]>([]);
 let editor: EditorView | null = null;
-
-const configHighlighting = HighlightStyle.define([
-  { tag: tags.comment, color: "var(--syn-comment)", fontStyle: "italic" },
-  { tag: tags.propertyName, color: "var(--syn-property)" },
-  { tag: tags.string, color: "var(--syn-string)" },
-  { tag: [tags.bool, tags.null, tags.number, tags.atom], color: "var(--syn-value)" },
-  { tag: tags.punctuation, color: "var(--syn-punctuation)" },
-  { tag: [tags.keyword, tags.operator], color: "var(--syn-keyword)" },
-]);
 
 const decoder = new TextDecoder();
 
@@ -93,7 +84,7 @@ function ConfigEditor() {
         indentService.of(configIndent),
         yaml(),
         yamlLanguage.data.of({ autocomplete: configCompletions }),
-        syntaxHighlighting(configHighlighting),
+        editorColors,
         lintGutter(),
         linter(diagnostics, { delay: 300 }),
         EditorView.updateListener.of((u) => {

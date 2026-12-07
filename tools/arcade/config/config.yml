@@ -1,6 +1,6 @@
 # The values the Arcade adds to the repository's machine config, firmware/src/resources/config.yml,
 # in the format of /config.yml on the memory card (docs/firmware/components/config.md). The
-# machine config holds no IR calibration and no pull times yet, so these values are invented.
+# machine config holds no IR calibration yet, so these values are invented.
 
 ir:
   channels:
@@ -16,6 +16,3 @@ ir:
     - { channel: 9, clear_build: 184, ball_build: 718, order: 9 }
     - { channel: 10, clear_build: 172, ball_build: 702, order: 10 }
     - { channel: 11, clear_build: 186, ball_build: 728, order: 11 }
-
-solenoid:
-  pull_ms: [30, 30, 30, 30]

@@ -1,0 +1,63 @@
+# The card of NoticeView: up to three lines, each with a warning light, a line in bold and a line of
+# detail, and one or two buttons below. The class builds the line once for each line of the list
+# lines and fills the named widgets. It skips those a notice leaves out: the sunburst background
+# under a modal card, a bulb a line leaves out, an empty detail and a missing secondary button. A
+# card that is not modal keeps a clear backdrop.
+widgets:
+  - type: sunburst_background
+    name: background
+    dim: true
+  - type: backdrop
+    name: backdrop
+    widgets:
+      - type: card
+        name: card
+        title: NOTICE
+        width: 292
+        h_align: center
+        v_align: center
+        widgets:
+          # the lines and then the buttons, below the title strip
+          - type: stack
+            name: body
+            y: 30
+            width: 100%
+            padding: [12, 10, 12, 12]
+            gap: 10
+            widgets:
+              - type: stack
+                name: line
+                repeat: lines
+                flow: row
+                width: 100%
+                gap: 8
+                overflow: visible
+                widgets:
+                  - {type: bulb, name: bulb, margin: [0, 3, 0, 0]}
+                  - type: stack
+                    width: 100%
+                    grow: 1
+                    widgets:
+                      - type: label
+                        name: title
+                        color: cream
+                        width: 100%
+                        wrap: true
+                        recolor: true
+                      - type: label
+                        name: detail
+                        font: text
+                        color: muted
+                        width: 100%
+                        wrap: true
+                        recolor: true
+              - type: stack
+                name: buttons
+                flow: row
+                width: 100%
+                gap: 8
+                main: center
+                cross: center
+                widgets:
+                  - {type: button, name: secondary, plaque: violet, text: BACK, width: 128, on_press: secondary}
+                  - {type: button, name: primary, plaque: gold, text: OK, width: 128, on_press: primary}

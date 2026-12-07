@@ -1,0 +1,50 @@
+# The menu of EdgeMenuView that a swipe from the right edge pulls in over a running game: the
+# drawer with Sound, Lights, Status and End game under a header with the close and the mute
+# button, and the gold tab of the hint at the edge. The class places the drawer out of sight at the
+# screen's right edge, hides the drawer and the tab until the hint or the swipe, and writes the
+# rows' lines of detail, the Status bulb and the speaker.
+widgets:
+  - type: rect
+    name: drawer
+    color: night
+    border_width: 2
+    border_side: left
+    width: 208
+    height: 240
+    clickable: true
+    transitions:
+      # The snap open, to the screen's width less the drawer's, and back out of sight.
+      open: {property: x, to: 112, ms: 150, ease: out}
+      close: {property: x, to: 320, ms: 150, ease: out}
+    widgets:
+      - type: header
+        name: header
+        title: MENU
+        centered: false
+        widgets:
+          - {type: header_button, name: close, side: right, text: "\uF054\uF054", on_press: close}
+          - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0], on_press: mute}
+      - {type: row, name: sound, title: Sound, symbol: volume, icon_color: ramp, width: 194, x: 6, y: 48, on_press: sound}
+      - {type: row, name: lights, title: Lights, symbol: charge, icon_color: board, width: 194, x: 6, y: 96, on_press: lights}
+      - type: row
+        name: status
+        on_press: status
+        title: Status
+        symbol: none
+        width: 194
+        x: 6
+        y: 144
+        widgets:
+          - {type: bulb, name: status_bulb, light: works, v_align: center, margin: [12, 0, 0, 0]}
+      - {type: button, name: end, plaque: red, text: "\uF053  END GAME", width: 194, h_align: center, v_align: bottom, margin: [0, 0, 0, 4], x: 1, on_press: end_game}
+  - type: rect
+    name: tab
+    color: gold
+    radius: 8
+    width: 16
+    height: 56
+    h_align: right
+    v_align: center
+    margin: [0, 0, 2, 0]
+    widgets:
+      - {type: label, symbol: left, color: shadow, h_align: center, v_align: center}

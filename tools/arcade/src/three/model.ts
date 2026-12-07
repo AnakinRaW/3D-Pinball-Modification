@@ -6,7 +6,8 @@
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import type { Playfield } from "../model/playfield";
+import { placeLeds, type Places } from "../model/led-places";
+import type { Playfield, Point } from "../model/playfield";
 import type { Rgb } from "../sim/lights";
 
 // the color of a lamp whose insert the model does not hold, and of the strip LEDs, outside the studio
@@ -19,7 +20,7 @@ const INSERT_GAIN = 1.6; // the brightness a lit insert glows with
 const METAL = 0.5;
 const METAL_MATTE = 0.35;
 const METAL_SHINE = 120;
-const LED_GAIN = 2;
+const LED_GAIN = 3; // how much brighter an LED's dot shines than its color, which the bloom spreads
 // how bright the lamps and the LEDs shine outside the studio, where they only show the machine at rest
 const AT_REST = 0.45;
 // Two faces closer than this (mm) along their normal lie in one plane for the depth buffer, and their
@@ -30,8 +31,20 @@ const CELL = 0.5; // mm across a cell of the grid on which the faces of one plan
 // how far (mm) a part lying on another moves off it, for each layer it lies above the bottom one
 const LAYER_MM = 0.02;
 const SHEET_MM = 0.005; // a part thinner than this (mm) is a sheet with no inside, such as a picture
-const LED_DEPTH = 1.5; // mm an LED lies under the top of the clear layer it shines through
-const LED_HALO = 18; // mm across the light an LED spreads in the clear layer
+// A perimeter LED lies in the clear layer of the side stack, which the model holds 3.5 to 7 mm over the
+// playfield, at this height (mm). Its light spreads on the playfield around it, this wide (mm), lying this
+// far (mm) over the playfield.
+const LED_HEIGHT = 5;
+const LED_HALO = 30;
+const HALO_LIFT = 0.3;
+const LED_DOT = 1.8; // mm, the radius of an LED's dot
+// A perimeter strip lights the machine around it through a few point lights, one for each run of its
+// LEDs: how many runs, how far over the LEDs a light stands (mm), how far its light reaches (mm), and how
+// bright a fully lit run shines.
+const PERIMETER = { runs: 10, lift: 14, reach: 130, brightness: 4 };
+const CLEAR_GLOW = 1.1; // how bright a clear layer glows in the mean color of its LEDs
+// the editor's marks: an LED's place and an anchor, as radii in mm, and their colors
+const MARK = { led: 2.2, anchor: 4.5, ledColor: "#3fb8ff", anchorColor: "#ff4fd8", pickedColor: "#ff9a1f" };
 // The diorama's ceiling LEDs light the scene through a few spotlights, one for each run of LEDs: how many
 // runs, how wide a cone in radians, how soft its edge, and how bright a fully lit run shines.
 const CEILING = { runs: 4, angle: 0.9, soft: 0.8, brightness: 9 };
@@ -48,6 +61,10 @@ export interface Machine {
   byId: Map<string, THREE.Object3D[]>; // the model's meshes of each part, by its drawing id
   paint: (colors: Map<string, Rgb> | null) => void; // lights the lamps, in fixed colors for null
   anchor: (id: string) => THREE.Vector3 | null; // the point a mark on the part points at: the top of its middle
+  place: (places: Places) => void; // moves the perimeter strips' LEDs to the places given
+  toDrawing: (p: THREE.Vector3) => Point; // the drawing's point under a point of the scene
+  // shows the place editor's marks, every LED's place and the anchors with the one picked, or none
+  marks: (shown: { leds: Point[]; anchors: Point[]; picked: number } | null) => void;
 }
 
 interface Light {
@@ -59,6 +76,7 @@ interface Light {
   now?: THREE.Color; // the color it shows, black while it is off
   instance?: number; // the LED's instance among the drawn LEDs
   at?: THREE.Vector3; // where the LED lies
+  hidden?: boolean; // an LED a stretch of its strip hides, which stays dark
 }
 
 // The id of the drawing an object of the file belongs to, from its own extras or its parents'.
@@ -142,6 +160,11 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
   const origin = tilt.getWorldPosition(new THREE.Vector3());
   const at = (x: number, y: number, h: number) => new THREE.Vector3(x, h, y).applyQuaternion(turn).add(origin);
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
+  const untilt = turn.clone().invert();
+  const toDrawing = (p: THREE.Vector3): Point => {
+    const v = p.clone().sub(origin).applyQuaternion(untilt);
+    return [v.x, v.z];
+  };
 
   layer(meshes);
   // the lamps' and the LEDs' lights lie on the board and on the inserts, a few of the depth buffer's steps nearer
@@ -232,49 +255,60 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
     gains.push(1);
     lights.set(l.id, { meshes, materials, gains, inserts, base });
   }
-  const strip: { id: string; strip: string; at: THREE.Vector3; top: THREE.Vector3 }[] = [];
+  // Every LED of the playfield is drawn, the dark and the hidden ones as well, so the place editor can move
+  // one anywhere. Each lies at the clear layer's height over its place and spreads its light on the
+  // playfield around it.
+  const strip: { id: string; strip: string; index: number }[] = [];
+  const stripOf = new Map<string, Playfield["strips"][number]>();
   for (const s of pf.strips) {
+    stripOf.set(s.id, s);
     for (const led of s.leds) {
-      if (led.hidden) continue;
       // An LED of the diorama hides under the frame's top board, as on the machine, so what shows is the
       // light its run throws on the scene
       if (inFrontView(led.point[1])) {
+        if (led.hidden) continue;
         ceiling.push(led.id);
         lights.set(led.id, { meshes: [], materials: [], gains: [], inserts: [], base: new THREE.Color(STRIP_COLOR) });
         continue;
       }
-      // An LED of the playfield lies in the clear layer of the side stack and shines out through it. The
-      // clear layer is the topmost see-through surface above the LED's place; without one, the LED sits on
-      // the lowest surface. The clear layer's own glow, which the films give it, goes, since the LEDs light it.
-      ray.set(at(...led.point, 400), up.clone().negate());
-      const hits = ray.intersectObjects(parts, false);
-      const clear = hits.find((h) => ((h.object as THREE.Mesh).material as THREE.Material).transparent);
-      if (clear) {
-        const m = (clear.object as THREE.Mesh).material as THREE.MeshLambertMaterial;
-        if (m.emissive) m.emissiveIntensity = 0;
-      }
-      const p = clear ? clear.point.clone().addScaledVector(up, -LED_DEPTH) : place(...led.point);
-      // the light the LED spreads in the clear layer, seen on its top, as a lamp spreads its light on the board
-      const top = clear ? clear.point.clone().addScaledVector(up, 0.2) : p.clone().addScaledVector(up, 0.2);
-      strip.push({ id: led.id, strip: s.id, at: p, top });
+      strip.push({ id: led.id, strip: s.id, index: led.index });
     }
   }
+  // The clear layer an LED shines through: the topmost see-through part over its place. The layer glows in
+  // the mean color of the LEDs under it, in place of the glow the films give it, and each part of it glows
+  // apart from the others.
+  const clearOver = (p: Point): THREE.MeshLambertMaterial | null => {
+    ray.set(at(...p, 400), up.clone().negate());
+    // the model's see-through parts only, since the lamps' and the LEDs' lights are see-through as well
+    const hit = ray.intersectObjects(meshes, false).find((h) => {
+      const m = (h.object as THREE.Mesh).material;
+      return (m instanceof THREE.MeshLambertMaterial || m instanceof THREE.MeshPhongMaterial) && m.transparent;
+    });
+    if (!hit) return null;
+    const mesh = hit.object as THREE.Mesh;
+    if (!mesh.userData.clearLayer) {
+      const m = (mesh.material as THREE.MeshLambertMaterial).clone();
+      m.emissive = new THREE.Color(0, 0, 0);
+      m.emissiveMap = null;
+      mesh.material = m;
+      mesh.userData.clearLayer = true;
+    }
+    return mesh.material as THREE.MeshLambertMaterial;
+  };
+  const clearLayers = new Map<THREE.MeshLambertMaterial, string[]>();
 
   // All the playfield's LEDs are drawn in one go each, their dots and their halos, since a draw for every
   // LED costs more time than drawing them all. Each LED is one instance with its color, and a dark LED
   // vanishes, since its light only adds to what lies around it.
   const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false };
-  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1.6, 12, 8), new THREE.MeshBasicMaterial(additive), strip.length);
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(LED_DOT, 12, 8), new THREE.MeshBasicMaterial(additive), strip.length);
   const halos = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(LED_HALO, LED_HALO).lookAt(up),
     new THREE.MeshBasicMaterial({ ...additive, map: glow, ...OVER }),
     strip.length,
   );
-  const place1 = new THREE.Matrix4();
   strip.forEach((l, i) => {
-    dots.setMatrixAt(i, place1.makeTranslation(l.at));
-    halos.setMatrixAt(i, place1.makeTranslation(l.top));
-    lights.set(l.id, { meshes: [], materials: [], gains: [], inserts: [], base: new THREE.Color(STRIP_COLOR), instance: i, at: l.at });
+    lights.set(l.id, { meshes: [], materials: [], gains: [], inserts: [], base: new THREE.Color(STRIP_COLOR), instance: i });
   });
   for (const m of [dots, halos]) {
     m.frustumCulled = false;
@@ -284,6 +318,54 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
   dots.userData.ids = [];
   dots.userData.instanceIds = strip.map((l) => [l.id, l.strip]);
   parts.push(dots);
+
+  // each perimeter strip's runs of LEDs, each lighting the machine around it with a point light
+  const perimeterRuns: { ids: string[]; light: THREE.PointLight }[] = [];
+  const place1 = new THREE.Matrix4();
+  const hide = new THREE.Matrix4().makeScale(0, 0, 0);
+  const placeAll = (places: Places) => {
+    for (const m of clearLayers.keys()) m.emissive.setRGB(0, 0, 0);
+    clearLayers.clear();
+    const where = new Map<string, ReturnType<typeof placeLeds>>();
+    for (const [id, p] of Object.entries(places)) {
+      const s = stripOf.get(id);
+      if (s) where.set(id, placeLeds(s.leds.length, p));
+    }
+    strip.forEach((l, i) => {
+      const led = stripOf.get(l.strip)!.leds[l.index];
+      const placed = where.get(l.strip)?.[l.index] ?? { point: led.point, hidden: led.hidden };
+      const light = lights.get(l.id)!;
+      light.at = at(...placed.point, LED_HEIGHT);
+      light.hidden = placed.hidden;
+      dots.setMatrixAt(i, placed.hidden ? hide : place1.makeTranslation(light.at));
+      if (!placed.hidden) {
+        const clear = clearOver(placed.point);
+        if (clear) clearLayers.set(clear, [...(clearLayers.get(clear) ?? []), l.id]);
+      }
+      halos.setMatrixAt(i, placed.hidden ? hide : place1.makeTranslation(at(...placed.point, HALO_LIFT)));
+    });
+    for (const m of [dots, halos]) {
+      m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
+    }
+    // the runs follow the LEDs each strip shows
+    for (const r of perimeterRuns) lamps.remove(r.light);
+    perimeterRuns.length = 0;
+    for (const s of pf.strips) {
+      const shown = strip.filter((l) => l.strip === s.id && !lights.get(l.id)!.hidden).map((l) => l.id);
+      if (!shown.length) continue;
+      for (let k = 0; k < PERIMETER.runs; k++) {
+        const ids = shown.filter((_, i) => Math.floor((i * PERIMETER.runs) / shown.length) === k);
+        if (!ids.length) continue;
+        const mid = ids.reduce((a, id) => a.add(lights.get(id)!.at!), new THREE.Vector3()).divideScalar(ids.length);
+        const light = new THREE.PointLight("#ffffff", 0, PERIMETER.reach, 0);
+        light.position.copy(mid.addScaledVector(up, PERIMETER.lift));
+        lamps.add(light);
+        perimeterRuns.push({ ids, light });
+      }
+    }
+  };
+  placeAll({});
 
   // the ceiling's runs of LEDs, each a spotlight under the front of the frame's top board, aimed down at the
   // middle of the scene
@@ -315,6 +397,7 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
         lit.emissiveIntensity = INSERT_GAIN;
       }
       if (on) light.materials.forEach((m, k) => m.color.copy(c).multiplyScalar(light.gains[k]));
+      if (light.hidden) c.setRGB(0, 0, 0);
       if (light.instance !== undefined) {
         dots.setColorAt(light.instance, shade.copy(c).multiplyScalar(LED_GAIN));
         halos.setColorAt(light.instance, c);
@@ -328,8 +411,51 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
       spot.color.copy(mean);
       spot.intensity = CEILING.brightness;
     }
+    lastColors = colors;
+    shineRuns();
   };
+  // a perimeter run's light and a clear layer shine in the mean color of their LEDs
+  const mean = (ids: string[]) => ids.reduce((sum, id) => sum.add(lights.get(id)!.now ?? new THREE.Color()), new THREE.Color()).multiplyScalar(1 / ids.length);
+  const shineRuns = () => {
+    for (const { ids, light } of perimeterRuns) {
+      light.color.copy(mean(ids));
+      light.intensity = PERIMETER.brightness;
+    }
+    for (const [m, ids] of clearLayers) {
+      m.emissive.copy(mean(ids));
+      m.emissiveIntensity = CLEAR_GLOW;
+    }
+  };
+  let lastColors: Map<string, Rgb> | null = null;
   paint(null);
+  const placeStrips = (places: Places) => {
+    placeAll(places);
+    paint(lastColors);
+  };
+
+  // The place editor's marks lie over everything, so a mark under a cover or a ramp still shows.
+  const editMarks = new THREE.Group();
+  editMarks.renderOrder = 10;
+  const markMat = (color: string) => new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+  const ledMark = new THREE.SphereGeometry(MARK.led, 8, 6);
+  const anchorMark = new THREE.SphereGeometry(MARK.anchor, 12, 8);
+  const [ledMat, anchorMat, pickedMat] = [markMat(MARK.ledColor), markMat(MARK.anchorColor), markMat(MARK.pickedColor)];
+  const marks = (shown: { leds: Point[]; anchors: Point[]; picked: number } | null) => {
+    editMarks.clear();
+    if (!shown) return;
+    for (const p of shown.leds) {
+      const m = new THREE.Mesh(ledMark, ledMat);
+      m.position.copy(at(...p, LED_HEIGHT));
+      m.renderOrder = 10;
+      editMarks.add(m);
+    }
+    shown.anchors.forEach((p, i) => {
+      const m = new THREE.Mesh(anchorMark, i === shown.picked ? pickedMat : anchorMat);
+      m.position.copy(at(...p, LED_HEIGHT));
+      m.renderOrder = 11;
+      editMarks.add(m);
+    });
+  };
 
   // A part of the model is marked at the top of its middle. A lamp or an LED is marked on its light, and a
   // part the model does not hold, such as a sensor under the board, at its place in the drawing.
@@ -361,8 +487,8 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
   };
 
   const root = new THREE.Group();
-  root.add(model, lamps);
-  return { root, parts, byId, paint, anchor };
+  root.add(model, lamps, editMarks);
+  return { root, parts, byId, paint, anchor, place: placeStrips, toDrawing, marks };
 }
 
 // a round white light that fades out to its rim, as stops of its radius and their brightness

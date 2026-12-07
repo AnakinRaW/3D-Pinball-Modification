@@ -1,6 +1,6 @@
 // The studio: a bar with the game it edits, the tabs for the parts of a game and the mode in focus,
 // and below it the open tab in three columns that the splitters size.
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Model, State } from "../../state";
 import { GameList, GameThumb } from "../Games";
 import { panels, Splitter } from "../Splitter";
@@ -9,10 +9,20 @@ import { TABS, tabOf } from "./tabs";
 
 function StudioBar({ state }: { state: State }) {
   const [open, setOpen] = useState(false);
+  const header = useRef<HTMLDivElement>(null);
+  // A press anywhere outside the picker closes it.
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!header.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
   const game = state.game.value;
   return (
     <div class="studio-bar">
-      <div class="studio-header">
+      <div class="studio-header" ref={header}>
         <button class="studio-game" data-action="pick-game" aria-expanded={open} onClick={() => setOpen(!open)}>
           {game ? <GameThumb game={game} size="small" /> : <span class="game-thumb placeholder small">?</span>}
           <span class="game-title">{game ? game.title : state.games.value.length ? "Pick a game" : "No games found"}</span>

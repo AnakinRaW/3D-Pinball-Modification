@@ -9,6 +9,7 @@
 #include "screen-simulator.h"
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
+#include <memory>
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -21,8 +22,8 @@
 #include "host-simulator.h"
 #include "host/file-system-access.h"
 #include "host/screen-access.h"
-#include "host/views/controls.h"
-#include "host/views/edge-menu-view.h"
+#include "components/controls.h"
+#include "host/views/in-game/edge-menu-view.h"
 #include "logging/debug-log.h"
 #include "video-simulator.h"
 #include "view-gallery.h"
@@ -31,17 +32,22 @@ using emscripten::val;
 
 /// The host's menu at the right edge for the gallery's scenes of a running game. It follows the
 /// swipe and gives the menu's rows made-up figures. It reaches the host's layer and the swipe
-/// through ScreenAccess.
+/// through ScreenAccess. The menu comes from its layout file.
 class MenuStandIn {
 public:
-    /// Places the menu at the right edge on the host's layer.
+    /// Places the menu at the right edge on the host's layer, built from its layout file.
     static void build(Screen& screen);
+
+    /// Builds the menu afresh from its layout file and opens it over the gallery's scene.
+    ///
+    /// @return  The objects of the menu built from its file.
+    static const Slide* open();
 
     /// Gets the host's layer, which the pages of the gallery stand on.
     static lv_obj_t* layer(Screen& screen) { return ScreenAccess::hostLayer(screen); }
 
     /// Brings the menu in front of a scene placed after it.
-    static void raise() { menu.raise(); }
+    static void raise();
 
     /// Plays the boot film from the card's root on the whole screen, over and over and without its
     /// sound, on a slide in front of the game.
@@ -64,6 +70,10 @@ public:
     /// Closes an open menu, as a tap on the game does.
     static void tapped();
 
+    /// Takes an open menu away at once, for a scene that comes in its place. A menu that closes
+    /// already goes on closing.
+    static void leave();
+
 private:
     /// Takes an item the player chose in the menu.
     static void chosen(EdgeMenuView::Item item, void* context);
@@ -71,12 +81,17 @@ private:
     /// Hands the menu its rows' made-up figures and whether the sound is muted.
     static void showStatus();
 
-    static EdgeMenuView menu;
+    /// Builds the menu from its layout file in place of the one standing.
+    static void rebuild();
+
+    static Screen* hostScreen;   // the screen build() placed the menu on
+    static std::unique_ptr<EdgeMenuView> menu;
     static ScreenAccess::Edge last;
     static bool muted;
 };
 
-EdgeMenuView MenuStandIn::menu;
+Screen* MenuStandIn::hostScreen = nullptr;
+std::unique_ptr<EdgeMenuView> MenuStandIn::menu;
 ScreenAccess::Edge MenuStandIn::last = ScreenAccess::Edge::NONE;
 bool MenuStandIn::muted = false;
 
@@ -386,7 +401,8 @@ bool screenBegin() {
     MenuStandIn::build(screen);
     standInObjects = lv_obj_get_child_count(ScreenAccess::hostLayer(screen));
     galleryBegin([](const char* name, int32_t value) { noteControl(name, uint16_t(value)); },
-                 [](const char* key) { pendingScene = key; }, MenuStandIn::playPreview);
+                 [](const char* key) { pendingScene = key; }, MenuStandIn::playPreview,
+                 MenuStandIn::open);
     result = true;
     return true;
 }
@@ -416,7 +432,7 @@ void leaveScene() {
 bool showScene(const std::string& name, bool picked) {
     if (name == HOST_SCENE) {
         leaveScene();
-        MenuStandIn::tapped();
+        MenuStandIn::leave();
         // The stand-in's menu stays closed while the host runs, which has its own. The stand-in
         // game's slide would cover the slide of the host's game.
         screen.remove(Layer{GAME_LAYER_KEY, GAME_LAYER_PRIORITY});
@@ -447,8 +463,8 @@ bool showScene(const std::string& name, bool picked) {
         hideHost(true);
         buildGame();
     }
-    // A page covers the game and the menu at the edge, so the menu closes under it.
-    MenuStandIn::tapped();
+    // A scene picked while the menu stands open takes its place, so the menu goes at once.
+    MenuStandIn::leave();
     scene = lv_obj_create(MenuStandIn::layer(screen));
     lv_obj_remove_style_all(scene);
     lv_obj_set_size(scene, lv_pct(SCENE_PERCENT), lv_pct(SCENE_PERCENT));
@@ -622,9 +638,39 @@ void screenPass() {
     }
 }
 
-void MenuStandIn::build(Screen& screen) {
-    menu.build(ScreenAccess::hostLayer(screen), chosen, nullptr);
+void MenuStandIn::build(Screen& s) {
+    hostScreen = &s;
+    rebuild();
+}
+
+void MenuStandIn::rebuild() {
+    lv_obj_t* layer = ScreenAccess::hostLayer(*hostScreen);
+    if (menu != nullptr) {
+        for (const char* name : {"drawer", "tab"}) {
+            lv_obj_t* o = menu->built().object(name);
+            if (o != nullptr) {
+                lv_obj_delete(o);
+            }
+        }
+    }
+    const uint32_t first = lv_obj_get_child_count(layer);
+    menu = std::make_unique<EdgeMenuView>();
+    menu->build(layer, chosen, nullptr);
+    // The menu's objects come first on the host's layer, ahead of what the host places there.
+    for (uint32_t i = first; i < lv_obj_get_child_count(layer); ++i) {
+        lv_obj_move_to_index(lv_obj_get_child(layer, int32_t(i)), int32_t(i - first));
+    }
     showStatus();
+}
+
+void MenuStandIn::raise() {
+    menu->raise();
+}
+
+const Slide* MenuStandIn::open() {
+    rebuild();
+    menu->letGo(0);
+    return &menu->built();
 }
 
 void MenuStandIn::showStatus() {
@@ -637,7 +683,7 @@ void MenuStandIn::showStatus() {
     status.devices = "1 fault";
     status.fault = true;
     status.muted = muted;
-    menu.show(status);
+    menu->show(status);
 }
 
 void MenuStandIn::follow(Screen& screen, bool inGame) {
@@ -646,22 +692,22 @@ void MenuStandIn::follow(Screen& screen, bool inGame) {
     const ScreenAccess::Edge e = inGame ? ScreenAccess::edge(screen, x) : ScreenAccess::Edge::NONE;
     if (e == ScreenAccess::Edge::TOUCHED && last != ScreenAccess::Edge::TOUCHED) {
         note("edgeTouched", x, 0);
-        menu.hint();
+        menu->hint();
     } else if (e == ScreenAccess::Edge::SWIPING) {
         if (last != ScreenAccess::Edge::SWIPING) {
             note("swipeStarted", x, 0);
         }
-        menu.follow(x);
+        menu->follow(x);
     } else if (e == ScreenAccess::Edge::LET_GO) {
         note("swipeLetGo", x, 0);
-        const bool was = menu.isOpen();
-        const bool opens = menu.letGo(x);
+        const bool was = menu->isOpen();
+        const bool opens = menu->letGo(x);
         if (opens != was) {
             note(opens ? "menuOpened" : "menuClosed", 0, 0);
         }
     } else if (e == ScreenAccess::Edge::NONE && last == ScreenAccess::Edge::TOUCHED) {
         // A tap or a rest at the edge lets the hint stand and fade, and the game gets its touch.
-        menu.releaseHint();
+        menu->releaseHint();
     }
     last = e == ScreenAccess::Edge::LET_GO ? ScreenAccess::Edge::NONE : e;
 }
@@ -700,11 +746,19 @@ void MenuStandIn::playPreview(lv_obj_t* viewport, const char* game) {
     }
 }
 
-void MenuStandIn::tapped() {
-    if (!menu.isOpen()) {
+void MenuStandIn::leave() {
+    if (!menu->isOpen()) {
         return;
     }
-    menu.close();
+    rebuild();
+    note("menuClosed", 0, 0);
+}
+
+void MenuStandIn::tapped() {
+    if (!menu->isOpen()) {
+        return;
+    }
+    menu->close();
     note("menuClosed", 0, 0);
 }
 

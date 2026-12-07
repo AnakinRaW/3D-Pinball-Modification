@@ -72,6 +72,8 @@ private:
 /// named group, or a part of either
 class LampRange : public EffectCalls<LampRange> {
 public:
+    static constexpr uint16_t NO_LAMP = 0xFFFF;   // a place past the range's end
+
     LampRange() = default;
 
     /// Gets one lamp of the range.
@@ -87,8 +89,21 @@ public:
     /// @param first  The part's first lamp in the range.
     /// @param count  How many lamps the part holds.
     LampRange sub(uint16_t first, uint16_t count) const;
+    /// Gets a part of the range whose effects take each lamp's place in the whole range.
+    ///
+    /// An effect started on the part shows on its lamps what it shows there when it runs on the
+    /// whole range, such as a run or a palette by position. A part past the end is cut at the end.
+    ///
+    /// @param first  The part's first lamp in the range.
+    /// @param count  How many lamps the part holds.
+    LampRange part(uint16_t first, uint16_t count) const;
     /// Gets how many lamps the range holds.
     uint16_t size() const { return count; }
+    /// Gets a lamp's place in the playfield, the order of `playfield`.
+    ///
+    /// @param i  The lamp's place in the range.
+    /// @return   NO_LAMP past the range's end.
+    uint16_t lampOf(uint16_t i) const { return i < count ? at(i) : NO_LAMP; }
 
     /// Starts an effect that mixes @p from into @p to, a built-in one or one a game writes.
     ///
@@ -135,12 +150,18 @@ private:
         return members != nullptr ? members[first + i] : uint16_t(first + i);
     }
 
+    /// Gets the place an effect gives the range's lamp @p i, and how many places it counts.
+    uint16_t placeOf(uint16_t i) const { return uint16_t(offset + i); }
+    uint16_t places() const { return whole != 0 ? whole : count; }
+
     Lamps* lamps = nullptr;
     /// A named group's lamps in their order, nullptr for the playfield's order
     const uint16_t* members = nullptr;
     uint16_t first = 0;   // the range's first place in members or in the playfield
     uint16_t count = 0;
     Layer layer = {};
+    uint16_t offset = 0;   // part(): the first lamp's place in the whole range
+    uint16_t whole = 0;    // part(): the whole range's lamps, 0 where the range is whole
 };
 
 /// A single lamp of the playfield, to which the effects of one layer go
@@ -221,6 +242,12 @@ public:
     ///
     /// @param startMs  A millis() value. One after now counts as now.
     Strip& since(uint32_t startMs);
+    /// Lifts the strip's effect of its layer above every effect of equal priority set before.
+    ///
+    /// Where strips overlap, such as a perimeter and `ambient`, the effect then shows over the
+    /// other strip's effect of equal priority. A strip without an effect of its layer stays as it
+    /// is.
+    Strip& raise();
     void lasting(uint16_t ms);
     void clear();
 
@@ -572,8 +599,8 @@ template <typename E> LampRange& LampRange::play(const E& effect, Paint from, Pa
             ++refusals;
             continue;
         }
-        e->index = i;
-        e->count = count;
+        e->index = placeOf(i);
+        e->count = places();
     }
     if (refusals > 0) {
         DEBUG_LOG("Lamps: %u lamps hold five effects and refuse one of key %u\n", refusals,

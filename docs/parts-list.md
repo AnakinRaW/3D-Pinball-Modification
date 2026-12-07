@@ -94,7 +94,7 @@ Both reflective sensors are bought, since neither their performance nor their fi
 | Item | Qty | Spec | Supplier |
 |---|---|---|---|
 | Wire, 16 AWG, from the barrel jack to J-IN | a pair of up to 30 cm | [`parts/power/design.md`](parts/power/design.md#input) | |
-| Wire, 16 AWG, from J-LIGHT1 and J-LIGHT2 to the lighting boards | two pairs of up to 30 cm | [`parts/lighting/design.md`](parts/lighting/design.md#supply) | |
+| Wire, 18 AWG stranded, from J-LIGHT1 and J-LIGHT2 to the lighting boards, a ferrule on each end | two pairs of up to 30 cm, 8 ferrules | [`parts/lighting/design.md`](parts/lighting/design.md#supply) | |
 | Wire, 22 AWG, from the power board's other outputs | one pair per output | [`parts/power/design.md`](parts/power/design.md#wiring) | |
 | Dupont cables, 26 AWG, point to point from the boards to the small consumers | as needed | [`parts/power/design.md`](parts/power/design.md#wiring) | |
 | QUARKZMAN flat flex cable, 20 conductors, 0.5 mm pitch, type B, 250 mm | 1 | [`research/Custom/quarkzman-fpc.md`](research/Custom/quarkzman-fpc.md) | [Amazon B0G15RKF2G](https://www.amazon.de/dp/B0G15RKF2G) |

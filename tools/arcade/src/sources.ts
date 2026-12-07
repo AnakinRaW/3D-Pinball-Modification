@@ -20,6 +20,19 @@ const repoThumbnails = import.meta.glob<string>("../../../games/*/thumbnail.{png
 // every file of the repository's games, as the URLs the page fetches them from, by their paths
 const repoGameFiles = import.meta.glob<string>("../../../games/*/**", { query: "?url", import: "default", eager: true });
 
+// the layout files of the host's views, firmware/src/resources/views/<group>/<name>.yml, and the
+// slides of the built-in games, firmware/src/resources/games/<id>/slides/<name>.yml, by their paths
+const hostLayouts = import.meta.glob<string>(
+  ["../../../firmware/src/resources/views/**/*.yml", "../../../firmware/src/resources/games/*/slides/*.yml"],
+  { query: "?raw", import: "default", eager: true },
+);
+
+// where the perimeter strips' LEDs lie on the machine in 3D; undefined before the place editor first
+// saved them
+const ledPlacesJson = Object.values(
+  import.meta.glob<string>("../config/led-places.json", { query: "?raw", import: "default", eager: true }),
+)[0] as string | undefined;
+
 // the machine in 3D that the Blender scripts of assets/cgi/ export, as the URL the page loads it from;
 // undefined in a checkout without the file
 const machineGlb = Object.values(
@@ -32,5 +45,5 @@ const introRgb = Object.values(
   import.meta.glob<string>("../../../assets/videos/intro/intro.rgb", { query: "?url", import: "default", eager: true }),
 )[0] as string | undefined;
 
-export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, arcadeYml, machineYml, repoGames, repoThumbnails, repoGameFiles, machineGlb, introRgb };
+export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, arcadeYml, machineYml, repoGames, repoThumbnails, repoGameFiles, hostLayouts, ledPlacesJson, machineGlb, introRgb };
 export type Sources = typeof sources;

@@ -88,7 +88,7 @@ J-DISP carries 5 V to the display module. A regulator on the module makes its 3.
 
 ### Wiring
 
-Every output is rated for 22 AWG wiring. A 22 AWG wire carries at most 7 A, more than the 6 A adapter is rated for. The two J-LIGHT pairs are 16 AWG, as the [lighting design](../lighting/design.md#supply) requires.
+Every output is rated for 22 AWG wiring. A 22 AWG wire carries at most 7 A, more than the 6 A adapter is rated for. The two J-LIGHT pairs are 18 AWG stranded with ferrules, as the [lighting design](../lighting/design.md#supply) requires.
 
 Thicker wires from the barrel jack to the board and at the ground star point improve the performance.
 
@@ -222,8 +222,8 @@ FUSE      F1's rating                              2 A
 
 ```
 FLOORS    what the lighting's buffers need         4.5 V
-          the lighting's buffers at 3 A          = 4.72 V
-          the lighting's buffers at 6 A          = 4.57 V
+          the lighting's buffers at 3 A          = 4.71 V
+          the lighting's buffers at 6 A          = 4.55 V
           one wire of a cable with its contacts    0.1 Ω
           the servo's buffer while it stalls,
           at 3 A                                 = 4.69 V
@@ -260,13 +260,13 @@ FLOORS    what the lighting's buffers need         4.5 V
 ALLOW     the least bulk at J-IN that holds the
           6 A release under VIN's maximum       = 1325 µF
           the impedance at which the lighting's
-          buffers touch their floor at 6 A      = 77.9 mΩ
+          buffers touch their floor at 6 A      = 67.8 mΩ
           at which the solenoid board touches
           the coils' floor                      =198.7 mΩ
           at which the servo's buffer touches
           its floor                             = 568 mΩ
           the least of them, the ceiling for a
-          replacement part's listed impedance   = 77.9 mΩ
+          replacement part's listed impedance   = 67.8 mΩ
 ```
 
 ## Sources

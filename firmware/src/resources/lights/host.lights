@@ -1,0 +1,6 @@
+# The host's show while no game runs: the left perimeter pulses in a deep red, one breath in 2.4 s.
+name: host
+length: 2400
+loop: true
+steps:
+  - {at: 0, strip: perimeter_left, effect: pulse, a: "#b00000", b: "#160000", period: 2400}

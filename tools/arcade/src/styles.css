@@ -20,6 +20,7 @@
   --syn-value: #d7a8ff;
   --syn-punctuation: #c6ccd8;
   --syn-keyword: #76c7e8;
+  --syn-choice: #4ec9b0;
   --editor-selection: #31577d;
   --editor-search: #624f24;
   --editor-error: #ff6b73;
@@ -54,6 +55,7 @@
   --syn-value: #7136a8;
   --syn-punctuation: #50596a;
   --syn-keyword: #075f89;
+  --syn-choice: #00796b;
   --editor-selection: #b6d6f4;
   --editor-search: #f4dda0;
   --editor-error: #c62828;
@@ -83,6 +85,7 @@
     --syn-value: #7136a8;
     --syn-punctuation: #50596a;
     --syn-keyword: #075f89;
+    --syn-choice: #00796b;
     --editor-selection: #b6d6f4;
     --editor-search: #f4dda0;
     --editor-error: #c62828;
@@ -107,6 +110,40 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
+}
+/* Every text field and list of the studio wears the theme, as its buttons do. */
+:where(.studio-view input:not([type="checkbox"], [type="color"], [type="range"]), .studio-view select) {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font: inherit;
+}
+:where(.studio-view input:focus-visible, .studio-view select:focus-visible) {
+  outline: none;
+  border-color: var(--accent);
+}
+/* Every button of the studio wears the theme. The selectors weigh nothing, so a rule with a class
+   gives a list row, a swatch or a segment its look. */
+:where(.studio-view button) {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 12px;
+}
+:where(.studio-view button:hover:not(:disabled)) {
+  border-color: var(--accent);
+}
+:where(.studio-view button.on, .studio-view button[aria-pressed="true"]) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+:where(.studio-view button:disabled) {
+  color: var(--faint);
+  cursor: default;
 }
 
 a {
@@ -924,6 +961,19 @@ button.small:disabled {
 .ramp-pill.all {
   --ramp: var(--muted);
 }
+.ramp-fold {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ramp-fold:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
 .splitter {
   cursor: col-resize;
   background: var(--line);
@@ -1362,18 +1412,84 @@ body.dragging {
 }
 
 /* the machine's display in the studio */
+/* The stage holds the editor's bar above an area with the screen's pane and, while the text shows,
+   a separator and the text's pane. Each pane scrolls inside itself. */
 .screen-stage {
+  display: flex;
+  flex-direction: column;
+}
+.screen-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template: "screen" minmax(0, 1fr) / minmax(0, 1fr);
+}
+.screen-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.screen-pane.fit {
+  overflow: hidden;
+}
+.screen-pane {
+  grid-area: screen;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
   padding: 16px;
   overflow: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.screen-split {
+  grid-area: split;
+  background: var(--line);
+}
+.screen-split.across {
+  cursor: col-resize;
+}
+.screen-split.down {
+  cursor: row-resize;
+}
+.screen-split:hover {
+  background: var(--accent);
+}
+.text-pane {
+  grid-area: text;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.screen-split[hidden],
+.text-pane[hidden] {
+  display: none;
 }
 .screen-bar {
   display: flex;
   align-items: center;
   gap: 12px;
+  color: var(--muted);
+}
+.screen-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.screen-zoom {
+  min-width: 52px;
+  padding: 0 6px;
+  align-self: center;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 .screen-scene {
@@ -1431,7 +1547,14 @@ body.dragging {
   color: var(--inspect);
   font-weight: 600;
 }
+.screen-work {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 12px;
+}
 .screen-frame {
+  position: relative;
   padding: 10px;
   border-radius: 8px;
   background: #050507;
@@ -1445,6 +1568,250 @@ body.dragging {
 }
 .screen-failed {
   color: var(--inspect);
+}
+/* the widget the layout editor picked, with the corner that sizes it */
+.screen-pick {
+  position: absolute;
+  margin: 10px;
+  outline: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  pointer-events: none;
+}
+.screen-handle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+  outline: 1px solid var(--stage);
+}
+.layout-hover {
+  max-width: 360px;
+  padding: 6px 8px;
+  white-space: pre-line;
+  font-size: 12px;
+}
+/* a value that is one of its key's choices, and the swatch before a color of the palette */
+.layout-text .cm-layout-choice,
+.layout-text .cm-layout-choice span {
+  color: var(--syn-choice);
+}
+.cm-layout-swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 4px;
+  border: 1px solid var(--syn-punctuation);
+  border-radius: 2px;
+  vertical-align: -0.05em;
+}
+.layout-text .cm-scroller {
+  overflow: auto;
+}
+.layout-text[hidden] {
+  display: none;
+}
+/* the scenes the open layout file builds, above the screen, each filling the file with its content */
+.screen-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.screen-preview {
+  flex-wrap: wrap;
+}
+.screen-preview button.on {
+  color: var(--text);
+  border-color: var(--accent);
+}
+/* the open file: the switch between the host and the game, the file's button and its list */
+.layout-picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.layout-scope button {
+  flex: 1;
+}
+.layout-scope button:disabled {
+  color: var(--muted);
+}
+.layout-file-row {
+  display: flex;
+  gap: 6px;
+}
+.layout-file {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+}
+.layout-picker-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin-top: 4px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.layout-picker-menu input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 4px;
+}
+.layout-picker-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+}
+.layout-picker-menu button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.layout-picker-menu button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.layout-picker-menu button.cursor {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.layout-picker-menu .layout-folder {
+  padding: 6px 8px 2px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.layout-picker-menu li.in-folder button {
+  padding-left: 20px;
+}
+.layout-tree button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.layout-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.layout-tree-head button.on {
+  border-color: var(--accent);
+}
+.layout-properties {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.layout-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* the widget tree takes the height the panel has left and scrolls inside it */
+  overflow: hidden;
+}
+.layout-panel > * {
+  flex-shrink: 0;
+}
+.layout-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* the kinds stand small, so an open palette leaves the widget tree its room */
+.layout-palette button {
+  padding: 1px 6px;
+  font-size: 12px;
+}
+.layout-panel > .layout-tree {
+  flex: 1 1 0;
+  min-height: 120px;
+}
+.layout-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+.layout-tree li {
+  display: flex;
+  align-items: center;
+}
+.layout-tree li > button[data-widget] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.layout-tree .layout-fold {
+  flex: 0 0 18px;
+  width: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  text-align: center;
+}
+.layout-tree button.absent {
+  color: var(--faint);
+}
+.layout-tree button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.layout-fields {
+  display: grid;
+  gap: 4px;
+}
+.layout-field {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+/* the editing tools beside the widget tree's heading: Undo, Redo and the palette's switch */
+.layout-tree-tools {
+  display: flex;
+  gap: 4px;
+}
+.layout-tree-tools button.icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+}
+/* the values a text shows in braces, under its field */
+.layout-values {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.layout-values button {
+  padding: 1px 6px;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+.layout-field input,
+.layout-field select {
+  min-width: 0;
 }
 .screen-events {
   list-style: none;
@@ -1793,7 +2160,7 @@ button.link-pill:hover:not(:disabled) {
 .config-editor .cm-editor {
   height: 100%;
   color: var(--plate-text);
-  font-size: 13px;
+  font-size: var(--editor-px, 13px);
 }
 .config-editor .cm-gutters {
   background: var(--panel);

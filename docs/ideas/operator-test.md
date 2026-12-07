@@ -4,8 +4,8 @@ The operator test is a test mode in the host's service area. It checks every dev
 
 ## Entry
 
-- A TEST row in `ServiceView` of [`settings-views.h`](../../firmware/src/host/views/settings-views.h), beside RECORD, CALIBRATE and ADAPTER, opens the test menu.
-- A tap on a tile of the Status page, `WarningLightsView` in [`machine-views.h`](../../firmware/src/host/views/machine-views.h), opens the station of that device. A tile that glows red leads straight to the device that failed.
+- A TEST row in `ServiceView` of [`service-view.h`](../../firmware/src/host/views/service/service-view.h), beside RECORD, CALIBRATE and ADAPTER, opens the test menu.
+- A tap on a tile of the Status page, `WarningLightsView` in [`warning-lights-view.h`](../../firmware/src/host/views/service/warning-lights-view.h), opens the station of that device. A tile that glows red leads straight to the device that failed.
 - While a game runs, a dialog asks first whether to end it.
 
 ```mermaid

@@ -1,0 +1,15 @@
+# The ball sensors of SensorsView in a list that scrolls. The class builds the row once for each
+# sensor of the list sensors and fills its name and whether it is recorded, in amber where it is
+# not.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: BALL SENSORS
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - type: scroll_list
+    y: 46
+    height: 194
+    widgets:
+      - {type: row, name: sensor, repeat: sensors, width: 100%, height: 44, on_press: sensor}

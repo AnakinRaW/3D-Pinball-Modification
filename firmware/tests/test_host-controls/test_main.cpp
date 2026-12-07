@@ -10,6 +10,8 @@
 //   slider    minus and plus step the value, stop at the ends, and tell the listeners
 //   dialog    a dialog is a night card with its title in the strip, dims what lies beneath it,
 //             and no control beneath it takes a touch until it closes
+//   backdrop  a backdrop spans the parent, dims it in the night color or stays clear, and no
+//             control beneath it takes a touch
 //   card      a card's rim and strip take its tone, a fault glows neon red, and a toast has no
 //             strip
 //   tile      a tile takes the touch, a fault glows neon red, and a device that works has a thin
@@ -20,14 +22,22 @@
 //   scroll-list  a list that holds more than it shows scrolls, with a fade at the edge more lies
 //             beyond
 //   animated  the sunburst turns while the background is animated and stands still otherwise
-//   stage     the rays, a curtain, the valance, the lettering, a key and a score line take their
-//             sizes and let the touch through, but for the key
+//   stage     the rays, a curtain, the valance, the lettering, a tag, a key and a score line take
+//             their sizes and let the touch through, but for the key, and a tag pads its text on
+//             gold
 //   fonts     every font holds the printable characters with three signs and finds LVGL's
 //             symbols in its fallback
+//   steps     a bare object has no theme and does not scroll, each step sets its property, and
+//             nothing is created inside a missing parent
+//   drag      a finger drags once it moved the slop, rightward alone where asked, until the next
+//             press
+//   loading   the loading sign holds a bumper, a line, a flipper and a ball over its word, takes no
+//             touch, stays clear for the loading delay and fades in after it, and in each loop the
+//             ball touches the bumper, which lights a while, and comes back
 //
 // Run: pio test -e computer, which runs in CI as well.
 
-#include "host/views/controls.h"
+#include "components/controls.h"
 #include <Arduino.h>
 #include <string.h>
 #include <unity.h>
@@ -136,9 +146,9 @@ void testButton() {
     settle();
     TEST_ASSERT_EQUAL_INT32(controls::TARGET_PX, lv_obj_get_height(red));
     TEST_ASSERT_EQUAL_INT32(WIDTH, lv_obj_get_width(red));
-    TEST_ASSERT_EQUAL_STRING("START", lv_label_get_text(lv_obj_get_child(red, 0)));
+    TEST_ASSERT_EQUAL_STRING("START", lv_label_get_text(controls::buttonLabel(red)));
     TEST_ASSERT_EQUAL_PTR(&archivo_black_14,
-                          lv_obj_get_style_text_font(lv_obj_get_child(red, 0), LV_PART_MAIN));
+                          lv_obj_get_style_text_font(controls::buttonLabel(red), LV_PART_MAIN));
     TEST_ASSERT_EQUAL_HEX32(controls::color::CABINET,
                             hex(lv_obj_get_style_bg_grad_color(red, LV_PART_MAIN)));
     TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
@@ -175,7 +185,9 @@ void testHeader() {
     settle();
     TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(h));
     TEST_ASSERT_EQUAL_INT32(controls::HEADER_PX + controls::BULBS_PX, lv_obj_get_height(h));
-    lv_obj_t* title = lv_obj_get_child(lv_obj_get_child(h, 0), 0);
+    TEST_ASSERT_EQUAL_INT32(controls::HEADER_PX, lv_obj_get_height(controls::headerBand(h)));
+    lv_obj_t* title = controls::headerTitle(h);
+    TEST_ASSERT_EQUAL_STRING("SOUND", lv_label_get_text(title));
     TEST_ASSERT_EQUAL_PTR(&archivo_black_17, lv_obj_get_style_text_font(title, LV_PART_MAIN));
     lv_area_t t;
     lv_obj_get_coords(title, &t);
@@ -193,7 +205,7 @@ void testHeader() {
     lv_obj_t* left = controls::header(rig.parent, "MENU", false);
     lv_obj_set_y(left, 100);
     settle();
-    lv_obj_get_coords(lv_obj_get_child(lv_obj_get_child(left, 0), 0), &t);
+    lv_obj_get_coords(controls::headerTitle(left), &t);
     TEST_ASSERT_TRUE(t.x1 < W / 4);
 }
 
@@ -336,6 +348,33 @@ void testDialog() {
     TEST_ASSERT_EQUAL_UINT32(1, clicks);
 }
 
+// backdrop: a backdrop spans the parent, dims it in the night color or stays clear, and no control
+// beneath it takes a touch.
+void testBackdrop() {
+    Rig rig;
+    lv_obj_t* beneath = controls::button(rig.parent, controls::Plaque::GOLD, "PLAY", 100);
+    lv_obj_add_event_cb(beneath, counted, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* shaded = controls::backdrop(rig.parent, true);
+    settle();
+    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(shaded));
+    TEST_ASSERT_EQUAL_INT32(H, lv_obj_get_height(shaded));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::NIGHT,
+                            hex(lv_obj_get_style_bg_color(shaded, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_UINT8(184, lv_obj_get_style_bg_opa(shaded, LV_PART_MAIN));   // 0.72
+    tap(beneath);
+    TEST_ASSERT_EQUAL_UINT32(0, clicks);
+    lv_obj_delete(shaded);
+    lv_obj_t* clear = controls::backdrop(rig.parent, false);
+    settle();
+    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(clear));
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_bg_opa(clear, LV_PART_MAIN));
+    tap(beneath);
+    TEST_ASSERT_EQUAL_UINT32(0, clicks);
+    lv_obj_delete(clear);
+    tap(beneath);
+    TEST_ASSERT_EQUAL_UINT32(1, clicks);
+}
+
 // card: a card's rim and strip take its tone, a fault glows neon red, and a toast has no strip.
 void testCard() {
     Rig rig;
@@ -386,6 +425,87 @@ void testPager() {
     controls::setPage(p, 2);
     TEST_ASSERT_FALSE(lit(0));
     TEST_ASSERT_TRUE(lit(2));
+}
+
+// The center of an object on the screen, after the layout.
+static lv_point_t centerOf(lv_obj_t* o) {
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    return {(a.x1 + a.x2) / controls::HALF, (a.y1 + a.y2) / controls::HALF};
+}
+
+// loading: the loading sign holds a bumper, a line, a flipper and a ball over its word and takes no
+// touch.
+// It stays clear for the loading delay and fades in after it. In each loop the ball touches the
+// bumper, which lights a while and goes dark again, and the ball comes back to where it started.
+// Nothing is created inside a missing parent.
+void testLoading() {
+    // A step moves the ball a few pixels, so a touch is found within this distance.
+    constexpr int32_t TOUCH_SLOP_PX = 4;
+    Rig rig;
+    TEST_ASSERT_NULL(controls::loading(nullptr));
+    lv_obj_t* sign = controls::loading(rig.parent);
+    TEST_ASSERT_NOT_NULL(sign);
+    TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(sign));
+    lv_obj_t* play = lv_obj_get_child(sign, 0);
+    TEST_ASSERT_EQUAL_UINT32(5, lv_obj_get_child_count(play));
+    lv_obj_t* bumper = lv_obj_get_child(play, 0);
+    lv_obj_t* ball = lv_obj_get_child(play, 4);
+    for (uint32_t i = 1; i < 4; ++i) {
+        TEST_ASSERT_TRUE(lv_obj_check_type(lv_obj_get_child(play, int32_t(i)), &lv_line_class));
+    }
+    TEST_ASSERT_EQUAL_STRING("LOADING", lv_label_get_text(lv_obj_get_child(sign, 1)));
+    TEST_ASSERT_FALSE(lv_obj_is_clickable(sign));
+    for (uint32_t t = STEP_MS; t < controls::LOADING_DELAY_MS; t += STEP_MS) {
+        settle();
+    }
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_opa(sign, LV_PART_MAIN));
+    for (uint32_t t = 0; t < controls::LOADING_FADE_MS * 2; t += STEP_MS) {
+        settle();
+    }
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_COVER, lv_obj_get_style_opa(sign, LV_PART_MAIN));
+    const lv_point_t start = centerOf(ball);
+    const lv_point_t hub = centerOf(bumper);
+    const int32_t reach =
+        (lv_obj_get_width(bumper) + lv_obj_get_width(ball)) / controls::HALF + TOUCH_SLOP_PX;
+    int32_t closest = INT32_MAX;
+    bool lit = false;
+    bool dark = false;
+    for (uint32_t t = 0; t < controls::LOADING_LOOP_MS; t += STEP_MS) {
+        settle();
+        const lv_point_t at = centerOf(ball);
+        const int32_t dx = at.x - hub.x;
+        const int32_t dy = at.y - hub.y;
+        closest = dx * dx + dy * dy < closest ? dx * dx + dy * dy : closest;
+        (lv_obj_has_state(bumper, LV_STATE_CHECKED) ? lit : dark) = true;
+    }
+    TEST_ASSERT_LESS_OR_EQUAL_INT32(reach * reach, closest);
+    TEST_ASSERT_TRUE(lit);
+    TEST_ASSERT_TRUE(dark);
+    // The animation's clock rounds each step to whole milliseconds, which moves a rolling ball by
+    // a pixel at most.
+    TEST_ASSERT_INT32_WITHIN(1, start.x, centerOf(ball).x);
+    TEST_ASSERT_EQUAL_INT32(start.y, centerOf(ball).y);
+    lv_obj_delete(sign);
+    settle();
+}
+
+// touch mark: the mark is 25 px square and takes no touch, and it carries its hold until it is let
+// go, drawn in either state.
+void testTouchMark() {
+    Rig rig;
+    lv_obj_t* m = controls::touchMark(rig.parent);
+    settle();
+    TEST_ASSERT_EQUAL_INT32(controls::MARK_INSET_PX * 2 + 1, lv_obj_get_width(m));
+    TEST_ASSERT_EQUAL_INT32(controls::MARK_INSET_PX * 2 + 1, lv_obj_get_height(m));
+    TEST_ASSERT_FALSE(lv_obj_is_clickable(m));
+    TEST_ASSERT_NULL(lv_obj_get_user_data(m));
+    controls::holdTouchMark(m, true);
+    TEST_ASSERT_EQUAL_PTR(m, lv_obj_get_user_data(m));
+    settle();
+    controls::holdTouchMark(m, false);
+    TEST_ASSERT_NULL(lv_obj_get_user_data(m));
+    settle();
 }
 
 // level: a level shows its value, steps with minus and plus up to the end of its track, and takes
@@ -510,6 +630,7 @@ void testStage() {
     lv_obj_t* lettering = controls::lettering(rig.parent, "CLASSIC", &archivo_black_40, 2);
     lv_obj_t* line = controls::scoreLine(rig.parent, 240, true, true);
     lv_obj_t* bar = controls::progress(rig.parent, 292);
+    lv_obj_t* tag = controls::tag(rig.parent, "WINNER", &archivo_black_12, 6);
     settle();
     TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(rays));
     TEST_ASSERT_EQUAL_INT32(H, lv_obj_get_height(rays));
@@ -521,7 +642,13 @@ void testStage() {
     TEST_ASSERT_EQUAL_INT32(text.x + 4, lv_obj_get_width(lettering));
     TEST_ASSERT_EQUAL_INT32(controls::SCORE_LINE_PX, lv_obj_get_height(line));
     TEST_ASSERT_EQUAL_INT32(controls::SLIDER_MAX, lv_bar_get_max_value(bar));
-    for (lv_obj_t* o : {rays, curtain, valance, lettering, line}) {
+    TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_pad_left(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_pad_right(tag, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
+                            hex(lv_obj_get_style_bg_color(tag, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::ON_GOLD,
+                            hex(lv_obj_get_style_text_color(tag, LV_PART_MAIN)));
+    for (lv_obj_t* o : {rays, curtain, valance, lettering, line, tag}) {
         TEST_ASSERT_FALSE(lv_obj_is_clickable(o));
     }
     lv_obj_t* key = controls::key(rig.parent, "A", controls::TARGET_PX, false);
@@ -581,6 +708,46 @@ void testFonts() {
     TEST_ASSERT_EQUAL_UINT32(icons[2], decoded(controls::ICON_MUTED));
 }
 
+// steps: a bare object has no theme and does not scroll, each step of an animation sets its
+// property, and nothing is created inside a missing parent.
+void testSteps() {
+    Rig rig;
+    TEST_ASSERT_NULL(controls::inside(nullptr, lv_label_create));
+    TEST_ASSERT_NULL(controls::bare(nullptr));
+    TEST_ASSERT_NOT_NULL(controls::inside(rig.parent, lv_label_create));
+    lv_obj_t* o = controls::bare(rig.parent);
+    TEST_ASSERT_FALSE(lv_obj_is_scrollable(o));
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_bg_opa(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_style_border_width(o, LV_PART_MAIN));
+    controls::setX(o, 12);
+    controls::setY(o, 34);
+    controls::setWidth(o, 56);
+    controls::setHeight(o, 78);
+    controls::setOpacity(o, 90);
+    TEST_ASSERT_EQUAL_INT32(12, lv_obj_get_style_x(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(34, lv_obj_get_style_y(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(56, lv_obj_get_style_width(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(78, lv_obj_get_style_height(o, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_UINT8(90, lv_obj_get_style_opa(o, LV_PART_MAIN));
+}
+
+// drag: a finger drags once it has moved the slop in either direction, or to the right alone where
+// asked, and goes on dragging until the next press.
+void testDrag() {
+    controls::Drag d;
+    d.press(100);
+    TEST_ASSERT_FALSE(d.follow(100 + controls::DRAG_SLOP_PX - 1, false));
+    TEST_ASSERT_EQUAL_INT32(controls::DRAG_SLOP_PX - 1, d.moved(100 + controls::DRAG_SLOP_PX - 1));
+    TEST_ASSERT_TRUE(d.follow(100 - controls::DRAG_SLOP_PX, false));
+    // back near where it came down, it still drags
+    TEST_ASSERT_TRUE(d.follow(101, false));
+    TEST_ASSERT_TRUE(d.dragging);
+    d.press(100);
+    TEST_ASSERT_FALSE(d.dragging);
+    TEST_ASSERT_FALSE(d.follow(100 - controls::DRAG_SLOP_PX, true));
+    TEST_ASSERT_TRUE(d.follow(100 + controls::DRAG_SLOP_PX, true));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testButton);
@@ -589,14 +756,19 @@ int main() {
     RUN_TEST(testRow);
     RUN_TEST(testSlider);
     RUN_TEST(testDialog);
+    RUN_TEST(testBackdrop);
     RUN_TEST(testCard);
     RUN_TEST(testTile);
     RUN_TEST(testPager);
+    RUN_TEST(testTouchMark);
     RUN_TEST(testLevel);
     RUN_TEST(testToggle);
     RUN_TEST(testScrollList);
     RUN_TEST(testAnimated);
     RUN_TEST(testStage);
     RUN_TEST(testFonts);
+    RUN_TEST(testSteps);
+    RUN_TEST(testDrag);
+    RUN_TEST(testLoading);
     return UNITY_END();
 }

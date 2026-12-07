@@ -4,24 +4,37 @@
 // it as well, and the last game leads back to the first. A card that stands a moment in the middle
 // asks for its game's preview, which the host plays in the card's cover.
 //
-// Design: docs/firmware/host-screens.md, Games and A game that cannot start.
+// Design: docs/firmware/host-screens.md.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
 /// The game choice under the PINBALL header, with the gear for Settings, the speaker that mutes
-/// the sound beside it, and the status bulb while a device is failed.
+/// the sound beside it, and the status bulb while a device is failed. The layout comes from
+/// games-view.yml, each card of the ring from the file the ring names with content.
 class GamesView : public View {
 public:
-    static constexpr uint32_t SLIDE_MS = 150;     // host-screens.md: t_page_slide
-    static constexpr int32_t DRAG_SLOP_PX = 10;   // a finger moved this far drags the ring
-    static constexpr int32_t SNAP_PX = 56;   // a drag this far turns the ring, else it goes back
-    static constexpr uint32_t PREVIEW_MS = 500;     // host-screens.md: t_preview_wait
+    static constexpr uint32_t SLIDE_MS = 150;   // a decision: a page's slide
+    static constexpr int32_t SNAP_PX = 56;      // a drag this far turns the ring, else it goes back
+    static constexpr uint32_t PREVIEW_MS = 500;     // a decision: a card's stand before its preview
     static constexpr int32_t PREVIEW_WIDTH = 220;   // a preview's frame, the cover inside the rim
     static constexpr int32_t PREVIEW_HEIGHT = 64;
 
     /// What the player can press.
     enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE };
+    /// The names on_press takes for the actions, nullptr for an action no press reports.
+    static constexpr const char* ACTIONS[] = {"play",  "settings", "status",
+                                              nullptr, nullptr,    "mute"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"ring", "status", "settings",
+                                              "mute", "pages",  "play"};
+    /// The widget the cards stand in, which names the layout file of a card with content.
+    static constexpr const char* RING = "ring";
+    /// The widgets the view needs in the layout file of a card.
+    static constexpr const char* CARD_WIDGETS[] = {
+        "card",  "cover",       "picture",    "rays",     "name", "caption",
+        "score", "broken_name", "error_bulb", "error_at", "error"};
 
     /// A game's card.
     struct Game {
@@ -79,15 +92,53 @@ public:
     /// @return  Null while the ring is dragged or turns, and while the view is closed.
     lv_obj_t* preview() const;
 
+    /// Gets the objects of the last build, one for each widget of games-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+    /// Gets the objects of the cards the ring shows, one for each widget of the card's file, those
+    /// of a card from the last card built.
+    ///
+    /// @note The objects stay valid until the ring turns or the view closes.
+    const Slide& builtCards() const { return cards; }
+
+    /// Reports a press, Play with the index of the game in the middle.
+    void pressed(uint8_t action, int32_t value) override;
+
 private:
+    /// Fills the card's file for each card of the ring and binds each card built.
+    class Cards final : public SlideContext {
+    public:
+        explicit Cards(GamesView& view) : view(&view) {}
+        uint16_t items(const char* list) override;
+        void adjust(SlideWidget& w, uint16_t item) override;
+        void itemBuilt(const char* list, uint16_t item) override;
+        lv_obj_t* picture(lv_obj_t* parent, const char* file) override;
+
+    private:
+        /// Takes the side and the game of the card at @p item of the ring.
+        void turnTo(uint16_t item);
+
+        GamesView* view;
+        int32_t side = 0;   // the card being built, counted from the middle, negative to the left
+        const Game* game = nullptr;   // the game of the card being built
+        char digits[SCORE_CHARS] = {};
+    };
+
+    void adjust(SlideWidget& w, uint16_t item) override;
+
     /// Places the card of the game in the middle and two on each side of it.
     void place();
 
-    /// Creates a game's card at @p x in the ring.
-    lv_obj_t* card(const Game& g, int32_t x, bool middle);
+    /// Takes the ring's step and its place at rest from the cards built into it.
+    void measure();
+
+    /// Gets whether the view is open with its layout built.
+    bool ready() const { return isOpen() && ring != nullptr; }
 
     /// Slides the ring from where it stands to @p to in SLIDE_MS, turning it by @p turn cards.
-    void slide(int32_t to, int8_t turn);
+    void slideTo(int32_t to, int8_t turn);
 
     /// Waits PREVIEW_MS with the card in the middle before it asks for its preview.
     void awaitPreview();
@@ -100,16 +151,21 @@ private:
     static void turned(lv_anim_t* a);
     static void waited(lv_anim_t* a);
 
+    Slide slide;
+    Slide cards;
+    Cards fill{*this};
     const Game* games = nullptr;
     uint8_t count = 0;
+    bool failed = false;   // a device is failed, so the status bulb shows
     uint8_t index = 0;
-    int8_t turning = 0;       // the step the ring is turning, 0 while it stands
-    bool sliding = false;     // the ring slides to a card or back
-    int32_t pressX = 0;       // where the finger came down on a card
-    bool dragged = false;     // the finger on a card has dragged the ring, so its lift is no tap
-    bool previewed = false;   // the card in the middle has asked for its preview
+    int8_t turning = 0;                // the step the ring is turning, 0 while it stands
+    bool sliding = false;              // the ring slides to a card or back
+    controls::Drag finger;             // the finger on a card, which drags the ring or taps
+    bool previewed = false;            // the card in the middle has asked for its preview
     lv_obj_t* middleCover = nullptr;   // the cover of the card in the middle
     lv_obj_t* ring = nullptr;
+    int32_t cardStep = 0;   // a card's width and the ring's gap, as built
+    int32_t restX = 0;      // the ring's x with the middle card centered on the view
     lv_obj_t* pages = nullptr;
     lv_obj_t* muteSymbol = nullptr;
     lv_obj_t* play = nullptr;

@@ -130,8 +130,19 @@ export function loadConfig(text: string): MachineConfig {
     lamps: settings,
     lampGroups,
     irChannels: ((ir.channels as IrChannel[]) ?? []).map((c) => ({ ...c })),
-    pullMs: ((solenoid.pull_ms as number[]) ?? []).map(Number),
+    pullMs: pullTimes(solenoid.pull_ms),
   };
+}
+
+// solenoid.pull_ms maps a coil's channel, counted from 0, to its pull time; a list gives them in
+// channel order.
+function pullTimes(raw: unknown): number[] {
+  if (Array.isArray(raw)) return raw.map(Number);
+  const out: number[] = [];
+  for (const [channel, ms] of Object.entries((raw ?? {}) as Record<string, unknown>)) {
+    out[Number(channel)] = Number(ms);
+  }
+  return out;
 }
 
 export function loadMachineMap(text: string): MachineMap {
@@ -250,7 +261,7 @@ export function configProblems(config: MachineConfig): string[] {
 }
 
 // The hardware from the machine config, the map and the Arcade's config, which adds the values the
-// machine config does not hold yet, such as the IR channels' calibration and the pull times.
+// machine config does not hold yet, such as the IR channels' calibration.
 export function loadHardware(configText: string, mapText: string, arcadeText = ""): Hardware {
   const machine = loadConfig(configText);
   const arcade = loadConfig(arcadeText);

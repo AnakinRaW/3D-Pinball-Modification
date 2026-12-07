@@ -1,0 +1,84 @@
+// The host views' layout files in the WebAssembly module: the firmware's slide reader reads an edited
+// file in place of the one the firmware carries, so the Screens tab draws it at once, and its tables
+// give the JSON Schema the editor completes a file with.
+
+// a mistake the slide reader or the YAML tree found, with its place in the file
+export interface LayoutProblem {
+  file: string;
+  line: number;
+  column: number;
+  text: string;
+}
+
+// the place of a built widget on the screen, by its place in the layout's order
+export interface LayoutBox {
+  index: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// the module's layout functions, as firmware/sim/layout-simulator.cpp binds them
+export interface LayoutModule {
+  layoutNames(): string[]; // the layouts the firmware carries, such as "notice-view"
+  layoutText(name: string): string; // the file the firmware carries
+  layoutValues(name: string): string[]; // the values the layout shows in braces, such as "score"
+  layoutLoad(name: string, yaml: string): { ok: boolean; problems: LayoutProblem[] };
+  layoutSchema(host: boolean): string; // a host's layout, or a game's slide where host is false
+  layoutColors(): Record<string, string>; // the palette's colors by name, each as "#rrggbb"
+  layoutBoxes(name: string): LayoutBox[]; // the widgets of the file's view the scene shows, none where it shows none
+  layoutTransitions(name: string): string[]; // the transitions the file holds, such as "close", each once
+  layoutPlay(name: string, transition: string): boolean; // false where the scene shows no view of the file
+}
+
+// the scenes of the gallery that show a view or a game's slide built from a layout file, by the
+// file's name
+export const LAYOUT_SCENES: Record<string, string[]> = {
+  "adapter-dialog": ["adapter-dialog"],
+  "calibrate-touch-view": ["calibrate-touch"],
+  "choose-name-view": ["choose-name"],
+  "curtain-view": ["curtain-closed"],
+  "edge-menu-view": ["menu"],
+  "game-card": ["games", "broken-game"],
+  "game-over-view": ["game-over", "game-over-best", "game-over-single", "game-over-single-best", "game-over-single-missed"],
+  "games-view": ["games", "broken-game"],
+  "high-scores-view": ["high-scores"],
+  "launch-card-view": ["launch-card"],
+  "levels-view": ["sound", "lights"],
+  "name-view": ["name"],
+  "notice-view": ["start-report", "restarted", "no-card", "end-game", "failed-device"],
+  "options-view": ["options"],
+  "record-sensor-view": ["record-sensor"],
+  "sensors-view": ["ball-sensors"],
+  "service-view": ["service", "adapter-dialog"],
+  "settings-view": ["settings"],
+  "status-view": ["game-runs", "device-fails", "device-works"],
+  "toast-view": ["device-fails", "device-works"],
+  "warning-lights-view": ["warning-lights", "failed-device"],
+  "warnings-view": ["warnings"],
+  "free-play/play": ["free-play"],
+};
+
+// the scenes of the gallery that the firmware draws from its code alone, without a layout file
+export const CODE_SCENES = ["loading"];
+
+// Gets the name of a layout file from its path: "notice-view" from ".../views/notice-view.yml", and
+// "free-play/play" from a game's slide ".../games/free-play/slides/play.yml".
+export function layoutNameOf(path: string): string {
+  const slide = /\/games\/([^/]+)\/slides\/([^/]+)\.yml$/.exec(path);
+  return slide ? `${slide[1]}/${slide[2]}` : path.replace(/^.*\//, "").replace(/\.yml$/, "");
+}
+
+// Gets the folder of a host view's layout file below the views' folder, "in-game" from
+// ".../resources/views/in-game/toast-view.yml", "" for a file in the views' folder itself and for a
+// game's slide.
+export function viewFolderOf(path: string): string {
+  return /\/resources\/views\/(.+)\/[^/]+\.yml$/.exec(path)?.[1] ?? "";
+}
+
+// Gets the game a layout file belongs to, "free-play" from "free-play/play", null for a host's view.
+export const gameOfLayout = (name: string): string | null => (name.includes("/") ? name.slice(0, name.indexOf("/")) : null);
+
+// Writes a problem as an editor and a log show it: "notice-view.yml:12:5: wobble: unknown key".
+export const layoutProblemLine = (p: LayoutProblem) => `${p.file}:${p.line}:${p.column}: ${p.text}`;

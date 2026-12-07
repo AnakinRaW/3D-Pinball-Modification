@@ -1,0 +1,16 @@
+# Service of ServiceView: the operator's steps, the adapter the lights run from, and the firmware
+# and the config below them. The class fills the adapter's line and the two lines below the rows,
+# each a name and its value in cream. The adapter's dialog opens in adapter_dialog, over the page.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: SERVICE
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - {type: row, name: record, title: Ball sensors, detail: Record a sensor again, x: 6, y: 48, width: 308, height: 44, on_press: record}
+  - {type: row, name: calibrate, title: Calibrate touch, detail: Four marks at the corners, x: 6, y: 96, width: 308, height: 44, on_press: calibrate}
+  - {type: row, name: adapter, title: Lights adapter, x: 6, y: 144, width: 308, height: 44, on_press: adapter}
+  - {type: label, name: firmware, font: text, color: muted, recolor: true, x: 12, y: 196}
+  - {type: label, name: config, font: text, color: muted, recolor: true, x: 12, y: 214}
+  - {type: rect, name: adapter_dialog, content: adapter-dialog, width: 100%, height: 100%, opacity: 0}

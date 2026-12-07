@@ -39,6 +39,9 @@ public:
 
     bool busy() const { return false; }
 
+    // A black frame changes no colors the browser reads, so it only takes the lanes' count.
+    static bool blank(const Lane*, uint8_t count) { return count > 0 && count <= MAX_LANES; }
+
     // The simulator takes no pins, so every pin counts as reaching FlexIO2.
     static uint8_t signalOf(uint8_t pin) { return pin; }
 
