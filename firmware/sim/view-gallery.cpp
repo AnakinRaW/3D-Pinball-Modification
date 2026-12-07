@@ -396,8 +396,13 @@ void gameRuns(lv_obj_t* parent) {
     noteBuilt("status-view", status.built());
 }
 
+bool toastFailed = false;      // the toast shown is a failed device's
+const char* toastTitle = "";   // and says this
+
 /// Drops a toast in over the game.
 void showToast(lv_obj_t* parent, bool failed, const char* title) {
+    toastFailed = failed;
+    toastTitle = title;
     toast.build(parent, pressed, const_cast<Step*>(TOAST_STEPS));
     toast.show(failed, title, "Top lane 2");
     noteBuilt("toast-view", toast.built());
@@ -858,6 +863,12 @@ const GalleryObject* galleryObjects(const char* layout, size_t& count) {
 }
 
 bool galleryPlay(const char* layout, const char* transition) {
+    // A toast hides once it has left, so each of its transitions starts from the toast standing
+    // where its file places it.
+    if (strcmp(layout, "toast-view") == 0 && toast.isOpen()) {
+        toast.show(toastFailed, toastTitle, "Top lane 2", true);
+        noteBuilt("toast-view", toast.built());
+    }
     for (size_t i = 0; i < builtCount; ++i) {
         if (strcmp(built[i].layout, layout) == 0) {
             // A view hands out its slide to read only. The slide stays the view's, and only the

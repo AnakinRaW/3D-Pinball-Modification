@@ -39,6 +39,10 @@ describe.runIf(built)("the host's layout files", () => {
     m.screenAnimate(false);
   });
 
+  // the toast's rows, and a time after which a failed device's toast has left
+  const TOAST_ROWS = 50;
+  const TOAST_GONE_MS = 5000;
+
   // Draws a scene and copies its pixels.
   const draw = (key: string) => {
     expect(m.screenScene(key), key).toBe(true);
@@ -64,6 +68,18 @@ describe.runIf(built)("the host's layout files", () => {
     expect(m.layoutPlay("curtain-view", "close")).toBe(true);
     m.step(400);
     expect(Uint8Array.from(m.screenPixels())).toEqual(closed);
+  });
+
+  it("plays a toast's transition from where its file places it, also after the toast left", () => {
+    m.layoutLoad("toast-view", file("toast-view"));
+    // the rows of the toast, which drops in from above
+    const top = () => Uint8Array.from(m.screenPixels()).slice(0, TOAST_ROWS * 320 * 2);
+    draw("device-fails");
+    m.step(TOAST_GONE_MS);
+    const gone = top();
+    expect(m.layoutPlay("toast-view", "drop")).toBe(true);
+    m.step(400);
+    expect(top()).not.toEqual(gone);
   });
 
   it("carries each file of the repository unchanged and reads it without a mistake", () => {
