@@ -12,7 +12,7 @@
 
 /// The game choice under the PINBALL header, with the gear for Settings, the speaker that mutes
 /// the sound beside it, and the status bulb while a device is failed. The layout comes from
-/// games-view.yml, each card of the ring from game-card.yml.
+/// games-view.yml, each card of the ring from the file the ring names with content.
 class GamesView : public View {
 public:
     static constexpr uint32_t SLIDE_MS = 150;   // a decision: a page's slide
@@ -29,6 +29,8 @@ public:
     /// The widgets the view needs in its layout file.
     static constexpr const char* WIDGETS[] = {"ring", "status", "settings",
                                               "mute", "pages",  "play"};
+    /// The widget the cards stand in, which names the layout file of a card with content.
+    static constexpr const char* RING = "ring";
     /// The widgets the view needs in the layout file of a card.
     static constexpr const char* CARD_WIDGETS[] = {
         "card",  "cover",       "picture",    "rays",     "name", "caption",
@@ -95,8 +97,8 @@ public:
     /// @note The objects stay valid while the parent of the last build stands.
     const Slide& built() const { return slide; }
 
-    /// Gets the objects of the cards the ring shows, one for each widget of game-card.yml, those of
-    /// a card from the last card built.
+    /// Gets the objects of the cards the ring shows, one for each widget of the card's file, those
+    /// of a card from the last card built.
     ///
     /// @note The objects stay valid until the ring turns or the view closes.
     const Slide& builtCards() const { return cards; }
@@ -105,7 +107,7 @@ public:
     void pressed(uint8_t action, int32_t value) override;
 
 private:
-    /// Fills game-card.yml's card for each card of the ring and binds each card built.
+    /// Fills the card's file for each card of the ring and binds each card built.
     class Cards final : public SlideContext {
     public:
         explicit Cards(GamesView& view) : view(&view) {}

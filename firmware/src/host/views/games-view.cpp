@@ -24,12 +24,12 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     middleCover = nullptr;
     ring = pages = muteSymbol = play = nullptr;
     const SlideLayout* layout = viewFiles().find("games-view");
-    if (layout == nullptr || viewFiles().find("game-card") == nullptr) {
+    if (layout == nullptr || contentOf("games-view", RING) == nullptr) {
         return;
     }
     buildLayout(slide, root, *layout, ACTIONS);
     // The ring of cards lies under the header, so a neighbor slides in beneath it.
-    ring = slide.object("ring");
+    ring = slide.object(RING);
     // The speaker stands beside the gear, so the sound mutes from the game choice at any time.
     muteSymbol = controls::buttonLabel(slide.object("mute"));
     setMuted(muted);
@@ -132,7 +132,7 @@ void GamesView::place() {
     cards.forget();
     middleCover = nullptr;
     previewed = false;
-    const SlideLayout* layout = viewFiles().find("game-card");
+    const SlideLayout* layout = contentOf("games-view", RING);
     if (layout != nullptr) {
         keep(cards);
         cards.build(ring, *layout, fill);

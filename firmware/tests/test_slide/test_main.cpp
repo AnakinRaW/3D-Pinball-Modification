@@ -38,6 +38,8 @@
 //              the palette and the fonts are listed to their end
 //   contract   a host's layout read with its view's contract reports a widget it lacks, an action
 //              no widget names and an on_press that names none of the actions
+//   content    a widget the view builds a file inside names one that fits it with content, and a
+//              widget without it, a content elsewhere and a file that does not fit are mistakes
 //   pressable  a build hands each object of a widget with on_press to its user, with the item of
 //              the list it stands in
 //
@@ -1607,6 +1609,54 @@ void testContract() {
     TEST_ASSERT_EQUAL_UINT8(3, SlideReader::actionOf(CONTRACT_ACTIONS, 3, "halt"));
 }
 
+// The files a box's content may name.
+static bool fitsBox(const char* file) {
+    return strcmp(file, "box-file") == 0;
+}
+
+const SlideReader::Content BOX_CONTENTS[] = {{"box", fitsBox}};
+const SlideReader::Contract BOXED = {CONTRACT_WIDGETS, 2, CONTRACT_ACTIONS, 3, BOX_CONTENTS, 1};
+
+// Reads @p yaml into the layout with the contract that holds a box and gets what the reader said.
+static bool readBoxed(const char* yaml) {
+    problems.count = 0;
+    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems), "the file parses");
+    return SlideReader::read(tree, "test.yml", SlideReader::Format::HOST, layout, problems, &BOXED);
+}
+
+// content: a widget the view builds a file inside names a file that fits it with content. A widget
+// without it, a content on another widget and a file that does not fit are mistakes, and the
+// layout then does not meet the contract.
+void testContent() {
+    const char* boxed = "widgets:\n"
+                        "  - {type: button, name: button, on_press: go}\n"
+                        "  - {type: label, name: title, on_press: stop}\n"
+                        "  - {type: rect, name: box, content: box-file}\n";
+    TEST_ASSERT_TRUE(readBoxed(boxed));
+    TEST_ASSERT_EQUAL_UINT8(0, problems.count);
+    TEST_ASSERT_EQUAL_STRING("box-file", layout.named("box")->content);
+    TEST_ASSERT_TRUE(SlideReader::meets(layout, BOXED));
+    TEST_ASSERT_NOT_NULL(SlideReader::contentOf(BOXED, "box"));
+    TEST_ASSERT_NULL(SlideReader::contentOf(BOXED, "title"));
+    const char* empty = "widgets:\n"
+                        "  - {type: button, name: button, on_press: go}\n"
+                        "  - {type: label, name: title, on_press: stop, content: box-file}\n"
+                        "  - {type: rect, name: box}\n";
+    TEST_ASSERT_FALSE(readBoxed(empty));
+    TEST_ASSERT_EQUAL_UINT8(2, problems.count);
+    expectProblem(0, 3, 0, "the view builds no file inside title");
+    expectProblem(1, 1, 0, "the view builds a file inside box, which names it with content");
+    TEST_ASSERT_FALSE(SlideReader::meets(layout, BOXED));
+    const char* wrong = "widgets:\n"
+                        "  - {type: button, name: button, on_press: go}\n"
+                        "  - {type: label, name: title, on_press: stop}\n"
+                        "  - {type: rect, name: box, content: other-file}\n";
+    TEST_ASSERT_FALSE(readBoxed(wrong));
+    TEST_ASSERT_EQUAL_UINT8(1, problems.count);
+    expectProblem(0, 4, 0, "content \"other-file\" holds nothing the view fills inside box");
+    TEST_ASSERT_FALSE(SlideReader::meets(layout, BOXED));
+}
+
 // Counts two items in the list "entries".
 struct TwoItems : SlideContext {
     uint16_t items(const char* list) override { return strcmp(list, "entries") == 0 ? 2 : 0; }
@@ -1697,6 +1747,7 @@ int main() {
     RUN_TEST(testPlacement);
     RUN_TEST(testTables);
     RUN_TEST(testContract);
+    RUN_TEST(testContent);
     RUN_TEST(testPressable);
     return UNITY_END();
 }

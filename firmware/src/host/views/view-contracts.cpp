@@ -36,6 +36,27 @@ template <size_t W> constexpr SlideReader::Contract needs(const char* const (&wi
     return {widgets, countOf(widgets), nullptr, 0};
 }
 
+template <size_t W, size_t A, size_t C>
+constexpr SlideReader::Contract needs(const char* const (&widgets)[W],
+                                      const char* const (&actions)[A],
+                                      const SlideReader::Content (&contents)[C]) {
+    return {widgets, countOf(widgets), actions, countOf(actions), contents, uint8_t(C)};
+}
+
+// A file fits a content where the file's contract asks for the widgets the view fills there.
+bool fitsCard(const char* file) {
+    const SlideReader::Contract* c = viewContract(file);
+    return c != nullptr && c->widgets == GamesView::CARD_WIDGETS;
+}
+
+bool fitsAdapterDialog(const char* file) {
+    const SlideReader::Contract* c = viewContract(file);
+    return c != nullptr && c->widgets == ServiceView::DIALOG_WIDGETS;
+}
+
+const SlideReader::Content GAMES_CONTENTS[] = {{GamesView::RING, fitsCard}};
+const SlideReader::Content SERVICE_CONTENTS[] = {{ServiceView::DIALOG_PLACE, fitsAdapterDialog}};
+
 // The names stand in the order of the actions, so each view's last action closes its names.
 static_assert(countOf(EdgeMenuView::ACTIONS) == uint8_t(EdgeMenuView::Item::MUTE) + 1, "names");
 static_assert(countOf(StatusView::ACTIONS) == StatusView::STATUS + 1, "names");
@@ -57,7 +78,7 @@ static_assert(countOf(CalibrateTouchView::ACTIONS) == CalibrateTouchView::CANCEL
 static_assert(countOf(GameOverView::ACTIONS) == GameOverView::GO_ON + 1, "names");
 
 struct Row {
-    const char* layout;
+    const char* layout = nullptr;
     SlideReader::Contract contract;
 };
 
@@ -69,7 +90,7 @@ const Row ROWS[] = {
     {"edge-menu-view", needs(EdgeMenuView::WIDGETS, EdgeMenuView::ACTIONS)},
     {"game-card", needs(GamesView::CARD_WIDGETS)},
     {"game-over-view", needs(GameOverView::WIDGETS, GameOverView::ACTIONS)},
-    {"games-view", needs(GamesView::WIDGETS, GamesView::ACTIONS)},
+    {"games-view", needs(GamesView::WIDGETS, GamesView::ACTIONS, GAMES_CONTENTS)},
     {"high-scores-view", needs(HighScoresView::WIDGETS, HighScoresView::ACTIONS)},
     {"launch-card-view", needs(LaunchCardView::WIDGETS)},
     {"levels-view", needs(LevelsView::WIDGETS, LevelsView::ACTIONS)},
@@ -78,7 +99,7 @@ const Row ROWS[] = {
     {"options-view", needs(OptionsView::WIDGETS, OptionsView::ACTIONS)},
     {"record-sensor-view", needs(RecordSensorView::WIDGETS, RecordSensorView::ACTIONS)},
     {"sensors-view", needs(SensorsView::WIDGETS, SensorsView::ACTIONS)},
-    {"service-view", needs(ServiceView::WIDGETS, ServiceView::ACTIONS)},
+    {"service-view", needs(ServiceView::WIDGETS, ServiceView::ACTIONS, SERVICE_CONTENTS)},
     {"settings-view", needs(SettingsView::WIDGETS, SettingsView::ACTIONS)},
     {"status-view", needs(StatusView::WIDGETS, StatusView::ACTIONS)},
     {"toast-view", needs(ToastView::WIDGETS, ToastView::ACTIONS)},

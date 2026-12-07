@@ -62,13 +62,14 @@ void ServiceView::ask() {
     if (dialog != nullptr) {
         return;
     }
-    const SlideLayout* layout = viewFiles().find("adapter-dialog");
-    if (layout == nullptr) {
+    const SlideLayout* layout = contentOf("service-view", DIALOG_PLACE);
+    lv_obj_t* place = slide.object(DIALOG_PLACE);
+    if (layout == nullptr || place == nullptr) {
         return;
     }
     const bool larger = adapterA == SMALL_ADAPTER_A;
     Question question(larger);
-    dialogSlide.build(root(), *layout, question);
+    dialogSlide.build(place, *layout, question);
     dialog = dialogSlide.object("dialog");
     // Which button keeps the rating and which changes it depends on the rating set, so the
     // dialog's buttons are bound here and not in its file.

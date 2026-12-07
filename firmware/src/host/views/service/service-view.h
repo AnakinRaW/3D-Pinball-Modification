@@ -8,7 +8,8 @@
 
 /// Service: the operator's steps, the adapter the lights run from, and the firmware and the config
 /// below them. A change of the adapter asks first in a dialog that warns of an adapter too weak.
-/// The layouts come from service-view.yml and adapter-dialog.yml.
+/// The layout comes from service-view.yml, the dialog from the file adapter_dialog names with
+/// content.
 class ServiceView : public View {
 public:
     static constexpr uint8_t SMALL_ADAPTER_A = 3;   // lighting.md: the two adapter profiles
@@ -24,6 +25,8 @@ public:
     static constexpr const char* WIDGETS[] = {"back",    "record",   "calibrate",
                                               "adapter", "firmware", "config"};
     /// The widgets the view needs in the layout file of the adapter's dialog.
+    /// The widget the adapter's dialog opens in, which names the dialog's file with content.
+    static constexpr const char* DIALOG_PLACE = "adapter_dialog";
     static constexpr const char* DIALOG_WIDGETS[] = {"backdrop", "dialog", "text", "left", "right"};
 
     /// What the page names.
@@ -44,7 +47,7 @@ public:
     const Slide& built() const { return slide; }
 
     /// Gets the objects of the dialog that asks to change the adapter, one for each widget of
-    /// adapter-dialog.yml.
+    /// the dialog's file.
     ///
     /// @note The objects stay valid while the dialog shows.
     const Slide& asked() const { return dialogSlide; }

@@ -84,14 +84,25 @@ public:
         const char* about;
     };
 
-    /// What a host's view needs of its layout: the widgets it fills by name, and the actions that
-    /// on_press may name, in the order of the view's Action values. An action without a name,
-    /// nullptr, is one no press reports. Every action with a name needs a widget that names it.
+    /// A widget that a host's view builds another host's file inside, such as the ring of the game
+    /// choice, which holds a card for each game. The widget names the file with content.
+    struct Content {
+        const char* widget;
+        /// Gets whether a file holds what the view fills inside the widget.
+        bool (*fits)(const char* file);
+    };
+
+    /// What a host's view needs of its layout: the widgets it fills by name, the actions that
+    /// on_press may name, in the order of the view's Action values, and the widgets it builds
+    /// another file inside. An action without a name, nullptr, is one no press reports. Every
+    /// action with a name needs a widget that names it.
     struct Contract {
         const char* const* widgets;
         uint8_t widgetCount;
         const char* const* actions;
         uint8_t actionCount;
+        const Content* contents = nullptr;
+        uint8_t contentCount = 0;
     };
 
     /// How deep widgets lie inside widgets, the top included. Each widget takes a section and its
@@ -106,7 +117,9 @@ public:
     /// the file reads.
     ///
     /// With a contract, a widget it names that the file lacks, an action no on_press names and an
-    /// on_press that names none of its actions are mistakes as well.
+    /// on_press that names none of its actions are mistakes as well. So are a widget the view
+    /// builds a file inside that names none with content, a content on any other widget and a
+    /// content that names a file the view cannot fill there.
     ///
     /// @param tree      The file's tree, which the reader needs only during the call.
     /// @param file      The file's name for the report.
@@ -117,8 +130,14 @@ public:
     static bool read(const YamlTree& tree, const char* file, Format format, SlideLayout& layout,
                      FileReport& report, const Contract* contract = nullptr);
 
-    /// Gets whether a layout holds every widget a contract names.
+    /// Gets whether a layout holds every widget a contract names, each widget the view builds a
+    /// file inside naming a file that fits it.
     static bool meets(const SlideLayout& layout, const Contract& contract);
+
+    /// Gets the content a contract gives a widget.
+    ///
+    /// @return  nullptr where the view builds no file inside @p widget.
+    static const Content* contentOf(const Contract& contract, const char* widget);
 
     /// Gets the place of an action's name among a view's names.
     ///

@@ -1,6 +1,7 @@
 #include "view.h"
 #include "components/controls.h"
 #include "components/slide-reader.h"
+#include "host/views/view-files.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 #include <stdint.h>
@@ -247,4 +248,14 @@ void View::deleted(lv_event_t* e) {
         view->root_ = nullptr;
         view->forgetSlides();
     }
+}
+
+const SlideLayout* View::contentOf(const char* layout, const char* widget) {
+    const SlideLayout* view = viewFiles().find(layout);
+    const SlideWidget* w = view != nullptr ? view->named(widget) : nullptr;
+    if (w == nullptr || *w->content == '\0') {
+        DEBUG_LOG("View::contentOf: %s names no file inside %s\n", layout, widget);
+        return nullptr;
+    }
+    return viewFiles().find(w->content);
 }

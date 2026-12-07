@@ -100,6 +100,7 @@ struct SlideWidget {
     const char* name = "";      // "" for none
     const char* onPress = "";   // a host's file: the view's action a press reports, "" for none
     const char* repeat = "";    // a host's file: the view's list, one build for each item
+    const char* content = "";   // a host's file: the file the view builds inside it, "" for none
     uint16_t end = 0;    // one past the widget's last widget inside it, in the layout's order
     uint8_t depth = 0;   // 0 for a widget of the layout's top
     int32_t x = 0;

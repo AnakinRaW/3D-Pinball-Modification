@@ -125,6 +125,12 @@ protected:
     /// @return      The root, which the view builds into.
     lv_obj_t* create(lv_obj_t* parent, bool page, Pressed pressed, void* context);
 
+    /// Gets the layout of the host's file that a widget of a view's layout names with content.
+    ///
+    /// @param layout  The view's layout, such as "games-view".
+    /// @return        nullptr where the layout, the widget or the file named is missing.
+    static const SlideLayout* contentOf(const char* layout, const char* widget);
+
     /// Builds a layout into @p parent with the view as its context and binds each widget that
     /// names one of @p actions with on_press, as Presses::build() does.
     template <size_t N>

@@ -270,6 +270,10 @@ constexpr Key COMMON[] = {
             "The view's action that a press on the widget reports.", true),
     textKey("repeat", put<&SlideWidget::repeat>,
             "The view's list. The widget is built once for each of its items.", true),
+    textKey("content", put<&SlideWidget::content>,
+            "Another host's file, which the view builds inside the widget, such as the card it "
+            "builds for each game.",
+            true),
 };
 constexpr Key ANIMATION[] = {
     choiceKey("property", PROPERTIES, pick<&WidgetAnimation::property, PROPERTY_VALUES>,
@@ -969,7 +973,8 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTr
     YamlTree::Id aligned = YamlTree::NONE;   // the widget's h_align or v_align
     YamlTree::Id columns = YamlTree::NONE;
     YamlTree::Id flow = YamlTree::NONE;
-    YamlTree::Id pressed = YamlTree::NONE;   // the widget's on_press
+    YamlTree::Id pressed = YamlTree::NONE;     // the widget's on_press
+    YamlTree::Id contained = YamlTree::NONE;   // the widget's content
     for (YamlTree::Id k = tree.first(item); k != YamlTree::NONE; k = tree.next(k)) {
         const char* name = tree.name(k);
         if (strcmp(name, "type") == 0) {
@@ -995,6 +1000,7 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTr
             columns = strcmp(name, "columns") == 0 ? k : columns;
             flow = strcmp(name, "flow") == 0 ? k : flow;
             pressed = strcmp(name, "on_press") == 0 ? k : pressed;
+            contained = strcmp(name, "content") == 0 ? k : contained;
             apply(*w, k, *key);
         }
     }
@@ -1003,6 +1009,16 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTr
         SlideReader::actionOf(contract->actions, contract->actionCount, w->onPress) ==
             contract->actionCount) {
         problem(pressed, "on_press \"%s\" is none of the view's actions", w->onPress);
+    }
+    if (contained != YamlTree::NONE && contract != nullptr) {
+        const SlideReader::Content* c = SlideReader::contentOf(*contract, w->name);
+        if (c == nullptr) {
+            problem(contained, "the view builds no file inside %s",
+                    *w->name != '\0' ? w->name : "a widget without a name");
+        } else if (!c->fits(w->content)) {
+            problem(contained, "content \"%s\" holds nothing the view fills inside %s", w->content,
+                    w->name);
+        }
     }
     if (flow == YamlTree::NONE || strcmp(tree.text(flow), FLOWS[GRID_FLOW]) != 0) {
         if (columns != YamlTree::NONE) {
@@ -1084,6 +1100,13 @@ bool Reader::read() {
                 problem(top, "no widget names the view's action %s with on_press", action);
             }
         }
+        for (uint8_t c = 0; c < contract->contentCount; ++c) {
+            const SlideWidget* w = layout.named(contract->contents[c].widget);
+            if (w == nullptr || *w->content == '\0') {
+                problem(top, "the view builds a file inside %s, which names it with content",
+                        contract->contents[c].widget);
+            }
+        }
     }
     return ok;
 }
@@ -1109,7 +1132,22 @@ bool SlideReader::meets(const SlideLayout& layout, const Contract& contract) {
             return false;
         }
     }
+    for (uint8_t i = 0; i < contract.contentCount; ++i) {
+        const SlideWidget* w = layout.named(contract.contents[i].widget);
+        if (w == nullptr || !contract.contents[i].fits(w->content)) {
+            return false;
+        }
+    }
     return true;
+}
+
+const SlideReader::Content* SlideReader::contentOf(const Contract& contract, const char* widget) {
+    for (uint8_t i = 0; i < contract.contentCount; ++i) {
+        if (strcmp(contract.contents[i].widget, widget) == 0) {
+            return &contract.contents[i];
+        }
+    }
+    return nullptr;
 }
 
 const SlideReader::Kind* SlideReader::kinds(size_t& count) {
