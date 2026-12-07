@@ -352,6 +352,18 @@ constexpr int32_t MARK_INSET_PX = 12;   // a touch mark's center from its top an
 /// yellow. The mark is MARK_INSET_PX * 2 + 1 pixels square and takes no touch.
 lv_obj_t* touchMark(lv_obj_t* parent);
 
+constexpr uint32_t LOADING_DELAY_MS = 500;   // a decision: a wait this short shows no sign
+constexpr uint32_t LOADING_FADE_MS = 200;    // a decision
+constexpr int32_t SPINNER_PX = 48;           // a decision: the spinner's diameter
+constexpr int32_t SPINNER_ARC_PX = 6;        // a decision: the width of the spinner's ring
+
+/// Creates the sign of a wait at the start, which needs no layout file: a gold spinner on a velvet
+/// ring over the word LOADING, centered on the parent.
+///
+/// The sign fades in once LOADING_DELAY_MS have passed, so a short wait shows nothing. Its
+/// animations end with it.
+lv_obj_t* loading(lv_obj_t* parent);
+
 /// Turns a touch mark green while a finger holds it long enough, gold otherwise.
 void holdTouchMark(lv_obj_t* mark, bool held);
 

@@ -31,6 +31,8 @@
 //             nothing is created inside a missing parent
 //   drag      a finger drags once it moved the slop, rightward alone where asked, until the next
 //             press
+//   loading   the loading sign holds a spinner over its word, takes no touch, stays clear for the
+//             loading delay and fades in after it
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -424,6 +426,29 @@ void testPager() {
     TEST_ASSERT_TRUE(lit(2));
 }
 
+// loading: the loading sign holds a spinner over its word and takes no touch. It stays clear for
+// the loading delay and fades in after it, and nothing is created inside a missing parent.
+void testLoading() {
+    Rig rig;
+    TEST_ASSERT_NULL(controls::loading(nullptr));
+    lv_obj_t* sign = controls::loading(rig.parent);
+    TEST_ASSERT_NOT_NULL(sign);
+    TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(sign));
+    TEST_ASSERT_TRUE(lv_obj_check_type(lv_obj_get_child(sign, 0), &lv_spinner_class));
+    TEST_ASSERT_EQUAL_STRING("LOADING", lv_label_get_text(lv_obj_get_child(sign, 1)));
+    TEST_ASSERT_FALSE(lv_obj_is_clickable(sign));
+    for (uint32_t t = STEP_MS; t < controls::LOADING_DELAY_MS; t += STEP_MS) {
+        settle();
+    }
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_TRANSP, lv_obj_get_style_opa(sign, LV_PART_MAIN));
+    for (uint32_t t = 0; t < controls::LOADING_FADE_MS * 2; t += STEP_MS) {
+        settle();
+    }
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_COVER, lv_obj_get_style_opa(sign, LV_PART_MAIN));
+    lv_obj_delete(sign);
+    settle();
+}
+
 // touch mark: the mark is 25 px square and takes no touch, and it carries its hold until it is let
 // go, drawn in either state.
 void testTouchMark() {
@@ -703,5 +728,6 @@ int main() {
     RUN_TEST(testFonts);
     RUN_TEST(testSteps);
     RUN_TEST(testDrag);
+    RUN_TEST(testLoading);
     return UNITY_END();
 }

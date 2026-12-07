@@ -14,6 +14,7 @@
 //   replace          a layout read from a text takes the place of the one the firmware carries, a
 //                    mistake in the text is reported with its line, and a text that lacks a widget
 //                    the view needs leaves the carried layout
+//   card wait        a caller's wait runs while each layout's file waits for the card
 //   card layouts     a layout file on the card takes the place of the one the firmware carries,
 //                    and one with a mistake, a missing widget or past the size limit leaves the
 //                    firmware's layout
@@ -677,6 +678,35 @@ void testCardLayouts() {
     TEST_ASSERT_FALSE(store.begin(files, large));
     TEST_ASSERT_EQUAL_UINT32(0, large.count);
     TEST_ASSERT_NOT_NULL(store.find("notice-view")->named("primary"));
+}
+
+// Plays the storage task while a layout waits, and counts how often it was asked.
+struct ServedWait final : CardWait {
+    explicit ServedWait(StorageService& storage) : storage(storage) {}
+    void waiting() override {
+        ++calls;
+        storage.serveNext();
+    }
+    StorageService& storage;
+    uint32_t calls = 0;
+};
+
+// card wait: a caller's wait runs while each layout's file waits for the card, and the card's file
+// takes the place of the carried one as without the wait.
+void testCardWait() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    card.files["/views/notice-view.yml"] = NOTICE;
+    ServedWait wait{storage};
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(store.begin(files, none, &wait));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(store.count(), wait.calls);
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
 }
 
 // A view of four actions, the second without a name, built from a layout the test reads.
@@ -1573,6 +1603,7 @@ int main() {
     RUN_TEST(testSharedRoom);
     RUN_TEST(testReplace);
     RUN_TEST(testCardLayouts);
+    RUN_TEST(testCardWait);
     RUN_TEST(testPresses);
     RUN_TEST(testLaunchCard);
     RUN_TEST(testCurtain);

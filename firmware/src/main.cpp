@@ -15,6 +15,7 @@
 #include "components/lamps.h"
 #include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
+#include "components/controls.h"
 #include "components/screen.h"
 #include "components/video-player.h"
 #include "core/device-monitor.h"
@@ -36,6 +37,7 @@
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
+#include "host/screen-access.h"
 #include "host/views/view-files.h"
 #include "io/command-input.h"
 #include "io/i2c-bus.h"
@@ -136,6 +138,16 @@ public:
         logWarning("host", "%s:%u:%u: %s", p.file, unsigned(p.line), unsigned(p.column), p.text);
     }
 };
+
+/// Keeps the screen drawing while a layout waits for the card, so the loading sign turns.
+class StartWait final : public CardWait {
+public:
+    void waiting() override {
+        screen.render();
+        // The read goes on in the storage task, which a tick of rest lets run.
+        vTaskDelay(1);
+    }
+};
 }   // namespace
 
 /// Gets why the machine restarted itself before this start, as the watchdog's begin() read it.
@@ -199,17 +211,11 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::SD_CARD, storage)) {
         logWarning("main", "the device monitor does not watch the card");
     }
-    // The watchdog begins ahead of the solenoids, so it guards the coils from their first pull. A
-    // card that holds up its mount only delays the start, since the watchdog begins after it.
-    watchdog.watch(solenoids);
-    watchdog.begin();
-    // Every coil pulls once, at the longest pull time, since the config is read after the log.
-    if (!solenoids.begin()) {
-        logWarning("main", "the solenoid driver does not begin, so no coil fires");
+    // The screen shows the loading sign while the layouts wait for the card.
+    if (!display.begin()) {
+        logWarning("main", "the display does not begin, so the screen stays dark");
     }
-    if (!deviceMonitor.watch(Device::SOLENOIDS, solenoids)) {
-        logWarning("main", "the device monitor does not watch the solenoids");
-    }
+    screen.begin();
     static CardFile first(storage.openWriter(LOG_FIRST));
     static CardFile second(storage.openWriter(LOG_SECOND));
     static Logger logger(first, second, logBuffer, sizeof logBuffer);
@@ -218,7 +224,27 @@ static void runMainTask(void*) {
         static uint8_t secondHead[Logger::HEAD_BYTES];
         logger.begin(readLogStart(LOG_FIRST, firstHead), readLogStart(LOG_SECOND, secondHead));
     }
+    // The host's views read their layouts before the watchdog begins. Until the main loop runs,
+    // only FreeRTOS's idle task feeds the watchdog. A slow card keeps the storage task busy for
+    // seconds over the layouts' files, which starves the idle task. No coil can pull before the
+    // watchdog begins, so the wait only delays the start. libyaml takes its buffers from the
+    // heap, which still has all its room here.
+    lv_obj_t* sign = controls::loading(ScreenAccess::hostLayer(screen));
+    StartWait wait;
+    LayoutWarnings layoutWarnings;
+    viewFiles().begin(files, layoutWarnings, &wait);
+    lv_obj_delete(sign);
+    // The watchdog begins ahead of the solenoids, so it guards the coils from their first pull.
+    watchdog.watch(solenoids);
+    watchdog.begin();
     watchdog.report();
+    // Every coil pulls once, at the longest pull time, since the config is read after the log.
+    if (!solenoids.begin()) {
+        logWarning("main", "the solenoid driver does not begin, so no coil fires");
+    }
+    if (!deviceMonitor.watch(Device::SOLENOIDS, solenoids)) {
+        logWarning("main", "the device monitor does not watch the solenoids");
+    }
     // Without a card every setting takes its default.
     config.begin();
     solenoids.configure(solenoidSettings(config));
@@ -243,9 +269,6 @@ static void runMainTask(void*) {
         logWarning("main", "the audio driver does not begin, so no sound plays");
     }
 
-    if (!display.begin()) {
-        logWarning("main", "the display does not begin, so the screen stays dark");
-    }
     // After the display, so the black screen does not wait for the touch controller.
     touch.configure(touchSettings(config));
     if (!touch.begin()) {
@@ -282,7 +305,6 @@ static void runMainTask(void*) {
         logWarning("main", "the device monitor does not watch the servo");
     }
 
-    screen.begin();
     videoPlayer.begin();
     if (!lamps.begin()) {
         logWarning("main", "the lamps do not begin, so no lamp lights");
@@ -301,9 +323,6 @@ static void runMainTask(void*) {
     if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion)) {
         logWarning("main", "the game host does not take every component");
     }
-    // The host's views read their layouts now, since libyaml takes its buffers from the heap.
-    LayoutWarnings layoutWarnings;
-    viewFiles().begin(files, layoutWarnings);
     // The host's screens lead to the first game after the boot film.
     host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
     screens.restarted(restartOf(watchdog));

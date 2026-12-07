@@ -135,11 +135,14 @@ bool SlideFiles::readCarried(size_t i, FileReport& report) {
 ///
 /// @param bytes  Gets the size of the file read, 0 where the card held none.
 SlideFiles::CardLayout SlideFiles::readCard(size_t i, const FileSystem& card, FileReport& report,
-                                            size_t& bytes) {
+                                            CardWait* wait, size_t& bytes) {
     bytes = 0;
     const char* path = files[i].path;
     FileRequest r;
     card.openFull(path).read(0, rooms.cardText, CARD_FILE_BYTES, r);
+    while (wait != nullptr && r.status() == FileStatus::PENDING) {
+        wait->waiting();
+    }
     // A card that does not read is reported by the storage, so the layout takes the firmware's
     // file without a further line.
     if (!r.wait()) {
@@ -176,7 +179,7 @@ void SlideFiles::loadCarried() {
     }
 }
 
-bool SlideFiles::begin(const FileSystem& card, FileReport& report) {
+bool SlideFiles::begin(const FileSystem& card, FileReport& report, CardWait* wait) {
     loaded = true;
     bool ok = true;
     // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores): only the debug build's log line reads it
@@ -187,7 +190,7 @@ bool SlideFiles::begin(const FileSystem& card, FileReport& report) {
     for (size_t i = 0; i < fileCount; ++i) {
         size_t bytes = 0;
         const uint32_t askedUs = nowUs();
-        const CardLayout found = readCard(i, card, report, bytes);
+        const CardLayout found = readCard(i, card, report, wait, bytes);
         cardUs += nowUs() - askedUs;
         if (found == CardLayout::REJECTED) {
             ok = false;

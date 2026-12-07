@@ -193,6 +193,16 @@ const Entry* find(const char* key);
 
 // -- start-up -------------------------------------------------------------------------------------
 
+/// Shows the sign the start shows while the layouts wait for the card, which fades in after its
+/// delay. At the start the screen holds nothing else, so the sign stands on black.
+void loadingSign(lv_obj_t* parent) {
+    lv_obj_t* black = controls::bare(parent);
+    lv_obj_set_size(black, lv_pct(controls::WHOLE_PERCENT), lv_pct(controls::WHOLE_PERCENT));
+    lv_obj_set_style_bg_color(black, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(black, LV_OPA_COVER, 0);
+    controls::loading(black);
+}
+
 const Step REPORT_STEPS[] = {{"OK", "games"}, {"DETAILS", "warning-lights"}};
 const Step OK_GAMES[] = {{"OK", "games"}};
 const Step OK_LAUNCH[] = {{"OK", TO_LAUNCH}};
@@ -723,6 +733,7 @@ void calibratePage(lv_obj_t* parent) {
 }
 
 const Entry SCENES[] = {
+    {{"loading", "Loading at the start"}, loadingSign, false},
     {{"start-report", "Start report"}, startReport, false},
     {{"restarted", "Restarted"}, restarted, false},
     {{"no-card", "No memory card"}, noCard, false},

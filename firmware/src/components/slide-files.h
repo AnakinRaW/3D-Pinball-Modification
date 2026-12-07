@@ -25,6 +25,19 @@ struct SlideFile {
     bool slide;   // a game's slide, which takes a slide's widgets and keys alone
 };
 
+/// What a caller does while a layout waits for the card.
+class CardWait {
+public:
+    /// Runs again and again while a layout's file is read from the card, until the read ends.
+    ///
+    /// @note  It lets the storage task run, such as by waiting a tick, since the read goes on
+    ///        there.
+    virtual void waiting() = 0;
+
+protected:
+    ~CardWait() = default;
+};
+
 class SlideFiles {
 public:
     static constexpr uint16_t WIDGETS = 96;          // a decision: one layout's widgets
@@ -76,10 +89,12 @@ public:
     /// file's path, its line and its column. A later call reads every layout again.
     ///
     /// @param files  The file system the card's files come from.
+    /// @param wait   Runs while a file waits for the card. Without it, each read waits as
+    ///               FileRequest::wait() does.
     /// @return       False where a file holds a mistake, on the card or in the firmware.
     /// @note         Call it at the start, from a task other than the storage task, since it
     ///               waits for the card. libyaml takes its buffers from the heap during the call.
-    bool begin(const FileSystem& files, FileReport& report);
+    bool begin(const FileSystem& files, FileReport& report, CardWait* wait = nullptr);
 
     /// Gets the layout of a view by its file's name.
     ///
@@ -120,7 +135,8 @@ private:
     uint16_t pack(size_t skip);
     bool read(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report);
     bool readCarried(size_t i, FileReport& report);
-    CardLayout readCard(size_t i, const FileSystem& files, FileReport& report, size_t& bytes);
+    CardLayout readCard(size_t i, const FileSystem& files, FileReport& report, CardWait* wait,
+                        size_t& bytes);
     void loadCarried();
 
     const SlideFile* files;

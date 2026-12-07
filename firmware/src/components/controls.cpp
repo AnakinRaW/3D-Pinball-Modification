@@ -1108,6 +1108,34 @@ lv_obj_t* touchMark(lv_obj_t* parent) {
     return m;
 }
 
+lv_obj_t* loading(lv_obj_t* parent) {
+    lv_obj_t* sign = bare(parent);
+    if (sign == nullptr) {
+        return nullptr;
+    }
+    lv_obj_set_size(sign, lv_pct(WHOLE_PERCENT), lv_pct(WHOLE_PERCENT));
+    lv_obj_set_clickable(sign, false);
+    lv_obj_set_style_opa(sign, LV_OPA_TRANSP, 0);
+    lv_obj_t* spinner = inside(sign, lv_spinner_create);
+    lv_obj_set_size(spinner, SPINNER_PX, SPINNER_PX);
+    lv_obj_align(spinner, LV_ALIGN_CENTER, 0, -SPINNER_PX / HALF);
+    lv_obj_set_style_arc_width(spinner, SPINNER_ARC_PX, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(spinner, SPINNER_ARC_PX, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(spinner, rgb(color::VELVET), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(spinner, rgb(color::GOLD), LV_PART_INDICATOR);
+    lv_obj_t* word = label(sign, "LOADING", &archivo_black_14, color::CREAM);
+    lv_obj_align_to(word, spinner, LV_ALIGN_OUT_BOTTOM_MID, 0, GAP_PX);
+    lv_anim_t fade;
+    lv_anim_init(&fade);
+    lv_anim_set_var(&fade, sign);
+    lv_anim_set_exec_cb(&fade, setOpacity);
+    lv_anim_set_values(&fade, LV_OPA_TRANSP, LV_OPA_COVER);
+    lv_anim_set_delay(&fade, LOADING_DELAY_MS);
+    lv_anim_set_duration(&fade, LOADING_FADE_MS);
+    lv_anim_start(&fade);
+    return sign;
+}
+
 void holdTouchMark(lv_obj_t* mark, bool held) {
     lv_obj_set_user_data(mark, held ? mark : nullptr);
     lv_obj_invalidate(mark);
