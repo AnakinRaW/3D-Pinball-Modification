@@ -4,7 +4,7 @@
 // the host's look. Each control is an ordinary LVGL object that a view places and sizes
 // like any other, and the controls share their styles, so a screen costs no style of its own.
 //
-// Design: docs/firmware/host-screens.md, Look.
+// Design: docs/firmware/host-screens.md.
 #pragma once
 #include <lvgl.h>
 #include <stdint.h>

@@ -16,8 +16,8 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "components/controls.h"
-#include "host/views/edge-menu-view.h"
-#include "host/views/host-layouts.h"
+#include "host/views/in-game/edge-menu-view.h"
+#include "host/views/view-files.h"
 #include <Arduino.h>
 #include <unity.h>
 #include <string>
@@ -41,7 +41,7 @@ static Pointer pointer;
 
 // Gets the drawer's width as edge-menu-view.yml gives it.
 static int32_t drawerWidth() {
-    return HostLayouts::find("edge-menu-view")->named("drawer")->width;
+    return viewFiles().find("edge-menu-view")->named("drawer")->width;
 }
 
 // Gets the drawer's left edge while it is open.

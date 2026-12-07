@@ -100,6 +100,11 @@ uint8_t Presses::used() {
     return n;
 }
 
+const char* View::placeName(uint8_t place) {
+    static const char* const NAMES[] = {"", "1ST", "2ND", "3RD", "4TH", "5TH"};
+    return place < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[place] : "";
+}
+
 void View::score(uint32_t value, char (&out)[SCORE_CHARS]) {
     constexpr uint32_t BASE = 10;
     constexpr uint8_t GROUP = 3;

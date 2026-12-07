@@ -6,6 +6,7 @@
 //
 // Design: docs/firmware/game-abstraction.md, Host.
 #pragma once
+#include "components/slide-files.h"
 #include "components/slide.h"
 #include "game/game.h"
 #include <lvgl.h>
@@ -39,7 +40,8 @@ public:
     /// The score's label follows the score from then on, until its object is deleted.
     ///
     /// @param parent  The object the slide goes into, such as the game's slide of the screen.
-    void buildSlide(lv_obj_t* parent);
+    /// @param slides  The slide files, which hold the game's slide.
+    void buildSlide(lv_obj_t* parent, SlideFiles& slides);
 
     /// Gets the objects of the last slide built, by the names its file gives them.
     const Slide& built() const { return slide; }

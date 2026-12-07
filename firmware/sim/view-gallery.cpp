@@ -10,13 +10,26 @@
 #include <vector>
 #include "game/free-play.h"
 #include "host/host-screens.h"
-#include "host/views/game-views.h"
+#include "host/views/in-game/status-view.h"
+#include "host/views/in-game/toast-view.h"
 #include "host/views/games-view.h"
-#include "host/views/machine-views.h"
-#include "host/views/name-views.h"
+#include "host/views/service/warning-lights-view.h"
+#include "host/views/service/warnings-view.h"
+#include "host/views/post-game/choose-name-view.h"
+#include "host/views/post-game/high-scores-view.h"
+#include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
-#include "host/views/settings-views.h"
-#include "host/views/stage-views.h"
+#include "host/views/service/calibrate-touch-view.h"
+#include "host/views/settings/levels-view.h"
+#include "host/views/settings/options-view.h"
+#include "host/views/service/record-sensor-view.h"
+#include "host/views/service/sensors-view.h"
+#include "host/views/service/service-view.h"
+#include "host/views/settings/settings-view.h"
+#include "host/views/stage/curtain-view.h"
+#include "host/views/post-game/game-over-view.h"
+#include "host/views/stage/launch-card-view.h"
+#include "host/views/view-files.h"
 
 namespace {
 
@@ -294,7 +307,7 @@ void freePlayScene(lv_obj_t* parent) {
     lv_obj_set_style_bg_color(back, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(back, LV_OPA_COVER, 0);
     scoreTaps(freePlay);
-    freePlay.buildSlide(back);
+    freePlay.buildSlide(back, viewFiles());
     noteBuilt("free-play/play", freePlay.built());
 }
 

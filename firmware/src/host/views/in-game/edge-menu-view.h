@@ -2,7 +2,7 @@
 // at the edge that shows where the menu comes from. The view only draws: the host tells it where
 // the finger is and what the rows say, and hears through a function which item the player chose.
 //
-// Design: docs/firmware/host-screens.md, In a game.
+// Design: docs/firmware/host-screens.md.
 #pragma once
 #include "components/slide.h"
 #include "host/views/view.h"

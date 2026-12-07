@@ -1,75 +1,12 @@
-#include "stage-views.h"
-#include "host/views/host-layouts.h"
+#include "game-over-view.h"
+#include "host/views/view-files.h"
 #include <string.h>
-
-const char* placeName(uint8_t place) {
-    static const char* const NAMES[] = {"", "1ST", "2ND", "3RD", "4TH", "5TH"};
-    return place < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[place] : "";
-}
-
-void LaunchCardView::build(lv_obj_t* parent, const char* name, uint32_t highScore) {
-    lv_obj_t* root = create(parent, true, nullptr, nullptr);
-    const SlideLayout* layout = HostLayouts::find("launch-card-view");
-    if (layout == nullptr) {
-        return;
-    }
-    char text[SCORE_CHARS];
-    score(highScore, text);
-    game = name;
-    digits = text;
-    slide.build(root, *layout, *this);
-}
-
-void LaunchCardView::adjust(SlideWidget& w, uint16_t) {
-    if (w.is("name")) {
-        w.text = game;
-    } else if (w.is("score")) {
-        w.text = digits;
-    }
-}
-
-void CurtainView::build(lv_obj_t* parent) {
-    lv_obj_t* root = create(parent, false, nullptr, nullptr);
-    plaque = where = nullptr;
-    const SlideLayout* layout = HostLayouts::find("curtain-view");
-    if (layout == nullptr) {
-        return;
-    }
-    slide.build(root, *layout, *this);
-    plaque = slide.object("plaque");
-    where = slide.object("where");
-    lv_obj_set_hidden(plaque, true);
-    closed = false;
-    slide.play("open", true);
-    lv_obj_set_hidden(root, true);
-}
-
-void CurtainView::close(const char* name, bool at) {
-    lv_label_set_text(where, name);
-    lv_obj_set_hidden(plaque, false);
-    lv_obj_set_hidden(root(), false);
-    closed = true;
-    slide.play("close", at);
-}
-
-void CurtainView::open() {
-    lv_obj_set_hidden(plaque, true);
-    closed = false;
-    slide.play("open", false, opened, this);
-}
-
-void CurtainView::opened(void* user) {
-    auto* v = static_cast<CurtainView*>(user);
-    if (!v->closed && v->root() != nullptr) {
-        lv_obj_set_hidden(v->root(), true);
-    }
-}
 
 void GameOverView::build(lv_obj_t* parent, const Player* list, uint8_t n, Pressed pressed,
                          void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     bind(root, GO_ON);
-    const SlideLayout* layout = HostLayouts::find("game-over-view");
+    const SlideLayout* layout = viewFiles().find("game-over-view");
     if (layout == nullptr) {
         return;
     }

@@ -2,7 +2,7 @@
 // faults at start, the restart after a fault, the missing memory card, a failed device, and the
 // question before a game ends.
 //
-// Design: docs/firmware/host-screens.md, Start-up, End the game and Failed device.
+// Design: docs/firmware/host-screens.md.
 #pragma once
 #include "components/controls.h"
 #include "components/slide.h"

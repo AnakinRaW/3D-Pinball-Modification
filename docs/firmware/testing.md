@@ -890,6 +890,8 @@ The program `host-views` checks the [host's screens](host-screens.md), each fill
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
 | `score` | computer | Write scores from zero to the largest a game can count | Each groups its digits in threes with commas |
+| `place` | computer | Name the places from 0 to one past the list | Each place of the list gets its short name, such as 3RD, and a place outside it gets none |
+| `caption` | computer | Write the caption for a player whose score made the list and for one whose score missed it | Each names the player and shows the score in cyan, and only the first names the place |
 | `notice` | computer | Build the report of the faults at start and press both buttons, then a modal card and tap beside it | The card shows its title and lines, each button reports its action, and the modal card dims the page and keeps the tap beside it |
 | `notice-objects` | computer | Build a notice with one line, no detail and no secondary button, then ask for the objects of its widgets by name | The card's object has the notice's width, the primary button has an object, and the secondary button, the second line and the empty detail have none |
 | `layouts` | computer | Read every layout file and every game's slide the firmware carries, each view's file with its view's contract | Each reads without a mistake. A name the firmware carries no file of finds none |
@@ -970,6 +972,17 @@ The program `start-up` checks the [main program](general-design.md#main-program)
 |---|---|---|---|
 | `priorities` | Teensy | Begin the card, the audio, the display and the touch as the main task does and run `checkInterruptPriorities()`. Then set the display's interrupt to another priority and run it again | The first run finds every enabled interrupt at the priority the [interrupt table](general-design.md#interrupts) lists. The second finds the display's interrupt off its row |
 | `heap` | Teensy | Take a block with `malloc()` in the constructor of a static object, and a second block in the main task | Both blocks lie in RAM2, and they do not overlap |
+
+### Page stack
+
+The program `page-stack` checks the [page stack](../../firmware/src/host/page-stack.h), which opens a page of the host over the page that led to it, with pages that count what the stack asks of them.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `push-pop` | computer | Push three pages, then pop each and pop once more | Each push closes the page beneath and opens the new one. Each pop closes the top and opens the page beneath again. The last pop runs the stack's function once, and a pop on the empty stack does nothing |
+| `full` | computer | Push one page more than the stack holds | The last push is refused, and the page on top stays open |
+| `clear` | computer | Push two pages, then clear the stack | The top page closes, the stack is empty, and the stack's function does not run |
+| `update` | computer | Update an empty stack, then push two pages and update twice | Only the page on top moves on, once for each update |
 
 ### High scores
 

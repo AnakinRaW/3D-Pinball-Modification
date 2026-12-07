@@ -4,7 +4,7 @@
 // it as well, and the last game leads back to the first. A card that stands a moment in the middle
 // asks for its game's preview, which the host plays in the card's cover.
 //
-// Design: docs/firmware/host-screens.md, Games and A game that cannot start.
+// Design: docs/firmware/host-screens.md.
 #pragma once
 #include "components/controls.h"
 #include "components/slide.h"

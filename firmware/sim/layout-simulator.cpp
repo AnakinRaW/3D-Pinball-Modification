@@ -8,7 +8,7 @@
 #include <string.h>
 #include "components/slide-reader.h"
 #include "game/game.h"
-#include "host/views/host-layouts.h"
+#include "host/views/view-files.h"
 #include "view-gallery.h"
 
 using emscripten::val;
@@ -78,8 +78,7 @@ std::string valueSchema(const SlideReader::Key& key) {
     case Value::FONT_SIZE:
         return "{\"$ref\": \"#/$defs/size\"" + about + "}";
     case Value::SPACING: {
-        const std::string side = "{\"type\": \"integer\", \"minimum\": " +
-                                 std::to_string(key.min) +
+        const std::string side = "{\"type\": \"integer\", \"minimum\": " + std::to_string(key.min) +
                                  ", \"maximum\": " + std::to_string(key.max) + "}";
         return "{\"anyOf\": [" + side + ", {\"type\": \"array\", \"items\": " + side +
                ", \"minItems\": 2, \"maxItems\": 4, \"not\": {\"minItems\": 3, "
@@ -125,18 +124,18 @@ std::string names(const char* (*name)(size_t)) {
 // Gets the names of the layouts the firmware carries.
 val layoutNames() {
     val out = val::array();
-    for (size_t i = 0; i < HostLayouts::count(); ++i) {
-        out.call<void>("push", std::string(HostLayouts::name(i)));
+    for (size_t i = 0; i < viewFiles().count(); ++i) {
+        out.call<void>("push", std::string(viewFiles().name(i)));
     }
     return out;
 }
 
 // Gets the text of a layout the firmware carries, "" for a name it carries no file of.
 std::string layoutText(std::string name) {
-    for (size_t i = 0; i < HostLayouts::count(); ++i) {
-        if (name == HostLayouts::name(i)) {
+    for (size_t i = 0; i < viewFiles().count(); ++i) {
+        if (name == viewFiles().name(i)) {
             size_t bytes = 0;
-            const char* text = HostLayouts::text(i, bytes);
+            const char* text = viewFiles().text(i, bytes);
             return std::string(text, bytes);
         }
     }
@@ -170,7 +169,7 @@ val layoutValues(std::string name) {
 // problems}, each problem {file, line, column, text}. The view takes it at its next build.
 val layoutLoad(std::string name, std::string yaml) {
     Collected collected;
-    const bool ok = HostLayouts::replace(name.c_str(), yaml.data(), yaml.size(), collected);
+    const bool ok = viewFiles().replace(name.c_str(), yaml.data(), yaml.size(), collected);
     val out = val::object();
     out.set("ok", ok);
     out.set("problems", collected.problems);
@@ -204,7 +203,7 @@ val layoutBoxes(std::string name) {
 // Gets the names of the transitions a layout holds, each once, in the order of its file.
 val layoutTransitions(std::string name) {
     val out = val::array();
-    const SlideLayout* layout = HostLayouts::find(name.c_str());
+    const SlideLayout* layout = viewFiles().find(name.c_str());
     for (uint8_t t = 0; layout != nullptr && t < layout->transitionTotal(); ++t) {
         const char* n = layout->transition(t).name;
         bool seen = false;
@@ -300,8 +299,7 @@ std::string layoutSchema(bool host) {
                 : "{\"required\": [\"font\"], \"properties\": {\"font\": {\"const\": " +
                       quoted(SlideReader::fontName(f)) + "}}}";
         kindChecks += ", {\"if\": " + when +
-                      ", \"then\": {\"properties\": {\"size\": {\"enum\": [" + sizes +
-                      "]}}}}";
+                      ", \"then\": {\"properties\": {\"size\": {\"enum\": [" + sizes + "]}}}}";
         if (f == SlideReader::standardFont()) {
             kindChecks += ", {\"if\": {\"required\": [\"font\"], \"properties\": "
                           "{\"font\": {\"const\": " +

@@ -77,7 +77,7 @@
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
 #include "host/video-player-access.h"
-#include "host/views/host-layouts.h"
+#include "host/views/view-files.h"
 #include "logging/logger.h"
 #include <algorithm>
 #include <map>
@@ -203,7 +203,7 @@ static VideoPlayer player(screen, files, sounds);
 static Lighting lighting;
 static Lamps lamps(lighting);
 static RotatingSeaLion seaLion;
-static Machine machine{screen, sounds, lamps, player, files, seaLion};
+static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles()};
 static Config config(files);
 static io::I2cBus touchBus;
 static EventQueue touchEvents;
@@ -634,7 +634,7 @@ static void testFreePlay() {
     stripLamps.configure(groups);
     TEST_ASSERT_TRUE(stripLighting.begin());
     TEST_ASSERT_TRUE(stripLamps.begin());
-    Machine strip{screen, sounds, stripLamps, player, files, seaLion};
+    Machine strip{screen, sounds, stripLamps, player, files, seaLion, viewFiles()};
     freePlay.start(strip);
     TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
     const CRGB* leds = stripLighting.chain(0);
@@ -673,7 +673,7 @@ static void testStop() {
 // The lamps of the host's lights' tests: a left perimeter of LIGHTS_LEDS on chain A.
 static Lighting stripLighting;
 static Lamps stripLamps(stripLighting);
-static Machine stripMachine{screen, sounds, stripLamps, player, files, seaLion};
+static Machine stripMachine{screen, sounds, stripLamps, player, files, seaLion, viewFiles()};
 
 // Begins the strip's lamps once.
 static void beginStrip() {
@@ -910,7 +910,7 @@ static void testMenuTap() {
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
     // A swipe from the right edge past half the drawer's width.
-    const int32_t drawer = HostLayouts::find("edge-menu-view")->named("drawer")->width;
+    const int32_t drawer = viewFiles().find("edge-menu-view")->named("drawer")->width;
     touchAt(host, screens, DriverEventType::TOUCH_DOWN, W - 2, H / 2);
     for (uint16_t x = W - 2; x > W - drawer; x = uint16_t(x - SWIPE_STEP_PX)) {
         touchAt(host, screens, DriverEventType::TOUCH_MOVED, x, H / 2);

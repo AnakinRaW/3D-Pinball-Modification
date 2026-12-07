@@ -33,6 +33,7 @@ private:
     friend class Logger;
     friend class Config;
     friend class Sounds;
+    friend class SlideFiles;
 
     /// Gets a file at any place of the card.
     ///

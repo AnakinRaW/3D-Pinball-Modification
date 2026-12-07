@@ -1,5 +1,5 @@
 #include "games-view.h"
-#include "host/views/host-layouts.h"
+#include "host/views/view-files.h"
 #include <string.h>
 
 namespace {
@@ -28,8 +28,8 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     dragged = false;
     middleCover = nullptr;
     ring = pages = muteSymbol = play = nullptr;
-    const SlideLayout* layout = HostLayouts::find("games-view");
-    if (layout == nullptr || HostLayouts::find("game-card") == nullptr) {
+    const SlideLayout* layout = viewFiles().find("games-view");
+    if (layout == nullptr || viewFiles().find("game-card") == nullptr) {
         return;
     }
     buildLayout(slide, root, *layout, ACTIONS);
@@ -137,7 +137,7 @@ void GamesView::place() {
     cards.forget();
     middleCover = nullptr;
     previewed = false;
-    const SlideLayout* layout = HostLayouts::find("game-card");
+    const SlideLayout* layout = viewFiles().find("game-card");
     if (layout != nullptr) {
         cards.build(ring, *layout, fill);
     }

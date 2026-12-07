@@ -287,9 +287,6 @@ MODEL.draws("ram_lighting", pool="RAM2")
 _HOST = "decided with the host screens' storyboard"
 dec("t_launch_card", 1.5, "s", src=f"about how long the launch card stays before the game's screen, {_HOST}")
 dec("t_menu_idle", 20, "s", src=f"how long the menu stays open without a touch, {_HOST}")
-dec("n_menu_width", 208, "", src=f"the menu's width in pixels, {_HOST}")
-_EDGE_MENU_H = "firmware/src/host/views/edge-menu-view.h"
-MODEL.in_code("n_menu_width", file=_EDGE_MENU_H, name="WIDTH_PX", unit="")
 dec("t_game_over", 3, "s", src=f"how long Game over shows before the first name entry, {_HOST}")
 dec("t_name_idle", 30, "s", src=f"how long the name entry waits for a touch before it counts as Skip, {_HOST}")
 dec("t_play_again", 15, "s", src=f"the countdown on the high scores that starts the same game again, {_HOST}")
@@ -297,7 +294,7 @@ dec("step_slider", 5, "%", src=f"the step of the minus and the plus beside a sli
 for _key, _name, _unit in (("t_game_over", "GAME_OVER_MS", "ms"),
                            ("t_name_idle", "NAME_IDLE_MS", "ms"),
                            ("t_play_again", "PLAY_AGAIN_S", "s")):
-    MODEL.in_code(_key, file="firmware/src/host/host-screens.h", name=_name, unit=_unit)
+    MODEL.in_code(_key, file="firmware/src/host/post-game-pages.h", name=_name, unit=_unit)
 MODEL.in_code("step_slider", file="firmware/src/components/controls.h", name="STEP_PERCENT", unit="%")
 
 # -- the bench, firmware/bench/load and firmware/bench/watchdog ----------------

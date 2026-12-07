@@ -1,0 +1,481 @@
+#include "host/settings-pages.h"
+#include "components/config-keys.h"
+#include "core/version.h"
+#include "host/device-tiles.h"
+#include "host/sounds-access.h"
+#include "logging/debug-log.h"
+#include "logging/logger.h"
+#include <Arduino.h>
+#include <ctype.h>
+#include <math.h>
+#include <stdio.h>
+
+constexpr double PERCENT = 100;       // a level's full range on its slider
+constexpr bool ANIMATED_ON = true;    // host.animated's default
+constexpr bool MUTED_OFF = false;     // host.muted's default
+constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
+/// The config's key of each level, in the order of SettingsPages::Level
+const char* const LEVEL_KEYS[] = {ConfigKey::AUDIO_MUSIC_VOLUME, ConfigKey::AUDIO_EFFECTS_VOLUME,
+                                  ConfigKey::LAMPS_PLAYFIELD_BRIGHTNESS,
+                                  ConfigKey::LAMPS_AMBIENT_BRIGHTNESS};
+/// The default of each level, from 0 to 1, in the same order
+const double LEVEL_DEFAULTS[] = {Sounds::MUSIC_VOLUME, Sounds::EFFECTS_VOLUME, 1, 1};
+constexpr float THEME_SHARE = 0.75f;       // the music's level under the game choice, quieter
+constexpr char SAMPLE[] = "bumper.wav";    // the effect the effects' level plays in /audio/
+constexpr uint32_t SAMPLE_REST_MS = 250;   // the effects' level rests this long before its sample
+constexpr size_t PARTS_BYTES = 48;         // a failed device's parts, such as "0, 3, 7"
+constexpr size_t FAULT_LINE_BYTES = 128;   // a line of a failed device's dialog
+static_assert(deviceTiles::COUNT + 1 <= WarningLightsView::TILES_MAX,
+              "the warning lights hold every device's tile and the warnings");
+
+/// Copies @p from into @p to in capitals, cut to fit.
+static void capitals(const char* from, char* to, size_t room) {
+    size_t i = 0;
+    for (; from[i] != '\0' && i + 1 < room; ++i) {
+        to[i] = char(toupper(static_cast<unsigned char>(from[i])));
+    }
+    to[i] = '\0';
+}
+
+void SettingsPages::begin() {
+    for (uint8_t i = 0; i < LEVELS_COUNT; ++i) {
+        levels[i] = int32_t(lround(config.get(LEVEL_KEYS[i], LEVEL_DEFAULTS[i], 0, 1) * PERCENT));
+    }
+    host.brightness(float(levels[PLAYFIELD] / PERCENT), float(levels[AMBIENT] / PERCENT));
+    controls::setAnimated(config.get(ConfigKey::HOST_ANIMATED, ANIMATED_ON));
+    mute = config.get(ConfigKey::HOST_MUTED, MUTED_OFF);
+    if (mute) {
+        applyVolumes();
+    }
+    showLevels();
+}
+
+void SettingsPages::update() {
+    if (savePending && config.save()) {
+        savePending = false;
+    }
+    if (sampleDue && millis() - sampleMs >= SAMPLE_REST_MS) {
+        SoundsAccess::machineEffect(sounds, SAMPLE);
+        sampleDue = false;
+    }
+}
+
+void SettingsPages::openSettings() {
+    stack.push(settingsPage);
+}
+
+void SettingsPages::openLevels(bool sound) {
+    levelsPage.sound = sound;
+    stack.push(levelsPage);
+}
+
+void SettingsPages::openOptions() {
+    stack.push(optionsPage);
+}
+
+void SettingsPages::openService() {
+    stack.push(servicePage);
+}
+
+void SettingsPages::openStatus() {
+    stack.push(statusPage);
+}
+
+void SettingsPages::openTile(uint8_t tile) {
+    statusPage.openTile(tile);
+}
+
+void SettingsPages::openWarnings() {
+    if (warningList.count() == 0) {
+        return;
+    }
+    stack.push(warningsPage);
+}
+
+void SettingsPages::calibrate() {
+    stack.push(calibratePage);
+}
+
+void SettingsPages::setAdapter(uint8_t amperes) {
+    if (amperes != ServiceView::SMALL_ADAPTER_A && amperes != ServiceView::LARGE_ADAPTER_A) {
+        DEBUG_LOG("SettingsPages::setAdapter: %u A refused, no adapter of the design\n",
+                  unsigned(amperes));
+        return;
+    }
+    if (!config.set(ConfigKey::LIGHTING_ADAPTER_A, amperes)) {
+        logWarning("host", "the config refuses %s", ConfigKey::LIGHTING_ADAPTER_A);
+        return;
+    }
+    logInfo("host", "the lights adapter is set to %u A for the next start", unsigned(amperes));
+    save();
+}
+
+void SettingsPages::setLevel(Level which, int32_t percent) {
+    const int32_t held =
+        percent < 0 ? 0 : (percent > int32_t(PERCENT) ? int32_t(PERCENT) : percent);
+    levels[which] = held;
+    if (which == MUSIC || which == EFFECTS) {
+        applyVolumes();
+        if (which == EFFECTS) {
+            preview();
+        }
+    } else {
+        host.brightness(float(levels[PLAYFIELD] / PERCENT), float(levels[AMBIENT] / PERCENT));
+    }
+    if (!config.set(LEVEL_KEYS[which], held / PERCENT)) {
+        logWarning("host", "the config refuses %s", LEVEL_KEYS[which]);
+    }
+    save();
+    showLevels();
+}
+
+void SettingsPages::setOption(uint8_t option, bool on) {
+    if (option == OptionsView::ANIMATED) {
+        controls::setAnimated(on);
+        config.setSwitch(ConfigKey::HOST_ANIMATED, on);
+    } else if (option == OptionsView::BOOT_FILM) {
+        config.setSwitch(ConfigKey::HOST_BOOT_FILM, on);
+    } else {
+        return;
+    }
+    save();
+}
+
+void SettingsPages::toggleMute() {
+    mute = !mute;
+    applyVolumes();
+    showLevels();
+    config.setSwitch(ConfigKey::HOST_MUTED, mute);
+    save();
+}
+
+void SettingsPages::musicUnderChoice(bool on) {
+    theme = on;
+    applyVolumes();
+}
+
+void SettingsPages::applyVolumes() {
+    const float music = float(levels[MUSIC] / PERCENT) * (theme ? THEME_SHARE : 1);
+    sounds.musicVolume(mute ? 0 : music);
+    sounds.effectsVolume(mute ? 0 : float(levels[EFFECTS] / PERCENT));
+}
+
+void SettingsPages::preview() {
+    sampleDue = true;
+    sampleMs = millis();
+}
+
+void SettingsPages::save() {
+    // A save that the last one still holds up starts in a later update().
+    savePending = true;
+    if (config.save()) {
+        savePending = false;
+    }
+}
+
+void SettingsPages::showLevels() {
+    snprintf(soundText, sizeof soundText, "%s %ld %%   %s %ld %%", LV_SYMBOL_AUDIO,
+             static_cast<long>(levels[MUSIC]), LV_SYMBOL_BELL, static_cast<long>(levels[EFFECTS]));
+    snprintf(lightsText, sizeof lightsText, "%s %ld %%   %s %ld %%", controls::ICON_BULB,
+             static_cast<long>(levels[PLAYFIELD]), controls::ICON_SUN,
+             static_cast<long>(levels[AMBIENT]));
+    const uint8_t failed = deviceTiles::failedCount(host.failedDevices());
+    const uint8_t warnings = warningList.count();
+    if (failed == 0 && warnings == 0) {
+        snprintf(statusText, sizeof statusText, "All work");
+    } else {
+        snprintf(statusText, sizeof statusText, "%u failed, %u warnings", unsigned(failed),
+                 unsigned(warnings));
+    }
+    EdgeMenuView::Status s;
+    s.sound = soundText;
+    s.lights = lightsText;
+    s.devices = statusText;
+    s.fault = deviceTiles::anyFailed(host.failedDevices());
+    s.muted = mute;
+    menu.show(s);
+}
+
+// ---- Settings
+
+void SettingsPages::SettingsPage::open(lv_obj_t* layer) {
+    SettingsView::State s;
+    s.sound = owner.soundText;
+    s.lights = owner.lightsText;
+    s.status = owner.statusText;
+    s.fault = deviceTiles::anyFailed(owner.host.failedDevices());
+    view.build(layer, s, pressed, this);
+}
+
+void SettingsPages::SettingsPage::pressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    SettingsPages& owner = static_cast<SettingsPage*>(context)->owner;
+    switch (action) {
+    case SettingsView::BACK:
+        owner.stack.pop();
+        return;
+    case SettingsView::SOUND:
+        owner.openLevels(true);
+        return;
+    case SettingsView::LIGHTS:
+        owner.openLevels(false);
+        return;
+    case SettingsView::OPTIONS:
+        owner.openOptions();
+        return;
+    case SettingsView::SERVICE:
+        owner.openService();
+        return;
+    case SettingsView::STATUS:
+        owner.openStatus();
+        return;
+    default:
+        return;
+    }
+}
+
+// ---- Sound and Lights
+
+void SettingsPages::LevelsPage::open(lv_obj_t* layer) {
+    LevelsView::Levels l;
+    l.title = sound ? "SOUND" : "LIGHTS";
+    l.fill = sound ? controls::Fill::SOUND : controls::Fill::LIGHT;
+    l.names[0] = sound ? "MUSIC" : "PLAYFIELD";
+    l.names[1] = sound ? "EFFECTS" : "AMBIENT";
+    l.values[0] = owner.levels[sound ? MUSIC : PLAYFIELD];
+    l.values[1] = owner.levels[sound ? EFFECTS : AMBIENT];
+    view.build(layer, l, pressed, this);
+}
+
+void SettingsPages::LevelsPage::pressed(uint8_t action, int32_t value, void* context) {
+    LevelsPage* self = static_cast<LevelsPage*>(context);
+    if (action == LevelsView::BACK) {
+        self->owner.stack.pop();
+        return;
+    }
+    const bool first = action == LevelsView::FIRST;
+    if (self->sound) {
+        self->owner.setLevel(first ? MUSIC : EFFECTS, value);
+    } else {
+        self->owner.setLevel(first ? PLAYFIELD : AMBIENT, value);
+    }
+}
+
+// ---- Options
+
+void SettingsPages::OptionsPage::open(lv_obj_t* layer) {
+    OptionsView::State s;
+    s.animated = controls::isAnimated();
+    s.bootFilm = owner.config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON);
+    view.build(layer, s, pressed, this);
+}
+
+void SettingsPages::OptionsPage::pressed(uint8_t action, int32_t value, void* context) {
+    SettingsPages& owner = static_cast<OptionsPage*>(context)->owner;
+    if (action == OptionsView::BACK) {
+        owner.stack.pop();
+        return;
+    }
+    owner.setOption(action, value != 0);
+}
+
+// ---- Service
+
+void SettingsPages::ServicePage::open(lv_obj_t* layer) {
+    snprintf(firmwareText, sizeof firmwareText, "%s %s", FIRMWARE_VERSION, FIRMWARE_BUILD);
+    ServiceView::About about;
+    about.firmware = firmwareText;
+    switch (owner.config.source()) {
+    case Config::Source::FILE:
+        about.config = "config.yml read";
+        break;
+    case Config::Source::MISSING:
+        about.config = "no config.yml, every default";
+        break;
+    default:
+        about.config = "config.yml rejected, every default";
+        break;
+    }
+    about.adapterA = uint8_t(
+        lround(owner.config.get(ConfigKey::LIGHTING_ADAPTER_A, ServiceView::SMALL_ADAPTER_A,
+                                ServiceView::SMALL_ADAPTER_A, ServiceView::LARGE_ADAPTER_A)));
+    view.build(layer, about, pressed, this);
+}
+
+void SettingsPages::ServicePage::pressed(uint8_t action, int32_t value, void* context) {
+    SettingsPages& owner = static_cast<ServicePage*>(context)->owner;
+    switch (action) {
+    case ServiceView::BACK:
+        owner.stack.pop();
+        return;
+    case ServiceView::CALIBRATE:
+        owner.calibrate();
+        return;
+    case ServiceView::ADAPTER:
+        owner.setAdapter(uint8_t(value));
+        return;
+    default:
+        // The ball sensors are recorded once the IR sensing driver runs.
+        DEBUG_LOG("SettingsPages: Service's action %u leads nowhere yet\n", unsigned(action));
+        return;
+    }
+}
+
+// ---- The touch calibration
+
+void SettingsPages::CalibratePage::open(lv_obj_t* layer) {
+    calibration.start();
+    markHeld = false;
+    view.build(layer, pressed, this);
+}
+
+void SettingsPages::CalibratePage::update() {
+    switch (calibration.take(owner.touch.reading(), millis())) {
+    case TouchCalibration::Step::HELD:
+        if (!markHeld) {
+            view.setHeld(true);
+            markHeld = true;
+        }
+        return;
+    case TouchCalibration::Step::NEXT:
+        view.setMark(calibration.mark());
+        markHeld = false;
+        return;
+    case TouchCalibration::Step::DONE:
+        end();
+        return;
+    default:
+        return;
+    }
+}
+
+void SettingsPages::CalibratePage::end() {
+    Touch::Settings s;
+    if (calibration.edges(CalibrateTouchView::MARK_INSET_PX, s)) {
+        owner.touch.configure(s);
+        const bool kept = owner.config.set(ConfigKey::TOUCH_LEFT_EDGE, s.rawLeft) &&
+                          owner.config.set(ConfigKey::TOUCH_RIGHT_EDGE, s.rawRight) &&
+                          owner.config.set(ConfigKey::TOUCH_TOP_EDGE, s.rawTop) &&
+                          owner.config.set(ConfigKey::TOUCH_BOTTOM_EDGE, s.rawBottom);
+        if (kept) {
+            owner.save();
+        } else {
+            logWarning("host", "the config refuses the touch's edges, the next start loses them");
+        }
+        logInfo("host", "the touch is calibrated: left %u, right %u, top %u, bottom %u",
+                unsigned(s.rawLeft), unsigned(s.rawRight), unsigned(s.rawTop),
+                unsigned(s.rawBottom));
+    } else {
+        logWarning("host", "the touch calibration gives edges out of range, the old ones stay");
+    }
+    owner.stack.pop();
+}
+
+void SettingsPages::CalibratePage::pressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    if (action == CalibrateTouchView::CANCEL) {
+        static_cast<CalibratePage*>(context)->owner.stack.pop();
+    }
+}
+
+// ---- The warning lights
+
+void SettingsPages::StatusPage::open(lv_obj_t* layerIn) {
+    layer = layerIn;
+    WarningLightsView::Tile tiles[deviceTiles::COUNT];
+    for (uint8_t t = 0; t < deviceTiles::COUNT; ++t) {
+        tiles[t].name = deviceTiles::name(t);
+        tiles[t].light = deviceTiles::light(owner.host.failedDevices(), t);
+    }
+    view.build(layer, tiles, deviceTiles::COUNT, warningList.count(), pressed, this);
+}
+
+void SettingsPages::StatusPage::close() {
+    dialog.close();
+    view.close();
+}
+
+void SettingsPages::StatusPage::openTile(uint8_t tile) {
+    const FailedDevices& failed = owner.host.failedDevices();
+    if (!view.isOpen() || !deviceTiles::failed(failed, tile)) {
+        return;
+    }
+    char title[LINE_BYTES];
+    capitals(deviceTiles::name(tile), title, sizeof title);
+    char lines[2][FAULT_LINE_BYTES] = {};
+    NoticeView::Notice n;
+    n.tone = controls::Tone::FAULT;
+    n.title = title;
+    Device devices[2] = {};
+    const uint8_t deviceCount = deviceTiles::devices(tile, devices);
+    for (uint8_t i = 0; i < deviceCount; ++i) {
+        const Device d = devices[i];
+        if (!failed.anyFailed(d)) {
+            continue;
+        }
+        char parts[PARTS_BYTES] = {};
+        size_t at = 0;
+        uint8_t partCount = 0;
+        failed.forEach([&](Device device, uint8_t part) {
+            if (device != d || at >= sizeof parts) {
+                return;
+            }
+            const int w = snprintf(parts + at, sizeof parts - at, partCount == 0 ? "%u" : ", %u",
+                                   unsigned(part));
+            at = w > 0 ? at + size_t(w) : at;
+            partCount = uint8_t(partCount + 1);
+        });
+        snprintf(lines[n.count], FAULT_LINE_BYTES, "%s: part%s %s failed, error code %lu",
+                 deviceName(d), partCount == 1 ? "" : "s", parts,
+                 static_cast<unsigned long>(failed.code(d)));
+        n.lines[n.count] = {controls::Light::FAILED, true, lines[n.count],
+                            "The game goes on without it."};
+        n.count = uint8_t(n.count + 1);
+    }
+    n.modal = true;
+    n.width = NoticeView::DIALOG_PX;
+    dialog.build(layer, n, dialogPressed, this);
+    owner.stack.raise();
+}
+
+void SettingsPages::StatusPage::pressed(uint8_t action, int32_t value, void* context) {
+    SettingsPages& owner = static_cast<StatusPage*>(context)->owner;
+    if (action == WarningLightsView::BACK) {
+        owner.stack.pop();
+    } else if (action == WarningLightsView::TILE && value >= 0) {
+        owner.openTile(uint8_t(value));
+    } else if (action == WarningLightsView::WARNINGS) {
+        owner.openWarnings();
+    }
+}
+
+void SettingsPages::StatusPage::dialogPressed(uint8_t action, int32_t value, void* context) {
+    (void)action;
+    (void)value;
+    static_cast<StatusPage*>(context)->dialog.close();
+}
+
+// ---- The warnings
+
+void SettingsPages::WarningsPage::open(lv_obj_t* layer) {
+    WarningsView::Warning list[WarningList::ENTRIES];
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < warningList.count() && i < WarningList::ENTRIES; ++i) {
+        if (!warningList.read(i, shown[n])) {
+            break;
+        }
+        // The writer's name stands as a word with a capital, such as "Config".
+        snprintf(sources[n], SOURCE_BYTES, "%s", shown[n].who);
+        sources[n][0] = char(toupper(static_cast<unsigned char>(sources[n][0])));
+        list[n] = {sources[n], shown[n].text, shown[n].count};
+        n = uint8_t(n + 1);
+    }
+    view.build(layer, list, n, pressed, this);
+}
+
+void SettingsPages::WarningsPage::pressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    if (action == WarningsView::BACK) {
+        static_cast<WarningsPage*>(context)->owner.stack.pop();
+    }
+}

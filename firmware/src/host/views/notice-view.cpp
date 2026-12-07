@@ -1,5 +1,5 @@
 #include "notice-view.h"
-#include "host/views/host-layouts.h"
+#include "host/views/view-files.h"
 #include <string.h>
 
 namespace {
@@ -34,7 +34,7 @@ void fit(lv_obj_t* button) {
 
 void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
-    const SlideLayout* layout = HostLayouts::find("notice-view");
+    const SlideLayout* layout = viewFiles().find("notice-view");
     if (layout == nullptr) {
         return;
     }

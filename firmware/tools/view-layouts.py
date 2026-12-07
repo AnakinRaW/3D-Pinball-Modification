@@ -96,18 +96,10 @@ def generate():
     """Writes the header where its content changed. Gets whether it wrote."""
     lines = [
         "#pragma once",
+        "#include \"components/slide-files.h\"",
         "#include <stddef.h>",
         "",
-        "/// A host view's layout file or a built-in game's slide, which the firmware carries unchanged.",
-        "struct ViewLayoutFile {",
-        "    const char* name;   // such as \"notice-view\", or \"free-play/play\" for a game's slide",
-        "    const char* path;   // the file on the card that takes its place",
-        "    const char* text;",
-        "    size_t bytes;",
-        "    bool slide;   // a game's slide, which takes a slide's widgets and keys alone",
-        "};",
-        "",
-        "static constexpr ViewLayoutFile VIEW_LAYOUT_FILES[] = {",
+        "static constexpr SlideFile VIEW_LAYOUT_FILES[] = {",
     ]
     found = files()
     for path, name, card, slide in found:

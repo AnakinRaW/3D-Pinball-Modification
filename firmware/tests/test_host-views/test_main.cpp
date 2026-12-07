@@ -53,19 +53,33 @@
 #include <string.h>
 #include <string>
 #include <unity.h>
+#include <memory>
 #include <vector>
 #include "components/file-system.h"
 #include "components/slide-reader.h"
 #include "components/yaml-tree.h"
 #include "drivers/storage-service.h"
-#include "host/views/game-views.h"
+#include "host/views/in-game/status-view.h"
+#include "host/views/in-game/toast-view.h"
 #include "host/views/games-view.h"
-#include "host/views/host-layouts.h"
-#include "host/views/machine-views.h"
-#include "host/views/name-views.h"
+#include "host/views/view-files.h"
+#include "host/views/view-layouts.h"
+#include "host/views/service/warning-lights-view.h"
+#include "host/views/service/warnings-view.h"
+#include "host/views/post-game/choose-name-view.h"
+#include "host/views/post-game/high-scores-view.h"
+#include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
-#include "host/views/settings-views.h"
-#include "host/views/stage-views.h"
+#include "host/views/service/calibrate-touch-view.h"
+#include "host/views/settings/levels-view.h"
+#include "host/views/settings/options-view.h"
+#include "host/views/service/record-sensor-view.h"
+#include "host/views/service/sensors-view.h"
+#include "host/views/service/service-view.h"
+#include "host/views/settings/settings-view.h"
+#include "host/views/stage/curtain-view.h"
+#include "host/views/post-game/game-over-view.h"
+#include "host/views/stage/launch-card-view.h"
 #include "host/views/view-contracts.h"
 
 constexpr int32_t W = 320;
@@ -211,6 +225,26 @@ void testScore() {
     }
 }
 
+// place: a place in the list gets its short name, and a place outside it none.
+void testPlace() {
+    TEST_ASSERT_EQUAL_STRING("", View::placeName(0));
+    TEST_ASSERT_EQUAL_STRING("1ST", View::placeName(1));
+    TEST_ASSERT_EQUAL_STRING("2ND", View::placeName(2));
+    TEST_ASSERT_EQUAL_STRING("3RD", View::placeName(3));
+    TEST_ASSERT_EQUAL_STRING("5TH", View::placeName(5));
+    TEST_ASSERT_EQUAL_STRING("", View::placeName(6));
+}
+
+// caption: the box that names a player shows the place only where the score made the list, and
+// the score in cyan.
+void testCaption() {
+    char out[NameFor::CAPTION_CHARS];
+    NameFor{2, 3, 1352330}.caption(out);
+    TEST_ASSERT_EQUAL_STRING("PLAYER 2 \xC2\xB7 3RD \xC2\xB7 #78ffe6 1,352,330#", out);
+    NameFor{1, 0, 999}.caption(out);
+    TEST_ASSERT_EQUAL_STRING("PLAYER 1 \xC2\xB7 #78ffe6 999#", out);
+}
+
 // notice: a card shows its lines and reports its buttons, and a modal one dims the page.
 void testNotice() {
     Rig rig;
@@ -300,32 +334,32 @@ struct LayoutProblems : FileReport {
 
 // layouts: every layout the firmware carries reads without a mistake.
 void testLayouts() {
-    TEST_ASSERT_NOT_EQUAL(0, HostLayouts::count());
-    for (size_t i = 0; i < HostLayouts::count(); ++i) {
+    TEST_ASSERT_NOT_EQUAL(0, viewFiles().count());
+    for (size_t i = 0; i < viewFiles().count(); ++i) {
         size_t bytes = 0;
-        const char* text = HostLayouts::text(i, bytes);
+        const char* text = viewFiles().text(i, bytes);
         LayoutProblems problems;
-        TEST_ASSERT_TRUE_MESSAGE(HostLayouts::replace(HostLayouts::name(i), text, bytes, problems),
+        TEST_ASSERT_TRUE_MESSAGE(viewFiles().replace(viewFiles().name(i), text, bytes, problems),
                                  problems.text);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, problems.count, problems.text);
-        TEST_ASSERT_NOT_NULL(HostLayouts::find(HostLayouts::name(i)));
+        TEST_ASSERT_NOT_NULL(viewFiles().find(viewFiles().name(i)));
     }
-    TEST_ASSERT_NULL(HostLayouts::name(HostLayouts::count()));
-    TEST_ASSERT_NULL(HostLayouts::find("no-view"));
+    TEST_ASSERT_NULL(viewFiles().name(viewFiles().count()));
+    TEST_ASSERT_NULL(viewFiles().find("no-view"));
 }
 
 // contracts: every view's layout has a contract, and every contract has a layout.
 void testContracts() {
-    for (size_t i = 0; i < HostLayouts::count(); ++i) {
+    for (size_t i = 0; i < viewFiles().count(); ++i) {
         // A game's slide joins the game's id and the file's name, and no view takes it.
-        const char* name = HostLayouts::name(i);
+        const char* name = viewFiles().name(i);
         if (strchr(name, '/') == nullptr) {
             TEST_ASSERT_NOT_NULL_MESSAGE(viewContract(name), name);
         }
     }
     TEST_ASSERT_NOT_EQUAL(0, viewContractCount());
     for (size_t i = 0; i < viewContractCount(); ++i) {
-        TEST_ASSERT_NOT_NULL_MESSAGE(HostLayouts::find(viewContractLayout(i)),
+        TEST_ASSERT_NOT_NULL_MESSAGE(viewFiles().find(viewContractLayout(i)),
                                      viewContractLayout(i));
     }
     TEST_ASSERT_NULL(viewContractLayout(viewContractCount()));
@@ -383,35 +417,54 @@ uint32_t widgetSum(const SlideLayout& layout) {
     return sum;
 }
 
+/// Slide files over the files the firmware carries, with rooms of their own, so a test that reads
+/// them leaves the firmware's slide files as they were.
+struct OwnFiles {
+    SlideWidget widgets[SlideFiles::ALL_WIDGETS];
+    char texts[VIEW_LAYOUT_COUNT][SlideFiles::TEXT_BYTES];
+    SlideTransition moves[VIEW_LAYOUT_COUNT][SlideFiles::TRANSITIONS];
+    YamlTree::Entry entries[SlideFiles::TREE_ENTRIES];
+    char treeText[SlideFiles::TREE_TEXT_BYTES];
+    char cardText[SlideFiles::CARD_FILE_BYTES];
+    SlideLayout layouts[VIEW_LAYOUT_COUNT];
+    uint16_t starts[VIEW_LAYOUT_COUNT] = {};
+    SlideFiles files{VIEW_LAYOUT_FILES,
+                     VIEW_LAYOUT_COUNT,
+                     {layouts, starts, texts, moves, widgets, entries, treeText, cardText},
+                     viewContract};
+};
+
 // shared-room: the layouts read over and over, more widgets in all than their shared room holds,
 // each find room and keep the widgets of their files.
 void testSharedRoom() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
     std::vector<uint16_t> sizes;
     std::vector<uint32_t> sums;
     size_t all = 0;
-    for (size_t i = 0; i < HostLayouts::count(); ++i) {
-        const SlideLayout* layout = HostLayouts::find(HostLayouts::name(i));
+    for (size_t i = 0; i < store.count(); ++i) {
+        const SlideLayout* layout = store.find(store.name(i));
         sizes.push_back(layout->size());
         sums.push_back(widgetSum(*layout));
         all += layout->size();
     }
-    TEST_ASSERT_LESS_THAN_size_t(HostLayouts::ALL_WIDGETS, all);
-    const size_t rounds = HostLayouts::ALL_WIDGETS / all + 2;
+    TEST_ASSERT_LESS_THAN_size_t(SlideFiles::ALL_WIDGETS, all);
+    const size_t rounds = SlideFiles::ALL_WIDGETS / all + 2;
     for (size_t r = 0; r < rounds; ++r) {
         // Each round reads the layouts in another order, so a run moves between others.
-        for (size_t k = 0; k < HostLayouts::count(); ++k) {
-            const size_t i = (k * (r + 1)) % HostLayouts::count();
+        for (size_t k = 0; k < store.count(); ++k) {
+            const size_t i = (k * (r + 1)) % store.count();
             size_t bytes = 0;
-            const char* text = HostLayouts::text(i, bytes);
+            const char* text = store.text(i, bytes);
             LayoutProblems problems;
-            TEST_ASSERT_TRUE_MESSAGE(
-                HostLayouts::replace(HostLayouts::name(i), text, bytes, problems), problems.text);
+            TEST_ASSERT_TRUE_MESSAGE(store.replace(store.name(i), text, bytes, problems),
+                                     problems.text);
         }
     }
-    for (size_t i = 0; i < HostLayouts::count(); ++i) {
-        const SlideLayout* layout = HostLayouts::find(HostLayouts::name(i));
-        TEST_ASSERT_EQUAL_UINT16_MESSAGE(sizes[i], layout->size(), HostLayouts::name(i));
-        TEST_ASSERT_EQUAL_UINT32_MESSAGE(sums[i], widgetSum(*layout), HostLayouts::name(i));
+    for (size_t i = 0; i < store.count(); ++i) {
+        const SlideLayout* layout = store.find(store.name(i));
+        TEST_ASSERT_EQUAL_UINT16_MESSAGE(sizes[i], layout->size(), store.name(i));
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(sums[i], widgetSum(*layout), store.name(i));
     }
 }
 
@@ -419,54 +472,55 @@ void testSharedRoom() {
 // the text is reported with its line, and a text that lacks a widget the view needs leaves the
 // carried layout.
 void testReplace() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
     size_t notice = 0;
-    while (notice < HostLayouts::count() && strcmp(HostLayouts::name(notice), "notice-view") != 0) {
+    while (notice < store.count() && strcmp(store.name(notice), "notice-view") != 0) {
         ++notice;
     }
     size_t bytes = 0;
-    const char* carried = HostLayouts::text(notice, bytes);
-    TEST_ASSERT_EQUAL_STRING("notice-view", HostLayouts::name(notice));
+    const char* carried = store.text(notice, bytes);
+    TEST_ASSERT_EQUAL_STRING("notice-view", store.name(notice));
     LayoutProblems none;
-    TEST_ASSERT_TRUE(HostLayouts::replace("notice-view", carried, bytes, none));
-    const uint16_t carriedWidgets = HostLayouts::find("notice-view")->size();
+    TEST_ASSERT_TRUE(store.replace("notice-view", carried, bytes, none));
+    const uint16_t carriedWidgets = store.find("notice-view")->size();
     TEST_ASSERT_NOT_EQUAL(NOTICE_WIDGETS, carriedWidgets);
     // A notice with every widget reads in place of the carried one.
-    TEST_ASSERT_TRUE(HostLayouts::replace("notice-view", NOTICE.data(), NOTICE.size(), none));
+    TEST_ASSERT_TRUE(store.replace("notice-view", NOTICE.data(), NOTICE.size(), none));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
-    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, HostLayouts::find("notice-view")->size());
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
     // A key the button lacks is reported with its line, and the rest of the text reads.
     const std::string wobbles =
         changed(NOTICE, "on_press: primary", "on_press: primary, wobble: 3");
     LayoutProblems problems;
-    TEST_ASSERT_FALSE(
-        HostLayouts::replace("notice-view", wobbles.data(), wobbles.size(), problems));
+    TEST_ASSERT_FALSE(store.replace("notice-view", wobbles.data(), wobbles.size(), problems));
     TEST_ASSERT_EQUAL_UINT32(1, problems.count);
     TEST_ASSERT_EQUAL_UINT16(15, problems.line);
     TEST_ASSERT_NOT_NULL(strstr(problems.text, "notice-view.yml: wobble"));
-    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, HostLayouts::find("notice-view")->size());
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
     // An on_press that names none of the view's actions is reported with its line, and so is the
     // action no widget names any more.
     const std::string shut = changed(NOTICE, "on_press: primary", "on_press: shut");
     LayoutProblems actions;
-    TEST_ASSERT_FALSE(HostLayouts::replace("notice-view", shut.data(), shut.size(), actions));
+    TEST_ASSERT_FALSE(store.replace("notice-view", shut.data(), shut.size(), actions));
     TEST_ASSERT_EQUAL_UINT32(2, actions.count);
     TEST_ASSERT_NOT_NULL(strstr(actions.text, "notice-view.yml: on_press \"shut\" is none of"));
     TEST_ASSERT_EQUAL_UINT16(15, actions.line);
     TEST_ASSERT_NOT_NULL(strstr(actions.all.c_str(), "the view's action primary"));
-    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, HostLayouts::find("notice-view")->size());
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
     // A text without the card and its widgets names each widget it lacks, and the carried layout
     // stands.
     const std::string bare = NOTICE.substr(0, NOTICE.find("    widgets:"));
     LayoutProblems lacking;
-    TEST_ASSERT_FALSE(HostLayouts::replace("notice-view", bare.data(), bare.size(), lacking));
+    TEST_ASSERT_FALSE(store.replace("notice-view", bare.data(), bare.size(), lacking));
     TEST_ASSERT_EQUAL_UINT32(7, lacking.count);
     TEST_ASSERT_NOT_NULL(strstr(lacking.text, "the view needs a widget named card"));
-    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, HostLayouts::find("notice-view")->size());
-    TEST_ASSERT_FALSE(HostLayouts::replace("no-view", bare.data(), bare.size(), problems));
+    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
+    TEST_ASSERT_FALSE(store.replace("no-view", bare.data(), bare.size(), problems));
     // The notice keeps what the firmware carries once its file reads again.
-    TEST_ASSERT_TRUE(HostLayouts::replace("notice-view", carried, bytes, none));
+    TEST_ASSERT_TRUE(store.replace("notice-view", carried, bytes, none));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
-    TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
+    TEST_ASSERT_NOT_NULL(store.find("notice-view")->named("primary"));
 }
 
 // The fake card keeps its files in memory, each a string, and reads them.
@@ -508,6 +562,8 @@ struct TestService : StorageService {
 // card layouts: a layout file on the card takes the place of the one the firmware carries, and one
 // with a mistake, a missing widget or past the size limit leaves the firmware's layout.
 void testCardLayouts() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
     constexpr char PATH[] = "/views/notice-view.yml";
     FakeCard card;
     TestService storage{card};
@@ -515,39 +571,36 @@ void testCardLayouts() {
     TEST_ASSERT_TRUE(storage.mount());
     // Without a file on the card, the firmware's layout stands.
     LayoutProblems none;
-    TEST_ASSERT_TRUE(HostLayouts::begin(files, none));
+    TEST_ASSERT_TRUE(store.begin(files, none));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
-    TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
-    const uint16_t carriedWidgets = HostLayouts::find("notice-view")->size();
+    TEST_ASSERT_NOT_NULL(store.find("notice-view")->named("primary"));
+    const uint16_t carriedWidgets = store.find("notice-view")->size();
     // The card's file takes its place.
     card.files[PATH] = NOTICE;
-    TEST_ASSERT_TRUE(HostLayouts::begin(files, none));
+    TEST_ASSERT_TRUE(store.begin(files, none));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
-    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, HostLayouts::find("notice-view")->size());
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
     // A mistake is reported under the card's path, and the firmware's layout stands.
     card.files[PATH] = changed(NOTICE, "on_press: primary", "on_press: primary, wobble: 3");
     LayoutProblems problems;
-    TEST_ASSERT_FALSE(HostLayouts::begin(files, problems));
+    TEST_ASSERT_FALSE(store.begin(files, problems));
     TEST_ASSERT_EQUAL_UINT32(1, problems.count);
     TEST_ASSERT_EQUAL_UINT16(15, problems.line);
     TEST_ASSERT_NOT_NULL(strstr(problems.text, "/views/notice-view.yml: wobble"));
-    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, HostLayouts::find("notice-view")->size());
+    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
     // A file without the view's buttons names them, and the firmware's layout stands.
     card.files[PATH] = changed(NOTICE, "name: primary, ", "");
     LayoutProblems lacking;
-    TEST_ASSERT_FALSE(HostLayouts::begin(files, lacking));
+    TEST_ASSERT_FALSE(store.begin(files, lacking));
     TEST_ASSERT_EQUAL_UINT32(1, lacking.count);
     TEST_ASSERT_NOT_NULL(strstr(lacking.text, "the view needs a widget named primary"));
-    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, HostLayouts::find("notice-view")->size());
+    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
     // A file past the limit is not read, and the firmware's layout stands.
-    card.files[PATH] = "widgets: []\n" + std::string(HostLayouts::CARD_FILE_BYTES, '#');
+    card.files[PATH] = "widgets: []\n" + std::string(SlideFiles::CARD_FILE_BYTES, '#');
     LayoutProblems large;
-    TEST_ASSERT_FALSE(HostLayouts::begin(files, large));
+    TEST_ASSERT_FALSE(store.begin(files, large));
     TEST_ASSERT_EQUAL_UINT32(0, large.count);
-    TEST_ASSERT_NOT_NULL(HostLayouts::find("notice-view")->named("primary"));
-    // The later tests build the firmware's layout.
-    card.files.clear();
-    TEST_ASSERT_TRUE(HostLayouts::begin(files, none));
+    TEST_ASSERT_NOT_NULL(store.find("notice-view")->named("primary"));
 }
 
 // A view of four actions, the second without a name, built from a layout the test reads.
@@ -1432,6 +1485,8 @@ void testHighScores() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testScore);
+    RUN_TEST(testPlace);
+    RUN_TEST(testCaption);
     RUN_TEST(testNotice);
     RUN_TEST(testNoticeObjects);
     RUN_TEST(testLayouts);

@@ -1,6 +1,6 @@
 #include "edge-menu-view.h"
 #include "components/controls.h"
-#include "host/views/host-layouts.h"
+#include "host/views/view-files.h"
 #include "logging/debug-log.h"
 #include <initializer_list>
 
@@ -36,7 +36,7 @@ void EdgeMenuView::build(lv_obj_t* parent, Chosen chosenFn, void* contextArg) {
         DEBUG_LOG("EdgeMenuView::build: built already\n");
         return;
     }
-    const SlideLayout* layout = HostLayouts::find("edge-menu-view");
+    const SlideLayout* layout = viewFiles().find("edge-menu-view");
     if (layout == nullptr) {
         return;
     }

@@ -2,7 +2,6 @@
 #include "components/lamps.h"
 #include "components/screen.h"
 #include "game/machine.h"
-#include "host/views/host-layouts.h"
 #include <string.h>
 
 constexpr Layer LAYER = {0, 0};   // the game's one layer of lamps and its slide
@@ -20,13 +19,13 @@ void FreePlay::start(Machine& machine) {
     showScore();
     lv_obj_t* parent = machine.screen.slide(LAYER);
     if (parent != nullptr) {
-        buildSlide(parent);
+        buildSlide(parent, machine.slides);
     }
 }
 
-void FreePlay::buildSlide(lv_obj_t* parent) {
+void FreePlay::buildSlide(lv_obj_t* parent, SlideFiles& slides) {
     showScore();
-    const SlideLayout* layout = HostLayouts::find(SLIDE);
+    const SlideLayout* layout = slides.find(SLIDE);
     if (layout != nullptr) {
         slide.build(parent, *layout, values);
     }

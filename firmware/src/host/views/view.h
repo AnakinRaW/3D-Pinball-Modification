@@ -96,6 +96,9 @@ public:
     /// Writes a score with a comma between each group of three digits, as "1,352,330".
     static void score(uint32_t value, char (&out)[SCORE_CHARS]);
 
+    /// Gets a place's short name, "1ST" to "5TH", or "" for a place outside the list.
+    static const char* placeName(uint8_t place);
+
     /// Reports a press of one of the view's controls to the host.
     ///
     /// A view that answers a press itself, such as a key that types, overrides it.

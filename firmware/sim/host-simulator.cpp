@@ -8,6 +8,7 @@
 #include "core/clock.h"
 #include "drivers/lighting.h"
 #include "game/game.h"
+#include "host/views/view-files.h"
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
@@ -36,7 +37,8 @@ void hostBegin(Screen& screen, Touch& touch) {
     }
     static Config config(videoFiles());
     config.begin();
-    static Machine machine{screen, videoSounds(), lamps, *videoPlayer(), videoFiles(), seaLion};
+    static Machine machine{screen,       videoSounds(), lamps,      *videoPlayer(),
+                           videoFiles(), seaLion,       viewFiles()};
     // The video player runs in videoPass(), so the host offers the events to the screen and the
     // sounds alone.
     static HostLights lights(lamps);

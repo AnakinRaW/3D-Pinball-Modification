@@ -37,7 +37,9 @@ SECTIONS
 		*libyaml.a:*(.text*)   /* libyaml's code */
 		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
 		*slide-reader.cpp.o(.text*) *:slide-reader.cpp.o(.text*)
-		*host-layouts.cpp.o(.text*) *:host-layouts.cpp.o(.text*)
+		*slide-files.cpp.o(.text*) *:slide-files.cpp.o(.text*)
+		*view-files.cpp.o(.text*) *:view-files.cpp.o(.text*)
+		*view.cpp.o(.text*) *:*view.cpp.o(.text*)   /* the host's views, which build its pages */
 		*host-lights.cpp.o(.text*) *:host-lights.cpp.o(.text*)
 		*show-player.cpp.o(.text*) *:show-player.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
@@ -61,7 +63,8 @@ SECTIONS
 		*libyaml.a:*(.rodata*) /* libyaml's tables and strings */
 		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
 		*slide-reader.cpp.o(.rodata*) *:slide-reader.cpp.o(.rodata*)
-		*host-layouts.cpp.o(.rodata*) *:host-layouts.cpp.o(.rodata*)
+		*slide-files.cpp.o(.rodata*) *:slide-files.cpp.o(.rodata*)
+		*view-files.cpp.o(.rodata*) *:view-files.cpp.o(.rodata*)
 		*host-lights.cpp.o(.rodata*) *:host-lights.cpp.o(.rodata*)
 		*libsrc.a:archivo_black_*.c.o(.rodata*) *libsrc.a:host_icons_*.c.o(.rodata*)   /* the host's fonts */
 		*libsrc.a:jetbrains_mono_*.c.o(.rodata*) *libsrc.a:montserrat_*.c.o(.rodata*)

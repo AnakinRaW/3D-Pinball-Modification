@@ -35,7 +35,7 @@
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
-#include "host/views/host-layouts.h"
+#include "host/views/view-files.h"
 #include "io/command-input.h"
 #include "io/i2c-bus.h"
 #include "io/usb-card-link.h"
@@ -118,7 +118,7 @@ static void guardCard(const char* directory) {
     cardService.guard(directory);
 }
 
-static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion};
+static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
 // The host's show player holds its steps in RAM2. Its constructor runs at the start.
 DMAMEM static HostLights hostLights(lamps);
 static GameHost host(machine, {nullptr, guardCard, &hostLights});
@@ -292,7 +292,7 @@ static void runMainTask(void*) {
     }
     // The host's views read their layouts now, since libyaml takes its buffers from the heap.
     LayoutWarnings layoutWarnings;
-    HostLayouts::begin(files, layoutWarnings);
+    viewFiles().begin(files, layoutWarnings);
     // The host's screens lead to the first game after the boot film.
     host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
     screens.restarted(restartOf(watchdog));

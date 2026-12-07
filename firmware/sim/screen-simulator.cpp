@@ -23,7 +23,7 @@
 #include "host/file-system-access.h"
 #include "host/screen-access.h"
 #include "components/controls.h"
-#include "host/views/edge-menu-view.h"
+#include "host/views/in-game/edge-menu-view.h"
 #include "logging/debug-log.h"
 #include "video-simulator.h"
 #include "view-gallery.h"

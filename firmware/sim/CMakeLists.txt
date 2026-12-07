@@ -78,7 +78,7 @@ target_compile_options(fastled PRIVATE -w -O2)
 
 # the host screens' fonts, which tools/fonts.py writes
 file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/components/fonts/*.c)
-file(GLOB HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
+file(GLOB_RECURSE HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
 # the host and the host's screens, which run the built-in game
 file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
 
@@ -101,6 +101,7 @@ add_executable(simulator
     ${FIRMWARE}/src/components/controls.cpp
     ${FIRMWARE}/src/components/slide.cpp
     ${FIRMWARE}/src/components/slide-reader.cpp
+    ${FIRMWARE}/src/components/slide-files.cpp
     ${FIRMWARE}/src/drivers/sound-channel.cpp
     ${FIRMWARE}/src/core/event-queue.cpp
     ${FIRMWARE}/src/drivers/driver-base.cpp
