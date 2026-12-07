@@ -207,7 +207,7 @@ dec("yaml_raw_buffer", 1, "KB", src="the bytes yaml_parser_initialize() takes fr
     "the input as read, INPUT_RAW_BUFFER_SIZE in libyaml's src/yaml_private.h, which "
     "firmware/tools/libyaml-buffers.py sets in place of libyaml's 16384, a decision: libyaml reads "
     "the text in steps of it, and a parse finds that much heap at any time")
-ds("yaml_decode_factor", 3, "", src="libyaml 0.2.6, src/yaml_private.h: INPUT_BUFFER_SIZE is "
+ds("yaml_decode_factor", 3, "", src="libyaml 0.2.7, src/yaml_private.h: INPUT_BUFFER_SIZE is "
    "INPUT_RAW_BUFFER_SIZE times 3, the room for the input decoded")
 fig("yaml_buffer", "KB", "yaml_raw_buffer * yaml_decode_factor",
     moves="+yaml_raw_buffer +yaml_decode_factor", stated=False)

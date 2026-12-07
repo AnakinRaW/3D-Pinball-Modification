@@ -43,7 +43,7 @@ target_compile_options(lvgl PRIVATE -w -O2)
 # libyaml at the commit platformio.ini pins, with the version defines it takes there
 FetchContent_Declare(libyaml
     GIT_REPOSITORY https://github.com/yaml/libyaml.git
-    GIT_TAG fc96aa689026e314f2177e69a2903ef045aec571
+    GIT_TAG 1ebd83d894d4fc476a23977e85a2164c28aadf6b
     # the simulator lists libyaml's files itself, so libyaml's own CMakeLists stays unread
     SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(libyaml)
@@ -57,8 +57,8 @@ add_library(yaml STATIC ${LIBYAML_SOURCES})
 target_include_directories(yaml PUBLIC ${libyaml_SOURCE_DIR}/include)
 target_compile_definitions(yaml
     PUBLIC YAML_DECLARE_STATIC
-    PRIVATE YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=6
-            YAML_VERSION_STRING="0.2.6")
+    PRIVATE YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=7
+            YAML_VERSION_STRING="0.2.7")
 target_compile_options(yaml PRIVATE -w -O2)
 
 # FastLED builds as a few files that each include a part of the library
