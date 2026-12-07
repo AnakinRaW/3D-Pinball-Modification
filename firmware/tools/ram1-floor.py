@@ -6,6 +6,9 @@
 #
 # The room is _estack minus _ebss, the two symbols PJRC's linker script sets: _ebss ends the
 # static variables, and _estack sits below the 32 KB banks of RAM1 that ITCM takes for code.
+#
+# The script also prints how much more code ITCM takes before it needs a further bank. Code past
+# that edge takes a whole bank of 32 KB from the room for local variables at once.
 import os
 import shutil
 import subprocess
@@ -15,11 +18,13 @@ Import("env")
 # the floor: the interrupts' stack of 8 KB that firmware/include/freertos_config_override.h sets
 # as configMAIN_STACK_DEPTH, and as much again for what a branch adds before it merges
 RAM1_FREE_MIN_BYTES = 16 * 1024
+ITCM_BANK_BYTES = 32 * 1024   # the size of a FlexRAM bank, which PJRC's linker script counts in
 KB = 1024
+NAMES = ("_ebss", "_estack", "_stext", "_etext", "_itcm_block_count")
 
 
 def symbols(elf):
-    """Gets the values of _ebss and _estack from the image."""
+    """Gets the values of the linker script's symbols in NAMES from the image."""
     # OBJCOPY names the toolchain's arm-none-eabi-objcopy, which nm stands beside, on the path
     # PlatformIO gives the build.
     objcopy = env.subst("$OBJCOPY")
@@ -28,7 +33,7 @@ def symbols(elf):
     found = {}
     for line in out.splitlines():
         parts = line.split()
-        if len(parts) == 3 and parts[2] in ("_ebss", "_estack"):
+        if len(parts) == 3 and parts[2] in NAMES:
             found[parts[2]] = int(parts[0], 16)
     return found
 
@@ -36,17 +41,22 @@ def symbols(elf):
 def check(target, source, env):
     elf = target[0].get_abspath()
     found = symbols(elf)
-    if "_ebss" not in found or "_estack" not in found:
-        print(f"ram1-floor: {os.path.basename(elf)} names no _ebss or _estack")
+    missing = [n for n in NAMES if n not in found]
+    if missing:
+        print(f"ram1-floor: {os.path.basename(elf)} names no {', '.join(missing)}")
         return 1
     free = found["_estack"] - found["_ebss"]
+    code = found["_etext"] - found["_stext"]
+    banks = found["_itcm_block_count"]
+    edge = banks * ITCM_BANK_BYTES - code
+    print(f"ram1-floor: ITCM takes {code / KB:.1f} KB of code in {banks} banks of "
+          f"{ITCM_BANK_BYTES // KB} KB, {edge / KB:.1f} KB more code takes a further bank")
     if free < RAM1_FREE_MIN_BYTES:
-        print(f"ram1-floor: RAM1 keeps {free} bytes ({free / KB:.1f} KB) free for local "
-              f"variables, below the floor of {RAM1_FREE_MIN_BYTES} bytes "
-              f"({RAM1_FREE_MIN_BYTES // KB} KB)")
+        print(f"ram1-floor: RAM1 keeps {free / KB:.1f} KB free for local variables, below the "
+              f"floor of {RAM1_FREE_MIN_BYTES // KB} KB")
         return 1
-    print(f"ram1-floor: RAM1 keeps {free} bytes free for local variables, the floor is "
-          f"{RAM1_FREE_MIN_BYTES}")
+    print(f"ram1-floor: RAM1 keeps {free / KB:.1f} KB free for local variables, the floor is "
+          f"{RAM1_FREE_MIN_BYTES // KB} KB")
     return 0
 
 

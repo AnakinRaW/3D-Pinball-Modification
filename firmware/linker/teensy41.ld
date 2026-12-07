@@ -2,7 +2,10 @@
    keep its code and its constant data in the flash. A function marked FASTRUN still goes into
    ITCM. The C library's text formatting and parsing stays in the flash as well, since only debug
    lines and tests take it. The firmware's files named here run only while a file is read or
-   written. Everything else is PJRC's script unchanged. */
+   written. The code of src/host and src/game stays in the flash, found by its folder, since it
+   runs on a screen change or a game's event. Every string literal stays in the flash too. The linker merges the string literals of
+   all objects into one block, which lands in RAM1 unless a line here names them all. Everything
+   else is PJRC's script unchanged. */
 
 MEMORY
 {
@@ -33,6 +36,7 @@ SECTIONS
 		*libyaml.a:*(.text*)   /* libyaml's code */
 		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
+		*src?host?*.o(.text*) *src?game?*.o(.text*)   /* the host's and the game's code */
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
 		. = ALIGN(4);
@@ -52,6 +56,7 @@ SECTIONS
 		*libyaml.a:*(.rodata*) /* libyaml's tables and strings */
 		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
 		*config.cpp.o(.rodata*) *:config.cpp.o(.rodata*)
+		*(.rodata.str1* .rodata.*.str1*)   /* every string literal */
 		. = ALIGN(4);
 	} > FLASH
 

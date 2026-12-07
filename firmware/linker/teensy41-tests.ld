@@ -36,6 +36,7 @@ SECTIONS
 		*libyaml.a:*(.text*)   /* libyaml's code */
 		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
+		*src?host?*.o(.text*) *src?game?*.o(.text*)   /* the host's and the game's code */
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
 		:*teensy41?src?*.o(.text*)   /* the test programs' code */
@@ -55,8 +56,10 @@ SECTIONS
 		*liblvgl.a:*(.rodata*) /* LVGL's tables and strings */
 		*libyaml.a:*(.rodata*) /* libyaml's tables and strings */
 		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
-		*libsrc.a:archivo_black_*.c.o(.rodata*) *libsrc.a:host_icons_*.c.o(.rodata*)   /* the host's fonts */
-		*libsrc.a:jetbrains_mono_*.c.o(.rodata*) *libsrc.a:montserrat_*.c.o(.rodata*)
+		*config.cpp.o(.rodata*) *:config.cpp.o(.rodata*)
+		*(.rodata.str1* .rodata.*.str1*)   /* every string literal */
+		*archivo_black_*.c.o(.rodata*) *host_icons_*.c.o(.rodata*)   /* the host's fonts */
+		*jetbrains_mono_*.c.o(.rodata*) *montserrat_*.c.o(.rodata*)
 		:*teensy41?src?*.o(.rodata*)   /* the test programs' tables and texts */
 		*libc*.a:*categories.o(.rodata*) *libc*.a:*jp2uc.o(.rodata*)   /* scanf's tables */
 		. = ALIGN(4);
