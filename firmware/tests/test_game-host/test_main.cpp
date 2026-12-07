@@ -13,7 +13,14 @@
 //   arming       the solenoids' contacts are armed exactly in Play
 //   launch       game b starts only once the screen has cleared a picture game a still loads
 //   guard        the running game's directory is guarded from its start until it stops
-//   film-first   the first game starts after the boot film's end, and the film's slide is gone
+//   film-first   the first game starts after the boot film's end, the film's slide is gone, and
+//                the boot show plays while the film does
+//   host-lights  the host's show pulses in red, a turn runs a light in gold for its time, the
+//                flicker lights in gold, stop() darkens the lamps, and the boot show ends with the
+//                film
+//   host-show    the host's show plays while no game runs and stops at a launch
+//   choice-lights  a turn of the game choice runs a light in gold, and Play flickers in gold
+//                until the game starts
 //   free-play    the built-in game plays from its first passes on until it is launched again, and
 //                lights the left perimeter in a rainbow
 //   stop         a stopped game gets stop(), the sea lion counts no turn, and no game starts
@@ -40,6 +47,8 @@
 //                touch calibration sets the touch driver and the config at once
 //   restart      a restart after a fault shows its notice before the game choice, and a start
 //                without one shows none
+//   out-of-memory  a screen that lacked memory closes behind the curtain, and the game choice
+//                shows the notice, which leads on to it
 //   start-report a device failed at the start shows the start report, whose Details lead to the
 //                warning lights and on to the game choice
 //   status       the warning lights show the failed devices and the warnings, open a failed
@@ -64,11 +73,13 @@
 #include "drivers/magnetic-rotary.h"
 #include "game/free-play.h"
 #include "host/game-host.h"
+#include "host/host-lights.h"
 #include "components/config-keys.h"
 #include "host/host-screens.h"
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
 #include "host/video-player-access.h"
+#include "host/views/view-files.h"
 #include "logging/logger.h"
 #include <algorithm>
 #include <map>
@@ -83,10 +94,13 @@ constexpr uint32_t PASS_US = 5000;   // a pass of the main loop in the tests
 constexpr uint32_t FRAME_US = 40000;
 constexpr uint8_t MAGIC = 0x19;   // LV_IMAGE_HEADER_MAGIC
 constexpr uint32_t FILM_FRAMES = 5;
-constexpr uint32_t MOST_PASSES = 200;   // far more than any test needs
+constexpr uint32_t MOST_PASSES = 200;        // far more than any test needs
+constexpr uint32_t CURTAIN_MOST_MS = 1000;   // longer than the curtain of curtain-view.yml closes
 constexpr uint32_t FAULT_CODE = 7;
-constexpr uint16_t SWIPE_STEP_PX = 20;   // a swipe's finger between two touch reads
-constexpr uint16_t TAP_X = 40;           // on the game, left of the open menu
+constexpr uint16_t SWIPE_STEP_PX = 20;     // a swipe's finger between two touch reads
+constexpr uint16_t TAP_X = 40;             // on the game, left of the open menu
+constexpr uint16_t LIGHTS_LEDS = 10;       // the left perimeter of the host's lights' tests
+constexpr uint32_t BOOT_SHOW_MS = 10360;   // boot.lights' length, the film's last frame
 
 // A card in memory. Each file is a string, each slot names its file.
 struct FakeCard : CardFiles {
@@ -191,7 +205,7 @@ static VideoPlayer player(screen, files, sounds);
 static Lighting lighting;
 static Lamps lamps(lighting);
 static RotatingSeaLion seaLion;
-static Machine machine{screen, sounds, lamps, player, files, seaLion};
+static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles()};
 static Config config(files);
 static io::I2cBus touchBus;
 static EventQueue touchEvents;
@@ -545,11 +559,13 @@ static void testFilmFirst() {
     }
     card.files["/video/intro.rgb"] = film;
     Game* const games[] = {&gameA};
-    GameHost host(machine, {});
+    HostLights lights(lamps);
+    GameHost host(machine, {nullptr, nullptr, &lights});
     TEST_ASSERT_TRUE(host.add(sounds));
     TEST_ASSERT_TRUE(host.add(player));
     host.begin(games, 1, true);
     TEST_ASSERT_NOT_NULL(ScreenAccess::top(screen));
+    TEST_ASSERT_EQUAL_STRING(HostLights::BOOT_SHOW, lights.playing());
     // The film's sound is missing, which the audio driver's blocks report to the sounds.
     const uint32_t filmPasses = FILM_FRAMES * FRAME_US / PASS_US;
     for (uint32_t i = 0; i < filmPasses / 2; ++i) {
@@ -561,6 +577,7 @@ static void testFilmFirst() {
     }
     assertCalls({"a start settled"});
     TEST_ASSERT_NULL(ScreenAccess::top(screen));
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
     card.files.erase("/video/intro.rgb");
 }
 
@@ -580,6 +597,14 @@ static void testFreePlay() {
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
     TEST_ASSERT_EQUAL_INT32(0, freePlay.score(0));
     TEST_ASSERT_EQUAL_STRING("FREE PLAY", freePlay.title());
+    // The game's slide shows the score in braces, and a game that names no value has none.
+    size_t values = 0;
+    const char* const* names = freePlay.slideValues(values);
+    TEST_ASSERT_EQUAL_size_t(1, values);
+    TEST_ASSERT_EQUAL_STRING("score", names[0]);
+    TestGame plain("plain");
+    TEST_ASSERT_NULL(plain.slideValues(values));
+    TEST_ASSERT_EQUAL_size_t(0, values);
     // Each tap and each move of the toggle switch scores, the score shows in the middle of the
     // screen, and a finger that rests on the screen ends play.
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
@@ -612,7 +637,7 @@ static void testFreePlay() {
     stripLamps.configure(groups);
     TEST_ASSERT_TRUE(stripLighting.begin());
     TEST_ASSERT_TRUE(stripLamps.begin());
-    Machine strip{screen, sounds, stripLamps, player, files, seaLion};
+    Machine strip{screen, sounds, stripLamps, player, files, seaLion, viewFiles()};
     freePlay.start(strip);
     TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
     const CRGB* leds = stripLighting.chain(0);
@@ -646,12 +671,121 @@ static void testStop() {
     TEST_ASSERT_FALSE(seaLion.completedTurn());
 }
 
-// Runs passes until the host's screens reach @p stage, at most MOST_PASSES times the curtain's
+// Runs passes until the host's screens reach @p stage, at most MOST_PASSES beyond the curtain's
 // and the launch card's time.
+// The lamps of the host's lights' tests: a left perimeter of LIGHTS_LEDS on chain A.
+static Lighting stripLighting;
+static Lamps stripLamps(stripLighting);
+static Machine stripMachine{screen, sounds, stripLamps, player, files, seaLion, viewFiles()};
+
+// Begins the strip's lamps once.
+static void beginStrip() {
+    static bool begun = false;
+    if (begun) {
+        return;
+    }
+    begun = true;
+    Lamps::Settings groups;
+    groups.of(Lamps::Group::PERIMETER_LEFT).chain = 0;
+    groups.of(Lamps::Group::PERIMETER_LEFT).leds = LIGHTS_LEDS;
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(groups, chains.leds));
+    stripLighting.configure(chains);
+    stripLamps.configure(groups);
+    TEST_ASSERT_TRUE(stripLighting.begin());
+    TEST_ASSERT_TRUE(stripLamps.begin());
+}
+
+// Moves the clocks on by @p ms.
+static void advanceMs(uint32_t ms) {
+    GPT2_CNT = GPT2_CNT + ms * 1000;
+    fakeMillis = GPT2_CNT / 1000;
+}
+
+// Gets what the strip shows one frame of the lamps later, with @p lights updated.
+static const CRGB* shown(HostLights& lights) {
+    advanceMs(Lamps::FRAME_US / 1000);
+    lights.update(fakeMillis);
+    TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
+    return stripLighting.chain(0);
+}
+
+// Gets whether a lamp of the strip shows green, which the red show lacks and gold holds.
+static bool anyGold(const CRGB* leds) {
+    for (uint16_t i = 0; i < LIGHTS_LEDS; ++i) {
+        if (leds[i].g > 0 && leds[i].b == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Gets whether every lamp of the strip is dark.
+static bool dark(const CRGB* leds) {
+    for (uint16_t i = 0; i < LIGHTS_LEDS; ++i) {
+        if (leds[i] != CRGB()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void testHostLights() {
+    beginStrip();
+    HostLights lights(stripLamps);
+    TEST_ASSERT_TRUE(lights.idle(fakeMillis));
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    const CRGB* leds = shown(lights);
+    TEST_ASSERT_TRUE(leds[0].r > 0);
+    TEST_ASSERT_FALSE(anyGold(leds));
+    // A second call goes on with the show that plays.
+    TEST_ASSERT_TRUE(lights.idle(fakeMillis));
+    lights.turn(true);
+    TEST_ASSERT_TRUE(anyGold(shown(lights)));
+    advanceMs(HostLights::TURN_MS);
+    TEST_ASSERT_FALSE(anyGold(shown(lights)));
+    lights.turn(false);
+    TEST_ASSERT_TRUE(anyGold(shown(lights)));
+    lights.flicker();
+    leds = shown(lights);
+    TEST_ASSERT_TRUE(leds[0].g > 0);
+    lights.stop();
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    TEST_ASSERT_TRUE(dark(shown(lights)));
+    TEST_ASSERT_TRUE(lights.boot(GameHost::BOOT_LAYER, fakeMillis));
+    TEST_ASSERT_EQUAL_STRING(HostLights::BOOT_SHOW, lights.playing());
+    for (uint32_t ms = 0; ms + Lamps::FRAME_US / 1000 < BOOT_SHOW_MS;
+         ms += Lamps::FRAME_US / 1000) {
+        shown(lights);
+    }
+    TEST_ASSERT_EQUAL_STRING(HostLights::BOOT_SHOW, lights.playing());
+    shown(lights);
+    shown(lights);
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    lights.stop();
+}
+
+static void testHostShow() {
+    Game* const games[] = {&gameA};
+    HostLights lights(lamps);
+    GameHost host(machine, {nullptr, nullptr, &lights});
+    host.begin(games, 1, false, false);
+    pass(host);
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    host.launch(gameA);
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    pass(host);
+    pass(host);
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    host.stop();
+    pass(host);
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    lights.stop();
+}
+
 static void passUntil(GameHost& host, HostScreens& screens, HostScreens::Stage stage) {
     const uint32_t most =
-        (CurtainView::CLOSE_MS + HostScreens::CURTAIN_HOLD_MS + HostScreens::LAUNCH_MS) * 1000 /
-            PASS_US +
+        (CURTAIN_MOST_MS + HostScreens::CURTAIN_HOLD_MS + HostScreens::LAUNCH_MS) * 1000 / PASS_US +
         MOST_PASSES;
     for (uint32_t i = 0; i < most && screens.stage() != stage; ++i) {
         pass(host);
@@ -731,6 +865,44 @@ static void touchAt(GameHost& host, HostScreens& screens, DriverEventType type, 
     screens.update();
 }
 
+static void testChoiceLights() {
+    beginStrip();
+    Game* const games[] = {&gameA, &gameB};
+    CardFault inserted;
+    HostLights lights(stripLamps);
+    GameHost host(stripMachine, {nullptr, nullptr, &lights});
+    TEST_ASSERT_TRUE(host.add(screen));
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    screens.turn(true);
+    bool gold = false;
+    for (uint32_t i = 0; i < MOST_PASSES && !gold; ++i) {
+        pass(host);
+        screens.update();
+        gold = stripLamps.update(GPT2_CNT) && anyGold(stripLighting.chain(0));
+    }
+    TEST_ASSERT_TRUE(gold);
+    // Play flickers in gold until the game starts behind the curtain.
+    for (uint32_t i = 0; i < MOST_PASSES; ++i) {
+        pass(host);
+        screens.update();
+    }
+    screens.play(0);
+    pass(host);
+    screens.update();
+    advanceMs(Lamps::FRAME_US / 1000);
+    TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
+    TEST_ASSERT_TRUE(stripLighting.chain(0)[0].g > 0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    host.stop();
+    lights.stop();
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 static void testMenuTap() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -741,11 +913,12 @@ static void testMenuTap() {
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
     // A swipe from the right edge past half the drawer's width.
+    const int32_t drawer = viewFiles().find("edge-menu-view")->named("drawer")->width;
     touchAt(host, screens, DriverEventType::TOUCH_DOWN, W - 2, H / 2);
-    for (uint16_t x = W - 2; x > W - EdgeMenuView::WIDTH_PX; x = uint16_t(x - SWIPE_STEP_PX)) {
+    for (uint16_t x = W - 2; x > W - drawer; x = uint16_t(x - SWIPE_STEP_PX)) {
         touchAt(host, screens, DriverEventType::TOUCH_MOVED, x, H / 2);
     }
-    touchAt(host, screens, DriverEventType::TOUCH_UP, W - EdgeMenuView::WIDTH_PX, H / 2);
+    touchAt(host, screens, DriverEventType::TOUCH_UP, uint16_t(W - drawer), H / 2);
     for (int i = 0; i < 4; ++i) {
         pass(host);
         screens.update();
@@ -900,6 +1073,39 @@ static void testChoiceMute() {
     TEST_ASSERT_FALSE(screens.muted());
     TEST_ASSERT_TRUE(audio.levels[0] > 0);
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testSavedMute() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    // A game the firmware lacks keeps the host on the game choice.
+    card.files["/games/x/game.yml"] = "title: X";
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        screens.toggleMute();
+        TEST_ASSERT_TRUE(config.get(ConfigKey::HOST_MUTED, false));
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    // The next start finds the mute in the config.
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_TRUE(screens.muted());
+    for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
+        TEST_ASSERT_EQUAL_FLOAT(0, audio.levels[c]);
+    }
+    TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), controls::ICON_MUTED));
+    screens.toggleMute();
+    TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_MUTED, true));
+    TEST_ASSERT_TRUE(audio.levels[0] > 0);
     card.files.erase("/games/x/game.yml");
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
@@ -1119,6 +1325,33 @@ static void testRestart() {
                       screens.stage() == HostScreens::Stage::REPORT;
         }
         TEST_ASSERT_FALSE(noticed);
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+        lv_obj_clean(ScreenAccess::hostLayer(screen));
+    }
+    card.files.erase("/games/x/game.yml");
+}
+
+static void testOutOfMemory() {
+    card.files["/games/x/game.yml"] = "title: X";
+    Game* const games[] = {&gameA, &gameB};
+    CardFault inserted;
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+        host.begin(games, 2, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        // A build into no parent misses its widgets, as one without room in LVGL's heap does.
+        Slide starved;
+        struct : SlideContext {
+        } none;
+        const SlideLayout* layout = viewFiles().find("notice-view");
+        TEST_ASSERT_NOT_NULL(layout);
+        starved.build(nullptr, *layout, none);
+        Presses::noteMissed(starved, *layout);
+        passUntil(host, screens, HostScreens::Stage::OUT_OF_MEMORY);
+        TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), "OUT OF MEMORY"));
+        screens.answer(true);
         TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
         lv_obj_clean(ScreenAccess::hostLayer(screen));
     }
@@ -1381,19 +1614,24 @@ int main() {
     RUN_TEST(testLaunch);
     RUN_TEST(testGuard);
     RUN_TEST(testFilmFirst);
+    RUN_TEST(testHostLights);
+    RUN_TEST(testHostShow);
     RUN_TEST(testFreePlay);
     RUN_TEST(testStop);
     RUN_TEST(testChoice);
+    RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);
     RUN_TEST(testMenuTap);
     RUN_TEST(testLevels);
     RUN_TEST(testTheme);
     RUN_TEST(testChoiceMute);
+    RUN_TEST(testSavedMute);
     RUN_TEST(testMenuLevels);
     RUN_TEST(testOptions);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
     RUN_TEST(testRestart);
+    RUN_TEST(testOutOfMemory);
     RUN_TEST(testStartReport);
     RUN_TEST(testStatus);
     RUN_TEST(testPostGame);

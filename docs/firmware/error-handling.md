@@ -20,7 +20,7 @@ The watchdog time can be no longer than the shortest shut-off time among its gua
 
 The main loop feeds it once per pass, and only while every guarded condition holds. Interrupts keep running while the loop hangs, so a watchdog fed from an interrupt would never fire.
 
-The watchdog starts right after the storage driver's mount, ahead of the solenoids. Until the main loop runs, FreeRTOS's idle task feeds it under the same conditions.
+The watchdog starts once the host's views have read their layouts from the card, ahead of the solenoids. Until the main loop runs, FreeRTOS's idle task feeds it under the same conditions. The idle task runs only while every other task waits. SdFat waits for a slow card by polling, so the storage task can keep the idle task from running for seconds over the layouts' files. The start therefore reads them before the watchdog begins, while no coil can pull. The screen shows a loading sign meanwhile.
 
 The following components are guarded by the watchdog:
 

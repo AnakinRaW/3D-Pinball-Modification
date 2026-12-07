@@ -6,6 +6,10 @@ import "@fontsource/bungee/latin-400.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { featureAt } from "../model/features";
 import { resolveItem } from "../model/part-card";
 import { shortName } from "../model/playfield";
@@ -22,6 +26,10 @@ const DRAG_PX = 4;
 // leans and how much farther each label of a stack leans, the gap between stacked labels, the label's height,
 // its width per character and its padding, and how fast a label glides to a new place.
 const CALLOUT = { rise: 70, out: 34, fan: 20, gap: 10, plate: 28, char: 10.4, pad: 40, glide: 0.25 };
+// The studio's lamps and LEDs glow past their edges: how strong the glow, how far it spreads, and how
+// bright a pixel has to be to glow, past the brightness the screen shows as white.
+const BLOOM = { strength: 0.9, radius: 0.55, threshold: 0.85 };
+const SAMPLES = 4; // the samples a pixel's edges are smoothed with while the glow is drawn
 // the band at the view's top that the ramp pills cover, which a label keeps out of by standing below its part
 const PILLS_PX = 60;
 const SVG = "http://www.w3.org/2000/svg";
@@ -64,12 +72,14 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
     const el = host.current!;
     let disposed = false;
     // One plain pass straight to the screen, its edges smoothed by the graphics card, at one pixel per
-    // pixel of the page. The lamps' glow comes from their soft halos.
+    // pixel of the page. In the studio a second pass makes the lit lamps and LEDs glow past their edges.
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.9;
     el.appendChild(renderer.domElement);
+    const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: SAMPLES }));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 
     const scene = new THREE.Scene();
     // the stage's color of the theme, followed when the theme changes
@@ -100,6 +110,9 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
 
     // the depth buffer's precision rests on the near plane, so it stands as far out as the closest view allows
     const camera = new THREE.PerspectiveCamera(35, 1, 20, 4000);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     // a short run-out, so the sharp frame follows soon after the view stops
@@ -157,6 +170,7 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
       const { clientWidth: w, clientHeight: h } = el;
       if (!w || !h) return;
       renderer.setSize(w, h);
+      composer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       invalidate();
@@ -282,7 +296,8 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
       if (controls.update()) dirty = true;
       if (!dirty) return;
       dirty = false;
-      renderer.render(scene, camera);
+      if (dimmed) composer.render();
+      else renderer.render(scene, camera);
       if (drawMarks()) dirty = true;
     };
     loop();
@@ -301,6 +316,7 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
       const hit = ray.intersectObjects(parts, false).find((h) => shown(h.object));
       const item = resolveItem(model.pf, hit ? (hit.object.userData.ids as string[]) : []);
       if (state.view.value === "studio") {
+        if (hit && machine.current) state.pointed.value = machine.current.toDrawing(hit.point);
         // a click on anything that takes no effect, the wood or the cabinet included, clears the pick
         state.picked.value = item && targetOf(model, item) ? item : null;
         return;
@@ -318,6 +334,7 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
       observer.disconnect();
       themeWatch.disconnect();
       controls.dispose();
+      composer.dispose();
       renderer.dispose();
       el.removeChild(renderer.domElement);
     };
@@ -331,6 +348,17 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
     if (ready) machine.current?.paint(glow);
     api.current?.invalidate();
   }, [ready, glow]);
+  // the perimeter strips' LEDs where the place editor puts them, and its marks
+  const places = state.places.value;
+  const placeMarks = state.placeMarks.value;
+  useEffect(() => {
+    if (ready) machine.current?.place(places);
+    api.current?.invalidate();
+  }, [ready, places]);
+  useEffect(() => {
+    if (ready) machine.current?.marks(inStudio ? placeMarks : null);
+    api.current?.invalidate();
+  }, [ready, placeMarks, inStudio]);
 
   // What the view takes apart for a selected feature, as the drawing does: the covers over its parts go,
   // the parts it shows through turn faint, and the parts it shows only in a state, such as a ball at rest,

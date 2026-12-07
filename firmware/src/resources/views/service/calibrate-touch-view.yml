@@ -1,0 +1,14 @@
+# The touch calibration of CalibrateTouchView: the gold mark at one corner after the other, a bulb
+# for each corner and Cancel. The class moves the mark and lights the corner's bulb.
+widgets:
+  - {type: rect, color: night, width: 320, height: 240}
+  - {type: touch_mark, name: mark}
+  - {type: label, text: TOUCH THE GOLD MARK, font: display, color: gold, h_align: center, margin: [0, 80, 0, 0]}
+  - type: label
+    text: Tap its center, and it moves to the next corner
+    font: text
+    color: muted
+    h_align: center
+    margin: [0, 104, 0, 0]
+  - {type: pager, name: pages, pages: 4, h_align: center, margin: [0, 132, 0, 0]}
+  - {type: button, name: cancel, plaque: violet, text: CANCEL, width: 120, h_align: center, margin: [0, 176, 0, 0], on_press: cancel}

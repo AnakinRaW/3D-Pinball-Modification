@@ -9,6 +9,8 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .current h2,
@@ -78,9 +80,12 @@
   padding: 2px 0;
 }
 
+/* A narrow panel wraps the notes beside the figures and keeps each figure on one line. */
 .current-rows td {
   text-align: right;
   padding: 2px 0 2px 8px;
+}
+.current-rows td:nth-child(2) {
   white-space: nowrap;
 }
 

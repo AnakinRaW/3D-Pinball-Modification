@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { State } from "../src/state";
 import { lightsOptions, loadLights, type LightsModule } from "../src/sim/lights";
 import { cutFrames, putOnCard, rgb565ToRgba, SCREEN_HEIGHT, SCREEN_WIDTH, screenPoint, TouchInput, type ScreenEvent } from "../src/sim/screen";
-import { ScreenPanel, ScreenScenes } from "../src/ui/ScreenPanel";
+import { ScreenPanel, ScreenScenes } from "../src/ui/studio/tabs/screens/ScreenPanel";
 
 const wasm = resolve("src/wasm/simulator.wasm");
 if (existsSync(wasm)) lightsOptions.wasmBinary = readFileSync(wasm);

@@ -35,6 +35,18 @@ public:
     /// @note    The host reads it once Play ends.
     virtual uint8_t players() const = 0;
 
+    /// Gets the names of the values the game's slides show in braces, such as "score" for
+    /// "{score}".
+    ///
+    /// The default has none.
+    ///
+    /// @param count  Takes how many names there are.
+    /// @return       The names, nullptr for none.
+    virtual const char* const* slideValues(size_t& count) const {
+        count = 0;
+        return nullptr;
+    }
+
     /// Gets a player's score.
     ///
     /// @param player  The player, counted from 0, below players().

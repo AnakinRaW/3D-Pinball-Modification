@@ -1,0 +1,344 @@
+/* The Lights tab: the files on the left, the machine with the show's timeline on the stage, and the
+   properties and the current on the right. */
+.lights-files ul,
+.lights-files ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lights-file-list li button,
+.lights-tracks li button,
+.lights-anchors li button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.lights-file-list li button.active,
+.lights-tracks li button.active,
+.lights-anchors li button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.lights-files .actions button:disabled {
+  opacity: 0.5;
+}
+/* The panel stacks its parts from the top, and the way into the place editor sits at its bottom.
+   The place editor's strips, anchors and hidden stretches follow. */
+.lights-files {
+  display: flex;
+  flex-direction: column;
+}
+.lights-files > * {
+  flex-shrink: 0;
+}
+.lights-places-open {
+  margin-top: auto;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 24px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lights-place-strips {
+  margin-top: 12px;
+}
+.lights-anchors button {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lights-hidden li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.lights-hidden input,
+.lights-anchor input {
+  width: 72px;
+}
+.lights-tracks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lights-tracks > li {
+  margin-bottom: 6px;
+}
+.lights-tracks .lights-track-name {
+  font-weight: 600;
+}
+.lights-track-row {
+  display: flex;
+  align-items: center;
+}
+.lights-files .lights-track-row .lights-fold {
+  flex: 0 0 18px;
+  width: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  text-align: center;
+}
+.lights-tracks ul[hidden] {
+  display: none;
+}
+.lights-tracks ul button {
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+/* the machine above, the show's timeline below */
+/* The column keeps the stage's width, so a long timeline scrolls inside itself and leaves the
+   machine where it is. */
+.lights-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.lights-stage.with-show {
+  grid-template-rows: minmax(0, 1fr) 6px auto;
+}
+.lights-grip {
+  cursor: row-resize;
+  background: var(--line);
+}
+.lights-grip:hover {
+  background: var(--accent);
+}
+.lights-machine {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.lights-machine > .stage {
+  min-height: 0;
+}
+.lights-show {
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.lights-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.lights-bar > button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.lights-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* The timeline and the show's text scroll each inside itself, with a line between them that sets the
+   text's width. */
+.lights-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.lights-text-grip {
+  cursor: col-resize;
+  background: var(--line);
+}
+.lights-text-grip:hover {
+  background: var(--accent);
+}
+.lights-timeline {
+  overflow: auto;
+  /* the heads cover the bars that scroll under them */
+  isolation: isolate;
+  min-width: 0;
+  padding: 0 8px 8px 0;
+}
+.lights-text {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.lights-text .cm-scroller {
+  overflow: auto;
+}
+.lights-lanes {
+  position: relative;
+}
+.lights-ruler {
+  position: relative;
+  height: 20px;
+  cursor: col-resize;
+  border-bottom: 1px solid var(--line);
+}
+.lights-tick {
+  position: absolute;
+  top: 2px;
+  font-size: 10px;
+  color: var(--muted);
+  padding-left: 2px;
+  border-left: 1px solid var(--line);
+  pointer-events: none;
+}
+/* Each track opens with a head that names it and spreads it. The heads stay at the left while the
+   time scrolls. */
+.lights-ruler-row,
+.lights-track {
+  display: flex;
+}
+.lights-track {
+  position: relative;
+  height: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.lights-track-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: 0 0 92px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 4px 0 6px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.lights-track.on .lights-track-head {
+  color: var(--text);
+}
+.lights-track-head button {
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.lights-lane {
+  position: relative;
+  flex: none;
+}
+.lights-track.on {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.lights-bar-step {
+  position: absolute;
+  top: 3px;
+  height: 18px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  border: 1px solid var(--accent);
+  overflow: hidden;
+  cursor: grab;
+  font-size: 11px;
+  line-height: 16px;
+}
+.lights-bar-step.open {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-style: dashed;
+}
+.lights-bar-step.on {
+  outline: 2px solid var(--text);
+}
+.lights-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lights-bar-paint {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  outline: 1px solid color-mix(in srgb, var(--text) 50%, transparent);
+}
+.lights-bar-time {
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}
+.lights-bar-start {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+}
+.lights-bar-end {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+}
+/* The playhead is a line with a wider strip around it that a drag takes hold of. */
+.lights-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 9px;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+.lights-playhead > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: var(--inspect);
+}
+.lights-lane {
+  cursor: col-resize;
+}
+.lights-bar-step {
+  z-index: 0;
+}
+
+/* the right panel */
+.lights-side select[data-field="target"],
+.lights-side select[data-field="add-to"] {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font: inherit;
+}
+.lights-side h3 {
+  margin: 18px 0 8px;
+}
+.lights-step {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lights-step h3 {
+  margin: 0;
+}

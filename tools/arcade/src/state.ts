@@ -5,7 +5,8 @@ import { schemaProblems } from "./model/config-schema";
 import { loadFeatures, type Feature, type Features } from "./model/features";
 import { FIRMWARE_GAMES, gamesFromFiles, type GameEntry } from "./model/games";
 import { planHighlight, type Highlight } from "./model/highlight";
-import { loadPlayfield, type Item, type Playfield } from "./model/playfield";
+import { loadPlaces, type Places } from "./model/led-places";
+import { loadPlayfield, type Item, type Playfield, type Point } from "./model/playfield";
 import type { Rgb } from "./sim/lights";
 import type { Sources } from "./sources";
 
@@ -16,6 +17,7 @@ export interface Model {
   all: Feature[];
   svg: string;
   machineGlb: string | undefined; // the URL of the machine in 3D
+  places: Places; // where the perimeter strips' LEDs lie on the machine in 3D, as the file holds them
   repoGames: GameEntry[];
 }
 
@@ -31,6 +33,7 @@ export function loadModel(s: Sources): Model {
     all: [...features.placed, ...features.unplaced],
     svg: s.playfieldSvg,
     machineGlb: s.machineGlb,
+    places: loadPlaces(s.ledPlacesJson, pf.strips),
     repoGames: gamesFromFiles("repo", s.repoGames, s.repoThumbnails),
   };
 }
@@ -51,13 +54,19 @@ export function createState(model: Model) {
   // whether the Features view and the studio show the machine in 3D instead of the drawing: at first
   // wherever the model is in the checkout and the browser draws WebGL 2, as three.js needs
   const threeD = signal(!!model.machineGlb && typeof WebGL2RenderingContext !== "undefined");
+  // where the perimeter strips' LEDs lie in 3D, as the place editor moves them
+  const places = signal<Places>(model.places);
+  // the place editor's marks on the machine in 3D, none while it is closed
+  const placeMarks = signal<{ leds: Point[]; anchors: Point[]; picked: number } | null>(null);
+  // the drawing's point under the last click on the machine in 3D in the studio, a new array each click
+  const pointed = signal<Point | null>(null);
   // the games of a memory card the browser opened, and every game of the three sources
   const cardGames = signal<GameEntry[]>([]);
   const games = computed(() => [...model.repoGames, ...FIRMWARE_GAMES, ...cardGames.value]);
   // the game the explorer and the studio show, by its key
   const selectedGame = signal<string | null>(null);
   const game = computed(() => games.value.find((g) => g.key === selectedGame.value) ?? null);
-  return { selected, inspected, feature, highlight, view, glow, picked, hiddenRamps, threeD, cardGames, games, selectedGame, game };
+  return { selected, inspected, feature, highlight, view, glow, picked, hiddenRamps, threeD, places, placeMarks, pointed, cardGames, games, selectedGame, game };
 }
 
 export type State = ReturnType<typeof createState>;

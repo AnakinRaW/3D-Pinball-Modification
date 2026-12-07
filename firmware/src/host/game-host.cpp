@@ -7,11 +7,13 @@
 #include "components/video-player.h"
 #include "drivers/display.h"
 #include "host/file-system-access.h"
+#include "host/host-lights.h"
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
 #include "host/video-player-access.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <stdio.h>
 
 bool GameHost::add(Component& component) {
@@ -47,6 +49,9 @@ bool GameHost::playBootFilm() {
         logWarning("host", "the video player refuses the boot film");
         machine.screen.remove(BOOT_LAYER);
         return false;
+    }
+    if (links.lights != nullptr) {
+        links.lights->boot(BOOT_LAYER, millis());
     }
     return true;
 }
@@ -106,6 +111,9 @@ void GameHost::handOn(const PinballEvents& made) {
         if (filmPlaying && e.type == EventType::MOVIE_ENDED && e.source == BOOT_LAYER.key) {
             logInfo("host", "the boot film has ended");
             machine.screen.remove(BOOT_LAYER);
+            if (links.lights != nullptr) {
+                links.lights->stop();
+            }
             filmPlaying = false;
             continue;
         }
@@ -122,6 +130,9 @@ void GameHost::update(uint32_t now) {
             handOn(made);
         }
     }
+    if (links.lights != nullptr) {
+        links.lights->update(millis());
+    }
     if (!begun || filmPlaying) {
         return;
     }
@@ -137,6 +148,9 @@ void GameHost::update(uint32_t now) {
         return;
     }
     if (current == Phase::STOPPED) {
+        if (running == nullptr && links.lights != nullptr) {
+            links.lights->idle(millis());
+        }
         return;
     }
     running->update(now);
@@ -193,7 +207,22 @@ void GameHost::brightness(float playfield, float ambient) {
     machine.lamps.brightness(playfield, ambient);
 }
 
+void GameHost::lightTurn(bool forward) {
+    if (links.lights != nullptr) {
+        links.lights->turn(forward);
+    }
+}
+
+void GameHost::lightFlicker() {
+    if (links.lights != nullptr) {
+        links.lights->flicker();
+    }
+}
+
 void GameHost::clearMachine() {
+    if (links.lights != nullptr) {
+        links.lights->stop();
+    }
     // The stopped game's video goes before its slides, which hold the video's viewport.
     machine.lamps.clear();
     // clear() sets both brightnesses to 1, and the player's levels stand for every game.

@@ -20,8 +20,10 @@ constexpr size_t TEXT = 96;
 
 constexpr char FILE_PATH[] = "/tests/file-channel/queued.bin";
 
-EXTMEM static uint8_t chunk[QUEUED][CHUNK_BYTES] __attribute__((aligned(32)));
-EXTMEM static uint8_t ring[CHUNK_BYTES] __attribute__((aligned(32)));
+// The chunks the normal reads land in and the channel's ring lie in the programs' shared PSRAM.
+static_assert((QUEUED + 1) * CHUNK_BYTES <= test::SCRATCH_BYTES, "the chunks and the ring fit");
+static uint8_t* const chunks = test::scratch();
+static uint8_t* const ring = test::scratch() + QUEUED * CHUNK_BYTES;
 static char seen[TEXT];
 
 // Begins the storage driver once and skips the test without a card.
@@ -47,7 +49,7 @@ static void testHighFirst() {
         return;
     }
     FileRequest write;
-    storage.openWriter(FILE_PATH).rewrite(chunk, sizeof chunk, write);
+    storage.openWriter(FILE_PATH).rewrite(chunks, QUEUED * CHUNK_BYTES, write);
     if (!write.wait()) {
         test::fail("the write of the file failed", "it succeeds");
         return;
@@ -55,7 +57,7 @@ static void testHighFirst() {
     const FileReader file = storage.open(FILE_PATH);
     FileRequest normal[QUEUED];
     for (uint8_t i = 0; i < QUEUED; ++i) {
-        file.read(uint32_t(i * CHUNK_BYTES), chunk[i], CHUNK_BYTES, normal[i]);
+        file.read(uint32_t(i * CHUNK_BYTES), chunks + i * CHUNK_BYTES, CHUNK_BYTES, normal[i]);
     }
     FileChannel<1> channel(ring, CHUNK_BYTES, FilePriority::HIGHEST);
     const uint8_t before = endedOf(normal);

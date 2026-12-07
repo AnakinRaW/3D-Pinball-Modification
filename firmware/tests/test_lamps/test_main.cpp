@@ -32,6 +32,10 @@
 //              its count, and the lamps and groups it concerns are left out
 //   brightness-held  the brightnesses read back as set, held inside 0 to 1, and clear() sets
 //              both to 1
+//   parts      a part of a group runs an effect as the whole group does on the part's lamps, and
+//              each lamp of a range names its place in the playfield
+//   raise      a strip's effect lifted with raise() shows over a later effect of equal priority on
+//              an overlapping strip
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -600,6 +604,43 @@ static void testNames() {
     expectLamp(RING_ORDER[1], crgb(Color::WHITE), "a part of a group keeps the group's order");
 }
 
+// parts: a part runs as the whole group does, and lampOf() names each lamp's place.
+static void testParts() {
+    Layer mode = {0, 1};
+    LampRange ring = lamps.range("ring", mode);
+    for (uint16_t i = 0; i < RING_LAMPS; ++i) {
+        TEST_ASSERT_EQUAL_UINT16(RING_ORDER[i], ring.lampOf(i));
+    }
+    TEST_ASSERT_EQUAL_UINT16(LampRange::NO_LAMP, ring.lampOf(RING_LAMPS));
+    TEST_ASSERT_EQUAL_UINT16(2, ring.part(1, 5).size());
+    // a chase on the ring's last two lamps lights nothing while its head stands on the first lamp
+    ring.part(1, 2).run(Pattern::CHASE, Direction::UP, Color::GREEN, STEP_MS, Color::BLACK);
+    for (uint16_t k = 0; k < RING_LAMPS; ++k) {
+        frame(k * STEP_MS);
+        for (uint16_t i = 0; i < RING_LAMPS; ++i) {
+            expectLamp(RING_ORDER[i], i == k && i > 0 ? crgb(Color::GREEN) : CRGB(0, 0, 0),
+                       "the part shows the whole ring's chase on its lamps");
+        }
+    }
+}
+
+// raise: a lifted strip effect shows over a later one of equal priority.
+static void testRaise() {
+    Layer mode = {0, 1};
+    LampGroups g = lamps.groups(mode);
+    g.ambient.set(Color::BLUE);
+    g.perimeterLeft.set(Color::RED);
+    g.ambient.set(Color::GREEN);
+    frame(0);
+    expect(scaled(crgb(Color::GREEN), AMBIENT_SCALE_3A), leftLamp(0), "the later effect on top");
+    g.perimeterLeft.raise();
+    g.ceiling.raise();
+    frame(20);
+    expect(scaled(crgb(Color::RED), AMBIENT_SCALE_3A), leftLamp(0), "the lifted effect on top");
+    expect(scaled(crgb(Color::GREEN), AMBIENT_SCALE_3A), lighting.chain(CEILING_CHAIN)[0],
+           "a strip without an effect stays as it is");
+}
+
 // Hands a Lamps' groups to its lighting driver and starts both. Gets what chainLeds() said.
 static bool start(Lighting& driver, Lamps& lamps, const Lamps::Settings& groups) {
     Lighting::Settings settings;
@@ -1025,6 +1066,8 @@ int main() {
     RUN_TEST(testSeparate);
     RUN_TEST(testSpans);
     RUN_TEST(testNames);
+    RUN_TEST(testParts);
+    RUN_TEST(testRaise);
     RUN_TEST(testChains);
     RUN_TEST(testGaps);
     RUN_TEST(testSync);

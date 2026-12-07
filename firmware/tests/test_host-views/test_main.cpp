@@ -3,6 +3,24 @@
 //
 //   score            a score groups its digits in threes
 //   notice           a card shows its lines and reports its buttons, and a modal one dims the page
+//   notice objects   the objects of a notice's last build are found by their widgets' names
+//   starved          a build without room in LVGL's heap counts as starved, a control without
+//                    room stays unbound, and a closed view forgets its objects
+//   gone             a view that goes before its parent closes and frees its bindings
+//   layouts          every layout the firmware carries reads without a mistake
+//   contracts        every view's layout has a contract, and every contract has a layout
+//   shared room      the layouts read over and over, more widgets in all than their shared room
+//                    holds, each find room and keep the widgets of their files
+//   replace          a layout read from a text takes the place of the one the firmware carries, a
+//                    mistake in the text is reported with its line, and a text that lacks a widget
+//                    the view needs leaves the carried layout
+//   card wait        a caller's wait runs while each layout's file waits for the card
+//   card layouts     a layout file on the card takes the place of the one the firmware carries,
+//                    and one with a mistake, a missing widget or past the size limit leaves the
+//                    firmware's layout
+//   presses          a widget that names an action with on_press reports it, a widget in a list
+//                    with its item, a switch with its state and a level with its value, and the
+//                    binding goes with the widget
 //   launch card      the launch card names the game and its high score
 //   curtain          the curtain closes on its plaque and opens again, then hides
 //   game over        Game over lists the players by score with the winner first, shows a new high
@@ -35,15 +53,40 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include <Arduino.h>
+#include <algorithm>
+#include <map>
+#include <stdio.h>
 #include <string.h>
+#include <string>
 #include <unity.h>
-#include "host/views/game-views.h"
+#include <memory>
+#include <vector>
+#include "components/file-system.h"
+#include "components/slide-reader.h"
+#include "components/yaml-tree.h"
+#include "drivers/storage-service.h"
+#include "host/views/in-game/status-view.h"
+#include "host/views/in-game/toast-view.h"
 #include "host/views/games-view.h"
-#include "host/views/machine-views.h"
-#include "host/views/name-views.h"
+#include "host/views/view-files.h"
+#include "host/views/view-layouts.h"
+#include "host/views/service/warning-lights-view.h"
+#include "host/views/service/warnings-view.h"
+#include "host/views/post-game/choose-name-view.h"
+#include "host/views/post-game/high-scores-view.h"
+#include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
-#include "host/views/settings-views.h"
-#include "host/views/stage-views.h"
+#include "host/views/service/calibrate-touch-view.h"
+#include "host/views/settings/levels-view.h"
+#include "host/views/settings/options-view.h"
+#include "host/views/service/record-sensor-view.h"
+#include "host/views/service/sensors-view.h"
+#include "host/views/service/service-view.h"
+#include "host/views/settings/settings-view.h"
+#include "host/views/stage/curtain-view.h"
+#include "host/views/post-game/game-over-view.h"
+#include "host/views/stage/launch-card-view.h"
+#include "host/views/view-contracts.h"
 
 constexpr int32_t W = 320;
 constexpr int32_t H = 240;
@@ -188,6 +231,26 @@ void testScore() {
     }
 }
 
+// place: a place in the list gets its short name, and a place outside it none.
+void testPlace() {
+    TEST_ASSERT_EQUAL_STRING("", View::placeName(0));
+    TEST_ASSERT_EQUAL_STRING("1ST", View::placeName(1));
+    TEST_ASSERT_EQUAL_STRING("2ND", View::placeName(2));
+    TEST_ASSERT_EQUAL_STRING("3RD", View::placeName(3));
+    TEST_ASSERT_EQUAL_STRING("5TH", View::placeName(5));
+    TEST_ASSERT_EQUAL_STRING("", View::placeName(6));
+}
+
+// caption: the box that names a player shows the place only where the score made the list, and
+// the score in cyan.
+void testCaption() {
+    char out[NameFor::CAPTION_CHARS];
+    NameFor{2, 3, 1352330}.caption(out);
+    TEST_ASSERT_EQUAL_STRING("PLAYER 2 \xC2\xB7 3RD \xC2\xB7 #78ffe6 1,352,330#", out);
+    NameFor{1, 0, 999}.caption(out);
+    TEST_ASSERT_EQUAL_STRING("PLAYER 1 \xC2\xB7 #78ffe6 999#", out);
+}
+
 // notice: a card shows its lines and reports its buttons, and a modal one dims the page.
 void testNotice() {
     Rig rig;
@@ -237,6 +300,515 @@ void testNotice() {
     TEST_ASSERT_FALSE(v.isOpen());
 }
 
+// notice objects: the objects of a notice's last build are found by their widgets' names, and a
+// widget the notice leaves out has none.
+void testNoticeObjects() {
+    Rig rig;
+    NoticeView v;
+    NoticeView::Notice n;
+    n.title = "NO CARD";
+    n.lines[0] = {controls::Light::FAILED, true, "No memory card", ""};
+    n.count = 1;
+    n.width = NoticeView::DIALOG_PX;
+    v.build(rig.parent, n, pressed, nullptr);
+    run();
+    lv_obj_t* card = v.built().object("card");
+    TEST_ASSERT_NOT_NULL(card);
+    TEST_ASSERT_EQUAL_INT32(NoticeView::DIALOG_PX, lv_obj_get_width(card));
+    TEST_ASSERT_NOT_NULL(v.built().object("primary"));
+    TEST_ASSERT_NULL(v.built().object("secondary"));
+    // the body holds the one line and the buttons
+    TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(v.built().object("body")));
+    TEST_ASSERT_NOT_NULL(v.built().object("title"));
+    TEST_ASSERT_NULL(v.built().object("detail"));
+}
+
+// Takes LVGL's heap whole, so the next object finds no room, and gives it back when it goes.
+struct FullHeap {
+    static constexpr size_t BLOCKS = 4096;
+    void* blocks[BLOCKS] = {};
+    size_t count = 0;
+    FullHeap() {
+        for (size_t size = 4096; size >= 8; size /= 2) {
+            void* p = nullptr;
+            while (count < BLOCKS && (p = lv_malloc(size)) != nullptr) {
+                blocks[count++] = p;
+            }
+        }
+    }
+    ~FullHeap() {
+        for (size_t i = 0; i < count; ++i) {
+            lv_free(blocks[i]);
+        }
+    }
+};
+
+// starved: a build without room in LVGL's heap counts as starved and a whole one does not, a
+// control without room for its callbacks stays unbound and takes no binding, and a closed view
+// forgets its objects.
+void testStarved() {
+    Rig rig;
+    NoticeView v;
+    NoticeView::Notice n;
+    n.title = "FULL";
+    n.lines[0] = {controls::Light::FAILED, true, "No room", ""};
+    n.count = 1;
+    const uint16_t before = Presses::starved();
+    {
+        FullHeap full;
+        v.build(rig.parent, n, pressed, nullptr);
+    }
+    TEST_ASSERT_EQUAL_UINT16(before + 1, Presses::starved());
+    v.build(rig.parent, n, pressed, nullptr);
+    run();
+    TEST_ASSERT_EQUAL_UINT16(before + 1, Presses::starved());
+    TEST_ASSERT_NOT_NULL(v.built().object("card"));
+    // a control that finds no room for its callbacks stays unbound
+    lv_obj_t* control = lv_obj_create(rig.parent);
+    const uint8_t used = Presses::used();
+    {
+        FullHeap full;
+        TEST_ASSERT_FALSE(Presses::bind(control, v, NoticeView::PRIMARY));
+    }
+    TEST_ASSERT_EQUAL_UINT8(used, Presses::used());
+    lv_obj_delete(control);
+    TEST_ASSERT_EQUAL_UINT8(used, Presses::used());
+    v.close();
+    TEST_ASSERT_NULL(v.built().object("card"));
+}
+
+// gone: a view that goes before its parent closes, which frees its bindings, and the parent's
+// deletion afterwards reaches nothing of it.
+void testGone() {
+    Rig rig;
+    const uint8_t used = Presses::used();
+    {
+        NoticeView v;
+        NoticeView::Notice n;
+        n.title = "GONE";
+        n.count = 0;
+        v.build(rig.parent, n, pressed, nullptr);
+        TEST_ASSERT_TRUE(Presses::used() > used);
+    }
+    TEST_ASSERT_EQUAL_UINT8(used, Presses::used());
+    TEST_ASSERT_EQUAL_UINT32(0, lv_obj_get_child_count(rig.parent));
+}
+
+// Counts the mistakes a layout reports and keeps the last.
+// The problems a read reported: the line and the text of the first, and the texts of all.
+struct LayoutProblems : FileReport {
+    uint32_t count = 0;
+    uint16_t line = 0;
+    char text[128] = "";
+    std::string all;
+    void found(const FileProblem& p) override {
+        if (++count == 1) {
+            line = p.line;
+            snprintf(text, sizeof text, "%s: %s", p.file, p.text);
+        }
+        all += p.text;
+        all += "\n";
+    }
+};
+
+// layouts: every layout the firmware carries reads without a mistake.
+void testLayouts() {
+    TEST_ASSERT_NOT_EQUAL(0, viewFiles().count());
+    for (size_t i = 0; i < viewFiles().count(); ++i) {
+        size_t bytes = 0;
+        const char* text = viewFiles().text(i, bytes);
+        LayoutProblems problems;
+        TEST_ASSERT_TRUE_MESSAGE(viewFiles().replace(viewFiles().name(i), text, bytes, problems),
+                                 problems.text);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, problems.count, problems.text);
+        TEST_ASSERT_NOT_NULL(viewFiles().find(viewFiles().name(i)));
+    }
+    TEST_ASSERT_NULL(viewFiles().name(viewFiles().count()));
+    TEST_ASSERT_NULL(viewFiles().find("no-view"));
+}
+
+// contracts: every view's layout has a contract, and every contract has a layout.
+void testContracts() {
+    for (size_t i = 0; i < viewFiles().count(); ++i) {
+        // A game's slide joins the game's id and the file's name, and no view takes it.
+        const char* name = viewFiles().name(i);
+        if (strchr(name, '/') == nullptr) {
+            TEST_ASSERT_NOT_NULL_MESSAGE(viewContract(name), name);
+        }
+    }
+    TEST_ASSERT_NOT_EQUAL(0, viewContractCount());
+    for (size_t i = 0; i < viewContractCount(); ++i) {
+        TEST_ASSERT_NOT_NULL_MESSAGE(viewFiles().find(viewContractLayout(i)),
+                                     viewContractLayout(i));
+    }
+    TEST_ASSERT_NULL(viewContractLayout(viewContractCount()));
+    TEST_ASSERT_NULL(viewContract("no-view"));
+}
+
+// A notice with every widget its view needs and nothing else. Its primary button stands on line 15.
+static const std::string NOTICE = "widgets:\n"
+                                  "  - {type: sunburst_background, name: background}\n"
+                                  "  - type: backdrop\n"
+                                  "    name: backdrop\n"
+                                  "    widgets:\n"
+                                  "      - type: card\n"
+                                  "        name: card\n"
+                                  "        widgets:\n"
+                                  "          - type: stack\n"
+                                  "            name: body\n"
+                                  "            widgets:\n"
+                                  "              - type: stack\n"
+                                  "                name: buttons\n"
+                                  "                widgets:\n"
+                                  "                  - {type: button, name: primary, on_press: "
+                                  "primary}\n"
+                                  "                  - {type: button, name: secondary, on_press: "
+                                  "secondary}\n";
+constexpr uint16_t NOTICE_WIDGETS = 7;
+
+// Gets a text with the first appearance of what replaced by with.
+static std::string changed(const std::string& text, const char* what, const char* with) {
+    std::string out = text;
+    const size_t at = out.find(what);
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, at);
+    out.replace(at, strlen(what), with);
+    return out;
+}
+
+/// Gets a sum over each widget's kind, place, size, name and text, which tells two reads of a
+/// layout apart where a widget moved or changed.
+uint32_t widgetSum(const SlideLayout& layout) {
+    uint32_t sum = 2166136261U;                                             // FNV-1a's offset basis
+    const auto add = [&sum](uint32_t v) { sum = (sum ^ v) * 16777619U; };   // FNV-1a's prime
+    for (uint16_t w = 0; w < layout.size(); ++w) {
+        add(uint32_t(layout[w].kind));
+        add(uint32_t(layout[w].x));
+        add(uint32_t(layout[w].y));
+        add(uint32_t(layout[w].width));
+        add(uint32_t(layout[w].height));
+        for (const char* c = layout[w].name; *c != '\0'; ++c) {
+            add(uint8_t(*c));
+        }
+        for (const char* c = layout[w].text; *c != '\0'; ++c) {
+            add(uint8_t(*c));
+        }
+    }
+    return sum;
+}
+
+/// Slide files over the files the firmware carries, with rooms of their own, so a test that reads
+/// them leaves the firmware's slide files as they were.
+struct OwnFiles {
+    SlideWidget widgets[SlideFiles::ALL_WIDGETS];
+    char texts[VIEW_LAYOUT_COUNT][SlideFiles::TEXT_BYTES];
+    SlideTransition moves[VIEW_LAYOUT_COUNT][SlideFiles::TRANSITIONS];
+    YamlTree::Entry entries[SlideFiles::TREE_ENTRIES];
+    char treeText[SlideFiles::TREE_TEXT_BYTES];
+    char cardText[SlideFiles::CARD_FILE_BYTES];
+    SlideLayout layouts[VIEW_LAYOUT_COUNT];
+    uint16_t starts[VIEW_LAYOUT_COUNT] = {};
+    SlideFiles files{VIEW_LAYOUT_FILES,
+                     VIEW_LAYOUT_COUNT,
+                     {layouts, starts, texts, moves, widgets, entries, treeText, cardText},
+                     viewContract};
+};
+
+// shared-room: the layouts read over and over, more widgets in all than their shared room holds,
+// each find room and keep the widgets of their files.
+void testSharedRoom() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    std::vector<uint16_t> sizes;
+    std::vector<uint32_t> sums;
+    size_t all = 0;
+    for (size_t i = 0; i < store.count(); ++i) {
+        const SlideLayout* layout = store.find(store.name(i));
+        sizes.push_back(layout->size());
+        sums.push_back(widgetSum(*layout));
+        all += layout->size();
+    }
+    TEST_ASSERT_LESS_THAN_size_t(SlideFiles::ALL_WIDGETS, all);
+    const size_t rounds = SlideFiles::ALL_WIDGETS / all + 2;
+    for (size_t r = 0; r < rounds; ++r) {
+        // Each round reads the layouts in another order, so a run moves between others.
+        for (size_t k = 0; k < store.count(); ++k) {
+            const size_t i = (k * (r + 1)) % store.count();
+            size_t bytes = 0;
+            const char* text = store.text(i, bytes);
+            LayoutProblems problems;
+            TEST_ASSERT_TRUE_MESSAGE(store.replace(store.name(i), text, bytes, problems),
+                                     problems.text);
+        }
+    }
+    for (size_t i = 0; i < store.count(); ++i) {
+        const SlideLayout* layout = store.find(store.name(i));
+        TEST_ASSERT_EQUAL_UINT16_MESSAGE(sizes[i], layout->size(), store.name(i));
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(sums[i], widgetSum(*layout), store.name(i));
+    }
+}
+
+// replace: a layout read from a text takes the place of the one the firmware carries, a mistake in
+// the text is reported with its line, and a text that lacks a widget the view needs leaves the
+// carried layout.
+void testReplace() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    size_t notice = 0;
+    while (notice < store.count() && strcmp(store.name(notice), "notice-view") != 0) {
+        ++notice;
+    }
+    size_t bytes = 0;
+    const char* carried = store.text(notice, bytes);
+    TEST_ASSERT_EQUAL_STRING("notice-view", store.name(notice));
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(store.replace("notice-view", carried, bytes, none));
+    const uint16_t carriedWidgets = store.find("notice-view")->size();
+    TEST_ASSERT_NOT_EQUAL(NOTICE_WIDGETS, carriedWidgets);
+    // A notice with every widget reads in place of the carried one.
+    TEST_ASSERT_TRUE(store.replace("notice-view", NOTICE.data(), NOTICE.size(), none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+    // A key the button lacks is reported with its line, and the rest of the text reads.
+    const std::string wobbles =
+        changed(NOTICE, "on_press: primary", "on_press: primary, wobble: 3");
+    LayoutProblems problems;
+    TEST_ASSERT_FALSE(store.replace("notice-view", wobbles.data(), wobbles.size(), problems));
+    TEST_ASSERT_EQUAL_UINT32(1, problems.count);
+    TEST_ASSERT_EQUAL_UINT16(15, problems.line);
+    TEST_ASSERT_NOT_NULL(strstr(problems.text, "notice-view.yml: wobble"));
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+    // An on_press that names none of the view's actions is reported with its line, and so is the
+    // action no widget names any more.
+    const std::string shut = changed(NOTICE, "on_press: primary", "on_press: shut");
+    LayoutProblems actions;
+    TEST_ASSERT_FALSE(store.replace("notice-view", shut.data(), shut.size(), actions));
+    TEST_ASSERT_EQUAL_UINT32(2, actions.count);
+    TEST_ASSERT_NOT_NULL(strstr(actions.text, "notice-view.yml: on_press \"shut\" is none of"));
+    TEST_ASSERT_EQUAL_UINT16(15, actions.line);
+    TEST_ASSERT_NOT_NULL(strstr(actions.all.c_str(), "the view's action primary"));
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+    // A text without the card and its widgets names each widget it lacks, and the carried layout
+    // stands.
+    const std::string bare = NOTICE.substr(0, NOTICE.find("    widgets:"));
+    LayoutProblems lacking;
+    TEST_ASSERT_FALSE(store.replace("notice-view", bare.data(), bare.size(), lacking));
+    TEST_ASSERT_EQUAL_UINT32(7, lacking.count);
+    TEST_ASSERT_NOT_NULL(strstr(lacking.text, "the view needs a widget named card"));
+    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
+    TEST_ASSERT_FALSE(store.replace("no-view", bare.data(), bare.size(), problems));
+    // The notice keeps what the firmware carries once its file reads again.
+    TEST_ASSERT_TRUE(store.replace("notice-view", carried, bytes, none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_NOT_NULL(store.find("notice-view")->named("primary"));
+}
+
+// The fake card keeps its files in memory, each a string, and reads them.
+struct FakeCard : CardFiles {
+    std::map<std::string, std::string> files;
+    std::string slotPath[SLOTS];
+
+    bool mount() override { return true; }
+    bool remount() override { return true; }
+    uint32_t failedTransfers() const override { return 0; }
+    uint32_t errorCode() const override { return 0; }
+    bool open(uint8_t slot, const char* path, bool writes) override {
+        if (writes || files.count(path) == 0) {
+            return false;
+        }
+        slotPath[slot] = path;
+        return true;
+    }
+    void close(uint8_t) override {}
+    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
+    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
+        const std::string& f = files[slotPath[slot]];
+        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
+        f.copy(reinterpret_cast<char*>(to), got, at);
+        return true;
+    }
+    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
+    bool cut(uint8_t, uint32_t) override { return false; }
+    bool commit(uint8_t) override { return false; }
+};
+
+// The service with the storage task played by the test: a caller that waits serves the next
+// request, as the storage task would meanwhile.
+struct TestService : StorageService {
+    explicit TestService(FakeCard& card) : StorageService(card) {}
+    void pause() override { serveNext(); }
+};
+
+// card layouts: a layout file on the card takes the place of the one the firmware carries, and one
+// with a mistake, a missing widget or past the size limit leaves the firmware's layout.
+void testCardLayouts() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    constexpr char PATH[] = "/views/notice-view.yml";
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    // Without a file on the card, the firmware's layout stands.
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(store.begin(files, none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_NOT_NULL(store.find("notice-view")->named("primary"));
+    const uint16_t carriedWidgets = store.find("notice-view")->size();
+    // The card's file takes its place.
+    card.files[PATH] = NOTICE;
+    TEST_ASSERT_TRUE(store.begin(files, none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+    // A mistake is reported under the card's path, and the firmware's layout stands.
+    card.files[PATH] = changed(NOTICE, "on_press: primary", "on_press: primary, wobble: 3");
+    LayoutProblems problems;
+    TEST_ASSERT_FALSE(store.begin(files, problems));
+    TEST_ASSERT_EQUAL_UINT32(1, problems.count);
+    TEST_ASSERT_EQUAL_UINT16(15, problems.line);
+    TEST_ASSERT_NOT_NULL(strstr(problems.text, "/views/notice-view.yml: wobble"));
+    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
+    // A file without the view's buttons names them, and the firmware's layout stands.
+    card.files[PATH] = changed(NOTICE, "name: primary, ", "");
+    LayoutProblems lacking;
+    TEST_ASSERT_FALSE(store.begin(files, lacking));
+    TEST_ASSERT_EQUAL_UINT32(1, lacking.count);
+    TEST_ASSERT_NOT_NULL(strstr(lacking.text, "the view needs a widget named primary"));
+    TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
+    // A file past the limit is not read, and the firmware's layout stands.
+    card.files[PATH] = "widgets: []\n" + std::string(SlideFiles::CARD_FILE_BYTES, '#');
+    LayoutProblems large;
+    TEST_ASSERT_FALSE(store.begin(files, large));
+    TEST_ASSERT_EQUAL_UINT32(0, large.count);
+    TEST_ASSERT_NOT_NULL(store.find("notice-view")->named("primary"));
+}
+
+// Plays the storage task while a layout waits, and counts how often it was asked.
+struct ServedWait final : CardWait {
+    explicit ServedWait(StorageService& storage) : storage(storage) {}
+    void waiting() override {
+        ++calls;
+        storage.serveNext();
+    }
+    StorageService& storage;
+    uint32_t calls = 0;
+};
+
+// card wait: a caller's wait runs while each layout's file waits for the card, and the card's file
+// takes the place of the carried one as without the wait.
+void testCardWait() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    card.files["/views/notice-view.yml"] = NOTICE;
+    ServedWait wait{storage};
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(store.begin(files, none, &wait));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(store.count(), wait.calls);
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+}
+
+// A view of four actions, the second without a name, built from a layout the test reads.
+class PressView final : public View {
+public:
+    enum Action : uint8_t { GO, UNNAMED, FLIP, MOVE };
+    static constexpr const char* ACTIONS[] = {"go", nullptr, "flip", "move"};
+
+    void build(lv_obj_t* parent, const SlideLayout& layout) {
+        lv_obj_t* root = create(parent, true, ::pressed, nullptr);
+        buildLayout(slide, root, layout, ACTIONS);
+    }
+
+    Slide slide;
+
+private:
+    // Counts three items in the list "items".
+    uint16_t items(const char* list) override { return strcmp(list, "items") == 0 ? 3 : 0; }
+};
+
+// Drops what the tree reports.
+struct QuietTree : YamlTree::Report {
+    void found(const YamlTree::Problem&) override {}
+};
+
+static YamlTree::Entry pressEntries[128];
+static char pressTreeText[2048];
+static SlideWidget pressWidgets[16];
+static char pressText[512];
+
+// presses: a widget that names an action with on_press reports it, a widget in a list with its
+// item, a switch with its state and a level with its value. The binding leaves the widget's user
+// data alone and goes with the widget, and a full table binds nothing more.
+void testPresses() {
+    const char* yaml = "widgets:\n"
+                       "  - {type: button, name: button, text: GO, on_press: go, width: 80}\n"
+                       "  - {type: label, name: label, text: TAP, on_press: go, x: 120}\n"
+                       "  - type: stack\n"
+                       "    name: list\n"
+                       "    flow: row\n"
+                       "    y: 60\n"
+                       "    widgets:\n"
+                       "      - {type: rect, name: item, repeat: items, width: 40, height: 40, "
+                       "on_press: go}\n"
+                       "  - {type: toggle, name: toggle, text: Switch, on: true, on_press: flip, "
+                       "y: 110, width: 200}\n"
+                       "  - {type: level, name: level, on_press: move, y: 160, width: 300}\n";
+    YamlTree tree(pressEntries, 128, pressTreeText, sizeof pressTreeText);
+    SlideLayout layout(pressWidgets, 16, pressText, sizeof pressText);
+    QuietTree quiet;
+    LayoutProblems problems;
+    TEST_ASSERT_TRUE(tree.parse(yaml, strlen(yaml), quiet));
+    TEST_ASSERT_TRUE_MESSAGE(
+        SlideReader::read(tree, "presses.yml", SlideReader::Format::HOST, layout, problems),
+        problems.text);
+    Rig rig;
+    PressView view;
+    const uint8_t before = Presses::used();
+    view.build(rig.parent, layout);
+    // The button, the label, three items, the switch and the level.
+    TEST_ASSERT_EQUAL_UINT8(before + 7, Presses::used());
+    tap(view.slide.object("button"));
+    TEST_ASSERT_EQUAL_INT32(PressView::GO, last.action);
+    TEST_ASSERT_EQUAL_INT32(0, last.value);
+    presses = 0;
+    tap(view.slide.object("label"));
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    TEST_ASSERT_EQUAL_INT32(PressView::GO, last.action);
+    lv_obj_t* list = view.slide.object("list");
+    for (uint8_t i = 0; i < 3; ++i) {
+        lv_obj_t* item = lv_obj_get_child(list, i);
+        tap(item);
+        TEST_ASSERT_EQUAL_INT32(PressView::GO, last.action);
+        TEST_ASSERT_EQUAL_INT32(i, last.value);
+        TEST_ASSERT_NULL(lv_obj_get_user_data(item));
+    }
+    TEST_ASSERT_NULL(lv_obj_get_user_data(view.slide.object("button")));
+    TEST_ASSERT_NULL(lv_obj_get_user_data(view.slide.object("label")));
+    // The switch stands on, so a tap turns it off.
+    tap(view.slide.object("toggle"));
+    TEST_ASSERT_EQUAL_INT32(PressView::FLIP, last.action);
+    TEST_ASSERT_EQUAL_INT32(0, last.value);
+    lv_obj_t* track = controls::levelTrack(view.slide.object("level"));
+    lv_slider_set_value(track, 37, LV_ANIM_OFF);
+    lv_obj_send_event(track, LV_EVENT_VALUE_CHANGED, nullptr);
+    TEST_ASSERT_EQUAL_INT32(PressView::MOVE, last.action);
+    TEST_ASSERT_EQUAL_INT32(37, last.value);
+    // Closing the view frees its bindings.
+    view.close();
+    TEST_ASSERT_EQUAL_UINT8(before, Presses::used());
+    // A full table binds nothing more, and a deleted control frees its bindings.
+    lv_obj_t* control = lv_obj_create(rig.parent);
+    for (uint16_t i = before; i < Presses::BINDINGS; ++i) {
+        TEST_ASSERT_TRUE(Presses::bind(control, view, PressView::GO));
+    }
+    TEST_ASSERT_FALSE(Presses::bind(control, view, PressView::GO));
+    lv_obj_delete(control);
+    TEST_ASSERT_EQUAL_UINT8(before, Presses::used());
+}
+
 // launch card: the launch card names the game and its high score.
 void testLaunchCard() {
     Rig rig;
@@ -252,6 +824,7 @@ void testLaunchCard() {
     lv_obj_get_coords(swipe, &a);
     TEST_ASSERT_TRUE(a.x1 >= 34);
     TEST_ASSERT_TRUE(a.x2 < W - 34);
+    TEST_ASSERT_NOT_NULL(v.built().object("name"));
 }
 
 // curtain: the curtain closes on its plaque and opens again, and the open curtain hides with its
@@ -264,19 +837,22 @@ void testCurtain() {
     TEST_ASSERT_FALSE(v.isClosed());
     TEST_ASSERT_TRUE(lv_obj_is_hidden(v.root()));
     lv_obj_t* left = lv_obj_get_child(v.root(), 0);
+    TEST_ASSERT_EQUAL_PTR(left, v.built().object("left"));
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
     v.close("CLASSIC");
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
-    run(CurtainView::CLOSE_MS + STEP_MS);
+    TEST_ASSERT_TRUE(v.closeMs() > 0);
+    run(v.closeMs() + STEP_MS);
     TEST_ASSERT_TRUE(v.isClosed());
     TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_x(left));
     lv_obj_t* name = find(v.root(), "CLASSIC");
     TEST_ASSERT_NOT_NULL(name);
     TEST_ASSERT_FALSE(lv_obj_is_visible(name) == false);
     v.open();
-    run(CurtainView::OPEN_MS / 2);
+    TEST_ASSERT_TRUE(v.openMs() > 0);
+    run(v.openMs() / 2);
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
-    run(CurtainView::OPEN_MS / 2 + STEP_MS);
+    run(v.openMs() / 2 + STEP_MS);
     TEST_ASSERT_FALSE(v.isClosed());
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
     // LVGL's animations step with its refresh, so the end of the opening comes a step later.
@@ -323,6 +899,9 @@ void testGameOver() {
     lv_obj_get_coords(find(v.root(), "212,300"), &third);
     TEST_ASSERT_TRUE(first.y1 < second.y1);
     TEST_ASSERT_TRUE(second.y1 < third.y1);
+    // the layout's line names the last line, and a group's page builds no single score
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "212,300")), v.built().object("line"));
+    TEST_ASSERT_NULL(v.built().object("single"));
     lv_obj_t* winner = lv_obj_get_parent(find(v.root(), "WINNER"));
     TEST_ASSERT_EQUAL_PTR(winner, lv_obj_get_parent(find(v.root(), "P2")));
     TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
@@ -379,6 +958,7 @@ void testGameOver() {
     TEST_ASSERT_NULL(find(v.root(), "NEW HIGH SCORE"));
     TEST_ASSERT_NULL(find(v.root(), "WINNER"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "your name"));
+    TEST_ASSERT_NULL(v.built().object("line"));
 
     // a single best score shows the banner alone, and a score off the list no mark
     const GameOverView::Player singleBest[] = {{1402760, 1}};
@@ -406,6 +986,11 @@ void testGames() {
                                      {"SPACE RUN", 845200, nullptr, false, "", ""}};
     v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
     run();
+    // The ring holds five cards, and the cards' objects name the last one built into it.
+    lv_obj_t* ring = v.built().object("ring");
+    TEST_ASSERT_EQUAL_UINT32(5, lv_obj_get_child_count(ring));
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(ring, 4), v.builtCards().object("card"));
+    TEST_ASSERT_NOT_NULL(v.built().object("status"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,352,330"));
     // both neighbors peek in, the game before the first being the last
     TEST_ASSERT_NOT_NULL(find(v.root(), "845,200"));
@@ -483,6 +1068,8 @@ void testGames() {
     run(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     TEST_ASSERT_NULL(find(v.root(), "845,200"));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_obj_get_child_count(v.built().object("ring")));
+    TEST_ASSERT_NULL(v.built().object("status"));
 }
 
 // games preview: a card that can start asks for its preview once it has stood PREVIEW_MS in the
@@ -564,6 +1151,8 @@ void testSettings() {
     lv_obj_t* status = lv_obj_get_parent(find(v.root(), "STATUS"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::NEON,
                             hex(lv_obj_get_style_border_color(status, LV_PART_MAIN)));
+    // the tiles come from settings-view.yml
+    TEST_ASSERT_EQUAL_PTR(status, v.built().object("status"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1 fault"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "Set up this machine"));
     // a tile's detail with its icons stands in one line inside the tile
@@ -604,6 +1193,9 @@ void testOptions() {
     run();
     TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Boot film"))));
     TEST_ASSERT_TRUE(controls::isOn(lv_obj_get_parent(find(v.root(), "Animated background"))));
+    // the switches come from options-view.yml
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Boot film")),
+                          v.built().object("boot_film"));
 }
 
 // levels: the levels show and report their values, each from 0 to 100 %.
@@ -620,15 +1212,17 @@ void testLevels() {
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "50 %"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "95 %"));
+    // the levels come from levels-view.yml
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "EFFECTS")), v.built().object("second"));
     // the first level's plus, at the right end of its slider
     tapAt(W - 30, 60 + 20 + 22);
     TEST_ASSERT_EQUAL_INT32(LevelsView::FIRST, last.action);
     TEST_ASSERT_EQUAL_INT32(55, last.value);
-    TEST_ASSERT_EQUAL_INT32(55, v.value(0));
+    TEST_ASSERT_EQUAL_INT32(55, v.level(0));
     // the second level reaches the end of its track whatever the first one holds
     tapAt(W - 30, 146 + 20 + 22);
     TEST_ASSERT_EQUAL_INT32(LevelsView::SECOND, last.action);
-    TEST_ASSERT_EQUAL_INT32(controls::SLIDER_MAX, v.value(1));
+    TEST_ASSERT_EQUAL_INT32(controls::SLIDER_MAX, v.level(1));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(LevelsView::BACK, last.action);
 }
@@ -665,8 +1259,11 @@ void testThreeLevels() {
         tapAt(W - 30, box.y1 + 20 + 22);
         TEST_ASSERT_EQUAL_INT32(actions[i], last.action);
         TEST_ASSERT_EQUAL_INT32(l.values[i] + controls::STEP_PERCENT, last.value);
-        TEST_ASSERT_EQUAL_INT32(l.values[i] + controls::STEP_PERCENT, v.value(i));
+        TEST_ASSERT_EQUAL_INT32(l.values[i] + controls::STEP_PERCENT, v.level(i));
     }
+    // the levels come from levels-view.yml, stacked, and the spread pair stays unbuilt
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "SCREEN")), v.built().object("bottom"));
+    TEST_ASSERT_NULL(v.built().object("first"));
 }
 
 // service: the steps report their pages, the firmware and the config show, and a change of the
@@ -683,6 +1280,9 @@ void testService() {
     TEST_ASSERT_NOT_NULL(find(v.root(), "5835ccf"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "/config.yml"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "3 A adapter"));
+    // the rows come from service-view.yml
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Lights adapter")),
+                          v.built().object("adapter"));
     tapText(v.root(), "Ball sensors");
     TEST_ASSERT_EQUAL_INT32(ServiceView::RECORD, last.action);
     tapText(v.root(), "Calibrate touch");
@@ -692,10 +1292,13 @@ void testService() {
     tapText(v.root(), "Lights adapter");
     TEST_ASSERT_NOT_NULL(find(v.root(), "SWITCH TO 6 A?"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "runs hot"));
+    // the dialog comes from adapter-dialog.yml
+    TEST_ASSERT_NOT_NULL(v.asked().object("dialog"));
     tapText(v.root(), "KEEP 3 A");
     run();
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     TEST_ASSERT_NULL(find(v.root(), "SWITCH TO 6 A?"));
+    TEST_ASSERT_NULL(v.asked().object("dialog"));
     TEST_ASSERT_EQUAL_UINT8(ServiceView::SMALL_ADAPTER_A, v.adapter());
     // confirmed, it reports the larger adapter and shows it
     tapText(v.root(), "Lights adapter");
@@ -744,6 +1347,8 @@ void testSensors() {
     TEST_ASSERT_EQUAL_INT32(1, last.value);
     lv_obj_t* rows = lv_obj_get_parent(lv_obj_get_parent(find(v.root(), "Top lane 2")));
     TEST_ASSERT_TRUE(lv_obj_get_scroll_bottom(rows) > 0);
+    // the rows come from sensors-view.yml, and its row gives the objects of the last
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(rows, 9), v.built().object("sensor"));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(SensorsView::BACK, last.action);
 }
@@ -757,6 +1362,9 @@ void testRecordSensor() {
     v.build(rig.parent, "Top lane 2", pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "Keep every ball off the sensors"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "TOP LANE 2"));
+    // the page comes from record-sensor-view.yml
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "START")), v.built().object("start"));
     tapText(v.root(), "START");
     TEST_ASSERT_EQUAL_INT32(RecordSensorView::START, last.action);
     v.setStage(Stage::MEASURING_CLEAR);
@@ -782,7 +1390,9 @@ void testCalibrateTouch() {
     CalibrateTouchView v;
     v.build(rig.parent, pressed, nullptr);
     run();
-    lv_obj_t* mark = lv_obj_get_child(v.root(), 0);
+    // the page comes from calibrate-touch-view.yml
+    lv_obj_t* mark = v.built().object("mark");
+    TEST_ASSERT_NOT_NULL(mark);
     lv_area_t a;
     lv_obj_get_coords(mark, &a);
     TEST_ASSERT_EQUAL_INT32(0, a.x1);
@@ -827,10 +1437,14 @@ void testWarningLights() {
                             hex(lv_obj_get_style_border_color(ring, LV_PART_MAIN)));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(WarningLightsView::BACK, last.action);
+    // The tiles come from warning-lights-view.yml, and its tile gives the objects of the last.
+    TEST_ASSERT_EQUAL_PTR(failed, v.built().object("tile"));
+    TEST_ASSERT_NOT_NULL(v.built().object("warnings"));
     // Without warnings the header holds no button for them.
     v.build(rig.parent, tiles, 4, 0, pressed, nullptr);
     run();
     TEST_ASSERT_NULL(find(v.root(), LV_SYMBOL_WARNING " 0"));
+    TEST_ASSERT_NULL(v.built().object("warnings"));
 }
 
 // warnings: the warnings show with their counts in a list that scrolls, with a fade at the foot
@@ -860,6 +1474,9 @@ void testWarnings() {
     TEST_ASSERT_TRUE(lv_obj_is_hidden(foot));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(WarningsView::BACK, last.action);
+    // The entries come from warnings-view.yml, and its entry gives the objects of the last.
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_child(entries, 7), v.built().object("entry"));
+    TEST_ASSERT_NULL(v.built().object("times"));
 }
 
 // status: the status bulb shows for a fault and reports a tap, and the card indicator shows while
@@ -875,6 +1492,8 @@ void testStatus() {
     tapAt(W - 10, 10);
     TEST_ASSERT_EQUAL_INT32(StatusView::STATUS, last.action);
     lv_obj_t* card = lv_obj_get_child(v.root(), 1);
+    TEST_ASSERT_EQUAL_PTR(card, v.built().object("card"));
+    TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_SD_CARD, lv_label_get_text(lv_obj_get_child(card, 0)));
     TEST_ASSERT_FALSE(lv_obj_is_visible(card));
     v.setWriting(true);
     run();
@@ -893,19 +1512,28 @@ void testToast() {
     run();
     TEST_ASSERT_FALSE(v.isShowing());
     v.show(true, "BALL SENSOR FAILED", "Top lane 2");
-    run(ToastView::DROP_MS + STEP_MS);
+    run(v.built().length("drop") + STEP_MS);
     TEST_ASSERT_TRUE(v.isShowing());
+    lv_obj_t* toast = v.built().object("toast");
+    TEST_ASSERT_EQUAL_PTR(toast, lv_obj_get_parent(find(v.root(), "BALL SENSOR FAILED")));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::NEON,
+                            hex(lv_obj_get_style_border_color(toast, LV_PART_MAIN)));
     tapText(v.root(), "BALL SENSOR FAILED");
     TEST_ASSERT_EQUAL_INT32(ToastView::OPEN, last.action);
-    run(ToastView::FAULT_MS + 2 * ToastView::DROP_MS);
+    run(v.built().length("leave_failed"));
     TEST_ASSERT_FALSE(v.isShowing());
     // a toast of a device that works again takes no tap and goes sooner
+    TEST_ASSERT_LESS_THAN_UINT32(v.built().length("leave_failed"), v.built().length("leave_works"));
     presses = 0;
     v.show(false, "BALL SENSOR WORKS AGAIN", "Top lane 2");
-    run(ToastView::DROP_MS + STEP_MS);
+    run(v.built().length("drop") + STEP_MS);
+    // the second toast replaces the first, rimmed green
+    TEST_ASSERT_NULL(find(v.root(), "BALL SENSOR FAILED"));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GREEN, hex(lv_obj_get_style_border_color(
+                                                        v.built().object("toast"), LV_PART_MAIN)));
     tapText(v.root(), "WORKS AGAIN");
     TEST_ASSERT_EQUAL_UINT32(0, presses);
-    run(ToastView::WORKS_MS + 2 * ToastView::DROP_MS);
+    run(v.built().length("leave_works"));
     TEST_ASSERT_FALSE(v.isShowing());
 }
 
@@ -928,6 +1556,8 @@ void testChooseName() {
     lv_obj_t* lit = lv_obj_get_parent(find(v.root(), "LEA"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
                             hex(lv_obj_get_style_border_color(lit, LV_PART_MAIN)));
+    // the layout's key names the key of the last name
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "MAXI")), v.built().object("name"));
 }
 
 // name: the keys type a name of up to ten letters, delete takes one off, OK reports the length.
@@ -937,6 +1567,7 @@ void testName() {
     v.build(rig.parent, NameFor{2, 2, 1288450}, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "0 / 10"));
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Z")), v.built().object("letter"));
     // the keys of the first row stand 46 px apart from the left edge, 51 px from the top
     const auto key = [](char c) { tapAt(22 + 46 * ((c - 'A') % 7), 73 + 47 * ((c - 'A') / 7)); };
     key('M');
@@ -969,6 +1600,13 @@ void testHighScores() {
     v.build(rig.parent, "CLASSIC", entries, 3, nullptr, 15, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,288,450"));
+    // the lines stand 27 px apart from 46 px, and the layout's line names the last
+    lv_obj_t* third = v.built().object("line");
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "LEA")), third);
+    lv_area_t a;
+    lv_obj_get_coords(third, &a);
+    TEST_ASSERT_EQUAL_INT32(46 + 2 * 27, a.y1);
+    TEST_ASSERT_NULL(v.built().object("others"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "3RD"));
     lv_obj_t* fresh = lv_obj_get_parent(find(v.root(), "MAXI"));
     lv_obj_t* old = lv_obj_get_parent(find(v.root(), "ANNA"));
@@ -987,12 +1625,27 @@ void testHighScores() {
     v.build(rig.parent, "CLASSIC", entries, 3, "P1 TOM 212,300", 15, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "P1 TOM 212,300"));
+    // the lines then stand 24 px apart
+    lv_obj_get_coords(v.built().object("line"), &a);
+    TEST_ASSERT_EQUAL_INT32(46 + 2 * 24, a.y1);
 }
 
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testScore);
+    RUN_TEST(testPlace);
+    RUN_TEST(testCaption);
     RUN_TEST(testNotice);
+    RUN_TEST(testNoticeObjects);
+    RUN_TEST(testStarved);
+    RUN_TEST(testGone);
+    RUN_TEST(testLayouts);
+    RUN_TEST(testContracts);
+    RUN_TEST(testSharedRoom);
+    RUN_TEST(testReplace);
+    RUN_TEST(testCardLayouts);
+    RUN_TEST(testCardWait);
+    RUN_TEST(testPresses);
     RUN_TEST(testLaunchCard);
     RUN_TEST(testCurtain);
     RUN_TEST(testGameOver);

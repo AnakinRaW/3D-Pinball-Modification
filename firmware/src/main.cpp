@@ -15,6 +15,7 @@
 #include "components/lamps.h"
 #include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
+#include "components/controls.h"
 #include "components/screen.h"
 #include "components/video-player.h"
 #include "core/device-monitor.h"
@@ -35,7 +36,10 @@
 #include "drivers/touch.h"
 #include "game/machine.h"
 #include "host/game-host.h"
+#include "host/host-lights.h"
 #include "host/host-screens.h"
+#include "host/screen-access.h"
+#include "host/views/view-files.h"
 #include "io/command-input.h"
 #include "io/i2c-bus.h"
 #include "io/usb-card-link.h"
@@ -49,8 +53,6 @@
 #include <FastLED.h>
 #pragma GCC diagnostic pop
 
-constexpr uint32_t BLINK_MS = 500;   // half the LED's blink period
-constexpr uint32_t US_PER_MS = 1000;
 /// The most driver events one pass of the main loop hands on, an estimate. A debug build reports a
 /// pass that finds more waiting.
 constexpr uint32_t EVENTS_PER_PASS = 64;
@@ -129,11 +131,33 @@ static void guardCard(const char* directory) {
     cardService.guard(directory);
 }
 
-static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion};
-static GameHost host(machine, {nullptr, guardCard});
+static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
+// The host's show player holds its steps in RAM2. Its constructor runs at the start.
+DMAMEM static HostLights hostLights(lamps);
+static GameHost host(machine, {nullptr, guardCard, &hostLights});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch, backlight);
 
 /// The games the firmware carries, the built-in game first.
+
+namespace {
+/// Writes each mistake of a host view's layout to the log.
+class LayoutWarnings : public FileReport {
+public:
+    void found(const FileProblem& p) override {
+        logWarning("host", "%s:%u:%u: %s", p.file, unsigned(p.line), unsigned(p.column), p.text);
+    }
+};
+
+/// Keeps the screen drawing while a layout waits for the card, so the loading sign turns.
+class StartWait final : public CardWait {
+public:
+    void waiting() override {
+        screen.render();
+        // The read goes on in the storage task, which a tick of rest lets run.
+        vTaskDelay(1);
+    }
+};
+}   // namespace
 
 /// Gets why the machine restarted itself before this start, as the watchdog's begin() read it.
 static HostScreens::Restart restartOf(const Watchdog& w) {
@@ -185,23 +209,30 @@ static void runMainTask(void*) {
     useCoreFaultHandler();
     NVIC_SET_PRIORITY(IRQ_TEMPERATURE_PANIC, TEMPERATURE_PANIC_PRIORITY);
     NVIC_SET_PRIORITY(IRQ_GPIO6789, PIN_PRIORITY);
+    // LEDs may light up in any color at power-on, so every chain turns black before the start
+    // reads the card.
+    if (!Lighting::blank()) {
+        logWarning("main", "the LED chains get no black frame, so they keep their power-on colors");
+    }
 
     // Without a card the log does not begin. Every line is then lost.
     const bool card = storage.begin();
     if (!deviceMonitor.watch(Device::SD_CARD, storage)) {
         logWarning("main", "the device monitor does not watch the card");
     }
-    // The watchdog begins ahead of the solenoids, so it guards the coils from their first pull. A
-    // card that holds up its mount only delays the start, since the watchdog begins after it.
-    watchdog.watch(solenoids);
-    watchdog.begin();
-    // Every coil pulls once, at the longest pull time, since the config is read after the log.
-    if (!solenoids.begin()) {
-        logWarning("main", "the solenoid driver does not begin, so no coil fires");
+    if (!backlight.begin()) {
+        logWarning("main", "the backlight driver does not begin, so the backlight stays off");
     }
-    if (!deviceMonitor.watch(Device::SOLENOIDS, solenoids)) {
-        logWarning("main", "the device monitor does not watch the solenoids");
+    // The screen shows the loading sign while the layouts wait for the card. The backlight comes on
+    // at full brightness once the panel shows black, and takes the config's level once the config
+    // is read. A display that does not begin leaves it off.
+    const bool shown = display.begin();
+    if (shown) {
+        backlight.set(Backlight::FULL_PERCENT);
+    } else {
+        logWarning("main", "the display does not begin, so the screen stays dark");
     }
+    screen.begin();
     static CardFile first(storage.openWriter(LOG_FIRST));
     static CardFile second(storage.openWriter(LOG_SECOND));
     static Logger logger(first, second, logBuffer, sizeof logBuffer);
@@ -210,9 +241,32 @@ static void runMainTask(void*) {
         static uint8_t secondHead[Logger::HEAD_BYTES];
         logger.begin(readLogStart(LOG_FIRST, firstHead), readLogStart(LOG_SECOND, secondHead));
     }
+    // The host's views read their layouts before the watchdog begins. Until the main loop runs,
+    // only FreeRTOS's idle task feeds the watchdog. A slow card keeps the storage task busy for
+    // seconds over the layouts' files, which starves the idle task. No coil can pull before the
+    // watchdog begins, so the wait only delays the start. libyaml takes its buffers from the
+    // heap, which still has all its room here.
+    lv_obj_t* sign = controls::loading(ScreenAccess::hostLayer(screen));
+    StartWait wait;
+    LayoutWarnings layoutWarnings;
+    viewFiles().begin(files, layoutWarnings, &wait);
+    lv_obj_delete(sign);
+    // The watchdog begins ahead of the solenoids, so it guards the coils from their first pull.
+    watchdog.watch(solenoids);
+    watchdog.begin();
     watchdog.report();
+    // Every coil pulls once, at the longest pull time, since the config is read after the log.
+    if (!solenoids.begin()) {
+        logWarning("main", "the solenoid driver does not begin, so no coil fires");
+    }
+    if (!deviceMonitor.watch(Device::SOLENOIDS, solenoids)) {
+        logWarning("main", "the device monitor does not watch the solenoids");
+    }
     // Without a card every setting takes its default.
     config.begin();
+    if (shown) {
+        backlight.setLevel(screenLevel(config));
+    }
     solenoids.configure(solenoidSettings(config));
     // The heap still has room for libyaml's buffers, which the lamps' and the lighting's memory
     // splits up next.
@@ -235,16 +289,6 @@ static void runMainTask(void*) {
         logWarning("main", "the audio driver does not begin, so no sound plays");
     }
 
-    if (!backlight.begin()) {
-        logWarning("main", "the backlight driver does not begin, so the backlight stays off");
-    }
-    // The backlight comes on once the panel shows black. A display that does not begin leaves it
-    // off.
-    if (display.begin()) {
-        backlight.setLevel(screenLevel(config));
-    } else {
-        logWarning("main", "the display does not begin, so the screen stays dark");
-    }
     // After the display, so the black screen does not wait for the touch controller.
     touch.configure(touchSettings(config));
     if (!touch.begin()) {
@@ -281,13 +325,11 @@ static void runMainTask(void*) {
         logWarning("main", "the device monitor does not watch the servo");
     }
 
-    screen.begin();
     videoPlayer.begin();
     if (!lamps.begin()) {
         logWarning("main", "the lamps do not begin, so no lamp lights");
     }
     delete lampConfig;
-    pinMode(LED_BUILTIN, OUTPUT);
     if (!commands.add(CardService::PREFIX, cardService)) {
         logWarning("main", "the card service takes no command from the computer");
     }
@@ -309,12 +351,7 @@ static void runMainTask(void*) {
     checkInterruptPriorities();
 
     watchdog.loopStarts();
-    uint32_t toggledUs = nowUs();
     for (;;) {
-        if (elapsedMs(toggledUs, BLINK_MS)) {
-            toggledUs += BLINK_MS * US_PER_MS;
-            digitalToggleFast(LED_BUILTIN);
-        }
         // One event past the cap shows that more waited. It stays first for the next pass, so the
         // order holds.
         static DriverEvent pending[EVENTS_PER_PASS + 1];

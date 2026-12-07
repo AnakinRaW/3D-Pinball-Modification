@@ -1,20 +1,20 @@
 # Game files: plan
 
-The work comes in two stages. The first stage builds the light shows from `.lights` files and the slides on the screen through LVGL. It ends with the first of the host's screens drawn from a file and with an editor for such files in the Arcade. Complete games in `game.yml` follow in the second stage, later, together with the host's other screens. [`game-files.md`](../firmware/game-files.md) gives the game files, the host's layouts and the classes. Each piece comes with computer tests and its rows in [`testing.md`](../firmware/testing.md).
+The work comes in two stages. The first stage builds the light shows from `.lights` files and the slides on the screen through LVGL. It ends with the host's screens drawn from files and with an editor for such files in the Arcade. Complete games in `game.yml` follow in the second stage, later. [`game-files.md`](../firmware/game-files.md) gives the game files, the host's layouts and the classes. Each piece comes with computer tests and its rows in [`testing.md`](../firmware/testing.md).
 
 ## Stage 1: shows and slides
 
-The pieces of this stage need only code that exists: `Layer`, the lamps with [`since()`](../../firmware/src/components/lamps.h), the screen, the picture memory, the video player, the storage driver and the host's views.
+Every step of this stage stands as code. The pieces needed only code that existed before them: `Layer`, the lamps with [`since()`](../../firmware/src/components/lamps.h), the screen, the picture memory, the video player, the storage driver and the host's views.
 
 ### Step 1: the YAML tree and the lamp names
 
-`YamlTree` holds a parsed YAML file in memory its user gives. Every entry gives its name, its text, its line and its column. libyaml takes its memory from the heap during each parse, which `firmware/CLAUDE.md` allows during the start and when the host switches games.
+`YamlTree` holds a parsed YAML file in memory the caller hands it. Every entry gives its name, its text, its line and its column. libyaml takes its memory from the heap during each parse, which `firmware/CLAUDE.md` allows during the start and when the host switches games.
 
 The config names each lamp and the machine's groups. A show names its lamps, so the names come before the show player.
 
 ### Step 2: the show player
 
-The show player reads a `.lights` file into a `YamlTree` and plays its tracks on one layer with `since()`. A higher track covers a lower one. When an effect of a higher track ends, the player starts the lower track's effect again and dates it back with `since()` to the moment it first began, so a pulse or a run goes on in step. A restored `fade()` starts from the color the lamp shows at that moment. A lamp name the config does not know is an error with the file, the line and the column. The Arcade's Studio plays the same shows through the firmware's WebAssembly module.
+The show player reads a `.lights` file into a `YamlTree` and plays it on one layer. A higher track covers a lower one. Where an effect of a higher track ends, the lower track shows again as though it had run the whole time. A lamp name the config does not know is an error with the file, the line and the column. The Arcade's Studio plays the same shows through the firmware's WebAssembly module.
 
 ### Step 3: the slides
 
@@ -22,13 +22,13 @@ The slide class builds LVGL objects from a list of widgets. [`slide-test.md`](sl
 
 ### Step 4: the first host layout
 
-The view [`notice-view`](../../firmware/src/host/views/notice-view.h) reports the faults the machine found at its start. It takes its layout from the file `notice-view.yml` beside its class. The file holds the widgets with their places and their parameters, from the widgets [`game-files.md`](../firmware/game-files.md#screen) gives the host. The view's class keeps what the view does. It fills the named widgets and turns each press into its action.
+The view [`notice-view`](../../firmware/src/host/views/notice-view.h) reports the faults the machine found at its start. It takes its layout from the file `notice-view.yml` in `firmware/src/resources/views/`. The file holds the widgets with their places and their parameters. [`game-files.md`](../firmware/game-files.md#screen) gives the widgets a host's file may hold. The view's class keeps what the view does. It fills the named widgets and turns each press into its action.
 
 The build embeds the file unchanged in the flash. At start-up the host reads it into a `YamlTree`. The slide reader of [`slide-test.md`](slide-test.md#step-4-the-slide-reader) fills the widgets from the tree. The slide class builds them. A computer test reads every embedded file in the same way and fails on any error. A broken layout therefore never reaches a build that CI passes.
 
-The Arcade's Screens tab shows the view from the file. A comparison in the WebAssembly module holds the pixels of the view from the file equal to those of the C++ view it replaces. The Arcade reads the file from the repository and builds the view again after each change, without a build.
+The Arcade's Screens tab shows the view from the file. The Arcade reads the file from the repository and builds the view again after each change, without a build.
 
-Reading the host's layouts at start-up has a budget of 100 ms. On the Teensy, 64 KB of sample YAML took 144–172 ms before lazy formatting, exceeding that budget in this stress case. The expected 20–28 KB of host layouts is estimated at 45–75 ms at that rate. A variant that formats an entry's name only when reporting an error took 1.70 ms/KB cold and 1.15 ms/KB warm, compared with 2.68 and 2.23 ms/KB before the change; libyaml alone took 0.58 ms/KB. That puts the expected host layouts at 23–48 ms with lazy formatting. The first real embedded layouts will be measured on the Teensy; a build step that translates them into C++ stays deferred unless they exceed the budget.
+Reading the host's layouts at start-up has a budget of 100 ms. The debug build on the Teensy reads all 23 layouts with their 29,644 bytes in 89.7 ms. The card takes 41.6 ms of that, since the start asks it for a file of every layout and a card without layouts answers each request with a miss. Parsing the layouts the firmware carries takes the other 48.1 ms. A directory listing of `/views/` would save most of the card's share, and [stage 2](#step-1-classes-that-need-no-game-or-host-code) brings such a listing to the storage driver.
 
 ### Step 5: the editor in the Arcade
 
@@ -37,6 +37,10 @@ The Arcade gets an editor for the host's layouts and the game's slides. The widg
 The editor starts as the text of a file beside the screen. The text takes the schema for its completion and its errors. The screen is the firmware's WebAssembly module. It builds the slide or the view from the text after each change. The slide reader's errors stand beside their lines.
 
 The editor then grows a palette of the widgets, a tree of the file and a panel with the parameters of the selected widget. The schema gives the panel its fields. A widget moves and changes its size under the mouse. Undo takes a change back. A click on the screen selects the widget in the text. The editor writes the file in the repository through the Arcade's development server. The text stays the source of what the screen shows.
+
+### Step 6: the host's other views
+
+The host's other views take their layouts from files, as the notice did in [step 4](#step-4-the-first-host-layout). They go one view at a time, in the order `machine-views`, `settings-views`, `name-views`, `stage-views` and `game-views`. `repeat` builds an entry for each item the host hands over, such as a tile for each device or a row for each ball sensor. Three widgets follow the finger: the ring of game cards, the menu at the right edge and the mark of the touch calibration. C++ draws them. The file places them and sets their parameters. The game choice and the menu come last, since they need those widgets.
 
 ## Stage 2: complete games
 
@@ -57,8 +61,6 @@ The host takes the work every game shares:
 - At power-up it shows the game choice, with the built-in game as the first card. A single game starts at once. Without a card, a warning shows and the built-in game starts.
 - After every game it asks each player for a name. The host then compares every score with the game's list and writes `highscores.yml`. Without a card, the built-in game's list stays in RAM until power-off.
 - A swipe from the right edge opens its menu.
-
-The host's other views take their layouts from files, as the report did in the [first stage](#step-4-the-first-host-layout). They go one view at a time, in the order `machine-views`, `settings-views`, `name-views`, `stage-views` and `game-views`. The comparison in the WebAssembly module holds each to the pixels of its C++ view. The ring of game cards, the menu at the right edge and the mark of the touch calibration become widgets of the host. C++ draws each of them and follows the finger. The file places it and sets its parameters. `repeat` builds an entry for each item the host hands over, such as a card for each game or a row for each ball sensor. The game choice and the menu come last, since they need those widgets.
 
 ### Step 3: the game interpreter
 

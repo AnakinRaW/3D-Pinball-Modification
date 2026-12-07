@@ -4,9 +4,9 @@
 import type { ComponentType } from "preact";
 import type { Model, State } from "../../state";
 import { Placeholder } from "../Placeholder";
-import { ScreenPanel, ScreenScenes } from "../ScreenPanel";
-import { studio, StudioControls, StudioCurrent, StudioStatus } from "./tabs/lights/Lights";
-import { MachineStage } from "./MachineStage";
+import { LayoutFiles, LayoutProperties } from "./tabs/screens/LayoutEditor";
+import { ScreenPanel, ScreenScenes } from "./tabs/screens/ScreenPanel";
+import { LightsBrightness, LightsFiles, LightsSide, LightsStage, studio } from "./tabs/lights/Lights";
 import type { TabKey } from "./state";
 
 export interface Panel {
@@ -33,20 +33,16 @@ export const TABS: Tab[] = [
   {
     key: "screens",
     label: "Screens",
-    stage: ({ state }) => <ScreenPanel module={studio.lights.value} state={state} />,
-    side: ({ state }) => <ScreenScenes module={studio.lights.value} state={state} />,
+    left: ({ state }) => <LayoutFiles module={studio.lights.value} state={state} />,
+    stage: ({ state }) => <ScreenPanel module={studio.lights.value} state={state} mode="edit" />,
+    side: () => <LayoutProperties module={studio.lights.value} />,
   },
   {
     key: "lights",
     label: "Lights",
-    left: StudioControls,
-    stage: MachineStage,
-    side: ({ model, state }) => (
-      <>
-        <StudioStatus model={model} state={state} />
-        <StudioCurrent model={model} />
-      </>
-    ),
+    left: LightsFiles,
+    stage: LightsStage,
+    side: LightsSide,
   },
   {
     key: "sounds",
@@ -56,7 +52,15 @@ export const TABS: Tab[] = [
   {
     key: "play",
     label: "Play",
-    stage: todo("Play", "The game on the firmware's game runtime, with events raised by clicks on the machine"),
+    // The firmware's host and its screens run here as on the machine, until the game runtime
+    // joins them.
+    stage: ({ state }) => <ScreenPanel module={studio.lights.value} state={state} />,
+    side: ({ model, state }) => (
+      <>
+        <ScreenScenes module={studio.lights.value} state={state} />
+        <LightsBrightness model={model} />
+      </>
+    ),
   },
 ];
 

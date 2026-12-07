@@ -1,0 +1,44 @@
+# The curtain of CurtainView between the host and a game, with the plaque naming where it goes.
+# The class plays close and open and fills the plaque.
+widgets:
+  - type: curtain
+    name: left
+    width: 162
+    glow: 6
+    glow_color: black
+    glow_opacity: 153
+    transitions:
+      close: {property: x, to: 0, ms: 250, ease: out}
+      open: {property: x, to: -162, ms: 300, ease: in}
+  - type: curtain
+    name: right
+    width: 162
+    glow: 6
+    glow_color: black
+    glow_opacity: 153
+    transitions:
+      close: {property: x, to: 158, ms: 250, ease: out}
+      open: {property: x, to: 320, ms: 300, ease: in}
+  - {type: valance}
+  - type: stack
+    name: plaque
+    flow: row
+    gap: 4
+    main: center
+    cross: center
+    h_align: center
+    v_align: center
+    hidden: true
+    widgets:
+      - {type: bulb, light: lit, width: 8}
+      - type: rect
+        width: 128
+        height: 48
+        radius: 8
+        border_width: 2
+        border_color: bulb
+        color: gold_light
+        gradient: gold_dark
+        widgets:
+          - {type: label, name: where, font: display, size: 17, color: shadow, h_align: center, v_align: center}
+      - {type: bulb, light: lit, width: 8}

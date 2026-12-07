@@ -1,626 +1,491 @@
-// The studio's Lights tab: the firmware's lamps component, lighting driver and screen run in the
-// browser on a simulated clock. The left panel picks lamps, named groups and strips by their names
-// and starts an effect on them with one click, the drawing shows the colors the chains carry, and
-// the right panel shows the clock, the profile, the running effects as a stack and the current the
-// machine draws. The Screens tab runs on the same module.
-import { signal } from "@preact/signals";
-import { useEffect, useState } from "preact/hooks";
-import { ADAPTERS, type Adapter } from "../../../../model/current";
-import { shortName, type Item } from "../../../../model/playfield";
-import {
-  drawingColors,
-  loadLights,
-  PALETTES,
-  readChains,
-  type EffectSpec,
-  type Kind,
-  type LightsModule,
-  type Paint,
-  type Target,
-} from "../../../../sim/lights";
-import { advanceWith, lampNames, parseSequence, SequencePlayer, type Parsed } from "../../../../sim/sequence";
+// The studio's Lights tab on the firmware's lamps component, lighting driver and show player in
+// WebAssembly. The left panel lists the playground and the light shows of tools/arcade/lights. Below
+// the list it holds the playground's effect and its stack of running effects with a way into the LED
+// places, the strips' anchors of the LED places, or the tracks and steps of the open show with Undo,
+// Redo and Save. The stage shows the machine and, under it, the open show as a timeline with its YAML
+// beside it. The right panel holds the playground's clock and profile, the picked anchor, or the
+// properties of the step picked with the player's mistakes, and the current the machine draws. The
+// Screens tab runs on the same module.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { ADAPTERS } from "../../../../model/current";
+import { problemLine } from "../../../../sim/shows";
 import type { Model, State } from "../../../../state";
 import { CurrentReadout } from "../../../CurrentReadout";
+import { MachineStage } from "../../MachineStage";
+import { useUndoKeys } from "../../undo-keys";
+import "./lights.css";
+import {
+  adapter,
+  advance,
+  ambientBrightness,
+  cap,
+  chains,
+  ensureLoaded,
+  FRAME_MS,
+  lights,
+  nowMs,
+  playfieldBrightness,
+  running,
+  setView,
+  speed,
+  status,
+} from "./lights-state";
+import {
+  clearPlayground,
+  EffectPanel,
+  hidePlayground,
+  PlaygroundEffects,
+  layers,
+  pickPlaygroundTarget,
+  PlaygroundStatus,
+  selection,
+  showPlayground,
+  tried,
+  triedSteps,
+} from "./Playground";
+import { addStep, applyChange, showOf } from "./show-edit";
+import {
+  canRedo,
+  canUndo,
+  editShow,
+  openShow,
+  openText,
+  parkShow,
+  playhead,
+  redoShow,
+  reloadShow,
+  runClock,
+  savedShows,
+  saveShow,
+  selectedStep,
+  selectedTrack,
+  setShowText,
+  showInfo,
+  showTexts,
+  foldedTracks,
+  showHeight,
+  textShown,
+  textWidth,
+  undoShow,
+} from "./show-state";
+import { closePlaces, openPlaces, PlaceProps, placesChanged, PlacesList, placesOpen, redoPlaces, undoPlaces, usePlacePicks } from "./Places";
+import { ShowText } from "./ShowText";
+import { StepProps, setStepTarget } from "./StepProps";
+import { shiftDown, targetOf, trackShift } from "./targets";
+import { ShowBar, stepLabel, Timeline, trackCount } from "./Timeline";
+
+export { targetLabel, targetOf, type TargetRef } from "./targets";
+export type { Layer } from "./Playground";
 
 const MAX_STEP_MS = 100; // a pass of the loop never advances the clock further, so a hidden tab does not jump
-const LAST_KEY = 199; // the effects started by hand take keys 1 to 199
-const SEQUENCE_KEY = 200; // a light sequence's tracks take the keys from here
-const SEQUENCE_PRIORITY = 10; // its track 0 lies at this priority, each higher track one above
-const SPEEDS = [0.25, 1, 4];
 
-type Status = "loading" | "missing" | "failed" | "ready";
-
-// what an effect goes to: every playfield lamp, one lamp or a named group by its name, or a strip
-export type TargetRef =
-  | { kind: "playfield" }
-  | { kind: "lamp"; name: string }
-  | { kind: "group"; name: string }
-  | { kind: "strip"; target: Target };
-
-// a running effect of the stack: its layer's key, what it shows, the effects it started, and whether
-// it is muted, which takes it off the lamps and keeps it in the stack
-export interface Layer {
-  key: number;
-  label: string;
-  specs: EffectSpec[];
-  muted: boolean;
+// Opens a show by its name, or the playground for null. A show puts the clock at its start and
+// pauses it, and the playground's effects leave the lamps until the playground opens again.
+export function openLightsFile(name: string | null): void {
+  closePlaces();
+  if (openShow.value === name) return;
+  const m = lights.value;
+  const fromPlayground = openShow.value === null;
+  openShow.value = name;
+  selectedStep.value = null;
+  selectedTrack.value = 0;
+  playhead.value = 0;
+  if (!m) return;
+  if (name === null) {
+    m.showStop();
+    showInfo.value = null;
+    showPlayground(m);
+    running.value = true;
+    advance(m, FRAME_MS);
+    return;
+  }
+  if (fromPlayground) hidePlayground(m);
+  running.value = false;
+  reloadShow();
 }
 
-// the module and what runs on it, kept across switches between the views
-const lights = signal<LightsModule | null>(null);
-const status = signal<Status>("loading");
-const running = signal(true);
-const speed = signal(1);
-const nowMs = signal(0);
-const cap = signal(255);
-const chains = signal<Uint8Array[]>([]); // the colors of the frame shown
-const adapter = signal<Adapter>(3);
-// the running effects, the top of the stack first, which lies at the highest priority
-const layers = signal<Layer[]>([]);
-const selection = signal<TargetRef[]>([{ kind: "playfield" }]);
-// the .lights files of the Arcade, by their file name
-const SEQUENCE_FILES = Object.fromEntries(
-  Object.entries(import.meta.glob<string>("../../../../../lights/*.lights", { query: "?raw", import: "default", eager: true })).map(
-    ([path, text]) => [path.split("/").pop()!.replace(/\.lights$/, ""), text],
-  ),
-);
-const player = signal<SequencePlayer | null>(null);
-const sequenceName = signal(Object.keys(SEQUENCE_FILES)[0] ?? "");
-const parsedSequence = signal<Parsed>({ sequence: null, errors: [] });
-let nextKey = 1;
-let loading: Promise<void> | null = null;
-let shiftHeld = false; // a click in the drawing with Shift adds to the targets
-let dragged = -1; // the stack's place of the effect being dragged
-
-function ensureLoaded(model: Model) {
-  loading ??= loadLights()
-    .then((m) => {
-      if (!m) {
-        status.value = "missing";
-        return;
-      }
-      if (!m.setUp(model.hw.configText)) {
-        status.value = "failed";
-        return;
-      }
-      adapter.value = m.adapterA() as Adapter;
-      lights.value = m;
-      status.value = "ready";
-    })
-    .catch(() => {
-      status.value = "failed";
-    });
-  return loading;
+// Adds a step to the open show on the track picked at the playhead: steady white on the playfield
+// for a second.
+function addDefaultStep(): void {
+  const added = addStep(openText(), [
+    ["at", Math.round(playhead.value / 10) * 10],
+    ["track", selectedTrack.value],
+    ["lamps", "playfield"],
+    ["effect", "set"],
+    ["a", "white"],
+    ["for", 1000],
+  ]);
+  if (!added) return;
+  editShow(added.change);
+  selectedStep.value = added.index;
 }
 
-const STRIPS: { target: Target; label: string }[] = [
-  { target: "perimeterLeft", label: "Perimeter left" },
-  { target: "perimeterRight", label: "Perimeter right" },
-  { target: "perimeter", label: "Perimeter" },
-  { target: "ceiling", label: "Ceiling" },
-  { target: "ambient", label: "Ambient" },
-];
-const STRIP_TARGETS: Record<string, Target> = {
-  perimeter_left: "perimeterLeft",
-  perimeter_right: "perimeterRight",
-  ceiling: "ceiling",
-};
-// the effects, each started with one click
-const EFFECTS: { kind: Kind; label: string }[] = [
-  { kind: "set", label: "Set" },
-  { kind: "blink", label: "Blink" },
-  { kind: "pulse", label: "Pulse" },
-  { kind: "fade", label: "Fade" },
-  { kind: "run", label: "Run" },
-  { kind: "alternate", label: "Alternate" },
-  { kind: "off", label: "Off" },
-];
-const SWATCHES = ["#ff0000", "#ff7800", "#ffd000", "#00ff00", "#00e0ff", "#0000ff", "#a000ff", "#ffffff"];
-
-const rgb = (h: string) => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) });
-
-export const targetLabel = (t: TargetRef) =>
-  t.kind === "playfield" ? "Playfield" : t.kind === "strip" ? STRIPS.find((s) => s.target === t.target)!.label : t.name;
-const sameTarget = (a: TargetRef, b: TargetRef) => targetLabel(a) === targetLabel(b) && a.kind === b.kind;
-// the value of a target in the list that adds one
-const targetValue = (t: TargetRef) => (t.kind === "playfield" ? "playfield" : t.kind === "strip" ? `strip:${t.target}` : `${t.kind}:${t.name}`);
-function targetFrom(value: string): TargetRef | null {
-  if (value === "playfield") return { kind: "playfield" };
-  const [kind, name] = [value.slice(0, value.indexOf(":")), value.slice(value.indexOf(":") + 1)];
-  if (kind === "strip") return { kind: "strip", target: name as Target };
-  if (kind === "lamp" || kind === "group") return { kind, name };
-  return null;
-}
-
-// a paint as the controls hold it: a color, a palette, or the effect below
-interface PaintChoice {
-  source: "color" | "below" | (typeof PALETTES)[number];
-  color: string;
-  by: "time" | "position" | "value";
-}
-const toPaint = (c: PaintChoice): Paint =>
-  c.source === "color" ? rgb(c.color) : c.source === "below" ? { none: true } : { palette: c.source, by: c.by };
-
-function PaintPicker({ label, value, onChange }: { label: string; value: PaintChoice; onChange: (v: PaintChoice) => void }) {
+export function LightsFiles({ model, state }: { model: Model; state: State }) {
+  const [said, setSaid] = useState("");
+  useUndoKeys(
+    () => (placesOpen.value ? undoPlaces(state) : undoShow()),
+    () => (placesOpen.value ? redoPlaces(state) : redoShow()),
+  );
+  const name = openShow.value;
+  const text = openText();
+  const show = showOf(text);
+  const tracks = trackCount(show.steps);
+  const m = lights.value;
   return (
-    <div class="field paint">
-      <span>{label}</span>
-      <select value={value.source} onChange={(e) => onChange({ ...value, source: (e.target as HTMLSelectElement).value as PaintChoice["source"] })}>
-        <option value="color">Color</option>
-        <option value="below">Below</option>
-        {PALETTES.map((p) => (
-          <option key={p} value={p}>
-            {p}
-          </option>
+    <aside class="list studio-controls lights-files">
+      <h3>Files</h3>
+      <ul class="lights-file-list">
+        <li>
+          <button class={name === null ? "active" : ""} data-file="" onClick={() => openLightsFile(null)}>
+            Playground
+          </button>
+        </li>
+        {Object.keys(showTexts.value).map((n) => (
+          <li key={n}>
+            <button class={n === name ? "active" : ""} data-file={n} onClick={() => openLightsFile(n)}>
+              {n}.lights
+              {showTexts.value[n] !== savedShows.value[n] && <span class="muted"> •</span>}
+            </button>
+          </li>
         ))}
-      </select>
-      {value.source === "color" && (
-        <input type="color" value={value.color} onInput={(e) => onChange({ ...value, color: (e.target as HTMLInputElement).value })} />
+      </ul>
+      {name === null && placesOpen.value ? (
+        <PlacesList state={state} model={model} />
+      ) : name === null ? (
+        <>
+          <div class="actions">
+            <button
+              onClick={() => {
+                if (m) clearPlayground(m);
+              }}
+            >
+              Clear
+            </button>
+          </div>
+          <h3>Effect</h3>
+          <EffectPanel />
+          <PlaygroundEffects />
+          <button class="lights-places-open" data-action="led-places" title="Where the perimeter LEDs lie on the machine in 3D" onClick={() => openPlaces(state, () => openLightsFile(null))}>
+            LED places
+            {placesChanged(model, state) && " •"}
+          </button>
+        </>
+      ) : (
+        <>
+          <div class="actions">
+            <button data-action="undo" disabled={!canUndo(name)} onClick={undoShow}>
+              Undo
+            </button>
+            <button data-action="redo" disabled={!canRedo(name)} onClick={redoShow}>
+              Redo
+            </button>
+            <button data-action="save" disabled={text === savedShows.value[name]} onClick={() => void saveShow(name).then(setSaid)}>
+              Save
+            </button>
+          </div>
+          {said && <p class="muted">{said}</p>}
+          <div class="lights-tracks-head">
+            <h3>Tracks</h3>
+            <button data-action="add-step" title="Add a step to the track picked at the playhead" onClick={addDefaultStep}>
+              +
+            </button>
+          </div>
+          <ol class="lights-tracks">
+            {Array.from({ length: tracks }, (_, i) => tracks - 1 - i).map((track) => (
+              <li key={track} data-track={track}>
+                <div class="lights-track-row">
+                  <button
+                    class="lights-fold"
+                    data-fold={track}
+                    aria-expanded={!foldedTracks.value.includes(track)}
+                    title={foldedTracks.value.includes(track) ? "Expand" : "Collapse"}
+                    onClick={() => {
+                      const rest = foldedTracks.value.filter((t) => t !== track);
+                      foldedTracks.value = foldedTracks.value.includes(track) ? rest : [...rest, track];
+                    }}
+                  >
+                    {foldedTracks.value.includes(track) ? "▸" : "▾"}
+                  </button>
+                  <button class={`lights-track-name${track === selectedTrack.value ? " active" : ""}`} onClick={() => (selectedTrack.value = track)}>
+                    Track {track}
+                  </button>
+                </div>
+                <ul hidden={foldedTracks.value.includes(track)}>
+                  {show.steps
+                    .filter((s) => s.track === track)
+                    .map((s) => (
+                      <li key={s.index}>
+                        <button
+                          class={s.index === selectedStep.value ? "active" : ""}
+                          data-step={s.index}
+                          onClick={() => {
+                            selectedStep.value = s.index;
+                            selectedTrack.value = s.track;
+                          }}
+                        >
+                          <span class="muted">{(s.atMs / 1000).toFixed(2)}</span> {stepLabel(s)}
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
-      {value.source !== "color" && value.source !== "below" && (
-        <select value={value.by} onChange={(e) => onChange({ ...value, by: (e.target as HTMLSelectElement).value as PaintChoice["by"] })}>
-          <option value="value">by value</option>
-          <option value="time">by time</option>
-          <option value="position">by position</option>
-        </select>
+    </aside>
+  );
+}
+
+const SHOW_MIN_PX = 120; // the bar and two rows of the timeline
+const MACHINE_MIN_PX = 160; // what the machine keeps above the show
+
+// The line between the machine and the show, which a drag moves to give the show more height or less.
+function ShowGrip() {
+  const press = (e: MouseEvent) => {
+    e.preventDefault();
+    const stage = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
+    const onMove = (m: MouseEvent) => {
+      showHeight.value = Math.round(Math.min(stage.height - MACHINE_MIN_PX, Math.max(SHOW_MIN_PX, stage.bottom - m.clientY)));
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+  return <div class="lights-grip" role="separator" aria-orientation="horizontal" data-testid="show-grip" onMouseDown={press} />;
+}
+
+const TEXT_MIN_PX = 240; // the text beside the timeline at its narrowest
+const TIMELINE_MIN_PX = 200; // what the timeline keeps beside the text
+
+// The line between the timeline and the show's text, which a drag moves to give the text more width
+// or less.
+function TextGrip() {
+  const press = (e: MouseEvent) => {
+    e.preventDefault();
+    const work = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
+    const onMove = (m: MouseEvent) => {
+      textWidth.value = Math.round(Math.min(work.width - TIMELINE_MIN_PX, Math.max(TEXT_MIN_PX, work.right - m.clientX)));
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+  return <div class="lights-text-grip" role="separator" aria-orientation="vertical" data-testid="text-grip" onMouseDown={press} />;
+}
+
+export function LightsStage({ model, state }: { model: Model; state: State }) {
+  const open = openShow.value !== null;
+  return (
+    <div class={`lights-stage${open ? " with-show" : ""}`}>
+      <div class="lights-machine">
+        <MachineStage model={model} state={state} />
+      </div>
+      {open && <ShowGrip />}
+      {open && (
+        <div class="lights-show" style={{ height: `${showHeight.value}px` }}>
+          <ShowBar />
+          <div class="lights-work" style={textShown.value ? { gridTemplateColumns: `minmax(0, 1fr) 6px ${textWidth.value}px` } : undefined}>
+            <Timeline />
+            {textShown.value && <TextGrip />}
+            {textShown.value && <ShowText />}
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
-function NumberField({ label, value, onChange, min = 0, max = 65535 }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number }) {
-  return (
-    <label class="field">
-      <span>{label}</span>
-      <input type="number" min={min} max={max} value={value} onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))} />
-    </label>
-  );
-}
-
-// the playfield lamp or the strip a click in the drawing picked
-export function targetOf(model: Model, item: Item | null): TargetRef | null {
-  if (!item) return null;
-  const lampId = item.kind === "lamp" ? item.id : item.kind === "placement" ? model.pf.lamps.find((l) => l.on === item.id)?.id : undefined;
-  const span = lampId ? model.hw.spans.get(lampId) : undefined;
-  if (span) return { kind: "lamp", name: span.name };
-  const strip = item.kind === "led" ? item.strip : item.kind === "strip" ? item.id : undefined;
-  const group = strip ? model.hw.map.strips[strip] : undefined;
-  if (group && STRIP_TARGETS[group]) return { kind: "strip", target: STRIP_TARGETS[group] };
-  return null;
-}
-
-// The effect calls of a target: a lamp is the playfield's lamp of its name, as the firmware orders them.
-function specOf(m: LightsModule, t: TargetRef): Pick<EffectSpec, "target" | "group" | "first" | "count"> {
-  if (t.kind === "lamp") return { target: "playfield", first: m.lampNames().indexOf(t.name), count: 1 };
-  if (t.kind === "group") return { target: "group", group: t.name };
-  if (t.kind === "strip") return { target: t.target };
-  return { target: "playfield" };
-}
-
-// Gives each effect of the stack the priority of its place, the bottom lowest, and starts again on the
-// lamps every effect whose priority or mute changed.
-function restack(m: LightsModule, next: Layer[]) {
-  const before = new Map(layers.value.map((l, i) => [l.key, { priority: layers.value.length - i, muted: l.muted }]));
-  next.forEach((l, i) => {
-    const priority = next.length - i;
-    const was = before.get(l.key);
-    if (was && was.priority === priority && was.muted === l.muted) return;
-    m.removeLayer(l.key);
-    l.specs = l.specs.map((s) => ({ ...s, priority }));
-    if (!l.muted) for (const s of l.specs) m.effect(s);
-  });
-  layers.value = next;
-}
-
-export function StudioControls({ model, state }: { model: Model; state: State }) {
+// The adapter's rating and what the machine draws in the frame shown, beside the coils and the servo
+// the readout fires.
+function Current({ model }: { model: Model }) {
   const m = lights.value;
-  const [a, setA] = useState<PaintChoice>({ source: "color", color: "#ff7800", by: "value" });
-  const [b, setB] = useState<PaintChoice>({ source: "color", color: "#000000", by: "value" });
-  const [onMs, setOnMs] = useState(300);
-  const [offMs, setOffMs] = useState(300);
-  const [periodMs, setPeriodMs] = useState(1500);
-  const [fadeMs, setFadeMs] = useState(800);
-  const [pattern, setPattern] = useState<"chase" | "asteroid" | "wipe">("chase");
-  const [down, setDown] = useState(false);
-  const [step, setStep] = useState(60);
-  const [lastingMs, setLastingMs] = useState(0);
-  const [playfield, setPlayfield] = useState(1);
-  const [ambient, setAmbient] = useState(1);
-
-  // Shift held while a click in the drawing lands adds the part to the targets
-  useEffect(() => {
-    const track = (e: KeyboardEvent) => (shiftHeld = e.shiftKey);
-    window.addEventListener("keydown", track);
-    window.addEventListener("keyup", track);
-    return () => {
-      window.removeEventListener("keydown", track);
-      window.removeEventListener("keyup", track);
-    };
-  }, []);
-
-  // a click in the drawing picks the target
-  const picked = state.picked.value;
-  useEffect(() => {
-    const t = targetOf(model, picked);
-    if (!t) return;
-    if (!shiftHeld) selection.value = [t];
-    else if (!selection.value.some((x) => sameTarget(x, t))) selection.value = [...selection.value, t];
-  }, [picked]);
-
-  if (!m) return <aside class="list studio-controls" />;
-
-  const names = m.lampNames();
-  const groups = m.lampGroups();
-  const targets = selection.value;
-  const add = (value: string) => {
-    const t = targetFrom(value);
-    if (t && !targets.some((x) => sameTarget(x, t))) selection.value = [...targets, t];
-  };
-  const start = (kind: Kind) => {
-    if (!targets.length) return;
-    const key = nextKey;
-    nextKey = nextKey >= LAST_KEY ? 1 : nextKey + 1;
-    const priority = layers.value.length + 1;
-    const specs = targets.map(
-      (t): EffectSpec => ({
-        ...specOf(m, t),
-        key,
-        priority,
-        kind,
-        a: toPaint(a),
-        b: toPaint(b),
-        onMs,
-        offMs,
-        dark: b.source === "color" && b.color === "#000000",
-        periodMs,
-        ms: fadeMs,
-        pattern,
-        down,
-        step,
-        ...(lastingMs > 0 ? { lastingMs } : {}),
-      }),
-    );
-    if (!specs.map((s) => m.effect(s)).some(Boolean)) return;
-    const label = `${EFFECTS.find((e) => e.kind === kind)!.label} · ${targets.map(targetLabel).join(", ")}`;
-    // a new effect lies on top of the stack
-    layers.value = [{ key, label, specs, muted: false }, ...layers.value];
-  };
-
+  if (!m || status.value !== "ready") return null;
   return (
-    <aside class="list studio-controls">
-      <div class="group">
-        <div class="field">
-          <span>Adapter</span>
-          <div class="seg">
-            {ADAPTERS.map((v) => (
-              <button
-                key={v}
-                class={v === adapter.value ? "on" : ""}
-                onClick={() => {
-                  if (m.setAdapter(v)) adapter.value = v;
-                }}
-              >
-                {v} A
-              </button>
-            ))}
-          </div>
-        </div>
-        <label class="field">
-          <span>Playfield</span>
-          <input type="range" min={0} max={1} step={0.05} value={playfield} onInput={(e) => {
-            const v = Number((e.target as HTMLInputElement).value);
-            setPlayfield(v);
-            m.setBrightness(v, ambient);
-          }} />
-          <output>{Math.round(playfield * 100)} %</output>
-        </label>
-        <label class="field">
-          <span>Ambient</span>
-          <input type="range" min={0} max={1} step={0.05} value={ambient} onInput={(e) => {
-            const v = Number((e.target as HTMLInputElement).value);
-            setAmbient(v);
-            m.setBrightness(playfield, v);
-          }} />
-          <output>{Math.round(ambient * 100)} %</output>
-        </label>
-      </div>
-
-      <h3>Light sequences</h3>
-      <div class="group sequences">
-        <label class="field">
-          <span>File</span>
-          <select value={sequenceName.value} onChange={(e) => (sequenceName.value = (e.target as HTMLSelectElement).value)}>
-            {Object.keys(SEQUENCE_FILES).map((n) => (
-              <option key={n} value={n}>
-                {n}.lights
-              </option>
-            ))}
-          </select>
-        </label>
-        <div class="actions">
-          <button
-            class="primary"
-            data-sequence="play"
-            onClick={() => {
-              player.value?.stop();
-              const parsed = parseSequence(SEQUENCE_FILES[sequenceName.value] ?? "", lampNames(model.hw));
-              parsedSequence.value = parsed;
-              if (!parsed.sequence) {
-                player.value = null;
-                return;
-              }
-              const p = new SequencePlayer(m, parsed.sequence, SEQUENCE_KEY, SEQUENCE_PRIORITY);
-              p.start();
-              player.value = p;
-            }}
-          >
-            Play
-          </button>
-          <button
-            data-sequence="stop"
-            onClick={() => {
-              player.value?.stop();
-              player.value = null;
-            }}
-          >
-            Stop
-          </button>
-        </div>
-        {parsedSequence.value.errors.length > 0 && (
-          <ul class="errors">
-            {parsedSequence.value.errors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <h3>Effect</h3>
-      <div class="group">
-        <div class="chips targets">
-          {targets.map((t) => (
-            <span key={targetValue(t)} class="chip" data-target={targetValue(t)}>
-              {targetLabel(t)}
-              <button
-                class="close"
-                title="Remove the target"
-                onClick={() => (selection.value = targets.filter((x) => !sameTarget(x, t)))}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-        <select
-          data-field="target"
-          value=""
-          onChange={(e) => {
-            const el = e.target as HTMLSelectElement;
-            add(el.value);
-            el.value = "";
-          }}
-        >
-          <option value="">Add a target</option>
-          <option value="playfield">Playfield</option>
-          <optgroup label="Groups">
-            {groups.map((g) => (
-              <option key={g.name} value={`group:${g.name}`}>
-                {g.name} ({g.size})
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Lamps">
-            {names.map((n) => (
-              <option key={n} value={`lamp:${n}`}>
-                {n}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Strips">
-            {STRIPS.map((s) => (
-              <option key={s.target} value={`strip:${s.target}`}>
-                {s.label}
-              </option>
-            ))}
-          </optgroup>
-        </select>
-        <div class="swatches">
-          {SWATCHES.map((c) => (
+    <>
+      <div class="field">
+        <span>Adapter</span>
+        <div class="seg lights-adapter">
+          {ADAPTERS.map((v) => (
             <button
-              key={c}
-              class={a.source === "color" && a.color === c ? "swatch on" : "swatch"}
-              data-color={c}
-              title={c}
-              style={{ background: c }}
-              onClick={() => setA({ ...a, source: "color", color: c })}
-            />
-          ))}
-          <input type="color" value={a.color} title="Another color" onInput={(e) => setA({ ...a, source: "color", color: (e.target as HTMLInputElement).value })} />
-        </div>
-        <div class="effects">
-          {EFFECTS.map((e) => (
-            <button key={e.kind} data-kind={e.kind} disabled={!targets.length} onClick={() => start(e.kind)}>
-              {e.label}
-            </button>
-          ))}
-        </div>
-        <details class="more">
-          <summary>More</summary>
-          <PaintPicker label="Color" value={a} onChange={setA} />
-          <PaintPicker label="Second" value={b} onChange={setB} />
-          <NumberField label="On ms" value={onMs} onChange={setOnMs} />
-          <NumberField label="Off ms" value={offMs} onChange={setOffMs} />
-          <NumberField label="Period ms" value={periodMs} onChange={setPeriodMs} />
-          <NumberField label="Fade ms" value={fadeMs} onChange={setFadeMs} />
-          <label class="field">
-            <span>Pattern</span>
-            <select value={pattern} onChange={(e) => setPattern((e.target as HTMLSelectElement).value as typeof pattern)}>
-              <option value="chase">chase</option>
-              <option value="asteroid">asteroid</option>
-              <option value="wipe">wipe</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Down</span>
-            <input type="checkbox" checked={down} onChange={(e) => setDown((e.target as HTMLInputElement).checked)} />
-          </label>
-          <NumberField label="ms/lamp" value={step} onChange={setStep} />
-          <NumberField label="Lasting ms" value={lastingMs} onChange={setLastingMs} />
-        </details>
-      </div>
-      <div class="actions">
-        <button
-          onClick={() => {
-            player.value?.stop();
-            player.value = null;
-            m.clearLamps();
-            layers.value = [];
-          }}
-        >
-          Clear
-        </button>
-      </div>
-    </aside>
-  );
-}
-
-// The running effects, the top of the stack first: dragging one to another place gives it that place's
-// priority, a muted one leaves the lamps and keeps its place.
-function Stack({ m }: { m: LightsModule }) {
-  return (
-    <ul class="layers">
-      {layers.value.map((l, i) => (
-        <li
-          key={l.key}
-          class={l.muted ? "muted" : ""}
-          draggable
-          data-layer={l.key}
-          onDragStart={() => (dragged = i)}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (dragged < 0 || dragged === i) return;
-            const next = [...layers.value];
-            const [moved] = next.splice(dragged, 1);
-            next.splice(i, 0, moved);
-            dragged = -1;
-            restack(m, next);
-          }}
-        >
-          <span>
-            {l.label} · p{layers.value.length - i}
-          </span>
-          <span class="layer-actions">
-            <button
-              data-action="mute"
-              title={l.muted ? "Show the effect" : "Mute the effect"}
-              onClick={() => restack(m, layers.value.map((x) => (x.key === l.key ? { ...x, muted: !x.muted } : x)))}
-            >
-              {l.muted ? "Unmute" : "Mute"}
-            </button>
-            <button
-              class="close"
-              title="Remove the effect"
+              key={v}
+              class={v === adapter.value ? "on" : ""}
               onClick={() => {
-                m.removeLayer(l.key);
-                restack(m, layers.value.filter((x) => x.key !== l.key));
+                if (m.setAdapter(v)) adapter.value = v;
               }}
             >
-              ×
-            </button>
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function StudioStatus({ model, state }: { model: Model; state: State }) {
-  const m = lights.value;
-  const st = status.value;
-  if (st !== "ready" || !m) {
-    return (
-      <section class="card">
-        <p class="eyebrow">Studio</p>
-        <h2>{st === "loading" ? "Loading the firmware's lamps" : st === "missing" ? "The firmware's lamps are not built" : "The firmware's lamps did not start"}</h2>
-        {st === "missing" && (
-          <p>
-            <code>npm run wasm</code>
-          </p>
-        )}
-      </section>
-    );
-  }
-  const p = m.profile();
-  const picked = state.picked.value;
-  const t = nowMs.value;
-  const pickedLampId = picked?.kind === "lamp" ? picked.id : picked ? model.pf.lamps.find((l) => l.on === picked.id)?.id : undefined;
-  const pickedLamp = pickedLampId ? model.hw.spans.get(pickedLampId)?.name : undefined;
-  return (
-    <section class="card studio-status">
-      <div class="pace">
-        <button onClick={() => (running.value = !running.value)}>{running.value ? "Pause" : "Run"}</button>
-        {!running.value && <button onClick={() => advance(m, model, state, 10)}>+10 ms</button>}
-        <div class="seg">
-          {SPEEDS.map((s) => (
-            <button key={s} class={s === speed.value ? "on" : ""} onClick={() => (speed.value = s)}>
-              {s}×
+              {v} A
             </button>
           ))}
         </div>
       </div>
-      <dl>
-        <dt>Time</dt>
-        <dd>{(t / 1000).toFixed(2)} s</dd>
-        <dt>Cap</dt>
-        <dd>
-          {p.capMa} mA · {cap.value === 255 ? "not dimming" : `dims to ${cap.value}`}
-        </dd>
-        <dt>Perimeter</dt>
-        <dd>{p.perimeterStep === 1 ? "every LED" : p.perimeterStep === 2 ? "every second LED" : `every ${p.perimeterStep}th LED`}</dd>
-        <dt>Ambient max</dt>
-        <dd>{p.ambientMax}</dd>
-        <dt>Playfield max</dt>
-        <dd>{p.playfieldMax}</dd>
-        <dt>Refused</dt>
-        <dd>{m.refused()}</dd>
-        {picked && (
-          <>
-            <dt>Picked</dt>
-            <dd>
-              {shortName(model.pf, picked.id)}
-              {pickedLamp !== undefined && ` · lamp ${pickedLamp}`}
-            </dd>
-          </>
-        )}
-      </dl>
-      {player.value?.playing && (
-        <>
-          <h4>Sequence</h4>
-          <p class="sequence-status">
-            {player.value.sequence.name} · {player.value.sequence.tracks} tracks · {player.value.sequence.steps.length} steps
-          </p>
-        </>
+      <CurrentReadout hw={model.hw} adapter={adapter.value} chains={chains.value} capBrightness={cap.value} nowMs={nowMs.value} clockRuns={running.value} />
+    </>
+  );
+}
+
+// Appends the effect tried last to a show as steps at its start, and opens the show on the first.
+function AddAsStep() {
+  const names = Object.keys(showTexts.value);
+  const [to, setTo] = useState(names[0] ?? "");
+  const t = tried.value;
+  return (
+    <div class="field lights-add-as-step">
+      <span>Show</span>
+      <select data-field="add-to" value={to} onChange={(e) => setTo((e.currentTarget as HTMLSelectElement).value)}>
+        {names.map((n) => (
+          <option key={n} value={n}>
+            {n}.lights
+          </option>
+        ))}
+      </select>
+      <button
+        data-action="add-as-step"
+        disabled={!t || !to}
+        onClick={() => {
+          if (!t) return;
+          let text = showTexts.value[to] ?? "";
+          let first: number | null = null;
+          for (const keys of triedSteps(t, 0)) {
+            const added = addStep(text, keys);
+            if (!added) continue;
+            text = applyChange(text, added.change);
+            first ??= added.index;
+          }
+          setShowText(to, text, "edit");
+          openLightsFile(to);
+          selectedStep.value = first;
+        }}
+      >
+        Add as step
+      </button>
+    </div>
+  );
+}
+
+function Loading() {
+  const st = status.value;
+  return (
+    <section class="card">
+      <p class="eyebrow">Studio</p>
+      <h2>{st === "loading" ? "Loading the firmware's lamps" : st === "missing" ? "The firmware's lamps are not built" : "The firmware's lamps did not start"}</h2>
+      {st === "missing" && (
+        <p>
+          <code>npm run wasm</code>
+        </p>
       )}
-      <h4>Effects</h4>
-      <Stack m={m} />
     </section>
   );
 }
 
-// What the machine draws in the frame shown, beside the coils and the servo the readout fires.
-export function StudioCurrent({ model }: { model: Model }) {
-  if (status.value !== "ready") return null;
-  return <CurrentReadout hw={model.hw} adapter={adapter.value} chains={chains.value} capBrightness={cap.value} nowMs={nowMs.value} />;
+export function LightsSide({ model, state }: { model: Model; state: State }) {
+  const m = lights.value;
+  const open = openShow.value;
+  const picked = state.picked.value;
+  const seen = useRef(picked);
+
+  useEffect(trackShift, []);
+  usePlacePicks(model, state);
+  // The open show goes back onto the lamps at the playhead as the tab shows, which also covers a
+  // module that came up after the show was opened, and leaves them while another tab shows.
+  useEffect(() => {
+    if (m && openShow.value !== null) {
+      running.value = false;
+      reloadShow();
+    }
+    return parkShow;
+  }, [m]);
+  // a click on the machine sets the targets of the playground or of the step picked
+  useEffect(() => {
+    if (seen.current === picked) return;
+    seen.current = picked;
+    const t = targetOf(model, picked);
+    if (!t) return;
+    if (placesOpen.value) return;
+    if (openShow.value === null) {
+      pickPlaygroundTarget(t, shiftDown());
+      return;
+    }
+    const s = showOf(openText()).steps.find((x) => x.index === selectedStep.value);
+    if (s) editShow(setStepTarget(openText(), s, t, shiftDown()));
+  }, [picked]);
+
+  if (!m || status.value !== "ready") return <Loading />;
+  const info = showInfo.value;
+  return (
+    <div class="lights-side">
+      {open === null ? (
+        <>
+          <PlaygroundStatus model={model} state={state} />
+          {placesOpen.value ? (
+            <PlaceProps state={state} model={model} />
+          ) : (
+            <>
+              <h3>Add as step</h3>
+              <AddAsStep />
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <StepProps />
+          <h3>Show</h3>
+          <p class="muted" data-testid="show-summary">
+            {info?.ok ? `${info.name || open} · ${info.tracks} tracks · ${info.effects} effects` : ""}
+          </p>
+          {info && info.problems.length > 0 && (
+            <>
+              <h3>Problems</h3>
+              <ul class="errors" data-testid="show-problems">
+                {info.problems.map((p) => {
+                  const line = problemLine(`${open}.lights`, p);
+                  return <li key={line}>{line}</li>;
+                })}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+      <h3>Current</h3>
+      <Current model={model} />
+    </div>
+  );
 }
 
-// Runs the main loop for ms of simulated time and hands the drawing and the readout the colors.
-function advance(m: LightsModule, model: Model, state: State, ms: number) {
-  advanceWith(m, player.value, ms);
-  nowMs.value = m.nowMs();
-  cap.value = m.capBrightness();
-  chains.value = readChains(m);
-  state.glow.value = drawingColors(model.pf, model.hw, chains.value);
+// The brightness of the playfield's lamps and of the ambient strips, as the machine's settings give it.
+export function LightsBrightness(_: { model?: Model }) {
+  const m = lights.value;
+  if (!m) return null;
+  const slider = (label: string, field: string, value: number, set: (v: number) => void) => (
+    <label class="field">
+      <span>{label}</span>
+      <input
+        type="range"
+        data-field={field}
+        min={0}
+        max={1}
+        step={0.05}
+        value={value}
+        onInput={(e) => {
+          set(Number((e.target as HTMLInputElement).value));
+          m.setBrightness(playfieldBrightness.value, ambientBrightness.value);
+        }}
+      />
+      <output>{Math.round(value * 100)} %</output>
+    </label>
+  );
+  return (
+    <div class="group lights-brightness">
+      {slider("Playfield", "playfield-brightness", playfieldBrightness.value, (v) => (playfieldBrightness.value = v))}
+      {slider("Ambient", "ambient-brightness", ambientBrightness.value, (v) => (ambientBrightness.value = v))}
+    </div>
+  );
 }
 
 // Loads the module as the app starts, so the studio opens ready, and runs its clock in real time
@@ -632,24 +497,25 @@ export function useStudioClock(model: Model, state: State) {
   }, []);
   useEffect(() => {
     if (!active) {
+      setView(null);
       state.glow.value = null;
       return;
     }
+    setView({ model, state });
     void ensureLoaded(model).then(() => {
-      if (lights.value) advance(lights.value, model, state, 0);
+      if (lights.value) advance(lights.value, 0);
     });
     let frame = 0;
     let last = performance.now();
     let carry = 0;
     const tick = (now: number) => {
-      const m = lights.value;
       const dt = Math.min(now - last, MAX_STEP_MS);
       last = now;
-      if (m && running.value) {
+      if (lights.value && running.value) {
         carry += dt * speed.value;
         const ms = Math.floor(carry);
         carry -= ms;
-        if (ms > 0) advance(m, model, state, ms);
+        if (ms > 0) runClock(ms);
       }
       frame = requestAnimationFrame(tick);
     };
@@ -658,6 +524,6 @@ export function useStudioClock(model: Model, state: State) {
   }, [active]);
 }
 
-// the studio's module, its status, its stack of effects, its targets, its pace, its adapter, its light
-// sequence and the part in view
-export const studio = { lights, status, layers, selection, running, adapter, player, parsedSequence };
+// the studio's module, its status, its stack of effects, its targets, its pace, its adapter and the
+// open show
+export const studio = { lights, status, layers, selection, running, adapter, openShow, showTexts, showInfo, playhead, selectedStep };

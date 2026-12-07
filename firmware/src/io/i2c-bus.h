@@ -57,6 +57,13 @@ private:
 /// One I²C port that runs the transfers of every driver on it, one after another, in its interrupt.
 class I2cBus {
 public:
+    /// The error flags of a transfer that requestAndWait() gave up on. RM LPI2C, MSR: bit 31 is
+    /// reserved, so no flag of the controller equals it.
+    static constexpr uint32_t TIMED_OUT = 0x80000000;
+    /// The longest requestAndWait() waits for a transfer. A decision: many runs of every transfer
+    /// the drivers attach at 100 kHz, and far short of the watchdog's timeout.
+    static constexpr uint32_t WAIT_US = 20000;
+
     /// Describes the port a bus runs.
     ///
     /// @param wire  The Wire object that sets up the pins and the clock.
@@ -89,8 +96,11 @@ public:
 
     /// Attaches a transfer where it is not yet attached, runs it and waits until it has ended.
     ///
+    /// A transfer that has not ended after WAIT_US is taken back without its done function, and the
+    /// call returns TIMED_OUT.
+    ///
     /// @param t  The transfer.
-    /// @return   The controller's error flags, 0 when the transfer worked.
+    /// @return   The controller's error flags, 0 when the transfer worked, or TIMED_OUT.
     /// @note     Before the main loop only.
     uint32_t requestAndWait(I2cTransfer& t);
 
@@ -106,6 +116,7 @@ private:
     void feed();
     void drain();
     void finish(uint32_t errors);
+    bool cancel(I2cTransfer& t);
     void recover();
     uint32_t fifoWords() const;
 

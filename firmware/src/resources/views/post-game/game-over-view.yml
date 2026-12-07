@@ -1,0 +1,45 @@
+# Game over of GameOverView: every player's score between curtains drawn to the screen's edges.
+# The class skips the banner unless a score is the game's best. A single player sees the score in
+# a box, tagged TOP 5 where it made the list below the best. Several players stand by their scores
+# on one line each, the winner first and lit, and the class builds the line once for each player
+# of the list players, skipping on each the widgets that do not apply.
+widgets:
+  - {type: sunburst_background, dim: false}
+  - {type: curtain, width: 26}
+  - {type: curtain, width: 26, x: 294}
+  - {type: valance}
+  - {type: lettering, text: GAME OVER, font: display, size: 30, outline: 2, h_align: center, margin: [0, 40, 0, 0]}
+  - {type: tag, name: banner, text: NEW HIGH SCORE, font: display, size: 12, padding: [6, 0], h_align: center, margin: [0, 82, 0, 0]}
+  - type: rect
+    name: single
+    h_align: center
+    margin: [0, 114, 0, 0]
+    width: 180
+    height: 40
+    color: coal
+    opacity: 230
+    radius: 8
+    border_width: 2
+    border_color: gold
+    widgets:
+      - {type: label, text: YOUR SCORE, font: display, size: 9, color: gold, letter_space: 2, h_align: center, margin: [0, 3, 0, 0]}
+      - {type: label, name: single_score, font: mono, size: 20, color: cyan, h_align: center, margin: [0, 13, 0, 0]}
+  - {type: tag, name: single_top, text: TOP 5, font: display, size: 12, padding: [6, 0], h_align: center, margin: [0, 162, 0, 0]}
+  - {type: label, name: footer_one, text: Tap to enter your name, font: text, color: muted, h_align: center, margin: [0, 218, 0, 0]}
+  - type: stack
+    x: 30
+    y: 106
+    gap: 2
+    widgets:
+      - type: score_line
+        name: line
+        repeat: players
+        dark: true
+        width: 260
+        widgets:
+          - {type: tag, name: winner, text: WINNER, font: display, size: 12, padding: [6, 0], v_align: center, margin: [5, 0, 0, 0]}
+          - {type: label, name: rank, font: display, size: 13, color: gold, v_align: center, margin: [13, 0, 0, 0]}
+          - {type: label, name: player, font: display, size: 13, v_align: center, margin: [83, 0, 0, 0]}
+          - {type: label, name: score, font: mono, color: cyan, v_align: center, margin: [109, 0, 0, 0]}
+          - {type: tag, name: top, text: TOP 5, font: display, size: 9, padding: [4, 0], h_align: right, v_align: center, margin: [0, 0, 6, 0]}
+  - {type: label, name: footer_all, text: Tap to enter your names, font: text, color: muted, h_align: center, margin: [0, 218, 0, 0]}

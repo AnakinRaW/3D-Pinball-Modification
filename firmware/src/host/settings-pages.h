@@ -1,0 +1,271 @@
+// Leads the player through the pages of the machine's settings: Settings, Sound and Lights,
+// Options, Service with the touch calibration, the warning lights with the dialog of a failed
+// device, and the warnings. Each page opens on the page stack over the page that led to it. The
+// pages keep the levels and the options the player sets in the config, hand the sounds and the
+// lights their levels, and write them into the menu at the right edge.
+//
+// Design: docs/firmware/host-screens.md.
+#pragma once
+#include "components/config.h"
+#include "components/sounds.h"
+#include "drivers/backlight.h"
+#include "drivers/touch.h"
+#include "host/game-host.h"
+#include "host/page-stack.h"
+#include "host/touch-calibration.h"
+#include "host/views/in-game/edge-menu-view.h"
+#include "host/views/service/warning-lights-view.h"
+#include "host/views/service/warnings-view.h"
+#include "host/views/notice-view.h"
+#include "host/views/service/calibrate-touch-view.h"
+#include "host/views/settings/levels-view.h"
+#include "host/views/settings/options-view.h"
+#include "host/views/service/service-view.h"
+#include "host/views/settings/settings-view.h"
+#include "logging/warning-list.h"
+#include <stddef.h>
+#include <stdint.h>
+
+class SettingsPages {
+public:
+    /// The levels the player sets, in the order of the Sound and the Lights page.
+    enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, SCREEN, LEVELS_COUNT };
+
+    static constexpr size_t LINE_BYTES = 64;     // a decision: a line of text a page shows
+    static constexpr size_t SOURCE_BYTES = 32;   // a decision: a warning's writer, such as "Config"
+
+    /// Creates the pages over a page stack.
+    ///
+    /// @param host    The game host, whose lights take the levels and whose devices the warning
+    ///                lights show.
+    /// @param config  The machine config, which holds the levels and the options.
+    /// @param sounds  The sounds whose volumes the Sound page sets.
+    /// @param touch      The touch driver, which the touch calibration reads and sets.
+    /// @param backlight  The backlight, whose brightness the Lights page sets.
+    /// @param menu       The menu at the right edge, which shows the levels and the devices.
+    SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds, Touch& touch,
+                  Backlight& backlight, EdgeMenuView& menu)
+        : stack(stack), host(host), config(config), sounds(sounds), touch(touch),
+          backlight(backlight), menu(menu), settingsPage(*this), levelsPage(*this),
+          optionsPage(*this), servicePage(*this), calibratePage(*this), statusPage(*this),
+          warningsPage(*this) {}
+
+    SettingsPages(const SettingsPages&) = delete;
+    SettingsPages& operator=(const SettingsPages&) = delete;
+
+    /// Takes the levels and the options from the config, hands the lights their brightness and
+    /// writes the levels into the menu. A mute the config keeps silences the sounds at once.
+    ///
+    /// @note  The host screens call it from their begin(), after the menu's build.
+    void begin();
+
+    /// Starts a save the last one held up, and plays the effects' sample once the effects' level
+    /// has rested.
+    ///
+    /// @note  The host screens call it once per pass.
+    void update();
+
+    /// Opens Settings on the stack.
+    void openSettings();
+
+    /// Opens Sound or Lights on the stack.
+    ///
+    /// @param sound  True for Sound, false for Lights.
+    void openLevels(bool sound);
+
+    /// Opens Options on the stack.
+    void openOptions();
+
+    /// Opens Service on the stack.
+    void openService();
+
+    /// Opens the warning lights on the stack.
+    void openStatus();
+
+    /// Opens the dialog of a failed device over the warning lights. A device that works opens
+    /// nothing.
+    ///
+    /// @param tile  Below deviceTiles::COUNT.
+    void openTile(uint8_t tile);
+
+    /// Opens the warnings on the stack. Without a warning it opens nothing.
+    void openWarnings();
+
+    /// Opens the touch calibration on the stack.
+    void calibrate();
+
+    /// Saves the lights adapter's rating in the config. The lighting takes it at the next start.
+    ///
+    /// @param amperes  ServiceView::SMALL_ADAPTER_A or ServiceView::LARGE_ADAPTER_A. Any other
+    ///                 value is refused.
+    void setAdapter(uint8_t amperes);
+
+    /// Sets a level and saves it in the config.
+    ///
+    /// @param percent  From 0 to 100. A value outside counts as the nearer end.
+    void setLevel(Level which, int32_t percent);
+
+    /// Gets a level the player set, from 0 to 100.
+    int32_t level(Level which) const { return levels[which]; }
+
+    /// Turns an option on or off and saves it in the config.
+    ///
+    /// @param option  OptionsView::ANIMATED or OptionsView::BOOT_FILM. Any other is refused.
+    void setOption(uint8_t option, bool on);
+
+    /// Mutes the sounds or lets them sound again at their levels, and saves the mute in the
+    /// config as host.muted.
+    void toggleMute();
+
+    /// Gets whether the sounds are muted.
+    bool muted() const { return mute; }
+
+    /// Hands the sounds their volumes, with the music lower while the game choice's music plays.
+    ///
+    /// @param theme  True while the game choice's music plays.
+    void musicUnderChoice(bool theme);
+
+    /// Writes the levels and the state of the devices into the texts of Settings and the menu.
+    void showLevels();
+
+private:
+    /// Settings, which leads to the other pages.
+    class SettingsPage final : public Page {
+    public:
+        explicit SettingsPage(SettingsPages& owner) : Page(HostStage::SETTINGS), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        SettingsView view;
+    };
+
+    /// Sound with a slider for each of its two levels, or Lights with three.
+    class LevelsPage final : public Page {
+    public:
+        explicit LevelsPage(SettingsPages& owner) : Page(HostStage::LEVELS), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+        bool sound = true;   // the page shows Sound, otherwise Lights
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        LevelsView view;
+    };
+
+    /// Options, with a switch for each option.
+    class OptionsPage final : public Page {
+    public:
+        explicit OptionsPage(SettingsPages& owner) : Page(HostStage::OPTIONS), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        OptionsView view;
+    };
+
+    /// Service, with the firmware, the config and the lights adapter.
+    class ServicePage final : public Page {
+    public:
+        explicit ServicePage(SettingsPages& owner) : Page(HostStage::SERVICE), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        ServiceView view;
+        char firmwareText[LINE_BYTES] = {};
+    };
+
+    /// The touch calibration, which follows the finger on its marks.
+    class CalibratePage final : public Page {
+    public:
+        explicit CalibratePage(SettingsPages& owner) : Page(HostStage::CALIBRATING), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+        void update() override;
+
+    private:
+        /// Takes the edges the calibration worked out into the touch driver and the config, then
+        /// leaves the page.
+        void end();
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        CalibrateTouchView view;
+        TouchCalibration calibration;
+        bool markHeld = false;   // the mark shows that the finger held it
+    };
+
+    /// The warning lights, with the dialog of a failed device over them.
+    class StatusPage final : public Page {
+    public:
+        explicit StatusPage(SettingsPages& owner) : Page(HostStage::STATUS), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override;
+
+        /// Opens the dialog of a tile's failed devices over the page.
+        void openTile(uint8_t tile);
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        static void dialogPressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        WarningLightsView view;
+        NoticeView dialog;
+        lv_obj_t* layer = nullptr;   // the layer open() built into
+    };
+
+    /// The warnings since the start, the newest first.
+    class WarningsPage final : public Page {
+    public:
+        explicit WarningsPage(SettingsPages& owner) : Page(HostStage::WARNINGS), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        WarningsView view;
+        WarningEntry shown[WarningList::ENTRIES];
+        char sources[WarningList::ENTRIES][SOURCE_BYTES] = {};
+    };
+
+    /// Marks the config for a save, which update() starts once the last save has ended.
+    void save();
+
+    /// Plays the effects' sample once the effects' level has rested.
+    void preview();
+
+    /// Hands the sounds their volumes, silent while muted.
+    void applyVolumes();
+
+    PageStack& stack;
+    GameHost& host;
+    Config& config;
+    Sounds& sounds;
+    Touch& touch;
+    Backlight& backlight;
+    EdgeMenuView& menu;
+    int32_t levels[LEVELS_COUNT] = {};   // from 0 to 100
+    bool mute = false;
+    bool theme = false;         // the game choice's music plays
+    bool savePending = false;   // a level or an option changed since the last save started
+    bool sampleDue = false;     // the effects' level changed since its sample last played
+    uint32_t sampleMs = 0;      // millis() when the effects' level changed last
+    char soundText[LINE_BYTES] = {};
+    char lightsText[LINE_BYTES] = {};
+    char statusText[LINE_BYTES] = {};
+    SettingsPage settingsPage;
+    LevelsPage levelsPage;
+    OptionsPage optionsPage;
+    ServicePage servicePage;
+    CalibratePage calibratePage;
+    StatusPage statusPage;
+    WarningsPage warningsPage;
+};

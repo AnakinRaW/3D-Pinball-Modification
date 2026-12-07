@@ -13,7 +13,7 @@
           "default": 3,
           "minimum": 3,
           "maximum": 6,
-          "description": "Owned by the lighting driver."
+          "description": "The rated current of the power adapter in amperes. It sets how much current the LEDs may draw and which perimeter LEDs light as lamps."
         }
       }
     },
@@ -42,14 +42,14 @@
               "type": ["string", "null"],
               "enum": ["A", "B", "C", "D", "E", "F", null],
               "default": null,
-              "description": "Owned by the lamps component."
+              "description": "The LED chain that drives the strip along the left of the playfield frame. Without a chain the strip stays dark."
             },
             "leds": {
               "type": ["integer", "null"],
               "default": null,
               "minimum": 0,
               "maximum": 160,
-              "description": "Owned by the lamps component."
+              "description": "The count of LEDs on the strip along the left of the playfield frame."
             },
             "gaps": {
               "type": "array",
@@ -69,14 +69,14 @@
               "type": ["string", "null"],
               "enum": ["A", "B", "C", "D", "E", "F", null],
               "default": null,
-              "description": "Owned by the lamps component."
+              "description": "The LED chain that drives the strip along the right of the playfield frame. Without a chain the strip stays dark."
             },
             "leds": {
               "type": ["integer", "null"],
               "default": null,
               "minimum": 0,
               "maximum": 160,
-              "description": "Owned by the lamps component."
+              "description": "The count of LEDs on the strip along the right of the playfield frame."
             },
             "gaps": {
               "type": "array",
@@ -96,14 +96,14 @@
               "type": ["string", "null"],
               "enum": ["A", "B", "C", "D", "E", "F", null],
               "default": null,
-              "description": "Owned by the lamps component."
+              "description": "The LED chain that drives the strip over the diorama. Without a chain the strip stays dark."
             },
             "leds": {
               "type": ["integer", "null"],
               "default": null,
               "minimum": 0,
               "maximum": 160,
-              "description": "Owned by the lamps component."
+              "description": "The count of LEDs on the strip over the diorama."
             },
             "gaps": {
               "type": "array",
@@ -119,14 +119,14 @@
               "type": ["string", "null"],
               "enum": ["A", "B", "C", "D", "E", "F", null],
               "default": null,
-              "description": "Owned by the lamps component."
+              "description": "The LED chain that drives the lower section of the playfield's lamps. Without a chain the section stays dark."
             },
             "leds": {
               "type": ["integer", "null"],
               "default": null,
               "minimum": 0,
               "maximum": 160,
-              "description": "Owned by the lamps component."
+              "description": "The count of LEDs on the lower section of the playfield's lamps."
             },
             "lamps": {
               "type": "object",
@@ -147,14 +147,14 @@
               "type": ["string", "null"],
               "enum": ["A", "B", "C", "D", "E", "F", null],
               "default": null,
-              "description": "Owned by the lamps component."
+              "description": "The LED chain that drives the middle section of the playfield's lamps. Without a chain the section stays dark."
             },
             "leds": {
               "type": ["integer", "null"],
               "default": null,
               "minimum": 0,
               "maximum": 160,
-              "description": "Owned by the lamps component."
+              "description": "The count of LEDs on the middle section of the playfield's lamps."
             },
             "lamps": {
               "type": "object",
@@ -175,14 +175,14 @@
               "type": ["string", "null"],
               "enum": ["A", "B", "C", "D", "E", "F", null],
               "default": null,
-              "description": "Owned by the lamps component."
+              "description": "The LED chain that drives the upper section of the playfield's lamps. Without a chain the section stays dark."
             },
             "leds": {
               "type": ["integer", "null"],
               "default": null,
               "minimum": 0,
               "maximum": 160,
-              "description": "Owned by the lamps component."
+              "description": "The count of LEDs on the upper section of the playfield's lamps."
             },
             "lamps": {
               "type": "object",
@@ -207,14 +207,14 @@
           "default": 1,
           "minimum": 0,
           "maximum": 1,
-          "description": "Owned by the lamps component."
+          "description": "The brightness of the playfield's lamps, from 0 for dark to 1 for full."
         },
         "ambient_brightness": {
           "type": ["number", "null"],
           "default": 1,
           "minimum": 0,
           "maximum": 1,
-          "description": "Owned by the lamps component."
+          "description": "The brightness of the perimeters and the ceiling, from 0 for dark to 1 for full. The lighting driver lowers it further where the adapter's current requires."
         }
       }
     },
@@ -227,14 +227,14 @@
           "default": 0.5,
           "minimum": 0,
           "maximum": 1,
-          "description": "Owned by the sounds component."
+          "description": "The volume of the music, from 0 for silent to 1 for full."
         },
         "effects_volume": {
           "type": ["number", "null"],
           "default": 0.7,
           "minimum": 0,
           "maximum": 1,
-          "description": "Owned by the sounds component."
+          "description": "The volume of the sound effects, from 0 for silent to 1 for full."
         }
       }
     },
@@ -247,21 +247,21 @@
           "default": 0,
           "minimum": 0,
           "maximum": 60,
-          "description": "Owned by the servo driver."
+          "description": "The servo's angle in degrees at the seesaw's start position, where it rests between moves."
         },
         "end_deg": {
           "type": ["integer", "null"],
           "default": 40,
           "minimum": 0,
           "maximum": 60,
-          "description": "Owned by the servo driver."
+          "description": "The servo's angle in degrees at the seesaw's end position."
         },
         "speed_deg_s": {
           "type": ["integer", "null"],
           "default": 50,
           "minimum": 10,
           "maximum": 200,
-          "description": "Owned by the servo driver."
+          "description": "The speed in degrees per second at which the servo moves between its two positions."
         }
       }
     },
@@ -314,28 +314,28 @@
           "default": 327,
           "minimum": 0,
           "maximum": 4095,
-          "description": "Owned by the touch driver."
+          "description": "The touch panel's y reading at the picture's left edge. The touch calibration writes it."
         },
         "right_edge": {
           "type": ["integer", "null"],
           "default": 1,
           "minimum": 0,
           "maximum": 4095,
-          "description": "Owned by the touch driver."
+          "description": "The touch panel's y reading at the picture's right edge. The touch calibration writes it."
         },
         "top_edge": {
           "type": ["integer", "null"],
           "default": 3,
           "minimum": 0,
           "maximum": 4095,
-          "description": "Owned by the touch driver."
+          "description": "The touch panel's x reading at the picture's top edge. The touch calibration writes it."
         },
         "bottom_edge": {
           "type": ["integer", "null"],
           "default": 254,
           "minimum": 0,
           "maximum": 4095,
-          "description": "Owned by the touch driver."
+          "description": "The touch panel's x reading at the picture's bottom edge. The touch calibration writes it."
         }
       }
     },
@@ -346,12 +346,17 @@
         "boot_film": {
           "type": ["boolean", "null"],
           "default": true,
-          "description": "Owned by the game host."
+          "description": "Whether the boot film plays at every start."
         },
         "animated": {
           "type": ["boolean", "null"],
           "default": true,
-          "description": "Owned by the game host."
+          "description": "Whether the sunburst background of the host's screens turns."
+        },
+        "muted": {
+          "type": ["boolean", "null"],
+          "default": false,
+          "description": "Whether the sound is muted. The mute button in the menu and on the game choice sets it."
         }
       }
     }

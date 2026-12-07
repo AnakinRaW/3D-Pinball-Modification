@@ -10,6 +10,8 @@ FastLED's ObjectFLED driver is the usual way to drive many chains from a Teensy 
 
 The lighting therefore sends its frames through a FlexIO2 output of this repository, [`firmware/src/drivers/ws2812-flexio2.h`](../../../firmware/src/drivers/ws2812-flexio2.h). FlexIO2 times every bit in hardware and sends all six chains at once. Neither the processor nor other work on the Teensy can disturb a frame. The main loop never waits for one. Every frame stays under the current the machine's adapter allows.
 
+An LED may light up in any color at power-on and keeps that color until it gets a frame. Before the start reads the card, `blank()` sends black to every chain, as long as the longest chain the driver allows. The black frame also reaches LEDs that the config does not name. Every pattern of a black frame is the same, so the DMA reads one word for the whole frame and needs no buffer.
+
 ## Non-blocking output
 
 Every interrupt stays enabled while a frame is being sent. `show()` returns at once.
@@ -40,7 +42,7 @@ The adapter's rated current stands in the [machine config](../components/config.
 |---|---|---|
 | `lighting.adapter_a` | 3 | 3 to 6 A |
 
-The LEDs of each chain come from the [lamp groups](../components/lamps.md#config) of the config. A chain without LEDs leaves its pin as it is. A chain holds at most 160 LEDs, one meter of the strip. The frame period and RAM2 both leave room for six chains of that length. `begin()` reserves memory once, during the start: a color for every LED, and the buffer FlexIO2 sends the frame from. No memory is reserved later.
+The LEDs of each chain come from the [lamp groups](../components/lamps.md#config) of the config. A chain without LEDs keeps its pin low, as `blank()` left it. A chain holds at most 160 LEDs, one meter of the strip. The frame period and RAM2 both leave room for six chains of that length. `begin()` reserves memory once, during the start: a color for every LED, and the buffer FlexIO2 sends the frame from. No memory is reserved later.
 
 ## How a frame goes out
 

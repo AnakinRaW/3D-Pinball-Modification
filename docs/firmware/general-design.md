@@ -112,12 +112,13 @@ Four parts of the firmware order their entries with a priority list. The [lamps 
 
 `setup()` starts the [clock](#time-measurement), creates the main task and starts FreeRTOS. The main task then runs, in this order:
 
-1. the storage driver's `begin()`, so later drivers can read their settings from the card. It comes ahead of the watchdog, so a card that holds up its mount only delays the start;
-2. the [watchdog](error-handling.md#watchdog), so it guards the coils from their first pull;
-3. the solenoids' `begin()`, which pulls every coil once, so the machine shows at once that it starts;
-4. the logger's `begin()`, and then the [report of the last restart](error-handling.md#restart-causes);
-5. the [config's](components/config.md) `begin()`, which reads the machine's settings, and the solenoids' `configure()`, which hands them their pull times;
-6. the `configure()` and `begin()` of every other driver, the lighting's ahead of the IR's and the display's ahead of the touch's;
-7. the `begin()` of the screen, which starts LVGL, and of the video player, then the lamps' `configure()` and `begin()`, which size the lamps to the lighting's chains;
-8. the game host's `begin()`, which starts the [boot film](game-abstraction.md#host);
-9. the main loop, which hands the queued events to the host, updates the host, the logger, the screen and the lamps, sends the [debug output](logging.md#debug-output), calls `yield()` and feeds the watchdog. The screen runs the video player through LVGL.
+1. the lighting's `blank()`, which turns every LED of the chains dark, since an LED may light up in any color at power-on;
+2. the storage driver's `begin()`, so later drivers can read their settings from the card. It comes ahead of the watchdog, so a card that holds up its mount only delays the start;
+3. the [watchdog](error-handling.md#watchdog), so it guards the coils from their first pull;
+4. the solenoids' `begin()`, which pulls every coil once, so the machine shows at once that it starts;
+5. the logger's `begin()`, and then the [report of the last restart](error-handling.md#restart-causes);
+6. the [config's](components/config.md) `begin()`, which reads the machine's settings, and the solenoids' `configure()`, which hands them their pull times;
+7. the `configure()` and `begin()` of every other driver, the lighting's ahead of the IR's and the display's ahead of the touch's;
+8. the `begin()` of the screen, which starts LVGL, and of the video player, then the lamps' `configure()` and `begin()`, which size the lamps to the lighting's chains;
+9. the game host's `begin()`, which starts the [boot film](game-abstraction.md#host);
+10. the main loop, which hands the queued events to the host, updates the host, the logger, the screen and the lamps, sends the [debug output](logging.md#debug-output), calls `yield()` and feeds the watchdog. The screen runs the video player through LVGL.

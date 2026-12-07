@@ -40,7 +40,7 @@
 #include "drivers/lighting.h"
 #include "drivers/storage.h"
 #include "host/screen-access.h"
-#include "host/views/controls.h"
+#include "components/controls.h"
 #include "host/views/settings-views.h"
 #include "logging/debug-log.h"
 

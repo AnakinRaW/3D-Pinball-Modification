@@ -73,7 +73,7 @@ constexpr char GONE_DIR[] = "/tests/storage/gone";   // a directory removed when
 constexpr char GONE_FILE[] = "/tests/storage/gone/file.bin";
 constexpr size_t PAGE_BYTES = 512;   // room for every entry of the listed directory
 
-static uint8_t pattern[PATTERN_BYTES];
+EXTMEM static uint8_t pattern[PATTERN_BYTES] __attribute__((aligned(32)));
 EXTMEM static uint8_t chunk[CHUNK_BYTES] __attribute__((aligned(32)));
 DMAMEM static uint8_t ram2[PATTERN_BYTES + 64] __attribute__((aligned(32)));
 EXTMEM static uint8_t psram[PATTERN_BYTES + 64] __attribute__((aligned(32)));

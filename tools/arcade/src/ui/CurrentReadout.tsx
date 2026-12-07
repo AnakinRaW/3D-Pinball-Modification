@@ -1,7 +1,9 @@
 // The current readout: what the machine draws from its adapter in the frame shown, the coils' and the
 // servo's buttons, and the design's worst cases for the selected adapter. The clock is the one the frames
-// run on, so a pull lasts its pull time at any pace and holds still while the clock stands.
-import { useMemo, useRef, useState } from "preact/hooks";
+// run on, so a pull lasts its pull time at any pace. While the frames' clock stands, the readout's clock
+// runs on in real time, so a pull and a servo move still end. A second click on a pulling coil ends its
+// pull.
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Hardware } from "../model/config";
 import {
   coils as coilsOf,
@@ -46,15 +48,27 @@ export interface ReadoutProps {
   chains: Uint8Array[]; // the colors of the frame shown, three bytes for each LED
   capBrightness: number;
   nowMs: number;
+  clockRuns?: boolean; // whether the frames' clock runs
   figures?: Figures;
 }
 
-export function CurrentReadout({ hw, adapter, chains, capBrightness, nowMs, figures = FIGURES }: ReadoutProps) {
+export function CurrentReadout({ hw, adapter, chains, capBrightness, nowMs: frameMs, clockRuns = true, figures = FIGURES }: ReadoutProps) {
   const f = figures;
   const all = useMemo(() => coilsOf(hw, f), [hw, f]);
   const [pulls, setPulls] = useState<Pulls>(new Map());
   const [servoEnds, setServoEnds] = useState(-Infinity);
+  // the ms the readout's clock ran on while the frames' clock stood
+  const [stood, setStood] = useState(0);
   const samples = useRef<[number, number][]>([]);
+  const nowMs = frameMs + stood;
+  // the ms to the next end of a pull or of the servo's move
+  const ends = [...pulls.values(), servoEnds].filter((end) => end > nowMs);
+  const nextMs = ends.length ? Math.min(...ends) - nowMs : 0;
+  useEffect(() => {
+    if (clockRuns || nextMs <= 0) return;
+    const timer = setTimeout(() => setStood((ms) => ms + nextMs), nextMs);
+    return () => clearTimeout(timer);
+  }, [clockRuns, nextMs, nowMs]);
 
   const active = pulling(all, pulls, nowMs);
   const servo = servoEnds > nowMs;
@@ -63,6 +77,7 @@ export function CurrentReadout({ hw, adapter, chains, capBrightness, nowMs, figu
   const peak = holdPeak(samples.current, nowMs, d.total, PEAK_MS);
   const share = Math.min(d.total / d.supply, 1.5);
   const pullAll = (list: Coil[]) => setPulls(list.reduce((p, c) => fire(p, c, nowMs), pulls));
+  const release = (c: Coil) => setPulls(new Map([...pulls].filter(([channel]) => channel !== c.channel)));
   const most = mostAtOnce(all, f);
 
   return (
@@ -122,7 +137,7 @@ export function CurrentReadout({ hw, adapter, chains, capBrightness, nowMs, figu
             class={active.includes(c) ? "on" : ""}
             data-testid={`coil-${c.channel}`}
             title={`${amps(f[c.current].value)} for ${c.pullMs} ms`}
-            onClick={() => pullAll([c])}
+            onClick={() => (active.includes(c) ? release(c) : pullAll([c]))}
           >
             {coilLabel(c)}
           </button>
