@@ -1,5 +1,5 @@
-# Embeds the host views' layout files and the built-in games' slides before PlatformIO collects the sources to compile, through
-# view-layouts.py, which writes view-layouts.h only where a file changed.
+# Embeds the host views' layout files, the built-in games' slides and the host's light shows before PlatformIO collects the
+# sources to compile, through view-layouts.py, which writes view-layouts.h and host-shows.h only where a file changed.
 import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from inspect import currentframe, getframeinfo
@@ -14,6 +14,7 @@ spec.loader.exec_module(view_layouts)
 
 try:
     view_layouts.generate()
+    view_layouts.generate_shows()
 except (OSError, view_layouts.LayoutError) as e:
     sys.stderr.write(f"generate-view-layouts.py: {e}\n")
     env.Exit(1)
