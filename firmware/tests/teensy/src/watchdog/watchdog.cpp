@@ -35,7 +35,7 @@
 #include "test-harness.h"
 
 constexpr uint8_t COIL = 3;           // the scoop's coil
-constexpr uint8_t TRIGGER_PIN = 37;   // pin-assignment.md: Solenoid trigger 4
+constexpr uint8_t TRIGGER_PIN = 30;   // pin-assignment.md: Solenoid trigger 4
 constexpr uint32_t MS_PER_S = 1000;
 constexpr uint32_t FEED_MS = 500;          // hang: how long the loop feeds before it hangs
 constexpr uint32_t FEED_STEP_MS = 10;      // hang: the loop's period while it feeds
@@ -88,7 +88,7 @@ static LogFile secondLog(secondLogBytes);
 static Logger logger(firstLog, secondLog, logBuffer, sizeof logBuffer);
 
 // The scoop's coil, on while its trigger pin is driven high.
-class TestCoils : public OverdueCoils {
+class TestCoils : public WatchdogCondition {
 public:
     // Drives the trigger pin high, so the coil stays on.
     void pull() {
@@ -311,6 +311,11 @@ static void resumeCrash() {
     }
     if (CrashReport) {
         test::fail("CrashReport still present", "an empty CrashReport after reporting");
+        return;
+    }
+    if (!watchdog.lastCrashed() || !watchdog.lastByWatchdog()) {
+        test::fail("the crash or the watchdog's restart not seen at begin()",
+                   "lastCrashed() and lastByWatchdog() true");
         return;
     }
     // The fault handler blocks the warning, so a crash notes no hang.

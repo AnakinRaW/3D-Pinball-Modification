@@ -8,7 +8,7 @@ The IR channels are how the game knows where the ball is.
 | **Moving ball** | Report a ball crossing a point on the track, fast enough that a plunger launch is not missed |
 | **Resting ball** | Report a ball at rest in a position, a lock or the drain trough, for as long as it stays there |
 | **Robustness** | Hold both while environmental light changes during a game |
-| **Sensor count** | Up to sixteen positions on one board. Sixteen is the case every figure is derived at, and a smaller count only relaxes it |
+| **Sensor count** | Up to sixteen positions on one board. Sixteen is the case every figure is derived at. A smaller count only relaxes it |
 | **Isolation** | No conductor drives current into a Teensy pin while the Teensy is unpowered, in any state and in any switching order. |
 
 ## TL;DR from the stock machine
@@ -25,7 +25,7 @@ The stock machine pulses the emitters to keep ambient light out of the reading.
 
 ## Design
 
-IR sensors are the main driver of this modification to detect if a ball has passed a point on the playfield or sits stationary at some point.  
+IR sensors tell this modification whether a ball has passed a point on the playfield or rests at one.
 
 ### Sensor boards
 
@@ -33,40 +33,40 @@ Three sensor boards come out of the stock machine. This modification keeps these
 
 ### Central board
 
-A central IR board provides the whole electrical infrastructure that interconnects the sensor boards and the Teensy microcontroller. The IR board therefore connects the sensor boards and carries their supply.
+A central IR board connects the sensor boards to the Teensy microcontroller and carries their supply.
 
 ### Power Supply Design: 5 V vs 3.3 V
 
-Either supply design can carry IR-reflective-based ball sensing. The stock machine supplies these boards from 5 V, and nothing on them technically asks for more than 3.3 V.
+Either supply design can carry the ball sensing. The stock machine supplies these boards from 5 V. Nothing on them asks for more than 3.3 V.
 
-This modification chooses a **3.3 V supply design**. Teensy pins are not 5 V tolerant, so a 3.3 V board keeps the whole low-voltage side in one domain. The whole design receives its power from an external 3.3 V source, which is either the Teensy itself or power conversion ([see below](#supply-and-input-filter)).
+This modification chooses a **3.3 V supply design**. Teensy pins are not 5 V tolerant, so a 3.3 V board keeps the whole low-voltage side in one domain. The board takes its 3.3 V from outside, either from the Teensy or from a regulator module ([see below](#supply-and-input-filter)).
 
-A 5 V board was evaluated and rejected. It would drop the need for a regulator, but there are two things that count against it:
+A 5 V board would need no regulator. It was rejected for two reasons:
 
 1. Putting 5 V into the design unnecessarily raises the risk that a Teensy pin sees overvoltage
 2. A sensor reading is measured against the supply, so when the supply moves the reading moves with it. A 5 V design takes its supply straight from the machine, where [lighting](../lighting/design.md) and solenoids move it. A separate 3.3 V supply holds the rail steady.
 
 ## Design A: Continuously lit LED, rejected
 
-In this design the emitter burns continuously and the level itself is the measurement: a ball is a rise above what the empty track returns. Nothing cancels ambient light out of that reading, so the location has to be dark.
+In this design the emitter burns continuously. The level itself is the measurement: a ball is a rise above what the empty track returns. Nothing cancels ambient light out of that reading, so the location has to be dark.
 
-Pin 3 sits permanently at GND through 220 Ω, and Pin 2 reaches the input across a 10 kΩ pull-down to GND. The emitter runs at 9.4 mA nominal and 10.3 mA at V<sub>OUT</sub> max with V<sub>F</sub> min, and the node ceiling is 2.98 V.
+Pin 3 sits permanently at GND through 220 Ω. Pin 2 reaches the input across a 10 kΩ pull-down to GND. The emitter runs at 9.4 mA nominal and 10.3 mA at V<sub>OUT</sub> max with V<sub>F</sub> min. The node ceiling is 2.98 V.
 
 ![Design A: continuously lit LED, rejected](continuous-schematic.svg)
 
-The phototransistor cannot tell where the IR came from, so the input carries the sum of the board's own reflection and all ambient IR: daylight, lamps, light bounced off nearby objects.
+The phototransistor cannot tell where the IR came from, so the input carries the sum of the emitter's reflection and all ambient IR: daylight, lamps, light bounced off nearby objects.
 
 | Objection | Evidence |
 |---|---|
 | Ambient movement swamps the signal | In the test build, small movements near the sensor shifted the level by several times what the 9 mm ball produces. A fixed threshold no longer separates ball from disturbance |
-| Not calibratable | The baseline moves with time of day, room lighting and playfield surroundings. A threshold calibrated at build time is wrong an hour later, and direct sunlight can saturate the phototransistor outright |
+| Not calibratable | The baseline moves with time of day, room lighting and playfield surroundings. A threshold calibrated at build time is wrong an hour later. Direct sunlight can saturate the phototransistor outright |
 | The stock machine does not do it either | It pulses at 333 Hz and subtracts, [as measured](../../research/Rokr/2_ir-reflective-sensor-p33.md) |
 
-In permanent darkness (tunnel or under playfield) the design works and delivers up to 4× the signal compared to a pulsed channel. However, that gain does not pay for carrying two designs at once, so every channel uses Design B.
+The design works where a location stays dark, as in a tunnel or under the playfield. There it delivers up to 4× the signal of a pulsed channel. That gain does not pay for carrying two designs at once, so every channel uses Design B.
 
 ## Design B: Pulsing IR measurement
 
-This follows the principle of the stock machine. The emitter is pulsed and every channel is read twice, once lit and once dark. The difference is what the emitter's own light did, so ambient light cancels out of the reading whatever it happens to be doing.
+This follows the principle of the stock machine. The emitter is pulsed and every channel is read twice, once lit and once dark. The difference is the emitter's light, so ambient light cancels out of the reading whatever it does.
 
 One transistor switches all emitters together, so a single Teensy pin controls the whole bus. Each phototransistor works into a separate pull-down and is read independently in both phases.
 
@@ -81,16 +81,16 @@ One transistor switches all emitters together, so a single Teensy pin controls t
 
 Every value here is derived in [the appendix](#appendix-derivations).
 
-Everything here is per channel and holds at any channel count. What the bus and the supply add up to depends on how many channels are populated, and is in [supply](#supply-and-input-filter).
+Everything here is per channel and holds at any channel count. The totals of the bus and the supply depend on how many channels are populated and stand under [supply](#supply-and-input-filter).
 
 ## Adjustment knobs
 
-What a channel delivers is one number: the LED-on reading minus the LED-off reading. Without a ball it is small, a ball passing makes it jump up, and the firmware compares that jump against a threshold calibrated per channel. Channels may therefore carry different resistor values, and a swap on one moves only that channel's reading.
+What a channel delivers is one number: the LED-on reading minus the LED-off reading. It is small without a ball and jumps up when a ball passes. The firmware compares that jump against a threshold calibrated per channel. Channels may therefore carry different resistor values. A swap on one moves only that channel's reading.
 
 | Issue | Reason | Change |
 |---|---|---|
 | One channel catches the ball sometimes and misses it sometimes, while its neighbors are reliable. The jump is there, but too small to threshold against | Too little IR comes back: that sensor sits further from the ball, at a worse angle, or over a duller patch | Make its emitter brighter: that channel's **220 Ω → 150 Ω**, raising it from 9.3 to about 13.4 mA nominal, 14.9 mA worst case |
-| One channel sits near the top of its range all the time, ball or no ball, so a ball cannot push it any higher. It either never reports one or reports one permanently | Ambient IR alone already drives the phototransistor to its limit, leaving no headroom for the reflection | Make it less sensitive: that channel's **4.7 kΩ → 2.2 kΩ**, or 1.5 kΩ where that is still short. The same photocurrent then produces less voltage, so the range opens up again |
+| One channel sits near the top of its range whether a ball is there or not, so a ball cannot push it any higher. It either never reports one or reports one permanently | Ambient IR alone already drives the phototransistor to its limit, leaving no headroom for the reflection | Make it less sensitive: that channel's **4.7 kΩ → 2.2 kΩ**, or 1.5 kΩ where that is not enough. The same photocurrent then produces less voltage, so the range opens up again |
 
 ### Limits
 
@@ -100,8 +100,8 @@ A swap has to pass two checks.
 
 | Resistor | Range | Set by |
 |---|---|---|
-| Emitter | <u>56 Ω</u> … 434 Ω | **Below:** the emitter burns out, past the 40 mA its I<sub>F</sub> absolute maximum leaves at the sensors' highest temperature, at V<sub>OUT</sub> max and V<sub>F</sub> min. **Above:** the emitter drops below the 4 mA the detector is characterized at, and the datasheet stops saying what comes back |
-| Pull-down | 1 kΩ … 5 kΩ | **Below:** the gap between a ball and a clear track shrinks into the noise, 36.6 µA giving about 11 steps of a ten-bit read at 1 kΩ. **Above:** the converter cannot read a source this large in the time it has and mixes one channel into the next; and the same room light makes more voltage, until it alone fills the range a ball would need |
+| Emitter | <u>56 Ω</u> … 434 Ω | **Below:** the emitter burns out. At V<sub>OUT</sub> max and V<sub>F</sub> min its current passes the 40 mA that its I<sub>F</sub> absolute maximum leaves at the sensors' highest temperature. **Above:** the emitter current drops below the 4 mA the detector is characterized at. The datasheet says nothing about what comes back there |
+| Pull-down | 1 kΩ … 5 kΩ | **Below:** the gap between a ball and a clear track shrinks into the noise. At 1 kΩ, 36.6 µA gives about 11 steps of a ten-bit read. **Above:** the converter cannot read a source this large in the time it has and mixes one channel into the next. The same room light also makes more voltage, until it alone fills the range a ball would need |
 
 *The <u>underlined</u> bound destroys hardware when crossed; the others stop the channel from working and damage nothing.*
 
@@ -117,16 +117,16 @@ Both have to pass.
 
 ## Pin allocation
 
-Which pins this subsystem takes, and what each one locks out, is in [`pin-assignment.md`](../../pin-assignment.md). What constrained the choice:
+[`pin-assignment.md`](../../pin-assignment.md) lists the pins this subsystem takes and what each one locks out. These constraints set the choice:
 
 - The SPI bus is reserved for the converters. A second device on this bus will not work reliably, because U3 drives MISO whenever the Teensy is powered, even while no converter is selected. Each converter adds only a chip select.
-- Two chip selects need no special function, the clock line takes a PWM channel so the emitter pulse leaves the timer's compare logic rather than an interrupt.
+- The two chip selects need no special function. The clock line takes a PWM channel, so the timer hardware switches the emitter pulse instead of an interrupt.
 
 ## Software
 
 ### Design
 
-The IR sensing is delivered as a library. The library exposes a public-facing API for initialization and reporting. The library also acts a the driver and owns things such as IR pulsing, timing constraints, and calibration and evaluation logic.
+The IR sensing is a library with an interface for initialization and reporting. The library is also the driver: it pulses the emitters, keeps the timing, and calibrates and evaluates the channels.
 
 The library publishes events. Two event kinds, one level query and initialization are the whole interface.
 
@@ -136,20 +136,20 @@ The library publishes events. Two event kinds, one level query and initializatio
 | `Released` | the ball has gone again |
 | `State getState(channel, out ms)` | the current state, and how long the channel has held it, for logic that asks rather than reacts |
 
-Both events carry the channel and the moment of detection, and go into the event queue that [`input-handling.md`](../../firmware/input-handling.md) describes. `Released` carries the dwell in milliseconds with it.
+Both events carry the channel and the moment of detection. They go into the event queue that [`input-handling.md`](../../firmware/input-handling.md) describes. `Released` also carries the dwell in milliseconds.
 
 ### Driver
 
-The driver measures, compares and reports. A ball over a sensor raises the read value because more current was emitted from the sensor. The driver reads every channel in two phases, once with the emitters lit and once with them dark, two phases to a cycle. The difference between lit and dark is the value to compare against the channel's threshold.
+The driver measures, compares and reports. A ball over a sensor reflects more IR back and raises the reading. A cycle has two phases. The driver reads every channel in both, once with the emitters lit and once with them dark. It compares the difference between lit and dark against the channel's threshold.
 
-While this simple dark and lit comparison can be used to neutralize ambient light it can not neutralize flickering caused from e.g. LEDs lights used in this build or from the users room. The solution is to include the dark reading of the next cycle to the comparison. This way the effect of light flickering in between cycles can be reduced. The driver starts on a dark phase. Thus the sensor reading is completed after 3 phases and always in the next cycle of the read lit phase.
+This comparison cancels steady ambient light. Flickering light from the build's LEDs or from the room still changes between the two phases. The driver therefore takes the mean of the dark reading before the lit phase and the dark reading after it. A cycle starts on a dark phase, so a value is complete after 3 phases, in the cycle after its lit phase.
 
 ```
 dark        mean(dark_now, dark_next)
 value       lit − dark
 ```
 
-The design uses hysteresis thresholding. Thresholds are per channel because no two sensors return the same value due to their different positions in the machine. The ball detection threshold sits halfway between what that channel reads over a clear track and what it reads with a ball on it. The ball release threshold sits below the detection threshold by a margin the driver takes from the noise it measures at start.
+Each channel has two thresholds: a ball is detected above the higher one and released below the lower one. Thresholds are per channel, since sensors at different positions in the machine return different values. The ball detection threshold sits halfway between what that channel reads over a clear track and what it reads with a ball on it. The ball release threshold sits below the detection threshold by a margin the driver takes from the noise it measures at start.
 
 ```
 clear      value over a clear track,     measured at build time, per channel
@@ -158,25 +158,25 @@ scale      how much of that the channel still returns, read at each start
 threshold  scale × (clear + ball) / 2
 release    threshold − margin,      margin from the noise floor read at each start
 ```
-`clear` and `ball` get hardcoded per channel. `scale` is measured at initialization: the ratio between what a channel returns now and what it returned when those two were taken. It takes out what has changed since, dust on the sensor or its aging. Since a channel may hold a ball at the time of initialization, the driver simply calibrates against whichever of `clear` and `ball` the reading at that moment sits nearer to.
+`clear` and `ball` are fixed in the code per channel. `scale` is measured at initialization as the ratio between what a channel returns now and what it returned when those two were taken. It takes out what has changed since, such as dust on the sensor or its aging. A channel may hold a ball at initialization, so the driver calibrates against whichever of `clear` and `ball` the reading sits nearer to.
 
-A ball status change is reported once two readings in a row cross the same threshold. The second reading is an additional choice against false positives.
+A ball status change is reported once two readings in a row cross the same threshold. The second reading guards against false positives.
 
-The driver is a state machine, ticked from a timer. That tick is what keeps the measurement independent of the main loop, and has to happen on time.
+The driver is a state machine that a timer ticks. The tick keeps the measurement independent of the main loop and has to come on time.
 
-Every channel is read as late in the phase as it can be. The sensor is still settling after the LED switches, so a later reading carries more signal. The driver knows how many channels are fitted, and it places the read block to end with the phase at initialization. Reading must be completed at the phase's end and must not extend into the next phase. Additionally, the read block must not start before `τ · ln 2` into the phase, where τ is the settling time constant of the sensor, because until then a channel still carries more of the previous phase than of this one.
+Every channel is read as late in the phase as it can be. The sensor is still settling after the LED switches, so a later reading carries more signal. The driver knows how many channels are fitted. At initialization it places the read block so that the block ends with the phase and does not extend into the next one. The block also must not start before `τ · ln 2` into the phase. τ is the settling time constant of the sensor. Before that instant a channel still carries more of the previous phase than of this one.
 
-The stock machine limits how long a phase may be. Its emitter pulses with a measured 3 ms period, and it needs both windows of that period to tell a ball from ambient light, so a ball it catches stays over the sensor for at least one full period.
+The stock machine limits how long a phase may be. Its emitter pulses with a measured 3 ms period. It needs both halves of that period to tell a ball from ambient light. A ball it catches therefore stays over the sensor for at least one full period.
 
-The driver is responsible to set an appropriate phase length depending on the installed hardware (that is channels and their resistors) and weighting sensor settlement and noise elimination.
+The driver sets the phase length from the fitted channels and their resistors. It weighs the settling of the sensors against the rejection of noise.
 
-Sensors differ, either by their collector current or their assembly of the playfield. Thus, one channel can be stronger or weaker than the others. The driver sorts channel reading from strongest first to weakest channel last.
+Sensors differ in their collector current and in where they sit on the playfield, so one channel can be stronger or weaker than another. The driver reads the strongest channel first and the weakest last.
 
-[`ir-sensing.md`](../../firmware/drivers/ir-sensing.md) documents the driver initialization model and startup calibration, as well as other constraints in detail. [`channel-model`](channel-model/index.html) is an interactive, static webpage that computes the phase, the pull-down and the detection margin that follows from them.
+[`ir-sensing.md`](../../firmware/drivers/ir-sensing.md) documents the driver's initialization, the start-up calibration and further constraints. [`channel-model`](channel-model/index.html) is a static interactive page that computes the phase, the pull-down and the detection margin that follows from them.
 
 ## IR board
 
-Two boards carry what the channels need. The IR board sits between the power distribution and the sensor boards and holds **up to sixteen channel positions**, each the circuit from Design B, with the two converters, the LED switch and the supply. The isolator U3 sits on the isolator board, between the IR board and the Teensy.
+Two boards carry what the channels need. The IR board sits between the power distribution and the sensor boards. It holds the two converters, the LED switch, the supply and **up to sixteen channel positions**. Each position carries the circuit from Design B. The isolator U3 sits on the isolator board, between the IR board and the Teensy.
 
 ![IR board schematic](ir-board-schematic.svg)
 
@@ -184,11 +184,11 @@ Two boards carry what the channels need. The IR board sits between the power dis
 
 ### Digital data reading
 
-The channels are digitized on the board and cross to the Teensy over SPI. A Teensy analog input would measure the same node just as well. The difference appears in situations where the Teensy is powered off and cannot be protected from the board's rail driving current into its pins (read more [below](#separating-power-rails)).
+The channels are digitized on the board and cross to the Teensy over SPI. A Teensy analog input would measure the same node just as well. The difference shows while the Teensy is off. A node wired to an analog pin would then let the board's rail drive current into the Teensy ([below](#separating-power-rails)).
 
 #### Multiplexing
 
-Using N channels read by the Teensy directly would also need N of its eighteen analog pins, and therefore requires sacrificing pins that carry the I²C buses or the serial ports. Two analog-digital converters (ADC) on the IR board bring the pin cost down to one SPI bus and two chip selects.
+Reading N channels on the Teensy directly would take N of its eighteen analog pins, among them pins that carry the I²C buses or the serial ports. Two analog-to-digital converters (ADC) on the IR board bring the pin cost down to one SPI bus and two chip selects.
 
 The MCP3008 ([datasheet](../../datasheets/MCP3004-3008-Microchip.pdf)) is an eight-channel ten-bit ADC with an SPI interface, an internal channel multiplexer and a sample-and-hold. Two of them cover sixteen positions.
 
@@ -205,35 +205,35 @@ A channel resolves to ten bits, one step of 3.3 mV at V<sub>REF</sub> max.
 
 ### Supply and input filter
 
-Populated with sixteen channels the board can draw up to 222 mA. The board takes all of it through the socket of its supply module, from the module in the machine and from the Teensy's 3V3 pin on the bench. The 250 mA that pin allows is what the bench case is sized against, and it is shared with whatever else of this modification hangs on the Teensy.
+With sixteen channels the board draws up to 222 mA. All of it enters through the socket of the supply module. In the machine the module feeds that socket. On the bench the Teensy's 3V3 pin feeds it. The bench case is sized against the 250 mA that pin allows. Whatever else of this modification hangs on the Teensy shares it.
 
-In normal operation the board is supplied from a [**Pololu D24V5F3**](https://www.pololu.com/product/2842), a step-down module plugged into that socket, fed with the machine's 5 V from the [power board](../power/design.md). It holds 3.3 V within 4 % and carries 500 mA. Its input works down to 3.4 V, which the rail stays above even while the bumper solenoids fire.
+In normal operation a [**Pololu D24V5F3**](https://www.pololu.com/product/2842) step-down module sits in that socket. The machine's 5 V from the [power board](../power/design.md) feeds it. It holds 3.3 V within 4 % and carries 500 mA. Its input works down to 3.4 V, which the rail stays above even while the bumper solenoids fire.
 
 On the test bench the module stays out. The Teensy's 3V3 pin then feeds the socket at VOUT and GND.
 
 Three parts sit on the board's supply path:
 
-- C5, 22 µF at the 3V3 entry. It halves the phase-start excursion on the rail and trims the pulse overshoot of the module's power-save ripple in the dark phase.
-- R39, 47 Ω, and **C6, 22 µF**, between 3V3 and 3V3_ADC, the branch that carries the two converters alone. They keep the module's ripple out of the rail the converters measure against. C6 sits at the converters' VDD pins, where it also carries their conversion current, the bypass DS21295D asks for at the pin.
+- C5, 22 µF at the 3V3 entry. It halves the excursion on the rail at the start of a phase. In the dark phase the light load puts the module into bursts of pulses. C5 trims the overshoot of each burst.
+- R39, 47 Ω, and **C6, 22 µF**, between 3V3 and 3V3_ADC, the branch that carries the two converters alone. They keep the module's ripple out of the rail the converters measure against. C6 sits at the converters' VDD pins. There it also carries their conversion current as the bypass DS21295D asks for at the pin.
 
 The two rails differ by the 66 mV R39 drops. 3V3 feeds every sensor board, U3's VCC2 and R36; 3V3_ADC feeds nothing but VDD and VREF of U1 and U2.
 
 
 #### Separating power rails
 
-In the machine the board keeps a separate rail, so either side can be live while the other is dark, in any order. [Teensy pins must not be driven while the controller is off](../../research/teensy-4.1.md#driving-a-pin-while-the-board-is-unpowered), and a converter input must not be driven while its supply is off.
+In the machine the board has a separate rail, so either side can be live while the other is dark, in any order. [Teensy pins must not be driven while the controller is off](../../research/teensy-4.1.md#driving-a-pin-while-the-board-is-unpowered). A converter input must not be driven while its supply is off.
 
-U3 is an ISO7761F ([datasheet](../../datasheets/ISO7761-TI.pdf)), a six-channel digital isolator carrying five channels from the Teensy to the board and DOUT back. Each side has a separate supply pin: VCC1 from the Teensy's 3V3, VCC2 from the board's rail. Each side also has a separate ground. GND1 takes the Teensy's ground and returns side 1 and C3 alone. GND2 takes the IR board's ground, and the IR board takes its ground from the power board alone. The board thus reaches the star point on one path, and the LED bus returns its current without crossing the Teensy's ground. The **F** suffix means that the isolator sets each output low, securing both sides don't read HIGH values when the other power rail is off.
+U3 is an ISO7761F ([datasheet](../../datasheets/ISO7761-TI.pdf)), a six-channel digital isolator carrying five channels from the Teensy to the board and DOUT back. Each side has a separate supply pin: VCC1 from the Teensy's 3V3, VCC2 from the board's rail. Each side also has a separate ground. GND1 takes the Teensy's ground and returns side 1 and C3 alone. GND2 takes the IR board's ground. The IR board takes its ground from the power board alone. The board thus reaches the star point on one path. The LED bus returns its current without crossing the Teensy's ground. The **F** suffix means that an output goes low while the other side's supply is off, so neither side then reads a high.
 
 The four resistors around U3 keep the DOUT path defined: R37 and R38 bound the current if both converters drive it at once, R36 holds it at a level when neither does, and R34 bounds the current should the Teensy's MISO pin and U3's output ever drive against each other.
 
 ##### U3 sits on the isolator board
 
-U3 sits on the isolator board, a 10 x 24 perfboard that also carries R34, R36, C3 and C4. On the IR board the control pins of U1 and U2 face each other in reversed order, and U3's outputs reach neither converter in copper without a crossing. The cable between the boards therefore carries SCK, MOSI and ADC-DOUT in two leads each, one per converter. The isolator board joins each pair, and the IR board keeps U1's lines apart from U2's.
+The isolator board is a 10 x 24 perfboard that carries U3, R34, R36, C3 and C4. On the IR board the control pins of U1 and U2 face each other in reversed order. U3's outputs reach neither converter in copper without a crossing. The cable between the boards therefore carries SCK, MOSI and ADC-DOUT in two leads each, one per converter. The isolator board joins each pair. The IR board keeps U1's lines apart from U2's.
 
 ### One LED driver for the whole bus
 
-The stock machine gives every channel a separate LED driver transistor; this board shares one. That is one transistor and one Teensy pin instead of one of each per channel, and the signal path stays separate per channel either way. Every emitter therefore pulses together. Because the sensor's install locations don't face in another's field of view, nothing is lost by pulsing them at once.
+The stock machine gives every channel a separate LED driver transistor. This board shares one transistor and one Teensy pin across all channels. The signal path stays separate per channel. Every emitter therefore pulses together. No sensor sits in another's field of view, so nothing is lost by pulsing them at once.
 
 ### Connections
 
@@ -241,42 +241,42 @@ The stock machine gives every channel a separate LED driver transistor; this boa
 
 The D24V5F3 plugs into a socket on the board and takes the power board's 5 V on its VIN pin, so the socket's VIN contact carries no copper. SHDN stays open, since the module pulls it to VIN.
 
-> The D24V5F3 has no reverse-voltage protection, and a plug one pin off puts 5 V on the 3V3 rail. The marked plug is checked against the module's pin names before power goes on.
+> The D24V5F3 has no reverse-voltage protection. A plug one pin off puts 5 V on the 3V3 rail. The marked plug is checked against the module's pin names before power goes on.
 
-VOUT powers the IR board and U3's side 2: in the machine from the D24V5F3, on the bench from the Teensy's 3V3 pin. Side 1 takes the Teensy's 3.3 V so that it can never drive MISO above the Teensy's own rail, which costs the Teensy up to 10.3 mA. On the bench both conductors leave that one pin, 233 mA at sixteen channels against the 250 mA it allows.
+VOUT powers the IR board and U3's side 2: in the machine from the D24V5F3, on the bench from the Teensy's 3V3 pin. Side 1 takes the Teensy's 3.3 V, so it can never drive MISO above the Teensy's rail. Side 1 costs the Teensy up to 10.3 mA. On the bench both supplies leave that one pin: 233 mA at sixteen channels against the 250 mA it allows.
 
-To the Teensy, eight conductors on a plug that cannot go in reversed. Teensy pin allocation is in [`pin-assignment.md`](../../pin-assignment.md). 
+The cable to the Teensy has eight conductors on a plug that cannot go in reversed. [`pin-assignment.md`](../../pin-assignment.md) holds the Teensy pin allocation.
 
 >Before the Teensy is plugged in for the first time, every pin of the Teensy cable should be measured against the IR board's ground, with the isolator board connected and the IR board powered through the module's socket. All values must measure under 0.25 V, ideally 0 V. Otherwise a board-rail net has reached the connector and would kill an unpowered Teensy. The ground pin must show no connection to the IR board's ground, or the two grounds have met on the isolator board.
 
-| J-IR-TEENSY pin | Signal | Direction |
-|---|---|---|
-| 1 | SCK | Teensy to the board |
-| 2 | MOSI | Teensy to the board |
-| 3 | CS-A | Teensy to the board |
-| 4 | CS-B | Teensy to the board |
-| 5 | CLOCK | Teensy to the board |
-| 6 | MISO | board to the Teensy, through U3 |
-| 7 | 3V3 | the Teensy's rail, supplying U3's side 1 |
-| 8 | GND | the Teensy's ground, to U3's GND1 and C3 alone |
+| Signal | J-IR-TEENSY pin at the Teensy motherboard | J-IR-TEENSY pin at the IR isolator board | Direction |
+|---|---|---|---|
+| GND | 1 | 8 | the Teensy's ground, to U3's GND1 and C3 alone |
+| SCK | 2 | 2 | Teensy to the board |
+| CLOCK | 3 | 6 | Teensy to the board |
+| CS-A | 4 | 4 | Teensy to the board |
+| CS-B | 5 | 5 | Teensy to the board |
+| MOSI | 6 | 3 | Teensy to the board |
+| MISO | 7 | 7 | board to the Teensy, through U3 |
+| 3V3 | 8 | 1 | the Teensy's rail, supplying U3's side 1 |
 
-To the isolator board, eleven conductors.
+The cable to the isolator board has eleven conductors.
 
-| J-IR-ISO pin | Signal | IR board end |
-|---|---|---|
-| 1 | SCK (board) | U1 |
-| 2 | MOSI (board) | U1 |
-| 3 | CS-A (board) | U1 |
-| 4 | ADC-DOUT | R37 |
-| 5 | SCK (board) | U2 |
-| 6 | MOSI (board) | U2 |
-| 7 | CS-B (board) | U2 |
-| 8 | ADC-DOUT | R38 |
-| 9 | CLOCK (board) | R33 |
-| 10 | 3V3 | the board's rail, supplying U3's side 2 and R36 |
-| 11 | GND | the board's ground, to U3's GND2 and C4 |
+| Signal | J-IR-ISO pin at the IR isolator board | J-IR-ISO pin at the IR board | IR board end |
+|---|---|---|---|
+| 3V3 | 1 | 6 | the board's rail, supplying U3's side 2 and R36 |
+| SCK (board) | 2 | 5 | U1 |
+| SCK (board) | 3 | 11 | U2 |
+| MOSI (board) | 4 | 3 | U1 |
+| MOSI (board) | 5 | 9 | U2 |
+| CS-A (board) | 6 | 2 | U1 |
+| CS-B (board) | 7 | 8 | U2 |
+| CLOCK (board) | 8 | 7 | R33 |
+| ADC-DOUT | 9 | 4 | R37 |
+| ADC-DOUT | 10 | 10 | R38 |
+| GND | 11 | 1 | the board's ground, to U3's GND2 and C4 |
 
-To each sensor board, three conductors, identically wired:
+Each sensor board takes three conductors, wired identically:
 
 | Wire | Sensor pin | Function |
 |---|---|---|
@@ -284,15 +284,15 @@ To each sensor board, three conductors, identically wired:
 | black | 2 | Signal from the sensor board |
 | yellow | 3 | LED cathode, through 220 Ω onto the LED bus |
 
-> Position sensor cables away from the 5 V lanes and solenoids to avoid disturbances of sensor reading.
+> Sensor cables keep away from the 5 V lanes and the solenoids, which disturb the reading.
 
 ## Notes for PCB building
 
-- C5 and C6 should be X5R or X7R, rated 10 V or more, and reach 11 µF at 3.3 V bias, the figure every derivation uses. A Y5V loses too much of its nominal value to DC bias to reach it, an aluminum electrolytic fails on ESR.
+- C5 and C6 should be X5R or X7R, rated 10 V or more, and reach 11 µF at 3.3 V bias, the figure every derivation uses. A Y5V loses too much of its nominal value to DC bias to reach it. An aluminum electrolytic fails on ESR.
 
 ### Placement distances
 
-The figures are assumptions, no datasheet states one.
+The figures are assumptions. No datasheet states one.
 
 - the 100 nF parts should sit within 10 mm of the supply pin they decouple, C3 at U3's VCC1 and C4 at its VCC2, which sit at opposite corners of the package
 - C5 and R39 should stay within 10 mm of the module's socket, C6 within 10 mm of U1's and U2's VDD pins, between the two converters
@@ -305,7 +305,7 @@ The figures are assumptions, no datasheet states one.
 
 ## Part list
 
-Additional to the Teensy 4.1 and the sensor boards, grouped by type and sorted by value.
+The two boards need these parts beyond the Teensy 4.1 and the sensor boards.
 
 | Qty | Part | Type | Use |
 |---|---|---|---|
@@ -313,7 +313,7 @@ Additional to the Teensy 4.1 and the sensor boards, grouped by type and sorted b
 | up to 13 | Resistor 220 Ω | | **R4 … R16.** LED current limit, one per channel. Mandatory, the sensor board has none |
 | 3 | Resistor 100 Ω | | **R1 … R3**, the three channels the stock sensor boards sit on. Same position, brighter emitter |
 | 2 | Resistor 1.2 kΩ | | **R37, R38** at each converter's DOUT pin, bounding the current should both converters drive that net at once |
-| 2 | Resistor 2.2 kΩ | | **R33** limits the current into Q1's gate, **R34** on the isolator board the current in the MISO line should the Teensy pin and U3 ever drive against each other. Both hold U3's output inside its 2 mA figure |
+| 2 | Resistor 2.2 kΩ | | **R33** limits the current into Q1's gate. **R34** sits on the isolator board and limits the current in the MISO line should the Teensy pin and U3 ever drive against each other. Both hold U3's output inside its 2 mA figure |
 | up to 16 | Resistor 4.7 kΩ | | **R17 … R32.** Signal pull-down, one per channel position, fitted whether or not a sensor is connected |
 | 1 | Resistor 10 kΩ | | **R36**, on the isolator board. Pulls ADC-DOUT to the board's rail, so U3's input has a defined level with both converters deselected |
 | 1 | Resistor 100 kΩ | | **R35.** Gate pull-down at Q1, holds the LED bus off while the board's rail comes up |
@@ -344,7 +344,7 @@ The stock GP2S700HCP is a leadless package which is hard to hand-solder. Thus, t
 
 #### The new sensor boards get no collector resistor
 
-This design reads the node with a converter where the stock board drives a transistor base. This is a completely different design compared to the stock machine making 1.585 kΩ unnecessary. The three boards from the stock machine keep theirs, sacrificing roughly 25 % read performance but therefore keeping boards that already physically fit in the machine.
+This design reads the node with a converter where the stock board drives a transistor base, so the 1.585 kΩ has no job here. The three boards from the stock machine keep theirs. They give up roughly 25 % of read performance and in exchange already fit in the machine.
 
 ## TODOs
 
@@ -432,11 +432,11 @@ from the Teensy's 3V3 pin, both isolator sides out of it
   what the emitters may draw                               219 mA
 ```
 
-The Teensy case is the tighter by better than a factor of two, 219.6 mA left for the emitters against 479.9 mA. Thirteen channels at 220 Ω and three at 100 Ω spend 202 mA of that, which pays for three of them dropped to 150 Ω.
+The Teensy case is tighter by more than a factor of two: 219.6 mA is left for the emitters against 479.9 mA. Thirteen channels at 220 Ω and three at 100 Ω spend 202 mA of that, which pays for three of them dropped to 150 Ω.
 
 ### Dissipation, one line per part
 
-The resistors are held to the kit's 0.25 W, Q1 to its junction limit.
+The resistors are checked against the kit's 0.25 W and Q1 against its junction limit.
 
 ```
 Q1        (202 mA)² × 0.1 Ω, the estimate          =  4.1 mW → junction 40.3 °C
@@ -460,17 +460,17 @@ P     = I_LED worst² × 220 Ω                  ≈ 23 mW  → the kit's 0.25 W
         the lower bound of 53 Ω is derived under the knob bounds below
 ```
 
-V<sub>F</sub> rises with the current. Figure 3 gives 1.25 V at 10 mA and 1.46 V at 50 mA on the 25 °C curve, 1.18 and 1.38 V on the 75 °C curve, against the table's 1.2 V typical and 1.4 V maximum at 20 mA. The stock board's diode-range reading of 1.082 V sits on the 25 °C curve at the meter's 0.86 mA. I<sub>F</sub> absolute maximum is 50 mA up to 25 °C, and Figure 1 falls straight from there to 10 mA at 85 °C, so 40 mA is what stands at the 40 °C the sensors are bounded at. The worst case sits 3.9× inside that on the channels at 220 Ω and 1.8× on the three at 100 Ω.
+V<sub>F</sub> rises with the current. Figure 3 gives 1.25 V at 10 mA and 1.46 V at 50 mA on the 25 °C curve and 1.18 and 1.38 V on the 75 °C curve. The table gives 1.2 V typical and 1.4 V maximum at 20 mA. The stock board's diode-range reading of 1.082 V sits on the 25 °C curve at the meter's 0.86 mA. I<sub>F</sub> absolute maximum is 50 mA up to 25 °C. Figure 1 falls straight from there to 10 mA at 85 °C, so 40 mA stands at the 40 °C the sensors are bounded at. The worst case sits 3.9× inside that on the channels at 220 Ω and 1.8× on the three at 100 Ω.
 
-R<sub>min</sub> pairs the **lowest** published V<sub>F</sub> with the **highest** regulator output: both push the current up, and the LED is what must survive it. At 56 Ω the current settles at 37 mA on the 75 °C curve. The wall is the 40 mA the LED takes at 40 °C. It sits at 53 Ω.
+R<sub>min</sub> pairs the **lowest** published V<sub>F</sub> with the **highest** regulator output. Both push up the current the LED has to survive. At 56 Ω the current settles at 37 mA on the 75 °C curve. The wall is the 40 mA the LED takes at 40 °C. It sits at 53 Ω.
 
 ### Q1 is an IRL540N
 
-Q1 is an IRL540N switching 202 mA. Its sheet specifies R<sub>DS(on)</sub> only from V<sub>GS</sub> = 4.0 V, all as maxima at I<sub>D</sub> = 15 to 18 A: 0.044 Ω at 10 V, 0.053 Ω at 5.0 V, 0.063 Ω at 4.0 V. The gate gets `V_rail × 100 kΩ / 102.2 kΩ` across R33 and R35, 3.091 V at V_OUT min. Fig. 1's typical 3.0 V curve gives 56 mΩ below that, a drop of 11.3 mV, which the nominal case takes. **0.1 Ω is an estimate above that curve, not a reading**, and the least-current case is quoted at the 20 mV it gives. At 1 Ω instead, the drop would be 202 mV, 8.9 % of U<sub>R</sub>, which the per-channel calibration absorbs. V<sub>GS(th)</sub> is 1.0 V min and 2.0 V max, so 3.3 V turns the part on with 1.3 V over the worst-case threshold.
+Q1 is an IRL540N switching 202 mA. Its sheet specifies R<sub>DS(on)</sub> only from V<sub>GS</sub> = 4.0 V, all as maxima at I<sub>D</sub> = 15 to 18 A: 0.044 Ω at 10 V, 0.053 Ω at 5.0 V, 0.063 Ω at 4.0 V. The gate gets `V_rail × 100 kΩ / 102.2 kΩ` across R33 and R35, 3.091 V at V_OUT min. Fig. 1's typical 3.0 V curve gives 56 mΩ below that, a drop of 11.3 mV, which the nominal case takes. **0.1 Ω is an estimate above that curve, not a reading**. The least-current case is quoted at the 20 mV it gives. At 1 Ω instead, the drop would be 202 mV, 8.9 % of U<sub>R</sub>, which the per-channel calibration absorbs. V<sub>GS(th)</sub> is 1.0 V min and 2.0 V max, so 3.3 V turns the part on with 1.3 V over the worst-case threshold.
 
 ### Phase-start droop
 
-Turning the LED bus on steps the rail load from 20.0 mA to 222.2 mA. The output capacitance carries the step for one reaction time of the module's loop, and the peak droop is the step against the closed-loop output impedance at the crossover frequency, `ΔI / (2π · f_c · C)`. The ISL85415 on the module runs its internal compensation, COMP tied to VCC on the [Pololu schematic](../../datasheets/D24V5Fx-Pololu-schematic.pdf), for which [FN8373.2](../../datasheets/ISL85415-Renesas.pdf) publishes no bandwidth. Its guidance for external compensation keeps `f_c` under 100 kHz and reaches 75 kHz in the worked example; 20 kHz is taken as the pessimistic reading.
+Turning the LED bus on steps the rail load from 20.0 mA to 222.2 mA. The output capacitance carries the step until the module's control loop reacts. The peak droop is the step against the closed-loop output impedance at the crossover frequency, `ΔI / (2π · f_c · C)`. The ISL85415 on the module runs with internal compensation, since the [Pololu schematic](../../datasheets/D24V5Fx-Pololu-schematic.pdf) ties COMP to VCC. [FN8373.2](../../datasheets/ISL85415-Renesas.pdf) publishes no bandwidth for that case. Its guidance for external compensation keeps `f_c` under 100 kHz and reaches 75 kHz in the worked example. This design takes 20 kHz as the pessimistic reading.
 
 ```
 ΔI            I_TOT lit 222.2 mA − I_TOT dark 20.0 mA     =  202 mA
@@ -485,35 +485,35 @@ Droop         ΔI / (2π · f_c · C), C5 fitted, 21 µF:
               module alone, at 10 kHz                   =  322 mV
 ```
 
-Figures 47 and 48 of FN8373.2 show the part's own load transient for a 500 mA step at 800 kHz, on an output capacitance the figures do not state: about 160 mV from power-save and about 95 mV from PWM, recovered within 200 µs. Scaled to 202 mA that is 38 to 65 mV, the order of the 77 mV above. The rail's minimum with the bus on is 3.159 V, so the converters' 2.7 V floor stands 382 mV below the droop with C5 fitted, and 137 mV below it on the module's capacitance alone at 10 kHz. What the droop costs the emitter is 77 mV against the 2269 mV across the emitter resistor, 3.4 % of the current, over the first tens of µs of the lit phase, and the first channel is read 270 µs into it.
+Figures 47 and 48 of FN8373.2 show the part's load transient for a 500 mA step at 800 kHz, on an output capacitance the figures do not state: about 160 mV from power-save and about 95 mV from PWM, recovered within 200 µs. Scaled to 202 mA that is 38 to 65 mV, the order of the 77 mV above. The rail's minimum with the bus on is 3.159 V, so the converters' 2.7 V floor stands 382 mV below the droop with C5 fitted. On the module's capacitance alone at 10 kHz it stands 137 mV below. The droop costs the emitter 77 mV of the 2269 mV across the emitter resistor, 3.4 % of the current. That loss lasts for the first tens of µs of the lit phase. The first channel is read 270 µs into it.
 
 ### What C5 does
 
-It halves the excursion R39 and C6 have to settle before the first read. Its ESR adds `ΔI × ESR` to the step, so it stays under 0.4 Ω to keep that inside the 77 mV droop; an aluminum electrolytic at 2 Ω would put 404 mV there. In the dark phase the module runs in power-save, where FN8373.2 has a comparator hold the output in a band of 1 %, 33 mV at 3.3 V, refilled by bursts of pulses of about 300 mA; Figure 45 shows about 40 mV peak to peak at 20 mA with a burst every 80 µs. That band is set by the comparator and C5 leaves it alone. What C5 trims is the overshoot of the last pulse of each burst, `Q_pulse / C`, from about 23 to 11 mV, and it stretches the burst period from about 28 to 46 µs at the 20 mA the dark phase draws with every channel at its maximum.
+C5 halves the excursion R39 and C6 have to settle before the first read. Its ESR adds `ΔI × ESR` to the step. The ESR therefore stays under 0.4 Ω to keep that inside the 77 mV droop. An aluminum electrolytic at 2 Ω would put 404 mV there. In the dark phase the module runs in power-save. There FN8373.2 has a comparator hold the output in a band of 1 %, 33 mV at 3.3 V, refilled by bursts of pulses of about 300 mA. Figure 45 shows about 40 mV peak to peak at 20 mA with a burst every 80 µs. The comparator sets that band, which C5 leaves unchanged. C5 trims the overshoot of the last pulse of each burst, `Q_pulse / C`, from about 23 to 11 mV. It also stretches the burst period from about 28 to 46 µs at the 20 mA the dark phase draws with every channel at its maximum.
 
 ### Load release overshoots by the same order
 
-Load release overshoots by the same order, and the reference overshoots with it, so the reading is unaffected and the channel node cannot leave the converter's input range. U3 sees the excursion on VCC2: 3.432 V plus at most about 70 mV is 3.50 V, inside the 5.5 V at which its recommended operating conditions end.
+The reference overshoots with the rail, so the reading is unaffected and the channel node cannot leave the converter's input range. U3 sees the excursion on VCC2: 3.432 V plus at most about 70 mV is 3.50 V, inside the 5.5 V at which its recommended operating conditions end.
 
 ### The 5 V the module runs from
 
-Its input works down to 3.4 V. The [power design](../power/design.md) keeps it at 4.75 V or more with every load drawing at once, the solenoids included.
+The module's input works down to 3.4 V. The [power design](../power/design.md) keeps it at 4.75 V or more with every load drawing at once, the solenoids included.
 
 ### What R39 and C6 take off the reference
 
-The rail is the converters' reference, so whatever the module puts on it enters the reading directly. Two disturbances sit there. In the lit phase the module switches at 500 kHz, where C6 is 0.03 Ω once DC bias halves it and the pair divides by 64 dB. In the dark phase the module runs in power-save at 8 to 20 mA, depending on how much ambient light the channels carry, and FN8373.2 has a comparator refill a 1 % band with bursts of pulses: about 44 mV peak to peak, recurring every 46 to 111 µs, 9 to 22 kHz, where a filter built for 500 kHz takes off almost nothing. The corner therefore sits at 310 Hz, 47 Ω against 11 µF derated, which leaves 1.5 mV of the 44 mV at the 9 kHz end. The reading follows V<sub>REF</sub>, so 1.5 mV of 3383 mV is 0.044 % of it: 0.45 step where ambient fills the channel's range, and under 0.1 step below 230 of the 1024. The branch draws the converters' 1.4 mA, so R39 costs 66 mV of constant offset, which the per-channel calibration absorbs, and the converters run 66 mV below the rail that U3 drives their inputs from, against the 0.6 V above VDD their inputs are rated for. R39 and C6 feed the two converters, so the branch carries their 1.4 mA and the reference sits behind the filter. The rest of the board takes the rail ahead of them: the sensor boards through Pin 1 of every channel connector, and U3's VCC2. The emitters starting to pulse shift the branch's mean, and the filter follows it over five time constants, 2.6 ms, which is what the driver's discarded start-up cycles cover.
+The rail is the converters' reference, so whatever the module puts on it enters the reading directly. Two disturbances sit there. In the lit phase the module switches at 500 kHz. There C6 is 0.03 Ω once DC bias halves it, so the pair divides by 64 dB. In the dark phase the module runs in power-save at 8 to 20 mA, depending on how much ambient light the channels carry. Per FN8373.2 a comparator then refills a 1 % band with bursts of pulses. They make about 44 mV peak to peak and recur every 46 to 111 µs, 9 to 22 kHz. A filter built for 500 kHz takes off almost nothing there. The corner therefore sits at 310 Hz, 47 Ω against 11 µF derated. That leaves 1.5 mV of the 44 mV at the 9 kHz end. The reading follows V<sub>REF</sub>, so 1.5 mV of 3383 mV is 0.044 % of it: 0.45 step where ambient fills the channel's range, and under 0.1 step below 230 of the 1024. The branch draws the converters' 1.4 mA, so R39 costs 66 mV of constant offset. The per-channel calibration absorbs it. The converters also run 66 mV below the rail that U3 drives their inputs from, against the 0.6 V above VDD their inputs are rated for. R39 and C6 feed the two converters, so the branch carries their 1.4 mA and the reference sits behind the filter. The rest of the board takes the rail ahead of them: the sensor boards through Pin 1 of every channel connector, and U3's VCC2. When the emitters start to pulse, the branch's mean shifts. The filter follows it over five time constants, 2.6 ms, which the driver's discarded start-up cycles cover.
 
-An inductor or a ferrite bead in place of R39 works at 500 kHz and does nothing at 9 kHz: 10 µH is 31 Ω at the switching frequency and 0.57 Ω at the burst rate, and a bead of the 600 Ω class sits near its DC resistance there. The dark-phase ripple is what sets the filter, so it is a resistor with a capacitance that puts the corner well under 9 kHz.
+An inductor or a ferrite bead in place of R39 works at 500 kHz and does nothing at 9 kHz. 10 µH is 31 Ω at the switching frequency and 0.57 Ω at the burst rate. A bead of the 600 Ω class sits near its DC resistance there. The dark-phase ripple sets the filter, so the filter is a resistor with a capacitance that puts the corner well under 9 kHz.
 
 ### Why the dark reading is subtracted as it stands
 
-The converter reports `1024 × V_IN / V_REF`, and V<sub>REF</sub> is the rail. Between the two phases the rail load steps by 202 mA, so V<sub>REF</sub> differs between them by the module's load regulation plus the drop across its socket, so the dark reading is taken against a slightly different ruler than the lit one. Scaling it by the ratio of the two rail voltages would remove that.
+The converter reports `1024 × V_IN / V_REF`, where V<sub>REF</sub> is the rail. Between the two phases the rail load steps by 202 mA. V<sub>REF</sub> therefore differs between them by the module's load regulation plus the drop across its socket. The dark reading is thus taken against a slightly different ruler than the lit one. Scaling it by the ratio of the two rail voltages would remove that.
 
 ### Nothing scales the dark reading
 
-What such a factor moves is its departure from unity times that reading, so inverting it gives the departure at which it would shift one converter step, and no figure for the module's unpublished load regulation is needed to get there. A sensor at its installed position reads 3.8 mV with its emitter dark and the track clear, which is 1.15 steps, so the ratio would have to stand 86.9 % off unity. A switching module stands near one per cent.
+Such a factor moves the dark reading by the factor's departure from unity times that reading. Inverting this gives the departure at which the factor would shift the reading by one converter step. That needs no figure for the module's load regulation, which is unpublished. A sensor at its installed position reads 3.8 mV with its emitter dark and the track clear, which is 1.15 steps. The ratio would therefore have to stand 86.9 % off unity. A switching module stands near one per cent.
 
-What would change that answer is a brighter room, and the input to watch is the dark reading rather than the rail: a factor earns its place once a channel reads around a hundred converter steps with its emitter off. The start-up calibration reads every channel's dark level, so the driver sees that case arriving.
+A brighter room would change that answer. The input to watch is the dark reading rather than the rail: a factor earns its place once a channel reads around a hundred converter steps with its emitter off. The start-up calibration reads every channel's dark level, so the driver sees that case arriving.
 
 ```
 residual   what remains after the correction is the part
@@ -522,9 +522,9 @@ bound      the reading stays usable while the residual
            holds under one step of 1024                 = 3.2 mV of rail difference
 ```
 
-The 202 mA step also has to land the rail on the same side of the module's PWM to power-save boundary each time, or the difference does not repeat and no constant covers it. The boundary follows from the inductor going into discontinuous conduction, `ΔI_L = (V_IN − V_OUT) · V_OUT / (V_IN · L · f)`, at half of which the mode changes. With the 22 µH and 500 kHz of the D24V5F3 that is 51 mA, so the dark phase at 20 mA and the lit phase at 222 mA sit a factor of two and a half and four away from it.
+After each 202 mA step the module also has to land in the same mode, PWM or power-save. Otherwise the difference does not repeat and no constant covers it. The mode changes where the inductor goes into discontinuous conduction, at half its ripple current `ΔI_L = (V_IN − V_OUT) · V_OUT / (V_IN · L · f)`. With the 22 µH and 500 kHz of the D24V5F3 that is 51 mA. The dark phase at 20 mA sits a factor of two and a half below it. The lit phase at 222 mA sits a factor of four above it.
 
-The signal follows the rail 1.6 times over, because the LED current is the rail less a forward voltage that stays put, `3.30 / 2.05`, while the reference follows it once; the reading therefore moves by 0.6 of the rail's relative movement, ±2.4 % over the module's 4 % window. The rail stands the same in every lit phase, so that factor sits inside the per-channel calibration and moves nothing between one cycle and the next.
+The LED current is the rail less a forward voltage that stays put. The signal therefore follows the rail 1.6 times over, `3.30 / 2.05`. The reference follows the rail once. The reading thus moves by 0.6 of the rail's relative movement, ±2.4 % over the module's 4 % window. The rail stands the same in every lit phase, so the per-channel calibration takes up that factor. It changes nothing from one cycle to the next.
 
 ### The converter, what the part has to do
 
@@ -533,7 +533,7 @@ Figures from DS21295D.
 | Quantity | Limit | In this design |
 |---|---|---|
 | Supply and reference | VDD 2.7 to 5.5 V, VREF 0.25 V to VDD | 3.093 to 3.383 V, V_OUT min and max less the 66 mV across R39, VREF tied to VDD |
-| Input range | VSS to VREF | a new board takes the collector to the rail, so its node reaches 3.449 V at V_OUT max, 66 mV above the VREF of 3.383 V behind R39. A node that high is a channel flooded with light, and it reads full scale instead of a number. The stock boards divide the rail through their own collector load and stop lower |
+| Input range | VSS to VREF | a new board takes the collector to the rail, so its node reaches 3.449 V at V_OUT max, 66 mV above the VREF of 3.383 V behind R39. A node that high is a channel flooded with light. It reads full scale instead of a number. The stock boards divide the rail through their collector load and stop lower |
 | All inputs and outputs | −0.6 V to VDD + 0.6 V | inside. U3 drives the digital inputs from the rail ahead of R39, at most 66 mV above the VDD behind it |
 | Throughput | 200 ksps at 5 V, 75 ksps at 2.7 V | the 2.7 V row governs at 3.3 V |
 | Clock | 3.6 MHz at 5 V, 1.35 MHz at 2.7 V | 1.35 MHz, `fCLK = 18 × fSAMPLE` |
@@ -552,25 +552,25 @@ needed     ln(1024) for ten bits                      = 6.9 τ_adc → 1.09×
 
 The 1 kΩ switch resistance and the 20 pF are typical figures with no stated maximum. At three times the switch resistance the window falls to 5.9 τ_adc, so this margin rests on the typical.
 
-The 6.9 τ_adc are what carries the channel change. The sample capacitor still holds the previous channel's charge, and `ln(1024)` τ_adc is what moving it to within half a step takes. At the 7.6 τ_adc available the previous channel leaves `e^(−7.6) × 1024` = 0.5 steps behind.
+The 6.9 τ_adc cover the change from one channel to the next. The sample capacitor still holds the previous channel's charge. Moving it to within half a step takes `ln(1024)` τ_adc. At the 7.6 τ_adc available the previous channel leaves `e^(−7.6) × 1024` = 0.5 steps behind.
 
-Changing chip costs nothing beyond that. `t_DIS` is 100 ns max, so the deselected converter releases DOUT before the other one is addressed, which is what lets both share one MISO conductor.
+Switching between the two converters costs nothing beyond that. `t_DIS` is 100 ns max, so the deselected converter releases DOUT before the other one is addressed. Both can therefore share one MISO conductor.
 
 ### R37 and R38, 1.2 kΩ at each converter's DOUT pin
 
-While either supply passes through the 1.7 to 2.25 V band of the isolator's undervoltage lockout, its outputs are undetermined, so a spurious edge on SCK can start both selected converters clocking data out at once, and the two then hold opposing bits until firmware raises a chip select. DS21295D rates no output current at all, so the resistors set the bound. At their low end they hold the two outputs to 1.52 mA, inside the 2 mA the design allows such a fight. What they cost is the low level. The converter holds DOUT at V<sub>OL</sub> 0.4 V maximum, and R36 adds its drop across R37 on top. With R37 at its high end and R36 at its low end the low sits at 0.76 V, inside the 0.94 V that `0.3 × VCC2 max` leaves as a guaranteed low.
+While either supply passes through the 1.7 to 2.25 V band of the isolator's undervoltage lockout, the isolator's outputs are undetermined. A spurious edge on SCK can then start both selected converters clocking data out at once. The two then hold opposing bits until firmware raises a chip select. DS21295D rates no output current at all, so the resistors set the bound. At the low end of their tolerance they hold the two outputs to 1.52 mA, inside the 2 mA the design allows when two outputs drive against each other. What they cost is the low level. The converter holds DOUT at V<sub>OL</sub> 0.4 V maximum. R36 adds its drop across R37 on top. With R37 at its high end and R36 at its low end the low sits at 0.76 V, inside the 0.94 V that `0.3 × VCC2 max` leaves as a guaranteed low.
 
 ### R36, 10 kΩ from ADC-DOUT to the board's rail
 
-Both converters release DOUT whenever neither is selected, and the level then comes from the isolator's internal 1.5 MΩ pull-down alone, an impedance the switching LED bus can move. The pull-up puts a defined high there instead, and settles both dark states as well: with the Teensy off it holds the net at the board's rail, which the barrier keeps away from the connector, and with the board off it holds INF near ground through the dead rail. A converter pulling DOUT low sinks 0.33 mA at most, against the 0.4 V its datasheet specifies at I<sub>OL</sub> = 1 mA and VDD = 4.5 V.
+Both converters release DOUT whenever neither is selected. The level then comes from the isolator's internal 1.5 MΩ pull-down alone, which the switching LED bus can move. The pull-up puts a defined high there instead. It also settles both states with one side unpowered. With the Teensy off it holds the net at the board's rail, which the isolator's barrier keeps away from the connector. With the board off it holds U3's input INF near ground through the dead rail. A converter pulling DOUT low sinks 0.33 mA at most. Its datasheet specifies the 0.4 V low at I<sub>OL</sub> = 1 mA and VDD = 4.5 V.
 
 ### R34, 2.2 kΩ in the MISO line at U3's output
 
-Should firmware ever configure the MISO pin as an output, the Teensy and U3 drive against each other through R34 at 1.60 mA at most, inside the 2 mA the isolator's outputs are specified at, instead of shorting two outputs. R33 does the same at Q1's gate, where the charging current comes from an isolator output rather than a Teensy pin, and the gate-resistor block below derives it against the gate charge.
+Should firmware ever configure the MISO pin as an output, the Teensy and U3 drive against each other through R34. The current then stays at 1.60 mA at most, inside the 2 mA the isolator's outputs are specified at. R33 does the same at Q1's gate, where an isolator output supplies the charging current. The gate-resistor block below derives it against the gate charge.
 
 ### U3 costs up to 10.3 mA on the Teensy's rail and 6.9 mA on the board's
 
-Both are maximums of the 3.3 V DC row with every input at the supply of its side, the worse of the two DC rows. The AC rows bracket the 2.7 Mbps that the 1.35 MHz clock carries, 6.5 and 6.3 mA at 1 Mbps against 7.5 and 8.6 mA at 10 Mbps, which interpolates to 6.7 and 6.7 mA at this rate, under the DC figures on both sides.
+Both are maximums of the 3.3 V DC row with every input at the supply of its side. That row is the worse of the two DC rows. The AC rows bracket the 2.7 Mbps that the 1.35 MHz clock carries: 6.5 and 6.3 mA at 1 Mbps, 7.5 and 8.6 mA at 10 Mbps. Interpolated to this rate they give 6.7 and 6.7 mA, under the DC figures on both sides.
 
 Reading DOUT crosses the barrier twice.
 
@@ -607,11 +607,11 @@ first read      phase − budget − 10 µs of start jitter   =  270 µs at N = 
                 t_budget + 48.5 µs, which holds to N = 27 at this phase
 ```
 
-The datasheet's throughput figures pair 3.6 MHz with 200 ksps and 1.35 MHz with 75 ksps, so 18 clocks per conversion. That is the converter's own ceiling with no clock wasted, and a byte-oriented port spends 24.
+The datasheet's throughput figures pair 3.6 MHz with 200 ksps and 1.35 MHz with 75 ksps, so a conversion takes 18 clocks. That is the converter's ceiling with no clock wasted. A byte-oriented port spends 24.
 
 ### 2.2 kΩ, gate resistor
 
-A MOSFET gate is a capacitor. No current flows through it while it is held on, but each switching edge has to charge it, and only this resistor limits that.
+A MOSFET gate is a capacitor. No current flows through it while it is held on. Each switching edge has to charge it. Only this resistor limits that charging current.
 
 ```
 I_peak = 3.3 V / 2.2 kΩ                             = 1.50 mA → inside U3's 2 mA figure
@@ -619,7 +619,7 @@ t      ≈ Q_g / (I_peak / 2), IRL540N at 74 nC       ≈   99 µs  = 16 % of a 
   with 100 Ω instead: 3.3 V / 100 Ω                 =   33 mA → 16× the 2 mA figure
 ```
 
-Q<sub>g</sub> is 74 nC max at V<sub>GS</sub> = 5.0 V and I<sub>D</sub> = 18 A for the IRL540N. It costs nothing: the earliest channel is sampled 270 µs into its phase, by which time the LED has been at full current for 171 µs.
+Q<sub>g</sub> is 74 nC max at V<sub>GS</sub> = 5.0 V and I<sub>D</sub> = 18 A for the IRL540N. The slow edge costs no signal: the earliest channel is sampled 270 µs into its phase, by which time the LED has been at full current for 171 µs.
 
 ### 4.7 kΩ, signal pull-down
 
@@ -652,11 +652,11 @@ Settling          τ at the fitted pull-down, measured       =   70 µs
 
 ### τ is measured, and Figure 6 is what it confirms
 
-The two readings of the datasheet stand a factor of 3.4 apart. Scaling the 100 µs maximum at 1 kΩ linearly with the load gives 214 µs. Carrying the same maximum along the shape of Figure 6, which plots response time against load resistance on log axes and rises from 52 µs at 1 kΩ to 94 µs at 10 kΩ, a factor of 1.8 where the linear scaling takes a factor of ten, gives 62 µs at the 71 µs the curve reads there. A falling edge at the node with a ball on the track puts τ at 53 µs, so Figure 6 holds and the linear scaling does not. Every figure below runs on 70 µs, the next ten above the reading.
+The two readings of the datasheet stand a factor of 3.4 apart. Scaling the 100 µs maximum at 1 kΩ linearly with the load gives 214 µs. Figure 6 plots response time against load resistance on log axes. It rises from 52 µs at 1 kΩ to 94 µs at 10 kΩ, a factor of 1.8 where the linear scaling takes a factor of ten. Carrying the same maximum along that shape gives 62 µs at the 71 µs the curve reads there. A falling edge at the node with a ball on the track puts τ at 53 µs, so Figure 6 holds and the linear scaling does not. Every figure below takes 70 µs, the reading rounded up to the next ten.
 
 ### The swing is the periodic one, not a single step
 
-At 50 % duty neither phase reaches its endpoint, so the phase-to-phase difference stays under what one step from rest would give. With `x = e^(−T/τ)` the two endpoints settle at `A / (1 + x)` and `A · x / (1 + x)`, and the difference at time `t` into either phase is
+At 50 % duty neither phase reaches its endpoint, so the phase-to-phase difference stays under what one step from rest would give. With `x = e^(−T/τ)` the two endpoints settle at `A / (1 + x)` and `A · x / (1 + x)`. The difference at time `t` into either phase is
 
 ```
 swing(t) = A · [ 1 − 2 · e^(−t/τ) / (1 + x) ]
@@ -666,19 +666,19 @@ at T = 600 µs, τ = 70 µs, t = 270 µs:  x = 0.000189
 zero at e^(−t/τ) = (1 + x) / 2, so t     = τ · ln(2 / (1 + x))
 ```
 
-Below that instant the decaying dark trace still sits above the rising lit trace and the difference carries the opposite sign. The figures take the LED current as a step; the 99 µs gate edge of the slower variant is 1.41 τ, which makes them slightly optimistic.
+Below that instant the decaying dark trace still sits above the rising lit trace, so the difference carries the opposite sign. The figures take the LED current as a step. The 99 µs gate edge is 1.41 τ, which makes them slightly optimistic.
 
 ### Where the ball signal comes from
 
-It is measured: a stock sensor board at its installed position over the track, 100 Ω in the emitter line and the 4.7 kΩ pull-down, read with a ball on the track and with the track clear, each against its dark reading. [The sensor board's notes](../../research/Rokr/2_ir-reflective-sensor-p33.md) hold the four readings. Leaving 172 mV across the pull-down, of which 165 mV stands at the first read.
+The ball signal is measured. A stock sensor board sat at its installed position over the track, with 100 Ω in the emitter line and the 4.7 kΩ pull-down. It was read with a ball on the track and with the track clear, each against its dark reading. [The sensor board's notes](../../research/Rokr/2_ir-reflective-sensor-p33.md) hold the four readings. The ball leaves 172 mV across the pull-down, of which 165 mV stands at the first read.
 
-The datasheet characterizes I<sub>C</sub> at 60 µA minimum and 410 µA maximum, at I<sub>F</sub> = 4 mA, V<sub>CE</sub> = 2 V and d = 4 mm against an aluminum-evaporated mirror on glass, and carries no curve of I<sub>C</sub> against forward current, so that condition and this one cannot be computed into each other: the emitters run at 20.5 mA, 5.13× the characterizing current, and the 9 mm ball returns far less than a mirror. Scaled linearly back to 4 mA the measurement is 7.14 µA against that 60 µA minimum, and the ball is what accounts for the gap. It holds at 25 °C; Figure 4 puts the collector current at 92 % of that at the 40 °C the sensors are bounded at, and the LED's falling V<sub>F</sub> gives 1 to 2 % of it back.
+The datasheet characterizes I<sub>C</sub> at 60 µA minimum and 410 µA maximum, at I<sub>F</sub> = 4 mA, V<sub>CE</sub> = 2 V and d = 4 mm against an aluminum-evaporated mirror on glass. It carries no curve of I<sub>C</sub> against forward current, so that condition and this one cannot be converted into each other. The emitters here run at 20.5 mA, 5.13× the characterizing current. The 9 mm ball also returns far less than a mirror. Scaled linearly back to 4 mA the measurement is 7.14 µA against that 60 µA minimum. The ball accounts for the gap. The measurement holds at 25 °C. Figure 4 puts the collector current at 92 % of that at the 40 °C the sensors are bounded at. The LED's falling V<sub>F</sub> gives 1 to 2 % of it back.
 
-A smaller value is faster and more tolerant of ambient light, and less sensitive. At the 270 µs read instant 4.7 kΩ carries 165 mV against 80 mV at 2.2 kΩ. Above it the signal keeps climbing, and what ends the sweep is the acquisition window rather than the settling.
+A smaller pull-down is faster and more tolerant of ambient light, and less sensitive. At the 270 µs read instant 4.7 kΩ carries 165 mV against 80 mV at 2.2 kΩ. Above the fitted value the signal keeps climbing. The acquisition window ends the sweep rather than the settling.
 
 ### The first read carries 96 % of the swing
 
-Settling and cycle rate pull against each other, and at the measured τ the phase is long enough that the loss is four percent: 165 mV of the 172 mV a settled read would give, 50 steps of a ten-bit read.
+Settling and cycle rate pull against each other. At the measured τ the phase is long enough that the loss is four percent: 165 mV of the 172 mV a settled read would give, 50 steps of a ten-bit read.
 
 | Channels | Budget | First read | Swing, worst case | Effective signal |
 |---|---|---|---|---|
@@ -686,7 +686,7 @@ Settling and cycle rate pull against each other, and at the measured τ the phas
 | 8 | 160 µs | 430 µs | 100 % | 171 mV, 52 steps |
 | **16, the design case** | 320 µs | 270 µs | 96 % | 165 mV, 50 steps |
 
-The swing column follows the measured τ. Sixteen channels push the first read latest into the phase and still hold 96 % of it.
+The swing column follows the measured τ. Sixteen channels move the first read earliest into the phase and still hold 96 % of the swing.
 
 ### Why Pin 1 needs no external resistor
 
@@ -694,7 +694,7 @@ The swing column follows the measured τ. Sixteen channels push the first read l
 I_C,max = 3.449 V / 4.7 kΩ ≈ 0.73 mA  ≪ 20 mA (datasheet I_C maximum), V_OUT max
 ```
 
-The pull-down alone limits the phototransistor branch, on a rebuilt board where nothing sits between the collector and the rail as much as on a stock board with its 1.585 kΩ. Only the LED path on Pin 3 has no limit on the board and needs one externally.
+The pull-down alone limits the phototransistor branch. That holds on a stock board with its 1.585 kΩ as much as on a rebuilt board with nothing between the collector and the rail. Only the LED path on Pin 3 has no limit on the board and needs one externally.
 
 ### Bounds on the adjustment knobs
 
@@ -770,7 +770,7 @@ phase                        past the sign inversion, which τ · ln 2 caps
 
 The IRL540N gives I<sub>GSS</sub> as 100 nA maximum at V<sub>GS</sub> = ±16 V. It only sets the upper bound of a value that is already an order of magnitude away, so the conclusion does not rest on it.
 
-One standard value inside each of those walls:
+Each of those walls has one standard value inside it:
 
 ```
 100 Ω    above the 53 Ω single-channel bound  → 22 mA solving V_F on the LED's curve, 47 mW
@@ -781,7 +781,7 @@ One standard value inside each of those walls:
 
 ### The pull-down's upper bound
 
-The effective signal is `I × R × swing(R)`, and τ grows with R, so from 4.7 kΩ upwards the rising resistance and the falling swing cancel and the signal flattens while two other margins keep shrinking:
+The effective signal is `I × R × swing(R)`. τ grows with R, so from 4.7 kΩ upwards the rising resistance and the falling swing cancel. The signal flattens while two other margins keep shrinking:
 
 | R | τ | swing at the first read | effective signal at 36.6 µA | ambient light that maxes the channel out | acquisition window |
 |---|---|---|---|---|---|

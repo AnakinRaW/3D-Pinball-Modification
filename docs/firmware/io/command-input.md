@@ -8,7 +8,7 @@ Every command is one line of text. Its first word names the part that serves it.
 
 The input reads the port in every pass of the main loop. It takes only the bytes that have already arrived, so the main loop never waits for the computer. As soon as a line is complete, the input passes it to the part that registered its first word.
 
-Sometimes no part has registered the first word. This happens when a computer sends a command that an older firmware does not know. The input then answers with the line's first word followed by `FAIL unknown command`. This answer has the format of the parts' own failures, so the computer recognizes it.
+Sometimes no part has registered the first word. This happens when a computer sends a command that an older firmware does not know. The input then answers with the line's first word followed by `FAIL unknown command`. This answer has the format of a part's failure, so the computer recognizes it.
 
 A line can be longer than the input's buffer. The input passes such a line to no part. It answers with the line's first word followed by `FAIL the line is longer than` and the buffer's limit in bytes.
 

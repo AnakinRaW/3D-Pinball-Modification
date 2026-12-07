@@ -589,40 +589,58 @@ def part_rows(model):
     return counts, found
 
 
-CONNECTOR_HEAD_RE = re.compile(r"^(J-[A-Z0-9-]+) pin$")
+CONNECTOR_HEAD_RE = re.compile(r"^(J-[A-Z0-9-]+) pin(?:,? (?:at|on) the (.+))?$", re.I)
 
 
 def connector_rows(model) -> list[str]:
-    """Every table headed "J-XYZ pin | Signal" names, pin by pin, the net the netlist puts on
-    that pin, by its label or its name, and leaves no pin of the connector out."""
+    """Every table with a column headed "Signal" and one headed "J-XYZ pin" names, pin by pin,
+    the net the netlist puts on that pin, by its label or its name, and leaves no pin of the
+    connector out. A connector whose two ends sit on two boards of the model numbers each end
+    after its own position, so its column names the board, as in "J-XYZ pin at the IR board",
+    which may be a board of another model."""
     try:
         text = model.document.read_text(encoding="utf-8")
     except OSError:
         return []
-    parts, found = _part_index(model), []
-    pin_net = {p: n for b in model.boards.values() for n in b.nets.values() for p in n.pins}
+    found = []
     for at, head, rows in _tables(text):
-        m = CONNECTOR_HEAD_RE.match(head[0].strip("*")) if head else None
-        if not m or len(head) < 2 or _norm(head[1]) != "signal":
+        names = [_norm(h.strip("*")) for h in head]
+        if "signal" not in names:
             continue
-        ref = m.group(1)
-        where = f"the {ref} table, line {at + 1}"
-        if ref not in parts:
-            found.append(f"{where} names {ref}, which no board's netlist carries")
-            continue
-        seen = set()
-        for line, cells in rows:
-            pin = cells[0].strip("*")
-            seen.add(pin)
-            net = pin_net.get(f"{ref}.{pin}")
-            if net is None:
-                found.append(f"{where}: {ref} has no pin {pin} on a net")
-            elif _norm(cells[1]) not in (_norm(net.label or ""), _norm(net.name)):
-                found.append(f"{where}: pin {pin} reads {cells[1]}, and the netlist puts "
-                             f"{net.label or net.name} there")
-        missing = [p for p in parts[ref].pins if p not in seen]
-        if missing:
-            found.append(f"{where} leaves out pin {', '.join(missing)}")
+        sig = names.index("signal")
+        for col, h in enumerate(head):
+            m = CONNECTOR_HEAD_RE.match(h.strip("*").strip())
+            if not m:
+                continue
+            ref, where_board = m.group(1).upper(), m.group(2)
+            pool = model.boards.values() if where_board is None else                 [b for m_ in _all_models() for b in m_.boards.values()]
+            boards = [b for b in pool
+                      if ref in b.parts and (where_board is None
+                                             or _norm(b.title) == _norm(where_board))]
+            where = f"the {h.strip()} column of the table at line {at + 1}"
+            if not boards:
+                found.append(f"{where} names {ref}, which no board's netlist carries"
+                             + (f" on the {where_board}" if where_board else ""))
+                continue
+            if where_board is None and len(boards) > 1:
+                found.append(f"{where}: {ref} sits on {len(boards)} boards, so the column names "
+                             f"the board, as in \"{ref} pin at the {boards[0].title}\"")
+                continue
+            board = boards[0]
+            pin_net = {p: n for n in board.nets.values() for p in n.pins}
+            seen = set()
+            for line, cells in rows:
+                pin = cells[col].strip("*").strip()
+                seen.add(pin)
+                net = pin_net.get(f"{ref}.{pin}")
+                if net is None:
+                    found.append(f"{where}: {ref} has no pin {pin} on a net")
+                elif _norm(cells[sig]) not in (_norm(net.label or ""), _norm(net.name)):
+                    found.append(f"{where}: pin {pin} reads {cells[sig]}, and the netlist puts "
+                                 f"{net.label or net.name} there")
+            missing = [p for p in board.parts[ref].pins if p not in seen]
+            if missing:
+                found.append(f"{where} leaves out pin {', '.join(missing)}")
     return found
 
 

@@ -1,6 +1,6 @@
 # Controls driver
 
-The driver watches the toggle switch that [`docs/parts/controls/design.md`](../../parts/controls/design.md) describes. It publishes an event whenever the switch is moved, and the game logic can ask for the switch's position at any time.
+The driver watches the toggle switch that [`docs/parts/controls/design.md`](../../parts/controls/design.md) describes. It publishes an event whenever the switch is moved. The game logic can ask for the switch's position at any time.
 
 ## Position
 

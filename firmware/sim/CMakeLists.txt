@@ -1,5 +1,6 @@
 # The Arcade's WebAssembly module: the firmware's lamps component and lighting driver, its screen
-# component with LVGL, its video player and its touch driver, from firmware/src, with the simulated output stage,
+# component with LVGL, its video player, its touch driver and its game host with the host's screens
+# and the built-in game, from firmware/src, with the simulated output stage,
 # display and touch controller of fakes/ in place of the hardware, and the YAML tree that checks a
 # machine config as the config component reads it.
 # Built with Emscripten through emcmake, as tools/arcade's "npm run wasm" runs it.
@@ -46,6 +47,11 @@ FetchContent_Declare(libyaml
     # the simulator lists libyaml's files itself, so libyaml's own CMakeLists stays unread
     SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(libyaml)
+# libyaml's input buffer at 1 KB, as the firmware's builds set it
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} ${FIRMWARE}/tools/libyaml-buffers.py ${libyaml_SOURCE_DIR}/src/yaml_private.h
+    COMMAND_ERROR_IS_FATAL ANY)
 file(GLOB LIBYAML_SOURCES ${libyaml_SOURCE_DIR}/src/*.c)
 add_library(yaml STATIC ${LIBYAML_SOURCES})
 target_include_directories(yaml PUBLIC ${libyaml_SOURCE_DIR}/include)
@@ -73,13 +79,21 @@ target_compile_options(fastled PRIVATE -w -O2)
 # the host screens' fonts, which tools/fonts.py writes
 file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/fonts/*.c)
 file(GLOB HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
+# the host and the host's screens, which run the built-in game
+file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
 
 add_executable(simulator
     simulator.cpp
     screen-simulator.cpp
     video-simulator.cpp
+    host-simulator.cpp
     fastled-platform.cpp
+    ${HOST_SOURCES}
+    ${FIRMWARE}/src/game/free-play.cpp
+    ${FIRMWARE}/src/game/games.cpp
+    ${FIRMWARE}/src/core/device-monitor.cpp
     ${FIRMWARE}/src/components/picture-memory.cpp
+    ${FIRMWARE}/src/components/rotating-sea-lion.cpp
     ${FIRMWARE}/src/components/screen.cpp
     ${FIRMWARE}/src/components/file-system.cpp
     ${FIRMWARE}/src/components/sounds.cpp

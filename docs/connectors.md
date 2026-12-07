@@ -6,22 +6,22 @@ The kind of a connector tells what it carries, so a plug fits only where it belo
 
 | Kind | Carries | Pin order |
 |---|---|---|
-| XH header, 2 pins | a 5 V supply pair, and nothing else | pin 1 5 V, pin 2 GND |
-| XH header, 3 to 5 pins | a signal cable to the Teensy that carries the Teensy's 3V3 or GND, so a plug turned round would reverse a chip's supply | as each board's table gives, the same at both ends of a cable |
+| XH header, 2 pins | a 5 V supply pair, and nothing else | pin 1 GND, pin 2 5 V |
+| XH header, 3 to 5 pins | a signal cable to the Teensy that carries the Teensy's 3V3 or GND. A plug turned round would reverse a chip's supply | as each board's table gives, the same at both ends of a cable |
 | Pin header, 3 pins, at J-LA to J-LF | an LED chain | pin 1 5 V, pin 2 data, pin 3 GND on both boards, with a mark on the 5 V side of header and plug |
 | Screw terminal | J-IN, the scoop's coil and the lighting's power at both ends of its pairs | pin 1 5 V, pin 2 GND or the drain |
 | Pin header | the other signals and the plugs of stock parts | as each board's table gives |
 
-Seen from above with the latch at the bottom, an XH header has pin 1 on the right, on every board, which `tools/perfboard` checks. A cable between two XH headers is crimped straight, pin n to pin n. A cable may end in an XH housing at one board and in a Dupont housing on a pin header at the other, where the pin order differs.
+Seen from above with the latch at the bottom, an XH header has pin 1 on the left, on every board, and an XH header that carries GND carries it on pin 1. A screw terminal seen from above with its wire openings at the bottom has pin 1 on the right, so a supply's GND sits on the left at every connector. J-IN on the power board has them the other way round. Every housing numbers its pins in order along its row. `tools/perfboard` checks all three. A cable between two XH headers is crimped straight, pin n to pin n. A cable whose ends order the signals differently joins its ends by signal, as the board's table gives per end.
 
-The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datasheets/XH-JST.pdf) rates a contact for 3 A at AWG 22 on page 1, with a contact resistance of 10 mΩ new and 20 mΩ after the environmental tests. Its crimp contacts take AWG 30 to 22 on page 2. A pin header takes the XH set's housings as well, which have no latch there. A cable on a pin header takes an XH housing where the set holds its pole count, and a Dupont housing otherwise.
+The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datasheets/XH-JST.pdf) rates a contact for 3 A at AWG 22 on page 1, with a contact resistance of 10 mΩ new and 20 mΩ after the environmental tests. Its crimp contacts take AWG 30 to 22 on page 2. A pin header takes the XH set's housings as well, which have no latch there. A cable on a pin header takes an XH housing where the XH set has one with that pole count. Otherwise it takes a Dupont housing.
 
 ## By subsystem
 
 | Subsystem | Connection | Poles | Made with | Reason |
 |---|---|---|---|---|
 | Power board | J-IN | 2 | screw terminal | The adapter's full current on 16 AWG, which fits no XH contact. Without Q1, a swapped pair destroys the Teensy and the ICs |
-| | J-LIGHT1, J-LIGHT2 | 2 each | screw terminal | The [lighting design](parts/lighting/design.md#supply) requires a 16 AWG pair, which fits no XH contact. Its buffers' floor holds a terminal at both ends of the pair while the lighting driver spreads a rise over three frames |
+| | J-LIGHT1, J-LIGHT2 | 2 each | screw terminal | The [lighting design](parts/lighting/design.md#supply) requires a 16 AWG pair, which fits no XH contact. With a terminal at both ends of the pair, the buffers still get enough supply voltage, because the lighting driver spreads a rise over three frames |
 | | J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR, J-DISP | 2 each | XH header | 5 V. The coils' pulse through J-SOL stays under the contact's 3 A |
 | Teensy motherboard | the Teensy | 2 × 24 | socket headers | The Teensy stays pluggable |
 | | J-MB-PWR, from J-MAIN | 2 | XH header | 5 V |
@@ -33,7 +33,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | J-IR-TEENSY at the isolator board | 8 | pin header | The cable ends in one Dupont housing, which takes the lines in the isolator's order |
 | | J-S1 to J-S16 | 3 each | pin header | 3.3 V, with no Teensy pin behind it. The stock sensors' cables end in Dupont plugs. A new sensor board's cable is soldered at the sensor |
 | Solenoids | J-COIL-PWR of the coil board | 2 | XH header | The coils' current |
-| | J-COIL-TEENSY of the coil board, both ends | 3 | pin header | The bumpers' three triggers |
+| | J-COIL-TEENSY of the coil board, both ends | 3 | XH header | The bumpers' three triggers |
 | | J-SCOOP-TRIG of the scoop board, both ends | 1 | pin header | The scoop's trigger |
 | | J-SCOOP-PWR of the scoop board | 2 | XH header | The scoop's coil current |
 | | J-C1 to J-C3 | 2 each | pin header | A coil has no polarity. The stock coils' cables end in Dupont plugs |
@@ -42,17 +42,17 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | J-M | 4 | soldered into the sense board's edge pads, eyelets at the foil and the shells | 3.3 V. The series resistors sit between J-M and the Teensy |
 | Lighting, each of the two boards | J-AMBIENT-PWR, J-PLAYFIELD-PWR | 2 | screw terminal | The other end of J-LIGHT1 or J-LIGHT2. The board comes off |
 | | data from the Teensy, both ends | 3 | pin header | The board's three chains at 3.3 V. The board's ground comes over J-LIGHT1 or J-LIGHT2 |
-| | J-LA to J-LC on the ambient board, J-LD to J-LF on the playfield board | 3 each | pin header | 5 V with a whole chain's current. A plug turned round puts 5 V on the strip's GND, which the mark on the 5 V side guards against |
+| | J-LA to J-LC on the ambient board, J-LD to J-LF on the playfield board | 3 each | pin header | 5 V with a whole chain's current. A plug turned round puts 5 V on the strip's GND. The mark on the 5 V side guards against that |
 | | segment to segment | 3 each | soldered | |
 | Audio | the DFR0954 on the Teensy motherboard | 2 × 6 | socket headers | DFRobot includes no header |
-| | J-MB-SPK, the speaker | 2 | pin header at the Teensy motherboard, the stock plug at the speaker | Polarity does not matter |
+| | the speaker | 2 | the DFR0954's speaker socket, the stock plug at the speaker | Polarity does not matter |
 | Servo | J-SERVO-PWR of the servo board | 2 | XH header | 5 V beside a Teensy pin |
 | | J-SERVO-SIG of the servo board | 1 | pin header | The Teensy's signal |
 | | servo plug | 3 | pin header | The servo's cable stays whole |
 | Magnetic rotary sensor | J-MB-ROTARY at the Teensy motherboard | 4 | XH header | 3.3 V and I²C. The module end keeps its Grove plug |
 | Display | J-DISP-PWR, the cable from J-DISP | 2 | XH header | The display board comes off |
 | | J-TOUCH, both ends | 3 | XH header | 3V3, SCL and SDA of the Teensy |
-| | J-DISP-BUS, both ends | 13 | pin header | Pin for pin with J-MB-DISPLAY. The display board takes it on two housings |
+| | J-DISP-BUS, both ends | 13 | pin header | The Teensy end is one housing and the display board end two, so the cable joins its ends by signal |
 | | the Adafruit 757 on the display board | 2 × 6 | socket headers | The 757 comes with two 6-pin headers |
 | | A3 on the display board | 2 × 10 | socket header | A3 stays pluggable |
 | | the flat flex cable, A3 to A4 | 20 | the FPC boards' sockets | The display comes off at A3's socket |
@@ -68,8 +68,8 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Poles | Screw terminal | XH header | Pin header or socket header | Counterpart to a stock or module plug |
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
-| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 5 (J-PE-SWITCH, J-C1 to J-C3, J-MB-SPK) | the toggle switch, the speaker |
-| 3 | | 3 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing) | 2 J-COIL-TEENSY, J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
+| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 4 (J-PE-SWITCH, J-C1 to J-C3) | the toggle switch |
+| 3 | | 5 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY) | J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
 | 4 | | 1 (J-MB-ROTARY) | 3 (J-PE-STANDUP, J-PE-BELLS, the D24V5F3's socket) | the rotary sensor's Grove plug |
 | 5 | | 5 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, J-IR-TEENSY's first housing) | | |
 | 6 | | | 4 socket headers, two for the Adafruit 757 and two for the DFR0954, and the display bus's housing for D0, D2, D4, D6, D/C and the backlight at the display board | |
@@ -85,7 +85,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 |---|---|---|
 | Black | GND | GND |
 | Red | 5 V, also behind a diode or a resistor, as VIN behind D1, the emitter behind R2 and GAIN behind R4 | VIN only |
-| Yellow | 3.3 V supply, also behind a resistor, as the Teensy's 3V3, the IR board's own rail and the foil behind R91 | 3V3 |
+| Yellow | 3.3 V supply, also behind a resistor, as the Teensy's 3V3, the IR board's rail and the foil behind R91 | 3V3 |
 | Blue | 3.3 V logic going out from the Teensy, also behind a series resistor or the isolator | an output |
 | Green | 3.3 V signals coming in, such as a sense, a contact, the receiver, an IR channel, MISO or INT | an input. Each one reads 0 V against GND with the supply on before the Teensy is first plugged in |
 | White | I²C at 3.3 V, and every line behind a level shifter or a driver, as the lighting data, the servo pulse, the display module's I²C, the coil drains, the LED bus and the speaker | the pins of `Wire` and `Wire2` only |

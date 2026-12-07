@@ -134,9 +134,18 @@ def _standing_resistor(a, b, S, dia, fill, rings):
     return out
 
 
-def diode(k, a, S):
-    """DO-41: black body, gray band at the cathode end."""
+def diode(k, a, S, standing=False):
+    """DO-41: black body, gray band at the cathode end. Standing, the body stands over the
+    cathode's hole and the anode's lead bends back down into the other."""
     p = PARTS["diode_do41"]
+    if standing:
+        r = p["body_d"][1] / 2 * S
+        out = bare(k, a, S)
+        out.append(f'<circle cx="{a[0]:.1f}" cy="{a[1]:.1f}" r="{0.45 * S:.1f}" fill="{SILVER}" '
+                   f'stroke="{SILVER_EDGE}" stroke-width="1"/>')
+        out.append(f'<circle cx="{k[0]:.1f}" cy="{k[1]:.1f}" r="{r:.1f}" fill="{p["color"]}" '
+                   'stroke="#4d4d4d" stroke-width="1"/>')
+        return out
     out, (cx, cy, bl, bd, tr) = _axial_body(k, a, S, p["body_l"][1], p["body_d"][1], p["color"], 0.2)
     bw = 0.9 * S
     out.append(f'<rect x="{cx - bl / 2 + 0.5 * S:.1f}" y="{cy - bd / 2:.1f}" width="{bw:.1f}" '

@@ -7,8 +7,8 @@
 #pragma once
 #include <Arduino.h>
 
-/// What drives coils, such as the solenoid driver, shows the watchdog's guard through this.
-class OverdueCoils {
+/// A condition the watchdog asks before every feed, such as the solenoid driver for its coils.
+class WatchdogCondition {
 public:
     /// Gets the coils that have been on for too long, one bit each.
     ///
@@ -17,7 +17,7 @@ public:
     virtual uint8_t overdue() const = 0;
 
 protected:
-    ~OverdueCoils() = default;
+    ~WatchdogCondition() = default;
 };
 
 /// Why the watchdog went unfed.
@@ -61,7 +61,7 @@ public:
     ///
     /// @param coils  What drives the coils, such as the solenoid driver.
     /// @note         The main task calls it before the watchdog's begin().
-    void watch(const OverdueCoils& coils) { this->coils = &coils; }
+    void watch(const WatchdogCondition& coils) { this->coils = &coils; }
 
     /// Gets whether every guard holds, so the watchdog may be fed.
     ///
@@ -82,7 +82,7 @@ public:
     void note(RestartCause cause, uint32_t detail);
 
 private:
-    const OverdueCoils* coils = nullptr;   // nullptr while no coils are guarded
+    const WatchdogCondition* coils = nullptr;   // nullptr while no coils are guarded
     Writer write;
     volatile bool noted = false;   // a note waits for its restart
 };

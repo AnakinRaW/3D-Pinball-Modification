@@ -23,7 +23,7 @@ L.part("U3", "adafruit1207", at=h(1, 7), rot=90, carries=True)
 
 # side 1: J-IR-TEENSY at the left edge, each line straight along its row
 L.piece("J-IR-TEENSY", "a", "header_male", [h(r, 1) for r in range(1, 9)],
-        pins=[7, 1, 2, 3, 4, 5, 6, 8], title="J-IR-TEENSY", sub="to the Teensy")
+        pins=[1, 2, 3, 4, 5, 6, 7, 8], title="J-IR-TEENSY", sub="to the Teensy")
 for r in (1, 2, 3, 4, 5, 6, 8):
     L.bare(h(r, 1), h(r, 7))
 L.part("R34", "resistor", [h(7, 2), h(7, 6)])
@@ -51,7 +51,7 @@ L.limit("C4.1", "U3.VCC2", 10, fig="place_decoupling")
 # J-IR-ISO along the top edge, 3V3 at its left end beside C4; each line of side 2 right along its
 # row and up to its pin, the upper rows turning first, the two leads of a pair tinned together
 L.piece("J-IR-ISO", "a", "header_male", [h(0, c) for c in range(13, 24)],
-        pins=[10, 1, 5, 2, 6, 3, 7, 9, 4, 8, 11], title="J-IR-ISO", sub="to the IR board")
+        pins=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], title="J-IR-ISO", sub="to the IR board")
 for row, col in ((2, 15), (3, 17), (4, 18), (5, 19), (6, 20), (7, 22), (8, 23)):
     L.bare(h(row, 13), h(row, col))
     L.bare(h(row, col), h(0, col))

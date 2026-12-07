@@ -199,6 +199,7 @@ struct KeyNames {
 void Config::begin() {
     const std::lock_guard<std::mutex> hold(mutex);
     tree.clear();
+    from = Source::REJECTED;
     FileRequest r;
     files.openFull(path).read(0, buffer, sizeof buffer, r);
     if (!r.wait()) {
@@ -211,6 +212,7 @@ void Config::begin() {
         return;
     }
     if (r.bytes() == 0) {
+        from = Source::MISSING;
         logInfo(WHO, "%s missing or empty, every setting at its default", path);
         return;
     }
@@ -219,7 +221,9 @@ void Config::begin() {
     if (!parsed || report.problems() != 0 || !checkSchema()) {
         tree.clear();
         logWarning(WHO, "%s does not match the schema, every setting at its default", path);
+        return;
     }
+    from = Source::FILE;
 }
 
 bool Config::checkSchema() {
@@ -486,6 +490,25 @@ bool Config::set(const char* key, double value) {
         DEBUG_LOG("Config::set: %s refused, the value does not match the schema\n", key);
         return false;
     }
+    const std::lock_guard<std::mutex> hold(mutex);
+    const YamlTree::Id at = make(key, strlen(text) + 1);
+    // make() has made room for the text, so setText() takes it.
+    return at != YamlTree::NONE && tree.setText(at, text);
+}
+
+bool Config::setSwitch(const char* key, bool on) {
+    const ConfigRule* rule = nullptr;
+    for (size_t i = 0; i < ruleCount; ++i) {
+        if (strcmp(rules[i].key, key) == 0) {
+            rule = &rules[i];
+            break;
+        }
+    }
+    if (rule == nullptr || rule->kind != ConfigRuleKind::SWITCH) {
+        DEBUG_LOG("Config::setSwitch: %s refused, it is no switch of the schema\n", key);
+        return false;
+    }
+    const char* text = on ? "true" : "false";
     const std::lock_guard<std::mutex> hold(mutex);
     const YamlTree::Id at = make(key, strlen(text) + 1);
     // make() has made room for the text, so setText() takes it.

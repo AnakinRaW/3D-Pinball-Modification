@@ -42,6 +42,7 @@ function hasScreen(module: ScreenModule | null): module is ScreenModule {
     "screenFrames",
     "screenScene",
     "screenScenes",
+    "screenPlay",
     "screenAnimate",
     "cardFile",
   ];
@@ -73,8 +74,13 @@ async function showScene(module: ScreenModule, key: string): Promise<void> {
   if (scene.value === key) module.screenScene(key);
 }
 
+// the scene in which the firmware's host runs one of the firmware's games
+const HOST_SCENE = "host";
+
 function sceneFromPress(key: string, state: ScreenState): void {
   scene.value = key;
+  // the firmware's host leads its game's screens itself, so the game stays picked
+  if (key === HOST_SCENE) return;
   const found = scenes.value.find((s) => s.key === key);
   if (found?.inGame) {
     if (screenSelection.value === "host") {
@@ -92,6 +98,13 @@ function sceneFromPress(key: string, state: ScreenState): void {
 function pickScreenGroup(module: ScreenModule, state: ScreenState, group: string): void {
   screenSelection.value = group;
   if (group !== "host") state.selectedGame.value = group;
+  // a game the firmware carries runs in the firmware's host, with its screens as the machine shows them
+  const firmware = state.games.value.find((g) => g.key === group && g.source === "firmware");
+  if (firmware) {
+    scene.value = HOST_SCENE;
+    module.screenPlay(firmware.id);
+    return;
+  }
   const target =
     group === "host"
       ? (scenes.value.find((s) => s.key === "games" && !s.inGame) ?? scenes.value.find((s) => !s.inGame))
@@ -280,7 +293,8 @@ export function ScreenScenes({ module, state }: { module: ScreenModule | null; s
 
   const hostScenes = scenes.value.filter((s) => !s.inGame);
   const gameScenes = scenes.value.filter((s) => s.inGame);
-  const shownScenes = screenSelection.value === "host" ? hostScenes : gameScenes;
+  const firmwarePicked = state.games.value.some((g) => g.key === screenSelection.value && g.source === "firmware");
+  const shownScenes = screenSelection.value === "host" ? hostScenes : firmwarePicked ? [] : gameScenes;
   return (
     <section class="card screen-scenes">
       <h2>Screens</h2>
@@ -320,7 +334,8 @@ export function ScreenScenes({ module, state }: { module: ScreenModule | null; s
             {item.label}
           </button>
         ))}
-        {shownScenes.length === 0 && <p class="muted">No screens found</p>}
+        {firmwarePicked && <p class="muted">The firmware's host runs this game, as on the machine</p>}
+        {shownScenes.length === 0 && !firmwarePicked && <p class="muted">No screens found</p>}
       </div>
     </section>
   );

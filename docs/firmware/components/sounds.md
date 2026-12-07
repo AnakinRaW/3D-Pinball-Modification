@@ -14,15 +14,15 @@ The host hands every `SOUND_ENDED` event of the driver to this component.
 
 Effects play on top of music, up to three at once. When all three channels are busy, a new effect replaces the oldest.
 
-A sound is named by its file name in the game's audio directory, such as `bumper.wav`.
+A sound is named by its file name in the game's audio directory, such as `bumper.wav`. The host plays the machine's sounds from `/audio/` at the card's root. The music of the game choice is one of them.
 
-`reset()` is available to the host and stops all channels.
+The host stops all channels with `reset()`.
 
 ## Music
 
 The music plays one track at a time. Several modes can each start a track. Only the track of the mode with the highest [priority](../game-abstraction.md#modes) plays. Between equal priorities, the later track plays. The other tracks are paused. When the track on top ends or is stopped, the next one resumes where it was paused. A track started with `loop` repeats.
 
-A mode starts a track with `music(layer(), name)`. A new track of the same mode replaces the one before, so a mode plays its tracks one after another. `stopMusic(layer())` ends the track while the mode runs on. When the mode ends, [`ModeStack::stop()`](../game-abstraction.md#modes) calls `stopMusic()` with the mode's layer, and the paused track below resumes.
+A mode starts a track with `music(layer(), name)`. A new track of the same mode replaces the one before, so a mode plays its tracks one after another. `stopMusic(layer())` ends the track while the mode runs on. When the [mode ends](../game-abstraction.md#modes), its track stops. The paused track below then resumes.
 
 The component holds the tracks of up to eight modes and a video's sound. The track of a ninth mode is refused.
 
@@ -36,7 +36,7 @@ The driver's [mixer](../drivers/audio.md#volume) adds the music and the effects.
 
 The component keeps each volume as it was set. Lowering one volume therefore brings the other back up toward its square.
 
-`configure()` takes the starting volumes from the [config](#config), and `begin()` sets both to them. The host calls `begin()` before the first game.
+The host sets both volumes to the values of the [config](#config) before the first game.
 
 ## Config
 
@@ -51,7 +51,7 @@ The two defaults squared add up to less than 1, so both play as set.
 
 ## End of the music
 
-`musicEnded(layer)` tells whether the track of a mode has played to its end or was stopped. A paused track has not ended. When a track has played to its end, the component sends `MUSIC_ENDED`. A track that ends right before another track covers it sends the event as well, once its end arrives, and never starts again. A track that loops does not send the event. A track that is stopped or replaced sends none either. The end of a video's sound and the end of an effect send nothing.
+`musicEnded(layer)` tells whether the track of a mode has played to its end or was stopped. A paused track has not ended. When a track has played to its end, the component sends `MUSIC_ENDED`. A track that reaches its end just as another track covers it still sends the event and does not start again. A track that loops does not send the event. A track that is stopped or replaced sends none either. The end of a video's sound and the end of an effect send nothing.
 
 | Event | When | Payload |
 |---|---|---|

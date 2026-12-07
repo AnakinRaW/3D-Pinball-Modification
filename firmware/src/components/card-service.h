@@ -120,11 +120,15 @@ public:
     ///        waits.
     void update();
 
-    /// Allows or refuses PUT, MOVE, DELETE and CHECK, which a running game must not meet.
+    /// Refuses PUT, MOVE and DELETE of the paths in a directory the running game reads from.
     ///
-    /// A refused command answers "CARD FAIL the machine is playing". A file being received when
-    /// writes are refused ends with that answer at its next chunk.
-    void allowWrites(bool allowed) { writesAllowed = allowed; }
+    /// A path inside the directory, the directory itself and a directory that holds it are
+    /// refused with "CARD FAIL the running game uses the path". A file being received there ends
+    /// with that answer at its next chunk. Every other path and command goes on.
+    ///
+    /// @param directory  The directory's full path, such as "/games/a", nullptr for none. A path
+    ///                   of FILE_PATH_BYTES or more counts as none.
+    void guard(const char* directory);
 
     /// Gets whether a command is being carried out.
     bool busy() const { return state != State::LINE || inFile; }
@@ -197,13 +201,16 @@ private:
     /// @return  False after the answer.
     bool takePath(const char* text, size_t length, char (&to)[FILE_PATH_BYTES]);
 
+    /// Gets whether a full path lies in the guarded directory, is it or holds it.
+    bool inGuarded(const char* full) const;
+
     CardLink& link;
     StorageService& storage;
     void (*const restart)();
     const CardResource* const resources;
     const size_t resourceCount;
     State state = State::LINE;
-    bool writesAllowed = true;
+    char guarded[FILE_PATH_BYTES] = {};   // the running game's directory, empty for none
     // the answer that waits for room, and the state after it
     char pending[LINE_BYTES] = {};
     size_t pendingBytes = 0;

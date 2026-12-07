@@ -2,7 +2,7 @@
 
 The Teensy motherboard carries the Teensy and the DFR0954 amplifier module. It hands the Teensy's rails on to the subsystems. The port expander sits on the port expander board, which a cable joins to the motherboard.
 
-The Teensy has two 3V3 pins and three GND pins. Six subsystems run from the Teensy's 3V3. Seven cables and the contacts carry the Teensy's ground. The board spreads both over a rail each.
+The Teensy has two 3V3 pins and three GND pins. Six subsystems run from the Teensy's 3V3. Seven cables and the contacts carry the Teensy's ground. The board gives the 3V3 and the ground a rail each.
 
 ## Circuit
 
@@ -15,7 +15,7 @@ The board takes 5 V and GND from the power board's [J-MAIN](../power/design.md#o
 The Teensy runs from this 5 V or from USB alone. Its trace between VUSB and VIN is cut. Two diodes feed VIN from either source and keep the sources apart:
 
 - D1 is a 1N5819 between the incoming 5 V and VIN. While the machine is off, it keeps USB from feeding the power board.
-- D2 is a 1N5819 soldered onto the Teensy, from the VUSB hole beside its USB socket to its VIN pin or pad. It prevents the power board feeding the USB.
+- D2 is a 1N5819 soldered onto the Teensy, from the VUSB hole beside its USB socket to its VIN pin or pad. It keeps the power board from feeding the USB.
 
 The DFR0954 takes its 5 V ahead of D1, so it stays off on USB alone. The node behind D1 feeds both the Teensy's VIN and R2 of the break beam.
 
@@ -38,7 +38,7 @@ The GND rail joins the Teensy's three GND pins, the DFR0954's GND and the incomi
 
 ### Display
 
-The display bus leaves the board in one housing. Pin [5](../../pin-assignment.md "Backlight") reaches its backlight line through R1, and R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
+The display bus leaves the board in one housing. Pin [5](../../pin-assignment.md "Backlight") reaches its backlight line through R1. R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
 
 ### Break beam
 

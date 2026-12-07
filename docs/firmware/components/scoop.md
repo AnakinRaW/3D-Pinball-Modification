@@ -17,13 +17,13 @@ The IR channel sees a ball resting in the scoop and reports it while it rests th
 
 ![Scoop with a resting ball and with its coil fired](scoop.svg)
 
-`holding()` tells whether a ball rests in the scoop. `heldMs()` gives how long it has rested there. Both read the channel's current state, so they are right from power-up on, with a ball already in the scoop.
+`holding()` tells whether a ball rests in the scoop. `heldMs()` gives how long it has rested there. Both read the channel's current state, so they are right even for a ball that lies in the scoop at power-up.
 
 ## Eject
 
-`fire()` pulls the scoop's coil once. The coil's armature throws the ball out of the scoop, and gravity returns the armature. `fire()` pulls the coil whether a ball rests in the scoop or not, so a game can also fire it for show. It returns false while the coil is still on or cooling down, as the [solenoid driver](../drivers/solenoid.md#solenoid-protection) sets out.
+`fire()` pulls the scoop's coil once. The coil's armature throws the ball out of the scoop. Gravity returns the armature. `fire()` pulls the coil whether a ball rests in the scoop or not, so a game can also fire it for show. It returns false while the coil is still on or cooling down, as the [solenoid driver](../drivers/solenoid.md#solenoid-protection) sets out.
 
-A ball that leaves the scoop raises `BallLeftScoop`. A ball still resting after a pull has not been thrown out, and a game that wants it out fires again.
+A ball that leaves the scoop raises `BallLeftScoop`. A ball still resting after a pull has not been thrown out. A game that wants it out fires again.
 
 ## Scoop lamp
 

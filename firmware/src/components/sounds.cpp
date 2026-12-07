@@ -4,7 +4,8 @@
 #include <math.h>
 #include <stdio.h>
 
-constexpr char AUDIO_DIRECTORY[] = "audio/";   // sounds.md: the game's audio directory
+constexpr char AUDIO_DIRECTORY[] = "audio/";            // sounds.md: the game's audio directory
+constexpr char MACHINE_AUDIO_DIRECTORY[] = "/audio/";   // sounds.md: the machine's sounds
 
 void Sounds::begin() {
     musicVolume(settings.musicVolume);
@@ -15,14 +16,15 @@ float Sounds::gain(float percent) {
     return percent * percent;
 }
 
-FileReader Sounds::file(const char* name) const {
+FileReader Sounds::file(const char* name, bool machine) const {
     char path[FILE_PATH_BYTES];
-    const int n = snprintf(path, sizeof path, "%s%s", AUDIO_DIRECTORY, name);
+    const int n = snprintf(path, sizeof path, "%s%s",
+                           machine ? MACHINE_AUDIO_DIRECTORY : AUDIO_DIRECTORY, name);
     if (n < 0 || size_t(n) >= sizeof path) {
         DEBUG_LOG("sounds: %s is too long for a path\n", name);
         return FileReader();
     }
-    return files.open(path);
+    return machine ? files.openFull(path) : files.open(path);
 }
 
 uint8_t Sounds::pick() const {
@@ -40,6 +42,14 @@ uint8_t Sounds::pick() const {
 }
 
 void Sounds::play(const char* name) {
+    effect(name, file(name));
+}
+
+void Sounds::machineEffect(const char* name) {
+    effect(name, file(name, true));
+}
+
+void Sounds::effect(const char* name, const FileReader& from) {
     const uint8_t c = pick();
     if (audio.playing(c)) {
         DEBUG_LOG("sounds: %s takes channel %u from an effect still playing\n", name, c);
@@ -48,7 +58,7 @@ void Sounds::play(const char* name) {
     }
     effects = effects + 1;
     startedAs[c] = effects;
-    effectFiles[c] = file(name);
+    effectFiles[c] = from;
     effectNumbers[c] = audio.play(c, effectFiles[c]);
 }
 
@@ -113,13 +123,21 @@ template <typename Pred> void Sounds::drop(Pred pred) {
 }
 
 void Sounds::music(Layer layer, const char* name, bool loop) {
+    track(layer, name, file(name), loop);
+}
+
+void Sounds::machineMusic(Layer layer, const char* name, bool loop) {
+    track(layer, name, file(name, true), loop);
+}
+
+void Sounds::track(Layer layer, const char* name, const FileReader& from, bool loop) {
     DEBUG_LOG("sounds: key %u starts the track %s\n", layer.key, name);
-    Track track;
-    track.key = layer.key;
-    track.priority = layer.priority;
-    track.file = file(name);
-    track.loop = loop;
-    start(track);
+    Track t;
+    t.key = layer.key;
+    t.priority = layer.priority;
+    t.file = from;
+    t.loop = loop;
+    start(t);
 }
 
 void Sounds::stopMusic(Layer layer) {

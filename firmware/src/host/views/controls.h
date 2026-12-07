@@ -75,8 +75,9 @@ constexpr uint32_t DIM_TEXT = 0xe8dcc0;     // the name on a tile of a device th
 enum class Plaque : uint8_t { RED, GOLD, VIOLET };
 
 /// What a warning light shows: a marquee bulb lit or unlit, or a device that works, warns or
-/// failed.
-enum class Light : uint8_t { LIT, UNLIT, WORKS, WARNING, FAILED };
+/// failed. UNCONFIRMED is a green ring for a device that reports no fault but cannot confirm
+/// that it works.
+enum class Light : uint8_t { LIT, UNLIT, WORKS, WARNING, FAILED, UNCONFIRMED };
 
 /// What a slider sets: a sound, filled in ramp blue, or a light, filled in board gold.
 enum class Fill : uint8_t { SOUND, LIGHT };

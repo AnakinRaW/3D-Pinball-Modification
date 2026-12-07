@@ -2,11 +2,11 @@
 
 ## Speaker
 
-One speaker sits in the stock machine, wired to the mainboard through a 2-pin connector. Its impedance measures 8 Ω. It carries no rating, and its size and build suggest 0.5 W to 1 W. Its share of the 5 V rail is budgeted in [`1_power-supply.md`](1_power-supply.md).
+One speaker sits in the stock machine, wired to the mainboard through a 2-pin connector. Its impedance measures 8 Ω. It carries no rating. Its size and build suggest 0.5 W to 1 W. Its share of the 5 V rail is budgeted in [`1_power-supply.md`](1_power-supply.md).
 
 ### Drive
 
-Both of the speaker's wires carry a switching output of the mainboard, and neither is at ground. A multimeter on its DC range gave these readings while the background music played.
+Both of the speaker's wires carry a switching output of the mainboard. Neither is at ground. A multimeter on its DC range gave these readings while the background music played.
 
 | Meter | Reading |
 |---|---|
@@ -36,4 +36,4 @@ Whether the audio is synthesized at runtime or played back from samples is unkno
 
 ## Playback
 
-Only one sound plays at a time. Any effect sound interrupts the background music, and the background music starts again from its beginning once the effect has finished. Switching P26 back on restarts it from the beginning as well.
+Only one sound plays at a time. Any effect sound interrupts the background music. The background music starts again from its beginning once the effect has finished. Switching P26 back on restarts it from the beginning as well.

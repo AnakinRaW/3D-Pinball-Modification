@@ -76,6 +76,12 @@ servo:
   start_deg: 0
   end_deg: 40
   speed_deg_s: 50
+solenoid:
+  pull_ms:
+    "0": 50
+    "1": 50
+    "2": 50
+    "3": 100
 touch:
   left_edge: 327
   right_edge: 1

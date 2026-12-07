@@ -10,9 +10,9 @@ The stock lights are single-colored, soldered to the mainboards or switched only
 
 The modification keeps the stock light positions but also adds new lights for game mechanics. 
 
-Most lights come from a cuttable strip of WS2812B LEDs, 2 m long and 2.7 mm wide. This format also barely fits the stock plastic trenches along the playfield's side panels. A WS2812B is an RGB LED with its own controller. It takes its color from a data line and passes the remaining data on to the next LED, so the LEDs on one data line form a chain. A segment is a piece cut from the strip and fitted at one place. The segments of a chain are wired one after the other.
+Most lights come from a cuttable strip of WS2812B LEDs, 2 m long and 2.7 mm wide. This format also barely fits the stock plastic trenches along the playfield's side panels. A WS2812B is an RGB LED with a built-in controller. It takes its color from a data line and passes the remaining data on to the next LED, so the LEDs on one data line form a chain. A segment is a piece cut from the strip and fitted at one place. The segments of a chain are wired one after the other.
 
-A playfield light may instead be cut from a [BTF-Lighting WS2812B-2020 strip 5 mm wide](../../research/Custom/ws2812b-2020-strip.md). Its LEDs take the same data and draw no more than the SEZO's, so they go into the same chains and the current ceiling below holds for them.
+A playfield light may instead be cut from a [BTF-Lighting WS2812B-2020 strip 5 mm wide](../../research/Custom/ws2812b-2020-strip.md). Its LEDs take the same data and draw no more than the LEDs of the strip above. They therefore go into the same chains. The current ceiling below holds for them as well.
 
 The sides and the diorama ceiling take 115.5 cm of the strip and the other stock positions about 45 cm.
 
@@ -52,7 +52,7 @@ Chains A to C are the three ambient strips. Chain D covers the lower playfield, 
 
 The new lights without a chain get one once their positions are fixed.
 
-The locations of the **playfield action lights** are not yet decided. Their amount is estimated to plan for reserve. 
+The locations of the **playfield action lights** are not yet decided. Their number is an estimate that plans for reserve.
 
 > [!TODO]
 > Picture of the playfield with new light positions.
@@ -65,11 +65,11 @@ The perimeter segments lie in the transparent trenches along the side panels, li
 
 ## Current ceiling
 
-The strip's currents are [measured](../../research/Custom/sezo-ws2812b-strip.md), the colors on a piece of two LEDs cut from it and the dark draw on the whole strip. At full brightness one LED draws 5.55 mA for red, 6.15 mA for green and 6.1 mA for blue, 17.8 mA for white. Its controller draws 0.42 mA even while the LED is dark, 0.1 A for all 241 LEDs.
+The strip's currents are [measured](../../research/Custom/sezo-ws2812b-strip.md). The colors were measured on a piece of two LEDs cut from it, the dark draw on the whole strip. At full brightness one LED draws 5.55 mA for red, 6.15 mA for green and 6.1 mA for blue, 17.8 mA for white. Its controller draws 0.42 mA even while the LED is dark. All 241 LEDs draw 0.1 A that way.
 
-This machine is designed for power supplies which deliver 3 to 6 A. The [power design](../power/design.md#adapter) reserves 0.91 A for the permanent consumers, the Teensy with its SD card, the audio, the display, the IR board and the servo at rest. Not counting solenoids here, that leaves at least 2.09 A for the lighting.
+This machine is designed for power supplies which deliver 3 to 6 A. The [power design](../power/design.md#adapter) reserves 0.91 A for the permanent consumers, the Teensy with its SD card, the audio, the display, the IR board and the servo at rest. Without the solenoids, that leaves at least 2.09 A for the lighting.
 
-The adapter's rating is set in the [machine config](../../firmware/components/config.md). The [lighting driver](../../firmware/drivers/lighting.md) picks the matching profile from that setting at start-up. It works out the ambient lights' limit with the sum below for the LEDs the config places, so the limit follows the layout. The table gives the limits of the planned layout. A brightness is FastLED's value from 0 to 255. The 3 A config is the default and fallback setting for any error case.
+The adapter's rating is set in the [machine config](../../firmware/components/config.md). The [lighting driver](../../firmware/drivers/lighting.md) picks the matching profile from that setting at start-up. It computes the ambient lights' limit from the LEDs the config places, so the limit follows the layout. The table gives the limits of the planned layout. A brightness is FastLED's value from 0 to 255. The 3 A profile is the default and the fallback after any error.
 
 | | 3 A adapter | 6 A adapter |
 |---|---|---|
@@ -78,9 +78,9 @@ The adapter's rating is set in the [machine config](../../firmware/components/co
 | Ambient lights, brightness at most | 110 | 128 |
 | Cap | 2 A | 2.92 A |
 
-The playfield lights may reach full brightness. The ambient lights may reach what the cap leaves in FastLED's sum with the whole layout at full white, rounded down to a brightness value. They need no more than 128 in any case. Within these limits a game sets the brightness of both itself, as the [lamps component](../../firmware/components/lamps.md#brightness) describes. With the 6 A adapter the cap leaves room for three coils pulling at once. With the 3 A adapter the lighting at its cap leaves no room for a coil. A pull-in then draws past the adapter, as the power design describes.
+The playfield lights may reach full brightness. The ambient lights may reach the highest brightness value at which FastLED's sum for the whole layout at full white stays under the cap. They need no more than 128 in any case. Within these limits a game sets the brightness of both itself, as the [lamps component](../../firmware/components/lamps.md#brightness) describes. With the 6 A adapter the cap leaves room for three coils pulling at once. With the 3 A adapter the lighting at its cap leaves no room for a coil. A pull-in then draws past the adapter, as the power design describes.
 
-The lighting driver holds the cap with FastLED's `calculate_max_brightness_for_power_mW()`. Before each frame it dims every light until the sum fits the cap. FastLED works out the sum from the measured currents, which the driver hands it as its power model. Inside the brightness limits above the whole layout stays under the cap in that sum, so the driver dims nothing in play.
+Before each frame the lighting driver dims every light until FastLED's sum of the measured currents fits the cap. Inside the brightness limits above the whole layout stays under the cap, so the driver dims nothing in play.
 
 ## Circuit
 
@@ -112,17 +112,17 @@ The 2.2 kΩ resistors that protect the Teensy pins also slow the data edges slig
 
 #### A series resistor sits in each data line
 
-A series resistor sits in each data line at the buffer's output. On a long cable it damps the ringing a steep edge would cause. If a data wire touches 5 V or ground, the 330 Ω resistor also limits the output's current to 18 mA, inside the 35 mA the output is rated for. It then carries under half of the 0.25 W the resistor kit rates it. The value lies above the 47 to 220 Ω PJRC names as probably best for matching the wire. With the wire and the first LED's input estimated at 150 pF, it shortens a high at that LED by 91 ns at most. With the 20 ns the input resistor costs, that stays inside the LED's 150 ns tolerance.
+The resistor sits at the buffer's output. On a long cable it damps the ringing a steep edge would cause. If a data wire touches 5 V or ground, the 330 Ω resistor also limits the output's current to 18 mA, inside the 35 mA the output is rated for. It then carries under half of the 0.25 W the resistor kit rates it. The value lies above the 47 to 220 Ω PJRC names as probably best for matching the wire. With the wire and the first LED's input estimated at 150 pF, it shortens a high at that LED by 91 ns at most. With the 20 ns the input resistor costs, that stays inside the LED's 150 ns tolerance.
 
 ### Supply
 
-Each board takes the machine's 5 V at its power input and passes it on to its three chain outputs. The buffer also takes its 5 V at that input. The input is a pair of 16 AWG solid wires, at most 30 cm long, screwed into a terminal at each end, so either board comes off. The board's ground comes over that pair from the power board's star point, so no ground wire runs from the Teensy.
+Each board takes the machine's 5 V at its power input and passes it on to its three chain outputs. The buffer also takes its 5 V at that input. The input is a pair of 16 AWG solid wires, at most 30 cm long. Each end is screwed into a terminal, so either board comes off. The board's ground comes over that pair from the power board's star point, so no ground wire runs from the Teensy.
 
 > On the bench, with the Teensy on USB, connect the Teensy's GND with the board's GND from the power supply.
 
 C1 sits at U1's supply pin. It delivers the short current peak the buffer draws each time it switches.
 
-C2 is a 1000 µF electrolytic within 20 mm of the board's power input. It carries the board's rail when the LED current steps, until the current in the feed follows. Its impedance is at most 29 mΩ at 100 kHz. The cap holds for all chains together, so either board can draw all of it. The lighting driver spreads a rise over three frames: from one frame to the next the lights' total rises by at most a third of the cap. With the whole cap switching on that way on one board, its buffer keeps at least 4.79 V with the 3 A supply and 4.69 V with the 6 A supply. The pair's copper and the four terminal contacts are counted in that.
+C2 is a 1000 µF electrolytic within 20 mm of the board's power input. It carries the board's rail when the LED current steps, until the current in the feed follows. Its impedance is at most 29 mΩ at 100 kHz. The lighting's current cap holds for all chains together, so either board can draw the whole cap. The lighting driver spreads a rise over three frames: from one frame to the next the lights' total rises by at most a third of the cap. When the whole cap switches on that way on one board, its buffer keeps at least 4.79 V with the 3 A supply and 4.69 V with the 6 A supply. Those figures include the pair's copper and the four terminal contacts.
 
 ## Teensy pins
 

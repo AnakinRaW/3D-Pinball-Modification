@@ -12,7 +12,13 @@ export interface Resource {
 // The sources by their path from the repository's root. Vite needs the paths written out, so a new
 // resource adds its source here as well, and a test holds the two lists together.
 const urls = import.meta.glob<string>(
-  ["../../../../assets/videos/intro/intro.rgb", "../../../../assets/videos/intro/intro.wav", "../../../../firmware/src/resources/config.yml"],
+  [
+    "../../../../assets/videos/intro/intro.rgb",
+    "../../../../assets/videos/intro/intro.wav",
+    "../../../../assets/sounds/machine/theme.wav",
+    "../../../../assets/sounds/machine/bumper.wav",
+    "../../../../firmware/src/resources/config.yml",
+  ],
   { query: "?url", import: "default", eager: true },
 );
 

@@ -1,6 +1,6 @@
 # Pictures, videos and sounds
 
-A game's files lie in its directory `/games/<id>/` on the SD card. The machine's boot film lies at the card's root, as `/video/intro.rgb` with its sound `/audio/intro.wav`. Both are resources of [`firmware/card-resources.json`](../firmware/card-resources.json), so `uploadcard` and the Arcade copy them once and again only after a new render.
+A game's files lie in its directory `/games/<id>/` on the SD card. The machine's boot film lies at the card's root, as `/video/intro.rgb` with its sound `/audio/intro.wav`. The game choice's music `/audio/theme.wav` and the sample of the effects' level `/audio/bumper.wav` lie there as well, converted from `assets/sounds/zirkusmarsch-edm.wav` and mixed from the first hit of `assets/sounds/sfx/sfx-bumper-11.wav` and a glockenspiel chime, as the intro's soundtrack sounds its third bumper. All four are resources of [`firmware/card-resources.json`](../firmware/card-resources.json), so `uploadcard` and the Arcade copy them once and again only after a new render.
 
 ## Pictures
 

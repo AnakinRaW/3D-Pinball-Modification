@@ -14,7 +14,7 @@ from layout import Layout
 L = Layout("10x24", title="Servo board", netlist=("model/parts/servo/figures.py", "servo"))
 L.figure("5 V", "v_5v")
 
-L.part("J-SERVO-PWR", "jst_xh", ["A23", "A22"], front=(0, 1), title="J-SERVO-PWR",
+L.part("J-SERVO-PWR", "jst_xh", ["A22", "A23"], front=(0, 1), title="J-SERVO-PWR",
        sub="5 V and GND from the power board")
 L.part("J-SERVO-SIG", "header_male", ["H1"], title="J-SERVO-SIG", sub="the Teensy's signal")
 L.part("J-SERVO-PLUG", "header_male", ["I24", "H24", "G24"], title="J-SERVO-PLUG",

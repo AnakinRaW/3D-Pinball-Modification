@@ -52,6 +52,7 @@ export interface ModuleGroup {
 // the module's functions, as firmware/sim/simulator.cpp binds them, with the screen's of
 // firmware/sim/screen-simulator.cpp
 export interface LightsModule extends ScreenModule {
+  firmwareGames(): { id: string; title: string }[]; // the games the firmware carries, the built-in game first
   setUp(configYml: string): boolean;
   setAdapter(adapterA: number): boolean;
   adapterA(): number;

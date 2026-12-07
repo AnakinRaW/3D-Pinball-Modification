@@ -23,6 +23,7 @@
 //   round-trip  a saved schema-valid file reads back as the same tree
 //   save-busy   a save during the previous one is refused. The file holds the first
 //   save-full   a tree whose text exceeds the file's limit is not saved
+//   source      source() tells a read file from a missing one and a rejected one
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -303,6 +304,32 @@ static void testDefaults() {
         rig.config.begin();
         TEST_ASSERT_TRUE(newLines().find("the top holds no section") != std::string::npos);
     }
+}
+
+static void testSource() {
+    {
+        Rig rig;
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::MISSING);
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::MISSING);
+    }
+    {
+        Rig rig("a: 1\nservo:\n  start_deg: [1, 2\n");
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
+    }
+    {
+        const std::string large = "a: 1\n" + std::string(Config::FILE_BYTES, '#');
+        Rig rig(large.c_str());
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
+    }
+    {
+        Rig rig("servo:\n  start_deg: 5\n");
+        rig.config.begin();
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::FILE);
+    }
+    newLines();
 }
 
 static void testValues() {
@@ -608,6 +635,23 @@ static void testSet() {
     TEST_ASSERT_FALSE(full.config.set("more", 1));
 }
 
+// set-switch: a switch of the schema is set on and off and reads back, while a number key, an
+// unknown key and a number on the switch are refused.
+static void testSetSwitch() {
+    Rig rig("host:\n  boot_film: true\n");
+    rig.config.begin();
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_BOOT_FILM, false));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_BOOT_FILM, true));
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_ANIMATED, false));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_ANIMATED, true));
+    TEST_ASSERT_TRUE(rig.config.setSwitch(ConfigKey::HOST_ANIMATED, true));
+    TEST_ASSERT_TRUE(rig.config.get(ConfigKey::HOST_ANIMATED, false));
+    TEST_ASSERT_FALSE(rig.config.setSwitch(ConfigKey::AUDIO_MUSIC_VOLUME, true));
+    TEST_ASSERT_FALSE(rig.config.setSwitch("host.unknown", true));
+    TEST_ASSERT_FALSE(rig.config.set(ConfigKey::HOST_BOOT_FILM, 1.0));
+    TEST_ASSERT_FALSE(rig.config.get(ConfigKey::HOST_BOOT_FILM, true));
+}
+
 static void testRemove() {
     Rig rig(
         "list: [10, 11, 12, 13]\nsection:\n  a: 1\n  b: {c: 2}\nkept: 5\n",
@@ -790,10 +834,12 @@ int main() {
     RUN_TEST(testSchema);
     RUN_TEST(testFreeNames);
     RUN_TEST(testSet);
+    RUN_TEST(testSetSwitch);
     RUN_TEST(testRemove);
     RUN_TEST(testSave);
     RUN_TEST(testRoundTrip);
     RUN_TEST(testSaveBusy);
     RUN_TEST(testSaveFull);
+    RUN_TEST(testSource);
     return UNITY_END();
 }

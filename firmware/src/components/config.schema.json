@@ -188,6 +188,20 @@
             "type": "array",
             "items": { "type": "string" }
           }
+        },
+        "playfield_brightness": {
+          "type": ["number", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the lamps component."
+        },
+        "ambient_brightness": {
+          "type": ["number", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the lamps component."
         }
       }
     },
@@ -238,6 +252,46 @@
         }
       }
     },
+    "solenoid": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pull_ms": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "0": {
+              "type": ["integer", "null"],
+              "default": 50,
+              "minimum": 5,
+              "maximum": 200,
+              "description": "How long bumper-1's coil stays on for one kick, in milliseconds."
+            },
+            "1": {
+              "type": ["integer", "null"],
+              "default": 50,
+              "minimum": 5,
+              "maximum": 200,
+              "description": "How long bumper-2's coil stays on for one kick, in milliseconds."
+            },
+            "2": {
+              "type": ["integer", "null"],
+              "default": 50,
+              "minimum": 5,
+              "maximum": 200,
+              "description": "How long bumper-3's coil stays on for one kick, in milliseconds."
+            },
+            "3": {
+              "type": ["integer", "null"],
+              "default": 100,
+              "minimum": 5,
+              "maximum": 200,
+              "description": "How long the scoop's coil stays on to eject the ball, in milliseconds."
+            }
+          }
+        }
+      }
+    },
     "touch": {
       "type": "object",
       "additionalProperties": false,
@@ -277,6 +331,11 @@
       "additionalProperties": false,
       "properties": {
         "boot_film": {
+          "type": ["boolean", "null"],
+          "default": true,
+          "description": "Owned by the game host."
+        },
+        "animated": {
           "type": ["boolean", "null"],
           "default": true,
           "description": "Owned by the game host."

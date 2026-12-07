@@ -13,7 +13,10 @@ class Display;
 class FileSystem;
 class HitTargets;
 class Lighting;
+class MagneticRotaryDriver;
+class RotatingSeaLion;
 class Screen;
+class SolenoidDriver;
 class Sounds;
 class Touch;
 class VideoPlayer;
@@ -37,5 +40,8 @@ extern io::PortExpander expander;
 extern ContactDriver contacts;
 extern HitTargets hitTargets;
 extern ToggleSwitch toggleSwitch;
+extern SolenoidDriver solenoids;
+extern MagneticRotaryDriver rotary;
+extern RotatingSeaLion seaLion;
 
 }   // namespace test

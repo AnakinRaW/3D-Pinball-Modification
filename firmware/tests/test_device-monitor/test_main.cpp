@@ -5,6 +5,7 @@
 //   changes     each part that fails or recovers gives one event, an unchanged answer none
 //   full-queue  a part that changes while the queue is full is reported once it has room
 //   source      faultDevice() and faultPart() give back what faultSource() packed
+//   watches     watches() names the devices a source reports on, and no other
 //   log-line    logFault() writes a failed part as a warning with its device, part and code, a
 //               recovered part as a line of the level INFO, and nothing for another event
 //
@@ -117,6 +118,15 @@ static void assertEvent(const DriverEvent& e, DriverEventType type, Device d, ui
 
 // changes: each change gives one DEVICE_FAILED with the device, the part and the code, or one
 // DEVICE_RECOVERED, and an unchanged answer gives nothing.
+static void testWatches() {
+    Rig rig;
+    FakeSource servo;
+    TEST_ASSERT_FALSE(rig.monitor.watches(Device::SERVO));
+    TEST_ASSERT_TRUE(rig.monitor.watch(Device::SERVO, servo));
+    TEST_ASSERT_TRUE(rig.monitor.watches(Device::SERVO));
+    TEST_ASSERT_FALSE(rig.monitor.watches(Device::AMPLIFIER));
+}
+
 static void testChanges() {
     Rig rig;
     FakeSource sensor;
@@ -210,6 +220,7 @@ int main() {
     RUN_TEST(testChanges);
     RUN_TEST(testFullQueue);
     RUN_TEST(testSource);
+    RUN_TEST(testWatches);
     RUN_TEST(testLogLine);
     return UNITY_END();
 }

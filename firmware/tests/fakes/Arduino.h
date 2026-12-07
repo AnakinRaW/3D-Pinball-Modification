@@ -119,3 +119,52 @@ inline FakeSerial Serial;
 #ifndef FALLING
 #define FALLING 2
 #endif
+
+// The output side of a pin and the busy wait. A pin keeps the level the code drives in
+// fakeOutputs, and fakeWrites notes every write with its time. A wait runs fakeWait where a test
+// sets it, so a test can run the driver tick while the code waits.
+#ifndef OUTPUT
+#define OUTPUT 1
+#endif
+
+/// The output data register of each pin, bit 0 the level the code drives.
+inline volatile uint32_t fakeOutputs[FAKE_PINS] = {};
+
+/// One call of digitalWriteFast() with the level it wrote and the time GPT2_CNT gave.
+struct FakeWrite {
+    uint8_t pin;
+    uint8_t level;
+    uint32_t timeUs;
+};
+/// The writes fakeWrites keeps. A write past them is counted in fakeWriteCount and not kept.
+constexpr size_t FAKE_WRITES = 256;
+inline FakeWrite fakeWrites[FAKE_WRITES];
+inline size_t fakeWriteCount = 0;
+
+inline void digitalWriteFast(uint8_t pin, uint8_t level) {
+    fakeOutputs[pin] = level != LOW ? 1 : 0;
+    if (fakeWriteCount < FAKE_WRITES) {
+        fakeWrites[fakeWriteCount] = {pin, level, GPT2_CNT};
+    }
+    fakeWriteCount = fakeWriteCount + 1;
+}
+
+inline volatile uint32_t* portOutputRegister(uint8_t pin) {
+    return &fakeOutputs[pin];
+}
+
+inline uint32_t digitalPinToBitMask(uint8_t) {
+    return 1;
+}
+
+/// Runs in place of a wait, with the microseconds the wait takes. Without it, a wait moves GPT2_CNT
+/// on by its length.
+inline void (*fakeWait)(uint32_t us) = nullptr;
+
+inline void delayMicroseconds(uint32_t us) {
+    if (fakeWait != nullptr) {
+        fakeWait(us);
+        return;
+    }
+    GPT2_CNT = GPT2_CNT + us;
+}

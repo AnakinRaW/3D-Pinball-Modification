@@ -24,6 +24,10 @@ public:
     static constexpr uint16_t ENTRIES = 512;             // config.md: the entries the tree holds
     static constexpr double VALUE_LIMIT = 1e12;          // config.md: set() takes less in magnitude
 
+    /// Where the settings came from at begin(): the file, or the defaults for a file that was
+    /// missing or empty, or for one that was rejected.
+    enum class Source : uint8_t { FILE, MISSING, REJECTED };
+
     /// Creates an empty tree, in which every setting takes its default.
     ///
     /// @param files      Gives the file on the card.
@@ -50,6 +54,9 @@ public:
     ///        back before it returns. The main task calls it once at start-up, right after the
     ///        logger's begin().
     void begin();
+
+    /// Gets where the settings came from at begin(), MISSING before it.
+    Source source() const { return from; }
 
     /// Gets the number under a key, held inside a range, or a default.
     ///
@@ -140,6 +147,15 @@ public:
     /// @note         Any task, never an interrupt. It waits as get() does.
     bool set(const char* key, double value);
 
+    /// Sets a switch under a key, as set() sets a number.
+    ///
+    /// @param key  The key, as for get(). Only a known switch of the schema is accepted.
+    /// @param on   Writes true or false.
+    /// @return     False where the key is no switch of the schema, and where the tree has no room
+    ///             for what is missing. The tree then stays as it was.
+    /// @note       Any task, never an interrupt. It waits as get() does.
+    bool setSwitch(const char* key, bool on);
+
     /// Removes the entry under a key with everything under it.
     ///
     /// An entry removed from a list moves the entries after it down by one number. A missing key
@@ -187,6 +203,7 @@ private:
     bool checkSchema();
 
     FileSystem& files;
+    Source from = Source::MISSING;
     const char* const path;
     const ConfigRule* const rules;
     const size_t ruleCount;

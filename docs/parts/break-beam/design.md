@@ -28,7 +28,7 @@ The receiver's output puts no requirements on its pin.
 
 ## Firmware
 
-A driver interrupts when a ball breaks the IR beam and publishes it to the [event queue](../../firmware/input-handling.md). [`docs/firmware/drivers/break-beam.md`](../../firmware/drivers/break-beam.md) describes the driver.
+The pin raises an interrupt when a ball breaks the IR beam. The driver then publishes the event to the [event queue](../../firmware/input-handling.md). [`docs/firmware/drivers/break-beam.md`](../../firmware/drivers/break-beam.md) describes the driver.
 
 ## Mounting
 
