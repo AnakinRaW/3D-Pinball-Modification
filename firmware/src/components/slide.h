@@ -46,6 +46,9 @@ enum class WidgetKind : uint8_t {
     TAG,                   // a gold tag with its text
 };
 
+/// How many kinds of widget there are, TAG being the last.
+constexpr uint8_t WIDGET_KINDS = uint8_t(WidgetKind::TAG) + 1;
+
 /// Where a widget stands along one axis of its parent: at the start, which is the left or the top
 /// edge, in the middle, at the end, which is the right or the bottom edge, or across the whole
 /// parent.
@@ -431,7 +434,6 @@ private:
     lv_obj_t* create(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
                      SlideContext& context);
     void place(lv_obj_t* o, const SlideWidget& w);
-    void bindText(lv_obj_t* label, const char* text, SlideContext& context);
     static void animate(lv_obj_t* o, const WidgetAnimation& a);
     static bool start(lv_obj_t* o, const WidgetAnimation& a, int32_t from, lv_anim_t& anim);
     static void ended(lv_anim_t* a);

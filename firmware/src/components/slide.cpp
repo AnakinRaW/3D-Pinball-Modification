@@ -346,24 +346,6 @@ lv_obj_t* Slide::object(const char* name) const {
     return i == SlideLayout::NONE ? nullptr : object(i);
 }
 
-void Slide::bindText(lv_obj_t* label, const char* text, SlideContext& context) {
-    const char* open = strchr(text, '{');
-    const char* close = open != nullptr ? strchr(open, '}') : nullptr;
-    if (close == nullptr) {
-        return;
-    }
-    char name[BOUND_TEXT_BYTES];
-    snprintf(name, sizeof name, "%.*s", static_cast<int>(close - open - 1), open + 1);
-    lv_subject_t* subject = context.value(name);
-    if (subject == nullptr) {
-        DEBUG_LOG("Slide: no value is called %s, the label shows its text\n", name);
-        return;
-    }
-    // The observer formats the text at once and again on every change of the value. It ends with
-    // the label.
-    lv_subject_add_observer_obj(subject, showValue, label, const_cast<char*>(text));
-}
-
 bool Slide::start(lv_obj_t* o, const WidgetAnimation& a, int32_t from, lv_anim_t& anim) {
     lv_anim_init(&anim);
     lv_anim_set_var(&anim, o);
@@ -517,20 +499,311 @@ void margins(lv_obj_t* o, const Spacing& m) {
         lv_obj_set_style_margin_bottom(o, m.bottom, 0);
     }
 }
+
+/// Shows a label's value from @p context in place of the name in braces in its text, and follows
+/// the value's changes.
+void bindText(lv_obj_t* label, const char* text, SlideContext& context) {
+    const char* open = strchr(text, '{');
+    const char* close = open != nullptr ? strchr(open, '}') : nullptr;
+    if (close == nullptr) {
+        return;
+    }
+    char name[BOUND_TEXT_BYTES];
+    snprintf(name, sizeof name, "%.*s", static_cast<int>(close - open - 1), open + 1);
+    lv_subject_t* subject = context.value(name);
+    if (subject == nullptr) {
+        DEBUG_LOG("Slide: no value is called %s, the label shows its text\n", name);
+        return;
+    }
+    // The observer formats the text at once and again on every change of the value. It ends with
+    // the label.
+    lv_subject_add_observer_obj(subject, showValue, label, const_cast<char*>(text));
+}
+
+/// Writes a widget's symbol and its text after it into @p t, with a space between the two.
+void symbolText(char (&t)[SYMBOL_TEXT_BYTES], const SlideWidget& w) {
+    snprintf(t, sizeof t, "%s%s%s", w.symbol, w.symbol[0] != '\0' && w.text[0] != '\0' ? " " : "",
+             w.text);
+}
+
+lv_obj_t* createLabel(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                      SlideContext& context) {
+    char t[SYMBOL_TEXT_BYTES];
+    symbolText(t, w);
+    lv_obj_t* o = controls::label(parent, w.symbol[0] != '\0' ? t : w.text, w.font, w.color);
+    if (w.wrap) {
+        lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
+    }
+    if (w.recolor) {
+        lv_label_set_recolor(o, true);
+    }
+    if (w.textAlign != LV_TEXT_ALIGN_AUTO) {
+        lv_obj_set_style_text_align(o, w.textAlign, 0);
+    }
+    if (w.opacity != LV_OPA_COVER) {
+        lv_obj_set_style_opa(o, w.opacity, 0);
+    }
+    if (w.dots) {
+        lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+    }
+    if (w.letterSpace != 0) {
+        lv_obj_set_style_text_letter_space(o, w.letterSpace, 0);
+    }
+    if (w.scale != WHOLE_PERCENT) {
+        lv_obj_set_style_transform_scale(o, int32_t(w.scale) * WHOLE_SCALE / WHOLE_PERCENT, 0);
+        lv_obj_set_style_transform_pivot_x(o, 0, 0);
+        lv_obj_set_style_transform_pivot_y(o, 0, 0);
+    }
+    bindText(o, w.text, context);
+    return o;
+}
+
+lv_obj_t* createImage(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                      SlideContext& context) {
+    lv_obj_t* o = context.picture(parent, w.text);
+    // An empty place keeps the widgets after it where the file puts them.
+    return o != nullptr ? o : bare(parent);
+}
+
+lv_obj_t* createBare(lv_obj_t* parent, const SlideLayout&, const SlideWidget&, SlideContext&) {
+    return bare(parent);
+}
+
+lv_obj_t* createAnimation(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
+                          SlideContext& context) {
+    lv_obj_t* o = bare(parent);
+    for (uint8_t f = 0; f < w.frames; ++f) {
+        lv_obj_t* image = context.picture(o, layout.frame(uint16_t(w.firstFrame + f)));
+        if (image == nullptr) {
+            image = bare(o);
+        }
+        lv_obj_set_hidden(image, f > 0);
+    }
+    if (w.frames > 1 && w.frameMs > 0) {
+        lv_anim_t anim;
+        lv_anim_init(&anim);
+        lv_anim_set_var(&anim, o);
+        lv_anim_set_exec_cb(&anim, showFrame);
+        lv_anim_set_values(&anim, 0, w.frames);
+        lv_anim_set_duration(&anim, uint32_t(w.frames) * w.frameMs);
+        if (w.loop) {
+            lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
+        }
+        lv_anim_start(&anim);
+    }
+    return o;
+}
+
+lv_obj_t* createRect(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = bare(parent);
+    pad(o, w.padding);
+    lv_obj_set_clickable(o, w.clickable);
+    lv_obj_set_style_bg_color(o, lv_color_hex(w.color), 0);
+    lv_obj_set_style_bg_opa(o, w.opacity, 0);
+    lv_obj_set_style_radius(o, w.radius, 0);
+    lv_obj_set_style_border_width(o, w.borderWidth, 0);
+    lv_obj_set_style_border_color(o, lv_color_hex(w.borderColor), 0);
+    if (w.borderSide != LV_BORDER_SIDE_FULL) {
+        lv_obj_set_style_border_side(o, w.borderSide, 0);
+    }
+    if (w.gradient != SlideWidget::NO_GRADIENT) {
+        lv_obj_set_style_bg_grad_color(o, lv_color_hex(w.gradient), 0);
+        lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+    }
+    glow(o, w);
+    return o;
+}
+
+lv_obj_t* createStack(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = bare(parent);
+    lineUp(o, w);
+    return o;
+}
+
+lv_obj_t* createPlaque(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = controls::plaque(parent, w.width, w.height);
+    lineUp(o, w);
+    return o;
+}
+
+lv_obj_t* createButton(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = controls::button(parent, w.plaque, w.text, w.width);
+    if (w.recolor) {
+        lv_label_set_recolor(lv_obj_get_child(o, 0), true);
+    }
+    return o;
+}
+
+lv_obj_t* createCard(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    return controls::card(parent, w.tone, w.text[0] != '\0' ? w.text : nullptr, w.width, w.height);
+}
+
+lv_obj_t* createBulb(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    return controls::bulb(parent, w.light);
+}
+
+lv_obj_t* createSunburst(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                         SlideContext&) {
+    return controls::rays(parent, w.dim);
+}
+
+lv_obj_t* createBackdrop(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                         SlideContext&) {
+    return controls::backdrop(parent, w.shade);
+}
+
+lv_obj_t* createHeader(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = controls::header(parent, w.text, w.centered);
+    if (w.color != controls::color::CREAM) {
+        // The title stands in the band, the header's first child.
+        lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_child(o, 0), 0),
+                                    lv_color_hex(w.color), 0);
+    }
+    return o;
+}
+
+lv_obj_t* createHeaderButton(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                             SlideContext&) {
+    char t[SYMBOL_TEXT_BYTES];
+    symbolText(t, w);
+    // A header's widgets stand in its band, whose parent is the header.
+    lv_obj_t* o = controls::headerButton(lv_obj_get_parent(parent), !w.right, t);
+    lv_obj_set_style_text_color(lv_obj_get_child(o, 0), lv_color_hex(w.color), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(o, 0), w.font, 0);
+    return o;
+}
+
+lv_obj_t* createTile(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    return controls::tile(parent, w.tone, w.width, w.height);
+}
+
+lv_obj_t* createScrollList(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                           SlideContext&) {
+    return controls::scrollList(parent, w.y, w.height);
+}
+
+lv_obj_t* createRow(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = controls::row(parent, w.text, w.detail, w.width,
+                                w.height == LV_SIZE_CONTENT ? controls::TARGET_PX : w.height,
+                                w.icon ? w.symbol : nullptr, w.iconColor);
+    if (w.color != controls::color::MUTED) {
+        controls::setDetail(o, w.detail, w.color);
+    }
+    return o;
+}
+
+lv_obj_t* createToggle(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    return controls::toggle(parent, w.text, w.on, w.width);
+}
+
+lv_obj_t* createLevel(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    return controls::level(parent, w.text, w.fill, w.value, w.width);
+}
+
+lv_obj_t* createProgress(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                         SlideContext&) {
+    lv_obj_t* o = controls::progress(parent, w.width);
+    lv_bar_set_value(o, w.value, LV_ANIM_OFF);
+    return o;
+}
+
+lv_obj_t* createPager(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    return controls::pager(parent, w.pages, uint8_t(w.value));
+}
+
+lv_obj_t* createTouchMark(lv_obj_t* parent, const SlideLayout&, const SlideWidget&, SlideContext&) {
+    return controls::touchMark(parent);
+}
+
+lv_obj_t* createKey(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    return controls::key(parent, w.text, w.width, w.lit);
+}
+
+lv_obj_t* createScoreLine(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                          SlideContext&) {
+    return controls::scoreLine(parent, w.width, w.lit, w.dark);
+}
+
+lv_obj_t* createCurtain(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = controls::curtain(parent, w.width);
+    glow(o, w);
+    return o;
+}
+
+lv_obj_t* createValance(lv_obj_t* parent, const SlideLayout&, const SlideWidget&, SlideContext&) {
+    return controls::valance(parent);
+}
+
+lv_obj_t* createLettering(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
+                          SlideContext&) {
+    return controls::lettering(parent, w.text, w.font, w.outline);
+}
+
+lv_obj_t* createTag(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = controls::tag(parent, w.text, w.font, w.padding.left);
+    pad(o, w.padding);
+    return o;
+}
+
+/// How a slide builds one kind of widget.
+struct Build {
+    lv_obj_t* (*create)(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
+                        SlideContext& context);
+    WidgetKind kind;
+    // The control sizes itself from its parameters, so place() leaves the widget's width and
+    // height aside.
+    bool sized;
+};
+
+/// The builds, in the order of WidgetKind.
+constexpr Build BUILDS[] = {
+    {createLabel, WidgetKind::LABEL, false},
+    {createImage, WidgetKind::IMAGE, false},
+    {createBare, WidgetKind::VIDEO, false},
+    {createAnimation, WidgetKind::ANIMATION, false},
+    {createRect, WidgetKind::RECT, false},
+    {createStack, WidgetKind::STACK, false},
+    {createButton, WidgetKind::BUTTON, true},
+    {createCard, WidgetKind::CARD, true},
+    {createBulb, WidgetKind::BULB, true},
+    {createSunburst, WidgetKind::SUNBURST_BACKGROUND, true},
+    {createBackdrop, WidgetKind::BACKDROP, true},
+    {createHeader, WidgetKind::HEADER, true},
+    {createHeaderButton, WidgetKind::HEADER_BUTTON, true},
+    {createTile, WidgetKind::TILE, false},
+    {createPlaque, WidgetKind::PLAQUE, false},
+    {createScrollList, WidgetKind::SCROLL_LIST, true},
+    {createRow, WidgetKind::ROW, true},
+    {createToggle, WidgetKind::TOGGLE, true},
+    {createLevel, WidgetKind::LEVEL, true},
+    {createProgress, WidgetKind::PROGRESS, true},
+    {createPager, WidgetKind::PAGER, true},
+    {createTouchMark, WidgetKind::TOUCH_MARK, true},
+    {createKey, WidgetKind::KEY, true},
+    {createScoreLine, WidgetKind::SCORE_LINE, true},
+    {createCurtain, WidgetKind::CURTAIN, true},
+    {createValance, WidgetKind::VALANCE, true},
+    {createLettering, WidgetKind::LETTERING, true},
+    {createTag, WidgetKind::TAG, false},
+};
+
+/// Gets whether BUILDS holds a row for every kind of widget, at the kind's place.
+constexpr bool everyKindBuilds() {
+    if (sizeof BUILDS / sizeof BUILDS[0] != WIDGET_KINDS) {
+        return false;
+    }
+    for (uint8_t k = 0; k < WIDGET_KINDS; ++k) {
+        if (BUILDS[k].kind != WidgetKind(k) || BUILDS[k].create == nullptr) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(everyKindBuilds(), "a build for each kind of widget, in the order of WidgetKind");
 }   // namespace
 
 void Slide::place(lv_obj_t* o, const SlideWidget& w) {
-    // The controls of the host's screens size themselves from their parameters.
-    const bool sized = w.kind == WidgetKind::BUTTON || w.kind == WidgetKind::CARD ||
-                       w.kind == WidgetKind::BULB || w.kind == WidgetKind::SUNBURST_BACKGROUND ||
-                       w.kind == WidgetKind::BACKDROP || w.kind == WidgetKind::HEADER ||
-                       w.kind == WidgetKind::HEADER_BUTTON || w.kind == WidgetKind::SCROLL_LIST ||
-                       w.kind == WidgetKind::ROW || w.kind == WidgetKind::TOGGLE ||
-                       w.kind == WidgetKind::LEVEL || w.kind == WidgetKind::PROGRESS ||
-                       w.kind == WidgetKind::PAGER || w.kind == WidgetKind::TOUCH_MARK ||
-                       w.kind == WidgetKind::KEY || w.kind == WidgetKind::SCORE_LINE ||
-                       w.kind == WidgetKind::CURTAIN || w.kind == WidgetKind::VALANCE ||
-                       w.kind == WidgetKind::LETTERING;
+    const bool sized = BUILDS[uint8_t(w.kind)].sized;
     if (!sized) {
         lv_obj_set_size(o, w.width, w.height);
     } else if (w.kind == WidgetKind::BULB && w.width != LV_SIZE_CONTENT) {
@@ -584,184 +857,7 @@ void Slide::place(lv_obj_t* o, const SlideWidget& w) {
 
 lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
                         SlideContext& context) {
-    lv_obj_t* o = nullptr;
-    switch (w.kind) {
-    case WidgetKind::LABEL: {
-        char t[SYMBOL_TEXT_BYTES];
-        snprintf(t, sizeof t, "%s%s%s", w.symbol,
-                 w.symbol[0] != '\0' && w.text[0] != '\0' ? " " : "", w.text);
-        o = controls::label(parent, w.symbol[0] != '\0' ? t : w.text, w.font, w.color);
-        if (w.wrap) {
-            lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
-        }
-        if (w.recolor) {
-            lv_label_set_recolor(o, true);
-        }
-        if (w.textAlign != LV_TEXT_ALIGN_AUTO) {
-            lv_obj_set_style_text_align(o, w.textAlign, 0);
-        }
-        if (w.opacity != LV_OPA_COVER) {
-            lv_obj_set_style_opa(o, w.opacity, 0);
-        }
-        if (w.dots) {
-            lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
-        }
-        if (w.letterSpace != 0) {
-            lv_obj_set_style_text_letter_space(o, w.letterSpace, 0);
-        }
-        if (w.scale != WHOLE_PERCENT) {
-            lv_obj_set_style_transform_scale(o, int32_t(w.scale) * WHOLE_SCALE / WHOLE_PERCENT, 0);
-            lv_obj_set_style_transform_pivot_x(o, 0, 0);
-            lv_obj_set_style_transform_pivot_y(o, 0, 0);
-        }
-        bindText(o, w.text, context);
-        break;
-    }
-    case WidgetKind::IMAGE:
-        o = context.picture(parent, w.text);
-        if (o == nullptr) {
-            // An empty place keeps the widgets after it where the file puts them.
-            o = bare(parent);
-        }
-        break;
-    case WidgetKind::VIDEO:
-        o = bare(parent);
-        break;
-    case WidgetKind::ANIMATION:
-        o = bare(parent);
-        for (uint8_t f = 0; f < w.frames; ++f) {
-            lv_obj_t* image = context.picture(o, layout.frame(uint16_t(w.firstFrame + f)));
-            if (image == nullptr) {
-                image = bare(o);
-            }
-            lv_obj_set_hidden(image, f > 0);
-        }
-        if (w.frames > 1 && w.frameMs > 0) {
-            lv_anim_t anim;
-            lv_anim_init(&anim);
-            lv_anim_set_var(&anim, o);
-            lv_anim_set_exec_cb(&anim, showFrame);
-            lv_anim_set_values(&anim, 0, w.frames);
-            lv_anim_set_duration(&anim, uint32_t(w.frames) * w.frameMs);
-            if (w.loop) {
-                lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
-            }
-            lv_anim_start(&anim);
-        }
-        break;
-    case WidgetKind::RECT:
-        o = bare(parent);
-        pad(o, w.padding);
-        lv_obj_set_clickable(o, w.clickable);
-        lv_obj_set_style_bg_color(o, lv_color_hex(w.color), 0);
-        lv_obj_set_style_bg_opa(o, w.opacity, 0);
-        lv_obj_set_style_radius(o, w.radius, 0);
-        lv_obj_set_style_border_width(o, w.borderWidth, 0);
-        lv_obj_set_style_border_color(o, lv_color_hex(w.borderColor), 0);
-        if (w.borderSide != LV_BORDER_SIDE_FULL) {
-            lv_obj_set_style_border_side(o, w.borderSide, 0);
-        }
-        if (w.gradient != SlideWidget::NO_GRADIENT) {
-            lv_obj_set_style_bg_grad_color(o, lv_color_hex(w.gradient), 0);
-            lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
-        }
-        glow(o, w);
-        break;
-    case WidgetKind::STACK:
-        o = bare(parent);
-        lineUp(o, w);
-        break;
-    case WidgetKind::PLAQUE:
-        o = controls::plaque(parent, w.width, w.height);
-        lineUp(o, w);
-        break;
-    case WidgetKind::BUTTON:
-        o = controls::button(parent, w.plaque, w.text, w.width);
-        if (w.recolor) {
-            lv_label_set_recolor(lv_obj_get_child(o, 0), true);
-        }
-        break;
-    case WidgetKind::CARD:
-        o = controls::card(parent, w.tone, w.text[0] != '\0' ? w.text : nullptr, w.width, w.height);
-        break;
-    case WidgetKind::BULB:
-        o = controls::bulb(parent, w.light);
-        break;
-    case WidgetKind::SUNBURST_BACKGROUND:
-        o = controls::rays(parent, w.dim);
-        break;
-    case WidgetKind::BACKDROP:
-        o = controls::backdrop(parent, w.shade);
-        break;
-    case WidgetKind::HEADER:
-        o = controls::header(parent, w.text, w.centered);
-        if (w.color != controls::color::CREAM) {
-            // The title stands in the band, the header's first child.
-            lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_child(o, 0), 0),
-                                        lv_color_hex(w.color), 0);
-        }
-        break;
-    case WidgetKind::HEADER_BUTTON: {
-        char t[SYMBOL_TEXT_BYTES];
-        snprintf(t, sizeof t, "%s%s%s", w.symbol,
-                 w.symbol[0] != '\0' && w.text[0] != '\0' ? " " : "", w.text);
-        // A header's widgets stand in its band, whose parent is the header.
-        o = controls::headerButton(lv_obj_get_parent(parent), !w.right, t);
-        lv_obj_set_style_text_color(lv_obj_get_child(o, 0), lv_color_hex(w.color), 0);
-        lv_obj_set_style_text_font(lv_obj_get_child(o, 0), w.font, 0);
-        break;
-    }
-    case WidgetKind::TILE:
-        o = controls::tile(parent, w.tone, w.width, w.height);
-        break;
-    case WidgetKind::SCROLL_LIST:
-        o = controls::scrollList(parent, w.y, w.height);
-        break;
-    case WidgetKind::ROW:
-        o = controls::row(parent, w.text, w.detail, w.width,
-                          w.height == LV_SIZE_CONTENT ? controls::TARGET_PX : w.height,
-                          w.icon ? w.symbol : nullptr, w.iconColor);
-        if (w.color != controls::color::MUTED) {
-            controls::setDetail(o, w.detail, w.color);
-        }
-        break;
-    case WidgetKind::TOGGLE:
-        o = controls::toggle(parent, w.text, w.on, w.width);
-        break;
-    case WidgetKind::LEVEL:
-        o = controls::level(parent, w.text, w.fill, w.value, w.width);
-        break;
-    case WidgetKind::PROGRESS:
-        o = controls::progress(parent, w.width);
-        lv_bar_set_value(o, w.value, LV_ANIM_OFF);
-        break;
-    case WidgetKind::PAGER:
-        o = controls::pager(parent, w.pages, uint8_t(w.value));
-        break;
-    case WidgetKind::TOUCH_MARK:
-        o = controls::touchMark(parent);
-        break;
-    case WidgetKind::KEY:
-        o = controls::key(parent, w.text, w.width, w.lit);
-        break;
-    case WidgetKind::SCORE_LINE:
-        o = controls::scoreLine(parent, w.width, w.lit, w.dark);
-        break;
-    case WidgetKind::CURTAIN:
-        o = controls::curtain(parent, w.width);
-        glow(o, w);
-        break;
-    case WidgetKind::VALANCE:
-        o = controls::valance(parent);
-        break;
-    case WidgetKind::LETTERING:
-        o = controls::lettering(parent, w.text, w.font, w.outline);
-        break;
-    case WidgetKind::TAG:
-        o = controls::tag(parent, w.text, w.font, w.padding.left);
-        pad(o, w.padding);
-        break;
-    }
+    lv_obj_t* o = BUILDS[uint8_t(w.kind)].create(parent, layout, w, context);
     place(o, w);
     if (w.kind == WidgetKind::VIDEO) {
         // The video takes the viewport's place and size at the start, so the layout settles first.

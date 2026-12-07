@@ -45,7 +45,20 @@ public:
         TRANSITIONS,   // a section of animations, each under the name its view starts it by
     };
 
-    /// One key a widget takes.
+    /// A key's value as the reader read it.
+    struct Reading {
+        int32_t number = 0;      // NUMBER, SIZE, FLAG as 0 or 1, CHOICE's place, COLOR as 0xRRGGBB
+        const char* text = "";   // TEXT, kept in the layout
+        Spacing spacing;         // SPACING
+    };
+
+    /// Puts a key's value into a widget.
+    using Setter = void (*)(SlideWidget& w, const Reading& v);
+
+    /// Puts a key's value into an animation.
+    using Mover = void (*)(WidgetAnimation& a, const Reading& v);
+
+    /// One key a widget or an animation takes.
     struct Key {
         const char* name;
         Value value;
@@ -55,6 +68,10 @@ public:
         uint8_t choiceCount;
         bool host;           // a host's file only
         const char* about;   // what the key sets, for the editor
+        // A widget's key: puts its value, nullptr where the reader puts a font, a size, widgets,
+        // frames, an animation or transitions.
+        Setter set;
+        Mover move;   // an animation's key: puts its value
     };
 
     /// One kind of widget with the keys it takes beside COMMON_KEYS.
