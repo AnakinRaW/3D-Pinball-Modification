@@ -57,6 +57,27 @@ constexpr int32_t CARD_GLOW_SPREAD_PX = 2;
 constexpr lv_opa_t SHADE_OPA = 184;   // the storyboard's 0.72, a dialog's backdrop
 // tiles and keys
 constexpr uint32_t TILE_TOP = 0x3c105c;   // a tile's and a key's top, above the velvet
+// the loading sign's flipper, rail, bumper and ball, in pixels of the scene that holds them
+constexpr int32_t PLAY_W_PX = 144;   // a decision: the scene
+constexpr int32_t PLAY_H_PX = 48;
+constexpr int32_t PIVOT_X_PX = 12;   // a decision: the flipper turns about this point
+constexpr int32_t PIVOT_Y_PX = 22;
+constexpr int32_t FLIPPER_PX = 28;       // a decision: from the pivot to the flipper's tip
+constexpr int32_t FLIPPER_W_PX = 6;      // a decision: the flipper's black body
+constexpr int32_t FLIPPER_RIM_PX = 2;    // a decision: the gold rim around it
+constexpr int32_t DOWN_DEG = 25;         // the logo's flipper at rest, below the level
+constexpr int32_t UP_DEG = -18;          // the logo's flipper flipped, above the level
+constexpr int32_t RAIL_Y_PX = 36;        // a decision: the gold line the ball rolls on
+constexpr int32_t RAIL_X_PX = 30;        // a decision: where the line starts
+constexpr int32_t RAIL_W_PX = 2;         // a decision: the line's width
+constexpr int32_t BUMPER_X_PX = 128;     // a decision: the bumper's center, at the line's end
+constexpr int32_t BUMPER_PX = 24;        // a decision: the bumper's diameter
+constexpr int32_t BUMPER_RIM_PX = 3;     // a decision: the gold rim around its red cap
+constexpr int32_t BALL_PX = 10;          // a decision: the ball's diameter
+constexpr uint32_t FLIP_MS = 60;         // a decision: the flipper swings up
+constexpr uint32_t RETURN_MS = 200;      // a decision: the flipper swings back down
+constexpr uint32_t FLIPPER_POINTS = 2;   // the pivot and the flipper's tip
+constexpr int32_t TRIG_ONE = int32_t(1U << LV_TRIGO_SHIFT);   // LVGL's sine at 90 degrees, plus one
 constexpr lv_opa_t WORKS_RIM_OPA = 115;   // the storyboard's 0.45, a tile of a device that works
 constexpr int32_t KEY_CORNER_PX = 6;
 constexpr int32_t TAG_CORNER_PX = 4;
@@ -1108,6 +1129,77 @@ lv_obj_t* touchMark(lv_obj_t* parent) {
     return m;
 }
 
+// the flipper's pivot and tip, which the loading sign's rim and body draw
+static lv_point_precise_t flipperPoints[FLIPPER_POINTS];
+// the gold line from its start to the bumper's edge
+static const lv_point_precise_t RAIL_POINTS[] = {{RAIL_X_PX, RAIL_Y_PX},
+                                                 {BUMPER_X_PX - BUMPER_PX / HALF, RAIL_Y_PX}};
+
+// the ball's center on the line, where the bumper's center stands as well, so the two meet head-on
+constexpr int32_t BALL_Y_PX = RAIL_Y_PX - RAIL_W_PX / HALF - BALL_PX / HALF;
+
+// Gets a value t of span along the way from one value to another.
+static int32_t along(int32_t from, int32_t to, int32_t t, int32_t span) {
+    return from + (to - from) * t / span;
+}
+
+// Gets a value t of span along the way from one value to another, fast at the start and slowing
+// toward the end, as a ball that rolls out.
+static int32_t rolling(int32_t from, int32_t to, int32_t t, int32_t span) {
+    const int32_t left = span - t;
+    return along(from, to, span * span - left * left, span * span);
+}
+
+// Gets the flipper's tip at an angle. An angle above 0 turns the flipper below the level.
+static lv_point_precise_t flipperTip(int32_t deg) {
+    return {PIVOT_X_PX + FLIPPER_PX * lv_trigo_cos(int16_t(deg)) / TRIG_ONE,
+            PIVOT_Y_PX + FLIPPER_PX * lv_trigo_sin(int16_t(deg)) / TRIG_ONE};
+}
+
+// Moves the loading sign's flipper, ball and bumper to where they stand ms into a loop. The
+// flipper hits the ball, the ball rolls along the line to the bumper, the bumper lights and sends
+// it rolling back, and it comes to rest against the flipper again.
+static void playLoading(void* obj, int32_t ms) {
+    lv_obj_t* play = static_cast<lv_obj_t*>(obj);
+    const int32_t flip = int32_t(FLIP_MS);
+    const int32_t back = flip + int32_t(RETURN_MS);
+    const int32_t hit = int32_t(LOADING_HIT_MS);
+    const int32_t landed = int32_t(LOADING_LANDED_MS);
+    int32_t deg = DOWN_DEG;
+    if (ms < flip) {
+        deg = along(DOWN_DEG, UP_DEG, ms, flip);
+    } else if (ms < back) {
+        deg = along(UP_DEG, DOWN_DEG, ms - flip, back - flip);
+    }
+    flipperPoints[0] = {PIVOT_X_PX, PIVOT_Y_PX};
+    flipperPoints[1] = flipperTip(deg);
+    lv_line_set_points_mutable(lv_obj_get_child(play, 2), flipperPoints, FLIPPER_POINTS);
+    lv_line_set_points_mutable(lv_obj_get_child(play, 3), flipperPoints, FLIPPER_POINTS);
+
+    // The ball rests against the tip of the flipper at rest and meets the bumper's edge.
+    const int32_t restX =
+        int32_t(flipperTip(DOWN_DEG).x) + (BALL_PX + FLIPPER_W_PX) / HALF + FLIPPER_RIM_PX;
+    const int32_t hitX = BUMPER_X_PX - (BUMPER_PX + BALL_PX) / HALF;
+    int32_t x = restX;
+    if (ms >= flip && ms < hit) {
+        x = rolling(restX, hitX, ms - flip, hit - flip);
+    } else if (ms >= hit && ms < landed) {
+        x = rolling(hitX, restX, ms - hit, landed - hit);
+    }
+    lv_obj_set_pos(lv_obj_get_child(play, 4), x - BALL_PX / HALF, BALL_Y_PX - BALL_PX / HALF);
+    lv_obj_set_state(lv_obj_get_child(play, 0), LV_STATE_CHECKED,
+                     ms >= hit && ms < hit + int32_t(LOADING_LIT_MS));
+}
+
+// Creates a line of the loading sign in a color and a width, with round ends.
+static lv_obj_t* playLine(lv_obj_t* play, uint32_t rgbColor, int32_t width) {
+    lv_obj_t* line = inside(play, lv_line_create);
+    lv_obj_set_style_line_width(line, width, 0);
+    lv_obj_set_style_line_rounded(line, true, 0);
+    lv_obj_set_style_line_color(line, rgb(rgbColor), 0);
+    return line;
+}
+
 lv_obj_t* loading(lv_obj_t* parent) {
     lv_obj_t* sign = bare(parent);
     if (sign == nullptr) {
@@ -1116,15 +1208,53 @@ lv_obj_t* loading(lv_obj_t* parent) {
     lv_obj_set_size(sign, lv_pct(WHOLE_PERCENT), lv_pct(WHOLE_PERCENT));
     lv_obj_set_clickable(sign, false);
     lv_obj_set_style_opa(sign, LV_OPA_TRANSP, 0);
-    lv_obj_t* spinner = inside(sign, lv_spinner_create);
-    lv_obj_set_size(spinner, SPINNER_PX, SPINNER_PX);
-    lv_obj_align(spinner, LV_ALIGN_CENTER, 0, -SPINNER_PX / HALF);
-    lv_obj_set_style_arc_width(spinner, SPINNER_ARC_PX, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(spinner, SPINNER_ARC_PX, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(spinner, rgb(color::VELVET), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(spinner, rgb(color::GOLD), LV_PART_INDICATOR);
+    lv_obj_t* play = bare(sign);
+    lv_obj_set_size(play, PLAY_W_PX, PLAY_H_PX);
+    lv_obj_align(play, LV_ALIGN_CENTER, 0, -PLAY_H_PX / HALF);
+
+    // A pop bumper: a red cap in a gold rim, which lights in the bulb's yellow while CHECKED.
+    lv_obj_t* bumper = bare(play);
+    lv_obj_set_size(bumper, BUMPER_PX, BUMPER_PX);
+    lv_obj_set_pos(bumper, BUMPER_X_PX - BUMPER_PX / HALF, BALL_Y_PX - BUMPER_PX / HALF);
+    lv_obj_set_style_radius(bumper, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(bumper, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(bumper, rgb(color::FRAME), 0);
+    lv_obj_set_style_border_width(bumper, BUMPER_RIM_PX, 0);
+    lv_obj_set_style_border_color(bumper, rgb(color::GOLD), 0);
+    lv_obj_set_style_bg_color(bumper, rgb(color::BULB), LV_STATE_CHECKED);
+    lv_obj_set_style_shadow_width(bumper, GLOW_PX, LV_STATE_CHECKED);
+    lv_obj_set_style_shadow_color(bumper, rgb(color::BULB), LV_STATE_CHECKED);
+    lv_obj_set_style_shadow_opa(bumper, LIT_GLOW_OPA, LV_STATE_CHECKED);
+
+    // the logo's gold line, and its flipper, black in a gold rim
+    lv_line_set_points(playLine(play, color::GOLD, RAIL_W_PX), RAIL_POINTS,
+                       sizeof RAIL_POINTS / sizeof RAIL_POINTS[0]);
+    playLine(play, color::GOLD, FLIPPER_W_PX + FLIPPER_RIM_PX * HALF);
+    playLine(play, BLACK, FLIPPER_W_PX);
+
+    // the steel ball of the sliders' knob
+    lv_obj_t* ball = bare(play);
+    lv_obj_set_size(ball, BALL_PX, BALL_PX);
+    lv_obj_set_style_radius(ball, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(ball, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(ball, rgb(STEEL_LIGHT), 0);
+    lv_obj_set_style_bg_grad_color(ball, rgb(STEEL_DARK), 0);
+    lv_obj_set_style_bg_grad_dir(ball, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_border_width(ball, 1, 0);
+    lv_obj_set_style_border_color(ball, rgb(INK), 0);
+    playLoading(play, 0);
+
+    lv_anim_t loop;
+    lv_anim_init(&loop);
+    lv_anim_set_var(&loop, play);
+    lv_anim_set_exec_cb(&loop, playLoading);
+    lv_anim_set_values(&loop, 0, int32_t(LOADING_LOOP_MS) - 1);
+    lv_anim_set_duration(&loop, LOADING_LOOP_MS);
+    lv_anim_set_repeat_count(&loop, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(&loop);
+
     lv_obj_t* word = label(sign, "LOADING", &archivo_black_14, color::CREAM);
-    lv_obj_align_to(word, spinner, LV_ALIGN_OUT_BOTTOM_MID, 0, GAP_PX);
+    lv_obj_align_to(word, play, LV_ALIGN_OUT_BOTTOM_MID, 0, GAP_PX);
     lv_anim_t fade;
     lv_anim_init(&fade);
     lv_anim_set_var(&fade, sign);

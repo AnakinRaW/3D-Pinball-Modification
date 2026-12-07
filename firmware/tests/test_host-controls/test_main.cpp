@@ -31,8 +31,9 @@
 //             nothing is created inside a missing parent
 //   drag      a finger drags once it moved the slop, rightward alone where asked, until the next
 //             press
-//   loading   the loading sign holds a spinner over its word, takes no touch, stays clear for the
-//             loading delay and fades in after it
+//   loading   the loading sign holds a bumper, a line, a flipper and a ball over its word, takes no
+//             touch, stays clear for the loading delay and fades in after it, and in each loop the
+//             ball touches the bumper, which lights a while, and comes back
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -426,15 +427,33 @@ void testPager() {
     TEST_ASSERT_TRUE(lit(2));
 }
 
-// loading: the loading sign holds a spinner over its word and takes no touch. It stays clear for
-// the loading delay and fades in after it, and nothing is created inside a missing parent.
+// The center of an object on the screen, after the layout.
+static lv_point_t centerOf(lv_obj_t* o) {
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    return {(a.x1 + a.x2) / controls::HALF, (a.y1 + a.y2) / controls::HALF};
+}
+
+// loading: the loading sign holds a bumper, a line, a flipper and a ball over its word and takes no
+// touch.
+// It stays clear for the loading delay and fades in after it. In each loop the ball touches the
+// bumper, which lights a while and goes dark again, and the ball comes back to where it started.
+// Nothing is created inside a missing parent.
 void testLoading() {
+    // A step moves the ball a few pixels, so a touch is found within this distance.
+    constexpr int32_t TOUCH_SLOP_PX = 4;
     Rig rig;
     TEST_ASSERT_NULL(controls::loading(nullptr));
     lv_obj_t* sign = controls::loading(rig.parent);
     TEST_ASSERT_NOT_NULL(sign);
     TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(sign));
-    TEST_ASSERT_TRUE(lv_obj_check_type(lv_obj_get_child(sign, 0), &lv_spinner_class));
+    lv_obj_t* play = lv_obj_get_child(sign, 0);
+    TEST_ASSERT_EQUAL_UINT32(5, lv_obj_get_child_count(play));
+    lv_obj_t* bumper = lv_obj_get_child(play, 0);
+    lv_obj_t* ball = lv_obj_get_child(play, 4);
+    for (uint32_t i = 1; i < 4; ++i) {
+        TEST_ASSERT_TRUE(lv_obj_check_type(lv_obj_get_child(play, int32_t(i)), &lv_line_class));
+    }
     TEST_ASSERT_EQUAL_STRING("LOADING", lv_label_get_text(lv_obj_get_child(sign, 1)));
     TEST_ASSERT_FALSE(lv_obj_is_clickable(sign));
     for (uint32_t t = STEP_MS; t < controls::LOADING_DELAY_MS; t += STEP_MS) {
@@ -445,6 +464,28 @@ void testLoading() {
         settle();
     }
     TEST_ASSERT_EQUAL_UINT8(LV_OPA_COVER, lv_obj_get_style_opa(sign, LV_PART_MAIN));
+    const lv_point_t start = centerOf(ball);
+    const lv_point_t hub = centerOf(bumper);
+    const int32_t reach =
+        (lv_obj_get_width(bumper) + lv_obj_get_width(ball)) / controls::HALF + TOUCH_SLOP_PX;
+    int32_t closest = INT32_MAX;
+    bool lit = false;
+    bool dark = false;
+    for (uint32_t t = 0; t < controls::LOADING_LOOP_MS; t += STEP_MS) {
+        settle();
+        const lv_point_t at = centerOf(ball);
+        const int32_t dx = at.x - hub.x;
+        const int32_t dy = at.y - hub.y;
+        closest = dx * dx + dy * dy < closest ? dx * dx + dy * dy : closest;
+        (lv_obj_has_state(bumper, LV_STATE_CHECKED) ? lit : dark) = true;
+    }
+    TEST_ASSERT_LESS_OR_EQUAL_INT32(reach * reach, closest);
+    TEST_ASSERT_TRUE(lit);
+    TEST_ASSERT_TRUE(dark);
+    // The animation's clock rounds each step to whole milliseconds, which moves a rolling ball by
+    // a pixel at most.
+    TEST_ASSERT_INT32_WITHIN(1, start.x, centerOf(ball).x);
+    TEST_ASSERT_EQUAL_INT32(start.y, centerOf(ball).y);
     lv_obj_delete(sign);
     settle();
 }

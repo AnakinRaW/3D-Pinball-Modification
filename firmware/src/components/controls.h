@@ -352,16 +352,21 @@ constexpr int32_t MARK_INSET_PX = 12;   // a touch mark's center from its top an
 /// yellow. The mark is MARK_INSET_PX * 2 + 1 pixels square and takes no touch.
 lv_obj_t* touchMark(lv_obj_t* parent);
 
-constexpr uint32_t LOADING_DELAY_MS = 500;   // a decision: a wait this short shows no sign
-constexpr uint32_t LOADING_FADE_MS = 200;    // a decision
-constexpr int32_t SPINNER_PX = 48;           // a decision: the spinner's diameter
-constexpr int32_t SPINNER_ARC_PX = 6;        // a decision: the width of the spinner's ring
+constexpr uint32_t LOADING_DELAY_MS = 500;     // a decision: a wait this short shows no sign
+constexpr uint32_t LOADING_FADE_MS = 200;      // a decision
+constexpr uint32_t LOADING_LOOP_MS = 1600;     // a decision: the ball rolls to the bumper and back
+constexpr uint32_t LOADING_HIT_MS = 700;       // a decision: the ball reaches the bumper
+constexpr uint32_t LOADING_LIT_MS = 200;       // a decision: the bumper lights after the hit
+constexpr uint32_t LOADING_LANDED_MS = 1300;   // a decision: the ball lies on the flipper again
 
-/// Creates the sign of a wait at the start, which needs no layout file: a gold spinner on a velvet
-/// ring over the word LOADING, centered on the parent.
+/// Creates the sign of a wait at the start, which needs no layout file: a flipper hits a ball, the
+/// ball rolls along a gold line to a bumper, the bumper lights and sends it rolling back to the
+/// flipper, over and over, above the word LOADING and centered on the parent.
 ///
 /// The sign fades in once LOADING_DELAY_MS have passed, so a short wait shows nothing. Its
 /// animations end with it.
+///
+/// @note  One sign shows at a time, since every sign draws its flipper from the same points.
 lv_obj_t* loading(lv_obj_t* parent);
 
 /// Turns a touch mark green while a finger holds it long enough, gold otherwise.
