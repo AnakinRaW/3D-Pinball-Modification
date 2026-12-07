@@ -27,7 +27,7 @@ import type { LayoutBox } from "../../../../sim/layouts";
 import { setKey, valueOf } from "./layout-edit";
 import { LayoutText, revealPicked } from "./LayoutEditor";
 import { LAYOUT_SCENES } from "../../../../sim/layouts";
-import { boxes, commitLayout, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, playTransition, previewLayout, showLayout, showsLayout, transitionsOf, type EditorModule } from "./layouts";
+import { boxes, codeScene, commitLayout, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, playTransition, previewLayout, showLayout, showsLayout, transitionsOf, type EditorModule } from "./layouts";
 import { scene, scenes } from "./screen-state";
 
 const EVENTS_SHOWN = 14;
@@ -387,7 +387,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, m: ScreenModule): void
 // The scenes the open layout file builds, each a button that shows the file filled with the content
 // the host gives it in that scene. The file holds the form and none of the content.
 function PreviewStates({ module }: { module: EditorModule }) {
-  const keys = LAYOUT_SCENES[layoutName.value] ?? [];
+  const keys = codeScene.value === null ? (LAYOUT_SCENES[layoutName.value] ?? []) : [codeScene.value];
   return (
     <div class="screen-preview-row">
       <span>Sample content</span>
@@ -416,6 +416,7 @@ function PreviewStates({ module }: { module: EditorModule }) {
 function Transitions({ module }: { module: EditorModule }) {
   // the text read into the module, which the transitions follow
   void layoutTexts.value[layoutName.value];
+  if (codeScene.value !== null) return null;
   const names = transitionsOf(module, layoutName.value);
   if (names.length === 0) return null;
   return (
@@ -472,8 +473,10 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
     for (const file of PREVIEW_FILES) void putOnCard(module, file);
     // the screen draws the views from the layout files as the repository or the editor holds them
     if (hasLayouts(module)) loadLayouts(module);
-    // the editor shows the open file in a scene that builds from it
-    if (mode === "edit" && hasLayouts(module)) showLayout(module, layoutName.value, false);
+    // The editor shows the open file in a scene that builds from it, or the scene drawn without a
+    // file where the screen still shows that one.
+    if (codeScene.value !== null && scene.value !== codeScene.value) codeScene.value = null;
+    if (mode === "edit" && hasLayouts(module) && codeScene.value === null) showLayout(module, layoutName.value, false);
     void showScene(module, scene.value);
     input.current = new TouchInput(module);
     const ctx = canvas.current?.getContext("2d") ?? null;
@@ -534,7 +537,7 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
     );
   }
 
-  const split = edit && textShown.value;
+  const split = edit && textShown.value && codeScene.value === null;
   return (
     <div class={`stage screen-stage${edit ? " editing" : ""}`}>
       {/* The editor's bar keeps every control in place: the samples on the left, the zoom and the
@@ -567,7 +570,13 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
           >
             100 %
           </button>
-          <button class={textShown.value ? "on" : ""} data-action="layout-text" aria-pressed={textShown.value} onClick={() => (textShown.value = !textShown.value)}>
+          <button
+            class={textShown.value ? "on" : ""}
+            data-action="layout-text"
+            aria-pressed={textShown.value}
+            disabled={codeScene.value !== null}
+            onClick={() => (textShown.value = !textShown.value)}
+          >
             Text
           </button>
           <div class="seg" aria-label="Place of the text">

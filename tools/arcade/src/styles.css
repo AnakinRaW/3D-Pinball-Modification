@@ -1687,6 +1687,18 @@ body.dragging {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
+.layout-picker-menu button.cursor {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.layout-picker-menu .layout-folder {
+  padding: 6px 8px 2px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.layout-picker-menu li.in-folder button {
+  padding-left: 20px;
+}
 .layout-tree button {
   width: 100%;
   text-align: left;

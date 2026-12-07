@@ -432,6 +432,76 @@ describe("the layout editor", () => {
     expect($("[data-action=pick-layout]")!.textContent).toContain("notice-view.yml");
   });
 
+  it("lists the host's views under the folders of their groups and walks the list with the arrow keys", () => {
+    const files = () => [...root.querySelectorAll("[data-layout-file]")].map((e) => e.getAttribute("data-layout-file"));
+    const cursorAt = () => $("[data-layout-file].cursor")?.getAttribute("data-layout-file");
+    const key = (selector: string, k: string) =>
+      act(() => {
+        $(selector)!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+      });
+    both(fakeModule());
+    // an arrow key on the file's button opens the list at the open file
+    key("[data-action=pick-layout]", "ArrowDown");
+    expect($(".layout-picker-menu")).not.toBeNull();
+    expect([...root.querySelectorAll("[data-layout-folder]")].map((e) => e.getAttribute("data-layout-folder"))).toEqual([
+      "in-game",
+      "post-game",
+      "service",
+      "settings",
+      "stage",
+      "built in",
+    ]);
+    expect(files().indexOf("toast-view")).toBeLessThan(files().indexOf("notice-view"));
+    expect(cursorAt()).toBe("notice-view");
+    const before = files()[files().indexOf("notice-view") - 1];
+    key("[data-action=search-layout]", "ArrowUp");
+    expect(cursorAt()).toBe(before);
+    key("[data-action=search-layout]", "Enter");
+    expect($(".layout-picker-menu")).toBeNull();
+    expect($("[data-action=pick-layout]")!.textContent).toContain(`${before}.yml`);
+    // a search for a folder lists its files, and the keys stop at the list's ends
+    click("[data-action=pick-layout]");
+    act(() => {
+      const input = $("[data-action=search-layout]") as HTMLInputElement;
+      input.value = "in-game";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(files()).toEqual(["edge-menu-view", "status-view", "toast-view"]);
+    expect(cursorAt()).toBe("edge-menu-view");
+    for (let i = 0; i < 4; i++) key("[data-action=search-layout]", "ArrowDown");
+    expect(cursorAt()).toBe("toast-view");
+    key("[data-action=search-layout]", "Enter");
+    expect($("[data-action=pick-layout]")!.textContent).toContain("in-game/toast-view.yml");
+    // Escape closes the list and keeps the open file
+    click("[data-action=pick-layout]");
+    key("[data-action=search-layout]", "ArrowUp");
+    key("[data-action=search-layout]", "Escape");
+    expect($(".layout-picker-menu")).toBeNull();
+    expect($("[data-action=pick-layout]")!.textContent).toContain("toast-view.yml");
+  });
+
+  it("shows a scene the firmware draws without a file from the list's built-in entries, and a file again after it", () => {
+    const m = fakeModule();
+    both(m);
+    click("[data-action=pick-layout]");
+    expect($("[data-layout-folder='built in']")).not.toBeNull();
+    click("[data-code-scene=loading]");
+    expect(m.screenScene).toHaveBeenLastCalledWith("loading");
+    expect(scene.value).toBe("loading");
+    expect([...root.querySelectorAll("[data-preview]")].map((b) => b.getAttribute("data-preview"))).toEqual(["loading"]);
+    // no widget, no text and no transition belong to it
+    expect($(".layout-tree")).toBeNull();
+    expect(($("[data-action=layout-text]") as HTMLButtonElement).disabled).toBe(true);
+    expect($("[data-transition]")).toBeNull();
+    // the list marks it, and the keys reach it after the files
+    click("[data-action=pick-layout]");
+    expect($("[data-code-scene=loading]")!.getAttribute("aria-pressed")).toBe("true");
+    click("[data-layout-file=notice-view]");
+    expect($(".layout-tree")).not.toBeNull();
+    expect($("[data-action=pick-layout]")!.textContent).toContain("notice-view.yml");
+    expect(scene.value).not.toBe("loading");
+  });
+
   it("picks the host's layout files, marks the open one and an edited one, and shows the scenes it builds", () => {
     const m = fakeModule();
     scene.value = "games";

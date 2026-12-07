@@ -60,6 +60,9 @@ export const LAYOUT_SCENES: Record<string, string[]> = {
   "free-play/play": ["free-play"],
 };
 
+// the scenes of the gallery that the firmware draws from its code alone, without a layout file
+export const CODE_SCENES = ["loading"];
+
 // Gets the name of a layout file from its path: "notice-view" from ".../views/notice-view.yml", and
 // "free-play/play" from a game's slide ".../games/free-play/slides/play.yml".
 export function layoutNameOf(path: string): string {

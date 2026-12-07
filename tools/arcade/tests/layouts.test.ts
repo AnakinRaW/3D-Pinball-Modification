@@ -8,7 +8,7 @@ import Ajv2020 from "ajv/dist/2020";
 import { parse } from "yaml";
 import { beforeAll, describe, expect, it } from "vitest";
 import { lightsOptions, loadSimulator } from "../src/sim/lights";
-import { LAYOUT_SCENES, layoutProblemLine, type LayoutModule } from "../src/sim/layouts";
+import { CODE_SCENES, LAYOUT_SCENES, layoutProblemLine, type LayoutModule } from "../src/sim/layouts";
 import { viewFolders } from "../src/ui/studio/tabs/screens/layouts";
 import type { ScreenModule } from "../src/sim/screen";
 
@@ -102,6 +102,16 @@ describe.runIf(built)("the host's layout files", () => {
         draw(key);
         expect(m.layoutBoxes(name).length, `${name} in ${key}`).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it("draws each scene the firmware builds without a file, and no file's view in it", () => {
+    const keys = m.screenScenes().map((s) => s.key);
+    for (const key of CODE_SCENES) {
+      expect(keys).toContain(key);
+      expect(Object.values(LAYOUT_SCENES).flat()).not.toContain(key);
+      draw(key);
+      for (const name of m.layoutNames()) expect(m.layoutBoxes(name), `${name} in ${key}`).toEqual([]);
     }
   });
 

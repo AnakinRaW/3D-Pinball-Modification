@@ -28,6 +28,8 @@ export const layoutTexts = signal<Record<string, string>>(repoLayouts());
 export const layoutName = signal(Object.keys(layoutTexts.value).find((n) => gameOfLayout(n) === null) ?? "");
 export const layoutProblems = signal<LayoutProblem[]>([]);
 export const picked = signal<number | null>(null);
+// the scene of CODE_SCENES the editor shows in place of a file, null while a file shows
+export const codeScene = signal<string | null>(null);
 export const boxes = signal<LayoutBox[]>([]);
 // the texts as the repository last held them, which tell an edited file from a written one
 export const saved = signal<Record<string, string>>(repoLayouts());
@@ -106,6 +108,7 @@ export function playTransition(module: EditorModule, transition: string): void {
 // Opens a layout file and shows its first scene where the screen shows none of its scenes. A file
 // opened again keeps its picked widget where `unpick` is false.
 export function showLayout(module: EditorModule, name: string, unpick = true): void {
+  codeScene.value = null;
   if (unpick || name !== layoutName.value) picked.value = null;
   layoutName.value = name;
   layoutProblems.value = module.layoutLoad(name, layoutTexts.value[name] ?? "").problems;
@@ -146,4 +149,14 @@ export async function saveLayout(name: string, text: string): Promise<string> {
   } catch (error) {
     return `not written: ${error instanceof Error ? error.message : String(error)}`;
   }
+}
+
+// Shows a scene the firmware draws without a layout file. The open file stays open behind it, and
+// picking a file shows that file again.
+export function showCodeScene(module: EditorModule, key: string): void {
+  codeScene.value = key;
+  picked.value = null;
+  scene.value = key;
+  module.screenScene(key);
+  boxes.value = [];
 }

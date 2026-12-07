@@ -34,7 +34,8 @@ import { layoutMarks } from "./layout-marks";
 import { editorColors } from "../../../editor-colors";
 import { editorPx, useEditorZoom } from "../../editor-zoom";
 import { useUndoKeys } from "../../undo-keys";
-import { gameOfLayout } from "../../../../sim/layouts";
+import { CODE_SCENES, gameOfLayout } from "../../../../sim/layouts";
+import { scenes } from "./screen-state";
 import type { State } from "../../../../state";
 import {
   applyLayout,
@@ -48,6 +49,9 @@ import {
   pickWidget,
   saved,
   saveLayout,
+  viewFolders,
+  codeScene,
+  showCodeScene,
   showLayout,
   takeChanges,
   valuesOf,
@@ -250,14 +254,25 @@ type Scope = "host" | "game";
 const scopeOf = (name: string): Scope => (gameOfLayout(name) === null ? "host" : "game");
 const pickerOpen = signal(false);
 const search = signal("");
+// the file the arrow keys moved to in the open list, null until a key moves
+const cursor = signal<string | null>(null);
 // the file each scope had open last, which a switch back opens again
 const lastOf: Partial<Record<Scope, string>> = {};
 const fileLabel = (name: string) => `${name.replace(/^.*\//, "")}.yml`;
+// a host view's file with the folder of its group, "in-game/toast-view.yml"
+const pathLabel = (name: string) => (viewFolders[name] ? `${viewFolders[name]}/${fileLabel(name)}` : fileLabel(name));
+// The folders of the host's views come first and in the order of their names, as a file tree
+// lists them, and the files of the views' folder itself after them.
+const folderOrder = (a: string, b: string) => (a === b ? 0 : a === "" ? 1 : b === "" ? -1 : a.localeCompare(b));
+// The scenes the firmware draws without a file follow the files, each under the entry "code:<key>".
+const CODE = "code:";
+const sceneLabel = (key: string) => scenes.value.find((s) => s.key === key)?.label ?? key;
 
 // The open file: a switch between the host's views and the slides of the game the studio edits,
 // and a button that opens the files of that side with a search field.
 function LayoutPicker({ module, state, children }: { module: EditorModule; state: Pick<State, "game">; children?: ComponentChildren }) {
   const box = useRef<HTMLDivElement>(null);
+  const fileButton = useRef<HTMLButtonElement>(null);
   // A press anywhere outside the picker closes its list.
   useEffect(() => {
     if (!pickerOpen.value) return;
@@ -273,13 +288,33 @@ function LayoutPicker({ module, state, children }: { module: EditorModule; state
   const names = Object.keys(layoutTexts.value);
   const filesOf = (s: Scope) => names.filter((n) => (s === "host" ? gameOfLayout(n) === null : gameOfLayout(n) === game?.id));
   const query = search.value.trim().toLowerCase();
-  const shown = filesOf(scope).filter((n) => fileLabel(n).toLowerCase().includes(query));
+  const shown = filesOf(scope).filter((n) => pathLabel(n).toLowerCase().includes(query));
+  // The host's views stand under the folders of their groups, as their files do.
+  const folderOf = (n: string) => (scope === "host" ? (viewFolders[n] ?? "") : "");
+  const groups = [...new Set(shown.map(folderOf))].sort(folderOrder).map((folder) => ({ folder, files: shown.filter((n) => folderOf(n) === folder) }));
+  const coded = scope === "host" ? CODE_SCENES.filter((k) => `${k} ${sceneLabel(k)}`.toLowerCase().includes(query)) : [];
+  const order = [...groups.flatMap((g) => g.files), ...coded.map((k) => CODE + k)];
+  const current = codeScene.value === null ? name : CODE + codeScene.value;
+  // The arrow keys start from the open file, or from the first match of a search.
+  const highlighted = cursor.value !== null && order.includes(cursor.value) ? cursor.value : !query && order.includes(current) ? current : order[0];
+  const step = (by: number) => {
+    if (order.length) cursor.value = order[Math.min(order.length - 1, Math.max(0, order.indexOf(highlighted) + by))];
+  };
+  // The file the keys moved to stays in sight in a list longer than the menu.
+  useEffect(() => {
+    box.current?.querySelector(".layout-picker-menu .cursor")?.scrollIntoView?.({ block: "nearest" });
+  }, [highlighted, pickerOpen.value]);
   const edited = (n: string) => layoutTexts.value[n] !== saved.value[n];
   const open = (n: string | undefined) => {
     pickerOpen.value = false;
     search.value = "";
+    cursor.value = null;
     if (!n) return;
     adding.value = false;
+    if (n.startsWith(CODE)) {
+      showCodeScene(module, n.slice(CODE.length));
+      return;
+    }
     lastOf[scopeOf(n)] = n;
     showLayout(module, n);
   };
@@ -308,10 +343,21 @@ function LayoutPicker({ module, state, children }: { module: EditorModule; state
         </button>
       </div>
       <div class="layout-file-row">
-        <button class="layout-file" data-action="pick-layout" aria-expanded={pickerOpen.value} onClick={() => (pickerOpen.value = !pickerOpen.value)}>
+        <button
+          class="layout-file"
+          data-action="pick-layout"
+          ref={fileButton}
+          aria-expanded={pickerOpen.value}
+          onClick={() => (pickerOpen.value = !pickerOpen.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+            e.preventDefault();
+            pickerOpen.value = true;
+          }}
+        >
           <span>
-            {fileLabel(name)}
-            {edited(name) && <span class="muted"> edited</span>}
+            {codeScene.value === null ? pathLabel(name) : sceneLabel(codeScene.value)}
+            {codeScene.value === null && edited(name) && <span class="muted"> edited</span>}
           </span>
           <span class="chevron">{pickerOpen.value ? "▴" : "▾"}</span>
         </button>
@@ -325,23 +371,61 @@ function LayoutPicker({ module, state, children }: { module: EditorModule; state
             placeholder="Search"
             value={search.value}
             ref={(input) => input?.focus()}
-            onInput={(e) => (search.value = (e.currentTarget as HTMLInputElement).value)}
+            onInput={(e) => {
+              search.value = (e.currentTarget as HTMLInputElement).value;
+              cursor.value = null;
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") open(shown[0]);
-              if (e.key === "Escape") open(undefined);
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                step(e.key === "ArrowDown" ? 1 : -1);
+              }
+              if (e.key === "Enter" || e.key === "Escape") {
+                open(e.key === "Enter" ? highlighted : undefined);
+                fileButton.current?.focus();
+              }
             }}
           />
           <ul>
-            {shown.map((n) => (
-              <li key={n}>
-                <button class={n === name ? "active" : ""} data-layout-file={n} aria-pressed={n === name} onClick={() => open(n)}>
-                  {fileLabel(n)}
-                  {edited(n) && <span class="muted"> edited</span>}
+            {groups.map((g) => [
+              g.folder && (
+                <li key={`folder:${g.folder}`} class="layout-folder" data-layout-folder={g.folder}>
+                  {g.folder}/
+                </li>
+              ),
+              ...g.files.map((n) => (
+                <li key={n} class={g.folder ? "in-folder" : ""}>
+                  <button
+                    class={[n === current ? "active" : "", n === highlighted ? "cursor" : ""].join(" ").trim()}
+                    data-layout-file={n}
+                    aria-pressed={n === current}
+                    onClick={() => open(n)}
+                  >
+                    {fileLabel(n)}
+                    {edited(n) && <span class="muted"> edited</span>}
+                  </button>
+                </li>
+              )),
+            ])}
+            {coded.length > 0 && (
+              <li class="layout-folder" data-layout-folder="built in">
+                built in
+              </li>
+            )}
+            {coded.map((k) => (
+              <li key={CODE + k} class="in-folder">
+                <button
+                  class={[CODE + k === current ? "active" : "", CODE + k === highlighted ? "cursor" : ""].join(" ").trim()}
+                  data-code-scene={k}
+                  aria-pressed={CODE + k === current}
+                  onClick={() => open(CODE + k)}
+                >
+                  {sceneLabel(k)}
                 </button>
               </li>
             ))}
           </ul>
-          {shown.length === 0 && <p class="muted">No match</p>}
+          {order.length === 0 && <p class="muted">No match</p>}
         </div>
       )}
     </div>
@@ -355,6 +439,14 @@ export function LayoutFiles({ module, state }: { module: unknown; state: Pick<St
     () => editor && redo(editor),
   );
   if (!hasLayouts(module)) return <Unbuilt class="list studio-controls layout-panel" />;
+  // a scene drawn without a file has no widgets to list
+  if (codeScene.value !== null) {
+    return (
+      <aside class="list studio-controls layout-panel">
+        <LayoutPicker module={module} state={state} />
+      </aside>
+    );
+  }
   const schema = schemaOf(module);
   const text = textOf();
   const widgets = widgetsOf(text);
@@ -461,6 +553,13 @@ export function LayoutFiles({ module, state }: { module: unknown; state: Pick<St
 
 export function LayoutProperties({ module }: { module: unknown }) {
   if (!hasLayouts(module)) return <Unbuilt class="card layout-properties" />;
+  if (codeScene.value !== null) {
+    return (
+      <section class="card layout-properties">
+        <p class="muted">No widget picked</p>
+      </section>
+    );
+  }
   const schema = schemaOf(module);
   const text = textOf();
   const chosen = picked.value === null ? undefined : widgetsOf(text)[picked.value];
