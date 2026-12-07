@@ -126,7 +126,7 @@
     "file": "model/parts/solenoid/figures.py"
   },
   "t_on_max": {
-    "value": 30.0,
+    "value": 200.0,
     "unit": "ms",
     "model": "solenoid",
     "file": "model/parts/solenoid/figures.py"

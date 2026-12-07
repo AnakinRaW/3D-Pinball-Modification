@@ -40,13 +40,14 @@ describe("the current readout", () => {
   });
 
   it("adds a coil for its pull time on the frames' clock", () => {
+    const pullMs = Math.min(hw.config.pullMs[3], f.t_on_max.value);
     show(100);
     click("coil-3");
     show(100);
     expect(text("current-coils")).toBe(amps(f.i_coil_scoop.value));
-    show(100 + 29);
+    show(100 + pullMs - 1);
     expect(text("current-coils")).toBe(amps(f.i_coil_scoop.value));
-    show(100 + 30);
+    show(100 + pullMs);
     expect(text("current-coils")).toBe(amps(0));
     expect(text("current-peak")).toBe(amps(f.i_coil_scoop.value + f.i_permanent.value + (10 * f.pm_dark.value) / f.v_rail.value));
   });
