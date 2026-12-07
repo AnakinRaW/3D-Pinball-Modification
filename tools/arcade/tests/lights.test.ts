@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CHAINS, lampSpans } from "../src/model/config";
 import { hiddenStretches, type Strip } from "../src/model/playfield";
-import { drawingColors, lightsOptions, loadLights, readChains, type LightsModule } from "../src/sim/lights";
+import { drawingColors, fillSkipped, lightsOptions, loadLights, readChains, type LightsModule } from "../src/sim/lights";
 import { sources } from "../src/sources";
 import { loadModel } from "../src/state";
 
@@ -90,6 +90,18 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
     const p6 = m.profile();
     chain = readChains(m)[0];
     expect(visible.every((i) => chain[3 * i] === p6.ambientMax)).toBe(true);
+  });
+
+  it("shows the perimeter LEDs the 3 A profile leaves dark in the color of the LED that lights for them", () => {
+    const strip = pf.strips.find((s) => s.id === "lights-perimeter-left") as Strip;
+    m.effect({ target: "perimeterLeft", key: 1, priority: 1, kind: "set", a: WHITE });
+    m.step(FRAME_MS);
+    const raw = drawingColors(pf, hw, readChains(m));
+    const shown = fillSkipped(new Map(raw), pf, hw, m.profile().perimeterStep);
+    const lit = raw.get(strip.leds[0].id)!;
+    for (const led of strip.leds) expect(shown.get(led.id)).toEqual(led.hidden ? [0, 0, 0] : lit);
+    // a step of 1 leaves every color as the chain gives it
+    expect(fillSkipped(new Map(raw), pf, hw, 1)).toEqual(raw);
   });
 
   // the LED a run's head lights, the brightest of the chain, or -1 while the chain is dark

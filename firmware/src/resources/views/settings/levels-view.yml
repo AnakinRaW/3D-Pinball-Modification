@@ -1,0 +1,11 @@
+# Sound or Lights of LevelsView: two levels under a header. The class fills the header's title and
+# each level's name, fill and value.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    name: header
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - {type: level, name: first, x: 8, y: 60, width: 304, on_press: first}
+  - {type: level, name: second, x: 8, y: 146, width: 304, on_press: second}

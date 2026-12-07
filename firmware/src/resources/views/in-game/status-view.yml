@@ -1,0 +1,31 @@
+# The overlay of StatusView over a running game: the status bulb top right, whose touch area
+# reaches the screen's corner, and the card indicator bottom left with three dots. The class shows
+# the bulb while a device is failed and the indicator while the card is written, and it runs the
+# dots by their order behind the icon.
+widgets:
+  - type: rect
+    name: status
+    on_press: status
+    width: 44
+    height: 38
+    h_align: right
+    opacity: 0
+    clickable: true
+    widgets:
+      - {type: bulb, light: failed, width: 16, h_align: right, margin: [0, 8, 6, 0]}
+  - type: rect
+    name: card
+    width: 44
+    height: 18
+    v_align: bottom
+    margin: [6, 0, 0, 4]
+    radius: 4
+    color: night
+    opacity: 217
+    border_width: 1
+    border_color: gold
+    widgets:
+      - {type: label, symbol: sd_card, color: gold, v_align: center, margin: [3, 0, 0, 0]}
+      - {type: rect, name: dot_1, width: 5, height: 5, radius: 3, color: cyan, v_align: center, margin: [17, 0, 0, 0]}
+      - {type: rect, name: dot_2, width: 5, height: 5, radius: 3, color: cyan, opacity: 127, v_align: center, margin: [24, 0, 0, 0]}
+      - {type: rect, name: dot_3, width: 5, height: 5, radius: 3, color: cyan, opacity: 51, v_align: center, margin: [31, 0, 0, 0]}

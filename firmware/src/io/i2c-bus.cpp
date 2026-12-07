@@ -1,4 +1,6 @@
 #include "i2c-bus.h"
+#include "core/clock.h"
+#include "logging/debug-log.h"
 #include "logging/debug-trace.h"
 
 namespace io {
@@ -62,7 +64,14 @@ void I2cBus::request(I2cTransfer& t) {
 uint32_t I2cBus::requestAndWait(I2cTransfer& t) {
     attach(t);
     request(t);
+    const uint32_t askedUs = nowUs();
     while (t.requested || t.running) {
+        if (elapsedUs(askedUs, WAIT_US) && cancel(t)) {
+            DEBUG_LOG(
+                "I2cBus::requestAndWait: 0x%02x refused, the transfer did not end within %lu us\n",
+                unsigned(t.address), static_cast<unsigned long>(WAIT_US));
+            return TIMED_OUT;
+        }
     }
     return t.errors;
 }
@@ -105,6 +114,10 @@ void I2cBus::serve() {
 /// then takes the controller over with its interrupt.
 void I2cBus::setUp() {
     wire.begin();
+    // A warm restart leaves the devices powered, so one that it stopped in the middle of a byte
+    // still holds SDA low. The controller then sees the bus busy and never starts a transfer.
+    // Wire frees the bus the same way once it has waited 16 ms for it.
+    recover();
     // RM LPI2C, MFCR: a free command slot raises TDF, and every received byte raises RDF.
     port.MCR = 0;
     port.MFCR = LPI2C_MFCR_TXWATER(fifoWords() - 1) | LPI2C_MFCR_RXWATER(0);
@@ -198,6 +211,28 @@ void I2cBus::drain() {
     }
 }
 
+/// Takes back a transfer that has not ended, so a bus that never frees cannot hold up the start.
+///
+/// @return  False where the transfer ended meanwhile, which leaves it as it ended.
+bool I2cBus::cancel(I2cTransfer& t) {
+    NVIC_DISABLE_IRQ(irq);
+    const bool waiting = t.requested || t.running;
+    if (waiting) {
+        t.requested = false;
+        if (current == &t) {
+            // The controller drops the transfer's commands and bytes and waits for the next.
+            current = nullptr;
+            port.MIER = 0;
+            port.MCR |= LPI2C_MCR_RTF | LPI2C_MCR_RRF;
+            port.MSR = FLAGS;
+        }
+        t.errors = TIMED_OUT;
+        t.running = false;
+    }
+    NVIC_ENABLE_IRQ(irq);
+    return waiting;
+}
+
 void I2cBus::finish(uint32_t errors) {
     I2cTransfer& t = *current;
     current = nullptr;
@@ -208,11 +243,10 @@ void I2cBus::finish(uint32_t errors) {
     }
 }
 
-/// Clocks SCL until the device lets go of SDA, as Wire's force_clock() does.
+/// Clocks SCL until the device lets go of SDA, as Wire's force_clock() does, where a line is low.
 ///
 /// The pads stay open-drain, as Wire set them, so a pin set high only lets go of its line.
 void I2cBus::recover() {
-    DEBUG_TRACE("i2c held low", sda, scl);
     const uint32_t sdaMux = *portConfigRegister(sda);
     const uint32_t sclMux = *portConfigRegister(scl);
     for (const uint8_t pin : {sda, scl}) {
@@ -221,6 +255,9 @@ void I2cBus::recover() {
         *portModeRegister(pin) |= digitalPinToBitMask(pin);
     }
     delayMicroseconds(RECOVERY_SETTLE_US);
+    if (!(digitalReadFast(sda) && digitalReadFast(scl))) {
+        DEBUG_TRACE("i2c held low", sda, scl);
+    }
     for (uint8_t i = 0; i < RECOVERY_CLOCKS && !(digitalReadFast(sda) && digitalReadFast(scl));
          ++i) {
         digitalWriteFast(scl, LOW);

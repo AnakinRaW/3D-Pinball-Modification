@@ -41,6 +41,13 @@ LampRange LampRange::sub(uint16_t from, uint16_t n) const {
     return {lamps, members, uint16_t(first + from), n < left ? n : left, layer};
 }
 
+LampRange LampRange::part(uint16_t from, uint16_t n) const {
+    LampRange p = sub(from, n);
+    p.offset = uint16_t(offset + (from < count ? from : count));
+    p.whole = places();
+    return p;
+}
+
 LampRange& LampRange::fade(Paint c, uint16_t ms) {
     for (uint16_t i = 0; i < count; ++i) {
         const Color now = toColor(lamps->playfieldFrame[at(i)]);
@@ -51,8 +58,8 @@ LampRange& LampRange::fade(Paint c, uint16_t ms) {
                       layer.key);
             continue;
         }
-        e->index = i;
-        e->count = count;
+        e->index = placeOf(i);
+        e->count = places();
     }
     return *this;
 }
@@ -124,6 +131,15 @@ Strip& Strip::since(uint32_t startMs) {
         [this](const Lamps::Entry& x) { return x.key == layer.key; });
     if (e != nullptr) {
         e->startMs = startMs;
+    }
+    return *this;
+}
+
+Strip& Strip::raise() {
+    Lamps::Entry* e = lamps->stripEffects[strip].find(
+        [this](const Lamps::Entry& x) { return x.key == layer.key; });
+    if (e != nullptr) {
+        e->seq = ++lamps->seq;
     }
     return *this;
 }

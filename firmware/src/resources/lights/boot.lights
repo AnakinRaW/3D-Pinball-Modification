@@ -1,0 +1,50 @@
+# The boot film's show on the left perimeter, on the times of the intro's sound track. Frame f of
+# the film's 25 a second starts at (f - 1) × 40 ms, where assets/videos/intro/blender/soundtrack.py
+# places its sounds. Track 0 carries the mood, track 1 the hits, track 2 the logo's moments.
+name: boot
+length: 10360          # frame 260, the film's last
+loop: false
+steps:
+  # frames 1 to 50: the march swells in from far away
+  - {at: 0, strip: perimeter_left, effect: fade, a: "#3c1400", ms: 1960}
+  # frame 38: bumper 2 chimes far off
+  - {at: 1480, track: 1, strip: perimeter_left, effect: set, a: "#806040", for: 160}
+  # frame 50: the kickout fires the ball out of the scoop, and it rolls from here
+  - {at: 1960, track: 1, strip: perimeter_left, effect: set, a: white, for: 100}
+  - {at: 1960, strip: perimeter_left, effect: pulse, a: "#3c1400", b: "#140600", period: 958}
+  # frame 71: bumper 3 chimes
+  - {at: 2800, track: 1, strip: perimeter_left, effect: set, a: "#ffc080", for: 200}
+  # frame 97: the balls collide with a clink
+  - {at: 3840, track: 1, strip: perimeter_left, effect: set, a: white, for: 80}
+  # frame 108: the camera whips round to the drain
+  - {at: 4280, track: 1, strip: perimeter_left, effect: run, pattern: asteroid, direction: down, a: "#ffd8a0", b: below, mm_per_s: 1200, for: 440}
+  # frames 128 to 136: the flippers snap up, each held as long as film.py holds it
+  - {at: 5080, track: 1, strip: perimeter_left, effect: set, a: amber, for: 80}
+  - {at: 5160, track: 1, strip: perimeter_left, effect: set, a: amber, for: 40}
+  - {at: 5320, track: 1, strip: perimeter_left, effect: set, a: amber, for: 40}
+  - {at: 5400, track: 1, strip: perimeter_left, effect: set, a: amber, for: 40}
+  # frames 152 to 164: the tape stops as the ball drains, the flippers miss twice more, and the
+  # drain knocks at 156
+  - {at: 6000, strip: perimeter_left, effect: fade, a: black, ms: 480}
+  - {at: 6000, track: 1, strip: perimeter_left, effect: set, a: amber, for: 80}
+  - {at: 6120, track: 1, strip: perimeter_left, effect: set, a: amber, for: 40}
+  - {at: 6200, track: 1, strip: perimeter_left, effect: set, a: red, for: 160}
+  # frames 157 to 167: the tape runs up again in the black
+  - {at: 6240, strip: perimeter_left, effect: fade, a: "#2c1000", ms: 400}
+  # frame 167 on: the logo, with a kick on every beat of 478.75 ms and a heavier one on the last
+  # chord at frame 239
+  - {at: 6640, strip: perimeter_left, effect: set, a: "#402000"}
+  - {at: 6640, track: 1, strip: perimeter_left, effect: set, a: "#ffb000", for: 140}
+  - {at: 7119, track: 1, strip: perimeter_left, effect: set, a: "#ffb000", for: 140}
+  - {at: 7598, track: 1, strip: perimeter_left, effect: set, a: "#ffb000", for: 140}
+  - {at: 8076, track: 1, strip: perimeter_left, effect: set, a: "#ffb000", for: 140}
+  # frame 207: the flipper fires the ball along the gold line
+  - {at: 8240, track: 2, strip: perimeter_left, effect: run, pattern: asteroid, direction: up, a: "#fff0c0", b: below, mm_per_s: 1000, for: 500}
+  - {at: 8555, track: 1, strip: perimeter_left, effect: set, a: "#ffb000", for: 140}
+  # frame 228: the last letter of the name lights
+  - {at: 9034, track: 1, strip: perimeter_left, effect: set, a: "#ffb000", for: 140}
+  - {at: 9088, track: 2, strip: perimeter_left, effect: set, a: white, for: 120}
+  - {at: 9088, strip: perimeter_left, effect: set, a: "#604000"}
+  - {at: 9513, track: 1, strip: perimeter_left, effect: set, a: "#fff0c0", for: 300}
+  # frames 246 to 260: the picture fades
+  - {at: 9813, strip: perimeter_left, effect: fade, a: black, ms: 547}

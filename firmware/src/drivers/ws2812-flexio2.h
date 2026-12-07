@@ -67,6 +67,23 @@ public:
     /// @note              Returns at once.
     bool send(const uint8_t* const* rgb, uint8_t brightness);
 
+    /// Starts sending black to every lane, as many LEDs as the longest lane holds, without an
+    /// object and without colors.
+    ///
+    /// The lanes need not be those of any begin(). The frame goes out as a send() does, and busy()
+    /// holds for every object until it and the low time after it have. Every lane's pin goes to
+    /// FlexIO2 and stays low after the frame. FlexIO2 and its DMA channel are set up where no
+    /// begin() has done so. The frame takes no buffer, since every word of it is the same.
+    ///
+    /// @param lanes  The lanes, one for each chain.
+    /// @param count  How many lanes @p lanes holds, up to MAX_LANES.
+    /// @return       False, with nothing sent, when a lane is refused as begin() refuses it, while
+    /// a
+    ///               frame of any object still goes out, and when FlexIO2's clock or its DMA
+    ///               channel do not start as begin() requires.
+    /// @note         Returns at once.
+    static bool blank(const Lane* lanes, uint8_t count);
+
 private:
     bool allocated = false;
     uint8_t laneCount = 0;

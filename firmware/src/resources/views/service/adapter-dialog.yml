@@ -1,0 +1,17 @@
+# The dialog of ServiceView that asks to change the lights' adapter to the other rating, over a
+# backdrop that dims the page. The class fills the title, the tone, the text and the two buttons:
+# 3 A stands at the left and 6 A at the right, the set one keeps it and the other changes to it.
+widgets:
+  - type: backdrop
+    name: backdrop
+    widgets:
+      - type: card
+        name: dialog
+        width: 280
+        height: 170
+        h_align: center
+        v_align: center
+        widgets:
+          - {type: label, name: text, font: text, size: 14, width: 252, wrap: true, x: 12, y: 38}
+          - {type: button, name: left, width: 120, v_align: bottom, margin: [12, 0, 0, 12]}
+          - {type: button, name: right, width: 120, h_align: right, v_align: bottom, margin: [0, 0, 12, 12]}

@@ -8,6 +8,7 @@ class FileSystem;
 class Lamps;
 class RotatingSeaLion;
 class Screen;
+class SlideFiles;
 class Sounds;
 class VideoPlayer;
 
@@ -18,4 +19,5 @@ struct Machine {
     VideoPlayer& videoPlayer;   // the videos in a viewport on the screen
     FileSystem& files;          // the files in the game's directory on the card
     RotatingSeaLion& seaLion;   // the sea lion's shots and turns
+    SlideFiles& slides;         // the slides the firmware carries, by their files' names
 };

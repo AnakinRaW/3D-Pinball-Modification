@@ -35,6 +35,8 @@ SECTIONS
 		*liblvgl.a:*(.text*)   /* LVGL's code, all but its FASTRUN loops */
 		*libyaml.a:*(.text*)   /* libyaml's code */
 		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
+		*slide-reader.cpp.o(.text*) *:slide-reader.cpp.o(.text*)
+		*slide-files.cpp.o(.text*) *:slide-files.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
 		*src?host?*.o(.text*) *src?game?*.o(.text*)   /* the host's and the game's code */
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
@@ -55,6 +57,10 @@ SECTIONS
 		*liblvgl.a:*(.rodata*) /* LVGL's tables and strings */
 		*libyaml.a:*(.rodata*) /* libyaml's tables and strings */
 		*yaml-tree.cpp.o(.rodata*) *:yaml-tree.cpp.o(.rodata*)
+		*slide-reader.cpp.o(.rodata*) *:slide-reader.cpp.o(.rodata*)
+		*slide-files.cpp.o(.rodata*) *:slide-files.cpp.o(.rodata*)
+		*view-files.cpp.o(.rodata*) *:view-files.cpp.o(.rodata*)
+		*host-lights.cpp.o(.rodata*) *:host-lights.cpp.o(.rodata*)
 		*config.cpp.o(.rodata*) *:config.cpp.o(.rodata*)
 		*(.rodata.str1* .rodata.*.str1*)   /* every string literal */
 		. = ALIGN(4);

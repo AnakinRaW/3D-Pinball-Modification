@@ -18,6 +18,8 @@ The processor has one controller for each I²C port. The controller raises an in
 
 The bus sets itself up when a driver first calls `attach()` or `requestAndWait()`. The bus then lets the port's `Wire` object set up SDA and SCL, their pull-ups and a bus clock of 100 kHz. From then on the bus programs the controller directly and no longer calls the `Wire` object.
 
+Before the bus takes the controller over, it frees a line that a device still holds low, in the way [Errors](#errors) gives. A warm restart leaves the devices powered. A device that the restart stopped in the middle of a byte therefore keeps SDA low. The controller would then see the bus busy and never start a transfer.
+
 `attach()` and `requestAndWait()` work before the main loop only, where the main task calls the drivers' `begin()` one after another. The set-up at the first of them therefore needs no lock.
 
 ## Errors
@@ -25,6 +27,8 @@ The bus sets itself up when a driver first calls `attach()` or `requestAndWait()
 A transfer ends early when the controller reports an error. The errors are a missing answer, lost arbitration, a FIFO error and a line held low past the timeout `Wire` configures. The bus then clears the controller and goes on with the next transfer. The driver that requested the failed transfer decides whether to request it again.
 
 If a fault stops a device in the middle of a byte, the device can keep the data line low and block the bus. The bus then sends up to nine clock pulses, one for each bit of a byte and its acknowledge. That usually lets the device finish its byte and release the line. `Wire` frees the bus the same way.
+
+`requestAndWait()` takes a transfer back once it has waited `WAIT_US` and returns `TIMED_OUT`. A bus that never frees then costs the driver its device, and the start goes on.
 
 ## Existing libraries
 

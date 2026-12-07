@@ -1,0 +1,69 @@
+# Settings of SettingsView: tiles for Sound, Lights, Status and Options, two across and two down,
+# each with its icon, its name and its state in one line, and the row that leads to Service below
+# them. The class fills the four lines. A failed device rims the Status tile in red and writes its
+# line in the fault's color.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: SETTINGS
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  # the four tiles fill a grid of two columns, whose padding holds the Status tile's glow
+  - type: stack
+    flow: grid
+    columns: 2
+    gap: 6
+    y: 38
+    width: 320
+    padding: 8
+    widgets:
+      - type: tile
+        name: sound
+        on_press: sound
+        h_align: stretch
+        height: 68
+        widgets:
+          - {type: label, text: SOUND, font: display, x: 46, y: 12}
+          # LVGL's symbols come at 14 px, drawn here at twice the size
+          - {type: label, symbol: volume, color: sky, scale: 200, x: 10, y: 10}
+          - {type: label, name: sound_line, font: text, color: muted, x: 10, y: 46}
+      - type: tile
+        name: lights
+        on_press: lights
+        h_align: stretch
+        height: 68
+        widgets:
+          - {type: label, text: LIGHTS, font: display, x: 46, y: 12}
+          - {type: label, symbol: charge, color: board, scale: 200, x: 10, y: 10}
+          - {type: label, name: lights_line, font: text, color: muted, x: 10, y: 46}
+      - type: tile
+        name: status
+        on_press: status
+        h_align: stretch
+        height: 68
+        widgets:
+          - {type: label, text: STATUS, font: display, x: 46, y: 12}
+          # three bulbs stand for the warning lights: a failed device, a warning and one that works
+          - {type: bulb, light: failed, x: 12, y: 10}
+          - {type: bulb, light: warning, x: 12, y: 30}
+          - {type: bulb, light: works, x: 26, y: 20}
+          - {type: label, name: status_line, font: text, color: muted, x: 10, y: 46}
+      - type: tile
+        name: options
+        on_press: options
+        h_align: stretch
+        height: 68
+        widgets:
+          - {type: label, text: OPTIONS, font: display, x: 46, y: 12}
+          - {type: label, symbol: settings, color: silver, scale: 200, x: 10, y: 10}
+          - {type: label, name: options_line, font: text, color: muted, x: 10, y: 46}
+  - type: row
+    name: service
+    on_press: service
+    title: Service
+    detail: Set up this machine
+    x: 8
+    y: 192
+    width: 304
+    height: 44

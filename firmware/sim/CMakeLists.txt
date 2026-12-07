@@ -77,8 +77,8 @@ target_compile_definitions(fastled PUBLIC FASTLED_NO_ARDUINO_STUBS)
 target_compile_options(fastled PRIVATE -w -O2)
 
 # the host screens' fonts, which tools/fonts.py writes
-file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/fonts/*.c)
-file(GLOB HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
+file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/components/fonts/*.c)
+file(GLOB_RECURSE HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
 # the host and the host's screens, which run the built-in game
 file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
 
@@ -98,6 +98,10 @@ add_executable(simulator
     ${FIRMWARE}/src/components/file-system.cpp
     ${FIRMWARE}/src/components/sounds.cpp
     ${FIRMWARE}/src/components/video-player.cpp
+    ${FIRMWARE}/src/components/controls.cpp
+    ${FIRMWARE}/src/components/slide.cpp
+    ${FIRMWARE}/src/components/slide-reader.cpp
+    ${FIRMWARE}/src/components/slide-files.cpp
     ${FIRMWARE}/src/drivers/sound-channel.cpp
     ${FIRMWARE}/src/core/event-queue.cpp
     ${FIRMWARE}/src/drivers/driver-base.cpp
@@ -105,11 +109,13 @@ add_executable(simulator
     ${FIRMWARE}/src/drivers/touch.cpp
     ${HOST_VIEWS}
     view-gallery.cpp
+    layout-simulator.cpp
     ${HOST_FONTS}
     ${FIRMWARE}/src/components/config.cpp
     ${FIRMWARE}/src/components/config-settings-lamps.cpp
     ${FIRMWARE}/src/components/lamps.cpp
     ${FIRMWARE}/src/components/lamp-effects.cpp
+    ${FIRMWARE}/src/components/show-player.cpp
     ${FIRMWARE}/src/drivers/lighting.cpp
     ${FIRMWARE}/src/logging/debug-log.cpp
     ${FIRMWARE}/src/logging/debug-output.cpp

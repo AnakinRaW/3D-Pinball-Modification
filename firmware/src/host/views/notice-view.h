@@ -2,9 +2,10 @@
 // faults at start, the restart after a fault, the missing memory card, a failed device, and the
 // question before a game ends.
 //
-// Design: docs/firmware/host-screens.md, Start-up, End the game and Failed device.
+// Design: docs/firmware/host-screens.md.
 #pragma once
-#include "controls.h"
+#include "components/controls.h"
+#include "components/slide.h"
 #include "view.h"
 
 /// A card of up to LINES_MAX lines, each with a warning light, a line in bold and a line of detail,
@@ -17,6 +18,11 @@ public:
 
     /// What the player can press.
     enum Action : uint8_t { PRIMARY, SECONDARY };
+    /// The names on_press takes for the actions.
+    static constexpr const char* ACTIONS[] = {"primary", "secondary"};
+    /// The widgets the view needs in its layout file.
+    static constexpr const char* WIDGETS[] = {"background", "backdrop", "card",     "body",
+                                              "buttons",    "primary",  "secondary"};
 
     /// A line of the card.
     struct Line {
@@ -48,4 +54,20 @@ public:
     /// @param pressed  Runs with PRIMARY or SECONDARY when the player presses a button.
     /// @param context  Handed to @p pressed.
     void build(lv_obj_t* parent, const Notice& notice, Pressed pressed, void* context);
+
+    /// Gets the objects of the last build, one for each widget of notice-view.yml.
+    ///
+    /// @note The objects stay valid while the parent of the last build stands.
+    const Slide& built() const { return slide; }
+
+private:
+    /// Gets the notice's lines for the list lines.
+    uint16_t items(const char* list) override;
+
+    /// Fills the card, its lines and its buttons with the notice.
+    void adjust(SlideWidget& w, uint16_t item) override;
+
+    Slide slide;
+    const Notice* shown = nullptr;   // read while build() builds
+    int32_t buttonWidth = 0;
 };

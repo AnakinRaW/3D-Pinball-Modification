@@ -96,9 +96,13 @@ Two calls remove an effect before its mode ends.
 
 Every effect call returns its lamps, so `lasting(ms)` can follow it, as in `flash.perimeter.pulse(a, b, periodMs).lasting(ms)`.
 
-`since(startMs)` lets an effect started again run on in step, as if it had begun at `startMs`. A fade started again begins at the color the lamp shows.
+`since(startMs)` starts an effect as though it had begun at `startMs`, so an effect started again stays in step.
 
 `Color::NONE` is the color for "leave this lamp to the effect below". `run()` takes it where a call leaves out `back`, and `blink()` shows it while off. `Color::BLACK` covers the effect below instead.
+
+## Shows
+
+A show is a `.lights` file of timed steps. Each step starts an effect on lamps or on a strip. The steps lie on tracks. A higher track covers a lower one. Where an effect of a higher track ends, the lower track shows again as though it had run the whole time. The [show player](../../../firmware/src/components/show-player.h) plays a show on the layer of the mode that runs it. A lamp, a group or a strip the config does not know is an error with the file, the line and the column.
 
 ## Brightness
 
@@ -139,7 +143,7 @@ A named group under `lamps.groups` is the list of its lamps' names.
 
 A group without a chain holds no lamps. A chain carries one group, so a later group that names a taken chain holds no lamps. The lighting driver takes each chain's LEDs from the groups.
 
-`begin()` writes a line to the [log](../logging.md) for each kind of mistake it finds, with how many entries it concerns and the first of them, and goes on. A group on a chain past F or on a taken chain holds no lamps. A lamp is left out where its name is empty or an earlier lamp's, or where it takes no LED, an LED past its section's LEDs or an LED that an earlier lamp takes. A named group is left out where its name is empty or an earlier group's, and a name in it that names no lamp is left out of it. A height past the chain, or one that does not lie after and above the height before it, is left out.
+`begin()` leaves out each entry of the config that holds a mistake and goes on with the rest.
 
 A perimeter without heights places its LEDs one LED spacing of the strip apart, its first LED at the playfield's lower end.
 
@@ -148,4 +152,4 @@ A perimeter without heights places its LEDs one LED spacing of the strip apart, 
 
 ## Interface
 
-The component's interface stands in [`firmware/src/components/lamps.h`](../../../firmware/src/components/lamps.h), the colors and the effects in [`lamp-effects.h`](../../../firmware/src/components/lamp-effects.h).
+The component's interface stands in [`firmware/src/components/lamps.h`](../../../firmware/src/components/lamps.h), the colors and the effects in [`lamp-effects.h`](../../../firmware/src/components/lamp-effects.h), the shows and their format in [`show-player.h`](../../../firmware/src/components/show-player.h).

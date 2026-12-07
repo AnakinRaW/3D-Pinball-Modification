@@ -39,6 +39,7 @@
 #include "drivers/touch.h"
 #include "game/game.h"
 #include "game/machine.h"
+#include "host/views/view-files.h"
 #include "host/file-system-access.h"
 #include "host/game-host.h"
 #include "host/host-screens.h"
@@ -187,7 +188,7 @@ EXTMEM ColorGame green("GREEN", "host-green.img");
 ShowGame show;
 Game* const games[] = {&red, &green, &show};
 EXTMEM Lamps lamps(lighting);
-Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion};
+Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
 EXTMEM GameHost host(machine, {});
 // A host of its own, which begins with the boot film as the firmware's does
 EXTMEM GameHost filmHost(machine, {});

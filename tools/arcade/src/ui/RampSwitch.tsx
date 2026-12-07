@@ -1,6 +1,11 @@
 // A bar of pills over the drawing that hides and shows the ramps, so the lamps under them show. Each
-// pill carries its ramp's name and color from the machine map; a hidden ramp's pill fades out.
+// pill carries its ramp's name and color from the machine map; a hidden ramp's pill fades out. The
+// bar folds into one button and opens again from it.
+import { signal } from "@preact/signals";
 import type { Model, State } from "../state";
+
+// whether the bar is folded, the same over the drawing and over the machine in 3D
+export const rampsFolded = signal(false);
 
 export function RampSwitch({ model, state }: { model: Model; state: State }) {
   const ramps = model.hw.map.ramps;
@@ -8,6 +13,15 @@ export function RampSwitch({ model, state }: { model: Model; state: State }) {
   const allHidden = hidden.length === ramps.length;
   const toggle = (id: string) =>
     (state.hiddenRamps.value = hidden.includes(id) ? hidden.filter((r) => r !== id) : [...hidden, id]);
+  if (rampsFolded.value) {
+    return (
+      <div class="ramp-switch folded" role="toolbar" aria-label="Ramps">
+        <button class="ramp-fold" data-action="ramps-open" title="Show the ramp switches" onClick={() => (rampsFolded.value = false)}>
+          Ramps ▸
+        </button>
+      </div>
+    );
+  }
   return (
     <div class="ramp-switch" role="toolbar" aria-label="Ramps">
       <button
@@ -37,6 +51,9 @@ export function RampSwitch({ model, state }: { model: Model; state: State }) {
           </button>
         );
       })}
+      <button class="ramp-fold" data-action="ramps-fold" title="Fold the ramp switches away" onClick={() => (rampsFolded.value = true)}>
+        ◂
+      </button>
     </div>
   );
 }

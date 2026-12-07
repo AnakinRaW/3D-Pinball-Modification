@@ -2,12 +2,10 @@
 #include "components/lamps.h"
 #include "components/screen.h"
 #include "game/machine.h"
-#include "host/views/controls.h"
-#include <stdio.h>
+#include <string.h>
 
-constexpr Layer LAYER = {0, 0};      // the game's one layer of lamps and its slide
-constexpr int32_t HINT_Y = 30;       // the hint's distance below the score
-constexpr size_t SCORE_CHARS = 12;   // the digits of an int32_t with its sign and 0 byte
+constexpr Layer LAYER = {0, 0};   // the game's one layer of lamps and its slide
+constexpr char SLIDE[] = "free-play/play";
 
 int32_t FreePlay::score(uint8_t player) const {
     return player == 0 ? points : 0;
@@ -18,21 +16,28 @@ void FreePlay::start(Machine& machine) {
     over = false;
     points = 0;
     machine.lamps.groups(LAYER).perimeterLeft.set(Paint(RainbowColors_p, By::POSITION));
-    lv_obj_t* slide = machine.screen.slide(LAYER);
-    scoreLabel = nullptr;
-    if (slide == nullptr) {
-        return;
-    }
-    scoreLabel = lv_label_create(slide);
-    lv_obj_set_style_text_font(scoreLabel, &jetbrains_mono_bold_20, 0);
-    lv_obj_set_style_text_color(scoreLabel, lv_color_hex(controls::color::CYAN), 0);
-    lv_obj_center(scoreLabel);
-    lv_obj_t* hint = lv_label_create(slide);
-    lv_obj_set_style_text_font(hint, &montserrat_semibold_12, 0);
-    lv_obj_set_style_text_color(hint, lv_color_hex(controls::color::MUTED), 0);
-    lv_label_set_text(hint, "Tap to score, hold to end");
-    lv_obj_align(hint, LV_ALIGN_CENTER, 0, HINT_Y);
     showScore();
+    lv_obj_t* parent = machine.screen.slide(LAYER);
+    if (parent != nullptr) {
+        buildSlide(parent, machine.slides);
+    }
+}
+
+void FreePlay::buildSlide(lv_obj_t* parent, SlideFiles& slides) {
+    showScore();
+    const SlideLayout* layout = slides.find(SLIDE);
+    if (layout != nullptr) {
+        slide.build(parent, *layout, values);
+    }
+}
+
+const char* const* FreePlay::slideValues(size_t& count) const {
+    count = sizeof SLIDE_VALUES / sizeof SLIDE_VALUES[0];
+    return SLIDE_VALUES;
+}
+
+lv_subject_t* FreePlay::Values::value(const char* name) {
+    return strcmp(name, SLIDE_VALUES[0]) == 0 ? game.scoreValue : nullptr;
 }
 
 void FreePlay::play() {
@@ -44,8 +49,8 @@ void FreePlay::end() {
 }
 
 void FreePlay::stop() {
-    // The host clears the slide with the label.
-    scoreLabel = nullptr;
+    // The host clears the slide, and the label's observer of the score goes with it.
+    slide.forget();
 }
 
 void FreePlay::event(const PinballEvent& e) {
@@ -65,10 +70,12 @@ void FreePlay::update(uint32_t now) {
 }
 
 void FreePlay::showScore() {
-    if (scoreLabel == nullptr) {
-        return;
+    // LVGL makes the subject on first use, since it may not have started when the game is made.
+    // The game keeps it for good.
+    if (scoreValue == nullptr) {
+        scoreValue = lv_subject_create(LV_SUBJECT_TYPE_INT);
     }
-    char text[SCORE_CHARS];
-    snprintf(text, sizeof text, "%ld", static_cast<long>(points));
-    lv_label_set_text(scoreLabel, text);
+    if (scoreValue != nullptr) {
+        lv_subject_set_int(scoreValue, points);
+    }
 }

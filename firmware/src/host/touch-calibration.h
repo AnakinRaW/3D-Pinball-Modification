@@ -1,7 +1,7 @@
 // Takes the touch controller's readings at four marks near the picture's corners and works out the
 // readings at the picture's four edges, which the touch driver maps every touch with.
 //
-// Design: docs/firmware/host-screens.md, Decisions.
+// Design: docs/firmware/host-screens.md.
 #pragma once
 #include "drivers/touch.h"
 #include <stdint.h>

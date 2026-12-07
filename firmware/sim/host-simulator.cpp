@@ -8,7 +8,9 @@
 #include "core/clock.h"
 #include "drivers/lighting.h"
 #include "game/game.h"
+#include "host/views/view-files.h"
 #include "host/game-host.h"
+#include "host/host-lights.h"
 #include "host/host-screens.h"
 #include "video-simulator.h"
 
@@ -35,10 +37,12 @@ void hostBegin(Screen& screen, Touch& touch) {
     }
     static Config config(videoFiles());
     config.begin();
-    static Machine machine{screen, videoSounds(), lamps, *videoPlayer(), videoFiles(), seaLion};
+    static Machine machine{screen,       videoSounds(), lamps,      *videoPlayer(),
+                           videoFiles(), seaLion,       viewFiles()};
     // The video player runs in videoPass(), so the host offers the events to the screen and the
     // sounds alone.
-    static GameHost made(machine, {});
+    static HostLights lights(lamps);
+    static GameHost made(machine, {nullptr, nullptr, &lights});
     static HostScreens shown(made, screen, videoFiles(), cardIn, config, videoSounds(), touch);
     // The heap still has room for libyaml's buffers, as at the machine's start.
     shown.loadSaved(GAMES, GAME_COUNT);

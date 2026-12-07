@@ -2,6 +2,7 @@
 // press on a control notes its action and leads to the scene the host would show next, so the views
 // work as a click-through of the host. Back returns to the scene a page was opened from.
 #pragma once
+#include "components/slide.h"
 #include <lvgl.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -22,10 +23,16 @@ using GalleryGo = void (*)(const char* key);
 /// directory.
 using GalleryPreview = void (*)(lv_obj_t* viewport, const char* game);
 
-/// Takes the functions the gallery notes presses, leads to scenes and plays previews with.
-void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview);
+/// Opens the host's menu over a scene of a running game.
+///
+/// @return  The objects of the menu built from its layout file.
+using GalleryMenu = const Slide* (*)();
 
-/// Gets the gallery's scenes in the order of host-screens.md.
+/// Takes the functions the gallery notes presses, leads to scenes, plays previews and opens the
+/// host's menu with.
+void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview, GalleryMenu menu);
+
+/// Gets the gallery's scenes in the order of host-screens.md, then the built-in game's slide.
 const GalleryScene* galleryScenes(size_t& count);
 
 /// Builds the scene of @p key into @p parent, a full-screen object on the host's layer.
@@ -41,6 +48,29 @@ void galleryOpen(const char* key);
 
 /// Gets whether a scene stands over a running game, where the swipe opens the host's menu.
 bool galleryInGame(const char* key);
+
+/// An object a view built from its layout file, with the place of its widget in the layout.
+struct GalleryObject {
+    uint16_t index;
+    lv_obj_t* object;
+};
+
+/// Gets every object the view the scene shown built from a layout file, in the order of the build.
+///
+/// A widget built once for each item of a list gives an object for every item.
+///
+/// @param layout  The file's name, such as "notice-view".
+/// @param count   Takes the number of objects.
+/// @return        nullptr where the scene shows no view of that file.
+const GalleryObject* galleryObjects(const char* layout, size_t& count);
+
+/// Plays a transition on the view the scene shown built from a layout file, such as the curtain's
+/// open on the closed curtain.
+///
+/// @param layout      The file's name, such as "curtain-view".
+/// @param transition  The transition's name, such as "open".
+/// @return            False where the scene shows no view of that file.
+bool galleryPlay(const char* layout, const char* transition);
 
 /// Stops what the scene shown runs, such as a countdown, before its objects go.
 void galleryLeave();
