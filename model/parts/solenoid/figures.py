@@ -107,17 +107,19 @@ with MODEL.block("C_BULK", section=SUPPLY):
         "67 µF the stock ratio below asks for")
     ds("z_c91", 230, "mΩ", src=f"{C91}, ESR at 100 kHz, as DigiKey lists it from the ESL sheet")
     ds("v_c91_rating", 16, "V", src=f"{C91}, rated voltage")
+dec("c_c93", 1000, "µF", src="C93, Rubycon 16ZLH1000MEFC8X20 beside C91 on the coil board, the "
+    "part the power board's bulk uses: it carries the coils' current for the first fraction of a "
+    "millisecond of a kick, before the feed pair takes over")
+ds("v_c93_rating", 16, "V", src="Rubycon 16ZLH1000MEFC8X20, rated voltage")
 dec("c_filter", 100, "nF", src="chosen with r_pulldown for a settling time under how long a ball "
     "rests on a shell, at the value every other ceramic of the build has", group="T_SENSE",
     section=SENSE, stated=True)
 dec("t_contact_fail", 2, "s", src="how long a sensed solenoid's contact may stay closed before the "
     "driver reports DeviceFailed, far longer than a ball touches a shell")
 with MODEL.block("DUTY", section=COIL):
-    dec("t_on_max", 30, "ms", src="the ceiling the driver enforces on one pull-in, at the top of "
-        "the 18 to 30 ms the Mission Pinball Framework's coil examples use, and above the stock "
-        "machine's visibly short pull: long enough to kick the ball away, short enough that a ball "
-        "cannot be fired back and forth between the three top bumpers, and far below the seconds "
-        "at which a mini solenoid overheats")
+    dec("t_on_max", 200, "ms", src="the ceiling the driver enforces on one pull-in and the top of "
+        "solenoid.pull_ms's range, twice the scoop's pull-in to leave room for tuning a coil on the "
+        "bench, and far below the seconds at which a mini solenoid overheats")
     dec("t_late", 1, "ms", src="how far past its pull-in a coil may still be on before the main "
         "loop counts it overdue and stops feeding the watchdog; the driver tick ends a pull-in by "
         "t_on_max, late only by the other functions on the same tick, far inside this")
@@ -125,6 +127,12 @@ with MODEL.block("DUTY", section=COIL):
         "fire again, and how long a sensed solenoid's contact has to stay open before that channel "
         "is armed; decided above the time the plunger takes to stroke and return, which no mass or "
         "spring figure lets us compute")
+dec("t_on_scoop", 100, "ms", src="the pull-in the scoop's Adafruit 3992 gets without a config "
+    "entry, decided on the bench after pulls of 30, 50, 70, 100 and 150 ms, where 30 ms only "
+    "twitched its armature and 50 ms fell short")
+dec("t_on_bumper", 50, "ms", src="the pull-in a bumper gets without a config entry, the stock "
+    "machine's pull: a 240 fps video of a stock bumper shows its plunger travel in for about 8 ms "
+    "and stay in for about 42 ms")
 dec("t_hold_max", 5, "s", src="the longest any coil may stay energised, from the requirements in "
     "design.md, set because the solenoids' vendor and specifications are unknown", group="HOLD",
     section=COIL, stated=True)
@@ -141,7 +149,7 @@ with MODEL.block("FAULT", section=SUPPLY):
 
 asm("place_gate", 10, "mm", src="how close R11 to R14 and R21 to R24 sit to their gate, against "
     "gate loop pickup; no datasheet states one")
-asm("place_filter", 20, "mm", src="how close R31 to R33 and C1 to C3 sit to J-M, so the wire is "
+asm("place_filter", 21, "mm", src="how close R31 to R33 and C1 to C3 sit to J-M, so the wire is "
     "filtered where it lands; no datasheet states one")
 asm("place_flyback", 20, "mm", src="how close D1 to D4 sit to their coil connector, which keeps "
     "the flyback loop short; no datasheet states one")
@@ -332,6 +340,10 @@ with MODEL.block("DUTY", section=COIL):
     fig("duty_max", "%", "t_on_actual / t_cycle_min", moves="+t_on_max +t_late -t_rearm")
     fig("p_coil_avg", "W", "p_coil * duty_max", moves="+v_5v +i_coil +t_on_max +t_late -t_rearm")
 
+# A bumper at its default pull time is switched off between these two.
+fig("t_on_bumper_min", "ms", "t_on_bumper - t_tick", moves="+t_on_bumper -t_tick",
+    stated=False)
+
 # The worst case is a coil the driver tick never releases: the loop feeds the watchdog
 # until the coil turns overdue, and the restart comes one timeout later.
 fig("t_hold_fault", "s", "t_wdt + t_on_actual", "up", moves="+t_wdt +t_on_max +t_late",
@@ -439,6 +451,8 @@ _I("the sense filter stays under the largest that still settles", "c_filter <= c
 _I("the window a contact has to stay open outlasts the contact one hit makes",
    "t_rearm > t_contact")
 _I("the overdue margin sits far inside the pull-in it is added to", "t_late < t_on_max")
+_I("a bumper's default pull-in lies inside the range the driver allows", "t_on_bumper <= t_on_max")
+_I("the scoop's default pull-in lies inside the range the driver allows", "t_on_scoop <= t_on_max")
 _I("a coil the driver tick never releases is released by the restart inside the limit the "
    "requirements set", "t_hold_fault < t_hold_max")
 _I("the gate settles far inside the shortest pull-in the driver can command", "t_gate < t_on_min")
@@ -448,11 +462,14 @@ _I("R31 to R33 sit inside their window", "r_pulldown_min <= r_pulldown <= r_pull
 _I("R41 to R43 sit above their floor", "r_series_min <= r_series")
 _I("R91 sits inside its window", "r_foil_min <= r_foil <= r_foil_max")
 
-# the driver's constants, as docs/firmware/drivers/solenoid.md writes them
-MODEL.as_written("t_on_max_us", of="t_on_max", unit="µs")
-MODEL.as_written("t_rearm_us", of="t_rearm", unit="µs")
-MODEL.as_written("t_late_us", of="t_late", unit="µs")
-MODEL.as_written("t_contact_fail_ms", of="t_contact_fail", unit="ms")
+# the driver's constants
+_DRIVER_H = "firmware/src/drivers/solenoid-driver.h"
+MODEL.in_code("t_on_max", file=_DRIVER_H, name="PULL_MAX_MS", unit="ms")
+MODEL.in_code("t_on_bumper", file=_DRIVER_H, name="PULL_BUMPER_MS", unit="ms")
+MODEL.in_code("t_on_scoop", file=_DRIVER_H, name="PULL_SCOOP_MS", unit="ms")
+MODEL.in_code("t_rearm", file=_DRIVER_H, name="COOL_US", unit="µs")
+MODEL.in_code("t_late", file=_DRIVER_H, name="LATE_US", unit="µs")
+MODEL.in_code("t_contact_fail", file=_DRIVER_H, name="FAIL_MS", unit="ms")
 
 # -- what the documents state that the model does not compute -----------------
 for _text, _why in [

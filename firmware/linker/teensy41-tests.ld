@@ -38,11 +38,9 @@ SECTIONS
 		*yaml-tree.cpp.o(.text*) *:yaml-tree.cpp.o(.text*)
 		*slide-reader.cpp.o(.text*) *:slide-reader.cpp.o(.text*)
 		*slide-files.cpp.o(.text*) *:slide-files.cpp.o(.text*)
-		*view-files.cpp.o(.text*) *:view-files.cpp.o(.text*)
-		*view.cpp.o(.text*) *:*view.cpp.o(.text*)   /* the host's views, which build its pages */
-		*host-lights.cpp.o(.text*) *:host-lights.cpp.o(.text*)
 		*show-player.cpp.o(.text*) *:show-player.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
+		*src?host?*.o(.text*) *src?game?*.o(.text*)   /* the host's and the game's code */
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
 		:*teensy41?src?*.o(.text*)   /* the test programs' code */
@@ -66,8 +64,10 @@ SECTIONS
 		*slide-files.cpp.o(.rodata*) *:slide-files.cpp.o(.rodata*)
 		*view-files.cpp.o(.rodata*) *:view-files.cpp.o(.rodata*)
 		*host-lights.cpp.o(.rodata*) *:host-lights.cpp.o(.rodata*)
-		*libsrc.a:archivo_black_*.c.o(.rodata*) *libsrc.a:host_icons_*.c.o(.rodata*)   /* the host's fonts */
-		*libsrc.a:jetbrains_mono_*.c.o(.rodata*) *libsrc.a:montserrat_*.c.o(.rodata*)
+		*config.cpp.o(.rodata*) *:config.cpp.o(.rodata*)
+		*(.rodata.str1* .rodata.*.str1*)   /* every string literal */
+		*archivo_black_*.c.o(.rodata*) *host_icons_*.c.o(.rodata*)   /* the host's fonts */
+		*jetbrains_mono_*.c.o(.rodata*) *montserrat_*.c.o(.rodata*)
 		:*teensy41?src?*.o(.rodata*)   /* the test programs' tables and texts */
 		*libc*.a:*categories.o(.rodata*) *libc*.a:*jp2uc.o(.rodata*)   /* scanf's tables */
 		. = ALIGN(4);

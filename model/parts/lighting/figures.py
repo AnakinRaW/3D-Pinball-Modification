@@ -310,7 +310,11 @@ with MODEL.block(SUPPLY, stated="loose"):
         group="Cap", section=CEILING, stated=True)
     dec("len_jpwr", 30, "cm", src="the longest the boards' power input cable, the length the feed's inductance is "
         "estimated for")
-    MODEL.uses("r_awg16", of="power", stated=False)
+    MODEL.uses("r_awg18", of="power", stated=False)
+    MODEL.uses("i_awg18_max", of="power", stated=False)
+    asm("k_strand", 1.03, "", src="how much more a stranded wire resists than a solid one of the "
+        "same gauge, taken as 3 % for the lay of its strands; an estimate, not a datasheet figure",
+        stated=False)
     ds("r_term", 20, "mΩ", src="TB002-500-SameSky.pdf, page 1, Specifications, contact resistance "
        "of one pole of the screw terminal", stated=False)
     MODEL.uses("l_feed", of="solenoid", stated=False)
@@ -325,17 +329,18 @@ with MODEL.block(SUPPLY, stated="loose"):
     asm("place_bulk", 20, "mm", src="how close C2 sits to the boards' power input, where the feed arrives; no "
         "datasheet states one")
 
-    # One wire of the boards' power input, 16 AWG solid, screwed into a terminal at the power
-    # board and at the lighting board: its copper and the two terminals' contacts.
-    fig("r_jpwr", "mΩ", "len_jpwr * r_awg16 + 2 * r_term", moves="+len_jpwr +r_awg16 +r_term",
-        stated=False)
+    # One wire of the boards' power input, 18 AWG stranded with a ferrule at each end, screwed
+    # into a terminal at the power board and at the lighting board: its copper and the two
+    # terminals' contacts.
+    fig("r_jpwr", "mΩ", "len_jpwr * r_awg18 * k_strand + 2 * r_term",
+        moves="+len_jpwr +r_awg18 +k_strand +r_term", stated=False)
 
     # Both wires of the boards' power input carry the lighting's whole current. The cap holds for all chains
     # together, so either board can draw all of it, and each board's figures take the whole cap.
     fig("v_jpwr", "V", "2 * r_jpwr * i_budget", "up",
-        moves="+i_budget +len_jpwr +r_awg16 +r_term", stated=False)
+        moves="+i_budget +len_jpwr +r_awg18 +k_strand +r_term", stated=False)
     fig("v_jpwr_6a", "V", "2 * r_jpwr * i_budget_6a", "up",
-        moves="+i_budget_6a +len_jpwr +r_awg16 +r_term", stated=False)
+        moves="+i_budget_6a +len_jpwr +r_awg18 +k_strand +r_term", stated=False)
 
     # When the LED current steps, the feed's inductance holds its current for a moment,
     # and C2 carries the step. The driver spreads a rise over n_ramp frames, so the worst
@@ -348,9 +353,9 @@ with MODEL.block(SUPPLY, stated="loose"):
     fig("v_dip_6a", "V", "i_budget_6a / n_ramp * z_step", "up",
         moves="+i_budget_6a +z_c +l_feed -c_one -n_ramp", stated=False)
     fig("v_buffer_min", "V", "v_rail - v_jpwr - v_dip", "down",
-        moves="+v_rail -i_budget -len_jpwr -r_awg16 -r_term -z_c -l_feed +n_ramp")
+        moves="+v_rail -i_budget -len_jpwr -r_awg18 -k_strand -r_term -z_c -l_feed +n_ramp")
     fig("v_buffer_min_6a", "V", "v_rail - v_jpwr_6a - v_dip_6a", "down",
-        moves="+v_rail -i_budget_6a -len_jpwr -r_awg16 -r_term -z_c -l_feed +n_ramp")
+        moves="+v_rail -i_budget_6a -len_jpwr -r_awg18 -k_strand -r_term -z_c -l_feed +n_ramp")
 
 # -- the two adapters' profiles: how bright each zone may be at full white everywhere --------------
 dec("scale_steps", 256, "", src="FastLED's scale8, which multiplies a value by (scale + 1) / 256 while "
@@ -533,6 +538,8 @@ _I("with the 3 A supply, a step of the whole cap leaves the buffers inside their
    "v_buffer_min >= vcc_min")
 _I("with the 6 A supply, a step of the whole cap leaves the buffers inside their supply range",
    "v_buffer_min_6a >= vcc_min")
+_I("an 18 AWG wire of the boards' power input carries the lighting's whole cap",
+   "i_budget_6a <= i_awg18_max")
 _I("the three colors summed bound what an LED draws at full white",
    "i_led_white >= i_led_white_read")
 _I("the controllers alone stay inside the smaller cap, so the colors keep a share of it",

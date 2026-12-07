@@ -2,6 +2,18 @@
 #include "components/config-keys.h"
 #include <math.h>
 
+SolenoidDriver::Settings solenoidSettings(const Config& config) {
+    static constexpr const char* KEYS[SolenoidDriver::COILS] = {
+        ConfigKey::SOLENOID_PULL_MS_0, ConfigKey::SOLENOID_PULL_MS_1, ConfigKey::SOLENOID_PULL_MS_2,
+        ConfigKey::SOLENOID_PULL_MS_3};
+    SolenoidDriver::Settings s;
+    for (uint8_t c = 0; c < SolenoidDriver::COILS; ++c) {
+        s.pullMs[c] = uint32_t(lround(config.get(KEYS[c], s.pullMs[c], SolenoidDriver::PULL_MIN_MS,
+                                                 SolenoidDriver::PULL_MAX_MS)));
+    }
+    return s;
+}
+
 Sounds::Settings soundSettings(const Config& config) {
     Sounds::Settings s;
     s.musicVolume = float(config.get(ConfigKey::AUDIO_MUSIC_VOLUME, Sounds::MUSIC_VOLUME,

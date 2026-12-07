@@ -28,6 +28,7 @@
 #include "drivers/lighting.h"
 #include "drivers/magnetic-rotary.h"
 #include "drivers/servo-driver.h"
+#include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
@@ -83,6 +84,7 @@ constexpr char LOG_SECOND[] = "/log-b.txt";   // logging.md: the log's second fi
 EXTMEM static uint8_t logBuffer[Logger::BUFFER_BYTES];
 
 static Watchdog watchdog;
+static SolenoidDriver solenoids(events, driverTick);
 static AudioDriver audio(events);
 static FileSystem files(storage);
 DMAMEM static Config config(files);
@@ -199,7 +201,15 @@ static void runMainTask(void*) {
     }
     // The watchdog begins ahead of the solenoids, so it guards the coils from their first pull. A
     // card that holds up its mount only delays the start, since the watchdog begins after it.
+    watchdog.watch(solenoids);
     watchdog.begin();
+    // Every coil pulls once, at the longest pull time, since the config is read after the log.
+    if (!solenoids.begin()) {
+        logWarning("main", "the solenoid driver does not begin, so no coil fires");
+    }
+    if (!deviceMonitor.watch(Device::SOLENOIDS, solenoids)) {
+        logWarning("main", "the device monitor does not watch the solenoids");
+    }
     static CardFile first(storage.openWriter(LOG_FIRST));
     static CardFile second(storage.openWriter(LOG_SECOND));
     static Logger logger(first, second, logBuffer, sizeof logBuffer);
@@ -211,6 +221,7 @@ static void runMainTask(void*) {
     watchdog.report();
     // Without a card every setting takes its default.
     config.begin();
+    solenoids.configure(solenoidSettings(config));
     // The heap still has room for libyaml's buffers, which the lamps' and the lighting's memory
     // splits up next.
     screens.loadSaved(GAMES, GAME_COUNT);

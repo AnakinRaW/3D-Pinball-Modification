@@ -36,14 +36,14 @@ The checker reports each as an error.
 | H10 | A link is bare wire through two holes; every hole it spans is free or on the link's net |
 | H13 | Parts sit on the top unless a sensor has to face another way |
 | H14 | No lead sits under another part's body; bodies do not overlap |
-| H16 | A part's leads span what its inventory entry allows: a lying resistor 4 to 6 holes, standing 1 to 2; radial parts 1 to 2; headers and TO-220 in neighboring holes; a screw terminal every second hole |
+| H16 | A part's leads span what its inventory entry allows: a lying resistor 4 to 6 holes in a row or a column, standing 1 to 2. A lying resistor at an angle keeps its leads at least its body length and 1.6 mm apart and at most 6 holes; radial parts 1 to 2; headers and TO-220 in neighboring holes; a screw terminal every second hole |
 | H17 | Sizes and pinouts come from the inventory |
 | H18 | A breakout board stands as a daughter board on socket headers |
 | H19 | A 90° header sits at the board edge, its pins pointing off the board |
 | V1 | The copper makes exactly the netlist the layout declares, pin by pin |
 | V2 | Every distance limit holds, measured straight from hole to hole |
 | S13 | A screw terminal sits in the outermost holes, its pin row parallel to the edge, the wire openings facing off the board |
-| H20 | Every XH header has pin 1 on the same side of its latch: seen from above with the latch at the bottom, pin 1 is on the right. One cable then fits every header of a kind the same way round |
+| H20 | Every XH header has pin 1 on the same side of its latch: seen from above with the latch at the bottom, pin 1 is on the left. One cable then fits every header of a kind the same way round. An XH header that carries GND carries it on pin 1. A screw terminal seen from above with its wire openings at the bottom has pin 1 on the right, so a supply's GND is on the left at every connector. Every housing numbers its pins in order along its row, the pieces of a header one by one. A connector of a board built before this order held names why in `reversed`, and the check lists it as a note |
 | H21 | No connector sits under a daughter board, since its plug goes in from above |
 
 ## House style
@@ -53,7 +53,7 @@ The checker reports each as a note where the layout leaves it.
 | Rule | |
 |---|---|
 | S1 | One free hole between holes of different nets, except between the pins of one part |
-| S2 | Parts lie along the grid, never at an angle |
+| S2 | Parts lie along the grid. Only a lying axial part, such as a resistor, may run at an angle, within the span H16 gives it |
 | S3 | A resistor lies with its leads 4 holes apart; standing only where room or a distance limit asks for it |
 | S4 | A ceramic sits on neighboring holes, its legs bent out only where S1 gains by it |
 | S5 | Parts of one kind face one way: diode bands, electrolytic plus, MOSFET tabs |
@@ -113,4 +113,4 @@ An adapter placed with `carries=True` holds the chip the netlist declares under 
 
 A layout file names its holes by row letter down the short side and column number along the long side, whatever the board prints. A board that prints otherwise has its printed labels in `LABELS` in [`inventory.py`](inventory.py), and its drawing writes those labels at the edges.
 
-`L.piece(ref, name, key, holes, pins)` places one piece of a header the netlist declares as one part, and `pins` names the netlist's pins of that piece in the order of `holes`. The pieces of one designator together hold every pin once, so a header can take its pins from both rows of the Teensy, its cable meeting each piece with a housing. A single piece places a whole header in a pin order other than its numbering. A module joins its pins of one name on the module's board, such as the Teensy's three GND pins, so the copper needs to reach only one of them.
+`L.piece(ref, name, key, holes, pins)` places one piece of a header the netlist declares as one part, and `pins` names the netlist's pins of that piece in the order of `holes`. The pieces of one designator together hold every pin once, so a header can take its pins from both rows of the Teensy, its cable meeting each piece with a housing. A single piece places a whole header with its numbering running the other way along its holes, as `pins=[3, 2, 1]`. A module joins its pins of one name on the module's board, such as the Teensy's three GND pins, so the copper needs to reach only one of them.

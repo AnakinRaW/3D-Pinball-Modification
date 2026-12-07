@@ -323,11 +323,26 @@ The program `solenoid` checks the [solenoid driver](drivers/solenoid.md).
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
+| `begin-fails` | computer | Begin with the driver tick full, then with the event queue full | `begin()` returns false, every trigger pin is an output driven low, no coil switches on, and every later call answers with false or empty data |
+| `tick-stuck` | computer | Begin with a driver tick that never runs | Coil 0 alone switches on, and `begin()` switches it off once it has been on for the longest pull plus the [overdue margin](drivers/solenoid.md#solenoid-protection). `begin()` returns false, and no coil fires afterwards |
+| `at-start` | computer | Begin with one contact closed | Every trigger pin is written low first. Every coil pulls once, in order and never two at once, each pull followed by its cool-down. The sense pins are inputs with hysteresis and an interrupt on both edges, a closing fires nothing, and the closed contact fails one [fault time](drivers/solenoid.md#device-faults) after `begin()` |
+| `pull-limit` | computer | Fire every coil at four points of the driver tick's period, with the default pull time, with pull times past both ends of the [range](drivers/solenoid.md#config) and with one inside it | Every pull ends no later than its pull time and at most one tick period earlier. A pull time past an end pulls as that end |
+| `rearm` | computer | Call `fire()` during a pull, during its cool-down up to its last microsecond, and right after it | `fire()` returns false during the pull and the cool-down, and true after |
+| `overdue` | computer | Hold the driver tick back while a coil pulls, then let it run | `overdue()` names that coil from the longest pull plus the overdue margin on and not before, and is 0 once the tick has ended the pull |
+| `contact-hit` | computer | Arm the contacts and close each one | Each closing fires its coil and gives one `SOLENOID_HIT` with its number and the time of the closing. The opening gives none |
+| `contact-held` | computer | Let a contact bounce and stay closed, open it for exactly the cool-down, then close a contact whose coil still cools down | The bouncing contact fires once, the closing after the full opening fires again, and the closing during the cool-down fires nothing and gives no hit |
+| `contact-disarmed` | computer | Disarm the contacts, close each one, then call `fire()` for every coil | The contacts fire nothing and give no hit, and every `fire()` pulls |
+| `contact-fault` | computer | Keep a contact closed for just under the fault time with a bounce in between, then for the fault time, then open it | The solenoid fails only once its contact has stayed closed for the fault time since the bounce, with code 0, and works again once open |
+| `wrap` | computer | Run a pull, a cool-down and the fault time across the wrap of `nowUs()` | All three give the answers they give away from the wrap |
+| `bad-index` | computer | Call `fire()` and `ballOn()` with a coil and a solenoid past the last | Both return false, and no coil switches on |
+| `second-driver` | computer | Begin a second driver while the first holds the pins | Its `begin()` returns false and writes no pin, every call answers with false or empty data, and the first driver keeps firing |
+| `warnings` | computer | Begin a log, then run the rows above | Each reason `begin()` returned false for and each pull time outside its [range](drivers/solenoid.md#config) stands in the log as a warning of the solenoids. A pull time inside its range gives none |
+| `pins` | Teensy | Begin the driver | Every trigger pin is an output driven low. Every sense pin's pad has hysteresis without pull-up or keeper, its interrupt is enabled on both edges, and `ballOn()` follows the pin |
 | `pull-length` | Teensy | Fire every coil many times | Every pull lasts as long as the [protection rules](drivers/solenoid.md#solenoid-protection) allow, read back from the trigger pin |
 | `cool-down` | Teensy | Call `fire()` during a pull, during the cool-down and right after it | `fire()` returns false during the pull and the cool-down, and true after |
-| `hit` | bench | Arm the contacts and close each sensed solenoid's contact | Each contact fires its coil once and gives one `SolenoidHit` with its number |
+| `hit` | bench | Arm the contacts, close each sensed solenoid's contact and answer whether its coil kicked | Each contact fires its coil once, the person sees each kick, and each gives one `SOLENOID_HIT` with its number |
 | `held` | bench | Hold a contact closed, open it, and close it again several times | The held contact fires once, and every later pull follows an opening at least as long as the cool-down |
-| `disarmed` | bench | Disarm the contacts, close each one, then call `fire()` | The contacts fire nothing and publish nothing, and `fire()` still pulls |
+| `disarmed` | bench | Disarm the contacts, close each one, then call `fire()` for the scoop and answer whether it kicked | The contacts fire nothing and publish nothing, and `fire()` still pulls, which the person sees as the scoop's kick |
 | `failed` | bench | Hold a contact closed for longer than the [fault time](drivers/solenoid.md#device-faults), then open it | The solenoid is reported failed, and recovered once the contact is open |
 | `power-on` | machine | Switch the machine on | Every coil pulls once, one after another |
 | `play-only` | machine | Shoot a ball at the bumpers before a game, during its Play phase and after it | The bumpers fire only during Play |

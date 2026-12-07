@@ -29,17 +29,17 @@
 | 27 | D7 to the display | FlexIO3 pin 15 | [Display](parts/display/design.md) |
 | 28 | CS to the display controller | plain digital output | [Display](parts/display/design.md) |
 | 29 | D/C to the display | plain digital output | [Display](parts/display/design.md) |
-| 30 | Solenoid trigger 3 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 30 | Solenoid trigger 4 | plain digital output | [Solenoids](parts/solenoid/design.md) |
 | 31 | Receiver output of the ball drain gate | plain digital input | [Break beam](parts/break-beam/design.md) |
 | 33 | MCLK, unused by the amplifier | I²S2 MCLK | [Audio](parts/audio/design.md) |
 | 34 | Solenoid sense 3 | plain digital input | [Solenoids](parts/solenoid/design.md) |
 | 35 | Solenoid sense 2 | plain digital input | [Solenoids](parts/solenoid/design.md) |
 | 36 | Solenoid sense 1 | plain digital input | [Solenoids](parts/solenoid/design.md) |
-| 37 | Solenoid trigger 4 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 37 | Solenoid trigger 3 | plain digital output | [Solenoids](parts/solenoid/design.md) |
 | 38 | D4 to the display | FlexIO3 pin 12 | [Display](parts/display/design.md) |
 | 39 | D5 to the display | FlexIO3 pin 13 | [Display](parts/display/design.md) |
-| 40 | Solenoid trigger 1 | plain digital output | [Solenoids](parts/solenoid/design.md) |
-| 41 | Solenoid trigger 2 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 40 | Solenoid trigger 2 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 41 | Solenoid trigger 1 | plain digital output | [Solenoids](parts/solenoid/design.md) |
 | 48 | PSRAM chip select | FlexSPI2 SS0 | [PSRAM](parts/psram/design.md) |
 | 49 | PSRAM data 1 | FlexSPI2 DATA1 | [PSRAM](parts/psram/design.md) |
 | 50 | PSRAM data 2 | FlexSPI2 DATA2 | [PSRAM](parts/psram/design.md) |
@@ -77,7 +77,7 @@ A port or a bus needs all of its pins at once, so taking one of its pins costs t
 
 CLOCK takes pin 14, beside SCK on 13 and the chip selects on 15 and 16. The whole sensor cable then leaves the Teensy from one group of pins. The price is QuadTimer3, which drives pin 14. No other code may use QuadTimer3. That includes `analogWrite()` on pins 14, 15, 18 and 19, as [`general-design.md`](firmware/general-design.md#exclusive-peripherals) sets out for the firmware.
 
-Solenoid trigger 3 sits on 30, apart from the solenoids' other pins, because the display's data bus takes 38 and 39 between them.
+Solenoid trigger 4 sits on 30, apart from the solenoids' other pins, because the display's data bus takes 38 and 39 between them.
 
 ## Reserved
 

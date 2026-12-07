@@ -12,6 +12,55 @@ MARGIN = 0.3            # mm a lead keeps from a foreign body
 
 
 # ---- footprints ----------------------------------------------------------------------------
+def diagonal(L, p):
+    """Whether a lying axial part runs at an angle to the grid, its leads in no one row or column."""
+    return (p.kind == "axial" and not p.opt.get("standing")
+            and run_holes(p.holes[0], p.holes[1]) is None)
+
+
+def body_poly(L, p, r):
+    """The part's body seen from above as the four corners of a rectangle, turned with the part
+    where it runs at an angle; r is its footprint, the box around it."""
+    if not diagonal(L, p):
+        return [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
+    (x1, y1), (x2, y2) = (L.board.xy(h) for h in p.holes[:2])
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    d = math.dist((x1, y1), (x2, y2))
+    ux, uy = (x2 - x1) / d, (y2 - y1) / d
+    hl, hw = p.spec["body_l"][1] / 2, p.spec["body_d"][1] / 2
+    return [(cx + sa * hl * ux - sb * hw * uy, cy + sa * hl * uy + sb * hw * ux)
+            for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def _poly_overlap(a, b):
+    """Whether two convex polygons overlap, by the separating axis of each edge."""
+    for poly in (a, b):
+        for i in range(len(poly)):
+            (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
+            nx, ny = y1 - y2, x2 - x1
+            pa = [nx * x + ny * y for x, y in a]
+            pb = [nx * x + ny * y for x, y in b]
+            if min(max(pa), max(pb)) - max(min(pa), min(pb)) <= 1e-6 * math.hypot(nx, ny):
+                return False
+    return True
+
+
+def _in_poly(pt, poly, m=0.0):
+    """Whether a point lies inside a convex polygon grown by m on every side."""
+    x, y = pt
+    n = len(poly)
+    sign = 0
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        cross = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)
+        edge = math.hypot(x2 - x1, y2 - y1)
+        if sign == 0:
+            sign = 1 if cross > 0 else -1
+        if cross * sign < -m * edge:
+            return False
+    return True
+
+
 def _rect_between(a, b, along, across):
     (x1, y1), (x2, y2) = a, b
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
@@ -33,6 +82,10 @@ def footprint(L, p):
             x, y = pts[0]
             r = s["body_d"][1] / 2
             return (x - r, y - r, x + r, y + r)
+        if diagonal(L, p):
+            corners = body_poly(L, p, None)
+            return (min(x for x, _ in corners), min(y for _, y in corners),
+                    max(x for x, _ in corners), max(y for _, y in corners))
         return _rect_between(pts[0], pts[1], s["body_l"][1], s["body_d"][1])
     if k == "radial":
         return _rect_between(pts[0], pts[1], s["body_w"][1], s["body_t"][1])
@@ -174,13 +227,14 @@ def check(L):
     for p in L.parts:
         E += _geometry(L, p)
 
-    # bodies
+    # bodies, a part at an angle to the grid by its turned outline
     refs = [p for p in L.parts if fps[p.ref]]
+    polys = {p.ref: body_poly(L, p, fps[p.ref]) for p in refs}
     for i, a in enumerate(refs):
         for b in refs[i + 1:]:
             if {a.kind, b.kind} & {"module"}:
                 continue
-            if _overlap(fps[a.ref], fps[b.ref]):
+            if _overlap(fps[a.ref], fps[b.ref]) and _poly_overlap(polys[a.ref], polys[b.ref]):
                 E.append(f"bodies of {a.ref} and {b.ref} overlap")
     # seen on its printed face with the leads down, a TO-220 has pin 1 on the left, so its tab
     # always sits left of the way from pin 1 to pin 3. A TO-92 has pin 1 on the left of its flat
@@ -210,7 +264,8 @@ def check(L):
         for h, who in lead_of.items():
             if who.split(".")[0] == p.netref and h in p.holes:
                 continue
-            if _inside(B.xy(h), r, MARGIN):
+            if _inside(B.xy(h), r, MARGIN) and _in_poly(B.xy(h), polys.get(p.ref, []) or
+                                                        body_poly(L, p, r), MARGIN):
                 E.append(f"{who} in {nm(h)} sits under the body of {p.ref}")
     for p in L.parts:
         if p.kind != "module":
@@ -363,15 +418,44 @@ def check(L):
             if r and not (r[2] <= m[0] or r[0] >= m[2] or r[3] <= m[1] or r[1] >= m[3]):
                 E.append(f"{p.ref} sits under {ref}, so its plug cannot go in from above")
 
-    # every XH header has pin 1 on the same side of its latch, so one cable fits all of them the
-    # same way round: seen from above with the latch at the bottom, pin 1 is on the right
+    # every XH header counts its pins the same way round, so one cable fits all of them: seen from
+    # above with the latch at the bottom, pin 1 is on the left, and a header that carries ground
+    # carries it on pin 1. A screw terminal seen from above with its wire openings at the bottom
+    # has pin 1 on the right, so a supply's GND sits on the left at every connector
+    gnd_pins = {pin for n, pins in nets_made.items() if "GND" in n.upper() for pin in pins}
     for p in L.parts:
-        if p.kind == "xh" and len(p.holes) > 1:
-            (x1, y1), (x2, y2) = B.xy(p.holes[0]), B.xy(p.holes[1])
-            fx, fy = p.opt["front"]
-            if (x2 - x1) * fy - (y2 - y1) * fx >= 0:
-                E.append(f"{p.ref}: pin 1 sits on the wrong side of the latch; seen from above "
-                         f"with the latch at the bottom, pin 1 is on the right")
+        if p.kind in ("xh", "terminal") and len(p.holes) > 1:
+            hs = [h for _, h in sorted(zip(p.pins, p.holes), key=lambda t: _pin_key(t[0]))]
+            (x1, y1), (x2, y2) = B.xy(hs[0]), B.xy(hs[1])
+            fx, fy = p.opt["front" if p.kind == "xh" else "entry"]
+            cross = (x2 - x1) * fy - (y2 - y1) * fx
+            if (cross > 0) if p.kind == "xh" else (cross < 0):
+                continue
+            face, side = ("latch", "left") if p.kind == "xh" else ("wire openings", "right")
+            msg = (f"{p.ref}: pin 1 sits on the wrong side; seen from above with the {face} at "
+                   f"the bottom, pin 1 is on the {side}")
+            if p.opt.get("reversed"):
+                W.append(f"H20: {msg}, accepted: {p.opt['reversed']}")
+            else:
+                E.append(msg)
+    housings = {}
+    for p in L.parts:
+        if p.kind in ("xh", "header") and len(p.holes) > 1:
+            housings.setdefault(p.opt.get("of") or p.ref, []).append(p)
+    for ref, ps in housings.items():
+        if ps[0].kind == "xh":
+            g = [pin for p in ps for pin in p.pins if f"{ref}.{pin}" in gnd_pins]
+            if g and "1" not in g:
+                E.append(f"{ref} carries GND on pin {g[0]}; an XH header carries it on pin 1")
+        # the pins of a housing count along its row, so its numbers follow its holes
+        for p in ps:
+            try:
+                nums = [int(x) for x in p.pins]
+            except ValueError:
+                continue
+            steps = {b - a for a, b in zip(nums, nums[1:])}
+            if steps not in ({1}, {-1}):
+                E.append(f"{p.ref}: its pins {', '.join(p.pins)} do not count along its row")
 
     # connectors at the edge, cables leaving off the board
     for p in L.parts:
@@ -484,7 +568,16 @@ def _geometry(L, p):
         line = run_holes(a, b)
         return None if line is None else len(line) - 1
 
-    if k == "axial":
+    if k == "axial" and diagonal(L, p):
+        # at an angle the leads need the body's length and a straight bit of lead at each end
+        # between them, and no more than the longest straight span
+        d = math.dist(B.xy(hs[0]), B.xy(hs[1]))
+        least = s["body_l"][1] + 2 * 0.8
+        most = span_range(p.key)[1] * PITCH
+        if not (least <= d <= most):
+            errs.append(f"{p.ref}: lying at an angle, its leads {nm(hs[0])}-{nm(hs[1])} are "
+                        f"{d:.1f} mm apart, where {least:.1f} to {most:.1f} mm fit")
+    elif k == "axial":
         n = span(*hs)
         lo, hi = span_range(p.key, standing=bool(p.opt.get("standing")))
         if n is None or not (lo <= n <= hi):
@@ -510,6 +603,10 @@ def _geometry(L, p):
         if max(rs) - min(rs) >= max(fan) + 1 or max(cs) - min(cs) >= max(fan) + 1:
             errs.append(f"{p.ref}: its pins spread wider than the legs reach")
     return errs
+
+
+def _pin_key(pin):
+    return (0, int(pin), "") if pin.isdigit() else (1, 0, pin)
 
 
 def report(L, full=False):

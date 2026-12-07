@@ -26,7 +26,7 @@
 
 | Part | Qty | Description | Spec | Supplier |
 |---|---|---|---|---|
-| Rubycon 16ZLH1000MEFC8X20 | 4 | 1000 µF 16 V electrolytic, the bulk at the power board's input (C1, C2) and at each of the two lighting boards (C2 there) | [`parts/power/design.md`](parts/power/design.md#input), [`datasheets/ZLH-Rubycon.pdf`](datasheets/ZLH-Rubycon.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=16ZLH1000MEFC8X20) |
+| Rubycon 16ZLH1000MEFC8X20 | 5 | 1000 µF 16 V electrolytic, the bulk at the power board's input (C1, C2), at each of the two lighting boards (C2 there) and beside C91 on the coil board (C93) | [`parts/power/design.md`](parts/power/design.md#input), [`datasheets/ZLH-Rubycon.pdf`](datasheets/ZLH-Rubycon.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=16ZLH1000MEFC8X20) |
 | KEMET ESL107M016AC3AA | 3 | 100 µF 16 V electrolytic, the bulk at the solenoid coil board (C91), the scoop board (C92) and the servo (C1) | [`parts/solenoid/design.md`](parts/solenoid/design.md#supply), [`parts/servo/design.md`](parts/servo/design.md#supply) | [DigiKey](https://www.digikey.de/en/products/result?keywords=ESL107M016AC3AA) |
 | Vishay K104K15X7RF5TL2 | 11 | 100 nF 50 V X7R ceramic, radial: the decoupling at the buffers, the converters, the isolator and the port expander, and the solenoid board's sense filters | [`parts/lighting/design.md`](parts/lighting/design.md#level-shifting), [`parts/solenoid/design.md`](parts/solenoid/design.md#sense), [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#supply-and-input-filter), [`parts/port-expander/design.md`](parts/port-expander/design.md#supply), [`parts/servo/design.md`](parts/servo/design.md#supply) | [DigiKey](https://www.digikey.de/en/products/result?keywords=K104K15X7RF5TL2) |
 | TDK FG11X7R1C226MRT06 | 2 | 22 µF 16 V X7R ceramic, radial, the IR board's C5 and C6 | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#supply-and-input-filter) | [DigiKey](https://www.digikey.de/en/products/result?keywords=FG11X7R1C226MRT06) |
@@ -94,7 +94,7 @@ Both reflective sensors are bought, since neither their performance nor their fi
 | Item | Qty | Spec | Supplier |
 |---|---|---|---|
 | Wire, 16 AWG, from the barrel jack to J-IN | a pair of up to 30 cm | [`parts/power/design.md`](parts/power/design.md#input) | |
-| Wire, 16 AWG, from J-LIGHT1 and J-LIGHT2 to the lighting boards | two pairs of up to 30 cm | [`parts/lighting/design.md`](parts/lighting/design.md#supply) | |
+| Wire, 18 AWG stranded, from J-LIGHT1 and J-LIGHT2 to the lighting boards, a ferrule on each end | two pairs of up to 30 cm, 8 ferrules | [`parts/lighting/design.md`](parts/lighting/design.md#supply) | |
 | Wire, 22 AWG, from the power board's other outputs | one pair per output | [`parts/power/design.md`](parts/power/design.md#wiring) | |
 | Dupont cables, 26 AWG, point to point from the boards to the small consumers | as needed | [`parts/power/design.md`](parts/power/design.md#wiring) | |
 | QUARKZMAN flat flex cable, 20 conductors, 0.5 mm pitch, type B, 250 mm | 1 | [`research/Custom/quarkzman-fpc.md`](research/Custom/quarkzman-fpc.md) | [Amazon B0G15RKF2G](https://www.amazon.de/dp/B0G15RKF2G) |

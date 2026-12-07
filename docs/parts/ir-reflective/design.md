@@ -249,32 +249,32 @@ The cable to the Teensy has eight conductors on a plug that cannot go in reverse
 
 >Before the Teensy is plugged in for the first time, every pin of the Teensy cable should be measured against the IR board's ground, with the isolator board connected and the IR board powered through the module's socket. All values must measure under 0.25 V, ideally 0 V. Otherwise a board-rail net has reached the connector and would kill an unpowered Teensy. The ground pin must show no connection to the IR board's ground, or the two grounds have met on the isolator board.
 
-| J-IR-TEENSY pin | Signal | Direction |
-|---|---|---|
-| 1 | SCK | Teensy to the board |
-| 2 | MOSI | Teensy to the board |
-| 3 | CS-A | Teensy to the board |
-| 4 | CS-B | Teensy to the board |
-| 5 | CLOCK | Teensy to the board |
-| 6 | MISO | board to the Teensy, through U3 |
-| 7 | 3V3 | the Teensy's rail, supplying U3's side 1 |
-| 8 | GND | the Teensy's ground, to U3's GND1 and C3 alone |
+| Signal | J-IR-TEENSY pin at the Teensy motherboard | J-IR-TEENSY pin at the IR isolator board | Direction |
+|---|---|---|---|
+| GND | 1 | 8 | the Teensy's ground, to U3's GND1 and C3 alone |
+| SCK | 2 | 2 | Teensy to the board |
+| CLOCK | 3 | 6 | Teensy to the board |
+| CS-A | 4 | 4 | Teensy to the board |
+| CS-B | 5 | 5 | Teensy to the board |
+| MOSI | 6 | 3 | Teensy to the board |
+| MISO | 7 | 7 | board to the Teensy, through U3 |
+| 3V3 | 8 | 1 | the Teensy's rail, supplying U3's side 1 |
 
 The cable to the isolator board has eleven conductors.
 
-| J-IR-ISO pin | Signal | IR board end |
-|---|---|---|
-| 1 | SCK (board) | U1 |
-| 2 | MOSI (board) | U1 |
-| 3 | CS-A (board) | U1 |
-| 4 | ADC-DOUT | R37 |
-| 5 | SCK (board) | U2 |
-| 6 | MOSI (board) | U2 |
-| 7 | CS-B (board) | U2 |
-| 8 | ADC-DOUT | R38 |
-| 9 | CLOCK (board) | R33 |
-| 10 | 3V3 | the board's rail, supplying U3's side 2 and R36 |
-| 11 | GND | the board's ground, to U3's GND2 and C4 |
+| Signal | J-IR-ISO pin at the IR isolator board | J-IR-ISO pin at the IR board | IR board end |
+|---|---|---|---|
+| 3V3 | 1 | 6 | the board's rail, supplying U3's side 2 and R36 |
+| SCK (board) | 2 | 5 | U1 |
+| SCK (board) | 3 | 11 | U2 |
+| MOSI (board) | 4 | 3 | U1 |
+| MOSI (board) | 5 | 9 | U2 |
+| CS-A (board) | 6 | 2 | U1 |
+| CS-B (board) | 7 | 8 | U2 |
+| CLOCK (board) | 8 | 7 | R33 |
+| ADC-DOUT | 9 | 4 | R37 |
+| ADC-DOUT | 10 | 10 | R38 |
+| GND | 11 | 1 | the board's ground, to U3's GND2 and C4 |
 
 Each sensor board takes three conductors, wired identically:
 

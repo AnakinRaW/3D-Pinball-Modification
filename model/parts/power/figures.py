@@ -90,7 +90,9 @@ with MODEL.block("INPUT", section=INPUT):
     ds("r_awg16", 13.17, "mΩ/m", src=f"{WIRE}, 16 AWG")
     asm("r_board", 5, "mΩ", src="the board's own wiring from the input to the outputs, both "
         "conductors and their solder joints, estimated and not measured")
+ds("r_awg18", 20.95, "mΩ/m", src=f"{WIRE}, 18 AWG", stated=False)
 ds("i_awg16_max", 22, "A", src=f"{AMPS}, 16 AWG")
+ds("i_awg18_max", 16, "A", src=f"{AMPS}, 18 AWG", stated=False)
 ds("i_awg22_max", 7, "A", src=f"{AMPS}, 22 AWG")
 
 # -- the Teensy on USB alone: D2 from the VUSB hole to the VIN pin, the same 1N5819 as D1

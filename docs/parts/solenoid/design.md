@@ -8,7 +8,7 @@ A sensed solenoid fires when a ball closes a circuit between the conductive foil
 
 With its return spring, the scoop's solenoid does not pull upward at the machine's 5 V, as its [measurements](../../research/Custom/adafruit-3992.md#measurements) show. It is built in without the spring and mounted pulling upward. Gravity returns its armature.
 
-Three boards drive and sense them. The coil board carries the drive channels of the three bumpers, the scoop board the scoop's drive channel. The sense board carries the three sense channels. The schematic of the boards follows. The last digit of a component is the channel it belongs to. Q1, D1, R11 and R21 make up drive channel 1, and R31, R41 and C1 make up sense channel 1.
+Three boards drive and sense them. The coil board carries the drive channels of the three bumpers, the scoop board the scoop's drive channel. The sense board carries the three sense channels. Drive and sense channels 1 to 3 belong to the bumpers `bumper-1` to `bumper-3` of the [playfield drawing](../../../assets/playfield/playfield.svg), and drive channel 4 belongs to the scoop. The schematic of the boards follows. The last digit of a component is the channel it belongs to. Q1, D1, R11 and R21 make up drive channel 1, and R31, R41 and C1 make up sense channel 1.
 
 ![Solenoid boards schematic](board-schematic.svg)
 
@@ -40,7 +40,7 @@ Each board has a separate ground net. The sense channels sit on the signal groun
 
 > On the bench, with the Teensy on USB, the coil board's and the scoop board's GND must be joined with the Teensy's GND.
 
-C91 and C92 are 100 µF each. They sit at the coil board's and the scoop board's supply input. When a coil switches off, they absorb the feed cable's inductive kick and keep it off the boards' copper. The derivation takes the scoop's coil at C92, since it carries the largest current.
+C91 and C92 are 100 µF each. They sit at the coil board's and the scoop board's supply input. When a coil switches off, they absorb the feed cable's inductive kick and keep it off the boards' copper. The derivation takes the scoop's coil at C92, since it carries the largest current. C93 sits beside C91 with 1000 µF. It carries the bumpers' current for the first fraction of a millisecond of a kick, before the feed pair takes over.
 
 The [power board](../power/design.md) holds the rail. With two bumpers and the scoop pulling at once, the coil board's input stays above the 4.4 V a stock coil needs for its kick, and the scoop board's above the 4.4 V the scoop's coil needs.
 
@@ -111,6 +111,7 @@ Interrupt handlers control the hardware. A sensed solenoid fires as soon as its 
 | 3 | 100 nF ceramic capacitor | **C1** to **C3**, sense filter |
 | 1 | 330 Ω resistor | **R91**, foil feed |
 | 2 | KEMET ESL107M016AC3AA, 100 µF, 16 V | **C91**, bulk at J-COIL-PWR, and **C92**, bulk at J-SCOOP-PWR |
+| 1 | Rubycon 16ZLH1000MEFC8X20, 1000 µF, 16 V | **C93**, second bulk at J-COIL-PWR |
 
 ## Appendix: derivations
 
@@ -301,19 +302,19 @@ What one pull-in costs, what the enforced duty leaves, and how long a coil stays
 
 ```
 DUTY      5 V × 0.68 A, while energised         = 3.4 W
-          the longest pull-in the driver commands  30 ms
+          the longest pull-in the driver commands 200 ms
           how far past that a coil may run
           before the loop counts it overdue        1 ms
-          the longest a pull-in therefore lasts = 31 ms
+          the longest a pull-in therefore lasts = 201 ms
           the cool-down after a release, before
           the coil may fire again                  10 ms
-          that and the pull-in together         = 41 ms
-          the first over the second             = 75.6 %
-          3.4 W over the same fraction          = 2.57 W
+          that and the pull-in together        = 211 ms
+          the first over the second             = 95.3 %
+          3.4 W over the same fraction          = 3.24 W
 HOLD      the watchdog timeout, after which the
           restart releases a coil still on         2 s
           that and the longest pull-in, how long
-          a coil the tick never releases stays on = 2.031 s
+          a coil the tick never releases stays on = 2.201 s
           the limit from the requirements          5 s
 ```
 

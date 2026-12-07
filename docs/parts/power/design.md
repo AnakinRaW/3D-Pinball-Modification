@@ -20,7 +20,7 @@ The adapter needs short-circuit and overload protection. A short on any output i
 | The Teensy, the amplifier, the IR board, the display and the servo at rest, which draw all the time | 910 mA |
 | The lighting at its cap, with the 3 A adapter | 2.0 A |
 | The lighting at its cap, with the 6 A adapter | 2.92 A |
-| Three coils pulling at once, for at most 30 ms | 2.17 A |
+| Three coils pulling at once, for at most 200 ms | 2.17 A |
 | The servo stalled | 0.8 A |
 | The most that draws at once, with the 3 A adapter's cap | 5.08 A |
 | The most that draws at once, with the 6 A adapter's cap | 6.0 A |
@@ -88,14 +88,14 @@ J-DISP carries 5 V to the display module. A regulator on the module makes its 3.
 
 ### Wiring
 
-Every output is rated for 22 AWG wiring. A 22 AWG wire carries at most 7 A, more than the 6 A adapter is rated for. The two J-LIGHT pairs are 16 AWG, as the [lighting design](../lighting/design.md#supply) requires.
+Every output is rated for 22 AWG wiring. A 22 AWG wire carries at most 7 A, more than the 6 A adapter is rated for. The two J-LIGHT pairs are 18 AWG stranded with ferrules, as the [lighting design](../lighting/design.md#supply) requires.
 
 Thicker wires from the barrel jack to the board and at the ground star point improve the performance.
 
 For better convenience, thinner wires such as 26 AWG can be used for low current consumers.
 
 
-The 3 A adapter delivers less than the machine draws at its peak. With it, the lighting at its cap leaves no room for a coil. The lighting at its cap and three coils together ask for 2.08 A more than the adapter delivers, for at most 30 ms. For that moment the adapter limits its current, so the voltage drops. With the 6 A adapter, the lighting's cap leaves room for three coils at once.
+The 3 A adapter delivers less than the machine draws at its peak. With it, the lighting at its cap leaves no room for a coil. The lighting at its cap and three coils together ask for 2.08 A more than the adapter delivers, for at most 200 ms. For that moment the adapter limits its current, so the voltage drops. With the 6 A adapter, the lighting's cap leaves room for three coils at once.
 
 ## Part list
 
@@ -121,7 +121,7 @@ LOADS     the smaller adapter                      3 A
           the coil board's three coils at once     2.04 A
           the scoop's coil                         0.806 A
           one bumper coil                          0.68 A
-          one pull-in, at most                     30 ms
+          one pull-in, at most                    200 ms
           the servo stalled                        800 mA
           the amplifier at its capped output       129 mA
           the Teensy itself, PJRC's figure         100 mA
@@ -222,8 +222,8 @@ FUSE      F1's rating                              2 A
 
 ```
 FLOORS    what the lighting's buffers need         4.5 V
-          the lighting's buffers at 3 A          = 4.72 V
-          the lighting's buffers at 6 A          = 4.57 V
+          the lighting's buffers at 3 A          = 4.71 V
+          the lighting's buffers at 6 A          = 4.55 V
           one wire of a cable with its contacts    0.1 Ω
           the servo's buffer while it stalls,
           at 3 A                                 = 4.69 V
@@ -260,13 +260,13 @@ FLOORS    what the lighting's buffers need         4.5 V
 ALLOW     the least bulk at J-IN that holds the
           6 A release under VIN's maximum       = 1325 µF
           the impedance at which the lighting's
-          buffers touch their floor at 6 A      = 77.9 mΩ
+          buffers touch their floor at 6 A      = 67.8 mΩ
           at which the solenoid board touches
           the coils' floor                      =198.7 mΩ
           at which the servo's buffer touches
           its floor                             = 568 mΩ
           the least of them, the ceiling for a
-          replacement part's listed impedance   = 77.9 mΩ
+          replacement part's listed impedance   = 67.8 mΩ
 ```
 
 ## Sources
