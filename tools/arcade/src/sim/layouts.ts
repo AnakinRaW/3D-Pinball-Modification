@@ -67,6 +67,13 @@ export function layoutNameOf(path: string): string {
   return slide ? `${slide[1]}/${slide[2]}` : path.replace(/^.*\//, "").replace(/\.yml$/, "");
 }
 
+// Gets the folder of a host view's layout file below the views' folder, "in-game" from
+// ".../resources/views/in-game/toast-view.yml", "" for a file in the views' folder itself and for a
+// game's slide.
+export function viewFolderOf(path: string): string {
+  return /\/resources\/views\/(.+)\/[^/]+\.yml$/.exec(path)?.[1] ?? "";
+}
+
 // Gets the game a layout file belongs to, "free-play" from "free-play/play", null for a host's view.
 export const gameOfLayout = (name: string): string | null => (name.includes("/") ? name.slice(0, name.indexOf("/")) : null);
 

@@ -90,7 +90,7 @@ The app reads these files when it builds and holds no copy of them:
 | `assets/cgi/machine.glb` | The machine in 3D |
 | `README.md`, `docs/features.md` | The features and their texts |
 | `firmware/src` | The lamps, the lighting driver, the config, the screen, the touch driver, the YAML tree and the slide reader, through `npm run wasm` |
-| `firmware/src/resources/views/*.yml` | The layout files of the host's views, which the Screens tab draws and edits |
+| `firmware/src/resources/views/**/*.yml` | The layout files of the host's views, which the Screens tab draws and edits |
 | `firmware/src/resources/games/*/slides/*.yml` | The slides of the firmware's built-in games, which the Screens tab draws and edits |
 | `firmware/src/resources/config.yml` | The repository's machine config, whose lamps, named groups and chains the drawing and the Studio show, and which the Machine view offers |
 | `firmware/card-resources.json` | The files the firmware takes from the card, with their sources, which Firmware files copies |

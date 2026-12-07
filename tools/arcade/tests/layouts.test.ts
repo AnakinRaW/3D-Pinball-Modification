@@ -9,6 +9,7 @@ import { parse } from "yaml";
 import { beforeAll, describe, expect, it } from "vitest";
 import { lightsOptions, loadSimulator } from "../src/sim/lights";
 import { LAYOUT_SCENES, layoutProblemLine, type LayoutModule } from "../src/sim/layouts";
+import { viewFolders } from "../src/ui/studio/tabs/screens/layouts";
 import type { ScreenModule } from "../src/sim/screen";
 
 type Module = LayoutModule & ScreenModule & { step(ms: number): void };
@@ -27,8 +28,10 @@ const REFRESH_MS = 40; // longer than LVGL's refresh period, which its animation
 // A toast drops in over 200 ms and the menu snaps open in 150 ms. A frame inside a movement
 // depends on where LVGL's timers stood at its start, so these scenes draw once the movement ends.
 const SETTLE_MS: Record<string, number> = { "device-fails": 400, "device-works": 400, menu: 400 };
-// A view's file stands in views/, a game's slide "<id>/<slide>" in games/<id>/slides/.
-const pathOf = (name: string) => (name.includes("/") ? `games/${name.replace("/", "/slides/")}` : `views/${name}`);
+// A view's file stands in the folder of its group below views/, a game's slide "<id>/<slide>" in
+// games/<id>/slides/.
+const viewPath = (name: string) => (viewFolders[name] ? `views/${viewFolders[name]}/${name}` : `views/${name}`);
+const pathOf = (name: string) => (name.includes("/") ? `games/${name.replace("/", "/slides/")}` : viewPath(name));
 const file = (name: string) => readFileSync(resolve(`../../firmware/src/resources/${pathOf(name)}.yml`), "utf8").replace(/\r\n/g, "\n");
 
 describe.runIf(built)("the host's layout files", () => {

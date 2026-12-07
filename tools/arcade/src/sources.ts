@@ -20,10 +20,10 @@ const repoThumbnails = import.meta.glob<string>("../../../games/*/thumbnail.{png
 // every file of the repository's games, as the URLs the page fetches them from, by their paths
 const repoGameFiles = import.meta.glob<string>("../../../games/*/**", { query: "?url", import: "default", eager: true });
 
-// the layout files of the host's views, firmware/src/resources/views/<name>.yml, and the slides of
-// the built-in games, firmware/src/resources/games/<id>/slides/<name>.yml, by their paths
+// the layout files of the host's views, firmware/src/resources/views/<group>/<name>.yml, and the
+// slides of the built-in games, firmware/src/resources/games/<id>/slides/<name>.yml, by their paths
 const hostLayouts = import.meta.glob<string>(
-  ["../../../firmware/src/resources/views/*.yml", "../../../firmware/src/resources/games/*/slides/*.yml"],
+  ["../../../firmware/src/resources/views/**/*.yml", "../../../firmware/src/resources/games/*/slides/*.yml"],
   { query: "?raw", import: "default", eager: true },
 );
 

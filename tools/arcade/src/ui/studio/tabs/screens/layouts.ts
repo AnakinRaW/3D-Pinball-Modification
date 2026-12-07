@@ -4,7 +4,7 @@
 // at once, and a file is written back into the repository through the dev server.
 import { signal } from "@preact/signals";
 import { sources } from "../../../../sources";
-import { gameOfLayout, LAYOUT_SCENES, layoutNameOf, type LayoutBox, type LayoutModule, type LayoutProblem } from "../../../../sim/layouts";
+import { gameOfLayout, LAYOUT_SCENES, layoutNameOf, viewFolderOf, type LayoutBox, type LayoutModule, type LayoutProblem } from "../../../../sim/layouts";
 import type { ScreenModule } from "../../../../sim/screen";
 import { applyChange, changeBetween, type Change } from "./layout-edit";
 import { scene } from "./screen-state";
@@ -17,6 +17,11 @@ export const LAYOUT_PATH = "/layouts/";
 // the files of the repository, by name, with line feeds alone, as the editor keeps them
 export const repoLayouts = (): Record<string, string> =>
   Object.fromEntries(Object.entries(sources.hostLayouts).map(([path, text]) => [layoutNameOf(path), text.replace(/\r\n?/g, "\n")]));
+
+// the folder each host view's file stands in below the views' folder, "" for the folder itself
+export const viewFolders: Record<string, string> = Object.fromEntries(
+  Object.keys(sources.hostLayouts).map((path) => [layoutNameOf(path), viewFolderOf(path)]),
+);
 
 export const layoutTexts = signal<Record<string, string>>(repoLayouts());
 // The editor opens on the first of the host's views.

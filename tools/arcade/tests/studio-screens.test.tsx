@@ -912,13 +912,17 @@ describe("the dev server's writer of layout files", () => {
 
   it("writes a file that stands there with the line ends it has, and refuses any other", async () => {
     const folder = mkdtempSync(join(tmpdir(), "layouts-"));
-    mkdirSync(join(folder, "views"));
+    mkdirSync(join(folder, "views", "in-game"), { recursive: true });
     mkdirSync(join(folder, "games", "free-play", "slides"), { recursive: true });
     writeFileSync(join(folder, "views", "notice-view.yml"), "widgets:\r\n  - type: sunburst_background\r\n");
+    writeFileSync(join(folder, "views", "in-game", "toast-view.yml"), "widgets: []\n");
     writeFileSync(join(folder, "games", "free-play", "slides", "play.yml"), "widgets: []\n");
     const written = await post(folder, "/layouts/notice-view", "widgets:\n  - type: card\n");
     expect(written.status).toBe(200);
     expect(readFileSync(join(folder, "views", "notice-view.yml"), "utf8")).toBe("widgets:\r\n  - type: card\r\n");
+    // a view's file in the folder of its group is found by the view's name
+    expect((await post(folder, "/layouts/toast-view", "widgets:\n  - type: label\n")).status).toBe(200);
+    expect(readFileSync(join(folder, "views", "in-game", "toast-view.yml"), "utf8")).toBe("widgets:\n  - type: label\n");
     expect((await post(folder, "/layouts/free-play%2Fplay", "widgets:\n  - type: label\n")).status).toBe(200);
     expect(readFileSync(join(folder, "games", "free-play", "slides", "play.yml"), "utf8")).toBe("widgets:\n  - type: label\n");
     expect((await post(folder, "/layouts/free-play%2Fattract", "widgets: []")).status).toBe(404);

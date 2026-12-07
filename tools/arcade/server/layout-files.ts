@@ -1,10 +1,11 @@
 // The dev server's writer of the host's layout files and the built-in games' slides. The Screens
 // tab's editor posts a file's text under /layouts/<name>. The writer puts a view's layout into
-// firmware/src/resources/views/<name>.yml and a game's slide, named "<id>/<slide>", into
+// firmware/src/resources/views/<name>.yml or the folder of its group below, such as
+// in-game/<name>.yml, and a game's slide, named "<id>/<slide>", into
 // firmware/src/resources/games/<id>/slides/<slide>.yml. It writes only a file that stands there
 // already, with the line ends that file has. The page already holds what it wrote, so
 // the file's change reloads nothing. An edit made elsewhere reloads the page.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
@@ -22,7 +23,12 @@ const keyOf = (file: string) => resolve(file).replace(/\\/g, "/").toLowerCase();
 // Gets the file a layout's name stands for below the resources' folder, null for a name that is
 // neither a view's nor a game's slide.
 export function layoutFileOf(folder: string, name: string): string | null {
-  if (/^[a-z0-9-]+$/.test(name)) return join(folder, "views", `${name}.yml`);
+  if (/^[a-z0-9-]+$/.test(name)) {
+    const views = join(folder, "views");
+    const groups = existsSync(views) ? readdirSync(views, { withFileTypes: true }).filter((e) => e.isDirectory()) : [];
+    const places = [views, ...groups.map((e) => join(views, e.name))].map((f) => join(f, `${name}.yml`));
+    return places.find((f) => existsSync(f)) ?? places[0];
+  }
   const slide = /^([a-z0-9-]+)\/([a-z0-9-]+)$/.exec(name);
   return slide ? join(folder, "games", slide[1], "slides", `${slide[2]}.yml`) : null;
 }

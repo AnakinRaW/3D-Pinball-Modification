@@ -9,8 +9,8 @@ firmware/card-resources.json lists, are missing on the card or outdated, and cop
 A seed such as the machine config goes only onto a card that lacks it. Every file under games/ goes
 to /games/ with its path. A named file is copied whatever the card holds: a resource's source to
 the resource's path, a file of games/ to /games/, and a host's layout of
-firmware/src/resources/views/ to /views/, where it takes the place of the layout the firmware
-carries. A layout goes only when named, so a card holds one only on purpose. The machine config is checked against its
+firmware/src/resources/views/ to the same path under /views/, where it takes the place of the
+layout the firmware carries. A layout goes only when named, so a card holds one only on purpose. The machine config is checked against its
 schema before it is copied. A file on the card that the copy writes is replaced. Every other file
 on the card stays. The Teensy restarts at the end and starts with the new files.
 
@@ -184,8 +184,9 @@ def card_path(path):
     relative = os.path.relpath(path, GAMES).replace("\\", "/")
     if not relative.startswith(".."):
         return "/games/" + relative
-    if os.path.normcase(os.path.dirname(path)) == os.path.normcase(VIEWS) and path.endswith(".yml"):
-        return "/views/" + os.path.basename(path)
+    relative = os.path.relpath(path, VIEWS).replace("\\", "/")
+    if not relative.startswith("..") and path.endswith(".yml"):
+        return "/views/" + relative
     raise Failure(f"{path} is no resource of firmware/card-resources.json, no host layout and lies "
                   "outside games/")
 
