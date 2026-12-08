@@ -126,10 +126,10 @@ function fakeModule() {
     screenBegin: vi.fn(() => true),
     screenScene: vi.fn((_scene: string) => true),
     screenScenes: () => [
-      { key: "controls", label: "Controls", inGame: false },
-      { key: "games", label: "Games", inGame: false },
-      { key: "game-runs", label: "Game runs", inGame: true },
-      { key: "boot-film", label: "Boot film", inGame: false },
+      { key: "controls", label: "Controls", group: "start", inGame: false },
+      { key: "games", label: "Games", group: "games", inGame: false },
+      { key: "game-runs", label: "Game runs", group: "in-game", inGame: true },
+      { key: "boot-film", label: "Boot film", group: "start", inGame: false },
     ],
     screenPlay: vi.fn((_id: string) => true),
     screenAnimate: vi.fn(),
@@ -201,7 +201,7 @@ describe("the screen panel", () => {
     }
   });
 
-  it("lists the module's scenes and shows the scene picked, the game choice at first", () => {
+  it("lists the module's scenes under the parts of the host and shows the scene picked, the game choice at first", () => {
     const { m } = fakeModule();
     const state = testState();
     act(() =>
@@ -219,14 +219,19 @@ describe("the screen panel", () => {
       act(() => {
         root.querySelector(`[data-screen-group="${key}"]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
-    expect(screenNames()).toEqual(["Controls", "Games", "Boot film"]);
+    const headings = () => [...root.querySelectorAll("[data-screen-scene-group]")].map((p) => p.textContent);
+    // The host's scenes stand under the parts of the host, in the order of their first scene.
+    expect(screenNames()).toEqual(["Controls", "Boot film", "Games"]);
+    expect(headings()).toEqual(["start", "games"]);
     pickGroup("repo:classic");
     expect(state.selectedGame.value).toBe("repo:classic");
     expect(m.screenScene).toHaveBeenLastCalledWith("game-runs");
     expect(screenNames()).toEqual(["Game runs"]);
+    // A list of one part needs no heading.
+    expect(headings()).toEqual([]);
     pickGroup("host");
     expect(m.screenScene).toHaveBeenLastCalledWith("games");
-    expect(screenNames()).toEqual(["Controls", "Games", "Boot film"]);
+    expect(screenNames()).toEqual(["Controls", "Boot film", "Games"]);
   });
 
   it("runs a game the firmware carries in the firmware's host, and lists no made-up screens for it", () => {
@@ -651,9 +656,11 @@ describe.runIf(built)("the firmware's screen in the browser", () => {
     expect(control(227, 159)).not.toContain("OK");
   });
 
-  it("lists the host's views after the controls page", () => {
+  it("lists the host's views after the controls page, each under a part of the host", () => {
     const keys = m.screenScenes().map((s) => s.key);
     expect(keys[0]).toBe("controls");
+    expect(m.screenScenes().filter((s) => !s.group)).toEqual([]);
+    expect(m.screenScenes().filter((s) => s.group === "test").map((s) => s.key)).toContain("test-menu");
     expect(keys).not.toContain("test");
     for (const k of ["start-report", "games", "settings", "sound", "warning-lights", "ball-sensors", "record-sensor", "name", "high-scores", "calibrate-touch"]) {
       expect(keys).toContain(k);

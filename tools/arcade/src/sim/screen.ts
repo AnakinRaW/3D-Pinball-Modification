@@ -43,6 +43,8 @@ export interface ScreenEvent {
 export interface Scene {
   key: string;
   label: string;
+  // the part of the host the scene belongs to, such as "service"; the list shows it as a heading
+  group?: string;
   inGame?: boolean;
 }
 

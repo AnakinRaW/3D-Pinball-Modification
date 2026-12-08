@@ -1540,6 +1540,15 @@ body.dragging {
   flex-direction: column;
   gap: 4px;
 }
+.screen-scene-group {
+  margin: 8px 0 0;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.screen-scene-group:first-child {
+  margin-top: 0;
+}
 .screen-budget {
   font-variant-numeric: tabular-nums;
 }

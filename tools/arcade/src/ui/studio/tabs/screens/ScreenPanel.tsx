@@ -740,6 +740,11 @@ export function ScreenScenes({ module, state }: { module: ScreenModule | null; s
   const gameScenes = scenes.value.filter((s) => s.inGame);
   const firmwarePicked = state.games.value.some((g) => g.key === screenSelection.value && g.source === "firmware");
   const shownScenes = screenSelection.value === "host" ? hostScenes : firmwarePicked ? [] : gameScenes;
+  // The scenes stand under the parts of the host they belong to, in the order the host shows them.
+  const groups = [...new Set(shownScenes.map((s) => s.group ?? ""))].map((group) => ({
+    group,
+    items: shownScenes.filter((s) => (s.group ?? "") === group),
+  }));
   return (
     <section class="card screen-scenes">
       <h2>Screens</h2>
@@ -765,20 +770,27 @@ export function ScreenScenes({ module, state }: { module: ScreenModule | null; s
         ))}
       </div>
       <div class="screen-scene-list" aria-label="Screens">
-        {shownScenes.map((item) => (
-          <button
-            key={item.key}
-            class={`screen-scene${scene.value === item.key ? " active" : ""}`}
-            data-screen-scene={item.key}
-            aria-pressed={scene.value === item.key}
-            onClick={() => {
-              scene.value = item.key;
-              void showScene(module, item.key);
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
+        {groups.map((g) => [
+          g.group && groups.length > 1 && (
+            <p key={`group:${g.group}`} class="screen-scene-group" data-screen-scene-group={g.group}>
+              {g.group}
+            </p>
+          ),
+          ...g.items.map((item) => (
+            <button
+              key={item.key}
+              class={`screen-scene${scene.value === item.key ? " active" : ""}`}
+              data-screen-scene={item.key}
+              aria-pressed={scene.value === item.key}
+              onClick={() => {
+                scene.value = item.key;
+                void showScene(module, item.key);
+              }}
+            >
+              {item.label}
+            </button>
+          )),
+        ])}
         {firmwarePicked && <p class="muted">The firmware's host runs this game, as on the machine</p>}
         {shownScenes.length === 0 && !firmwarePicked && <p class="muted">No screens found</p>}
       </div>
