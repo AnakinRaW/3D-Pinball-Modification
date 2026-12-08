@@ -31,7 +31,7 @@ const textAtStart = textShown.value;
 import { boxes, layoutName, layoutTexts, picked, repoLayouts, saved } from "../src/ui/studio/tabs/screens/layouts";
 import { boxAt, cursorOf, gripAt, gripOn, ScreenPanel, shareAt, splitGrid, textPlace, textShare } from "../src/ui/studio/tabs/screens/ScreenPanel";
 import { EDITOR_PX, editorPx } from "../src/ui/studio/editor-zoom";
-import { scene } from "../src/ui/studio/tabs/screens/screen-state";
+import { scene, screensPlaying } from "../src/ui/studio/tabs/screens/screen-state";
 
 // jsdom lays nothing out, so the text editor measures ranges without rectangles
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
@@ -320,6 +320,7 @@ describe("the layout editor", () => {
   beforeEach(() => {
     // Each test opens the text pane where it needs it.
     textShown.value = false;
+    screensPlaying.value = false;
     root = document.createElement("div");
     document.body.appendChild(root);
     layoutTexts.value = repoLayouts();
@@ -348,12 +349,50 @@ describe("the layout editor", () => {
       render(
         <>
           <LayoutFiles module={m} state={testState(game)} />
-          <ScreenPanel module={m} state={testState(game)} mode="edit" />
+          <ScreenPanel module={m} mode="edit" />
           <LayoutProperties module={m} />
         </>,
         root,
       ),
     );
+
+  it("plays the pages with the Play switch, where a press reaches the touch panel, and edits them again with Edit", () => {
+    const m = fakeModule();
+    const Screens = () => <ScreenPanel module={m} mode={screensPlaying.value ? "play" : "edit"} />;
+    act(() => render(<Screens />, root));
+    const press = () =>
+      act(() => {
+        const canvas = $("canvas.screen-canvas")!;
+        canvas.dispatchEvent(new PointerEvent("pointerdown", { clientX: 20, clientY: 20, pointerId: 1, bubbles: true }));
+        canvas.dispatchEvent(new PointerEvent("pointerup", { clientX: 20, clientY: 20, pointerId: 1, bubbles: true }));
+      });
+    expect($("[data-action=screens-edit]")!.getAttribute("aria-pressed")).toBe("true");
+    press();
+    expect(m.touch).not.toHaveBeenCalled();
+    click("[data-action=screens-play]");
+    expect(screensPlaying.value).toBe(true);
+    expect($("[data-action=screens-play]")!.getAttribute("aria-pressed")).toBe("true");
+    // Play keeps the zoom, and the editor's controls keep their place out of reach
+    const tools = () => $("[data-action=layout-text]")!.closest(".screen-edit-tools")!;
+    expect($("[data-action=screen-zoom-in]")).not.toBeNull();
+    expect(tools().classList.contains("idle")).toBe(true);
+    expect(tools().hasAttribute("inert")).toBe(true);
+    // the touch events take the text's place, so the screen keeps its share of the stage
+    act(() => {
+      textShown.value = true;
+    });
+    expect($(".text-pane")!.hidden).toBe(false);
+    expect(($(".text-pane-text") as HTMLElement).hidden).toBe(true);
+    expect($(".text-pane-events .screen-events")).not.toBeNull();
+    press();
+    expect(m.touch.mock.calls.map((c) => c[0])).toEqual([true, false]);
+    click("[data-action=screens-edit]");
+    expect(screensPlaying.value).toBe(false);
+    expect(tools().classList.contains("idle")).toBe(false);
+    expect(($(".text-pane-text") as HTMLElement).hidden).toBe(false);
+    // the editor shows the open file again
+    expect(m.screenScene).toHaveBeenLastCalledWith("restarted");
+  });
 
   it("opens with the text beside the screen", () => {
     expect(textAtStart).toBe(true);
@@ -396,7 +435,7 @@ describe("the layout editor", () => {
     expect(files()).toContain("notice-view");
     expect(files()).not.toContain("free-play/play");
     type("menu");
-    expect(files()).toEqual(["edge-menu-view"]);
+    expect(files()).toEqual(["edge-menu-view", "test-menu-view"]);
     type("nothing");
     expect(files()).toEqual([]);
     expect($(".layout-picker-menu")!.textContent).toContain("No match");
@@ -449,6 +488,7 @@ describe("the layout editor", () => {
       "service",
       "settings",
       "stage",
+      "test",
       "built in",
     ]);
     expect(files().indexOf("toast-view")).toBeLessThan(files().indexOf("notice-view"));

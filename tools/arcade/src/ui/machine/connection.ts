@@ -71,7 +71,17 @@ export const irLinesSeen = signal(false);
 
 let relay: RelayClient | null = null;
 
+// What watches the program's lines as they come, such as a device's page of the operator test.
+const lineWatchers = new Set<(line: PortLine) => void>();
+
+// Hands every line from the Teensy to `watcher` until the returned function is called.
+export function watchLines(watcher: (line: PortLine) => void): () => void {
+  lineWatchers.add(watcher);
+  return () => lineWatchers.delete(watcher);
+}
+
 export function addLine(line: PortLine) {
+  if (line.dir === "in") lineWatchers.forEach((w) => w(line));
   portLines.push({ ...line, n: ++lineNumber });
   if (portLines.length > SHOWN_LINES + 100) portLines.splice(0, portLines.length - SHOWN_LINES);
   relay?.line(line);

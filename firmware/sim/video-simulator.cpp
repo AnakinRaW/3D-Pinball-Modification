@@ -94,11 +94,14 @@ void videoBegin(Screen& screen) {
     player->begin();
 }
 
-void videoPass() {
+void videoPass(bool playerRuns) {
     if (player == nullptr) {
         return;
     }
     while (service.serveNext()) {
+    }
+    if (!playerRuns) {
+        return;
     }
     PinballEvents out;
     player->update(nowUs(), out);

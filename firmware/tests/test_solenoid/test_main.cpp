@@ -19,6 +19,10 @@
 //   contact-fault     a contact closed for FAIL_MS fails, and works again once open
 //   wrap              the pull, the cool-down and the fault time hold across the wrap of nowUs()
 //   bad-index         a coil or a sensed solenoid past the last is refused
+//   settings          pullMs() gives each pull time as configure() held it, and isArmed() what
+//                     arm() set last
+//   pull-count        pulls() counts every pull a coil starts, from fire(), from its contact and at
+//                     the start, and nothing for a refused fire()
 //   second-driver     a second driver's begin() fails and touches no pin
 //   warnings          every reason begin() fails for and every pull time out of its range
 //                     stands in the log as a warning
@@ -585,6 +589,54 @@ static void testBadIndex() {
     TEST_ASSERT_FALSE(coils.ballOn(UINT8_MAX));
 }
 
+static void testSettings() {
+    SolenoidDriver::Settings s;
+    s.pullMs[0] = SolenoidDriver::PULL_MIN_MS - 1;
+    s.pullMs[1] = SolenoidDriver::PULL_MAX_MS + 1;
+    s.pullMs[2] = SolenoidDriver::PULL_BUMPER_MS + 1;
+    s.pullMs[3] = SolenoidDriver::PULL_SCOOP_MS;
+    coils.configure(s);
+    TEST_ASSERT_EQUAL_UINT32(SolenoidDriver::PULL_MIN_MS, coils.pullMs(0));
+    TEST_ASSERT_EQUAL_UINT32(SolenoidDriver::PULL_MAX_MS, coils.pullMs(1));
+    TEST_ASSERT_EQUAL_UINT32(SolenoidDriver::PULL_BUMPER_MS + 1, coils.pullMs(2));
+    TEST_ASSERT_EQUAL_UINT32(SolenoidDriver::PULL_SCOOP_MS, coils.pullMs(3));
+    TEST_ASSERT_EQUAL_UINT32(0, coils.pullMs(COILS));
+    coils.arm(true);
+    TEST_ASSERT_TRUE(coils.isArmed());
+    coils.arm(false);
+    TEST_ASSERT_FALSE(coils.isArmed());
+    coils.configure(SolenoidDriver::Settings{});
+}
+
+static void testPullCount() {
+    uint32_t before[COILS] = {};
+    for (uint8_t c = 0; c < COILS; ++c) {
+        before[c] = coils.pulls(c);
+        // The start-up pull counts as well.
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT32(1, before[c]);
+    }
+    uint32_t t = GPT2_CNT + LONG_US;
+    runUntil(t);
+    TEST_ASSERT_TRUE(coils.fire(3));
+    // A refused fire() during the pull counts nothing.
+    TEST_ASSERT_FALSE(coils.fire(3));
+    runUntil(t + LONG_US);
+    TEST_ASSERT_EQUAL_UINT32(before[3] + 1, coils.pulls(3));
+    // An armed contact's closing counts for its coil.
+    coils.arm(true);
+    t = t + 2 * LONG_US;
+    edge(t, 1, HIGH);
+    edge(t + BALL_US, 1, LOW);
+    runUntil(t + LONG_US);
+    coils.arm(false);
+    TEST_ASSERT_EQUAL_UINT32(before[1] + 1, coils.pulls(1));
+    TEST_ASSERT_EQUAL_UINT32(before[0], coils.pulls(0));
+    TEST_ASSERT_EQUAL_UINT32(before[2], coils.pulls(2));
+    TEST_ASSERT_EQUAL_UINT32(0, coils.pulls(COILS));
+    // The contact's hit stays out of the tests after this one.
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+}
+
 static void testSecondDriver() {
     EventQueue otherQueue;
     DriverTick otherTick;
@@ -639,6 +691,8 @@ int main() {
     RUN_TEST(testContactFault);
     RUN_TEST(testWrap);
     RUN_TEST(testBadIndex);
+    RUN_TEST(testSettings);
+    RUN_TEST(testPullCount);
     RUN_TEST(testSecondDriver);
     RUN_TEST(testWarnings);
     return UNITY_END();

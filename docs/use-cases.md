@@ -52,7 +52,7 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 | A release that brings no ball into the plunger lane is reported. The game decides whether to try again. | [Release](firmware/components/drain.md#release) |
 | The next ball comes into the plunger lane once the drained one is in the store. | [Example game](firmware/game-abstraction.md#an-example-game) |
 | The game ends once its last ball has drained. | [Game lifecycle](firmware/game-abstraction.md#game-lifecycle) |
-| The ball separator moves only while no coil pulls. | **Not covered.** The power budget relies on it. Nothing in the firmware enforces it. A multiball releases a ball while the bumpers can fire. |
+| The ball separator moves only while no coil pulls. | **Not covered** during a game. The power budget relies on it. The [operator test](firmware/operator-test.md#safety) keeps the two apart. Nothing in a game does. A multiball releases a ball while the bumpers can fire. |
 | The drain lamp shows what the game sets. | [Drain lamp](firmware/components/drain.md#drain-lamp) |
 
 ## Scoop

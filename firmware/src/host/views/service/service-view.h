@@ -1,4 +1,5 @@
-// Draws Service with the operator's steps, the lights' adapter, the firmware and the config.
+// Draws Service with the operator's steps, the lights' adapter, the operator test, the firmware and
+// the config.
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
@@ -18,12 +19,13 @@ public:
     /// What the player can press. A press on the adapter's row opens the dialog, and ADAPTER
     /// comes with the adapter's new rating in amperes once the dialog confirmed it. ANSWER stays in
     /// the view: the dialog's buttons report it, with 1 for the change.
-    enum Action : uint8_t { BACK, RECORD, CALIBRATE, ADAPTER, ANSWER };
+    enum Action : uint8_t { BACK, RECORD, CALIBRATE, ADAPTER, TEST, ANSWER };
     /// The names on_press takes for the actions, nullptr for an action no press reports.
-    static constexpr const char* ACTIONS[] = {"back", "record", "calibrate", "adapter", nullptr};
+    static constexpr const char* ACTIONS[] = {"back",    "record", "calibrate",
+                                              "adapter", "test",   nullptr};
     /// The widgets the view needs in its layout file.
-    static constexpr const char* WIDGETS[] = {"back",    "record",   "calibrate",
-                                              "adapter", "firmware", "config"};
+    static constexpr const char* WIDGETS[] = {"back", "record",   "calibrate", "adapter",
+                                              "test", "firmware", "config"};
     /// The widgets the view needs in the layout file of the adapter's dialog.
     /// The widget the adapter's dialog opens in, which names the dialog's file with content.
     static constexpr const char* DIALOG_PLACE = "adapter_dialog";

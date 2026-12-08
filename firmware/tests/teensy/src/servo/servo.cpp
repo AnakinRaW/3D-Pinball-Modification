@@ -5,6 +5,7 @@
 //   ends         the seesaw reaches both end positions without straining (asks at the bench)
 //   defaults     without configure(), the end positions take the default angles
 //   speed        a slow and a fast setting move the pulse at the speed they set
+//   live         angles handed to configure() after begin() give their pulses from the next move
 //
 // Wiring: the SER0049 on pin 0, and a wire from pin 0 to pin 1, where the program times each
 // pulse edge. Without the wire, the timed tests report SKIP.
@@ -52,6 +53,7 @@ static ServoDriver endsServo;
 static ServoDriver defaultServo;
 static ServoDriver slowServo;
 static ServoDriver fastServo;
+static ServoDriver liveServo;
 
 // The capture interrupt keeps each edge's cycle count with the pin's level in bit 0.
 EXTMEM static volatile uint32_t edges[EDGES];
@@ -378,12 +380,43 @@ static void testSpeed() {
     }
 }
 
+// live: angles handed to configure() after begin() give the pulses of those angles from the next
+// move on, while the servo keeps its target until then.
+static void testLive() {
+    startCapture();
+    if (!liveServo.begin()) {
+        test::fail("begin() false", "begin() true");
+        return;
+    }
+    collect(SETTLE_MS);
+    if (wireMissing()) {
+        return;
+    }
+    ServoDriver::Settings settings;
+    settings.startDeg = uint8_t(SET_START_DEG);
+    settings.endDeg = uint8_t(SET_END_DEG);
+    liveServo.configure(settings);
+    if (!checkSteady("the start before the move", widthOfNs(DEFAULT_START_DEG))) {
+        return;
+    }
+    moveAndSettle(liveServo, ServoDriver::Position::END);
+    if (!checkSteady("the end", widthOfNs(SET_END_DEG))) {
+        return;
+    }
+    moveAndSettle(liveServo, ServoDriver::Position::START);
+    if (!checkSteady("the start", widthOfNs(SET_START_DEG))) {
+        return;
+    }
+    test::pass();
+}
+
 static const Test TESTS[] = {
     {"servo.first-pulse", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testFirstPulse, nullptr},
     {"servo.pulses", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testPulses, nullptr},
     {"servo.ends", RunsOn::BENCH, ENDS_LIMIT_S, ENDS_LIMIT_S, testEnds, nullptr},
     {"servo.defaults", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testDefaults, nullptr},
     {"servo.speed", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testSpeed, nullptr},
+    {"servo.live", RunsOn::TEENSY, TEENSY_LIMIT_S, TEENSY_LIMIT_S, testLive, nullptr},
 };
 
 extern const Program SERVO = {TESTS, sizeof TESTS / sizeof TESTS[0]};

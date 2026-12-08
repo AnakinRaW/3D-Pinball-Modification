@@ -4,16 +4,27 @@
 import { signal } from "@preact/signals";
 import { Suspense } from "preact/compat";
 import { useEffect } from "preact/hooks";
+import type { Model } from "../../state";
 import { connection, linkState, loadChecker, port, status } from "./connection";
+import { machineModel } from "./drawing";
+import type { LinkState } from "./connection";
 import { GROUPS, SECTIONS, section } from "./sections";
 
 // the open page, by its key
-export const open = signal("files");
+export const open = signal("devices");
 // whether the view itself opened the serial monitor, for a program that showed no card service at first
 let monitorForProgram = false;
 
-export function MachineView() {
+// What a page that does not work with the link needs: the Teensy on the cable, or the pinball
+// firmware on it.
+function needs(link: LinkState): string {
+  return link === "other" ? "This page needs the pinball firmware on the Teensy." : "Connect the Teensy to use this page.";
+}
+
+export function MachineView({ model }: { model?: Model }) {
   useEffect(loadChecker, []);
+  // the pages that draw the machine take its drawing from here
+  if (model && machineModel.peek() !== model) machineModel.value = model;
   const link = linkState.value;
   const c = connection.value;
   const p = port.value;
@@ -26,14 +37,14 @@ export function MachineView() {
       open.value = "serial-monitor";
       monitorForProgram = true;
     } else if (c && monitorForProgram) {
-      if (open.value === "serial-monitor") open.value = "files";
+      if (open.value === "serial-monitor") open.value = "devices";
       monitorForProgram = false;
     }
   }, [p, c, working]);
-  // a page that does not work with the link as it is gives way to the first one that does
-  const picked = section(open.value) ?? SECTIONS[0];
-  const current = picked.works(link) ? picked : (SECTIONS.find((x) => x.works(link)) ?? picked);
+  // every page opens; one that does not work with the link shows with its controls disabled
+  const current = section(open.value) ?? SECTIONS[0];
   const Page = current.page;
+  const works = current.works(link);
   return (
     <main class="machine-view">
       <nav class="list machine-rail" aria-label="Machine">
@@ -47,7 +58,7 @@ export function MachineView() {
                   key={x.key}
                   class={`rail-entry${x.key === current.key ? " on" : ""}`}
                   data-section={x.key}
-                  disabled={!x.works(link)}
+                  data-off={x.works(link) ? undefined : ""}
                   aria-current={x.key === current.key ? "page" : undefined}
                   onClick={() => (open.value = x.key)}
                 >
@@ -64,7 +75,19 @@ export function MachineView() {
         </p>
       </nav>
       <Suspense fallback={<div class="machine-page" />}>
-        <Page />
+        {works ? (
+          // a page mounts again once its link comes, so it starts its work then
+          <Page key="works" />
+        ) : (
+          <div class="machine-off" data-off-page>
+            <p class="machine-needs" data-needs>
+              {needs(link)}
+            </p>
+            <fieldset class="machine-locked" disabled>
+              <Page key="off" />
+            </fieldset>
+          </div>
+        )}
       </Suspense>
     </main>
   );

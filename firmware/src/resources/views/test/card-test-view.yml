@@ -1,0 +1,15 @@
+# The memory card's station of CardTestView: the log's lost lines and the result of a written and
+# read test file. Every value comes from the class.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: MEMORY CARD
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - {type: bulb, name: state, x: 294, y: 9}
+  - {type: label, text: "{fault}", font: text, color: fault_text, x: 8, y: 42}
+  - {type: label, text: "Log lines lost {lost}", font: text, x: 8, y: 66}
+  - {type: label, text: "{result}", font: text_bold, color: cyan, x: 8, y: 104}
+  - {type: label, text: Writes /operator-test.txt and reads it back, font: text, size: 12, color: dim_text, x: 8, y: 140}
+  - {type: button, name: write, plaque: gold, text: WRITE AND READ, width: 200, height: 44, x: 6, y: 194, on_press: write}

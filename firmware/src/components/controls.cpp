@@ -1129,6 +1129,84 @@ lv_obj_t* touchMark(lv_obj_t* parent) {
     return m;
 }
 
+constexpr int32_t COMPASS_RIM_PX = 3;        // the compass's gold ring
+constexpr int32_t COMPASS_LETTERS_PX = 18;   // the room inside the ring for N, E, S and W
+constexpr int32_t NEEDLE_PX = 4;             // the needle's width
+constexpr int32_t HUB_PX = 10;               // the dot over the needle's root
+constexpr int32_t DEGREES_TO_DECI = 10;
+/// The four points of a compass, clockwise from the top
+constexpr const char* POINTS[] = {"N", "E", "S", "W"};
+
+// Draws the ring, the needle at the angle the object's user data holds and the hub over its root.
+static void drawCompass(lv_event_t* e) {
+    lv_obj_t* o = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    const int32_t deci = int32_t(reinterpret_cast<intptr_t>(lv_obj_get_user_data(o)));
+    lv_layer_t* layer = lv_event_get_layer(e);
+    lv_area_t box;
+    lv_obj_get_coords(o, &box);
+    const int32_t cx = (box.x1 + box.x2) / HALF;
+    const int32_t cy = (box.y1 + box.y2) / HALF;
+    const int32_t radius = lv_area_get_width(&box) / HALF;
+    lv_draw_rect_dsc_t r;
+    lv_draw_rect_dsc_init(&r);
+    r.radius = LV_RADIUS_CIRCLE;
+    r.bg_opa = LV_OPA_COVER;
+    r.bg_color = rgb(color::NIGHT);
+    r.border_width = COMPASS_RIM_PX;
+    r.border_color = rgb(color::GOLD);
+    lv_draw_rect(layer, &r, &box);
+    // lv_trigo_sin() takes whole degrees and gives the sine scaled to LV_TRIGO_SIN_MAX.
+    const int32_t degrees = deci / DEGREES_TO_DECI;
+    const int32_t length = radius - COMPASS_LETTERS_PX;
+    lv_draw_line_dsc_t l;
+    lv_draw_line_dsc_init(&l);
+    l.color = rgb(color::CYAN);
+    l.width = NEEDLE_PX;
+    l.round_end = 1;
+    l.p1 = {cx, cy};
+    l.p2 = {cx + length * lv_trigo_sin(int16_t(degrees)) / LV_TRIGO_SIN_MAX,
+            cy - length * lv_trigo_cos(int16_t(degrees)) / LV_TRIGO_SIN_MAX};
+    lv_draw_line(layer, &l);
+    r.border_width = 0;
+    r.bg_color = rgb(color::BULB);
+    const lv_area_t hub = {cx - HUB_PX / HALF, cy - HUB_PX / HALF, cx + HUB_PX / HALF,
+                           cy + HUB_PX / HALF};
+    lv_draw_rect(layer, &r, &hub);
+}
+
+lv_obj_t* compass(lv_obj_t* parent, int32_t size) {
+    lv_obj_t* c = inside(parent, lv_obj_create);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_size(c, size, size);
+    lv_obj_set_clickable(c, false);
+    lv_obj_set_scrollable(c, false);
+    lv_obj_add_event_cb(c, drawCompass, LV_EVENT_DRAW_MAIN_END, nullptr);
+    // N stands at the top, then E, S and W clockwise, each inside the ring.
+    const lv_align_t aligns[] = {LV_ALIGN_TOP_MID, LV_ALIGN_RIGHT_MID, LV_ALIGN_BOTTOM_MID,
+                                 LV_ALIGN_LEFT_MID};
+    const int32_t inset = COMPASS_RIM_PX + COMPASS_RIM_PX;
+    const int32_t xs[] = {0, -inset, 0, inset};
+    const int32_t ys[] = {inset, 0, -inset, 0};
+    for (size_t i = 0; i < sizeof aligns / sizeof aligns[0]; ++i) {
+        lv_obj_t* letter =
+            label(c, POINTS[i], &montserrat_bold_14, i == 0 ? color::BULB : color::MUTED);
+        lv_obj_align(letter, aligns[i], xs[i], ys[i]);
+    }
+    return c;
+}
+
+int32_t compassAngle(const lv_obj_t* compass) {
+    // LVGL reads the user data through a pointer that is not const, and changes nothing.
+    void* angle = lv_obj_get_user_data(const_cast<lv_obj_t*>(compass));
+    return int32_t(reinterpret_cast<intptr_t>(angle));
+}
+
+void setCompass(lv_obj_t* compass, int32_t deciDegrees) {
+    const int32_t turned = (deciDegrees % DECIDEGREES + DECIDEGREES) % DECIDEGREES;
+    lv_obj_set_user_data(compass, reinterpret_cast<void*>(intptr_t(turned)));
+    lv_obj_invalidate(compass);
+}
+
 // the flipper's pivot and tip, which the loading sign's rim and body draw
 static lv_point_precise_t flipperPoints[FLIPPER_POINTS];
 // the gold line from its start to the bumper's edge

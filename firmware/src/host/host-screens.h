@@ -74,7 +74,7 @@ public:
     ///
     /// @param host    The game host the screens launch and stop the games through.
     /// @param card    The card's storage driver, whose fault tells that no card is in.
-    /// @param config  The machine config, which holds the levels and the options the player sets.
+    /// @param config  The machine config, which holds the levels and the effects the player sets.
     /// @param sounds  The sounds whose volumes the Sound page sets.
     /// @param touch   The touch driver, which the touch calibration reads and sets.
     HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
@@ -104,7 +104,7 @@ public:
     void restarted(Restart cause) { restartCause = cause; }
 
     /// Builds the menu at the right edge and the curtain on the host's layer, both out of sight,
-    /// and takes the levels and the options from the config.
+    /// and takes the levels and the effects from the config.
     ///
     /// The lights take their brightness at once, and the sounds keep the volumes their
     /// configure() took from the same config. A mute the config keeps silences them at once.
@@ -161,8 +161,8 @@ public:
     /// @param sound  True for Sound, false for Lights.
     void openLevels(bool sound);
 
-    /// Opens Options, as its tile in Settings does.
-    void openOptions();
+    /// Opens Effects, as its tile in Settings does.
+    void openEffects();
 
     /// Opens Service, as its row in Settings does.
     void openService();
@@ -199,6 +199,18 @@ public:
     /// leads back to the game choice, to the running game or on from the start report.
     void back();
 
+    /// Takes the operator test, which Service and the warning lights lead to.
+    ///
+    /// @note  The main task calls it before begin().
+    void useTest(TestEntry& entry) {
+        test = &entry;
+        settings.useTest(entry);
+        entry.usePages(pages);
+    }
+
+    /// Opens the operator test's menu, as its row in Service does.
+    void openTest();
+
     /// Sets a level, as its slider does, and saves it in the config.
     ///
     /// @param level    The level.
@@ -208,10 +220,10 @@ public:
     /// Gets a level the player set, from 0 to 100.
     int32_t level(Level which) const { return settings.level(which); }
 
-    /// Turns an option on or off, as its switch on Options does, and saves it in the config.
+    /// Turns an effect on or off, as its switch on Effects does, and saves it in the config.
     ///
-    /// @param option  OptionsView::ANIMATED or OptionsView::BOOT_FILM.
-    void setOption(uint8_t option, bool on) { settings.setOption(option, on); }
+    /// @param effect  EffectsView::ANIMATED or EffectsView::BOOT_FILM.
+    void setEffect(uint8_t effect, bool on) { settings.setEffect(effect, on); }
 
     /// Leads from Game over to the first player's name, as a tap on Game over does.
     void goOn() { postGame.goOn(); }
@@ -323,6 +335,7 @@ private:
     PageStack pages;
     SettingsPages settings;
     PostGamePages postGame;
+    TestEntry* test = nullptr;   // the operator test, nullptr without one
     Restart restartCause = Restart::NONE;
     bool reported = false;       // the start report has had its turn
     uint16_t starvedSeen = 0;    // the starved builds the host has answered

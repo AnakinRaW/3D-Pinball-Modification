@@ -784,6 +784,12 @@ lv_obj_t* createTag(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, 
     return o;
 }
 
+lv_obj_t* createCompass(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
+    lv_obj_t* o = controls::compass(parent, w.width);
+    controls::setCompass(o, w.value);
+    return o;
+}
+
 /// How a slide builds one kind of widget.
 struct Build {
     lv_obj_t* (*create)(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
@@ -824,6 +830,7 @@ constexpr Build BUILDS[] = {
     {createValance, WidgetKind::VALANCE, true},
     {createLettering, WidgetKind::LETTERING, true},
     {createTag, WidgetKind::TAG, false},
+    {createCompass, WidgetKind::COMPASS, true},
 };
 
 /// Gets whether BUILDS holds a row for every kind of widget, at the kind's place.

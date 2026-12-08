@@ -3,8 +3,9 @@
 // whenever the rod moves and once it comes to rest. The reads run in the background, so no caller
 // ever waits for the sensor.
 //
-// The driver also tells at the start whether the magnet sits at the right gap. It reports the
-// sensor failed when the sensor is missing at the start or stops answering later.
+// The driver also tells at the start whether the magnet sits at the right gap, and on request
+// keeps telling it while the rod turns. It reports the sensor failed when the sensor is missing at
+// the start or stops answering later.
 //
 // Design: docs/firmware/drivers/magnetic-rotary.md.
 #pragma once
@@ -13,7 +14,7 @@
 #include "drivers/driver-base.h"
 #include "io/i2c-bus.h"
 
-/// What the AS5600 said about the magnet at begin().
+/// What the AS5600 said about the magnet.
 struct MagnetState {
     bool detected;    // a magnet is there
     bool tooWeak;     // the gain is at its maximum, so the magnet is too far away
@@ -31,6 +32,9 @@ public:
     /// The time without a working read after which the sensor counts as failed.
     static constexpr uint32_t FAIL_MS = 1000;   // magnetic-rotary model: t_fail
     static constexpr uint8_t SENSOR = 0;        // the source of the events, the build's one sensor
+    /// How many angle reads lie between two reads of the magnet while watchMagnet() is on, a
+    /// decision: 50 ms at the 5 ms tick, as often as the operator test redraws.
+    static constexpr uint32_t MAGNET_READS = 10;
 
     /// Creates a driver that reads the AS5600 on @p bus.
     ///
@@ -63,10 +67,24 @@ public:
     /// @note    Any task may call it.
     int32_t position() const { return int32_t(steps); }
 
-    /// Gets what the AS5600 said about the magnet at begin().
+    /// Gets what the AS5600 said about the magnet last: at begin(), and every MAGNET_READS angle
+    /// reads while watchMagnet() is on.
+    ///
+    /// Whether the driver reports the rod's turns follows the magnet begin() found alone, so a
+    /// magnet that appears later counts from the next start.
     ///
     /// @return  All false and a gain of 0 before begin() and after a failed begin().
-    MagnetState magnet() const { return found; }
+    /// @note    Any task may call it.
+    MagnetState magnet() const;
+
+    /// Starts or stops reading the magnet between the angle reads.
+    ///
+    /// While on, the driver reads STATUS and AGC after every MAGNET_READS angle reads and points
+    /// the AS5600 back at its angle afterwards, so the turns go on counting.
+    ///
+    /// @param on  True starts the reads, false stops them after the one under way.
+    /// @note      Any task may call it.
+    void watchMagnet(bool on) { magnetWatched = on; }
 
     /// Gets part 0 as failed from a begin() the AS5600 did not answer on, or once no read has
     /// worked for FAIL_MS since begin() succeeded.
@@ -79,8 +97,15 @@ public:
 private:
     /// Ends a read in the bus's interrupt: adds the step since the last reading and publishes.
     ///
-    /// @param errors  The controller's error flags, 0 when the read worked.
-    void done(uint32_t errors);
+    /// @param errors   The controller's error flags, 0 when the read worked.
+    /// @param pointed  True for the read that pointed the AS5600 back at its angle first.
+    void done(uint32_t errors, bool pointed);
+
+    /// Ends the read of STATUS between two angle reads, and asks for AGC.
+    void statusDone(uint32_t errors);
+
+    /// Ends the read of AGC between two angle reads, and lets the next tick point the AS5600 back.
+    void agcDone(uint32_t errors);
 
     /// Publishes the position once it lies DEAD_STEPS from the one last published, and the rest
     /// once a movement has stayed within DEAD_STEPS for STILL_READS reads.
@@ -103,16 +128,27 @@ private:
     io::I2cTransfer readAgc;
     io::I2cTransfer pointAtAngle;   // writes the pointer to RAW ANGLE and reads the first angle
     io::I2cTransfer readAngle;      // reads RAW ANGLE, where the pointer stays
+    io::I2cTransfer watchStatus;    // reads STATUS while the magnet is watched
+    io::I2cTransfer watchAgc;       // reads AGC while the magnet is watched
+    io::I2cTransfer repoint;        // writes the pointer back to RAW ANGLE and reads the angle
     DriverEvent storage[QUEUE_DEPTH] = {};
     EventQueue::Producer* out = nullptr;
 
     bool begun = false;
-    volatile bool begunOk = false;   // the driver tick reads it
-    bool missing = false;            // the AS5600 did not answer at begin()
-    MagnetState found = {};
-    volatile uint32_t steps = 0;        // the position, moved by the bus's interrupt
-    volatile uint32_t lastGoodUs = 0;   // nowUs() at the end of the last working read
-    volatile uint32_t lastErrors = 0;   // the error flags of the last failed read
+    volatile bool begunOk = false;      // the driver tick reads it
+    bool missing = false;               // the AS5600 did not answer at begin()
+    MagnetState found = {};             // what begin() read, which decides whether turns count
+    volatile uint16_t lastMagnet = 0;   // STATUS in the high byte and AGC in the low, read last
+    volatile bool magnetWatched = false;
+    /// The AS5600's pointer may lie off RAW ANGLE after a read of the magnet, so an angle read
+    /// without a pointer write would read the wrong register.
+    volatile bool pointerAway = false;
+    volatile bool magnetReading = false;   // STATUS or AGC is requested and has not ended
+    uint8_t watchedStatus = 0;             // the byte watchStatus reads
+    uint8_t watchedAgc = 0;                // the byte watchAgc reads
+    volatile uint32_t steps = 0;           // the position, moved by the bus's interrupt
+    volatile uint32_t lastGoodUs = 0;      // nowUs() at the end of the last working read
+    volatile uint32_t lastErrors = 0;      // the error flags of the last failed read
 
     // what the bus's interrupt alone keeps about the rod
     uint16_t lastAngle = 0;    // the angle of the last working read
@@ -120,4 +156,5 @@ private:
     bool failing = false;      // the last read failed
     bool moving = false;       // a ROTOR_MOVED has gone out since the last ROTOR_STOPPED
     uint32_t stillReads = 0;   // the reads within DEAD_STEPS since the last ROTOR_MOVED
+    uint32_t angleReads = 0;   // the angle reads since the magnet was read last
 };

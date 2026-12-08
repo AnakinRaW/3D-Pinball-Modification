@@ -1,38 +1,37 @@
 // The machine's display in the studio: the pixels the firmware's screen component sends to the
-// simulated display, at the panel's 320 × 240 pixels or scaled up. In the Play tab the mouse or a
-// finger on the canvas is the touch panel's finger, and the touch events and gestures the firmware
-// made of it are listed. In the Screens tab the canvas shows the open layout file in one of the
-// scenes that build from it: a press picks the widget under it, a drag moves it, and an edge or a
-// corner of the picked widget sizes it.
+// simulated display, at the panel's 320 × 240 pixels or scaled up. In the Simulate tab the mouse or
+// a finger on the canvas is the touch panel's finger on the simulated machine, and the touch events
+// and gestures the firmware made of it are listed. In the Screens tab the canvas edits the open
+// layout file in one of the scenes that build from it: a press picks the widget under it, a drag
+// moves it, and an edge or a corner of the picked widget sizes it. Its Play switch hands the canvas
+// to the touch panel, so a press goes to the page as on the machine and leads to the next one. The
+// pages beside it list every scene of the host, each a page of the display filled with made-up data.
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { budgetOf, WINDOW_MS, type Budget, type Frame } from "../../../../model/budget";
-import type { State } from "../../../../state";
 import { sources } from "../../../../sources";
 import {
   cutFrames,
   putOnCard,
   rgb565ToRgba,
-  SCALES,
   SCREEN_HEIGHT,
   SCREEN_WIDTH,
   screenPoint,
   TouchInput,
   type CardFile,
-  type Scale,
   type ScreenEvent,
   type ScreenModule,
 } from "../../../../sim/screen";
 import type { LayoutBox } from "../../../../sim/layouts";
 import { setKey, valueOf } from "./layout-edit";
 import { LayoutText, revealPicked } from "./LayoutEditor";
-import { LAYOUT_SCENES } from "../../../../sim/layouts";
-import { boxes, codeScene, commitLayout, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, playTransition, previewLayout, showLayout, showsLayout, transitionsOf, type EditorModule } from "./layouts";
-import { scene, scenes } from "./screen-state";
+import { gameOfLayout, LAYOUT_SCENES } from "../../../../sim/layouts";
+import { boxes, codeScene, commitLayout, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, playTransition, previewLayout, showCodeScene, showLayout, showsLayout, transitionsOf, type EditorModule } from "./layouts";
+import { scene, scenes, screensPlaying } from "./screen-state";
 
 const EVENTS_SHOWN = 14;
 const BUDGET_EVERY_MS = 250; // how often the budget readout follows the frames
-const scale = signal<Scale>(2);
+const SIMULATE_SCALE = 2; // Simulate shows the display at twice its pixels
 // The layout file's text in the Screens tab, open at first. It stands on a side of the screen's
 // pane and takes a share of the stage, which the separator between the two panes sets.
 export const textShown = signal(true);
@@ -121,9 +120,6 @@ function TextSplit({ hidden }: { hidden: boolean }) {
     />
   );
 }
-const screenSelection = signal("host");
-
-type ScreenState = Pick<State, "games" | "selectedGame">;
 
 function hasScreen(module: ScreenModule | null): module is ScreenModule {
   if (!module) return false;
@@ -168,47 +164,29 @@ async function showScene(module: ScreenModule, key: string): Promise<void> {
   if (scene.value === key) module.screenScene(key);
 }
 
-// the scene in which the firmware's host runs one of the firmware's games
-const HOST_SCENE = "host";
-
-function sceneFromPress(key: string, state: ScreenState): void {
-  scene.value = key;
-  // the firmware's host leads its game's screens itself, so the game stays picked
-  if (key === HOST_SCENE) return;
-  const found = scenes.value.find((s) => s.key === key);
-  if (found?.inGame) {
-    if (screenSelection.value === "host") {
-      const game = state.selectedGame.value ?? state.games.value[0]?.key;
-      if (game) {
-        screenSelection.value = game;
-        state.selectedGame.value = game;
-      }
-    }
-  } else {
-    screenSelection.value = "host";
-  }
-}
-
-function pickScreenGroup(module: ScreenModule, state: ScreenState, group: string): void {
-  screenSelection.value = group;
-  if (group !== "host") state.selectedGame.value = group;
-  // a game the firmware carries runs in the firmware's host, with its screens as the machine shows them
-  const firmware = state.games.value.find((g) => g.key === group && g.source === "firmware");
-  if (firmware) {
-    scene.value = HOST_SCENE;
-    module.screenPlay(firmware.id);
+// Opens a page of the gallery: the layout file that builds it with the page as its sample, a host's
+// view before a game's slide, or the page alone where no file builds it.
+export async function openPage(module: ScreenModule, key: string): Promise<void> {
+  if (!hasLayouts(module)) {
+    scene.value = key;
+    await showScene(module, key);
     return;
   }
-  const target =
-    group === "host"
-      ? (scenes.value.find((s) => s.key === "games" && !s.inGame) ?? scenes.value.find((s) => !s.inGame))
-      : scenes.value.find((s) => s.key === scene.value && s.inGame) ??
-        scenes.value.find((s) => s.key === "game-runs" && s.inGame) ??
-        scenes.value.find((s) => s.inGame);
-  if (target && target.key !== scene.value) {
-    scene.value = target.key;
-    void showScene(module, target.key);
+  const known = new Set(module.layoutNames());
+  const files = Object.keys(LAYOUT_SCENES).filter((name) => known.has(name) && LAYOUT_SCENES[name].includes(key));
+  const file = files.find((name) => gameOfLayout(name) === null) ?? files[0];
+  if (!file) {
+    const card = SCENE_FILES[key];
+    scene.value = key;
+    if (card) await putOnCard(module, card);
+    if (scene.value === key) showCodeScene(module, key);
+    return;
   }
+  showLayout(module, file);
+  if (scene.value === key) return;
+  scene.value = key;
+  module.screenScene(key);
+  boxes.value = module.layoutBoxes(file);
 }
 
 const LABELS: Record<ScreenEvent["type"], string> = {
@@ -433,7 +411,11 @@ function Transitions({ module }: { module: EditorModule }) {
   );
 }
 
-export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenModule | null; state: ScreenState; mode?: "play" | "edit" }) {
+// Simulate runs the machine's host on the screen. Edit and Play show the gallery's pages of the
+// Screens tab: Edit edits the open layout file on them, and Play takes the finger as the touch panel.
+export type ScreenMode = "simulate" | "edit" | "play";
+
+export function ScreenPanel({ module, mode = "simulate" }: { module: ScreenModule | null; mode?: ScreenMode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<TouchInput | null>(null);
   const drag = useRef<Drag | null>(null);
@@ -464,20 +446,24 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
     };
   }, [mode, module]);
 
+  const gallery = mode !== "simulate";
   useEffect(() => {
     if (!hasScreen(module)) return;
     setBegun(module.screenBegin());
-    scenes.value = module.screenScenes();
-    // The previews reach the card while the game choice shows, and a card that turns to its game
-    // after they have landed plays one.
-    for (const file of PREVIEW_FILES) void putOnCard(module, file);
-    // the screen draws the views from the layout files as the repository or the editor holds them
-    if (hasLayouts(module)) loadLayouts(module);
-    // The editor shows the open file in a scene that builds from it, or the scene drawn without a
-    // file where the screen still shows that one.
-    if (codeScene.value !== null && scene.value !== codeScene.value) codeScene.value = null;
-    if (mode === "edit" && hasLayouts(module) && codeScene.value === null) showLayout(module, layoutName.value, false);
-    void showScene(module, scene.value);
+    // In Simulate the firmware's host leads the screen, so the gallery stays out of it.
+    if (gallery) {
+      scenes.value = module.screenScenes();
+      // The previews reach the card while the game choice shows, and a card that turns to its game
+      // after they have landed plays one.
+      for (const file of PREVIEW_FILES) void putOnCard(module, file);
+      // the screen draws the views from the layout files as the repository or the editor holds them
+      if (hasLayouts(module)) loadLayouts(module);
+      // The editor shows the open file in a scene that builds from it, or the scene drawn without a
+      // file where the screen still shows that one.
+      if (codeScene.value !== null && scene.value !== codeScene.value) codeScene.value = null;
+      if (mode === "edit" && hasLayouts(module) && codeScene.value === null) showLayout(module, layoutName.value, false);
+      void showScene(module, scene.value);
+    }
     input.current = new TouchInput(module);
     const ctx = canvas.current?.getContext("2d") ?? null;
     const editing = mode === "edit" && hasLayouts(module);
@@ -498,8 +484,8 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
         }
       }
       const fresh = module.screenEvents();
-      // a press that led to another view moves the picker along
-      for (const e of fresh) if (e.type === "scene" && e.name) sceneFromPress(e.name, state);
+      // a press that led to another page of the gallery moves the pages along
+      if (gallery) for (const e of fresh) if (e.type === "scene" && e.name) scene.value = e.name;
       if (fresh.length) setEvents((old) => [...fresh.reverse(), ...old].slice(0, EVENTS_SHOWN));
       // the frames of the last second weighed against the Teensy's budget, four times a second
       const sent = module.screenFrames();
@@ -517,13 +503,15 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
       // a finger still down when the studio leaves the screen lifts
       input.current?.release();
     };
-  }, [module, state, mode]);
+  }, [module, mode]);
 
   const at = (e: PointerEvent) => screenPoint(e.clientX, e.clientY, (e.currentTarget as HTMLCanvasElement).getBoundingClientRect());
   const layouts = hasLayouts(module);
   const edit = mode === "edit" && layouts;
+  // Edit and Play share the zoom, so the screen stays in place when the switch flips.
+  const zoomed = gallery && layouts;
   const fitted = editFit.value && paneSize.width > 0 ? fitIn(paneSize.width, paneSize.height) : editScale.value;
-  const s = edit ? fitted : scale.value;
+  const s = zoomed ? fitted : SIMULATE_SCALE;
   // the mouse moves and sizes widgets where the screen shows a view of the open layout file
   const editable = edit && showsLayout(layoutName.value);
   // a widget built for each item of a list is marked on every item
@@ -537,15 +525,48 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
     );
   }
 
-  const split = edit && textShown.value && codeScene.value === null;
+  // Play keeps the editor's split and its tools in place, so the screen stays where it stands when
+  // the switch flips. The touch events take the text's place.
+  const split = zoomed && textShown.value && codeScene.value === null;
+  const idle = edit ? "" : " idle";
+  const eventList = (
+    <ol class="screen-events">
+      {events.map((e, i) => (
+        <li key={`${e.ms}-${i}-${e.type}`} class={e.type}>
+          <span class="time">{(e.ms / 1000).toFixed(2)} s</span>
+          <span>
+            {LABELS[e.type] ?? e.type}
+            {e.name ? `: ${e.name}` : ""}
+            {e.name === "slider" ? ` ${e.x} %` : ""}
+          </span>
+          {!POINTLESS.has(e.type) && (
+            <span class="where">
+              {X_ONLY.has(e.type) ? `x ${e.x}` : `${e.x}, ${e.y}`}
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
   return (
     <div class={`stage screen-stage${edit ? " editing" : ""}`}>
       {/* The editor's bar keeps every control in place: the samples on the left, the zoom and the
           text on the right, the text's places shown while the text is closed as well. */}
-      {edit && (
+      {zoomed && (
         <div class="screen-toolbar">
-        <PreviewStates module={module as EditorModule} />
-        <Transitions module={module as EditorModule} />
+        <div class="seg" aria-label="Edit or play the pages">
+          <button class={edit ? "on" : ""} data-action="screens-edit" aria-pressed={edit} onClick={() => (screensPlaying.value = false)}>
+            Edit
+          </button>
+          <button class={edit ? "" : "on"} data-action="screens-play" aria-pressed={!edit} onClick={() => (screensPlaying.value = true)}>
+            ▶ Play
+          </button>
+        </div>
+        <span class="screen-toolbar-sep" aria-hidden="true" />
+        <div class={`screen-edit-tools${idle}`} inert={!edit}>
+          <PreviewStates module={module as EditorModule} />
+          <Transitions module={module as EditorModule} />
+        </div>
         <div class="screen-tools">
           <div class="seg" aria-label="Zoom">
             <button data-action="screen-zoom-out" title="Zoom out" disabled={s <= EDIT_MIN} onClick={() => zoomEdit(s, 1 / EDIT_STEP)}>
@@ -570,6 +591,7 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
           >
             100 %
           </button>
+          <div class={`screen-edit-tools${idle}`} inert={!edit}>
           <button
             class={textShown.value ? "on" : ""}
             data-action="layout-text"
@@ -594,30 +616,24 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
               </button>
             ))}
           </div>
+          </div>
         </div>
         </div>
       )}
       <div class="screen-area" style={split ? splitGrid(textPlace.value, textShare.value) : undefined}>
       <div
         // a fitted screen shows no scroll bars, whose coming and going would change the fit again
-        class={`screen-pane${edit && editFit.value ? " fit" : ""}`}
+        class={`screen-pane${zoomed && editFit.value ? " fit" : ""}`}
         ref={pane}
         onWheel={(e) => {
           // Ctrl and the wheel zoom the screen in the editor in place of the page
-          if (!edit || !(e.ctrlKey || e.metaKey) || e.deltaY === 0) return;
+          if (!zoomed || !(e.ctrlKey || e.metaKey) || e.deltaY === 0) return;
           e.preventDefault();
           zoomEdit(s, e.deltaY < 0 ? EDIT_WHEEL : 1 / EDIT_WHEEL);
         }}
       >
-      {!edit && (
+      {!gallery && (
       <div class="screen-bar">
-        <div class="seg">
-          {SCALES.map((k) => (
-            <button key={k} class={k === s ? "on" : ""} onClick={() => (scale.value = k)}>
-              {k}×
-            </button>
-          ))}
-        </div>
         <span class="screen-size">
           {SCREEN_WIDTH} × {SCREEN_HEIGHT}
         </span>
@@ -696,29 +712,16 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
       </div>
       </div>
       {begun === false && <p class="screen-failed">The touch driver did not begin</p>}
-      {!edit && <ol class="screen-events">
-        {events.map((e, i) => (
-          <li key={`${e.ms}-${i}-${e.type}`} class={e.type}>
-            <span class="time">{(e.ms / 1000).toFixed(2)} s</span>
-            <span>
-              {LABELS[e.type] ?? e.type}
-              {e.name ? `: ${e.name}` : ""}
-              {e.name === "slider" ? ` ${e.x} %` : ""}
-            </span>
-            {!POINTLESS.has(e.type) && (
-              <span class="where">
-                {X_ONLY.has(e.type) ? `x ${e.x}` : `${e.x}, ${e.y}`}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>}
+      {!edit && !split && eventList}
       </div>
       {/* the text stays built while it is closed, so Undo and Redo keep its history */}
-      {edit && <TextSplit hidden={!split} />}
-      {edit && (
+      {zoomed && <TextSplit hidden={!split} />}
+      {zoomed && (
         <div class="text-pane" hidden={!split}>
-          <LayoutText module={module as EditorModule} />
+          <div class="text-pane-text" hidden={!edit}>
+            <LayoutText module={module as EditorModule} />
+          </div>
+          {!edit && <div class="text-pane-events">{eventList}</div>}
         </div>
       )}
       </div>
@@ -726,61 +729,39 @@ export function ScreenPanel({ module, state, mode = "play" }: { module: ScreenMo
   );
 }
 
-export function ScreenScenes({ module, state }: { module: ScreenModule | null; state: ScreenState }) {
-  if (!hasScreen(module)) {
-    return (
-      <section class="card screen-scenes">
-        <h2>Screens</h2>
-        <p class="screen-failed">The firmware's screen is not built: npm run wasm</p>
-      </section>
-    );
-  }
-
-  const hostScenes = scenes.value.filter((s) => !s.inGame);
-  const gameScenes = scenes.value.filter((s) => s.inGame);
-  const firmwarePicked = state.games.value.some((g) => g.key === screenSelection.value && g.source === "firmware");
-  const shownScenes = screenSelection.value === "host" ? hostScenes : firmwarePicked ? [] : gameScenes;
+// The pages of the gallery: every scene of the host, those over a running game included, under the
+// parts of the host they belong to. A press opens the page in the editor.
+export function ScreenScenes({ module }: { module: ScreenModule | null }) {
+  if (!hasScreen(module)) return null;
+  const shown = scenes.value;
+  // The pages stand under the parts of the host they belong to, in the order the host shows them.
+  const groups = [...new Set(shown.map((s) => s.group ?? ""))].map((group) => ({
+    group,
+    items: shown.filter((s) => (s.group ?? "") === group),
+  }));
   return (
     <section class="card screen-scenes">
-      <h2>Screens</h2>
-      <div class="screen-groups" aria-label="Choose Host or a game">
-        <button
-          class={screenSelection.value === "host" ? "active" : ""}
-          data-screen-group="host"
-          aria-pressed={screenSelection.value === "host"}
-          onClick={() => pickScreenGroup(module, state, "host")}
-        >
-          Host
-        </button>
-        {state.games.value.map((game) => (
-          <button
-            key={game.key}
-            class={screenSelection.value === game.key ? "active" : ""}
-            data-screen-group={game.key}
-            aria-pressed={screenSelection.value === game.key}
-            onClick={() => pickScreenGroup(module, state, game.key)}
-          >
-            {game.title}
-          </button>
-        ))}
-      </div>
-      <div class="screen-scene-list" aria-label="Screens">
-        {shownScenes.map((item) => (
-          <button
-            key={item.key}
-            class={`screen-scene${scene.value === item.key ? " active" : ""}`}
-            data-screen-scene={item.key}
-            aria-pressed={scene.value === item.key}
-            onClick={() => {
-              scene.value = item.key;
-              void showScene(module, item.key);
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
-        {firmwarePicked && <p class="muted">The firmware's host runs this game, as on the machine</p>}
-        {shownScenes.length === 0 && !firmwarePicked && <p class="muted">No screens found</p>}
+      <h2>Pages</h2>
+      <div class="screen-scene-list" aria-label="Pages">
+        {groups.map((g) => [
+          g.group && groups.length > 1 && (
+            <p key={`group:${g.group}`} class="screen-scene-group" data-screen-scene-group={g.group}>
+              {g.group}
+            </p>
+          ),
+          ...g.items.map((item) => (
+            <button
+              key={item.key}
+              class={`screen-scene${scene.value === item.key ? " active" : ""}`}
+              data-screen-scene={item.key}
+              aria-pressed={scene.value === item.key}
+              onClick={() => void openPage(module, item.key)}
+            >
+              {item.label}
+            </button>
+          )),
+        ])}
+        {shown.length === 0 && <p class="muted">No pages found</p>}
       </div>
     </section>
   );

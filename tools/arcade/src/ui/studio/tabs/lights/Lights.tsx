@@ -8,10 +8,12 @@
 // Screens tab runs on the same module.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ADAPTERS } from "../../../../model/current";
+import type { LightsModule } from "../../../../sim/lights";
 import { problemLine } from "../../../../sim/shows";
 import type { Model, State } from "../../../../state";
 import { CurrentReadout } from "../../../CurrentReadout";
 import { MachineStage } from "../../MachineStage";
+import { tab } from "../../state";
 import { useUndoKeys } from "../../undo-keys";
 import "./lights.css";
 import {
@@ -459,9 +461,11 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
 }
 
 // The brightness of the playfield's lamps and of the ambient strips, as the machine's settings give it.
-export function LightsBrightness(_: { model?: Model }) {
-  const m = lights.value;
-  if (!m) return null;
+// The sliders act on the module given, the studio's module where none is given. A module given as
+// null leaves them standing, disabled.
+export function LightsBrightness({ module }: { model?: Model; module?: Pick<LightsModule, "setBrightness"> | null }) {
+  const m = module === undefined ? lights.value : module;
+  if (!m && module === undefined) return null;
   const slider = (label: string, field: string, value: number, set: (v: number) => void) => (
     <label class="field">
       <span>{label}</span>
@@ -472,9 +476,10 @@ export function LightsBrightness(_: { model?: Model }) {
         max={1}
         step={0.05}
         value={value}
+        disabled={!m}
         onInput={(e) => {
           set(Number((e.target as HTMLInputElement).value));
-          m.setBrightness(playfieldBrightness.value, ambientBrightness.value);
+          m?.setBrightness(playfieldBrightness.value, ambientBrightness.value);
         }}
       />
       <output>{Math.round(value * 100)} %</output>
@@ -511,7 +516,8 @@ export function useStudioClock(model: Model, state: State) {
     const tick = (now: number) => {
       const dt = Math.min(now - last, MAX_STEP_MS);
       last = now;
-      if (lights.value && running.value) {
+      // Simulate runs a machine on a separate clock, so the studio's module waits meanwhile.
+      if (lights.value && running.value && tab.value !== "simulate") {
         carry += dt * speed.value;
         const ms = Math.floor(carry);
         carry -= ms;

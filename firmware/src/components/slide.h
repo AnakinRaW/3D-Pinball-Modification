@@ -44,10 +44,11 @@ enum class WidgetKind : uint8_t {
     VALANCE,               // the stage's valance across the parent's top
     LETTERING,             // gold text with a red outline and a shadow
     TAG,                   // a gold tag with its text
+    COMPASS,               // a gold ring with a needle that a view turns
 };
 
-/// How many kinds of widget there are, TAG being the last.
-constexpr uint8_t WIDGET_KINDS = uint8_t(WidgetKind::TAG) + 1;
+/// How many kinds of widget there are, COMPASS being the last.
+constexpr uint8_t WIDGET_KINDS = uint8_t(WidgetKind::COMPASS) + 1;
 
 /// Where a widget stands along one axis of its parent: at the start, which is the left or the top
 /// edge, in the middle, at the end, which is the right or the bottom edge, or across the whole

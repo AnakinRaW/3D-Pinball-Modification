@@ -54,7 +54,17 @@ const VIEWS: Record<string, { pos: [number, number, number]; at: [number, number
 // code. The page loads again instead.
 if (import.meta.hot) import.meta.hot.accept(() => location.reload());
 
-export function View3D({ model, state, onClose }: { model: Model; state: State; onClose: () => void }) {
+// What a stage adds to the view: a click on a part that sets something off, which takes the click in
+// place of the pick where it returns true, and the parts a coil holds pulled.
+export interface PartActions {
+  onPart?: (id: string) => boolean;
+  pulled?: Set<string>;
+}
+
+export function View3D({ model, state, onClose, onPart, pulled }: { model: Model; state: State; onClose: () => void } & PartActions) {
+  // the newest click handler, which the listeners set up once reach
+  const partClick = useRef(onPart);
+  partClick.current = onPart;
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{
     go: (v: string) => void;
@@ -316,6 +326,7 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
       const hit = ray.intersectObjects(parts, false).find((h) => shown(h.object));
       const item = resolveItem(model.pf, hit ? (hit.object.userData.ids as string[]) : []);
       if (state.view.value === "studio") {
+        if (item && partClick.current?.(item.id)) return;
         if (hit && machine.current) state.pointed.value = machine.current.toDrawing(hit.point);
         // a click on anything that takes no effect, the wood or the cabinet included, clears the pick
         state.picked.value = item && targetOf(model, item) ? item : null;
@@ -348,6 +359,12 @@ export function View3D({ model, state, onClose }: { model: Model; state: State; 
     if (ready) machine.current?.paint(glow);
     api.current?.invalidate();
   }, [ready, glow]);
+  // the parts a coil holds pulled
+  const pulledKey = [...(pulled ?? [])].sort().join(" ");
+  useEffect(() => {
+    if (ready) machine.current?.pull(new Set(pulledKey ? pulledKey.split(" ") : []));
+    api.current?.invalidate();
+  }, [ready, pulledKey]);
   // the perimeter strips' LEDs where the place editor puts them, and its marks
   const places = state.places.value;
   const placeMarks = state.placeMarks.value;

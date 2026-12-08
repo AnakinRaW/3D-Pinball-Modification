@@ -17,7 +17,7 @@ enum class HostStage : uint8_t {
     RETURNING,       // the curtain closes before the game choice
     SETTINGS,        // Settings, reached from the game choice
     LEVELS,          // Sound or Lights, reached from Settings or from the menu during a game
-    OPTIONS,         // Options, reached from Settings
+    EFFECTS,         // Effects, reached from Settings
     SERVICE,         // Service, reached from Settings
     CALIBRATING,     // the touch calibration, reached from Service
     RESTARTED,       // the notice that the machine restarted itself after a fault
@@ -30,4 +30,6 @@ enum class HostStage : uint8_t {
     NAMING,          // the keyboard for a player's new name
     SAVING,          // every player has a name, and the game finishes its post-game phase
     HIGH_SCORES,     // the game's high scores with the countdown to Play again
+    TEST_MENU,       // the operator test's menu, reached from Service
+    TEST_STATION,    // a device's station of the operator test, reached from its menu or a tile
 };

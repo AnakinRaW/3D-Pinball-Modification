@@ -81,6 +81,10 @@ file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/components/fonts/*.c)
 file(GLOB_RECURSE HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
 # the host and the host's screens, which run the built-in game
 file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
+# The operator test and the status lines reach the machine's drivers, which the Arcade has no part
+# of. The test's pages show in the gallery and in the live view, which fill the test's views alone.
+list(REMOVE_ITEM HOST_SOURCES ${FIRMWARE}/src/host/operator-test.cpp
+     ${FIRMWARE}/src/host/status-lines.cpp)
 
 add_executable(simulator
     simulator.cpp

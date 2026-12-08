@@ -42,6 +42,8 @@
 //              widget without it, a content elsewhere and a file that does not fit are mistakes
 //   pressable  a build hands each object of a widget with on_press to its user, with the item of
 //              the list it stands in
+//   compass    a compass reads its width and its angle, stands as wide as high and points its
+//              needle at the angle
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -1524,7 +1526,7 @@ void testTables() {
     const SlideReader::Kind* kinds = SlideReader::kinds(kindCount);
     const SlideReader::Key* common = SlideReader::commonKeys(commonCount);
     const SlideReader::Key* animation = SlideReader::animationKeys(animationCount);
-    TEST_ASSERT_EQUAL_size_t(28, kindCount);
+    TEST_ASSERT_EQUAL_size_t(29, kindCount);
     for (size_t i = 0; i < kindCount; ++i) {
         TEST_ASSERT_NOT_EQUAL(0, strlen(kinds[i].about));
         for (size_t j = 0; j < i; ++j) {
@@ -1683,6 +1685,23 @@ struct Pressables : SlidePresses {
 // pressable: a build hands each object of a widget with on_press to its user, with the item of the
 // list it stands in, also for a widget inside a repeated one, and a build without a user hands
 // nothing over.
+void testCompass() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(
+        read("widgets:\n"
+             "  - {type: compass, name: needle, width: 90, value: 1275, x: 10, y: 20}\n"));
+    TEST_ASSERT_EQUAL_UINT16(1, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    lv_obj_t* c = slide.object("needle");
+    TEST_ASSERT_NOT_NULL(c);
+    TEST_ASSERT_EQUAL_INT32(90, lv_obj_get_width(c));
+    TEST_ASSERT_EQUAL_INT32(90, lv_obj_get_height(c));
+    TEST_ASSERT_EQUAL_INT32(1275, controls::compassAngle(c));
+    // an angle of a whole turn or more is a mistake
+    TEST_ASSERT_FALSE(read("widgets:\n  - {type: compass, value: 3600}\n"));
+}
+
 void testPressable() {
     TwoItems items;
     Rig rig;
@@ -1749,5 +1768,6 @@ int main() {
     RUN_TEST(testContract);
     RUN_TEST(testContent);
     RUN_TEST(testPressable);
+    RUN_TEST(testCompass);
     return UNITY_END();
 }
