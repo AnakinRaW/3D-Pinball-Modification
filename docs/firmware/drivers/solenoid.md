@@ -8,7 +8,7 @@ A ball that closes the circuit between the conductive foil and a sensed solenoid
 
 Firing the sensed solenoids belongs in the handler because a sensed solenoid has to answer the ball quickly and cannot wait for game logic to pick up the event.
 
-The game logic can fire every solenoid as well. It requests a pull with `fire()`, which returns false while the coil is still on or cooling down. It cannot hold a coil on or release it directly.
+The game logic can fire every solenoid as well. It requests a pull with `fire()`, which returns false while the coil is still on or cooling down. It cannot hold a coil on or release it directly. The [host](../game-abstraction.md#host) fires the coils of the boot film the same way.
 
 At start-up `begin()` pulls every coil once, as the stock machine does at power-on. It pulls them one after another, so the supply carries a single coil at a time.
 

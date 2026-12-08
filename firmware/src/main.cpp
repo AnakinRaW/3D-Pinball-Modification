@@ -34,6 +34,8 @@
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
 #include "game/machine.h"
+#include "host/boot-film-coils.h"
+#include "host/film-coils.h"
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
@@ -122,10 +124,17 @@ static void guardCard(const char* directory) {
     cardService.guard(directory);
 }
 
+/// Fires a coil of the boot film. The solenoid driver holds the pull time and the cool-down, and
+/// a driver that failed its begin() fires nothing.
+static bool fireFilmCoil(uint8_t coil) {
+    return solenoids.fire(coil);
+}
+
 static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
+static FilmCoils filmCoils(BOOT_FILM_COILS, BOOT_FILM_COIL_COUNT, fireFilmCoil);
 // The host's show player holds its steps in RAM2. Its constructor runs at the start.
 DMAMEM static HostLights hostLights(lamps);
-static GameHost host(machine, {nullptr, guardCard, &hostLights});
+static GameHost host(machine, {nullptr, guardCard, &hostLights, &filmCoils});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);
 
 /// The games the firmware carries, the built-in game first.
