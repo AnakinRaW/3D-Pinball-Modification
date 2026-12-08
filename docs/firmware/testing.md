@@ -865,6 +865,7 @@ The program `slide` checks the slide reader, which fills a slide's widgets from 
 | `content` | computer | Read a host's layout with a contract that builds a file inside a widget: with a fitting content, with the content on another widget and none on the widget, and with a content that does not fit | The fitting content reads and meets the contract. A content on another widget, a widget without its content and a file that does not fit are each reported with their line, and the layout then does not meet the contract |
 | `contract` | computer | Read a host's layout with a view's contract, once without a widget it names, once with an `on_press` that names none of its actions, once meeting it, and once without a contract | The missing widget, the unknown action and the action no widget names are each reported with their line. The layout that meets the contract reads without a mistake. Without a contract `on_press` takes any name |
 | `pressable` | computer | Build a button, a repeated rectangle holding a label and a plain label, each but the plain label with `on_press`, once with a user for the presses and once without | The user takes the button, then each rectangle and its label with the item of the list they stand in. The plain label and the build without a user hand nothing over |
+| `compass` | computer | Read and build a compass with a width and an angle, then read one with an angle of a whole turn | The compass stands as wide as high with its width and points its needle at the angle. The whole turn is a mistake |
 
 ### Host controls
 
@@ -892,6 +893,7 @@ The program `host-controls` checks the [controls](host-screens.md#controls) ever
 | `steps` | computer | Create a bare object, then set its x, y, width, height and opacity through the steps an animation calls, then create a label and a bare object inside no parent | The object has no theme and does not scroll, and each step sets its property. Inside no parent nothing is created |
 | `loading` | computer | Create the loading sign, then let the loading delay pass, the fade after it and one loop of the animation, then create one inside no parent | The sign holds a bumper, a line, a flipper and a ball over the word LOADING and takes no touch. It stays clear through the delay and covers after the fade. Within the loop the ball touches the bumper, the bumper lights and goes dark again, and the ball ends where it started. Inside no parent nothing is created |
 | `drag` | computer | Move a finger short of the slop, past it to the left and back, then press again and move it left and right with only a move to the right counting | A finger drags once it has moved the slop and goes on dragging until the next press. Where only a move to the right counts, a move to the left does not drag |
+| `compass` | computer | Create a compass, then turn it to a quarter turn, to more than a turn and to a negative angle, and draw it | It takes its size and no touch and shows N, E, S and W. Its needle points at each angle, counted modulo a turn, and it draws |
 
 ### Edge menu view
 

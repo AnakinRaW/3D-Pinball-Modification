@@ -372,4 +372,22 @@ lv_obj_t* loading(lv_obj_t* parent);
 /// Turns a touch mark green while a finger holds it long enough, gold otherwise.
 void holdTouchMark(lv_obj_t* mark, bool held);
 
+constexpr int32_t DECIDEGREES = 3600;   // a whole turn in tenths of a degree
+
+/// Creates a compass: a gold ring with N, E, S and W at its four points and a needle from its
+/// middle, which points at N until setCompass() turns it. It takes no touch.
+///
+/// @param size  The compass's width and height in pixels.
+lv_obj_t* compass(lv_obj_t* parent, int32_t size);
+
+/// Turns a compass's needle.
+///
+/// @param deciDegrees  The needle's angle clockwise from N, in tenths of a degree. A value outside
+///                     one turn counts modulo a turn.
+void setCompass(lv_obj_t* compass, int32_t deciDegrees);
+
+/// Gets the angle a compass's needle points at, clockwise from N in tenths of a degree, from 0 to
+/// DECIDEGREES - 1.
+int32_t compassAngle(const lv_obj_t* compass);
+
 }   // namespace controls
