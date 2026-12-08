@@ -21,7 +21,7 @@
 #include "host/views/notice-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/options-view.h"
+#include "host/views/settings/effects-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -106,7 +106,7 @@ GameOverView gameOver;
 GamesView games;
 FreePlay freePlay;   // the built-in game, whose slide the gallery shows
 SettingsView settings;
-OptionsView options;
+EffectsView effects;
 LevelsView levels;
 ServiceView service;
 SensorsView sensors;
@@ -347,16 +347,16 @@ void curtainClosed(lv_obj_t* parent) {
 
 const Step SETTINGS_STEPS[] = {{"BACK", BACK},         {"SOUND", "sound"},
                                {"LIGHTS", "lights"},   {"STATUS", "warning-lights"},
-                               {"SERVICE", "service"}, {"OPTIONS", "options"}};
-const Step OPTIONS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
+                               {"SERVICE", "service"}, {"EFFECTS", "effects"}};
+const Step EFFECTS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
 bool bootFilm = true;   // the boot film's switch, which the host saves for the next start
 
-void optionsPressed(uint8_t action, int32_t value, void* context) {
+void effectsPressed(uint8_t action, int32_t value, void* context) {
     // The host keeps both choices in the saved settings. Every sunburst follows the first at once,
     // the boot film the second at the next start.
-    if (action == OptionsView::ANIMATED) {
+    if (action == EffectsView::ANIMATED) {
         controls::setAnimated(value != 0);
-    } else if (action == OptionsView::BOOT_FILM) {
+    } else if (action == EffectsView::BOOT_FILM) {
         bootFilm = value != 0;
     }
     pressed(action, value, context);
@@ -374,12 +374,12 @@ void settingsPage(lv_obj_t* parent) {
     noteBuilt("settings-view", settings.built());
 }
 
-void optionsPage(lv_obj_t* parent) {
-    OptionsView::State s;
+void effectsPage(lv_obj_t* parent) {
+    EffectsView::State s;
     s.animated = controls::isAnimated();
     s.bootFilm = bootFilm;
-    options.build(parent, s, optionsPressed, const_cast<Step*>(OPTIONS_STEPS));
-    noteBuilt("options-view", options.built());
+    effects.build(parent, s, effectsPressed, const_cast<Step*>(EFFECTS_STEPS));
+    noteBuilt("effects-view", effects.built());
 }
 
 // -- in a game
@@ -738,27 +738,31 @@ void calibratePage(lv_obj_t* parent) {
 }
 
 const Entry SCENES[] = {
-    {{"loading", "Loading at the start"}, loadingSign, false},
-    {{"start-report", "Start report"}, startReport, false},
-    {{"restarted", "Restarted"}, restarted, false},
-    {{"no-card", "No memory card"}, noCard, false},
-    {{"launch-card", "Launch card"}, launchCard, false},
-    {{"games", "Games"}, [](lv_obj_t* p) { gameChoice(p, 0); }, false},
-    {{"broken-game", "A game that cannot start"}, [](lv_obj_t* p) { gameChoice(p, 1); }, false},
-    {{"curtain", "Curtain"}, curtainScene, false},
-    {{"curtain-closed", "Curtain, closed"}, curtainClosed, false},
-    {{"settings", "Settings"}, settingsPage, false},
-    {{"options", "Options"}, optionsPage, false},
-    {{"game-runs", "Game runs"}, gameRuns, true},
-    {{"menu", "Menu"}, menuScene, true},
-    {{"end-game", "End the game"}, endGame, true},
-    {{"device-fails", "A device fails"}, deviceFails, true},
-    {{"device-works", "A device works again"}, deviceWorks, true},
-    {{"game-over", "Game over"}, gameOverPage, false},
-    {{"game-over-best", "Game over, new high score"}, gameOverBest, false},
-    {{"game-over-single", "Game over, one player in the list"}, gameOverSingle, false},
-    {{"game-over-single-best", "Game over, one player, new high score"}, gameOverSingleBest, false},
-    {{"game-over-single-missed", "Game over, one player off the list"},
+    {{"loading", "Loading at the start", "start"}, loadingSign, false},
+    {{"start-report", "Start report", "start"}, startReport, false},
+    {{"restarted", "Restarted", "start"}, restarted, false},
+    {{"no-card", "No memory card", "start"}, noCard, false},
+    {{"launch-card", "Launch card", "games"}, launchCard, false},
+    {{"games", "Games", "games"}, [](lv_obj_t* p) { gameChoice(p, 0); }, false},
+    {{"broken-game", "A game that cannot start", "games"},
+     [](lv_obj_t* p) { gameChoice(p, 1); },
+     false},
+    {{"curtain", "Curtain", "games"}, curtainScene, false},
+    {{"curtain-closed", "Curtain, closed", "games"}, curtainClosed, false},
+    {{"settings", "Settings", "settings"}, settingsPage, false},
+    {{"effects", "Effects", "settings"}, effectsPage, false},
+    {{"game-runs", "Game runs", "in-game"}, gameRuns, true},
+    {{"menu", "Menu", "in-game"}, menuScene, true},
+    {{"end-game", "End the game", "in-game"}, endGame, true},
+    {{"device-fails", "A device fails", "in-game"}, deviceFails, true},
+    {{"device-works", "A device works again", "in-game"}, deviceWorks, true},
+    {{"game-over", "Game over", "post-game"}, gameOverPage, false},
+    {{"game-over-best", "Game over, new high score", "post-game"}, gameOverBest, false},
+    {{"game-over-single", "Game over, one player in the list", "post-game"}, gameOverSingle, false},
+    {{"game-over-single-best", "Game over, one player, new high score", "post-game"},
+     gameOverSingleBest,
+     false},
+    {{"game-over-single-missed", "Game over, one player off the list", "post-game"},
      gameOverSingleMissed,
      false},
     {{"choose-name", "Choose a name"}, chooseNamePage, false},

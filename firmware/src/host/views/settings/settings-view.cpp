@@ -23,8 +23,8 @@ void SettingsView::adjust(SlideWidget& w, uint16_t) {
         w.text = shown->sound;
     } else if (w.is("lights_line")) {
         w.text = shown->lights;
-    } else if (w.is("options_line")) {
-        w.text = shown->options;
+    } else if (w.is("effects_line")) {
+        w.text = shown->effects;
     } else if (w.is("status_line")) {
         // A failed device rims the Status tile in red and writes its line in the fault's color.
         w.text = shown->status;

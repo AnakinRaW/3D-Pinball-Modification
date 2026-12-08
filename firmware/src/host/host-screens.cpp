@@ -419,9 +419,9 @@ void HostScreens::openLevels(bool sound) {
     settings.openLevels(sound);
 }
 
-void HostScreens::openOptions() {
+void HostScreens::openEffects() {
     if (stage() == Stage::SETTINGS) {
-        settings.openOptions();
+        settings.openEffects();
     }
 }
 

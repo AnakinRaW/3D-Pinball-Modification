@@ -40,7 +40,7 @@
 //                launch ends it
 //   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
 //                silences every channel and gives the levels back
-//   options      the switches on Options stand in the config
+//   effects      the switches on Effects stand in the config
 //   touch-calibration  a finger that rests on each mark long enough takes it at its average
 //                reading, a short or a moving touch does not, and the four marks give the edges
 //   service      Service names the firmware and the config, saves the lights adapter, and its
@@ -1125,7 +1125,7 @@ static void testMenuLevels() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
-static void testOptions() {
+static void testEffects() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
@@ -1135,14 +1135,14 @@ static void testOptions() {
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
     screens.openSettings();
-    screens.openOptions();
-    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::OPTIONS);
-    screens.setOption(OptionsView::ANIMATED, false);
-    screens.setOption(OptionsView::BOOT_FILM, false);
+    screens.openEffects();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::EFFECTS);
+    screens.setEffect(EffectsView::ANIMATED, false);
+    screens.setEffect(EffectsView::BOOT_FILM, false);
     TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_ANIMATED, true));
     TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_BOOT_FILM, true));
     TEST_ASSERT_FALSE(controls::isAnimated());
-    screens.setOption(OptionsView::ANIMATED, true);
+    screens.setEffect(EffectsView::ANIMATED, true);
     screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
     card.files.erase("/games/x/game.yml");
@@ -1618,7 +1618,7 @@ int main() {
     RUN_TEST(testChoiceMute);
     RUN_TEST(testSavedMute);
     RUN_TEST(testMenuLevels);
-    RUN_TEST(testOptions);
+    RUN_TEST(testEffects);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
     RUN_TEST(testRestart);

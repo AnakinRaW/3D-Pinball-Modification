@@ -17,7 +17,7 @@ enum class HostStage : uint8_t {
     RETURNING,       // the curtain closes before the game choice
     SETTINGS,        // Settings, reached from the game choice
     LEVELS,          // Sound or Lights, reached from Settings or from the menu during a game
-    OPTIONS,         // Options, reached from Settings
+    EFFECTS,         // Effects, reached from Settings
     SERVICE,         // Service, reached from Settings
     CALIBRATING,     // the touch calibration, reached from Service
     RESTARTED,       // the notice that the machine restarted itself after a fault
