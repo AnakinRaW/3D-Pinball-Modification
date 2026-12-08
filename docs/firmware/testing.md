@@ -984,6 +984,23 @@ The program `scheduler` checks the [scheduler](game-files.md#time) that orders t
 | `limits` | computer | Raise one event past the queue, run a chain that never ends, start one timer past the list, and run a timer that starts itself at its due time | The extra event and the end of the chain are dropped and counted, the extra timer is refused, and the endless timer stops at the limit of each call |
 | `wrap` | computer | Start two timers that fall before and after the wrap of the clock's microseconds | Each fires at its time in its order |
 
+### Rule classes
+
+The program `game-rules` checks the classes that carry a game file's rules: [timers](game-files.md#timers), the [hurry-up](game-files.md#modes), [counters, accruals](game-files.md#counters), [sequences](game-files.md#combos), [shots and their groups](game-files.md#shots) and [award lists](game-files.md#award-lists). A scheduler hands each event to the rules under test and notes the events they raise.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `timer` | computer | Start a timer with a tick, let it run out, then start it twice and stop it | It ticks at its interval with the time left and runs out at its time without a tick at its end. A second start changes nothing, and a stopped timer raises nothing |
+| `timer-changes` | computer | Pause and resume a timer, give it time, restart it, take more time than it has, and give it more than its longest time | The end moves with each change, the timer runs out at once at 0, and its time stops at its longest |
+| `hurry-up` | computer | Start a hurry-up, an uneven one, stop it and start it again | The variable falls in steps from its start value, lands on its end value with the event, and holds where it was stopped |
+| `counter` | computer | Count events of any and of one source to the target and past it, reset it, and count with a repeating counter | Each count raises its event, the target raises the end and starts over, a counter without repeat stops until its reset, and a repeating one counts on |
+| `accrual` | computer | Collect the events of an accrual in any order with a repetition, then with a repeating accrual | Each new event raises a step, the last raises the end, and only the repeating accrual collects again |
+| `sequence` | computer | Follow an ordered run with events out of order and one too late, complete it, then a run in any order and an endless repeating run | Only the next event extends a run, a late one breaks it with its length, a complete run raises its end and stops, and a run in any order counts on without an end |
+| `shot` | computer | Hit a shot that is out and one that is lit, a shot that stays, put shots out by their layer, and read the time since the last hit | Each hit raises its event, a lit hit also its collection and puts the shot out unless it stays, only the layer that lit a shot puts it out, and the watchers learn every change |
+| `shot-group` | computer | Light a group, collect its shots, light them one at a time and at random, rove on a call and on a timer, and stop roving | The group completes when all are lit and clears when the last goes out, roving moves the lit states on, and a random light takes each shot that is out over many draws |
+| `award-list` | computer | Give awards from an ordered list and many rounds of a shuffled one, then deal again from the same seed | The ordered list starts over after its last, each shuffled round gives every award once without opening with the last round's closing award, and the seed repeats the rounds |
+| `players` | computer | Run a timer, a hurry-up, counters and a group for one player, change to another player and back | Each player keeps the states of every rule, the first player's timer and hurry-up stand still and run on from where they stood, and the change raises no group's event |
+
 ## Main program
 
 ### Logger

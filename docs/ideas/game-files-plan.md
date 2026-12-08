@@ -46,7 +46,9 @@ The host's other views take their layouts from files, as the notice did in [step
 
 ### Step 1: classes that need no game or host code
 
-1. Expressions: a compiler from text such as `"lanes == 3"` and from action lines such as `score += jackpot` to bytecode, and an evaluator on whole numbers with a fixed stack. Names resolve to indices into the tables of variables, event fields and component states. The compiler's grammar for expressions and action lines is written down in EBNF beside its code.
+The classes of this step stand as code in [`firmware/src/game/rules/`](../../firmware/src/game/rules/). The storage driver lists a directory.
+
+1. Expressions: a compiler from text such as `"lanes == 3"` and from action lines such as `score += jackpot` to bytecode, and an evaluator on whole numbers with a fixed stack. Names resolve to indices into the tables of variables, event fields and component states. A parser generator builds the compiler's parser from the grammar of expressions and action lines, which stands beside the code.
 2. The variable store: the variables in a fixed table with a value for each of up to four players, the scopes `player`, `ball`, `game` and `machine`, the multiplier under `times`, a generator with a seed, the `machine` variables read and written through the file system, and an LVGL subject for each bound variable. A player change swaps the values the subjects show.
 3. The scheduler: a queue for the events the objects raise, the timers ordered by their due time, and both merged with the pinball events by time.
 4. The rule classes: timer with tick and its changes, hurry-up, counter, accrual, sequence, shot, shot group and award list. Each takes events and the time and raises an event. Each keeps one state for each player.
@@ -64,7 +66,7 @@ The host takes the work every game shares:
 
 ### Step 3: the game interpreter
 
-`RuleGame` runs a game from the objects, and `RuleMode` runs each mode. This covers the phases, the modes with their handlers, `take` and the actions, and a builder that assembles a game in C++, such as `mode("jackpot").priority(30).on("ball_in_scoop", {...})`. Names stay text and are checked when the game starts, so a game built in C++ passes the same check as a file. The ball's classes follow once the drain component exists as code: the turns of the players, `ball.end` with the bonus, `extra_ball` and `player.add`.
+`RuleGame` runs a game from the objects, and `RuleMode` runs each mode. This covers the phases, the modes with their handlers, `take` and the actions, the file of the machine variables, and a builder that assembles a game in C++, such as `mode("jackpot").priority(30).on("ball_in_scoop", {...})`. Names stay text and are checked when the game starts, so a game built in C++ passes the same check as a file. The ball's classes follow once the drain component exists as code: the turns of the players, `ball.end` with the bonus, `extra_ball` and `player.add`.
 
 ### Step 4: the first game
 

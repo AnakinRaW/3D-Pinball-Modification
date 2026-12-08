@@ -1,0 +1,615 @@
+// Tests on the computer the classes that carry a game file's rules, with a scheduler that hands
+// every event to the rules under test and notes it.
+//
+//   timer          a started timer runs out at its time with its event, ticks at its interval
+//                  with the time left and without a tick at its end. A stopped timer raises nothing
+//   timer-changes  pause, resume, restart and added or taken time move the end, and a timer
+//                  taken to 0 runs out at once
+//   hurry-up       the variable falls in steps from its start value, lands on its end value with
+//                  the event, and holds where stop() leaves it
+//   counter        the events counted raise a count and, at the target, the end. There the count
+//                  starts over and stops, or counts on where it repeats. A source narrows an event
+//   accrual        each event collected once in any order raises its step and, with the last, the
+//                  end. A repeat collects again
+//   sequence       an ordered run follows its events in order and completes, a run without its
+//                  next event in time breaks, and a run in any order counts on as a combo does
+//   shot           a hit raises its event, a hit on a lit shot also its collection and puts it out
+//                  unless it stays. A mode's end puts out what its layer lit. The time since the
+//                  last hit and the watchers follow
+//   shot-group     lighting all completes the group, collecting the last lit shot clears it.
+//                  Roving moves the lit states on, on a call and on a timer, and a random light
+//                  takes only a shot that is out
+//   award-list     awards come in their order and start over. A shuffled list gives every award
+//                  once a round, opens no round with the award that closed the last, and follows
+//                  the seed
+//   players        each player keeps a state of every rule. Timers stand still while their player
+//                  is not up, and a change of player raises no event of a group
+//
+// Run: pio test -e computer, which runs in CI as well.
+
+#include "game/rules/objects/accrual.h"
+#include "game/rules/objects/award-list.h"
+#include "game/rules/objects/counter.h"
+#include "game/rules/objects/game-timer.h"
+#include "game/rules/objects/hurry-up.h"
+#include "game/rules/objects/sequence.h"
+#include "game/rules/objects/shot-group.h"
+#include "game/rules/objects/shot.h"
+#include <lvgl.h>
+#include <functional>
+#include <unity.h>
+#include <vector>
+
+namespace {
+
+constexpr uint32_t MS = 1000;   // microseconds per millisecond
+
+// The pinball events of the tests.
+constexpr EventId LANE = 1;
+constexpr EventId TARGET = 2;
+constexpr EventId SCOOP = 3;
+constexpr EventId RAMP = 4;
+constexpr EventId ACT = 99;   // runs the rig's action inside the handler, as a mode's handler does
+
+// The events the rules raise.
+enum : EventId {
+    DONE = 100,
+    TICK,
+    HURRY_DONE,
+    COUNTED,
+    COUNT_DONE,
+    ADVANCED,
+    ACCRUAL_DONE,
+    RUN_ADVANCED,
+    RUN_DONE,
+    RUN_BROKEN,
+    HIT_A,
+    COLLECTED_A,
+    HIT_B,
+    COLLECTED_B,
+    HIT_C,
+    COLLECTED_C,
+    COMPLETE,
+    CLEARED,
+    GIVEN,
+};
+
+struct Seen {
+    EventId id;
+    uint32_t time;
+    int32_t value;
+};
+
+/// Hands every event to the rules and notes the events the rules raise.
+struct Rig : EventTarget {
+    Scheduler scheduler{*this};
+    VariableStore variables;
+    RuleContext context{scheduler, variables};
+    std::vector<Rule*> rules;
+    std::vector<Seen> raised;
+    std::function<void()> pending;
+
+    Rig() {
+        variables.clear();
+        variables.startGame(1);
+    }
+
+    void handle(const RuleEvent& e) override {
+        if (e.id == ACT) {
+            pending();
+            return;
+        }
+        if (e.id >= DONE && e.id != NO_EVENT) {
+            raised.push_back(Seen{e.id, e.time, e.value});
+        }
+        for (Rule* r : rules) {
+            r->event(e);
+        }
+    }
+
+    void hit(EventId id, uint32_t timeMs, uint8_t source = 0) {
+        scheduler.deliver(RuleEvent{timeMs * MS, id, source, 0});
+    }
+
+    void at(uint32_t timeMs) { scheduler.advance(timeMs * MS); }
+
+    // Counts the raised events of an id.
+    size_t count(EventId id) const {
+        size_t n = 0;
+        for (const Seen& s : raised) {
+            n += s.id == id ? 1 : 0;
+        }
+        return n;
+    }
+
+    // Gets the last raised event of an id.
+    Seen last(EventId id) const {
+        Seen found{NO_EVENT, 0, 0};
+        for (const Seen& s : raised) {
+            if (s.id == id) {
+                found = s;
+            }
+        }
+        return found;
+    }
+
+    // Changes the player up as a game does: every rule leaves, the store changes, every rule
+    // enters.
+    void player(uint8_t p, uint32_t timeMs) {
+        action(timeMs, [this, p] {
+            for (Rule* r : rules) {
+                r->leave();
+            }
+            variables.setPlayer(p);
+            for (Rule* r : rules) {
+                r->enter();
+            }
+        });
+    }
+
+    // Runs an action at a time inside the handler of an event, as a mode's handler does, so the
+    // events it raises go on at once.
+    void action(uint32_t timeMs, std::function<void()> f) {
+        pending = std::move(f);
+        scheduler.deliver(RuleEvent{timeMs * MS, ACT, 0, 0});
+    }
+};
+
+struct Watcher : ShotWatcher {
+    int changes = 0;
+    void changed(const Shot&) override { ++changes; }
+};
+
+}   // namespace
+
+void setUp() {
+    static bool started = false;
+    if (!started) {
+        lv_init();
+        started = true;
+    }
+}
+
+void tearDown() {}
+
+static void testTimer() {
+    Rig r;
+    GameTimer timer(r.context, 1000, 300, {DONE, TICK});
+    r.rules.push_back(&timer);
+    r.action(0, [&] { timer.start(); });
+    TEST_ASSERT_TRUE(timer.running());
+    r.at(999);
+    TEST_ASSERT_EQUAL_size_t(0, r.count(DONE));
+    TEST_ASSERT_EQUAL_size_t(3, r.count(TICK));
+    TEST_ASSERT_EQUAL_UINT32(300 * MS, r.raised[0].time);
+    TEST_ASSERT_EQUAL_INT32(700, r.raised[0].value);
+    TEST_ASSERT_EQUAL_INT32(100, r.last(TICK).value);
+    r.at(1000);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(DONE));
+    TEST_ASSERT_EQUAL_UINT32(1000 * MS, r.last(DONE).time);
+    TEST_ASSERT_EQUAL_size_t(3, r.count(TICK));
+    TEST_ASSERT_FALSE(timer.running());
+    TEST_ASSERT_EQUAL_UINT32(0, timer.remainingMs());
+
+    // A stopped timer raises nothing, and a second start() leaves a running timer alone.
+    r.action(2000, [&] { timer.start(); });
+    r.action(2500, [&] { timer.start(); });
+    r.action(2600, [&] { timer.stop(); });
+    r.at(5000);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(DONE));
+    TEST_ASSERT_EQUAL_UINT8(0, r.scheduler.timers());
+}
+
+static void testTimerChanges() {
+    Rig r;
+    GameTimer timer(r.context, 1000, 0, {DONE, TICK});
+    r.rules.push_back(&timer);
+    r.action(0, [&] { timer.start(); });
+    r.action(400, [&] { timer.pause(); });
+    TEST_ASSERT_TRUE(timer.paused());
+    TEST_ASSERT_FALSE(timer.running());
+    TEST_ASSERT_EQUAL_UINT32(600, timer.remainingMs());
+    r.at(3000);
+    TEST_ASSERT_EQUAL_size_t(0, r.count(DONE));
+    r.action(3000, [&] { timer.resume(); });
+    r.action(3100, [&] { timer.add(500); });
+    TEST_ASSERT_EQUAL_UINT32(1000, timer.remainingMs());
+    r.at(4099);
+    TEST_ASSERT_EQUAL_size_t(0, r.count(DONE));
+    r.at(4100);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(DONE));
+
+    r.action(5000, [&] { timer.start(); });
+    r.action(5800, [&] { timer.restart(); });
+    r.at(6799);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(DONE));
+    r.at(6800);
+    TEST_ASSERT_EQUAL_size_t(2, r.count(DONE));
+
+    // Time taken past 0 runs the timer out at once, and time given never passes the longest.
+    r.action(7000, [&] { timer.start(); });
+    r.action(7100, [&] { timer.add(-2000); });
+    TEST_ASSERT_EQUAL_size_t(3, r.count(DONE));
+    TEST_ASSERT_EQUAL_UINT32(7100 * MS, r.last(DONE).time);
+    TEST_ASSERT_EQUAL_UINT8(0, r.scheduler.timers());
+    r.action(8000, [&] { timer.start(); });
+    r.action(8000, [&] { timer.add(INT32_MAX); });
+    TEST_ASSERT_EQUAL_UINT32(GameTimer::SPAN_MAX_MS, timer.remainingMs());
+    r.action(8000, [&] { timer.add(5); });
+    TEST_ASSERT_EQUAL_UINT32(GameTimer::SPAN_MAX_MS, timer.remainingMs());
+}
+
+static void testHurryUp() {
+    Rig r;
+    const uint8_t jackpot = r.variables.declare("jackpot", Scope::BALL, 0);
+    const uint16_t slot = r.variables.slot(jackpot);
+    HurryUp hurry(r.context, slot, 50000, 10000, 2000, HURRY_DONE);
+    r.rules.push_back(&hurry);
+    r.action(0, [&] { hurry.start(); });
+    TEST_ASSERT_EQUAL_INT32(50000, r.variables.get(slot));
+    r.at(99);
+    TEST_ASSERT_EQUAL_INT32(50000, r.variables.get(slot));
+    r.at(100);
+    TEST_ASSERT_EQUAL_INT32(48000, r.variables.get(slot));
+    r.at(1050);
+    TEST_ASSERT_EQUAL_INT32(30000, r.variables.get(slot));
+    r.at(2000);
+    TEST_ASSERT_EQUAL_INT32(10000, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_size_t(1, r.count(HURRY_DONE));
+    TEST_ASSERT_FALSE(hurry.running());
+
+    // An uneven fall lands on its end value, and stop() holds the value.
+    HurryUp odd(r.context, slot, 1000, 0, 300, NO_EVENT);
+    r.action(3000, [&] { odd.start(); });
+    r.at(3100);
+    TEST_ASSERT_EQUAL_INT32(667, r.variables.get(slot));
+    r.action(3150, [&] { odd.stop(); });
+    r.at(4000);
+    TEST_ASSERT_EQUAL_INT32(667, r.variables.get(slot));
+    r.action(5000, [&] { odd.start(); });
+    r.at(5300);
+    TEST_ASSERT_EQUAL_INT32(0, r.variables.get(slot));
+}
+
+static void testCounter() {
+    Rig r;
+    const EventMatch counts[] = {{LANE, EventMatch::ANY}, {TARGET, 2}};
+    Counter counter(r.context, counts, 2, 3, false, {COUNTED, COUNT_DONE});
+    r.rules.push_back(&counter);
+    r.hit(LANE, 1);
+    r.hit(TARGET, 2, 1);
+    r.hit(TARGET, 3, 2);
+    TEST_ASSERT_EQUAL_INT32(2, counter.value());
+    TEST_ASSERT_EQUAL_INT32(2, r.last(COUNTED).value);
+    r.hit(LANE, 4, 7);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(COUNT_DONE));
+    TEST_ASSERT_EQUAL_INT32(0, counter.value());
+    TEST_ASSERT_FALSE(counter.counting());
+    r.hit(LANE, 5);
+    TEST_ASSERT_EQUAL_size_t(3, r.count(COUNTED));
+    counter.reset();
+    TEST_ASSERT_TRUE(counter.counting());
+    r.hit(LANE, 6);
+    TEST_ASSERT_EQUAL_INT32(1, counter.value());
+
+    Counter repeating(r.context, counts, 1, 2, true, {NO_EVENT, DONE});
+    r.rules = {&repeating};
+    for (uint32_t t = 10; t < 16; ++t) {
+        r.hit(LANE, t);
+    }
+    TEST_ASSERT_EQUAL_size_t(3, r.count(DONE));
+    TEST_ASSERT_TRUE(repeating.counting());
+}
+
+static void testAccrual() {
+    Rig r;
+    const EventMatch steps[] = {{LANE, 0}, {LANE, 1}, {LANE, 2}};
+    Accrual accrual(r.context, steps, 3, false, {ADVANCED, ACCRUAL_DONE});
+    r.rules.push_back(&accrual);
+    r.hit(LANE, 1, 2);
+    r.hit(LANE, 2, 2);
+    r.hit(LANE, 3, 0);
+    TEST_ASSERT_EQUAL_UINT8(2, accrual.collected());
+    TEST_ASSERT_TRUE(accrual.holds(2));
+    TEST_ASSERT_FALSE(accrual.holds(1));
+    TEST_ASSERT_FALSE(accrual.holds(5));
+    TEST_ASSERT_EQUAL_size_t(2, r.count(ADVANCED));
+    r.hit(LANE, 4, 1);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(ACCRUAL_DONE));
+    TEST_ASSERT_EQUAL_INT32(3, r.last(ADVANCED).value);
+    TEST_ASSERT_EQUAL_UINT8(0, accrual.collected());
+    TEST_ASSERT_FALSE(accrual.collecting());
+    r.hit(LANE, 5, 0);
+    TEST_ASSERT_EQUAL_size_t(3, r.count(ADVANCED));
+
+    Accrual again(r.context, steps, 2, true, {NO_EVENT, DONE});
+    r.rules = {&again};
+    r.hit(LANE, 6, 1);
+    r.hit(LANE, 7, 0);
+    r.hit(LANE, 8, 0);
+    r.hit(LANE, 9, 1);
+    TEST_ASSERT_EQUAL_size_t(2, r.count(DONE));
+}
+
+static void testSequence() {
+    Rig r;
+    const EventMatch steps[] = {
+        {LANE, EventMatch::ANY}, {RAMP, EventMatch::ANY}, {SCOOP, EventMatch::ANY}};
+    Sequence ordered(r.context, steps, 3, true, 2000, false, {RUN_ADVANCED, RUN_DONE, RUN_BROKEN});
+    r.rules.push_back(&ordered);
+    r.hit(RAMP, 100);
+    TEST_ASSERT_EQUAL_UINT16(0, ordered.length());
+    r.hit(LANE, 200);
+    r.hit(SCOOP, 300);
+    r.hit(RAMP, 2100);
+    TEST_ASSERT_EQUAL_UINT16(2, ordered.length());
+    r.hit(SCOOP, 4200);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(RUN_BROKEN));
+    TEST_ASSERT_EQUAL_INT32(2, r.last(RUN_BROKEN).value);
+    TEST_ASSERT_EQUAL_UINT32(4100 * MS, r.last(RUN_BROKEN).time);
+    TEST_ASSERT_EQUAL_UINT16(0, ordered.length());
+    r.hit(LANE, 5000);
+    r.hit(RAMP, 6000);
+    r.hit(SCOOP, 7000);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(RUN_DONE));
+    TEST_ASSERT_FALSE(ordered.following());
+    r.at(20000);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(RUN_BROKEN));
+
+    // In any order and without an end, a run counts on as a combo's does.
+    r.raised.clear();
+    Sequence combo(r.context, steps, 2, false, 1000, false, {RUN_ADVANCED, RUN_DONE, RUN_BROKEN});
+    r.rules = {&combo};
+    r.hit(RAMP, 21000);
+    r.hit(RAMP, 21500);
+    r.hit(LANE, 22400);
+    r.hit(SCOOP, 22500);
+    TEST_ASSERT_EQUAL_UINT16(3, combo.length());
+    TEST_ASSERT_EQUAL_INT32(3, r.last(RUN_ADVANCED).value);
+    r.at(23400);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(RUN_BROKEN));
+    TEST_ASSERT_EQUAL_size_t(0, r.count(RUN_DONE));
+
+    Sequence endless(r.context, steps, 1, true, 0, true, {NO_EVENT, DONE, RUN_BROKEN});
+    r.rules = {&endless};
+    r.hit(LANE, 30000);
+    r.hit(LANE, 90000);
+    TEST_ASSERT_EQUAL_size_t(2, r.count(DONE));
+}
+
+static void testShot() {
+    Rig r;
+    Shot a(r.context, {LANE, 0}, false, {HIT_A, COLLECTED_A});
+    Shot b(r.context, {LANE, 1}, true, {HIT_B, COLLECTED_B});
+    Watcher w;
+    TEST_ASSERT_TRUE(a.watch(w));
+    TEST_ASSERT_TRUE(a.watch(w));
+    TEST_ASSERT_TRUE(a.watch(w));
+    TEST_ASSERT_FALSE(a.watch(w));
+    r.rules = {&a, &b};
+    TEST_ASSERT_EQUAL_INT32(INT32_MAX, a.agoMs());
+    r.hit(LANE, 100, 0);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(HIT_A));
+    TEST_ASSERT_EQUAL_size_t(0, r.count(COLLECTED_A));
+    r.action(150, [&] {
+        a.light(4, 9);
+        b.light(Shot::DEFAULT_COLOR, 9);
+    });
+    TEST_ASSERT_EQUAL_INT32(3, w.changes);
+    TEST_ASSERT_TRUE(a.lit());
+    TEST_ASSERT_EQUAL_UINT8(4, a.color());
+    TEST_ASSERT_EQUAL_UINT8(9, a.key());
+    r.hit(LANE, 300, 0);
+    r.hit(LANE, 300, 1);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(COLLECTED_A));
+    TEST_ASSERT_EQUAL_INT32(4, r.last(COLLECTED_A).value);
+    TEST_ASSERT_FALSE(a.lit());
+    TEST_ASSERT_EQUAL_INT32(6, w.changes);
+    TEST_ASSERT_TRUE(b.lit());
+    TEST_ASSERT_EQUAL_size_t(1, r.count(COLLECTED_B));
+    r.hit(SCOOP, 1550);
+    TEST_ASSERT_EQUAL_INT32(1250, a.agoMs());
+
+    // The end of a mode puts out only what its layer lit.
+    r.action(2000, [&] {
+        a.light(1, 5);
+        b.release(5);
+    });
+    TEST_ASSERT_TRUE(b.lit());
+    r.action(2000, [&] {
+        a.release(5);
+        b.release(9);
+    });
+    TEST_ASSERT_FALSE(a.lit());
+    TEST_ASSERT_FALSE(b.lit());
+}
+
+static void testShotGroup() {
+    Rig r;
+    Shot a(r.context, {LANE, 0}, false, {HIT_A, COLLECTED_A});
+    Shot b(r.context, {LANE, 1}, false, {HIT_B, COLLECTED_B});
+    Shot c(r.context, {LANE, 2}, false, {HIT_C, COLLECTED_C});
+    Shot* const shots[] = {&a, &b, &c};
+    ShotGroup group(r.context, shots, 3, {COMPLETE, CLEARED});
+    r.rules = {&a, &b, &c, &group};
+
+    r.action(0, [&] { group.lightAll(2, 1); });
+    TEST_ASSERT_EQUAL_size_t(1, r.count(COMPLETE));
+    TEST_ASSERT_EQUAL_UINT8(3, group.litCount());
+    r.hit(LANE, 10, 0);
+    r.hit(LANE, 20, 2);
+    TEST_ASSERT_EQUAL_size_t(0, r.count(CLEARED));
+    r.hit(LANE, 30, 1);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(CLEARED));
+    TEST_ASSERT_EQUAL_UINT32(30 * MS, r.last(CLEARED).time);
+
+    // Lighting the shots one at a time completes the group with the last.
+    r.action(40, [&] { a.light(0, 1); });
+    r.action(41, [&] { c.light(0, 1); });
+    TEST_ASSERT_EQUAL_size_t(1, r.count(COMPLETE));
+    r.action(42, [&] { group.lightRandom(3, 1); });
+    TEST_ASSERT_TRUE(b.lit());
+    TEST_ASSERT_EQUAL_UINT8(3, b.color());
+    TEST_ASSERT_EQUAL_size_t(2, r.count(COMPLETE));
+    r.action(43, [&] { group.lightRandom(3, 1); });
+    TEST_ASSERT_EQUAL_UINT8(3, group.litCount());
+    r.action(44, [&] { group.unlightAll(); });
+    TEST_ASSERT_EQUAL_size_t(2, r.count(CLEARED));
+
+    // Roving moves the lit shot to the next and the last to the first.
+    r.action(50, [&] { a.light(6, 2); });
+    r.action(51, [&] { group.rove(); });
+    TEST_ASSERT_FALSE(a.lit());
+    TEST_ASSERT_TRUE(b.lit());
+    TEST_ASSERT_EQUAL_UINT8(6, b.color());
+    TEST_ASSERT_EQUAL_UINT8(2, b.key());
+    r.action(60, [&] { group.roveEvery(200); });
+    r.at(260);
+    TEST_ASSERT_TRUE(c.lit());
+    r.at(460);
+    TEST_ASSERT_TRUE(a.lit());
+    r.action(470, [&] { group.roveEvery(0); });
+    r.at(2000);
+    TEST_ASSERT_TRUE(a.lit());
+    TEST_ASSERT_EQUAL_size_t(2, r.count(CLEARED));
+    TEST_ASSERT_EQUAL_size_t(2, r.count(COMPLETE));
+
+    // A random light takes each shot that is out over many draws, and only those.
+    bool taken[3] = {};
+    for (int i = 0; i < 30; ++i) {
+        r.action(3000, [&] {
+            group.unlightAll();
+            b.light(0, 1);
+            group.lightRandom(0, 1);
+        });
+        TEST_ASSERT_EQUAL_UINT8(2, group.litCount());
+        taken[0] = taken[0] || a.lit();
+        taken[2] = taken[2] || c.lit();
+    }
+    TEST_ASSERT_TRUE(taken[0] && taken[2]);
+}
+
+static void testAwardList() {
+    Rig r;
+    AwardList ordered(r.context, 3, false, GIVEN);
+    TEST_ASSERT_EQUAL_UINT8(0, ordered.upcoming());
+    std::vector<uint8_t> given;
+    for (int i = 0; i < 7; ++i) {
+        given.push_back(ordered.next());
+    }
+    const std::vector<uint8_t> inOrder = {0, 1, 2, 0, 1, 2, 0};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(inOrder.data(), given.data(), 7);
+    TEST_ASSERT_EQUAL_UINT8(1, ordered.upcoming());
+    // The awards were given outside a handler, so the next event hands their events on.
+    r.hit(SCOOP, 0);
+    TEST_ASSERT_EQUAL_size_t(7, r.count(GIVEN));
+    TEST_ASSERT_EQUAL_INT32(0, r.last(GIVEN).value);
+
+    // Each round of a shuffled list gives every award once, and no round opens with the award
+    // that closed the round before.
+    AwardList shuffled(r.context, 5, true, NO_EVENT);
+    shuffled.resetAll();
+    std::vector<uint8_t> first;
+    uint8_t previous = 255;
+    for (int round = 0; round < 20; ++round) {
+        bool seen[5] = {};
+        for (int i = 0; i < 5; ++i) {
+            const uint8_t upcoming = shuffled.upcoming();
+            const uint8_t award = shuffled.next();
+            TEST_ASSERT_EQUAL_UINT8(upcoming, award);
+            TEST_ASSERT_TRUE(award < 5);
+            TEST_ASSERT_FALSE(seen[award]);
+            seen[award] = true;
+            if (i == 0) {
+                TEST_ASSERT_NOT_EQUAL(previous, award);
+            }
+            previous = award;
+            first.push_back(award);
+        }
+    }
+    // The same seed deals the same rounds.
+    r.variables.startGame(1);
+    shuffled.resetAll();
+    for (uint8_t award : first) {
+        TEST_ASSERT_EQUAL_UINT8(award, shuffled.next());
+    }
+}
+
+static void testPlayers() {
+    Rig r;
+    GameTimer timer(r.context, 1000, 0, {DONE, TICK});
+    Counter counter(r.context, nullptr, 0, 5, false, {COUNTED, COUNT_DONE});
+    const EventMatch lanes[] = {{LANE, EventMatch::ANY}};
+    Counter laneCount(r.context, lanes, 1, 5, false, {COUNTED, COUNT_DONE});
+    Shot a(r.context, {LANE, 0}, false, {HIT_A, COLLECTED_A});
+    Shot b(r.context, {LANE, 1}, false, {HIT_B, COLLECTED_B});
+    Shot* const shots[] = {&a, &b};
+    ShotGroup group(r.context, shots, 2, {COMPLETE, CLEARED});
+    const uint8_t jackpot = r.variables.declare("jackpot", Scope::BALL, 0);
+    HurryUp hurry(r.context, r.variables.slot(jackpot), 1000, 0, 1000, HURRY_DONE);
+    r.rules = {&timer, &counter, &laneCount, &a, &b, &group, &hurry};
+
+    r.action(0, [&] {
+        timer.start();
+        hurry.start();
+        group.lightAll(0, 1);
+    });
+    r.hit(LANE, 100, 1);
+    TEST_ASSERT_EQUAL_INT32(1, laneCount.value());
+    const size_t complete = r.count(COMPLETE);
+
+    // Player 2 comes up at 400 ms. Player 1's timer and hurry-up stand still.
+    r.player(1, 400);
+    TEST_ASSERT_EQUAL_size_t(complete, r.count(COMPLETE));
+    TEST_ASSERT_EQUAL_size_t(0, r.count(CLEARED));
+    TEST_ASSERT_FALSE(timer.running());
+    TEST_ASSERT_EQUAL_INT32(0, laneCount.value());
+    TEST_ASSERT_FALSE(a.lit());
+    TEST_ASSERT_EQUAL_INT32(0, r.variables.get(r.variables.slot(jackpot)));
+    r.hit(LANE, 500, 0);
+    r.hit(LANE, 600, 0);
+    TEST_ASSERT_EQUAL_INT32(2, laneCount.value());
+    TEST_ASSERT_EQUAL_size_t(0, r.count(COLLECTED_A));
+    r.at(5000);
+    TEST_ASSERT_EQUAL_size_t(0, r.count(DONE));
+    TEST_ASSERT_EQUAL_size_t(0, r.count(HURRY_DONE));
+
+    // Player 1 comes back at 5000 ms with 600 ms left on the timer.
+    r.player(0, 5000);
+    TEST_ASSERT_EQUAL_size_t(complete, r.count(COMPLETE));
+    TEST_ASSERT_TRUE(a.lit());
+    TEST_ASSERT_FALSE(b.lit());
+    TEST_ASSERT_EQUAL_INT32(1, laneCount.value());
+    TEST_ASSERT_EQUAL_UINT32(600, timer.remainingMs());
+    TEST_ASSERT_EQUAL_INT32(600, r.variables.get(r.variables.slot(jackpot)));
+    r.at(5599);
+    TEST_ASSERT_EQUAL_size_t(0, r.count(DONE));
+    r.at(5600);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(DONE));
+    TEST_ASSERT_EQUAL_size_t(1, r.count(HURRY_DONE));
+    TEST_ASSERT_EQUAL_INT32(0, r.variables.get(r.variables.slot(jackpot)));
+
+    // A reset of the player up leaves the others' states.
+    laneCount.reset();
+    TEST_ASSERT_EQUAL_INT32(0, laneCount.value());
+    r.player(1, 6000);
+    TEST_ASSERT_EQUAL_INT32(2, laneCount.value());
+    laneCount.resetAll();
+    TEST_ASSERT_EQUAL_INT32(0, laneCount.value());
+    TEST_ASSERT_EQUAL_INT32(0, counter.value());
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(testTimer);
+    RUN_TEST(testTimerChanges);
+    RUN_TEST(testHurryUp);
+    RUN_TEST(testCounter);
+    RUN_TEST(testAccrual);
+    RUN_TEST(testSequence);
+    RUN_TEST(testShot);
+    RUN_TEST(testShotGroup);
+    RUN_TEST(testAwardList);
+    RUN_TEST(testPlayers);
+    return UNITY_END();
+}
