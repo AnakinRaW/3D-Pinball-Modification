@@ -11,6 +11,7 @@
 struct GalleryScene {
     const char* key;
     const char* label;
+    const char* group;   // the part of the host the scene belongs to, such as "service"
 };
 
 /// Notes a press on a control: the action's name and its value.

@@ -1,0 +1,55 @@
+/* The Simulate tab: the machine in 3D on the left of the stage, its display on the right. */
+.simulate-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.simulate-machine {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.simulate-machine > .stage {
+  min-height: 0;
+}
+.simulate-display {
+  display: grid;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+.screen-dark {
+  background: #000;
+}
+.simulate-side {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.simulate-switch,
+.simulate-toggle {
+  width: 100%;
+}
+.simulate-switch.on,
+.simulate-toggle.on {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+}
+.simulate-readout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 12px 0 0;
+}
+.simulate-readout dt {
+  color: var(--muted);
+}
+.simulate-readout dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

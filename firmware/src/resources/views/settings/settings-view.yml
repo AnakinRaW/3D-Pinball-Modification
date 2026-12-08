@@ -1,4 +1,4 @@
-# Settings of SettingsView: tiles for Sound, Lights, Status and Options, two across and two down,
+# Settings of SettingsView: tiles for Sound, Lights, Status and Effects, two across and two down,
 # each with its icon, its name and its state in one line, and the row that leads to Service below
 # them. The class fills the four lines. A failed device rims the Status tile in red and writes its
 # line in the fault's color.
@@ -50,14 +50,14 @@ widgets:
           - {type: bulb, light: works, x: 26, y: 20}
           - {type: label, name: status_line, font: text, color: muted, x: 10, y: 46}
       - type: tile
-        name: options
-        on_press: options
+        name: effects
+        on_press: effects
         h_align: stretch
         height: 68
         widgets:
-          - {type: label, text: OPTIONS, font: display, x: 46, y: 12}
+          - {type: label, text: EFFECTS, font: display, x: 46, y: 12}
           - {type: label, symbol: settings, color: silver, scale: 200, x: 10, y: 10}
-          - {type: label, name: options_line, font: text, color: muted, x: 10, y: 46}
+          - {type: label, name: effects_line, font: text, color: muted, x: 10, y: 46}
   - type: row
     name: service
     on_press: service

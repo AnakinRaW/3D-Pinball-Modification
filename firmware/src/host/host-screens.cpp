@@ -419,9 +419,9 @@ void HostScreens::openLevels(bool sound) {
     settings.openLevels(sound);
 }
 
-void HostScreens::openOptions() {
+void HostScreens::openEffects() {
     if (stage() == Stage::SETTINGS) {
-        settings.openOptions();
+        settings.openEffects();
     }
 }
 
@@ -461,7 +461,17 @@ void HostScreens::calibrate() {
     }
 }
 
+void HostScreens::openTest() {
+    if (stage() == Stage::SERVICE) {
+        settings.openTest();
+    }
+}
+
 void HostScreens::back() {
+    // A page of the operator test brings its device to rest as it goes.
+    if (test != nullptr && test->leaveTop()) {
+        return;
+    }
     pages.pop();
 }
 

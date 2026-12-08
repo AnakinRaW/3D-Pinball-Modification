@@ -42,7 +42,7 @@ public:
     /// Plays the boot film's show from its start on @p layer, in place of every show before.
     ///
     /// @param layer  The boot film's layer.
-    /// @param nowMs  The film's start, a millis() value.
+    /// @param nowMs  The film's time at the start, on which update() runs the show.
     /// @return       False where the show does not read, so the lights stay as they are.
     bool boot(Layer layer, uint32_t nowMs);
 
@@ -67,7 +67,7 @@ public:
 
     /// Starts every step of the show due at @p nowMs and ends every effect whose time is over.
     ///
-    /// @param nowMs  A millis() value.
+    /// @param nowMs  The film's time while the boot film's show plays, a millis() value otherwise.
     /// @note         The main loop calls it once per pass.
     void update(uint32_t nowMs) { player.update(nowMs); }
 

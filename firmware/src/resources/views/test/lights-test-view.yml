@@ -1,0 +1,17 @@
+# The lights' station of LightsTestView: the buttons of the patterns, the pattern that runs and the
+# lamp the Arcade lights alone. Every value comes from the class.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: LIGHTS
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - {type: bulb, name: state, x: 294, y: 9}
+  - {type: label, text: "{fault}", font: text, color: fault_text, x: 8, y: 42}
+  - {type: button, name: all_on, plaque: gold, text: ALL ON, width: 150, height: 48, x: 6, y: 62, on_press: all_on}
+  - {type: button, name: colors, plaque: violet, text: COLORS, width: 150, height: 48, x: 164, y: 62, on_press: colors}
+  - {type: button, name: demo, plaque: violet, text: DEMO, width: 150, height: 48, x: 6, y: 116, on_press: demo}
+  - {type: button, name: "off", plaque: red, text: "OFF", width: 150, height: 48, x: 164, y: 116, on_press: "off"}
+  - {type: label, text: "Running: {mode}", font: text_bold, color: cyan, x: 8, y: 180}
+  - {type: label, text: "{lamp}", font: text, color: muted, x: 8, y: 204}

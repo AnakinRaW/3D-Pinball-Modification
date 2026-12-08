@@ -39,7 +39,7 @@ The views in [`firmware/src/host/views/`](../../firmware/src/host/views/) draw t
 - A dialog is a night card with the red title strip. It dims the screen behind it, and only its buttons take a touch while it shows. A fault dialog glows neon red.
 - Type is English. Archivo Black sets titles and buttons, as the film's MULTIBALL. Montserrat SemiBold sets text at 14 px and never below 12 px, and Montserrat Bold sets a line in bold. JetBrains Mono Bold sets numbers in cyan, as the film's score. Archivo Black, Montserrat and JetBrains Mono are free fonts under the SIL Open Font License. `lv_font_conv` converts them for LVGL.
 - Motion stays short. The menu follows the finger in from the right edge and snaps open or back. A finger at the right edge fades in a gold tab that hints at the menu. Pages slide sideways. A game's preview plays once its card has stood a moment in the middle. Toasts drop in from the top, and the toast of a failed device stays longer than that of a device that works again.
-- The background is the film's sunburst: rays of crimson and violet that fan out from one point. It turns slowly as in the boot film. A switch in Options stops it. It stands still while a game runs. The host saves the choice. By default the sunburst turns.
+- The background is the film's sunburst: rays of crimson and violet that fan out from one point. It turns slowly as in the boot film. A switch in Effects stops it. It stands still while a game runs. The host saves the choice. By default the sunburst turns.
 - A list that scrolls shows no scroll bar. A fade to night with a gold arrow at the list's foot shows that more lies below. One at its top shows that more lies above.
 
 ## Decisions

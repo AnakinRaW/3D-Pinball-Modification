@@ -29,6 +29,8 @@
 //             symbols in its fallback
 //   steps     a bare object has no theme and does not scroll, each step sets its property, and
 //             nothing is created inside a missing parent
+//   compass   a compass takes its size and no touch, shows its four points, and its needle turns
+//             to an angle, counted modulo a turn
 //   drag      a finger drags once it moved the slop, rightward alone where asked, until the next
 //             press
 //   loading   the loading sign holds a bumper, a line, a flipper and a ball over its word, takes no
@@ -733,6 +735,27 @@ void testSteps() {
 
 // drag: a finger drags once it has moved the slop in either direction, or to the right alone where
 // asked, and goes on dragging until the next press.
+void testCompass() {
+    Rig rig;
+    lv_obj_t* c = controls::compass(rig.parent, 120);
+    settle();
+    TEST_ASSERT_EQUAL_INT32(120, lv_obj_get_width(c));
+    TEST_ASSERT_EQUAL_INT32(120, lv_obj_get_height(c));
+    TEST_ASSERT_FALSE(lv_obj_is_clickable(c));
+    TEST_ASSERT_EQUAL_UINT32(4, lv_obj_get_child_count(c));
+    TEST_ASSERT_EQUAL_STRING("N", lv_label_get_text(lv_obj_get_child(c, 0)));
+    TEST_ASSERT_EQUAL_STRING("W", lv_label_get_text(lv_obj_get_child(c, 3)));
+    TEST_ASSERT_EQUAL_INT32(0, controls::compassAngle(c));
+    controls::setCompass(c, 900);
+    TEST_ASSERT_EQUAL_INT32(900, controls::compassAngle(c));
+    controls::setCompass(c, controls::DECIDEGREES + 450);
+    TEST_ASSERT_EQUAL_INT32(450, controls::compassAngle(c));
+    controls::setCompass(c, -900);
+    TEST_ASSERT_EQUAL_INT32(2700, controls::compassAngle(c));
+    // the needle is drawn at its angle
+    lv_refr_now(nullptr);
+}
+
 void testDrag() {
     controls::Drag d;
     d.press(100);
@@ -768,6 +791,7 @@ int main() {
     RUN_TEST(testStage);
     RUN_TEST(testFonts);
     RUN_TEST(testSteps);
+    RUN_TEST(testCompass);
     RUN_TEST(testDrag);
     RUN_TEST(testLoading);
     return UNITY_END();

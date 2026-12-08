@@ -15,6 +15,9 @@
 //   guard        the running game's directory is guarded from its start until it stops
 //   film-first   the first game starts after the boot film's end, the film's slide is gone, and
 //                the boot show plays while the film does
+//   film-coils   the boot film's coils fire in order as the film shows their frames, and a cue
+//                past the film's end drops with the film
+//   film-show    the boot show waits for the film's first frame and runs on the film's time
 //   host-lights  the host's show pulses in red, a turn runs a light in gold for its time, the
 //                flicker lights in gold, stop() darkens the lamps, and the boot show ends with the
 //                film
@@ -25,6 +28,8 @@
 //                lights the left perimeter in a rainbow
 //   stop         a stopped game gets stop(), the sea lion counts no turn, and no game starts
 //                until the next launch
+//   test-state   the operator test stops the game, takes every driver event first, keeps games,
+//                launches and the host's show off while it runs, and its end lets the show play
 //   choice       the game choice lists the firmware's games first and the card's others as games
 //                that cannot start, and without a card the notice leads to the built-in game
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
@@ -40,7 +45,7 @@
 //                launch ends it
 //   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
 //                silences every channel and gives the levels back
-//   options      the switches on Options stand in the config
+//   effects      the switches on Effects stand in the config
 //   touch-calibration  a finger that rests on each mark long enough takes it at its average
 //                reading, a short or a moving touch does not, and the four marks give the edges
 //   service      Service names the firmware and the config, saves the lights adapter, and its
@@ -72,6 +77,7 @@
 #include "core/device-monitor.h"
 #include "drivers/magnetic-rotary.h"
 #include "game/free-play.h"
+#include "host/film-coils.h"
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "components/config-keys.h"
@@ -101,6 +107,12 @@ constexpr uint16_t SWIPE_STEP_PX = 20;     // a swipe's finger between two touch
 constexpr uint16_t TAP_X = 40;             // on the game, left of the open menu
 constexpr uint16_t LIGHTS_LEDS = 10;       // the left perimeter of the host's lights' tests
 constexpr uint32_t BOOT_SHOW_MS = 10360;   // boot.lights' length, the film's last frame
+/// boot.lights: bumper 2 chimes, the first step whose color holds blue
+constexpr uint32_t BUMPER_STEP_MS = 1480;
+constexpr uint32_t BUMPER_STEP_FOR_MS = 160;
+/// How late the bumper's step may come after the film's start: the first frames landing, the
+/// host's pass after the frame and a frame of the lamps
+constexpr uint32_t STEP_LATE_MS = 120;
 
 // A card in memory. Each file is a string, each slot names its file.
 struct FakeCard : CardFiles {
@@ -324,6 +336,11 @@ static void guard(const char* directory) {
 }
 
 static const GameHost::Links LINKS = {arm, guard};
+
+static bool fireCoil(uint8_t coil) {
+    calls.push_back("fire " + std::to_string(coil));
+    return true;
+}
 
 static void put16(std::string& s, uint16_t v) {
     s.push_back(char(v & 0xFF));
@@ -565,12 +582,12 @@ static void testFilmFirst() {
     TEST_ASSERT_TRUE(host.add(player));
     host.begin(games, 1, true);
     TEST_ASSERT_NOT_NULL(ScreenAccess::top(screen));
-    TEST_ASSERT_EQUAL_STRING(HostLights::BOOT_SHOW, lights.playing());
     // The film's sound is missing, which the audio driver's blocks report to the sounds.
     const uint32_t filmPasses = FILM_FRAMES * FRAME_US / PASS_US;
     for (uint32_t i = 0; i < filmPasses / 2; ++i) {
         passWithSound(host);
     }
+    TEST_ASSERT_EQUAL_STRING(HostLights::BOOT_SHOW, lights.playing());
     assertCalls({});
     for (uint32_t i = 0; i < MOST_PASSES && calls.empty(); ++i) {
         passWithSound(host);
@@ -578,6 +595,34 @@ static void testFilmFirst() {
     assertCalls({"a start settled"});
     TEST_ASSERT_NULL(ScreenAccess::top(screen));
     TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    card.files.erase("/video/intro.rgb");
+}
+
+static void testFilmCoils() {
+    constexpr uint32_t frames = 12;
+    std::string film;
+    for (uint32_t i = 0; i < frames * W * H; ++i) {
+        put16(film, 0);
+    }
+    card.files["/video/intro.rgb"] = film;
+    // The last cue lies past the film's last frame.
+    const FilmCue cues[] = {{2, 1}, {9, 3}, {frames + 8, 2}};
+    FilmCoils coils(cues, 3, fireCoil);
+    Game* const games[] = {&gameA};
+    GameHost host(machine, {nullptr, nullptr, nullptr, &coils});
+    TEST_ASSERT_TRUE(host.add(sounds));
+    TEST_ASSERT_TRUE(host.add(player));
+    host.begin(games, 1, true);
+    TEST_ASSERT_TRUE(coils.active());
+    for (uint32_t i = 0; i < 2 * MOST_PASSES && calls.size() < 3; ++i) {
+        passWithSound(host);
+    }
+    assertCalls({"fire 1", "fire 3", "a start settled"});
+    TEST_ASSERT_FALSE(coils.active());
+    for (uint32_t i = 0; i < MOST_PASSES; ++i) {
+        passWithSound(host);
+    }
+    assertCalls({"fire 1", "fire 3", "a start settled"});
     card.files.erase("/video/intro.rgb");
 }
 
@@ -669,6 +714,55 @@ static void testStop() {
     TEST_ASSERT_NULL(host.game());
     TEST_ASSERT_EQUAL_INT32(0, seaLion.turns());
     TEST_ASSERT_FALSE(seaLion.completedTurn());
+}
+
+// Counts the driver events the operator test would watch.
+struct CountingWatcher final : DriverWatcher {
+    void watch(const DriverEvent& e) override {
+        ++count;
+        lastType = e.type;
+    }
+    uint32_t count = 0;
+    DriverEventType lastType = DriverEventType::DEVICE_FAILED;
+};
+
+static void testTestState() {
+    Game* const games[] = {&gameA};
+    HostLights lights(lamps);
+    GameHost host(machine, {arm, guard, &lights});
+    host.begin(games, 1, false);
+    pass(host);
+    gameA.finished = true;
+    pass(host);
+    TEST_ASSERT_NOT_NULL(host.game());
+    CountingWatcher watcher;
+    TEST_ASSERT_TRUE(host.enterTest(watcher));
+    TEST_ASSERT_TRUE(host.testing());
+    TEST_ASSERT_NULL(host.game());
+    // a launch does nothing, no game starts and the host's show stays off
+    calls.clear();
+    host.launch(gameA);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls({});
+    TEST_ASSERT_NULL(host.game());
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    // every driver event reaches the watcher, and a fault still marks the list
+    host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 1));
+    host.dispatch(
+        driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::SERVO, 0), FAULT_CODE));
+    TEST_ASSERT_EQUAL_UINT32(2, watcher.count);
+    TEST_ASSERT_TRUE(watcher.lastType == DriverEventType::DEVICE_FAILED);
+    TEST_ASSERT_TRUE(host.failedDevices().isFailed(Device::SERVO, 0));
+    // the end lets the host's show play and the watcher takes no more events
+    host.leaveTest();
+    TEST_ASSERT_FALSE(host.testing());
+    pass(host);
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 0));
+    TEST_ASSERT_EQUAL_UINT32(2, watcher.count);
+    lights.stop();
 }
 
 // Runs passes until the host's screens reach @p stage, at most MOST_PASSES beyond the curtain's
@@ -781,6 +875,52 @@ static void testHostShow() {
     pass(host);
     TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
     lights.stop();
+}
+
+// Gets whether a lamp of the strip shows blue, which the boot show's first steps lack.
+static bool anyBlue(const CRGB* leds) {
+    for (uint16_t i = 0; i < LIGHTS_LEDS; ++i) {
+        if (leds[i].b > 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void testFilmShow() {
+    beginStrip();
+    constexpr uint32_t frames = 50;
+    card.files["/video/intro.rgb"] = std::string(size_t(frames) * W * H * 2, char(0));
+    Game* const games[] = {&gameA};
+    HostLights lights(stripLamps);
+    GameHost host(stripMachine, {nullptr, nullptr, &lights});
+    TEST_ASSERT_TRUE(host.add(sounds));
+    TEST_ASSERT_TRUE(host.add(player));
+    // The card holds the film's first frame back past the bumper's step, so the show waits dark.
+    cardHeld = true;
+    host.begin(games, 1, true);
+    for (uint32_t ms = 0; ms < BUMPER_STEP_MS + BUMPER_STEP_FOR_MS; ms += PASS_US / 1000) {
+        pass(host);
+        stripLamps.update(GPT2_CNT);
+        TEST_ASSERT_TRUE(dark(stripLighting.chain(0)));
+    }
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    cardHeld = false;
+    const uint32_t releasedUs = GPT2_CNT;
+    uint32_t blueMs = 0;
+    for (uint32_t i = 0; i < 2 * MOST_PASSES && blueMs == 0; ++i) {
+        passWithSound(host);
+        stripLamps.update(GPT2_CNT);
+        blueMs = anyBlue(stripLighting.chain(0)) ? (GPT2_CNT - releasedUs) / 1000 : 0;
+    }
+    TEST_ASSERT_UINT32_WITHIN(STEP_LATE_MS / 2, BUMPER_STEP_MS + STEP_LATE_MS / 2, blueMs);
+    for (uint32_t i = 0; i < 2 * MOST_PASSES && calls.empty(); ++i) {
+        passWithSound(host);
+    }
+    assertCalls({"a start settled"});
+    host.stop();
+    lights.stop();
+    card.files.erase("/video/intro.rgb");
 }
 
 static void passUntil(GameHost& host, HostScreens& screens, HostScreens::Stage stage) {
@@ -1134,7 +1274,7 @@ static void testMenuLevels() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
-static void testOptions() {
+static void testEffects() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
@@ -1144,14 +1284,14 @@ static void testOptions() {
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
     screens.openSettings();
-    screens.openOptions();
-    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::OPTIONS);
-    screens.setOption(OptionsView::ANIMATED, false);
-    screens.setOption(OptionsView::BOOT_FILM, false);
+    screens.openEffects();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::EFFECTS);
+    screens.setEffect(EffectsView::ANIMATED, false);
+    screens.setEffect(EffectsView::BOOT_FILM, false);
     TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_ANIMATED, true));
     TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_BOOT_FILM, true));
     TEST_ASSERT_FALSE(controls::isAnimated());
-    screens.setOption(OptionsView::ANIMATED, true);
+    screens.setEffect(EffectsView::ANIMATED, true);
     screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
     card.files.erase("/games/x/game.yml");
@@ -1614,10 +1754,13 @@ int main() {
     RUN_TEST(testLaunch);
     RUN_TEST(testGuard);
     RUN_TEST(testFilmFirst);
+    RUN_TEST(testFilmCoils);
     RUN_TEST(testHostLights);
     RUN_TEST(testHostShow);
+    RUN_TEST(testFilmShow);
     RUN_TEST(testFreePlay);
     RUN_TEST(testStop);
+    RUN_TEST(testTestState);
     RUN_TEST(testChoice);
     RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);
@@ -1627,7 +1770,7 @@ int main() {
     RUN_TEST(testChoiceMute);
     RUN_TEST(testSavedMute);
     RUN_TEST(testMenuLevels);
-    RUN_TEST(testOptions);
+    RUN_TEST(testEffects);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
     RUN_TEST(testRestart);

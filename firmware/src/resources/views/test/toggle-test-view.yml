@@ -1,0 +1,16 @@
+# The toggle switch's station of ToggleTestView: the position printed on the switch, large, and a
+# bulb that lights while the switch stands at 1. Every value comes from the class.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: TOGGLE
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - {type: bulb, name: state, x: 294, y: 9}
+  - {type: label, text: "{fault}", font: text, color: fault_text, x: 8, y: 42}
+  - {type: rect, color: night, radius: 10, border_width: 2, border_color: gold, width: 296, height: 150, x: 12, y: 62}
+  - {type: label, text: The switch stands at, font: text, color: muted, x: 28, y: 76}
+  - {type: label, text: "{position}", font: display, size: 40, color: cyan, x: 28, y: 100}
+  - {type: bulb, name: up, x: 150, y: 140}
+  - {type: label, text: lights at 1, font: text, color: muted, x: 174, y: 140}

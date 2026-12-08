@@ -20,6 +20,7 @@ const INSERT_GAIN = 1.6; // the brightness a lit insert glows with
 const METAL = 0.5;
 const METAL_MATTE = 0.35;
 const METAL_SHINE = 120;
+const PULL_MM = 3; // how far a coil's pull moves its part toward the playfield, by eye
 const LED_GAIN = 3; // how much brighter an LED's dot shines than its color, which the bloom spreads
 // how bright the lamps and the LEDs shine outside the studio, where they only show the machine at rest
 const AT_REST = 0.45;
@@ -65,6 +66,7 @@ export interface Machine {
   toDrawing: (p: THREE.Vector3) => Point; // the drawing's point under a point of the scene
   // shows the place editor's marks, every LED's place and the anchors with the one picked, or none
   marks: (shown: { leds: Point[]; anchors: Point[]; picked: number } | null) => void;
+  pull: (ids: Set<string>) => void; // moves the parts whose coil pulls toward the playfield, and the others back
 }
 
 interface Light {
@@ -488,7 +490,24 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
 
   const root = new THREE.Group();
   root.add(model, lamps, editMarks);
-  return { root, parts, byId, paint, anchor, place: placeStrips, toDrawing, marks };
+  // A part a coil pulls sinks toward the playfield, along the playfield's normal in the frame of each mesh's parent.
+  let pulledIds = new Set<string>();
+  const pull = (ids: Set<string>) => {
+    for (const id of new Set([...pulledIds, ...ids])) {
+      for (const o of byId.get(id) ?? []) {
+        const rest = (o.userData.rest ??= o.position.clone()) as THREE.Vector3;
+        if (!ids.has(id) || !o.parent) {
+          o.position.copy(rest);
+          continue;
+        }
+        const world = o.parent.localToWorld(rest.clone()).addScaledVector(up, -PULL_MM);
+        o.position.copy(o.parent.worldToLocal(world));
+      }
+    }
+    pulledIds = new Set(ids);
+  };
+
+  return { root, parts, byId, paint, anchor, place: placeStrips, toDrawing, marks, pull };
 }
 
 // a round white light that fades out to its rim, as stops of its radius and their brightness

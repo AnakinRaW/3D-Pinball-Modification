@@ -65,7 +65,7 @@ public:
     /// Starts the show from its beginning on @p layer, in place of whatever the layer showed.
     ///
     /// @param layer  The layer whose effects the show sets.
-    /// @param nowMs  The show's start, a millis() value.
+    /// @param nowMs  The show's start, on the clock update() takes.
     void start(Layer layer, uint32_t nowMs);
 
     /// Stops the show and removes its layer's effects.
@@ -77,8 +77,8 @@ public:
     /// The steps start in the order of their times. An effect that ends at the time a step starts
     /// ends first.
     ///
-    /// @param nowMs  A millis() value.
-    /// @note         The main loop calls it in every pass with millis().
+    /// @param nowMs  A clock in milliseconds that never runs back, such as millis().
+    /// @note         The main loop calls it in every pass.
     void update(uint32_t nowMs);
 
     /// Gets whether a show runs: a show that loops until stop(), one that does not until its
@@ -108,7 +108,7 @@ private:
     struct Step {
         uint32_t atMs = 0;      // from the round's start
         uint32_t forMs = 0;     // how long it lasts, 0 until the round ends
-        uint32_t startMs = 0;   // while it runs: when it began, a millis() value
+        uint32_t startMs = 0;   // while it runs: when it began, on the show's clock
         Paint a;
         Paint b;
         uint16_t index = 0;   // the group's or the lamp's place, or the strip
@@ -150,7 +150,7 @@ private:
     Layer layer = {};
     bool running = false;
     uint16_t next = 0;      // the next step to start in this round
-    uint32_t roundMs = 0;   // when this round began, a millis() value
+    uint32_t roundMs = 0;   // when this round began, on the show's clock
     /// The step each track shows on each lamp and each strip, NONE for none
     uint8_t lampOwner[LAMPS][TRACKS] = {};
     uint8_t stripOwner[STRIPS][TRACKS] = {};

@@ -24,7 +24,7 @@ One video plays at a time. A new video replaces it. `stop()` stops the video in 
 
 ## End of a video
 
-`playing()` tells whether a video still plays in a viewport. When it has played to its end, the video player ends its sound and makes `MOVIE_ENDED`. A video that loops never ends and makes none. A video that is stopped, replaced or hidden makes none either, nor does one on the host's layer.
+`playing()` tells whether a video still plays in a viewport. `played()` gives how far that video has played on the screen, which the [host](../game-abstraction.md#host) follows with the boot film's lights and coils. When it has played to its end, the video player ends its sound and makes `MOVIE_ENDED`. A video that loops never ends and makes none. A video that is stopped, replaced or hidden makes none either, nor does one on the host's layer.
 
 The video player hands `MOVIE_ENDED` to the game in its next `update()`, as every [component with timed work](../game-abstraction.md#playfield-components) does.
 

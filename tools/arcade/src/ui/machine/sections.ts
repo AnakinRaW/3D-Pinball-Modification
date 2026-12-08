@@ -1,5 +1,7 @@
 // The pages of the Machine view, in the groups of the rail. STATUS and SERVICE hold the entries of
 // the machine's SETTINGS menu on its display that the Arcade shows more of, in the display's order.
+// SERVICE also holds a page for each device of the operator test, which runs the device's
+// station, as the display's test menu opens from its Service page.
 // SETTINGS holds the machine config, and TOOLS what the display lacks. Each page sits in a file
 // under pages/ and loads once it opens.
 import type { ComponentType } from "preact";
@@ -20,7 +22,8 @@ export interface Section {
   label: string; // the name on the display's menu, or the tool's name
   group: Group;
   page: ComponentType;
-  // whether the page works with the link as it is; a page that does not stays in the rail, grayed
+  // whether the page works with the link as it is; a page that does not still opens, with its
+  // controls disabled
   works(link: LinkState): boolean;
   // the mark beside the name, read on every draw of the rail
   badge?: () => Badge | null;
@@ -35,7 +38,7 @@ const anyProgram = (link: LinkState) => link === "firmware" || link === "other";
 const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
 
 export const SECTIONS: Section[] = [
-  { key: "devices", label: "Devices", group: "STATUS", works: notOther, page: page(() => import("./pages/Devices")) },
+  { key: "devices", label: "Devices", group: "STATUS", works: firmwareOnly, page: page(() => import("./pages/Devices")) },
   {
     key: "ball-sensors",
     label: "Ball sensors",
@@ -45,8 +48,14 @@ export const SECTIONS: Section[] = [
     badge: () => (irLinesSeen.value ? { text: "IR", tone: "info" } : null),
     page: page(() => import("./pages/BallSensors")),
   },
-  { key: "calibrate-touch", label: "Calibrate touch", group: "SERVICE", works: notOther, page: page(() => import("./pages/CalibrateTouch")) },
-  { key: "lights-adapter", label: "Lights adapter", group: "SERVICE", works: notOther, page: page(() => import("./pages/LightsAdapter")) },
+  // the devices with a station, in the order of the display's test menu, each page running it
+  { key: "test-sea-lion", label: "Sea lion", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/SeaLion")) },
+  { key: "test-drain-beam", label: "Drain beam", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/DrainBeam")) },
+  { key: "test-solenoids", label: "Solenoids", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/Solenoids")) },
+  { key: "test-separator", label: "Separator", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/Separator")) },
+  { key: "test-lights", label: "Lights", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/Lights")) },
+  { key: "test-card", label: "Memory card", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/MemoryCard")) },
+  { key: "test-toggle", label: "Toggle", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/Toggle")) },
   {
     key: "config",
     label: "config.yml",

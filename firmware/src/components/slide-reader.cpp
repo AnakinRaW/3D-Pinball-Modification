@@ -407,6 +407,9 @@ constexpr Key FILL = choiceKey("fill", FILLS, pick<&SlideWidget::fill, FILL_VALU
                                "The slider's fill color: sound or light.");
 constexpr Key LEVEL_VALUE =
     numberKey("value", 0, PERCENT_MAX, put<&SlideWidget::value>, "The value, 0 to 100 %.");
+constexpr Key COMPASS_VALUE =
+    numberKey("value", 0, controls::DECIDEGREES - 1, put<&SlideWidget::value>,
+              "The needle's angle in tenths of a degree clockwise from N.");
 constexpr Key PAGES = numberKey("pages", 1, controls::PAGES_MAX, put<&SlideWidget::pages>,
                                 "How many bulbs the pager shows.");
 constexpr Key SHOWN = numberKey("shown", 0, controls::PAGES_MAX - 1, put<&SlideWidget::value>,
@@ -437,6 +440,7 @@ constexpr const Key* ROW_KEYS[] = {&ROW_TITLE, &DETAIL, &COLOR, &ICON, &ICON_COL
 constexpr const Key* TOGGLE_KEYS[] = {&TEXT, &ON};
 constexpr const Key* LEVEL_KEYS[] = {&TEXT, &FILL, &LEVEL_VALUE};
 constexpr const Key* PROGRESS_KEYS[] = {&LEVEL_VALUE};
+constexpr const Key* COMPASS_KEYS[] = {&COMPASS_VALUE};
 constexpr const Key* PAGER_KEYS[] = {&PAGES, &SHOWN};
 constexpr const Key* KEY_KEYS[] = {&TEXT, &LIT, &WIDGETS};
 constexpr const Key* SCORE_LINE_KEYS[] = {&LIT, &DARK, &WIDGETS};
@@ -498,6 +502,8 @@ constexpr Kind KINDS[] = {
     {"lettering", WidgetKind::LETTERING, LETTERING_KEYS, countOf(LETTERING_KEYS), false,
      "Gold text with a red outline and a shadow."},
     {"tag", WidgetKind::TAG, TAG_KEYS, countOf(TAG_KEYS), false, "A small gold tag with its text."},
+    {"compass", WidgetKind::COMPASS, COMPASS_KEYS, countOf(COMPASS_KEYS), false,
+     "A gold ring with N, E, S and W and a needle, as wide as high."},
 };
 
 /// Gets whether a key puts its value somewhere. A widget's key does through its setter, or through

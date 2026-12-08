@@ -11,7 +11,7 @@
 #include "host/views/notice-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/options-view.h"
+#include "host/views/settings/effects-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -19,6 +19,14 @@
 #include "host/views/stage/curtain-view.h"
 #include "host/views/post-game/game-over-view.h"
 #include "host/views/stage/launch-card-view.h"
+#include "host/views/test/solenoids-test-view.h"
+#include "host/views/test/card-test-view.h"
+#include "host/views/test/drain-beam-test-view.h"
+#include "host/views/test/lights-test-view.h"
+#include "host/views/test/sea-lion-test-view.h"
+#include "host/views/test/separator-test-view.h"
+#include "host/views/test/test-menu-view.h"
+#include "host/views/test/toggle-test-view.h"
 #include <string.h>
 
 namespace {
@@ -68,14 +76,24 @@ static_assert(countOf(ChooseNameView::ACTIONS) == ChooseNameView::OTHER + 1, "na
 static_assert(countOf(NameView::ACTIONS) == NameView::ERASE + 1, "names");
 static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::PLAY_AGAIN + 1, "names");
 static_assert(countOf(NoticeView::ACTIONS) == NoticeView::SECONDARY + 1, "names");
-static_assert(countOf(SettingsView::ACTIONS) == SettingsView::OPTIONS + 1, "names");
-static_assert(countOf(OptionsView::ACTIONS) == OptionsView::BOOT_FILM + 1, "names");
+static_assert(countOf(SettingsView::ACTIONS) == SettingsView::EFFECTS + 1, "names");
+static_assert(countOf(EffectsView::ACTIONS) == EffectsView::BOOT_FILM + 1, "names");
 static_assert(countOf(LevelsView::ACTIONS) == LevelsView::THIRD + 1, "names");
 static_assert(countOf(ServiceView::ACTIONS) == ServiceView::ANSWER + 1, "names");
 static_assert(countOf(SensorsView::ACTIONS) == SensorsView::SENSOR + 1, "names");
 static_assert(countOf(RecordSensorView::ACTIONS) == RecordSensorView::DONE + 1, "names");
 static_assert(countOf(CalibrateTouchView::ACTIONS) == CalibrateTouchView::CANCEL + 1, "names");
 static_assert(countOf(GameOverView::ACTIONS) == GameOverView::GO_ON + 1, "names");
+static_assert(countOf(TestMenuView::ACTIONS) == TestMenuView::STATION + 1, "names");
+static_assert(countOf(SeaLionTestView::ACTIONS) == SeaLionTestView::ZERO + 1, "names");
+static_assert(countOf(DrainBeamTestView::ACTIONS) == DrainBeamTestView::BACK + 1, "names");
+static_assert(countOf(SolenoidsTestView::ACTIONS) == SolenoidsTestView::SAVE + 1, "names");
+static_assert(countOf(SeparatorTestView::ACTIONS) == SeparatorTestView::SAVE + 1, "names");
+static_assert(countOf(LightsTestView::ACTIONS) == LightsTestView::OFF + 1, "names");
+static_assert(LightsTestView::SINGLE == countOf(LightsTestView::ACTIONS), "names");
+static_assert(LightsTestView::STRIP == LightsTestView::SINGLE + 1, "names");
+static_assert(countOf(CardTestView::ACTIONS) == CardTestView::WRITE + 1, "names");
+static_assert(countOf(ToggleTestView::ACTIONS) == ToggleTestView::BACK + 1, "names");
 
 struct Row {
     const char* layout = nullptr;
@@ -84,6 +102,14 @@ struct Row {
 
 const Row ROWS[] = {
     {"adapter-dialog", needs(ServiceView::DIALOG_WIDGETS)},
+    {"solenoids-test-view", needs(SolenoidsTestView::WIDGETS, SolenoidsTestView::ACTIONS)},
+    {"card-test-view", needs(CardTestView::WIDGETS, CardTestView::ACTIONS)},
+    {"drain-beam-test-view", needs(DrainBeamTestView::WIDGETS, DrainBeamTestView::ACTIONS)},
+    {"lights-test-view", needs(LightsTestView::WIDGETS, LightsTestView::ACTIONS)},
+    {"sea-lion-test-view", needs(SeaLionTestView::WIDGETS, SeaLionTestView::ACTIONS)},
+    {"separator-test-view", needs(SeparatorTestView::WIDGETS, SeparatorTestView::ACTIONS)},
+    {"test-menu-view", needs(TestMenuView::WIDGETS, TestMenuView::ACTIONS)},
+    {"toggle-test-view", needs(ToggleTestView::WIDGETS, ToggleTestView::ACTIONS)},
     {"calibrate-touch-view", needs(CalibrateTouchView::WIDGETS, CalibrateTouchView::ACTIONS)},
     {"choose-name-view", needs(ChooseNameView::WIDGETS, ChooseNameView::ACTIONS)},
     {"curtain-view", needs(CurtainView::WIDGETS)},
@@ -96,7 +122,7 @@ const Row ROWS[] = {
     {"levels-view", needs(LevelsView::WIDGETS, LevelsView::ACTIONS)},
     {"name-view", needs(NameView::WIDGETS, NameView::ACTIONS)},
     {"notice-view", needs(NoticeView::WIDGETS, NoticeView::ACTIONS)},
-    {"options-view", needs(OptionsView::WIDGETS, OptionsView::ACTIONS)},
+    {"effects-view", needs(EffectsView::WIDGETS, EffectsView::ACTIONS)},
     {"record-sensor-view", needs(RecordSensorView::WIDGETS, RecordSensorView::ACTIONS)},
     {"sensors-view", needs(SensorsView::WIDGETS, SensorsView::ACTIONS)},
     {"service-view", needs(ServiceView::WIDGETS, ServiceView::ACTIONS, SERVICE_CONTENTS)},
