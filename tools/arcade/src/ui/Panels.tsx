@@ -158,7 +158,7 @@ export function FeatureCard({ model, state }: { model: Model; state: State }) {
       <h2>{f.name}</h2>
       {f.summary && <p class="lead">{f.summary}</p>}
       {f.rows.map((r) => (
-        <div key={r.name} class="row">
+        <div key={r.name} class="feature-row">
           {f.rows.length > 1 && <h3>{r.name}</h3>}
           {r.stock.length > 0 && (
             <>

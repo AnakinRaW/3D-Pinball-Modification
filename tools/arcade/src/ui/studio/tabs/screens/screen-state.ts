@@ -4,3 +4,5 @@ import type { Scene } from "../../../../sim/screen";
 
 export const scene = signal("games");
 export const scenes = signal<Scene[]>([]);
+// true while the screen takes the finger as the touch panel does, false while it edits the open file
+export const screensPlaying = signal(false);

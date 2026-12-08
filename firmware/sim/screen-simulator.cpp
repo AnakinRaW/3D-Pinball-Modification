@@ -198,6 +198,7 @@ void hideHost(bool hidden) {
     }
 }
 std::string pendingScene;   // the scene a press leads to, shown on the next pass
+std::string notedScene;     // the scene noted last
 
 void note(const char* type, uint16_t x, uint16_t y) {
     if (noted.size() < EVENTS_KEPT) {
@@ -408,7 +409,14 @@ bool screenBegin() {
 }
 
 /// Notes the scene that shows, so the Arcade's picker follows a press that led elsewhere.
-void noteScene(const char* key) {
+///
+/// @param picked  True for a scene the Arcade picked, which is noted only where it differs from the
+///                scene noted last, since the Arcade draws a scene again after each change it makes.
+void noteScene(const char* key, bool picked) {
+    if (picked && notedScene == key) {
+        return;
+    }
+    notedScene = key;
     if (noted.size() < EVENTS_KEPT) {
         noted.push_back({"scene", 0, 0, nowUs() / US_PER_MS, key});
     }
@@ -431,6 +439,11 @@ void leaveScene() {
 /// @param picked  True for a scene picked in the Arcade, false for one a press led to.
 bool showScene(const std::string& name, bool picked) {
     if (name == HOST_SCENE) {
+        // The host that leads the screen keeps it, so a second call leaves its boot film playing.
+        if (hostShown) {
+            noteScene(HOST_SCENE, picked);
+            return true;
+        }
         leaveScene();
         MenuStandIn::leave();
         // The stand-in's menu stays closed while the host runs, which has its own. The stand-in
@@ -440,8 +453,8 @@ bool showScene(const std::string& name, bool picked) {
         gameRunning = false;
         hostShown = true;
         hideHost(false);
-        hostBegin(screen, touch);
-        noteScene(HOST_SCENE);
+        hostBegin(screen, touch, driverEvents);
+        noteScene(HOST_SCENE, picked);
         return true;
     }
     if (name != "controls" && name != BOOT_FILM_SCENE && !galleryInGame(name.c_str())) {
@@ -474,7 +487,7 @@ bool showScene(const std::string& name, bool picked) {
         gameRunning = false;
         controls::holdTurning(false);
         buildControlsPage();
-        noteScene("controls");
+        noteScene("controls", picked);
         return true;
     }
     if (name == BOOT_FILM_SCENE) {
@@ -482,7 +495,7 @@ bool showScene(const std::string& name, bool picked) {
         gameRunning = false;
         controls::holdTurning(false);
         MenuStandIn::playBootFilm(screen);
-        noteScene(BOOT_FILM_SCENE);
+        noteScene(BOOT_FILM_SCENE, picked);
         return true;
     }
     inGame = galleryInGame(name.c_str());
@@ -491,7 +504,7 @@ bool showScene(const std::string& name, bool picked) {
     gameRunning = inGame || (fromMenu && gameRunning);
     fromMenu = false;
     controls::holdTurning(gameRunning);
-    noteScene(galleryBuild(name.c_str(), scene, picked));
+    noteScene(galleryBuild(name.c_str(), scene, picked), picked);
     MenuStandIn::raise();
     return true;
 }
@@ -629,7 +642,7 @@ void screenPass() {
         pendingScene.clear();
         showScene(to, false);
     }
-    videoPass();
+    videoPass(!hostShown);
     screen.render();
     const uint32_t sent = display.sentPixels() - pixelsBefore;
     pixelsBefore = display.sentPixels();

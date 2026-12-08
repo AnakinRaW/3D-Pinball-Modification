@@ -1,19 +1,25 @@
 // The firmware's game host in the Arcade's WebAssembly module. The host and its screens run the
-// built-in game on the simulated screen, with the config, the sounds and the video player of the
-// browser's card, as main.cpp starts them on the machine.
+// built-in game on the simulated screen, with the machine config, the lamps, the sounds and the
+// video player of the browser's card, as main.cpp starts them on the machine. A stand-in for the
+// solenoid driver records the coils the host and the bumpers' contacts pull.
 #pragma once
 #include "components/screen.h"
 #include "core/event-queue.h"
 #include "drivers/touch.h"
 
-/// Starts the config from the card, the host's high scores and names, the host and its screens.
+/// Starts the host's high scores and names, the host and its screens, as main.cpp does. The boot
+/// film plays first where the config's host.boot_film says so.
 ///
-/// A second call does nothing.
+/// A second call does nothing. A fresh instance of the module starts the machine anew.
 ///
-/// @note  After videoBegin(), which starts the card, the sounds and the video player.
-void hostBegin(Screen& screen, Touch& touch);
+/// @param screen  The screen the host's screens draw on.
+/// @param touch   The touch driver the host's screens calibrate.
+/// @param events  The queue the stand-in for the solenoid driver publishes SOLENOID_HIT to.
+/// @note          After videoBegin(), which starts the card, the sounds and the video player, and
+///                after setUp(), which reads the machine config and starts the lamps.
+void hostBegin(Screen& screen, Touch& touch, EventQueue& events);
 
-/// Hands a driver event to the host, which offers it to the screen and the sounds.
+/// Hands a driver event to the host, which offers it to the screen, the sounds and the sea lion.
 ///
 /// @note  Before hostBegin() it does nothing.
 void hostDispatch(const DriverEvent& e);

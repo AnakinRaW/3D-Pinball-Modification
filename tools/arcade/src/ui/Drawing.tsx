@@ -127,7 +127,8 @@ function idsUp(target: EventTarget | null, stop: Element): string[] {
   return ids;
 }
 
-export function Drawing({ model, state }: { model: Model; state: State }) {
+// onPart takes a click on a part that sets something off in place of the pick, where it returns true.
+export function Drawing({ model, state, onPart }: { model: Model; state: State; onPart?: (id: string) => boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const markup = useMemo(
     () => ({ __html: prepareSvg(model.svg) }),
@@ -284,6 +285,7 @@ export function Drawing({ model, state }: { model: Model; state: State }) {
     }
     const item = resolveItem(pf, idsUp(e.target, host.current));
     if (state.view.value === "studio") {
+      if (item && onPart?.(item.id)) return;
       // a click on anything that takes no effect, the wood or the cabinet included, clears the pick
       state.picked.value = item && targetOf(model, item) ? item : null;
       return;

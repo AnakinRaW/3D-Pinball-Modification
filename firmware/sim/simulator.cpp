@@ -15,6 +15,7 @@
 #include "components/yaml-tree.h"
 #include "logging/debug-log.h"
 #include "screen-simulator.h"
+#include "simulator.h"
 
 using emscripten::val;
 
@@ -365,6 +366,14 @@ bool showPlaying() {
 }
 
 }   // namespace
+
+Config& simulatorConfig() {
+    return config;
+}
+
+Lamps& simulatorLamps() {
+    return lamps;
+}
 
 EMSCRIPTEN_BINDINGS(simulator) {
     emscripten::function("showLoad", &showLoad);

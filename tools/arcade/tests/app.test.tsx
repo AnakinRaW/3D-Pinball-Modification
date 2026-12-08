@@ -452,7 +452,7 @@ describe.runIf(built)("the studio", () => {
     });
     expect($(".studio-bar .game-list")).toBeNull();
     const tabs = [...root.querySelectorAll(".sub-tabs .tab")] as HTMLButtonElement[];
-    expect(tabs.map((t) => t.textContent)).toEqual(["Rules", "Screens", "Lights", "Sounds", "Play"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Rules", "Screens", "Lights", "Sounds", "Simulate"]);
     expect(tabs.map((t) => t.disabled)).toEqual([false, false, false, false, false]);
   });
 
@@ -484,18 +484,22 @@ describe.runIf(built)("the studio", () => {
     expect($(".studio-controls .actions")).not.toBeNull();
   });
 
-  it("runs the machine's display with its scenes and the lights' brightness on Play", async () => {
+  it("shows the machine beside its dark display, the power switch and the lights' brightness on Simulate, and the pages on Screens alone", async () => {
     await open();
     const tab = (name: string) =>
       [...root.querySelectorAll(".sub-tabs .tab")].find((t) => t.textContent === name)!;
-    click(tab("Play"));
+    click(tab("Simulate"));
     expect($("[data-placeholder]")).toBeNull();
-    expect($("canvas.screen-canvas")).not.toBeNull();
-    expect($(".screen-events")).not.toBeNull();
-    expect($(".screen-scenes")).not.toBeNull();
+    expect($(".simulate-machine .stage")).not.toBeNull();
+    expect($("[data-testid=screen-dark]")).not.toBeNull();
+    expect($("[data-action=power]")!.textContent).toBe("Switch on");
+    expect($(".screen-scenes")).toBeNull();
+    expect($("[data-screen-group]")).toBeNull();
     expect($("[data-action=layout-text]")).toBeNull();
     expect(root.textContent).toContain("Playfield");
     expect(root.textContent).toContain("Ambient");
+    click(tab("Screens"));
+    expect($(".screen-scenes")).not.toBeNull();
     click(tab("Lights"));
   });
 
