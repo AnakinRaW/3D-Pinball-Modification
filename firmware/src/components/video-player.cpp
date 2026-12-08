@@ -9,6 +9,7 @@
 constexpr uint32_t PIXEL_BYTES = 2;   // RGB565
 /// LVGL's refresh period while a video plays: never, so only the frames redraw the screen
 constexpr uint32_t PAUSED_PERIOD_MS = UINT32_MAX;
+constexpr uint32_t US_PER_MS = 1000;
 
 void VideoPlayer::begin() {
     if (timer != nullptr) {
@@ -41,6 +42,16 @@ bool VideoPlayer::update(uint32_t now, PinballEvents& out) {
 
 bool VideoPlayer::playing(const lv_obj_t* in) const {
     return active && viewport == in;
+}
+
+bool VideoPlayer::played(const lv_obj_t* in, uint32_t now, uint32_t& ms) const {
+    if (!playing(in) || !anyShown) {
+        return false;
+    }
+    constexpr uint32_t FRAME_MS = FRAME_US / US_PER_MS;
+    const uint32_t stoodMs = before(now, shownUs) ? 0 : (now - shownUs) / US_PER_MS;
+    ms = shownFrame * FRAME_MS + (stoodMs < FRAME_MS ? stoodMs : FRAME_MS - 1);
+    return true;
 }
 
 void VideoPlayer::stop(const lv_obj_t* in) {
@@ -209,7 +220,7 @@ void VideoPlayer::step(uint32_t now) {
         startUs += passes * count * FRAME_US;
         frameDue = due(now);
     }
-    show(frameDue);
+    show(frameDue, now);
     readAhead(frameDue);
 }
 
@@ -243,7 +254,7 @@ void VideoPlayer::land(Read& r) {
 
 // The latest frame that has landed and is due shows, so a frame the card brings late is skipped
 // rather than slowing the video. The frame it replaces and every frame it passes free their rooms.
-void VideoPlayer::show(uint32_t frameDue) {
+void VideoPlayer::show(uint32_t frameDue, uint32_t now) {
     int best = -1;
     for (uint8_t i = 0; i < FRAMES_AHEAD; ++i) {
         if (holds[i] == Hold::FRAME && held[i] <= frameDue && (best < 0 || held[i] > held[best])) {
@@ -259,6 +270,9 @@ void VideoPlayer::show(uint32_t frameDue) {
         }
     }
     holds[best] = Hold::SHOWN;
+    if (!anyShown || held[best] != shownFrame) {
+        shownUs = now;
+    }
     shownFrame = held[best];
     anyShown = true;
     frame.data = rooms[best];

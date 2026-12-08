@@ -7,7 +7,8 @@ The steps it runs, each only when it is asked for or its output is missing:
   1  the machine's shapes and textures, extract.py and frame_body.py of cgi/, into cgi/blender/out/
   2  the display's frames, display.py, into display/
   3  the frames: Blender in the background builds the machine and the film, writes the balls' paths for the
-     sound and renders every frame not yet on disk, into frames/ at final quality, else renders/<quality>/;
+     sound and the film's coils for the firmware, and renders every frame not yet on disk, into frames/ at final
+     quality, else renders/<quality>/;
      running the script again resumes a stopped render
   4  at final quality: intro.rgb and preview.gif, convert.py
   5  the sound, soundtrack.py, into intro.wav, where this Python has its packages; else the step to run is
@@ -29,7 +30,8 @@ QUALITY = {
     "final": (None, None, None),
 }
 
-# what Blender runs: the machine, the film, the balls' paths, then every frame not yet on disk, one line a frame
+# what Blender runs: the machine, the film, the balls' paths, the film's coils, then every frame not yet on disk, one
+# line a frame
 RENDER = r'''
 import bpy, os, sys, time
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -39,6 +41,7 @@ def run(path, build):
 run(os.path.join(cgi, "scene.py"), cgi)
 run(os.path.join(film, "film.py"), film)
 run(os.path.join(film, "paths.py"), film)
+run(os.path.join(film, "coils.py"), film)
 sc = bpy.context.scene
 if engine != "None":
     sc.render.engine = engine
