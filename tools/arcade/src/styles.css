@@ -1468,9 +1468,34 @@ body.dragging {
   min-width: 0;
   min-height: 0;
 }
+.text-pane-text {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.text-pane-events {
+  overflow: auto;
+  padding: 12px 16px;
+}
+.text-pane-events .screen-events {
+  width: 100%;
+}
 .screen-split[hidden],
-.text-pane[hidden] {
+.text-pane[hidden],
+.text-pane-text[hidden] {
   display: none;
+}
+/* The editor's tools keep their place while Play hides them, so the bar does not move. */
+.screen-edit-tools {
+  display: contents;
+}
+.screen-edit-tools.idle {
+  visibility: hidden;
+}
+.screen-toolbar-sep {
+  align-self: stretch;
+  width: 1px;
+  background: var(--line);
 }
 .screen-bar {
   display: flex;

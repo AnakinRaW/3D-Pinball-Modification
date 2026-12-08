@@ -14,7 +14,8 @@ The scripts in [`blender/`](blender/) animate the ride on the machine that [`cgi
 | 4 | `render_frames.py` of `cgi/`, with `BUILD` set to `blender/` | Blender, with `FIRST` and `LAST` | `frames/`: the film in Cycles, at 640 × 480 |
 | 5 | `convert.py <frames> <out>` | Python | `intro.rgb`, and `preview.gif` to look at |
 | 6 | `paths.py` | Blender, after `film.py` | `blender/out/ball-paths.json` |
-| 7 | `soundtrack.py blender/out/ball-paths.json intro.wav` | WSL | `intro.wav`, mixed again with every render |
+| 7 | `coils.py` | Blender, after `film.py` | [`boot-film-coils.h`](../../../firmware/src/host/boot-film-coils.h): the frames at which the machine's coils pull with the film's |
+| 8 | `soundtrack.py blender/out/ball-paths.json intro.wav` | WSL | `intro.wav`, mixed again with every render |
 
 ## The sound
 

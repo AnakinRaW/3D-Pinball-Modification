@@ -7,6 +7,7 @@
 #include "components/video-player.h"
 #include "drivers/display.h"
 #include "host/file-system-access.h"
+#include "host/film-coils.h"
 #include "host/host-lights.h"
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
@@ -50,8 +51,10 @@ bool GameHost::playBootFilm() {
         machine.screen.remove(BOOT_LAYER);
         return false;
     }
-    if (links.lights != nullptr) {
-        links.lights->boot(BOOT_LAYER, millis());
+    film = viewport;
+    filmLit = false;
+    if (links.coils != nullptr) {
+        links.coils->start();
     }
     return true;
 }
@@ -117,6 +120,9 @@ void GameHost::handOn(const PinballEvents& made) {
             if (links.lights != nullptr) {
                 links.lights->stop();
             }
+            if (links.coils != nullptr) {
+                links.coils->stop();
+            }
             filmPlaying = false;
             continue;
         }
@@ -133,8 +139,19 @@ void GameHost::update(uint32_t now) {
             handOn(made);
         }
     }
-    if (links.lights != nullptr) {
-        links.lights->update(millis());
+    // The boot film's show and coils run on the film's time on the screen, so they start with its
+    // first frame and hold while the card brings a frame late.
+    uint32_t filmMs = 0;
+    const bool filmShown = filmPlaying && machine.videoPlayer.played(film, now, filmMs);
+    if (filmShown && !filmLit && links.lights != nullptr) {
+        links.lights->boot(BOOT_LAYER, 0);
+    }
+    filmLit = filmLit || filmShown;
+    if (links.lights != nullptr && (filmShown || !filmPlaying)) {
+        links.lights->update(filmShown ? filmMs : millis());
+    }
+    if (filmShown && links.coils != nullptr) {
+        links.coils->update(filmMs / FilmCoils::FRAME_MS);
     }
     if (!begun || filmPlaying || watcher != nullptr) {
         return;

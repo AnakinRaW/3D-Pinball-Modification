@@ -5,8 +5,6 @@
 
 export const SCREEN_WIDTH = 320;
 export const SCREEN_HEIGHT = 240;
-export const SCALES = [1, 2, 3] as const;
-export type Scale = (typeof SCALES)[number];
 
 export type ScreenEventType =
   | "touchDown"

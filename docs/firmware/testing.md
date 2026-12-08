@@ -818,6 +818,7 @@ The program `video-player` checks the [video player](components/video-player.md)
 | `owner` | computer | Play a video on the slide that shows, then one in a viewport on a hidden slide and one on no slide, then a second one on the slide that shows | `play()` returns false for the hidden slide and for no slide while the first video goes on, and the second video on the slide that shows replaces the first |
 | `hidden` | computer | Show a slide of higher priority over a playing video's slide, then one of equal priority, then remove a playing video's slide, and lay an object over the whole viewport of a playing video | The video and its sound stop each of the first three times, the music goes on, and no `MOVIE_ENDED` comes, while the video under the object plays on |
 | `late-card` | computer | Hold a frame's read back past its 40 ms, in a video without sound | The frame on the screen stays, the frame due then follows, and the video keeps pace with its start |
+| `played` | computer | Ask how far a video has played before its first frame has landed, on its first frame at once, later within that frame and past its end, after three frames, for another viewport, and after the stop | The time starts at nothing with the first frame, counts on while the frame stands, and holds just short of the next frame's start while that frame has not shown. After three frames the time lies in the frame on the screen. Nothing comes back before the first frame, for the other viewport and after the stop |
 | `short-sound` | computer | Play a video whose sound ends before its last frame, and one whose sound file is missing | Each video plays on by the clock from the frame it stands at, the screen keeps refreshing, and each ends with `MOVIE_ENDED` |
 | `sound-clock` | computer | Hold the sound back for a while as a video with sound plays, then let it go on | The frame on the screen stays while the sound waits, and the video then goes on with the frame that belongs to the sound |
 | `late-end` | computer | Play a video with a sound exactly as long, and hold the sound's `SOUND_ENDED` back after the sound has run out, then let it through | The video stays at the frame its sound reached and ends with `MOVIE_ENDED` within a few frames of the sound's end |
@@ -1028,6 +1029,19 @@ The program `high-scores` checks the list of a game's [high scores](game-abstrac
 | `full` | computer | Fill the known names, then enter a new one | The new name replaces the name entered least often that is no player's last |
 | `names-file` | computer | Write the known names and read them back, then read a broken file | The names, their counts and the players' last names read back, and the broken file leaves no name known |
 
+### Film coils
+
+The program `film-coils` checks the [film's coils](game-abstraction.md#host), which fire the solenoid coils along the boot film, with a fake that notes each coil it is asked to fire.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `cues` | computer | Start three cues and step through the frames | Each coil fires once, in the order of the cues, at its frame |
+| `late` | computer | Reach one cue a frame after its own and the next two frames after its own | The first coil fires, the second cue drops, and the cue after it still fires |
+| `refused` | computer | Refuse the first cue's coil, then reach the second cue | The refused cue is not tried again, and the second coil fires |
+| `start-stop` | computer | Reach a cue before the start, then start, stop and start again | Nothing fires before the start or after the stop, and the second start fires from the first cue |
+| `spaced` | computer | Check cues as far apart as the longest pull, one frame further apart, and out of order | Only the cues one frame further apart pass |
+| `boot-cues` | computer | Check the boot film's cues against the solenoid driver | They lie in order, fire one coil at a time at the driver's longest pull, and name the driver's coils |
+
 ### Game host
 
 The program `game-host` checks the [host](game-abstraction.md#host) with the test games.
@@ -1043,6 +1057,8 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `launch` | computer | Launch game b while a picture of game a still loads | Game a stops, and b starts only once the screen has settled |
 | `guard` | computer | Run a test game, then launch the other | The card service guards each game's directory from the game's start until it stops, and no directory between the two |
 | `film-first` | computer | Begin with a boot film of a few frames on the card | No game starts while the film plays, the first game starts after the film's end, and the film's slide is gone. The boot show plays while the film does |
+| `film-coils` | computer | Begin with a boot film of twelve frames and three cues, the last past the film's end | The first two coils fire in order while the film plays, before the first game starts, and the third cue never fires |
+| `film-show` | computer | On a left perimeter begin with a boot film whose first frame the card holds back past the boot show's bumper step, then let the card go on | The strip stays dark and no show plays while the card holds the frame. The bumper's step lights the strip at its time after the film's first frame |
 | `host-lights` | computer | On a left perimeter play the host's show, turn the choice each way, flicker, stop, then play the boot show to its end | The host's show lights red without green. A turn runs a light in gold, which is gone after its time. The flicker lights gold, stop darkens every lamp, and the boot show ends with the film's last frame |
 | `host-show` | computer | Begin without a first game, launch a game, then stop it | The host's show plays before the launch and again after the stop, and none plays while the game runs |
 | `free-play` | computer | Ask the built-in game and a game without values for the values their slides show, run the built-in game, tap the screen, move the toggle switch twice, rest a finger on the screen, then launch it again, then start it on lamps with a left perimeter | The built-in game names its score, the other game none. It reaches Play in its second pass and stays there. Each tap and each move of the switch scores, the score shows on the screen through the game's slide file, the resting finger ends play, and the next start begins at 0. The left perimeter lights in several colors |
@@ -1068,6 +1084,7 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `scores-files` | computer | Start with a list and names on the card and end a game, start with a broken list and end a game, then start without a card, end the built-in game and play it again | The list and the names come from the card at the start and take the new entry. The broken list stays as it is on the card while the game keeps its new list in memory. Without the card, the built-in game keeps its list in memory and nothing is written |
 | `saved-data` | Teensy | Let a test game write a file in `end()`, restart, and let it read the file in `start()` | The game reads what it wrote |
 | `boot-film` | bench | Start with `/video/intro.rgb` and `/audio/intro.wav` at the card's root, then start once more without the two files | The film plays once on the whole screen with its sound before the host's first screen, and without the files that screen shows at once |
+| `boot-film-coils` | bench | Start the machine with the boot film on the card | Each bumper and the scoop that the film fires pulls on the machine as the screen shows the pull |
 | `switch` | bench | Start a game, then switch to the other game while its background loads | Each background shows whole, and no picture of the stopped game stays on the screen |
 | `menu` | bench | Open the menu during a game that keeps drawing, then close it | The menu opens over the game, and the game overlay layer reappears with every change drawn meanwhile |
 | `menu-switch` | bench | Open the menu during a game, end the game, and pick the other game in the game choice | The picked game starts |

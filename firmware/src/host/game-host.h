@@ -13,9 +13,11 @@
 #include "game/game.h"
 #include "game/layer.h"
 #include "game/machine.h"
+#include <lvgl.h>
 #include <stddef.h>
 #include <stdint.h>
 
+class FilmCoils;
 class HostLights;
 
 /// Takes every driver event while the operator test runs, ahead of the components.
@@ -54,6 +56,8 @@ public:
         /// The lights the host plays while no game runs, nullptr for none: the boot film's show
         /// while the film plays, and the host's show once it has ended and no game runs.
         HostLights* lights = nullptr;
+        /// The boot film's coils, nullptr for none. Each fires as the film shows its frame.
+        FilmCoils* coils = nullptr;
     };
 
     /// Creates the host of a machine. No game runs yet.
@@ -100,8 +104,10 @@ public:
     ///
     /// A game whose done() turns true goes from Intro to Play, from Play to Post-game, and after
     /// Post-game it starts anew unless holdPostGame() holds it. A launched game starts once the
-    /// screen has settled. The links' lights play the boot film's show while the film plays,
-    /// and the host's show once it has ended and no game runs or starts.
+    /// screen has settled. The links' lights play the boot film's show on the time of the film on
+    /// the screen, from its first frame on, and the host's show once it has ended and no game runs
+    /// or starts. The links' coils fire as the film shows their frames, and the cues still to fire
+    /// drop at the film's end.
     ///
     /// @param now  The time of this pass, as nowUs() gives it.
     /// @note       The main loop calls it once per pass, after dispatch().
@@ -224,6 +230,8 @@ private:
     Phase current = Phase::STOPPED;
     bool begun = false;
     bool filmPlaying = false;    // the boot film plays, and no game starts until its end
+    lv_obj_t* film = nullptr;    // the boot film's viewport
+    bool filmLit = false;        // the boot film's show has started with the film's first frame
     bool firstDue = false;       // the boot film has ended, and the first game is still to launch
     bool starting = false;       // launch() chose running, which has not started yet
     bool postGameHeld = false;   // a game stays in Post-game once it is done there

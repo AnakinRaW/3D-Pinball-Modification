@@ -12,6 +12,9 @@
 //   hidden       a covered or removed slide stops its video without MOVIE_ENDED, an object over
 //                the viewport does not
 //   late-card    a frame the card brings late stays, and the video catches up with the clock
+//   played       played() gives the time of the frame on the screen plus how long it has stood,
+//                which holds short of the next frame, and nothing for another viewport, before the
+//                first frame and after the stop
 //   short-sound  a video whose sound runs out or is missing plays on by the clock
 //   sound-clock  a video with sound holds while its sound holds
 //   late-end     a video whose sound runs out with its last frame ends, also while the sound's end
@@ -514,6 +517,36 @@ static void testLateCard() {
     TEST_ASSERT_EQUAL_INT(5, shownAt());
 }
 
+static void testPlayed() {
+    constexpr uint32_t frameMs = FRAME_US / 1000;
+    lv_obj_t* v = viewportOn(screen.slide(LOW_LAYER));
+    lv_obj_t* other = viewportOn(screen.slide(LOW_LAYER));
+    uint32_t ms = 99;
+    TEST_ASSERT_FALSE(player.played(v, GPT2_CNT, ms));
+    cardHeld = true;
+    TEST_ASSERT_TRUE(player.play(v, "m", false, false));
+    pass(0);
+    TEST_ASSERT_FALSE(player.played(v, GPT2_CNT, ms));
+    TEST_ASSERT_EQUAL_UINT32(99, ms);
+    cardHeld = false;
+    pass(0);
+    const uint32_t firstUs = GPT2_CNT;
+    TEST_ASSERT_TRUE(player.played(v, firstUs, ms));
+    TEST_ASSERT_EQUAL_UINT32(0, ms);
+    TEST_ASSERT_TRUE(player.played(v, firstUs + 25000, ms));
+    TEST_ASSERT_EQUAL_UINT32(25, ms);
+    // The next frame has not shown, so the time holds short of its start.
+    TEST_ASSERT_TRUE(player.played(v, firstUs + 60000, ms));
+    TEST_ASSERT_EQUAL_UINT32(frameMs - 1, ms);
+    TEST_ASSERT_FALSE(player.played(other, firstUs, ms));
+    run(3 * FRAME_US);
+    TEST_ASSERT_TRUE(player.played(v, GPT2_CNT, ms));
+    TEST_ASSERT_EQUAL_UINT32(3, ms / frameMs);
+    TEST_ASSERT_EQUAL_INT(shownAt(), int(ms / frameMs));
+    player.stop(v);
+    TEST_ASSERT_FALSE(player.played(v, GPT2_CNT, ms));
+}
+
 static void testShortSound() {
     // The sound of ten lasts 20 frames, so a video of 30 frames with it outlasts its sound.
     card.files["/games/a/audio/long.wav"] = wav(10 * FRAME_SAMPLES);
@@ -654,6 +687,7 @@ int main() {
     RUN_TEST(testHostLayer);
     RUN_TEST(testHidden);
     RUN_TEST(testLateCard);
+    RUN_TEST(testPlayed);
     RUN_TEST(testShortSound);
     RUN_TEST(testSoundClock);
     RUN_TEST(testLateEnd);
