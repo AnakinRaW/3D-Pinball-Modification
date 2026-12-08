@@ -1,6 +1,6 @@
 // The bytecode of a game file's conditions, values and action lines, which the compiler writes and
 // the evaluator runs. Each operation stands in one byte, followed by its operands: a slot, a field
-// or a state as 2 bytes, a list's size as 1 byte, a constant as 4 bytes, low byte first.
+// or a state as 2 bytes, a list's size as 1 byte, a constant as 8 bytes, low byte first.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -8,7 +8,7 @@
 /// The bytes of a slot, a field or a state in the bytecode.
 constexpr size_t EXPRESSION_U16_BYTES = 2;
 /// The bytes of a constant in the bytecode.
-constexpr size_t EXPRESSION_I32_BYTES = 4;
+constexpr size_t EXPRESSION_I64_BYTES = 8;
 
 /// The operations of the bytecode.
 enum class ExpressionOp : uint8_t {
@@ -20,6 +20,7 @@ enum class ExpressionOp : uint8_t {
     STATE,      // state; pushes the state
     SUM,        // slot, size; pushes the sum of the list
     COUNT,      // slot, size; pushes how many entries are not 0
+    FIND,       // slot, size; pops a value, pushes the index of its first entry or -1
     NEGATE,     // pops one value, pushes the result
     NOT,
     ABS,

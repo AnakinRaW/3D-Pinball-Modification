@@ -52,6 +52,7 @@ void exprerror(ExpressionParser& p, const char* message);
 %token FUNCTION_ONE "abs"
 %token FUNCTION_TWO    /* min, max and random */
 %token LIST_FUNCTION   /* sum and count */
+%token LIST_SEARCH "find"
 %token OPEN "(" CLOSE ")" OPEN_INDEX "[" CLOSE_INDEX "]" COMMA ","
 %token SET "=" INCREASE "+=" DECREASE "-="
 %token OR "or" AND "and" NOT "not"
@@ -105,6 +106,8 @@ primary:
                                     { if (!p.item($1, $3, $4)) YYABORT; }
   | NAME "(" NAME ")"               { if (!p.state($1, $3)) YYABORT; }
   | LIST_FUNCTION "(" NAME ")"      { if (!p.list($1, $3)) YYABORT; }
+  | LIST_SEARCH "(" NAME "," expression ")"
+                                    { if (!p.list($1, $3)) YYABORT; }
   | FUNCTION_ONE "(" expression ")" { p.call($1, 1); }
   | FUNCTION_TWO "(" expression "," expression ")"
                                     { p.call($1, 2); }

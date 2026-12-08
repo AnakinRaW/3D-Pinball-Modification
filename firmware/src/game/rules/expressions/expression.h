@@ -1,5 +1,5 @@
 // Compiles the conditions, the values and the action lines of a game file into bytecode. The
-// evaluator runs the bytecode on whole numbers. A name of a variable, of an event's field or of a
+// evaluator runs the bytecode on whole numbers of 64 bits. A name of a variable, of an event's field or of a
 // component's state turns into an index while the file loads, so running a line looks nothing up.
 // The language has no loops and the stack has a fixed depth, so every line ends after a fixed
 // number of steps. GNU Bison generates the parser from the grammar in expression.y beside this
@@ -78,7 +78,7 @@ protected:
 class StateReader {
 public:
     /// Gets the value of a state by the index ExpressionNames gave it.
-    virtual int32_t state(uint16_t index) const = 0;
+    virtual int64_t state(uint16_t index) const = 0;
 
 protected:
     ~StateReader() = default;
@@ -90,7 +90,7 @@ public:
     /// Runs a command with its arguments, each a word's number or a value.
     ///
     /// @param count  How many arguments @p arguments holds, up to CommandSpec::ARGUMENTS_MAX.
-    virtual void run(uint8_t command, const int32_t* arguments, uint8_t count) = 0;
+    virtual void run(uint8_t command, const int64_t* arguments, uint8_t count) = 0;
 
 protected:
     ~CommandRunner() = default;
@@ -108,21 +108,21 @@ struct CompileResult {
 ///
 /// The compiler refuses a line that needs more, so the evaluator never runs past it. Sixteen
 /// numbers hold an expression of eight nested parentheses with an operation at each, deeper than
-/// a rule of a game file reads. They take 64 bytes of the calling task's stack.
+/// a rule of a game file reads. They take 128 bytes of the calling task's stack.
 constexpr uint8_t EXPRESSION_STACK_DEPTH = 16;
 
 /// The entries of the parser's stack, which holds the tokens and the rules a line has open.
 ///
 /// Each parenthesis, operator and operand waiting for the rest of its rule takes one entry. An
 /// expression that fills EXPRESSION_STACK_DEPTH takes about 50, so 64 parse every line the
-/// evaluator runs. An entry takes 9 bytes of the calling task's stack, its state and its value.
+/// evaluator runs. An entry takes 17 bytes of the calling task's stack, its state and its value.
 /// A line that nests deeper fails to compile.
 constexpr uint8_t EXPRESSION_PARSE_DEPTH = 64;
 
 /// Compiles a condition or a value, such as "lanes == 3" or "jackpot * 2".
 ///
 /// A value of 0 counts as false and any other as true. A comparison gives 1 or 0. Every
-/// operation saturates at the range of a 32-bit number. A division and a remainder by 0 give 0.
+/// operation saturates at the range of a 64-bit number. A division and a remainder by 0 give 0.
 /// A number may carry the unit s or ms, which gives milliseconds: 2s reads as 2000. A list's entry
 /// at a constant index outside the list fails to compile. A computed index stops at the first or
 /// the last entry.
@@ -161,4 +161,4 @@ struct ExpressionContext {
 /// @return         An expression's value. An action line gives 0.
 /// @note           Ends after one step for each byte of @p code at most. Takes
 ///                 EXPRESSION_STACK_DEPTH numbers of the calling task's stack.
-int32_t runExpression(const uint8_t* code, ExpressionContext& context);
+int64_t runExpression(const uint8_t* code, ExpressionContext& context);

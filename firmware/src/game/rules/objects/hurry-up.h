@@ -21,7 +21,7 @@ public:
     /// @param overMs  The time it falls over, up to SPAN_MAX_MS. A time below STEP_MS falls in one
     ///                step.
     /// @param done    hurry.<name>.done, raised once the value has reached @p to.
-    HurryUp(RuleContext& context, uint16_t slot, int32_t from, int32_t to, uint32_t overMs,
+    HurryUp(RuleContext& context, uint16_t slot, int64_t from, int64_t to, uint32_t overMs,
             EventId done);
 
     /// Sets the variable to its start value and lets it fall from there, also where it falls.
@@ -48,8 +48,8 @@ private:
     };
 
     const uint16_t slot;
-    const int32_t from;
-    const int32_t to;
+    const int64_t from;
+    const int64_t to;
     const uint16_t steps;
     const EventId done;
     State states[PLAYERS];

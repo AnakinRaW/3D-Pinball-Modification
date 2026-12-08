@@ -7,7 +7,7 @@
 
 /// What a token or a rule of the grammar carries.
 struct ExpressionValue {
-    int32_t number = 0;    // a number's value, an operation, or a place in the bytecode
+    int64_t number = 0;    // a number's value, an operation, or a place in the bytecode
     uint16_t start = 0;    // where the token or the rule's first token starts in the line
     uint16_t length = 0;   // the token's characters
 };
@@ -33,13 +33,13 @@ struct ExpressionEmitter {
 
     void byte(uint8_t b);
     void u16(uint16_t v);
-    void i32(int32_t v);
+    void i64(int64_t v);
 
     /// Writes an operation that changes the stack's depth by @p change.
     void op(ExpressionOp o, int change);
 
     /// Writes an operation that pushes a constant.
-    void constant(int32_t v);
+    void constant(int64_t v);
 };
 
 /// Compiles one line. The parser calls lex() for each token and the other members from the
@@ -86,7 +86,7 @@ public:
     /// Writes a state that takes a name, such as completed(missions).
     bool state(const ExpressionValue& function, const ExpressionValue& argument);
 
-    /// Writes sum or count of a list.
+    /// Writes sum or count of a list, or find once the value it searches for is written.
     bool list(const ExpressionValue& function, const ExpressionValue& argument);
 
     /// Writes abs, min, max or random once its arguments are written.

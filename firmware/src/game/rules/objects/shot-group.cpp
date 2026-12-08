@@ -65,7 +65,7 @@ void ShotGroup::lightRandom(uint8_t color, uint8_t key) {
     if (out == 0) {
         return;
     }
-    int32_t pick = rules.variables.random(0, out - 1);
+    auto pick = static_cast<int32_t>(rules.variables.random(0, out - 1));
     for (uint8_t i = 0; i < shotCount; ++i) {
         if (!shots[i]->lit() && pick-- == 0) {
             shots[i]->light(color, key);

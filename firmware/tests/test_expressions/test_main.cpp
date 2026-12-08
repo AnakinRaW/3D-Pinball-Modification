@@ -1,13 +1,13 @@
 // Tests on the computer the compiler of a game file's conditions and action lines and the
 // evaluator that runs its bytecode, with names, states and commands the test sets up itself.
 //
-//   arithmetic   the operators bind as the grammar sets, saturate at the range of 32 bits, give 0
+//   arithmetic   the operators bind as the grammar sets, saturate at the range of 64 bits, give 0
 //                for a division by 0, and the units s and ms give milliseconds
 //   logic        comparisons give 1 or 0, and, or and not take 0 as false, and not binds weaker
 //                than a comparison
 //   names        variables, list entries, event fields, states, states that take a name, sum,
-//                count, min, max, abs and random read what they name. A computed index stops at
-//                the list's ends
+//                count, find, min, max, abs and random read what they name. A computed index
+//                stops at the list's ends. find gives -1 where no entry holds the value
 //   actions      =, += and -= change a variable and a list's entry. += takes the multiplier. A
 //                command gets its words and its values in their order. A value in nested
 //                parentheses ends at the parenthesis that closes the first one
@@ -123,14 +123,14 @@ struct Names : ExpressionNames {
 };
 
 struct States : StateReader {
-    int32_t values[2] = {1, 5};
-    int32_t state(uint16_t index) const override { return index < 2 ? values[index] : 0; }
+    int64_t values[2] = {1, 5};
+    int64_t state(uint16_t index) const override { return index < 2 ? values[index] : 0; }
 };
 
 struct Commands : CommandRunner {
-    std::vector<std::vector<int32_t>> runs;
+    std::vector<std::vector<int64_t>> runs;
     std::vector<uint8_t> ids;
-    void run(uint8_t command, const int32_t* arguments, uint8_t count) override {
+    void run(uint8_t command, const int64_t* arguments, uint8_t count) override {
         ids.push_back(command);
         runs.emplace_back(arguments, arguments + count);
     }
@@ -146,8 +146,8 @@ ExpressionContext context() {
 }
 
 // Compiles and runs an expression, failing the test where it does not compile.
-int32_t eval(const char* text) {
-    uint8_t code[128];
+int64_t eval(const char* text) {
+    uint8_t code[256];
     const CompileResult r = compileExpression(text, strlen(text), names, code, sizeof code);
     if (!r.ok) {
         TEST_FAIL_MESSAGE((std::string(text) + ": " + r.error).c_str());
@@ -158,18 +158,18 @@ int32_t eval(const char* text) {
 
 // Compiles and runs an action line.
 void act(const char* text) {
-    uint8_t code[128];
+    uint8_t code[256];
     const CompileResult r = compileAction(text, strlen(text), names, code, sizeof code);
     if (!r.ok) {
         TEST_FAIL_MESSAGE((std::string(text) + ": " + r.error).c_str());
     }
     ExpressionContext c = context();
-    TEST_ASSERT_EQUAL_INT32(0, runExpression(code, c));
+    TEST_ASSERT_EQUAL_INT64(0, runExpression(code, c));
 }
 
 // Checks that an expression is refused at a column for a reason.
 void refusedAt(const char* text, uint16_t column, const char* reason, bool action = false) {
-    uint8_t code[128];
+    uint8_t code[256];
     const CompileResult r = action
                                 ? compileAction(text, strlen(text), names, code, sizeof code)
                                 : compileExpression(text, strlen(text), names, code, sizeof code);
@@ -190,97 +190,109 @@ void setUp() {
 void tearDown() {}
 
 static void testArithmetic() {
-    TEST_ASSERT_EQUAL_INT32(14, eval("2 + 3 * 4"));
-    TEST_ASSERT_EQUAL_INT32(20, eval("(2 + 3) * 4"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("7 - 3 - 3"));
-    TEST_ASSERT_EQUAL_INT32(2, eval("20 / 5 / 2"));
-    TEST_ASSERT_EQUAL_INT32(-6, eval("-2 * 3"));
-    TEST_ASSERT_EQUAL_INT32(5, eval("2 - -3"));
-    TEST_ASSERT_EQUAL_INT32(2, eval("17 % 5"));
-    TEST_ASSERT_EQUAL_INT32(-3, eval("-7 / 2"));
-    TEST_ASSERT_EQUAL_INT32(0, eval("7 / 0"));
-    TEST_ASSERT_EQUAL_INT32(0, eval("7 % 0"));
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX, eval("2147483647 + 1"));
-    TEST_ASSERT_EQUAL_INT32(INT32_MIN, eval("-2147483647 - 2"));
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX, eval("100000 * 100000"));
-    TEST_ASSERT_EQUAL_INT32(INT32_MIN, eval("-100000 * 100000"));
-    TEST_ASSERT_EQUAL_INT32(2000, eval("2s"));
-    TEST_ASSERT_EQUAL_INT32(1500, eval("1500ms"));
-    TEST_ASSERT_EQUAL_INT32(2500, eval("2s + 500ms"));
+    TEST_ASSERT_EQUAL_INT64(14, eval("2 + 3 * 4"));
+    TEST_ASSERT_EQUAL_INT64(20, eval("(2 + 3) * 4"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("7 - 3 - 3"));
+    TEST_ASSERT_EQUAL_INT64(2, eval("20 / 5 / 2"));
+    TEST_ASSERT_EQUAL_INT64(-6, eval("-2 * 3"));
+    TEST_ASSERT_EQUAL_INT64(5, eval("2 - -3"));
+    TEST_ASSERT_EQUAL_INT64(2, eval("17 % 5"));
+    TEST_ASSERT_EQUAL_INT64(-3, eval("-7 / 2"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("7 / 0"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("7 % 0"));
+    // Numbers past 32 bits compute exactly, and every operation stops at the range of 64 bits.
+    TEST_ASSERT_EQUAL_INT64(2147483648LL, eval("2147483647 + 1"));
+    TEST_ASSERT_EQUAL_INT64(10000000000LL, eval("100000 * 100000"));
+    TEST_ASSERT_EQUAL_INT64(INT64_MAX, eval("9223372036854775807 + 1"));
+    TEST_ASSERT_EQUAL_INT64(INT64_MIN, eval("-9223372036854775807 - 2"));
+    TEST_ASSERT_EQUAL_INT64(INT64_MAX, eval("4000000000 * 4000000000"));
+    TEST_ASSERT_EQUAL_INT64(INT64_MIN, eval("-4000000000 * 4000000000"));
+    TEST_ASSERT_EQUAL_INT64(INT64_MAX, eval("(-9223372036854775807 - 1) / -1"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("(-9223372036854775807 - 1) % -1"));
+    TEST_ASSERT_EQUAL_INT64(INT64_MAX, eval("-(-9223372036854775807 - 1)"));
+    TEST_ASSERT_EQUAL_INT64(INT64_MAX, eval("abs(-9223372036854775807 - 1)"));
+    TEST_ASSERT_EQUAL_INT64(2000, eval("2s"));
+    TEST_ASSERT_EQUAL_INT64(1500, eval("1500ms"));
+    TEST_ASSERT_EQUAL_INT64(2500, eval("2s + 500ms"));
 }
 
 static void testLogic() {
-    TEST_ASSERT_EQUAL_INT32(1, eval("3 == 3"));
-    TEST_ASSERT_EQUAL_INT32(0, eval("3 != 3"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("2 < 3 and 3 <= 3 and 4 > 3 and 3 >= 3"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("0 or 5"));
-    TEST_ASSERT_EQUAL_INT32(0, eval("0 and 5"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("not 0"));
-    TEST_ASSERT_EQUAL_INT32(0, eval("not 7"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("3 == 3"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("3 != 3"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("2 < 3 and 3 <= 3 and 4 > 3 and 3 >= 3"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("0 or 5"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("0 and 5"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("not 0"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("not 7"));
     // not binds weaker than a comparison and stronger than and.
-    TEST_ASSERT_EQUAL_INT32(0, eval("not 1 == 1"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("not 1 == 2"));
-    TEST_ASSERT_EQUAL_INT32(0, eval("not 1 and 1"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("1 or 0 and 0"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("1 + 1 == 2"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("not 1 == 1"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("not 1 == 2"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("not 1 and 1"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("1 or 0 and 0"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("1 + 1 == 2"));
 }
 
 static void testNames() {
     store.set(store.slot(lanes), 3);
-    TEST_ASSERT_EQUAL_INT32(1, eval("lanes == 3"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("lanes == 3"));
     for (uint8_t i = 0; i < 4; ++i) {
         store.set(uint16_t(store.slot(heroes) + i), (i + 1) * 10);
     }
     store.set(store.slot(heroes) + 1, 0);
-    TEST_ASSERT_EQUAL_INT32(30, eval("heroes[2]"));
-    TEST_ASSERT_EQUAL_INT32(10, eval("heroes[lanes - 3]"));
-    TEST_ASSERT_EQUAL_INT32(10, eval("heroes[lanes - 10]"));
-    TEST_ASSERT_EQUAL_INT32(40, eval("heroes[lanes * 9]"));
-    TEST_ASSERT_EQUAL_INT32(80, eval("sum(heroes)"));
-    TEST_ASSERT_EQUAL_INT32(3, eval("count(heroes)"));
-    TEST_ASSERT_EQUAL_INT32(120, eval("event.x"));
-    TEST_ASSERT_EQUAL_INT32(-40, eval("event.y"));
-    TEST_ASSERT_EQUAL_INT32(0, eval("event.far"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("scoop.holding"));
-    TEST_ASSERT_EQUAL_INT32(5, eval("completed(missions)"));
-    TEST_ASSERT_EQUAL_INT32(1, eval("completed( missions ) >= 5 and not lanes < 3"));
-    TEST_ASSERT_EQUAL_INT32(2, eval("min(lanes, 2)"));
-    TEST_ASSERT_EQUAL_INT32(3, eval("max(lanes, 2)"));
-    TEST_ASSERT_EQUAL_INT32(40, eval("abs(event.y)"));
-    TEST_ASSERT_EQUAL_INT32(7, eval("max(min(10, 7), (2 + 1) * 2)"));
+    TEST_ASSERT_EQUAL_INT64(30, eval("heroes[2]"));
+    TEST_ASSERT_EQUAL_INT64(10, eval("heroes[lanes - 3]"));
+    TEST_ASSERT_EQUAL_INT64(10, eval("heroes[lanes - 10]"));
+    TEST_ASSERT_EQUAL_INT64(40, eval("heroes[lanes * 9]"));
+    TEST_ASSERT_EQUAL_INT64(80, eval("sum(heroes)"));
+    TEST_ASSERT_EQUAL_INT64(3, eval("count(heroes)"));
+    // find gives the index of the first entry that holds a value, or -1 where none does.
+    TEST_ASSERT_EQUAL_INT64(1, eval("find(heroes, 0)"));
+    TEST_ASSERT_EQUAL_INT64(2, eval("find(heroes, lanes * 10)"));
+    TEST_ASSERT_EQUAL_INT64(-1, eval("find(heroes, 99)"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("find(heroes, 0) + 1 == 2"));
+    TEST_ASSERT_EQUAL_INT64(120, eval("event.x"));
+    TEST_ASSERT_EQUAL_INT64(-40, eval("event.y"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("event.far"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("scoop.holding"));
+    TEST_ASSERT_EQUAL_INT64(5, eval("completed(missions)"));
+    TEST_ASSERT_EQUAL_INT64(1, eval("completed( missions ) >= 5 and not lanes < 3"));
+    TEST_ASSERT_EQUAL_INT64(2, eval("min(lanes, 2)"));
+    TEST_ASSERT_EQUAL_INT64(3, eval("max(lanes, 2)"));
+    TEST_ASSERT_EQUAL_INT64(40, eval("abs(event.y)"));
+    TEST_ASSERT_EQUAL_INT64(7, eval("max(min(10, 7), (2 + 1) * 2)"));
     // Draws stay inside their range and repeat from the same seed.
-    std::vector<int32_t> first;
+    std::vector<int64_t> first;
     for (int i = 0; i < 50; ++i) {
-        const int32_t d = eval("random(1, 6)");
+        const int64_t d = eval("random(1, 6)");
         TEST_ASSERT_TRUE(d >= 1 && d <= 6);
         first.push_back(d);
     }
     store.startGame(1);
     for (int i = 0; i < 50; ++i) {
-        TEST_ASSERT_EQUAL_INT32(first[i], eval("random(1, 6)"));
+        TEST_ASSERT_EQUAL_INT64(first[i], eval("random(1, 6)"));
     }
 }
 
 static void testActions() {
     act("score += 100");
-    TEST_ASSERT_EQUAL_INT32(100, store.get(store.slot(score)));
+    TEST_ASSERT_EQUAL_INT64(100, store.get(store.slot(score)));
     act("multiplier = 3");
     act("score += 100");
-    TEST_ASSERT_EQUAL_INT32(400, store.get(store.slot(score)));
+    TEST_ASSERT_EQUAL_INT64(400, store.get(store.slot(score)));
     act("score -= 50");
-    TEST_ASSERT_EQUAL_INT32(350, store.get(store.slot(score)));
+    TEST_ASSERT_EQUAL_INT64(350, store.get(store.slot(score)));
     act("score = score * 2");
-    TEST_ASSERT_EQUAL_INT32(700, store.get(store.slot(score)));
+    TEST_ASSERT_EQUAL_INT64(700, store.get(store.slot(score)));
     act("lanes = 2");
     act("heroes[lanes] = 9");
     act("heroes[ 1 ] += 4");
     act("heroes[1] -= 1");
     act("heroes[99 * lanes] = 5");
-    TEST_ASSERT_EQUAL_INT32(9, store.get(store.slot(heroes) + 2));
-    TEST_ASSERT_EQUAL_INT32(3, store.get(store.slot(heroes) + 1));
-    TEST_ASSERT_EQUAL_INT32(5, store.get(store.slot(heroes) + 3));
+    TEST_ASSERT_EQUAL_INT64(9, store.get(store.slot(heroes) + 2));
+    TEST_ASSERT_EQUAL_INT64(3, store.get(store.slot(heroes) + 1));
+    TEST_ASSERT_EQUAL_INT64(5, store.get(store.slot(heroes) + 3));
     act("bonus += event.x / 2");
-    TEST_ASSERT_EQUAL_INT32(60, store.get(store.slot(bonus)));
+    TEST_ASSERT_EQUAL_INT64(60, store.get(store.slot(bonus)));
 
     act("start jackpot");
     act("lamp top-lane-4 red");
@@ -290,20 +302,20 @@ static void testActions() {
     TEST_ASSERT_EQUAL_size_t(5, commands.runs.size());
     TEST_ASSERT_EQUAL_UINT8(COMMAND_START, commands.ids[0]);
     TEST_ASSERT_EQUAL_size_t(1, commands.runs[0].size());
-    TEST_ASSERT_EQUAL_INT32(3, commands.runs[0][0]);
+    TEST_ASSERT_EQUAL_INT64(3, commands.runs[0][0]);
     TEST_ASSERT_EQUAL_size_t(2, commands.runs[1].size());
-    TEST_ASSERT_EQUAL_INT32(12, commands.runs[1][0]);
-    TEST_ASSERT_EQUAL_INT32(2, commands.runs[1][1]);
+    TEST_ASSERT_EQUAL_INT64(12, commands.runs[1][0]);
+    TEST_ASSERT_EQUAL_INT64(2, commands.runs[1][1]);
     TEST_ASSERT_EQUAL_size_t(3, commands.runs[2].size());
-    TEST_ASSERT_EQUAL_INT32(3, commands.runs[2][2]);
-    TEST_ASSERT_EQUAL_INT32(2000, commands.runs[3][2]);
+    TEST_ASSERT_EQUAL_INT64(3, commands.runs[2][2]);
+    TEST_ASSERT_EQUAL_INT64(2000, commands.runs[3][2]);
     TEST_ASSERT_EQUAL_UINT8(COMMAND_EJECT, commands.ids[4]);
     TEST_ASSERT_EQUAL_size_t(0, commands.runs[4].size());
 
     // A value in nested parentheses ends at the parenthesis that closes the first one.
     act("lamp top-lane-4 red ((lanes + 1) * 2)");
     TEST_ASSERT_EQUAL_size_t(3, commands.runs[5].size());
-    TEST_ASSERT_EQUAL_INT32(6, commands.runs[5][2]);
+    TEST_ASSERT_EQUAL_INT64(6, commands.runs[5][2]);
 }
 
 static void testMistakes() {
@@ -316,7 +328,8 @@ static void testMistakes() {
     refusedAt("lanes 3", 7, "operator expected");
     refusedAt("3 lanes", 3, "operator expected");
     refusedAt("2h", 1, "unit unknown, s or ms");
-    refusedAt("99999999999", 1, "number too large");
+    refusedAt("9223372036854775808", 1, "number too large");
+    refusedAt("9223372036854776s", 1, "number too large");
     refusedAt("heroes", 1, "a list needs an index");
     refusedAt("heroes[4]", 8, "index outside the list");
     refusedAt("heroes[-1]", 8, "index outside the list");
@@ -326,6 +339,9 @@ static void testMistakes() {
     refusedAt("abs(1, 2)", 6, ") expected");
     refusedAt("sum(3)", 5, "name expected");
     refusedAt("sum(ramps)", 5, "variable unknown");
+    refusedAt("find(heroes)", 12, ", expected");
+    refusedAt("find(3, 1)", 6, "name expected");
+    refusedAt("find(ramps, 1)", 6, "variable unknown");
     refusedAt("finished(missions)", 1, "function unknown");
     refusedAt("1 # 2", 3, "character unknown");
     refusedAt("1 not 2", 3, "operator expected");
@@ -358,7 +374,7 @@ static void testStackDepth() {
     for (int i = 1; i < EXPRESSION_STACK_DEPTH; ++i) {
         deep = "1 + (" + deep + ")";
     }
-    TEST_ASSERT_EQUAL_INT32(EXPRESSION_STACK_DEPTH, eval(deep.c_str()));
+    TEST_ASSERT_EQUAL_INT64(EXPRESSION_STACK_DEPTH, eval(deep.c_str()));
     const std::string deeper = "1 + (" + deep + ")";
     uint8_t code[256];
     CompileResult r = compileExpression(deeper.c_str(), deeper.size(), names, code, sizeof code);
@@ -376,29 +392,29 @@ static void testStackDepth() {
     r = compileExpression(nested.c_str(), nested.size(), names, code, sizeof code);
     TEST_ASSERT_FALSE(r.ok);
 
-    // A constant takes five bytes and the end one, so six bytes hold "7" and five do not.
-    r = compileExpression("7", 1, names, code, 6);
+    // A constant takes nine bytes and the end one, so ten bytes hold "7" and nine do not.
+    r = compileExpression("7", 1, names, code, 10);
     TEST_ASSERT_TRUE(r.ok);
-    TEST_ASSERT_EQUAL_UINT16(6, r.bytes);
-    r = compileExpression("7", 1, names, code, 5);
+    TEST_ASSERT_EQUAL_UINT16(10, r.bytes);
+    r = compileExpression("7", 1, names, code, 9);
     TEST_ASSERT_FALSE(r.ok);
 }
 
 static void testStackGuard() {
-    // The compiler writes a constant as its operation and four bytes, then the next operation.
-    constexpr size_t CONSTANT_BYTES = 5;
+    // The compiler writes a constant as its operation and eight bytes, then the next operation.
+    constexpr size_t CONSTANT_BYTES = 9;
     uint8_t code[128];
     ExpressionContext c = context();
 
     // Without its first constant, "5 - 2" subtracts 2 from an empty stack, which gives 0.
     CompileResult r = compileExpression("5 - 2", 5, names, code, sizeof code);
     TEST_ASSERT_TRUE(r.ok);
-    TEST_ASSERT_EQUAL_INT32(-2, runExpression(code + CONSTANT_BYTES, c));
+    TEST_ASSERT_EQUAL_INT64(-2, runExpression(code + CONSTANT_BYTES, c));
 
     // The end of an empty stack gives 0.
     r = compileExpression("7", 1, names, code, sizeof code);
     TEST_ASSERT_TRUE(r.ok);
-    TEST_ASSERT_EQUAL_INT32(0, runExpression(code + CONSTANT_BYTES, c));
+    TEST_ASSERT_EQUAL_INT64(0, runExpression(code + CONSTANT_BYTES, c));
 
     // One constant more than the stack holds: the last push is dropped, and the end gives the
     // number on top of the full stack.
@@ -411,7 +427,7 @@ static void testStackGuard() {
         pushes.insert(pushes.end(), code, code + CONSTANT_BYTES);
     }
     pushes.push_back(code[CONSTANT_BYTES]);
-    TEST_ASSERT_EQUAL_INT32(EXPRESSION_STACK_DEPTH, runExpression(pushes.data(), c));
+    TEST_ASSERT_EQUAL_INT64(EXPRESSION_STACK_DEPTH, runExpression(pushes.data(), c));
 }
 
 int main() {

@@ -18,7 +18,7 @@ A game runs through the phases of the [game lifecycle](game-abstraction.md#game-
 
 A variable is a number the game keeps, such as the score. Its scope sets who owns the number and when it returns to its start value. A `player` variable gives each player a number for the whole game, such as the score. A `ball` variable gives each player a number that returns to its start value at every ball, such as the lanes of this ball. A `game` variable is one number that all players share. A `machine` variable keeps its number after power-off, such as the count of games played. The machine variables of a game stand in `/games/<id>/machine.yml`, which the game reads when it is chosen and writes in `end()`.
 
-A variable can hold a list of numbers of a fixed `size`, such as one entry for each hero of a game. `heroes[i]` reads or changes one entry. `sum(heroes)` adds the entries up. `count(heroes)` counts the entries that are not zero. The size is fixed, so every expression still ends after a fixed number of steps. A constant index outside the list is an error of the loader. A computed index outside the list stops at the first or the last entry.
+A variable can hold a list of numbers of a fixed `size`, such as one entry for each hero of a game. `heroes[i]` reads or changes one entry. `sum(heroes)` adds the entries up. `count(heroes)` counts the entries that are not zero. `find(heroes, 0)` gives the index of the first entry that holds 0, or -1 where none does, such as for the next hero not yet played. The size is fixed, so every expression still ends after a fixed number of steps. A constant index outside the list is an error of the loader. A computed index outside the list stops at the first or the last entry.
 
 A variable can name a second variable under `times` as its multiplier. Every addition to the first variable is then multiplied by the second one's value. With a multiplier at 3, a lane worth 100 points adds 300 to the score.
 
@@ -46,7 +46,7 @@ The object `balls` counts the balls in play from the [drain](components/drain.md
 
 A condition or a computed value is an expression in a short language of whole numbers, variables, arithmetic and comparisons. The language has no loops, so every expression ends after a fixed number of steps. An expression reads the variables, the event and the states of the components, such as `scoop.holding`. `random(1, 6)` draws a whole number from a generator whose seed the game draws at its start. A game assembled in C++ passes its conditions as the same expression text.
 
-A name in an expression consists of letters, digits and underscores, and its parts join with dots. A hyphen stands for minus. A comparison gives 1 or 0. A value of 0 counts as false and any other as true. `and`, `or` and `not` combine conditions. `not` binds weaker than a comparison, so `not lanes == 3` reads as `not (lanes == 3)`. `min`, `max` and `abs` work on values. A number may carry the unit `s` or `ms`, which gives milliseconds: `2s` reads as 2000. Every operation stops at the range of a 32-bit number instead of wrapping around. A division by 0 gives 0. GNU Bison generates the compiler's parser from the grammar in [`expression.y`](../../firmware/src/game/rules/expressions/expression.y).
+A name in an expression consists of letters, digits and underscores, and its parts join with dots. A hyphen stands for minus. A comparison gives 1 or 0. A value of 0 counts as false and any other as true. `and`, `or` and `not` combine conditions. `not` binds weaker than a comparison, so `not lanes == 3` reads as `not (lanes == 3)`. `min`, `max` and `abs` work on values. A number may carry the unit `s` or `ms`, which gives milliseconds: `2s` reads as 2000. A number has 64 bits, so a score reaches billions. Every operation stops at the range of a 64-bit number instead of wrapping around. A division by 0 gives 0. GNU Bison generates the compiler's parser from the grammar in [`expression.y`](../../firmware/src/game/rules/expressions/expression.y).
 
 ## Actions
 
@@ -70,7 +70,7 @@ A sequence follows events in a fixed order, each within a set time of the one be
 
 ## Award lists
 
-An award list hands out awards one at a time, such as Extra Ball, 2x Scoring and Light Lock behind the scoop. Each award raises `awards.<name>.given` with the award's number. The list gives its awards in their order or shuffled. A shuffled list gives no award twice before it has given every one. No round opens with the award that closed the round before. After the last award the list starts over. A slide reads the award that comes next.
+An award list hands out awards one at a time, such as Extra Ball, 2x Scoring and Light Lock behind the scoop. Each award raises `awards.<name>.given` with the award's number. The list gives its awards in their order, shuffled or by weight. A shuffled list gives no award twice before it has given every one. No round opens with the award that closed the round before. A weighted list draws each award by its weight, as a mystery award does. It never gives the same award twice in a row, unless that award alone has a weight. After the last award the list starts over. A slide reads the award that comes next.
 
 ## Lamps
 

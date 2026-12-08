@@ -1,18 +1,19 @@
 #include "variable-store.h"
 #include "components/yaml-tree.h"
+#include "game/rules/engine/saturating.h"
 #include "logging/debug-log.h"
-#include <math.h>
-#include <stdio.h>
 #include <string.h>
 
 namespace {
 
-constexpr size_t NUMBER_BYTES = 12;   // the characters of an int32_t with its sign and 0 byte
-constexpr size_t NAME_BYTES = 32;     // a machine variable's name in the file, a decision
-constexpr unsigned SHIFT_A = 13;      // xorshift32's shifts, Marsaglia, "Xorshift RNGs"
+constexpr size_t NUMBER_BYTES = VariableStore::DIGITS_BYTES;
+constexpr size_t NAME_BYTES = 32;   // a machine variable's name in the file, a decision
+constexpr unsigned SHIFT_A = 13;    // xorshift32's shifts, Marsaglia, "Xorshift RNGs"
 constexpr unsigned SHIFT_B = 17;
 constexpr unsigned SHIFT_C = 5;
 constexpr unsigned WORD_BITS = 32;
+constexpr uint64_t WORD_MASK = UINT32_MAX;
+constexpr uint64_t DECIMAL = 10;   // the base of a number's digits
 
 // The tree holds the file's top, each machine variable and each entry of a list.
 constexpr uint16_t TREE_ENTRIES = 1 + 2 * VariableStore::MACHINE_SLOTS;
@@ -34,31 +35,69 @@ struct HeapCheck : YamlTree::Report {
     bool noHeap = false;
 };
 
-/// Reads a whole number in the range of an int32_t.
-bool readWhole(const char* text, int32_t& v) {
-    double d = 0;
-    if (!YamlTree::readNumber(text, d) || d != floor(d) || d < INT32_MIN || d > INT32_MAX) {
+/// Reads a whole number of decimal digits with an optional minus sign, in the range of an int64_t.
+bool readWhole(const char* text, int64_t& v) {
+    const bool negative = *text == '-';
+    text += negative ? 1 : 0;
+    if (*text < '0' || *text > '9') {
         return false;
     }
-    v = static_cast<int32_t>(d);
+    // The digits gather as the magnitude, which reaches one past INT64_MAX for INT64_MIN.
+    const uint64_t limit = negative ? uint64_t(INT64_MAX) + 1 : uint64_t(INT64_MAX);
+    uint64_t magnitude = 0;
+    for (; *text >= '0' && *text <= '9'; ++text) {
+        const uint64_t digit = uint64_t(*text - '0');
+        if (magnitude > (limit - digit) / DECIMAL) {
+            return false;
+        }
+        magnitude = magnitude * DECIMAL + digit;
+    }
+    if (*text != '\0') {
+        return false;
+    }
+    v = negative ? int64_t(0 - magnitude) : int64_t(magnitude);
     return true;
 }
 
-int32_t saturate(int64_t v) {
-    if (v > INT32_MAX) {
-        return INT32_MAX;
+/// Writes a number as decimal digits with a minus sign where it is negative.
+///
+/// The C library of the Teensy's toolchain need not format a 64-bit number, so the digits are
+/// written here.
+void writeWhole(int64_t v, char (&out)[NUMBER_BYTES]) {
+    char reversed[NUMBER_BYTES];
+    size_t n = 0;
+    // The magnitude of INT64_MIN fits an unsigned number only.
+    uint64_t magnitude = v < 0 ? 0 - uint64_t(v) : uint64_t(v);
+    do {
+        reversed[n++] = static_cast<char>('0' + magnitude % DECIMAL);
+        magnitude /= DECIMAL;
+    } while (magnitude > 0 && n < NUMBER_BYTES - 1);
+    size_t at = 0;
+    if (v < 0) {
+        out[at++] = '-';
     }
-    if (v < INT32_MIN) {
-        return INT32_MIN;
+    while (n > 0 && at < NUMBER_BYTES - 1) {
+        out[at++] = reversed[--n];
     }
-    return static_cast<int32_t>(v);
+    out[at] = '\0';
+}
+
+/// Gets the upper 64 bits of the 128-bit product of two numbers, from four products of 32 bits.
+uint64_t multiplyHigh(uint64_t a, uint64_t b) {
+    const uint64_t low = (a & WORD_MASK) * (b & WORD_MASK);
+    const uint64_t crossA = (a >> WORD_BITS) * (b & WORD_MASK);
+    const uint64_t crossB = (a & WORD_MASK) * (b >> WORD_BITS);
+    const uint64_t high = (a >> WORD_BITS) * (b >> WORD_BITS);
+    const uint64_t carry =
+        ((low >> WORD_BITS) + (crossA & WORD_MASK) + (crossB & WORD_MASK)) >> WORD_BITS;
+    return high + (crossA >> WORD_BITS) + (crossB >> WORD_BITS) + carry;
 }
 
 /// Adds a value of a number to a section or a list.
-bool addNumber(YamlTree::Id parent, const char* name, int32_t v) {
+bool addNumber(YamlTree::Id parent, const char* name, int64_t v) {
     const YamlTree::Id id = tree.add(parent, name, strlen(name), YamlTree::Kind::VALUE);
     char digits[NUMBER_BYTES];
-    snprintf(digits, sizeof digits, "%ld", static_cast<long>(v));
+    writeWhole(v, digits);
     return id != YamlTree::NONE && tree.setText(id, digits);
 }
 
@@ -76,7 +115,7 @@ void VariableStore::clear() {
     up = 0;
 }
 
-uint8_t VariableStore::declare(const char* name, Scope scope, int32_t start, uint8_t size) {
+uint8_t VariableStore::declare(const char* name, Scope scope, int64_t start, uint8_t size) {
     if (find(name, strlen(name)) != NONE || size == 0 || size > LIST_MAX || declared >= VARIABLES ||
         slots + size > SLOTS || (scope == Scope::MACHINE && machineSlots + size > MACHINE_SLOTS)) {
         DEBUG_LOG("VariableStore::declare: %s refused\n", name);
@@ -152,7 +191,7 @@ void VariableStore::setPlayer(uint8_t player) {
     }
     up = player;
     for (uint8_t i = 0; i < subjectCount; ++i) {
-        lv_subject_set_int(subjects[i], get(subjectSlot[i]));
+        showIn(i);
     }
 }
 
@@ -161,14 +200,14 @@ uint8_t VariableStore::column(uint16_t slot, uint8_t player) const {
     return scope == Scope::PLAYER || scope == Scope::BALL ? player : 0;
 }
 
-int32_t VariableStore::get(uint16_t slot, uint8_t player) const {
+int64_t VariableStore::get(uint16_t slot, uint8_t player) const {
     if (slot >= slots || player >= PLAYERS) {
         return 0;
     }
     return values[slot][column(slot, player)];
 }
 
-void VariableStore::set(uint16_t slot, int32_t value) {
+void VariableStore::set(uint16_t slot, int64_t value) {
     if (slot >= slots) {
         return;
     }
@@ -176,29 +215,40 @@ void VariableStore::set(uint16_t slot, int32_t value) {
     show(slot);
 }
 
-void VariableStore::add(uint16_t slot, int32_t value) {
+void VariableStore::add(uint16_t slot, int64_t value) {
     if (slot >= slots) {
         return;
     }
     const uint8_t times = variables[owner[slot]].times;
     const int64_t factor = times == NONE ? 1 : get(variables[times].slot);
-    const int64_t added = saturate(int64_t(value) * factor);
-    set(slot, saturate(int64_t(get(slot)) + added));
+    set(slot, saturatingAdd(get(slot), saturatingMultiply(value, factor)));
 }
 
-int32_t VariableStore::random(int32_t low, int32_t high) {
+int64_t VariableStore::random(int64_t low, int64_t high) {
     if (high < low) {
-        const int32_t t = low;
+        const int64_t t = low;
         low = high;
         high = t;
     }
+    // The span is counted in unsigned numbers, where the widest range wraps to 0 for 2^64.
+    const uint64_t span = uint64_t(high) - uint64_t(low) + 1;
+    uint64_t draw = nextWord();
+    // Scaling the draw onto the range, rather than taking a remainder, keeps every number about
+    // equally likely. A range of up to 2^32 numbers takes one word of the generator, a wider one
+    // takes two.
+    if (span != 0 && span <= uint64_t(UINT32_MAX) + 1) {
+        return int64_t(uint64_t(low) + ((draw * span) >> WORD_BITS));
+    }
+    draw = (draw << WORD_BITS) | nextWord();
+    const uint64_t offset = span == 0 ? draw : multiplyHigh(draw, span);
+    return int64_t(uint64_t(low) + offset);
+}
+
+uint32_t VariableStore::nextWord() {
     state ^= state << SHIFT_A;
     state ^= state >> SHIFT_B;
     state ^= state << SHIFT_C;
-    // Scaling the draw onto the range, rather than taking a remainder, keeps every number about
-    // equally likely.
-    const uint64_t span = uint64_t(int64_t(high) - low) + 1;
-    return static_cast<int32_t>(int64_t(low) + int64_t((uint64_t(state) * span) >> WORD_BITS));
+    return state;
 }
 
 lv_subject_t* VariableStore::subject(uint16_t slot) {
@@ -214,23 +264,31 @@ lv_subject_t* VariableStore::subject(uint16_t slot) {
         DEBUG_LOG("VariableStore::subject: all %u subjects taken\n", unsigned(SUBJECTS));
         return nullptr;
     }
-    lv_subject_t* s = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_t* s = lv_subject_create(LV_SUBJECT_TYPE_STRING);
     if (s == nullptr) {
         DEBUG_LOG("VariableStore::subject: LVGL's heap is full\n");
         return nullptr;
     }
-    lv_subject_set_int(s, get(slot));
+    // The digits lie in the store, so a subject takes no further room from LVGL's heap.
+    lv_subject_set_string_buffer_static(s, subjectDigits[subjectCount], nullptr, DIGITS_BYTES);
     subjects[subjectCount] = s;
-    subjectSlot[subjectCount++] = slot;
+    subjectSlot[subjectCount] = slot;
+    showIn(subjectCount++);
     return s;
 }
 
 void VariableStore::show(uint16_t slot) {
     for (uint8_t i = 0; i < subjectCount; ++i) {
         if (subjectSlot[i] == slot) {
-            lv_subject_set_int(subjects[i], get(slot));
+            showIn(i);
         }
     }
+}
+
+void VariableStore::showIn(uint8_t subject) {
+    char digits[DIGITS_BYTES];
+    writeWhole(get(subjectSlot[subject]), digits);
+    lv_subject_set_string(subjects[subject], digits);
 }
 
 MachineRead VariableStore::readMachine(const char* yaml, size_t bytes) {
@@ -247,7 +305,7 @@ MachineRead VariableStore::readMachine(const char* yaml, size_t bytes) {
             continue;
         }
         const Variable& v = variables[id];
-        int32_t n = 0;
+        int64_t n = 0;
         if (tree.kind(e) == YamlTree::Kind::VALUE && v.size == 1 && readWhole(tree.text(e), n)) {
             values[v.slot][0] = n;
             show(v.slot);

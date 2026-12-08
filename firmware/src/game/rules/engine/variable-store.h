@@ -1,7 +1,7 @@
 // Keeps the variables of a game file: each player's score, the lanes of a ball, a count all
-// players share, a count that outlasts power-off. Every variable holds a number or a list of
-// numbers, with a value for each of up to four players. A variable a slide shows gets an LVGL
-// subject, which follows every change and shows the values of the player up.
+// players share, a count that outlasts power-off. Every variable holds a 64-bit number or a list
+// of them, with a value for each of up to four players. A variable a slide shows gets an LVGL
+// subject, which follows every change and shows the value of the player up as decimal digits.
 //
 // Design: docs/firmware/game-files.md, Variables.
 #pragma once
@@ -35,14 +35,17 @@ public:
     static constexpr uint8_t VARIABLES = 64;
     /// The most numbers all variables hold together, a list's entries counted each.
     ///
-    /// 64 single variables and four lists of 16 entries fill it. Each slot costs 16 bytes, one
+    /// 64 single variables and four lists of 16 entries fill it. Each slot costs 32 bytes, one
     /// value for each player.
     static constexpr uint16_t SLOTS = 128;
     /// The most numbers that slides show at once.
     ///
     /// A slide shows a few numbers, such as the score, the ball and a jackpot. 32 serve the
-    /// slides of every mode that runs at once. A subject lies in LVGL's heap.
+    /// slides of every mode that runs at once. A subject lies in LVGL's heap. Its digits lie in
+    /// the store.
     static constexpr uint8_t SUBJECTS = 32;
+    /// The characters of a 64-bit number's digits with its sign and the closing 0 byte.
+    static constexpr size_t DIGITS_BYTES = 21;
     /// The most numbers the machine's variables hold together.
     ///
     /// A machine variable keeps a count across games, such as the games played. A game keeps a
@@ -71,7 +74,7 @@ public:
     /// @return       The variable's id, or NONE for a name declared before, a size of 0 or past
     ///               LIST_MAX, where the store holds VARIABLES or has no SLOTS left, and for a
     ///               machine variable past MACHINE_SLOTS.
-    uint8_t declare(const char* name, Scope scope, int32_t start, uint8_t size = 1);
+    uint8_t declare(const char* name, Scope scope, int64_t start, uint8_t size = 1);
 
     /// Names a second variable as the multiplier of every addition to a variable.
     ///
@@ -114,36 +117,37 @@ public:
     /// Gets the value of a slot for the player up.
     ///
     /// @return  0 for a slot past the declared ones.
-    int32_t get(uint16_t slot) const { return get(slot, up); }
+    int64_t get(uint16_t slot) const { return get(slot, up); }
 
     /// Gets the value of a slot for a player, such as each player's score once Play ends.
     ///
     /// A game and a machine variable give the same value for every player.
     ///
     /// @return  0 for a slot past the declared ones and a player at or past PLAYERS.
-    int32_t get(uint16_t slot, uint8_t player) const;
+    int64_t get(uint16_t slot, uint8_t player) const;
 
     /// Sets the value of a slot for the player up and the slot's subject.
     ///
     /// A slot past the declared ones changes nothing.
-    void set(uint16_t slot, int32_t value);
+    void set(uint16_t slot, int64_t value);
 
     /// Adds to the value of a slot, times its variable's multiplier. The sum saturates at the
-    /// range of a 32-bit number.
+    /// range of a 64-bit number.
     ///
     /// With a multiplier at 3, adding 100 adds 300.
-    void add(uint16_t slot, int32_t value);
+    void add(uint16_t slot, int64_t value);
 
     /// Draws a whole number from the generator, @p low and @p high included.
     ///
     /// The draws follow from the seed alone, so a replay draws the same numbers. @p high below
     /// @p low swaps the two.
-    int32_t random(int32_t low, int32_t high);
+    int64_t random(int64_t low, int64_t high);
 
     /// Gets the subject that shows a slot's value. The first call for a slot makes it.
     ///
-    /// The subject takes every change of the slot and, on a change of the player up, that
-    /// player's value.
+    /// The subject is a string subject that holds the value as decimal digits, such as
+    /// "-1500". It takes every change of the slot and, on a change of the player up, that
+    /// player's value. A label shows it through a binding with the format "%s".
     ///
     /// @return  nullptr for a slot past the declared ones, once SUBJECTS are made, and where LVGL's
     ///          heap has no room.
@@ -168,7 +172,7 @@ public:
 private:
     struct Variable {
         const char* name = nullptr;
-        int32_t start = 0;
+        int64_t start = 0;
         uint16_t slot = 0;
         uint8_t size = 1;
         Scope scope = Scope::PLAYER;
@@ -182,15 +186,22 @@ private:
     /// Sets a slot's subject to the value the player up sees.
     void show(uint16_t slot);
 
+    /// Sets a subject's digits to a slot's value for the player up.
+    void showIn(uint8_t subject);
+
+    /// Takes the generator's next word of 32 bits, xorshift32 after Marsaglia.
+    uint32_t nextWord();
+
     Variable variables[VARIABLES];
     uint8_t owner[SLOTS] = {};   // the variable each slot belongs to
-    int32_t values[SLOTS][PLAYERS] = {};
+    int64_t values[SLOTS][PLAYERS] = {};
     uint8_t declared = 0;
     uint16_t slots = 0;         // the slots taken
     uint8_t machineSlots = 0;   // the slots the machine's variables take
     uint8_t up = 0;
     uint32_t state = 1;   // the generator's state
     lv_subject_t* subjects[SUBJECTS] = {};
-    uint16_t subjectSlot[SUBJECTS] = {};   // the slot each subject shows
+    uint16_t subjectSlot[SUBJECTS] = {};               // the slot each subject shows
+    char subjectDigits[SUBJECTS][DIGITS_BYTES] = {};   // the text each subject shows
     uint8_t subjectCount = 0;
 };

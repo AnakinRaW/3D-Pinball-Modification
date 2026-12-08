@@ -6,7 +6,7 @@
 //   timer-changes  pause, resume, restart and added or taken time move the end, and a timer
 //                  taken to 0 runs out at once
 //   hurry-up       the variable falls in steps from its start value, lands on its end value with
-//                  the event, and holds where stop() leaves it
+//                  the event, and holds where stop() leaves it. Values past 32 bits fall exactly
 //   counter        the events counted raise a count and, at the target, the end. There the count
 //                  starts over and stops, or counts on where it repeats. A source narrows an event
 //   accrual        each event collected once in any order raises its step and, with the last, the
@@ -21,7 +21,8 @@
 //                  takes only a shot that is out
 //   award-list     awards come in their order and start over. A shuffled list gives every award
 //                  once a round, opens no round with the award that closed the last, and follows
-//                  the seed
+//                  the seed. A weighted list draws by weight, never an award of weight 0, never
+//                  one twice in a row unless it alone has a weight, and follows the seed
 //   players        each player keeps a state of every rule. Timers stand still while their player
 //                  is not up, and a change of player raises no event of a group
 //
@@ -246,15 +247,15 @@ static void testHurryUp() {
     HurryUp hurry(r.context, slot, 50000, 10000, 2000, HURRY_DONE);
     r.rules.push_back(&hurry);
     r.action(0, [&] { hurry.start(); });
-    TEST_ASSERT_EQUAL_INT32(50000, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_INT64(50000, r.variables.get(slot));
     r.at(99);
-    TEST_ASSERT_EQUAL_INT32(50000, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_INT64(50000, r.variables.get(slot));
     r.at(100);
-    TEST_ASSERT_EQUAL_INT32(48000, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_INT64(48000, r.variables.get(slot));
     r.at(1050);
-    TEST_ASSERT_EQUAL_INT32(30000, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_INT64(30000, r.variables.get(slot));
     r.at(2000);
-    TEST_ASSERT_EQUAL_INT32(10000, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_INT64(10000, r.variables.get(slot));
     TEST_ASSERT_EQUAL_size_t(1, r.count(HURRY_DONE));
     TEST_ASSERT_FALSE(hurry.running());
 
@@ -262,13 +263,27 @@ static void testHurryUp() {
     HurryUp odd(r.context, slot, 1000, 0, 300, NO_EVENT);
     r.action(3000, [&] { odd.start(); });
     r.at(3100);
-    TEST_ASSERT_EQUAL_INT32(667, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_INT64(667, r.variables.get(slot));
     r.action(3150, [&] { odd.stop(); });
     r.at(4000);
-    TEST_ASSERT_EQUAL_INT32(667, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_INT64(667, r.variables.get(slot));
     r.action(5000, [&] { odd.start(); });
     r.at(5300);
-    TEST_ASSERT_EQUAL_INT32(0, r.variables.get(slot));
+    TEST_ASSERT_EQUAL_INT64(0, r.variables.get(slot));
+
+    // Values past 32 bits fall exactly, a fall across the whole positive range included.
+    HurryUp large(r.context, slot, 5000000000000LL, 1000000000000LL, 2000, NO_EVENT);
+    r.action(6000, [&] { large.start(); });
+    r.at(6100);
+    TEST_ASSERT_EQUAL_INT64(4800000000000LL, r.variables.get(slot));
+    r.at(8000);
+    TEST_ASSERT_EQUAL_INT64(1000000000000LL, r.variables.get(slot));
+    HurryUp widest(r.context, slot, INT64_MAX, 0, 300, NO_EVENT);
+    r.action(9000, [&] { widest.start(); });
+    r.at(9100);
+    TEST_ASSERT_EQUAL_INT64(6148914691236517205LL, r.variables.get(slot));
+    r.at(9300);
+    TEST_ASSERT_EQUAL_INT64(0, r.variables.get(slot));
 }
 
 static void testCounter() {
@@ -491,7 +506,7 @@ static void testShotGroup() {
 
 static void testAwardList() {
     Rig r;
-    AwardList ordered(r.context, 3, false, GIVEN);
+    AwardList ordered(r.context, 3, AwardList::Order::LISTED, GIVEN);
     TEST_ASSERT_EQUAL_UINT8(0, ordered.upcoming());
     std::vector<uint8_t> given;
     for (int i = 0; i < 7; ++i) {
@@ -507,7 +522,7 @@ static void testAwardList() {
 
     // Each round of a shuffled list gives every award once, and no round opens with the award
     // that closed the round before.
-    AwardList shuffled(r.context, 5, true, NO_EVENT);
+    AwardList shuffled(r.context, 5, AwardList::Order::SHUFFLED, NO_EVENT);
     shuffled.resetAll();
     std::vector<uint8_t> first;
     uint8_t previous = 255;
@@ -533,6 +548,51 @@ static void testAwardList() {
     for (uint8_t award : first) {
         TEST_ASSERT_EQUAL_UINT8(award, shuffled.next());
     }
+
+    // A weighted list gives an award more often the more weight it has, never an award of weight
+    // 0, and never the same award twice in a row.
+    const uint8_t weights[] = {6, 3, 1, 0};
+    AwardList mystery(r.context, 4, AwardList::Order::WEIGHTED, NO_EVENT, weights);
+    r.variables.startGame(1);
+    mystery.resetAll();
+    std::vector<uint8_t> draws;
+    int counts[4] = {};
+    for (int i = 0; i < 2000; ++i) {
+        const uint8_t upcoming = mystery.upcoming();
+        const uint8_t award = mystery.next();
+        TEST_ASSERT_EQUAL_UINT8(upcoming, award);
+        TEST_ASSERT_TRUE(award < 4);
+        if (!draws.empty()) {
+            TEST_ASSERT_NOT_EQUAL(draws.back(), award);
+        }
+        draws.push_back(award);
+        ++counts[award];
+    }
+    TEST_ASSERT_EQUAL_INT(0, counts[3]);
+    TEST_ASSERT_TRUE(counts[0] > counts[1] && counts[1] > counts[2] && counts[2] > 0);
+    // The same seed draws the same awards.
+    r.variables.startGame(1);
+    mystery.resetAll();
+    for (uint8_t award : draws) {
+        TEST_ASSERT_EQUAL_UINT8(award, mystery.next());
+    }
+
+    // Where only one award has a weight, it goes out every time. Weights that are all 0 give
+    // every award the same weight.
+    const uint8_t single[] = {0, 5, 0};
+    AwardList only(r.context, 3, AwardList::Order::WEIGHTED, NO_EVENT, single);
+    only.resetAll();
+    for (int i = 0; i < 5; ++i) {
+        TEST_ASSERT_EQUAL_UINT8(1, only.next());
+    }
+    const uint8_t none[] = {0, 0, 0};
+    AwardList even(r.context, 3, AwardList::Order::WEIGHTED, NO_EVENT, none);
+    even.resetAll();
+    bool seen[3] = {};
+    for (int i = 0; i < 30; ++i) {
+        seen[even.next()] = true;
+    }
+    TEST_ASSERT_TRUE(seen[0] && seen[1] && seen[2]);
 }
 
 static void testPlayers() {
@@ -565,7 +625,7 @@ static void testPlayers() {
     TEST_ASSERT_FALSE(timer.running());
     TEST_ASSERT_EQUAL_INT32(0, laneCount.value());
     TEST_ASSERT_FALSE(a.lit());
-    TEST_ASSERT_EQUAL_INT32(0, r.variables.get(r.variables.slot(jackpot)));
+    TEST_ASSERT_EQUAL_INT64(0, r.variables.get(r.variables.slot(jackpot)));
     r.hit(LANE, 500, 0);
     r.hit(LANE, 600, 0);
     TEST_ASSERT_EQUAL_INT32(2, laneCount.value());
@@ -581,13 +641,13 @@ static void testPlayers() {
     TEST_ASSERT_FALSE(b.lit());
     TEST_ASSERT_EQUAL_INT32(1, laneCount.value());
     TEST_ASSERT_EQUAL_UINT32(600, timer.remainingMs());
-    TEST_ASSERT_EQUAL_INT32(600, r.variables.get(r.variables.slot(jackpot)));
+    TEST_ASSERT_EQUAL_INT64(600, r.variables.get(r.variables.slot(jackpot)));
     r.at(5599);
     TEST_ASSERT_EQUAL_size_t(0, r.count(DONE));
     r.at(5600);
     TEST_ASSERT_EQUAL_size_t(1, r.count(DONE));
     TEST_ASSERT_EQUAL_size_t(1, r.count(HURRY_DONE));
-    TEST_ASSERT_EQUAL_INT32(0, r.variables.get(r.variables.slot(jackpot)));
+    TEST_ASSERT_EQUAL_INT64(0, r.variables.get(r.variables.slot(jackpot)));
 
     // A reset of the player up leaves the others' states.
     laneCount.reset();

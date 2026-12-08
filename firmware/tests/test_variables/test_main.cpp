@@ -7,11 +7,13 @@
 //   declare       a name declared twice, a size of 0 or past a list's most and a full table are
 //                 refused. The ids, slots and sizes follow the declarations
 //   times         an addition to a variable is multiplied by its multiplier, a set and a
-//                 subtraction are not, and an addition saturates at the range of 32 bits
+//                 subtraction are not, and an addition saturates at the range of 64 bits
 //   random        draws stay inside their range, swapped ends included, and repeat from the same
-//                 seed, while another seed draws others
-//   subjects      a subject follows every change of its variable and shows the values of the
-//                 player up after a change of player. Past the most subjects none is made
+//                 seed, while another seed draws others. A range wider than 32 bits reaches its
+//                 whole width
+//   subjects      a subject follows every change of its variable as decimal digits and shows
+//                 the values of the player up after a change of player. Past the most subjects
+//                 none is made
 //   machine-file  the machine's variables write as a file and read back. A name of no machine
 //                 variable and a value of no whole number are left out, and a broken file is
 //                 reported
@@ -29,16 +31,16 @@ namespace {
 
 VariableStore store;
 
-// Counts the notifications of a subject and keeps the last value it showed.
+// Counts the notifications of a subject and keeps the last text it showed.
 struct Seen {
     int count = 0;
-    int32_t value = 0;
+    std::string text;
 };
 
 void observe(lv_observer_t* observer, lv_subject_t* subject) {
     Seen* seen = static_cast<Seen*>(lv_observer_get_user_data(observer));
     ++seen->count;
-    seen->value = lv_subject_get_int(subject);
+    seen->text = lv_subject_get_string(subject);
 }
 
 }   // namespace
@@ -72,31 +74,31 @@ static void testScopes() {
         store.set(g, 70 + p);
     }
     for (uint8_t p = 0; p < VariableStore::PLAYERS; ++p) {
-        TEST_ASSERT_EQUAL_INT32(100 * (p + 1), store.get(s, p));
-        TEST_ASSERT_EQUAL_INT32(10 + p, store.get(l, p));
-        TEST_ASSERT_EQUAL_INT32(53, store.get(m, p));
-        TEST_ASSERT_EQUAL_INT32(73, store.get(g, p));
+        TEST_ASSERT_EQUAL_INT64(100 * (p + 1), store.get(s, p));
+        TEST_ASSERT_EQUAL_INT64(10 + p, store.get(l, p));
+        TEST_ASSERT_EQUAL_INT64(53, store.get(m, p));
+        TEST_ASSERT_EQUAL_INT64(73, store.get(g, p));
     }
     store.setPlayer(1);
     TEST_ASSERT_EQUAL_UINT8(1, store.player());
-    TEST_ASSERT_EQUAL_INT32(200, store.get(s));
+    TEST_ASSERT_EQUAL_INT64(200, store.get(s));
     store.startBall();
-    TEST_ASSERT_EQUAL_INT32(1, store.get(l, 1));
-    TEST_ASSERT_EQUAL_INT32(10, store.get(l, 0));
-    TEST_ASSERT_EQUAL_INT32(200, store.get(s, 1));
+    TEST_ASSERT_EQUAL_INT64(1, store.get(l, 1));
+    TEST_ASSERT_EQUAL_INT64(10, store.get(l, 0));
+    TEST_ASSERT_EQUAL_INT64(200, store.get(s, 1));
     store.setPlayer(VariableStore::PLAYERS);
     TEST_ASSERT_EQUAL_UINT8(1, store.player());
 
     store.startGame(7);
     TEST_ASSERT_EQUAL_UINT8(0, store.player());
     for (uint8_t p = 0; p < VariableStore::PLAYERS; ++p) {
-        TEST_ASSERT_EQUAL_INT32(0, store.get(s, p));
-        TEST_ASSERT_EQUAL_INT32(1, store.get(l, p));
-        TEST_ASSERT_EQUAL_INT32(5, store.get(m, p));
-        TEST_ASSERT_EQUAL_INT32(73, store.get(g, p));
+        TEST_ASSERT_EQUAL_INT64(0, store.get(s, p));
+        TEST_ASSERT_EQUAL_INT64(1, store.get(l, p));
+        TEST_ASSERT_EQUAL_INT64(5, store.get(m, p));
+        TEST_ASSERT_EQUAL_INT64(73, store.get(g, p));
     }
-    TEST_ASSERT_EQUAL_INT32(0, store.get(VariableStore::SLOTS));
-    TEST_ASSERT_EQUAL_INT32(0, store.get(s, VariableStore::PLAYERS));
+    TEST_ASSERT_EQUAL_INT64(0, store.get(VariableStore::SLOTS));
+    TEST_ASSERT_EQUAL_INT64(0, store.get(s, VariableStore::PLAYERS));
 }
 
 static void testDeclare() {
@@ -152,27 +154,31 @@ static void testTimes() {
     store.startGame(1);
     const uint16_t s = store.slot(score);
     store.add(s, 100);
-    TEST_ASSERT_EQUAL_INT32(300, store.get(s));
+    TEST_ASSERT_EQUAL_INT64(300, store.get(s));
     store.set(s, 50);
-    TEST_ASSERT_EQUAL_INT32(50, store.get(s));
+    TEST_ASSERT_EQUAL_INT64(50, store.get(s));
     store.add(s, -10);
-    TEST_ASSERT_EQUAL_INT32(20, store.get(s));
+    TEST_ASSERT_EQUAL_INT64(20, store.get(s));
+    // A sum past 32 bits stays exact, and one past 64 bits stops at the range's end.
     store.set(store.slot(times), 1000000);
     store.add(s, 1000000);
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX, store.get(s));
-    store.set(s, INT32_MIN + 5);
+    TEST_ASSERT_EQUAL_INT64(1000000000020LL, store.get(s));
+    store.set(store.slot(times), INT64_MAX / 2);
+    store.add(s, 3);
+    TEST_ASSERT_EQUAL_INT64(INT64_MAX, store.get(s));
+    store.set(s, INT64_MIN + 5);
     store.set(store.slot(times), 1);
     store.add(s, -10);
-    TEST_ASSERT_EQUAL_INT32(INT32_MIN, store.get(s));
+    TEST_ASSERT_EQUAL_INT64(INT64_MIN, store.get(s));
     store.add(store.slot(times), 4);
-    TEST_ASSERT_EQUAL_INT32(5, store.get(store.slot(times)));
+    TEST_ASSERT_EQUAL_INT64(5, store.get(store.slot(times)));
 }
 
 static void testRandom() {
     store.startGame(42);
-    int32_t draws[64];
+    int64_t draws[64];
     bool seen[6] = {};
-    for (int32_t& d : draws) {
+    for (int64_t& d : draws) {
         d = store.random(1, 6);
         TEST_ASSERT_TRUE(d >= 1 && d <= 6);
         seen[d - 1] = true;
@@ -181,26 +187,42 @@ static void testRandom() {
         TEST_ASSERT_TRUE(s);
     }
     store.startGame(42);
-    for (int32_t d : draws) {
-        TEST_ASSERT_EQUAL_INT32(d, store.random(1, 6));
+    for (int64_t d : draws) {
+        TEST_ASSERT_EQUAL_INT64(d, store.random(1, 6));
     }
     store.startGame(43);
     int same = 0;
-    for (int32_t d : draws) {
+    for (int64_t d : draws) {
         same += store.random(1, 6) == d ? 1 : 0;
     }
     TEST_ASSERT_TRUE(same < 64);
     for (int i = 0; i < 32; ++i) {
-        const int32_t d = store.random(10, -10);
+        const int64_t d = store.random(10, -10);
         TEST_ASSERT_TRUE(d >= -10 && d <= 10);
     }
-    TEST_ASSERT_EQUAL_INT32(7, store.random(7, 7));
-    const int32_t wide = store.random(INT32_MIN, INT32_MAX);
-    (void)wide;
+    TEST_ASSERT_EQUAL_INT64(7, store.random(7, 7));
+    // A range wider than 32 bits draws from two words of the generator and reaches both halves.
+    bool low = false;
+    bool high = false;
+    for (int i = 0; i < 64; ++i) {
+        const int64_t d = store.random(0, 1000000000000LL);
+        TEST_ASSERT_TRUE(d >= 0 && d <= 1000000000000LL);
+        low = low || d < 500000000000LL;
+        high = high || d >= 500000000000LL;
+    }
+    TEST_ASSERT_TRUE(low && high);
+    bool negative = false;
+    bool positive = false;
+    for (int i = 0; i < 64; ++i) {
+        const int64_t d = store.random(INT64_MIN, INT64_MAX);
+        negative = negative || d < 0;
+        positive = positive || d > 0;
+    }
+    TEST_ASSERT_TRUE(negative && positive);
     store.startGame(0);
-    const int32_t zeroSeed = store.random(0, 1000);
+    const int64_t zeroSeed = store.random(0, 1000);
     store.startGame(1);
-    TEST_ASSERT_EQUAL_INT32(zeroSeed, store.random(0, 1000));
+    TEST_ASSERT_EQUAL_INT64(zeroSeed, store.random(0, 1000));
 }
 
 static void testSubjects() {
@@ -214,22 +236,29 @@ static void testSubjects() {
     Seen seen;
     lv_observer_t* observer = lv_subject_add_observer(subject, observe, &seen);
     store.set(s, 250);
-    TEST_ASSERT_EQUAL_INT32(250, seen.value);
+    TEST_ASSERT_EQUAL_STRING("250", seen.text.c_str());
     store.add(s, 50);
-    TEST_ASSERT_EQUAL_INT32(300, lv_subject_get_int(subject));
+    TEST_ASSERT_EQUAL_STRING("300", lv_subject_get_string(subject));
     store.setPlayer(1);
-    TEST_ASSERT_EQUAL_INT32(0, seen.value);
+    TEST_ASSERT_EQUAL_STRING("0", seen.text.c_str());
     store.set(s, 7);
     store.setPlayer(0);
-    TEST_ASSERT_EQUAL_INT32(300, seen.value);
+    TEST_ASSERT_EQUAL_STRING("300", seen.text.c_str());
     store.setPlayer(1);
-    TEST_ASSERT_EQUAL_INT32(7, seen.value);
+    TEST_ASSERT_EQUAL_STRING("7", seen.text.c_str());
+    // The digits hold every 64-bit number, the ends of the range included.
+    store.set(s, -1500);
+    TEST_ASSERT_EQUAL_STRING("-1500", seen.text.c_str());
+    store.set(s, INT64_MAX);
+    TEST_ASSERT_EQUAL_STRING("9223372036854775807", seen.text.c_str());
+    store.set(s, INT64_MIN);
+    TEST_ASSERT_EQUAL_STRING("-9223372036854775808", seen.text.c_str());
 
     // A game variable shows the same value for every player.
     lv_subject_t* shared = store.subject(store.slot(mode));
     store.set(store.slot(mode), 4);
     store.setPlayer(2);
-    TEST_ASSERT_EQUAL_INT32(4, lv_subject_get_int(shared));
+    TEST_ASSERT_EQUAL_STRING("4", lv_subject_get_string(shared));
     lv_observer_remove(observer);
 
     TEST_ASSERT_NULL(store.subject(VariableStore::SLOTS));
@@ -253,7 +282,8 @@ static void testMachineFile() {
     store.startGame(1);
     store.set(store.slot(games), 12);
     store.set(store.slot(best) + 1, -40);
-    store.set(store.slot(best) + 2, 900000);
+    store.set(store.slot(best) + 2, INT64_MIN);
+    store.set(store.slot(best), 12345678901234LL);
     char text[256];
     size_t bytes = 0;
     TEST_ASSERT_TRUE(store.writeMachine(text, sizeof text, bytes));
@@ -263,20 +293,27 @@ static void testMachineFile() {
     TEST_ASSERT_FALSE(store.writeMachine(text, 8, bytes));
 
     store.set(store.slot(games), 0);
+    store.set(store.slot(best), 0);
     store.set(store.slot(best) + 2, 0);
     TEST_ASSERT_EQUAL(MachineRead::READ, store.readMachine(written.data(), written.size()));
-    TEST_ASSERT_EQUAL_INT32(12, store.get(store.slot(games)));
-    TEST_ASSERT_EQUAL_INT32(0, store.get(store.slot(best)));
-    TEST_ASSERT_EQUAL_INT32(-40, store.get(store.slot(best) + 1));
-    TEST_ASSERT_EQUAL_INT32(900000, store.get(store.slot(best) + 2));
+    TEST_ASSERT_EQUAL_INT64(12, store.get(store.slot(games)));
+    TEST_ASSERT_EQUAL_INT64(12345678901234LL, store.get(store.slot(best)));
+    TEST_ASSERT_EQUAL_INT64(-40, store.get(store.slot(best) + 1));
+    TEST_ASSERT_EQUAL_INT64(INT64_MIN, store.get(store.slot(best) + 2));
+    store.set(store.slot(best), 0);
 
     const char* other = "games: 2.5\nscore: 99\nunknown: 3\nbest: [1, x, 3, 4, 5]\n";
     TEST_ASSERT_EQUAL(MachineRead::READ, store.readMachine(other, strlen(other)));
-    TEST_ASSERT_EQUAL_INT32(12, store.get(store.slot(games)));
-    TEST_ASSERT_EQUAL_INT32(0, store.get(store.slot(0)));
-    TEST_ASSERT_EQUAL_INT32(1, store.get(store.slot(best)));
-    TEST_ASSERT_EQUAL_INT32(-40, store.get(store.slot(best) + 1));
-    TEST_ASSERT_EQUAL_INT32(3, store.get(store.slot(best) + 2));
+    TEST_ASSERT_EQUAL_INT64(12, store.get(store.slot(games)));
+    TEST_ASSERT_EQUAL_INT64(0, store.get(store.slot(0)));
+    TEST_ASSERT_EQUAL_INT64(1, store.get(store.slot(best)));
+    TEST_ASSERT_EQUAL_INT64(-40, store.get(store.slot(best) + 1));
+    TEST_ASSERT_EQUAL_INT64(3, store.get(store.slot(best) + 2));
+
+    // A number past 64 bits is no whole number of the store and is left out.
+    const char* wide = "games: 9223372036854775808\n";
+    TEST_ASSERT_EQUAL(MachineRead::READ, store.readMachine(wide, strlen(wide)));
+    TEST_ASSERT_EQUAL_INT64(12, store.get(store.slot(games)));
 
     const char* broken = "games: [1, 2\n";
     TEST_ASSERT_EQUAL(MachineRead::BROKEN, store.readMachine(broken, strlen(broken)));

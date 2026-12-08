@@ -1,7 +1,8 @@
 // An award list of a game file's rules, which hands out awards one at a time, such as Extra Ball,
-// 2x Scoring and Light Lock behind the scoop. It hands them out in their order or shuffled. A
-// shuffled list gives no award twice before it has given every one. After the last award it
-// starts over. A shuffled list then shuffles again.
+// 2x Scoring and Light Lock behind the scoop. It hands them out in their order, shuffled or drawn
+// by weight. A shuffled list gives no award twice before it has given every one. After the last
+// award it starts over and shuffles again. A weighted list draws each award by its weight, as a
+// mystery award does, and never gives the same award twice in a row.
 //
 // Design: docs/firmware/game-files.md, Award lists.
 #pragma once
@@ -12,12 +13,23 @@ public:
     /// The most awards of a list.
     static constexpr uint8_t AWARDS_MAX = 16;   // a decision: a mystery award's list
 
+    /// The order the awards go out in.
+    enum class Order : uint8_t {
+        LISTED,     // in the order of the list
+        SHUFFLED,   // in an order drawn for each round
+        WEIGHTED,   // each award drawn by its weight
+    };
+
     /// Creates a list that starts at its first award for every player.
     ///
-    /// @param count     The awards, from 1 to AWARDS_MAX, named by their numbers from 0.
-    /// @param shuffled  Hands the awards out in an order drawn from the variables' generator.
-    /// @param given     awards.<name>.given, carrying the number of the award given.
-    AwardList(RuleContext& context, uint8_t count, bool shuffled, EventId given);
+    /// @param count    The awards, from 1 to AWARDS_MAX, named by their numbers from 0.
+    /// @param order    SHUFFLED and WEIGHTED draw from the variables' generator.
+    /// @param given    awards.<name>.given, carrying the number of the award given.
+    /// @param weights  An award's share of the draws of a WEIGHTED list, one for each award. The
+    ///                 list copies them. An award of weight 0 never goes out. Weights that are all
+    ///                 0, or none, give every award the weight 1.
+    AwardList(RuleContext& context, uint8_t count, Order order, EventId given,
+              const uint8_t* weights = nullptr);
 
     /// Hands out the next award of the player up.
     ///
@@ -26,7 +38,7 @@ public:
 
     /// Gets the award next() hands out next, such as for a slide that shows it.
     ///
-    /// @return  0 for a shuffled list before its first reset, which deals its order.
+    /// @return  0 for a drawn list before its first reset, which draws its order.
     uint8_t upcoming() const;
 
 protected:
@@ -42,8 +54,14 @@ private:
     /// Sets the order of a new round, which does not open with the award that closed the last.
     void deal(State& s);
 
+    /// Draws a weighted list's next award into the first place of its order.
+    ///
+    /// @param last  The award given last, which the draw passes over while another can go out.
+    void draw(State& s, uint8_t last);
+
     const uint8_t awards;
-    const bool shuffled;
+    const Order order;
     const EventId given;
+    uint8_t weights[AWARDS_MAX] = {};
     State states[PLAYERS];
 };
