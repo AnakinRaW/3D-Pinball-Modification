@@ -82,7 +82,28 @@ void SettingsPages::openStatus() {
 }
 
 void SettingsPages::openTile(uint8_t tile) {
+    // A device's tile leads to its station outside a game, as a pinball machine's switch test
+    // starts from its status page.
+    if (test != nullptr && host.game() == nullptr && test->hasStation(tile) &&
+        test->openStation(stack, tile)) {
+        return;
+    }
     statusPage.openTile(tile);
+}
+
+void SettingsPages::useTest(TestEntry& entry) {
+    test = &entry;
+    entry.calibrateWith(calibrateFor, this);
+}
+
+void SettingsPages::openTest() {
+    if (test == nullptr || !test->openMenu(stack)) {
+        DEBUG_LOG("SettingsPages: the operator test does not open\n");
+    }
+}
+
+void SettingsPages::calibrateFor(void* context) {
+    static_cast<SettingsPages*>(context)->calibrate();
 }
 
 void SettingsPages::openWarnings() {
@@ -313,6 +334,9 @@ void SettingsPages::ServicePage::pressed(uint8_t action, int32_t value, void* co
         return;
     case ServiceView::ADAPTER:
         owner.setAdapter(uint8_t(value));
+        return;
+    case ServiceView::TEST:
+        owner.openTest();
         return;
     default:
         // The ball sensors are recorded once the IR sensing driver runs.

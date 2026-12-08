@@ -29,6 +29,15 @@
 #include "host/views/stage/curtain-view.h"
 #include "host/views/post-game/game-over-view.h"
 #include "host/views/stage/launch-card-view.h"
+#include "host/device-tiles.h"
+#include "host/views/test/solenoids-test-view.h"
+#include "host/views/test/card-test-view.h"
+#include "host/views/test/drain-beam-test-view.h"
+#include "host/views/test/lights-test-view.h"
+#include "host/views/test/sea-lion-test-view.h"
+#include "host/views/test/separator-test-view.h"
+#include "host/views/test/test-menu-view.h"
+#include "host/views/test/toggle-test-view.h"
 #include "host/views/view-files.h"
 
 namespace {
@@ -565,7 +574,7 @@ void lightsPage(lv_obj_t* parent) {
 
 const WarningLightsView::Tile TILES[] = {
     {"Sea lion sensor", Light::WORKS}, {"Drain beam", Light::UNCONFIRMED},
-    {"Bumpers", Light::WORKS},         {"Ball sensors", Light::FAILED},
+    {"Solenoids", Light::WORKS},       {"Ball sensors", Light::FAILED},
     {"Targets & bells", Light::WORKS}, {"Separator", Light::UNCONFIRMED},
     {"Lights", Light::UNCONFIRMED},    {"Speaker", Light::UNCONFIRMED},
     {"Memory card", Light::WORKS},     {"Toggle", Light::UNCONFIRMED},
@@ -579,7 +588,8 @@ const Step WARNINGS_STEPS[] = {{"BACK", BACK}};
 const Step SERVICE_STEPS[] = {{"BACK", BACK},
                               {"RECORD", "ball-sensors"},
                               {"CALIBRATE", "calibrate-touch"},
-                              {"ADAPTER", nullptr}};
+                              {"ADAPTER", nullptr},
+                              {"TEST", "test-menu"}};
 uint8_t adapterA = ServiceView::SMALL_ADAPTER_A;   // what the host would save in the config
 
 void servicePressed(uint8_t action, int32_t value, void* context) {
@@ -737,6 +747,191 @@ void calibratePage(lv_obj_t* parent) {
     every(MARK_STEP_MS, markStep);
 }
 
+// -- the operator test ----------------------------------------------------------------------------
+
+int32_t lightOf(Light light) {
+    return int32_t(light);
+}
+
+TestMenuView testMenu;
+SeaLionTestView seaLionTest;
+DrainBeamTestView drainBeamTest;
+SolenoidsTestView solenoidsTest;
+SeparatorTestView separatorTest;
+LightsTestView lightsTest;
+CardTestView cardTest;
+ToggleTestView toggleTest;
+
+/// The scene each tile opens, in the order of the warning lights' tiles. The ball sensors, the
+/// targets with the bells and the speaker have no station, and the screen's tile opens the touch
+/// calibration.
+const char* const STATION_SCENES[deviceTiles::COUNT] = {
+    "test-sea-lion", "test-drain-beam", "test-solenoids",  nullptr,
+    nullptr,         "test-separator",  "test-lights",     nullptr,
+    "test-card",     "test-toggle",     "calibrate-touch",
+};
+const char* tileNames[deviceTiles::COUNT] = {};
+
+const Step TEST_MENU_STEPS[] = {{"BACK", BACK}, {"STATION", nullptr}};
+const Step SEA_LION_STEPS[] = {{"BACK", BACK}, {"ZERO", nullptr}};
+const Step DRAIN_BEAM_STEPS[] = {{"BACK", BACK}};
+const Step SOLENOIDS_STEPS[] = {{"BACK", BACK},     {"CHOOSE", nullptr}, {"MINUS", nullptr},
+                                {"PLUS", nullptr},  {"FIRE", nullptr},   {"ARM", nullptr},
+                                {"CYCLE", nullptr}, {"SAVE", nullptr}};
+const Step SEPARATOR_STEPS[] = {{"BACK", BACK},     {"GO START", nullptr}, {"GO END", nullptr},
+                                {"MINUS", nullptr}, {"PLUS", nullptr},     {"SAVE", nullptr}};
+const Step LIGHTS_TEST_STEPS[] = {
+    {"BACK", BACK}, {"ALL ON", nullptr}, {"COLORS", nullptr}, {"DEMO", nullptr}, {"OFF", nullptr}};
+const Step CARD_STEPS[] = {{"BACK", BACK}, {"WRITE", nullptr}};
+const Step TOGGLE_STEPS[] = {{"BACK", BACK}};
+
+void testMenuPressed(uint8_t action, int32_t value, void* context) {
+    pressed(action, value, context);
+    if (action == TestMenuView::STATION && value >= 0 && value < int32_t(deviceTiles::COUNT) &&
+        STATION_SCENES[value] != nullptr) {
+        open(STATION_SCENES[value]);
+    }
+}
+
+void testMenuPage(lv_obj_t* parent) {
+    uint16_t stations = 0;
+    for (uint8_t t = 0; t < deviceTiles::COUNT; ++t) {
+        tileNames[t] = deviceTiles::name(t);
+        stations = uint16_t(stations | (STATION_SCENES[t] != nullptr ? 1U << t : 0U));
+    }
+    testMenu.tiles(tileNames, deviceTiles::COUNT, stations);
+    testMenu.build(parent, testMenuPressed, const_cast<Step*>(TEST_MENU_STEPS));
+    char name[TestView::TEXT_CHARS];
+    for (uint8_t t = 0; t < deviceTiles::COUNT; ++t) {
+        snprintf(name, sizeof name, "bulb.%u", unsigned(t));
+        testMenu.set(name, lightOf(TILES[t].light));
+    }
+    noteBuilt(testMenu.layout(), testMenu.built());
+}
+
+void seaLionTestPage(lv_obj_t* parent) {
+    seaLionTest.build(parent, pressed, const_cast<Step*>(SEA_LION_STEPS));
+    seaLionTest.set("state", lightOf(Light::WORKS));
+    seaLionTest.set("needle", 1275);
+    seaLionTest.set("degrees", 127);
+    seaLionTest.set("turns", 3);
+    seaLionTest.set("steps", 4549);
+    seaLionTest.setText("direction", "steps up");
+    seaLionTest.set("magnet", lightOf(Light::WORKS));
+    seaLionTest.set("agc", 42);
+    seaLionTest.set("gain", 54);
+    noteBuilt(seaLionTest.layout(), seaLionTest.built());
+}
+
+void drainBeamTestPage(lv_obj_t* parent) {
+    drainBeamTest.build(parent, pressed, const_cast<Step*>(DRAIN_BEAM_STEPS));
+    drainBeamTest.set("state", lightOf(Light::UNCONFIRMED));
+    drainBeamTest.set("blocked", lightOf(Light::LIT));
+    drainBeamTest.set("ball", 1);
+    drainBeamTest.set("clear", 0);
+    noteBuilt(drainBeamTest.layout(), drainBeamTest.built());
+}
+
+int32_t chosenCoil = 1;   // the coil the made-up coils' page acts on
+int32_t coilPulls[SolenoidsTestView::COILS] = {18, 20, 20, 24};
+constexpr int32_t SAVED_PULL_MS = 20;   // what the made-up config holds for every coil
+
+void showCoils() {
+    char name[TestView::TEXT_CHARS];
+    bool unsaved = false;
+    for (uint8_t c = 0; c < SolenoidsTestView::COILS; ++c) {
+        snprintf(name, sizeof name, "chosen.%u", unsigned(c));
+        solenoidsTest.set(name, c == chosenCoil ? 1 : 0);
+        snprintf(name, sizeof name, "pull.%u", unsigned(c));
+        solenoidsTest.set(name, coilPulls[c]);
+        unsaved = unsaved || coilPulls[c] != SAVED_PULL_MS;
+    }
+    solenoidsTest.set("unsaved", unsaved ? 1 : 0);
+}
+
+void solenoidsPressed(uint8_t action, int32_t value, void* context) {
+    pressed(action, value, context);
+    if (action == SolenoidsTestView::CHOOSE) {
+        chosenCoil = value;
+    } else if (action == SolenoidsTestView::MINUS) {
+        coilPulls[chosenCoil] = coilPulls[chosenCoil] - 1;
+    } else if (action == SolenoidsTestView::PLUS) {
+        coilPulls[chosenCoil] = coilPulls[chosenCoil] + 1;
+    } else if (action == SolenoidsTestView::SAVE) {
+        for (int32_t& pull : coilPulls) {
+            pull = SAVED_PULL_MS;
+        }
+    }
+    showCoils();
+}
+
+void solenoidsTestPage(lv_obj_t* parent) {
+    static const char* const NAMES[SolenoidsTestView::COILS] = {"Bumper 1", "Bumper 2", "Bumper 3",
+                                                                "Scoop"};
+    static const int32_t HITS[SolenoidsTestView::COILS] = {3, 1, 0, 2};
+    solenoidsTest.build(parent, solenoidsPressed, const_cast<Step*>(SOLENOIDS_STEPS));
+    solenoidsTest.set("state", lightOf(Light::WORKS));
+    solenoidsTest.set("armed", lightOf(Light::LIT));
+    solenoidsTest.set("arm_left", 42);
+    char name[TestView::TEXT_CHARS];
+    for (uint8_t c = 0; c < SolenoidsTestView::COILS; ++c) {
+        snprintf(name, sizeof name, "name.%u", unsigned(c));
+        solenoidsTest.setText(name, NAMES[c]);
+        snprintf(name, sizeof name, "hits.%u", unsigned(c));
+        solenoidsTest.set(name, HITS[c]);
+        snprintf(name, sizeof name, "ball.%u", unsigned(c));
+        solenoidsTest.set(name, lightOf(c == 2 ? Light::LIT : Light::UNLIT));
+    }
+    showCoils();
+    noteBuilt(solenoidsTest.layout(), solenoidsTest.built());
+}
+
+void separatorTestPage(lv_obj_t* parent) {
+    static const char* const NAMES[SeparatorTestView::SETTINGS] = {"Start", "End", "Speed"};
+    static const char* const UNITS[SeparatorTestView::SETTINGS] = {"deg", "deg", "deg/s"};
+    static const int32_t VALUES[SeparatorTestView::SETTINGS] = {0, 42, 50};
+    separatorTest.build(parent, pressed, const_cast<Step*>(SEPARATOR_STEPS));
+    separatorTest.set("state", lightOf(Light::UNCONFIRMED));
+    separatorTest.setText("position", "at the start");
+    separatorTest.set("unsaved", 1);
+    char name[TestView::TEXT_CHARS];
+    for (uint8_t i = 0; i < SeparatorTestView::SETTINGS; ++i) {
+        snprintf(name, sizeof name, "name.%u", unsigned(i));
+        separatorTest.setText(name, NAMES[i]);
+        snprintf(name, sizeof name, "value.%u", unsigned(i));
+        separatorTest.set(name, VALUES[i]);
+        snprintf(name, sizeof name, "unit.%u", unsigned(i));
+        separatorTest.setText(name, UNITS[i]);
+    }
+    noteBuilt(separatorTest.layout(), separatorTest.built());
+}
+
+void lightsTestPage(lv_obj_t* parent) {
+    lightsTest.build(parent, pressed, const_cast<Step*>(LIGHTS_TEST_STEPS));
+    lightsTest.set("state", lightOf(Light::UNCONFIRMED));
+    lightsTest.setText("mode", "single lamp");
+    lightsTest.setText("lamp", "top-lane-2");
+    lightsTest.set("place", 7);
+    lightsTest.set("lamps", 64);
+    noteBuilt(lightsTest.layout(), lightsTest.built());
+}
+
+void cardTestPage(lv_obj_t* parent) {
+    cardTest.build(parent, pressed, const_cast<Step*>(CARD_STEPS));
+    cardTest.set("state", lightOf(Light::WORKS));
+    cardTest.set("lost", 0);
+    cardTest.setText("result", "passed in 14 ms");
+    noteBuilt(cardTest.layout(), cardTest.built());
+}
+
+void toggleTestPage(lv_obj_t* parent) {
+    toggleTest.build(parent, pressed, const_cast<Step*>(TOGGLE_STEPS));
+    toggleTest.set("state", lightOf(Light::UNCONFIRMED));
+    toggleTest.set("up", lightOf(Light::LIT));
+    toggleTest.set("position", 1);
+    noteBuilt(toggleTest.layout(), toggleTest.built());
+}
+
 const Entry SCENES[] = {
     {{"loading", "Loading at the start", "start"}, loadingSign, false},
     {{"start-report", "Start report", "start"}, startReport, false},
@@ -765,20 +960,28 @@ const Entry SCENES[] = {
     {{"game-over-single-missed", "Game over, one player off the list", "post-game"},
      gameOverSingleMissed,
      false},
-    {{"choose-name", "Choose a name"}, chooseNamePage, false},
-    {{"name", "Name"}, namePage, false},
-    {{"high-scores", "High scores"}, highScoresPage, false},
-    {{"sound", "Sound"}, soundPage, false},
-    {{"lights", "Lights"}, lightsPage, false},
-    {{"warning-lights", "Warning lights"}, warningLightsPage, false},
-    {{"failed-device", "Failed device"}, failedDevice, false},
-    {{"warnings", "Warnings"}, warningsPage, false},
-    {{"service", "Service"}, servicePage, false},
-    {{"adapter-dialog", "Adapter dialog"}, adapterDialog, false},
-    {{"ball-sensors", "Ball sensors"}, sensorsPage, false},
-    {{"record-sensor", "Record a sensor"}, recordPage, false},
-    {{"calibrate-touch", "Calibrate touch"}, calibratePage, false},
-    {{"free-play", "Free play"}, freePlayScene, false},
+    {{"choose-name", "Choose a name", "post-game"}, chooseNamePage, false},
+    {{"name", "Name", "post-game"}, namePage, false},
+    {{"high-scores", "High scores", "post-game"}, highScoresPage, false},
+    {{"sound", "Sound", "settings"}, soundPage, false},
+    {{"lights", "Lights", "settings"}, lightsPage, false},
+    {{"warning-lights", "Warning lights", "status"}, warningLightsPage, false},
+    {{"failed-device", "Failed device", "status"}, failedDevice, false},
+    {{"warnings", "Warnings", "status"}, warningsPage, false},
+    {{"service", "Service", "service"}, servicePage, false},
+    {{"adapter-dialog", "Adapter dialog", "service"}, adapterDialog, false},
+    {{"ball-sensors", "Ball sensors", "service"}, sensorsPage, false},
+    {{"record-sensor", "Record a sensor", "service"}, recordPage, false},
+    {{"calibrate-touch", "Calibrate touch", "service"}, calibratePage, false},
+    {{"test-menu", "Devices", "test"}, testMenuPage, false},
+    {{"test-sea-lion", "Sea lion", "test"}, seaLionTestPage, false},
+    {{"test-drain-beam", "Drain beam", "test"}, drainBeamTestPage, false},
+    {{"test-solenoids", "Solenoids", "test"}, solenoidsTestPage, false},
+    {{"test-separator", "Separator", "test"}, separatorTestPage, false},
+    {{"test-lights", "Lights", "test"}, lightsTestPage, false},
+    {{"test-card", "Memory card", "test"}, cardTestPage, false},
+    {{"test-toggle", "Toggle", "test"}, toggleTestPage, false},
+    {{"free-play", "Free play", "games"}, freePlayScene, false},
 };
 constexpr size_t SCENE_COUNT = sizeof(SCENES) / sizeof(SCENES[0]);
 GalleryScene table[SCENE_COUNT];

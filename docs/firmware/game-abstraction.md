@@ -34,6 +34,8 @@ The host also carries the [screens](host-screens.md) on the touch display. There
 
 The host can provide what all games share, such as settings the player changes in the menu. A game then needs no code for them.
 
+The [operator test](operator-test.md#the-hosts-test-state) takes the machine from the host between games, while no game runs and the host's lights stay dark.
+
 The host catches every [device fault](error-handling.md#device-faults), keeps the list of failed devices and handles them. Components and games see no fault. When the touch controller recovers, the host also calls `restart()` of the [display driver](drivers/display.md#device-faults), because the panel was reset with it.
 
 ## Game lifecycle

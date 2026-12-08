@@ -19,6 +19,14 @@
 #include "host/views/stage/curtain-view.h"
 #include "host/views/post-game/game-over-view.h"
 #include "host/views/stage/launch-card-view.h"
+#include "host/views/test/solenoids-test-view.h"
+#include "host/views/test/card-test-view.h"
+#include "host/views/test/drain-beam-test-view.h"
+#include "host/views/test/lights-test-view.h"
+#include "host/views/test/sea-lion-test-view.h"
+#include "host/views/test/separator-test-view.h"
+#include "host/views/test/test-menu-view.h"
+#include "host/views/test/toggle-test-view.h"
 #include <string.h>
 
 namespace {
@@ -76,6 +84,16 @@ static_assert(countOf(SensorsView::ACTIONS) == SensorsView::SENSOR + 1, "names")
 static_assert(countOf(RecordSensorView::ACTIONS) == RecordSensorView::DONE + 1, "names");
 static_assert(countOf(CalibrateTouchView::ACTIONS) == CalibrateTouchView::CANCEL + 1, "names");
 static_assert(countOf(GameOverView::ACTIONS) == GameOverView::GO_ON + 1, "names");
+static_assert(countOf(TestMenuView::ACTIONS) == TestMenuView::STATION + 1, "names");
+static_assert(countOf(SeaLionTestView::ACTIONS) == SeaLionTestView::ZERO + 1, "names");
+static_assert(countOf(DrainBeamTestView::ACTIONS) == DrainBeamTestView::BACK + 1, "names");
+static_assert(countOf(SolenoidsTestView::ACTIONS) == SolenoidsTestView::SAVE + 1, "names");
+static_assert(countOf(SeparatorTestView::ACTIONS) == SeparatorTestView::SAVE + 1, "names");
+static_assert(countOf(LightsTestView::ACTIONS) == LightsTestView::OFF + 1, "names");
+static_assert(LightsTestView::SINGLE == countOf(LightsTestView::ACTIONS), "names");
+static_assert(LightsTestView::STRIP == LightsTestView::SINGLE + 1, "names");
+static_assert(countOf(CardTestView::ACTIONS) == CardTestView::WRITE + 1, "names");
+static_assert(countOf(ToggleTestView::ACTIONS) == ToggleTestView::BACK + 1, "names");
 
 struct Row {
     const char* layout = nullptr;
@@ -84,6 +102,14 @@ struct Row {
 
 const Row ROWS[] = {
     {"adapter-dialog", needs(ServiceView::DIALOG_WIDGETS)},
+    {"solenoids-test-view", needs(SolenoidsTestView::WIDGETS, SolenoidsTestView::ACTIONS)},
+    {"card-test-view", needs(CardTestView::WIDGETS, CardTestView::ACTIONS)},
+    {"drain-beam-test-view", needs(DrainBeamTestView::WIDGETS, DrainBeamTestView::ACTIONS)},
+    {"lights-test-view", needs(LightsTestView::WIDGETS, LightsTestView::ACTIONS)},
+    {"sea-lion-test-view", needs(SeaLionTestView::WIDGETS, SeaLionTestView::ACTIONS)},
+    {"separator-test-view", needs(SeparatorTestView::WIDGETS, SeparatorTestView::ACTIONS)},
+    {"test-menu-view", needs(TestMenuView::WIDGETS, TestMenuView::ACTIONS)},
+    {"toggle-test-view", needs(ToggleTestView::WIDGETS, ToggleTestView::ACTIONS)},
     {"calibrate-touch-view", needs(CalibrateTouchView::WIDGETS, CalibrateTouchView::ACTIONS)},
     {"choose-name-view", needs(ChooseNameView::WIDGETS, ChooseNameView::ACTIONS)},
     {"curtain-view", needs(CurtainView::WIDGETS)},

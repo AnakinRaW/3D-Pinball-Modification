@@ -25,6 +25,8 @@
 //                lights the left perimeter in a rainbow
 //   stop         a stopped game gets stop(), the sea lion counts no turn, and no game starts
 //                until the next launch
+//   test-state   the operator test stops the game, takes every driver event first, keeps games,
+//                launches and the host's show off while it runs, and its end lets the show play
 //   choice       the game choice lists the firmware's games first and the card's others as games
 //                that cannot start, and without a card the notice leads to the built-in game
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
@@ -668,6 +670,55 @@ static void testStop() {
     TEST_ASSERT_NULL(host.game());
     TEST_ASSERT_EQUAL_INT32(0, seaLion.turns());
     TEST_ASSERT_FALSE(seaLion.completedTurn());
+}
+
+// Counts the driver events the operator test would watch.
+struct CountingWatcher final : DriverWatcher {
+    void watch(const DriverEvent& e) override {
+        ++count;
+        lastType = e.type;
+    }
+    uint32_t count = 0;
+    DriverEventType lastType = DriverEventType::DEVICE_FAILED;
+};
+
+static void testTestState() {
+    Game* const games[] = {&gameA};
+    HostLights lights(lamps);
+    GameHost host(machine, {arm, guard, &lights});
+    host.begin(games, 1, false);
+    pass(host);
+    gameA.finished = true;
+    pass(host);
+    TEST_ASSERT_NOT_NULL(host.game());
+    CountingWatcher watcher;
+    TEST_ASSERT_TRUE(host.enterTest(watcher));
+    TEST_ASSERT_TRUE(host.testing());
+    TEST_ASSERT_NULL(host.game());
+    // a launch does nothing, no game starts and the host's show stays off
+    calls.clear();
+    host.launch(gameA);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls({});
+    TEST_ASSERT_NULL(host.game());
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    // every driver event reaches the watcher, and a fault still marks the list
+    host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 1));
+    host.dispatch(
+        driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::SERVO, 0), FAULT_CODE));
+    TEST_ASSERT_EQUAL_UINT32(2, watcher.count);
+    TEST_ASSERT_TRUE(watcher.lastType == DriverEventType::DEVICE_FAILED);
+    TEST_ASSERT_TRUE(host.failedDevices().isFailed(Device::SERVO, 0));
+    // the end lets the host's show play and the watcher takes no more events
+    host.leaveTest();
+    TEST_ASSERT_FALSE(host.testing());
+    pass(host);
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 0));
+    TEST_ASSERT_EQUAL_UINT32(2, watcher.count);
+    lights.stop();
 }
 
 // Runs passes until the host's screens reach @p stage, at most MOST_PASSES beyond the curtain's
@@ -1609,6 +1660,7 @@ int main() {
     RUN_TEST(testHostShow);
     RUN_TEST(testFreePlay);
     RUN_TEST(testStop);
+    RUN_TEST(testTestState);
     RUN_TEST(testChoice);
     RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);

@@ -1,0 +1,25 @@
+# The sea lion's station of SeaLionTestView: a compass that points where the rod points, the angle,
+# the turns and the direction beside it, and the magnet with the sensor's gain below them. Every
+# value comes from the class.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: SEA LION
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - {type: bulb, name: state, x: 294, y: 9}
+  - {type: label, text: "{fault}", font: text, color: fault_text, x: 8, y: 42}
+  - {type: compass, name: needle, width: 128, height: 128, x: 8, y: 60}
+  - {type: label, text: "{degrees}", font: display, size: 30, color: cyan, x: 150, y: 56}
+  - {type: label, text: deg, font: text, color: muted, x: 230, y: 70}
+  - {type: label, text: "Turns {turns}", font: text, x: 150, y: 96}
+  - {type: label, text: "Steps {steps}", font: text, color: muted, x: 150, y: 114}
+  - {type: label, text: "{direction}", font: text, color: gold, x: 150, y: 132}
+  - {type: bulb, name: magnet, x: 150, y: 154}
+  - {type: label, text: Magnet, font: text_bold, x: 172, y: 154}
+  - {type: label, name: weak, text: too weak, font: text, color: amber, x: 236, y: 154}
+  - {type: label, name: strong, text: too strong, font: text, color: amber, x: 236, y: 154}
+  - {type: progress, name: agc, width: 108, height: 10, x: 150, y: 178}
+  - {type: label, text: "Gain {gain}", font: text, color: muted, x: 264, y: 174}
+  - {type: button, name: zero, plaque: violet, text: ZERO, width: 128, height: 44, x: 8, y: 194, on_press: zero}

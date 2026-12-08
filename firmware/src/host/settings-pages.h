@@ -11,6 +11,7 @@
 #include "drivers/touch.h"
 #include "host/game-host.h"
 #include "host/page-stack.h"
+#include "host/test-entry.h"
 #include "host/touch-calibration.h"
 #include "host/views/in-game/edge-menu-view.h"
 #include "host/views/service/warning-lights-view.h"
@@ -79,11 +80,18 @@ public:
     /// Opens the warning lights on the stack.
     void openStatus();
 
-    /// Opens the dialog of a failed device over the warning lights. A device that works opens
-    /// nothing.
+    /// Opens the device's station of the operator test while no game runs, otherwise the dialog of
+    /// a failed device over the warning lights. A device that works opens no dialog.
     ///
     /// @param tile  Below deviceTiles::COUNT.
     void openTile(uint8_t tile);
+
+    /// Takes the operator test, which Service and the warning lights lead to. Without it, Service
+    /// leads nowhere from its row and a tile opens only the dialog of a failed device.
+    void useTest(TestEntry& entry);
+
+    /// Opens the operator test's menu on the stack.
+    void openTest();
 
     /// Opens the warnings on the stack. Without a warning it opens nothing.
     void openWarnings();
@@ -242,8 +250,12 @@ private:
     /// Hands the sounds their volumes, silent while muted.
     void applyVolumes();
 
+    /// Opens the touch calibration for the screen's tile of the operator test.
+    static void calibrateFor(void* context);
+
     PageStack& stack;
     GameHost& host;
+    TestEntry* test = nullptr;
     Config& config;
     Sounds& sounds;
     Touch& touch;

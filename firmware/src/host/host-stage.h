@@ -30,4 +30,6 @@ enum class HostStage : uint8_t {
     NAMING,          // the keyboard for a player's new name
     SAVING,          // every player has a name, and the game finishes its post-game phase
     HIGH_SCORES,     // the game's high scores with the countdown to Play again
+    TEST_MENU,       // the operator test's menu, reached from Service
+    TEST_STATION,    // a device's station of the operator test, reached from its menu or a tile
 };

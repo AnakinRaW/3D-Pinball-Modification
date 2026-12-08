@@ -47,6 +47,11 @@
 //                    the length
 //   high scores      the list lights its new entries, the countdown shows on Play again, and the
 //                    buttons report
+//   test view        a test page shows its values in labels, bulbs and widgets, an item's label its
+//                    item's value, reports its presses with the item, writes its values as a line
+//                    that another build takes back, and gives up its values to the next page
+//   test menu        the test's menu names a tile for each device, lights its bulbs, and only a
+//                    tile with a station reports
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -85,6 +90,9 @@
 #include "host/views/post-game/game-over-view.h"
 #include "host/views/stage/launch-card-view.h"
 #include "host/views/view-contracts.h"
+#include "host/views/test/solenoids-test-view.h"
+#include "host/views/test/card-test-view.h"
+#include "host/views/test/test-menu-view.h"
 
 constexpr int32_t W = 320;
 constexpr int32_t H = 240;
@@ -1246,6 +1254,22 @@ void testService() {
     TEST_ASSERT_EQUAL_INT32(ServiceView::RECORD, last.action);
     tapText(v.root(), "Calibrate touch");
     TEST_ASSERT_EQUAL_INT32(ServiceView::CALIBRATE, last.action);
+    tapText(v.root(), "Test devices");
+    TEST_ASSERT_EQUAL_INT32(ServiceView::TEST, last.action);
+    // every row is a touch target high, and the firmware and the config share the line below them
+    for (const char* row : {"record", "calibrate", "adapter", "test"}) {
+        TEST_ASSERT_GREATER_OR_EQUAL_INT32(controls::TARGET_PX,
+                                           lv_obj_get_height(v.built().object(row)));
+    }
+    lv_area_t firmwareBox;
+    lv_area_t configBox;
+    lv_area_t testRow;
+    lv_obj_get_coords(v.built().object("firmware"), &firmwareBox);
+    lv_obj_get_coords(v.built().object("config"), &configBox);
+    lv_obj_get_coords(v.built().object("test"), &testRow);
+    TEST_ASSERT_TRUE(firmwareBox.x2 < configBox.x1);
+    TEST_ASSERT_TRUE(testRow.y2 < firmwareBox.y1);
+    TEST_ASSERT_TRUE(configBox.y2 < H);
     // the larger adapter asks with a warning, and keeping the smaller one changes nothing
     presses = 0;
     tapText(v.root(), "Lights adapter");
@@ -1377,7 +1401,7 @@ void testWarningLights() {
     WarningLightsView v;
     const WarningLightsView::Tile tiles[] = {{"Sea lion sensor", controls::Light::WORKS},
                                              {"Drain beam", controls::Light::UNCONFIRMED},
-                                             {"Bumpers", controls::Light::WORKS},
+                                             {"Solenoids", controls::Light::WORKS},
                                              {"Ball sensors", controls::Light::FAILED}};
     v.build(rig.parent, tiles, 4, 3, pressed, nullptr);
     run();
@@ -1589,6 +1613,94 @@ void testHighScores() {
     TEST_ASSERT_EQUAL_INT32(46 + 2 * 24, a.y1);
 }
 
+// test view: the coils' page shows its values, an item's label its item's value, a widget named
+// after a value while it is not 0, reports a tile with its item, writes its values as a line that a
+// second build takes back, and gives up its values to the next page.
+void testTestView() {
+    Rig rig;
+    SolenoidsTestView v;
+    v.build(rig.parent, pressed, nullptr);
+    run();
+    TEST_ASSERT_TRUE(v.holdsValues());
+    v.setText("name.2", "Bumper 3");
+    v.set("pull.2", 21);
+    v.set("hits.2", 4);
+    v.setText("note", "Disarm first");
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "Bumper 3"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "21 ms"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "4x"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "Disarm first"));
+    TEST_ASSERT_EQUAL_INT32(21, v.number("pull.2"));
+    TEST_ASSERT_EQUAL_STRING("Bumper 3", v.text("name.2"));
+    // a widget named after a value shows while it is not 0
+    lv_obj_t* banner = v.built().object("arm_left");
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(banner));
+    v.set("arm_left", 42);
+    run();
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(banner));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "ARMED 42 s"));
+    // a name the view does not hold, or of the other kind, is refused
+    v.set("nothing", 1);
+    v.set("name.2", 1);
+    v.setText("pull.2", "x");
+    TEST_ASSERT_EQUAL_INT32(0, v.number("nothing"));
+    TEST_ASSERT_EQUAL_STRING("Bumper 3", v.text("name.2"));
+    TEST_ASSERT_EQUAL_INT32(21, v.number("pull.2"));
+    // the tile of coil 2 reports CHOOSE with its item, FIRE reports alone
+    tapText(v.root(), "Bumper 3");
+    TEST_ASSERT_EQUAL_INT32(SolenoidsTestView::CHOOSE, last.action);
+    TEST_ASSERT_EQUAL_INT32(2, last.value);
+    tapText(v.root(), "FIRE");
+    TEST_ASSERT_EQUAL_INT32(SolenoidsTestView::FIRE, last.action);
+    // the line names the layout and every value, and a text's tab becomes a space
+    v.setText("note", "one\ttwo");
+    char line[512];
+    const size_t length = v.line(line, sizeof line);
+    TEST_ASSERT_EQUAL_size_t(strlen(line), length);
+    TEST_ASSERT_EQUAL_INT(0, strncmp(line, "TEST solenoids-test-view\t", 25));
+    TEST_ASSERT_NOT_NULL(strstr(line, "\tpull.2=21"));
+    TEST_ASSERT_NOT_NULL(strstr(line, "\tname.2=Bumper 3"));
+    TEST_ASSERT_NOT_NULL(strstr(line, "\tnote=one two"));
+    TEST_ASSERT_NOT_NULL(strstr(line, "\tarm_left=42"));
+    TEST_ASSERT_EQUAL_size_t(0, v.line(line, 20));
+    // the next page takes the room, and the coils' page gives its values up
+    CardTestView card;
+    card.build(rig.parent, pressed, nullptr);
+    run();
+    TEST_ASSERT_FALSE(v.holdsValues());
+    TEST_ASSERT_EQUAL_INT32(0, v.number("pull.2"));
+    v.set("pull.2", 5);
+    TEST_ASSERT_EQUAL_INT32(0, v.number("pull.2"));
+    card.setText("result", "passed in 14 ms");
+    run();
+    TEST_ASSERT_NOT_NULL(find(card.root(), "passed in 14 ms"));
+}
+
+// test menu: a tile for each device with its name and its bulb, and only a tile with a station
+// reports.
+void testTestMenu() {
+    Rig rig;
+    TestMenuView v;
+    const char* const names[] = {"Sea lion sensor", "Drain beam", "Ball sensors"};
+    v.tiles(names, 3, 0b101);
+    v.build(rig.parent, pressed, nullptr);
+    run();
+    for (const char* name : names) {
+        TEST_ASSERT_NOT_NULL_MESSAGE(find(v.root(), name), name);
+    }
+    v.set("bulb.2", int32_t(controls::Light::FAILED));
+    TEST_ASSERT_EQUAL_INT32(int32_t(controls::Light::FAILED), v.number("bulb.2"));
+    tapText(v.root(), "Ball sensors");
+    TEST_ASSERT_EQUAL_INT32(TestMenuView::STATION, last.action);
+    TEST_ASSERT_EQUAL_INT32(2, last.value);
+    presses = 0;
+    tapText(v.root(), "Drain beam");
+    TEST_ASSERT_EQUAL_UINT32(0, presses);
+    tapText(v.root(), LV_SYMBOL_LEFT);
+    TEST_ASSERT_EQUAL_INT32(TestMenuView::BACK, last.action);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testScore);
@@ -1624,5 +1736,7 @@ int main() {
     RUN_TEST(testChooseName);
     RUN_TEST(testName);
     RUN_TEST(testHighScores);
+    RUN_TEST(testTestView);
+    RUN_TEST(testTestMenu);
     return UNITY_END();
 }

@@ -37,6 +37,8 @@
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
+#include "host/operator-test.h"
+#include "host/status-lines.h"
 #include "host/screen-access.h"
 #include "host/views/view-files.h"
 #include "io/command-input.h"
@@ -122,10 +124,15 @@ static void guardCard(const char* directory) {
     cardService.guard(directory);
 }
 
+/// Arms the bumpers' contacts while a game is in Play, as the host asks.
+static void armBumpers(bool armed) {
+    solenoids.arm(armed);
+}
+
 static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
 // The host's show player holds its steps in RAM2. Its constructor runs at the start.
 DMAMEM static HostLights hostLights(lamps);
-static GameHost host(machine, {nullptr, guardCard, &hostLights});
+static GameHost host(machine, {armBumpers, guardCard, &hostLights});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);
 
 /// The games the firmware carries, the built-in game first.
@@ -313,6 +320,20 @@ static void runMainTask(void*) {
     if (!commands.add(CardService::PREFIX, cardService)) {
         logWarning("main", "the card service takes no command from the computer");
     }
+    // The operator test reaches the drivers, which the host's pages hand it nothing of.
+    DMAMEM static OperatorTest operatorTest(host,
+                                            {solenoids, servo, rotary, breakBeam, toggleSwitch,
+                                             lamps, sounds, files, config, usbPort, &logger});
+    screens.useTest(operatorTest);
+    if (!commands.add(OperatorTest::PREFIX, operatorTest)) {
+        logWarning("main", "the operator test takes no command from the computer");
+    }
+    // The status lines read the same drivers as the test.
+    static StatusLines statusLines(host, {solenoids, servo, rotary, breakBeam, toggleSwitch, lamps,
+                                          sounds, files, config, usbPort, &logger});
+    if (!commands.add(StatusLines::PREFIX, statusLines)) {
+        logWarning("main", "the status lines take no command from the computer");
+    }
 
     sounds.configure(soundSettings(config));
     sounds.begin();
@@ -350,6 +371,8 @@ static void runMainTask(void*) {
         }
         host.update(nowUs());
         screens.update();
+        operatorTest.update();
+        statusLines.update();
         commands.update();
         cardService.update();
         logger.update();

@@ -199,6 +199,18 @@ public:
     /// leads back to the game choice, to the running game or on from the start report.
     void back();
 
+    /// Takes the operator test, which Service and the warning lights lead to.
+    ///
+    /// @note  The main task calls it before begin().
+    void useTest(TestEntry& entry) {
+        test = &entry;
+        settings.useTest(entry);
+        entry.usePages(pages);
+    }
+
+    /// Opens the operator test's menu, as its row in Service does.
+    void openTest();
+
     /// Sets a level, as its slider does, and saves it in the config.
     ///
     /// @param level    The level.
@@ -323,6 +335,7 @@ private:
     PageStack pages;
     SettingsPages settings;
     PostGamePages postGame;
+    TestEntry* test = nullptr;   // the operator test, nullptr without one
     Restart restartCause = Restart::NONE;
     bool reported = false;       // the start report has had its turn
     uint16_t starvedSeen = 0;    // the starved builds the host has answered
