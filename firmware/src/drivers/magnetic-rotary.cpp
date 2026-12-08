@@ -29,7 +29,17 @@ MagneticRotaryDriver::MagneticRotaryDriver(io::I2cBus& bus, EventQueue& queue, D
       readAgc(ADDRESS, &AGC, 1, &agcByte, 1, {}),
       pointAtAngle(ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES, {}),
       readAngle(ADDRESS, nullptr, 0, angleBytes, ANGLE_BYTES,
-                [this](uint32_t errors) { done(errors); }) {}
+                [this](uint32_t errors) { done(errors, false); }),
+      watchStatus(ADDRESS, &STATUS, 1, &watchedStatus, 1,
+                  [this](uint32_t errors) { statusDone(errors); }),
+      watchAgc(ADDRESS, &AGC, 1, &watchedAgc, 1, [this](uint32_t errors) { agcDone(errors); }),
+      repoint(ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES,
+              [this](uint32_t errors) { done(errors, true); }) {}
+
+/// Packs STATUS and AGC into the word lastMagnet keeps.
+static uint16_t magnetWord(uint8_t status, uint8_t agc) {
+    return uint16_t(uint32_t(status) << BYTE_BITS | agc);
+}
 
 bool MagneticRotaryDriver::begin() {
     if (begun) {
@@ -40,12 +50,14 @@ bool MagneticRotaryDriver::begin() {
         logWarning("rotary", "the event queue refused the rotor events");
         return false;
     }
-    // The tick asks for reads only once begin() has set the first angle and the magnet.
+    // The tick asks for reads only once begin() has set the first angle and the magnet. After a
+    // read of the magnet it points the AS5600 back at its angle first.
     if (!ticker.attach(
             [this] {
-                if (begunOk) {
-                    bus.request(readAngle);
+                if (!begunOk || magnetReading) {
+                    return;
                 }
+                bus.request(pointerAway ? repoint : readAngle);
             },
             DriverTick::PERIOD_US)) {
         logWarning("rotary", "the driver tick refused the rotary reads");
@@ -70,7 +82,12 @@ bool MagneticRotaryDriver::begin() {
                    static_cast<unsigned long>(errors));
         return false;
     }
+    // readAngle is attached last, so the bus serves the magnet's reads ahead of it.
+    bus.attach(watchStatus);
+    bus.attach(watchAgc);
+    bus.attach(repoint);
     bus.attach(readAngle);
+    lastMagnet = magnetWord(statusByte, agcByte);
     found.detected = (statusByte & MAGNET_DETECTED) != 0;
     found.tooWeak = (statusByte & MAGNET_TOO_WEAK) != 0;
     found.tooStrong = (statusByte & MAGNET_TOO_STRONG) != 0;
@@ -100,7 +117,23 @@ Fault MagneticRotaryDriver::failed() const {
     return {1, lastErrors};
 }
 
-void MagneticRotaryDriver::done(uint32_t errors) {
+MagnetState MagneticRotaryDriver::magnet() const {
+    if (!begunOk) {
+        return found;
+    }
+    // One load gives STATUS and AGC from the same read.
+    const uint16_t word = lastMagnet;
+    const uint8_t status = uint8_t(word >> BYTE_BITS);
+    return {(status & MAGNET_DETECTED) != 0, (status & MAGNET_TOO_WEAK) != 0,
+            (status & MAGNET_TOO_STRONG) != 0, uint8_t(word)};
+}
+
+void MagneticRotaryDriver::done(uint32_t errors, bool pointed) {
+    // An angle read that ends while the pointer lies off RAW ANGLE read another register, which
+    // gives no angle. It ran on a request made before the read of the magnet.
+    if (!pointed && pointerAway) {
+        return;
+    }
     if (errors != 0) {
         // The read is dropped, and the next tick asks for a new one. A run of failed reads is
         // traced once at its start and once at its end.
@@ -117,6 +150,19 @@ void MagneticRotaryDriver::done(uint32_t errors) {
     }
     const uint32_t now = nowUs();
     lastGoodUs = now;
+    if (pointed) {
+        pointerAway = false;
+    }
+    if (magnetWatched) {
+        angleReads = angleReads + 1;
+        if (angleReads >= MAGNET_READS) {
+            // STATUS and AGC move the pointer, and the tick points it back once both have ended.
+            angleReads = 0;
+            pointerAway = true;
+            magnetReading = true;
+            bus.request(watchStatus);
+        }
+    }
     // Without a magnet the angle is noise, so the driver reads on for failed() and keeps still.
     if (!found.detected) {
         return;
@@ -129,6 +175,22 @@ void MagneticRotaryDriver::done(uint32_t errors) {
     lastAngle = angle;
     steps = steps + uint32_t(step);
     report(now);
+}
+
+void MagneticRotaryDriver::statusDone(uint32_t errors) {
+    if (errors != 0) {
+        // The magnet keeps its last reading, and the tick points the AS5600 back.
+        magnetReading = false;
+        return;
+    }
+    bus.request(watchAgc);
+}
+
+void MagneticRotaryDriver::agcDone(uint32_t errors) {
+    if (errors == 0) {
+        lastMagnet = magnetWord(watchedStatus, watchedAgc);
+    }
+    magnetReading = false;
 }
 
 void MagneticRotaryDriver::report(uint32_t now) {

@@ -34,10 +34,24 @@ public:
 class I2cBus {
 public:
     void attach(I2cTransfer& t) {
+        if (!t.attached && attachedCount < ATTACHED) {
+            attached[attachedCount++] = &t;
+        }
         t.attached = true;
         if (t.inCount > 0) {
             reading = &t;
         }
+    }
+
+    /// Gets the transfer attached last that writes @p reg as its first byte, nullptr for none.
+    I2cTransfer* writing(uint8_t reg) {
+        for (uint8_t i = attachedCount; i > 0; --i) {
+            I2cTransfer* t = attached[i - 1];
+            if (t->outCount > 0 && t->out[0] == reg) {
+                return t;
+            }
+        }
+        return nullptr;
     }
 
     void request(I2cTransfer& t) {
@@ -73,6 +87,9 @@ public:
     uint32_t waitErrors = 0;          // what requestAndWait() answers
     uint8_t registers[256] = {};      // the device's registers that requestAndWait() reads
     I2cTransfer* reading = nullptr;   // the transfer attached last that reads bytes
+    static constexpr uint8_t ATTACHED = 16;
+    I2cTransfer* attached[ATTACHED] = {};   // the transfers attached, in order
+    uint8_t attachedCount = 0;
 };
 
 }   // namespace io

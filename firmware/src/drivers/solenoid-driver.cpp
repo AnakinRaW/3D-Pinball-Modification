@@ -198,6 +198,7 @@ bool SolenoidDriver::start(uint8_t coil, uint32_t now) {
     // The time is written first, so whoever finds the coil on finds the start of this pull.
     since[coil] = now;
     digitalWriteFast(TRIGGER_PINS[coil], HIGH);
+    started[coil] = started[coil] + 1;
     return true;
 }
 
