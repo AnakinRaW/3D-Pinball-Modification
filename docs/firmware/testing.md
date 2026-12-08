@@ -943,6 +943,33 @@ The program `host-views` checks the [host's screens](host-screens.md), each fill
 | `name` | computer | Type three letters, delete one, type past the name's length, press OK and Skip | The field holds what was typed up to the name's length, its count follows, each key reports its letter, OK reports the length, and the layout's key names the key of Z |
 | `high-scores` | computer | Build the list with two new entries, change the countdown, press both buttons, then build it with a line of the players' scores | The new entries are lit, the lines stand one step apart and the layout's line names the last, the countdown stands on Play again, each button reports, and the line of scores shows below the list, which then stands at the shorter step |
 
+## Game rules
+
+### Variables
+
+The program `variables` checks the [store of a game file's variables](game-files.md#variables), with variables the test declares and texts of files it writes.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `scopes` | computer | Set a variable of each scope for four players, start a ball and a game | A player and a ball variable keep a value for each player, a game and a machine variable one for all, a ball returns the ball variables of the player up, and a game returns all but the machine's |
+| `declare` | computer | Declare variables and lists, a name twice, sizes of 0 and past the longest list, machine variables past their room, then fill the slots and the table | Each declaration gets its id and its slots, and every one past a limit is refused |
+| `times` | computer | Add to a variable with a multiplier, set it, subtract from it, and add past the range of 32 bits | Only an addition is multiplied, and a result past the range stops at its end |
+| `random` | computer | Draw many numbers from one seed, again from the same seed and from another, with swapped and equal ends | The draws stay in their range, cover it, repeat from the same seed and differ from another seed |
+| `subjects` | computer | Watch the subject of a player variable and a game variable, change the values and the player up, then make one subject more than the store holds | The subject follows each change and shows the value of the player up, a game variable shows one value for all, and the extra subject is refused |
+| `machine-file` | computer | Write the machine's variables, read them back, then read a file with unknown names and wrong values, a broken file and a file of a list | The values read back as written, the wrong entries are left out, and the broken and the list file are reported as broken |
+
+### Scheduler
+
+The program `scheduler` checks the [scheduler](game-files.md#time) that orders the events and the timers of a game file's rules, with timers and handlers that note what they get.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `order` | computer | Start timers at different and at equal due times, then hand on a pinball event after some of them | Timers fire in the order of their times, equal times in the order of their start, each at its due time and before the later event |
+| `chains` | computer | Let a timer and a pinball event raise events that raise further events | Every raised event goes on before the next timer and the next pinball event, with the time of its cause |
+| `timers` | computer | Start a timer again, cancel one twice, cancel all of a client, then clear | A timer moves to its new time, a cancelled timer never fires, and the scheduler ends empty |
+| `limits` | computer | Raise one event past the queue, run a chain that never ends, start one timer past the list, and run a timer that starts itself at its due time | The extra event and the end of the chain are dropped and counted, the extra timer is refused, and the endless timer stops at the limit of each call |
+| `wrap` | computer | Start two timers that fall before and after the wrap of the clock's microseconds | Each fires at its time in its order |
+
 ## Main program
 
 ### Logger
