@@ -1,0 +1,36 @@
+# The separator's station of SeparatorTestView: where the servo stands, a row for each of the start
+# angle, the end angle and the speed with its buttons, and the buttons that move the servo and save
+# the settings. The class builds the row once for each setting of the list settings. The tag shows
+# while a setting is unsaved.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: SEPARATOR
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - {type: tag, name: unsaved, text: UNSAVED, font: display, size: 9, padding: [4, 0], x: 214, y: 11}
+  - {type: bulb, name: state, x: 294, y: 9}
+  - {type: label, text: "{fault}", font: text, color: fault_text, x: 8, y: 42}
+  - {type: label, text: "Servo {position}", font: text, color: muted, x: 8, y: 42}
+  - {type: label, text: "{note}", font: text, color: amber, x: 160, y: 42}
+  - type: stack
+    y: 58
+    width: 320
+    padding: [6, 0]
+    widgets:
+      - type: rect
+        name: setting
+        repeat: settings
+        width: 308
+        height: 44
+        opacity: 0
+        widgets:
+          - {type: label, text: "{name}", font: text_bold, v_align: center, margin: [4, 0, 0, 0]}
+          - {type: label, text: "{value}", font: display, size: 20, color: cyan, v_align: center, margin: [80, 0, 0, 0]}
+          - {type: label, text: "{unit}", font: text, color: muted, v_align: center, margin: [140, 0, 0, 0]}
+          - {type: button, name: minus, plaque: violet, text: "-", width: 60, height: 42, h_align: right, v_align: center, margin: [0, 0, 66, 0], on_press: minus}
+          - {type: button, name: plus, plaque: violet, text: "+", width: 60, height: 42, h_align: right, v_align: center, on_press: plus}
+  - {type: button, name: go_start, plaque: violet, text: TO START, width: 100, height: 44, x: 6, y: 194, on_press: go_start}
+  - {type: button, name: go_end, plaque: violet, text: TO END, width: 100, height: 44, x: 110, y: 194, on_press: go_end}
+  - {type: button, name: save, plaque: gold, text: SAVE, width: 100, height: 44, x: 214, y: 194, on_press: save}

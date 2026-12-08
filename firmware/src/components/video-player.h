@@ -69,6 +69,20 @@ public:
     /// Gets whether a video plays in a viewport, neither ended nor stopped.
     bool playing(const lv_obj_t* viewport) const;
 
+    /// Gets how far the video in a viewport has played on the screen, in milliseconds.
+    ///
+    /// The time is the start of the frame on the screen, counted from the video's start across its
+    /// loops, plus how long that frame has stood. It stops one millisecond short of the next
+    /// frame's start, so it holds while the next frame is late. The frame on the screen is the
+    /// time divided by the 40 ms of a frame.
+    ///
+    /// @param viewport  The video's viewport.
+    /// @param now       nowUs() at the call.
+    /// @param ms        Takes the time.
+    /// @return          False while no video plays in @p viewport or none of its frames has
+    ///                  shown yet, with @p ms left alone.
+    bool played(const lv_obj_t* viewport, uint32_t now, uint32_t& ms) const;
+
 private:
     static constexpr uint32_t FRAME_RATE_HZ = 25;   // display model: f_movie
 
@@ -122,7 +136,10 @@ private:
     void readAhead(uint32_t now);
 
     /// Shows the latest frame that has landed and is due, and frees the frames it passes.
-    void show(uint32_t now);
+    ///
+    /// @param frameDue  The frame due now.
+    /// @param now       nowUs() at the call, which becomes the time a new frame showed.
+    void show(uint32_t frameDue, uint32_t now);
 
     /// Ends the video and its sound and gives its rooms back, a room a read still lands in once the
     /// read has landed.
@@ -150,6 +167,7 @@ private:
     uint32_t landed = 0;       // the frames of the video that have landed whole
     uint32_t nextRead = 0;     // the next frame to read
     uint32_t shownFrame = 0;   // the frame on the screen
+    uint32_t shownUs = 0;      // nowUs() when the frame on the screen showed
     uint32_t startUs = 0;      // nowUs() when frame loopStart was due, by the clock
     bool active = false;       // a video plays
     bool hosted = false;       // the video plays on the host's layer

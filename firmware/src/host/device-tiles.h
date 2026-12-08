@@ -10,8 +10,21 @@
 
 namespace deviceTiles {
 
-/// The tiles of the warning lights, a device or two each.
-constexpr uint8_t COUNT = 11;
+/// The tiles of the warning lights in their order, a device or two each.
+constexpr uint8_t SEA_LION = 0;
+constexpr uint8_t DRAIN_BEAM = 1;
+constexpr uint8_t SOLENOIDS = 2;
+constexpr uint8_t BALL_SENSORS = 3;
+constexpr uint8_t TARGETS = 4;
+constexpr uint8_t SEPARATOR = 5;
+constexpr uint8_t LIGHTS = 6;
+constexpr uint8_t SPEAKER = 7;
+constexpr uint8_t CARD = 8;
+constexpr uint8_t TOGGLE = 9;
+constexpr uint8_t SCREEN = 10;
+
+/// How many tiles the warning lights hold.
+constexpr uint8_t COUNT = SCREEN + 1;
 
 /// Gets a tile's name, such as "Drain beam".
 ///

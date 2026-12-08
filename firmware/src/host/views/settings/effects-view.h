@@ -1,4 +1,4 @@
-// Draws Options with a switch for each choice the host saves.
+// Draws Effects with a switch for each choice the host saves.
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
@@ -6,9 +6,9 @@
 #include "components/slide.h"
 #include "host/views/view.h"
 
-/// Options: a list of switches, one for each choice the host saves. The layout comes from
-/// options-view.yml.
-class OptionsView : public View {
+/// Effects: a list of switches, one for each choice the host saves. The layout comes from
+/// effects-view.yml.
+class EffectsView : public View {
 public:
     /// What the player can press. ANIMATED and BOOT_FILM come with 1 for on and 0 for off.
     enum Action : uint8_t { BACK, ANIMATED, BOOT_FILM };
@@ -25,7 +25,7 @@ public:
 
     void build(lv_obj_t* parent, const State& state, Pressed pressed, void* context);
 
-    /// Gets the objects of the last build, one for each widget of options-view.yml.
+    /// Gets the objects of the last build, one for each widget of effects-view.yml.
     ///
     /// @note The objects stay valid while the parent of the last build stands.
     const Slide& built() const { return slide; }

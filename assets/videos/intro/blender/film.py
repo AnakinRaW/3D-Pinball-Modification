@@ -62,6 +62,9 @@ BUMPER = {1: (69.634, 55.664), 2: (104.979, 74.788), 3: (71.218, 95.647)}
 CONTACT = 16.0  # the ball meets the edge of F3 and the dish from outside, clear of the cap when the coil pulls it down
 SCOOP = (31.87, 123.66)
 DRAIN = (108.54, 387.04)
+# the coils the film fires, on the 175-frame plan: the frame each bumper is hit, the frame the scoop kicks
+HITS = {2: 38, 3: 71}
+KICK = 50
 
 
 def mm(x, y, z=0.0):
@@ -114,7 +117,7 @@ def ride():
     # off bumper 2 nearly straight back down, along the gap between the lane's mouth and the sea lion, then round
     # the sea lion's right side and down past the crocodile; it comes back up from behind the camera ball, clips it
     # and rolls on up the playfield, into the view of the camera that looks back
-    key_path(other, [(1, (158.0, 200.0, RB)), (14, (142.0, 160.0, RB)), (21, (121.0, 150.0, RB)), (38, (*hit2, RB)),
+    key_path(other, [(1, (158.0, 200.0, RB)), (14, (142.0, 160.0, RB)), (21, (121.0, 150.0, RB)), (HITS[2], (*hit2, RB)),
                      (49, (112.0, 122.0, RB)), (61, (117.0, 153.0, RB)), (69, (140.0, 153.0, RB)),
                      (78, (155.0, 195.0, RB)), (84, (148.0, 232.0, RB)), (97, (*meet_other, RB)),
                      (112, (96.0, 155.0, RB)), (125, (90.0, 128.0, RB)), (175, (90.0, 128.0, RB))])
@@ -126,8 +129,8 @@ def ride():
     cam_d = bpy.data.cameras.new("film-cam"); cam_d.lens = 16; cam_d.clip_start = 0.02; cam_d.clip_end = 400
     cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = 8.0
     cam = bpy.data.objects.new("film-cam", cam_d); c.objects.link(cam)
-    path = [(1, (SCOOP[0], SCOOP[1], 3.0)), (50, (SCOOP[0], SCOOP[1], 3.0)), (54, (SCOOP[0] + 0.4, SCOOP[1] - 0.2, 5.2)),
-            (58, (SCOOP[0] + 1.5, SCOOP[1] - 0.6, RB)), (71, (*hit3, RB)), (73, (hit3[0] + 0.4, hit3[1] + 1.4, RB + 0.6)),
+    path = [(1, (SCOOP[0], SCOOP[1], 3.0)), (KICK, (SCOOP[0], SCOOP[1], 3.0)), (54, (SCOOP[0] + 0.4, SCOOP[1] - 0.2, 5.2)),
+            (58, (SCOOP[0] + 1.5, SCOOP[1] - 0.6, RB)), (HITS[3], (*hit3, RB)), (73, (hit3[0] + 0.4, hit3[1] + 1.4, RB + 0.6)),
             # it keeps an even pace, 3 to 4 mm a frame on the stretched timeline; the collision throws it about 45
             # degrees to the left, away from the other ball, and it curves back to the drain
             (97, (*meet_cam, RB)), (106, (82.0, 240.0, RB)), (111, (88.0, 295.0, RB)), (117, (106.5, 350.0, RB)),
@@ -155,7 +158,7 @@ def ride():
     # the hits: the coil pulls the whole bumper down until its dish almost rests on the board, the spring
     # sends it back up
     tilt = bpy.data.objects["machine-tilt"]
-    for k, t0 in ((2, 38), (3, 71)):
+    for k, t0 in HITS.items():
         coil = bpy.data.objects.new(f"film-bumper-{k}-coil", None); c.objects.link(coil); coil.parent = tilt
         for o in list(bpy.data.objects):
             if o.name.startswith(f"bumper-{k}-") and not any(w in o.name for w in ("foil", "cutter", "well")):
@@ -223,7 +226,7 @@ def events():
     lights.key_glow("perimeter", [(1, 6.0), (70, 6.0), (72, 30.0), (76, 15.0), (86, 6.0)])
     lights.key_ceiling([(1, 1.0), (70, 1.0), (72, 3.0), (76, 2.0), (86, 1.0)])
     # the hits: the bumper's base and ring glow and fade
-    for k, t0 in ((2, 38), (3, 71)):
+    for k, t0 in HITS.items():
         for part, peak in (("base", 10.0), ("ring", 20.0)):
             lights.key_glow(f"bumper-{k}-{part}-lit", [(1, 0.0), (t0, 0.0), (t0 + 1, peak), (t0 + 10, 0.0)])
     # the diffusers flash at each hit and at the collision, in a rainbow from the top of the playfield down
@@ -279,6 +282,10 @@ def build_film():
     sc.camera = film_cam
     m1 = sc.timeline_markers.new("ride", frame=1); m1.camera = film_cam
     m2 = sc.timeline_markers.new("logo", frame=round(retime(126))); m2.camera = logo_cam
+    # each coil the film fires, at the frame the film names for it, for coils.py
+    for k, t0 in HITS.items():
+        sc.timeline_markers.new(f"coil bumper-{k}", frame=round(retime(t0)))
+    sc.timeline_markers.new("coil scoop", frame=round(retime(KICK)))
     lights.look()
     vs = sc.view_settings
     vs.exposure = 0.0

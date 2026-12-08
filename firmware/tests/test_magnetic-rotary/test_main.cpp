@@ -19,6 +19,9 @@
 //                answers with empty data and no fault
 //   log-line     each reason begin() fails for and each state of the magnet gives its line in the
 //                log
+//   watch-magnet while watched, STATUS and AGC are read every MAGNET_READS angle reads, magnet()
+//                gives them, the next tick points the AS5600 back at its angle, and an angle read
+//                that ends meanwhile is ignored
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -434,6 +437,87 @@ static void testLogLine() {
     }
 }
 
+// Ends a transfer the test names by its register with one byte.
+static void endByte(Rig& rig, uint8_t reg, uint8_t value, uint32_t errors = 0) {
+    io::I2cTransfer* t = rig.bus.writing(reg);
+    TEST_ASSERT_NOT_NULL(t);
+    rig.bus.end(*t, &value, errors);
+}
+
+// watch-magnet: STATUS and AGC between the angle reads while watched, the pointer back at the
+// angle before the next angle read, and nothing of the magnet's reads once unwatched.
+static void testWatchMagnet() {
+    Rig rig;
+    rig.begin(FIRST_ANGLE);
+    io::I2cTransfer* status = rig.bus.writing(STATUS);
+    io::I2cTransfer* agc = rig.bus.writing(AGC);
+    io::I2cTransfer* repoint = rig.bus.writing(RAW_ANGLE);
+    TEST_ASSERT_NOT_NULL(status);
+    TEST_ASSERT_NOT_NULL(agc);
+    TEST_ASSERT_NOT_NULL(repoint);
+    const uint32_t statusAtStart = status->requests;
+    const uint32_t repointAtStart = repoint->requests;
+    const uint32_t agcAtStart = agc->requests;
+
+    // Unwatched, the angle reads ask for nothing of the magnet.
+    for (uint32_t i = 0; i < Rotary::MAGNET_READS * 2; ++i) {
+        rig.read(FIRST_ANGLE);
+    }
+    TEST_ASSERT_EQUAL_UINT32(statusAtStart, status->requests);
+
+    rig.rotary.watchMagnet(true);
+    for (uint32_t i = 0; i < Rotary::MAGNET_READS; ++i) {
+        rig.read(FIRST_ANGLE);
+    }
+    TEST_ASSERT_EQUAL_UINT32(statusAtStart + 1, status->requests);
+    // The tick asks for no angle while the magnet's reads run.
+    const uint32_t anglesBefore = rig.bus.reading->requests;
+    fakeTimers.running->fire();
+    TEST_ASSERT_EQUAL_UINT32(anglesBefore, rig.bus.reading->requests);
+    endByte(rig, STATUS, MD | ML);
+    TEST_ASSERT_EQUAL_UINT32(agcAtStart + 1, agc->requests);
+    const uint8_t weakGain = 120;
+    endByte(rig, AGC, weakGain);
+    const MagnetState m = rig.rotary.magnet();
+    TEST_ASSERT_TRUE(m.detected);
+    TEST_ASSERT_TRUE(m.tooWeak);
+    TEST_ASSERT_FALSE(m.tooStrong);
+    TEST_ASSERT_EQUAL_UINT8(weakGain, m.agc);
+
+    // An angle read that ends now read another register and moves nothing.
+    rig.read(turned(FIRST_ANGLE, HALF_TURN - 1));
+    TEST_ASSERT_EQUAL_INT32(0, rig.rotary.position());
+    // The next tick points the AS5600 back, and that read counts.
+    fakeTimers.running->fire();
+    TEST_ASSERT_EQUAL_UINT32(repointAtStart + 1, repoint->requests);
+    TEST_ASSERT_EQUAL_UINT32(anglesBefore, rig.bus.reading->requests);
+    const int32_t turn = 100;
+    const uint8_t bytes[] = {uint8_t(NOISE_BITS | turned(FIRST_ANGLE, turn) >> BYTE_BITS),
+                             uint8_t(turned(FIRST_ANGLE, turn))};
+    rig.bus.end(*repoint, bytes, 0);
+    TEST_ASSERT_EQUAL_INT32(turn, rig.rotary.position());
+    fakeTimers.running->fire();
+    TEST_ASSERT_EQUAL_UINT32(anglesBefore + 1, rig.bus.reading->requests);
+
+    // A failed read of STATUS keeps the magnet's last reading.
+    for (uint32_t i = 0; i < Rotary::MAGNET_READS; ++i) {
+        rig.read(turned(FIRST_ANGLE, turn));
+    }
+    endByte(rig, STATUS, 0, NO_ANSWER);
+    TEST_ASSERT_EQUAL_UINT8(weakGain, rig.rotary.magnet().agc);
+    fakeTimers.running->fire();
+    TEST_ASSERT_EQUAL_UINT32(repointAtStart + 2, repoint->requests);
+    rig.bus.end(*repoint, bytes, 0);
+
+    rig.rotary.watchMagnet(false);
+    const uint32_t statusWatched = status->requests;
+    for (uint32_t i = 0; i < Rotary::MAGNET_READS * 2; ++i) {
+        rig.read(turned(FIRST_ANGLE, turn));
+    }
+    TEST_ASSERT_EQUAL_UINT32(statusWatched, status->requests);
+    TEST_ASSERT_EQUAL_INT32(turn, rig.rotary.position());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testStart);
@@ -445,5 +529,6 @@ int main() {
     RUN_TEST(testMissing);
     RUN_TEST(testRefusals);
     RUN_TEST(testLogLine);
+    RUN_TEST(testWatchMagnet);
     return UNITY_END();
 }

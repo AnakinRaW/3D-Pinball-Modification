@@ -1,10 +1,10 @@
-# Options of OptionsView: a switch for each choice the host saves, in a list that scrolls. The class
+# Effects of EffectsView: a switch for each choice the host saves, in a list that scrolls. The class
 # sets each switch to the saved choice and reports each change.
 widgets:
   - type: sunburst_background
     dim: true
   - type: header
-    title: OPTIONS
+    title: EFFECTS
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
   - type: scroll_list

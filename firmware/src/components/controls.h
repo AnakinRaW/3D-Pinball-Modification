@@ -56,7 +56,7 @@ constexpr uint32_t ON_GOLD = 0x2a0610;      // text on a gold plaque
 constexpr uint32_t GRAY = 0x8a8290;         // the name of a game that cannot start
 constexpr uint32_t DIM_TEXT = 0xe8dcc0;     // the name on a tile of a device that works
 constexpr uint32_t SKY = 0x6fb2ec;          // the speaker on the Sound tile
-constexpr uint32_t SILVER = 0xcfd4da;       // the gear on the Options tile
+constexpr uint32_t SILVER = 0xcfd4da;       // the gear on the Effects tile
 constexpr uint32_t COAL = 0x08040e;         // the box that names the player after a game
 constexpr uint32_t GOLD_LIGHT = 0xf6dc72;   // a gold plaque's top
 constexpr uint32_t GOLD_DARK = 0xb39344;    // a gold plaque's bottom
@@ -371,5 +371,23 @@ lv_obj_t* loading(lv_obj_t* parent);
 
 /// Turns a touch mark green while a finger holds it long enough, gold otherwise.
 void holdTouchMark(lv_obj_t* mark, bool held);
+
+constexpr int32_t DECIDEGREES = 3600;   // a whole turn in tenths of a degree
+
+/// Creates a compass: a gold ring with N, E, S and W at its four points and a needle from its
+/// middle, which points at N until setCompass() turns it. It takes no touch.
+///
+/// @param size  The compass's width and height in pixels.
+lv_obj_t* compass(lv_obj_t* parent, int32_t size);
+
+/// Turns a compass's needle.
+///
+/// @param deciDegrees  The needle's angle clockwise from N, in tenths of a degree. A value outside
+///                     one turn counts modulo a turn.
+void setCompass(lv_obj_t* compass, int32_t deciDegrees);
+
+/// Gets the angle a compass's needle points at, clockwise from N in tenths of a degree, from 0 to
+/// DECIDEGREES - 1.
+int32_t compassAngle(const lv_obj_t* compass);
 
 }   // namespace controls

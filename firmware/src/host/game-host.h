@@ -13,10 +13,24 @@
 #include "game/game.h"
 #include "game/layer.h"
 #include "game/machine.h"
+#include <lvgl.h>
 #include <stddef.h>
 #include <stdint.h>
 
+class FilmCoils;
 class HostLights;
+
+/// Takes every driver event while the operator test runs, ahead of the components.
+class DriverWatcher {
+public:
+    /// Takes a driver event, which goes on to the components afterwards.
+    ///
+    /// @note  The main loop calls it through GameHost::dispatch().
+    virtual void watch(const DriverEvent& e) = 0;
+
+protected:
+    ~DriverWatcher() = default;
+};
 
 class GameHost {
 public:
@@ -42,6 +56,8 @@ public:
         /// The lights the host plays while no game runs, nullptr for none: the boot film's show
         /// while the film plays, and the host's show once it has ended and no game runs.
         HostLights* lights = nullptr;
+        /// The boot film's coils, nullptr for none. Each fires as the film shows its frame.
+        FilmCoils* coils = nullptr;
     };
 
     /// Creates the host of a machine. No game runs yet.
@@ -88,8 +104,10 @@ public:
     ///
     /// A game whose done() turns true goes from Intro to Play, from Play to Post-game, and after
     /// Post-game it starts anew unless holdPostGame() holds it. A launched game starts once the
-    /// screen has settled. The links' lights play the boot film's show while the film plays,
-    /// and the host's show once it has ended and no game runs or starts.
+    /// screen has settled. The links' lights play the boot film's show on the time of the film on
+    /// the screen, from its first frame on, and the host's show once it has ended and no game runs
+    /// or starts. The links' coils fire as the film shows their frames, and the cues still to fire
+    /// drop at the film's end.
     ///
     /// @param now  The time of this pass, as nowUs() gives it.
     /// @note       The main loop calls it once per pass, after dispatch().
@@ -110,6 +128,26 @@ public:
     ///
     /// @note  The main loop calls it.
     void stop();
+
+    /// Stops the running game as stop() does and hands every later driver event to @p watcher
+    /// first, until leaveTest().
+    ///
+    /// While the test runs, no game starts, launch() does nothing and the host's lights stay dark,
+    /// so the test alone drives the machine. The components still get their events, so the screen
+    /// takes the touch. Faults still go into failedDevices().
+    ///
+    /// @return  False before the boot film has ended, and the host stays as it was.
+    /// @note    The main loop calls it.
+    bool enterTest(DriverWatcher& watcher);
+
+    /// Ends the test: clears the lamps, the screen's slides and the sounds the test left, and lets
+    /// the host's show play again from the next update().
+    ///
+    /// @note  The main loop calls it. Outside a test it does nothing.
+    void leaveTest();
+
+    /// Gets whether the operator test runs.
+    bool testing() const { return watcher != nullptr; }
 
     /// Keeps every game in Post-game, done or not, until launch() or stop() ends it, so the
     /// host's screens can ask for the players' names first.
@@ -192,6 +230,8 @@ private:
     Phase current = Phase::STOPPED;
     bool begun = false;
     bool filmPlaying = false;    // the boot film plays, and no game starts until its end
+    lv_obj_t* film = nullptr;    // the boot film's viewport
+    bool filmLit = false;        // the boot film's show has started with the film's first frame
     bool firstDue = false;       // the boot film has ended, and the first game is still to launch
     bool starting = false;       // launch() chose running, which has not started yet
     bool postGameHeld = false;   // a game stays in Post-game once it is done there
@@ -199,4 +239,5 @@ private:
     float playfieldShare = 1;   // the brightness of the playfield lights, from the host's menu
     float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
     FailedDevices failed;
+    DriverWatcher* watcher = nullptr;   // the operator test, which runs while it is set
 };

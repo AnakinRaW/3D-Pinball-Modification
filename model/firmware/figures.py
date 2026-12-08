@@ -8,7 +8,8 @@ MODEL = Model.at(__file__, "firmware", "general-design.md",
                  documents=["driver-design.md", "error-handling.md", "logging.md", "io/i2c-bus.md",
                             "components/file-system.md", "game-abstraction.md",
                             "input-handling.md", "components/config.md", "host-screens.md",
-                            "components/card-service.md", "io/command-input.md"])
+                            "components/card-service.md", "io/command-input.md",
+                            "operator-test.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("README.md", "the index of the firmware documents for a visitor, which states no figure")
 MODEL.ignores("game-files.md", "the format of a game file, whose numbers are the values of its example game")
@@ -296,6 +297,17 @@ for _key, _name, _unit in (("t_game_over", "GAME_OVER_MS", "ms"),
                            ("t_play_again", "PLAY_AGAIN_S", "s")):
     MODEL.in_code(_key, file="firmware/src/host/post-game-pages.h", name=_name, unit=_unit)
 MODEL.in_code("step_slider", file="firmware/src/components/controls.h", name="STEP_PERCENT", unit="%")
+
+# -- the operator test, operator-test.md ----------------------------------------
+dec("t_test_refresh", 50, "ms", src="how often a station of the operator test refreshes its values, "
+    "decided fast enough for a turning rod")
+dec("t_test_cycle", 1, "s", src="the pause between two pulls of the operator test's CYCLE, decided "
+    "so each pull is heard apart")
+dec("t_test_arm", 60, "s", src="how long ARM keeps the bumpers' contacts armed in the operator "
+    "test, decided long enough for a few balls")
+MODEL.in_code("t_test_refresh", file="firmware/src/host/stations/station.h", name="REFRESH_MS", unit="ms")
+MODEL.in_code("t_test_cycle", file="firmware/src/host/stations/stations.h", name="CYCLE_PAUSE_MS", unit="ms")
+MODEL.in_code("t_test_arm", file="firmware/src/host/operator-test.h", name="ARM_MS", unit="ms")
 
 # -- the bench, firmware/bench/load and firmware/bench/watchdog ----------------
 _LOAD = "firmware/bench/load on the Teensy 4.1 under FreeRTOS with every load running at once: the IR timer on a PIT, the driver tick on GPT1, a movie read and drawn at 25 frames a second, four audio streams, saves and log lines"

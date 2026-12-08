@@ -1,0 +1,51 @@
+# The coils' station of SolenoidsTestView: a tile for each coil with its contact's bulb, its pull time
+# and its pulls, the buttons for the chosen coil below them, and the buttons for every coil at the
+# foot. The class builds the tile once for each coil of the list coils. A gold rim marks the chosen
+# coil, the banner shows while the contacts are armed, and the tag while a pull time is unsaved.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: SOLENOIDS
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - {type: tag, name: unsaved, text: UNSAVED, font: display, size: 9, padding: [4, 0], x: 214, y: 11}
+  - {type: bulb, name: state, x: 294, y: 9}
+  - {type: label, text: "{fault}", font: text, color: fault_text, x: 8, y: 42}
+  - {type: label, text: "{note}", font: text, color: amber, x: 160, y: 42}
+  - type: stack
+    flow: row
+    y: 58
+    width: 320
+    padding: [6, 0]
+    gap: 4
+    widgets:
+      - type: tile
+        name: coil
+        on_press: choose
+        repeat: coils
+        width: 74
+        height: 62
+        widgets:
+          - {type: rect, name: chosen, width: 74, height: 62, opacity: 0, radius: 6, border_width: 2, border_color: gold}
+          - {type: bulb, name: ball, x: 4, y: 4}
+          - {type: label, text: "{name}", font: text_bold, size: 12, x: 4, y: 22}
+          - {type: label, text: "{pull} ms", font: mono, color: cyan, x: 4, y: 38}
+          - {type: label, text: "{hits}x", font: text, size: 12, color: muted, x: 44, y: 4}
+  - {type: button, name: minus, plaque: violet, text: "-", width: 72, height: 44, x: 6, y: 126, on_press: minus}
+  - {type: button, name: plus, plaque: violet, text: "+", width: 72, height: 44, x: 82, y: 126, on_press: plus}
+  - {type: button, name: fire, plaque: red, text: FIRE, width: 154, height: 44, x: 160, y: 126, on_press: fire}
+  - {type: button, name: arm, plaque: red, text: ARM, width: 100, height: 44, x: 6, y: 176, on_press: arm}
+  - {type: button, name: cycle, plaque: violet, text: CYCLE, width: 100, height: 44, x: 110, y: 176, on_press: cycle}
+  - {type: button, name: save, plaque: gold, text: SAVE, width: 100, height: 44, x: 214, y: 176, on_press: save}
+  # the banner while the contacts are armed
+  - type: rect
+    name: arm_left
+    width: 140
+    height: 16
+    x: 90
+    y: 222
+    color: neon
+    radius: 4
+    widgets:
+      - {type: label, text: "ARMED {arm_left} s", font: text_bold, size: 12, color: cream, h_align: center, v_align: center}

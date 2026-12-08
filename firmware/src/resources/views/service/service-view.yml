@@ -1,6 +1,6 @@
-# Service of ServiceView: the operator's steps, the adapter the lights run from, and the firmware
-# and the config below them. The class fills the adapter's line and the two lines below the rows,
-# each a name and its value in cream. The adapter's dialog opens in adapter_dialog, over the page.
+# Service of ServiceView: the operator's steps, the adapter the lights run from, the operator test,
+# and the firmware and the config on the line below them. The class fills the adapter's line and the
+# two names with their values in cream. The adapter's dialog opens in adapter_dialog, over the page.
 widgets:
   - type: sunburst_background
     dim: true
@@ -8,9 +8,10 @@ widgets:
     title: SERVICE
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
-  - {type: row, name: record, title: Ball sensors, detail: Record a sensor again, x: 6, y: 48, width: 308, height: 44, on_press: record}
-  - {type: row, name: calibrate, title: Calibrate touch, detail: Four marks at the corners, x: 6, y: 96, width: 308, height: 44, on_press: calibrate}
-  - {type: row, name: adapter, title: Lights adapter, x: 6, y: 144, width: 308, height: 44, on_press: adapter}
-  - {type: label, name: firmware, font: text, color: muted, recolor: true, x: 12, y: 196}
-  - {type: label, name: config, font: text, color: muted, recolor: true, x: 12, y: 214}
+  - {type: row, name: record, title: Ball sensors, detail: Record a sensor again, x: 6, y: 42, width: 308, height: 44, on_press: record}
+  - {type: row, name: calibrate, title: Calibrate touch, detail: Four marks at the corners, x: 6, y: 88, width: 308, height: 44, on_press: calibrate}
+  - {type: row, name: adapter, title: Lights adapter, x: 6, y: 134, width: 308, height: 44, on_press: adapter}
+  - {type: row, name: test, title: Test devices, detail: A station for each device, x: 6, y: 180, width: 308, height: 44, on_press: test}
+  - {type: label, name: firmware, font: text, size: 12, color: muted, recolor: true, v_align: bottom, margin: [12, 0, 0, 1]}
+  - {type: label, name: config, font: text, size: 12, color: muted, recolor: true, h_align: right, v_align: bottom, margin: [0, 0, 12, 1]}
   - {type: rect, name: adapter_dialog, content: adapter-dialog, width: 100%, height: 100%, opacity: 0}

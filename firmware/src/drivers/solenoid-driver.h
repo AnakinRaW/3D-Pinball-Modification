@@ -95,6 +95,22 @@ public:
     /// @note  Any task may call it.
     void arm(bool armed) { this->armed = armed; }
 
+    /// Gets whether the contacts are armed, as arm() set them last.
+    bool isArmed() const { return armed; }
+
+    /// Gets a coil's pull time as configure() held it inside its range.
+    ///
+    /// @param coil  The coil, 0 to 3. A coil past the last gets 0.
+    /// @note        Any task may call it.
+    uint32_t pullMs(uint8_t coil) const { return coil < COILS ? pullUs[coil] / US_PER_MS : 0; }
+
+    /// Gets how many pulls a coil has started, from fire(), from its contact and at the start.
+    ///
+    /// @param coil  The coil, 0 to 3. A coil past the last gets 0.
+    /// @return      The count, which wraps to 0 past UINT32_MAX.
+    /// @note        Any task may call it.
+    uint32_t pulls(uint8_t coil) const { return coil < COILS ? started[coil] : 0; }
+
     /// Gets the coils that have been on for longer than PULL_MAX_MS and LATE_US together, one bit
     /// each, bit 0 for coil 0.
     ///
@@ -177,6 +193,7 @@ private:
                                        PULL_SCOOP_US};
     volatile uint32_t since[COILS] = {};       // nowUs() when the coil last switched on
     volatile uint32_t released[COILS] = {};    // nowUs() when the coil last switched off
+    volatile uint32_t started[COILS] = {};     // the pulls the coil has started
     volatile uint32_t opened[SENSES] = {};     // nowUs() when the contact last opened
     volatile uint32_t closedAt[SENSES] = {};   // nowUs() when the contact last closed
     volatile bool closed[SENSES] = {};         // the level the interrupt last read was HIGH

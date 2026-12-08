@@ -26,6 +26,8 @@ A ball still on the playfield carries on in the new game.
 
 At start-up the host plays the machine's boot film once, before it launches the first game. The film is `/video/intro.rgb` with its sound `/audio/intro.wav`, both at the card's root and made as [`media.md`](../../assets/media.md#videos) gives. The host names the card's root to the [file system](components/file-system.md#paths) and plays the film through the [video player](components/video-player.md) on a slide that fills the screen. Once the film has ended, the host removes the slide. A card without the film ends it at once.
 
+The coils the film fires pull on the machine as the screen shows them. The intro's script [`coils.py`](../../assets/videos/intro/blender/coils.py) writes their cues into [`boot-film-coils.h`](../../firmware/src/host/boot-film-coils.h).
+
 The host does its start-up work while the film plays and shows its first screen only once the film has ended.
 
 The bumpers fire only while a game is in its [Play](#game-lifecycle) phase. The host arms the contacts of the [solenoid driver](drivers/solenoid.md) when the phase begins and disarms them when it ends.
@@ -33,6 +35,8 @@ The bumpers fire only while a game is in its [Play](#game-lifecycle) phase. The 
 The host also carries the [screens](host-screens.md) on the touch display. There the player switches games or configures the machine.
 
 The host can provide what all games share, such as settings the player changes in the menu. A game then needs no code for them.
+
+The [operator test](operator-test.md#the-hosts-test-state) takes the machine from the host between games, while no game runs and the host's lights stay dark.
 
 The host catches every [device fault](error-handling.md#device-faults), keeps the list of failed devices and handles them. Components and games see no fault. When the touch controller recovers, the host also calls `restart()` of the [display driver](drivers/display.md#device-faults), because the panel was reset with it.
 

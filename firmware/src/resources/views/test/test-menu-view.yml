@@ -1,0 +1,34 @@
+# The operator test's menu of TestMenuView: a tile for each device, three across, with its bulb and
+# its name. The class builds the tile once for each device of the list stations, names it and dims
+# a device without a station. Each bulb follows the value bulb.<tile>.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: TEST
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  # the tiles, three across and 4 px apart, as the warning lights stand
+  - type: stack
+    flow: row_wrap
+    y: 46
+    width: 320
+    padding: [6, 0]
+    gap: 4
+    widgets:
+      - type: tile
+        name: station
+        on_press: station
+        repeat: stations
+        width: 100
+        height: 44
+        widgets:
+          - {type: bulb, name: bulb, v_align: center, margin: [5, 0, 0, 0]}
+          - type: label
+            name: device
+            font: text_bold
+            size: 12
+            width: 69
+            wrap: true
+            v_align: center
+            margin: [25, 0, 0, 0]

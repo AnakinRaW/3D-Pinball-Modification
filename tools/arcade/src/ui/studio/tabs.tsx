@@ -5,8 +5,10 @@ import type { ComponentType } from "preact";
 import type { Model, State } from "../../state";
 import { Placeholder } from "../Placeholder";
 import { LayoutFiles, LayoutProperties } from "./tabs/screens/LayoutEditor";
-import { ScreenPanel, ScreenScenes } from "./tabs/screens/ScreenPanel";
-import { LightsBrightness, LightsFiles, LightsSide, LightsStage, studio } from "./tabs/lights/Lights";
+import { ScreenScenes, ScreenPanel } from "./tabs/screens/ScreenPanel";
+import { screensPlaying } from "./tabs/screens/screen-state";
+import { LightsFiles, LightsSide, LightsStage, studio } from "./tabs/lights/Lights";
+import { SimulateSide, SimulateStage } from "./tabs/simulate/Simulate";
 import type { TabKey } from "./state";
 
 export interface Panel {
@@ -34,8 +36,13 @@ export const TABS: Tab[] = [
     key: "screens",
     label: "Screens",
     left: ({ state }) => <LayoutFiles module={studio.lights.value} state={state} />,
-    stage: ({ state }) => <ScreenPanel module={studio.lights.value} state={state} mode="edit" />,
-    side: () => <LayoutProperties module={studio.lights.value} />,
+    stage: () => <ScreenPanel module={studio.lights.value} mode={screensPlaying.value ? "play" : "edit"} />,
+    side: () => (
+      <>
+        <ScreenScenes module={studio.lights.value} />
+        {!screensPlaying.value && <LayoutProperties module={studio.lights.value} />}
+      </>
+    ),
   },
   {
     key: "lights",
@@ -50,17 +57,12 @@ export const TABS: Tab[] = [
     stage: todo("Sounds", "The sounds of the game or of the mode in focus, by the event that plays them"),
   },
   {
-    key: "play",
-    label: "Play",
-    // The firmware's host and its screens run here as on the machine, until the game runtime
-    // joins them.
-    stage: ({ state }) => <ScreenPanel module={studio.lights.value} state={state} />,
-    side: ({ model, state }) => (
-      <>
-        <ScreenScenes module={studio.lights.value} state={state} />
-        <LightsBrightness model={model} />
-      </>
-    ),
+    key: "simulate",
+    label: "Simulate",
+    // The simulated machine runs the firmware's host and its screens as on the machine, until the
+    // game runtime joins them.
+    stage: SimulateStage,
+    side: SimulateSide,
   },
 ];
 

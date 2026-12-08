@@ -22,7 +22,7 @@ export function App({ model, state }: { model: Model; state: State }) {
         <GamesView state={state} />
       ) : view === "machine" ? (
         <Suspense fallback={<main class="machine-view" />}>
-          <MachineView />
+          <MachineView model={model} />
         </Suspense>
       ) : view === "studio" ? (
         <StudioView model={model} state={state} />
