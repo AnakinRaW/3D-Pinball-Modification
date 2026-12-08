@@ -5,14 +5,13 @@
 // pulls in the host's menu, and the firmware's game host running the built-in game.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { signal } from "@preact/signals";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { State } from "../src/state";
+import type { HostModule } from "../src/sim/host";
 import { lightsOptions, loadLights, type LightsModule } from "../src/sim/lights";
 import { cutFrames, putOnCard, rgb565ToRgba, SCREEN_HEIGHT, SCREEN_WIDTH, screenPoint, TouchInput, type ScreenEvent } from "../src/sim/screen";
-import { ScreenPanel, ScreenScenes } from "../src/ui/studio/tabs/screens/ScreenPanel";
+import { ScreenScenes, ScreenPanel } from "../src/ui/studio/tabs/screens/ScreenPanel";
 
 const wasm = resolve("src/wasm/simulator.wasm");
 if (existsSync(wasm)) lightsOptions.wasmBinary = readFileSync(wasm);
@@ -22,13 +21,6 @@ const built =
   ["screenBegin", "touch", "screenPixels", "screenRectangles", "screenEvents", "screenFrames", "screenScene", "screenScenes", "screenPlay", "screenAnimate", "cardFile"].every(
     (name) => typeof (simulator as unknown as Record<string, unknown>)[name] === "function",
   );
-
-function testState(): Pick<State, "games" | "selectedGame"> {
-  return {
-    games: signal([{ key: "repo:classic", title: "Classic" }, { key: "repo:space-run", title: "Space Run" }]),
-    selectedGame: signal<string | null>(null),
-  } as unknown as Pick<State, "games" | "selectedGame">;
-}
 
 const HOLD_MS = 1000; // touch.h: HOLD_MS, the rest before TouchHeld
 const SLIDE_MS = 150; // games-view.h: SLIDE_MS, the ring's turn
@@ -126,10 +118,10 @@ function fakeModule() {
     screenBegin: vi.fn(() => true),
     screenScene: vi.fn((_scene: string) => true),
     screenScenes: () => [
-      { key: "controls", label: "Controls", inGame: false },
-      { key: "games", label: "Games", inGame: false },
-      { key: "game-runs", label: "Game runs", inGame: true },
-      { key: "boot-film", label: "Boot film", inGame: false },
+      { key: "controls", label: "Controls", group: "start", inGame: false },
+      { key: "games", label: "Games", group: "games", inGame: false },
+      { key: "game-runs", label: "Game runs", group: "in-game", inGame: true },
+      { key: "boot-film", label: "Boot film", group: "start", inGame: false },
     ],
     screenPlay: vi.fn((_id: string) => true),
     screenAnimate: vi.fn(),
@@ -184,88 +176,58 @@ describe("the screen panel", () => {
       canvas().dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId, bubbles: true }));
     });
 
-  it("draws the display's 320 × 240 pixels at the scale picked", async () => {
+  it("draws the display's 320 × 240 pixels at twice their size in Simulate, with no scale to pick", async () => {
     const { m } = fakeModule();
-    act(() => render(<ScreenPanel module={m} state={testState()} />, root));
+    act(() => render(<ScreenPanel module={m} />, root));
     expect(canvas().width).toBe(SCREEN_WIDTH);
     expect(canvas().height).toBe(SCREEN_HEIGHT);
-    for (const [label, width] of [
-      ["1×", "320px"],
-      ["3×", "960px"],
-      ["2×", "640px"],
-    ]) {
-      act(() => {
-        [...root.querySelectorAll(".screen-bar button")].find((b) => b.textContent === label)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      });
-      expect(canvas().style.width).toBe(width);
-    }
+    expect(canvas().style.width).toBe(`${2 * SCREEN_WIDTH}px`);
+    expect(canvas().style.height).toBe(`${2 * SCREEN_HEIGHT}px`);
+    expect(root.querySelectorAll(".screen-bar button")).toHaveLength(0);
   });
 
-  it("lists the module's scenes and shows the scene picked, the game choice at first", () => {
+  it("lists every scene as a page under the parts of the host, and shows the page picked, the game choice at first", () => {
     const { m } = fakeModule();
-    const state = testState();
     act(() =>
       render(
         <>
-          <ScreenPanel module={m} state={state} />
-          <ScreenScenes module={m} state={state} />
+          <ScreenPanel module={m} mode="edit" />
+          <ScreenScenes module={m} />
         </>,
         root,
       ),
     );
     expect(m.screenScene).toHaveBeenLastCalledWith("games");
-    const screenNames = () => [...root.querySelectorAll("[data-screen-scene]")].map((button) => button.textContent);
-    const pickGroup = (key: string) =>
-      act(() => {
-        root.querySelector(`[data-screen-group="${key}"]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      });
-    expect(screenNames()).toEqual(["Controls", "Games", "Boot film"]);
-    pickGroup("repo:classic");
-    expect(state.selectedGame.value).toBe("repo:classic");
+    const pageNames = () => [...root.querySelectorAll("[data-screen-scene]")].map((button) => button.textContent);
+    const headings = () => [...root.querySelectorAll("[data-screen-scene-group]")].map((p) => p.textContent);
+    // The pages stand under the parts of the host, in the order of their first page, those over a
+    // running game included.
+    expect(pageNames()).toEqual(["Controls", "Boot film", "Games", "Game runs"]);
+    expect(headings()).toEqual(["start", "games", "in-game"]);
+    expect(root.querySelector("[data-screen-group]")).toBeNull();
+    act(() => {
+      root.querySelector('[data-screen-scene="game-runs"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
     expect(m.screenScene).toHaveBeenLastCalledWith("game-runs");
-    expect(screenNames()).toEqual(["Game runs"]);
-    pickGroup("host");
-    expect(m.screenScene).toHaveBeenLastCalledWith("games");
-    expect(screenNames()).toEqual(["Controls", "Games", "Boot film"]);
+    expect(root.querySelector('[data-screen-scene="game-runs"]')?.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("runs a game the firmware carries in the firmware's host, and lists no made-up screens for it", () => {
+  it("leaves the gallery out of Simulate, where the firmware's host leads the screen", () => {
     const { m } = fakeModule();
-    const state = {
-      games: signal([{ key: "repo:classic", title: "Classic" }, { key: "firmware:free-play", id: "free-play", source: "firmware", title: "FREE PLAY" }]),
-      selectedGame: signal<string | null>(null),
-    } as unknown as ReturnType<typeof testState>;
-    act(() =>
-      render(
-        <>
-          <ScreenPanel module={m} state={state} />
-          <ScreenScenes module={m} state={state} />
-        </>,
-        root,
-      ),
-    );
-    act(() => {
-      root.querySelector(`[data-screen-group="firmware:free-play"]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(m.screenPlay).toHaveBeenLastCalledWith("free-play");
-    expect(state.selectedGame.value).toBe("firmware:free-play");
-    expect(root.querySelectorAll("[data-screen-scene]")).toHaveLength(0);
-    expect(root.textContent).toContain("The firmware's host runs this game");
-    // the picker is shared across the panels, so the next test starts on Host again
-    act(() => {
-      root.querySelector(`[data-screen-group="host"]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    act(() => render(<ScreenPanel module={m} />, root));
+    expect(m.screenBegin).toHaveBeenCalled();
+    expect(m.screenScene).not.toHaveBeenCalled();
+    expect(m.cardFile).not.toHaveBeenCalled();
   });
 
-  it("shows the boot film once its file is fetched, unless another scene was picked meanwhile", async () => {
+  it("shows the boot film once its file is fetched, unless another page was picked meanwhile", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(4))));
     const { m } = fakeModule();
-    const state = testState();
     act(() =>
       render(
         <>
-          <ScreenPanel module={m} state={state} />
-          <ScreenScenes module={m} state={state} />
+          <ScreenPanel module={m} mode="edit" />
+          <ScreenScenes module={m} />
         </>,
         root,
       ),
@@ -286,7 +248,7 @@ describe("the screen panel", () => {
 
   it("weighs the frames of the last second against the Teensy's budget, and marks a frame past it", async () => {
     const { m } = fakeModule();
-    act(() => render(<ScreenPanel module={m} state={testState()} />, root));
+    act(() => render(<ScreenPanel module={m} />, root));
     const readout = () => root.querySelector("[data-testid=screen-budget]") as HTMLElement;
     m.sent = [{ ms: 1000, pixels: SCREEN_WIDTH * SCREEN_HEIGHT }];
     await act(() => new Promise((r) => setTimeout(r, 300)));
@@ -298,14 +260,13 @@ describe("the screen panel", () => {
     expect(readout().classList.contains("over")).toBe(true);
   });
 
-  it("moves the picker to the scene a press led to", async () => {
+  it("moves the pages to the page a press led to", async () => {
     const { m } = fakeModule();
-    const state = testState();
     act(() =>
       render(
         <>
-          <ScreenPanel module={m} state={state} />
-          <ScreenScenes module={m} state={state} />
+          <ScreenPanel module={m} mode="edit" />
+          <ScreenScenes module={m} />
         </>,
         root,
       ),
@@ -313,17 +274,34 @@ describe("the screen panel", () => {
     m.pending = [{ type: "scene", x: 0, y: 0, ms: 5, name: "game-runs" }];
     await frames();
     expect(root.querySelector('[data-screen-scene="game-runs"]')?.getAttribute("aria-pressed")).toBe("true");
-    expect(root.querySelector('[data-screen-group="repo:classic"]')?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("hands a press to the touch panel in Play and moves the pages to the page it led to", async () => {
+    const { m } = fakeModule();
+    act(() =>
+      render(
+        <>
+          <ScreenPanel module={m} mode="play" />
+          <ScreenScenes module={m} />
+        </>,
+        root,
+      ),
+    );
+    pointer("pointerdown", 20, 20);
+    pointer("pointerup", 20, 20);
+    expect(m.touches.map((t) => t[0])).toEqual([true, false]);
+    m.pending = [{ type: "scene", x: 0, y: 0, ms: 5, name: "game-runs" }];
+    await frames();
+    expect(root.querySelector('[data-screen-scene="game-runs"]')?.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("explains when a stale firmware module has no screen functions", () => {
     const oldModule = { screenBegin: vi.fn() } as unknown as LightsModule;
-    const state = testState();
     act(() =>
       render(
         <>
-          <ScreenPanel module={oldModule} state={state} />
-          <ScreenScenes module={oldModule} state={state} />
+          <ScreenPanel module={oldModule} />
+          <ScreenScenes module={oldModule} />
         </>,
         root,
       ),
@@ -335,7 +313,7 @@ describe("the screen panel", () => {
   it("begins the screen and repaints once the display took a rectangle", async () => {
     const { m, pixels } = fakeModule();
     pixels.set([0xf8, 0x00], 0);
-    act(() => render(<ScreenPanel module={m} state={testState()} />, root));
+    act(() => render(<ScreenPanel module={m} />, root));
     expect(m.screenBegin).toHaveBeenCalledTimes(1);
     await frames();
     const first = painted.length;
@@ -350,7 +328,7 @@ describe("the screen panel", () => {
 
   it("sends a press, a drag and a lift as the finger at the pixels under the pointer", async () => {
     const { m } = fakeModule();
-    act(() => render(<ScreenPanel module={m} state={testState()} />, root));
+    act(() => render(<ScreenPanel module={m} />, root));
     vi.spyOn(canvas(), "getBoundingClientRect").mockReturnValue({ left: 10, top: 20, width: 640, height: 480 } as DOMRect);
     pointer("pointerdown", 10 + 2 * 300, 20 + 2 * 100);
     pointer("pointermove", 10 + 2 * 250, 20 + 2 * 100);
@@ -365,7 +343,7 @@ describe("the screen panel", () => {
 
   it("lists the firmware's events, the latest first", async () => {
     const { m } = fakeModule();
-    act(() => render(<ScreenPanel module={m} state={testState()} />, root));
+    act(() => render(<ScreenPanel module={m} />, root));
     m.pending = [
       { type: "touchDown", x: 12, y: 34, ms: 1000 },
       { type: "touchUp", x: 12, y: 34, ms: 1100 },
@@ -379,7 +357,7 @@ describe("the screen panel", () => {
 
   it("lifts a finger still down when it leaves the studio", async () => {
     const { m } = fakeModule();
-    act(() => render(<ScreenPanel module={m} state={testState()} />, root));
+    act(() => render(<ScreenPanel module={m} />, root));
     vi.spyOn(canvas(), "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 320, height: 240 } as DOMRect);
     pointer("pointerdown", 40, 50);
     act(() => render(null, root));
@@ -676,6 +654,24 @@ describe.runIf(built)("the firmware's screen in the browser", () => {
     expect(new Set(seen.values()).size).toBe(seen.size);
   });
 
+  it("notes a page the studio shows again once, and a page a press leads to each time", () => {
+    const scene = (events: ScreenEvent[]) => events.filter((e) => e.type === "scene").map((e) => e.name);
+    m.screenScene("settings");
+    m.step(2 * REFRESH_MS);
+    m.screenEvents();
+    // the studio draws the games after each change it makes, which shows the player no new page
+    m.screenScene("games");
+    m.screenScene("games");
+    m.screenScene("games");
+    m.step(2 * REFRESH_MS);
+    expect(scene(m.screenEvents())).toEqual(["games"]);
+    // the gear opens Settings, and the studio drawing Settings again notes nothing further
+    expect(scene(press(300, 17, 100))).toEqual(["settings"]);
+    m.screenScene("settings");
+    m.step(2 * REFRESH_MS);
+    expect(scene(m.screenEvents())).toEqual([]);
+  });
+
   it("leads from a press on a view to the page it opens", () => {
     const control = (events: ScreenEvent[]) => events.filter((e) => e.type === "control").map((e) => e.name);
     const scene = (events: ScreenEvent[]) => events.filter((e) => e.type === "scene").map((e) => e.name);
@@ -854,6 +850,12 @@ describe.runIf(built)("the firmware's screen in the browser", () => {
     expect(m.firmwareGames()).toEqual([{ id: "free-play", title: "FREE PLAY" }]);
     expect(m.screenPlay("nothing")).toBe(false);
     expect(m.screenPlay("free-play")).toBe(true);
+    // The host starts with the boot film, as host.boot_film's default says, which a card without
+    // the film ends at once. A second call of the host's scene leaves the film to the host, and the
+    // single game starts by itself after it.
+    const host = m as unknown as HostModule;
+    for (let t = 0; t < 10000 && host.hostStage() === "waiting"; t += REFRESH_MS) m.step(REFRESH_MS);
+    expect(host.hostStage()).not.toBe("waiting");
     m.step(CURTAIN_MS + LAUNCH_MS + 8 * REFRESH_MS);
     expect(m.screenEvents().filter((e) => e.type === "scene").at(-1)?.name).toBe("host");
     const before = cyan();

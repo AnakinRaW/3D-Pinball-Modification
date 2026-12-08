@@ -18,8 +18,10 @@ void videoBegin(Screen& screen);
 /// Serves the card's reads and runs the video player's update, as the storage task and the main
 /// loop do on the machine.
 ///
-/// @note  Every pass calls it, before the screen renders.
-void videoPass();
+/// @param playerRuns  False while the game host runs the video player as one of its components, so
+///                    the player's update runs once in a pass and its events reach the host.
+/// @note              Every pass calls it, before the screen renders.
+void videoPass(bool playerRuns);
 
 /// Gets the file system the video player reads through.
 FileSystem& videoFiles();
