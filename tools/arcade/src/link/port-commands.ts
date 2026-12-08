@@ -12,6 +12,13 @@ export interface PortCommand {
 export const PORT_COMMANDS: readonly PortCommand[] = [
   { command: "IR VALUES", values: [], about: "Latest value of every IR channel" },
   { command: "IR SURVEY", values: [], about: "Measures every IR channel anew: mean and noise" },
+  { command: "TEST WATCH", values: [], about: "Values of the operator test's page as a line at each change" },
+  { command: "TEST STOP", values: [], about: "Ends the operator test's lines" },
+  { command: "TEST OPEN", values: ["<device>"], about: "Opens a device's station, such as solenoids" },
+  { command: "TEST PRESS", values: ["<action>", "[item]"], about: "Presses a button of the station on top, such as fire" },
+  { command: "TEST CLOSE", values: [], about: "Leaves the operator test" },
+  { command: "STATUS WATCH", values: [], about: "The warning lights and the devices' values as a line at each change" },
+  { command: "STATUS STOP", values: [], about: "Ends the status lines" },
 ];
 
 // Gets the command a typed line belongs to: the one the line starts with, or else the first one

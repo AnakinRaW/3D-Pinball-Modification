@@ -20,6 +20,18 @@
 class FilmCoils;
 class HostLights;
 
+/// Takes every driver event while the operator test runs, ahead of the components.
+class DriverWatcher {
+public:
+    /// Takes a driver event, which goes on to the components afterwards.
+    ///
+    /// @note  The main loop calls it through GameHost::dispatch().
+    virtual void watch(const DriverEvent& e) = 0;
+
+protected:
+    ~DriverWatcher() = default;
+};
+
 class GameHost {
 public:
     /// The most components add() takes, a decision with room for every playfield component.
@@ -117,6 +129,26 @@ public:
     /// @note  The main loop calls it.
     void stop();
 
+    /// Stops the running game as stop() does and hands every later driver event to @p watcher
+    /// first, until leaveTest().
+    ///
+    /// While the test runs, no game starts, launch() does nothing and the host's lights stay dark,
+    /// so the test alone drives the machine. The components still get their events, so the screen
+    /// takes the touch. Faults still go into failedDevices().
+    ///
+    /// @return  False before the boot film has ended, and the host stays as it was.
+    /// @note    The main loop calls it.
+    bool enterTest(DriverWatcher& watcher);
+
+    /// Ends the test: clears the lamps, the screen's slides and the sounds the test left, and lets
+    /// the host's show play again from the next update().
+    ///
+    /// @note  The main loop calls it. Outside a test it does nothing.
+    void leaveTest();
+
+    /// Gets whether the operator test runs.
+    bool testing() const { return watcher != nullptr; }
+
     /// Keeps every game in Post-game, done or not, until launch() or stop() ends it, so the
     /// host's screens can ask for the players' names first.
     ///
@@ -207,4 +239,5 @@ private:
     float playfieldShare = 1;   // the brightness of the playfield lights, from the host's menu
     float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
     FailedDevices failed;
+    DriverWatcher* watcher = nullptr;   // the operator test, which runs while it is set
 };

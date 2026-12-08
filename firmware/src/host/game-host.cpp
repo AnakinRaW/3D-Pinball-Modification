@@ -90,6 +90,9 @@ bool GameHost::fromService(const DriverEvent& in, PinballEvent& out) {
 }
 
 void GameHost::dispatch(const DriverEvent& e) {
+    if (watcher != nullptr) {
+        watcher->watch(e);
+    }
     if (takeFault(e)) {
         return;
     }
@@ -150,7 +153,7 @@ void GameHost::update(uint32_t now) {
     if (filmShown && links.coils != nullptr) {
         links.coils->update(filmMs / FilmCoils::FRAME_MS);
     }
-    if (!begun || filmPlaying) {
+    if (!begun || filmPlaying || watcher != nullptr) {
         return;
     }
     if (firstDue) {
@@ -198,6 +201,10 @@ void GameHost::launch(Game& next) {
         DEBUG_LOG("GameHost::launch: %s waits for the boot film's end\n", next.id());
         return;
     }
+    if (watcher != nullptr) {
+        DEBUG_LOG("GameHost::launch: %s refused while the operator test runs\n", next.id());
+        return;
+    }
     if (current != Phase::STOPPED) {
         running->stop();
         enter(Phase::STOPPED);
@@ -216,6 +223,27 @@ void GameHost::stop() {
     starting = false;
     clearMachine();
     running = nullptr;
+}
+
+bool GameHost::enterTest(DriverWatcher& w) {
+    if (!ready()) {
+        DEBUG_LOG("GameHost::enterTest: refused before the boot film's end\n");
+        return false;
+    }
+    stop();
+    firstDue = false;
+    watcher = &w;
+    logInfo("host", "the operator test starts");
+    return true;
+}
+
+void GameHost::leaveTest() {
+    if (watcher == nullptr) {
+        return;
+    }
+    watcher = nullptr;
+    clearMachine();
+    logInfo("host", "the operator test ends");
 }
 
 void GameHost::brightness(float playfield, float ambient) {

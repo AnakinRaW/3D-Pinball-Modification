@@ -27,6 +27,7 @@ The commands run in this folder and need Node.js 22 or newer.
 | `npm test` | Runs the Vitest tests. Without `npm run wasm` the firmware's tests are skipped |
 | `npm run build` | Checks the types and writes the app to `dist/` |
 | `python scripts/figures.py` | Writes the readout's currents from the models into `config/figures.json`. `--check` exits with 1 where they differ |
+| `python scripts/servo-drawing.py <servo.glb>` | Traces the separator's servo from a GLB export of its CAD model into the flat drawing `src/ui/machine/station/servo-drawing.ts`. It needs NumPy, Pillow and contourpy |
 
 `npm run wasm` needs Emscripten at the version [`firmware/sim/emsdk-version`](../../firmware/sim/emsdk-version) names, and CMake and Ninja:
 
@@ -114,5 +115,5 @@ The app reads these files when it builds and holds no copy of them:
 | `src/ui/machine/` | The Machine view: the link to the Teensy, the rail and one file per page under `pages/`. Its [`CLAUDE.md`](src/ui/machine/CLAUDE.md) holds how a page is built |
 | `src/ui/studio/` | The studio: its bar, the registry of its tabs and the focus. Its [`CLAUDE.md`](src/ui/studio/CLAUDE.md) holds how a tab is built |
 | `lights/` | The light shows |
-| `scripts/` | `build-wasm.mjs` for `npm run wasm`, `figures.py` for `config/figures.json` |
+| `scripts/` | `build-wasm.mjs` for `npm run wasm`, `figures.py` for `config/figures.json`, and `servo-drawing.py` for the servo's drawing |
 | `tests/` | The Vitest tests, one file per part of the app |

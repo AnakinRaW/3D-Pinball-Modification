@@ -1,6 +1,6 @@
 # The Machine view
 
-The Machine view shows the real machine on the USB cable. Its rail takes the entries of the SETTINGS menu on the machine's display that the Arcade shows more of than the display does, in the display's order: STATUS and SERVICE. SETTINGS holds the machine config, and TOOLS what the display lacks. The link to the Teensy is the pill at the right of the top bar, in every view, and names the firmware's version once the pinball firmware answers. The storyboards behind this layout are the published Artifact "Arcade Storyboards".
+The Machine view shows the real machine on the USB cable. Its rail takes the entries of the SETTINGS menu on the machine's display that the Arcade shows more of than the display does, in the display's order: STATUS and SERVICE. SERVICE also holds a page for each device of the operator test, as the display's test menu opens from its Service page. SETTINGS holds the machine config, and TOOLS what the display lacks. The link to the Teensy is the pill at the right of the top bar, in every view, and names the firmware's version once the pinball firmware answers. The storyboards behind this layout are the published Artifact "Arcade Storyboards".
 
 ## Building a page
 
@@ -8,8 +8,8 @@ A page is one file under `pages/`, registered in [`sections.ts`](sections.ts). E
 
 - **The Arcade rebuilds nothing the display already offers.** A page earns its place in the rail with what the display cannot show, such as live values, a curve or a log. A setting the display edits as well stays on the display.
 - **The file keeps its name and its key.** The key in `sections.ts` is the page's address and its `data-section` in the rail. A page exports its component as the default export, or `sections.ts` maps the named export, as for Files.
-- **A page stays inside its file and its folder.** Parts that only one page needs go into `pages/<Page>/` beside it. Code that two pages share goes into `src/model/` or `src/link/`, as the rest of the Arcade keeps it.
-- **`works(link)` in `sections.ts` decides when the rail offers the page.** A page that does not work stays in the rail, grayed, and the view opens on the first page that works. A tool that reaches the machine grays out while nothing is connected: Files and Log files need the pinball firmware, the serial monitor any program. Another program on the Teensy grays out every page of the pinball firmware.
+- **A page stays inside its file and its folder.** Parts that only one page needs go into `pages/<Page>/` beside it. Code that two pages share goes into `src/model/` or `src/link/`, as the rest of the Arcade keeps it. The device pages share their frame and their link to the station in `station/`.
+- **Every page opens whatever the link.** `works(link)` in `sections.ts` decides whether the page works with the link as it is. A page that does not work is grayed in the rail and still opens. Its controls are disabled, and a notice above it names what it needs: the Teensy on the cable, or the pinball firmware on it. The page mounts again once its link comes, so it starts its work then. A tool that reaches the machine grays out while nothing is connected: Files and Log files need the pinball firmware, the serial monitor any program. Another program on the Teensy grays out every page of the pinball firmware.
 - **`badge()` puts a mark beside the page's name**, such as the count of sensors without thresholds. It is read on every draw of the rail, so it reads signals.
 - **The pill owns the link.** A page adds no Connect, Restart or Disconnect of its own. It reads the link from [`connection.ts`](connection.ts).
 - **A page shows controls and figures.** An explanation belongs in a code comment, not in the app.
@@ -29,23 +29,45 @@ A page is one file under `pages/`, registered in [`sections.ts`](sections.ts). E
 | `checker` | The firmware's config check in WebAssembly, where `npm run wasm` built it |
 | `irLinesSeen` | Whether the program prints the live lines of ir-view. The Ball sensors page sets the recognizer that turns it on |
 
+## What `station/` gives a device page
+
+A device page runs the firmware's station of its device, as [`operator-test.md`](../../../../../docs/firmware/operator-test.md#the-arcade) gives. The firmware keeps every rule of the test, so a page only presses buttons and shows values.
+
+| Name | Gives |
+|---|---|
+| `StationFrame` | The page's frame: it opens the device's station while the page shows, and shows the device's light, its failure, the reason the last press did nothing and the wait for the machine |
+| `press(action, item)` | A press of a station's button, by the name its layout's `on_press` gives it. A button of a list takes its item |
+| `num(name)`, `text(name)` | A value of the station, as its view names it |
+| `value(name)`, `live(device)` | A value that is null until the station sends it, and whether the device's station runs and answers |
+| `Card`, `Figure`, `Stepper`, `Bulb`, `Press` | The page's blocks: a titled card, a figure that shows "–" without a value, a value stepped with − and +, a light and a button |
+| `useTrail`, `Curve` | A figure's values while the page shows, and a curve of them |
+| `Cutout`, `boxAround`, `pointOf` | A cut of the machine's drawing around parts, with one part turned and the page's marks drawn over it |
+| `SeaLionCut`, `DrainCut`, `SolenoidsCut` | The cuts of the sea lion in its compass, the drain with its beam and ball, and the coils with their contacts and their pulls |
+| `ServoDrawing`, `hornDegrees` | The servo drawn flat from its CAD model with its horn turned up from level, and the horn's angle above level from the servo's position and its settings |
+| `Lever` | The toggle switch in its position |
+
+A page that draws the machine takes the drawing and its lamps from `machineModel` in [`drawing.ts`](drawing.ts), which the app fills.
+
+`station/servo-drawing.ts` is written by `scripts/servo-drawing.py` from a GLB export of the bodies SER0049 and Horn of `hardware/cad/drain/servo-mount-pushrod.step` on the branch `cad-models`. The GLB stays out of the repository. The script draws the STEP's cylinders as exact arcs and takes them from its table `CIRCLES`, read with SolidCraft's `body_topology`. A changed servo or horn takes a new export, new circles and a run of the script.
+
+The Devices page reads the firmware's status lines through `useStatus()` and `statusValue(name)` in [`status.ts`](status.ts). Its gauges sit in `pages/Devices/`.
+
+Leaving the last device's page closes the test. A device page that follows another keeps the test running.
+
 **A page that needs a value the firmware does not send yet** proposes the command in chat. The firmware's card service and `card-link.ts` change together, on an instruction, with tests on both sides. A page never parses the log for a value the firmware could answer.
 
 ## The pages
 
 | Group | Page | Shows | From |
 |---|---|---|---|
-| STATUS | Devices | The tiles of the display's STATUS page with live values, and each device's lines from the log of this start. Becomes the page the view opens on once it is built, in `Machine.tsx` and in its test | A status command of the card service, and the log on the card |
+| STATUS | Devices | The tiles of the display's STATUS page, each with its light and its device's live values as gauges. A click on a tile opens the device's page. The view opens on it. Each device's lines from the log of this start are still to be built | The firmware's `STATUS` lines, read in `src/link/status-lines.ts`. `tests/machine-devices.test.tsx` covers the page |
 | SERVICE | Ball sensors | The twelve IR channels live, with the four levels ir-view plots, and the calibration in place behind "Record all sensors": clear survey, the ball at each sensor, then `ir.channels` written and a restart | The pinball firmware's lines in ir-view's line format. A bench program printing the same lines unlocks the page |
-| SERVICE | Calibrate touch | Starts the display's touch calibration and shows its result | A command of the card service |
-| SERVICE | Lights adapter | The adapter's rating, which changes at the next start | The config or a command, as the firmware keeps the rating |
+| SERVICE | Sea lion, Drain beam, Solenoids, Separator, Lights, Memory card, Toggle | The station of each device that has one, run from the Arcade, with what the display has no room for: the sea lion turning in its compass on a cut of the drawing with its angle as a curve, the drain with its beam and the balls counted and drawn as a timeline, the coils on a cut of the drawing and every coil in one row, the servo drawn from its CAD model, the playfield and the diorama, where a click lights a lamp or a strip alone, the card's tests and the toggle's flips counted. The Arcade counts while the page shows | The firmware's `TEST` commands and lines. One test file, `tests/machine-test-stations.test.tsx`, covers the pages |
 | SETTINGS | config.yml | The machine config in the editor, checked by the firmware's YAML tree | Built |
 | TOOLS | Files | The raw files of the card | Built |
 | TOOLS | Log files | Both log files of the card, split by the firmware's starts | Built |
 | TOOLS | Firmware files | Each resource of `firmware/card-resources.json` with its state after the firmware's `CARD CHECK`, and the copy of the missing and outdated ones from the repository | Built |
 | TOOLS | Serial monitor | Every line of the program on the Teensy, in and out, and a line sent back. The send field offers the firmware's commands from `src/link/port-commands.ts` while a line is typed, and names the typed command's values and what it does under the field. Works with any program | Built |
-
-Calibrate touch and Lights adapter keep their place in the rail only where their page shows more than the display's row.
 
 ## Outside the rail
 

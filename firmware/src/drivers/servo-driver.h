@@ -31,11 +31,15 @@ public:
     /// Takes the two angles and the speed.
     ///
     /// A value outside its range counts as the nearer end. Without a call, begin() takes the
-    /// defaults.
+    /// defaults. After begin() the new values hold from the next moveTo(), and travelMs() follows
+    /// them at once. A move under way keeps its target and goes on at the new speed.
     ///
     /// @param settings  The start angle, the end angle and the speed.
-    /// @note            The main task calls it before begin().
+    /// @note            The main task calls it, before or after begin().
     void configure(const Settings& settings);
+
+    /// Gets the angles and the speed configure() took last, held inside their ranges.
+    const Settings& configured() const { return settings; }
 
     /// Attaches its step to the driver tick, attaches the pin with the SER0049's range, sets no
     /// pulse and sends the servo to its start position.
@@ -74,8 +78,10 @@ private:
     uint8_t endDeg = 0;               // servo.end_deg from the settings
     uint8_t nowDeg = 0;               // the angle the pulse names, changed by step() alone
     volatile uint8_t targetDeg = 0;   // the angle step() walks the pulse to
-    uint32_t stepMdeg = 0;            // servo.speed_deg_s as thousandths of a degree per frame
-    uint32_t carryMdeg = 0;           // thousandths of a degree gathered toward the next step
-    bool stuck = false;               // the timer did not take the no-pulse setting in attach()
+    /// servo.speed_deg_s as thousandths of a degree per frame, which configure() may change
+    /// while step() runs
+    volatile uint32_t stepMdeg = 0;
+    uint32_t carryMdeg = 0;   // thousandths of a degree gathered toward the next step
+    bool stuck = false;       // the timer did not take the no-pulse setting in attach()
     Position lastTarget = Position::START;   // the end position last moved to
 };

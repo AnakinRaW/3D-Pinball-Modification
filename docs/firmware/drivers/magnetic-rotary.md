@@ -27,7 +27,7 @@ The processor never waits for the sensor. Each 5 ms [driver tick](../driver-desi
 
 ## Start-up
 
-`begin()` reads the AS5600's STATUS and AGC registers once through the bus. STATUS says whether a magnet was detected and whether it is too weak or too strong. AGC gives the gain the AS5600 set for the field. `magnet()` reports both, so every start shows whether the magnet is in range.
+`begin()` reads the AS5600's STATUS and AGC registers once through the bus. STATUS says whether a magnet was detected and whether it is too weak or too strong. AGC gives the gain the AS5600 set for the field. `magnet()` reports both, so every start shows whether the magnet is in range. While `watchMagnet()` is on, the driver reads STATUS and AGC again between two angle reads and then writes the pointer back to RAW ANGLE, so the operator test shows the magnet's state while the rod turns. Whether the driver counts the rod's turns still follows the magnet `begin()` found.
 
 `begin()` then reads the first angle and attaches the sensor's read to the driver tick.
 

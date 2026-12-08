@@ -435,7 +435,7 @@ describe("the layout editor", () => {
     expect(files()).toContain("notice-view");
     expect(files()).not.toContain("free-play/play");
     type("menu");
-    expect(files()).toEqual(["edge-menu-view"]);
+    expect(files()).toEqual(["edge-menu-view", "test-menu-view"]);
     type("nothing");
     expect(files()).toEqual([]);
     expect($(".layout-picker-menu")!.textContent).toContain("No match");
@@ -488,6 +488,7 @@ describe("the layout editor", () => {
       "service",
       "settings",
       "stage",
+      "test",
       "built in",
     ]);
     expect(files().indexOf("toast-view")).toBeLessThan(files().indexOf("notice-view"));

@@ -7,19 +7,19 @@
 #include "components/slide.h"
 #include "host/views/view.h"
 
-/// Settings: tiles for Sound, Lights, Status and Options, each with its current state, and the row
+/// Settings: tiles for Sound, Lights, Status and Effects, each with its current state, and the row
 /// that leads to Service below them. The layout comes from settings-view.yml.
 class SettingsView : public View {
 public:
     /// What the player can press.
-    enum Action : uint8_t { BACK, SOUND, LIGHTS, STATUS, SERVICE, OPTIONS };
+    enum Action : uint8_t { BACK, SOUND, LIGHTS, STATUS, SERVICE, EFFECTS };
     /// The names on_press takes for the actions.
     static constexpr const char* ACTIONS[] = {"back",   "sound",   "lights",
-                                              "status", "service", "options"};
+                                              "status", "service", "effects"};
     /// The widgets the view needs in its layout file.
     static constexpr const char* WIDGETS[] = {
-        "back",    "sound",      "lights",      "status",      "options",
-        "service", "sound_line", "lights_line", "status_line", "options_line"};
+        "back",    "sound",      "lights",      "status",      "effects",
+        "service", "sound_line", "lights_line", "status_line", "effects_line"};
 
     /// What the tiles show, each in one line.
     struct State {
@@ -27,7 +27,7 @@ public:
         const char* lights = "";    // the brightnesses, each after its icon
         const char* status = "";    // the count of faults and warnings
         bool fault = false;         // a device is failed, so the Status tile glows red
-        const char* options = "";   // what the options hold
+        const char* effects = "";   // what the effects hold
     };
 
     void build(lv_obj_t* parent, const State& state, Pressed pressed, void* context);

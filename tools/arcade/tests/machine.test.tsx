@@ -99,8 +99,13 @@ describe("the rail", () => {
     expect($$("[data-section]").map((b) => b.querySelector("span")!.textContent)).toEqual([
       "Devices",
       "Ball sensors",
-      "Calibrate touch",
-      "Lights adapter",
+      "Sea lion",
+      "Drain beam",
+      "Solenoids",
+      "Separator",
+      "Lights",
+      "Memory card",
+      "Toggle",
       "config.yml",
       "Files",
       "Log files",
@@ -110,9 +115,9 @@ describe("the rail", () => {
   });
 
   it("opens a page still to be built on its placeholder", async () => {
-    await show("devices");
-    expect($("[data-placeholder] h2")!.textContent).toBe("Devices");
-    expect($("[data-section=devices]")!.getAttribute("aria-current")).toBe("page");
+    await show("ball-sensors");
+    expect($("[data-placeholder] h2")!.textContent).toBe("Ball sensors");
+    expect($("[data-section=ball-sensors]")!.getAttribute("aria-current")).toBe("page");
   });
 });
 
@@ -123,12 +128,37 @@ describe("the Machine view", () => {
     expect($("[data-status]")!.textContent).toBe("Not connected");
   });
 
-  it("grays the tools while no Teensy is connected and opens on the first page that works", () => {
+  it("grays the tools while no Teensy is connected and still opens them, controls disabled", async () => {
     const off = $$("[data-section]")
-      .filter((b) => (b as HTMLButtonElement).disabled)
+      .filter((b) => b.hasAttribute("data-off"))
       .map((b) => b.getAttribute("data-section"));
-    expect(off).toEqual(["files", "log", "resources", "serial-monitor"]);
-    expect($("[data-placeholder] h2")!.textContent).toBe("Devices");
+    expect($$("[data-section]").some((b) => (b as HTMLButtonElement).disabled)).toBe(false);
+    expect(off).toEqual([
+      "devices",
+      "test-sea-lion",
+      "test-drain-beam",
+      "test-solenoids",
+      "test-separator",
+      "test-lights",
+      "test-card",
+      "test-toggle",
+      "files",
+      "log",
+      "resources",
+      "serial-monitor",
+    ]);
+    // the view opens on Files, which needs the Teensy
+    await settle();
+    expect($("[data-section=files]")!.getAttribute("aria-current")).toBe("page");
+    expect($("[data-needs]")!.textContent).toBe("Connect the Teensy to use this page.");
+    await show("ball-sensors");
+    expect($("[data-placeholder] h2")!.textContent).toBe("Ball sensors");
+    expect($("[data-needs]")).toBeNull();
+    await show("test-solenoids");
+    expect($("[data-section=test-solenoids]")!.getAttribute("aria-current")).toBe("page");
+    expect($("[data-needs]")!.textContent).toBe("Connect the Teensy to use this page.");
+    expect($("[data-off-page] fieldset")!.hasAttribute("disabled")).toBe(true);
+    expect($("[data-off-page] [data-page=test-solenoids]")).not.toBeNull();
   });
 });
 
@@ -377,8 +407,8 @@ describe("a program without the card service", () => {
     expect(await menu("disconnect")).not.toBeNull();
     expect(((await menu("restart")) as HTMLButtonElement).disabled).toBe(true);
     expect($("[data-lines]")).not.toBeNull();
-    expect(($("[data-section=files]") as HTMLButtonElement).disabled).toBe(true);
-    expect(($("[data-section=serial-monitor]") as HTMLButtonElement).disabled).toBe(false);
+    expect($("[data-section=files]")!.hasAttribute("data-off")).toBe(true);
+    expect($("[data-section=serial-monitor]")!.hasAttribute("data-off")).toBe(false);
   });
 
   it("shows the program's lines with their time as they arrive", async () => {
@@ -446,7 +476,7 @@ describe("a program with the card service", () => {
     const field = $("[data-input=send]") as HTMLInputElement;
     const list = document.getElementById(field.getAttribute("list")!)!;
     const offered = [...list.querySelectorAll("option")];
-    expect(offered.map((o) => o.value)).toEqual(["IR VALUES", "IR SURVEY"]);
+    expect(offered.map((o) => o.value)).toEqual(["IR VALUES", "IR SURVEY", "TEST WATCH", "TEST STOP", "TEST OPEN ", "TEST PRESS ", "TEST CLOSE", "STATUS WATCH", "STATUS STOP"]);
     expect(offered.every((o) => o.label.length > 0)).toBe(true);
     expect(offered.some((o) => o.value.startsWith("CARD"))).toBe(false);
     // the hint names the command the typed line belongs to, with its values and what it does
@@ -479,7 +509,7 @@ describe("a firmware that is still starting", () => {
     await act(() => fake.start());
     await until(() => connection.value !== null);
     expect($("[data-status]")!.textContent).toBe("Card ready");
-    expect(open.value).toBe("files");
+    expect(open.value).toBe("devices");
   });
 });
 

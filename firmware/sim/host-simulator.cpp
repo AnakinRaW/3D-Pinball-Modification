@@ -82,7 +82,7 @@ const char* stageName(HostStage s) {
         case HostStage::RETURNING: return "returning";
         case HostStage::SETTINGS: return "settings";
         case HostStage::LEVELS: return "levels";
-        case HostStage::OPTIONS: return "options";
+        case HostStage::EFFECTS: return "effects";
         case HostStage::SERVICE: return "service";
         case HostStage::CALIBRATING: return "calibrating";
         case HostStage::RESTARTED: return "restarted";
@@ -95,6 +95,8 @@ const char* stageName(HostStage s) {
         case HostStage::NAMING: return "naming";
         case HostStage::SAVING: return "saving";
         case HostStage::HIGH_SCORES: return "high-scores";
+        case HostStage::TEST_MENU: return "test-menu";
+        case HostStage::TEST_STATION: return "test-station";
     }
     return "";
 }

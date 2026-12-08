@@ -69,8 +69,8 @@ void SettingsPages::openLevels(bool sound) {
     stack.push(levelsPage);
 }
 
-void SettingsPages::openOptions() {
-    stack.push(optionsPage);
+void SettingsPages::openEffects() {
+    stack.push(effectsPage);
 }
 
 void SettingsPages::openService() {
@@ -82,7 +82,28 @@ void SettingsPages::openStatus() {
 }
 
 void SettingsPages::openTile(uint8_t tile) {
+    // A device's tile leads to its station outside a game, as a pinball machine's switch test
+    // starts from its status page.
+    if (test != nullptr && host.game() == nullptr && test->hasStation(tile) &&
+        test->openStation(stack, tile)) {
+        return;
+    }
     statusPage.openTile(tile);
+}
+
+void SettingsPages::useTest(TestEntry& entry) {
+    test = &entry;
+    entry.calibrateWith(calibrateFor, this);
+}
+
+void SettingsPages::openTest() {
+    if (test == nullptr || !test->openMenu(stack)) {
+        DEBUG_LOG("SettingsPages: the operator test does not open\n");
+    }
+}
+
+void SettingsPages::calibrateFor(void* context) {
+    static_cast<SettingsPages*>(context)->calibrate();
 }
 
 void SettingsPages::openWarnings() {
@@ -129,11 +150,11 @@ void SettingsPages::setLevel(Level which, int32_t percent) {
     showLevels();
 }
 
-void SettingsPages::setOption(uint8_t option, bool on) {
-    if (option == OptionsView::ANIMATED) {
+void SettingsPages::setEffect(uint8_t effect, bool on) {
+    if (effect == EffectsView::ANIMATED) {
         controls::setAnimated(on);
         config.setSwitch(ConfigKey::HOST_ANIMATED, on);
-    } else if (option == OptionsView::BOOT_FILM) {
+    } else if (effect == EffectsView::BOOT_FILM) {
         config.setSwitch(ConfigKey::HOST_BOOT_FILM, on);
     } else {
         return;
@@ -220,8 +241,8 @@ void SettingsPages::SettingsPage::pressed(uint8_t action, int32_t value, void* c
     case SettingsView::LIGHTS:
         owner.openLevels(false);
         return;
-    case SettingsView::OPTIONS:
-        owner.openOptions();
+    case SettingsView::EFFECTS:
+        owner.openEffects();
         return;
     case SettingsView::SERVICE:
         owner.openService();
@@ -261,22 +282,22 @@ void SettingsPages::LevelsPage::pressed(uint8_t action, int32_t value, void* con
     }
 }
 
-// ---- Options
+// ---- Effects
 
-void SettingsPages::OptionsPage::open(lv_obj_t* layer) {
-    OptionsView::State s;
+void SettingsPages::EffectsPage::open(lv_obj_t* layer) {
+    EffectsView::State s;
     s.animated = controls::isAnimated();
     s.bootFilm = owner.config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON);
     view.build(layer, s, pressed, this);
 }
 
-void SettingsPages::OptionsPage::pressed(uint8_t action, int32_t value, void* context) {
-    SettingsPages& owner = static_cast<OptionsPage*>(context)->owner;
-    if (action == OptionsView::BACK) {
+void SettingsPages::EffectsPage::pressed(uint8_t action, int32_t value, void* context) {
+    SettingsPages& owner = static_cast<EffectsPage*>(context)->owner;
+    if (action == EffectsView::BACK) {
         owner.stack.pop();
         return;
     }
-    owner.setOption(action, value != 0);
+    owner.setEffect(action, value != 0);
 }
 
 // ---- Service
@@ -313,6 +334,9 @@ void SettingsPages::ServicePage::pressed(uint8_t action, int32_t value, void* co
         return;
     case ServiceView::ADAPTER:
         owner.setAdapter(uint8_t(value));
+        return;
+    case ServiceView::TEST:
+        owner.openTest();
         return;
     default:
         // The ball sensors are recorded once the IR sensing driver runs.

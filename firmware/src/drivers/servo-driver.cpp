@@ -30,6 +30,14 @@ void ServoDriver::configure(const Settings& s) {
     settings.startDeg = uint8_t(held("start_deg", s.startDeg, 0, ANGLE_LIMIT_DEG));
     settings.endDeg = uint8_t(held("end_deg", s.endDeg, 0, ANGLE_LIMIT_DEG));
     settings.speedDegS = held("speed_deg_s", s.speedDegS, SPEED_MIN_DEG_S, SPEED_MAX_DEG_S);
+    if (!ready) {
+        return;
+    }
+    // A running servo takes the angles at its next moveTo() and the speed at its next frame. The
+    // step reads the speed in one load, so it sees either the old speed or the new one.
+    startDeg = settings.startDeg;
+    endDeg = settings.endDeg;
+    stepMdeg = settings.speedDegS * FRAME_MS;
 }
 
 bool ServoDriver::begin() {

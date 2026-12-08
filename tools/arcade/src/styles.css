@@ -1565,6 +1565,15 @@ body.dragging {
   flex-direction: column;
   gap: 4px;
 }
+.screen-scene-group {
+  margin: 8px 0 0;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.screen-scene-group:first-child {
+  margin-top: 0;
+}
 .screen-budget {
   font-variant-numeric: tabular-nums;
 }
@@ -1897,16 +1906,35 @@ body.dragging {
   color: var(--text);
   text-align: left;
 }
-.rail-entry:hover:not(:disabled) {
+.rail-entry:hover {
   background: var(--panel);
 }
 .rail-entry.on {
   background: var(--line);
   font-weight: 600;
 }
-.rail-entry:disabled {
+.rail-entry[data-off] {
   color: var(--faint);
-  cursor: default;
+}
+/* a page that does not work with the link: its controls disabled, and what it needs above it */
+.machine-off {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.machine-needs {
+  margin: 12px 20px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--inspect);
+  border-radius: 6px;
+  color: var(--inspect);
+}
+.machine-locked {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  opacity: 0.55;
 }
 .rail-badge {
   font-size: 10px;
@@ -2418,4 +2446,905 @@ button.link-pill:hover:not(:disabled) {
 .resource-state.MISSING,
 .resource-state.OUTDATED {
   color: var(--inspect);
+}
+
+/* the Machine view's device pages of the operator test: a header with the device's light and whether
+   the machine answers, then cards of figures, drawings and controls on a grid */
+.station {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px 24px;
+  min-height: 0;
+  overflow: auto;
+}
+.station-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.station-head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.station-chip {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.station-chip.live {
+  color: #3fb96b;
+  border-color: #3fb96b;
+}
+.station-chip.waiting {
+  color: var(--inspect);
+  border-color: var(--inspect);
+}
+.station-failed,
+.station-fault,
+.station-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border-left: 4px solid;
+}
+.station-failed,
+.station-fault {
+  color: var(--editor-error);
+  background: color-mix(in srgb, var(--editor-error) 10%, transparent);
+}
+.station-note {
+  color: var(--inspect);
+  background: color-mix(in srgb, var(--inspect) 10%, transparent);
+}
+.station-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: stretch;
+}
+.station-grid > * {
+  flex: 1 1 300px;
+}
+.station-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.station-card.wide {
+  flex-basis: 100%;
+}
+.station-card h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.station-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px 16px;
+}
+.station-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.station-figure-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.station-figure-value {
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.station-figure-value small {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.station-figure-value.small {
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.station-bulb {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--stage);
+  vertical-align: middle;
+}
+.station-bulb.lit {
+  background: var(--badge);
+  box-shadow: 0 0 8px var(--badge);
+}
+.station-bulb.works {
+  background: #3fb96b;
+  box-shadow: 0 0 8px #3fb96b;
+}
+.station-bulb.warning,
+.station-bulb.unconfirmed {
+  background: var(--inspect);
+  box-shadow: 0 0 8px var(--inspect);
+}
+.station-bulb.failed {
+  background: var(--editor-error);
+  box-shadow: 0 0 8px var(--editor-error);
+}
+.station-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.station button {
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.station-big {
+  align-self: flex-start;
+  font-size: 15px;
+  padding: 10px 20px !important;
+}
+.station-unsaved {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--on-accent);
+  background: var(--inspect);
+}
+.station-armed {
+  color: var(--on-accent);
+  background: var(--editor-error) !important;
+  border-color: var(--editor-error) !important;
+}
+.station-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.station-stepper button {
+  width: 34px;
+  padding: 4px 0 !important;
+  font-size: 16px;
+}
+.station-stepper span {
+  min-width: 84px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the sea lion: the angle under the cut, and the sensor's gain as a meter */
+.station-dial-card {
+  align-items: center;
+}
+.station-dial-card h3 {
+  align-self: stretch;
+}
+.station-dial-angle {
+  font-size: 34px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.station-meter {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.station-meter-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--stage);
+  overflow: hidden;
+}
+.station-meter-bar div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #3fb96b);
+}
+
+/* the drain beam: the state under the cut */
+.station-state {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  text-align: center;
+}
+.station-state.clear {
+  color: #31d0e8;
+}
+.station-state.broken {
+  color: var(--editor-error);
+}
+.station-state.off {
+  color: var(--faint);
+}
+
+/* the coils: a card each, the chosen one outlined */
+.station-coils {
+  flex-basis: 100% !important;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+.station-coil {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.station-coil.chosen {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.station-coil header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 650;
+}
+.station-fire {
+  margin-top: 6px;
+  padding: 10px !important;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--on-accent);
+  background: var(--editor-error);
+  border: none;
+}
+.station-fire:disabled {
+  background: var(--line);
+  color: var(--faint);
+}
+
+/* the separator: the servo drawn from its CAD model, and its settings */
+.station-servo-card {
+  align-items: center;
+}
+.station-servo-card h3 {
+  align-self: stretch;
+}
+.station-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.station-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* the lights: a small button for each pattern with a swatch of what it lights */
+.station-patterns {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.station-pattern {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px !important;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+.station-pattern.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.station-pattern .swatch {
+  width: 22px;
+  height: 14px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--stage);
+}
+.station-pattern.all_on .swatch {
+  background: radial-gradient(circle, #fff 0%, #f4f1e6 45%, #b9b4a5 100%);
+}
+.station-pattern.colors .swatch {
+  background: linear-gradient(90deg, #ff3b3b, #3bff6a, #3b7bff, #ffffff);
+}
+.station-pattern.demo .swatch {
+  background: repeating-linear-gradient(90deg, var(--stage) 0 4px, #ffb02e 4px 7px);
+}
+.station-pattern.off .swatch {
+  background: #0b0c0f;
+}
+.station-lamp {
+  display: grid;
+  grid-template-columns: 1fr 64px auto;
+  align-items: center;
+  gap: 8px;
+}
+.station-lamp input[type="number"] {
+  width: 100%;
+}
+
+/* the toggle: the lever in its position */
+.station-lever-card {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+.station-lever-card h3 {
+  flex-basis: 100%;
+}
+.station-lever {
+  width: 90px;
+  height: 135px;
+}
+.station-lever .plate {
+  fill: var(--stage);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.station-lever .stick {
+  stroke: #a9afba;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.station-lever .knob {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+.station-lever.off .stick,
+.station-lever.off .knob {
+  display: none;
+}
+.station-lever .pivot {
+  fill: var(--text);
+}
+.station-lever .mark {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+/* the curves and the logs */
+.station-curve {
+  margin: 0;
+}
+.station-curve svg {
+  width: 100%;
+  height: 140px;
+  background: var(--stage);
+  border-radius: 8px;
+}
+.station-curve .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.station-curve polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.station-curve figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.station-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+.station-log li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.station-log li.empty {
+  color: var(--faint);
+}
+.station-log time {
+  margin-right: 8px;
+  color: var(--muted);
+}
+
+/* the lights' playfield: the drawing with a ring on every lamp, the lamp lit alone glowing */
+.station-map-card {
+  flex: 1 1 auto !important;
+  align-items: center;
+}
+.station-column {
+  flex: 0 0 300px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+}
+.station-map {
+  position: relative;
+  max-width: 100%;
+  border-radius: 8px;
+  background: var(--stage);
+  overflow: hidden;
+}
+.station-map-drawing,
+.station-map-lamps {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.station-map-drawing svg {
+  width: 100%;
+  height: 100%;
+}
+.station-map-lamp {
+  fill: color-mix(in srgb, var(--accent) 18%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  cursor: pointer;
+}
+.station-map-lamp:hover {
+  fill: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.station-map-lamp.lit {
+  fill: #fff;
+  stroke: #fff;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #ffd36b);
+}
+.station-map-card .station-map {
+  height: max(420px, calc(100vh - 235px));
+}
+.station-column .station-map {
+  width: 100%;
+}
+.station-map-strip {
+  cursor: pointer;
+}
+.station-map-strip circle {
+  fill: color-mix(in srgb, var(--accent) 75%, transparent);
+  stroke: #fff;
+  stroke-width: 0.5;
+}
+.station-map-strip-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 9;
+  stroke-linejoin: round;
+  pointer-events: stroke;
+}
+.station-map-strip:hover circle {
+  fill: var(--accent);
+}
+.station-map-strip.lit circle {
+  fill: #fff;
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px #ffd36b);
+}
+.station-map-card h3 {
+  align-self: stretch;
+}
+
+/* the playfield around a device: the cut drawing with what the device reports drawn over it */
+.station-cutout {
+  position: relative;
+  height: var(--cut-h, 300px);
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--stage);
+}
+.station-cutout.empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: var(--muted);
+}
+.station-cutout-drawing,
+.station-cutout-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.station-cutout-drawing svg {
+  width: 100%;
+  height: 100%;
+}
+.station-compass .ring {
+  fill: none;
+  stroke: color-mix(in srgb, #fff 70%, transparent);
+  stroke-width: 0.5;
+}
+.station-compass .tick {
+  stroke: color-mix(in srgb, #fff 75%, transparent);
+  stroke-width: 0.35;
+}
+.station-compass .tick.major {
+  stroke: #fff;
+  stroke-width: 0.7;
+}
+.station-compass .mark {
+  font-size: 3.4px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #fff;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 0.6px;
+}
+.station-compass .pointer {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 0.3;
+  transition: transform 0.15s linear;
+}
+.station-drain .post {
+  fill: #3a3f48;
+  stroke: #fff;
+  stroke-width: 0.3;
+}
+.station-drain .ray {
+  stroke: #46d6ff;
+  stroke-width: 0.9;
+  filter: drop-shadow(0 0 1px #46d6ff);
+}
+.station-drain .ray.cut {
+  stroke: #ff5a5a;
+  filter: drop-shadow(0 0 1px #ff5a5a);
+}
+.station-drain .ball {
+  fill: #d9dde3;
+  stroke: #7a8088;
+  stroke-width: 0.4;
+}
+.station-coil-cut .touch {
+  fill: color-mix(in srgb, #ffd36b 45%, transparent);
+  stroke: #ffd36b;
+  stroke-width: 0.6;
+}
+.station-coil-cut .armed {
+  fill: none;
+  stroke: #ff5a5a;
+  stroke-width: 0.6;
+  stroke-dasharray: 1.5 1;
+}
+.station-coil-cut .flash {
+  fill: #fff;
+  opacity: 0;
+  animation: coil-flash 0.45s ease-out;
+}
+@keyframes coil-flash {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.station-cut-card {
+  flex-basis: 100% !important;
+}
+
+/* the Devices page: a tile for every tile of the warning lights, its device drawn live */
+.devices .station-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.devices .station-chip {
+  margin-left: 0;
+}
+.device-balls {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.devices-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+.device-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.device-tile.opens {
+  cursor: pointer;
+}
+.device-tile.opens:hover,
+.device-tile.opens:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  outline: none;
+}
+.device-tile header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.device-word {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.device-live {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-height: 60px;
+  flex: 1;
+}
+.device-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+}
+.device-big small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* the separator's servo drawn flat from its CAD model, the horn's sweep behind it */
+.station-servo-drawing {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+  border-radius: 8px;
+  background: var(--stage);
+}
+.station-servo-drawing .top {
+  fill: #2f343c;
+  stroke: #0b0d10;
+  stroke-width: 0.25;
+}
+.station-servo-drawing .servo {
+  fill: #23272e;
+  stroke: #0b0d10;
+  stroke-width: 0.25;
+}
+.station-servo-drawing .horn {
+  fill: #f3f1ea;
+  stroke: #6b6a64;
+  stroke-width: 0.25;
+}
+.station-servo-drawing .screw {
+  fill: #b9bec6;
+  stroke: #6b6a64;
+  stroke-width: 0.2;
+}
+.station-servo-drawing .sweep path {
+  fill: color-mix(in srgb, var(--accent) 14%, transparent);
+  stroke: none;
+}
+.station-servo-drawing .sweep .end {
+  stroke: var(--accent);
+  stroke-width: 0.35;
+  stroke-dasharray: 1 0.8;
+}
+
+/* the Devices page's gauges */
+.gauge {
+  position: relative;
+  width: 130px;
+  height: 130px;
+  margin: 0 auto;
+}
+.gauge svg {
+  width: 100%;
+  height: 100%;
+}
+.gauge .track {
+  fill: none;
+  stroke: var(--stage);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.gauge .fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 9;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.2s linear;
+}
+.gauge .tip {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.gauge.off .fill {
+  stroke: transparent;
+}
+.gauge-figure {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.gauge-figure b {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.gauge-figure b small {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.gauge-figure span {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gauge-pair {
+  display: flex;
+  justify-content: space-around;
+}
+.gauge-pair .gauge {
+  width: 104px;
+  height: 104px;
+  margin: 0;
+}
+.gauge-pair .gauge-figure b {
+  font-size: 22px;
+}
+.gauge-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.gauge-badge {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--stage);
+  color: var(--muted);
+}
+.gauge-badge.on {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+}
+.gauge-steps {
+  width: 100%;
+  height: 40px;
+}
+.gauge-steps .base {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.gauge-steps path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.gauge-coils {
+  display: flex;
+  gap: 8px;
+}
+.gauge-coil {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.gauge-coil .disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 20px;
+  font-weight: 700;
+  background: var(--stage);
+  color: var(--muted);
+  border: 2px solid var(--line);
+  overflow: hidden;
+}
+.gauge-coil .disc.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+.gauge-coil .disc.off {
+  opacity: 0.5;
+}
+.gauge-coil .flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  animation: coil-flash 0.45s ease-out;
+}
+.gauge-coil small {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.gauge-switch {
+  display: flex;
+  margin: 0 auto;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--stage);
+}
+.gauge-switch span {
+  min-width: 52px;
+  padding: 8px 0;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--faint);
+}
+.gauge-switch span.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.gauge-switch.off {
+  opacity: 0.5;
 }

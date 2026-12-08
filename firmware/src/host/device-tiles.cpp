@@ -16,7 +16,7 @@ const TileDevices TILES[deviceTiles::COUNT] = {
     {"Sea lion sensor", Device::ROTARY_SENSOR, Device::ROTARY_SENSOR, false},
     // The break beam cannot tell a missing beam from a clear one.
     {"Drain beam", Device::BREAK_BEAM, Device::BREAK_BEAM, false},
-    {"Bumpers", Device::SOLENOIDS, Device::SOLENOIDS, false},
+    {"Solenoids", Device::SOLENOIDS, Device::SOLENOIDS, false},
     {"Ball sensors", Device::IR_SENSING, Device::IR_SENSING, false},
     {"Targets & bells", Device::CONTACTS, Device::CONTACTS, false},
     // The servo takes its pulses without an answer.
