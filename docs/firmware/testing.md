@@ -945,6 +945,20 @@ The program `host-views` checks the [host's screens](host-screens.md), each fill
 
 ## Game rules
 
+### Expressions
+
+The program `expressions` checks the compiler of a game file's [conditions, values and actions](game-files.md#conditions-and-values) and the evaluator that runs its bytecode, with names, states and commands the test sets up.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `arithmetic` | computer | Evaluate sums, products, signs, divisions and remainders, sums past the range of 32 bits, divisions by 0 and numbers with the units s and ms | Each binds as the grammar sets, a result past the range stops at its end, a division by 0 gives 0, and 2s gives 2000 |
+| `logic` | computer | Evaluate comparisons and combinations with and, or and not | A comparison gives 1 or 0, 0 counts as false, and `not 1 == 2` reads as `not (1 == 2)` |
+| `names` | computer | Evaluate variables, list entries at constant and computed indices, event fields, states, a state that takes a name, sum, count, min, max, abs and random, then draw again from the same seed | Each reads what it names, a computed index outside the list stops at its first or last entry, and the draws stay in their range and repeat |
+| `actions` | computer | Run assignments with =, += and -= on a variable with a multiplier and on list entries, then commands with words, values, an optional value and a value in nested parentheses | Each changes what it names, += takes the multiplier, and each command gets its arguments in their order. The value in nested parentheses ends at the parenthesis that closes the first one |
+| `mistakes` | computer | Compile conditions and action lines with each kind of mistake the compiler knows, those in a command's arguments included | Each is refused with the reason expected for it and the column it stands at |
+| `stack-depth` | computer | Compile an expression that needs the whole stack, one that needs more, one nested past the compiler's room, and a constant into a room one byte short | The first runs and gives its value, and the others are refused |
+| `stack-guard` | computer | Run compiled bytecode with its first constant cut off, so an operation and the end find an empty stack, then constants joined to one more than the stack holds | A number taken from the empty stack counts as 0, so the cut subtraction gives −2 and the cut end 0. The joined constants give the last one the stack holds |
+
 ### Variables
 
 The program `variables` checks the [store of a game file's variables](game-files.md#variables), with variables the test declares and texts of files it writes.

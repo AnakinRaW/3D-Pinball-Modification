@@ -1,0 +1,818 @@
+#include "expression.h"
+#include "game/rules/expressions/expression-code.h"
+#include "game/rules/expressions/expression-compiler.h"
+#include "game/rules/expressions/expression-parser.h"
+#include "game/rules/engine/variable-store.h"
+#include "logging/debug-log.h"
+#include <assert.h>
+#include <string.h>
+
+namespace {
+
+using Op = ExpressionOp;
+
+constexpr int32_t MS_PER_S = 1000;   // the unit s gives milliseconds
+constexpr int64_t DECIMAL = 10;      // the base of a number's digits
+constexpr size_t U16_BYTES = EXPRESSION_U16_BYTES;
+constexpr size_t I32_BYTES = EXPRESSION_I32_BYTES;
+constexpr unsigned BYTE_BITS = 8;
+
+/// A word the lexer gives as a token of its own kind, with the operation it stands for.
+struct Keyword {
+    const char* text;
+    int token;
+    Op op;
+};
+
+constexpr Keyword KEYWORDS[] = {
+    {"and", TOKEN_AND, Op::AND},
+    {"or", TOKEN_OR, Op::OR},
+    {"not", TOKEN_NOT, Op::NOT},
+    {"abs", TOKEN_FUNCTION_ONE, Op::ABS},
+    {"min", TOKEN_FUNCTION_TWO, Op::MIN},
+    {"max", TOKEN_FUNCTION_TWO, Op::MAX},
+    {"random", TOKEN_FUNCTION_TWO, Op::RANDOM},
+    {"sum", TOKEN_LIST_FUNCTION, Op::SUM},
+    {"count", TOKEN_LIST_FUNCTION, Op::COUNT},
+};
+
+/// The symbols, those of two characters first, so == wins over =.
+constexpr Keyword SYMBOLS[] = {
+    {"==", TOKEN_EQUAL, Op::EQUAL},
+    {"!=", TOKEN_UNEQUAL, Op::UNEQUAL},
+    {"<=", TOKEN_LESS_OR_EQUAL, Op::LESS_OR_EQUAL},
+    {">=", TOKEN_GREATER_OR_EQUAL, Op::GREATER_OR_EQUAL},
+    {"+=", TOKEN_INCREASE, Op::INCREASE},
+    {"-=", TOKEN_DECREASE, Op::DECREASE},
+    {"<", TOKEN_LESS, Op::LESS},
+    {">", TOKEN_GREATER, Op::GREATER},
+    {"+", TOKEN_PLUS, Op::ADD},
+    {"-", TOKEN_MINUS, Op::SUBTRACT},
+    {"*", TOKEN_TIMES, Op::MULTIPLY},
+    {"/", TOKEN_DIVIDE, Op::DIVIDE},
+    {"%", TOKEN_REMAINDER, Op::REMAINDER},
+    {"(", TOKEN_OPEN, Op::END},
+    {")", TOKEN_CLOSE, Op::END},
+    {"[", TOKEN_OPEN_INDEX, Op::END},
+    {"]", TOKEN_CLOSE_INDEX, Op::END},
+    {",", TOKEN_COMMA, Op::END},
+    {"=", TOKEN_SET, Op::SET},
+};
+
+bool isLetter(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+}
+
+bool isDigit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+bool isSpace(char c) {
+    return c == ' ' || c == '\t';
+}
+
+bool same(const char* text, size_t length, const char* word) {
+    return strlen(word) == length && strncmp(text, word, length) == 0;
+}
+
+/// Gets whether an argument of a command's list is a word, such as 'w' or the optional 'W'.
+bool isWord(char kind) {
+    return kind == 'w' || kind == 'W';
+}
+
+}   // namespace
+
+void ExpressionEmitter::byte(uint8_t b) {
+    if (used >= room) {
+        full = true;
+        return;
+    }
+    code[used++] = b;
+}
+
+void ExpressionEmitter::u16(uint16_t v) {
+    byte(static_cast<uint8_t>(v & UINT8_MAX));
+    byte(static_cast<uint8_t>(v >> BYTE_BITS));
+}
+
+void ExpressionEmitter::i32(int32_t v) {
+    const uint32_t u = static_cast<uint32_t>(v);
+    for (size_t i = 0; i < I32_BYTES; ++i) {
+        byte(static_cast<uint8_t>((u >> (BYTE_BITS * i)) & UINT8_MAX));
+    }
+}
+
+void ExpressionEmitter::op(ExpressionOp o, int change) {
+    byte(static_cast<uint8_t>(o));
+    depth += change;
+    deepest = depth > deepest ? depth : deepest;
+}
+
+void ExpressionEmitter::constant(int32_t v) {
+    op(Op::CONSTANT, 1);
+    i32(v);
+}
+
+ExpressionParser::ExpressionParser(const char* text, size_t length, const ExpressionNames& names,
+                                   uint8_t* code, size_t room, bool action)
+    : text(text), length(length), names(names), action(action) {
+    out.code = code;
+    out.room = room;
+}
+
+CompileResult ExpressionParser::compile() {
+    size_t first = 0;
+    while (first < length && isSpace(text[first])) {
+        ++first;
+    }
+    if (length > UINT16_MAX) {
+        fail(0, "line too long");
+    } else if (action && first >= length) {
+        fail(first, "action empty");
+    } else if (exprparse(*this) == 0) {
+        out.op(Op::END, 0);
+        if (out.full) {
+            fail(length, "line too long for its room");
+        } else if (out.deepest > EXPRESSION_STACK_DEPTH) {
+            fail(0, "expression nests too deep");
+        }
+    } else if (error == nullptr) {
+        fail(lastStart, "line unreadable");
+    }
+    CompileResult r;
+    if (error != nullptr) {
+        r.column = static_cast<uint16_t>(errorAt + 1);
+        r.error = error;
+        return r;
+    }
+    r.ok = true;
+    r.bytes = static_cast<uint16_t>(out.used);
+    return r;
+}
+
+bool ExpressionParser::fail(size_t where, const char* reason) {
+    // The first mistake is the one reported, since every later one may follow from it.
+    if (error == nullptr) {
+        DEBUG_LOG("expression: column %u: %s\n", unsigned(where + 1), reason);
+        error = reason;
+        errorAt = where;
+    }
+    return false;
+}
+
+int ExpressionParser::lex(ExpressionValue& v) {
+    v = ExpressionValue{};
+    if (mode == Mode::START) {
+        mode = action ? Mode::FIRST_WORD : Mode::EXPRESSION;
+        return action ? TOKEN_ACTION_START : TOKEN_EXPRESSION_START;
+    }
+    while (at < length && isSpace(text[at])) {
+        ++at;
+    }
+    lastStart = at;
+    v.start = static_cast<uint16_t>(at);
+    if (at >= length) {
+        return TOKEN_YYEOF;
+    }
+
+    // An action line's first word decides how the line reads: a name before [, =, += or -= opens
+    // an assignment, and any other word names a command.
+    int wordToken = 0;
+    if (mode == Mode::FIRST_WORD) {
+        mode = Mode::ARGUMENTS;
+        if (isLetter(text[at])) {
+            scanName(length);
+            if (isAssignment(at)) {
+                mode = Mode::ASSIGNMENT;
+                v.length = static_cast<uint16_t>(at - v.start);
+                return TOKEN_NAME;
+            }
+            at = v.start;
+        }
+        wordToken = TOKEN_COMMAND;
+    } else if (mode == Mode::ARGUMENTS) {
+        if (text[at] != '(') {
+            wordToken = TOKEN_ARGUMENT;
+        } else {
+            mode = Mode::VALUE;
+        }
+    }
+    if (wordToken != 0) {
+        // A command's word and an argument without parentheses run up to the next space.
+        while (at < length && !isSpace(text[at])) {
+            ++at;
+        }
+        v.length = static_cast<uint16_t>(at - v.start);
+        return wordToken;
+    }
+
+    const char c = text[at];
+    if (isDigit(c)) {
+        return scanNumber(v, length);
+    }
+    if (isLetter(c)) {
+        scanName(length);
+        v.length = static_cast<uint16_t>(at - v.start);
+        for (const Keyword& k : KEYWORDS) {
+            if (same(text + v.start, v.length, k.text)) {
+                v.number = static_cast<int32_t>(k.op);
+                return k.token;
+            }
+        }
+        return TOKEN_NAME;
+    }
+    return symbol(v);
+}
+
+int ExpressionParser::symbol(ExpressionValue& v) {
+    const bool assigns = mode == Mode::ASSIGNMENT;
+    for (const Keyword& s : SYMBOLS) {
+        const size_t n = strlen(s.text);
+        if (at + n > length || strncmp(text + at, s.text, n) != 0) {
+            continue;
+        }
+        const bool assignment =
+            s.token == TOKEN_SET || s.token == TOKEN_INCREASE || s.token == TOKEN_DECREASE;
+        if (assignment && !assigns) {
+            if (s.token != TOKEN_SET) {
+                continue;
+            }
+            fail(at, "== compares, = assigns only in an action");
+            return TOKEN_EXPRerror;
+        }
+        at += n;
+        v.length = static_cast<uint16_t>(n);
+        v.number = static_cast<int32_t>(s.op);
+        // A command's value in parentheses ends with the parenthesis that closes the first one.
+        if (mode == Mode::VALUE && s.token == TOKEN_OPEN) {
+            ++valueDepth;
+        } else if (mode == Mode::VALUE && s.token == TOKEN_CLOSE && --valueDepth == 0) {
+            mode = Mode::ARGUMENTS;
+        }
+        return s.token;
+    }
+    fail(at, "character unknown");
+    return TOKEN_EXPRerror;
+}
+
+int ExpressionParser::scanNumber(ExpressionValue& v, size_t end) {
+    int64_t n = 0;
+    while (at < end && isDigit(text[at])) {
+        n = n * DECIMAL + (text[at] - '0');
+        ++at;
+        if (n > INT32_MAX) {
+            fail(v.start, "number too large");
+            return TOKEN_EXPRerror;
+        }
+    }
+    if (at + 1 < end && text[at] == 'm' && text[at + 1] == 's') {
+        at += 2;
+    } else if (at < end && text[at] == 's') {
+        n *= MS_PER_S;
+        ++at;
+        if (n > INT32_MAX) {
+            fail(v.start, "number too large");
+            return TOKEN_EXPRerror;
+        }
+    }
+    if (at < end && (isLetter(text[at]) || isDigit(text[at]))) {
+        fail(v.start, "unit unknown, s or ms");
+        return TOKEN_EXPRerror;
+    }
+    v.number = static_cast<int32_t>(n);
+    v.length = static_cast<uint16_t>(at - v.start);
+    return TOKEN_NUMBER;
+}
+
+void ExpressionParser::scanName(size_t end) {
+    // A name is a run of letters, digits and underscores. Its parts join with dots.
+    while (at < end) {
+        const char c = text[at];
+        const bool part = isLetter(c) || isDigit(c);
+        const bool dot =
+            c == '.' && at + 1 < end && (isLetter(text[at + 1]) || isDigit(text[at + 1]));
+        if (!part && !dot) {
+            break;
+        }
+        ++at;
+    }
+}
+
+bool ExpressionParser::isAssignment(size_t from) const {
+    while (from < length && isSpace(text[from])) {
+        ++from;
+    }
+    if (from >= length) {
+        return false;
+    }
+    const char c = text[from];
+    const char d = from + 1 < length ? text[from + 1] : '\0';
+    return c == '[' || (c == '=' && d != '=') || ((c == '+' || c == '-') && d == '=');
+}
+
+void ExpressionParser::syntaxError(const ExpressionExpected& expected) {
+    if (expected.value) {
+        fail(lastStart, "value expected");
+    } else if (expected.name) {
+        fail(lastStart, "name expected");
+    } else if (expected.comma && !expected.close) {
+        fail(lastStart, ", expected");
+    } else if (expected.close) {
+        fail(lastStart, ") expected");
+    } else if (expected.closeIndex) {
+        fail(lastStart, "] expected");
+    } else if (expected.closer) {
+        fail(lastStart, "nothing open here");
+    } else {
+        fail(lastStart, "operator expected");
+    }
+}
+
+void ExpressionParser::exhausted() {
+    fail(lastStart, "expression nests too deep");
+}
+
+bool ExpressionParser::listIndexFits(size_t codeAt, uint8_t size) const {
+    // A constant index, or a negated one, is known while the line compiles. Any other index is
+    // computed and held to the list's ends while the line runs.
+    const size_t n = out.used - codeAt;
+    const bool constant = n >= 1 + I32_BYTES && out.code[codeAt] == uint8_t(Op::CONSTANT);
+    if (!constant || (n != 1 + I32_BYTES && n != 2 + I32_BYTES)) {
+        return true;
+    }
+    if (n == 2 + I32_BYTES && out.code[codeAt + 1 + I32_BYTES] != uint8_t(Op::NEGATE)) {
+        return true;
+    }
+    uint32_t u = 0;
+    for (size_t i = 0; i < I32_BYTES; ++i) {
+        u |= uint32_t(out.code[codeAt + 1 + i]) << (BYTE_BITS * i);
+    }
+    const int64_t v = n == 1 + I32_BYTES ? int64_t(int32_t(u)) : -int64_t(int32_t(u));
+    return v >= 0 && v < size;
+}
+
+void ExpressionParser::constant(const ExpressionValue& number) {
+    out.constant(number.number);
+}
+
+bool ExpressionParser::name(const ExpressionValue& name) {
+    NameRef ref;
+    if (!names.name(text + name.start, name.length, ref)) {
+        return fail(name.start, "name unknown");
+    }
+    if (ref.kind == NameRef::Kind::VARIABLE) {
+        if (ref.size != 1) {
+            return fail(name.start, "a list needs an index");
+        }
+        out.op(Op::VARIABLE, 1);
+    } else {
+        out.op(ref.kind == NameRef::Kind::FIELD ? Op::FIELD : Op::STATE, 1);
+    }
+    out.u16(ref.index);
+    return true;
+}
+
+bool ExpressionParser::indexOpens(const ExpressionValue& list, ExpressionValue& mark) {
+    NameRef ref;
+    if (!names.name(text + list.start, list.length, ref)) {
+        return fail(list.start, "name unknown");
+    }
+    if (ref.kind != NameRef::Kind::VARIABLE || ref.size < 2) {
+        return fail(list.start, "no list, so no index");
+    }
+    mark = ExpressionValue{};
+    mark.number = static_cast<int32_t>(out.used);
+    return true;
+}
+
+bool ExpressionParser::item(const ExpressionValue& list, const ExpressionValue& mark,
+                            const ExpressionValue& index) {
+    NameRef ref;
+    names.name(text + list.start, list.length, ref);
+    if (!listIndexFits(static_cast<size_t>(mark.number), ref.size)) {
+        return fail(index.start, "index outside the list");
+    }
+    out.op(Op::ITEM, 0);
+    out.u16(ref.index);
+    out.byte(ref.size);
+    return true;
+}
+
+bool ExpressionParser::state(const ExpressionValue& function, const ExpressionValue& argument) {
+    uint16_t state = 0;
+    if (!names.call(text + function.start, function.length, text + argument.start, argument.length,
+                    state)) {
+        return fail(function.start, "function unknown");
+    }
+    out.op(Op::STATE, 1);
+    out.u16(state);
+    return true;
+}
+
+bool ExpressionParser::list(const ExpressionValue& function, const ExpressionValue& argument) {
+    NameRef ref;
+    if (!names.name(text + argument.start, argument.length, ref) ||
+        ref.kind != NameRef::Kind::VARIABLE) {
+        return fail(argument.start, "variable unknown");
+    }
+    out.op(static_cast<Op>(function.number), 1);
+    out.u16(ref.index);
+    out.byte(ref.size);
+    return true;
+}
+
+void ExpressionParser::call(const ExpressionValue& function, int arguments) {
+    out.op(static_cast<Op>(function.number), 1 - arguments);
+}
+
+void ExpressionParser::binary(ExpressionOp op) {
+    out.op(op, -1);
+}
+
+void ExpressionParser::unary(ExpressionOp op) {
+    out.op(op, 0);
+}
+
+bool ExpressionParser::target(const ExpressionValue& name) {
+    NameRef ref;
+    if (!names.name(text + name.start, name.length, ref)) {
+        return fail(name.start, "name unknown");
+    }
+    if (ref.kind != NameRef::Kind::VARIABLE) {
+        return fail(name.start, "only a variable takes a value");
+    }
+    if (ref.size != 1) {
+        return fail(name.start, "a list needs an index");
+    }
+    return true;
+}
+
+bool ExpressionParser::listTarget(const ExpressionValue& name, ExpressionValue& mark) {
+    NameRef ref;
+    if (!names.name(text + name.start, name.length, ref)) {
+        return fail(name.start, "name unknown");
+    }
+    if (ref.kind != NameRef::Kind::VARIABLE) {
+        return fail(name.start, "only a variable takes a value");
+    }
+    if (ref.size < 2) {
+        return fail(name.start, "no list, so no index");
+    }
+    mark = ExpressionValue{};
+    mark.number = static_cast<int32_t>(out.used);
+    return true;
+}
+
+bool ExpressionParser::targetIndex(const ExpressionValue& name, const ExpressionValue& mark,
+                                   const ExpressionValue& index) {
+    NameRef ref;
+    names.name(text + name.start, name.length, ref);
+    if (!listIndexFits(static_cast<size_t>(mark.number), ref.size)) {
+        return fail(index.start, "index outside the list");
+    }
+    return true;
+}
+
+void ExpressionParser::store(const ExpressionValue& target, const ExpressionValue& assign,
+                             bool indexed) {
+    NameRef ref;
+    names.name(text + target.start, target.length, ref);
+    const Op op = static_cast<Op>(assign.number);
+    if (indexed) {
+        const Op itemOp = op == Op::SET        ? Op::SET_ITEM
+                          : op == Op::INCREASE ? Op::INCREASE_ITEM
+                                               : Op::DECREASE_ITEM;
+        out.op(itemOp, -2);
+        out.u16(ref.index);
+        out.byte(ref.size);
+    } else {
+        out.op(op, -1);
+        out.u16(ref.index);
+    }
+}
+
+bool ExpressionParser::command(const ExpressionValue& word) {
+    if (!names.command(text + word.start, word.length, spec)) {
+        return fail(word.start, "command unknown");
+    }
+    argumentCount = 0;
+    return true;
+}
+
+bool ExpressionParser::nextArgument(size_t where, char& kind) {
+    const size_t kinds = strlen(spec.arguments);
+    if (argumentCount >= kinds || argumentCount >= CommandSpec::ARGUMENTS_MAX) {
+        return fail(where, "too many arguments");
+    }
+    kind = spec.arguments[argumentCount];
+    return true;
+}
+
+bool ExpressionParser::bareArgument(const ExpressionValue& argument) {
+    char kind = 0;
+    if (!nextArgument(argument.start, kind)) {
+        return false;
+    }
+    if (isWord(kind)) {
+        int32_t word = 0;
+        if (!names.word(spec.id, argumentCount, text + argument.start, argument.length, word)) {
+            return fail(argument.start, "word unknown to the command");
+        }
+        out.constant(word);
+        ++argumentCount;
+        return true;
+    }
+
+    // A value without parentheses is one number or one name, which the lexer reads again inside
+    // the argument's bounds.
+    const size_t resume = at;
+    const size_t end = argument.start + argument.length;
+    at = argument.start;
+    ExpressionValue v;
+    v.start = argument.start;
+    bool read = false;
+    if (isDigit(text[at])) {
+        read = scanNumber(v, end) == TOKEN_NUMBER && at == end;
+        if (read) {
+            out.constant(v.number);
+        }
+    } else if (isLetter(text[at])) {
+        scanName(end);
+        v.length = static_cast<uint16_t>(at - v.start);
+        if (at != end) {
+            read = false;
+        } else if (!name(v)) {
+            at = resume;
+            return false;
+        } else {
+            read = true;
+        }
+    }
+    at = resume;
+    if (!read) {
+        return fail(argument.start, "a value with an operator stands in parentheses");
+    }
+    ++argumentCount;
+    return true;
+}
+
+bool ExpressionParser::valueArgument(const ExpressionValue& open) {
+    char kind = 0;
+    if (!nextArgument(open.start, kind)) {
+        return false;
+    }
+    if (isWord(kind)) {
+        return fail(open.start, "a word expected");
+    }
+    ++argumentCount;
+    return true;
+}
+
+bool ExpressionParser::endCommand() {
+    const size_t kinds = strlen(spec.arguments);
+    if (argumentCount < kinds && spec.arguments[argumentCount] >= 'a' &&
+        spec.arguments[argumentCount] <= 'z') {
+        return fail(length, "argument missing");
+    }
+    out.op(Op::COMMAND, -int(argumentCount));
+    out.byte(spec.id);
+    out.byte(argumentCount);
+    return true;
+}
+
+bool ExpressionNames::call(const char*, size_t, const char*, size_t, uint16_t&) const {
+    return false;
+}
+
+bool ExpressionNames::command(const char*, size_t, CommandSpec&) const {
+    return false;
+}
+
+bool ExpressionNames::word(uint8_t, uint8_t, const char*, size_t, int32_t&) const {
+    return false;
+}
+
+CompileResult compileExpression(const char* text, size_t length, const ExpressionNames& names,
+                                uint8_t* code, size_t room) {
+    ExpressionParser parser(text, length, names, code, room, false);
+    return parser.compile();
+}
+
+CompileResult compileAction(const char* text, size_t length, const ExpressionNames& names,
+                            uint8_t* code, size_t room) {
+    ExpressionParser parser(text, length, names, code, room, true);
+    return parser.compile();
+}
+
+namespace {
+
+// Arithmetic that saturates at the range of a 32-bit number.
+int32_t clamp(int64_t v) {
+    if (v > INT32_MAX) {
+        return INT32_MAX;
+    }
+    if (v < INT32_MIN) {
+        return INT32_MIN;
+    }
+    return static_cast<int32_t>(v);
+}
+
+uint16_t readU16(const uint8_t* code) {
+    return static_cast<uint16_t>(unsigned(code[0]) | (unsigned(code[1]) << BYTE_BITS));
+}
+
+int32_t readI32(const uint8_t* code) {
+    uint32_t u = 0;
+    for (size_t i = 0; i < I32_BYTES; ++i) {
+        u |= uint32_t(code[i]) << (BYTE_BITS * i);
+    }
+    return static_cast<int32_t>(u);
+}
+
+/// Holds a computed index to the ends of its list.
+uint16_t entry(uint16_t slot, uint8_t size, int32_t index) {
+    if (index < 0) {
+        index = 0;
+    } else if (index >= size) {
+        index = size - 1;
+    }
+    return static_cast<uint16_t>(slot + index);
+}
+
+int32_t binary(Op op, int32_t a, int32_t b) {
+    switch (op) {
+    case Op::ADD:
+        return clamp(int64_t(a) + b);
+    case Op::SUBTRACT:
+        return clamp(int64_t(a) - b);
+    case Op::MULTIPLY:
+        return clamp(int64_t(a) * b);
+    case Op::DIVIDE:
+        return b == 0 ? 0 : clamp(int64_t(a) / b);
+    case Op::REMAINDER:
+        return b == 0 ? 0 : int32_t(int64_t(a) % b);
+    case Op::EQUAL:
+        return a == b;
+    case Op::UNEQUAL:
+        return a != b;
+    case Op::LESS:
+        return a < b;
+    case Op::LESS_OR_EQUAL:
+        return a <= b;
+    case Op::GREATER:
+        return a > b;
+    case Op::GREATER_OR_EQUAL:
+        return a >= b;
+    case Op::AND:
+        return a != 0 && b != 0;
+    case Op::OR:
+        return a != 0 || b != 0;
+    case Op::MIN:
+        return a < b ? a : b;
+    case Op::MAX:
+        return a > b ? a : b;
+    default:
+        return 0;
+    }
+}
+
+/// The evaluator's numbers. The compiler counts the depth each line needs and refuses a line
+/// deeper than EXPRESSION_STACK_DEPTH. A push onto the full stack is dropped and a pop from the
+/// empty one gives 0, so bytecode the compiler did not write stays inside the array.
+struct Stack {
+    int32_t values[EXPRESSION_STACK_DEPTH] = {};
+    uint8_t top = 0;
+
+    void push(int32_t v) {
+        if (top < EXPRESSION_STACK_DEPTH) {
+            values[top++] = v;
+        }
+    }
+
+    int32_t pop() { return top > 0 ? values[--top] : 0; }
+};
+
+}   // namespace
+
+int32_t runExpression(const uint8_t* code, ExpressionContext& context) {
+    Stack stack;
+    VariableStore& v = context.variables;
+    size_t at = 0;
+    for (;;) {
+        const Op op = static_cast<Op>(code[at++]);
+        switch (op) {
+        case Op::END:
+            return stack.pop();
+        case Op::CONSTANT:
+            stack.push(readI32(code + at));
+            at += I32_BYTES;
+            break;
+        case Op::VARIABLE:
+            stack.push(v.get(readU16(code + at)));
+            at += U16_BYTES;
+            break;
+        case Op::FIELD: {
+            const uint16_t field = readU16(code + at);
+            at += U16_BYTES;
+            stack.push(field < context.fieldCount ? context.fields[field] : 0);
+            break;
+        }
+        case Op::STATE: {
+            const uint16_t state = readU16(code + at);
+            at += U16_BYTES;
+            stack.push(context.states != nullptr ? context.states->state(state) : 0);
+            break;
+        }
+        case Op::ITEM: {
+            const uint16_t slot = readU16(code + at);
+            const uint8_t size = code[at + U16_BYTES];
+            at += U16_BYTES + 1;
+            stack.push(v.get(entry(slot, size, stack.pop())));
+            break;
+        }
+        case Op::SUM:
+        case Op::COUNT: {
+            const uint16_t slot = readU16(code + at);
+            const uint8_t size = code[at + U16_BYTES];
+            at += U16_BYTES + 1;
+            int64_t result = 0;
+            for (uint8_t i = 0; i < size; ++i) {
+                const int32_t e = v.get(static_cast<uint16_t>(slot + i));
+                result += op == Op::SUM ? e : (e != 0 ? 1 : 0);
+            }
+            stack.push(clamp(result));
+            break;
+        }
+        case Op::NEGATE:
+            stack.push(clamp(-int64_t(stack.pop())));
+            break;
+        case Op::NOT:
+            stack.push(stack.pop() == 0 ? 1 : 0);
+            break;
+        case Op::ABS: {
+            const int64_t a = stack.pop();
+            stack.push(clamp(a < 0 ? -a : a));
+            break;
+        }
+        case Op::RANDOM: {
+            const int32_t high = stack.pop();
+            const int32_t low = stack.pop();
+            stack.push(v.random(low, high));
+            break;
+        }
+        case Op::SET:
+        case Op::INCREASE:
+        case Op::DECREASE: {
+            const uint16_t slot = readU16(code + at);
+            at += U16_BYTES;
+            const int32_t value = stack.pop();
+            if (op == Op::SET) {
+                v.set(slot, value);
+            } else if (op == Op::INCREASE) {
+                v.add(slot, value);
+            } else {
+                v.set(slot, clamp(int64_t(v.get(slot)) - value));
+            }
+            break;
+        }
+        case Op::SET_ITEM:
+        case Op::INCREASE_ITEM:
+        case Op::DECREASE_ITEM: {
+            const uint16_t slot = readU16(code + at);
+            const uint8_t size = code[at + U16_BYTES];
+            at += U16_BYTES + 1;
+            const int32_t value = stack.pop();
+            const uint16_t e = entry(slot, size, stack.pop());
+            if (op == Op::SET_ITEM) {
+                v.set(e, value);
+            } else if (op == Op::INCREASE_ITEM) {
+                v.add(e, value);
+            } else {
+                v.set(e, clamp(int64_t(v.get(e)) - value));
+            }
+            break;
+        }
+        case Op::COMMAND: {
+            const uint8_t id = code[at];
+            const uint8_t wanted = code[at + 1];
+            at += 2;
+            const uint8_t count = wanted < stack.top ? wanted : stack.top;
+            stack.top = static_cast<uint8_t>(stack.top - count);
+            if (context.commands != nullptr) {
+                context.commands->run(id, stack.values + stack.top, count);
+            }
+            break;
+        }
+        default:
+            if (op >= Op::ADD && op <= Op::MAX) {
+                const int32_t b = stack.pop();
+                const int32_t a = stack.pop();
+                stack.push(binary(op, a, b));
+                break;
+            }
+            // Only the compiler writes bytecode, so an unknown operation cannot occur.
+            assert(false);
+            return 0;
+        }
+    }
+}
