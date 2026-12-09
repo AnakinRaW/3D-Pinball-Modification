@@ -1582,7 +1582,9 @@ void testHighScores() {
     HighScoresView v;
     const HighScoresView::Entry entries[] = {
         {"ANNA", 1352330, false}, {"MAXI", 1288450, true}, {"LEA", 980120, true}};
-    v.build(rig.parent, "CLASSIC", entries, 3, nullptr, 15, pressed, nullptr);
+    const HighScoresView::Record records[] = {{"Sea Lion Spinner", "JULE", 23, true},
+                                              {"Bumper Basher", "ANNA", 5000000000, false}};
+    v.build(rig.parent, "CLASSIC", entries, 3, records, 2, nullptr, 15, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,288,450"));
     // the lines stand 27 px apart from 46 px, and the layout's line names the last
@@ -1606,13 +1608,33 @@ void testHighScores() {
     TEST_ASSERT_EQUAL_INT32(HighScoresView::PLAY_AGAIN, last.action);
     tapText(v.root(), "GAMES");
     TEST_ASSERT_EQUAL_INT32(HighScoresView::GAMES, last.action);
-    // the players' scores stand below a list none of them made
-    v.build(rig.parent, "CLASSIC", entries, 3, "P1 TOM 212,300", 15, pressed, nullptr);
+    // the champions stand hidden in the list's place, each new record lit, until the view shows
+    // them in place of the list
+    lv_obj_t* table = v.built().object("table");
+    lv_obj_t* champions = v.built().object("records");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(table));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(champions));
+    lv_obj_t* spinner = lv_obj_get_parent(find(v.root(), "Sea Lion Spinner"));
+    TEST_ASSERT_EQUAL_PTR(spinner, lv_obj_get_parent(find(v.root(), "JULE")));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "5,000,000,000"));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
+                            hex(lv_obj_get_style_border_color(spinner, LV_PART_MAIN)));
+    v.showChampions(true);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(table));
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(champions));
+    v.showChampions(false);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(table));
+    // the players' scores stand below a list none of them made, and a game without records keeps
+    // the list
+    v.build(rig.parent, "CLASSIC", entries, 3, nullptr, 0, "P1 TOM 212,300", 15, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "P1 TOM 212,300"));
     // the lines then stand 24 px apart
     lv_obj_get_coords(v.built().object("line"), &a);
     TEST_ASSERT_EQUAL_INT32(46 + 2 * 24, a.y1);
+    TEST_ASSERT_NULL(v.built().object("records"));
+    v.showChampions(true);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(v.built().object("table")));
 }
 
 // test view: the coils' page shows its values, an item's label its item's value, a widget named

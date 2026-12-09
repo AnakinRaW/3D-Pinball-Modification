@@ -11,10 +11,14 @@
 //                 often, six at most
 //   full          a new name replaces the name entered least often that is no player's last
 //   names-file    the known names read back what they wrote, and a broken file leaves none
+//   champions     the best value of a game takes a category's record where it beats it, and the
+//                 player who took it names it
+//   champions-file the list reads back its champions, and leaves out a broken champion
 //
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "host/high-scores.h"
+#include <stdint.h>
 #include <string.h>
 #include <unity.h>
 
@@ -180,6 +184,93 @@ static void testNamesFile() {
     TEST_ASSERT_EQUAL_UINT32(0, back.count("TOM"));
 }
 
+static void testChampions() {
+    HighScoreList list;
+    const int64_t scores[] = {100, 200, 300};
+    uint8_t places[HighScoreList::PLAYERS] = {};
+    list.enter(scores, 3, places);
+    // Of two players with the same value the earlier one takes the record.
+    const int64_t first[] = {3, 7, 7};
+    TEST_ASSERT_TRUE(list.enterChampion("Loop Master", first, 3));
+    const int64_t none[] = {0, -2};
+    TEST_ASSERT_FALSE(list.enterChampion("Sea Lion Spinner", none, 2));
+    TEST_ASSERT_EQUAL_UINT8(1, list.champions());
+    const HighScoreList::Champion& loop = list.champion(0);
+    TEST_ASSERT_EQUAL_STRING("Loop Master", loop.title);
+    TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, loop.name);
+    TEST_ASSERT_TRUE(loop.value == 7);
+    TEST_ASSERT_TRUE(loop.fresh);
+    TEST_ASSERT_EQUAL_UINT8(1, loop.player);
+    // Only the player who took the record names it.
+    list.nameChampions(2, "TOM");
+    TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, loop.name);
+    list.nameChampions(1, "lea");
+    TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, loop.name);
+    list.nameChampions(1, "LEA");
+    TEST_ASSERT_EQUAL_STRING("LEA", loop.name);
+    // The next game's enter() takes the mark, and an equal value leaves the record to LEA.
+    list.enter(scores, 1, places);
+    TEST_ASSERT_FALSE(loop.fresh);
+    const int64_t equal[] = {7};
+    TEST_ASSERT_FALSE(list.enterChampion("Loop Master", equal, 1));
+    list.nameChampions(1, "TOM");
+    TEST_ASSERT_EQUAL_STRING("LEA", loop.name);
+    const int64_t beaten[] = {5, 9000000000};
+    TEST_ASSERT_TRUE(list.enterChampion("Loop Master", beaten, 2));
+    TEST_ASSERT_TRUE(loop.value == 9000000000);
+    TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, loop.name);
+    // A title too long and a new title once every category is kept change nothing.
+    const int64_t one[] = {1};
+    TEST_ASSERT_FALSE(list.enterChampion("A TITLE OF TWENTY-ONE", one, 1));
+    char title[] = "CATEGORY A";
+    for (uint8_t i = 1; i < HighScoreList::CATEGORIES; ++i) {
+        title[9] = char('A' + i);
+        TEST_ASSERT_TRUE(list.enterChampion(title, one, 1));
+    }
+    TEST_ASSERT_FALSE(list.enterChampion("ONE TOO MANY", one, 1));
+    TEST_ASSERT_EQUAL_UINT8(HighScoreList::CATEGORIES, list.champions());
+}
+
+static void testChampionsFile() {
+    HighScoreList list;
+    const int64_t scores[] = {500};
+    uint8_t places[HighScoreList::PLAYERS] = {};
+    list.enter(scores, 1, places);
+    const int64_t loops[] = {9223372036854775807};
+    const int64_t turns[] = {14};
+    list.enterChampion("Loop Master", loops, 1);
+    list.enterChampion("Sea Lion Spinner", turns, 1);
+    list.nameChampions(0, "ANNA");
+    char text[TEXT_BYTES];
+    size_t n = 0;
+    TEST_ASSERT_TRUE(list.write(text, sizeof text, n));
+    HighScoreList back;
+    TEST_ASSERT_TRUE(back.read(text, n) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(1, back.count());
+    TEST_ASSERT_EQUAL_UINT8(2, back.champions());
+    TEST_ASSERT_EQUAL_STRING("Loop Master", back.champion(0).title);
+    TEST_ASSERT_EQUAL_STRING("ANNA", back.champion(0).name);
+    TEST_ASSERT_TRUE(back.champion(0).value == INT64_MAX);
+    TEST_ASSERT_FALSE(back.champion(0).fresh);
+    TEST_ASSERT_EQUAL_STRING("Sea Lion Spinner", back.champion(1).title);
+    TEST_ASSERT_TRUE(back.champion(1).value == 14);
+    // A file without champions reads, and a broken champion is left out.
+    const char plain[] = "scores:\n  - {name: TOM, score: 5}\n";
+    TEST_ASSERT_TRUE(back.read(plain, strlen(plain)) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(0, back.champions());
+    const char mixed[] = "scores: []\nchampions:\n"
+                         "  - {title: Loop Master, name: LEA, value: 0}\n"
+                         "  - {title: Loop Master, name: lea, value: 3}\n"
+                         "  - {title: Loop Master, name: LEA, value: 9223372036854775808}\n"
+                         "  - {name: LEA, value: 3}\n"
+                         "  - {title: Loop Master, name: \"???\", value: 3}\n"
+                         "  - {title: Loop Master, name: TOM, value: 4}\n";
+    TEST_ASSERT_TRUE(back.read(mixed, strlen(mixed)) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(1, back.champions());
+    TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, back.champion(0).name);
+    TEST_ASSERT_TRUE(back.champion(0).value == 3);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testPlaces);
@@ -188,5 +279,7 @@ int main() {
     RUN_TEST(testChoices);
     RUN_TEST(testFull);
     RUN_TEST(testNamesFile);
+    RUN_TEST(testChampions);
+    RUN_TEST(testChampionsFile);
     return UNITY_END();
 }

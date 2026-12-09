@@ -27,8 +27,11 @@ public:
     static constexpr uint32_t GAME_OVER_MS = 3000;    // firmware model: t_game_over
     static constexpr uint32_t NAME_IDLE_MS = 30000;   // firmware model: t_name_idle
     static constexpr uint8_t PLAY_AGAIN_S = 15;       // firmware model: t_play_again
-    /// The room for a game's highscores.yml, a decision with room for five long names.
-    static constexpr size_t SCORES_BYTES = 512;
+    /// How long the high scores show the list or the champions before they turn, a decision.
+    static constexpr uint32_t TURN_MS = 5000;
+    /// The room for a game's highscores.yml, a decision with room for five long names and the
+    /// champions with long titles.
+    static constexpr size_t SCORES_BYTES = 1024;
     /// The room for names.yml, a decision with room for every known name.
     static constexpr size_t NAMES_FILE_BYTES = 1024;
 
@@ -188,7 +191,8 @@ private:
     uint8_t places[HighScoreList::PLAYERS] = {};   // each player's place, 0 for none
     const char* choices[KnownNames::CHOICES] = {};
     uint8_t choiceCount = 0;
-    uint8_t secondsShown = 0;   // the countdown's seconds Play again shows
+    uint8_t secondsShown = 0;      // the countdown's seconds Play again shows
+    bool championsShown = false;   // the high scores show the champions in place of the list
     char gameName[LINE_BYTES] = {};
     char othersText[LINE_BYTES] = {};
     GameOverView gameOver;

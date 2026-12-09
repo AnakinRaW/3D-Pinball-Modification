@@ -53,6 +53,31 @@ public:
     /// @note          The host reads it once Play ends.
     virtual int64_t score(uint8_t player) const = 0;
 
+    /// Gets how many champion categories the game keeps, such as the most sea lion shots of one
+    /// game.
+    ///
+    /// The default has none.
+    virtual uint8_t champions() const { return 0; }
+
+    /// Gets a champion category's title, such as "Sea Lion Spinner".
+    ///
+    /// @param category  Counted from 0, below champions().
+    virtual const char* championTitle(uint8_t category) const {
+        (void)category;
+        return "";
+    }
+
+    /// Gets a player's value in a champion category, such as the sea lion shots the player made.
+    ///
+    /// @param category  Counted from 0, below champions().
+    /// @param player    Counted from 0, below players().
+    /// @note            The host reads it once Play ends.
+    virtual int64_t championValue(uint8_t category, uint8_t player) const {
+        (void)category;
+        (void)player;
+        return 0;
+    }
+
     /// Starts a new game, from Stopped to Intro.
     ///
     /// The game sets itself up afresh and runs its intro through update().

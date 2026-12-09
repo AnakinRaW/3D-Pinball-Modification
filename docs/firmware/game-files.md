@@ -20,6 +20,8 @@ A variable is a number the game keeps, such as the score. Its scope sets who own
 
 A variable can hold a list of numbers of a fixed `size`, such as one entry for each hero of a game. `heroes[i]` reads or changes one entry. `sum(heroes)` adds the entries up. `count(heroes)` counts the entries that are not zero. `find(heroes, 0)` gives the index of the first entry that holds 0, or -1 where none does, such as for the next hero not yet played. The size is fixed, so every expression still ends after a fixed number of steps. A constant index outside the list is an error of the loader. A computed index outside the list stops at the first or the last entry.
 
+`champions` turns player variables into champion categories with a title each, such as `sea_lion_shots: Sea Lion Spinner`.
+
 A variable can name a second variable under `times` as its multiplier. Every addition to the first variable is then multiplied by the second one's value. With a multiplier at 3, a lane worth 100 points adds 300 to the score.
 
 ## Modes

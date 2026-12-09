@@ -12,6 +12,7 @@ constexpr char HIGH_SCORES_FILE[] = "highscores.yml";   // game-abstraction.md: 
 constexpr char NAMES_FILE[] = "/names.yml";             // the names the players entered
 constexpr uint32_t MS_PER_S = 1000;
 static_assert(HighScoreList::PLACES == HighScoresView::PLACES, "the page shows the whole list");
+static_assert(HighScoreList::CATEGORIES == HighScoresView::RECORDS, "the page shows every record");
 static_assert(HighScoreList::PLAYERS == GameOverView::PLAYERS_MAX, "Game over shows every player");
 static_assert(KnownNames::CHOICES == ChooseNameView::NAMES_MAX, "the page shows every choice");
 static_assert(NAME_LETTERS == NameView::LETTERS_MAX, "the keyboard types a whole name");
@@ -110,6 +111,13 @@ void PostGamePages::start() {
         endScores[p] = ended->score(p);
     }
     scores.enter(endScores, players, places);
+    for (uint8_t c = 0; c < ended->champions(); ++c) {
+        int64_t values[HighScoreList::PLAYERS] = {};
+        for (uint8_t p = 0; p < players; ++p) {
+            values[p] = ended->championValue(c, p);
+        }
+        scores.enterChampion(ended->championTitle(c), values, players);
+    }
     for (uint8_t p = 0; p < players; ++p) {
         results[p] = {endScores[p] > 0 ? endScores[p] : 0, places[p]};
     }
@@ -152,6 +160,12 @@ void PostGamePages::update() {
         if (left != secondsShown) {
             secondsShown = left;
             scoresPage.setCountdown(left);
+        }
+        // The list and the champions take turns, starting with the list.
+        const bool champions = scores.champions() > 0 && elapsed / TURN_MS % 2 == 1;
+        if (champions != championsShown) {
+            championsShown = champions;
+            scoresPage.showChampions(champions);
         }
         return;
     }
@@ -238,6 +252,7 @@ void PostGamePages::named(const char* name) {
         snprintf(copy, sizeof copy, "%s", name);
         names.entered(asking, copy);
         scores.name(places[asking], copy);
+        scores.nameChampions(asking, copy);
     }
     choosePage.close();
     namePage.close();
@@ -289,6 +304,11 @@ void PostGamePages::showHighScores() {
     for (uint8_t i = 0; i < scores.count(); ++i) {
         rows[i] = {scores.entry(i).name, scores.entry(i).score, scores.entry(i).fresh};
     }
+    HighScoresView::Record records[HighScoreList::CATEGORIES];
+    for (uint8_t i = 0; i < scores.champions(); ++i) {
+        const HighScoreList::Champion& c = scores.champion(i);
+        records[i] = {c.title, c.name, c.value, c.fresh};
+    }
     // A game whose every score missed the list names them below it.
     bool placed = false;
     for (uint8_t p = 0; p < players; ++p) {
@@ -314,9 +334,10 @@ void PostGamePages::showHighScores() {
         gameName[i] = char(toupper(static_cast<unsigned char>(*c)));
     }
     gameName[i] = '\0';
-    scoresPage.build(layer, gameName, rows, scores.count(), others, PLAY_AGAIN_S, scoresPressed,
-                     this);
+    scoresPage.build(layer, gameName, rows, scores.count(), records, scores.champions(), others,
+                     PLAY_AGAIN_S, scoresPressed, this);
     secondsShown = PLAY_AGAIN_S;
+    championsShown = false;
     shown(HostStage::HIGH_SCORES);
 }
 
