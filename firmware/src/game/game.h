@@ -51,7 +51,7 @@ public:
     ///
     /// @param player  The player, counted from 0, below players().
     /// @note          The host reads it once Play ends.
-    virtual int32_t score(uint8_t player) const = 0;
+    virtual int64_t score(uint8_t player) const = 0;
 
     /// Starts a new game, from Stopped to Intro.
     ///

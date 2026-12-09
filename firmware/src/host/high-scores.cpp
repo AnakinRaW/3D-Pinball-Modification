@@ -13,6 +13,7 @@ constexpr char NAME_KEY[] = "name";
 constexpr char SCORE_KEY[] = "score";
 constexpr char COUNT_KEY[] = "count";
 constexpr size_t NUMBER_BYTES = 11;   // the digits of a uint32_t with the 0 byte
+constexpr size_t VALUE_BYTES = 20;    // the digits of an int64_t of at least 0 with the 0 byte
 constexpr uint64_t DECIMAL = 10;      // the base of a number's digits
 // The tree holds names.yml, the larger file: its top, the list, three entries per name, and the
 // list of the players' last names.
@@ -58,6 +59,26 @@ bool readCount(const char* text, uint32_t& v) {
     return true;
 }
 
+/// Reads a whole number of digits that an int64_t holds into @p v.
+bool readValue(const char* text, int64_t& v) {
+    if (text[0] == '\0' || strlen(text) >= VALUE_BYTES) {
+        return false;
+    }
+    uint64_t n = 0;
+    for (const char* c = text; *c != '\0'; ++c) {
+        if (*c < '0' || *c > '9') {
+            return false;
+        }
+        n = n * DECIMAL + uint64_t(*c - '0');
+        // 19 digits stay below 2^64, so n cannot wrap before this check.
+        if (n > uint64_t(INT64_MAX)) {
+            return false;
+        }
+    }
+    v = int64_t(n);
+    return true;
+}
+
 /// Parses @p yaml into the tree and gets the list under @p key.
 ///
 /// @param list  Set to the list, NONE where the result is not READ.
@@ -88,13 +109,13 @@ const char* valueOf(YamlTree::Id section, const char* name) {
 }
 
 /// Adds a section of a name and a number to a list.
-bool addPair(YamlTree::Id list, const char* name, const char* numberKey, uint32_t number) {
+bool addPair(YamlTree::Id list, const char* name, const char* numberKey, uint64_t number) {
     const YamlTree::Id s = tree.add(list, "", 0, YamlTree::Kind::SECTION);
     if (s == YamlTree::NONE) {
         return false;
     }
-    char digits[NUMBER_BYTES];
-    snprintf(digits, sizeof digits, "%lu", static_cast<unsigned long>(number));
+    char digits[VALUE_BYTES];
+    snprintf(digits, sizeof digits, "%llu", static_cast<unsigned long long>(number));
     const YamlTree::Id n = tree.add(s, NAME_KEY, strlen(NAME_KEY), YamlTree::Kind::VALUE);
     const YamlTree::Id v = tree.add(s, numberKey, strlen(numberKey), YamlTree::Kind::VALUE);
     return n != YamlTree::NONE && v != YamlTree::NONE && tree.setText(n, name) &&
@@ -132,8 +153,8 @@ FileRead HighScoreList::read(const char* yaml, size_t bytes) {
     for (YamlTree::Id e = tree.first(list); e != YamlTree::NONE; e = tree.next(e)) {
         const char* name = valueOf(e, NAME_KEY);
         const char* digits = valueOf(e, SCORE_KEY);
-        uint32_t score = 0;
-        if (name == nullptr || digits == nullptr || !readCount(digits, score) ||
+        int64_t score = 0;
+        if (name == nullptr || digits == nullptr || !readValue(digits, score) ||
             (!isName(name) && strcmp(name, SKIPPED) != 0)) {
             DEBUG_LOG("HighScoreList::read: an entry on line %u left out\n",
                       unsigned(tree.line(e)));
@@ -167,14 +188,14 @@ bool HighScoreList::write(char* out, size_t room, size_t& bytes) const {
         return false;
     }
     for (uint8_t i = 0; i < used; ++i) {
-        if (!addPair(list, entries[i].name, SCORE_KEY, entries[i].score)) {
+        if (!addPair(list, entries[i].name, SCORE_KEY, uint64_t(entries[i].score))) {
             return false;
         }
     }
     return tree.write(out, room, bytes);
 }
 
-void HighScoreList::enter(const int32_t* scores, uint8_t count, uint8_t* places) {
+void HighScoreList::enter(const int64_t* scores, uint8_t count, uint8_t* places) {
     // owner[i] is the player of a fresh entry plus 1, and 0 for an earlier entry.
     uint8_t owner[PLACES] = {};
     for (uint8_t i = 0; i < used; ++i) {
@@ -186,7 +207,7 @@ void HighScoreList::enter(const int32_t* scores, uint8_t count, uint8_t* places)
         if (scores[p] <= 0) {
             continue;
         }
-        const auto score = uint32_t(scores[p]);
+        const int64_t score = scores[p];
         uint8_t at = used;
         while (at > 0 && entries[at - 1].score < score) {
             --at;

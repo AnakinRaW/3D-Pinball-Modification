@@ -916,7 +916,7 @@ The program `host-views` checks the [host's screens](host-screens.md), each fill
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `score` | computer | Write scores from zero to the largest a game can count | Each groups its digits in threes with commas |
+| `score` | computer | Write a negative score and scores from zero to the largest a game can count | Each groups its digits in threes with commas, and the negative score reads 0 |
 | `place` | computer | Name the places from 0 to one past the list | Each place of the list gets its short name, such as 3RD, and a place outside it gets none |
 | `caption` | computer | Write the caption for a player whose score made the list and for one whose score missed it | Each names the player and shows the score in cyan, and only the first names the place |
 | `notice` | computer | Build the report of the faults at start and press both buttons, then a modal card and tap beside it | The card shows its title and lines, each button reports its action, and the modal card dims the page and keeps the tap beside it |
@@ -1082,7 +1082,7 @@ The program `high-scores` checks the list of a game's [high scores](game-abstrac
 |---|---|---|---|
 | `places` | computer | Enter the scores of three games, with a score of 0, a negative score, a score equal to one in the list and scores that push others off the full list | Each score above 0 takes its place, an equal score stands below the earlier one, and only the last game's entries are marked |
 | `name` | computer | Name a fresh entry, an earlier entry, and a fresh entry with texts that are no name | Only the fresh entry takes the name |
-| `list-file` | computer | Write a list with a skipped name and read it back, then read an unsorted file with an entry without a score, a broken file and a file of names | The list reads back as written, the unsorted file comes back sorted without the incomplete entry, and the broken and the foreign file leave the list empty |
+| `list-file` | computer | Write a list with a skipped name and a score past 32 bits and read it back, then read an unsorted file with an entry without a score, a broken file and a file of names | The list reads back as written, the unsorted file comes back sorted without the incomplete entry, and the broken and the foreign file leave the list empty |
 | `choices` | computer | Let players enter names, some more often than others, then ask for each player's choices | A player sees the name entered last first and lit, then the names entered most often, six at most. A player without a last name sees none lit |
 | `full` | computer | Fill the known names, then enter a new one | The new name replaces the name entered least often that is no player's last |
 | `names-file` | computer | Write the known names and read them back, then read a broken file | The names, their counts and the players' last names read back, and the broken file leaves no name known |

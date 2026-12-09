@@ -39,7 +39,7 @@ void PostGamePages::loadSaved(Game* const* games, size_t count) {
     }
 }
 
-uint32_t PostGamePages::bestOf(const Game& game) const {
+int64_t PostGamePages::bestOf(const Game& game) const {
     for (uint8_t k = 0; k < savedCount; ++k) {
         if (savedGames[k] == &game) {
             return lists[k].best();
@@ -111,7 +111,7 @@ void PostGamePages::start() {
     }
     scores.enter(endScores, players, places);
     for (uint8_t p = 0; p < players; ++p) {
-        results[p] = {uint32_t(endScores[p] > 0 ? endScores[p] : 0), places[p]};
+        results[p] = {endScores[p] > 0 ? endScores[p] : 0, places[p]};
     }
     logInfo("host", "%s is over", ended->id());
     gameOver.build(layer, results, players, overPressed, this);
@@ -184,7 +184,7 @@ void PostGamePages::askName() {
     NameFor who;
     who.player = uint8_t(asking + 1);
     who.place = places[asking];
-    who.score = uint32_t(endScores[asking] > 0 ? endScores[asking] : 0);
+    who.score = endScores[asking] > 0 ? endScores[asking] : 0;
     bool lit = false;
     choiceCount = names.choices(asking, choices, lit);
     // Without a known name the keyboard shows at once.
@@ -212,7 +212,7 @@ void PostGamePages::otherName() {
     NameFor who;
     who.player = uint8_t(asking + 1);
     who.place = places[asking];
-    who.score = uint32_t(endScores[asking] > 0 ? endScores[asking] : 0);
+    who.score = endScores[asking] > 0 ? endScores[asking] : 0;
     namePage.build(layer, who, namePressed, this);
     shown(HostStage::NAMING);
 }
@@ -300,7 +300,7 @@ void PostGamePages::showHighScores() {
         othersText[0] = '\0';
         for (uint8_t p = 0; p < players && at < sizeof othersText; ++p) {
             char digits[View::SCORE_CHARS];
-            View::score(uint32_t(endScores[p] > 0 ? endScores[p] : 0), digits);
+            View::score(endScores[p], digits);
             const int w = players == 1
                               ? snprintf(othersText, sizeof othersText, "Your score %s", digits)
                               : snprintf(othersText + at, sizeof othersText - at, "%sP%u %s",

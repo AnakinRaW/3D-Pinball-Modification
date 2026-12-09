@@ -23,7 +23,7 @@ public:
     /// A place of the list.
     struct Entry {
         const char* name = "";   // "???" for a skipped name
-        uint32_t score = 0;
+        int64_t score = 0;
         bool fresh = false;   // entered by this game, so it is lit
     };
 

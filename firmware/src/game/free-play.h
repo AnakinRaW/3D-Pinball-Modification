@@ -23,7 +23,7 @@ public:
     const char* title() const override { return "FREE PLAY"; }
     uint8_t players() const override { return 1; }
     const char* const* slideValues(size_t& count) const override;
-    int32_t score(uint8_t player) const override;
+    int64_t score(uint8_t player) const override;
     void start(Machine& machine) override;
     void play() override;
     void end() override;

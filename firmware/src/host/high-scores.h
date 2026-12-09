@@ -33,7 +33,7 @@ public:
     /// A place of the list.
     struct Entry {
         char name[NAME_BYTES] = {};
-        uint32_t score = 0;
+        int64_t score = 0;
         bool fresh = false;   // entered by the last enter()
     };
 
@@ -62,7 +62,7 @@ public:
     /// @param scores  The players' scores in their order.
     /// @param count   The players, up to PLAYERS.
     /// @param places  Set to each player's place, 1 to PLACES, or 0 where the score made none.
-    void enter(const int32_t* scores, uint8_t count, uint8_t* places);
+    void enter(const int64_t* scores, uint8_t count, uint8_t* places);
 
     /// Names the fresh entry at a place.
     ///
@@ -79,7 +79,7 @@ public:
     const Entry& entry(uint8_t index) const { return entries[index]; }
 
     /// Gets the best score, 0 for an empty list.
-    uint32_t best() const { return used == 0 ? 0 : entries[0].score; }
+    int64_t best() const { return used == 0 ? 0 : entries[0].score; }
 
 private:
     Entry entries[PLACES];

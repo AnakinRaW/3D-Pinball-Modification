@@ -224,13 +224,15 @@ void tearDown() {}
 void testScore() {
     char out[View::SCORE_CHARS];
     const struct {
-        uint32_t value;
+        int64_t value;
         const char* text;
-    } cases[] = {{0, "0"},
+    } cases[] = {{-5, "0"},
+                 {0, "0"},
                  {999, "999"},
                  {1000, "1,000"},
                  {1352330, "1,352,330"},
-                 {4294967295u, "4,294,967,295"}};
+                 {4294967296, "4,294,967,296"},
+                 {INT64_MAX, "9,223,372,036,854,775,807"}};
     for (const auto& c : cases) {
         View::score(c.value, out);
         TEST_ASSERT_EQUAL_STRING(c.text, out);

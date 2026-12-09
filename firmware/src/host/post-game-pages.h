@@ -69,7 +69,7 @@ public:
     void loadScores(const Game& game);
 
     /// Gets the best score loadSaved() read for a game, 0 for a game it did not read.
-    uint32_t bestOf(const Game& game) const;
+    int64_t bestOf(const Game& game) const;
 
     /// Takes the game that has ended into its high scores and shows Game over.
     void start();
@@ -184,7 +184,7 @@ private:
     Game* ended = nullptr;   // the game whose post-game the pages lead through
     uint8_t players = 0;     // its players
     uint8_t asking = 0;      // the player the name entry asks, counted from 0
-    int32_t endScores[HighScoreList::PLAYERS] = {};
+    int64_t endScores[HighScoreList::PLAYERS] = {};
     uint8_t places[HighScoreList::PLAYERS] = {};   // each player's place, 0 for none
     const char* choices[KnownNames::CHOICES] = {};
     uint8_t choiceCount = 0;

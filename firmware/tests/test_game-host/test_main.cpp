@@ -260,7 +260,7 @@ public:
     const char* id() const override { return name; }
     const char* title() const override { return name; }
     uint8_t players() const override { return playerCount; }
-    int32_t score(uint8_t player) const override { return points[player]; }
+    int64_t score(uint8_t player) const override { return points[player]; }
     void start(Machine& m) override {
         note(ScreenAccess::settled(m.screen) ? "start settled" : "start unsettled");
         if (loadsPicture) {
@@ -287,7 +287,7 @@ public:
 
     bool finished = false;
     uint8_t playerCount = 1;
-    int32_t points[MAX_PLAYERS] = {};
+    int64_t points[MAX_PLAYERS] = {};
     bool loadsPicture = false;
     uint32_t updates = 0;
 
@@ -1566,7 +1566,7 @@ static void wait(GameHost& host, HostScreens& screens, uint32_t ms) {
 }
 
 // Ends the running test game's play with @p points for its players and runs to Game over.
-static void endGame(GameHost& host, HostScreens& screens, std::vector<int32_t> points) {
+static void endGame(GameHost& host, HostScreens& screens, std::vector<int64_t> points) {
     gameA.playerCount = uint8_t(points.size());
     for (size_t p = 0; p < points.size(); ++p) {
         gameA.points[p] = points[p];

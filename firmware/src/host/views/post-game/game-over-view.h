@@ -23,7 +23,7 @@ public:
 
     /// A player's result.
     struct Player {
-        uint32_t score = 0;
+        int64_t score = 0;
         uint8_t place = 0;   // the place in the game's list, 1 to 5, 0 where the score missed it
     };
 

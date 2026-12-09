@@ -25,7 +25,7 @@ void tearDown() {}
 
 static void testPlaces() {
     HighScoreList list;
-    const int32_t first[] = {500, 0, 300};
+    const int64_t first[] = {500, 0, 300};
     uint8_t places[HighScoreList::PLAYERS] = {};
     list.enter(first, 3, places);
     TEST_ASSERT_EQUAL_UINT8(1, places[0]);
@@ -35,7 +35,7 @@ static void testPlaces() {
     TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, list.entry(0).name);
     TEST_ASSERT_TRUE(list.entry(0).fresh);
     // An equal score stands below the earlier one, which loses its mark.
-    const int32_t second[] = {300, -5, 900, 100};
+    const int64_t second[] = {300, -5, 900, 100};
     list.enter(second, 4, places);
     TEST_ASSERT_EQUAL_UINT8(4, places[0]);
     TEST_ASSERT_EQUAL_UINT8(0, places[1]);
@@ -46,7 +46,7 @@ static void testPlaces() {
     TEST_ASSERT_FALSE(list.entry(2).fresh);
     TEST_ASSERT_TRUE(list.entry(3).fresh);
     // A later player's score pushes the earlier player's off the full list.
-    const int32_t third[] = {150, 2000};
+    const int64_t third[] = {150, 2000};
     list.enter(third, 2, places);
     TEST_ASSERT_EQUAL_UINT8(0, places[0]);
     TEST_ASSERT_EQUAL_UINT8(1, places[1]);
@@ -57,11 +57,11 @@ static void testPlaces() {
 
 static void testName() {
     HighScoreList list;
-    const int32_t first[] = {500};
+    const int64_t first[] = {500};
     uint8_t places[HighScoreList::PLAYERS] = {};
     list.enter(first, 1, places);
     list.name(1, "LEA");
-    const int32_t second[] = {700};
+    const int64_t second[] = {700};
     list.enter(second, 1, places);
     list.name(2, "TOM");
     list.name(1, "anna");
@@ -74,7 +74,7 @@ static void testName() {
 
 static void testListFile() {
     HighScoreList list;
-    const int32_t scores[] = {1352330, 744600, 980120};
+    const int64_t scores[] = {5000000000, 744600, 980120};
     uint8_t places[HighScoreList::PLAYERS] = {};
     list.enter(scores, 3, places);
     list.name(places[0], "ANNA");
@@ -88,6 +88,7 @@ static void testListFile() {
     TEST_ASSERT_EQUAL_STRING("ANNA", back.entry(0).name);
     TEST_ASSERT_EQUAL_STRING("MAXI", back.entry(1).name);
     TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, back.entry(2).name);
+    TEST_ASSERT_TRUE(back.entry(0).score == 5000000000);
     TEST_ASSERT_EQUAL_UINT32(744600, back.entry(2).score);
     TEST_ASSERT_FALSE(back.entry(0).fresh);
     // An unsorted file comes back sorted, and an entry without a score is left out.
