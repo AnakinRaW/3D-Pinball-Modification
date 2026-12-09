@@ -8,6 +8,7 @@
 #pragma once
 #include "components/config.h"
 #include "components/sounds.h"
+#include "drivers/backlight.h"
 #include "drivers/touch.h"
 #include "host/game-host.h"
 #include "host/page-stack.h"
@@ -29,7 +30,7 @@
 class SettingsPages {
 public:
     /// The levels the player sets, in the order of the Sound and the Lights page.
-    enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, LEVELS_COUNT };
+    enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, SCREEN, LEVELS_COUNT };
 
     static constexpr size_t LINE_BYTES = 64;     // a decision: a line of text a page shows
     static constexpr size_t SOURCE_BYTES = 32;   // a decision: a warning's writer, such as "Config"
@@ -40,13 +41,15 @@ public:
     ///                lights show.
     /// @param config  The machine config, which holds the levels and the effects.
     /// @param sounds  The sounds whose volumes the Sound page sets.
-    /// @param touch   The touch driver, which the touch calibration reads and sets.
-    /// @param menu    The menu at the right edge, which shows the levels and the devices.
+    /// @param touch      The touch driver, which the touch calibration reads and sets.
+    /// @param backlight  The backlight, whose brightness the Lights page sets.
+    /// @param menu       The menu at the right edge, which shows the levels and the devices.
     SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds, Touch& touch,
-                  EdgeMenuView& menu)
-        : stack(stack), host(host), config(config), sounds(sounds), touch(touch), menu(menu),
-          settingsPage(*this), levelsPage(*this), effectsPage(*this), servicePage(*this),
-          calibratePage(*this), statusPage(*this), warningsPage(*this) {}
+                  Backlight& backlight, EdgeMenuView& menu)
+        : stack(stack), host(host), config(config), sounds(sounds), touch(touch),
+          backlight(backlight), menu(menu), settingsPage(*this), levelsPage(*this),
+          effectsPage(*this), servicePage(*this), calibratePage(*this), statusPage(*this),
+          warningsPage(*this) {}
 
     SettingsPages(const SettingsPages&) = delete;
     SettingsPages& operator=(const SettingsPages&) = delete;
@@ -147,7 +150,7 @@ private:
         SettingsView view;
     };
 
-    /// Sound or Lights, with a slider for each of its two levels.
+    /// Sound with a slider for each of its two levels, or Lights with three.
     class LevelsPage final : public Page {
     public:
         explicit LevelsPage(SettingsPages& owner) : Page(HostStage::LEVELS), owner(owner) {}
@@ -259,6 +262,7 @@ private:
     Config& config;
     Sounds& sounds;
     Touch& touch;
+    Backlight& backlight;
     EdgeMenuView& menu;
     int32_t levels[LEVELS_COUNT] = {};   // from 0 to 100
     bool mute = false;

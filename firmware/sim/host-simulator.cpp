@@ -24,7 +24,7 @@ using emscripten::val;
 
 namespace {
 
-constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
+constexpr bool BOOT_FILM_ON = true;    // host.boot_film's default
 constexpr uint32_t PULLS_KEPT = 16;    // the pulls kept between two reads of the browser
 constexpr uint32_t EVENT_DEPTH = 16;   // the stand-ins' queue, a power of two
 constexpr uint32_t US_PER_MS = 1000;
@@ -47,8 +47,8 @@ HostScreens* screens = nullptr;
 // The queue of the stand-ins for the playfield's drivers, which the browser's clicks fill.
 EventQueue::Producer* drivers = nullptr;
 DriverEvent driverStorage[EVENT_DEPTH];
-bool armed = false;                     // the host has armed the bumpers' contacts
-std::vector<Pull> pulls;                // the pulls since the browser last read them
+bool armed = false;                            // the host has armed the bumpers' contacts
+std::vector<Pull> pulls;                       // the pulls since the browser last read them
 const SolenoidDriver::Settings PULL_TIMES{};   // the pull times the coils take by default
 
 /// Notes a coil's pull for the browser, which shows it on the machine.
@@ -71,32 +71,58 @@ FilmCoils filmCoils(BOOT_FILM_COILS, BOOT_FILM_COIL_COUNT, pull);
 /// Gets the name of a stage of the host's screens, as the browser reads it.
 const char* stageName(HostStage s) {
     switch (s) {
-        case HostStage::WAITING: return "waiting";
-        case HostStage::LISTING: return "listing";
-        case HostStage::NO_CARD: return "no-card";
-        case HostStage::CHOICE: return "choice";
-        case HostStage::CLOSING: return "closing";
-        case HostStage::LAUNCHING: return "launching";
-        case HostStage::PLAYING: return "playing";
-        case HostStage::ENDING: return "ending";
-        case HostStage::RETURNING: return "returning";
-        case HostStage::SETTINGS: return "settings";
-        case HostStage::LEVELS: return "levels";
-        case HostStage::EFFECTS: return "effects";
-        case HostStage::SERVICE: return "service";
-        case HostStage::CALIBRATING: return "calibrating";
-        case HostStage::RESTARTED: return "restarted";
-        case HostStage::OUT_OF_MEMORY: return "out-of-memory";
-        case HostStage::REPORT: return "report";
-        case HostStage::STATUS: return "status";
-        case HostStage::WARNINGS: return "warnings";
-        case HostStage::GAME_OVER: return "game-over";
-        case HostStage::CHOOSING: return "choosing";
-        case HostStage::NAMING: return "naming";
-        case HostStage::SAVING: return "saving";
-        case HostStage::HIGH_SCORES: return "high-scores";
-        case HostStage::TEST_MENU: return "test-menu";
-        case HostStage::TEST_STATION: return "test-station";
+    case HostStage::WAITING:
+        return "waiting";
+    case HostStage::LISTING:
+        return "listing";
+    case HostStage::NO_CARD:
+        return "no-card";
+    case HostStage::CHOICE:
+        return "choice";
+    case HostStage::CLOSING:
+        return "closing";
+    case HostStage::LAUNCHING:
+        return "launching";
+    case HostStage::PLAYING:
+        return "playing";
+    case HostStage::ENDING:
+        return "ending";
+    case HostStage::RETURNING:
+        return "returning";
+    case HostStage::SETTINGS:
+        return "settings";
+    case HostStage::LEVELS:
+        return "levels";
+    case HostStage::EFFECTS:
+        return "effects";
+    case HostStage::SERVICE:
+        return "service";
+    case HostStage::CALIBRATING:
+        return "calibrating";
+    case HostStage::RESTARTED:
+        return "restarted";
+    case HostStage::OUT_OF_MEMORY:
+        return "out-of-memory";
+    case HostStage::REPORT:
+        return "report";
+    case HostStage::STATUS:
+        return "status";
+    case HostStage::WARNINGS:
+        return "warnings";
+    case HostStage::GAME_OVER:
+        return "game-over";
+    case HostStage::CHOOSING:
+        return "choosing";
+    case HostStage::NAMING:
+        return "naming";
+    case HostStage::SAVING:
+        return "saving";
+    case HostStage::HIGH_SCORES:
+        return "high-scores";
+    case HostStage::TEST_MENU:
+        return "test-menu";
+    case HostStage::TEST_STATION:
+        return "test-station";
     }
     return "";
 }
@@ -115,7 +141,10 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
                            videoFiles(), seaLion,       viewFiles()};
     static HostLights lights(simulatorLamps());
     static GameHost made(machine, {arm, nullptr, &lights, &filmCoils});
-    static HostScreens shown(made, screen, videoFiles(), cardIn, config, videoSounds(), touch);
+    static Backlight backlight;
+    backlight.begin();
+    static HostScreens shown(made, screen, videoFiles(), cardIn, config, videoSounds(), touch,
+                             backlight);
     // The heap still has room for libyaml's buffers, as at the machine's start.
     shown.loadSaved(GAMES, GAME_COUNT);
     // The sea lion counts from the position the browser's turns start from.

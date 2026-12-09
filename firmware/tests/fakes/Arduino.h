@@ -1,6 +1,7 @@
 // What the firmware's code takes from the Teensy core's Arduino.h, for the tests that run on the
 // computer. Interrupts do not exist there, and Serial prints to the console. A pin keeps what the
-// code did to it in fakePins, and a test calls the function attachInterrupt() took.
+// code did to it in fakePins, and a test calls the function attachInterrupt() took. A pin that
+// analogWrite() hands to its timer keeps the value it took.
 #pragma once
 #include <cstdarg>
 #include <cstddef>
@@ -51,15 +52,41 @@ struct FakePin {
     uint32_t pad = 0;          // the pad's control register, which pinMode() writes anew
     void (*isr)() = nullptr;   // the function attachInterrupt() took
     int interruptMode = -1;    // the mode attachInterrupt() took, -1 before any
+    int duty = -1;             // the last analogWrite(), -1 before any and after pinMode()
+    uint32_t dutyBits = 0;     // the resolution at the last analogWrite()
+    float frequencyHz = 0;     // the last analogWriteFrequency(), 0 before any
 };
 inline FakePin fakePins[FAKE_PINS];
 
 /// The pad's hysteresis bit, as the Teensy core names it.
 constexpr uint32_t IOMUXC_PAD_HYS = 1u << 16;
 
+/// Takes the mode and hands the pin back from its timer, as the Teensy core does.
 inline void pinMode(uint8_t pin, int mode) {
     fakePins[pin].mode = mode;
     fakePins[pin].pad = 0;
+    fakePins[pin].duty = -1;
+}
+
+/// The resolution analogWrite() takes its value at, one setting for every pin. The Teensy core
+/// starts it at 8 bits.
+inline uint32_t fakeAnalogBits = 8;
+
+/// Sets the resolution and gives the one before, as the Teensy core does.
+inline uint32_t analogWriteResolution(uint32_t bits) {
+    const uint32_t old = fakeAnalogBits;
+    fakeAnalogBits = bits;
+    return old;
+}
+
+/// Hands the pin to its timer with the value and the resolution at the call.
+inline void analogWrite(uint8_t pin, int value) {
+    fakePins[pin].duty = value;
+    fakePins[pin].dutyBits = fakeAnalogBits;
+}
+
+inline void analogWriteFrequency(uint8_t pin, float frequencyHz) {
+    fakePins[pin].frequencyHz = frequencyHz;
 }
 
 inline uint8_t digitalReadFast(uint8_t pin) {

@@ -30,6 +30,8 @@
 //   settings         the four tiles report their pages, Status glows red for a fault, and the
 //                    switch of the animated background reports
 //   levels           the levels show and report their values, each from 0 to 100 %
+//   three-levels     a page of three levels keeps each on the screen apart from the header and
+//                    the others, and each reports its value
 //   service          the steps report their pages, the firmware and the config show, and a change
 //                    of the lights' adapter asks first and warns before the larger one
 //   sensors          the ball sensors stand in a list that scrolls, each with its recording
@@ -1235,6 +1237,45 @@ void testLevels() {
     TEST_ASSERT_EQUAL_INT32(LevelsView::BACK, last.action);
 }
 
+// three-levels: a page of three levels keeps each on the screen apart from the header and the
+// others, and each reports its value.
+void testThreeLevels() {
+    Rig rig;
+    LevelsView v;
+    LevelsView::Levels l;
+    l.title = "LIGHTS";
+    l.fill = controls::Fill::LIGHT;
+    l.count = LevelsView::MOST;
+    l.names[0] = "PLAYFIELD";
+    l.names[1] = "AMBIENT";
+    l.names[2] = "SCREEN";
+    l.values[0] = 80;
+    l.values[1] = 60;
+    l.values[2] = 40;
+    v.build(rig.parent, l, pressed, nullptr);
+    run();
+    const char* names[] = {"PLAYFIELD", "AMBIENT", "SCREEN"};
+    const LevelsView::Action actions[] = {LevelsView::FIRST, LevelsView::SECOND, LevelsView::THIRD};
+    int32_t above = controls::HEADER_PX + controls::BULBS_PX;
+    for (uint8_t i = 0; i < LevelsView::MOST; ++i) {
+        lv_obj_t* name = find(v.root(), names[i]);
+        TEST_ASSERT_NOT_NULL(name);
+        lv_area_t box;
+        lv_obj_get_coords(lv_obj_get_parent(name), &box);
+        TEST_ASSERT_GREATER_OR_EQUAL_INT32(above, box.y1);
+        TEST_ASSERT_LESS_OR_EQUAL_INT32(H - 1, box.y2);
+        above = box.y2 + 1;
+        // the level's plus, at the right end of its slider
+        tapAt(W - 30, box.y1 + 20 + 22);
+        TEST_ASSERT_EQUAL_INT32(actions[i], last.action);
+        TEST_ASSERT_EQUAL_INT32(l.values[i] + controls::STEP_PERCENT, last.value);
+        TEST_ASSERT_EQUAL_INT32(l.values[i] + controls::STEP_PERCENT, v.level(i));
+    }
+    // the levels come from levels-view.yml, stacked, and the spread pair stays unbuilt
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "SCREEN")), v.built().object("bottom"));
+    TEST_ASSERT_NULL(v.built().object("first"));
+}
+
 // service: the steps report their pages, the firmware and the config show, and a change of the
 // lights' adapter asks first, warns before the larger one, and reports only once confirmed.
 void testService() {
@@ -1749,6 +1790,7 @@ int main() {
     RUN_TEST(testSettings);
     RUN_TEST(testEffects);
     RUN_TEST(testLevels);
+    RUN_TEST(testThreeLevels);
     RUN_TEST(testService);
     RUN_TEST(testSensors);
     RUN_TEST(testRecordSensor);

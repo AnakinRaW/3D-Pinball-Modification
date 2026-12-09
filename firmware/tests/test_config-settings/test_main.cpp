@@ -105,6 +105,7 @@ constexpr double WIDE = 1e6;
 static const ConfigRule WIDE_RULES[] = {
     {ConfigKey::AUDIO_MUSIC_VOLUME, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::AUDIO_EFFECTS_VOLUME, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::BACKLIGHT_BRIGHTNESS, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::SOLENOID_PULL_MS_0, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::SOLENOID_PULL_MS_1, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::SOLENOID_PULL_MS_2, ConfigRuleKind::NUMBER, -WIDE, WIDE},
@@ -162,6 +163,7 @@ static void testDefaults() {
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::MUSIC_VOLUME, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::EFFECTS_VOLUME, sounds.effectsVolume);
+    TEST_ASSERT_EQUAL_FLOAT(Backlight::LEVEL_DEFAULT, screenLevel(rig.config));
     const Touch::Settings touch = touchSettings(rig.config);
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_LEFT, touch.rawLeft);
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_RIGHT, touch.rawRight);
@@ -282,6 +284,8 @@ static void testValues() {
     Rig rig("audio:\n"
             "  music_volume: 0.25\n"
             "  effects_volume: 0.75\n"
+            "backlight:\n"
+            "  brightness: 0.4\n"
             "solenoid:\n"
             "  pull_ms:\n"
             "    \"0\": 5\n"
@@ -303,6 +307,7 @@ static void testValues() {
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(0.25f, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(0.75f, sounds.effectsVolume);
+    TEST_ASSERT_EQUAL_FLOAT(0.4f, screenLevel(rig.config));
     const Touch::Settings touch = touchSettings(rig.config);
     TEST_ASSERT_EQUAL_UINT16(4000, touch.rawLeft);
     TEST_ASSERT_EQUAL_UINT16(10, touch.rawRight);
@@ -318,6 +323,8 @@ static void testClamp() {
     Rig rig("audio:\n"
             "  music_volume: 2\n"
             "  effects_volume: -1\n"
+            "backlight:\n"
+            "  brightness: 1.5\n"
             "solenoid:\n"
             "  pull_ms:\n"
             "    \"0\": 0\n"
@@ -341,6 +348,7 @@ static void testClamp() {
     const Sounds::Settings sounds = soundSettings(rig.config);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::VOLUME_MAX, sounds.musicVolume);
     TEST_ASSERT_EQUAL_FLOAT(Sounds::VOLUME_MIN, sounds.effectsVolume);
+    TEST_ASSERT_EQUAL_FLOAT(Backlight::LEVEL_MAX, screenLevel(rig.config));
     const Touch::Settings touch = touchSettings(rig.config);
     TEST_ASSERT_EQUAL_UINT16(Touch::RAW_MAX, touch.rawLeft);
     TEST_ASSERT_EQUAL_UINT16(0, touch.rawRight);

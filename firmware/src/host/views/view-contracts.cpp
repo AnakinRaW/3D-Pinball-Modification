@@ -78,7 +78,7 @@ static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::PLAY_AGAIN + 1
 static_assert(countOf(NoticeView::ACTIONS) == NoticeView::SECONDARY + 1, "names");
 static_assert(countOf(SettingsView::ACTIONS) == SettingsView::EFFECTS + 1, "names");
 static_assert(countOf(EffectsView::ACTIONS) == EffectsView::BOOT_FILM + 1, "names");
-static_assert(countOf(LevelsView::ACTIONS) == LevelsView::SECOND + 1, "names");
+static_assert(countOf(LevelsView::ACTIONS) == LevelsView::THIRD + 1, "names");
 static_assert(countOf(ServiceView::ACTIONS) == ServiceView::ANSWER + 1, "names");
 static_assert(countOf(SensorsView::ACTIONS) == SensorsView::SENSOR + 1, "names");
 static_assert(countOf(RecordSensorView::ACTIONS) == RecordSensorView::DONE + 1, "names");

@@ -76,6 +76,7 @@ constexpr uint16_t RED = 0xF800;     // RGB565
 constexpr uint16_t GREEN = 0x07E0;   // RGB565
 constexpr size_t NUMBER_CHARS = 12;
 
+using test::backlight;
 using test::display;
 using test::files;
 using test::lighting;
@@ -195,7 +196,7 @@ EXTMEM GameHost filmHost(machine, {});
 EXTMEM Config hostConfig(files, CONFIG_PATH);
 // The test's config read anew, as the next start reads it
 EXTMEM Config configAgain(files, CONFIG_PATH);
-EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds, touch);
+EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds, touch, backlight);
 bool screensBegun = false;
 
 }   // namespace

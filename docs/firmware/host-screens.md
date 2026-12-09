@@ -48,6 +48,8 @@ The host's menu opens only during a game. On the host's pages the [right edge](c
 
 Sound and lights each run over their full range. The [sounds component](components/sounds.md#volume) keeps music and effects from overdriving the output.
 
+The screen's slider on the Lights page is the exception. At its low end it dims the backlight to 10 %, so the screen stays readable and the slider in reach.
+
 The larger lights adapter is chosen in Service only after a warning, since a smaller adapter switches off or runs hot under the brighter lights. The [lighting driver](drivers/lighting.md#adapter-profile) takes the choice at the next start.
 
 A touch calibration takes effect at once, since the [touch driver](drivers/touch.md#config) maps every read with the edges it holds.

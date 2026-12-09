@@ -543,7 +543,8 @@ void highScoresPage(lv_obj_t* parent) {
 // ------------------------------------------------------------------------------
 
 const Step SOUND_STEPS[] = {{"BACK", BACK}, {"MUSIC", nullptr}, {"EFFECTS", nullptr}};
-const Step LIGHTS_STEPS[] = {{"BACK", BACK}, {"PLAYFIELD", nullptr}, {"AMBIENT", nullptr}};
+const Step LIGHTS_STEPS[] = {
+    {"BACK", BACK}, {"PLAYFIELD", nullptr}, {"AMBIENT", nullptr}, {"SCREEN", nullptr}};
 
 /// Builds Sound or Lights.
 void buildLevels(lv_obj_t* parent, const LevelsView::Levels& l, const Step* steps) {
@@ -568,8 +569,11 @@ void lightsPage(lv_obj_t* parent) {
     l.fill = controls::Fill::LIGHT;
     l.names[0] = "PLAYFIELD";
     l.names[1] = "AMBIENT";
+    l.names[2] = "SCREEN";
+    l.count = LevelsView::MOST;
     l.values[0] = 80;
     l.values[1] = 60;
+    l.values[2] = 100;
     buildLevels(parent, l, LIGHTS_STEPS);
 }
 

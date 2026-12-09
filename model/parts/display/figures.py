@@ -399,6 +399,11 @@ with MODEL.block("LITE", section=LIGHT):
     ds("kit_tol", 5, "%", src="the justPi resistor kit JUS-19729 every resistor comes from, "
        "Botland product page: tolerance 5 %")
     MODEL.uses("i_pin_max", of="teensy-4.1")
+    dec("f_bl_pwm", 4, "kHz", src="the frequency at which FlexPWM2.1 switches the backlight: "
+        "above f_noel, and low there, so the switching of Q1 and Q4 takes a small share of each "
+        "period and the dimmest settings still light")
+    ds("f_noel", 3, "kHz", src="IEEE Std 1789-2015, Recommended Practice 2: above 3 kHz any "
+       "modulation of a light counts as no observable effect")
 
     # What Q1 sinks from Lite: R7 from the adapter's highest no-load voltage and R5 from VCC at
     # its highest, each resistor at its low end.
@@ -568,6 +573,8 @@ _I("R1 gives Q1 at least the base current of that condition, less what R8 takes"
 _I("Q1 saturated holds Q4's gate under its lowest threshold, so the backlight is off",
    "v_ce_sat < v_gs_th_bss_min")
 _I("the backlight's pin stays inside its 4 mA", "i_pin_lite <= i_pin_max")
+_I("the backlight's PWM runs where switching it fully on and off has no observable effect",
+   "f_bl_pwm > f_noel")
 
 for _text, _why in [
     ("25", "the frame rate in FFmpeg's fps filter, the movies' 25 frames a second"),
@@ -628,6 +635,7 @@ MODEL.net("MOSI",
           reads("the control buffer's input MOSI", src=_LVC))
 
 MODEL.owns("FlexPWM2.1", "the backlight's PWM on pin 5, the only pin the timer drives")
+MODEL.in_code("f_bl_pwm", file="firmware/src/drivers/backlight.h", name="PWM_HZ", unit="Hz")
 MODEL.owns("FlexIO3", "the driver programs its shifters and its timer to clock the bus, "
                       "docs/firmware/drivers/display.md")
 MODEL.draws("i_conv_lv", pool=TEENSY_RAIL)   # the converter's LV pull-ups, fed from the Teensy's 3V3

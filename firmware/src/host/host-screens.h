@@ -69,6 +69,7 @@ public:
     static constexpr Level EFFECTS = SettingsPages::EFFECTS;
     static constexpr Level PLAYFIELD = SettingsPages::PLAYFIELD;
     static constexpr Level AMBIENT = SettingsPages::AMBIENT;
+    static constexpr Level SCREEN = SettingsPages::SCREEN;
 
     /// Creates the screens of a game host.
     ///
@@ -76,11 +77,12 @@ public:
     /// @param card    The card's storage driver, whose fault tells that no card is in.
     /// @param config  The machine config, which holds the levels and the effects the player sets.
     /// @param sounds  The sounds whose volumes the Sound page sets.
-    /// @param touch   The touch driver, which the touch calibration reads and sets.
+    /// @param touch      The touch driver, which the touch calibration reads and sets.
+    /// @param backlight  The backlight, whose brightness the Lights page sets.
     HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
-                Config& config, Sounds& sounds, Touch& touch)
+                Config& config, Sounds& sounds, Touch& touch, Backlight& backlight)
         : host(host), screen(screen), files(files), card(card), sounds(sounds),
-          pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, menu),
+          pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, backlight, menu),
           postGame(host, files, card, leftScores, this) {}
 
     HostScreens(const HostScreens&) = delete;

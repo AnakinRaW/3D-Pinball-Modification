@@ -111,6 +111,7 @@ add_executable(simulator
     ${FIRMWARE}/src/drivers/driver-base.cpp
     ${FIRMWARE}/src/drivers/storage-service.cpp
     ${FIRMWARE}/src/drivers/touch.cpp
+    ${FIRMWARE}/src/drivers/backlight.cpp
     ${HOST_VIEWS}
     view-gallery.cpp
     layout-simulator.cpp

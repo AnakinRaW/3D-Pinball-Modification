@@ -292,6 +292,10 @@ dec("t_game_over", 3, "s", src=f"how long Game over shows before the first name 
 dec("t_name_idle", 30, "s", src=f"how long the name entry waits for a touch before it counts as Skip, {_HOST}")
 dec("t_play_again", 15, "s", src=f"the countdown on the high scores that starts the same game again, {_HOST}")
 dec("step_slider", 5, "%", src=f"the step of the minus and the plus beside a slider, {_HOST}")
+dec("p_screen_floor", 10, "%", src="the backlight's brightness at the low end of the screen's "
+    "slider, so the screen stays readable and the slider in reach")
+MODEL.in_code("p_screen_floor", file="firmware/src/drivers/backlight.h", name="FLOOR_PERCENT",
+              unit="%")
 for _key, _name, _unit in (("t_game_over", "GAME_OVER_MS", "ms"),
                            ("t_name_idle", "NAME_IDLE_MS", "ms"),
                            ("t_play_again", "PLAY_AGAIN_S", "s")):

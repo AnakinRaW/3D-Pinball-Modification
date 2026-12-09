@@ -23,6 +23,11 @@ Sounds::Settings soundSettings(const Config& config) {
     return s;
 }
 
+float screenLevel(const Config& config) {
+    return float(config.get(ConfigKey::BACKLIGHT_BRIGHTNESS, Backlight::LEVEL_DEFAULT,
+                            Backlight::LEVEL_MIN, Backlight::LEVEL_MAX));
+}
+
 /// Gets a touch controller's reading at an edge of the picture from the config.
 ///
 /// @param key       The edge's key.

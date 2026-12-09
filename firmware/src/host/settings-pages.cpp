@@ -17,9 +17,11 @@ constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
 /// The config's key of each level, in the order of SettingsPages::Level
 const char* const LEVEL_KEYS[] = {ConfigKey::AUDIO_MUSIC_VOLUME, ConfigKey::AUDIO_EFFECTS_VOLUME,
                                   ConfigKey::LAMPS_PLAYFIELD_BRIGHTNESS,
-                                  ConfigKey::LAMPS_AMBIENT_BRIGHTNESS};
+                                  ConfigKey::LAMPS_AMBIENT_BRIGHTNESS,
+                                  ConfigKey::BACKLIGHT_BRIGHTNESS};
 /// The default of each level, from 0 to 1, in the same order
-const double LEVEL_DEFAULTS[] = {Sounds::MUSIC_VOLUME, Sounds::EFFECTS_VOLUME, 1, 1};
+const double LEVEL_DEFAULTS[] = {Sounds::MUSIC_VOLUME, Sounds::EFFECTS_VOLUME, 1, 1,
+                                 Backlight::LEVEL_DEFAULT};
 constexpr float THEME_SHARE = 0.75f;       // the music's level under the game choice, quieter
 constexpr char SAMPLE[] = "bumper.wav";    // the effect the effects' level plays in /audio/
 constexpr uint32_t SAMPLE_REST_MS = 250;   // the effects' level rests this long before its sample
@@ -140,6 +142,8 @@ void SettingsPages::setLevel(Level which, int32_t percent) {
         if (which == EFFECTS) {
             preview();
         }
+    } else if (which == SCREEN) {
+        backlight.setLevel(float(held / PERCENT));
     } else {
         host.brightness(float(levels[PLAYFIELD] / PERCENT), float(levels[AMBIENT] / PERCENT));
     }
@@ -265,6 +269,11 @@ void SettingsPages::LevelsPage::open(lv_obj_t* layer) {
     l.names[1] = sound ? "EFFECTS" : "AMBIENT";
     l.values[0] = owner.levels[sound ? MUSIC : PLAYFIELD];
     l.values[1] = owner.levels[sound ? EFFECTS : AMBIENT];
+    if (!sound) {
+        l.count = LevelsView::MOST;
+        l.names[2] = "SCREEN";
+        l.values[2] = owner.levels[SCREEN];
+    }
     view.build(layer, l, pressed, this);
 }
 
@@ -277,6 +286,8 @@ void SettingsPages::LevelsPage::pressed(uint8_t action, int32_t value, void* con
     const bool first = action == LevelsView::FIRST;
     if (self->sound) {
         self->owner.setLevel(first ? MUSIC : EFFECTS, value);
+    } else if (action == LevelsView::THIRD) {
+        self->owner.setLevel(SCREEN, value);
     } else {
         self->owner.setLevel(first ? PLAYFIELD : AMBIENT, value);
     }
