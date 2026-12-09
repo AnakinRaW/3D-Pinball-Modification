@@ -931,7 +931,7 @@ The program `host-views` checks the [host's screens](host-screens.md), each fill
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `score` | computer | Write scores from zero to the largest a game can count | Each groups its digits in threes with commas |
+| `score` | computer | Write a negative score and scores from zero to the largest a game can count | Each groups its digits in threes with commas, and the negative score reads 0 |
 | `place` | computer | Name the places from 0 to one past the list | Each place of the list gets its short name, such as 3RD, and a place outside it gets none |
 | `caption` | computer | Write the caption for a player whose score made the list and for one whose score missed it | Each names the player and shows the score in cyan, and only the first names the place |
 | `notice` | computer | Build the report of the faults at start and press both buttons, then a modal card and tap beside it | The card shows its title and lines, each button reports its action, and the modal card dims the page and keeps the tap beside it |
@@ -964,9 +964,67 @@ The program `host-views` checks the [host's screens](host-screens.md), each fill
 | `toast` | computer | Show the toast of a failed device, tap it and wait, then the toast of a device that works again | Each drops in and goes after its time, rimmed red for the failed device and green for the one that works. The first reports the tap, and the second takes none and replaces it. The layout's toast names the toast that shows |
 | `choose-name` | computer | Build the names for a player, press a name, Other name and Skip | The box names the player, the place and the score, the first name is lit, each press reports its action with the name's index, and the layout's key names the key of the last name |
 | `name` | computer | Type three letters, delete one, type past the name's length, press OK and Skip | The field holds what was typed up to the name's length, its count follows, each key reports its letter, OK reports the length, and the layout's key names the key of Z |
-| `high-scores` | computer | Build the list with two new entries, change the countdown, press both buttons, then build it with a line of the players' scores | The new entries are lit, the lines stand one step apart and the layout's line names the last, the countdown stands on Play again, each button reports, and the line of scores shows below the list, which then stands at the shorter step |
+| `high-scores` | computer | Build the list with two new entries and two champions, one of them new, change the countdown, press both buttons and turn to the champions and back, then build it with a line of the players' scores and no champions | The new entries are lit, the lines stand one step apart and the layout's line names the last, the countdown stands on Play again and each button reports. The champions stand hidden in the list's place with the new record lit, and each turn shows one of the two. The line of scores shows below the list, which then stands at the shorter step and stays when asked to turn |
 | `test-view` | computer | Build the coils' page of the operator test, set its texts and numbers, a name it lacks and a value of the other kind, press a coil's tile and FIRE, write its line, then build the memory card's page and set a value of the coils' page | The labels show the values, an item's label its item's value, and the banner shows while its value is not 0. The unknown name and the wrong kind change nothing. The tile reports its coil. The line names the layout and every value with a tab turned into a space, and a buffer too small gives none. The card's page takes the values from the coils' page, which then gives 0 and passes over the value set |
 | `test-menu` | computer | Build the test's menu of three devices, two with a station, set a bulb, press a tile with a station, one without and back | Each tile names its device. The bulb holds its light. The tile with a station reports its index, the other reports nothing, and back reports |
+
+## Game rules
+
+### Expressions
+
+The program `expressions` checks the compiler of a game file's [conditions, values and actions](game-files.md#conditions-and-values) and the evaluator that runs its bytecode, with names, states and commands the test sets up.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `arithmetic` | computer | Evaluate sums, products, signs, divisions and remainders, results past 32 bits and past the range of 64 bits, divisions by 0 and numbers with the units s and ms | Each binds as the grammar sets, a result past 32 bits is exact, a result past the range of 64 bits stops at its end, a division by 0 gives 0, and 2s gives 2000 |
+| `logic` | computer | Evaluate comparisons and combinations with and, or and not | A comparison gives 1 or 0, 0 counts as false, and `not 1 == 2` reads as `not (1 == 2)` |
+| `names` | computer | Evaluate variables, list entries at constant and computed indices, event fields, states, a state that takes a name, sum, count, find, min, max, abs and random, then draw again from the same seed | Each reads what it names, a computed index outside the list stops at its first or last entry, find gives -1 where no entry holds the value, and the draws stay in their range and repeat |
+| `actions` | computer | Run assignments with =, += and -= on a variable with a multiplier and on list entries, then commands with words, values, an optional value and a value in nested parentheses | Each changes what it names, += takes the multiplier, and each command gets its arguments in their order. The value in nested parentheses ends at the parenthesis that closes the first one |
+| `mistakes` | computer | Compile conditions and action lines with each kind of mistake the compiler knows, those in a command's arguments included | Each is refused with the reason expected for it and the column it stands at |
+| `stack-depth` | computer | Compile an expression that needs the whole stack, one that needs more, one nested past the compiler's room, and a constant into a room one byte short | The first runs and gives its value, and the others are refused |
+| `stack-guard` | computer | Run compiled bytecode with its first constant cut off, so an operation and the end find an empty stack, then constants joined to one more than the stack holds | A number taken from the empty stack counts as 0, so the cut subtraction gives −2 and the cut end 0. The joined constants give the last one the stack holds |
+
+### Variables
+
+The program `variables` checks the [store of a game file's variables](game-files.md#variables), with variables the test declares and texts of files it writes.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `scopes` | computer | Set a variable of each scope for four players, start a ball and a game | A player and a ball variable keep a value for each player, a game and a machine variable one for all, a ball returns the ball variables of the player up, and a game returns all but the machine's |
+| `declare` | computer | Declare variables and lists, a name twice, sizes of 0 and past the longest list, machine variables past their room, then fill the slots and the table | Each declaration gets its id and its slots, and every one past a limit is refused |
+| `times` | computer | Add to a variable with a multiplier, set it, subtract from it, and add past 32 bits and past the range of 64 bits | Only an addition is multiplied, a result past 32 bits is exact, and a result past the range of 64 bits stops at its end |
+| `random` | computer | Draw many numbers from one seed, again from the same seed and from another, with swapped and equal ends, then from ranges wider than 32 bits | The draws stay in their range, cover it, repeat from the same seed and differ from another seed, and a wide range is reached across its width |
+| `subjects` | computer | Watch the subject of a player variable and a game variable, change the values and the player up, set the ends of the 64-bit range, then make one subject more than the store holds | The subject follows each change as decimal digits and shows the value of the player up, the ends of the range show in full, a game variable shows one value for all, and the extra subject is refused |
+| `machine-file` | computer | Write the machine's variables with values past 32 bits, read them back, then read a file with unknown names and wrong values, a number past 64 bits, a broken file and a file of a list | The values read back as written, the wrong entries and the number past 64 bits are left out, and the broken and the list file are reported as broken |
+
+### Scheduler
+
+The program `scheduler` checks the [scheduler](game-files.md#time) that orders the events and the timers of a game file's rules, with timers and handlers that note what they get.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `order` | computer | Start timers at different and at equal due times, then hand on a pinball event after some of them | Timers fire in the order of their times, equal times in the order of their start, each at its due time and before the later event |
+| `chains` | computer | Let a timer and a pinball event raise events that raise further events | Every raised event goes on before the next timer and the next pinball event, with the time of its cause |
+| `timers` | computer | Start a timer again, cancel one twice, cancel all of a client, then clear | A timer moves to its new time, a cancelled timer never fires, and the scheduler ends empty |
+| `limits` | computer | Raise one event past the queue, run a chain that never ends, start one timer past the list, and run a timer that starts itself at its due time | The extra event and the end of the chain are dropped and counted, the extra timer is refused, and the endless timer stops at the limit of each call |
+| `wrap` | computer | Start two timers that fall before and after the wrap of the clock's microseconds | Each fires at its time in its order |
+
+### Rule classes
+
+The program `game-rules` checks the classes that carry a game file's rules: [timers](game-files.md#timers), the [hurry-up](game-files.md#modes), [counters, accruals](game-files.md#counters), [sequences](game-files.md#combos), [shots and their groups](game-files.md#shots) and [award lists](game-files.md#award-lists). A scheduler hands each event to the rules under test and notes the events they raise.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `timer` | computer | Start a timer with a tick, let it run out, then start it twice and stop it | It ticks at its interval with the time left and runs out at its time without a tick at its end. A second start changes nothing, and a stopped timer raises nothing |
+| `timer-changes` | computer | Pause and resume a timer, give it time, restart it, take more time than it has, and give it more than its longest time | The end moves with each change, the timer runs out at once at 0, and its time stops at its longest |
+| `hurry-up` | computer | Start a hurry-up, an uneven one, stop it and start it again, then let values past 32 bits fall | The variable falls in steps from its start value, lands on its end value with the event, and holds where it was stopped. Values past 32 bits fall exactly, a fall across the whole positive range included |
+| `counter` | computer | Count events of any and of one source to the target and past it, reset it, and count with a repeating counter | Each count raises its event, the target raises the end and starts over, a counter without repeat stops until its reset, and a repeating one counts on |
+| `accrual` | computer | Collect the events of an accrual in any order with a repetition, then with a repeating accrual | Each new event raises a step, the last raises the end, and only the repeating accrual collects again |
+| `sequence` | computer | Follow an ordered run with events out of order and one too late, complete it, then a run in any order and an endless repeating run | Only the next event extends a run, a late one breaks it with its length, a complete run raises its end and stops, and a run in any order counts on without an end |
+| `shot` | computer | Hit a shot that is out and one that is lit, a shot that stays, put shots out by their layer, and read the time since the last hit | Each hit raises its event, a lit hit also its collection and puts the shot out unless it stays, only the layer that lit a shot puts it out, and the watchers learn every change |
+| `shot-group` | computer | Light a group, collect its shots, light them one at a time and at random, rove on a call and on a timer, and stop roving | The group completes when all are lit and clears when the last goes out, roving moves the lit states on, and a random light takes each shot that is out over many draws |
+| `award-list` | computer | Give awards from an ordered list, many rounds of a shuffled one and many draws of a weighted one, then deal again from the same seed | The ordered list starts over after its last, each shuffled round gives every award once without opening with the last round's closing award, the weighted list gives an award the more often the more weight it has and never twice in a row, and the seed repeats the rounds and the draws |
+| `players` | computer | Run a timer, a hurry-up, counters and a group for one player, change to another player and back | Each player keeps the states of every rule, the first player's timer and hurry-up stand still and run on from where they stood, and the change raises no group's event |
 
 ## Main program
 
@@ -1040,10 +1098,12 @@ The program `high-scores` checks the list of a game's [high scores](game-abstrac
 |---|---|---|---|
 | `places` | computer | Enter the scores of three games, with a score of 0, a negative score, a score equal to one in the list and scores that push others off the full list | Each score above 0 takes its place, an equal score stands below the earlier one, and only the last game's entries are marked |
 | `name` | computer | Name a fresh entry, an earlier entry, and a fresh entry with texts that are no name | Only the fresh entry takes the name |
-| `list-file` | computer | Write a list with a skipped name and read it back, then read an unsorted file with an entry without a score, a broken file and a file of names | The list reads back as written, the unsorted file comes back sorted without the incomplete entry, and the broken and the foreign file leave the list empty |
+| `list-file` | computer | Write a list with a skipped name and a score past 32 bits and read it back, then read an unsorted file with an entry without a score, a broken file and a file of names | The list reads back as written, the unsorted file comes back sorted without the incomplete entry, and the broken and the foreign file leave the list empty |
 | `choices` | computer | Let players enter names, some more often than others, then ask for each player's choices | A player sees the name entered last first and lit, then the names entered most often, six at most. A player without a last name sees none lit |
 | `full` | computer | Fill the known names, then enter a new one | The new name replaces the name entered least often that is no player's last |
 | `names-file` | computer | Write the known names and read them back, then read a broken file | The names, their counts and the players' last names read back, and the broken file leaves no name known |
+| `champions` | computer | Enter a game's values in champion categories with ties, values of 0, an equal and a higher value in a later game, a title too long and one category more than the list keeps, and name the records | The best value above 0 takes the record where it beats it, the earlier of two equal players takes it, only the player who took a record names it, and the next game takes the mark. The long title and the extra category change nothing |
+| `champions-file` | computer | Write a list with two champions and read it back, then read a file without champions and one with broken champions | The champions read back as written, the file without champions reads, and every broken champion and a repeated title are left out |
 
 ### Film coils
 
@@ -1097,6 +1157,7 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `start-report` | computer | Start with a device failed, open Details from the start report, and go back | The start report shows before the game choice, Details lead to the warning lights, and their Back leads on to the game choice |
 | `status` | computer | With the servo and the touch watched, open the warning lights from Settings, then with the touch failed and a warning written, press a working device, the screen and the warnings, go back twice, then open them from the menu during a game and go back | Every device has a tile: the screen lights green, the separator and the speaker show the green ring, and the failed screen lights red. A working device opens nothing, the screen opens its dialog over the warning lights, and the warnings open their list. Back leads to the warning lights and to Settings, and from the menu back to the running game |
 | `post-game` | computer | End a game of one player, enter a name and play again, end a game of two players and name them from the known names and the keyboard, end a game whose score misses the list and leave Game over and the name alone, let the countdown run out, then end a game, skip the name and press Games | Each end shows Game over and asks every player in turn. The keyboard asks at once while no name is known. The high scores show once the names are in, with the new entries marked, and they and the names stand on the card. Game over and the name entry go on by themselves after their time, a skipped name stands as `???`, the countdown starts the same game again, and Games leads to the game choice, whose card shows the new best score |
+| `champions` | computer | End a game of two players whose game counts one champion category, with the second player's value past 32 bits, name both players, then let the high scores run | The second player takes the record and names it. The record stands on the card, and the high scores show the list first, then the champions, then the list again |
 | `scores-files` | computer | Start with a list and names on the card and end a game, start with a broken list and end a game, then start without a card, end the built-in game and play it again | The list and the names come from the card at the start and take the new entry. The broken list stays as it is on the card while the game keeps its new list in memory. Without the card, the built-in game keeps its list in memory and nothing is written |
 | `saved-data` | Teensy | Let a test game write a file in `end()`, restart, and let it read the file in `start()` | The game reads what it wrote |
 | `boot-film` | bench | Start with `/video/intro.rgb` and `/audio/intro.wav` at the card's root, then start once more without the two files | The film plays once on the whole screen with its sound before the host's first screen, and without the files that screen shows at once |

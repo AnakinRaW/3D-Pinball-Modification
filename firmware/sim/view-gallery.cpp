@@ -53,6 +53,7 @@ constexpr uint32_t MARK_STEP_MS = 1500;     // a mark of the made-up touch calib
 constexpr uint32_t LAUNCH_MS = 1500;        // host-screens.md: t_launch_card
 constexpr uint32_t CURTAIN_HOLD_MS = HostScreens::CURTAIN_HOLD_MS;
 constexpr uint8_t COUNTDOWN_S = 15;            // host-screens.md: t_play_again
+constexpr uint8_t TURN_S = 5;                  // the host's turn between the list and the champions
 constexpr size_t HISTORY_MAX = 16;             // the pages Back can return through
 constexpr char BACK[] = "<back>";              // a step that returns to the page before
 constexpr char NEXT_PLAYER[] = "<next>";       // a step to the next player's name
@@ -521,6 +522,7 @@ void countDown(lv_timer_t*) {
         return;
     }
     highScores.setCountdown(uint8_t(COUNTDOWN_S - ticks));
+    highScores.showChampions(ticks / TURN_S % 2 == 1);
 }
 
 void highScoresPage(lv_obj_t* parent) {
@@ -529,7 +531,9 @@ void highScoresPage(lv_obj_t* parent) {
                                              {"LEA", 980120, true},
                                              {"JULE", 744600, false},
                                              {"TOM", 512090, false}};
-    highScores.build(parent, "CLASSIC", entries, 5, nullptr, COUNTDOWN_S, pressed,
+    const HighScoresView::Record records[] = {{"Sea Lion Spinner", "MAXI", 23, true},
+                                              {"Bumper Basher", "ANNA", 1204, false}};
+    highScores.build(parent, "CLASSIC", entries, 5, records, 2, nullptr, COUNTDOWN_S, pressed,
                      const_cast<Step*>(SCORES_STEPS));
     noteBuilt("high-scores-view", highScores.built());
     every(COUNTDOWN_MS, countDown);

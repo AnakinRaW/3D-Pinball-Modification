@@ -7,7 +7,7 @@
 constexpr Layer LAYER = {0, 0};   // the game's one layer of lamps and its slide
 constexpr char SLIDE[] = "free-play/play";
 
-int32_t FreePlay::score(uint8_t player) const {
+int64_t FreePlay::score(uint8_t player) const {
     return player == 0 ? points : 0;
 }
 

@@ -2,7 +2,7 @@
 #include "host/views/view-files.h"
 #include <string.h>
 
-void LaunchCardView::build(lv_obj_t* parent, const char* name, uint32_t highScore) {
+void LaunchCardView::build(lv_obj_t* parent, const char* name, int64_t highScore) {
     lv_obj_t* root = create(parent, true, nullptr, nullptr);
     const SlideLayout* layout = viewFiles().find("launch-card-view");
     if (layout == nullptr) {

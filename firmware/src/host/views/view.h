@@ -101,10 +101,12 @@ public:
     /// Gets the view's outermost object, nullptr while the view is closed.
     lv_obj_t* root() const { return root_; }
 
-    static constexpr size_t SCORE_CHARS = 14;   // "4,294,967,295" and its end
+    static constexpr size_t SCORE_CHARS = 26;   // "9,223,372,036,854,775,807" and its end
 
     /// Writes a score with a comma between each group of three digits, as "1,352,330".
-    static void score(uint32_t value, char (&out)[SCORE_CHARS]);
+    ///
+    /// A score below 0 is written as 0.
+    static void score(int64_t value, char (&out)[SCORE_CHARS]);
 
     /// Gets a place's short name, "1ST" to "5TH", or "" for a place outside the list.
     static const char* placeName(uint8_t place);

@@ -57,6 +57,7 @@ Every game meets these requirements, whether it is written in C++ or in [`game.y
 
 - A game has at most four players. `players()` gives how many play, and `score()` gives each player's score. The host reads both once Play ends.
 - A game keeps no high scores. The host keeps each game's list in `/games/<id>/highscores.yml`. After every game the host asks the players for their [names](../../firmware/src/host/views/post-game/choose-name-view.h), compares the scores with the list, writes it and shows it. Without a card, the built-in game's list lasts until power-off. The names the players entered stand in `/names.yml` at the card's root.
+- The host also keeps the record of each champion category a game names, such as the most sea lion shots of one game.
 - A game leaves the swipe from the right edge of the screen to the host. The swipe opens the host's [menu](../../firmware/src/host/views/in-game/edge-menu-view.h). A tap or a hold at the right edge reaches the game. The game draws up to the right edge.
 - A game may bring a cover, a picture that the [game choice](../../firmware/src/host/views/games-view.h) shows for the game. The cover is `thumbnail.png` beside the game's `game.yml`. The host shows the `thumbnail.img` that `tools/picture.py` writes from it. Without a cover, the game choice shows the title alone.
 
