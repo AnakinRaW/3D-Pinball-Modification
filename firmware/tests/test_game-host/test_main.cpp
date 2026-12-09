@@ -1692,7 +1692,7 @@ static void testChampions() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     screens.loadSaved(games, 1);
     host.begin(games, 1, false, false);
     screens.begin();
