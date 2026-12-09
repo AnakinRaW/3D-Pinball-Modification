@@ -149,8 +149,9 @@ const char* View::placeName(uint8_t place) {
     return place < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[place] : "";
 }
 
-void View::score(uint32_t value, char (&out)[SCORE_CHARS]) {
-    constexpr uint32_t BASE = 10;
+void View::score(int64_t score, char (&out)[SCORE_CHARS]) {
+    constexpr uint64_t BASE = 10;
+    uint64_t value = score > 0 ? uint64_t(score) : 0;
     constexpr uint8_t GROUP = 3;
     char reversed[SCORE_CHARS] = {};
     size_t n = 0;

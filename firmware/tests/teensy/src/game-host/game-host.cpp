@@ -95,7 +95,7 @@ public:
     const char* id() const override { return media::GAME; }
     const char* title() const override { return name; }
     uint8_t players() const override { return 1; }
-    int32_t score(uint8_t) const override { return int32_t(count); }
+    int64_t score(uint8_t) const override { return int64_t(count); }
     void start(Machine& m) override {
         count = 0;
         countedMs = millis();
@@ -140,7 +140,7 @@ public:
     const char* id() const override { return media::GAME; }
     const char* title() const override { return "SHOW"; }
     uint8_t players() const override { return 1; }
-    int32_t score(uint8_t) const override { return int32_t(count); }
+    int64_t score(uint8_t) const override { return int64_t(count); }
     void start(Machine& m) override {
         count = 0;
         countedMs = millis();

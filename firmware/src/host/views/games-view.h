@@ -39,7 +39,7 @@ public:
     /// A game's card.
     struct Game {
         const char* name = "";   // in capitals
-        uint32_t highScore = 0;
+        int64_t highScore = 0;
         const void* cover = nullptr;   // the cover picture for lv_image_set_src(), nullptr for none
         bool broken = false;           // the loader rejected the game's game.yml
         const char* errorAt = "";      // where, such as "game.yml line 42"

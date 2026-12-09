@@ -260,7 +260,10 @@ public:
     const char* id() const override { return name; }
     const char* title() const override { return name; }
     uint8_t players() const override { return playerCount; }
-    int32_t score(uint8_t player) const override { return points[player]; }
+    int64_t score(uint8_t player) const override { return points[player]; }
+    uint8_t champions() const override { return categories; }
+    const char* championTitle(uint8_t) const override { return "Loop Master"; }
+    int64_t championValue(uint8_t, uint8_t player) const override { return loops[player]; }
     void start(Machine& m) override {
         note(ScreenAccess::settled(m.screen) ? "start settled" : "start unsettled");
         if (loadsPicture) {
@@ -283,11 +286,15 @@ public:
         updates = 0;
         playerCount = 1;
         std::fill(points, points + MAX_PLAYERS, 0);
+        categories = 0;
+        std::fill(loops, loops + MAX_PLAYERS, 0);
     }
 
     bool finished = false;
     uint8_t playerCount = 1;
-    int32_t points[MAX_PLAYERS] = {};
+    int64_t points[MAX_PLAYERS] = {};
+    uint8_t categories = 0;   // one category, the loops, once set
+    int64_t loops[MAX_PLAYERS] = {};
     bool loadsPicture = false;
     uint32_t updates = 0;
 
@@ -1566,7 +1573,7 @@ static void wait(GameHost& host, HostScreens& screens, uint32_t ms) {
 }
 
 // Ends the running test game's play with @p points for its players and runs to Game over.
-static void endGame(GameHost& host, HostScreens& screens, std::vector<int32_t> points) {
+static void endGame(GameHost& host, HostScreens& screens, std::vector<int64_t> points) {
     gameA.playerCount = uint8_t(points.size());
     for (size_t p = 0; p < points.size(); ++p) {
         gameA.points[p] = points[p];
@@ -1646,6 +1653,69 @@ static void testPostGame() {
     passUntil(host, screens, HostScreens::Stage::CHOICE);
     TEST_ASSERT_NULL(host.game());
     TEST_ASSERT_EQUAL_UINT32(900, screens.gameCard(0).highScore);
+    card.files.erase("/games/a/highscores.yml");
+    card.files.erase("/names.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+// Gets the label that shows @p text below @p root, nullptr where none does.
+static lv_obj_t* labelOf(lv_obj_t* root, const char* text) {
+    struct Search {
+        const char* text;
+        lv_obj_t* found;
+    } search = {text, nullptr};
+    lv_obj_tree_walk(
+        root,
+        [](lv_obj_t* o, void* s) {
+            auto* d = static_cast<Search*>(s);
+            if (lv_obj_check_type(o, &lv_label_class) &&
+                strcmp(lv_label_get_text(o), d->text) == 0) {
+                d->found = o;
+                return LV_OBJ_TREE_WALK_END;
+            }
+            return LV_OBJ_TREE_WALK_NEXT;
+        },
+        &search);
+    return search.found;
+}
+
+static void testChampions() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    screens.loadSaved(games, 1);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    gameA.categories = 1;
+    gameA.loops[0] = 3;
+    gameA.loops[1] = 5000000000;
+    endGame(host, screens, {500, 200});
+    screens.goOn();
+    screens.enterName("LEA");
+    screens.otherName();
+    screens.enterName("TOM");
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    TEST_ASSERT_EQUAL_UINT8(1, screens.highScores().champions());
+    const HighScoreList::Champion& loops = screens.highScores().champion(0);
+    TEST_ASSERT_EQUAL_STRING("Loop Master", loops.title);
+    TEST_ASSERT_EQUAL_STRING("TOM", loops.name);
+    TEST_ASSERT_TRUE(loops.value == 5000000000);
+    TEST_ASSERT_TRUE(loops.fresh);
+    pass(host);
+    const std::string& saved = card.files["/games/a/highscores.yml"];
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("Loop Master"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("5000000000"));
+    // The high scores show the list first, then turn to the champions.
+    lv_obj_t* title = labelOf(ScreenAccess::hostLayer(screen), "Loop Master");
+    TEST_ASSERT_NOT_NULL(title);
+    lv_obj_t* records = lv_obj_get_parent(lv_obj_get_parent(title));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(records));
+    wait(host, screens, PostGamePages::TURN_MS);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(records));
+    wait(host, screens, PostGamePages::TURN_MS);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(records));
     card.files.erase("/games/a/highscores.yml");
     card.files.erase("/names.yml");
     lv_obj_clean(ScreenAccess::hostLayer(screen));
@@ -1769,6 +1839,7 @@ int main() {
     RUN_TEST(testStartReport);
     RUN_TEST(testStatus);
     RUN_TEST(testPostGame);
+    RUN_TEST(testChampions);
     RUN_TEST(testScoresFiles);
     // Every read lands before the program ends, so no request waits in its destructor.
     VideoPlayerAccess::reset(player);

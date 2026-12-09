@@ -1,0 +1,155 @@
+"""Generates the parser of a game file's expressions and action lines from its grammar.
+
+GNU Bison turns firmware/src/game/rules/expressions/expression.y into expression-parser.cpp and
+expression-parser.h beside it. Both are checked in, since a Windows machine builds the firmware
+without Bison. A file is written only where its content below the two header lines changed, so
+the time in them is that of the last change. --check writes nothing and exits with 1 where a
+file differs from what the grammar gives, which CI runs. --self-test requires the verdicts the
+check relies on: the same code from the same grammar, other code from a changed action, and a
+refusal for an ambiguous grammar.
+
+Bison runs from the PATH, or on Windows through WSL. It has to be the version BISON_VERSION
+names, since another version writes other code from the same grammar.
+
+    python firmware/tools/grammar.py [--check | --self-test]
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FOLDER = "firmware/src/game/rules/expressions"
+RULES = ROOT / FOLDER
+GRAMMAR = "expression.y"
+OUTPUTS = ("expression-parser.cpp", "expression-parser.h")
+BISON_VERSION = "3.8.2"
+
+
+class GrammarError(Exception):
+    pass
+
+
+def bison_command():
+    """Gets the command that runs Bison: from the PATH, or through WSL on Windows."""
+    if shutil.which("bison"):
+        return ["bison"]
+    if os.name == "nt" and shutil.which("wsl"):
+        return ["wsl", "-e", "bison"]
+    raise GrammarError("Bison is missing. Install it, in WSL with: sudo apt install bison")
+
+
+def run_bison(command, folder):
+    """Runs Bison in a folder that holds the grammar, which keeps every path in its output relative."""
+    version = subprocess.run(command + ["--version"], capture_output=True, text=True, cwd=folder)
+    first = version.stdout.splitlines()[0] if version.stdout else ""
+    if not first.endswith(" " + BISON_VERSION):
+        raise GrammarError(f"Bison {BISON_VERSION} is needed, found: {first or version.stderr.strip()}")
+    # -l leaves out the #line directives, which would carry the folder's absolute path.
+    result = subprocess.run(
+        command + ["-Wall", "-Werror", "-l", "-o", OUTPUTS[0], f"--header={OUTPUTS[1]}", GRAMMAR],
+        capture_output=True, text=True, cwd=folder)
+    if result.returncode != 0:
+        raise GrammarError(result.stderr.strip() or "Bison failed")
+
+
+def body(text):
+    """Wraps Bison's output, so the format check and clang-tidy leave the generated code alone."""
+    return "// clang-format off\n// NOLINTBEGIN\n" + text.rstrip("\n") + "\n// NOLINTEND\n"
+
+
+def generate(grammar=None):
+    """Gets the content of each output below its two header lines, from the grammar's file or a text."""
+    command = bison_command()
+    if grammar is None:
+        grammar = (RULES / GRAMMAR).read_text(encoding="utf-8")
+    # WSL may still hold the folder for a moment after Bison ends, which only leaves it behind.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
+        # The long form of the path, which WSL translates where it cannot translate a short one.
+        folder = Path(temporary).resolve()
+        (folder / GRAMMAR).write_text(grammar, encoding="utf-8", newline="\n")
+        run_bison(command, folder)
+        return {name: body((folder / name).read_text(encoding="utf-8")) for name in OUTPUTS}
+
+
+def stale_files(contents):
+    """Gets the outputs whose checked-in content differs from the generated one."""
+    return [name for name, text in contents.items() if current(RULES / name) != text]
+
+
+def self_test():
+    """Requires each verdict the check relies on. Gets the failures."""
+    failures = []
+    grammar = (RULES / GRAMMAR).read_text(encoding="utf-8")
+    first = generate(grammar)
+    if generate(grammar) != first:
+        failures.append("two runs on the same grammar gave different code")
+    # An action that writes another operation has to show in the generated code.
+    changed = grammar.replace("p.binary(ExpressionOp::OR)", "p.binary(ExpressionOp::AND)", 1)
+    if changed == grammar:
+        failures.append("the grammar holds no action for or to change")
+    elif not [name for name in OUTPUTS if generate(changed)[name] != first[name]]:
+        failures.append("a changed action left the generated code unchanged")
+    # Without the binding of + and -, a sum is ambiguous, which Bison has to refuse.
+    ambiguous = grammar.replace('%left "+" "-"\n', "", 1)
+    if ambiguous == grammar:
+        failures.append("the grammar holds no binding of + and - to take away")
+    else:
+        try:
+            generate(ambiguous)
+            failures.append("an ambiguous grammar generated a parser")
+        except GrammarError:
+            pass
+    return failures
+
+
+def stamp():
+    return (f"// Generated by firmware/tools/grammar.py from {FOLDER}/{GRAMMAR}\n"
+            f"// on {datetime.now():%Y-%m-%d %H:%M} with GNU Bison {BISON_VERSION}. Edits are lost at the next run.\n")
+
+
+def current(path):
+    """Gets a file's content below its two header lines, None where it is missing."""
+    if not path.exists():
+        return None
+    return path.read_text(encoding="utf-8").split("\n", 2)[-1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true",
+                        help="write nothing, exit with 1 where a file differs from the grammar")
+    parser.add_argument("--self-test", action="store_true",
+                        help="require the same code from the same grammar, other code from a "
+                             "changed action and a refusal for an ambiguous grammar")
+    args = parser.parse_args()
+    try:
+        if args.self_test:
+            failures = self_test()
+            for failure in failures:
+                print(f"grammar: self-test: {failure}", file=sys.stderr)
+            if not failures:
+                print("grammar: self-test passed")
+            return 1 if failures else 0
+        contents = generate()
+    except GrammarError as e:
+        print(f"grammar: {e}", file=sys.stderr)
+        return 1
+    stale = stale_files(contents)
+    if args.check:
+        for name in stale:
+            print(f"grammar: {name} differs from {GRAMMAR}, run python firmware/tools/grammar.py",
+                  file=sys.stderr)
+        return 1 if stale else 0
+    for name in stale:
+        (RULES / name).write_text(stamp() + contents[name], encoding="utf-8", newline="\n")
+        print(f"grammar: wrote {name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

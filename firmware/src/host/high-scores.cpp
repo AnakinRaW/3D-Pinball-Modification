@@ -12,15 +12,33 @@ constexpr char LAST_KEY[] = "last";
 constexpr char NAME_KEY[] = "name";
 constexpr char SCORE_KEY[] = "score";
 constexpr char COUNT_KEY[] = "count";
+constexpr char CHAMPIONS_KEY[] = "champions";
+constexpr char TITLE_KEY[] = "title";
+constexpr char VALUE_KEY[] = "value";
 constexpr size_t NUMBER_BYTES = 11;   // the digits of a uint32_t with the 0 byte
+constexpr size_t VALUE_BYTES = 20;    // the digits of an int64_t of at least 0 with the 0 byte
 constexpr uint64_t DECIMAL = 10;      // the base of a number's digits
-// The tree holds names.yml, the larger file: its top, the list, three entries per name, and the
-// list of the players' last names.
-constexpr uint16_t TREE_ENTRIES = 2 + 3 * KnownNames::NAMES + 1 + KnownNames::PLAYERS;
-constexpr size_t TREE_TEXT_BYTES =
+// names.yml holds its top, the list, three entries per name, and the list of the players' last
+// names.
+constexpr uint16_t NAMES_ENTRIES = 2 + 3 * KnownNames::NAMES + 1 + KnownNames::PLAYERS;
+constexpr size_t NAMES_TEXT_BYTES =
     sizeof NAMES_KEY + sizeof LAST_KEY +
     KnownNames::NAMES * (sizeof NAME_KEY + sizeof COUNT_KEY + NAME_BYTES + NUMBER_BYTES) +
     KnownNames::PLAYERS * NAME_BYTES;
+// highscores.yml holds its top, the list, three entries per place, the list of champions and four
+// entries per champion.
+constexpr uint16_t SCORES_ENTRIES =
+    2 + 3 * HighScoreList::PLACES + 1 + 4 * HighScoreList::CATEGORIES;
+constexpr size_t SCORES_TEXT_BYTES =
+    sizeof SCORES_KEY +
+    HighScoreList::PLACES * (sizeof NAME_KEY + sizeof SCORE_KEY + NAME_BYTES + VALUE_BYTES) +
+    sizeof CHAMPIONS_KEY +
+    HighScoreList::CATEGORIES * (sizeof TITLE_KEY + HighScoreList::TITLE_BYTES + sizeof NAME_KEY +
+                                 NAME_BYTES + sizeof VALUE_KEY + VALUE_BYTES);
+// The tree takes the larger of both files.
+constexpr uint16_t TREE_ENTRIES = NAMES_ENTRIES > SCORES_ENTRIES ? NAMES_ENTRIES : SCORES_ENTRIES;
+constexpr size_t TREE_TEXT_BYTES =
+    NAMES_TEXT_BYTES > SCORES_TEXT_BYTES ? NAMES_TEXT_BYTES : SCORES_TEXT_BYTES;
 
 YamlTree::Entry treeEntries[TREE_ENTRIES];
 char treeText[TREE_TEXT_BYTES];
@@ -58,6 +76,32 @@ bool readCount(const char* text, uint32_t& v) {
     return true;
 }
 
+/// Reads a whole number of digits that an int64_t holds into @p v.
+bool readValue(const char* text, int64_t& v) {
+    if (text[0] == '\0' || strlen(text) >= VALUE_BYTES) {
+        return false;
+    }
+    uint64_t n = 0;
+    for (const char* c = text; *c != '\0'; ++c) {
+        if (*c < '0' || *c > '9') {
+            return false;
+        }
+        n = n * DECIMAL + uint64_t(*c - '0');
+        // 19 digits stay below 2^64, so n cannot wrap before this check.
+        if (n > uint64_t(INT64_MAX)) {
+            return false;
+        }
+    }
+    v = int64_t(n);
+    return true;
+}
+
+/// Gets whether a text can be a champion category's title.
+bool isTitle(const char* text) {
+    const size_t n = strlen(text);
+    return n > 0 && n <= HighScoreList::TITLE_CHARACTERS;
+}
+
 /// Parses @p yaml into the tree and gets the list under @p key.
 ///
 /// @param list  Set to the list, NONE where the result is not READ.
@@ -88,13 +132,13 @@ const char* valueOf(YamlTree::Id section, const char* name) {
 }
 
 /// Adds a section of a name and a number to a list.
-bool addPair(YamlTree::Id list, const char* name, const char* numberKey, uint32_t number) {
+bool addPair(YamlTree::Id list, const char* name, const char* numberKey, uint64_t number) {
     const YamlTree::Id s = tree.add(list, "", 0, YamlTree::Kind::SECTION);
     if (s == YamlTree::NONE) {
         return false;
     }
-    char digits[NUMBER_BYTES];
-    snprintf(digits, sizeof digits, "%lu", static_cast<unsigned long>(number));
+    char digits[VALUE_BYTES];
+    snprintf(digits, sizeof digits, "%llu", static_cast<unsigned long long>(number));
     const YamlTree::Id n = tree.add(s, NAME_KEY, strlen(NAME_KEY), YamlTree::Kind::VALUE);
     const YamlTree::Id v = tree.add(s, numberKey, strlen(numberKey), YamlTree::Kind::VALUE);
     return n != YamlTree::NONE && v != YamlTree::NONE && tree.setText(n, name) &&
@@ -104,6 +148,11 @@ bool addPair(YamlTree::Id list, const char* name, const char* numberKey, uint32_
 void copyName(char* to, const char* from) {
     strncpy(to, from, NAME_BYTES - 1);
     to[NAME_BYTES - 1] = '\0';
+}
+
+void copyTitle(char* to, const char* from) {
+    strncpy(to, from, HighScoreList::TITLE_BYTES - 1);
+    to[HighScoreList::TITLE_BYTES - 1] = '\0';
 }
 
 }   // namespace
@@ -120,6 +169,7 @@ bool isName(const char* text) {
 
 void HighScoreList::clear() {
     used = 0;
+    categories = 0;
 }
 
 FileRead HighScoreList::read(const char* yaml, size_t bytes) {
@@ -132,8 +182,8 @@ FileRead HighScoreList::read(const char* yaml, size_t bytes) {
     for (YamlTree::Id e = tree.first(list); e != YamlTree::NONE; e = tree.next(e)) {
         const char* name = valueOf(e, NAME_KEY);
         const char* digits = valueOf(e, SCORE_KEY);
-        uint32_t score = 0;
-        if (name == nullptr || digits == nullptr || !readCount(digits, score) ||
+        int64_t score = 0;
+        if (name == nullptr || digits == nullptr || !readValue(digits, score) ||
             (!isName(name) && strcmp(name, SKIPPED) != 0)) {
             DEBUG_LOG("HighScoreList::read: an entry on line %u left out\n",
                       unsigned(tree.line(e)));
@@ -156,7 +206,34 @@ FileRead HighScoreList::read(const char* yaml, size_t bytes) {
         entries[at].score = score;
         used = used < PLACES ? uint8_t(used + 1) : used;
     }
+    readChampions();
     return FileRead::READ;
+}
+
+void HighScoreList::readChampions() {
+    const YamlTree::Id list = tree.find(CHAMPIONS_KEY);
+    if (list == YamlTree::NONE || tree.kind(list) != YamlTree::Kind::LIST) {
+        return;
+    }
+    for (YamlTree::Id e = tree.first(list); e != YamlTree::NONE; e = tree.next(e)) {
+        const char* title = valueOf(e, TITLE_KEY);
+        const char* name = valueOf(e, NAME_KEY);
+        const char* digits = valueOf(e, VALUE_KEY);
+        int64_t value = 0;
+        if (categories >= CATEGORIES || title == nullptr || name == nullptr || digits == nullptr ||
+            !isTitle(title) || find(title) != CATEGORIES || !readValue(digits, value) ||
+            value <= 0 || (!isName(name) && strcmp(name, SKIPPED) != 0)) {
+            DEBUG_LOG("HighScoreList::read: a champion on line %u left out\n",
+                      unsigned(tree.line(e)));
+            continue;
+        }
+        Champion& c = records[categories];
+        c = Champion{};
+        copyTitle(c.title, title);
+        copyName(c.name, name);
+        c.value = value;
+        categories = uint8_t(categories + 1);
+    }
 }
 
 bool HighScoreList::write(char* out, size_t room, size_t& bytes) const {
@@ -167,18 +244,49 @@ bool HighScoreList::write(char* out, size_t room, size_t& bytes) const {
         return false;
     }
     for (uint8_t i = 0; i < used; ++i) {
-        if (!addPair(list, entries[i].name, SCORE_KEY, entries[i].score)) {
+        if (!addPair(list, entries[i].name, SCORE_KEY, uint64_t(entries[i].score))) {
             return false;
         }
+    }
+    if (categories > 0 && !writeChampions()) {
+        return false;
     }
     return tree.write(out, room, bytes);
 }
 
-void HighScoreList::enter(const int32_t* scores, uint8_t count, uint8_t* places) {
+bool HighScoreList::writeChampions() const {
+    const YamlTree::Id list =
+        tree.add(tree.root(), CHAMPIONS_KEY, strlen(CHAMPIONS_KEY), YamlTree::Kind::LIST);
+    if (list == YamlTree::NONE) {
+        return false;
+    }
+    for (uint8_t i = 0; i < categories; ++i) {
+        const YamlTree::Id s = tree.add(list, "", 0, YamlTree::Kind::SECTION);
+        if (s == YamlTree::NONE) {
+            return false;
+        }
+        char digits[VALUE_BYTES];
+        snprintf(digits, sizeof digits, "%lld", static_cast<long long>(records[i].value));
+        const YamlTree::Id t = tree.add(s, TITLE_KEY, strlen(TITLE_KEY), YamlTree::Kind::VALUE);
+        const YamlTree::Id n = tree.add(s, NAME_KEY, strlen(NAME_KEY), YamlTree::Kind::VALUE);
+        const YamlTree::Id v = tree.add(s, VALUE_KEY, strlen(VALUE_KEY), YamlTree::Kind::VALUE);
+        if (t == YamlTree::NONE || n == YamlTree::NONE || v == YamlTree::NONE ||
+            !tree.setText(t, records[i].title) || !tree.setText(n, records[i].name) ||
+            !tree.setText(v, digits)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void HighScoreList::enter(const int64_t* scores, uint8_t count, uint8_t* places) {
     // owner[i] is the player of a fresh entry plus 1, and 0 for an earlier entry.
     uint8_t owner[PLACES] = {};
     for (uint8_t i = 0; i < used; ++i) {
         entries[i].fresh = false;
+    }
+    for (uint8_t i = 0; i < categories; ++i) {
+        records[i].fresh = false;
     }
     const uint8_t n = count < PLAYERS ? count : PLAYERS;
     for (uint8_t p = 0; p < n; ++p) {
@@ -186,7 +294,7 @@ void HighScoreList::enter(const int32_t* scores, uint8_t count, uint8_t* places)
         if (scores[p] <= 0) {
             continue;
         }
-        const auto score = uint32_t(scores[p]);
+        const int64_t score = scores[p];
         uint8_t at = used;
         while (at > 0 && entries[at - 1].score < score) {
             --at;
@@ -219,6 +327,62 @@ void HighScoreList::name(uint8_t place, const char* name) {
         return;
     }
     copyName(entries[place - 1].name, name);
+}
+
+bool HighScoreList::enterChampion(const char* title, const int64_t* values, uint8_t count) {
+    if (!isTitle(title)) {
+        DEBUG_LOG("HighScoreList::enterChampion: the title %s is too long\n", title);
+        return false;
+    }
+    // The first player with the highest value above 0 counts.
+    const uint8_t n = count < PLAYERS ? count : PLAYERS;
+    uint8_t best = PLAYERS;
+    for (uint8_t p = 0; p < n; ++p) {
+        if (values[p] > 0 && (best == PLAYERS || values[p] > values[best])) {
+            best = p;
+        }
+    }
+    if (best == PLAYERS) {
+        return false;
+    }
+    uint8_t i = find(title);
+    if (i == CATEGORIES) {
+        if (categories >= CATEGORIES) {
+            DEBUG_LOG("HighScoreList::enterChampion: no room for %s\n", title);
+            return false;
+        }
+        i = categories;
+        categories = uint8_t(categories + 1);
+        records[i] = Champion{};
+        copyTitle(records[i].title, title);
+    } else if (values[best] <= records[i].value) {
+        return false;
+    }
+    copyName(records[i].name, SKIPPED);
+    records[i].value = values[best];
+    records[i].fresh = true;
+    records[i].player = best;
+    return true;
+}
+
+void HighScoreList::nameChampions(uint8_t player, const char* name) {
+    if (!isName(name)) {
+        return;
+    }
+    for (uint8_t i = 0; i < categories; ++i) {
+        if (records[i].fresh && records[i].player == player) {
+            copyName(records[i].name, name);
+        }
+    }
+}
+
+uint8_t HighScoreList::find(const char* title) const {
+    for (uint8_t i = 0; i < categories; ++i) {
+        if (strcmp(records[i].title, title) == 0) {
+            return i;
+        }
+    }
+    return CATEGORIES;
 }
 
 void KnownNames::clear() {
