@@ -1,9 +1,9 @@
 // Compiles the conditions, the values and the action lines of a game file into bytecode. The
-// evaluator runs the bytecode on whole numbers of 64 bits. A name of a variable, of an event's field or of a
-// component's state turns into an index while the file loads, so running a line looks nothing up.
-// The language has no loops and the stack has a fixed depth, so every line ends after a fixed
-// number of steps. GNU Bison generates the parser from the grammar in expression.y beside this
-// file.
+// evaluator runs the bytecode on whole numbers of 64 bits. A name of a variable, of an event's
+// field or of a component's state turns into an index while the file loads, so running a line looks
+// nothing up. The language has no loops and the stack has a fixed depth, so every line ends after a
+// fixed number of steps. GNU Bison generates the parser from the grammar in expression.y beside
+// this file.
 //
 // Design: docs/firmware/game-files.md, Conditions and values, Actions.
 #pragma once
