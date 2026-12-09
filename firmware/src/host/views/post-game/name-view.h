@@ -8,11 +8,12 @@
 
 /// Whose name a page asks for: the player, the place the score made and the score.
 struct NameFor {
-    static constexpr size_t CAPTION_CHARS = 48;   // the caption of the box naming the player
+    /// The caption of the box naming the player, with room for the longest score.
+    static constexpr size_t CAPTION_CHARS = 56;
 
     uint8_t player = 1;   // 1 to 4
     uint8_t place = 0;    // 1 to 5, 0 where the score missed the list
-    uint32_t score = 0;
+    int64_t score = 0;
 
     /// Writes the caption of the box that names the player, the place and the score, such as
     /// "PLAYER 1 · 3RD · 980,120" with the score in cyan.

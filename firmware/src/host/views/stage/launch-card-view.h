@@ -17,7 +17,7 @@ public:
     ///
     /// @param name       The game's name, in capitals.
     /// @param highScore  The game's high score.
-    void build(lv_obj_t* parent, const char* name, uint32_t highScore);
+    void build(lv_obj_t* parent, const char* name, int64_t highScore);
 
     /// Gets the objects of the last build, one for each widget of launch-card-view.yml.
     ///

@@ -16,9 +16,11 @@ A game runs through the phases of the [game lifecycle](game-abstraction.md#game-
 
 ## Variables
 
-A variable is a number the game keeps, such as the score. Its scope sets who owns the number and when it returns to its start value. A `player` variable gives each player a number for the whole game, such as the score. A `ball` variable gives each player a number that returns to its start value at every ball, such as the lanes of this ball. A `game` variable is one number that all players share. A `machine` variable keeps its number after power-off, such as the count of games played.
+A variable is a number the game keeps, such as the score. Its scope sets who owns the number and when it returns to its start value. A `player` variable gives each player a number for the whole game, such as the score. A `ball` variable gives each player a number that returns to its start value at every ball, such as the lanes of this ball. A `game` variable is one number that all players share. A `machine` variable keeps its number after power-off, such as the count of games played. The machine variables of a game stand in `/games/<id>/machine.yml`, which the game reads when it is chosen and writes in `end()`.
 
-A variable can hold a list of numbers of a fixed `size`, such as one entry for each hero of a game. `heroes[i]` reads or changes one entry. `sum(heroes)` adds the entries up. `count(heroes)` counts the entries that are not zero. The size is fixed, so every expression still ends after a fixed number of steps. A constant index outside the list is an error of the loader. A computed index outside the list stops at the first or the last entry.
+A variable can hold a list of numbers of a fixed `size`, such as one entry for each hero of a game. `heroes[i]` reads or changes one entry. `sum(heroes)` adds the entries up. `count(heroes)` counts the entries that are not zero. `find(heroes, 0)` gives the index of the first entry that holds 0, or -1 where none does, such as for the next hero not yet played. The size is fixed, so every expression still ends after a fixed number of steps. A constant index outside the list is an error of the loader. A computed index outside the list stops at the first or the last entry.
+
+`champions` turns player variables into champion categories with a title each, such as `sea_lion_shots: Sea Lion Spinner`.
 
 A variable can name a second variable under `times` as its multiplier. Every addition to the first variable is then multiplied by the second one's value. With a multiplier at 3, a lane worth 100 points adds 300 to the score.
 
@@ -26,17 +28,17 @@ A variable can name a second variable under `times` as its multiplier. Every add
 
 A mode names its priority. It starts on the events under `start_on` and stops on those under `stop_on`, after `timeout`, or with the action `stop`. A mode with `runs: play` runs for the whole of Play. Every other mode stops when a ball ends. The mode with priority 0 is the base mode.
 
-What a mode shows lies on its layer and ends with it. A mode holds the objects of its rules, such as its timers and counters. They start afresh with the mode and keep one state for each player.
+What a mode shows lies on its layer and ends with it. A mode holds the objects of its rules, such as its timers and counters. They start afresh with the mode and keep one state for each player. Only the state of the player up changes. The time of an object stands still while its player is not up, so a timer runs on from where it stood once its player is up again.
 
 A mode ends as completed or as failed. It completes once the condition under `done_when` holds. It fails when its timeout runs out, when `stop` ends it or when its ball ends. On its end it raises `mode.<name>.completed` or `mode.<name>.failed`. For each player the game counts how often a mode was played and completed, as `mode.<name>.played` and `mode.<name>.completed`. With `once: game`, a mode starts at most once for each player and game. A mode can name its `group`, such as `missions`. `completed(missions)` then counts the missions a player has completed, so a final mode can start once all of them are done.
 
-A mode can let a variable fall over a time, as a hurry-up does. `hurry: {jackpot: {from: 50000, to: 10000, over: 20s}}` sets `jackpot` to 50 000 when the mode starts and lowers it evenly to 10 000 over 20 s.
+A mode can let a variable fall over a time, as a hurry-up does. `hurry: {jackpot: {from: 50000, to: 10000, over: 20s}}` sets `jackpot` to 50 000 when the mode starts and lowers it evenly to 10 000 over 20 s. The value falls in steps of 100 ms, so the value an event reads follows from the event's time. It raises `hurry.<name>.done` once it reaches its end value.
 
 ## Players and balls
 
 Up to four players take turns. The action `player.add` adds a player while the first player's first ball runs. The action `ball.end` ends a ball. Every mode without `runs: play` then stops. A mode of kind `bonus` counts the ball's bonus. The next player's ball comes after it, or the same player's after `extra_ball`.
 
-The object `balls` counts the balls in play from the [drain](components/drain.md) and the [scoop](components/scoop.md). A ball released from the store comes into play. A drained ball leaves play. A ball resting in the scoop counts as locked. A player's ball ends once no ball is left in play. While a ball save runs, a drained ball comes back from the store into the plunger lane instead. `multiball.started` is raised when a second ball comes into play. `multiball.ended` is raised when only one is left. The machine holds two balls, so a multiball has two.
+The object `balls` counts the balls in play from the [drain](components/drain.md) and the [scoop](components/scoop.md). A ball released from the store comes into play. `ball.launched` is raised at the first contact on the playfield after a release, which is usually a top lane. A drained ball leaves play. A ball resting in the scoop counts as locked. A player's ball ends once no ball is left in play. While a ball save runs, a drained ball comes back from the store into the plunger lane instead. `multiball.started` is raised when a second ball comes into play. `multiball.ended` is raised when only one is left. The machine holds two balls, so a multiball has two.
 
 ## Events
 
@@ -46,6 +48,8 @@ The object `balls` counts the balls in play from the [drain](components/drain.md
 
 A condition or a computed value is an expression in a short language of whole numbers, variables, arithmetic and comparisons. The language has no loops, so every expression ends after a fixed number of steps. An expression reads the variables, the event and the states of the components, such as `scoop.holding`. `random(1, 6)` draws a whole number from a generator whose seed the game draws at its start. A game assembled in C++ passes its conditions as the same expression text.
 
+A name in an expression consists of letters, digits and underscores, and its parts join with dots. A hyphen stands for minus. A comparison gives 1 or 0. A value of 0 counts as false and any other as true. `and`, `or` and `not` combine conditions. `not` binds weaker than a comparison, so `not lanes == 3` reads as `not (lanes == 3)`. `min`, `max` and `abs` work on values. A number may carry the unit `s` or `ms`, which gives milliseconds: `2s` reads as 2000. A number has 64 bits, so a score reaches billions. Every operation stops at the range of a 64-bit number instead of wrapping around. A division by 0 gives 0. GNU Bison generates the compiler's parser from the grammar in [`expression.y`](../../firmware/src/game/rules/expressions/expression.y).
+
 ## Actions
 
 A handler lists actions, one to a line. An action changes a variable with `=`, `+=` or `-=`, such as `score += jackpot`, or names a command with its arguments, such as `start jackpot` or `sound jackpot.wav`. The loader compiles each line like an expression. Actions under `after 1500ms:` run later. They belong to the mode and end with it.
@@ -54,13 +58,29 @@ A handler lists actions, one to a line. An action changes a variable with `=`, `
 
 The rules read the time from the events, and the timers run on that time. The outcome of a game therefore depends on the events and their times alone. With the generator's seed recorded, a replay reaches the same score.
 
+## Timers
+
+A timer counts down from its time and raises `timer.<name>.done` when it runs out, such as a ball save or the time limit of a mode. `timers` names each timer with its time. A timer with a tick also raises `timer.<name>.tick` at that interval, carrying the milliseconds left. No tick comes at the moment it runs out. The actions start, stop, pause, resume and restart a timer and give it more time or take time away. A timer taken to 0 runs out at once. An expression reads `timer.<name>.remaining`. A timer holds 30 minutes at most.
+
+## Counters
+
+A counter counts events toward a target, such as five hits on a bumper to light the scoop. It raises `counter.<name>.counted` with the count at every event and `counter.<name>.done` at its target. There it starts over at 0 and counts no more until its mode starts again. With `repeat`, it counts on from 0 at once.
+
+An accrual collects several events in any order, each once, such as each of the three top lanes. It raises `accrual.<name>.advanced` at each new event and `accrual.<name>.done` once it holds all of them. It then starts over as a counter does.
+
+A sequence follows events in a fixed order, each within a set time of the one before, such as the left orbit, then the ramp, then the scoop. It raises `sequence.<name>.advanced` at every step and `sequence.<name>.done` after the last. A run whose time runs out raises `sequence.<name>.broken` and starts over. A complete sequence starts over as a counter does.
+
+## Award lists
+
+An award list hands out awards one at a time, such as Extra Ball, 2x Scoring and Light Lock behind the scoop. Each award raises `awards.<name>.given` with the award's number. The list gives its awards in their order, shuffled or by weight. A shuffled list gives no award twice before it has given every one. No round opens with the award that closed the round before. A weighted list draws each award by its weight, as a mystery award does. It never gives the same award twice in a row, unless that award alone has a weight. After the last award the list starts over. A slide reads the award that comes next.
+
 ## Lamps
 
 A lamp or a group is named as the [machine config](components/config.md) names it, such as `drain` or `stars`. A game adds groups for its rules under `groups` in `game.yml`. A mode lights lamps with `lamps` for as long as it runs, with a show from `lights/`, or with the action `lamp`.
 
 ## Shots
 
-A shot is a place on the playfield the player aims at, such as a bell, a lane, a track or the scoop. `shots` names each shot with the event that hits it and the lamp that marks it. A shot is off, lit or lit in a color. Its lamp follows that state on the layer of the mode that set it. A shot a mode lit goes dark when the mode ends. Each player has a separate state of every shot. The actions `light`, `unlight` and `rove` change it. `rove` moves the lit state within a group of shots to the next shot, on an event or after a time. Every hit raises `shot.<name>.hit`. A hit on a lit shot also raises `shot.<name>.collected`. An expression reads `shot.<name>.lit` and `shot.<name>.ago`, the time since the shot's last hit.
+A shot is a place on the playfield the player aims at, such as a bell, a lane, a track or the scoop. `shots` names each shot with the event that hits it and the lamp that marks it. A shot is off, lit or lit in a color. Its lamp follows that state on the layer of the mode that set it. A shot a mode lit goes dark when the mode ends. Each player has a separate state of every shot. The actions `light`, `unlight` and `rove` change it. `rove` moves the lit state within a group of shots to the next shot, on an event or after a time. Every hit raises `shot.<name>.hit`. A hit on a lit shot also raises `shot.<name>.collected` and puts the shot out, unless the shot names `stay`. A group lights or puts out all its shots at once and lights one of its shots that are out at random. It raises `group.<name>.complete` once all its shots are lit and `group.<name>.cleared` once the last lit shot goes out. An expression reads `shot.<name>.lit` and `shot.<name>.ago`, the time since the shot's last hit.
 
 ## Combos
 

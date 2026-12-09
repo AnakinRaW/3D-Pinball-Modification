@@ -10,21 +10,25 @@ constexpr size_t AGAIN_CHARS = 32;
 }   // namespace
 
 void HighScoresView::build(lv_obj_t* parent, const char* game, const Entry* list, uint8_t n,
-                           const char* others, uint8_t seconds, Pressed pressed, void* context) {
+                           const Record* records, uint8_t held, const char* others, uint8_t seconds,
+                           Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     again = nullptr;
     const SlideLayout* layout = viewFiles().find("high-scores-view");
     if (layout == nullptr) {
         return;
     }
-    shown = {game, list, n < PLACES ? n : PLACES, others};
+    shown = {game, list, n < PLACES ? n : PLACES, records, held < RECORDS ? held : RECORDS, others};
     buildLayout(slide, root, *layout, ACTIONS);
     again = slide.object("again");
     setCountdown(seconds);
 }
 
 uint16_t HighScoresView::items(const char* list) {
-    return strcmp(list, "entries") == 0 ? shown.count : 0;
+    if (strcmp(list, "entries") == 0) {
+        return shown.count;
+    }
+    return strcmp(list, "records") == 0 ? shown.held : 0;
 }
 
 void HighScoresView::adjust(SlideWidget& w, uint16_t item) {
@@ -39,6 +43,14 @@ void HighScoresView::adjust(SlideWidget& w, uint16_t item) {
     if (w.is("others")) {
         w.text = shown.others != nullptr ? shown.others : "";
         w.skip = shown.others == nullptr;
+        return;
+    }
+    if (w.is("records")) {
+        w.skip = shown.held == 0;
+        return;
+    }
+    if (w.is("record") || w.is("title") || w.is("record_holder") || w.is("value")) {
+        adjustRecord(w, item);
         return;
     }
     if (item >= shown.count) {
@@ -57,6 +69,33 @@ void HighScoresView::adjust(SlideWidget& w, uint16_t item) {
         View::score(e.score, digits);
         w.text = digits;
     }
+}
+
+void HighScoresView::adjustRecord(SlideWidget& w, uint16_t item) {
+    if (item >= shown.held) {
+        return;
+    }
+    const Record& r = shown.records[item];
+    if (w.is("record")) {
+        w.lit = r.fresh;
+    } else if (w.is("title")) {
+        w.text = r.title;
+    } else if (w.is("record_holder")) {
+        w.text = r.name;
+    } else {
+        View::score(r.value, digits);
+        w.text = digits;
+    }
+}
+
+void HighScoresView::showChampions(bool champions) {
+    lv_obj_t* table = slide.object("table");
+    lv_obj_t* records = slide.object("records");
+    if (!isOpen() || table == nullptr || records == nullptr) {
+        return;
+    }
+    lv_obj_set_hidden(table, champions);
+    lv_obj_set_hidden(records, !champions);
 }
 
 void HighScoresView::setCountdown(uint8_t seconds) {

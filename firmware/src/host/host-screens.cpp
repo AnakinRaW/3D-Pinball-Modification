@@ -270,7 +270,7 @@ void HostScreens::askToEnd() {
     }
     menu.close();
     char score[View::SCORE_CHARS];
-    View::score(uint32_t(host.game()->score(0)), score);
+    View::score(host.game()->score(0), score);
     snprintf(endTitle, sizeof endTitle, "END %s?", host.game()->title());
     snprintf(endLine, sizeof endLine, "Its score of #%06lx %s# is not saved.",
              static_cast<unsigned long>(controls::color::CYAN), score);

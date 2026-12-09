@@ -49,6 +49,14 @@ jobs:
           python -m pip install clang-format==23.1.5
           find firmware/src firmware/include firmware/tests \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format --dry-run --Werror
 
+      # firmware/tools/grammar.py names the Bison version the checked-in parser comes from
+      - name: Check the parser of a game file's expressions against its grammar
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bison
+          python firmware/tools/grammar.py --self-test
+          python firmware/tools/grammar.py --check
+
   # The four jobs below run at the same time. Each keeps its build folder under runner.temp, since
   # platformio.ini puts PlatformIO's build and library folders under %LOCALAPPDATA%\pio. Each caches
   # PlatformIO's packages under a key of its job, since the Teensy jobs and the computer tests
