@@ -328,10 +328,8 @@ void blackScreen() {
     commandMode();
     window(0, 0, Display::WIDTH, Display::HEIGHT);
     burstMode();
-    // The panel writes a pixel once the next one arrives, so the fill runs one burst past the
-    // screen's end and covers the first pixels a second time.
     const uint32_t bursts =
-        uint32_t(Display::WIDTH) * Display::HEIGHT * BYTES_PER_PIXEL / BURST_BYTES + 1;
+        uint32_t(Display::WIDTH) * Display::HEIGHT * BYTES_PER_PIXEL / BURST_BYTES;
     for (uint32_t i = 0; i < bursts; ++i) {
         if (!waitFor(io().SHIFTSTAT, LAST_FLAG)) {
             break;
@@ -429,24 +427,11 @@ bool Display::send(uint16_t x, uint16_t y, uint16_t width, uint16_t height, cons
     rectY = y;
     rectWidth = width;
     rectHeight = height;
-    first = pixels;
-    // The panel writes a pixel only once the next one arrives and keeps the last one for the start
-    // of the next memory write, as measured on the bench. The rectangle therefore goes out from
-    // its second pixel on.
-    if (height > 1) {
-        column = pixels;
-        columnsLeft = width;
-        at = pixels + uint32_t(width) * BYTES_PER_PIXEL;
-        rowsLeft = height - 1u;
-    } else {
-        column = pixels + BYTES_PER_PIXEL;
-        columnsLeft = width - 1u;
-        at = column;
-        rowsLeft = height;
-    }
-    // The width is whole bursts, so the rectangle is. One burst more wraps to the rectangle's
-    // start and brings the first pixel (ILI9341_DS_V1.11, 8.3.28: WEMODE is 1 after a reset).
-    left = uint32_t(width) * height * BYTES_PER_PIXEL / BURST_BYTES + 1;
+    column = pixels;
+    at = pixels;
+    rowsLeft = height;
+    // The width is whole bursts, so the rectangle is.
+    left = uint32_t(width) * height * BYTES_PER_PIXEL / BURST_BYTES;
     sent = std::move(sentFn);
     // The interrupt reads the rectangle once it sees sending, so the rectangle is written first.
     std::atomic_signal_fence(std::memory_order_release);
@@ -460,16 +445,14 @@ void Display::serveActive() {
 }
 
 /// Takes sixteen pixels down the rectangle's columns, which lie row by row in the caller's buffer,
-/// and steps to the top of the next column at the end of one. After the last column it goes on
-/// with the first. A pixel's two bytes go out in the order they lie, and a shifter sends its lowest
-/// byte first.
+/// and steps to the top of the next column at the end of one. A pixel's two bytes go out in the
+/// order they lie, and a shifter sends its lowest byte first.
 void Display::loadNext() {
     const uint32_t rowBytes = uint32_t(rectWidth) * BYTES_PER_PIXEL;
     const uint32_t height = rectHeight;
     const uint8_t* top = column;
     const uint8_t* p = at;
     uint32_t rows = rowsLeft;
-    uint32_t columns = columnsLeft;
     uint32_t words[SHIFTERS];
     uint8_t* out = reinterpret_cast<uint8_t*>(words);
     uint8_t* const end = out + sizeof words;
@@ -485,11 +468,6 @@ void Display::loadNext() {
         rows -= run;
         if (rows == 0) {
             top += BYTES_PER_PIXEL;
-            columns = columns - 1;
-            if (columns == 0) {
-                top = first;
-                columns = rectWidth;
-            }
             p = top;
             rows = height;
         }
@@ -497,14 +475,7 @@ void Display::loadNext() {
     column = top;
     at = p;
     rowsLeft = rows;
-    columnsLeft = columns;
     left = left - 1;
-    if (left == 0) {
-        // The panel keeps the pixel that ends the last burst and writes it at the start of the
-        // next rectangle. The rectangle's first pixel goes there, so the same rectangle sent
-        // again shows no foreign pixel meanwhile.
-        memcpy(end - BYTES_PER_PIXEL, first, BYTES_PER_PIXEL);
-    }
     loadBurst(words);
 }
 
