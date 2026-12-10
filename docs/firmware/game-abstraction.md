@@ -99,7 +99,7 @@ A game writes to the card only outside Play. A game keeps what it saves in RAM d
 
 ## Interfaces
 
-A game implements [`Game`](../../firmware/src/game/game.h), and `GAMES` there lists the games the firmware carries. The host hands every game the [`Machine`](../../firmware/src/game/machine.h). The host is [`GameHost`](../../firmware/src/host/game-host.h).
+A game implements [`Game`](../../firmware/src/game/game.h), and `GAMES` there lists the games the firmware carries. The host hands every game the [`Machine`](../../firmware/src/game/machine.h). The host is [`GameHost`](../../firmware/src/host/game-host.h). A mode implements [`Mode`](../../firmware/src/game/mode.h) and runs on a [`ModeStack`](../../firmware/src/game/mode-stack.h).
 
 ```cpp
 // the three top roll-over lanes, each with its IR channel
@@ -109,37 +109,4 @@ public:
     bool     translate(const DriverEvent& in, PinballEvents& out) override;
     uint32_t passedAt(uint8_t lane) const;       // gets when a ball last rolled through a lane
 };
-
-// a part of a game's rules that runs for a while; the game runs it
-class Mode {
-public:
-    virtual ~Mode() = default;
-
-    virtual uint8_t priority() const = 0;           // its place in the stack
-    uint8_t key() const;                            // the key the mode stack gave it at its start; no other running mode has it
-    Layer layer() const;                            // its key and priority, which the lamps, the screen and the sounds take
-
-    virtual void start(Machine& machine) = 0;       // sets the mode up
-    virtual void stop() {}                          // ends what the mode started beyond its lamps, slide and track
-    virtual bool event(const PinballEvent& e) = 0;  // handles an event; true takes it, and the modes below never see it
-    virtual void update(uint32_t now) {}            // once per pass of the loop
-    virtual bool done() const { return false; }     // true once the mode has ended itself
-};
-
-// the modes of a game that run, ordered by priority
-class ModeStack {
-public:
-    void start(Mode& mode, Machine& machine);   // starts a mode and puts it at its priority; nothing when it already runs
-    void stop(Mode& mode);                      // ends a mode, then has the lamps, the screen and the sounds remove what it holds
-    void stopAll();                             // ends every mode, the game's stop() calls it
-    void stopAllBut(Mode& kept);                // ends every mode but kept, such as the base mode at the end of Play
-    bool running(const Mode& mode) const;       // gets whether a mode runs
-
-    void event(const PinballEvent& e);          // hands an event down from the highest priority until a mode takes it, then stops those whose done() is true
-    void update(uint32_t now);                  // runs every mode, then stops those whose done() is true
-};
 ```
-
-## An example game
-
-[`firmware/gist/game-abstraction.cpp`](../../firmware/gist/game-abstraction.cpp) holds an example game: three balls, 100 points a lane, a base mode that runs the whole game and a ball save after each launch.

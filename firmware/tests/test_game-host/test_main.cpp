@@ -6,6 +6,8 @@
 //   lifecycle    a game whose done() is true moves through its phases and starts anew, or stays
 //                in Post-game while the host holds it
 //   stopped      before a game runs, no game gets a call
+//   mode-end     a mode that ends itself and a mode the stack stops leave the lamp, the slide
+//                and the track below, and their video stops
 //   dispatch     each driver event goes to the components in order, their events to the game,
 //                and an untaken event only when a service sent it
 //   faults       fault events reach no component and no game, the list marks and clears the part,
@@ -80,6 +82,8 @@
 #include "core/device-monitor.h"
 #include "drivers/magnetic-rotary.h"
 #include "game/free-play.h"
+#include "game/mode-stack.h"
+#include "host/file-system-access.h"
 #include "host/film-coils.h"
 #include "host/game-host.h"
 #include "host/host-lights.h"
@@ -370,6 +374,11 @@ static void put16(std::string& s, uint16_t v) {
     s.push_back(char(v >> 8));
 }
 
+static void put32(std::string& s, uint32_t v) {
+    put16(s, uint16_t(v & 0xFFFF));
+    put16(s, uint16_t(v >> 16));
+}
+
 // Gets a full-screen picture file.
 static std::string pictureFile() {
     std::string f;
@@ -485,6 +494,123 @@ static void testStopped() {
     assertCalls({"drained translate", "drained translate", "drained translate"});
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::STOPPED);
     TEST_ASSERT_NULL(host.game());
+}
+
+// A mode of the mode-end test, which lights the lamp, takes a slide with a video and plays a track,
+// and leaves its stop to the mode stack.
+class TestMode : public Mode {
+public:
+    TestMode(uint8_t place, Color color, const char* track)
+        : place(place), color(color), track(track) {}
+
+    uint8_t priority() const override { return place; }
+    void start(Machine& m) override {
+        m.lamps.lamp("lamp", layer()).set(color);
+        lv_obj_t* slide = m.screen.slide(layer());
+        TEST_ASSERT_NOT_NULL(slide);
+        viewport = lv_obj_create(slide);
+        lv_obj_set_size(viewport, W / 2, H / 2);
+        if (place > 0) {
+            TEST_ASSERT_TRUE(m.videoPlayer.play(viewport, "v", true, false));
+        }
+        m.sounds.music(layer(), track, true);
+    }
+    bool event(const PinballEvent&) override { return false; }
+    bool done() const override { return finished; }
+
+    uint8_t place;
+    Color color;
+    const char* track;
+    lv_obj_t* viewport = nullptr;
+    bool finished = false;
+};
+
+// Gets a WAV file of a second of silence.
+static std::string silence() {
+    constexpr uint32_t rateHz = 44100;
+    std::string body = "WAVEfmt ";
+    put32(body, 16);
+    put16(body, 1);
+    put16(body, 1);
+    put32(body, rateHz);
+    put32(body, rateHz * 2);
+    put16(body, 2);
+    put16(body, 16);
+    body += "data";
+    put32(body, rateHz * 2);
+    body.append(size_t(rateHz) * 2, char(0));
+    std::string file = "RIFF";
+    put32(file, uint32_t(body.size()));
+    return file + body;
+}
+
+static void testModeEnd() {
+    // One lamp of one LED on chain A.
+    const uint16_t led[] = {0};
+    const Lamps::LampSettings lamp[] = {{"lamp", Lamps::Group::PLAYFIELD_LOWER, led, 1}};
+    Lighting modeLighting;
+    Lamps modeLamps(modeLighting);
+    Lamps::Settings groups;
+    groups.of(Lamps::Group::PLAYFIELD_LOWER).chain = 0;
+    groups.of(Lamps::Group::PLAYFIELD_LOWER).leds = 1;
+    groups.lamps = lamp;
+    groups.lampCount = 1;
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(groups, chains.leds));
+    modeLighting.configure(chains);
+    modeLamps.configure(groups);
+    TEST_ASSERT_TRUE(modeLighting.begin());
+    TEST_ASSERT_TRUE(modeLamps.begin());
+    Machine m{screen, sounds, modeLamps, player, files, seaLion, viewFiles()};
+    card.files["/games/a/video/v.rgb"] = std::string(size_t(FILM_FRAMES) * W * H * 2, char(0));
+    card.files["/games/a/audio/low.wav"] = silence();
+    card.files["/games/a/audio/high.wav"] = silence();
+    FileSystemAccess::use(files, "a");
+    // The lamp's color in the frame after the next pass.
+    auto shown = [&]() {
+        GPT2_CNT = GPT2_CNT + Lamps::FRAME_US;
+        fakeMillis = GPT2_CNT / 1000;
+        TEST_ASSERT_TRUE(modeLamps.update(GPT2_CNT));
+        return modeLighting.chain(0)[0];
+    };
+    TestMode base(0, Color::GREEN, "low.wav");
+    TestMode first(1, Color::RED, "high.wav");
+    TestMode second(1, Color::BLUE, "high.wav");
+    ModeStack stack;
+    TEST_ASSERT_TRUE(stack.start(base, m));
+    for (TestMode* mode : {&first, &second}) {
+        TEST_ASSERT_TRUE(stack.start(*mode, m));
+        service.serveAll();
+        CRGB c = shown();
+        const bool lit = mode == &first ? c.r > 0 && c.b == 0 : c.b > 0 && c.r == 0;
+        TEST_ASSERT_TRUE(lit);
+        TEST_ASSERT_EQUAL_PTR(m.screen.slide(mode->layer()), ScreenAccess::top(screen));
+        TEST_ASSERT_TRUE(player.playing(mode->viewport));
+        const lv_obj_t* viewport = mode->viewport;
+        const Layer layer = mode->layer();
+        // The first ends itself, the second is stopped.
+        if (mode == &first) {
+            mode->finished = true;
+            stack.sweep();
+        } else {
+            stack.stop(*mode);
+        }
+        TEST_ASSERT_FALSE(stack.running(*mode));
+        c = shown();
+        TEST_ASSERT_TRUE(c.g > 0 && c.r == 0 && c.b == 0);
+        TEST_ASSERT_EQUAL_PTR(m.screen.slide(base.layer()), ScreenAccess::top(screen));
+        TEST_ASSERT_FALSE(player.playing(viewport));
+        TEST_ASSERT_TRUE(sounds.musicEnded(layer));
+        TEST_ASSERT_FALSE(sounds.musicEnded(base.layer()));
+        TEST_ASSERT_TRUE(audio.playing(Sounds::MUSIC));
+    }
+    stack.stopAll();
+    TEST_ASSERT_EQUAL_size_t(0, stack.size());
+    TEST_ASSERT_TRUE(sounds.musicEnded(base.layer()));
+    FileSystemAccess::useRoot(files);
+    card.files.erase("/games/a/video/v.rgb");
+    card.files.erase("/games/a/audio/low.wav");
+    card.files.erase("/games/a/audio/high.wav");
 }
 
 static void testDispatch() {
@@ -1983,6 +2109,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testLifecycle);
     RUN_TEST(testStopped);
+    RUN_TEST(testModeEnd);
     RUN_TEST(testDispatch);
     RUN_TEST(testFaults);
     RUN_TEST(testArming);
