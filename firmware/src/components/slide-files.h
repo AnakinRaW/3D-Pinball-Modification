@@ -1,10 +1,12 @@
-// SlideFiles holds the layouts of the host's views and the slides of the built-in games, which the
-// firmware carries as their YAML files unchanged. It reads them at the start through the slide
-// reader, so a view or a game builds its widgets from its file and fills the widgets the file
-// names. A file of the same name on the card takes the place of the one the firmware carries, so a
-// layout changes without a new firmware. A view's layout always holds every widget the view needs,
-// so the view fills them without a check. The layouts share one room for their widgets, from which
-// each takes as many as its file holds.
+// SlideFiles holds the layouts of the host's views, the slides of the built-in games and the
+// templates of the games' controls, which the firmware carries as their YAML files unchanged. It
+// reads them at the start through the slide reader, so a view or a game builds its widgets from
+// its file and fills the widgets the file names. A file of the same name on the card takes the
+// place of the one the firmware carries, so a layout changes without a new firmware. A game's
+// template takes the place of the firmware's template of the same name in that game's slides, and a
+// game's slide reads a template the firmware does not carry from the game's folder on the card. A
+// view's layout always holds every widget the view needs, so the view fills them without a check.
+// The layouts share one room for their widgets, from which each takes as many as its file holds.
 //
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
@@ -18,11 +20,13 @@
 
 /// A layout's file, which the firmware carries unchanged.
 struct SlideFile {
-    const char* name;   // such as "notice-view", or "free-play/play" for a game's slide
+    // Such as "notice-view", "free-play/play" for a game's slide, "templates/players" for a
+    // template and "free-play/templates/players" for a game's template.
+    const char* name;
     const char* path;   // the file on the card that takes its place
     const char* text;
     size_t bytes;
-    bool slide;   // a game's slide, which takes a slide's widgets and keys alone
+    SlideReader::Format format;
 };
 
 /// What a caller does while a layout waits for the card.
@@ -47,19 +51,21 @@ public:
     static constexpr uint16_t TREE_ENTRIES = 1024;   // a decision: the entries of one file
     static constexpr size_t TREE_TEXT_BYTES = 16384;
     static constexpr size_t CARD_FILE_BYTES = 16384;   // a decision: the largest file on the card
+    static constexpr uint8_t CARD_TEMPLATES = 8;   // a decision: the games' templates on the card
 
     /// Gets what a layout's view needs of its file, nullptr for a layout no view takes.
     using ContractOf = const SlideReader::Contract* (*)(const char* name);
 
-    /// The rooms the layouts are read into, one of each per file where it says so.
+    /// The rooms the layouts are read into, one of each per layout where it says so.
     ///
-    /// The layouts need RAM1, since their constructors have to run at the start. Every other room
-    /// may lie in the PSRAM.
+    /// The layouts are the files the firmware carries and CARD_TEMPLATES further templates that
+    /// the games' folders on the card hold. The layouts need RAM1, since their constructors have to
+    /// run at the start. Every other room may lie in the PSRAM.
     struct Rooms {
-        SlideLayout* layouts;                    // one per file
-        uint16_t* starts;                        // one per file
-        char (*texts)[TEXT_BYTES];               // one per file
-        SlideTransition (*moves)[TRANSITIONS];   // one per file
+        SlideLayout* layouts;                    // one per layout
+        uint16_t* starts;                        // one per layout
+        char (*texts)[TEXT_BYTES];               // one per layout
+        SlideTransition (*moves)[TRANSITIONS];   // one per layout
         SlideWidget* widgets;                    // ALL_WIDGETS
         YamlTree::Entry* entries;                // TREE_ENTRIES
         char* treeText;                          // TREE_TEXT_BYTES
@@ -70,7 +76,8 @@ public:
     ///
     /// @param files       The files the firmware carries, which stay in place.
     /// @param count       How many files @p files holds.
-    /// @param rooms       The rooms, which stay in place and which no other object uses.
+    /// @param rooms       The rooms, which stay in place and which no other object uses. Its rooms
+    ///                    of one per layout hold @p count + CARD_TEMPLATES each.
     /// @param contractOf  What each file's view needs of it.
     SlideFiles(const SlideFile* files, size_t count, const Rooms& rooms, ContractOf contractOf);
 
@@ -81,12 +88,18 @@ public:
     ///
     /// A view's layout reads from its path on the card, such as /views/notice-view.yml. A game's
     /// slide reads from /games/<id>/slides/<name>.yml, such as /games/free-play/slides/play.yml.
-    /// Each reads from the file the firmware carries where the card holds no such file. A file on
-    /// the card with a mistake, one larger than CARD_FILE_BYTES and one the card cannot read leave
-    /// the layout the firmware carries, with a warning in the log. A view's file that lacks a
-    /// widget the view needs, that leaves an action of the view without a widget or that names an
-    /// action the view lacks holds a mistake. Each mistake of a file goes to @p report with the
-    /// file's path, its line and its column. A later call reads every layout again.
+    /// A template reads from /templates/<name>.yml, and a game's from
+    /// /games/<id>/templates/<name>.yml. A game's slide takes a control's template from the game's
+    /// templates first and from the firmware's after, so the templates come before the slides in
+    /// the files. A game's slide reads a template its game does not carry from
+    /// /games/<id>/templates/<name>.yml, ahead of the firmware's, up to CARD_TEMPLATES of them.
+    /// Each layout reads from the file the firmware carries where the card holds no such file. A
+    /// file on the card with a mistake, one larger than CARD_FILE_BYTES and one the card cannot
+    /// read leave the layout the firmware carries, with a warning in the log. A view's file that
+    /// lacks a widget the view needs, that leaves an action of the view without a widget or that
+    /// names an action the view lacks holds a mistake. A template on the card with a mistake leaves
+    /// the firmware's template. Each mistake of a file goes to @p report with the file's path, its
+    /// line and its column. A later call reads every layout again.
     ///
     /// @param files  The file system the card's files come from.
     /// @param wait   Runs while a file waits for the card. Without it, each read waits as
@@ -113,7 +126,9 @@ public:
     /// @return       False where no file has @p name, where the text is no valid YAML or where it
     ///               holds a mistake, which begin() names. The layout holds what of the text was
     ///               right, and the file the firmware carries where the text lacks a widget the
-    ///               view needs.
+    ///               view needs. A template read anew reads every game's slide the firmware
+    ///               carries anew, since a slide holds copies of its templates' widgets. A slide
+    ///               finds the templates begin() read from the card, and reads none.
     bool replace(const char* name, const char* yaml, size_t bytes, FileReport& report);
 
     /// Gets how many layouts the firmware carries.
@@ -131,13 +146,49 @@ private:
     /// What the card held for a layout.
     enum class CardLayout : uint8_t { MISSING, READ, REJECTED };
 
+    static constexpr size_t NAME_BYTES = 64;   // a decision: a layout's path on the card
+
+    class Lookup;
+
+    size_t layoutCount() const { return fileCount + CARD_TEMPLATES; }
+    const char* nameOf(size_t i) const;
+    SlideReader::Format formatOf(size_t i) const;
     size_t placeOf(const char* name) const;
+    size_t slotOf(const char* name) const;
     uint16_t pack(size_t skip);
-    bool read(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report);
+    bool read(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report,
+              size_t held = 0);
+    bool readInto(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report,
+                  Lookup& lookup);
     bool readCarried(size_t i, FileReport& report);
-    CardLayout readCard(size_t i, const FileSystem& files, FileReport& report, CardWait* wait,
-                        size_t& bytes);
+    bool fetch(const char* path, char* to, size_t capacity, FileRequest& r);
+    CardLayout readCard(size_t i, FileReport& report, size_t& bytes);
+    bool readCardTemplate(const char* name, char* to, size_t capacity, FileReport& report);
     void loadCarried();
+
+    /// Finds the templates of the layout being read: the game's first, then the firmware's.
+    ///
+    /// While begin() reads, it notes the templates a game's slide asks for that the game does not
+    /// carry and the card has not been asked for yet.
+    class Lookup : public SlideReader::Templates {
+    public:
+        static constexpr uint8_t WANTED = 4;   // a decision: one slide's templates on the card
+
+        Lookup(SlideFiles& files, const char* layout) : files(files), layout(layout) {}
+        const SlideLayout* find(const char* name) override;
+
+        uint8_t wantedCount() const { return count; }
+        const char* wanted(uint8_t i) const { return names[i]; }
+        void forget() { count = 0; }
+
+    private:
+        void want(const char* name);
+
+        SlideFiles& files;
+        const char* layout;   // the name of the layout being read
+        char names[WANTED][NAME_BYTES];
+        uint8_t count = 0;
+    };
 
     const SlideFile* files;
     size_t fileCount;
@@ -145,4 +196,12 @@ private:
     ContractOf contractOf;
     YamlTree tree;
     bool loaded = false;   // the layouts hold a read file each
+    // The names of the templates asked from the card, such as "a/templates/players-jackpot", in
+    // the order of their layouts after the files. A template the card lacks keeps its name and
+    // holds no widget.
+    char cardNames[CARD_TEMPLATES][NAME_BYTES] = {};
+    uint8_t cardCount = 0;
+    bool cardFull = false;              // a template found no layout left, which the log names
+    const FileSystem* card = nullptr;   // the card while begin() reads
+    CardWait* cardWait = nullptr;       // the caller's wait while begin() reads
 };

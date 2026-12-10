@@ -94,6 +94,8 @@ add_executable(simulator
     fastled-platform.cpp
     ${HOST_SOURCES}
     ${FIRMWARE}/src/game/free-play.cpp
+    ${FIRMWARE}/src/game/players-strip.cpp
+    ${FIRMWARE}/src/components/score-text.cpp
     ${FIRMWARE}/src/game/games.cpp
     ${FIRMWARE}/src/core/device-monitor.cpp
     ${FIRMWARE}/src/components/picture-memory.cpp

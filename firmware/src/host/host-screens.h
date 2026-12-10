@@ -250,6 +250,13 @@ public:
     /// @param again  True starts the same game again, false shows the game choice.
     void afterScores(bool again) { postGame.afterScores(again); }
 
+    /// Shows the champions in place of the list on the high scores, or the list again, as the
+    /// tabs do.
+    void showChampions(bool champions) { postGame.showChampions(champions); }
+
+    /// Gets whether the high scores show the champions in place of the list.
+    bool championsShown() const { return postGame.championsShown(); }
+
     /// Gets the high scores of the game that started last.
     const HighScoreList& highScores() const { return postGame.highScores(); }
 

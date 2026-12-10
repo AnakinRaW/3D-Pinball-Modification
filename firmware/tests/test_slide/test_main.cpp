@@ -28,8 +28,8 @@
 //              a list, a play starts it by its name from where its widget stands, tells its user
 //              once the last ends, and a later play or a stop stops it
 //   controls   a host's button, card, bulb, sunburst background and backdrop take their parameters
-//   keys       a key, a score line, a stack's row gap, a label's letter space and dots, a rect's
-//              glow and a button's recolored text take their parameters
+//   keys       a key, a score line, a stack's row gap, a label's letter space, dots and scroll,
+//              a rect's glow and a button's recolored text take their parameters
 //   stage      a curtain, the valance, a lettering, a tag and a rect's gradient take their
 //              parameters
 //   menu       a header's title color, a header button's font and widgets, a row's icon or room
@@ -44,9 +44,14 @@
 //              the list it stands in
 //   compass    a compass reads its width and its angle, stands as wide as high and points its
 //              needle at the angle
+//   states     a widget's look in a state builds in its place while the context finds the widget
+//              in the state, and an unknown state and a key that stays the same are mistakes
+//   templates  a control takes its template's widgets in its place with its keys over the top
+//              widget, and a missing template and what a template may not hold are mistakes
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "components/players-widget.h"
 #include "components/slide-reader.h"
 #include "components/slide.h"
 #include <Arduino.h>
@@ -1095,7 +1100,8 @@ const char* const REPEAT = "widgets:\n"
 
 // keys: a key stands in its size with its letter and lights where it is lit, a stack's rows stand
 // their row gap apart, a score line takes the velvet of a page or the dark of the stage, a label
-// spaces its letters and cuts its text with dots, a rect glows, and a button recolors its text.
+// spaces its letters and cuts its text with dots, a label moves a long text on one line, a rect
+// glows, and a button recolors its text.
 void testKeys() {
     Context context;
     Rig rig;
@@ -1114,11 +1120,12 @@ void testKeys() {
              "  - {type: score_line, name: stage, dark: true, width: 200, y: 150}\n"
              "  - {type: label, name: dotted, text: A long name, width: 30, dots: true, "
              "letter_space: 3}\n"
+             "  - {type: label, name: scrolling, text: A long name, width: 30, scroll: true}\n"
              "  - {type: rect, name: cursor, width: 10, height: 20, glow: 6, "
              "glow_color: bulb}\n"
              "  - {type: button, name: again, plaque: gold, text: AGAIN, recolor: true, "
              "width: 100}\n"));
-    TEST_ASSERT_EQUAL_UINT16(9, slide.build(rig.parent, layout, context));
+    TEST_ASSERT_EQUAL_UINT16(10, slide.build(rig.parent, layout, context));
     run(STEP_MS);
     lv_obj_t* key = slide.object("key");
     lv_obj_t* other = slide.object("other");
@@ -1140,6 +1147,10 @@ void testKeys() {
     TEST_ASSERT_EQUAL_INT32(3, lv_obj_get_style_text_letter_space(dotted, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_INT(LV_LABEL_LONG_MODE_DOTS, lv_label_get_long_mode(dotted));
     TEST_ASSERT_EQUAL_INT32(30, lv_obj_get_width(dotted));
+    lv_obj_t* scrolling = slide.object("scrolling");
+    TEST_ASSERT_EQUAL_INT(LV_LABEL_LONG_MODE_SCROLL, lv_label_get_long_mode(scrolling));
+    TEST_ASSERT_EQUAL_INT32(30, lv_obj_get_width(scrolling));
+    TEST_ASSERT_LESS_THAN_INT32(2 * 30, lv_obj_get_height(scrolling));
     lv_obj_t* cursor = slide.object("cursor");
     TEST_ASSERT_EQUAL_INT32(6, lv_obj_get_style_shadow_width(cursor, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
@@ -1526,7 +1537,7 @@ void testTables() {
     const SlideReader::Kind* kinds = SlideReader::kinds(kindCount);
     const SlideReader::Key* common = SlideReader::commonKeys(commonCount);
     const SlideReader::Key* animation = SlideReader::animationKeys(animationCount);
-    TEST_ASSERT_EQUAL_size_t(29, kindCount);
+    TEST_ASSERT_EQUAL_size_t(WIDGET_KINDS, kindCount);
     for (size_t i = 0; i < kindCount; ++i) {
         TEST_ASSERT_NOT_EQUAL(0, strlen(kinds[i].about));
         for (size_t j = 0; j < i; ++j) {
@@ -1702,6 +1713,154 @@ void testCompass() {
     TEST_ASSERT_FALSE(read("widgets:\n  - {type: compass, value: 3600}\n"));
 }
 
+// A context that finds one widget in the state turn.
+struct Turning : Context {
+    const char* turned = "";
+    bool inState(const SlideWidget& w, const char* state, uint16_t) override {
+        return w.is(turned) && strcmp(state, "turn") == 0;
+    }
+};
+
+// states: a widget's look in a state takes the state's keys over the widget's, builds in the
+// widget's place while the context finds the widget in the state and never else, and a state the
+// reader does not know, a key the kind lacks and a key that stays the same are mistakes.
+void testStates() {
+    Turning context;
+    Rig rig;
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - type: rect\n"
+                          "    name: slot\n"
+                          "    width: 40\n"
+                          "    height: 20\n"
+                          "    color: coal\n"
+                          "    states:\n"
+                          "      turn: {color: bulb, border_width: 2}\n"
+                          "    widgets:\n"
+                          "      - {type: label, name: number, text: P1, color: gold, states: "
+                          "{turn: {color: cream}}}\n",
+                          SlideReader::Format::SLIDE));
+    TEST_ASSERT_EQUAL_UINT16(4, layout.size());
+    TEST_ASSERT_EQUAL_STRING("turn", layout[1].state);
+    TEST_ASSERT_EQUAL_UINT16(4, layout[0].end);
+    TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    TEST_ASSERT_EQUAL_HEX32(controls::color::COAL,
+                            hex(lv_obj_get_style_bg_color(slide.object("slot"), LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
+                            hex(lv_obj_get_style_text_color(slide.object("number"), LV_PART_MAIN)));
+    context.turned = "slot";
+    lv_obj_clean(rig.parent);
+    TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    lv_obj_t* slot = slide.object("slot");
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
+                            hex(lv_obj_get_style_bg_color(slot, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_INT32(2, lv_obj_get_style_border_width(slot, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_INT32(20, lv_obj_get_height(slot));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
+                            hex(lv_obj_get_style_text_color(slide.object("number"), LV_PART_MAIN)));
+    context.turned = "number";
+    lv_obj_clean(rig.parent);
+    TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    TEST_ASSERT_EQUAL_HEX32(controls::color::COAL,
+                            hex(lv_obj_get_style_bg_color(slide.object("slot"), LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::CREAM,
+                            hex(lv_obj_get_style_text_color(slide.object("number"), LV_PART_MAIN)));
+    TEST_ASSERT_FALSE(read("widgets:\n  - {type: rect, states: {glowing: {color: bulb}}}\n",
+                           SlideReader::Format::SLIDE));
+    TEST_ASSERT_FALSE(read("widgets:\n  - {type: rect, states: {turn: {text: A}}}\n",
+                           SlideReader::Format::SLIDE));
+    TEST_ASSERT_FALSE(read("widgets:\n  - {type: rect, states: {turn: {name: other}}}\n",
+                           SlideReader::Format::SLIDE));
+}
+
+// The templates of a test, the strip of players among them.
+struct TestTemplates : SlideReader::Templates {
+    static constexpr uint16_t ROOM = 16;
+    SlideWidget widgets[ROOM];
+    char text[512] = {};
+    SlideLayout strip{widgets, ROOM, text, sizeof text};
+    const SlideLayout* find(const char* name) override {
+        return strcmp(name, "players") == 0 ? &strip : nullptr;
+    }
+};
+
+// Reads @p yaml into the layout with templates and gets what the reader said.
+static bool readTemplated(const char* yaml, TestTemplates& templates,
+                          SlideReader::Format format = SlideReader::Format::SLIDE) {
+    problems.count = 0;
+    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems), "the file parses");
+    return SlideReader::read(tree, "test.yml", format, layout, problems, nullptr, &templates);
+}
+
+// templates: a control of a slide takes the widgets of its template in its place, with its keys
+// over the template's top widget and the template's states. A template the slide names that does
+// not exist, states on the control, a control in a template, a template of two widgets at its top
+// and a template with an animation are mistakes.
+void testTemplates() {
+    // The slide keeps pointers into the template's texts, so the templates stay.
+    static TestTemplates templates;
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(
+        read("widgets:\n"
+             "  - type: stack\n"
+             "    name: players\n"
+             "    flow: row\n"
+             "    gap: 3\n"
+             "    widgets:\n"
+             "      - type: rect\n"
+             "        name: player_1\n"
+             "        width: 30\n"
+             "        height: 20\n"
+             "        states:\n"
+             "          turn: {color: bulb}\n"
+             "        widgets:\n"
+             "          - {type: label, name: score_1, text: \"{score_1}\"}\n"
+             "      - {type: rect, name: join, clickable: true, width: 30, height: 44}\n",
+             SlideReader::Format::TEMPLATE, templates.strip));
+    TEST_ASSERT_EQUAL_UINT16(5, templates.strip.size());
+
+    TEST_ASSERT_TRUE(readTemplated("widgets:\n"
+                                   "  - {type: label, text: A}\n"
+                                   "  - {type: players, h_align: right, y: 10}\n",
+                                   templates));
+    TEST_ASSERT_EQUAL_UINT16(6, layout.size());
+    const SlideWidget* strip = layout.named(players::STRIP);
+    TEST_ASSERT_NOT_NULL(strip);
+    TEST_ASSERT_TRUE(strip->kind == WidgetKind::STACK);
+    TEST_ASSERT_EQUAL_INT32(3, strip->gap);
+    TEST_ASSERT_EQUAL_INT32(10, strip->y);
+    TEST_ASSERT_TRUE(strip->hAlign == WidgetAlign::END);
+    TEST_ASSERT_EQUAL_UINT16(6, strip->end);
+    TEST_ASSERT_EQUAL_UINT8(1, layout.named(players::SLOT[0])->depth);
+    TEST_ASSERT_EQUAL_UINT16(5, layout.named(players::SLOT[0])->end);
+    TEST_ASSERT_EQUAL_STRING("turn", layout[3].state);
+    TEST_ASSERT_EQUAL_STRING("{score_1}", layout.named(players::SCORE[0])->text);
+    TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
+    run(STEP_MS);
+    lv_obj_t* s = slide.object(players::STRIP);
+    TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_x(s) + lv_obj_get_width(s));
+    TEST_ASSERT_EQUAL_INT32(10, lv_obj_get_y(s));
+    TEST_ASSERT_EQUAL_INT32(44, lv_obj_get_height(slide.object(players::JOIN)));
+
+    TEST_ASSERT_FALSE(readTemplated("widgets:\n  - {type: players, template: other}\n", templates));
+    TEST_ASSERT_FALSE(
+        readTemplated("widgets:\n  - {type: players, states: {turn: {x: 2}}}\n", templates));
+    TEST_ASSERT_FALSE(read("widgets:\n  - {type: players}\n", SlideReader::Format::SLIDE));
+    TEST_ASSERT_FALSE(readTemplated("widgets:\n  - type: stack\n    widgets:\n"
+                                    "      - {type: players}\n",
+                                    templates, SlideReader::Format::TEMPLATE));
+    TEST_ASSERT_FALSE(
+        read("widgets:\n  - {type: rect}\n  - {type: rect}\n", SlideReader::Format::TEMPLATE));
+    TEST_ASSERT_FALSE(read("widgets:\n"
+                           "  - type: rect\n"
+                           "    widgets:\n"
+                           "      - {type: animation, frames: [a.bin], frame_ms: 10}\n",
+                           SlideReader::Format::TEMPLATE));
+}
+
 void testPressable() {
     TwoItems items;
     Rig rig;
@@ -1769,5 +1928,7 @@ int main() {
     RUN_TEST(testContent);
     RUN_TEST(testPressable);
     RUN_TEST(testCompass);
+    RUN_TEST(testStates);
+    RUN_TEST(testTemplates);
     return UNITY_END();
 }

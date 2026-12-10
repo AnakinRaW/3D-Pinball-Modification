@@ -124,6 +124,9 @@ void PostGamePages::start() {
     logInfo("host", "%s is over", ended->id());
     gameOver.build(layer, results, players, overPressed, this);
     asking = 0;
+    for (char* g : given) {
+        g[0] = '\0';
+    }
     leading = true;
     shown(HostStage::GAME_OVER);
 }
@@ -161,12 +164,6 @@ void PostGamePages::update() {
             secondsShown = left;
             scoresPage.setCountdown(left);
         }
-        // The list and the champions take turns, starting with the list.
-        const bool champions = scores.champions() > 0 && elapsed / TURN_MS % 2 == 1;
-        if (champions != championsShown) {
-            championsShown = champions;
-            scoresPage.showChampions(champions);
-        }
         return;
     }
     default:
@@ -195,12 +192,19 @@ void PostGamePages::askName() {
         finishNames();
         return;
     }
-    NameFor who;
-    who.player = uint8_t(asking + 1);
-    who.place = places[asking];
-    who.score = endScores[asking] > 0 ? endScores[asking] : 0;
+    const NameFor who = asked();
     bool lit = false;
     choiceCount = names.choices(asking, choices, lit);
+    // A name an earlier player of this game took is no choice for the next. The first name keeps
+    // its light only where it stays.
+    lit = lit && choiceCount > 0 && !takenBefore(choices[0]);
+    uint8_t kept = 0;
+    for (uint8_t i = 0; i < choiceCount; ++i) {
+        if (!takenBefore(choices[i])) {
+            choices[kept++] = choices[i];
+        }
+    }
+    choiceCount = kept;
     // Without a known name the keyboard shows at once.
     if (choiceCount == 0) {
         namePage.build(layer, who, namePressed, this);
@@ -209,6 +213,43 @@ void PostGamePages::askName() {
         choosePage.build(layer, who, choices, choiceCount, lit, choosePressed, this);
         shown(HostStage::CHOOSING);
     }
+}
+
+NameFor PostGamePages::asked() const {
+    NameFor who;
+    who.player = uint8_t(asking + 1);
+    who.place = places[asking];
+    who.score = endScores[asking] > 0 ? endScores[asking] : 0;
+    who.players = players;
+    uint8_t records = 0;
+    for (uint8_t c = 0; c < scores.champions(); ++c) {
+        const HighScoreList::Champion& r = scores.champion(c);
+        if (!r.fresh || r.player != asking) {
+            continue;
+        }
+        if (records == 0) {
+            size_t i = 0;
+            for (; r.title[i] != '\0' && i + 1 < sizeof who.record; ++i) {
+                who.record[i] = char(toupper(static_cast<unsigned char>(r.title[i])));
+            }
+            who.record[i] = '\0';
+        }
+        ++records;
+    }
+    if (records > 1) {
+        const size_t used = strlen(who.record);
+        snprintf(who.record + used, sizeof who.record - used, " +%u", unsigned(records - 1));
+    }
+    return who;
+}
+
+bool PostGamePages::takenBefore(const char* name) const {
+    for (uint8_t p = 0; p < asking; ++p) {
+        if (strcmp(given[p], name) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void PostGamePages::chooseName(uint8_t index) {
@@ -223,10 +264,7 @@ void PostGamePages::otherName() {
         return;
     }
     choosePage.close();
-    NameFor who;
-    who.player = uint8_t(asking + 1);
-    who.place = places[asking];
-    who.score = endScores[asking] > 0 ? endScores[asking] : 0;
+    const NameFor who = asked();
     namePage.build(layer, who, namePressed, this);
     shown(HostStage::NAMING);
 }
@@ -248,8 +286,10 @@ void PostGamePages::skipName() {
 void PostGamePages::named(const char* name) {
     // The name may lie in the known names, which entered() changes.
     char copy[NAME_BYTES] = {};
+    given[asking][0] = '\0';
     if (name != nullptr) {
         snprintf(copy, sizeof copy, "%s", name);
+        snprintf(given[asking], sizeof given[asking], "%s", name);
         names.entered(asking, copy);
         scores.name(places[asking], copy);
         scores.nameChampions(asking, copy);
@@ -337,8 +377,16 @@ void PostGamePages::showHighScores() {
     scoresPage.build(layer, gameName, rows, scores.count(), records, scores.champions(), others,
                      PLAY_AGAIN_S, scoresPressed, this);
     secondsShown = PLAY_AGAIN_S;
-    championsShown = false;
     shown(HostStage::HIGH_SCORES);
+}
+
+void PostGamePages::showChampions(bool champions) {
+    if (!leading || step != HostStage::HIGH_SCORES) {
+        return;
+    }
+    scoresPage.showChampions(champions);
+    // A look at the other tab counts as a touch, so the countdown starts again.
+    stepMs = millis();
 }
 
 void PostGamePages::afterScores(bool again) {
@@ -384,5 +432,10 @@ void PostGamePages::namePressed(uint8_t action, int32_t value, void* context) {
 
 void PostGamePages::scoresPressed(uint8_t action, int32_t value, void* context) {
     (void)value;
-    static_cast<PostGamePages*>(context)->afterScores(action == HighScoresView::PLAY_AGAIN);
+    PostGamePages* self = static_cast<PostGamePages*>(context);
+    if (action == HighScoresView::LIST || action == HighScoresView::CHAMPIONS) {
+        self->showChampions(action == HighScoresView::CHAMPIONS);
+    } else {
+        self->afterScores(action == HighScoresView::PLAY_AGAIN);
+    }
 }

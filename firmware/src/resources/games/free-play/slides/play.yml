@@ -1,5 +1,8 @@
-# The slide of free play, the firmware's built-in game: its score in the middle of the screen and
-# the hint below it. The game hands over the score, which the label shows and follows.
+# The slide of free play, the firmware's built-in game: the strip of players along the top edge,
+# the score of the player whose turn it is in the middle of the screen and the hint below it. The
+# strip holds a slot for each player with the score, the player whose turn it is lit, and + PLAYER
+# after the last slot while a player may join. The game skips the strip for a single player while
+# nobody may join, and hands over the scores, which the labels show and follow.
 widgets:
   - {type: label, name: score, text: "{score}", font: mono, size: 20, color: cyan, h_align: center, v_align: center}
   - type: label
@@ -10,3 +13,4 @@ widgets:
     h_align: center
     v_align: center
     y: 30
+  - {type: players}

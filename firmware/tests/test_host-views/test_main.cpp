@@ -14,6 +14,8 @@
 //   replace          a layout read from a text takes the place of the one the firmware carries, a
 //                    mistake in the text is reported with its line, and a text that lacks a widget
 //                    the view needs leaves the carried layout
+//   templates        a game's slide takes its template's widgets, and a template read anew
+//                    reads the slides anew
 //   card wait        a caller's wait runs while each layout's file waits for the card
 //   card layouts     a layout file on the card takes the place of the one the firmware carries,
 //                    and one with a mistake, a missing widget or past the size limit leaves the
@@ -45,8 +47,8 @@
 //   choose name      the names report their index, Other name and Skip report
 //   name             the keys type a name of up to ten letters, delete takes one off, OK reports
 //                    the length
-//   high scores      the list lights its new entries, the countdown shows on Play again, and the
-//                    buttons report
+//   high scores      the list lights its new entries, the countdown shows on Play again, the
+//                    tabs switch to the champions and back, and the buttons report
 //   test view        a test page shows its values in labels, bulbs and widgets, an item's label its
 //                    item's value, reports its presses with the item, writes its values as a line
 //                    that another build takes back, and gives up its values to the next page
@@ -253,10 +255,13 @@ void testPlace() {
 // the score in cyan.
 void testCaption() {
     char out[NameFor::CAPTION_CHARS];
-    NameFor{2, 3, 1352330}.caption(out);
+    NameFor{2, 3, 1352330, 3}.caption(out);
     TEST_ASSERT_EQUAL_STRING("PLAYER 2 \xC2\xB7 3RD \xC2\xB7 #78ffe6 1,352,330#", out);
-    NameFor{1, 0, 999}.caption(out);
+    NameFor{1, 0, 999, 2}.caption(out);
     TEST_ASSERT_EQUAL_STRING("PLAYER 1 \xC2\xB7 #78ffe6 999#", out);
+    // A single player's caption names no player.
+    NameFor{1, 4, 744600, 1}.caption(out);
+    TEST_ASSERT_EQUAL_STRING("4TH \xC2\xB7 #78ffe6 744,600#", out);
 }
 
 // notice: a card shows its lines and reports its buttons, and a modal one dims the page.
@@ -507,14 +512,15 @@ uint32_t widgetSum(const SlideLayout& layout) {
 /// Slide files over the files the firmware carries, with rooms of their own, so a test that reads
 /// them leaves the firmware's slide files as they were.
 struct OwnFiles {
+    static constexpr size_t LAYOUTS = VIEW_LAYOUT_COUNT + SlideFiles::CARD_TEMPLATES;
     SlideWidget widgets[SlideFiles::ALL_WIDGETS];
-    char texts[VIEW_LAYOUT_COUNT][SlideFiles::TEXT_BYTES];
-    SlideTransition moves[VIEW_LAYOUT_COUNT][SlideFiles::TRANSITIONS];
+    char texts[LAYOUTS][SlideFiles::TEXT_BYTES];
+    SlideTransition moves[LAYOUTS][SlideFiles::TRANSITIONS];
     YamlTree::Entry entries[SlideFiles::TREE_ENTRIES];
     char treeText[SlideFiles::TREE_TEXT_BYTES];
     char cardText[SlideFiles::CARD_FILE_BYTES];
-    SlideLayout layouts[VIEW_LAYOUT_COUNT];
-    uint16_t starts[VIEW_LAYOUT_COUNT] = {};
+    SlideLayout layouts[LAYOUTS];
+    uint16_t starts[LAYOUTS] = {};
     SlideFiles files{VIEW_LAYOUT_FILES,
                      VIEW_LAYOUT_COUNT,
                      {layouts, starts, texts, moves, widgets, entries, treeText, cardText},
@@ -608,6 +614,31 @@ void testReplace() {
     TEST_ASSERT_TRUE(store.replace("notice-view", carried, bytes, none));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
     TEST_ASSERT_NOT_NULL(store.find("notice-view")->named("primary"));
+}
+
+// templates: a game's slide takes the widgets of the template its control names, and a template
+// read anew reads the slides anew.
+void testTemplates() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    const SlideLayout* slide = store.find("free-play/play");
+    TEST_ASSERT_NOT_NULL(slide);
+    TEST_ASSERT_NOT_NULL(slide->named("player_4"));
+    TEST_ASSERT_EQUAL_INT32(64, slide->named("player_1")->width);
+    size_t at = 0;
+    while (at < store.count() && strcmp(store.name(at), "templates/players") != 0) {
+        ++at;
+    }
+    TEST_ASSERT_EQUAL_STRING("templates/players", store.name(at));
+    size_t bytes = 0;
+    const char* carried = store.text(at, bytes);
+    const std::string text(carried, bytes);
+    const std::string wide = changed(text, "width: 64", "width: 70");
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(store.replace("templates/players", wide.data(), wide.size(), none));
+    TEST_ASSERT_EQUAL_INT32(70, store.find("free-play/play")->named("player_1")->width);
+    TEST_ASSERT_TRUE(store.replace("templates/players", carried, bytes, none));
+    TEST_ASSERT_EQUAL_INT32(64, store.find("free-play/play")->named("player_1")->width);
 }
 
 // The fake card keeps its files in memory, each a string, and reads them.
@@ -717,6 +748,69 @@ void testCardWait() {
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT32(store.count(), wait.calls);
     TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+}
+
+// Gets the text the firmware carries for a layout.
+static std::string carriedText(SlideFiles& store, const char* name) {
+    size_t at = 0;
+    while (at < store.count() && strcmp(store.name(at), name) != 0) {
+        ++at;
+    }
+    size_t bytes = 0;
+    const char* text = store.text(at, bytes);
+    return text != nullptr ? std::string(text, bytes) : std::string();
+}
+
+// card templates: a game's slide on the card takes a template from the game's folder on the card
+// that the firmware does not carry, the firmware's slide takes the game's template of a name in
+// place of the firmware's, and a template with a mistake leaves the firmware's template.
+void testCardTemplates() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    const std::string players = carriedText(store, "templates/players");
+    const std::string slide = carriedText(store, "free-play/play");
+    TEST_ASSERT_FALSE(players.empty());
+    TEST_ASSERT_FALSE(slide.empty());
+    // A slide that names a template only the card holds takes its widgets.
+    card.files["/games/free-play/slides/play.yml"] =
+        changed(slide, "{type: players}", "{type: players, template: wide}");
+    card.files["/games/free-play/templates/wide.yml"] = changed(players, "width: 64", "width: 70");
+    LayoutProblems none;
+    TEST_ASSERT_TRUE_MESSAGE(store.begin(files, none), none.text);
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_EQUAL_INT32(70, store.find("free-play/play")->named("player_1")->width);
+    // The game's template of the firmware's name takes the firmware's place in the carried slide.
+    card.files.clear();
+    card.files["/games/free-play/templates/players.yml"] =
+        changed(players, "width: 64", "width: 72");
+    TEST_ASSERT_TRUE_MESSAGE(store.begin(files, none), none.text);
+    TEST_ASSERT_EQUAL_INT32(72, store.find("free-play/play")->named("player_1")->width);
+    // A template with a mistake is reported with its path, and the firmware's template stands.
+    card.files["/games/free-play/templates/players.yml"] =
+        changed(players, "        radius: 6\n", "        radius: 6\n        wobble: 3\n");
+    LayoutProblems problems;
+    TEST_ASSERT_FALSE(store.begin(files, problems));
+    TEST_ASSERT_EQUAL_UINT32(1, problems.count);
+    TEST_ASSERT_NOT_NULL(strstr(problems.text, "/games/free-play/templates/players.yml: wobble"));
+    TEST_ASSERT_EQUAL_INT32(64, store.find("free-play/play")->named("player_1")->width);
+    // A slide on the card that names a template nowhere is reported, and the firmware's slide
+    // stands.
+    card.files.clear();
+    card.files["/games/free-play/slides/play.yml"] =
+        changed(slide, "{type: players}", "{type: players, template: gone}");
+    LayoutProblems missing;
+    TEST_ASSERT_FALSE(store.begin(files, missing));
+    TEST_ASSERT_EQUAL_UINT32(1, missing.count);
+    TEST_ASSERT_NOT_NULL(strstr(missing.text, "no template is called gone"));
+    TEST_ASSERT_EQUAL_INT32(64, store.find("free-play/play")->named("player_1")->width);
+    // Without the card, the carried layouts read with the firmware's template again.
+    card.files.clear();
+    TEST_ASSERT_TRUE(store.begin(files, none));
+    TEST_ASSERT_EQUAL_INT32(64, store.find("free-play/play")->named("player_1")->width);
 }
 
 // A view of four actions, the second without a name, built from a layout the test reads.
@@ -1527,10 +1621,13 @@ void testChooseName() {
     Rig rig;
     ChooseNameView v;
     const char* const names[] = {"LEA", "ANNA", "MAXI"};
-    v.build(rig.parent, NameFor{1, 3, 980120}, names, 3, true, pressed, nullptr);
+    v.build(rig.parent, NameFor{1, 3, 980120, 1}, names, 3, true, pressed, nullptr);
     run();
-    TEST_ASSERT_NOT_NULL(find(v.root(), "PLAYER 1"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "980,120"));
+    // A single player's box holds neither the players' bulbs nor the tag.
+    TEST_ASSERT_NULL(find(v.root(), "PLAYER 1"));
+    TEST_ASSERT_NULL(v.built().object("turns"));
+    TEST_ASSERT_NULL(v.built().object("champion"));
     tapText(v.root(), "ANNA");
     TEST_ASSERT_EQUAL_INT32(ChooseNameView::NAME, last.action);
     TEST_ASSERT_EQUAL_INT32(1, last.value);
@@ -1543,15 +1640,25 @@ void testChooseName() {
                             hex(lv_obj_get_style_border_color(lit, LV_PART_MAIN)));
     // the layout's key names the key of the last name
     TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "MAXI")), v.built().object("name"));
+    // The second of three players who took a record sees the player named, the bulbs and the tag.
+    v.build(rig.parent, NameFor{2, 2, 1288450, 3, "SEA LION SPINNER"}, names, 3, false, pressed,
+            nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "PLAYER 2"));
+    TEST_ASSERT_NOT_NULL(v.built().object("turns"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "CHAMPION"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "SEA LION SPINNER"));
 }
 
 // name: the keys type a name of up to ten letters, delete takes one off, OK reports the length.
 void testName() {
     Rig rig;
     NameView v;
-    v.build(rig.parent, NameFor{2, 2, 1288450}, pressed, nullptr);
+    v.build(rig.parent, NameFor{2, 2, 1288450, 2}, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "0 / 10"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "PLAYER 2"));
+    TEST_ASSERT_NOT_NULL(v.built().object("turns"));
     TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Z")), v.built().object("letter"));
     // the keys of the first row stand 46 px apart from the left edge, 51 px from the top
     const auto key = [](char c) { tapAt(22 + 46 * ((c - 'A') % 7), 73 + 47 * ((c - 'A') / 7)); };
@@ -1608,21 +1715,41 @@ void testHighScores() {
     TEST_ASSERT_EQUAL_INT32(HighScoresView::PLAY_AGAIN, last.action);
     tapText(v.root(), "GAMES");
     TEST_ASSERT_EQUAL_INT32(HighScoresView::GAMES, last.action);
-    // the champions stand hidden in the list's place, each new record lit, until the view shows
-    // them in place of the list
+    // the champions stand hidden in the list's place, each new record lit, until the tab
+    // CHAMPIONS shows them in place of the list
     lv_obj_t* table = v.built().object("table");
     lv_obj_t* champions = v.built().object("records");
     TEST_ASSERT_FALSE(lv_obj_is_hidden(table));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(champions));
+    TEST_ASSERT_FALSE(v.championsShown());
     lv_obj_t* spinner = lv_obj_get_parent(find(v.root(), "Sea Lion Spinner"));
     TEST_ASSERT_EQUAL_PTR(spinner, lv_obj_get_parent(find(v.root(), "JULE")));
     TEST_ASSERT_NOT_NULL(find(v.root(), "5,000,000,000"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
                             hex(lv_obj_get_style_border_color(spinner, LV_PART_MAIN)));
-    v.showChampions(true);
+    // Both tabs hold a new entry, so both carry their bulb, and the tab shown is gold.
+    TEST_ASSERT_NOT_NULL(v.built().object("new_list"));
+    TEST_ASSERT_NOT_NULL(v.built().object("new_champions"));
+    lv_obj_t* listFace = v.built().object("face_list");
+    lv_obj_t* championsFace = v.built().object("face_champions");
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
+                            hex(lv_obj_get_style_bg_color(listFace, LV_PART_MAIN)));
+    tapText(v.root(), "CHAMPIONS");
+    TEST_ASSERT_EQUAL_INT32(HighScoresView::CHAMPIONS, last.action);
+    TEST_ASSERT_TRUE(v.championsShown());
     TEST_ASSERT_TRUE(lv_obj_is_hidden(table));
     TEST_ASSERT_FALSE(lv_obj_is_hidden(champions));
-    v.showChampions(false);
+    TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
+                            hex(lv_obj_get_style_bg_color(championsFace, LV_PART_MAIN)));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::COAL,
+                            hex(lv_obj_get_style_bg_color(listFace, LV_PART_MAIN)));
+    // A tab's touch area reaches below the header's band.
+    lv_area_t tab;
+    lv_obj_get_coords(v.built().object("tab_list"), &tab);
+    TEST_ASSERT_EQUAL_INT32(controls::TARGET_PX, tab.y2 - tab.y1 + 1);
+    tapAt((tab.x1 + tab.x2) / 2, tab.y2 - 1);
+    TEST_ASSERT_EQUAL_INT32(HighScoresView::LIST, last.action);
+    TEST_ASSERT_FALSE(v.championsShown());
     TEST_ASSERT_FALSE(lv_obj_is_hidden(table));
     // the players' scores stand below a list none of them made, and a game without records keeps
     // the list
@@ -1633,8 +1760,16 @@ void testHighScores() {
     lv_obj_get_coords(v.built().object("line"), &a);
     TEST_ASSERT_EQUAL_INT32(46 + 2 * 24, a.y1);
     TEST_ASSERT_NULL(v.built().object("records"));
+    TEST_ASSERT_NULL(v.built().object("tab_champions"));
     v.showChampions(true);
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.built().object("table")));
+    TEST_ASSERT_FALSE(v.championsShown());
+    // A list without an entry of this game carries no bulb on its tab.
+    const HighScoresView::Entry earlier[] = {{"ANNA", 1352330, false}};
+    v.build(rig.parent, "CLASSIC", earlier, 1, records, 2, nullptr, 15, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(v.built().object("new_list"));
+    TEST_ASSERT_NOT_NULL(v.built().object("new_champions"));
 }
 
 // test view: the coils' page shows its values, an item's label its item's value, a widget named
@@ -1738,8 +1873,10 @@ int main() {
     RUN_TEST(testContracts);
     RUN_TEST(testSharedRoom);
     RUN_TEST(testReplace);
+    RUN_TEST(testTemplates);
     RUN_TEST(testCardLayouts);
     RUN_TEST(testCardWait);
+    RUN_TEST(testCardTemplates);
     RUN_TEST(testPresses);
     RUN_TEST(testLaunchCard);
     RUN_TEST(testCurtain);

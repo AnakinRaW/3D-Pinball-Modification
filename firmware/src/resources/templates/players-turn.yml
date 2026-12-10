@@ -1,0 +1,43 @@
+# A strip of players that shows the player whose turn it is alone, lit, with the number and the
+# score, and + PLAYER beside it while a player may join. A slide takes it with template:
+# players-turn. The game skips the strip for a single player while nobody may join.
+widgets:
+  - type: stack
+    name: players
+    flow: row
+    # the room around the slot holds its glow
+    padding: [4, 4, 4, 0]
+    gap: 2
+    widgets:
+      - type: rect
+        name: turn
+        width: 64
+        height: 30
+        radius: 6
+        color: coal
+        opacity: 230
+        border_width: 2
+        border_color: bulb
+        glow: 6
+        glow_color: bulb
+        widgets:
+          - {type: label, name: turn_number, text: "{turn}", font: display, size: 9, color: cream, letter_space: 1, x: 5, y: 2}
+          - {type: label, name: turn_score, text: "{turn_score}", font: mono, size: 12, color: cyan, h_align: right, v_align: bottom, margin: [0, 0, 5, 2]}
+      - type: rect
+        name: join
+        clickable: true
+        width: 64
+        height: 44
+        opacity: 0
+        widgets:
+          - type: rect
+            width: 64
+            height: 30
+            radius: 6
+            color: velvet
+            opacity: 230
+            border_width: 2
+            border_color: gold
+            widgets:
+              - {type: label, text: "+", font: display, size: 13, color: bulb, v_align: center, margin: [6, 0, 0, 0]}
+              - {type: label, text: PLAYER, font: display, size: 9, color: gold, v_align: center, margin: [19, 0, 0, 0]}
