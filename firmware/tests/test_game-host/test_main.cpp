@@ -26,6 +26,9 @@
 //                until the game starts
 //   free-play    the built-in game plays from its first passes on until it is launched again, and
 //                lights the left perimeter in a rainbow
+//   players-strip  a strip of players follows the game's players with the scores and the
+//                player whose turn it is, finds that player's slot in the state turn, and a press
+//                of + PLAYER adds a player once LVGL has handled it
 //   stop         a stopped game gets stop(), the sea lion counts no turn, and no game starts
 //                until the next launch
 //   test-state   the operator test stops the game, takes every driver event first, keeps games,
@@ -260,9 +263,17 @@ public:
     const char* id() const override { return name; }
     const char* title() const override { return name; }
     uint8_t players() const override { return playerCount; }
+    uint8_t currentPlayer() const override { return turn; }
+    bool joinable() const override { return mayJoin; }
+    bool addPlayer() override {
+        joins = uint8_t(joins + 1);
+        return true;
+    }
     int64_t score(uint8_t player) const override { return points[player]; }
     uint8_t champions() const override { return categories; }
-    const char* championTitle(uint8_t) const override { return "Loop Master"; }
+    const char* championTitle(uint8_t c) const override {
+        return c == 0 ? "Loop Master" : "Loop Champ";
+    }
     int64_t championValue(uint8_t, uint8_t player) const override { return loops[player]; }
     void start(Machine& m) override {
         note(ScreenAccess::settled(m.screen) ? "start settled" : "start unsettled");
@@ -285,6 +296,9 @@ public:
         loadsPicture = false;
         updates = 0;
         playerCount = 1;
+        turn = 0;
+        mayJoin = false;
+        joins = 0;
         std::fill(points, points + MAX_PLAYERS, 0);
         categories = 0;
         std::fill(loops, loops + MAX_PLAYERS, 0);
@@ -292,8 +306,11 @@ public:
 
     bool finished = false;
     uint8_t playerCount = 1;
+    uint8_t turn = 0;       // the player whose turn it is
+    bool mayJoin = false;   // what joinable() gives
+    uint8_t joins = 0;      // the calls of addPlayer()
     int64_t points[MAX_PLAYERS] = {};
-    uint8_t categories = 0;   // one category, the loops, once set
+    uint8_t categories = 0;   // the categories, each counting the loops, once set
     int64_t loops[MAX_PLAYERS] = {};
     bool loadsPicture = false;
     uint32_t updates = 0;
@@ -632,6 +649,93 @@ static void testFilmCoils() {
     card.files.erase("/video/intro.rgb");
 }
 
+/// Gets the rim's color of an object a slide built, as 0xRRGGBB.
+static uint32_t borderOf(const Slide& slide, const char* name) {
+    return lv_color_to_u32(lv_obj_get_style_border_color(slide.object(name), LV_PART_MAIN)) &
+           0xFFFFFF;
+}
+
+// A slide's context that gives no value and changes no widget.
+struct PlainContext : SlideContext {};
+
+// players-strip: a strip of players follows the game's players with the scores and the player
+// whose turn it is, finds that player's slot in the state turn, and a press of + PLAYER adds a
+// player once LVGL has handled it.
+static void testPlayersStrip() {
+    // The strip keeps the texts of its values for good, as a game keeps it.
+    static PlayersStrip strip;
+    gameA.reset();
+    gameA.mayJoin = true;
+    TEST_ASSERT_TRUE(strip.follow(gameA));
+    lv_subject_t* turn = strip.value(players::TURN);
+    lv_subject_t* turnScore = strip.value(players::TURN_SCORE);
+    TEST_ASSERT_NOT_NULL(turn);
+    TEST_ASSERT_NOT_NULL(turnScore);
+    TEST_ASSERT_NULL(strip.value("score"));
+    TEST_ASSERT_EQUAL_STRING("P1", lv_subject_get_string(turn));
+    TEST_ASSERT_EQUAL_STRING("0", lv_subject_get_string(turnScore));
+    gameA.playerCount = 2;
+    gameA.turn = 1;
+    gameA.points[1] = 1289999;
+    gameA.mayJoin = false;
+    TEST_ASSERT_TRUE(strip.follow(gameA));
+    TEST_ASSERT_EQUAL_STRING("P2", lv_subject_get_string(turn));
+    TEST_ASSERT_EQUAL_STRING("1.28M", lv_subject_get_string(turnScore));
+    TEST_ASSERT_EQUAL_STRING("1.28M", lv_subject_get_string(strip.value(players::SCORE[1])));
+    // a score alone builds nothing anew, and the turn's score follows it
+    gameA.points[1] = 2000000;
+    TEST_ASSERT_FALSE(strip.follow(gameA));
+    TEST_ASSERT_EQUAL_STRING("2.00M", lv_subject_get_string(turnScore));
+
+    SlideWidget slot;
+    slot.name = players::TURN_SLOT;
+    TEST_ASSERT_TRUE(strip.adjust(slot, gameA));
+    TEST_ASSERT_TRUE(strip.inState(slot, "turn", gameA));
+    SlideWidget first;
+    first.name = players::SLOT[0];
+    TEST_ASSERT_TRUE(strip.adjust(first, gameA));
+    TEST_ASSERT_FALSE(strip.inState(first, "turn", gameA));
+    SlideWidget second;
+    second.name = players::SLOT[1];
+    TEST_ASSERT_TRUE(strip.adjust(second, gameA));
+    TEST_ASSERT_FALSE(second.skip);
+    TEST_ASSERT_TRUE(strip.inState(second, "turn", gameA));
+    TEST_ASSERT_FALSE(strip.inState(second, "pressed", gameA));
+    SlideWidget number;
+    number.name = players::NUMBER[1];
+    TEST_ASSERT_TRUE(strip.inState(number, "turn", gameA));
+    SlideWidget third;
+    third.name = players::SLOT[2];
+    TEST_ASSERT_TRUE(strip.adjust(third, gameA));
+    TEST_ASSERT_TRUE(third.skip);
+    SlideWidget join;
+    join.name = players::JOIN;
+    TEST_ASSERT_TRUE(strip.adjust(join, gameA));
+    TEST_ASSERT_TRUE(join.skip);
+    SlideWidget other;
+    other.name = "score";
+    TEST_ASSERT_FALSE(strip.adjust(other, gameA));
+
+    SlideWidget room[1];
+    char text[16];
+    SlideLayout layout(room, 1, text, sizeof text);
+    SlideWidget* control = layout.add();
+    control->name = players::JOIN;
+    control->clickable = true;
+    PlainContext plain;
+    Slide slide;
+    lv_obj_t* parent = lv_obj_create(lv_screen_active());
+    TEST_ASSERT_EQUAL_UINT16(1, slide.build(parent, layout, plain));
+    strip.attach(slide, gameA);
+    lv_obj_send_event(slide.object(players::JOIN), LV_EVENT_CLICKED, nullptr);
+    TEST_ASSERT_EQUAL_UINT8(0, gameA.joins);
+    lv_timer_handler();
+    TEST_ASSERT_EQUAL_UINT8(1, gameA.joins);
+    lv_obj_delete(parent);
+    slide.forget();
+    gameA.reset();
+}
+
 static void testFreePlay() {
     FreePlay freePlay;
     Game* const games[] = {&freePlay};
@@ -648,11 +752,14 @@ static void testFreePlay() {
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
     TEST_ASSERT_EQUAL_INT32(0, freePlay.score(0));
     TEST_ASSERT_EQUAL_STRING("FREE PLAY", freePlay.title());
-    // The game's slide shows the score in braces, and a game that names no value has none.
+    // The game's slide shows the score and the players' scores in braces, and a game that names
+    // no value has none.
     size_t values = 0;
     const char* const* names = freePlay.slideValues(values);
-    TEST_ASSERT_EQUAL_size_t(1, values);
+    TEST_ASSERT_EQUAL_size_t(7, values);
     TEST_ASSERT_EQUAL_STRING("score", names[0]);
+    TEST_ASSERT_EQUAL_STRING("score_4", names[4]);
+    TEST_ASSERT_EQUAL_STRING("turn_score", names[6]);
     TestGame plain("plain");
     TEST_ASSERT_NULL(plain.slideValues(values));
     TEST_ASSERT_EQUAL_size_t(0, values);
@@ -671,6 +778,54 @@ static void testFreePlay() {
     pass(host);
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
     TEST_ASSERT_EQUAL_INT32(0, freePlay.score(0));
+    // Players join during the first player's turn, up to four, and a resting finger hands the turn
+    // to the next player. The last player's resting finger ends play. The strip of players along
+    // the top edge stands while a player may join and for several players.
+    TEST_ASSERT_FALSE(freePlay.joinable());
+    TEST_ASSERT_FALSE(freePlay.addPlayer());
+    TEST_ASSERT_NULL(freePlay.built().object("players"));
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+    TEST_ASSERT_TRUE(freePlay.joinable());
+    TEST_ASSERT_NOT_NULL(freePlay.built().object("players"));
+    TEST_ASSERT_NULL(freePlay.built().object("player_2"));
+    // A press of + PLAYER adds a player once LVGL has handled the press, and the slide builds
+    // anew with the second slot.
+    lv_obj_t* join = freePlay.built().object("join");
+    TEST_ASSERT_NOT_NULL(join);
+    lv_obj_send_event(join, LV_EVENT_CLICKED, nullptr);
+    TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
+    lv_timer_handler();
+    TEST_ASSERT_EQUAL_UINT8(2, freePlay.players());
+    TEST_ASSERT_NOT_NULL(freePlay.built().object("player_2"));
+    TEST_ASSERT_TRUE(freePlay.addPlayer());
+    TEST_ASSERT_TRUE(freePlay.addPlayer());
+    TEST_ASSERT_EQUAL_UINT8(Game::MAX_PLAYERS, freePlay.players());
+    TEST_ASSERT_FALSE(freePlay.joinable());
+    TEST_ASSERT_FALSE(freePlay.addPlayer());
+    TEST_ASSERT_NULL(freePlay.built().object("join"));
+    TEST_ASSERT_NOT_NULL(freePlay.built().object("player_4"));
+    // The slot of the player whose turn it is is lit.
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(freePlay.built(), "player_1"));
+    freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
+    freePlay.event({GPT2_CNT, EventType::SCREEN_HELD, 0, 0});
+    TEST_ASSERT_EQUAL_UINT8(1, freePlay.currentPlayer());
+    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(freePlay.built().object("score")));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(freePlay.built(), "player_2"));
+    TEST_ASSERT_EQUAL_STRING("1,000", lv_label_get_text(freePlay.built().object("score_1")));
+    freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
+    freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
+    TEST_ASSERT_EQUAL_INT32(FreePlay::POINTS, freePlay.score(0));
+    TEST_ASSERT_EQUAL_INT32(2 * FreePlay::POINTS, freePlay.score(1));
+    for (int i = 0; i < 3; ++i) {
+        pass(host);
+        TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+        freePlay.event({GPT2_CNT, EventType::SCREEN_HELD, 0, 0});
+    }
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::POST_GAME);
+    pass(host);
+    TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
     host.launch(freePlay);
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
     pass(host);
@@ -1614,10 +1769,9 @@ static void testPostGame() {
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOOSING);
     TEST_ASSERT_EQUAL_UINT8(0, screens.namedPlayer());
     screens.chooseName(0);
-    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOOSING);
-    TEST_ASSERT_EQUAL_UINT8(1, screens.namedPlayer());
-    screens.otherName();
+    // LEA, the one known name, went to the first player, so the keyboard asks the second at once.
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::NAMING);
+    TEST_ASSERT_EQUAL_UINT8(1, screens.namedPlayer());
     screens.enterName("TOM");
     passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
     const HighScoreList& list = screens.highScores();
@@ -1680,6 +1834,7 @@ static lv_obj_t* labelOf(lv_obj_t* root, const char* text) {
 }
 
 static void testChampions() {
+    card.files["/names.yml"] = "names:\n  - {name: ANNA, count: 2}\n";
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
@@ -1688,16 +1843,25 @@ static void testChampions() {
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
-    gameA.categories = 1;
+    gameA.categories = 2;
     gameA.loops[0] = 3;
     gameA.loops[1] = 5000000000;
     endGame(host, screens, {500, 200});
     screens.goOn();
+    // Only the second player took records, so only that player's box carries the tag, which names
+    // the first record and counts the second.
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOOSING);
+    TEST_ASSERT_NULL(labelOf(ScreenAccess::hostLayer(screen), "CHAMPION ·"));
+    TEST_ASSERT_NOT_NULL(labelOf(ScreenAccess::hostLayer(screen), "ANNA"));
+    screens.otherName();
     screens.enterName("LEA");
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOOSING);
+    TEST_ASSERT_NOT_NULL(labelOf(ScreenAccess::hostLayer(screen), "CHAMPION ·"));
+    TEST_ASSERT_NOT_NULL(labelOf(ScreenAccess::hostLayer(screen), "LOOP MASTER +1"));
     screens.otherName();
     screens.enterName("TOM");
     passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
-    TEST_ASSERT_EQUAL_UINT8(1, screens.highScores().champions());
+    TEST_ASSERT_EQUAL_UINT8(2, screens.highScores().champions());
     const HighScoreList::Champion& loops = screens.highScores().champion(0);
     TEST_ASSERT_EQUAL_STRING("Loop Master", loops.title);
     TEST_ASSERT_EQUAL_STRING("TOM", loops.name);
@@ -1707,15 +1871,25 @@ static void testChampions() {
     const std::string& saved = card.files["/games/a/highscores.yml"];
     TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("Loop Master"));
     TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("5000000000"));
-    // The high scores show the list first, then turn to the champions.
+    // The high scores show the list and keep it until the tab CHAMPIONS shows the champions. A
+    // tab starts the countdown to Play again anew.
     lv_obj_t* title = labelOf(ScreenAccess::hostLayer(screen), "Loop Master");
     TEST_ASSERT_NOT_NULL(title);
     lv_obj_t* records = lv_obj_get_parent(lv_obj_get_parent(title));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(records));
-    wait(host, screens, PostGamePages::TURN_MS);
-    TEST_ASSERT_FALSE(lv_obj_is_hidden(records));
-    wait(host, screens, PostGamePages::TURN_MS);
+    const uint32_t almostMs = (HostScreens::PLAY_AGAIN_S - 1) * 1000;
+    wait(host, screens, almostMs);
     TEST_ASSERT_TRUE(lv_obj_is_hidden(records));
+    screens.showChampions(true);
+    TEST_ASSERT_TRUE(screens.championsShown());
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(records));
+    wait(host, screens, almostMs);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::HIGH_SCORES);
+    screens.showChampions(false);
+    TEST_ASSERT_FALSE(screens.championsShown());
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(records));
+    wait(host, screens, almostMs);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::HIGH_SCORES);
     card.files.erase("/games/a/highscores.yml");
     card.files.erase("/names.yml");
     lv_obj_clean(ScreenAccess::hostLayer(screen));
@@ -1819,6 +1993,7 @@ int main() {
     RUN_TEST(testHostLights);
     RUN_TEST(testHostShow);
     RUN_TEST(testFilmShow);
+    RUN_TEST(testPlayersStrip);
     RUN_TEST(testFreePlay);
     RUN_TEST(testStop);
     RUN_TEST(testTestState);

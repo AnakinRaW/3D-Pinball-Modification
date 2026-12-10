@@ -24,9 +24,10 @@
 
 class SlideReader {
 public:
-    /// What a file holds: a game's slide, or a host's layout, which takes the host's widgets and
-    /// keys as well.
-    enum class Format : uint8_t { SLIDE, HOST };
+    /// What a file holds: a game's slide, a host's layout, which takes the host's widgets and keys
+    /// as well, or a template, which holds the widgets of a game's control as a slide does, all
+    /// inside one widget.
+    enum class Format : uint8_t { SLIDE, HOST, TEMPLATE };
 
     /// What a key's value is.
     enum class Value : uint8_t {
@@ -43,6 +44,8 @@ public:
         WIDGETS,       // a list of widgets inside this one
         ANIMATION,     // a section of ANIMATION_KEYS
         TRANSITIONS,   // a section of animations, each under the name its view starts it by
+        STATES,        // a section of the widget's keys for each state of STATE_NAMES
+        TEMPLATE,      // the name of a template file
     };
 
     /// A key's value as the reader read it.
@@ -105,6 +108,19 @@ public:
         uint8_t contentCount = 0;
     };
 
+    /// Gives the reader the template a control of a slide takes its widgets from.
+    class Templates {
+    public:
+        /// Gets the layout of a template file by its name.
+        ///
+        /// @param name  The template's name, such as "players".
+        /// @return      nullptr where there is no such template.
+        virtual const SlideLayout* find(const char* name) = 0;
+
+    protected:
+        ~Templates() = default;
+    };
+
     /// How deep widgets lie inside widgets, the top included. Each widget takes a section and its
     /// widgets a list, so a tree's levels beside its top hold this many.
     static constexpr uint8_t DEPTH = (YamlTree::LEVELS - 1) / 2;
@@ -125,10 +141,20 @@ public:
     /// @param file      The file's name for the report.
     /// @param format    What the file holds.
     /// @param report    Takes every mistake found.
-    /// @param contract  What the view of a host's layout needs of it, nullptr for nothing.
-    /// @return          False where the file holds a mistake.
+    /// A control that a template builds, such as a strip of players, takes the template's widgets
+    /// into @p layout in its place, its own keys over the template's top widget. A template it
+    /// names that @p templates lacks is a mistake. A template holds one widget at its top, and
+    /// neither a template's control, an animation nor a transition.
+    ///
+    /// @param contract   What the view of a host's layout needs of it, nullptr for nothing.
+    /// @param templates  The templates a control takes its widgets from, nullptr for none.
+    /// @return           False where the file holds a mistake.
     static bool read(const YamlTree& tree, const char* file, Format format, SlideLayout& layout,
-                     FileReport& report, const Contract* contract = nullptr);
+                     FileReport& report, const Contract* contract = nullptr,
+                     Templates* templates = nullptr);
+
+    /// Gets the name of a state a widget's states may give a look, nullptr past the last.
+    static const char* stateName(size_t i);
 
     /// Gets whether a layout holds every widget a contract names, each widget the view builds a
     /// file inside naming a file that fits it.

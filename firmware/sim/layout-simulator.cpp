@@ -8,6 +8,7 @@
 #include <string.h>
 #include "components/slide-reader.h"
 #include "game/game.h"
+#include "game/players-strip.h"
 #include "host/views/view-files.h"
 #include "view-gallery.h"
 
@@ -97,6 +98,17 @@ std::string valueSchema(const SlideReader::Key& key) {
                "\"#/$defs/animation\"}, {\"type\": \"array\", \"items\": {\"$ref\": "
                "\"#/$defs/animation\"}, \"minItems\": 1}]}" +
                about + "}";
+    case Value::STATES: {
+        // A state holds keys of the widget's kind, which the reader checks.
+        std::string states;
+        for (size_t i = 0; SlideReader::stateName(i) != nullptr; ++i) {
+            states += (i > 0 ? ", " : "") + quoted(SlideReader::stateName(i));
+        }
+        return "{\"type\": \"object\", \"propertyNames\": {\"enum\": [" + states +
+               "]}, \"additionalProperties\": {\"type\": \"object\"}" + about + "}";
+    }
+    case Value::TEMPLATE:
+        return "{\"type\": \"string\"" + about + "}";
     }
     return "{}";
 }
@@ -145,12 +157,19 @@ std::string layoutText(std::string name) {
 }
 
 // Gets the names of the values a layout shows in braces, such as "score" for "{score}". A game's
-// slide, named "<id>/<slide>", takes the values its game names. A host's view takes none, since
-// its class fills the texts.
+// slide, named "<id>/<slide>", takes the values its game names, and so does a game's template. A
+// template of the firmware takes those of a strip of players. A host's view takes none, since its
+// class fills the texts.
 val layoutValues(std::string name) {
     val out = val::array();
     const size_t slash = name.find('/');
     if (slash == std::string::npos) {
+        return out;
+    }
+    if (name.compare(0, slash, "templates") == 0) {
+        for (const char* v : PlayersStrip::VALUES) {
+            out.call<void>("push", std::string(v));
+        }
         return out;
     }
     const std::string id = name.substr(0, slash);

@@ -3,11 +3,59 @@
 # line once for each place of the list entries into the table, whose lines close up where the line
 # of the players' scores follows. It skips that line where a score made the list, and writes the
 # countdown into Play again. It builds the line of records once for each champion category into
-# records, which stands hidden in the table's place until the class shows the champions.
+# records, which stands hidden in the table's place until the tab CHAMPIONS shows it. The tabs TOP 5
+# and CHAMPIONS stand in the header's band at the right, each with a bulb that the class lights for
+# a new entry behind it, and their touch areas reach 44 px down. A game without records gets no
+# tabs and its name in the band's middle.
 widgets:
   - type: sunburst_background
     dim: true
-  - {type: header, name: header}
+  - {type: header, name: header, centered: false}
+  - type: rect
+    name: tab_list
+    on_press: list
+    clickable: true
+    x: 146
+    width: 74
+    height: 44
+    opacity: 0
+    widgets:
+      - type: rect
+        name: face_list
+        width: 70
+        height: 26
+        h_align: center
+        margin: [0, 4, 0, 0]
+        radius: 13
+        color: gold
+        border_width: 1
+        border_color: gold_dark
+        widgets:
+          - {type: label, name: text_list, text: TOP 5, font: display, size: 9, color: on_gold, v_align: center, margin: [12, 0, 0, 0]}
+          - {type: bulb, name: new_list, light: lit, width: 8, h_align: right, v_align: center, margin: [0, 0, 9, 0]}
+  - type: rect
+    name: tab_champions
+    on_press: champions
+    clickable: true
+    x: 220
+    width: 100
+    height: 44
+    opacity: 0
+    widgets:
+      - type: rect
+        name: face_champions
+        width: 96
+        height: 26
+        h_align: left
+        margin: [0, 4, 0, 0]
+        radius: 13
+        color: coal
+        opacity: 230
+        border_width: 1
+        border_color: gold_dark
+        widgets:
+          - {type: label, name: text_champions, text: CHAMPIONS, font: display, size: 9, color: cream, v_align: center, margin: [8, 0, 0, 0]}
+          - {type: bulb, name: new_champions, light: lit, width: 8, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
   - type: stack
     name: table
     x: 8

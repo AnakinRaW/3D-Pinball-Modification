@@ -74,7 +74,7 @@ static_assert(countOf(WarningLightsView::ACTIONS) == WarningLightsView::WARNINGS
 static_assert(countOf(WarningsView::ACTIONS) == WarningsView::BACK + 1, "names");
 static_assert(countOf(ChooseNameView::ACTIONS) == ChooseNameView::OTHER + 1, "names");
 static_assert(countOf(NameView::ACTIONS) == NameView::ERASE + 1, "names");
-static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::PLAY_AGAIN + 1, "names");
+static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::CHAMPIONS + 1, "names");
 static_assert(countOf(NoticeView::ACTIONS) == NoticeView::SECONDARY + 1, "names");
 static_assert(countOf(SettingsView::ACTIONS) == SettingsView::EFFECTS + 1, "names");
 static_assert(countOf(EffectsView::ACTIONS) == EffectsView::BOOT_FILM + 1, "names");

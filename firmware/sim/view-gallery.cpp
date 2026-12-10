@@ -53,7 +53,6 @@ constexpr uint32_t MARK_STEP_MS = 1500;     // a mark of the made-up touch calib
 constexpr uint32_t LAUNCH_MS = 1500;        // host-screens.md: t_launch_card
 constexpr uint32_t CURTAIN_HOLD_MS = HostScreens::CURTAIN_HOLD_MS;
 constexpr uint8_t COUNTDOWN_S = 15;            // host-screens.md: t_play_again
-constexpr uint8_t TURN_S = 5;                  // the host's turn between the list and the champions
 constexpr size_t HISTORY_MAX = 16;             // the pages Back can return through
 constexpr char BACK[] = "<back>";              // a step that returns to the page before
 constexpr char NEXT_PLAYER[] = "<next>";       // a step to the next player's name
@@ -61,6 +60,8 @@ constexpr char TO_LAUNCH[] = "<launch>";       // a step through the curtain to 
 constexpr char TO_GAMES[] = "<games>";         // a step through the curtain to the games
 constexpr char PLAY_PREVIEW[] = "<preview>";   // a step that plays the game's preview
 constexpr int32_t FREE_PLAY_TAPS = 3;          // the taps the made-up free play has scored
+// the points of the first three players of the made-up free play with four players
+constexpr int64_t FOUR_PLAYERS_POINTS[] = {1288000, 980000, 212000};
 
 GalleryNote noteFn = nullptr;
 GalleryGo goFn = nullptr;
@@ -114,7 +115,8 @@ CurtainView curtain;
 CurtainView closedCurtain;   // the closed curtain as a picture
 GameOverView gameOver;
 GamesView games;
-FreePlay freePlay;   // the built-in game, whose slide the gallery shows
+FreePlay freePlay;       // the built-in game, whose slide the gallery shows
+FreePlay freePlayFour;   // the built-in game with four players
 SettingsView settings;
 EffectsView effects;
 LevelsView levels;
@@ -319,16 +321,48 @@ void scoreTaps(FreePlay& game) {
     }
 }
 
-/// Shows free play's slide over black, as the game's slide stands over the screen's background.
-void freePlayScene(lv_obj_t* parent) {
+/// Gets a black object across the parent, as the screen's background behind the game's slide.
+lv_obj_t* blackBehind(lv_obj_t* parent) {
     lv_obj_t* back = lv_obj_create(parent);
     lv_obj_remove_style_all(back);
     lv_obj_set_size(back, lv_pct(100), lv_pct(100));
     lv_obj_set_style_bg_color(back, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(back, LV_OPA_COVER, 0);
+    return back;
+}
+
+/// Shows free play's slide during the first player's turn, where + PLAYER adds a player.
+void freePlayScene(lv_obj_t* parent) {
+    lv_obj_t* back = blackBehind(parent);
     scoreTaps(freePlay);
     freePlay.buildSlide(back, viewFiles());
     noteBuilt("free-play/play", freePlay.built());
+}
+
+/// Taps points for the player of free play whose turn it is.
+void tapPoints(FreePlay& game, int64_t points) {
+    const uint8_t p = game.currentPlayer();
+    while (game.score(p) < points) {
+        game.event({0, EventType::SCREEN_TAPPED, 0, 0});
+    }
+}
+
+/// Shows free play's slide with four players, during the third player's turn.
+void freePlayFourScene(lv_obj_t* parent) {
+    lv_obj_t* back = blackBehind(parent);
+    if (freePlayFour.players() == 1) {
+        freePlayFour.play();
+        while (freePlayFour.addPlayer()) {
+        }
+        for (const int64_t points : FOUR_PLAYERS_POINTS) {
+            tapPoints(freePlayFour, points);
+            if (freePlayFour.currentPlayer() + 1u < sizeof FOUR_PLAYERS_POINTS / sizeof(int64_t)) {
+                freePlayFour.event({0, EventType::SCREEN_HELD, 0, 0});
+            }
+        }
+    }
+    freePlayFour.buildSlide(back, viewFiles());
+    noteBuilt("free-play/play", freePlayFour.built());
 }
 
 void curtainScene(lv_obj_t* parent) {
@@ -454,11 +488,12 @@ void deviceWorks(lv_obj_t* parent) {
 // -----------------------------------------------------------------------------------
 
 // The results of the games that ended, each player with the place made in the game's list
-const NameFor THREE_PLAYERS[] = {{1, 3, 980120}, {2, 2, 1288450}, {3, 0, 212300}};
-const NameFor BEST_OF_TWO[] = {{1, 1, 1402760}, {2, 0, 655300}};
-const NameFor ONE_IN_LIST[] = {{1, 4, 744600}};
-const NameFor ONE_BEST[] = {{1, 1, 1402760}};
-const NameFor ONE_MISSED[] = {{1, 0, 212300}};
+const NameFor THREE_PLAYERS[] = {
+    {1, 3, 980120, 3}, {2, 2, 1288450, 3, "SEA LION SPINNER"}, {3, 0, 212300, 3}};
+const NameFor BEST_OF_TWO[] = {{1, 1, 1402760, 2}, {2, 0, 655300, 2}};
+const NameFor ONE_IN_LIST[] = {{1, 4, 744600, 1}};
+const NameFor ONE_BEST[] = {{1, 1, 1402760, 1, "SEA LION SPINNER"}};
+const NameFor ONE_MISSED[] = {{1, 0, 212300, 1}};
 
 const NameFor* ended = THREE_PLAYERS;   // the players of the game that ended
 uint8_t endedCount = 3;
@@ -467,7 +502,8 @@ uint8_t asking = 0;   // the player the name pages ask
 const Step OVER_STEPS[] = {{"GO ON", "choose-name"}};
 const Step CHOOSE_STEPS[] = {{"SKIP", NEXT_PLAYER}, {"NAME", NEXT_PLAYER}, {"OTHER", "name"}};
 const Step NAME_STEPS[] = {{"SKIP", NEXT_PLAYER}, {"KEY", nullptr}, {"OK", NEXT_PLAYER}};
-const Step SCORES_STEPS[] = {{"GAMES", TO_GAMES}, {"PLAY AGAIN", TO_LAUNCH}};
+const Step SCORES_STEPS[] = {
+    {"GAMES", TO_GAMES}, {"PLAY AGAIN", TO_LAUNCH}, {"TOP 5", nullptr}, {"CHAMPIONS", nullptr}};
 
 /// Shows Game over for @p players, whom the name pages then ask in turn.
 template <uint8_t N> void showGameOver(lv_obj_t* parent, const NameFor (&players)[N]) {
@@ -505,8 +541,10 @@ void gameOverSingleMissed(lv_obj_t* parent) {
 
 void chooseNamePage(lv_obj_t* parent) {
     static const char* const NAMES[] = {"LEA", "ANNA", "MAXI", "JULE", "TOM", "PAPA"};
-    chooseName.build(parent, ended[asking % endedCount], NAMES, 6, true, pressed,
-                     const_cast<Step*>(CHOOSE_STEPS));
+    // The first player took LEA, so the later players see the others.
+    const uint8_t taken = asking % endedCount == 0 ? 0 : 1;
+    chooseName.build(parent, ended[asking % endedCount], NAMES + taken, uint8_t(6 - taken),
+                     taken == 0, pressed, const_cast<Step*>(CHOOSE_STEPS));
     noteBuilt("choose-name-view", chooseName.built());
 }
 
@@ -522,7 +560,6 @@ void countDown(lv_timer_t*) {
         return;
     }
     highScores.setCountdown(uint8_t(COUNTDOWN_S - ticks));
-    highScores.showChampions(ticks / TURN_S % 2 == 1);
 }
 
 void highScoresPage(lv_obj_t* parent) {
@@ -537,6 +574,18 @@ void highScoresPage(lv_obj_t* parent) {
                      const_cast<Step*>(SCORES_STEPS));
     noteBuilt("high-scores-view", highScores.built());
     every(COUNTDOWN_MS, countDown);
+}
+
+void highScoresChampions(lv_obj_t* parent) {
+    highScoresPage(parent);
+    highScores.showChampions(true);
+}
+
+void chooseNameSecond(lv_obj_t* parent) {
+    ended = THREE_PLAYERS;
+    endedCount = 3;
+    asking = 1;
+    chooseNamePage(parent);
 }
 
 // -- sound and lights
@@ -966,7 +1015,11 @@ const Entry SCENES[] = {
      false},
     {{"choose-name", "Choose a name", "post-game"}, chooseNamePage, false},
     {{"name", "Name", "post-game"}, namePage, false},
+    {{"choose-name-second", "Choose a name, second of three", "post-game"},
+     chooseNameSecond,
+     false},
     {{"high-scores", "High scores", "post-game"}, highScoresPage, false},
+    {{"high-scores-champions", "High scores, champions", "post-game"}, highScoresChampions, false},
     {{"sound", "Sound", "settings"}, soundPage, false},
     {{"lights", "Lights", "settings"}, lightsPage, false},
     {{"warning-lights", "Warning lights", "status"}, warningLightsPage, false},
@@ -986,6 +1039,7 @@ const Entry SCENES[] = {
     {{"test-card", "Memory card", "test"}, cardTestPage, false},
     {{"test-toggle", "Toggle", "test"}, toggleTestPage, false},
     {{"free-play", "Free play", "games"}, freePlayScene, false},
+    {{"free-play-four", "Free play with four players", "games"}, freePlayFourScene, false},
 };
 constexpr size_t SCENE_COUNT = sizeof(SCENES) / sizeof(SCENES[0]);
 GalleryScene table[SCENE_COUNT];

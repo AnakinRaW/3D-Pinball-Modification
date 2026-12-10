@@ -35,6 +35,27 @@ public:
     /// @note    The host reads it once Play ends.
     virtual uint8_t players() const = 0;
 
+    /// Gets the player whose turn it is.
+    ///
+    /// The default is the first player.
+    ///
+    /// @return  Counted from 0, below players().
+    virtual uint8_t currentPlayer() const { return 0; }
+
+    /// Gets whether a further player may join the game now.
+    ///
+    /// The default lets no player join. A game that takes several players lets one join while
+    /// the first player plays the first ball and fewer than MAX_PLAYERS play.
+    virtual bool joinable() const { return false; }
+
+    /// Adds a player to the game, as the start button of a pinball machine does during the first
+    /// ball.
+    ///
+    /// The default adds none.
+    ///
+    /// @return  True where the player joined, false where joinable() was false.
+    virtual bool addPlayer() { return false; }
+
     /// Gets the names of the values the game's slides show in braces, such as "score" for
     /// "{score}".
     ///

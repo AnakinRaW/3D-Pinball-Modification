@@ -29,9 +29,17 @@ const REFRESH_MS = 40; // longer than LVGL's refresh period, which its animation
 // depends on where LVGL's timers stood at its start, so these scenes draw once the movement ends.
 const SETTLE_MS: Record<string, number> = { "device-fails": 400, "device-works": 400, menu: 400 };
 // A view's file stands in the folder of its group below views/, a game's slide "<id>/<slide>" in
-// games/<id>/slides/.
+// games/<id>/slides/, a template "templates/<name>" in templates/ and a game's template
+// "<id>/templates/<name>" in games/<id>/templates/.
 const viewPath = (name: string) => (viewFolders[name] ? `views/${viewFolders[name]}/${name}` : `views/${name}`);
-const pathOf = (name: string) => (name.includes("/") ? `games/${name.replace("/", "/slides/")}` : viewPath(name));
+const pathOf = (name: string) =>
+  name.startsWith("templates/")
+    ? name
+    : name.includes("/templates/")
+      ? `games/${name}`
+      : name.includes("/")
+        ? `games/${name.replace("/", "/slides/")}`
+        : viewPath(name);
 const file = (name: string) => readFileSync(resolve(`../../firmware/src/resources/${pathOf(name)}.yml`), "utf8").replace(/\r\n/g, "\n");
 
 describe.runIf(built)("the host's layout files", () => {
@@ -54,7 +62,15 @@ describe.runIf(built)("the host's layout files", () => {
   };
 
   it("names the values a game's slide shows in braces, and none for a view", () => {
-    expect(m.layoutValues("free-play/play")).toEqual(["score"]);
+    expect(m.layoutValues("free-play/play")).toEqual([
+      "score",
+      "score_1",
+      "score_2",
+      "score_3",
+      "score_4",
+      "turn",
+      "turn_score",
+    ]);
     expect(m.layoutValues("notice-view")).toEqual([]);
     expect(m.layoutValues("no-game/play")).toEqual([]);
   });
@@ -97,6 +113,8 @@ describe.runIf(built)("the host's layout files", () => {
 
   it("builds the view of every scene of a file from that file", () => {
     for (const [name, scenes] of Object.entries(LAYOUT_SCENES)) {
+      // A template builds inside the slides that take it, which give the boxes.
+      if (name.startsWith("templates/")) continue;
       m.layoutLoad(name, file(name));
       for (const key of scenes) {
         draw(key);
@@ -113,6 +131,22 @@ describe.runIf(built)("the host's layout files", () => {
       draw(key);
       for (const name of m.layoutNames()) expect(m.layoutBoxes(name), `${name} in ${key}`).toEqual([]);
     }
+  });
+
+  it("builds a game's slide with the template its control names, and an edited template at once", () => {
+    expect(m.layoutValues("templates/players")).toEqual(["score_1", "score_2", "score_3", "score_4", "turn", "turn_score"]);
+    m.layoutLoad("templates/players", file("templates/players"));
+    m.layoutLoad("free-play/play", file("free-play/play"));
+    const before = draw("free-play-four");
+    expect(m.layoutBoxes("free-play/play").length).toBeGreaterThan(10);
+    const red = file("templates/players").replace("color: coal", "color: velvet");
+    expect(m.layoutLoad("templates/players", red).ok).toBe(true);
+    expect(draw("free-play-four")).not.toEqual(before);
+    const read = m.layoutLoad("free-play/play", file("free-play/play").replace("{type: players}", "{type: players, template: none}"));
+    expect(read.problems.map((p) => p.text)).toEqual(["no template is called none"]);
+    m.layoutLoad("templates/players", file("templates/players"));
+    m.layoutLoad("free-play/play", file("free-play/play"));
+    expect(draw("free-play-four")).toEqual(before);
   });
 
   it("draws an edited file at once and names each mistake with its line and column", () => {

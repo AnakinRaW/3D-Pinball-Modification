@@ -35,10 +35,12 @@ export interface LayoutModule {
 // the scenes of the gallery that show a view or a game's slide built from a layout file, by the
 // file's name
 export const LAYOUT_SCENES: Record<string, string[]> = {
+  "templates/players-turn": [],
+  "templates/players": ["free-play", "free-play-four"],
   "adapter-dialog": ["adapter-dialog"],
   "calibrate-touch-view": ["calibrate-touch"],
   "card-test-view": ["test-card"],
-  "choose-name-view": ["choose-name"],
+  "choose-name-view": ["choose-name", "choose-name-second"],
   "curtain-view": ["curtain-closed"],
   "drain-beam-test-view": ["test-drain-beam"],
   "edge-menu-view": ["menu"],
@@ -46,7 +48,7 @@ export const LAYOUT_SCENES: Record<string, string[]> = {
   "game-card": ["games", "broken-game"],
   "game-over-view": ["game-over", "game-over-best", "game-over-single", "game-over-single-best", "game-over-single-missed"],
   "games-view": ["games", "broken-game"],
-  "high-scores-view": ["high-scores"],
+  "high-scores-view": ["high-scores", "high-scores-champions"],
   "launch-card-view": ["launch-card"],
   "levels-view": ["sound", "lights"],
   "lights-test-view": ["test-lights"],
@@ -65,17 +67,23 @@ export const LAYOUT_SCENES: Record<string, string[]> = {
   "toggle-test-view": ["test-toggle"],
   "warning-lights-view": ["warning-lights", "failed-device"],
   "warnings-view": ["warnings"],
-  "free-play/play": ["free-play"],
+  "free-play/play": ["free-play", "free-play-four"],
 };
 
 // the scenes of the gallery that the firmware draws from its code alone, without a layout file
 export const CODE_SCENES = ["loading"];
 
-// Gets the name of a layout file from its path: "notice-view" from ".../views/notice-view.yml", and
-// "free-play/play" from a game's slide ".../games/free-play/slides/play.yml".
+// Gets the name of a layout file from its path: "notice-view" from ".../views/notice-view.yml",
+// "free-play/play" from a game's slide ".../games/free-play/slides/play.yml", "templates/players"
+// from a template ".../resources/templates/players.yml", and "free-play/templates/players" from a
+// game's template ".../games/free-play/templates/players.yml".
 export function layoutNameOf(path: string): string {
   const slide = /\/games\/([^/]+)\/slides\/([^/]+)\.yml$/.exec(path);
-  return slide ? `${slide[1]}/${slide[2]}` : path.replace(/^.*\//, "").replace(/\.yml$/, "");
+  if (slide) return `${slide[1]}/${slide[2]}`;
+  const gameTemplate = /\/games\/([^/]+)\/templates\/([^/]+)\.yml$/.exec(path);
+  if (gameTemplate) return `${gameTemplate[1]}/templates/${gameTemplate[2]}`;
+  const template = /\/resources\/templates\/([^/]+)\.yml$/.exec(path);
+  return template ? `templates/${template[1]}` : path.replace(/^.*\//, "").replace(/\.yml$/, "");
 }
 
 // Gets the folder of a host view's layout file below the views' folder, "in-game" from
@@ -85,8 +93,10 @@ export function viewFolderOf(path: string): string {
   return /\/resources\/views\/(.+)\/[^/]+\.yml$/.exec(path)?.[1] ?? "";
 }
 
-// Gets the game a layout file belongs to, "free-play" from "free-play/play", null for a host's view.
-export const gameOfLayout = (name: string): string | null => (name.includes("/") ? name.slice(0, name.indexOf("/")) : null);
+// Gets the game a layout file belongs to, "free-play" from "free-play/play" and from
+// "free-play/templates/players", null for a host's view and for a template of the firmware.
+export const gameOfLayout = (name: string): string | null =>
+  name.includes("/") && !name.startsWith("templates/") ? name.slice(0, name.indexOf("/")) : null;
 
 // Writes a problem as an editor and a log show it: "notice-view.yml:12:5: wobble: unknown key".
 export const layoutProblemLine = (p: LayoutProblem) => `${p.file}:${p.line}:${p.column}: ${p.text}`;
