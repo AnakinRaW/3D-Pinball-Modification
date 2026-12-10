@@ -11,6 +11,10 @@
 //                number once the menu has closed (asks at the bench)
 //   menu-switch  End game in the menu and Play on the other game's card start the other game
 //   setting      a level set twice at once stands in the config as set last
+//   built-in-game  the built-in game runs on the game interpreter, scores each tap and ends its
+//                  ball on a held finger
+//   card-game    a game read from the card's files checks without a mistake, scores a tap at
+//                once and again after its delay, and ends its ball
 //   card-pulled  a pulled card stops the music and the film while the game counts on, fails
 //                every request at once and counts as failed until it is back. It then reads again,
 //                and the storage task leaves a quarter of its stack untouched (asks at the bench)
@@ -37,8 +41,11 @@
 #include "drivers/display.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
+#include "game/card-games.h"
+#include "game/free-play.h"
 #include "game/game.h"
 #include "game/machine.h"
+#include "game/rules/loader/game-loader.h"
 #include "host/views/view-files.h"
 #include "host/file-system-access.h"
 #include "host/game-host.h"
@@ -75,6 +82,27 @@ constexpr float FULL_LEVEL = 1.0f;   // card-pulled: the music's level, at its t
 constexpr uint16_t RED = 0xF800;     // RGB565
 constexpr uint16_t GREEN = 0x07E0;   // RGB565
 constexpr size_t NUMBER_CHARS = 12;
+constexpr uint32_t START_MS = 100;   // a game's start, past its first pass
+constexpr uint32_t DELAY_MS = 300;   // card-game: past the 100 ms of its delayed line
+constexpr int64_t CARD_TAP = 10;     // card-game: a tap's points at once
+constexpr int64_t CARD_LATER = 5;    // and after its delay
+constexpr size_t MISTAKE_CHARS = 160;
+// card-game: the game, in the test game's directory
+constexpr char CARD_GAME_FILE[] = "/games/tests/game.yml";
+constexpr char CARD_MODE_FILE[] = "/games/tests/modes/base.yml";
+constexpr char CARD_GAME[] = "format: 1\n"
+                             "title: Card Test\n"
+                             "players: 1\n"
+                             "balls: 1\n"
+                             "variables:\n"
+                             "  score: 0\n";
+constexpr char CARD_MODE[] = "priority: 0\n"
+                             "on:\n"
+                             "  screen_tapped:\n"
+                             "    - score += 10\n"
+                             "    - after 100ms: [score += 5]\n"
+                             "  screen_held: ball.end\n";
+constexpr char CARD_TITLE[] = "Card Test";
 
 using test::display;
 using test::files;
@@ -197,6 +225,14 @@ EXTMEM Config hostConfig(files, CONFIG_PATH);
 EXTMEM Config configAgain(files, CONFIG_PATH);
 EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds, touch);
 bool screensBegun = false;
+// The loader's rooms and the games of the card, which share one interpreter
+EXTMEM YamlTree::Entry loaderEntries[GameLoader::TREE_ENTRIES];
+EXTMEM char loaderTree[GameLoader::TREE_TEXT_BYTES];
+EXTMEM char loaderFile[GameLoader::FILE_BYTES];
+EXTMEM char loaderText[GameLoader::TEXT_BYTES];
+EXTMEM GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText});
+EXTMEM CardGames::Engine cardEngine;
+EXTMEM CardGames cardGames(machine, loader, cardEngine);
 
 }   // namespace
 
@@ -539,12 +575,142 @@ static void testCardPulled() {
     }
 }
 
+// Runs a game without the host for @p ms: the game's pass, then the screen.
+static void runGame(Game& g, uint32_t ms) {
+    const uint32_t t0 = millis();
+    do {
+        g.update(nowUs());
+        screen.render();
+    } while (millis() - t0 < ms);
+}
+
+// Hands a game a pinball event of the moment.
+static void hand(Game& g, EventType type) {
+    g.event({nowUs(), type, 0, 0});
+}
+
+// Fails the test with a game's first mistake, when it has one.
+static bool checked(Game& g) {
+    if (g.check(machine)) {
+        return true;
+    }
+    const FileProblem* p = g.mistake();
+    char seen[MISTAKE_CHARS];
+    snprintf(seen, sizeof seen, "%s:%u:%u: %s", p != nullptr ? p->file : "?",
+             p != nullptr ? unsigned(p->line) : 0U, p != nullptr ? unsigned(p->column) : 0U,
+             p != nullptr ? p->text : "no mistake kept");
+    test::fail(seen, "the game checks without a mistake");
+    return false;
+}
+
+// Starts a game in its directory, as the host starts it, and lets it play.
+static void startGame(Game& g) {
+    if (host.game() != nullptr) {
+        host.stop();
+    }
+    FileSystemAccess::use(files, g.id());
+    g.start(machine);
+    runGame(g, START_MS);
+    g.play();
+    runGame(g, START_MS);
+}
+
+// Replaces a file on the card with a text.
+static bool writeText(const char* path, const char* text) {
+    FileRequest r;
+    storage.openWriter(path).rewrite(reinterpret_cast<const uint8_t*>(text), strlen(text), r);
+    return r.wait();
+}
+
+static void testBuiltInGame() {
+    if (!ready()) {
+        return;
+    }
+    Game& g = *GAMES[0];
+    if (!checked(g)) {
+        return;
+    }
+    startGame(g);
+    hand(g, EventType::SCREEN_TAPPED);
+    runGame(g, START_MS);
+    hand(g, EventType::SCREEN_TAPPED);
+    runGame(g, START_MS);
+    const int64_t score = g.score(0);
+    hand(g, EventType::SCREEN_HELD);
+    runGame(g, START_MS);
+    const bool done = g.done();
+    g.stop();
+    if (score != 2 * FREE_PLAY_POINTS) {
+        char seen[NUMBER_CHARS * 2];
+        snprintf(seen, sizeof seen, "%ld points", long(score));
+        test::fail(seen, "2000 points after two taps");
+    } else if (!done) {
+        test::fail("the game goes on", "a held finger ends the only ball");
+    } else {
+        test::pass();
+    }
+}
+
+static void testCardGame() {
+    if (!ready()) {
+        return;
+    }
+    if (!writeText(CARD_GAME_FILE, CARD_GAME) || !writeText(CARD_MODE_FILE, CARD_MODE)) {
+        test::fail("writing the game's files failed", "they reach the card");
+        return;
+    }
+    // The card's listing names the game by its directory.
+    const uint32_t t0 = millis();
+    Game* g = cardGames.offer(media::GAME);
+    const uint32_t readMs = millis() - t0;
+    if (g == nullptr) {
+        test::fail("no game", "the card's games take the game");
+        return;
+    }
+    if (g->mistake() != nullptr) {
+        checked(*g);
+        return;
+    }
+    if (strcmp(g->title(), CARD_TITLE) != 0) {
+        test::fail(g->title(), CARD_TITLE);
+        return;
+    }
+    if (readMs > LOAD_MS) {
+        char seen[NUMBER_CHARS * 2];
+        snprintf(seen, sizeof seen, "%lu ms", static_cast<unsigned long>(readMs));
+        test::fail(seen, "the game read and checked within 3 s");
+        return;
+    }
+    startGame(*g);
+    hand(*g, EventType::SCREEN_TAPPED);
+    runGame(*g, 1);
+    const int64_t atOnce = g->score(0);
+    runGame(*g, DELAY_MS);
+    const int64_t later = g->score(0);
+    hand(*g, EventType::SCREEN_HELD);
+    runGame(*g, START_MS);
+    const bool done = g->done();
+    g->stop();
+    if (atOnce != CARD_TAP || later != CARD_TAP + CARD_LATER) {
+        char seen[NUMBER_CHARS * 3];
+        snprintf(seen, sizeof seen, "%ld, then %ld points", long(atOnce), long(later));
+        test::fail(seen, "10 points at once, 15 after the delay");
+    } else if (!done) {
+        test::fail("the game goes on", "ball.end ends the only ball");
+    } else {
+        test::pass();
+    }
+}
+
 static const Test TESTS[] = {
     {"game-host.boot-film", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBootFilm, nullptr},
     {"game-host.switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testSwitch, nullptr},
     {"game-host.menu", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMenu, nullptr},
     {"game-host.menu-switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMenuSwitch, nullptr},
     {"game-host.setting", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testSetting, nullptr},
+    {"game-host.built-in-game", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testBuiltInGame,
+     nullptr},
+    {"game-host.card-game", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardGame, nullptr},
     {"game-host.card-pulled", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardPulled, nullptr},
 };
 

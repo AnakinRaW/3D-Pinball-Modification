@@ -1194,6 +1194,8 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `menu-switch` | bench | Open the menu during a game, end the game, and pick the other game in the game choice | The picked game starts |
 | `setting` | Teensy | Set the music's level, set it again at once while the first save is written, then read the config anew as the next start does | The config read anew holds the level set last |
 | `fault-list` | bench | Disconnect the rotary sensor during a game, then connect it again | The menu lists the sensor as failed and later as working, and the game goes on throughout |
+| `built-in-game` | Teensy | Check the built-in game, start it without the host, tap twice and hold a finger | It checks without a mistake, scores 2 000 points and ends its only ball |
+| `card-game` | Teensy | Write a game's `game.yml` and a mode that scores a tap at once and after 100 ms, read it through the card's games, start it, tap and hold a finger | It reads and checks within 3 s without a mistake and with its title, scores 10 points at once and 15 after the delay, and ends its only ball |
 | `card-pulled` | bench | Pull the card during a game that plays music and a movie, then put it back | The game goes on, the music and the movie stop, every request fails at once, and the menu lists the card as failed until the same card is back. The card then reads again, and a quarter of the storage task's stack stays untouched |
 | `ball-carries-on` | machine | Switch games while a ball is on the playfield | The ball's events reach the new game |
 
