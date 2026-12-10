@@ -1,13 +1,14 @@
-// What a game of rules declares, as text: its variables, its phases, its modes with their handlers,
-// and the objects of its rules, such as a timer or a shot. The builder of a game in C++ fills it,
-// and the loader of game.yml will fill it in the same way. Every name, event and expression stays
-// text until GameInterpreter checks the game, so a game in C++ passes the same check as a file.
-// Each entry keeps where it stands, the file, the line and the column, for the mistakes the check
-// reports.
+// What a game of rules declares: its variables, its phases, its modes with their handlers, and the
+// objects of its rules, such as a timer or a shot. Names, events and expressions stand as text. The
+// builder of a game in C++ fills it, and the loader of game.yml will fill it in the same way. Every
+// name, event and expression stays text until GameInterpreter checks the game, so a game in C++
+// passes the same check as a file. Each entry keeps where it stands, the file, the line and the
+// column, for the mistakes the check reports.
 //
 // Design: docs/firmware/game-files.md.
 #pragma once
 #include "game/rules/engine/variable-store.h"
+#include "game/rules/interpreter/game-names.h"
 #include "game/rules/objects/award-list.h"
 #include <stdint.h>
 
@@ -49,6 +50,11 @@ struct GameDefinition {
     static constexpr uint16_t TEXTS = 512;   // a decision: four lines for each handler
     /// The most weights of the award lists together.
     static constexpr uint8_t WEIGHTS = 64;
+    /// The room for the names of events the builder joins from their parts, such as
+    /// timer.clock.done, each with its end.
+    static constexpr uint16_t JOINED_BYTES = 2048;   // a decision: 128 names of 16 characters
+    /// The longest name of an event, its end included.
+    static constexpr uint8_t JOINED_NAME_BYTES = 64;
     /// The balls each player plays unless the game sets them.
     static constexpr uint8_t BALLS = 3;   // a decision: as most pinball machines
     /// The mode that stands for the game, for an object no mode holds.
@@ -124,7 +130,7 @@ struct GameDefinition {
     struct ModeLamp {
         uint8_t mode = 0;
         const char* lamp = nullptr;
-        const char* color = nullptr;
+        LampColor color = LampColor::WHITE;
         EntryPlace at;
     };
 
@@ -149,6 +155,8 @@ struct GameDefinition {
     uint16_t textCount = 0;
     uint8_t weights[WEIGHTS] = {};
     uint8_t weightCount = 0;
+    char names[JOINED_BYTES] = {};   // the joined names, one after the other, each with its end
+    uint16_t nameBytes = 0;
     /// The first table an entry found full, nullptr while every entry found room.
     const char* full = nullptr;
 };

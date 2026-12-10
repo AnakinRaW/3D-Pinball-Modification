@@ -1,4 +1,10 @@
 #include "game-builder.h"
+#include <stdio.h>
+#include <string.h>
+
+/// The room for an event's source in its name: a colon, the digits of the largest source and the
+/// end.
+constexpr size_t SOURCE_BYTES = 8;
 
 void GameDefinition::clear() {
     // Every entry is written whole when it is added, so the counts alone forget the entries.
@@ -13,6 +19,7 @@ void GameDefinition::clear() {
     lampCount = 0;
     textCount = 0;
     weightCount = 0;
+    nameBytes = 0;
     full = nullptr;
 }
 
@@ -25,6 +32,90 @@ void GameBuilder::full(const char* table) {
     if (definition.full == nullptr) {
         definition.full = table;
     }
+}
+
+namespace {
+
+/// Appends a text to a name, false where the name has no room left for it and its end.
+bool append(char* out, size_t& length, const char* text) {
+    const size_t n = strlen(text);
+    if (length + n >= GameDefinition::JOINED_NAME_BYTES) {
+        return false;
+    }
+    memcpy(out + length, text, n);
+    length += n;
+    out[length] = '\0';
+    return true;
+}
+
+}   // namespace
+
+const char* GameBuilder::name(const GameEvent& event) {
+    // A pinball event from any source keeps its name as it stands.
+    if (event.part(1) == nullptr && event.source() == GameEvent::ANY_SOURCE) {
+        return event.part(0);
+    }
+    char text[GameDefinition::JOINED_NAME_BYTES] = {};
+    size_t length = 0;
+    bool fits = true;
+    for (uint8_t i = 0; i < 3 && event.part(i) != nullptr; ++i) {
+        fits = fits && (i == 0 || append(text, length, ".")) && append(text, length, event.part(i));
+    }
+    if (event.source() != GameEvent::ANY_SOURCE) {
+        char source[SOURCE_BYTES];
+        snprintf(source, sizeof source, ":%d", int(event.source()));
+        fits = fits && append(text, length, source);
+    }
+    if (!fits) {
+        full("name length");
+        return nullptr;
+    }
+    // An equal name joined before serves again.
+    GameDefinition& d = definition;
+    for (uint16_t at = 0; at < d.nameBytes; at = uint16_t(at + strlen(d.names + at) + 1)) {
+        if (strcmp(d.names + at, text) == 0) {
+            return d.names + at;
+        }
+    }
+    if (d.nameBytes + length + 1 > GameDefinition::JOINED_BYTES) {
+        full("names");
+        return nullptr;
+    }
+    char* kept = d.names + d.nameBytes;
+    memcpy(kept, text, length + 1);
+    d.nameBytes = uint16_t(d.nameBytes + length + 1);
+    return kept;
+}
+
+GameDefinition::Texts GameBuilder::keep(std::initializer_list<GameEvent> events) {
+    GameDefinition::Texts t{definition.textCount, 0};
+    for (const GameEvent& e : events) {
+        const char* text = name(e);
+        // An event without room for its name is left out, and the check reports the room.
+        if (text == nullptr) {
+            continue;
+        }
+        if (definition.textCount >= GameDefinition::TEXTS) {
+            full("texts");
+            break;
+        }
+        definition.texts[definition.textCount++] = text;
+        ++t.count;
+    }
+    return t;
+}
+
+GameDefinition::Texts GameBuilder::keep(std::initializer_list<ShotName> shots) {
+    GameDefinition::Texts t{definition.textCount, 0};
+    for (const ShotName& s : shots) {
+        if (definition.textCount >= GameDefinition::TEXTS) {
+            full("texts");
+            break;
+        }
+        definition.texts[definition.textCount++] = s.name;
+        ++t.count;
+    }
+    return t;
 }
 
 GameDefinition::Texts GameBuilder::keep(std::initializer_list<const char*> list) {
@@ -108,25 +199,25 @@ GameDefinition::Object* GameBuilder::object(RuleKind kind, const char* name, uin
     return &o;
 }
 
-GameBuilder& GameBuilder::shot(const char* name, const char* event, const char* lamp, bool stay) {
-    GameDefinition::Object* o = object(RuleKind::SHOT, name, GameDefinition::GAME);
+GameBuilder& GameBuilder::shot(ShotName shot, GameEvent hit, const char* lamp, bool stay) {
+    GameDefinition::Object* o = object(RuleKind::SHOT, shot.name, GameDefinition::GAME);
     if (o != nullptr) {
-        o->event = event;
+        o->event = name(hit);
         o->lamp = lamp;
         o->flag = stay;
     }
     return *this;
 }
 
-GameBuilder& GameBuilder::group(const char* name, std::initializer_list<const char*> shots) {
-    GameDefinition::Object* o = object(RuleKind::GROUP, name, GameDefinition::GAME);
+GameBuilder& GameBuilder::group(GroupName group, std::initializer_list<ShotName> shots) {
+    GameDefinition::Object* o = object(RuleKind::GROUP, group.name, GameDefinition::GAME);
     if (o != nullptr) {
         o->texts = keep(shots);
     }
     return *this;
 }
 
-ModeBuilder GameBuilder::mode(const char* name) {
+ModeBuilder GameBuilder::mode(ModeName name) {
     if (definition.modeCount >= GameDefinition::MODES) {
         full("modes");
         return ModeBuilder(*this, GameDefinition::MODES);
@@ -134,7 +225,7 @@ ModeBuilder GameBuilder::mode(const char* name) {
     const uint8_t index = definition.modeCount++;
     GameDefinition::Mode& m = definition.modes[index];
     m = GameDefinition::Mode{};
-    m.name = name;
+    m.name = name.name;
     m.at = place();
     return ModeBuilder(*this, index);
 }
@@ -146,14 +237,14 @@ ModeBuilder& ModeBuilder::priority(uint8_t value) {
     return *this;
 }
 
-ModeBuilder& ModeBuilder::startOn(std::initializer_list<const char*> events) {
+ModeBuilder& ModeBuilder::startOn(std::initializer_list<GameEvent> events) {
     if (mode < GameDefinition::MODES) {
         game->definition.modes[mode].startOn = game->keep(events);
     }
     return *this;
 }
 
-ModeBuilder& ModeBuilder::stopOn(std::initializer_list<const char*> events) {
+ModeBuilder& ModeBuilder::stopOn(std::initializer_list<GameEvent> events) {
     if (mode < GameDefinition::MODES) {
         game->definition.modes[mode].stopOn = game->keep(events);
     }
@@ -202,7 +293,7 @@ ModeBuilder& ModeBuilder::slide(const char* name) {
     return *this;
 }
 
-ModeBuilder& ModeBuilder::lamp(const char* name, const char* color) {
+ModeBuilder& ModeBuilder::lamp(const char* name, LampColor color) {
     GameDefinition& d = game->definition;
     if (d.lampCount >= GameDefinition::MODE_LAMPS) {
         game->full("mode lamps");
@@ -212,8 +303,8 @@ ModeBuilder& ModeBuilder::lamp(const char* name, const char* color) {
     return *this;
 }
 
-ModeBuilder& ModeBuilder::timer(const char* name, uint32_t ms, uint32_t tickMs) {
-    GameDefinition::Object* o = game->object(RuleKind::TIMER, name, mode);
+ModeBuilder& ModeBuilder::timer(TimerName timer, uint32_t ms, uint32_t tickMs) {
+    GameDefinition::Object* o = game->object(RuleKind::TIMER, timer.name, mode);
     if (o != nullptr) {
         o->ms = ms;
         o->tickMs = tickMs;
@@ -221,9 +312,9 @@ ModeBuilder& ModeBuilder::timer(const char* name, uint32_t ms, uint32_t tickMs) 
     return *this;
 }
 
-ModeBuilder& ModeBuilder::counter(const char* name, std::initializer_list<const char*> events,
+ModeBuilder& ModeBuilder::counter(CounterName counter, std::initializer_list<GameEvent> events,
                                   int32_t target, bool repeat) {
-    GameDefinition::Object* o = game->object(RuleKind::COUNTER, name, mode);
+    GameDefinition::Object* o = game->object(RuleKind::COUNTER, counter.name, mode);
     if (o != nullptr) {
         o->texts = game->keep(events);
         o->target = target;
@@ -232,9 +323,9 @@ ModeBuilder& ModeBuilder::counter(const char* name, std::initializer_list<const 
     return *this;
 }
 
-ModeBuilder& ModeBuilder::accrual(const char* name, std::initializer_list<const char*> events,
+ModeBuilder& ModeBuilder::accrual(AccrualName accrual, std::initializer_list<GameEvent> events,
                                   bool repeat) {
-    GameDefinition::Object* o = game->object(RuleKind::ACCRUAL, name, mode);
+    GameDefinition::Object* o = game->object(RuleKind::ACCRUAL, accrual.name, mode);
     if (o != nullptr) {
         o->texts = game->keep(events);
         o->repeat = repeat;
@@ -242,9 +333,9 @@ ModeBuilder& ModeBuilder::accrual(const char* name, std::initializer_list<const 
     return *this;
 }
 
-ModeBuilder& ModeBuilder::sequence(const char* name, std::initializer_list<const char*> events,
+ModeBuilder& ModeBuilder::sequence(SequenceName sequence, std::initializer_list<GameEvent> events,
                                    uint32_t windowMs, bool ordered, bool repeat) {
-    GameDefinition::Object* o = game->object(RuleKind::SEQUENCE, name, mode);
+    GameDefinition::Object* o = game->object(RuleKind::SEQUENCE, sequence.name, mode);
     if (o != nullptr) {
         o->texts = game->keep(events);
         o->ms = windowMs;
@@ -254,9 +345,9 @@ ModeBuilder& ModeBuilder::sequence(const char* name, std::initializer_list<const
     return *this;
 }
 
-ModeBuilder& ModeBuilder::awards(const char* name, uint8_t count, AwardList::Order order,
+ModeBuilder& ModeBuilder::awards(AwardsName awards, uint8_t count, AwardList::Order order,
                                  std::initializer_list<uint8_t> weights) {
-    GameDefinition::Object* o = game->object(RuleKind::AWARDS, name, mode);
+    GameDefinition::Object* o = game->object(RuleKind::AWARDS, awards.name, mode);
     if (o == nullptr) {
         return *this;
     }
@@ -275,8 +366,8 @@ ModeBuilder& ModeBuilder::awards(const char* name, uint8_t count, AwardList::Ord
     return *this;
 }
 
-ModeBuilder& ModeBuilder::hurry(const char* variable, int64_t from, int64_t to, uint32_t overMs) {
-    GameDefinition::Object* o = game->object(RuleKind::HURRY, variable, mode);
+ModeBuilder& ModeBuilder::hurry(HurryName hurry, int64_t from, int64_t to, uint32_t overMs) {
+    GameDefinition::Object* o = game->object(RuleKind::HURRY, hurry.variable, mode);
     if (o != nullptr) {
         o->from = from;
         o->to = to;
@@ -285,7 +376,7 @@ ModeBuilder& ModeBuilder::hurry(const char* variable, int64_t from, int64_t to, 
     return *this;
 }
 
-ModeBuilder& ModeBuilder::on(const char* event, std::initializer_list<const char*> actions,
+ModeBuilder& ModeBuilder::on(GameEvent event, std::initializer_list<const char*> actions,
                              bool take) {
     GameDefinition& d = game->definition;
     if (d.handlerCount >= GameDefinition::HANDLERS) {
@@ -295,7 +386,7 @@ ModeBuilder& ModeBuilder::on(const char* event, std::initializer_list<const char
     GameDefinition::Handler& h = d.handlers[d.handlerCount++];
     h = GameDefinition::Handler{};
     h.mode = mode;
-    h.event = event;
+    h.event = game->name(event);
     h.take = take;
     h.actions = game->keep(actions);
     h.at = game->place();

@@ -28,6 +28,8 @@
 //                until the game starts
 //   free-play    the built-in game plays from its first passes on until it is launched again, and
 //                lights the left perimeter in a rainbow
+//   built-in-games every game of the firmware passes its check against the machine config it
+//                carries
 //   players-strip  a strip of players follows the game's players with the scores and the
 //                player whose turn it is, finds that player's slot in the state turn, and a press
 //                of + PLAYER adds a player once LVGL has handled it
@@ -74,6 +76,7 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "components/config.h"
+#include "components/config-settings-lamps.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/rotating-sea-lion.h"
@@ -97,6 +100,8 @@
 #include "host/views/view-files.h"
 #include "logging/logger.h"
 #include <algorithm>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -915,37 +920,40 @@ static void testFreePlay() {
     // the top edge stands while a player may join and for several players.
     TEST_ASSERT_FALSE(freePlay.joinable());
     TEST_ASSERT_FALSE(freePlay.addPlayer());
-    TEST_ASSERT_NULL(freePlay.slideOf("play")->object("players"));
+    TEST_ASSERT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("players"));
     pass(host);
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
     TEST_ASSERT_TRUE(freePlay.joinable());
-    TEST_ASSERT_NOT_NULL(freePlay.slideOf("play")->object("players"));
-    TEST_ASSERT_NULL(freePlay.slideOf("play")->object("player_2"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("players"));
+    TEST_ASSERT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("player_2"));
     // A press of + PLAYER adds a player once LVGL has handled the press, and the slide builds
     // anew with the second slot.
-    lv_obj_t* join = freePlay.slideOf("play")->object("join");
+    lv_obj_t* join = freePlay.slideOf(FREE_PLAY_MODE)->object("join");
     TEST_ASSERT_NOT_NULL(join);
     lv_obj_send_event(join, LV_EVENT_CLICKED, nullptr);
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
     lv_timer_handler();
     TEST_ASSERT_EQUAL_UINT8(2, freePlay.players());
-    TEST_ASSERT_NOT_NULL(freePlay.slideOf("play")->object("player_2"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("player_2"));
     TEST_ASSERT_TRUE(freePlay.addPlayer());
     TEST_ASSERT_TRUE(freePlay.addPlayer());
     TEST_ASSERT_EQUAL_UINT8(Game::MAX_PLAYERS, freePlay.players());
     TEST_ASSERT_FALSE(freePlay.joinable());
     TEST_ASSERT_FALSE(freePlay.addPlayer());
-    TEST_ASSERT_NULL(freePlay.slideOf("play")->object("join"));
-    TEST_ASSERT_NOT_NULL(freePlay.slideOf("play")->object("player_4"));
+    TEST_ASSERT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("join"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("player_4"));
     // The slot of the player whose turn it is is lit.
-    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(*freePlay.slideOf("play"), "player_1"));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
+                            borderOf(*freePlay.slideOf(FREE_PLAY_MODE), "player_1"));
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     freePlay.event({GPT2_CNT, EventType::SCREEN_HELD, 0, 0});
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.currentPlayer());
-    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(freePlay.slideOf("play")->object("score")));
-    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(*freePlay.slideOf("play"), "player_2"));
-    TEST_ASSERT_EQUAL_STRING("1,000",
-                             lv_label_get_text(freePlay.slideOf("play")->object("score_1")));
+    TEST_ASSERT_EQUAL_STRING("0",
+                             lv_label_get_text(freePlay.slideOf(FREE_PLAY_MODE)->object("score")));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
+                            borderOf(*freePlay.slideOf(FREE_PLAY_MODE), "player_2"));
+    TEST_ASSERT_EQUAL_STRING(
+        "1,000", lv_label_get_text(freePlay.slideOf(FREE_PLAY_MODE)->object("score_1")));
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     TEST_ASSERT_EQUAL_INT32(FREE_PLAY_POINTS, freePlay.score(0));
@@ -984,6 +992,40 @@ static void testFreePlay() {
     TEST_ASSERT_TRUE(leds[0] != CRGB());
     TEST_ASSERT_TRUE(leds[STRIP_LEDS - 2] != CRGB());
     TEST_ASSERT_TRUE(leds[0] != leds[STRIP_LEDS - 2]);
+}
+
+static void testBuiltInGames() {
+    // The machine config the firmware carries, as it lands on a card.
+    const std::string here = __FILE__;
+    const std::string path =
+        here.substr(0, here.find_last_of("/\\") + 1) + "../../src/resources/config.yml";
+    std::ifstream in(path, std::ios::binary);
+    TEST_ASSERT_TRUE_MESSAGE(in.good(), path.c_str());
+    card.files[Config::PATH] =
+        std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    static Config machineConfig(files);
+    machineConfig.begin();
+    static LampConfig lampConfig;
+    lampSettings(machineConfig, lampConfig);
+    static Lighting configLighting;
+    static Lamps configLamps(configLighting);
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(lampConfig.settings, chains.leds));
+    configLighting.configure(chains);
+    configLamps.configure(lampConfig.settings);
+    TEST_ASSERT_TRUE(configLighting.begin());
+    TEST_ASSERT_TRUE(configLamps.begin());
+    TEST_ASSERT_TRUE(configLamps.lampName(0) != nullptr);
+    // Every game of the firmware passes its check against those lamps.
+    static Machine onConfig{screen, sounds, configLamps, player, files, seaLion, viewFiles()};
+    TEST_ASSERT_TRUE(GAME_COUNT > 0);
+    for (size_t i = 0; i < GAME_COUNT; ++i) {
+        const bool sound = GAMES[i]->check(onConfig);
+        const FileProblem* first = GAMES[i]->mistake();
+        TEST_ASSERT_TRUE_MESSAGE(sound, first == nullptr ? GAMES[i]->id() : first->text);
+        TEST_ASSERT_NULL(first);
+    }
+    card.files.erase(Config::PATH);
 }
 
 static void testStop() {
@@ -2158,6 +2200,7 @@ int main() {
     RUN_TEST(testFilmShow);
     RUN_TEST(testPlayersStrip);
     RUN_TEST(testFreePlay);
+    RUN_TEST(testBuiltInGames);
     RUN_TEST(testStop);
     RUN_TEST(testTestState);
     RUN_TEST(testChoice);

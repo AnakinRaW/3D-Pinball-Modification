@@ -1,0 +1,164 @@
+// The names a game in C++ gives its modes and the objects of its rules, the events its rules take
+// and the colors its lamps take. A name stands once, as a constant:
+//
+//   constexpr TimerName CLOCK{"clock"};
+//   game.mode(BASE).timer(CLOCK, 3000).on(CLOCK.done(), {"score += 100"});
+//
+// Every later use goes through the constant, so a misspelled name or event fails to compile. The
+// builder writes them as the text game.yml holds, so a game in C++ passes the same check as a file.
+//
+// Design: docs/firmware/game-files.md.
+#pragma once
+#include "game/pinball-event.h"
+#include <stdint.h>
+
+/// An event the rules of a game take: a pinball event, the start of Play, or an event a mode or
+/// an object of the rules raises.
+class GameEvent {
+public:
+    /// The source of an event from any source.
+    static constexpr int16_t ANY_SOURCE = -1;
+
+    /// A pinball event from any source, such as EventType::SCREEN_TAPPED.
+    constexpr GameEvent(EventType type)   // NOLINT(google-explicit-constructor)
+        : GameEvent(PINBALL_EVENT_NAMES[uint16_t(type)], nullptr, nullptr) {}
+
+    /// A pinball event from one source, such as the toggle switch's position 1.
+    constexpr GameEvent(EventType type, uint8_t source)
+        : GameEvent(PINBALL_EVENT_NAMES[uint16_t(type)], nullptr, nullptr, source) {}
+
+    /// The start of Play, play.started.
+    static constexpr GameEvent playStarted() { return GameEvent("play", "started", nullptr); }
+
+    /// An event by the name a game file gives it, such as "timer.clock.done". Only the check finds
+    /// a mistake in it.
+    static constexpr GameEvent named(const char* name) { return GameEvent(name, nullptr, nullptr); }
+
+    /// Gets the event's name in up to three parts, which a dot joins: a pinball event's name
+    /// alone, play and started, or the kind, the name and the event of an object.
+    const char* part(uint8_t i) const { return parts[i]; }
+
+    /// Gets the source the event has to come from, ANY_SOURCE for any.
+    int16_t source() const { return from; }
+
+private:
+    friend struct ModeName;
+    friend struct TimerName;
+    friend struct CounterName;
+    friend struct AccrualName;
+    friend struct SequenceName;
+    friend struct ShotName;
+    friend struct GroupName;
+    friend struct AwardsName;
+    friend struct HurryName;
+
+    constexpr GameEvent(const char* kind, const char* name, const char* event,
+                        int16_t source = ANY_SOURCE)
+        : parts{kind, name, event}, from(source) {}
+
+    const char* parts[3];
+    int16_t from;
+};
+
+/// A mode's name.
+struct ModeName {
+    const char* name;
+
+    /// The mode's completion, once its condition held.
+    constexpr GameEvent completed() const { return GameEvent("mode", name, "completed"); }
+    /// The mode's failure, by its stop, its time limit or the end of its ball.
+    constexpr GameEvent failed() const { return GameEvent("mode", name, "failed"); }
+};
+
+/// A timer's name.
+struct TimerName {
+    const char* name;
+
+    constexpr GameEvent done() const { return GameEvent("timer", name, "done"); }
+    constexpr GameEvent tick() const { return GameEvent("timer", name, "tick"); }
+};
+
+/// A counter's name.
+struct CounterName {
+    const char* name;
+
+    /// The counter counted an event, its count in event.value.
+    constexpr GameEvent counted() const { return GameEvent("counter", name, "counted"); }
+    /// The counter reached its target.
+    constexpr GameEvent done() const { return GameEvent("counter", name, "done"); }
+};
+
+/// An accrual's name.
+struct AccrualName {
+    const char* name;
+
+    /// The accrual collected an event it had not collected before.
+    constexpr GameEvent advanced() const { return GameEvent("accrual", name, "advanced"); }
+    /// The accrual collected every event.
+    constexpr GameEvent done() const { return GameEvent("accrual", name, "done"); }
+};
+
+/// A sequence's name.
+struct SequenceName {
+    const char* name;
+
+    /// The sequence followed a step.
+    constexpr GameEvent advanced() const { return GameEvent("sequence", name, "advanced"); }
+    /// The sequence followed its last step.
+    constexpr GameEvent done() const { return GameEvent("sequence", name, "done"); }
+    /// The time for the next step ran out.
+    constexpr GameEvent broken() const { return GameEvent("sequence", name, "broken"); }
+};
+
+/// A shot's name.
+struct ShotName {
+    const char* name;
+
+    /// The shot's event hit it, lit or not.
+    constexpr GameEvent hit() const { return GameEvent("shot", name, "hit"); }
+    /// The shot's event hit it while it was lit.
+    constexpr GameEvent collected() const { return GameEvent("shot", name, "collected"); }
+};
+
+/// A shot group's name.
+struct GroupName {
+    const char* name;
+
+    /// Every shot of the group is lit.
+    constexpr GameEvent complete() const { return GameEvent("group", name, "complete"); }
+    /// The group's last lit shot went out.
+    constexpr GameEvent cleared() const { return GameEvent("group", name, "cleared"); }
+};
+
+/// An award list's name.
+struct AwardsName {
+    const char* name;
+
+    /// The list gave an award, its number in event.value.
+    constexpr GameEvent given() const { return GameEvent("awards", name, "given"); }
+};
+
+/// The name of a variable a hurry-up lets fall.
+struct HurryName {
+    const char* variable;
+
+    /// The variable reached its end value.
+    constexpr GameEvent done() const { return GameEvent("hurry", variable, "done"); }
+};
+
+/// The colors a mode's lamps take.
+enum class LampColor : uint8_t {
+    WHITE,
+    RED,
+    GREEN,
+    BLUE,
+    AMBER,
+    RAINBOW,   // spreads its colors along the lamps it lights
+};
+
+/// The name of each color in an action line, in the order of LampColor.
+inline constexpr const char* LAMP_COLOR_NAMES[] = {"white", "red",   "green",
+                                                   "blue",  "amber", "rainbow"};
+static_assert(sizeof LAMP_COLOR_NAMES / sizeof LAMP_COLOR_NAMES[0] ==
+                  uint8_t(LampColor::RAINBOW) + 1,
+              "every lamp color has a name");

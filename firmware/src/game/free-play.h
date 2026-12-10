@@ -17,6 +17,9 @@
 constexpr const char* FREE_PLAY_ID = "free-play";
 constexpr const char* FREE_PLAY_TITLE = "FREE PLAY";
 
+/// The game's one mode, which runs from its start to its stop and shows its slide.
+constexpr ModeName FREE_PLAY_MODE{"play"};
+
 /// What a tap or a move of the toggle switch scores, a decision.
 constexpr int32_t FREE_PLAY_POINTS = 1000;
 

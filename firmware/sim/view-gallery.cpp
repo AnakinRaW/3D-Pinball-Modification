@@ -363,7 +363,7 @@ void freePlayScene(lv_obj_t* parent) {
             freePlay.event({0, EventType::SCREEN_TAPPED, 0, 0});
         }
     }
-    noteBuilt("free-play/play", *freePlay.slideOf("play"));
+    noteBuilt("free-play/play", *freePlay.slideOf(FREE_PLAY_MODE));
 }
 
 /// Taps points for the player of free play whose turn it is.
@@ -387,7 +387,7 @@ void freePlayFourScene(lv_obj_t* parent) {
             }
         }
     }
-    noteBuilt("free-play/play", *freePlayFour.slideOf("play"));
+    noteBuilt("free-play/play", *freePlayFour.slideOf(FREE_PLAY_MODE));
 }
 
 void curtainScene(lv_obj_t* parent) {

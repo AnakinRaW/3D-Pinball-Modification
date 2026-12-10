@@ -37,12 +37,12 @@ constexpr const char* FIELD_NAMES[] = {"source", "value", "x", "y"};
 constexpr uint32_t TOUCH_X_MASK = 0xFFFF;   // a TouchPoint packs x into the lower 16 bits
 constexpr uint8_t TOUCH_Y_SHIFT = 16;       // and y into the upper 16
 
-/// The colors a shot, a lamp and a mode's lamp take. A shot's color 0 is the lamp's default. The
-/// rainbow spreads its colors along the lamps it paints.
-constexpr const char* COLOR_NAMES[] = {"white", "red", "green", "blue", "amber", "rainbow"};
+/// The paint of each color a shot, a lamp and a mode's lamp take, in the order of LampColor. A
+/// shot's color 0 is the lamp's default.
 const Paint PAINTS[] = {Color::WHITE, Color::RED,   Color::GREEN,
                         Color::BLUE,  Color::AMBER, Paint(RainbowColors_p, By::POSITION)};
-constexpr int32_t COLOR_COUNT = sizeof COLOR_NAMES / sizeof COLOR_NAMES[0];
+constexpr int32_t COLOR_COUNT = sizeof LAMP_COLOR_NAMES / sizeof LAMP_COLOR_NAMES[0];
+static_assert(sizeof PAINTS / sizeof PAINTS[0] == COLOR_COUNT, "every lamp color has a paint");
 /// The color word that darkens a lamp, which a lamp action takes.
 constexpr const char* OFF = "off";
 constexpr int32_t OFF_COLOR = -1;
@@ -142,7 +142,7 @@ uint8_t eventsOf(RuleKind kind) {
 /// Gets a color's number by its name, -1 for "off" where @p off allows it.
 bool colorOf(const char* text, size_t length, bool off, int32_t& out) {
     for (int32_t i = 0; i < COLOR_COUNT; ++i) {
-        if (same(text, length, COLOR_NAMES[i])) {
+        if (same(text, length, LAMP_COLOR_NAMES[i])) {
             out = i;
             return true;
         }
@@ -518,13 +518,13 @@ int64_t GameInterpreter::value(const char* name) const {
     return v == VariableStore::NONE ? 0 : store.get(store.slot(v));
 }
 
-bool GameInterpreter::running(const char* mode) const {
-    const uint8_t m = findMode(mode, strlen(mode));
+bool GameInterpreter::running(ModeName mode) const {
+    const uint8_t m = findMode(mode.name, strlen(mode.name));
     return m != UINT8_MAX && stack.running(modes[m].mode);
 }
 
-const Slide* GameInterpreter::slideOf(const char* mode) const {
-    const uint8_t m = findMode(mode, strlen(mode));
+const Slide* GameInterpreter::slideOf(ModeName mode) const {
+    const uint8_t m = findMode(mode.name, strlen(mode.name));
     if (m == UINT8_MAX || modes[m].slide == nullptr || !stack.running(modes[m].mode)) {
         return nullptr;
     }
@@ -860,7 +860,6 @@ void GameInterpreter::resolveModes(Machine& on, FileReport& report) {
     }
     for (uint8_t i = 0; i < definition.lampCount; ++i) {
         const GameDefinition::ModeLamp& l = definition.lamps[i];
-        int32_t color = 0;
         if (l.mode >= definition.modeCount) {
             continue;
         }
@@ -868,11 +867,7 @@ void GameInterpreter::resolveModes(Machine& on, FileReport& report) {
             problem(report, l.at, "mode \"%s\": lamp \"%s\" unknown", definition.modes[l.mode].name,
                     l.lamp);
         }
-        if (l.color == nullptr || !colorOf(l.color, strlen(l.color), false, color)) {
-            problem(report, l.at, "mode \"%s\": color \"%s\" unknown",
-                    definition.modes[l.mode].name, l.color == nullptr ? "" : l.color);
-        }
-        lampColor[i] = int8_t(color);
+        lampColor[i] = int8_t(l.color);
     }
 }
 

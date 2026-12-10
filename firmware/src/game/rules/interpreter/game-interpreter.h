@@ -188,7 +188,7 @@ public:
     /// Gets the slide a running mode shows.
     ///
     /// @return  nullptr for a mode that does not run or shows no slide.
-    const Slide* slideOf(const char* mode) const;
+    const Slide* slideOf(ModeName mode) const;
 
     /// Gets a variable's value for the player up.
     ///
@@ -196,7 +196,7 @@ public:
     int64_t value(const char* name) const;
 
     /// Gets whether a mode of the game runs.
-    bool running(const char* mode) const;
+    bool running(ModeName mode) const;
 
     /// Gets how many events the rules raised that were dropped since the game started.
     uint32_t droppedEvents() const { return scheduler.dropped(); }
