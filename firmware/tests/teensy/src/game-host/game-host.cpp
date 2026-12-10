@@ -17,14 +17,18 @@
 //                once and again after its delay, and ends its ball
 //   card-slide   a game on the card shows the slide its mode names from its folder slides/, with
 //                the score a tap brings
+//   card-lights  a game on the card plays the light show its mode names from its folder lights/
+//                on three lamps while the mode runs, each step at its time, and the lamps go dark
+//                once the game stops
 //   card-pulled  a pulled card stops the music and the film while the game counts on, fails
 //                every request at once and counts as failed until it is back. It then reads again,
 //                and the storage task leaves a quarter of its stack untouched (asks at the bench)
 //
 // Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
-// pin-assignment.md gives them, and the card with the boot film at its root. No LED lights. The
-// tests write their pictures, their music and their film to /games/tests/ and their config to
-// /tests/game-host/.
+// pin-assignment.md gives them, and the card with the boot film at its root. card-lights first
+// sends black to every LED a chain can hold, then lights LEDs 0 to 2 of chain A dimly in red, green
+// and blue a second apart, then all three dark. No other LED lights. The tests write their
+// pictures, their music and their film to /games/tests/ and their config to /tests/game-host/.
 
 #include <Arduino.h>
 // FastLED takes Arduino's macros, which arduino_freertos.h behind <mutex> in config.h hides, so the
@@ -45,6 +49,7 @@
 #include "drivers/touch.h"
 #include "game/card-games.h"
 #include "game/free-play.h"
+#include "game/game-lights.h"
 #include "game/game.h"
 #include "game/machine.h"
 #include "game/rules/loader/game-loader.h"
@@ -125,6 +130,35 @@ constexpr char SLIDE_TEXT[] = "widgets:\n"
 constexpr char SLIDE_TITLE[] = "CARD SLIDE";
 constexpr char SLIDE_SCORE[] = "Score 10";   // after one tap of 10 points
 constexpr size_t WALK_OBJECTS = 256;         // far more objects than the screen holds
+// card-lights: a third game on the card, whose mode plays a light show of its folder lights/ on
+// three lamps, LEDs 0 to 2 of chain A, which light one after another
+constexpr char LIGHTS_GAME_ID[] = "lights-test";
+constexpr char LIGHTS_GAME_FILE[] = "/games/lights-test/game.yml";
+constexpr char LIGHTS_MODE_FILE[] = "/games/lights-test/modes/base.yml";
+constexpr char LIGHTS_FILE[] = "/games/lights-test/lights/glow.lights";
+constexpr char LIGHTS_GAME[] = "format: 1\n"
+                               "title: Lights Test\n";
+constexpr char LIGHTS_MODE[] = "priority: 0\n"
+                               "lights: glow.lights\n";
+constexpr char LIGHTS_TEXT[] = "name: glow\n"
+                               "length: 4000\n"
+                               "steps:\n"
+                               "  - {at: 0, lamps: g0, effect: set, a: \"#400000\"}\n"
+                               "  - {at: 1000, lamps: g1, effect: set, a: \"#004000\"}\n"
+                               "  - {at: 2000, lamps: g2, effect: set, a: \"#000040\"}\n";
+constexpr uint8_t CHAIN_A = 0;       // the bench's LEDs
+constexpr uint16_t GLOW_LEDS = 3;    // the LEDs the test lights
+constexpr float GLOW_SHARE = 0.5f;   // half the brightness the profile allows
+constexpr uint32_t BLANK_MS = 10;    // longer than black for MAX_CHAIN_LEDS LEDs takes to go out
+constexpr uint32_t LIT_MS = 2800;    // a second past the last step, to see it at the bench
+const uint16_t G0_LED[] = {0};
+const uint16_t G1_LED[] = {1};
+const uint16_t G2_LED[] = {2};
+const Lamps::LampSettings GLOW_LAMPS[] = {
+    {"g0", Lamps::Group::PLAYFIELD_LOWER, G0_LED, 1},
+    {"g1", Lamps::Group::PLAYFIELD_LOWER, G1_LED, 1},
+    {"g2", Lamps::Group::PLAYFIELD_LOWER, G2_LED, 1},
+};
 
 using test::display;
 using test::files;
@@ -238,7 +272,9 @@ EXTMEM ColorGame green("GREEN", "host-green.img");
 ShowGame show;
 Game* const games[] = {&red, &green, &show};
 EXTMEM Lamps lamps(lighting);
-Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
+// The light shows of the card's games. Its constructor runs at the start.
+EXTMEM GameLights gameLights(lamps);
+Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles(), &gameLights};
 EXTMEM GameHost host(machine, {});
 // A host of its own, which begins with the boot film as the firmware's does
 EXTMEM GameHost filmHost(machine, {});
@@ -253,7 +289,7 @@ EXTMEM char loaderTree[GameLoader::TREE_TEXT_BYTES];
 EXTMEM char loaderFile[GameLoader::FILE_BYTES];
 EXTMEM char loaderText[GameLoader::TEXT_BYTES];
 EXTMEM GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText}, nullptr,
-                         &viewFiles());
+                         &viewFiles(), &gameLights);
 EXTMEM CardGames::Engine cardEngine;
 EXTMEM CardGames cardGames(machine, loader, cardEngine);
 
@@ -598,11 +634,13 @@ static void testCardPulled() {
     }
 }
 
-// Runs a game without the host for @p ms: the game's pass, then the screen.
+// Runs a game without the host for @p ms: the game's pass, then the lamps and the screen, as the
+// firmware's main loop runs them.
 static void runGame(Game& g, uint32_t ms) {
     const uint32_t t0 = millis();
     do {
         g.update(nowUs());
+        lamps.update(nowUs());
         screen.render();
     } while (millis() - t0 < ms);
 }
@@ -780,6 +818,101 @@ static void testCardSlide() {
     }
 }
 
+// Sends black to every LED a chain can hold, then places the lamps g0 to g2 on LEDs 0 to 2 of
+// chain A and begins the lighting and the lamps, once.
+static bool glowReady() {
+    static bool begun = false;
+    if (begun) {
+        return true;
+    }
+    if (!Lighting::blank()) {
+        test::fail("blank() false", "black to every LED");
+        return false;
+    }
+    delay(BLANK_MS);
+    Lamps::Settings settings;
+    settings.of(Lamps::Group::PLAYFIELD_LOWER) = {CHAIN_A, GLOW_LEDS};
+    settings.lamps = GLOW_LAMPS;
+    settings.lampCount = sizeof GLOW_LAMPS / sizeof GLOW_LAMPS[0];
+    Lighting::Settings bench;
+    if (!Lamps::chainLeds(settings, bench.leds)) {
+        test::fail("chainLeds() false", "true");
+        return false;
+    }
+    lighting.configure(bench);
+    lamps.configure(settings);
+    if (!lighting.begin() || !lamps.begin()) {
+        test::fail("the lighting's or the lamps' begin() false", "true");
+        return false;
+    }
+    lamps.brightness(GLOW_SHARE, GLOW_SHARE);
+    begun = true;
+    return true;
+}
+
+// Hands the lighting driver the lamps' next frame and gets the colors of LEDs 0 to 2 of chain A.
+static void glowColors(CRGB (&leds)[GLOW_LEDS]) {
+    while (!lamps.update(nowUs())) {
+    }
+    for (uint16_t i = 0; i < GLOW_LEDS; ++i) {
+        leds[i] = lighting.chain(CHAIN_A)[i];
+    }
+}
+
+// Gets whether a color is lit in its one channel @p channel alone, 0 to 2 for red to blue, or dark
+// where @p channel is none of them.
+static bool only(const CRGB& c, uint8_t channel) {
+    for (uint8_t k = 0; k < sizeof c.raw; ++k) {
+        if ((c.raw[k] != 0) != (k == channel)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void testCardLights() {
+    if (!ready() || !glowReady()) {
+        return;
+    }
+    if (!writeText(LIGHTS_GAME_FILE, LIGHTS_GAME) || !writeText(LIGHTS_MODE_FILE, LIGHTS_MODE) ||
+        !writeText(LIGHTS_FILE, LIGHTS_TEXT)) {
+        test::fail("writing the game's files failed", "they reach the card");
+        return;
+    }
+    Game* g = cardGames.offer(LIGHTS_GAME_ID);
+    if (g == nullptr) {
+        test::fail("no game", "the card's games take the game");
+        return;
+    }
+    if (g->mistake() != nullptr) {
+        checked(*g);
+        return;
+    }
+    constexpr uint8_t RED = 0;
+    constexpr uint8_t GREEN = 1;
+    constexpr uint8_t BLUE = 2;
+    constexpr uint8_t DARK = 3;
+    CRGB first[GLOW_LEDS];
+    CRGB lit[GLOW_LEDS];
+    CRGB after[GLOW_LEDS];
+    // The game's start takes less than the second step's 1000 ms, so only the first lamp lights.
+    startGame(*g);
+    glowColors(first);
+    runGame(*g, LIT_MS);
+    glowColors(lit);
+    g->stop();
+    glowColors(after);
+    if (!only(first[0], RED) || !only(first[1], DARK) || !only(first[2], DARK)) {
+        test::fail("more than LED 0 lit at the start", "LED 0 red alone");
+    } else if (!only(lit[0], RED) || !only(lit[1], GREEN) || !only(lit[2], BLUE)) {
+        test::fail("LEDs 0 to 2 not red, green and blue", "each step's color at its time");
+    } else if (!only(after[0], DARK) || !only(after[1], DARK) || !only(after[2], DARK)) {
+        test::fail("an LED lit after the game stopped", "dark");
+    } else {
+        test::pass();
+    }
+}
+
 static const Test TESTS[] = {
     {"game-host.boot-film", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBootFilm, nullptr},
     {"game-host.switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testSwitch, nullptr},
@@ -790,6 +923,8 @@ static const Test TESTS[] = {
      nullptr},
     {"game-host.card-game", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardGame, nullptr},
     {"game-host.card-slide", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardSlide, nullptr},
+    {"game-host.card-lights", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardLights,
+     nullptr},
     {"game-host.card-pulled", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardPulled, nullptr},
 };
 
