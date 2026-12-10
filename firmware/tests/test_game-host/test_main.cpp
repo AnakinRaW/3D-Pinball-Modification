@@ -241,7 +241,8 @@ static YamlTree::Entry loaderEntries[GameLoader::TREE_ENTRIES];
 static char loaderTree[GameLoader::TREE_TEXT_BYTES];
 static char loaderFile[GameLoader::FILE_BYTES];
 static char loaderText[GameLoader::TEXT_BYTES];
-static GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText});
+static GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText}, nullptr,
+                         &viewFiles());
 static CardGames::Engine cardEngine;
 static CardGames cardGames(machine, loader, cardEngine);
 static io::I2cBus touchBus;

@@ -512,7 +512,7 @@ uint32_t widgetSum(const SlideLayout& layout) {
 /// Slide files over the files the firmware carries, with rooms of their own, so a test that reads
 /// them leaves the firmware's slide files as they were.
 struct OwnFiles {
-    static constexpr size_t LAYOUTS = VIEW_LAYOUT_COUNT + SlideFiles::CARD_TEMPLATES;
+    static constexpr size_t LAYOUTS = VIEW_LAYOUT_COUNT + SlideFiles::CARD_LAYOUTS;
     SlideWidget widgets[SlideFiles::ALL_WIDGETS];
     char texts[LAYOUTS][SlideFiles::TEXT_BYTES];
     SlideTransition moves[LAYOUTS][SlideFiles::TRANSITIONS];
@@ -811,6 +811,57 @@ void testCardTemplates() {
     card.files.clear();
     TEST_ASSERT_TRUE(store.begin(files, none));
     TEST_ASSERT_EQUAL_INT32(64, store.find("free-play/play")->named("player_1")->width);
+}
+
+// card slides: a game of the card reads the slides its modes name from its folder slides/, each
+// once and with the game's templates, reports a slide with a mistake with its file and leaves a
+// slide the card lacks unread. The next game's slides take the place of the first game's, and the
+// templates begin() read stand.
+void testCardSlides() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    const std::string players = carriedText(store, "templates/players");
+    card.files["/games/free-play/templates/players.yml"] =
+        changed(players, "width: 64", "width: 72");
+    LayoutProblems none;
+    TEST_ASSERT_TRUE_MESSAGE(store.begin(files, none), none.text);
+    // A slide that names the game's template, a name twice, and a slide the card lacks.
+    card.files["/games/star/slides/board.yml"] =
+        "widgets:\n  - {type: label, name: score, text: \"{score}\"}\n"
+        "  - {type: players, template: wide}\n";
+    card.files["/games/star/templates/wide.yml"] = changed(players, "width: 64", "width: 70");
+    const char* const starNames[] = {"board", "board", "gone"};
+    TEST_ASSERT_TRUE_MESSAGE(store.readGame(files, "star", starNames, 3, none), none.text);
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_NOT_NULL(store.find("star/board")->named("score"));
+    TEST_ASSERT_EQUAL_INT32(70, store.find("star/board")->named("player_1")->width);
+    TEST_ASSERT_NULL(store.find("star/gone"));
+    // The next game's slide with a mistake is reported with its file inside the game's folder.
+    card.files["/games/moon/slides/board.yml"] = "widgets:\n  - {type: label, wobble: 3}\n";
+    const char* const moonNames[] = {"board"};
+    LayoutProblems problems;
+    TEST_ASSERT_FALSE(store.readGame(files, "moon", moonNames, 1, problems));
+    TEST_ASSERT_EQUAL_UINT32(1, problems.count);
+    TEST_ASSERT_EQUAL_UINT16(2, problems.line);
+    TEST_ASSERT_NOT_NULL(strstr(problems.text, "slides/board.yml: wobble"));
+    // The first game's slide gave its place back, and begin()'s template still stands.
+    TEST_ASSERT_NULL(store.find("star/board"));
+    TEST_ASSERT_EQUAL_INT32(72, store.find("free-play/play")->named("player_1")->width);
+    // A game whose modes name more slides than the room holds reports the first past it.
+    const char* const many[] = {"s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"};
+    for (const char* name : many) {
+        card.files[std::string("/games/many/slides/") + name + ".yml"] = "widgets: []\n";
+    }
+    static_assert(sizeof many / sizeof many[0] == SlideFiles::CARD_SLIDES + 1);
+    LayoutProblems full;
+    TEST_ASSERT_FALSE(store.readGame(files, "many", many, SlideFiles::CARD_SLIDES + 1, full));
+    TEST_ASSERT_EQUAL_UINT32(1, full.count);
+    TEST_ASSERT_NOT_NULL(strstr(full.text, "slides/s8.yml: more than 8 slides"));
+    TEST_ASSERT_NOT_NULL(store.find("many/s7"));
 }
 
 // A view of four actions, the second without a name, built from a layout the test reads.
@@ -1877,6 +1928,7 @@ int main() {
     RUN_TEST(testCardLayouts);
     RUN_TEST(testCardWait);
     RUN_TEST(testCardTemplates);
+    RUN_TEST(testCardSlides);
     RUN_TEST(testPresses);
     RUN_TEST(testLaunchCard);
     RUN_TEST(testCurtain);

@@ -1,5 +1,6 @@
 // Reads a game on the card, its game.yml and the files in its folder modes/, into a GameDefinition,
-// so GameInterpreter runs it as it runs a game built in C++. Each key of the files is checked as it
+// so GameInterpreter runs it as it runs a game built in C++. The slides its modes name come from
+// its folder slides/ through the slide files. Each key of the files is checked as it
 // is read, and each mistake goes to the report with the file, the line and the column. The names,
 // the events and the lines are checked by GameInterpreter afterwards, as for a game in C++. What
 // the definition keeps of the files stays in the loader's room until the next load.
@@ -11,6 +12,7 @@
 #include "components/slide-files.h"
 #include "components/yaml-tree.h"
 #include "game/rules/interpreter/game-definition.h"
+#include "game/rules/loader/game-keys.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -29,7 +31,7 @@ public:
     /// The file at the top of a game's folder.
     static constexpr const char* GAME_FILE = "game.yml";   // game-files.md: a game on the card
     /// The format of the game files this firmware reads.
-    static constexpr int64_t FORMAT = 1;   // game-files.md: format: 1
+    static constexpr int64_t FORMAT = GameKeys::FORMAT;
 
     /// The rooms the loader reads into, which may lie in the PSRAM.
     struct Rooms {
@@ -43,9 +45,12 @@ public:
     ///
     /// @param files  The file system the game's files come from.
     /// @param rooms  The rooms, which stay in place and which no other object uses.
-    /// @param wait   Runs while a file waits for the card. Without it, each read waits as
-    ///               FileRequest::wait() does.
-    GameLoader(const FileSystem& files, const Rooms& rooms, CardWait* wait = nullptr);
+    /// @param wait    Runs while a file waits for the card. Without it, each read waits as
+    ///                FileRequest::wait() does.
+    /// @param slides  Reads the slides the modes name. Without it, a mode finds only the slides
+    ///                the firmware carries for the game's id.
+    GameLoader(const FileSystem& files, const Rooms& rooms, CardWait* wait = nullptr,
+               SlideFiles* slides = nullptr);
 
     GameLoader(const GameLoader&) = delete;
     GameLoader& operator=(const GameLoader&) = delete;
@@ -56,7 +61,8 @@ public:
     /// post_game, shots and groups. Each file modes/<name>.yml holds the mode <name>. A key the
     /// firmware does not read, a value of the wrong kind, a game without game.yml or its title, a
     /// format other than FORMAT and a file larger than FILE_BYTES are mistakes. A file in modes/
-    /// whose name does not end in .yml is passed over.
+    /// whose name does not end in .yml is passed over. The slides the modes name are read through
+    /// SlideFiles::readGame(), in place of the slides of the game read before.
     ///
     /// @param id          The game's folder, such as "star-hunt".
     /// @param definition  Takes the game. It points into the loader's room until the next load.
@@ -96,6 +102,7 @@ private:
 
     /// Reads the modes from the files the listing of modes/ names.
     void readModes();
+    void readSlides();
 
     // The entries of game.yml.
     void readGame();
@@ -132,6 +139,12 @@ private:
     /// Reports a key the entry does not take.
     void unknown(YamlTree::Id at);
 
+    /// Gets the key of a section an entry of the tree names, and reports a name the section lacks
+    /// and a key a newer firmware reads.
+    ///
+    /// @return  nullptr where the entry is no key this firmware reads.
+    const GameKeys::Key* keyOf(YamlTree::Id at, const GameKeys::Key& section);
+
     /// Gets whether an entry holds a section, and reports it where it does not.
     bool isSection(YamlTree::Id at);
 
@@ -166,6 +179,7 @@ private:
     const FileSystem& files;
     Rooms rooms;
     CardWait* wait;
+    SlideFiles* slides;
     YamlTree tree;
     TreeReport treeReport{*this};
     GameDefinition* definition = nullptr;

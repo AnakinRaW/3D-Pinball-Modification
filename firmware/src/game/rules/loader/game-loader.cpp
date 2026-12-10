@@ -7,28 +7,13 @@
 constexpr char GAMES_DIRECTORY[] = "/games";   // file-system.md: a game's directory
 constexpr char MODES_DIRECTORY[] = "modes";    // game-files.md: a mode's file
 constexpr char YAML_SUFFIX[] = ".yml";
-constexpr char AFTER[] = "after ";         // game-files.md: lines under after 1500ms run later
-constexpr char MS_UNIT[] = "ms";           // game-files.md: a time in milliseconds
-constexpr char S_UNIT[] = "s";             // game-files.md: a time in seconds
-constexpr uint32_t MS_PER_S = 1000;        // the milliseconds of a second
-constexpr uint32_t LONGEST_MS = 1800000;   // game-files.md: a timer holds 30 minutes at most
+constexpr char MS_UNIT[] = "ms";      // game-files.md: a time in milliseconds
+constexpr char S_UNIT[] = "s";        // game-files.md: a time in seconds
+constexpr uint32_t MS_PER_S = 1000;   // the milliseconds of a second
 constexpr int64_t BIGGEST = INT64_MAX;
-constexpr int64_t PRIORITY_MAX = UINT8_MAX;
-constexpr int64_t COUNT_MAX = INT32_MAX;
-constexpr int64_t WEIGHT_MAX = UINT8_MAX;
-constexpr int64_t SIZE_MAX_ENTRIES = UINT8_MAX;
 constexpr uint8_t DECIMAL = 10;
 /// A listing's line: "F <size> <name>" for a file, "D 0 <name>" for a directory.
 constexpr size_t LISTING_NAME_AT = 2;   // after the kind and its space
-
-/// The keys game.yml and a mode's file hold that a later firmware reads.
-constexpr const char* LATER_GAME_KEYS[] = {"combos", "settings"};
-constexpr const char* LATER_MODE_KEYS[] = {"show", "kind"};
-
-/// The names of a variable's scopes, in the order of Scope.
-constexpr const char* SCOPE_NAMES[] = {"player", "ball", "game", "machine"};
-/// The names of an award list's orders, in the order of AwardList::Order.
-constexpr const char* ORDER_NAMES[] = {"listed", "shuffled", "weighted"};
 
 namespace {
 
@@ -73,7 +58,8 @@ bool endsWith(const char* text, const char* suffix) {
     return n >= s && strcmp(text + n - s, suffix) == 0;
 }
 
-/// Reads a time such as 1500ms, 20s or 1500, which counts milliseconds, up to LONGEST_MS.
+/// Reads a time such as 1500ms, 20s or 1500, which counts milliseconds, up to the longest time a
+/// key takes.
 bool readTime(const char* text, uint32_t& ms) {
     const size_t length = strlen(text);
     int64_t number = 0;
@@ -82,12 +68,12 @@ bool readTime(const char* text, uint32_t& ms) {
         read = readWhole(text, length - strlen(MS_UNIT), number);
     } else if (endsWith(text, S_UNIT)) {
         read = readWhole(text, length - strlen(S_UNIT), number) &&
-               number <= int64_t(LONGEST_MS / MS_PER_S);
+               number <= int64_t(GameKeys::LONGEST_MS / MS_PER_S);
         number = number * MS_PER_S;
     } else {
         read = readWhole(text, length, number);
     }
-    if (!read || number < 0 || number > int64_t(LONGEST_MS)) {
+    if (!read || number < 0 || number > int64_t(GameKeys::LONGEST_MS)) {
         return false;
     }
     ms = uint32_t(number);
@@ -96,8 +82,9 @@ bool readTime(const char* text, uint32_t& ms) {
 
 }   // namespace
 
-GameLoader::GameLoader(const FileSystem& files, const Rooms& rooms, CardWait* wait)
-    : files(files), rooms(rooms), wait(wait),
+GameLoader::GameLoader(const FileSystem& files, const Rooms& rooms, CardWait* wait,
+                       SlideFiles* slides)
+    : files(files), rooms(rooms), wait(wait), slides(slides),
       tree(rooms.entries, TREE_ENTRIES, rooms.treeText, TREE_TEXT_BYTES) {}
 
 void GameLoader::TreeReport::found(const YamlTree::Problem& p) {
@@ -126,6 +113,7 @@ bool GameLoader::load(const char* id, GameDefinition& into, FileReport& to) {
     }
     readGame();
     readModes();
+    readSlides();
     DEBUG_LOG("GameLoader: %s read with %u modes, %u bytes kept\n", id, unsigned(into.modeCount),
               unsigned(textUsed));
     return sound;
@@ -171,12 +159,15 @@ void GameLoader::readGame() {
     GameDefinition& d = *definition;
     bool formatSeen = false;
     for (YamlTree::Id e = tree.first(tree.root()); e != YamlTree::NONE; e = tree.next(e)) {
-        const char* key = tree.name(e);
+        const GameKeys::Key* k = keyOf(e, GameKeys::gameFile());
+        if (k == nullptr) {
+            continue;
+        }
+        const char* key = k->name;
         int64_t number = 0;
-        uint8_t later = 0;
         if (strcmp(key, "format") == 0) {
             formatSeen = true;
-            if (whole(e, 0, BIGGEST, number) && number != FORMAT) {
+            if (whole(e, 0, BIGGEST, number) && number != k->max) {
                 problem(e, "format %lld needs a newer firmware", static_cast<long long>(number));
             }
         } else if (strcmp(key, "version") == 0) {
@@ -185,11 +176,11 @@ void GameLoader::readGame() {
             const char* title = valueOf(e);
             gameTitle = title != nullptr ? keep(title) : "";
         } else if (strcmp(key, "players") == 0) {
-            if (whole(e, 0, UINT8_MAX, number)) {
+            if (whole(e, k->min, k->max, number)) {
                 d.players = uint8_t(number);
             }
         } else if (strcmp(key, "balls") == 0) {
-            if (whole(e, 0, UINT8_MAX, number)) {
+            if (whole(e, k->min, k->max, number)) {
                 d.balls = uint8_t(number);
             }
         } else if (strcmp(key, "variables") == 0) {
@@ -204,8 +195,6 @@ void GameLoader::readGame() {
             readShots(e);
         } else if (strcmp(key, "groups") == 0) {
             readGroups(e);
-        } else if (lookUp(key, LATER_GAME_KEYS, later)) {
-            problem(e, "%s needs a newer firmware", key);
         } else {
             unknown(e);
         }
@@ -222,6 +211,7 @@ void GameLoader::readVariables(YamlTree::Id at) {
     if (!isSection(at)) {
         return;
     }
+    const GameKeys::Key& variable = *GameKeys::entry(GameKeys::gameFile(), "variables");
     GameDefinition& d = *definition;
     for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
         if (d.variableCount >= VariableStore::VARIABLES) {
@@ -233,26 +223,30 @@ void GameLoader::readVariables(YamlTree::Id at) {
         v.at = place(e);
         int64_t number = 0;
         if (tree.kind(e) == YamlTree::Kind::VALUE) {
-            if (whole(e, -BIGGEST, BIGGEST, number)) {
+            if (whole(e, variable.min, variable.max, number)) {
                 v.start = number;
             }
         } else if (isSection(e)) {
             for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
-                const char* key = tree.name(k);
+                const GameKeys::Key* is = keyOf(k, variable);
+                if (is == nullptr) {
+                    continue;
+                }
+                const char* key = is->name;
                 uint8_t scope = 0;
                 if (strcmp(key, "value") == 0) {
-                    if (whole(k, -BIGGEST, BIGGEST, number)) {
+                    if (whole(k, is->min, is->max, number)) {
                         v.start = number;
                     }
                 } else if (strcmp(key, "scope") == 0) {
                     const char* text = valueOf(k);
-                    if (text != nullptr && lookUp(text, SCOPE_NAMES, scope)) {
+                    if (text != nullptr && lookUp(text, GameKeys::SCOPE_NAMES, scope)) {
                         v.scope = Scope(scope);
                     } else if (text != nullptr) {
                         problem(k, "scope \"%s\" unknown", text);
                     }
                 } else if (strcmp(key, "size") == 0) {
-                    if (whole(k, 1, SIZE_MAX_ENTRIES, number)) {
+                    if (whole(k, is->min, is->max, number)) {
                         v.size = uint8_t(number);
                     }
                 } else if (strcmp(key, "times") == 0) {
@@ -296,7 +290,11 @@ void GameLoader::readPhase(YamlTree::Id at, GameDefinition::Phase& phase) {
     }
     phase.at = place(at);
     for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
-        const char* key = tree.name(e);
+        const GameKeys::Key* is = keyOf(e, *GameKeys::find(GameKeys::gameFile(), "intro"));
+        if (is == nullptr) {
+            continue;
+        }
+        const char* key = is->name;
         if (strcmp(key, "do") == 0) {
             phase.actions = keepList(e);
         } else if (strcmp(key, "done_when") == 0) {
@@ -321,7 +319,11 @@ void GameLoader::readShots(YamlTree::Id at) {
             return;
         }
         for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
-            const char* key = tree.name(k);
+            const GameKeys::Key* is = keyOf(k, *GameKeys::entry(GameKeys::gameFile(), "shots"));
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
             const char* text = nullptr;
             if (strcmp(key, "event") == 0) {
                 text = valueOf(k);
@@ -351,6 +353,23 @@ void GameLoader::readGroups(YamlTree::Id at) {
             return;
         }
         o->texts = keepList(e);
+    }
+}
+
+/// Reads the slides the modes name from the game's folder slides/.
+void GameLoader::readSlides() {
+    if (slides == nullptr) {
+        return;
+    }
+    const char* names[GameDefinition::MODES];
+    uint8_t count = 0;
+    for (uint8_t m = 0; m < definition->modeCount; ++m) {
+        if (definition->modes[m].slide != nullptr) {
+            names[count++] = definition->modes[m].slide;
+        }
+    }
+    if (!slides->readGame(files, gameId, names, count, *report, wait)) {
+        sound = false;
     }
 }
 
@@ -413,12 +432,15 @@ void GameLoader::readMode(const char* fileName) {
     m.name = keep(name);
     m.at = EntryPlace{file, 0, 0};
     for (YamlTree::Id e = tree.first(tree.root()); e != YamlTree::NONE; e = tree.next(e)) {
-        const char* key = tree.name(e);
+        const GameKeys::Key* is = keyOf(e, GameKeys::modeFile());
+        if (is == nullptr) {
+            continue;
+        }
+        const char* key = is->name;
         int64_t number = 0;
-        uint8_t later = 0;
         const char* text = nullptr;
         if (strcmp(key, "priority") == 0) {
-            if (whole(e, 0, PRIORITY_MAX, number)) {
+            if (whole(e, is->min, is->max, number)) {
                 m.priority = uint8_t(number);
             }
         } else if (strcmp(key, "start_on") == 0) {
@@ -471,8 +493,6 @@ void GameLoader::readMode(const char* fileName) {
             readHurries(e, mode);
         } else if (strcmp(key, "on") == 0) {
             readHandlers(e, mode);
-        } else if (lookUp(key, LATER_MODE_KEYS, later)) {
-            problem(e, "%s needs a newer firmware", key);
         } else {
             unknown(e);
         }
@@ -521,7 +541,11 @@ void GameLoader::readTimers(YamlTree::Id at, uint8_t mode) {
         }
         bool timeSeen = false;
         for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
-            const char* key = tree.name(k);
+            const GameKeys::Key* is = keyOf(k, *GameKeys::entry(GameKeys::modeFile(), "timers"));
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
             if (strcmp(key, "time") == 0) {
                 timeSeen = duration(k, o->ms);
             } else if (strcmp(key, "tick") == 0) {
@@ -540,6 +564,8 @@ void GameLoader::readCounters(YamlTree::Id at, RuleKind kind, uint8_t mode) {
     if (!isSection(at)) {
         return;
     }
+    const GameKeys::Key& counter =
+        *GameKeys::entry(GameKeys::modeFile(), kind == RuleKind::COUNTER ? "counters" : "accruals");
     for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
         if (!isSection(e)) {
             continue;
@@ -551,13 +577,17 @@ void GameLoader::readCounters(YamlTree::Id at, RuleKind kind, uint8_t mode) {
         bool eventsSeen = false;
         bool targetSeen = kind != RuleKind::COUNTER;
         for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
-            const char* key = tree.name(k);
+            const GameKeys::Key* is = keyOf(k, counter);
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
             int64_t number = 0;
             if (strcmp(key, "events") == 0) {
                 o->texts = keepList(k);
                 eventsSeen = true;
-            } else if (strcmp(key, "target") == 0 && kind == RuleKind::COUNTER) {
-                if (whole(k, 1, COUNT_MAX, number)) {
+            } else if (strcmp(key, "target") == 0) {
+                if (whole(k, is->min, is->max, number)) {
                     o->target = int32_t(number);
                 }
                 targetSeen = true;
@@ -593,7 +623,11 @@ void GameLoader::readSequences(YamlTree::Id at, uint8_t mode) {
         bool eventsSeen = false;
         bool windowSeen = false;
         for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
-            const char* key = tree.name(k);
+            const GameKeys::Key* is = keyOf(k, *GameKeys::entry(GameKeys::modeFile(), "sequences"));
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
             if (strcmp(key, "events") == 0) {
                 o->texts = keepList(k);
                 eventsSeen = true;
@@ -632,17 +666,21 @@ void GameLoader::readAwards(YamlTree::Id at, uint8_t mode) {
         bool countSeen = false;
         o->firstWeight = d.weightCount;
         for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
-            const char* key = tree.name(k);
+            const GameKeys::Key* is = keyOf(k, *GameKeys::entry(GameKeys::modeFile(), "awards"));
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
             int64_t number = 0;
             uint8_t order = 0;
             if (strcmp(key, "count") == 0) {
-                if (whole(k, 1, COUNT_MAX, number)) {
+                if (whole(k, is->min, is->max, number)) {
                     o->target = int32_t(number);
                 }
                 countSeen = true;
             } else if (strcmp(key, "order") == 0) {
                 const char* text = valueOf(k);
-                if (text != nullptr && lookUp(text, ORDER_NAMES, order)) {
+                if (text != nullptr && lookUp(text, GameKeys::ORDER_NAMES, order)) {
                     o->order = AwardList::Order(order);
                 } else if (text != nullptr) {
                     problem(k, "order \"%s\" unknown", text);
@@ -655,7 +693,7 @@ void GameLoader::readAwards(YamlTree::Id at, uint8_t mode) {
                 o->firstWeight = d.weightCount;
                 o->weightCount = 0;
                 for (YamlTree::Id w = tree.first(k); w != YamlTree::NONE; w = tree.next(w)) {
-                    if (!whole(w, 0, WEIGHT_MAX, number)) {
+                    if (!whole(w, is->min, is->max, number)) {
                         continue;
                     }
                     if (d.weightCount >= GameDefinition::WEIGHTS) {
@@ -689,11 +727,15 @@ void GameLoader::readHurries(YamlTree::Id at, uint8_t mode) {
         }
         uint8_t seen = 0;
         for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
-            const char* key = tree.name(k);
+            const GameKeys::Key* is = keyOf(k, *GameKeys::entry(GameKeys::modeFile(), "hurry"));
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
             if (strcmp(key, "from") == 0) {
-                seen = uint8_t(seen + (whole(k, -BIGGEST, BIGGEST, o->from) ? 1 : 0));
+                seen = uint8_t(seen + (whole(k, is->min, is->max, o->from) ? 1 : 0));
             } else if (strcmp(key, "to") == 0) {
-                seen = uint8_t(seen + (whole(k, -BIGGEST, BIGGEST, o->to) ? 1 : 0));
+                seen = uint8_t(seen + (whole(k, is->min, is->max, o->to) ? 1 : 0));
             } else if (strcmp(key, "over") == 0) {
                 seen = uint8_t(seen + (duration(k, o->ms) ? 1 : 0));
             } else {
@@ -722,7 +764,11 @@ void GameLoader::readHandler(YamlTree::Id at, const char* event, uint8_t mode) {
     if (tree.kind(at) == YamlTree::Kind::SECTION) {
         lines = YamlTree::NONE;
         for (YamlTree::Id k = tree.first(at); k != YamlTree::NONE; k = tree.next(k)) {
-            const char* key = tree.name(k);
+            const GameKeys::Key* is = keyOf(k, GameKeys::handler());
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
             if (strcmp(key, "do") == 0) {
                 lines = k;
             } else if (strcmp(key, "take") == 0) {
@@ -748,12 +794,12 @@ void GameLoader::readHandler(YamlTree::Id at, const char* event, uint8_t mode) {
         for (YamlTree::Id k = tree.first(item); k != YamlTree::NONE; k = tree.next(k)) {
             const char* key = tree.name(k);
             uint32_t ms = 0;
-            if (strncmp(key, AFTER, strlen(AFTER)) != 0) {
+            if (strncmp(key, GameKeys::AFTER, strlen(GameKeys::AFTER)) != 0) {
                 unknown(k);
                 continue;
             }
             // The time stands in the key.
-            if (!readTime(key + strlen(AFTER), ms) || ms == 0) {
+            if (!readTime(key + strlen(GameKeys::AFTER), ms) || ms == 0) {
                 problem(k, "\"%s\": a time such as after 1500ms expected", key);
                 continue;
             }
@@ -827,6 +873,20 @@ void GameLoader::problem(YamlTree::Id at, const char* format, ...) {
     sound = false;
     const EntryPlace p = place(at);
     report->found(FileProblem{p.file, p.line, p.column, text});
+}
+
+const GameKeys::Key* GameLoader::keyOf(YamlTree::Id at, const GameKeys::Key& section) {
+    const char* name = tree.name(at);
+    const GameKeys::Key* key = GameKeys::find(section, name);
+    if (key == nullptr) {
+        unknown(at);
+        return nullptr;
+    }
+    if (key->value == GameKeys::Value::NEWER) {
+        problem(at, "%s needs a newer firmware", name);
+        return nullptr;
+    }
+    return key;
 }
 
 void GameLoader::unknown(YamlTree::Id at) {

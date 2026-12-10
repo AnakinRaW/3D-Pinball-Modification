@@ -15,6 +15,8 @@
 //                  ball on a held finger
 //   card-game    a game read from the card's files checks without a mistake, scores a tap at
 //                once and again after its delay, and ends its ball
+//   card-slide   a game on the card shows the slide its mode names from its folder slides/, with
+//                the score a tap brings
 //   card-pulled  a pulled card stops the music and the film while the game counts on, fails
 //                every request at once and counts as failed until it is back. It then reads again,
 //                and the storage task leaves a quarter of its stack untouched (asks at the bench)
@@ -103,6 +105,26 @@ constexpr char CARD_MODE[] = "priority: 0\n"
                              "    - after 100ms: [score += 5]\n"
                              "  screen_held: ball.end\n";
 constexpr char CARD_TITLE[] = "Card Test";
+// card-slide: a second game on the card, whose mode shows a slide of its folder slides/
+constexpr char SLIDE_GAME_ID[] = "slide-test";
+constexpr char SLIDE_GAME_FILE[] = "/games/slide-test/game.yml";
+constexpr char SLIDE_MODE_FILE[] = "/games/slide-test/modes/base.yml";
+constexpr char SLIDE_FILE[] = "/games/slide-test/slides/board.yml";
+constexpr char SLIDE_GAME[] = "format: 1\n"
+                              "title: Slide Test\n"
+                              "variables:\n"
+                              "  score: 0\n";
+constexpr char SLIDE_MODE[] = "priority: 0\n"
+                              "slide: board.yml\n"
+                              "on:\n"
+                              "  screen_tapped: score += 10\n"
+                              "  screen_held: ball.end\n";
+constexpr char SLIDE_TEXT[] = "widgets:\n"
+                              "  - {type: label, name: title, text: CARD SLIDE, y: -30}\n"
+                              "  - {type: label, name: score, text: \"Score {score}\", y: 30}\n";
+constexpr char SLIDE_TITLE[] = "CARD SLIDE";
+constexpr char SLIDE_SCORE[] = "Score 10";   // after one tap of 10 points
+constexpr size_t WALK_OBJECTS = 256;         // far more objects than the screen holds
 
 using test::display;
 using test::files;
@@ -230,7 +252,8 @@ EXTMEM YamlTree::Entry loaderEntries[GameLoader::TREE_ENTRIES];
 EXTMEM char loaderTree[GameLoader::TREE_TEXT_BYTES];
 EXTMEM char loaderFile[GameLoader::FILE_BYTES];
 EXTMEM char loaderText[GameLoader::TEXT_BYTES];
-EXTMEM GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText});
+EXTMEM GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText}, nullptr,
+                         &viewFiles());
 EXTMEM CardGames::Engine cardEngine;
 EXTMEM CardGames cardGames(machine, loader, cardEngine);
 
@@ -702,6 +725,61 @@ static void testCardGame() {
     }
 }
 
+// Gets whether a label on the screen or on its top layer shows @p text, walking the objects with
+// a list instead of a call for each child.
+static bool labelShows(const char* text) {
+    static lv_obj_t* todo[WALK_OBJECTS];
+    size_t count = 0;
+    todo[count++] = lv_screen_active();
+    todo[count++] = lv_layer_top();
+    while (count > 0) {
+        lv_obj_t* o = todo[--count];
+        if (lv_obj_check_type(o, &lv_label_class) && strcmp(lv_label_get_text(o), text) == 0) {
+            return true;
+        }
+        const uint32_t children = lv_obj_get_child_count(o);
+        for (uint32_t i = 0; i < children && count < WALK_OBJECTS; ++i) {
+            todo[count++] = lv_obj_get_child(o, int32_t(i));
+        }
+    }
+    return false;
+}
+
+static void testCardSlide() {
+    if (!ready()) {
+        return;
+    }
+    if (!writeText(SLIDE_GAME_FILE, SLIDE_GAME) || !writeText(SLIDE_MODE_FILE, SLIDE_MODE) ||
+        !writeText(SLIDE_FILE, SLIDE_TEXT)) {
+        test::fail("writing the game's files failed", "they reach the card");
+        return;
+    }
+    Game* g = cardGames.offer(SLIDE_GAME_ID);
+    if (g == nullptr) {
+        test::fail("no game", "the card's games take the game");
+        return;
+    }
+    if (g->mistake() != nullptr) {
+        checked(*g);
+        return;
+    }
+    startGame(*g);
+    const bool titled = labelShows(SLIDE_TITLE);
+    hand(*g, EventType::SCREEN_TAPPED);
+    runGame(*g, START_MS);
+    const bool scored = labelShows(SLIDE_SCORE);
+    hand(*g, EventType::SCREEN_HELD);
+    runGame(*g, START_MS);
+    g->stop();
+    if (!titled) {
+        test::fail("no label shows CARD SLIDE", "the mode's slide from the card on the screen");
+    } else if (!scored) {
+        test::fail("no label shows Score 10", "the slide's label follows the score");
+    } else {
+        test::pass();
+    }
+}
+
 static const Test TESTS[] = {
     {"game-host.boot-film", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBootFilm, nullptr},
     {"game-host.switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testSwitch, nullptr},
@@ -711,6 +789,7 @@ static const Test TESTS[] = {
     {"game-host.built-in-game", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testBuiltInGame,
      nullptr},
     {"game-host.card-game", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardGame, nullptr},
+    {"game-host.card-slide", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardSlide, nullptr},
     {"game-host.card-pulled", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardPulled, nullptr},
 };
 

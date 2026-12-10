@@ -5,7 +5,11 @@
 //                 place, and a file in modes/ that is no .yml is passed over
 //   mistakes      each mistake of the files is reported with the file, the line and the column,
 //                 and a game without game.yml reports it
+//   keys          the tables of the files' keys find each key with what it holds and its range,
+//                 and every section and every entry describes its keys
 //   room          names and lines past the loader's room are reported once
+//   slides        the slides the modes name come from the game's folder slides/, once each, a
+//                 slide with a mistake reports it, and the next game's slides take their place
 //   card-games    the games of the card are read and checked once, a broken one keeps its first
 //                 mistake, and each game runs on the shared interpreter, read anew after another
 //   replay        free play written as game files plays as free play built in C++
@@ -186,7 +190,7 @@ static YamlTree::Entry entries[GameLoader::TREE_ENTRIES];
 static char treeText[GameLoader::TREE_TEXT_BYTES];
 static char fileRoom[GameLoader::FILE_BYTES];
 static char textRoom[GameLoader::TEXT_BYTES];
-static GameLoader loader(files, {entries, treeText, fileRoom, textRoom});
+static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles());
 static GameDefinition definition;
 static CardGames::Engine engine;
 static CardGames cardGames(machine, loader, engine);
@@ -439,7 +443,7 @@ static void testMistakes() {
     seen = load("wrong", false);
     const char* const expected[] = {
         "game.yml:1:1: format 2 needs a newer firmware",
-        "game.yml:2:1: \"many\": a whole number from 0 to 255 expected",
+        "game.yml:2:1: \"many\": a whole number from 1 to 4 expected",
         "game.yml:3:1: combos needs a newer firmware",
         "game.yml:4:1: key \"colors\" unknown",
         "game.yml:6:11: scope \"team\" unknown",
@@ -471,6 +475,51 @@ static void testMistakes() {
     TEST_ASSERT_EQUAL_STRING("game.yml:0:0: larger than 16384 bytes", seen[0].c_str());
 }
 
+// Walks a key and the keys below it, and counts each that has no description.
+static uint32_t undescribed(const GameKeys::Key& key, uint8_t depth) {
+    uint32_t missing = key.about == nullptr || key.about[0] == '\0' ? 1 : 0;
+    // The tables nest three deep at most: a file, a named section and its entry's keys.
+    if (depth == 0) {
+        return missing;
+    }
+    for (uint8_t i = 0; i < key.keyCount; ++i) {
+        missing += undescribed(key.keys[i], uint8_t(depth - 1));
+    }
+    return missing;
+}
+
+static void testKeys() {
+    using Value = GameKeys::Value;
+    const GameKeys::Key& game = GameKeys::gameFile();
+    const GameKeys::Key* players = GameKeys::find(game, "players");
+    TEST_ASSERT_NOT_NULL(players);
+    TEST_ASSERT_EQUAL(Value::WHOLE, players->value);
+    TEST_ASSERT_EQUAL_INT64(1, players->min);
+    TEST_ASSERT_EQUAL_INT64(Game::MAX_PLAYERS, players->max);
+    TEST_ASSERT_TRUE(GameKeys::find(game, "format")->required);
+    TEST_ASSERT_EQUAL(Value::NEWER, GameKeys::find(game, "combos")->value);
+    TEST_ASSERT_NULL(GameKeys::find(game, "colour"));
+    // A variable is a section whose short form is its starting value.
+    const GameKeys::Key* variable = GameKeys::entry(game, "variables");
+    TEST_ASSERT_NOT_NULL(variable);
+    TEST_ASSERT_EQUAL(Value::WHOLE, variable->shortForm);
+    TEST_ASSERT_EQUAL(Value::CHOICE, GameKeys::find(*variable, "scope")->value);
+    TEST_ASSERT_EQUAL_UINT8(4, GameKeys::find(*variable, "scope")->choiceCount);
+    // An entry exists only for a named key, and find() reads only a section.
+    TEST_ASSERT_NULL(GameKeys::entry(game, "title"));
+    TEST_ASSERT_NULL(GameKeys::find(*players, "min"));
+    const GameKeys::Key& mode = GameKeys::modeFile();
+    const GameKeys::Key* timer = GameKeys::entry(mode, "timers");
+    TEST_ASSERT_EQUAL(Value::DURATION, timer->shortForm);
+    TEST_ASSERT_TRUE(GameKeys::find(*timer, "time")->required);
+    TEST_ASSERT_NULL(GameKeys::find(*GameKeys::entry(mode, "accruals"), "target"));
+    TEST_ASSERT_EQUAL(Value::HANDLERS, GameKeys::find(mode, "on")->value);
+    TEST_ASSERT_EQUAL(Value::TIMED_LINES, GameKeys::find(GameKeys::handler(), "do")->value);
+    TEST_ASSERT_EQUAL_UINT32(0, undescribed(game, 3));
+    TEST_ASSERT_EQUAL_UINT32(0, undescribed(mode, 3));
+    TEST_ASSERT_EQUAL_UINT32(0, undescribed(GameKeys::handler(), 1));
+}
+
 static void testRoom() {
     // Four modes of 100 lines of 45 characters each hold more than the loader's room.
     constexpr int MODES = 4;
@@ -488,6 +537,44 @@ static void testRoom() {
     TEST_ASSERT_EQUAL_size_t(1, seen.size());
     TEST_ASSERT_EQUAL_STRING("modes/m3.yml:0:0: more than 16384 bytes of names and lines",
                              seen[0].c_str());
+}
+
+static void testSlides() {
+    const std::string slide = "widgets:\n"
+                              "  - {type: label, name: score, text: \"{score}\"}\n";
+    put("shown", {
+                     {"game.yml", "format: 1\ntitle: Shown\nvariables: {score: 0}\n"},
+                     {"modes/base.yml", "priority: 0\nslide: board.yml\n"},
+                     {"modes/bonus.yml", "priority: 10\nslide: board.yml\n"},
+                     {"slides/board.yml", slide},
+                 });
+    load("shown", true);
+    const SlideLayout* board = viewFiles().find("shown/board");
+    TEST_ASSERT_NOT_NULL(board);
+    TEST_ASSERT_EQUAL_UINT16(1, board->size());
+    // A game whose slide holds a mistake, and one whose mode names a slide the card lacks.
+    put("unshown", {
+                       {"game.yml", "format: 1\ntitle: Unshown\nvariables: {score: 0}\n"},
+                       {"modes/base.yml", "priority: 0\nslide: board.yml\n"},
+                       {"modes/gone.yml", "priority: 10\nslide: gone.yml\n"},
+                       {"slides/board.yml", "widgets:\n  - {type: label, colour: red}\n"},
+                   });
+    const std::vector<std::string> seen = load("unshown", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("slides/board.yml:2:19", seen[0].substr(0, 21).c_str());
+    // The earlier game's slide gave its place back.
+    TEST_ASSERT_NULL(viewFiles().find("shown/board"));
+    TEST_ASSERT_NULL(viewFiles().find("unshown/gone"));
+    // The card's games check a slide against the slides read with the game.
+    Game* shown = cardGames.offer("shown");
+    TEST_ASSERT_NULL(shown->mistake());
+    put("lacking", {
+                       {"game.yml", "format: 1\ntitle: Lacking\n"},
+                       {"modes/base.yml", "priority: 0\nslide: gone.yml\n"},
+                   });
+    Game* lacking = cardGames.offer("lacking");
+    TEST_ASSERT_NOT_NULL(lacking->mistake());
+    TEST_ASSERT_EQUAL_STRING("mode \"base\": slide \"gone\" unknown", lacking->mistake()->text);
 }
 
 static void testCardGames() {
@@ -648,7 +735,9 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testRead);
     RUN_TEST(testMistakes);
+    RUN_TEST(testKeys);
     RUN_TEST(testRoom);
+    RUN_TEST(testSlides);
     RUN_TEST(testCardGames);
     RUN_TEST(testReplay);
     return UNITY_END();

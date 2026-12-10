@@ -10,6 +10,7 @@
 #include "game/game.h"
 #include "game/players-strip.h"
 #include "host/views/view-files.h"
+#include "json-text.h"
 #include "view-gallery.h"
 
 using emscripten::val;
@@ -30,22 +31,6 @@ public:
 
     val problems = val::array();
 };
-
-/// Writes a text as a JSON string.
-std::string quoted(const char* s) {
-    std::string out = "\"";
-    for (const char* c = s; *c != '\0'; ++c) {
-        if (*c == '"' || *c == '\\') {
-            out += '\\';
-            out += *c;
-        } else if (*c == '\n') {
-            out += "\\n";
-        } else {
-            out += *c;
-        }
-    }
-    return out + "\"";
-}
 
 /// Writes the schema of one key's value.
 std::string valueSchema(const SlideReader::Key& key) {

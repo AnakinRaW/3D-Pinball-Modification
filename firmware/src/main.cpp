@@ -152,7 +152,7 @@ EXTMEM static char gameText[GameLoader::TEXT_BYTES];
 EXTMEM static CardGames::Engine cardEngine;
 static ScreenWait cardWait(screen, watchdog);
 DMAMEM static GameLoader gameLoader(files, {gameEntries, gameTreeText, gameFile, gameText},
-                                    &cardWait);
+                                    &cardWait, &viewFiles());
 DMAMEM static CardGames cardGames(machine, gameLoader, cardEngine);
 static GameHost host(machine, {armBumpers, guardCard, &hostLights, &filmCoils, &cardGames});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);
