@@ -138,6 +138,7 @@ constexpr Key MODE_KEYS[] = {
     plain("group", Value::TEXT, "A group of which one mode runs at a time."),
     plain("done_when", Value::TEXT, "The condition that completes the mode."),
     plain("slide", Value::FILE, "The slide the mode shows, a file of slides/."),
+    plain("lights", Value::LIGHTS, "The light show the mode plays, a file of lights/."),
     named("lamps", LAMP, "The lamps the mode lights, by their names."),
     named("timers", TIMER, "The mode's timers by their names."),
     named("counters", COUNTER, "The mode's counters by their names."),
@@ -146,7 +147,6 @@ constexpr Key MODE_KEYS[] = {
     named("awards", AWARDS, "The mode's award lists by their names."),
     named("hurry", HURRY, "Variables that fall over a time, by their names."),
     plain("on", Value::HANDLERS, "What the mode does on each event."),
-    plain("show", Value::NEWER, "A show of the lamps, which a newer firmware reads."),
     plain("kind", Value::NEWER, "A kind of mode, which a newer firmware reads."),
 };
 constexpr Key MODE_FILE = section("", MODE_KEYS, "A mode's file in modes/.");

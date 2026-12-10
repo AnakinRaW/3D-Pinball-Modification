@@ -34,6 +34,7 @@
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
 #include "game/card-games.h"
+#include "game/game-lights.h"
 #include "game/machine.h"
 #include "host/boot-film-coils.h"
 #include "host/film-coils.h"
@@ -139,7 +140,10 @@ static bool fireFilmCoil(uint8_t coil) {
     return solenoids.fire(coil);
 }
 
-static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
+// The light shows of the modes of the game read last. Its constructor runs at the start.
+EXTMEM static GameLights gameLights(lamps);
+static Machine machine{screen, sounds,  lamps,       videoPlayer,
+                       files,  seaLion, viewFiles(), &gameLights};
 static FilmCoils filmCoils(BOOT_FILM_COILS, BOOT_FILM_COIL_COUNT, fireFilmCoil);
 // The host's show player holds its steps in RAM2. Its constructor runs at the start.
 DMAMEM static HostLights hostLights(lamps);
@@ -152,7 +156,7 @@ EXTMEM static char gameText[GameLoader::TEXT_BYTES];
 EXTMEM static CardGames::Engine cardEngine;
 static ScreenWait cardWait(screen, watchdog);
 DMAMEM static GameLoader gameLoader(files, {gameEntries, gameTreeText, gameFile, gameText},
-                                    &cardWait, &viewFiles());
+                                    &cardWait, &viewFiles(), &gameLights);
 DMAMEM static CardGames cardGames(machine, gameLoader, cardEngine);
 static GameHost host(machine, {armBumpers, guardCard, &hostLights, &filmCoils, &cardGames});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);

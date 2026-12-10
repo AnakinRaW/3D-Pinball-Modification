@@ -76,7 +76,7 @@ An award list hands out awards one at a time, such as Extra Ball, 2x Scoring and
 
 ## Lamps
 
-A lamp or a group is named as the [machine config](components/config.md) names it, such as `drain` or `stars`. A strip of the cabinet is named as well: `perimeter_left`, `perimeter_right` and `ceiling`, both perimeters as one `perimeter`, and all three as one `ambient`. The color `rainbow` spreads its colors along the lamps it lights. A game adds groups for its rules under `groups` in `game.yml`. A mode lights lamps with `lamps` for as long as it runs, with a show from `lights/`, or with the action `lamp`.
+A lamp or a group is named as the [machine config](components/config.md) names it, such as `drain` or `stars`. A strip of the cabinet is named as well: `perimeter_left`, `perimeter_right` and `ceiling`, both perimeters as one `perimeter`, and all three as one `ambient`. The color `rainbow` spreads its colors along the lamps it lights. A game adds groups for its rules under `groups` in `game.yml`. A mode lights lamps with `lamps` for as long as it runs, with a light show from `lights/` under `lights`, or with the action `lamp`.
 
 ## Shots
 
@@ -136,7 +136,7 @@ post_game:
 priority: 30
 start_on: [ball.launched]
 timeout: 20s
-show: jackpot.lights
+lights: jackpot.lights
 hurry:
   jackpot: {from: 50000, to: 10000, over: 20s}
 slide: jackpot.yml

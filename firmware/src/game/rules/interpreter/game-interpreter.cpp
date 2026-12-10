@@ -1,10 +1,12 @@
 #include "game-interpreter.h"
+#include <Arduino.h>
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/screen.h"
 #include "components/slide-files.h"
 #include "components/sounds.h"
 #include "core/clock.h"
+#include "game/game-lights.h"
 #include "game/machine.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
@@ -356,6 +358,9 @@ void GameInterpreter::update(uint32_t now) {
         return;
     }
     scheduler.advance(now);
+    if (machine->lights != nullptr) {
+        machine->lights->update(millis());
+    }
     followFile();
     followPlayers();
     switch (phase) {
@@ -868,6 +873,10 @@ void GameInterpreter::resolveModes(Machine& on, FileReport& report) {
             if (on.slides.find(path) == nullptr) {
                 problem(report, d.at, "mode \"%s\": slide \"%s\" unknown", d.name, d.slide);
             }
+        }
+        if (d.lights != nullptr &&
+            (on.lights == nullptr || on.lights->find(id(), d.name) == nullptr)) {
+            problem(report, d.at, "mode \"%s\": lights \"%s\" unknown", d.name, d.lights);
         }
     }
     for (uint8_t i = 0; i < definition.lampCount; ++i) {
@@ -1432,6 +1441,18 @@ void GameInterpreter::modeStarted(InterpretedMode& mode) {
     if (run.slide != nullptr) {
         buildSlide(run);
     }
+    // The light show plays over the mode's lamps, on the same layer.
+    ShowPlayer* show = lightsOf(mode.index);
+    if (show != nullptr) {
+        show->start(mode.layer(), millis());
+    }
+}
+
+ShowPlayer* GameInterpreter::lightsOf(uint8_t mode) const {
+    if (definition.modes[mode].lights == nullptr || machine->lights == nullptr) {
+        return nullptr;
+    }
+    return machine->lights->find(id(), definition.modes[mode].name);
 }
 
 void GameInterpreter::buildSlide(ModeRun& run) {
@@ -1462,6 +1483,10 @@ void GameInterpreter::modeStopped(InterpretedMode& mode) {
         } else if (objects[i].kind == RuleKind::SHOT) {
             static_cast<Shot*>(objects[i].rule)->release(mode.key());
         }
+    }
+    ShowPlayer* show = lightsOf(mode.index);
+    if (show != nullptr) {
+        show->stop();
     }
     // The stack deletes the slide's objects after this call.
     mode.slide.forget();

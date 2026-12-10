@@ -65,6 +65,8 @@ describe.skipIf(!built)("game files' schema", () => {
     ).toBe(true);
     expect(mode({ on: { screen_tapped: [{ "later 100ms": "score += 5" }] } })).toBe(false);
     expect(mode({ on: { screen_held: { take: true } } })).toBe(false); // do missing
-    expect(mode({ show: "sparkle" })).toBe(false); // a newer firmware reads it
+    expect(mode({ lights: "sparkle.lights" })).toBe(true);
+    expect(mode({ lights: "sparkle" })).toBe(false); // names no .lights file
+    expect(mode({ kind: "wizard" })).toBe(false); // a newer firmware reads it
   }, 20_000);
 });

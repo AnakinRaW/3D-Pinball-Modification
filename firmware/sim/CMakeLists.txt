@@ -98,6 +98,7 @@ add_executable(simulator
     ${HOST_SOURCES}
     ${FIRMWARE}/src/game/card-games.cpp
     ${FIRMWARE}/src/game/free-play.cpp
+    ${FIRMWARE}/src/game/game-lights.cpp
     ${FIRMWARE}/src/game/players-strip.cpp
     ${FIRMWARE}/src/components/score-text.cpp
     ${FIRMWARE}/src/game/games.cpp

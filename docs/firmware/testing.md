@@ -1037,6 +1037,16 @@ The program `game-interpreter` checks the [interpreter that runs a game from its
 | `players` | computer | Add a player before Play, in Play and past the game's two players, start a mode for the ball and one that runs through Play, score and start a timer for the first player, end each player's two balls, then end one ball more | A player joins only during the first player's first ball in Play, up to the game's players. A ball's end stops the ball's mode, keeps the other and hands the turn to the next player, the first player's second ball follows the last player's first, and Play ends after the last player's last ball. Each player keeps the variables, the first player's timer stands still while the second plays and ends at its time, and the ball's end after Play changes nothing |
 | `seed` | computer | Start a game that draws a number twice with one seed, then without it | The seed repeats the draw, and the start without it draws another |
 
+### Game lights
+
+The program `game-lights` checks the players of the light shows of a game's modes, on lamps whose frames a fake lighting driver keeps.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `find` | computer | Add two modes of one game, look them up, then look up another game's mode of the same name, a game whose id begins the same and a part of a mode's name, then add modes past the players | Each mode gets a player of its own and finds it. The other lookups find nothing, and the mode past the players gets none |
+| `clear` | computer | Play a show that lights a lamp, then clear the players | The lamp lights, then goes dark. The show no longer plays, and its mode finds no player |
+| `update` | computer | Play a show whose step starts later and a blinking show on another layer, then run the players on | Each step starts at its time and the blink changes at its time |
+
 ### Game loader
 
 The program `game-loader` checks the loader that reads a game's files from the card, and the games of the card on the shared interpreter, with test games on a card that the computer tests fake.
@@ -1046,6 +1056,7 @@ The program `game-loader` checks the loader that reads a game's files from the c
 | `read` | computer | Read a game whose `game.yml` and two modes use every key the loader reads, with a file in `modes/` that is no `.yml` | Every key lands in the definition with its value and its file, line and column, and the other file is passed over |
 | `mistakes` | computer | Read a game without `game.yml`, a game with a mistake of each kind in `game.yml` and in two modes, and a `game.yml` past the loader's room for a file | Each mistake is reported once with its file, line and column, a key the firmware cannot read yet as needing a newer firmware, and the large file as too large |
 | `keys` | computer | Look up keys of `game.yml`, of a mode's file and of a handler in the tables of the files' keys, a name no table holds, and the entry of a key that has none | Each key gives what it holds, its range, its choices, its short form and whether it has to stand. A name no table holds finds nothing, and only a key with names the game chooses has an entry. Every key below a file has a description |
+| `lights` | computer | Read a game whose mode names a light show in `lights/`, offer it, play it and stop it. Then offer a game whose mode names a light show the card lacks, then read a game with a light show holding a mistake and more modes with light shows than the players | The light show lights its lamp while the mode runs and leaves it dark once the game stops. The missing light show is unknown to the check, and the first game's light show is gone. The mistake is reported with the file and line, and the light show past the players once |
 | `room` | computer | Read a game whose modes hold more names and lines than the loader's room | The loader reports the room once, at the file where it ran full |
 | `slides` | computer | Read a game whose two modes name the same slide in `slides/`, then a game with a mistake in its slide and a mode whose slide the card lacks, then offer the first game and one whose mode names a slide the card lacks | The first game's slide reads once with its widget. The second game reports the slide's mistake with its file, line and column, and the first game's slide gives its place back. The first game checks without a mistake, and the other names its mode's unknown slide |
 | `card-games` | computer | Offer a good game, a game with a mistake of its rules and a game without its format, offer the good one again, start it after the others, score, start it again, then fill the list | Each game keeps its title and its first mistake, a second offer and a second start read nothing, the game scores on the shared interpreter after the others were read, and an offer past the list gives none |

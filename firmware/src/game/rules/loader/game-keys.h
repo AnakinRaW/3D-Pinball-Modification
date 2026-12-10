@@ -18,6 +18,7 @@ public:
         FLAG,          // true or false
         CHOICE,        // one of the choices
         FILE,          // the name of a .yml file
+        LIGHTS,        // the name of a .lights file
         WHOLES,        // a list of whole numbers from min to max
         LINES,         // an action line or a list of them
         TIMED_LINES,   // LINES, whose list may hold items such as "after 1500ms" with later lines

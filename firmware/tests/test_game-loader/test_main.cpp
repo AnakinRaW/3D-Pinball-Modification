@@ -8,6 +8,10 @@
 //   keys          the tables of the files' keys find each key with what it holds and its range,
 //                 and every section and every entry describes its keys
 //   room          names and lines past the loader's room are reported once
+//   lights        the light show a mode names comes from the game's folder lights/ and plays on
+//                 the mode's layer while the mode runs, a missing light show is unknown to the
+//                 check, a light show with a mistake and the light shows past the players are
+//                 reported, and the next game's light shows take the place of the first game's
 //   slides        the slides the modes name come from the game's folder slides/, once each, a
 //                 slide with a mistake reports it, and the next game's slides take their place
 //   card-games    the games of the card are read and checked once, a broken one keeps its first
@@ -24,6 +28,7 @@
 #include "components/video-player.h"
 #include "game/card-games.h"
 #include "game/free-play.h"
+#include "game/game-lights.h"
 #include "game/machine.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "game/rules/loader/game-loader.h"
@@ -172,7 +177,8 @@ static VideoPlayer player(screen, files, sounds);
 static Lighting lighting;
 static Lamps lamps(lighting);
 static RotatingSeaLion seaLion;
-static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles()};
+static GameLights lights(lamps);
+static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles(), &lights};
 static LogFile logA;
 static LogFile logB;
 static uint8_t logBuffer[16384];
@@ -190,7 +196,8 @@ static YamlTree::Entry entries[GameLoader::TREE_ENTRIES];
 static char treeText[GameLoader::TREE_TEXT_BYTES];
 static char fileRoom[GameLoader::FILE_BYTES];
 static char textRoom[GameLoader::TEXT_BYTES];
-static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles());
+static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles(),
+                         &lights);
 static GameDefinition definition;
 static CardGames::Engine engine;
 static CardGames cardGames(machine, loader, engine);
@@ -430,7 +437,7 @@ static void testMistakes() {
                                      "timeout: soon\n"
                                      "runs: ball\n"
                                      "slide: play\n"
-                                     "show: a.lights\n"
+                                     "lights: a\n"
                                      "lamps: {left: pink}\n"
                                      "counters: {hits: {target: 2}}\n"
                                      "on:\n"
@@ -453,7 +460,7 @@ static void testMistakes() {
         "modes/a.yml:2:1: \"soon\": a time such as 1500ms or 20s expected",
         "modes/a.yml:3:1: runs \"ball\" unknown, play expected",
         "modes/a.yml:4:1: slide \"play\" names no .yml file",
-        "modes/a.yml:5:1: show needs a newer firmware",
+        "modes/a.yml:5:1: lights \"a\" names no .lights file",
         "modes/a.yml:6:9: color \"pink\" unknown",
         "modes/a.yml:7:12: \"hits\": events missing",
         "modes/a.yml:10:7: \"after soon\": a time such as after 1500ms expected",
@@ -514,6 +521,8 @@ static void testKeys() {
     TEST_ASSERT_TRUE(GameKeys::find(*timer, "time")->required);
     TEST_ASSERT_NULL(GameKeys::find(*GameKeys::entry(mode, "accruals"), "target"));
     TEST_ASSERT_EQUAL(Value::HANDLERS, GameKeys::find(mode, "on")->value);
+    TEST_ASSERT_EQUAL(Value::LIGHTS, GameKeys::find(mode, "lights")->value);
+    TEST_ASSERT_EQUAL(Value::NEWER, GameKeys::find(mode, "kind")->value);
     TEST_ASSERT_EQUAL(Value::TIMED_LINES, GameKeys::find(GameKeys::handler(), "do")->value);
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(game, 3));
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(mode, 3));
@@ -575,6 +584,68 @@ static void testSlides() {
     Game* lacking = cardGames.offer("lacking");
     TEST_ASSERT_NOT_NULL(lacking->mistake());
     TEST_ASSERT_EQUAL_STRING("mode \"base\": slide \"gone\" unknown", lacking->mistake()->text);
+}
+
+// Plays the lamps to the clock and gets the color of the lamp left, LED 0 of chain A.
+static CRGB leftLamp() {
+    lamps.update(GPT2_CNT);
+    return lighting.chain(0)[0];
+}
+
+static void testLights() {
+    const std::string glow = "name: glow\n"
+                             "length: 1000\n"
+                             "steps:\n"
+                             "  - {at: 0, lamps: left, effect: set, a: red}\n";
+    put("lit", {
+                   {"game.yml", "format: 1\ntitle: Lit\nvariables: {score: 0}\n"},
+                   {"modes/base.yml", "priority: 0\nlights: glow.lights\n"},
+                   {"lights/glow.lights", glow},
+               });
+    load("lit", true);
+    TEST_ASSERT_EQUAL_UINT8(1, lights.count());
+    TEST_ASSERT_NOT_NULL(lights.find("lit", "base"));
+    // The light show plays while the mode runs and leaves the lamp with it.
+    Game* lit = cardGames.offer("lit");
+    TEST_ASSERT_NULL(lit->mistake());
+    FileSystemAccess::use(files, lit->id());
+    lit->start(machine);
+    later(*lit, 1);
+    lit->play();
+    later(*lit, 100);
+    const CRGB shown = leftLamp();
+    TEST_ASSERT_TRUE(shown.r > 0 && shown.g == 0 && shown.b == 0);
+    lit->stop();
+    later(*lit, 100);
+    TEST_ASSERT_TRUE(leftLamp() == CRGB(0, 0, 0));
+    // A light show the card lacks is unknown to the check, and the first game's light show gave
+    // its place back.
+    put("dark", {
+                    {"game.yml", "format: 1\ntitle: Dark\n"},
+                    {"modes/base.yml", "priority: 0\nlights: gone.lights\n"},
+                });
+    Game* dark = cardGames.offer("dark");
+    TEST_ASSERT_NOT_NULL(dark->mistake());
+    TEST_ASSERT_EQUAL_STRING("mode \"base\": lights \"gone\" unknown", dark->mistake()->text);
+    TEST_ASSERT_NULL(lights.find("lit", "base"));
+    // A light show with a mistake is reported with its file, and the light shows past the
+    // players are reported once.
+    std::map<std::string, std::string> many = {
+        {"game.yml", "format: 1\ntitle: Many\n"},
+        {"lights/glow.lights", glow},
+        {"lights/bad.lights", "name: bad\nsteps:\n  - {at: 0, lamps: left, effect: wobble}\n"},
+    };
+    for (uint8_t m = 0; m <= GameLights::SHOWS; ++m) {
+        many["modes/m" + std::to_string(m) + ".yml"] = "priority: " + std::to_string(m) +
+                                                       "\nlights: " + (m == 0 ? "bad" : "glow") +
+                                                       ".lights\n";
+    }
+    put("many", many);
+    const std::vector<std::string> seen = load("many", false);
+    TEST_ASSERT_EQUAL_size_t(2, seen.size());
+    TEST_ASSERT_EQUAL_STRING("lights/bad.lights:3", seen[0].substr(0, 19).c_str());
+    TEST_ASSERT_EQUAL_STRING("lights/glow.lights:0:0: more than 4 light shows", seen[1].c_str());
+    TEST_ASSERT_EQUAL_UINT8(GameLights::SHOWS, lights.count());
 }
 
 static void testCardGames() {
@@ -738,6 +809,7 @@ int main() {
     RUN_TEST(testKeys);
     RUN_TEST(testRoom);
     RUN_TEST(testSlides);
+    RUN_TEST(testLights);
     RUN_TEST(testCardGames);
     RUN_TEST(testReplay);
     return UNITY_END();

@@ -1,4 +1,5 @@
 #include "game-loader.h"
+#include "game/game-lights.h"
 #include "logging/debug-log.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -7,6 +8,8 @@
 constexpr char GAMES_DIRECTORY[] = "/games";   // file-system.md: a game's directory
 constexpr char MODES_DIRECTORY[] = "modes";    // game-files.md: a mode's file
 constexpr char YAML_SUFFIX[] = ".yml";
+constexpr char LIGHTS_DIRECTORY[] = "lights";   // game-files.md: a game's light shows
+constexpr char LIGHTS_SUFFIX[] = ".lights";
 constexpr char MS_UNIT[] = "ms";      // game-files.md: a time in milliseconds
 constexpr char S_UNIT[] = "s";        // game-files.md: a time in seconds
 constexpr uint32_t MS_PER_S = 1000;   // the milliseconds of a second
@@ -83,8 +86,8 @@ bool readTime(const char* text, uint32_t& ms) {
 }   // namespace
 
 GameLoader::GameLoader(const FileSystem& files, const Rooms& rooms, CardWait* wait,
-                       SlideFiles* slides)
-    : files(files), rooms(rooms), wait(wait), slides(slides),
+                       SlideFiles* slides, GameLights* lights)
+    : files(files), rooms(rooms), wait(wait), slides(slides), lights(lights),
       tree(rooms.entries, TREE_ENTRIES, rooms.treeText, TREE_TEXT_BYTES) {}
 
 void GameLoader::TreeReport::found(const YamlTree::Problem& p) {
@@ -114,6 +117,7 @@ bool GameLoader::load(const char* id, GameDefinition& into, FileReport& to) {
     readGame();
     readModes();
     readSlides();
+    readLights();
     DEBUG_LOG("GameLoader: %s read with %u modes, %u bytes kept\n", id, unsigned(into.modeCount),
               unsigned(textUsed));
     return sound;
@@ -373,6 +377,41 @@ void GameLoader::readSlides() {
     }
 }
 
+/// Reads the light shows the modes name from the game's folder lights/, a player for each mode.
+void GameLoader::readLights() {
+    if (lights == nullptr) {
+        return;
+    }
+    lights->clear();
+    for (uint8_t m = 0; m < definition->modeCount; ++m) {
+        const GameDefinition::Mode& mode = definition->modes[m];
+        if (mode.lights == nullptr) {
+            continue;
+        }
+        char path[PATH_BYTES];
+        snprintf(path, sizeof path, "%s/%s%s", LIGHTS_DIRECTORY, mode.lights, LIGHTS_SUFFIX);
+        file = path;
+        bool missing = false;
+        // A light show the card lacks stays unread. The game's check names the mode that wants it.
+        if (!readFile(path, YamlTree::Names::WORDS, missing)) {
+            continue;
+        }
+        ShowPlayer* player = lights->add(gameId, mode.name);
+        if (player == nullptr) {
+            char message[MESSAGE_BYTES];
+            snprintf(message, sizeof message, "more than %u light shows",
+                     unsigned(GameLights::SHOWS));
+            report->found(FileProblem{path, 0, 0, message});
+            sound = false;
+            break;
+        }
+        if (!player->load(tree, path, *report)) {
+            sound = false;
+        }
+    }
+    file = "";
+}
+
 void GameLoader::readModes() {
     char directory[PATH_BYTES];
     snprintf(directory, sizeof directory, "%s/%s/%s", GAMES_DIRECTORY, gameId, MODES_DIRECTORY);
@@ -476,6 +515,16 @@ void GameLoader::readMode(const char* fileName) {
                 snprintf(slide, sizeof slide, "%.*s", int(strlen(text) - strlen(YAML_SUFFIX)),
                          text);
                 m.slide = keep(slide);
+            }
+        } else if (strcmp(key, "lights") == 0) {
+            text = valueOf(e);
+            if (text != nullptr && !endsWith(text, LIGHTS_SUFFIX)) {
+                problem(e, "lights \"%s\" names no .lights file", text);
+            } else if (text != nullptr) {
+                char show[PATH_BYTES];
+                snprintf(show, sizeof show, "%.*s", int(strlen(text) - strlen(LIGHTS_SUFFIX)),
+                         text);
+                m.lights = keep(show);
             }
         } else if (strcmp(key, "lamps") == 0) {
             readLamps(e, mode);

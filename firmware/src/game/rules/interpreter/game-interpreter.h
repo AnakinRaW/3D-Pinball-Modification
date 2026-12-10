@@ -32,6 +32,7 @@
 #include <stdint.h>
 
 class GameInterpreter;
+class ShowPlayer;
 
 /// Fills a game's definition, as the loader of game.yml does from a game's files.
 class GameSource {
@@ -457,6 +458,8 @@ private:
 
     /// Builds a running mode's slide on its layer of the screen, or on the stage.
     void buildSlide(ModeRun& run);
+    /// Gets the player of a mode's light show, nullptr where the mode names none or none was read.
+    ShowPlayer* lightsOf(uint8_t mode) const;
 
     /// Builds the slides of every running mode anew.
     void buildSlides();

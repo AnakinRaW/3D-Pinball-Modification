@@ -1,9 +1,10 @@
 // Reads a game on the card, its game.yml and the files in its folder modes/, into a GameDefinition,
 // so GameInterpreter runs it as it runs a game built in C++. The slides its modes name come from
-// its folder slides/ through the slide files. Each key of the files is checked as it
-// is read, and each mistake goes to the report with the file, the line and the column. The names,
-// the events and the lines are checked by GameInterpreter afterwards, as for a game in C++. What
-// the definition keeps of the files stays in the loader's room until the next load.
+// its folder slides/ through the slide files, and their light shows from its folder lights/. Each
+// key of the files is checked as it is read, and each mistake goes to the report with the file, the
+// line and the column. The names, the events and the lines are checked by GameInterpreter
+// afterwards, as for a game in C++. What the definition keeps of the files stays in the loader's
+// room until the next load.
 //
 // Design: docs/firmware/game-files.md.
 #pragma once
@@ -15,6 +16,8 @@
 #include "game/rules/loader/game-keys.h"
 #include <stddef.h>
 #include <stdint.h>
+
+class GameLights;
 
 class GameLoader {
 public:
@@ -49,8 +52,10 @@ public:
     ///                FileRequest::wait() does.
     /// @param slides  Reads the slides the modes name. Without it, a mode finds only the slides
     ///                the firmware carries for the game's id.
+    /// @param lights  Takes the light shows the modes name. Without it, a mode that names a light
+    ///                show finds none.
     GameLoader(const FileSystem& files, const Rooms& rooms, CardWait* wait = nullptr,
-               SlideFiles* slides = nullptr);
+               SlideFiles* slides = nullptr, GameLights* lights = nullptr);
 
     GameLoader(const GameLoader&) = delete;
     GameLoader& operator=(const GameLoader&) = delete;
@@ -62,7 +67,10 @@ public:
     /// firmware does not read, a value of the wrong kind, a game without game.yml or its title, a
     /// format other than FORMAT and a file larger than FILE_BYTES are mistakes. A file in modes/
     /// whose name does not end in .yml is passed over. The slides the modes name are read through
-    /// SlideFiles::readGame(), in place of the slides of the game read before.
+    /// SlideFiles::readGame(), in place of the slides of the game read before. Each mode's light
+    /// show is read from lights/ into a player of GameLights, in place of the light shows of the
+    /// game read before. A light show the card lacks stays unread. A light show with a mistake
+    /// and the light shows past GameLights::SHOWS are mistakes.
     ///
     /// @param id          The game's folder, such as "star-hunt".
     /// @param definition  Takes the game. It points into the loader's room until the next load.
@@ -103,6 +111,7 @@ private:
     /// Reads the modes from the files the listing of modes/ names.
     void readModes();
     void readSlides();
+    void readLights();
 
     // The entries of game.yml.
     void readGame();
@@ -180,6 +189,7 @@ private:
     Rooms rooms;
     CardWait* wait;
     SlideFiles* slides;
+    GameLights* lights;
     YamlTree tree;
     TreeReport treeReport{*this};
     GameDefinition* definition = nullptr;

@@ -48,6 +48,8 @@ std::string bare(Value value, const Key& key) {
     }
     case Value::FILE:
         return "{\"type\": \"string\", \"pattern\": \"\\\\.yml$\"}";
+    case Value::LIGHTS:
+        return "{\"type\": \"string\", \"pattern\": \"\\\\.lights$\"}";
     case Value::WHOLES:
         return "{\"type\": \"array\", \"items\": {" + range(key) + "}}";
     case Value::LINES:

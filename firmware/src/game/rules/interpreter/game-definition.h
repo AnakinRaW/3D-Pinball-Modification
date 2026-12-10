@@ -92,6 +92,7 @@ struct GameDefinition {
         uint32_t timeoutMs = 0;           // 0 for none
         const char* doneWhen = nullptr;   // nullptr for none
         const char* slide = nullptr;      // the slide's name, nullptr for none
+        const char* lights = nullptr;     // the light show's name, nullptr for none
         Texts startOn;
         Texts stopOn;
         EntryPlace at;
