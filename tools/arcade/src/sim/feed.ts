@@ -35,7 +35,7 @@ export interface FeedModule {
   // the events the host took since the last call, oldest first, and how many the full log dropped
   dispatched(): { events: LoggedEvent[]; lost: number };
   contactsArmed(): boolean; // a ball on a bumper's contact fires its coil
-  firmwareVersion(): string; // such as "0.1.0 release"
+  firmwareVersion(): string; // such as "0.1.0 release f1ac42a"
 }
 
 export const US_PER_MS = 1000;

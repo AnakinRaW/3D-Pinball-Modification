@@ -120,5 +120,5 @@ Four parts of the firmware order their entries with a priority list. The [lamps 
 6. the [config's](components/config.md) `begin()`, which reads the machine's settings, and the solenoids' `configure()`, which hands them their pull times;
 7. the `configure()` and `begin()` of every other driver, the lighting's ahead of the IR's and the display's ahead of the touch's;
 8. the `begin()` of the screen, which starts LVGL, and of the video player, then the lamps' `configure()` and `begin()`, which size the lamps to the lighting's chains;
-9. the game host's `begin()`, which starts the [boot film](game-abstraction.md#host);
-10. the main loop, which hands the queued events to the host, updates the host, the logger, the screen and the lamps, sends the [debug output](logging.md#debug-output), calls `yield()` and feeds the watchdog. The screen runs the video player through LVGL.
+9. the [replay recorder's](replays.md) `begin()`, which lists the replays' folder, and the game host's `begin()`, which starts the [boot film](game-abstraction.md#host);
+10. the main loop, which hands the queued events to the host, updates the host, the logger, the replay recorder, the screen and the lamps, sends the [debug output](logging.md#debug-output), calls `yield()` and feeds the watchdog. The screen runs the video player through LVGL.

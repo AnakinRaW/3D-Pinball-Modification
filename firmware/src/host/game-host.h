@@ -18,6 +18,7 @@
 #include <stdint.h>
 
 class FilmCoils;
+class GameRecorder;
 class HostLights;
 
 /// Takes every driver event while the operator test runs, ahead of the components.
@@ -58,6 +59,11 @@ public:
         HostLights* lights = nullptr;
         /// The boot film's coils, nullptr for none. Each fires as the film shows its frame.
         FilmCoils* coils = nullptr;
+        /// Takes every game the host runs, from its start to its stop, nullptr for none.
+        GameRecorder* recorder = nullptr;
+        /// Draws the seed of a game's random generator at the game's start, nullptr for a seed
+        /// of 0.
+        uint32_t (*seed)() = nullptr;
     };
 
     /// Creates the host of a machine. No game runs yet.
@@ -177,6 +183,11 @@ public:
     /// Gets the phase of the game launch() chose last. It is STOPPED until the game has started.
     Phase phase() const { return current; }
 
+    /// Gets the seed of the running game's random generator, which the links drew at its start.
+    ///
+    /// It keeps the last game's seed once that game has stopped, 0 before the first.
+    uint32_t seed() const { return gameSeed; }
+
     /// Gets the failed parts of every device, as the device monitor reported them.
     const FailedDevices& failedDevices() const { return failed; }
 
@@ -218,7 +229,12 @@ private:
     void startLaunched();
 
     /// Moves the running game into @p next and tells the links.
-    void enter(Phase next);
+    ///
+    /// @param now  The time of the move, as nowUs() gives it.
+    void enter(Phase next, uint32_t now);
+
+    /// Hands the recorder each player's score that differs from the one it took last.
+    void recordScores(uint32_t now);
 
     Machine& machine;
     Links links;
@@ -240,4 +256,39 @@ private:
     float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
     FailedDevices failed;
     DriverWatcher* watcher = nullptr;   // the operator test, which runs while it is set
+    uint32_t gameSeed = 0;              // the seed the links drew at the running game's start
+    int64_t recordedScores[Game::MAX_PLAYERS] = {};   // the scores the recorder took last
+};
+
+/// Takes every game the host runs, as a replay records it.
+class GameRecorder {
+public:
+    /// Takes the start of a game.
+    ///
+    /// @param game  The game. It stays valid until stopped.
+    /// @param seed  The seed of the game's random generator.
+    /// @param now   The time of the start, as nowUs() gives it.
+    /// @note        The host calls it before the game's start() and before the phase INTRO.
+    virtual void started(const Game& game, uint32_t seed, uint32_t now) = 0;
+
+    /// Takes a driver event the host dispatches while the game runs.
+    ///
+    /// @note  The host calls it before the components and the game see @p e.
+    virtual void dispatched(const DriverEvent& e) = 0;
+
+    /// Takes the phase the game moves into.
+    ///
+    /// STOPPED ends the game, and no call follows until the next started().
+    virtual void entered(GameHost::Phase phase, uint32_t now) = 0;
+
+    /// Takes a player's score that differs from the last one the recorder took for the player.
+    ///
+    /// Every score is 0 at the game's start.
+    ///
+    /// @param player  The player, counted from 0.
+    /// @note          The host calls it after every pass of the main loop while the game runs.
+    virtual void scored(uint8_t player, int64_t score, uint32_t now) = 0;
+
+protected:
+    ~GameRecorder() = default;
 };

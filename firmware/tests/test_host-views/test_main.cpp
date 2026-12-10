@@ -83,7 +83,7 @@
 #include "host/views/notice-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/effects-view.h"
+#include "host/views/settings/extras-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -1242,7 +1242,7 @@ void testSettings() {
     } tiles[] = {{"SOUND", SettingsView::SOUND},
                  {"LIGHTS", SettingsView::LIGHTS},
                  {"STATUS", SettingsView::STATUS},
-                 {"EFFECTS", SettingsView::EFFECTS},
+                 {"EXTRAS", SettingsView::EXTRAS},
                  {"Service", SettingsView::SERVICE}};
     for (const auto& t : tiles) {
         tapText(v.root(), t.name);
@@ -1266,19 +1266,20 @@ void testSettings() {
     TEST_ASSERT_TRUE(d.x2 < t.x2 && d.y2 < t.y2);
 }
 
-// effects: Effects lists a switch for the animated background and one for the boot film, each
-// reports off and then on, and a switch built off shows off.
-void testEffects() {
+// extras: Extras lists a switch for the animated background, one for the boot film and one for
+// replays, each reports off and then on, and a switch built off shows off.
+void testExtras() {
     Rig rig;
-    EffectsView v;
-    EffectsView::State s;
+    ExtrasView v;
+    ExtrasView::State s;
     v.build(rig.parent, s, pressed, nullptr);
     run();
     const struct {
         const char* title;
-        EffectsView::Action action;
-    } switches[] = {{"Animated background", EffectsView::ANIMATED},
-                    {"Boot film", EffectsView::BOOT_FILM}};
+        ExtrasView::Action action;
+    } switches[] = {{"Animated background", ExtrasView::ANIMATED},
+                    {"Boot film", ExtrasView::BOOT_FILM},
+                    {"Replays", ExtrasView::REPLAYS}};
     for (const auto& sw : switches) {
         presses = 0;
         tapText(v.root(), sw.title);
@@ -1289,13 +1290,15 @@ void testEffects() {
         TEST_ASSERT_EQUAL_UINT32(2, presses);
     }
     tapText(v.root(), LV_SYMBOL_LEFT);
-    TEST_ASSERT_EQUAL_INT32(EffectsView::BACK, last.action);
+    TEST_ASSERT_EQUAL_INT32(ExtrasView::BACK, last.action);
     s.bootFilm = false;
+    s.replays = false;
     v.build(rig.parent, s, pressed, nullptr);
     run();
     TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Boot film"))));
+    TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Replays"))));
     TEST_ASSERT_TRUE(controls::isOn(lv_obj_get_parent(find(v.root(), "Animated background"))));
-    // the switches come from effects-view.yml
+    // the switches come from extras-view.yml
     TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Boot film")),
                           v.built().object("boot_film"));
 }
@@ -1884,7 +1887,7 @@ int main() {
     RUN_TEST(testGames);
     RUN_TEST(testGamesPreview);
     RUN_TEST(testSettings);
-    RUN_TEST(testEffects);
+    RUN_TEST(testExtras);
     RUN_TEST(testLevels);
     RUN_TEST(testService);
     RUN_TEST(testSensors);

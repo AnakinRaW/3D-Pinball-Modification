@@ -130,6 +130,13 @@ public:
     ///                   of FILE_PATH_BYTES or more counts as none.
     void guard(const char* directory);
 
+    /// Refuses PUT, MOVE and DELETE of the replay a running game writes, as guard() refuses them
+    /// for the game's directory.
+    ///
+    /// @param path  The replay's full path, such as "/replays/free-play-000042.run.json", nullptr
+    ///              for none. A path of FILE_PATH_BYTES or more counts as none.
+    void guardReplay(const char* path);
+
     /// Gets whether a command is being carried out.
     bool busy() const { return state != State::LINE || inFile; }
 
@@ -201,8 +208,16 @@ private:
     /// @return  False after the answer.
     bool takePath(const char* text, size_t length, char (&to)[FILE_PATH_BYTES]);
 
-    /// Gets whether a full path lies in the guarded directory, is it or holds it.
+    /// Gets whether a full path lies in the guarded directory or replay, is it or holds it.
     bool inGuarded(const char* full) const;
+
+    /// Gets whether a full path lies in one guarded path, is it or holds it.
+    ///
+    /// @param guardedPath  The guarded path, empty for none.
+    static bool inPath(const char* full, const char* guardedPath);
+
+    /// Copies a path to guard, or none.
+    static void keep(char (&to)[FILE_PATH_BYTES], const char* path);
 
     CardLink& link;
     StorageService& storage;
@@ -211,6 +226,7 @@ private:
     const size_t resourceCount;
     State state = State::LINE;
     char guarded[FILE_PATH_BYTES] = {};   // the running game's directory, empty for none
+    char replay[FILE_PATH_BYTES] = {};    // the replay the running game writes, empty for none
     // the answer that waits for room, and the state after it
     char pending[LINE_BYTES] = {};
     size_t pendingBytes = 0;

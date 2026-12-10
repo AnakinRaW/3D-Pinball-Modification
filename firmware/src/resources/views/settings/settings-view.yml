@@ -50,14 +50,14 @@ widgets:
           - {type: bulb, light: works, x: 26, y: 20}
           - {type: label, name: status_line, font: text, color: muted, x: 10, y: 46}
       - type: tile
-        name: effects
-        on_press: effects
+        name: extras
+        on_press: extras
         h_align: stretch
         height: 68
         widgets:
-          - {type: label, text: EFFECTS, font: display, x: 46, y: 12}
+          - {type: label, text: EXTRAS, font: display, x: 46, y: 12}
           - {type: label, symbol: settings, color: silver, scale: 200, x: 10, y: 10}
-          - {type: label, name: effects_line, font: text, color: muted, x: 10, y: 46}
+          - {type: label, name: extras_line, font: text, color: muted, x: 10, y: 46}
   - type: row
     name: service
     on_press: service

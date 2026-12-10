@@ -30,7 +30,7 @@ All of the firmware's code stands in `src/`, in folders that follow `docs/firmwa
 
 | Folder | Holds |
 |---|---|
-| `core/` | what every part uses: the clock, the event queue, the device monitor, the watchdog, the fault handler, the priority list, the task lock, the firmware's version |
+| `core/` | what every part uses: the clock, the event queue, the device monitor, the watchdog, the fault handler, the priority list, the task lock, the firmware's version, ArduinoJson's settings |
 | `logging/` | the machine's log on the card, `DEBUG_LOG()` and `DEBUG_TRACE()` |
 | `io/` | what reaches a device or a file for the parts above it, such as the card appender |
 | `drivers/` | one driver per pair of files, the driver tick in `driver-base`, and the code a driver alone uses |
@@ -58,8 +58,9 @@ Code taken from another project and changed here stands beside the code that use
 - **No pin number is typed into the code.** The pins come from one header generated from [`docs/pin-assignment.md`](../docs/pin-assignment.md), so the code and the allocation cannot disagree.
 - **Only a driver touches its hardware.** Registers and pins belong to the driver that owns them, and everything above it goes through the driver's interface.
 - **A library is used through its API.** Code never reaches past a library into its internals, whether registers, private members or raw sectors. A problem is solved with the library's settings and its correct use first.
+- **ArduinoJson is included through [`src/core/json.h`](src/core/json.h)**, which holds its settings. Files that include it share its code, so a file that set it apart would break the others' documents.
 - **No exceptions and no RTTI**, built with `-fno-exceptions` and `-fno-rtti`. A failure is a return value, and every return value of a call that reaches hardware is checked.
-- **The firmware's version stands in [`src/core/version.h`](src/core/version.h)** and is raised by hand with every release build that goes into the machine. The log writes it at every start.
+- **The firmware's version stands in [`src/core/version.h`](src/core/version.h)** and is raised by hand with every release build that goes into the machine. The log writes it at every start. [`tools/firmware-commit.py`](tools/firmware-commit.py) writes the commit into `src/core/firmware-commit.h` before every build of the firmware. Git ignores the header.
 - **`src/` takes nothing from `gist/`.** A gist is a note to read. Code in `src/` neither includes a gist nor copies one.
 - **A gist is deleted once its driver stands as code** and holds nothing that the code and the documents lack. Every reference to it then points to the code.
 

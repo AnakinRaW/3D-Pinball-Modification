@@ -1,7 +1,7 @@
 // Leads the player through the pages of the machine's settings: Settings, Sound and Lights,
-// Effects, Service with the touch calibration, the warning lights with the dialog of a failed
+// Extras, Service with the touch calibration, the warning lights with the dialog of a failed
 // device, and the warnings. Each page opens on the page stack over the page that led to it. The
-// pages keep the levels and the effects the player sets in the config, hand the sounds and the
+// pages keep the levels and the extras the player sets in the config, hand the sounds and the
 // lights their levels, and write them into the menu at the right edge.
 //
 // Design: docs/firmware/host-screens.md.
@@ -19,7 +19,7 @@
 #include "host/views/notice-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/effects-view.h"
+#include "host/views/settings/extras-view.h"
 #include "host/views/service/service-view.h"
 #include "host/views/settings/settings-view.h"
 #include "logging/warning-list.h"
@@ -38,20 +38,20 @@ public:
     ///
     /// @param host    The game host, whose lights take the levels and whose devices the warning
     ///                lights show.
-    /// @param config  The machine config, which holds the levels and the effects.
+    /// @param config  The machine config, which holds the levels and the extras.
     /// @param sounds  The sounds whose volumes the Sound page sets.
     /// @param touch   The touch driver, which the touch calibration reads and sets.
     /// @param menu    The menu at the right edge, which shows the levels and the devices.
     SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds, Touch& touch,
                   EdgeMenuView& menu)
         : stack(stack), host(host), config(config), sounds(sounds), touch(touch), menu(menu),
-          settingsPage(*this), levelsPage(*this), effectsPage(*this), servicePage(*this),
+          settingsPage(*this), levelsPage(*this), extrasPage(*this), servicePage(*this),
           calibratePage(*this), statusPage(*this), warningsPage(*this) {}
 
     SettingsPages(const SettingsPages&) = delete;
     SettingsPages& operator=(const SettingsPages&) = delete;
 
-    /// Takes the levels and the effects from the config, hands the lights their brightness and
+    /// Takes the levels and the extras from the config, hands the lights their brightness and
     /// writes the levels into the menu. A mute the config keeps silences the sounds at once.
     ///
     /// @note  The host screens call it from their begin(), after the menu's build.
@@ -71,8 +71,8 @@ public:
     /// @param sound  True for Sound, false for Lights.
     void openLevels(bool sound);
 
-    /// Opens Effects on the stack.
-    void openEffects();
+    /// Opens Extras on the stack.
+    void openExtras();
 
     /// Opens Service on the stack.
     void openService();
@@ -113,10 +113,17 @@ public:
     /// Gets a level the player set, from 0 to 100.
     int32_t level(Level which) const { return levels[which]; }
 
-    /// Turns an effect on or off and saves it in the config.
+    /// Turns an extra on or off and saves it in the config.
     ///
-    /// @param effect  EffectsView::ANIMATED or EffectsView::BOOT_FILM. Any other is refused.
-    void setEffect(uint8_t effect, bool on);
+    /// @param extra  ExtrasView::ANIMATED, ExtrasView::BOOT_FILM or ExtrasView::REPLAYS. Any
+    ///               other is refused.
+    void setExtra(uint8_t extra, bool on);
+
+    /// Gets whether the boot film plays at the start, as the config's host.boot_film holds it.
+    bool bootFilm() const;
+
+    /// Gets whether the games are recorded as replays, as the config's host.replays holds it.
+    bool replays() const;
 
     /// Mutes the sounds or lets them sound again at their levels, and saves the mute in the
     /// config as host.muted.
@@ -161,17 +168,17 @@ private:
         LevelsView view;
     };
 
-    /// Effects, with a switch for each effect.
-    class EffectsPage final : public Page {
+    /// Extras, with a switch for each extra.
+    class ExtrasPage final : public Page {
     public:
-        explicit EffectsPage(SettingsPages& owner) : Page(HostStage::EFFECTS), owner(owner) {}
+        explicit ExtrasPage(SettingsPages& owner) : Page(HostStage::EXTRAS), owner(owner) {}
         void open(lv_obj_t* layer) override;
         void close() override { view.close(); }
 
     private:
         static void pressed(uint8_t action, int32_t value, void* context);
         SettingsPages& owner;
-        EffectsView view;
+        ExtrasView view;
     };
 
     /// Service, with the firmware, the config and the lights adapter.
@@ -271,7 +278,7 @@ private:
     char statusText[LINE_BYTES] = {};
     SettingsPage settingsPage;
     LevelsPage levelsPage;
-    EffectsPage effectsPage;
+    ExtrasPage extrasPage;
     ServicePage servicePage;
     CalibratePage calibratePage;
     StatusPage statusPage;

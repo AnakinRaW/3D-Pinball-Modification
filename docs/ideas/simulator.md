@@ -97,7 +97,7 @@ The colors on the computer's screen approximate the LEDs, which look different i
 
 ### Replays
 
-A replay file holds the driver events of one game on the machine, each with the time the driver stamped, and the records the game adds, such as its score and its modes. The view reads the file from the card or receives it over USB, and starts a fresh simulation with the firmware build and the config the header names. It publishes every recorded event at its recorded time. The lamps, the screen and the sounds follow from the firmware's code.
+The machine records every game into `/replays` on the card, as the [replay recorder](../firmware/replays.md) sets out. A replay is a run file in the format the Simulate tab saves a virtual game in. It holds the driver events of one game, each with the time the driver stamped, and the records the game adds, such as its score and its modes. The view reads the file from a card in the reader or fetches it through the card service. It starts a fresh simulation with the firmware build and the config the header names. It publishes every recorded event at its recorded time. The lamps, the screen and the sounds follow from the firmware's code.
 
 The view shows the score, the ball, the phase and the running modes at the cursor, with the progress toward the modes that have not started. A timeline plays, pauses, changes the speed and seeks, and draws the events, the modes and the score over the whole game. The simulation keeps a copy of the module's memory every 5 s of simulated time, so a seek restores the nearest copy before the target and runs fast from there. The simulation compares the score and the modes it computes with the game records of the file and marks the first difference.
 
@@ -156,7 +156,7 @@ Two existing projects shaped the plan without being reused. [MPF Monitor](https:
 | Every view | Fixed numbers for the event types, so a recording and a build agree on them |
 | Rules | Modes that name their conditions and scores and count the conditions |
 | Studio's check | A debug build that sends a checksum of every lamp frame and every display picture over USB |
-| Replays | The replay recorder with its file format |
+| Replays | The [replay recorder](../firmware/replays.md) |
 | Live | The same records sent over USB while the game runs, and the card's files sent on request |
 
 ## Phases

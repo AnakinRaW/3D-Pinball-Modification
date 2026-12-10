@@ -11,7 +11,7 @@
 #include "host/views/notice-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/effects-view.h"
+#include "host/views/settings/extras-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -76,8 +76,8 @@ static_assert(countOf(ChooseNameView::ACTIONS) == ChooseNameView::OTHER + 1, "na
 static_assert(countOf(NameView::ACTIONS) == NameView::ERASE + 1, "names");
 static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::CHAMPIONS + 1, "names");
 static_assert(countOf(NoticeView::ACTIONS) == NoticeView::SECONDARY + 1, "names");
-static_assert(countOf(SettingsView::ACTIONS) == SettingsView::EFFECTS + 1, "names");
-static_assert(countOf(EffectsView::ACTIONS) == EffectsView::BOOT_FILM + 1, "names");
+static_assert(countOf(SettingsView::ACTIONS) == SettingsView::EXTRAS + 1, "names");
+static_assert(countOf(ExtrasView::ACTIONS) == ExtrasView::REPLAYS + 1, "names");
 static_assert(countOf(LevelsView::ACTIONS) == LevelsView::SECOND + 1, "names");
 static_assert(countOf(ServiceView::ACTIONS) == ServiceView::ANSWER + 1, "names");
 static_assert(countOf(SensorsView::ACTIONS) == SensorsView::SENSOR + 1, "names");
@@ -122,7 +122,7 @@ const Row ROWS[] = {
     {"levels-view", needs(LevelsView::WIDGETS, LevelsView::ACTIONS)},
     {"name-view", needs(NameView::WIDGETS, NameView::ACTIONS)},
     {"notice-view", needs(NoticeView::WIDGETS, NoticeView::ACTIONS)},
-    {"effects-view", needs(EffectsView::WIDGETS, EffectsView::ACTIONS)},
+    {"extras-view", needs(ExtrasView::WIDGETS, ExtrasView::ACTIONS)},
     {"record-sensor-view", needs(RecordSensorView::WIDGETS, RecordSensorView::ACTIONS)},
     {"sensors-view", needs(SensorsView::WIDGETS, SensorsView::ACTIONS)},
     {"service-view", needs(ServiceView::WIDGETS, ServiceView::ACTIONS, SERVICE_CONTENTS)},

@@ -9,6 +9,8 @@
 #include "components/lamps.h"
 #include "components/rotating-sea-lion.h"
 #include "core/clock.h"
+#include "core/event-names.h"
+#include "core/firmware-commit.h"
 #include "core/version.h"
 #include "drivers/solenoid-driver.h"
 #include "game/game.h"
@@ -26,7 +28,6 @@ using emscripten::val;
 
 namespace {
 
-constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
 constexpr uint32_t PULLS_KEPT = 16;    // the pulls kept between two reads of the browser
 constexpr uint32_t EVENT_DEPTH = 16;   // the stand-ins' queue, a power of two
 constexpr uint32_t US_PER_MS = 1000;
@@ -64,20 +65,10 @@ uint32_t fedCount = 0;
 std::vector<DriverEvent> logged;    // the events the host took since the browser last read them
 uint32_t loggedLost = 0;            // the events the log dropped since then, while it was full
 
-/// The names the browser gives the driver event types, in the order of DriverEventType.
-constexpr const char* TYPE_NAMES[] = {
-    "deviceFailed", "deviceRecovered", "touchDown",    "touchMoved",   "touchHeld",
-    "touchUp",      "soundEnded",      "ballDrained",  "toggleSwitched", "rotorMoved",
-    "rotorStopped", "solenoidHit",
-};
-constexpr size_t TYPE_COUNT = sizeof TYPE_NAMES / sizeof TYPE_NAMES[0];
-static_assert(TYPE_COUNT == size_t(DriverEventType::SOLENOID_HIT) + 1,
-              "every driver event type has a name");
-
 /// Gets the type of a name the browser gives, false for a name no type has.
 bool typeOf(const std::string& name, DriverEventType& type) {
-    for (size_t i = 0; i < TYPE_COUNT; ++i) {
-        if (name == TYPE_NAMES[i]) {
+    for (size_t i = 0; i < DRIVER_EVENT_NAME_COUNT; ++i) {
+        if (name == DRIVER_EVENT_NAMES[i]) {
             type = DriverEventType(i);
             return true;
         }
@@ -116,7 +107,7 @@ const char* stageName(HostStage s) {
         case HostStage::RETURNING: return "returning";
         case HostStage::SETTINGS: return "settings";
         case HostStage::LEVELS: return "levels";
-        case HostStage::EFFECTS: return "effects";
+        case HostStage::EXTRAS: return "extras";
         case HostStage::SERVICE: return "service";
         case HostStage::CALIBRATING: return "calibrating";
         case HostStage::RESTARTED: return "restarted";
@@ -160,7 +151,7 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
     made.add(videoSounds());
     made.add(*videoPlayer());
     made.add(seaLion);
-    made.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
+    made.begin(GAMES, GAME_COUNT, shown.bootFilm(), false);
     shown.begin();
     host = &made;
     screens = &shown;
@@ -316,7 +307,7 @@ val dispatched() {
     for (const DriverEvent& e : logged) {
         val r = val::object();
         r.set("time", e.time);
-        r.set("type", size_t(e.type) < TYPE_COUNT ? TYPE_NAMES[size_t(e.type)] : "");
+        r.set("type", driverEventName(e.type));
         r.set("source", e.source);
         r.set("payload", e.payload);
         events.call<void>("push", r);
@@ -328,9 +319,10 @@ val dispatched() {
     return out;
 }
 
-// Gets the firmware's version and build the module was compiled from, such as "0.1.0 release".
+// Gets the firmware's version, build and commit the module was compiled from, such as
+// "0.1.0 release f1ac42a".
 std::string firmwareVersion() {
-    return std::string(FIRMWARE_VERSION) + " " + FIRMWARE_BUILD;
+    return std::string(FIRMWARE_VERSION) + " " + FIRMWARE_BUILD + " " + FIRMWARE_COMMIT;
 }
 
 // Gets whether the host holds the bumpers' contacts armed, so a ball on a contact fires the coil.
