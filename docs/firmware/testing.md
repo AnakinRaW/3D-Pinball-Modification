@@ -1100,6 +1100,7 @@ The program `start-up` checks the [main program](general-design.md#main-program)
 |---|---|---|---|
 | `priorities` | Teensy | Begin the card, the audio, the display and the touch as the main task does and run `checkInterruptPriorities()`. Then set the display's interrupt to another priority and run it again | The first run finds every enabled interrupt at the priority the [interrupt table](general-design.md#interrupts) lists. The second finds the display's interrupt off its row |
 | `heap` | Teensy | Take a block with `malloc()` in the constructor of a static object, and a second block in the main task | Both blocks lie in RAM2, and they do not overlap |
+| `ram2-statics` | Teensy | Fill the host's and the game's static variables in RAM2 with a pattern, read `Presses::starved()` and restart | `starved()` read the pattern, so its counter lies in RAM2. After the restart `starved()` and `Presses::used()` give 0, while a mark in RAM2 outside those variables kept its value |
 
 ### Page stack
 

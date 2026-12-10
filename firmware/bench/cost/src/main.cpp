@@ -41,7 +41,8 @@
 #include "drivers/storage.h"
 #include "host/screen-access.h"
 #include "components/controls.h"
-#include "host/views/settings-views.h"
+#include "host/views/settings/levels-view.h"
+#include "host/views/settings/settings-view.h"
 #include "logging/debug-log.h"
 
 constexpr uint32_t CPU_MHZ = 600;           // teensy-4.1 model: f_cpu
