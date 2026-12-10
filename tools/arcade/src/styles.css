@@ -405,6 +405,12 @@ svg.sim-features .lamp-strip.sim-lit {
   display: none;
 }
 
+.overlay .virtual-ball {
+  fill: #d9dde2;
+  stroke: #3a3f4b;
+  stroke-width: 0.6;
+}
+
 .overlay .halo {
   fill: none;
   stroke: var(--accent);
@@ -884,6 +890,10 @@ button.small:disabled {
   font-size: 28px;
   letter-spacing: 0.04em;
 }
+/* a game without a picture takes the hue its id picks */
+.game-thumb.placeholder[style] {
+  background-color: hsl(var(--hue) 55% 40%);
+}
 .game-thumb.small {
   font-size: 16px;
 }
@@ -1001,19 +1011,419 @@ body.dragging {
   text-anchor: middle;
 }
 
-/* the Games view: a launcher over the whole screen, in flat colors */
+/* The machine's look, which the Features view, the Games view and the play view wear: the colors, fonts
+   and controls of the firmware's host screens (docs/firmware/host-screens.md). The three views stay dark
+   in either theme, as the machine's display does. Inside them the app's tokens take the machine's colors,
+   so the bars over the stage, the chips and the drawing's rings follow. */
+@font-face {
+  font-family: "Archivo Black";
+  src: url("../../../firmware/fonts/archivo-black-latin-400-normal.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Montserrat";
+  src: url("../../../firmware/fonts/montserrat-latin-600-normal.woff") format("woff");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Montserrat";
+  src: url("../../../firmware/fonts/montserrat-latin-700-normal.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../../../firmware/fonts/jetbrains-mono-latin-700-normal.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Machine Icons";
+  src: url("../../../firmware/fonts/fa-solid-900.ttf") format("truetype");
+  font-weight: 900;
+  font-display: block;
+}
+.features-page,
+.games-view,
+.play-view {
+  --night: #0e061a;
+  --velvet: #2c0a46;
+  --ray: #781228;
+  --frame: #c8242f;
+  --cabinet: #b3242d;
+  --shadow: #5e1016;
+  --gold: #e8c04a;
+  --bulb: #ffd65a;
+  --bulb-off: #5a3c1e;
+  --cream: #fff4d6;
+  --cyan: #78ffe6;
+  --neon: #ff7b85;
+  --title-font: "Archivo Black", "Arial Black", sans-serif;
+  --text-font: "Montserrat", "Segoe UI", sans-serif;
+  --digit-font: "JetBrains Mono", Consolas, monospace;
+  --bg: var(--night);
+  --bar: #160a26;
+  --panel: var(--velvet);
+  --line: #45285e;
+  --text: var(--cream);
+  --muted: #cbbfa9;
+  --faint: #8f8199;
+  --accent: var(--gold);
+  --on-accent: #2a0d06;
+  --badge: var(--gold);
+  --on-badge: #2a0d06;
+  color-scheme: dark;
+  color: var(--cream);
+  background: var(--night);
+  font-family: var(--text-font);
+  font-weight: 600;
+}
+/* a button is a plate with a gold rim: red the normal one, gold the one the page is for, violet the way out */
+button.plate,
+.features-page .nav button {
+  --fill: var(--cabinet);
+  --edge: var(--shadow);
+  --ink: var(--cream);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fill) 80%, white) 0%, var(--fill) 50%);
+  box-shadow: 0 3px 0 var(--edge), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  color: var(--ink);
+  font-family: var(--title-font);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.12s;
+}
+button.plate:hover:not(:disabled),
+.features-page .nav button:hover {
+  filter: brightness(1.1);
+}
+button.plate:active:not(:disabled),
+button.plate[aria-pressed="true"],
+.features-page .nav button:active {
+  --fill: var(--shadow);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--edge), inset 0 2px 5px rgb(0 0 0 / 0.4);
+}
+button.plate.gold {
+  --fill: var(--gold);
+  --edge: #7d5d10;
+  --ink: #2a0d06;
+  border-color: var(--bulb);
+}
+button.plate.violet {
+  --fill: var(--velvet);
+  --edge: #12041d;
+}
+button.plate.quiet {
+  --fill: var(--night);
+  --edge: #000;
+  --ink: var(--gold);
+  border-color: rgb(232 192 74 / 0.55);
+}
+button.plate:disabled {
+  --fill: #2b2234;
+  --edge: #140d1a;
+  --ink: #9b8fa8;
+  border-color: #4d4258;
+  box-shadow: none;
+  cursor: default;
+}
+button.plate:focus-visible,
+.games-view button:focus-visible,
+.features-page button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+/* an icon of the font the host screens draw their symbols from */
+.glyph::before {
+  font-family: "Machine Icons";
+  font-weight: 900;
+  font-style: normal;
+  font-size: 0.95em;
+  letter-spacing: 0;
+}
+.glyph[data-glyph="play"]::before {
+  content: "\f04b";
+}
+.glyph[data-glyph="pause"]::before {
+  content: "\f04c";
+}
+.glyph[data-glyph="restart"]::before {
+  content: "\f2f9";
+}
+.glyph[data-glyph="leave"]::before {
+  content: "\f52b";
+}
+.glyph[data-glyph="save"]::before {
+  content: "\f0c7";
+}
+.glyph[data-glyph="card"]::before {
+  content: "\f7c2";
+}
+.glyph[data-glyph="upload"]::before {
+  content: "\f093";
+}
+.glyph[data-glyph="rules"]::before {
+  content: "\f02d";
+}
+/* the marquee bulbs under a header band, lit and unlit in turn; they chase while the machine runs */
+.bulbs {
+  flex: none;
+  height: 14px;
+  background:
+    radial-gradient(circle, var(--bulb) 0 2.6px, rgb(255 214 90 / 0.35) 3.4px, transparent 5.5px) 0 50% / 24px 14px repeat-x,
+    radial-gradient(circle, var(--bulb-off) 0 2.6px, transparent 3.2px) 12px 50% / 24px 14px repeat-x;
+}
+.bulbs.chase {
+  animation: bulbs-chase 0.8s steps(1) infinite;
+}
+@keyframes bulbs-chase {
+  50% {
+    background-position: 12px 50%, 0 50%;
+  }
+}
+/* the boot film's sunburst: rays of crimson and violet that fan out from below */
+.sunburst {
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 100%, rgb(14 6 26 / 0.15) 0, rgb(14 6 26 / 0.7) 55%, var(--night) 100%),
+    repeating-conic-gradient(from -90deg at 50% 100%, var(--ray) 0 7.5deg, var(--velvet) 7.5deg 15deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bulbs.chase {
+    animation: none;
+  }
+}
+
+/* the Features view: the list under the header band, the features as lamps that light when picked,
+   and the feature's or the part's card under the curtain's valance */
+.features-page .list,
+.features-page .side {
+  padding: 0 0 20px;
+  background: var(--night);
+}
+.features-page .list {
+  border-right: 2px solid var(--gold);
+}
+.features-page .side {
+  border-left: 2px solid var(--gold);
+}
+.features-page .list h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  background: linear-gradient(180deg, #d93340 0%, var(--frame) 45%, #a51d27 100%);
+  border-bottom: 2px solid var(--gold);
+  color: var(--cream);
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 var(--shadow);
+}
+.features-page .list h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin-top: 2px;
+  height: 14px;
+  background:
+    radial-gradient(circle, var(--bulb) 0 2.6px, rgb(255 214 90 / 0.35) 3.4px, transparent 5.5px) 0 50% / 24px 14px repeat-x,
+    radial-gradient(circle, var(--bulb-off) 0 2.6px, transparent 3.2px) 12px 50% / 24px 14px repeat-x,
+    var(--night);
+}
+.features-page .list > .muted {
+  margin: 22px 18px 10px;
+  color: rgb(255 244 214 / 0.72);
+}
+.features-page .list h3 {
+  margin: 22px 18px 8px;
+  color: var(--gold);
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+.features-page .features {
+  padding: 0 10px;
+}
+.features-page .feature {
+  padding: 9px 10px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  color: var(--cream);
+}
+.features-page .feature:hover {
+  background: rgb(44 10 70 / 0.55);
+}
+.features-page .feature.selected {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, var(--velvet), rgb(44 10 70 / 0.45));
+  box-shadow: 0 0 18px rgb(232 192 74 / 0.18);
+}
+/* a feature's number is a marquee bulb: unlit in the list, lit for the picked feature */
+.features-page .feature .num {
+  width: 26px;
+  height: 26px;
+  background: var(--bulb-off);
+  color: var(--cream);
+  font-family: var(--digit-font);
+  font-size: 12px;
+  box-shadow: inset 0 -2px 3px rgb(0 0 0 / 0.35);
+}
+.features-page .feature.selected .num {
+  background: radial-gradient(circle at 35% 30%, #fff6cf 0, var(--bulb) 45%, #c9952a 100%);
+  color: #2a0d06;
+  box-shadow: 0 0 12px rgb(255 214 90 / 0.65);
+}
+.features-page .feature .name {
+  font-weight: 700;
+}
+.features-page .feature .summary,
+.features-page .feature .section {
+  color: rgb(255 244 214 / 0.72);
+}
+.features-page .card {
+  padding: 30px 22px 0;
+  background:
+    radial-gradient(circle at 50% 0, var(--frame) 0 8px, var(--gold) 8.5px 9.5px, transparent 10px) 0 0 / 20px 12px repeat-x;
+}
+.features-page .card-head {
+  min-height: 24px;
+}
+.features-page .eyebrow {
+  margin: 0;
+  color: var(--cyan);
+  font-weight: 700;
+  font-size: 13px;
+}
+.features-page .card h2 {
+  margin: 6px 0 10px;
+  color: var(--gold);
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 var(--shadow), 0 0 18px rgb(232 192 74 / 0.3);
+}
+.features-page .lead {
+  color: var(--cream);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.features-page .card p {
+  color: rgb(255 244 214 / 0.88);
+  line-height: 1.55;
+}
+.features-page .card h3 {
+  margin: 0 0 6px;
+  color: var(--cream);
+  font-size: 15px;
+}
+.features-page .card h4 {
+  margin: 16px 0 6px;
+  color: var(--gold);
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+.features-page .feature-row {
+  margin-top: 16px;
+  padding: 2px 14px 12px;
+  border: 1px solid rgb(232 192 74 / 0.22);
+  border-radius: 10px;
+  background: rgb(44 10 70 / 0.5);
+}
+.features-page .feature-row h3 {
+  margin-top: 12px;
+}
+.features-page .feature-row h4:first-child {
+  margin-top: 12px;
+}
+.features-page .chip {
+  padding: 4px 12px;
+  border: 1.5px solid rgb(232 192 74 / 0.5);
+  background: var(--velvet);
+  color: var(--cream);
+  font-family: var(--text-font);
+  font-weight: 700;
+}
+.features-page .chip:hover {
+  border-color: var(--bulb);
+  background: var(--gold);
+  color: #2a0d06;
+}
+.features-page .nav {
+  margin-top: 26px;
+}
+.features-page .nav button {
+  min-height: 38px;
+  font-size: 12px;
+}
+.features-page .close {
+  color: var(--gold);
+  font-size: 24px;
+  line-height: 1;
+}
+.features-page .close:hover {
+  color: var(--bulb);
+}
+.features-page dl {
+  padding: 12px 14px;
+  border: 1px solid rgb(232 192 74 / 0.22);
+  border-radius: 10px;
+  background: rgb(44 10 70 / 0.5);
+}
+.features-page dt {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 13px;
+}
+.features-page dd code {
+  color: var(--cyan);
+  font-family: var(--digit-font);
+}
+
+/* the Games view: the source tabs on the header band, the picked game's launch card and the line-up */
 .games-view {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 100%, rgb(14 6 26 / 0.55) 0, rgb(14 6 26 / 0.88) 50%, var(--night) 100%),
+    repeating-conic-gradient(from -90deg at 50% 100%, var(--ray) 0 6deg, var(--velvet) 6deg 12deg);
 }
 .games-bar {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--line);
+  padding: 10px max(24px, calc((100% - 1240px) / 2));
+  background: linear-gradient(180deg, #d93340 0%, var(--frame) 45%, #a51d27 100%);
+  border-bottom: 2px solid var(--gold);
+}
+.games-view > .bulbs {
+  background-color: var(--night);
 }
 .filter-chips {
   display: flex;
@@ -1025,224 +1435,254 @@ body.dragging {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: none;
-  font-weight: 600;
-  color: var(--muted);
+  min-height: 34px;
+  padding: 0 6px 0 12px;
+  border-radius: 8px;
+  border: 1.5px solid rgb(255 244 214 / 0.4);
+  background: rgb(14 6 26 / 0.5);
+  color: var(--cream);
+  font-family: var(--text-font);
+  font-weight: 700;
+  font-size: 13px;
 }
 .filter-chip:hover {
-  color: var(--text);
-  border-color: var(--muted);
+  border-color: var(--bulb);
 }
 .filter-chip.on {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
+  background: var(--gold);
+  border-color: var(--bulb);
+  color: #2a0d06;
 }
 .filter-chip .count {
-  min-width: 22px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--line);
-  color: var(--text);
+  min-width: 24px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--night);
+  color: var(--cyan);
+  font-family: var(--digit-font);
   font-size: 12px;
   text-align: center;
 }
-.filter-chip.on .count {
-  background: var(--bg);
-}
-.open-card {
-  padding: 8px 18px;
-  border-radius: 999px;
-  border: none;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-}
-.open-card:disabled,
-.hero-play:disabled,
-.hero-rules:disabled {
-  opacity: 0.55;
-  cursor: default;
+.games-bar .open-card {
+  min-height: 36px;
 }
 .games-stage {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 24px 24px 80px;
+  padding: 22px max(24px, calc((100% - 1240px) / 2)) 48px;
 }
+/* the picked game as the machine's launch card: its picture between the curtains, its name in gold. It
+   takes two columns and two rows of the line-up. */
 .game-hero {
   --hue: 215;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  height: clamp(240px, 34vh, 340px);
+  grid-column: span 2;
+  grid-row: span 2;
+  align-self: start;
   overflow: hidden;
-  border-radius: 18px;
-  margin-bottom: 28px;
-  background: hsl(var(--hue) 35% 14%);
-  box-shadow: 0 0 0 1px hsl(var(--hue) 60% 40% / 0.5), 0 18px 50px hsl(var(--hue) 70% 30% / 0.35);
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  background: var(--night);
+  box-shadow: 0 0 0 4px rgb(14 6 26 / 0.7), 0 18px 40px rgb(0 0 0 / 0.55);
 }
-.game-hero.empty {
-  grid-template-columns: 1fr;
-  height: auto;
-  min-height: 240px;
-  background: var(--panel);
-  box-shadow: 0 0 0 1px var(--line);
+.hero-stage {
+  position: relative;
+  padding: 24px 30px 12px;
+  background:
+    radial-gradient(circle at 50% 0, var(--frame) 0 8px, var(--gold) 8.5px 9.5px, transparent 10px) 0 0 / 20px 12px repeat-x,
+    linear-gradient(180deg, var(--velvet), var(--night));
+}
+.hero-stage::before,
+.hero-stage::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  background: repeating-linear-gradient(90deg, #7e121b 0 4px, var(--frame) 4px 9px, #a01b25 9px 11px);
+  box-shadow: 0 0 12px rgb(0 0 0 / 0.6);
+}
+.hero-stage::before {
+  left: 0;
+  border-bottom-right-radius: 14px;
+}
+.hero-stage::after {
+  right: 0;
+  border-bottom-left-radius: 14px;
 }
 .hero-art {
+  position: relative;
+  z-index: 1;
   overflow: hidden;
-  min-height: 0;
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.5);
 }
 .hero-art .game-thumb {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
   border-radius: 0;
-  font-size: 120px;
-  animation: hero-drift 18s ease-in-out infinite alternate;
+  font-size: 64px;
 }
 .hero-body {
-  padding: 36px 38px;
-  color: #f2f4f8;
-  align-self: center;
-}
-.game-hero.empty .hero-body {
-  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px 20px;
+  text-align: center;
 }
 .game-hero h1 {
-  margin: 12px 0 6px;
-  font-size: 48px;
+  margin: 2px 0 0;
+  color: var(--gold);
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 28px;
   line-height: 1.05;
-  letter-spacing: -0.01em;
-}
-.hero-kicker {
-  margin: 0;
-  color: var(--muted);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
-  font-size: 12px;
+  text-shadow: 0 2px 0 var(--shadow), 0 0 18px rgb(232 192 74 / 0.35);
+  overflow-wrap: anywhere;
 }
 .hero-path {
-  margin: 0 0 12px;
-  color: hsl(var(--hue) 20% 75%);
+  margin: 0;
+  color: rgb(255 244 214 / 0.72);
+  font-size: 12px;
+}
+.hero-path code {
+  font-family: var(--digit-font);
+}
+.hero-version {
+  display: block;
+}
+.game-hero .chips {
+  justify-content: center;
 }
 .game-hero .chip {
-  background: hsl(var(--hue) 35% 22%);
-  border-color: hsl(var(--hue) 40% 32%);
-  color: #f2f4f8;
+  background: var(--velvet);
+  border-color: rgb(232 192 74 / 0.3);
+  color: var(--cream);
+}
+.machine-install {
+  margin: 0;
+  font-size: 12px;
+}
+.machine-install .muted {
+  color: rgb(255 244 214 / 0.72);
+}
+.games-view .errors {
+  padding: 0;
+  color: var(--neon);
+  font-size: 12px;
 }
 .hero-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   gap: 10px;
-  margin-top: 22px;
+  width: 100%;
+  margin-top: 6px;
 }
-.hero-play {
-  padding: 12px 30px;
-  border: none;
-  border-radius: 999px;
-  background: hsl(var(--hue) 75% 52%);
-  color: #fff;
-  font-weight: 800;
-  font-size: 16px;
+.hero-actions .hero-play {
+  min-height: 50px;
+  font-size: 17px;
 }
-.game-hero.empty .hero-play {
-  margin-top: 18px;
-  background: var(--accent);
-  color: var(--on-accent);
+.game-hero.empty {
+  max-width: 360px;
 }
-.hero-rules {
-  padding: 12px 24px;
-  border-radius: 999px;
-  border: 1px solid hsl(var(--hue) 40% 45%);
-  background: none;
-  color: #f2f4f8;
-  font-weight: 700;
+.game-hero.empty .hero-body {
+  padding: 34px 24px;
+  gap: 16px;
 }
 .badge {
   display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-family: var(--text-font);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   background: #4b5263;
   color: #fff;
 }
 .badge.card {
-  background: #8e3fd6;
+  background: var(--night);
+  color: var(--cyan);
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
 }
 .badge.firmware {
-  background: #c6741f;
+  background: var(--gold);
+  color: #2a0d06;
 }
 .badge.repo {
-  background: #2a8a50;
+  background: #3fa66b;
+  color: #06140c;
 }
+/* the line-up: every game as the card the machine shows for it */
 .cover-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  grid-auto-flow: dense;
+  gap: 16px;
 }
-.cover {
+button.cover {
   --hue: 215;
-  position: relative;
-  overflow: hidden;
-  padding: 0;
-  border: none;
-  border-radius: 14px;
-  background: var(--panel);
-  text-align: left;
-  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.22s;
-  box-shadow: 0 0 0 1px var(--line);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border: 2px solid rgb(232 192 74 / 0.4);
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--velvet), var(--night) 70%);
+  color: var(--cream);
+  text-align: center;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-.cover .game-thumb {
-  border-radius: 0;
-  aspect-ratio: 4 / 3;
-  font-size: 60px;
-  transition: transform 0.4s;
+button.cover:hover {
+  border-color: var(--gold);
 }
-.cover:hover {
-  transform: translateY(-6px) scale(1.03);
-  box-shadow: 0 0 0 2px hsl(var(--hue) 75% 55%), 0 16px 34px hsl(var(--hue) 75% 45% / 0.4);
+.game-hero.cover {
+  border-color: var(--bulb);
+  box-shadow: 0 0 0 4px rgb(14 6 26 / 0.7), 0 0 26px rgb(255 214 90 / 0.3), 0 18px 40px rgb(0 0 0 / 0.55);
 }
-.cover:hover .game-thumb {
-  transform: scale(1.06);
+button.cover .game-thumb {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(232 192 74 / 0.3);
+  font-size: 34px;
 }
 .cover-info {
-  display: block;
-  padding: 10px 12px 12px;
-  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
 }
-.cover-info .game-title {
-  font-size: 16px;
+.games-view .game-title {
+  max-width: 100%;
+  color: var(--gold);
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
-.cover-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
+.games-view .game-error {
+  color: var(--neon);
+  font-weight: 700;
 }
-.cover.selected {
-  box-shadow: 0 0 0 3px hsl(var(--hue) 80% 58%);
-  animation: cover-pulse 2s ease-in-out infinite;
+/* a game without a picture: its initials in gold on the sunburst, its rays turned by the hue its id picks */
+.games-view .game-thumb.placeholder {
+  background:
+    radial-gradient(ellipse 80% 75% at 50% 50%, rgb(14 6 26 / 0.1) 0, rgb(14 6 26 / 0.7) 100%),
+    repeating-conic-gradient(from calc(var(--hue) * 1deg) at 50% 50%, var(--ray) 0 10deg, var(--velvet) 10deg 20deg);
+  color: var(--gold);
+  font-family: var(--title-font);
+  font-weight: 400;
+  text-shadow: 0 3px 0 var(--shadow), 0 0 18px rgb(232 192 74 / 0.4);
 }
-@keyframes cover-pulse {
-  50% {
-    box-shadow: 0 0 0 3px hsl(var(--hue) 80% 58%), 0 0 26px hsl(var(--hue) 80% 55% / 0.6);
-  }
-}
-@keyframes hero-drift {
-  from {
-    transform: scale(1.02);
-  }
-  to {
-    transform: scale(1.1) translateX(-2%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-art .game-thumb,
-  .cover.selected {
-    animation: none;
+@media (max-width: 560px) {
+  .game-hero {
+    grid-column: 1 / -1;
   }
 }
 

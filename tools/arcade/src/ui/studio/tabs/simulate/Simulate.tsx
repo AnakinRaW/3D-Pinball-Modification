@@ -1,17 +1,28 @@
 // The Simulate tab: the simulated machine. The stage shows the machine in 3D beside its display, a click
 // on a part raises what that part's driver reports, and the firmware's host leads the display as on
-// the machine. The right panel holds the power switch, the toggle switch and the lights' brightness.
+// the machine. The machine shows what the firmware does: the lamps, the coils that pull, the sensors
+// that fired and the sea lion's turn. The ball of virtual play rolls on it, played with the keys. The
+// right panel holds the power switch, the run with its clock, the ball and the toggle switch.
 import { useEffect } from "preact/hooks";
+import { ROTOR_STEPS } from "../../../../sim/host";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../../../../sim/screen";
+import { machineSound } from "../../../../sim/sound";
 import type { Model, State } from "../../../../state";
 import { MachineStage } from "../../MachineStage";
-import { LightsBrightness } from "../lights/Lights";
 import { ScreenPanel } from "../screens/ScreenPanel";
-import { clickPart, flipToggle, machine, pickChanged, power, powerOff, powerOn, pulled, runMachine, stage, toggle } from "./simulate-state";
+import { BallPanel } from "./BallPanel";
+import { shown } from "./ball-state";
+import { RunPanel } from "./RunPanel";
+import { busy, clickPart, flashed, flipToggle, machine, paused, pickChanged, power, powerOff, powerOn, pulled, replay, rotor, runMachine, screenShown, speed, stage, toggle } from "./simulate-state";
 import "./simulate.css";
 
 const MAX_STEP_MS = 100; // a pass of the clock never runs the machine further, so a hidden tab does not jump
 const OFF_SCALE = 2; // the dark display's scale, the display's own at first
+// the sea lion's rod in the drawing, mm, as the trailer's runs.py places it
+const SEA_LION_PIVOT: [number, number] = [120.43, 169.65];
+
+// The sea lion turned as its last ROTOR_MOVED left it, for the views.
+export const seaLionTurn = () => [{ id: "sea-lion", pivot: SEA_LION_PIVOT, radians: (rotor.value / ROTOR_STEPS) * 2 * Math.PI }];
 
 const POWER_LABELS: Record<string, string> = {
   off: "Off",
@@ -21,8 +32,9 @@ const POWER_LABELS: Record<string, string> = {
   failed: "The machine did not start",
 };
 
-// Runs the machine in real time while Simulate shows, and paints the machine dark while it is off.
-function useSimulateClock(model: Model, state: State) {
+// Runs the machine at the clock's pace while Simulate or the play view shows, plays its sound, and
+// paints the machine dark while it is off.
+export function useMachineClock(model: Model, state: State) {
   useEffect(() => {
     let frame = 0;
     let last = performance.now();
@@ -31,17 +43,19 @@ function useSimulateClock(model: Model, state: State) {
       const dt = Math.min(now - last, MAX_STEP_MS);
       last = now;
       const m = machine.value;
-      if (m && power.value === "on") {
-        carry += dt;
+      if (m && power.value === "on" && !paused.value && !busy.value) {
+        carry += dt * speed.value;
         const ms = Math.floor(carry);
         carry -= ms;
         if (ms > 0) runMachine(m, ms, model, state);
       }
+      machineSound.follow(power.value === "on" ? m : null, paused.value || busy.value, speed.value);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      machineSound.follow(null, false, 1);
       state.glow.value = null;
     };
   }, []);
@@ -72,12 +86,21 @@ function DarkDisplay() {
 }
 
 export function SimulateStage({ model, state }: { model: Model; state: State }) {
-  useSimulateClock(model, state);
+  useMachineClock(model, state);
   const m = machine.value;
   return (
     <div class="simulate-stage">
       <div class="simulate-machine">
-        <MachineStage model={model} state={state} onPart={clickPart} pulled={new Set(pulled.value.keys())} />
+        <MachineStage
+          model={model}
+          state={state}
+          onPart={clickPart}
+          pulled={new Set(pulled.value.keys())}
+          flashed={new Set(flashed.value.keys())}
+          turned={seaLionTurn()}
+          moving={shown}
+          screen={screenShown}
+        />
       </div>
       <div class="simulate-display">{m && power.value === "on" ? <ScreenPanel module={m} /> : <DarkDisplay />}</div>
     </div>
@@ -109,13 +132,14 @@ export function SimulateSide({ model, state }: { model: Model; state: State }) {
           <dd data-testid="simulate-game">{game ? `${game.title}${game.source === "firmware" ? "" : " · not in the firmware"}` : "–"}</dd>
         </dl>
       </section>
+      <RunPanel model={model} state={state} />
+      <BallPanel model={model} />
       <section class="card simulate-inputs">
         <h2>Inputs</h2>
-        <button class={`simulate-toggle${toggle.value ? " on" : ""}`} data-action="toggle" aria-pressed={toggle.value === 1} disabled={!on} onClick={flipToggle}>
+        <button class={`simulate-toggle${toggle.value ? " on" : ""}`} data-action="toggle" aria-pressed={toggle.value === 1} disabled={!on || !!replay.value} onClick={flipToggle}>
           Toggle switch · {toggle.value}
         </button>
       </section>
-      <LightsBrightness model={model} module={on ? machine.value : null} />
     </div>
   );
 }

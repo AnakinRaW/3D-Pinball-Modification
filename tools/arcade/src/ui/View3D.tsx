@@ -3,6 +3,7 @@
 // feature that shows the part or opens its card, and in the studio it picks the effect's target. The marked
 // parts glow. The lamps light in fixed colors, and in the studio in the colors the firmware sends.
 import "@fontsource/bungee/latin-400.css";
+import { effect, type ReadonlySignal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -14,6 +15,7 @@ import { featureAt } from "../model/features";
 import { resolveItem } from "../model/part-card";
 import { shortName } from "../model/playfield";
 import type { Model, State } from "../state";
+import { SCREEN_HEIGHT, SCREEN_WIDTH, rgb565ToRgba, type ScreenModule } from "../sim/screen";
 import { loadMachine, type Machine } from "../three/model";
 import { RampSwitch } from "./RampSwitch";
 import { targetOf } from "./studio/tabs/lights/Lights";
@@ -55,13 +57,34 @@ const VIEWS: Record<string, { pos: [number, number, number]; at: [number, number
 if (import.meta.hot) import.meta.hot.accept(() => location.reload());
 
 // What a stage adds to the view: a click on a part that sets something off, which takes the click in
-// place of the pick where it returns true, and the parts a coil holds pulled.
+// place of the pick where it returns true, the parts a coil holds pulled, the parts whose sensor
+// fired, and the parts that turn, each with its pivot in the drawing and its angle in radians. What
+// moves every frame, the ball and the flippers, comes as a signal the views follow without drawing the
+// stage again.
 export interface PartActions {
   onPart?: (id: string) => boolean;
   pulled?: Set<string>;
+  flashed?: Set<string>;
+  turned?: Turn[];
+  moving?: ReadonlySignal<Moving>;
+  screen?: ReadonlySignal<ScreenModule | null>; // the machine whose screen the display shows, null while it is off
 }
 
-export function View3D({ model, state, onClose, onPart, pulled }: { model: Model; state: State; onClose: () => void } & PartActions) {
+// The ball's center in the drawing with its height over the board in mm, null while no ball shows,
+// and the parts that turn with it.
+export interface Moving {
+  ball: [number, number, number] | null;
+  turned: Turn[];
+  spinner?: number; // rad the spinner's flap stands turned about its rod
+}
+
+export interface Turn {
+  id: string;
+  pivot: [number, number];
+  radians: number;
+}
+
+export function View3D({ model, state, onClose, onPart, pulled, flashed, turned, moving, screen }: { model: Model; state: State; onClose: () => void } & PartActions) {
   // the newest click handler, which the listeners set up once reach
   const partClick = useRef(onPart);
   partClick.current = onPart;
@@ -71,6 +94,7 @@ export function View3D({ model, state, onClose, onPart, pulled }: { model: Model
     mark: (ids: Set<string>, through: Set<string>) => void;
     dim: (on: boolean) => void;
     invalidate: () => void;
+    drawNow: () => void;
   } | null>(null);
   const machine = useRef<Machine | null>(null);
   const overlay = useRef<SVGSVGElement>(null);
@@ -222,7 +246,7 @@ export function View3D({ model, state, onClose, onPart, pulled }: { model: Model
         mesh.material = v;
       }
     };
-    api.current = { go, mark, dim, invalidate };
+    api.current = { go, mark, dim, invalidate, drawNow: () => draw() };
 
     if (model.machineGlb)
       loadMachine(model.machineGlb, model.pf).then(
@@ -299,16 +323,18 @@ export function View3D({ model, state, onClose, onPart, pulled }: { model: Model
       return gliding;
     };
 
+    const draw = () => {
+      dirty = false;
+      if (dimmed) composer.render();
+      else renderer.render(scene, camera);
+      if (drawMarks()) dirty = true;
+    };
     let frame = 0;
     const loop = () => {
       frame = requestAnimationFrame(loop);
       // the camera still moves while its damping runs out
       if (controls.update()) dirty = true;
-      if (!dirty) return;
-      dirty = false;
-      if (dimmed) composer.render();
-      else renderer.render(scene, camera);
-      if (drawMarks()) dirty = true;
+      if (dirty) draw();
     };
     loop();
 
@@ -325,6 +351,8 @@ export function View3D({ model, state, onClose, onPart, pulled }: { model: Model
       const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
       const hit = ray.intersectObjects(parts, false).find((h) => shown(h.object));
       const item = resolveItem(model.pf, hit ? (hit.object.userData.ids as string[]) : []);
+      // the play view takes no clicks on the machine, whose inputs come from the ball
+      if (state.view.value === "play") return;
       if (state.view.value === "studio") {
         if (item && partClick.current?.(item.id)) return;
         if (hit && machine.current) state.pointed.value = machine.current.toDrawing(hit.point);
@@ -351,10 +379,11 @@ export function View3D({ model, state, onClose, onPart, pulled }: { model: Model
     };
   }, [model]);
 
-  // the lamps in the firmware's colors in the studio, in fixed colors elsewhere
+  // the lamps in the firmware's colors in the studio and the play view, in fixed colors elsewhere
   const glow = state.glow.value;
   const inStudio = state.view.value === "studio";
-  useEffect(() => api.current?.dim(inStudio), [inStudio]);
+  const lit = inStudio || state.view.value === "play";
+  useEffect(() => api.current?.dim(lit), [lit]);
   useEffect(() => {
     if (ready) machine.current?.paint(glow);
     api.current?.invalidate();
@@ -365,6 +394,69 @@ export function View3D({ model, state, onClose, onPart, pulled }: { model: Model
     if (ready) machine.current?.pull(new Set(pulledKey ? pulledKey.split(" ") : []));
     api.current?.invalidate();
   }, [ready, pulledKey]);
+  // the parts whose sensor fired
+  const flashedKey = [...(flashed ?? [])].sort().join(" ");
+  useEffect(() => {
+    if (ready) machine.current?.flash(new Set(flashedKey ? flashedKey.split(" ") : []));
+    api.current?.invalidate();
+  }, [ready, flashedKey]);
+  // the parts that turn
+  const turnedKey = JSON.stringify(turned ?? []);
+  useEffect(() => {
+    if (ready) for (const t of turned ?? []) machine.current?.turn(t.id, t.pivot, t.radians);
+    api.current?.invalidate();
+  }, [ready, turnedKey]);
+  // The ball and the flippers, drawn at once each time they move. The clock moves them in its frame,
+  // which may come after the view's own in the same frame, so a flipper waits for no further frame.
+  useEffect(() => {
+    if (!ready || !moving) return;
+    const stop = effect(() => {
+      const now = moving.value;
+      machine.current?.ball(now.ball);
+      for (const t of now.turned) machine.current?.turn(t.id, t.pivot, t.radians);
+      machine.current?.spin(now.spinner ?? 0);
+      api.current?.drawNow();
+    });
+    return () => {
+      stop();
+      machine.current?.ball(null);
+    };
+  }, [ready, moving]);
+  // The machine's screen on the display, drawn each frame it changes, as the play view's display draws it.
+  useEffect(() => {
+    if (!ready || !screen) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = SCREEN_WIDTH;
+    canvas.height = SCREEN_HEIGHT;
+    const ctx = canvas.getContext("2d");
+    const image = ctx?.createImageData(SCREEN_WIDTH, SCREEN_HEIGHT);
+    let module: ScreenModule | null = null;
+    let shownRectangles = -1;
+    let frame = 0;
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      const m = screen.value;
+      if (m !== module) {
+        module = m;
+        shownRectangles = -1;
+        machine.current?.screen(m ? canvas : null);
+        api.current?.invalidate();
+      }
+      if (!m || !ctx || !image) return;
+      const rectangles = m.screenRectangles();
+      if (rectangles === shownRectangles) return;
+      shownRectangles = rectangles;
+      rgb565ToRgba(m.screenPixels(), image.data);
+      ctx.putImageData(image, 0, 0);
+      machine.current?.screenDrawn();
+      api.current?.invalidate();
+    };
+    tick();
+    return () => {
+      cancelAnimationFrame(frame);
+      machine.current?.screen(null);
+    };
+  }, [ready, screen]);
   // the perimeter strips' LEDs where the place editor puts them, and its marks
   const places = state.places.value;
   const placeMarks = state.placeMarks.value;
@@ -379,16 +471,18 @@ export function View3D({ model, state, onClose, onPart, pulled }: { model: Model
 
   // What the view takes apart for a selected feature, as the drawing does: the covers over its parts go,
   // the parts it shows through turn faint, and the parts it shows only in a state, such as a ball at rest,
-  // appear. The studio takes nothing apart. The ramps the switch bar hides go in every view.
-  const studio = state.view.value === "studio";
+  // appear. The studio and the play view take nothing apart, and the play view marks nothing. The ramps
+  // the switch bar hides go in every view but the play view, which plays with every ramp.
+  const play = state.view.value === "play";
+  const studio = state.view.value === "studio" || play;
   const hl = state.highlight.value;
-  const gone = [...state.hiddenRamps.value, ...(studio ? [] : hl.hidden)];
+  const gone = [...(play ? [] : state.hiddenRamps.value), ...(studio ? [] : hl.hidden)];
   const reveal = studio ? [] : hl.reveal;
   const through = studio ? [] : hl.through;
   // the marked parts: in the studio the picked target, elsewhere the feature's targets or the part whose card shows
   const picked = state.picked.value?.id;
   const marked = studio
-    ? picked ? [picked] : []
+    ? picked && !play ? [picked] : []
     : [...(state.feature.value?.targets ?? []), ...(state.inspected.value ? [state.inspected.value] : [])];
   const key = [gone, reveal, through, marked].map((l) => l.join(" ")).join("|");
   useEffect(() => {
@@ -451,7 +545,7 @@ export function View3D({ model, state, onClose, onPart, pulled }: { model: Model
     <div class="stage stage-3d">
       <div class="view3d-host" ref={host} />
       <svg class="view3d-marks" ref={overlay} aria-hidden="true" />
-      <RampSwitch model={model} state={state} />
+      {!play && <RampSwitch model={model} state={state} />}
       <div class="view3d-bar" role="toolbar" aria-label="Camera">
         {Object.keys(VIEWS).map((v) => (
           <button key={v} class="ramp-pill" onClick={() => api.current?.go(v)}>
