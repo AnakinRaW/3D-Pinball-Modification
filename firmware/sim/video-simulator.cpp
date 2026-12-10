@@ -1,8 +1,9 @@
 // The video player in the Arcade's WebAssembly module. The browser puts files on a memory card held
 // in JavaScript, the storage service reads them for the file system, and the firmware's video
 // player streams their frames into the screen's picture memory as on the machine. The sounds run
-// on the computer tests' audio driver, which plays nothing, so a video plays without its sound and
-// takes its time from the clock.
+// on the simulator's audio driver, which plays the files at the clock's pace, so a video follows
+// its sound. The browser takes the driver's commands and plays the same files from its copy of the
+// card.
 #include "video-simulator.h"
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
@@ -17,6 +18,8 @@
 using emscripten::val;
 
 namespace {
+
+constexpr double US_PER_MS = 1000;
 
 // A memory card whose files the browser holds, each a Uint8Array under its path. A read copies
 // only the bytes it asks for into the module's memory.
@@ -79,14 +82,44 @@ void cardFile(std::string path, val bytes) {
     card.files[path] = bytes;
 }
 
+// Gets the bytes of a file on the card as a Uint8Array, null for a file the card lacks.
+val cardBytes(std::string path) {
+    const auto f = card.files.find(path);
+    return f == card.files.end() ? val::null() : f->second;
+}
+
+// Gets the audio driver's commands since the last call, oldest first, each {type, channel, number,
+// path, loop, fromSamples, level, ms}. type is play, stop, end or volume, and ms is the simulator's
+// clock at the call in milliseconds, with its fraction.
+val soundCommands() {
+    static const char* const KINDS[] = {"play", "stop", "end", "volume"};
+    val out = val::array();
+    for (const SoundCommand& c : audio.takeCommands()) {
+        val e = val::object();
+        e.set("type", KINDS[size_t(c.kind)]);
+        e.set("channel", c.channel);
+        e.set("number", c.number);
+        e.set("path", c.path);
+        e.set("loop", c.loop);
+        e.set("fromSamples", c.fromSamples);
+        e.set("level", c.level);
+        e.set("ms", double(c.us) / US_PER_MS);
+        out.call<void>("push", e);
+    }
+    return out;
+}
+
 }   // namespace
 
-void videoBegin(Screen& screen) {
+void videoBegin(Screen& screen, EventQueue& events) {
     if (player != nullptr) {
         return;
     }
     if (!service.mount()) {
         DEBUG_LOG("simulator: the card does not mount\n");
+    }
+    if (!audio.begin(events)) {
+        DEBUG_LOG("simulator: the audio driver gets no queue\n");
     }
     sounds.begin();
     static VideoPlayer made(screen, files, sounds);
@@ -99,6 +132,12 @@ void videoPass(bool playerRuns) {
         return;
     }
     while (service.serveNext()) {
+    }
+    // The card brings what a block asked for before the next block plays, as the storage task
+    // keeps the channels' rings filled on the machine.
+    while (audio.step(nowUs())) {
+        while (service.serveNext()) {
+        }
     }
     if (!playerRuns) {
         return;
@@ -121,4 +160,6 @@ Sounds& videoSounds() {
 
 EMSCRIPTEN_BINDINGS(video) {
     emscripten::function("cardFile", &cardFile);
+    emscripten::function("cardBytes", &cardBytes);
+    emscripten::function("soundCommands", &soundCommands);
 }

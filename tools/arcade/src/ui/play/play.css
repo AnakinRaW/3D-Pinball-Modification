@@ -1,0 +1,337 @@
+/* The play view: the machine on the left, and on the right the side column in the look of the machine's
+   screens: the game's name on the header band, the display on the sunburst, the game's buttons, the
+   plunger and the keys. The colors, fonts and plates come from the machine's look in styles.css. */
+.play-view {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.play-machine {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--night);
+}
+.play-paused {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(14 6 26 / 0.55);
+  pointer-events: none;
+}
+.play-paused span {
+  padding: 10px 44px;
+  border: 2px solid var(--gold);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #d93340, var(--frame) 50%, #a51d27);
+  box-shadow: 0 0 0 5px rgb(14 6 26 / 0.7), 0 16px 40px rgb(0 0 0 / 0.6);
+  color: var(--cream);
+  font-family: var(--title-font);
+  font-size: 34px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 3px 0 var(--shadow);
+}
+/* the camera and zoom buttons over the machine, as plates on the night */
+.play-machine .view3d-bar,
+.play-machine .zoom-controls {
+  border: 1.5px solid rgb(232 192 74 / 0.45);
+  background: rgb(14 6 26 / 0.82);
+}
+.play-machine .view3d-bar .ramp-pill {
+  padding: 4px 11px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--cream);
+  font-family: var(--text-font);
+  font-weight: 700;
+}
+.play-machine .view3d-bar .ramp-pill:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.play-machine .zoom-controls button {
+  color: var(--cream);
+}
+.play-machine .zoom-controls button + button {
+  border-top-color: rgb(232 192 74 / 0.25);
+}
+.play-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 2px solid var(--gold);
+  background: var(--night);
+}
+.play-marquee {
+  padding: 12px 16px;
+  background: linear-gradient(180deg, #d93340 0%, var(--frame) 45%, #a51d27 100%);
+  border-bottom: 2px solid var(--gold);
+  text-align: center;
+}
+.play-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--cream);
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 var(--shadow);
+}
+.play-display {
+  padding: 14px 18px 18px;
+}
+.play-screen {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #000;
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px #000, 0 10px 26px rgb(0 0 0 / 0.65);
+  image-rendering: pixelated;
+  touch-action: none;
+}
+/* the display while the machine is off: dark, with the power symbol in the glass */
+.play-screen.dark {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+.play-screen.dark::after {
+  content: "\f011";
+  font-family: "Machine Icons";
+  font-weight: 900;
+  font-size: 40px;
+  color: #33233f;
+}
+.play-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 16px 60px;
+}
+.play-actions {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 8px;
+}
+.play-actions .plate {
+  padding: 0 8px;
+  font-size: 12px;
+}
+.play-side .errors {
+  margin: 0;
+  padding: 0;
+  color: var(--neon);
+  font-size: 13px;
+}
+.play-label {
+  color: rgb(255 244 214 / 0.75);
+  font-size: 12px;
+}
+.play-gauges {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+.play-gauge {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+/* the plunger's pull as a slider of the host screens: a violet track, a gold fill and a steel ball */
+.play-plunger {
+  --pull: 0;
+  --knob: 20px;
+  position: relative;
+  height: 14px;
+  border: 1.5px solid rgb(232 192 74 / 0.45);
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, var(--gold), var(--frame)) 0 0 / calc(var(--pull) * 100%) 100% no-repeat,
+    var(--velvet);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.5);
+}
+.play-plunger-ball {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--pull) * (100% - var(--knob)));
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0, #d9dde5 22%, #8a909c 62%, #33363f 100%);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+  transform: translateY(-50%);
+}
+.play-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 96px;
+  padding: 6px 10px;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  background: #000;
+}
+.play-score output {
+  color: var(--cyan);
+  font-family: var(--digit-font);
+  font-size: 22px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 10px rgb(120 255 230 / 0.45);
+}
+.play-group {
+  padding: 10px 14px 12px;
+  border: 1px solid rgb(232 192 74 / 0.22);
+  border-radius: 10px;
+  background: rgb(44 10 70 / 0.5);
+}
+.play-group h3 {
+  margin: 0 0 8px;
+  color: var(--gold);
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+.play-keys {
+  width: 100%;
+  border-collapse: collapse;
+}
+.play-keys th {
+  padding: 4px 10px 4px 0;
+  color: rgb(255 244 214 / 0.88);
+  font-weight: 600;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.play-keys td {
+  padding: 4px 0;
+  text-align: right;
+  white-space: nowrap;
+}
+/* a key as a cream keycap */
+.play-keys kbd {
+  display: inline-block;
+  min-width: 14px;
+  margin-left: 4px;
+  padding: 2px 6px 1px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fffaf0, #eadcb8);
+  box-shadow: 0 2px 0 #9b8659, inset 0 -1px 0 rgb(0 0 0 / 0.1);
+  color: #2a0d06;
+  font-family: var(--digit-font);
+  font-size: 11px;
+  text-align: center;
+}
+.play-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.play-segments {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 2px;
+  border: 1.5px solid rgb(232 192 74 / 0.5);
+  border-radius: 8px;
+  background: var(--night);
+}
+.play-segments button {
+  min-width: 46px;
+  padding: 5px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: rgb(255 244 214 / 0.8);
+  font-family: var(--digit-font);
+  font-size: 12px;
+}
+.play-segments button:hover {
+  color: var(--gold);
+}
+.play-segments button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #2a0d06;
+}
+.play-segments button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+/* a switch: a violet slot that turns gold, with the steel ball as its knob */
+.play-switch {
+  position: relative;
+  cursor: pointer;
+}
+.play-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.play-switch-track {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 26px;
+  border: 1.5px solid rgb(232 192 74 / 0.5);
+  border-radius: 14px;
+  background: var(--velvet);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.5);
+  transition: background 0.15s, border-color 0.15s;
+}
+.play-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0, #d9dde5 22%, #8a909c 62%, #33363f 100%);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.6);
+  transition: transform 0.15s;
+}
+.play-switch input:checked + .play-switch-track {
+  border-color: var(--bulb);
+  background: linear-gradient(180deg, var(--bulb), var(--gold));
+}
+.play-switch input:checked + .play-switch-track::after {
+  transform: translateX(22px);
+}
+.play-switch input:focus-visible + .play-switch-track {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.play-body .play-save {
+  width: 100%;
+  min-height: 40px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-switch-track,
+  .play-switch-track::after {
+    transition: none;
+  }
+}

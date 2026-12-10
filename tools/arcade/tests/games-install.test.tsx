@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // A game's version, and the install of a repository game on the machine over the fake card
-// service: a game the machine lacks is installed, an older one is updated, a current one is left.
+// service: a game the machine lacks is installed, an older one is updated, a current one is left. Play
+// opens a game the firmware carries in the play view.
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CardLink } from "../src/link/card-link";
-import { compareVersions, gamesFromFiles, installOf, readGame, readMachineGames } from "../src/model/games";
+import { FIRMWARE_GAMES, compareVersions, gamesFromFiles, installOf, readGame, readMachineGames } from "../src/model/games";
 import { sources } from "../src/sources";
 import { createState, loadModel, type State } from "../src/state";
 import { GamesView } from "../src/ui/Games";
@@ -98,5 +99,35 @@ describe("the install on the machine", () => {
     const button = root.querySelector("[data-action=install]") as HTMLButtonElement;
     expect(button.textContent).toBe("Install on the machine");
     expect(button.disabled).toBe(true);
+  });
+});
+
+describe("the Play of the Games view", () => {
+  const model = loadModel(sources);
+  let root: HTMLElement;
+
+  afterEach(() => {
+    render(null, root);
+    root.remove();
+  });
+
+  it("opens a game the firmware carries in the play view and leaves the others to the game loader", () => {
+    const firmware = FIRMWARE_GAMES[0];
+    if (!firmware) return;
+    root = document.createElement("div");
+    document.body.appendChild(root);
+    const state = createState({ ...model, repoGames: gamesFromFiles("repo", { "games/star/game.yml": "name: Star Hunt\n" }) });
+    state.view.value = "games";
+    act(() => {
+      state.selectedGame.value = "repo:star";
+      render(<GamesView state={state} />, root);
+    });
+    const play = () => root.querySelector("[data-action=play]") as HTMLButtonElement;
+    expect(play().disabled).toBe(true);
+    act(() => void (state.selectedGame.value = firmware.key));
+    expect(play().disabled).toBe(false);
+    act(() => play().click());
+    expect(state.view.value).toBe("play");
+    expect(state.game.value?.key).toBe(firmware.key);
   });
 });

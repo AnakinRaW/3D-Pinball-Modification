@@ -24,7 +24,7 @@ export function InlineText({ tokens }: { tokens: Inline[] }) {
 
 // the views on the top bar's left in their order, and the studio on its right; a view without a value
 // comes with a later phase
-type View = "features" | "games" | "machine" | "studio";
+type View = "features" | "games" | "machine" | "studio" | "play";
 const VIEWS: { value?: View; label: string }[] = [
   { value: "features", label: "Features" },
   { value: "games", label: "Games" },

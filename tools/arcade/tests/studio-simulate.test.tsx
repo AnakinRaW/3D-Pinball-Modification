@@ -13,21 +13,36 @@ import { COIL_PARTS, partEvent, ROTOR_STEPS } from "../src/sim/host";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../src/sim/screen";
 import { sources } from "../src/sources";
+import { isDriverEvent, type Recording } from "../src/sim/recording";
 import { createState, loadModel, type State } from "../src/state";
 import { SimulateSide, SimulateStage } from "../src/ui/studio/tabs/simulate/Simulate";
+import { ball, ballOff, ballOn, moving, plungerPull, rollUnpowered, shown } from "../src/ui/studio/tabs/simulate/ball-state";
 import {
   clickPart,
+  currentRun,
+  eventPart,
+  flashed,
   flipToggle,
   followCoils,
   launchPicked,
   machine,
+  noteVirtual,
   pickChanged,
   power,
   powerOff,
   powerOn,
+  playRun,
+  position,
   pulled,
+  recording,
+  replay,
+  rotor,
+  runMachine,
+  seek,
   stage,
+  screenShown,
   toggle,
+  virtualScore,
   type SimulateModule,
 } from "../src/ui/studio/tabs/simulate/simulate-state";
 
@@ -174,7 +189,7 @@ describe.runIf(built)("the Simulate tab", () => {
       await new Promise((r) => setTimeout(r, 50));
     });
 
-  it("starts the machine with the switch on a fresh instance, and drops it with the switch", async () => {
+  it("starts the machine with the switch on a fresh instance, and drops it with the switch, the display in 3D with it", async () => {
     expect($("[data-testid=screen-dark]")).not.toBeNull();
     expect($("[data-testid=power]")!.textContent).toBe("Off");
     expect(($("[data-action=toggle]") as HTMLButtonElement).disabled).toBe(true);
@@ -182,12 +197,14 @@ describe.runIf(built)("the Simulate tab", () => {
     expect(power.value).toBe("on");
     const first = machine.value;
     expect(first).not.toBeNull();
+    expect(screenShown.value).toBe(first);
     expect($("canvas.screen-canvas")).not.toBeNull();
     expect($("[data-action=power]")!.textContent).toBe("Switch off");
     expect($("[data-testid=stage]")!.textContent).not.toBe("–");
     await click($("[data-action=power]"));
     expect(power.value).toBe("off");
     expect(machine.value).toBeNull();
+    expect(screenShown.value).toBeNull();
     expect($("[data-testid=screen-dark]")).not.toBeNull();
     // the machine off shows every lamp dark
     expect(state.glow.value?.size).toBe(0);
@@ -204,6 +221,67 @@ describe.runIf(built)("the Simulate tab", () => {
     expect(sent).toHaveBeenLastCalledWith("toggleSwitched", 0, 1);
     act(() => flipToggle());
     expect(sent).toHaveBeenLastCalledWith("toggleSwitched", 0, 0);
+  });
+});
+
+describe("the sensors that fired", () => {
+  it("light the part of the drawing that holds them", () => {
+    expect(eventPart({ type: "solenoidHit", source: 1 })).toBe(COIL_PARTS[1]);
+    expect(eventPart({ type: "ballDrained", source: 0 })).toBe("drain");
+    expect(eventPart({ type: "rotorMoved", source: 0 })).toBe("sea-lion");
+    expect(eventPart({ type: "touchDown", source: 0 })).toBeNull();
+  });
+});
+
+describe.runIf(built)("a run of the Simulate tab", () => {
+  let state: State;
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    state = createState(model);
+  });
+
+  afterEach(() => {
+    powerOff();
+    vi.unstubAllGlobals();
+  });
+
+  // Runs the machine until its host has started a game, for at most ms.
+  function runToGame(ms: number) {
+    for (let t = 0; t < ms && !recording.value; t += 10) runMachine(machine.value!, 10, model, state);
+  }
+
+  it("records the game the host starts, plays it back on a fresh instance and seeks both ways", async () => {
+    await powerOn(model);
+    runToGame(20_000);
+    expect(recording.value).not.toBeNull();
+    runMachine(machine.value!, 300, model, state);
+    flipToggle();
+    clickPart("sea-lion");
+    runMachine(machine.value!, 10, model, state);
+    // the sea lion turned a quarter and lights for a moment
+    expect(rotor.value).toBe(ROTOR_STEPS / 4);
+    expect(flashed.value.has("sea-lion")).toBe(true);
+    runMachine(machine.value!, 690, model, state);
+    expect(flashed.value.has("sea-lion")).toBe(false);
+    const run = currentRun()!;
+    expect(run.game).toBe("free-play");
+    expect(run.events.filter(isDriverEvent).map((e) => e.type)).toEqual(["toggleSwitched", "rotorMoved", "rotorStopped"]);
+    expect(run.lengthUs).toBeGreaterThanOrEqual(1_000_000);
+
+    expect(await playRun(run)).toBeNull();
+    expect(replay.value?.run).toBe(run);
+    expect(rotor.value).toBe(0);
+    // the run's inputs are the run's alone
+    expect(clickPart("drain")).toBe(false);
+    runMachine(machine.value!, 600, model, state);
+    expect(rotor.value).toBe(ROTOR_STEPS / 4);
+    await seek(100_000, model, state);
+    expect(position.value).toBe(100_000);
+    expect(rotor.value).toBe(0);
+    await seek(900_000, model, state);
+    expect(position.value).toBe(900_000);
+    expect(rotor.value).toBe(ROTOR_STEPS / 4);
   });
 });
 
@@ -259,4 +337,126 @@ describe.runIf(built)("the firmware's host in the browser", () => {
     m.step(100);
     expect(m.hostStage()).toBe("playing");
   });
+});
+
+describe.runIf(built)("the ball of the Simulate tab", () => {
+  let root: HTMLElement;
+  let state: State;
+  const snapshot = readFileSync(resolve(__dirname, "../../../assets/videos/trailer/blender/physics-surfaces.json.gz"));
+
+  beforeEach(() => {
+    // the surfaces come from the snapshot, every other file is missing
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => (String(url).includes("physics-surfaces") ? new Response(new Uint8Array(snapshot)) : new Response(null, { status: 404 }))),
+    );
+    root = document.createElement("div");
+    document.body.appendChild(root);
+    state = createState(model);
+    act(() => render(<SimulateSide model={model} state={state} />, root));
+  });
+
+  afterEach(() => {
+    act(() => powerOff());
+    render(null, root);
+    root.remove();
+    vi.unstubAllGlobals();
+  });
+
+  const $ = (sel: string) => root.querySelector(sel);
+  const key = (type: "keydown" | "keyup", code: string) => act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })));
+
+  it("works the plunger and the flippers with the machine off", async () => {
+    expect(($("[data-action=ball]") as HTMLButtonElement).disabled).toBe(false);
+    await act(() => ballOn(model));
+    expect(ball.value).toBe("on");
+    expect(machine.value).toBeNull();
+    const rest = moving.value.ball!;
+    key("keydown", "Space");
+    act(() => rollUnpowered(1000));
+    expect(plungerPull.value).toBeGreaterThan(0.9);
+    key("keyup", "Space");
+    act(() => rollUnpowered(500));
+    expect(moving.value.ball![1]).toBeLessThan(rest[1] - 50);
+    key("keydown", "KeyZ");
+    act(() => rollUnpowered(100));
+    expect(shown.value.turned.find((t) => t.id === "flipper-left-bat")!.radians).not.toBe(0);
+    key("keyup", "KeyZ");
+    // the ball stays where it rolled when the machine comes on
+    const at = moving.value.ball!;
+    await act(() => powerOn(model));
+    expect(ball.value).toBe("on");
+    expect(moving.value.ball).toEqual(at);
+    act(() => ballOff());
+  }, 60_000);
+
+  it("rolls from the plunger when the launch key lets go, records what the virtual mode scores, and leaves for a replay", async () => {
+    await act(() => powerOn(model));
+    for (let t = 0; t < 20_000 && !recording.value; t += 10) runMachine(machine.value!, 10, model, state);
+    expect(recording.value).not.toBeNull();
+    await act(() => ballOn(model));
+    expect(ball.value).toBe("on");
+    expect($("[data-testid=ball-state]")!.textContent).toBe("In play");
+    const rest = moving.value.ball!;
+    key("keydown", "Space");
+    act(() => runMachine(machine.value!, 1000, model, state));
+    expect(plungerPull.value).toBeGreaterThan(0.9);
+    key("keyup", "Space");
+    act(() => runMachine(machine.value!, 500, model, state));
+    expect(moving.value.ball![1]).toBeLessThan(rest[1] - 50);
+
+    act(() => noteVirtual("spinner", 300));
+    expect(virtualScore.value).toBe(300);
+    const run = currentRun()!;
+    expect(run.virtual.map((v) => v.value)).toEqual([300]);
+    // the run's ball track holds the roll, 60 samples a second
+    const track = run.ball!;
+    expect(track.length).toBeGreaterThan(40);
+    expect(track.at(-1)!.y!).toBeLessThan(rest[1] - 50);
+    await act(async () => void (await playRun(run)));
+    expect(ball.value).toBe("off");
+    expect(moving.value.ball).toBeNull();
+    runMachine(machine.value!, Math.ceil(run.lengthUs / 1000) + 10, model, state);
+    expect(virtualScore.value).toBe(300);
+  }, 60_000);
+
+  // Plays a run back and runs it to a time in µs after its game started. Gets the ball the views show.
+  async function playTo(run: Recording, atUs: number) {
+    await act(async () => void (await playRun(run)));
+    act(() => runMachine(machine.value!, Math.round(atUs / 1000), model, state));
+    return shown.value.ball;
+  }
+
+  it("draws the ball where the run's track has it and hands the 3D view the same, and none for a run without a track", async () => {
+    await act(() => powerOn(model));
+    for (let t = 0; t < 20_000 && !recording.value; t += 10) runMachine(machine.value!, 10, model, state);
+    const plain = currentRun()!;
+    act(() => powerOff());
+    const ball = [
+      { at: 0, x: 224.4, y: 201.7, z: 4.5, left: 0, right: 0 },
+      { at: 100_000, x: 150, y: 120, z: 4.5, left: 0.8, right: 0 },
+      { at: 200_000, x: 60, y: 300, z: 4.5, left: 0, right: -0.8 },
+      { at: 300_000 },
+    ];
+    const tracked: Recording = { ...plain, lengthUs: 400_000, ball };
+    const stage = document.createElement("div");
+    document.body.appendChild(stage);
+    act(() => render(<SimulateStage model={model} state={state} />, stage));
+    const mark = () => stage.querySelector("[data-testid=ball]");
+
+    expect(await playTo(tracked, 150_000)).toEqual([150, 120, 4.5]);
+    expect([mark()!.getAttribute("cx"), mark()!.getAttribute("cy")]).toEqual(["150", "120"]);
+    expect(shown.value.turned.find((t) => t.id === "flipper-left-bat")!.radians).toBe(0.8);
+    act(() => runMachine(machine.value!, 100, model, state));
+    expect([mark()!.getAttribute("cx"), mark()!.getAttribute("cy")]).toEqual(["60", "300"]);
+    act(() => runMachine(machine.value!, 100, model, state));
+    // the ball left the table
+    expect(shown.value.ball).toBeNull();
+    expect(mark()).toBeNull();
+
+    expect(await playTo({ ...plain, lengthUs: 400_000 }, 150_000)).toBeNull();
+    expect(mark()).toBeNull();
+    render(null, stage);
+    stage.remove();
+  }, 60_000);
 });

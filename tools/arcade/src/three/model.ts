@@ -21,6 +21,55 @@ const METAL = 0.5;
 const METAL_MATTE = 0.35;
 const METAL_SHINE = 120;
 const PULL_MM = 3; // how far a coil's pull moves its part toward the playfield, by eye
+const FLASH = { color: "#ffd45a", intensity: 0.9 }; // how a part whose sensor fired glows
+const BALL = { r: 4.5, color: "#d9dde2", metalness: 0.7, roughness: 0.25 }; // the steel ball of virtual play, 9 mm, its look by eye
+// The spinner's flap as assets/cgi/blender/scene.py builds it: the part the export puts it in, its rod's
+// middle in the drawing, the rod's direction there and its height, and the flap's half width along the
+// rod, its half thickness and the heights it spans, with a little room each, mm and rad.
+const SPINNER_ROD = { part: "lane-guides-left", at: [24.69, 166.42] as Point, angle: (165 * Math.PI) / 180, height: 15, half: 6.2, thick: 1.6, low: 1.5, high: 17.2 };
+
+// Moves the triangles of meshes whose corners all lie where inside() says into a new mesh beside each,
+// with the same material and place. Gets the new meshes. inside() gets each corner in world space and
+// may change the vector.
+function cutOut(meshes: THREE.Object3D[], inside: (corner: THREE.Vector3) => boolean): THREE.Mesh[] {
+  const made: THREE.Mesh[] = [];
+  for (const o of meshes) {
+    if (!(o instanceof THREE.Mesh) || !o.parent) continue;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : (o.geometry as THREE.BufferGeometry);
+    const pos = g.getAttribute("position");
+    o.updateWorldMatrix(true, false);
+    const corner = new THREE.Vector3();
+    const keep: number[] = [];
+    const cut: number[] = [];
+    for (let t = 0; t < pos.count / 3; ++t) {
+      let all = true;
+      for (let k = 0; k < 3 && all; ++k) all = inside(corner.fromBufferAttribute(pos, t * 3 + k).applyMatrix4(o.matrixWorld));
+      (all ? cut : keep).push(t);
+    }
+    if (!cut.length) continue;
+    const pick = (triangles: number[]) => {
+      const out = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute | THREE.InterleavedBufferAttribute][]) {
+        const values = new Float32Array(triangles.length * 3 * a.itemSize);
+        triangles.forEach((t, i) => {
+          for (let k = 0; k < 3; ++k)
+            for (let c = 0; c < a.itemSize; ++c) values[(i * 3 + k) * a.itemSize + c] = a.getComponent(t * 3 + k, c);
+        });
+        out.setAttribute(name, new THREE.BufferAttribute(values, a.itemSize, a.normalized));
+      }
+      return out;
+    };
+    o.geometry = pick(keep);
+    const flap = new THREE.Mesh(pick(cut), o.material);
+    flap.position.copy(o.position);
+    flap.quaternion.copy(o.quaternion);
+    flap.scale.copy(o.scale);
+    flap.userData = { ...o.userData };
+    o.parent.add(flap);
+    made.push(flap);
+  }
+  return made;
+}
 const LED_GAIN = 3; // how much brighter an LED's dot shines than its color, which the bloom spreads
 // how bright the lamps and the LEDs shine outside the studio, where they only show the machine at rest
 const AT_REST = 0.45;
@@ -67,6 +116,17 @@ export interface Machine {
   // shows the place editor's marks, every LED's place and the anchors with the one picked, or none
   marks: (shown: { leds: Point[]; anchors: Point[]; picked: number } | null) => void;
   pull: (ids: Set<string>) => void; // moves the parts whose coil pulls toward the playfield, and the others back
+  flash: (ids: Set<string>) => void; // lights the parts whose sensor fired, and lets the others go dark
+  // turns a part about the playfield's normal through a point of the drawing, by radians clockwise seen from above
+  turn: (id: string, pivot: Point, radians: number) => void;
+  // turns the spinner's flap about its rod by radians
+  spin: (radians: number) => void;
+  // shows the ball of virtual play at its center in the drawing and its height over the board, or hides it
+  ball: (p: [number, number, number] | null) => void;
+  // shows a canvas on the display's glass, as the machine's screen, or the dark glass for null
+  screen: (canvas: HTMLCanvasElement | null) => void;
+  // takes the picture the canvas on the display's glass holds now
+  screenDrawn: () => void;
 }
 
 interface Light {
@@ -145,8 +205,11 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
     }
     return l;
   };
+  // the display's glass, which the file maps with the whole of a picture, as a film's frame on it
+  let glass: THREE.Mesh | null = null;
   model.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
+    if ((o.material as THREE.Material).name === "display-glass") glass = o;
     o.material = matte(o.material as THREE.Material);
     meshes.push(o);
     const id = drawingId(o);
@@ -507,7 +570,110 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
     pulledIds = new Set(ids);
   };
 
-  return { root, parts, byId, paint, anchor, place: placeStrips, toDrawing, marks, pull };
+  // A part whose sensor fired glows in a copy of its material, made once, until it goes dark again.
+  const flashCopies = new Map<THREE.Material, THREE.Material>();
+  let flashedIds = new Set<string>();
+  const flash = (ids: Set<string>) => {
+    for (const id of new Set([...flashedIds, ...ids])) {
+      for (const o of byId.get(id) ?? []) {
+        if (!(o instanceof THREE.Mesh)) continue;
+        const own = (o.userData.unflashed ??= o.material) as THREE.Material;
+        if (!ids.has(id)) {
+          o.material = own;
+          continue;
+        }
+        let copy = flashCopies.get(own);
+        if (!copy) {
+          const c = own.clone() as THREE.MeshLambertMaterial;
+          if ("emissive" in c) Object.assign(c, { emissive: new THREE.Color(FLASH.color), emissiveIntensity: FLASH.intensity, emissiveMap: null });
+          flashCopies.set(own, (copy = c));
+        }
+        o.material = copy;
+      }
+    }
+    flashedIds = new Set(ids);
+  };
+
+  // A part that turns keeps its place at rest and turns from there about the playfield's normal.
+  const turnPart = (id: string, [px, py]: Point, radians: number) =>
+    rotate(byId.get(id) ?? [], at(px, py, 0), new THREE.Quaternion().setFromAxisAngle(up, -radians));
+
+  // The spinner's flap, which the file holds in one piece with the left lane guides, is cut out of
+  // them by where it stands, so it can turn about the spinner's rod.
+  const [sx, sy] = SPINNER_ROD.at;
+  const [rx, ry] = [Math.cos(SPINNER_ROD.angle), Math.sin(SPINNER_ROD.angle)];
+  const flaps = cutOut(byId.get(SPINNER_ROD.part) ?? [], (v) => {
+    const d = v.sub(origin).applyQuaternion(untilt);
+    const along = (d.x - sx) * rx + (d.z - sy) * ry;
+    const across = (sy - d.z) * rx + (d.x - sx) * ry;
+    return Math.abs(along) <= SPINNER_ROD.half && Math.abs(across) <= SPINNER_ROD.thick && d.y >= SPINNER_ROD.low && d.y <= SPINNER_ROD.high;
+  });
+  for (const f of flaps) {
+    byId.get(SPINNER_ROD.part)!.push(f);
+    parts.push(f);
+  }
+  const rodAt = at(sx, sy, SPINNER_ROD.height);
+  const rodAxis = new THREE.Vector3(rx, 0, ry).applyQuaternion(turn);
+  const spinFlap = (radians: number) => rotate(flaps, rodAt, new THREE.Quaternion().setFromAxisAngle(rodAxis, radians));
+
+  // Turns objects from their place at rest about a world point by a world rotation.
+  function rotate(objects: THREE.Object3D[], pivot: THREE.Vector3, spin: THREE.Quaternion): void {
+    for (const o of objects) {
+      if (!o.parent) continue;
+      const rest = (o.userData.turnRest ??= { p: o.position.clone(), q: o.quaternion.clone() }) as { p: THREE.Vector3; q: THREE.Quaternion };
+      const parentTurn = o.parent.getWorldQuaternion(new THREE.Quaternion());
+      const world = o.parent.localToWorld(rest.p.clone()).sub(pivot).applyQuaternion(spin).add(pivot);
+      o.position.copy(o.parent.worldToLocal(world));
+      // the turn in the parent's frame: the parent's turn undone, the spin, the parent's turn again
+      const local = parentTurn.clone().invert().multiply(spin).multiply(parentTurn);
+      o.quaternion.copy(local.multiply(rest.q));
+    }
+  }
+
+  // The ball of virtual play: its center in the drawing and its height over the board in mm, or null
+  // while no ball shows.
+  let ballMesh: THREE.Mesh | null = null;
+  const ball = (p: [number, number, number] | null) => {
+    if (!p) {
+      if (ballMesh) ballMesh.visible = false;
+      return;
+    }
+    if (!ballMesh) {
+      const look = new THREE.MeshStandardMaterial({ color: BALL.color, metalness: BALL.metalness, roughness: BALL.roughness });
+      ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL.r, 24, 16), look);
+      ballMesh.name = "ball";
+      root.add(ballMesh);
+    }
+    ballMesh.visible = true;
+    ballMesh.position.copy(at(...p));
+  };
+
+  // The machine's screen on the display's glass: the canvas as a picture that glows by itself, unlit.
+  const dark = (glass as THREE.Mesh | null)?.material as THREE.Material | undefined;
+  let lit: { canvas: HTMLCanvasElement; picture: THREE.CanvasTexture; look: THREE.MeshBasicMaterial } | null = null;
+  const screen = (canvas: HTMLCanvasElement | null) => {
+    const g = glass as THREE.Mesh | null;
+    if (!g || lit?.canvas === canvas) return;
+    lit?.picture.dispose();
+    lit?.look.dispose();
+    lit = null;
+    if (!canvas) {
+      g.material = dark!;
+      return;
+    }
+    const picture = new THREE.CanvasTexture(canvas);
+    picture.colorSpace = THREE.SRGBColorSpace;
+    // the file's pictures run from the top, as glTF's do
+    picture.flipY = false;
+    const look = new THREE.MeshBasicMaterial({ map: picture, toneMapped: false });
+    g.material = look;
+    lit = { canvas, picture, look };
+  };
+  const screenDrawn = () => {
+    if (lit) lit.picture.needsUpdate = true;
+  };
+
+  return { root, parts, byId, paint, anchor, place: placeStrips, toDrawing, marks, pull, flash, turn: turnPart, spin: spinFlap, ball, screen, screenDrawn };
 }
 
 // a round white light that fades out to its rim, as stops of its radius and their brightness

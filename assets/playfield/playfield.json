@@ -706,6 +706,17 @@
      "layer": true
     },
     {
+     "id": "spinner",
+     "part": "spinner",
+     "at": [
+      24.69,
+      166.42
+     ],
+     "rotate": 165,
+     "label": "Spinner across the left lane",
+     "layer": true
+    },
+    {
      "id": "diffuser-target-left",
      "part": "diffuser",
      "at": [

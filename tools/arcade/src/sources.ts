@@ -6,6 +6,7 @@ import readmeMd from "../../../README.md?raw";
 import configYml from "../../../firmware/src/resources/config.yml?raw";
 import arcadeYml from "../config/config.yml?raw";
 import machineYml from "../config/machine.yml?raw";
+import cardResourcesJson from "../../../firmware/card-resources.json?raw";
 
 // every game of the repository, games/<id>/game.yml, by its path
 const repoGames = import.meta.glob<string>("../../../games/*/game.yml", { query: "?raw", import: "default", eager: true });
@@ -52,5 +53,26 @@ const introRgb = Object.values(
   import.meta.glob<string>("../../../assets/videos/intro/intro.rgb", { query: "?url", import: "default", eager: true }),
 )[0] as string | undefined;
 
-export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, arcadeYml, machineYml, repoGames, repoThumbnails, repoGameFiles, hostLayouts, ledPlacesJson, machineGlb, introRgb };
+// the surfaces the trailer's ball rolls on, which virtual play's ball rolls on too, as the URL the page
+// fetches them from; undefined in a checkout without the file
+const physicsSurfaces = Object.values(
+  import.meta.glob<string>("../../../assets/videos/trailer/blender/physics-surfaces.json.gz", { query: "?url", import: "default", eager: true }),
+)[0] as string | undefined;
+
+// the machine's sounds, which firmware/card-resources.json puts into /audio/ on the card, as the URLs
+// the page fetches them from by their paths on the card; undefined for a file the checkout lacks
+const soundUrls = import.meta.glob<string>(["../../../assets/videos/intro/*.wav", "../../../assets/sounds/machine/*.wav"], { query: "?url", import: "default", eager: true });
+const machineSounds = (JSON.parse(cardResourcesJson) as { resources: { card: string; source: string }[] }).resources
+  .filter((r) => r.card.startsWith("/audio/"))
+  .map((r) => ({ path: r.card, url: soundUrls[`../../../${r.source}`] as string | undefined }));
+
+// the recordings of the kit that virtual play's noises are cut from, as the URLs the page fetches them
+// from by their names: assets/sounds/<name>-recording.wav
+const kitSounds = Object.fromEntries(
+  Object.entries(import.meta.glob<string>("../../../assets/sounds/*-recording.wav", { query: "?url", import: "default", eager: true })).map(
+    ([path, url]) => [/([a-z]+)-recording\.wav$/.exec(path)![1], url],
+  ),
+) as Partial<Record<"roll" | "flipper" | "clack" | "coil" | "bell", string>>;
+
+export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, arcadeYml, machineYml, repoGames, repoThumbnails, repoGameFiles, hostLayouts, ledPlacesJson, machineGlb, introRgb, machineSounds, physicsSurfaces, kitSounds };
 export type Sources = typeof sources;
