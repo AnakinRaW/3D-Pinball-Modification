@@ -1,0 +1,154 @@
+// What a game of rules declares, as text: its variables, its phases, its modes with their handlers,
+// and the objects of its rules, such as a timer or a shot. The builder of a game in C++ fills it,
+// and the loader of game.yml will fill it in the same way. Every name, event and expression stays
+// text until GameInterpreter checks the game, so a game in C++ passes the same check as a file.
+// Each entry keeps where it stands, the file, the line and the column, for the mistakes the check
+// reports.
+//
+// Design: docs/firmware/game-files.md.
+#pragma once
+#include "game/rules/engine/variable-store.h"
+#include "game/rules/objects/award-list.h"
+#include <stdint.h>
+
+/// Where an entry of a game stands: a file with a line and a column, or a game in C++ by its id
+/// with line and column 0.
+struct EntryPlace {
+    const char* file = "";
+    uint16_t line = 0;
+    uint16_t column = 0;
+};
+
+/// The kinds of objects a game's rules hold.
+enum class RuleKind : uint8_t {
+    TIMER,      // timer.<name>: counts down and ticks
+    COUNTER,    // counter.<name>: counts events toward a target
+    ACCRUAL,    // accrual.<name>: collects events in any order
+    SEQUENCE,   // sequence.<name>: follows events within a time of each other
+    SHOT,       // shot.<name>: a place the player aims at, game-wide
+    GROUP,      // group.<name>: shots lit and put out together, game-wide
+    AWARDS,     // awards.<name>: hands out awards one at a time
+    HURRY,      // hurry.<variable>: lets a variable fall over a time
+};
+
+/// How many kinds RuleKind has.
+constexpr uint8_t RULE_KINDS = uint8_t(RuleKind::HURRY) + 1;
+
+struct GameDefinition {
+    /// The most modes a game declares, the base mode included.
+    static constexpr uint8_t MODES =
+        24;   // a decision: a mode for each mission, multiball and bonus
+    /// The most objects of rules a game declares.
+    static constexpr uint8_t OBJECTS = 64;   // a decision: a few timers, counters and shots a mode
+    /// The most handlers of the modes together, the delayed ones included.
+    static constexpr uint8_t HANDLERS = 128;   // a decision: five events a mode
+    /// The most lamps the modes light while they run.
+    static constexpr uint8_t MODE_LAMPS = 32;
+    /// The most texts the lists of the entries hold together: the events of a handler, a counter
+    /// or a mode's start, the shots of a group, and the action lines.
+    static constexpr uint16_t TEXTS = 512;   // a decision: four lines for each handler
+    /// The most weights of the award lists together.
+    static constexpr uint8_t WEIGHTS = 64;
+    /// The balls each player plays unless the game sets them.
+    static constexpr uint8_t BALLS = 3;   // a decision: as most pinball machines
+    /// The mode that stands for the game, for an object no mode holds.
+    static constexpr uint8_t GAME = UINT8_MAX;
+
+    struct Variable {
+        const char* name = nullptr;
+        int64_t start = 0;
+        Scope scope = Scope::PLAYER;
+        uint8_t size = 1;
+        const char* times = nullptr;      // the multiplier's name, nullptr for none
+        const char* champion = nullptr;   // the title of its champion category, nullptr for none
+        EntryPlace at;
+    };
+
+    /// A list of texts: where it starts in texts and how many it holds.
+    struct Texts {
+        uint16_t first = 0;
+        uint16_t count = 0;
+    };
+
+    /// Intro or Post-game: the actions at its beginning and the condition that ends it.
+    struct Phase {
+        Texts actions;
+        const char* doneWhen = nullptr;   // nullptr ends the phase at once
+        EntryPlace at;
+    };
+
+    struct Mode {
+        const char* name = nullptr;
+        uint8_t priority = 1;
+        bool runsPlay = false;            // runs: play, kept through a ball's end
+        bool once = false;                // once: game, started at most once for each player
+        const char* group = nullptr;      // such as missions, nullptr for none
+        uint32_t timeoutMs = 0;           // 0 for none
+        const char* doneWhen = nullptr;   // nullptr for none
+        const char* slide = nullptr;      // the slide's name, nullptr for none
+        Texts startOn;
+        Texts stopOn;
+        EntryPlace at;
+    };
+
+    struct Object {
+        RuleKind kind = RuleKind::TIMER;
+        const char* name = nullptr;   // a hurry-up's variable
+        uint8_t mode = GAME;
+        uint32_t ms = 0;               // a timer's time, a sequence's window, a hurry-up's span
+        uint32_t tickMs = 0;           // a timer's tick
+        int64_t from = 0;              // a hurry-up's start value
+        int64_t to = 0;                // a hurry-up's end value
+        int32_t target = 0;            // a counter's target, the awards of a list
+        bool repeat = false;           // a counter, an accrual and a sequence
+        bool flag = false;             // a sequence's order, a shot that stays lit
+        const char* event = nullptr;   // the event that hits a shot
+        const char* lamp = nullptr;    // the lamp or group that marks a shot, nullptr for none
+        AwardList::Order order = AwardList::Order::LISTED;
+        uint8_t firstWeight = 0;
+        uint8_t weightCount = 0;
+        Texts texts;   // the events counted, collected or followed, a group's shots
+        EntryPlace at;
+    };
+
+    struct Handler {
+        uint8_t mode = 0;
+        const char* event = nullptr;
+        bool take = false;
+        uint32_t afterMs = 0;   // runs the actions this long after the event, 0 at once
+        Texts actions;
+        EntryPlace at;
+    };
+
+    /// A lamp or a group a mode lights while it runs.
+    struct ModeLamp {
+        uint8_t mode = 0;
+        const char* lamp = nullptr;
+        const char* color = nullptr;
+        EntryPlace at;
+    };
+
+    /// Forgets every entry.
+    void clear();
+
+    uint8_t players = 1;     // the most players the game takes
+    uint8_t balls = BALLS;   // the balls each player plays
+    Variable variables[VariableStore::VARIABLES];
+    uint8_t variableCount = 0;
+    Phase intro;
+    Phase postGame;
+    Mode modes[MODES];
+    uint8_t modeCount = 0;
+    Object objects[OBJECTS];
+    uint8_t objectCount = 0;
+    Handler handlers[HANDLERS];
+    uint8_t handlerCount = 0;
+    ModeLamp lamps[MODE_LAMPS];
+    uint8_t lampCount = 0;
+    const char* texts[TEXTS] = {};
+    uint16_t textCount = 0;
+    uint8_t weights[WEIGHTS] = {};
+    uint8_t weightCount = 0;
+    /// The first table an entry found full, nullptr while every entry found room.
+    const char* full = nullptr;
+};

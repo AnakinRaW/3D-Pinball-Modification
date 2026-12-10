@@ -1015,6 +1015,24 @@ The program `game-rules` checks the classes that carry a game file's rules: [tim
 | `award-list` | computer | Give awards from an ordered list, many rounds of a shuffled one and many draws of a weighted one, then deal again from the same seed | The ordered list starts over after its last, each shuffled round gives every award once without opening with the last round's closing award, the weighted list gives an award the more often the more weight it has and never twice in a row, and the seed repeats the rounds and the draws |
 | `players` | computer | Run a timer, a hurry-up, counters and a group for one player, change to another player and back | Each player keeps the states of every rule, the first player's timer and hurry-up stand still and run on from where they stood, and the change raises no group's event |
 
+### Game interpreter
+
+The program `game-interpreter` checks the [interpreter that runs a game from its definition](game-files.md), with test games the builder declares, on lamps, a screen, sounds and a card that the computer tests fake.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `event-names` | computer | Read the numbers of the pinball and the driver events, and look every pinball event up by its name, with a source, a wrong name and a driver event's name | Each type keeps its number, and each name gives its type. The source is left to the caller, and the other names are refused |
+| `check` | computer | Check a game with every kind of mistake the check knows, check it again, start it and hand it an event, then check a game without a mistake | Each mistake is reported once with the game's name, and the first stays for the game choice. A second check reports nothing more, the started game is done at once and runs no line, and the other game passes |
+| `phases` | computer | Run a game twice through its intro with lines and a condition, Play with a mode that starts on `play.started`, the end of Play, and Post-game with lines and a condition | The intro's lines run at the start and the intro lasts until its condition holds. Play starts the mode and lasts until its end. Post-game stops every mode but the base, runs its lines and lasts until its condition holds, and the second round starts from the start values |
+| `handlers` | computer | Tap with no mode running, start two modes above the base, then tap from several sources and shoot the sea lion | A handler that takes the tap keeps it from the modes below. A handler of one source runs only for it and reads the event's source, x and y. An event nobody takes reaches every mode from the highest priority down |
+| `modes` | computer | Start a mode before and in Play, complete it by its condition, fail it by its stop event and by its time limit, start a mode that runs once twice, then end a ball | A mode starts only in Play. Its completion and its failure raise their events, its time limit fails it at its time, and the mode that runs once starts no more. The states count its plays and its completions, completed() counts the group's completed modes, and the ball's end fails every mode but the one that runs through Play |
+| `actions` | computer | Start a mode by a line, play a sound and a track, light a lamp and a named group, run a timer with ticks and more time, darken the lamp, let a line run later, stop the mode before a second one, and give awards | Each command reaches the sounds, the lamps, the timer or the award list. The line set to run later runs at its time and never once its mode has stopped |
+| `objects` | computer | Light a group of shots, hit a lit shot, tap toward an accrual and a counter, follow a sequence too late and in time, light a shot from a mode and stop the mode, and run a hurry-up to its end | Each object raises its events and gives its states. A lit shot's lamp shows its color and goes out with a collection or with the mode that lit it. The hurry-up falls over its time and its end stops its mode |
+| `slide` | computer | Start a mode with a slide of the game, score, then stop the mode | The slide shows while the mode runs, its label follows the variable, and it is gone after the stop |
+| `machine-file` | computer | Start a game without its machine file and end it, start it with a file, then with a broken file | The first start keeps the start values and the end writes the file. The intro's lines see the values the file holds, and a broken file leaves the values as they were |
+| `players` | computer | Score and start a timer for the first player, change to the second and back, then to a player the game lacks | Each player keeps the variables, the first player's timer stands still while the second plays and ends at its time, and the change to the missing player changes nothing |
+| `seed` | computer | Start a game that draws a number twice with one seed, then without it | The seed repeats the draw, and the start without it draws another |
+
 ## Main program
 
 ### Logger

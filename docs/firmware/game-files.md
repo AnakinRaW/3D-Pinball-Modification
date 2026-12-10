@@ -2,7 +2,7 @@
 
 A game is either written in C++ against the [game abstraction](game-abstraction.md) or described in the file `game.yml` on the SD card. A game in `game.yml` needs no C++ and no firmware build. The firmware runs it with C++ classes for the rules that many games share, such as a timer, a counter or a ball save. Each entry of the file creates an object of one of these classes and gives it its values: what a lane is worth, how long the ball save lasts, which lamps blink and which video plays.
 
-A game described in `game.yml` becomes a `Game` with its `Mode`s, so the host, the mode stack and the components run it as they run any game. Each class's interface mirrors its entry one to one, so a game assembled in C++ from the classes and a game read from the file are the same objects.
+A game described in `game.yml` becomes a `Game` with its `Mode`s, so the host, the mode stack and the components run it as they run any game. Each class's interface mirrors its entry one to one, so a game assembled in C++ from the classes and a game read from the file are the same objects. A game is its definition. [`GameBuilder`](../../firmware/src/game/rules/interpreter/game-builder.h) fills one in C++ entry by entry, and [`GameInterpreter`](../../firmware/src/game/rules/interpreter/game-interpreter.h) runs every game from its definition.
 
 ## A game on the card
 
@@ -42,7 +42,7 @@ The object `balls` counts the balls in play from the [drain](components/drain.md
 
 ## Events
 
-`game.yml` names a pinball event by its type in lowercase, such as `lane_passed`. The objects raise further events named after them, such as `timer.<name>.done`. A mode's handlers run actions for an event. With `take: true`, the event goes no further down the mode stack.
+`game.yml` names a pinball event by its type in lowercase, such as `lane_passed`. A source after a colon narrows it to one source, such as `screen_tapped:1`. The objects raise further events named after them, such as `timer.<name>.done`. Play raises `play.started` as it begins, which a mode can start on. A mode's handlers run actions for an event. With `take: true`, the event goes no further down the mode stack.
 
 ## Conditions and values
 
@@ -104,7 +104,7 @@ A game can offer settings the player changes on the touch screen, such as the ba
 
 ## Loading and checking
 
-The loader reads all files of a game and checks them before the game starts: every key, every lamp against the config, every name, every file the game names and every expression. A game with one error does not start. Every error carries the file, the line and the column, such as `modes/lanes.yml:7:42: lamp "top-lane-4" unknown`. The host loads every game at start-up, so a broken game shows its error on its card before anyone picks it. The classes produce a JSON Schema that lists every entry with its keys and their types. The schema checks the keys of the files. The grammar checks the text of a line.
+The loader reads all files of a game and checks them before the game starts: every key, every lamp against the config, every name, every file the game names and every expression. A game with one error does not start. Every error carries the file, the line and the column, such as `modes/lanes.yml:7:42: lamp "top-lane-4" unknown`. The host loads every game at start-up, so a broken game shows its error on its card before anyone picks it. A game assembled in C++ passes the same check at the same moment. The classes produce a JSON Schema that lists every entry with its keys and their types. The schema checks the keys of the files. The grammar checks the text of a line.
 
 ## Example
 
