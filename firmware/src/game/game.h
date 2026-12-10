@@ -4,6 +4,7 @@
 //
 // Design: docs/firmware/game-abstraction.md, A game.
 #pragma once
+#include "components/file-report.h"
 #include "game/machine.h"
 #include "game/pinball-event.h"
 #include <stddef.h>
@@ -98,6 +99,30 @@ public:
         (void)player;
         return 0;
     }
+
+    /// Checks the game against the machine before the host lists it, such as the names its rules
+    /// give the lamps.
+    ///
+    /// The default finds nothing. A game checks itself once, and a later call gives the first
+    /// result.
+    ///
+    /// @return  False where the game holds a mistake. The host then never starts it.
+    /// @note    The host calls it in begin(), after the components' begin().
+    virtual bool check(Machine& machine) {
+        (void)machine;
+        return true;
+    }
+
+    /// Gets the first mistake check() found, with its place.
+    ///
+    /// @return  nullptr where the game holds none or was not checked.
+    virtual const FileProblem* mistake() const { return nullptr; }
+
+    /// Takes the seed the game's draws start from at its next start(), so a replay draws the same
+    /// numbers.
+    ///
+    /// The default draws nothing. A game that draws and gets no seed draws a seed at its start.
+    virtual void seed(uint32_t value) { (void)value; }
 
     /// Starts a new game, from Stopped to Intro.
     ///

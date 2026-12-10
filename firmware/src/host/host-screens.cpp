@@ -211,6 +211,12 @@ void HostScreens::fillCards() {
         cards[n].name = g->title();
         cards[n].highScore = postGame.bestOf(*g);
         cardGame[n] = g;
+        if (const FileProblem* p = g->mistake()) {
+            cards[n].broken = true;
+            cards[n].errorAt = p->file;
+            cards[n].error = p->text;
+            cardGame[n] = nullptr;
+        }
         n = uint8_t(n + 1);
     }
     for (uint8_t i = 0; i < listedIds && n < MAX_GAMES; ++i) {

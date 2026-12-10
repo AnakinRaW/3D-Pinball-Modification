@@ -35,6 +35,7 @@
 //                until the next launch
 //   test-state   the operator test stops the game, takes every driver event first, keeps games,
 //                launches and the host's show off while it runs, and its end lets the show play
+//   broken-game  a firmware's game with a mistake shows it on its card and never starts
 //   choice       the game choice lists the firmware's games first and the card's others as games
 //                that cannot start, and without a card the notice leads to the built-in game
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
@@ -293,6 +294,7 @@ public:
     }
     void update(uint32_t) override { updates = updates + 1; }
     bool done() const override { return finished; }
+    const FileProblem* mistake() const override { return broken ? &problem : nullptr; }
 
     // Forgets what the last test set.
     void reset() {
@@ -306,6 +308,7 @@ public:
         std::fill(points, points + MAX_PLAYERS, 0);
         categories = 0;
         std::fill(loops, loops + MAX_PLAYERS, 0);
+        broken = false;
     }
 
     bool finished = false;
@@ -318,6 +321,8 @@ public:
     int64_t loops[MAX_PLAYERS] = {};
     bool loadsPicture = false;
     uint32_t updates = 0;
+    bool broken = false;   // mistake() gives problem
+    FileProblem problem = {"b", 0, 0, "mode \"x\" declared twice"};
 
 private:
     void note(const std::string& what) { calls.push_back(std::string(name) + " " + what); }
@@ -1262,6 +1267,34 @@ static void testChoice() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static void testBrokenGame() {
+    gameB.broken = true;
+    Game* const games[] = {&gameA, &gameB};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_FALSE(screens.gameCard(0).broken);
+    TEST_ASSERT_TRUE(screens.gameCard(1).broken);
+    TEST_ASSERT_EQUAL_STRING("b", screens.gameCard(1).errorAt);
+    TEST_ASSERT_EQUAL_STRING("mode \"x\" declared twice", screens.gameCard(1).error);
+    screens.play(1);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    // A launch of the game leaves the running game.
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    calls.clear();
+    host.launch(gameB);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls({});
+    TEST_ASSERT_EQUAL_PTR(&gameA, host.game());
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 static void testEnd() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -2125,6 +2158,7 @@ int main() {
     RUN_TEST(testStop);
     RUN_TEST(testTestState);
     RUN_TEST(testChoice);
+    RUN_TEST(testBrokenGame);
     RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);
     RUN_TEST(testMenuTap);

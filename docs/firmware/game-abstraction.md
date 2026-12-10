@@ -34,6 +34,8 @@ The bumpers fire only while a game is in its [Play](#game-lifecycle) phase. The 
 
 The host also carries the [screens](host-screens.md) on the touch display. There the player switches games or configures the machine.
 
+A game names lamps, sounds and slides by their text, so a misspelled name surfaces only against the machine's config. The host therefore checks every game against the config once at start-up. A game with a mistake shows the first one on its card in the game choice and never starts.
+
 The host can provide what all games share, such as settings the player changes in the menu. A game then needs no code for them.
 
 The [operator test](operator-test.md#the-hosts-test-state) takes the machine from the host between games, while no game runs and the host's lights stay dark.

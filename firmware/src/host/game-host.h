@@ -78,9 +78,10 @@ public:
     /// Starts the host with the games the firmware carries.
     ///
     /// With @p bootFilm, the boot film plays on the whole screen first, and ready() turns true
-    /// after its end. A card without the film ends it at once.
+    /// after its end. A card without the film ends it at once. Every game's check() runs first,
+    /// so a game with a mistake shows it in the game choice and never starts.
     ///
-    /// @param games       The games, the built-in game first. They stay valid while the host runs.
+    /// @param games      The games, the built-in game first. They stay valid while the host runs.
     /// @param count       How many games @p games holds, at least 1.
     /// @param bootFilm    Plays the boot film, host.boot_film's setting.
     /// @param startFirst  Launches the first of @p games once ready() turns true. Without it, the
@@ -117,7 +118,8 @@ public:
     ///
     /// The host stops the running game and the host's lights. It clears the lamps, the video, the
     /// screen and the sounds, and starts @p next in a later update() once the screen has settled.
-    /// Before the boot film has ended it does nothing.
+    /// Before the boot film has ended it does nothing. A game whose check found a mistake is
+    /// refused, and the running game goes on.
     ///
     /// @param next  The game to start, one of the games begin() took. It may be the running one.
     /// @note        The main loop calls it.
