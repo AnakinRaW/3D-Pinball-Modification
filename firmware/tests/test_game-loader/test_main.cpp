@@ -1,0 +1,655 @@
+// Tests on the computer the loader of game.yml and the games on the card, on lamps, a screen,
+// sounds and a card in memory that the computer tests fake.
+//
+//   read          every key of game.yml and of a mode's file lands in the definition with its
+//                 place, and a file in modes/ that is no .yml is passed over
+//   mistakes      each mistake of the files is reported with the file, the line and the column,
+//                 and a game without game.yml reports it
+//   room          names and lines past the loader's room are reported once
+//   card-games    the games of the card are read and checked once, a broken one keeps its first
+//                 mistake, and each game runs on the shared interpreter, read anew after another
+//   replay        free play written as game files plays as free play built in C++
+//
+// Run: pio test -e computer, which runs in CI as well.
+
+#include "components/file-system.h"
+#include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
+#include "components/screen.h"
+#include "components/sounds.h"
+#include "components/video-player.h"
+#include "game/card-games.h"
+#include "game/free-play.h"
+#include "game/machine.h"
+#include "game/rules/interpreter/game-interpreter.h"
+#include "game/rules/loader/game-loader.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
+#include "host/sounds-access.h"
+#include "host/video-player-access.h"
+#include "host/views/view-files.h"
+#include "logging/logger.h"
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <set>
+#include <string>
+#include <unity.h>
+#include <vector>
+
+constexpr uint32_t US_PER_MS = 1000;
+constexpr uint16_t LAMP_LEDS = 2;     // left and right on chain A
+constexpr uint16_t STRIP_LEDS = 10;   // the left perimeter on chain B
+
+// A card in memory. Each file is a string, each slot names its file.
+struct FakeCard : CardFiles {
+    std::map<std::string, std::string> files;
+    std::string slotPath[SLOTS];
+    uint32_t reads = 0;   // the reads the card served
+
+    bool mount() override { return true; }
+    bool remount() override { return true; }
+    uint32_t failedTransfers() const override { return 0; }
+    uint32_t errorCode() const override { return 0; }
+    bool open(uint8_t slot, const char* path, bool writes) override {
+        if (files.count(path) == 0 && !writes) {
+            return false;
+        }
+        slotPath[slot] = path;
+        files[path];
+        return true;
+    }
+    void close(uint8_t) override {}
+    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
+    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
+        reads = reads + 1;
+        const std::string& f = files[slotPath[slot]];
+        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
+        f.copy(reinterpret_cast<char*>(to), got, at);
+        return true;
+    }
+    bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
+        std::string& f = files[slotPath[slot]];
+        if (f.size() < at + n) {
+            f.resize(at + n);
+        }
+        f.replace(at, n, reinterpret_cast<const char*>(data), n);
+        return true;
+    }
+    bool cut(uint8_t slot, uint32_t size) override {
+        files[slotPath[slot]].resize(size);
+        return true;
+    }
+    bool commit(uint8_t) override { return true; }
+    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
+        std::string dir = path;
+        if (dir.back() != '/') {
+            dir += '/';
+        }
+        std::vector<std::string> lines;
+        std::set<std::string> dirs;
+        for (const auto& [name, content] : files) {
+            if (name.rfind(dir, 0) != 0) {
+                continue;
+            }
+            const std::string rest = name.substr(dir.size());
+            const size_t slash = rest.find('/');
+            if (slash == std::string::npos) {
+                lines.push_back("F " + std::to_string(content.size()) + " " + rest + "\n");
+            } else if (dirs.insert(rest.substr(0, slash)).second) {
+                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
+            }
+        }
+        got = 0;
+        if (lines.empty()) {
+            return false;
+        }
+        for (size_t i = first; i < lines.size(); ++i) {
+            if (got + lines[i].size() > n) {
+                break;
+            }
+            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
+            got += lines[i].size();
+        }
+        return true;
+    }
+};
+
+// The service with the storage task played by the test.
+struct TestService : StorageService {
+    explicit TestService(FakeCard& card) : StorageService(card) {}
+    ~TestService() = default;
+
+    // A request that waits is served at once.
+    void pause() override { serveNext(); }
+
+    void serveAll() {
+        while (serveNext()) {
+        }
+    }
+};
+
+// A log file whose writes end at once.
+struct LogFile : AppendFile {
+    std::string content;
+    AppendStatus state = AppendStatus::IDLE;
+
+    void write(uint32_t at, const uint8_t* data, size_t n) override {
+        content.resize(at);
+        content.append(reinterpret_cast<const char*>(data), n);
+        state = AppendStatus::SUCCEEDED;
+    }
+    void rewrite(const uint8_t* data, size_t n) override {
+        content.clear();
+        write(0, data, n);
+    }
+    AppendStatus status() const override { return state; }
+};
+
+// Keeps every mistake a report gets as "file:line:column: text".
+struct Mistakes : FileReport {
+    std::vector<std::string> seen;
+
+    void found(const FileProblem& p) override {
+        seen.push_back(std::string(p.file) + ":" + std::to_string(p.line) + ":" +
+                       std::to_string(p.column) + ": " + p.text);
+    }
+};
+
+static FakeCard card;
+static TestService service(card);
+static FileSystem files(service);
+static Display display;
+static Screen screen(display);
+static AudioDriver audio;
+static Sounds sounds(audio, files);
+static VideoPlayer player(screen, files, sounds);
+static Lighting lighting;
+static Lamps lamps(lighting);
+static RotatingSeaLion seaLion;
+static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles()};
+static LogFile logA;
+static LogFile logB;
+static uint8_t logBuffer[16384];
+static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
+
+const uint16_t LED_LEFT[] = {0};
+const uint16_t LED_RIGHT[] = {1};
+const Lamps::LampSettings LAMPS[] = {
+    {"left", Lamps::Group::PLAYFIELD_LOWER, LED_LEFT, 1},
+    {"right", Lamps::Group::PLAYFIELD_LOWER, LED_RIGHT, 1},
+};
+
+// The loader's rooms and the definition it fills, too large for the stack.
+static YamlTree::Entry entries[GameLoader::TREE_ENTRIES];
+static char treeText[GameLoader::TREE_TEXT_BYTES];
+static char fileRoom[GameLoader::FILE_BYTES];
+static char textRoom[GameLoader::TEXT_BYTES];
+static GameLoader loader(files, {entries, treeText, fileRoom, textRoom});
+static GameDefinition definition;
+static CardGames::Engine engine;
+static CardGames cardGames(machine, loader, engine);
+
+void setUp() {
+    static bool begun = false;
+    if (!begun) {
+        begun = true;
+        logger.begin(LogFileStart{}, LogFileStart{});
+        service.mount();
+        audio.begin();
+        sounds.begin();
+        screen.begin();
+        player.begin();
+        Lamps::Settings groups;
+        groups.of(Lamps::Group::PLAYFIELD_LOWER).chain = 0;
+        groups.of(Lamps::Group::PLAYFIELD_LOWER).leds = LAMP_LEDS;
+        groups.of(Lamps::Group::PERIMETER_LEFT).chain = 1;
+        groups.of(Lamps::Group::PERIMETER_LEFT).leds = STRIP_LEDS;
+        groups.lamps = LAMPS;
+        groups.lampCount = sizeof LAMPS / sizeof LAMPS[0];
+        Lighting::Settings chains;
+        TEST_ASSERT_TRUE(Lamps::chainLeds(groups, chains.leds));
+        lighting.configure(chains);
+        lamps.configure(groups);
+        TEST_ASSERT_TRUE(lighting.begin());
+        TEST_ASSERT_TRUE(lamps.begin());
+    }
+    lamps.clear();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
+    SoundsAccess::reset(sounds);
+    service.serveAll();
+    screen.render();
+}
+
+void tearDown() {}
+
+// Moves the clock on and runs the game's timed work, with the card serving its requests.
+static void later(Game& game, uint32_t ms) {
+    GPT2_CNT = GPT2_CNT + ms * US_PER_MS;
+    fakeMillis = GPT2_CNT / US_PER_MS;
+    service.serveAll();
+    game.update(GPT2_CNT);
+}
+
+// Hands the game a pinball event at the time on the clock.
+static void hand(Game& game, EventType type, uint8_t source = 0) {
+    game.event({GPT2_CNT, type, source, 0});
+}
+
+// Puts a game's files onto the card under /games/<id>/.
+static void put(const char* id, const std::map<std::string, std::string>& gameFiles) {
+    for (const auto& [path, text] : gameFiles) {
+        card.files["/games/" + std::string(id) + "/" + path] = text;
+    }
+}
+
+// Reads a game into the definition and gives its mistakes.
+static std::vector<std::string> load(const char* id, bool expected) {
+    Mistakes report;
+    TEST_ASSERT_EQUAL_MESSAGE(expected, loader.load(id, definition, report),
+                              report.seen.empty() ? id : report.seen[0].c_str());
+    return report.seen;
+}
+
+static void testRead() {
+    put("full",
+        {
+            {"game.yml", "format: 1\n"
+                         "version: 1.2.0\n"
+                         "title: Full House\n"
+                         "players: 2\n"
+                         "balls: 3\n"
+                         "variables:\n"
+                         "  score: 0\n"
+                         "  bonus: {value: 5, scope: ball, times: multiplier}\n"
+                         "  heroes: {size: 4, scope: game}\n"
+                         "  multiplier: 1\n"
+                         "champions:\n"
+                         "  bonus: Bonus Hunter\n"
+                         "intro:\n"
+                         "  do: [score = 5, bonus += 1]\n"
+                         "  done_when: score == 5\n"
+                         "post_game:\n"
+                         "  do: music outro.wav\n"
+                         "shots:\n"
+                         "  lane: {event: \"screen_tapped:0\", lamp: left, stay: true}\n"
+                         "groups:\n"
+                         "  lanes: [lane]\n"},
+            {"modes/base.yml", "priority: 0\n"
+                               "runs: play\n"
+                               "slide: play.yml\n"
+                               "lamps:\n"
+                               "  right: amber\n"
+                               "timers:\n"
+                               "  clock: 20s\n"
+                               "  save: {time: 1500ms, tick: 500}\n"
+                               "counters:\n"
+                               "  taps: {events: screen_tapped, target: 3, repeat: true}\n"
+                               "accruals:\n"
+                               "  both: {events: [\"screen_tapped:0\", \"screen_tapped:1\"]}\n"
+                               "sequences:\n"
+                               "  combo: {events: [toggle_switched, sea_lion_shot], "
+                               "within: 2s, ordered: false}\n"
+                               "awards:\n"
+                               "  prizes: {count: 3, order: weighted, weights: [1, 2, 3]}\n"
+                               "on:\n"
+                               "  screen_tapped: score += 10\n"
+                               "  timer.clock.done:\n"
+                               "    - score += 1\n"
+                               "    - after 1500ms: [score += 2, score += 3]\n"
+                               "  \"screen_held:2\": {do: [stop], take: true}\n"},
+            {"modes/jackpot.yml", "priority: 30\n"
+                                  "start_on: [sea_lion_shot, play.started]\n"
+                                  "stop_on: screen_held\n"
+                                  "timeout: 20s\n"
+                                  "once: game\n"
+                                  "group: missions\n"
+                                  "done_when: score > 100\n"
+                                  "hurry:\n"
+                                  "  bonus: {from: 50000, to: 10000, over: 20s}\n"},
+            {"modes/notes.txt", "not a mode"},
+        });
+    load("full", true);
+    TEST_ASSERT_EQUAL_STRING("Full House", loader.title());
+    const GameDefinition& d = definition;
+    TEST_ASSERT_EQUAL_STRING("game.yml", d.file);
+    TEST_ASSERT_EQUAL_UINT8(2, d.players);
+    TEST_ASSERT_EQUAL_UINT8(3, d.balls);
+    // The variables, with their places.
+    TEST_ASSERT_EQUAL_UINT8(4, d.variableCount);
+    TEST_ASSERT_EQUAL_STRING("bonus", d.variables[1].name);
+    TEST_ASSERT_EQUAL_INT64(5, d.variables[1].start);
+    TEST_ASSERT_TRUE(d.variables[1].scope == Scope::BALL);
+    TEST_ASSERT_EQUAL_STRING("multiplier", d.variables[1].times);
+    TEST_ASSERT_EQUAL_STRING("Bonus Hunter", d.variables[1].champion);
+    TEST_ASSERT_EQUAL_STRING("game.yml", d.variables[1].at.file);
+    TEST_ASSERT_EQUAL_UINT16(8, d.variables[1].at.line);
+    TEST_ASSERT_EQUAL_UINT16(3, d.variables[1].at.column);
+    TEST_ASSERT_EQUAL_UINT8(4, d.variables[2].size);
+    TEST_ASSERT_TRUE(d.variables[2].scope == Scope::GAME);
+    // The phases.
+    TEST_ASSERT_EQUAL_UINT16(2, d.intro.actions.count);
+    TEST_ASSERT_EQUAL_STRING("bonus += 1", d.texts[d.intro.actions.first + 1]);
+    TEST_ASSERT_EQUAL_STRING("score == 5", d.intro.doneWhen);
+    TEST_ASSERT_EQUAL_UINT16(1, d.postGame.actions.count);
+    TEST_ASSERT_NULL(d.postGame.doneWhen);
+    // The modes, by their files in the card's order.
+    TEST_ASSERT_EQUAL_UINT8(2, d.modeCount);
+    const GameDefinition::Mode& base = d.modes[0];
+    const GameDefinition::Mode& jackpot = d.modes[1];
+    TEST_ASSERT_EQUAL_STRING("base", base.name);
+    TEST_ASSERT_EQUAL_STRING("modes/base.yml", base.at.file);
+    TEST_ASSERT_EQUAL_UINT8(0, base.priority);
+    TEST_ASSERT_TRUE(base.runsPlay);
+    TEST_ASSERT_EQUAL_STRING("play", base.slide);
+    TEST_ASSERT_EQUAL_STRING("jackpot", jackpot.name);
+    TEST_ASSERT_EQUAL_UINT8(30, jackpot.priority);
+    TEST_ASSERT_EQUAL_UINT16(2, jackpot.startOn.count);
+    TEST_ASSERT_EQUAL_STRING("play.started", d.texts[jackpot.startOn.first + 1]);
+    TEST_ASSERT_EQUAL_UINT16(1, jackpot.stopOn.count);
+    TEST_ASSERT_EQUAL_UINT32(20000, jackpot.timeoutMs);
+    TEST_ASSERT_TRUE(jackpot.once);
+    TEST_ASSERT_EQUAL_STRING("missions", jackpot.group);
+    TEST_ASSERT_EQUAL_STRING("score > 100", jackpot.doneWhen);
+    // The lamps.
+    TEST_ASSERT_EQUAL_UINT8(1, d.lampCount);
+    TEST_ASSERT_EQUAL_STRING("right", d.lamps[0].lamp);
+    TEST_ASSERT_TRUE(d.lamps[0].color == LampColor::AMBER);
+    TEST_ASSERT_EQUAL_UINT8(0, d.lamps[0].mode);
+    // The objects: the shot and the group of game.yml, then the mode's in their order.
+    TEST_ASSERT_EQUAL_UINT8(9, d.objectCount);
+    const GameDefinition::Object* o = d.objects;
+    TEST_ASSERT_TRUE(o[0].kind == RuleKind::SHOT);
+    TEST_ASSERT_EQUAL_STRING("screen_tapped:0", o[0].event);
+    TEST_ASSERT_EQUAL_STRING("left", o[0].lamp);
+    TEST_ASSERT_TRUE(o[0].flag);
+    TEST_ASSERT_TRUE(o[1].kind == RuleKind::GROUP);
+    TEST_ASSERT_EQUAL_STRING("lane", d.texts[o[1].texts.first]);
+    TEST_ASSERT_EQUAL_UINT32(20000, o[2].ms);
+    TEST_ASSERT_EQUAL_UINT32(1500, o[3].ms);
+    TEST_ASSERT_EQUAL_UINT32(500, o[3].tickMs);
+    TEST_ASSERT_TRUE(o[4].kind == RuleKind::COUNTER);
+    TEST_ASSERT_EQUAL_INT32(3, o[4].target);
+    TEST_ASSERT_TRUE(o[4].repeat);
+    TEST_ASSERT_EQUAL_UINT16(1, o[4].texts.count);
+    TEST_ASSERT_TRUE(o[5].kind == RuleKind::ACCRUAL);
+    TEST_ASSERT_EQUAL_UINT16(2, o[5].texts.count);
+    TEST_ASSERT_TRUE(o[6].kind == RuleKind::SEQUENCE);
+    TEST_ASSERT_EQUAL_UINT32(2000, o[6].ms);
+    TEST_ASSERT_FALSE(o[6].flag);
+    TEST_ASSERT_TRUE(o[7].kind == RuleKind::AWARDS);
+    TEST_ASSERT_TRUE(o[7].order == AwardList::Order::WEIGHTED);
+    TEST_ASSERT_EQUAL_UINT8(3, o[7].weightCount);
+    TEST_ASSERT_EQUAL_UINT8(2, d.weights[o[7].firstWeight + 1]);
+    TEST_ASSERT_TRUE(o[8].kind == RuleKind::HURRY);
+    TEST_ASSERT_EQUAL_STRING("bonus", o[8].name);
+    TEST_ASSERT_EQUAL_INT64(50000, o[8].from);
+    TEST_ASSERT_EQUAL_INT64(10000, o[8].to);
+    TEST_ASSERT_EQUAL_UINT32(20000, o[8].ms);
+    TEST_ASSERT_EQUAL_UINT8(1, o[8].mode);
+    // The handlers: a line, a list with lines for later, and a section that takes its event.
+    TEST_ASSERT_EQUAL_UINT8(4, d.handlerCount);
+    const GameDefinition::Handler* h = d.handlers;
+    TEST_ASSERT_EQUAL_STRING("screen_tapped", h[0].event);
+    TEST_ASSERT_EQUAL_UINT16(1, h[0].actions.count);
+    TEST_ASSERT_EQUAL_STRING("timer.clock.done", h[1].event);
+    TEST_ASSERT_EQUAL_UINT16(1, h[1].actions.count);
+    TEST_ASSERT_EQUAL_UINT32(0, h[1].afterMs);
+    TEST_ASSERT_EQUAL_STRING("timer.clock.done", h[2].event);
+    TEST_ASSERT_EQUAL_UINT32(1500, h[2].afterMs);
+    TEST_ASSERT_EQUAL_UINT16(2, h[2].actions.count);
+    TEST_ASSERT_EQUAL_STRING("score += 3", d.texts[h[2].actions.first + 1]);
+    TEST_ASSERT_EQUAL_STRING("screen_held:2", h[3].event);
+    TEST_ASSERT_TRUE(h[3].take);
+    TEST_ASSERT_EQUAL_STRING("modes/base.yml", h[3].at.file);
+    TEST_ASSERT_EQUAL_UINT16(22, h[3].at.line);
+    TEST_ASSERT_EQUAL_UINT16(3, h[3].at.column);
+    TEST_ASSERT_NULL(d.full);
+}
+
+static void testMistakes() {
+    // A game without game.yml.
+    std::vector<std::string> seen = load("nowhere", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:0:0: missing", seen[0].c_str());
+    put("wrong", {
+                     {"game.yml", "format: 2\n"
+                                  "players: many\n"
+                                  "combos: {}\n"
+                                  "colors: 3\n"
+                                  "variables:\n"
+                                  "  score: {scope: team}\n"
+                                  "intro: [score = 1]\n"},
+                     {"modes/a.yml", "priority: 300\n"
+                                     "timeout: soon\n"
+                                     "runs: ball\n"
+                                     "slide: play\n"
+                                     "show: a.lights\n"
+                                     "lamps: {left: pink}\n"
+                                     "counters: {hits: {target: 2}}\n"
+                                     "on:\n"
+                                     "  screen_tapped:\n"
+                                     "    - after soon: [stop]\n"
+                                     "  screen_held: {take: maybe}\n"
+                                     "loud: true\n"},
+                     {"modes/b.yml", "priority: [1\n"},
+                 });
+    seen = load("wrong", false);
+    const char* const expected[] = {
+        "game.yml:1:1: format 2 needs a newer firmware",
+        "game.yml:2:1: \"many\": a whole number from 0 to 255 expected",
+        "game.yml:3:1: combos needs a newer firmware",
+        "game.yml:4:1: key \"colors\" unknown",
+        "game.yml:6:11: scope \"team\" unknown",
+        "game.yml:7:1: \"intro\": a section expected",
+        "game.yml:0:0: title missing",
+        "modes/a.yml:1:1: \"300\": a whole number from 0 to 255 expected",
+        "modes/a.yml:2:1: \"soon\": a time such as 1500ms or 20s expected",
+        "modes/a.yml:3:1: runs \"ball\" unknown, play expected",
+        "modes/a.yml:4:1: slide \"play\" names no .yml file",
+        "modes/a.yml:5:1: show needs a newer firmware",
+        "modes/a.yml:6:9: color \"pink\" unknown",
+        "modes/a.yml:7:12: \"hits\": events missing",
+        "modes/a.yml:10:7: \"after soon\": a time such as after 1500ms expected",
+        "modes/a.yml:11:17: \"maybe\": true or false expected",
+        "modes/a.yml:11:3: \"screen_held\": do missing",
+        "modes/a.yml:12:1: key \"loud\" unknown",
+    };
+    for (const char* text : expected) {
+        TEST_ASSERT_TRUE_MESSAGE(std::find(seen.begin(), seen.end(), text) != seen.end(), text);
+    }
+    // The broken file b.yml adds the one problem the tree finds in it.
+    TEST_ASSERT_EQUAL_size_t(sizeof expected / sizeof expected[0] + 1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("modes/b.yml", seen.back().substr(0, 11).c_str());
+    // A file past the loader's room.
+    put("large", {{"game.yml",
+                   "format: 1\ntitle: L\n# " + std::string(GameLoader::FILE_BYTES, 'x') + "\n"}});
+    seen = load("large", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:0:0: larger than 16384 bytes", seen[0].c_str());
+}
+
+static void testRoom() {
+    // Four modes of 100 lines of 45 characters each hold more than the loader's room.
+    constexpr int MODES = 4;
+    constexpr int LINES = 100;
+    std::map<std::string, std::string> files = {{"game.yml", "format: 1\ntitle: Room\n"}};
+    for (int m = 0; m < MODES; ++m) {
+        std::string text = "on:\n  screen_tapped:\n";
+        for (int i = 0; i < LINES; ++i) {
+            text += "    - score += " + std::string(36, char('a' + m)) + "\n";
+        }
+        files["modes/m" + std::to_string(m) + ".yml"] = text;
+    }
+    put("room", files);
+    const std::vector<std::string> seen = load("room", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("modes/m3.yml:0:0: more than 16384 bytes of names and lines",
+                             seen[0].c_str());
+}
+
+static void testCardGames() {
+    put("good", {
+                    {"game.yml", "format: 1\ntitle: Good Game\nvariables: {score: 0}\n"},
+                    {"modes/base.yml", "priority: 0\non: {screen_tapped: score += 10}\n"},
+                });
+    put("bad", {
+                   {"game.yml", "format: 1\ntitle: Bad Game\nvariables: {score: 0}\n"},
+                   {"modes/base.yml", "priority: 0\nlamps: {nowhere: red}\n"},
+               });
+    put("unread", {{"game.yml", "title: Unread\n"}});
+    Game* good = cardGames.offer("good");
+    TEST_ASSERT_NOT_NULL(good);
+    TEST_ASSERT_EQUAL_STRING("good", good->id());
+    TEST_ASSERT_EQUAL_STRING("Good Game", good->title());
+    TEST_ASSERT_NULL(good->mistake());
+    // A mistake of the check and a mistake of the files stay with their game.
+    Game* bad = cardGames.offer("bad");
+    TEST_ASSERT_NOT_NULL(bad->mistake());
+    TEST_ASSERT_EQUAL_STRING("modes/base.yml", bad->mistake()->file);
+    TEST_ASSERT_EQUAL_UINT16(2, bad->mistake()->line);
+    TEST_ASSERT_EQUAL_STRING("mode \"base\": lamp \"nowhere\" unknown", bad->mistake()->text);
+    Game* unread = cardGames.offer("unread");
+    TEST_ASSERT_EQUAL_STRING("Unread", unread->title());
+    TEST_ASSERT_EQUAL_STRING("game.yml:0:0", (std::string(unread->mistake()->file) + ":" +
+                                              std::to_string(unread->mistake()->line) + ":" +
+                                              std::to_string(unread->mistake()->column))
+                                                 .c_str());
+    TEST_ASSERT_EQUAL_STRING("format missing", unread->mistake()->text);
+    // A second offer reads nothing.
+    const uint32_t opened = card.reads;
+    TEST_ASSERT_EQUAL_PTR(good, cardGames.offer("good"));
+    TEST_ASSERT_EQUAL_UINT32(opened, card.reads);
+    // The good game runs after another was read, so its files are read anew.
+    FileSystemAccess::use(files, good->id());
+    good->start(machine);
+    TEST_ASSERT_TRUE(card.reads > opened);
+    service.serveAll();
+    later(*good, 1);
+    good->play();
+    hand(*good, EventType::SCREEN_TAPPED);
+    later(*good, 1);
+    TEST_ASSERT_EQUAL_INT64(10, good->score(0));
+    // Another game of the card has no values while the good one runs.
+    size_t count = 1;
+    TEST_ASSERT_NULL(bad->slideValues(count));
+    TEST_ASSERT_EQUAL_size_t(0, count);
+    good->stop();
+    // A start of the same game again reads nothing.
+    const uint32_t before = card.reads;
+    good->start(machine);
+    TEST_ASSERT_EQUAL_UINT32(before, card.reads);
+    good->stop();
+    // The list holds GAMES games.
+    for (uint8_t i = cardGames.count(); i < CardGames::GAMES; ++i) {
+        TEST_ASSERT_NOT_NULL(cardGames.offer(("more" + std::to_string(i)).c_str()));
+    }
+    TEST_ASSERT_NULL(cardGames.offer("past"));
+}
+
+// Free play as the C++ game and as the game files, too large for the stack.
+static GameInterpreter builtIn(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
+
+// Reads free play's files from the repository onto the card.
+static void putFreePlay() {
+    const std::string here = __FILE__;
+    const std::string folder = here.substr(0, here.find_last_of("/\\") + 1) + "free-play/";
+    for (const char* path : {"game.yml", "modes/play.yml"}) {
+        std::ifstream in(folder + path, std::ios::binary);
+        TEST_ASSERT_TRUE_MESSAGE(in.good(), path);
+        card.files[std::string("/games/free-play/") + path] =
+            std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }
+}
+
+// Fills a definition from free play's files.
+struct FreePlayFiles : GameSource {
+    void fill(GameDefinition& d) override {
+        Mistakes report;
+        TEST_ASSERT_TRUE_MESSAGE(loader.load(FREE_PLAY_ID, d, report),
+                                 report.seen.empty() ? "" : report.seen[0].c_str());
+    }
+};
+
+static void testReplay() {
+    putFreePlay();
+    static FreePlayFiles source;
+    static GameInterpreter fromFiles(FREE_PLAY_ID, FREE_PLAY_TITLE, source);
+    GameInterpreter* const games[] = {&builtIn, &fromFiles};
+    for (GameInterpreter* g : games) {
+        Mistakes report;
+        TEST_ASSERT_TRUE_MESSAGE(g->check(machine, report),
+                                 report.seen.empty() ? "" : report.seen[0].c_str());
+    }
+    // Both games name the same values for their slides.
+    size_t builtCount = 0;
+    size_t fileCount = 0;
+    const char* const* builtNames = builtIn.slideValues(builtCount);
+    const char* const* fileNames = fromFiles.slideValues(fileCount);
+    TEST_ASSERT_EQUAL_size_t(builtCount, fileCount);
+    for (size_t i = 0; i < builtCount; ++i) {
+        TEST_ASSERT_EQUAL_STRING(builtNames[i], fileNames[i]);
+    }
+    // The same events at the same times reach the same scores, players and modes.
+    struct Step {
+        EventType type;
+        bool join;
+    };
+    const Step steps[] = {
+        {EventType::SCREEN_TAPPED, false}, {EventType::TOGGLE_SWITCHED, false},
+        {EventType::SCREEN_TAPPED, true},  {EventType::SCREEN_TAPPED, false},
+        {EventType::SCREEN_HELD, false},   {EventType::TOGGLE_SWITCHED, false},
+        {EventType::SCREEN_HELD, false},
+    };
+    constexpr size_t STEPS = sizeof steps / sizeof steps[0];
+    int64_t scores[2][Game::MAX_PLAYERS] = {};
+    uint8_t players[2] = {};
+    bool done[2] = {};
+    bool running[2][STEPS] = {};
+    for (size_t g = 0; g < 2; ++g) {
+        GameInterpreter& game = *games[g];
+        FileSystemAccess::use(files, game.id());
+        game.seed(1);
+        game.start(machine);
+        service.serveAll();
+        later(game, 1);
+        game.play();
+        for (size_t i = 0; i < STEPS; ++i) {
+            if (steps[i].join) {
+                game.addPlayer();
+            }
+            hand(game, steps[i].type);
+            later(game, 1);
+            running[g][i] = game.running(FREE_PLAY_MODE);
+        }
+        players[g] = game.players();
+        for (uint8_t p = 0; p < game.players(); ++p) {
+            scores[g][p] = game.score(p);
+        }
+        done[g] = game.done();
+        game.stop();
+    }
+    TEST_ASSERT_EQUAL_UINT8(2, players[0]);
+    TEST_ASSERT_EQUAL_UINT8(players[0], players[1]);
+    TEST_ASSERT_TRUE(done[0]);
+    TEST_ASSERT_EQUAL(done[0], done[1]);
+    TEST_ASSERT_TRUE(running[0][0]);
+    for (size_t i = 0; i < STEPS; ++i) {
+        TEST_ASSERT_EQUAL(running[0][i], running[1][i]);
+    }
+    TEST_ASSERT_EQUAL_INT64(4 * FREE_PLAY_POINTS, scores[0][0]);
+    TEST_ASSERT_EQUAL_INT64(FREE_PLAY_POINTS, scores[0][1]);
+    TEST_ASSERT_EQUAL_INT64_ARRAY(scores[0], scores[1], Game::MAX_PLAYERS);
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(testRead);
+    RUN_TEST(testMistakes);
+    RUN_TEST(testRoom);
+    RUN_TEST(testCardGames);
+    RUN_TEST(testReplay);
+    return UNITY_END();
+}

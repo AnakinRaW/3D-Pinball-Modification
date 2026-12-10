@@ -21,11 +21,13 @@ void GameDefinition::clear() {
     weightCount = 0;
     nameBytes = 0;
     full = nullptr;
+    file = "";
 }
 
 GameBuilder::GameBuilder(GameDefinition& definition, const char* file)
     : definition(definition), file(file) {
     definition.clear();
+    definition.file = file;
 }
 
 void GameBuilder::full(const char* table) {

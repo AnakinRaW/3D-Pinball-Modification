@@ -137,6 +137,9 @@ struct GameDefinition {
     /// Forgets every entry.
     void clear();
 
+    /// Where the entries of the whole game stand, such as its players: game.yml, or the id of a
+    /// game in C++.
+    const char* file = "";
     uint8_t players = 1;     // the most players the game takes
     uint8_t balls = BALLS;   // the balls each player plays
     Variable variables[VariableStore::VARIABLES];

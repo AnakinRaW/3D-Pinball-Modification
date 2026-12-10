@@ -1,0 +1,200 @@
+#include "game/card-games.h"
+#include "logging/debug-log.h"
+#include "logging/logger.h"
+#include <new>
+#include <string.h>
+
+namespace {
+
+/// Copies a text, cut to fit its room.
+void copy(char* to, size_t room, const char* from) {
+    const size_t length = strnlen(from, room - 1);
+    memcpy(to, from, length);
+    to[length] = '\0';
+}
+
+/// Takes the mistakes of a game whose first mistake is kept already.
+struct Quiet : FileReport {
+    void found(const FileProblem& p) override { (void)p; }
+};
+
+}   // namespace
+
+void CardGame::Mistakes::found(const FileProblem& p) {
+    if (count == 0) {
+        copy(game.firstFile, sizeof game.firstFile, p.file);
+        copy(game.firstText, sizeof game.firstText, p.text);
+        game.first = FileProblem{game.firstFile, p.line, p.column, game.firstText};
+    }
+    count = uint16_t(count + 1);
+}
+
+GameInterpreter* CardGame::engine() const {
+    return games != nullptr && games->bound == this ? games->engine : nullptr;
+}
+
+uint8_t CardGame::players() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->players() : 1;
+}
+
+uint8_t CardGame::currentPlayer() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->currentPlayer() : 0;
+}
+
+bool CardGame::joinable() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr && e->joinable();
+}
+
+bool CardGame::addPlayer() {
+    GameInterpreter* e = engine();
+    return e != nullptr && e->addPlayer();
+}
+
+const char* const* CardGame::slideValues(size_t& count) const {
+    const GameInterpreter* e = engine();
+    if (e == nullptr) {
+        count = 0;
+        return nullptr;
+    }
+    return e->slideValues(count);
+}
+
+int64_t CardGame::score(uint8_t player) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->score(player) : 0;
+}
+
+uint8_t CardGame::champions() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->champions() : 0;
+}
+
+const char* CardGame::championTitle(uint8_t category) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->championTitle(category) : "";
+}
+
+int64_t CardGame::championValue(uint8_t category, uint8_t player) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->championValue(category, player) : 0;
+}
+
+bool CardGame::check(Machine& machine) {
+    if (checked) {
+        return sound;
+    }
+    checked = true;
+    Mistakes mistakes(*this);
+    bool read = false;
+    GameInterpreter& e = games->bind(*this, mistakes, read);
+    if (games->loader.title()[0] != '\0') {
+        copy(gameTitle, sizeof gameTitle, games->loader.title());
+    }
+    // A game whose files hold a mistake is not checked further, since the check would report what
+    // the files left out.
+    sound = read && e.check(machine, mistakes);
+    if (!sound) {
+        logWarning("game", "%s: %u mistakes, the first %s:%u:%u: %s", gameId,
+                   unsigned(mistakes.count), first.file, unsigned(first.line),
+                   unsigned(first.column), first.text);
+    }
+    return sound;
+}
+
+const FileProblem* CardGame::mistake() const {
+    return checked && !sound ? &first : nullptr;
+}
+
+void CardGame::seed(uint32_t value) {
+    nextSeed = value;
+    seeded = true;
+}
+
+void CardGame::start(Machine& machine) {
+    Quiet quiet;
+    bool read = false;
+    GameInterpreter& e = games->bind(*this, quiet, read);
+    if (!read) {
+        DEBUG_LOG("CardGame::start: %s no longer reads\n", gameId);
+    }
+    if (seeded) {
+        e.seed(nextSeed);
+        seeded = false;
+    }
+    e.start(machine);
+}
+
+void CardGame::play() {
+    if (GameInterpreter* e = engine()) {
+        e->play();
+    }
+}
+
+void CardGame::end() {
+    if (GameInterpreter* e = engine()) {
+        e->end();
+    }
+}
+
+void CardGame::stop() {
+    if (GameInterpreter* e = engine()) {
+        e->stop();
+    }
+}
+
+void CardGame::event(const PinballEvent& ev) {
+    if (GameInterpreter* e = engine()) {
+        e->event(ev);
+    }
+}
+
+void CardGame::update(uint32_t now) {
+    if (GameInterpreter* e = engine()) {
+        e->update(now);
+    }
+}
+
+bool CardGame::done() const {
+    const GameInterpreter* e = engine();
+    return e == nullptr || e->done();
+}
+
+CardGames::CardGames(Machine& machine, GameLoader& loader, Engine& engine)
+    : machine(machine), loader(loader), room(engine) {}
+
+Game* CardGames::offer(const char* id) {
+    for (uint8_t i = 0; i < gameCount; ++i) {
+        if (strcmp(games[i].gameId, id) == 0) {
+            return &games[i];
+        }
+    }
+    if (gameCount >= GAMES || strlen(id) >= CardGame::ID_BYTES) {
+        DEBUG_LOG("CardGames::offer: %s left out\n", id);
+        return nullptr;
+    }
+    CardGame& g = games[gameCount++];
+    g.games = this;
+    copy(g.gameId, sizeof g.gameId, id);
+    copy(g.gameTitle, sizeof g.gameTitle, id);
+    g.check(machine);
+    return &g;
+}
+
+GameInterpreter& CardGames::bind(CardGame& game, FileReport& report, bool& read) {
+    if (bound == &game && engine != nullptr) {
+        read = true;
+        return *engine;
+    }
+    if (engine != nullptr) {
+        engine->stop();
+        engine->~GameInterpreter();
+    }
+    Files files(loader, game.gameId, report);
+    engine = new (room.room) GameInterpreter(game.gameId, game.gameTitle, files);
+    bound = &game;
+    read = files.read;
+    return *engine;
+}

@@ -17,6 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+class CardGames;
 class FilmCoils;
 class HostLights;
 
@@ -58,6 +59,8 @@ public:
         HostLights* lights = nullptr;
         /// The boot film's coils, nullptr for none. Each fires as the film shows its frame.
         FilmCoils* coils = nullptr;
+        /// The games on the card, nullptr where the host lists the firmware's games alone.
+        CardGames* cards = nullptr;
     };
 
     /// Creates the host of a machine. No game runs yet.
@@ -172,6 +175,9 @@ public:
 
     /// Gets how many games begin() took.
     size_t allGameCount() const { return gameCount; }
+
+    /// Gets the games on the card, nullptr where the host lists the firmware's games alone.
+    CardGames* cardGames() const { return links.cards; }
 
     /// Gets the game launch() chose last, nullptr before the first.
     const Game* game() const { return running; }

@@ -197,13 +197,24 @@ bool InterpretedMode::event(const PinballEvent& e) {
 
 GameInterpreter::GameInterpreter(const char* id, const char* title, Define define)
     : gameId(id), gameTitle(title) {
+    // The definition stands from the start, so the game names its slides' values before its check.
+    GameBuilder builder(definition, id);
+    define(builder);
+    defined();
+}
+
+GameInterpreter::GameInterpreter(const char* id, const char* title, GameSource& source)
+    : gameId(id), gameTitle(title) {
+    definition.clear();
+    source.fill(definition);
+    defined();
+}
+
+void GameInterpreter::defined() {
     for (uint8_t i = 0; i <= GameDefinition::MODES; ++i) {
         modes[i].mode.game = this;
         modes[i].mode.index = i;
     }
-    // The definition stands from the start, so the game names its slides' values before its check.
-    GameBuilder builder(definition, id);
-    define(builder);
     for (uint8_t i = 0; i < definition.variableCount; ++i) {
         valueNames[valueCount++] = definition.variables[i].name;
     }
@@ -573,7 +584,8 @@ bool GameInterpreter::build(Machine& on, FileReport& report) {
     scheduler.clear();
     mistakes = 0;
     if (definition.full != nullptr) {
-        problem(report, EntryPlace{id(), 0, 0}, "more %s than the firmware keeps", definition.full);
+        problem(report, EntryPlace{definition.file, 0, 0}, "more %s than the firmware keeps",
+                definition.full);
     }
     declareVariables(report);
     declareModes(report);
@@ -596,11 +608,11 @@ void GameInterpreter::declareVariables(FileReport& report) {
         machineVariables = machineVariables || v.scope == Scope::MACHINE;
     }
     if (definition.players < 1 || definition.players > MAX_PLAYERS) {
-        problem(report, EntryPlace{id(), 0, 0}, "players %u outside 1 to %u",
+        problem(report, EntryPlace{definition.file, 0, 0}, "players %u outside 1 to %u",
                 unsigned(definition.players), unsigned(MAX_PLAYERS));
     }
     if (definition.balls < 1) {
-        problem(report, EntryPlace{id(), 0, 0}, "balls 0");
+        problem(report, EntryPlace{definition.file, 0, 0}, "balls 0");
     }
     for (uint8_t i = 0; i < definition.variableCount; ++i) {
         const GameDefinition::Variable& v = definition.variables[i];

@@ -33,6 +33,16 @@
 
 class GameInterpreter;
 
+/// Fills a game's definition, as the loader of game.yml does from a game's files.
+class GameSource {
+public:
+    /// Fills @p definition, which is empty.
+    virtual void fill(GameDefinition& definition) = 0;
+
+protected:
+    ~GameSource() = default;
+};
+
 /// Places a rule object of type T in memory set aside for N of them, once, when the game is
 /// checked.
 template <typename T, size_t N> class RulePool {
@@ -125,6 +135,11 @@ public:
     /// @param title   The name the game choice shows.
     /// @param define  Declares the game's rules. It runs once, in the constructor.
     GameInterpreter(const char* id, const char* title, Define define);
+
+    /// @param id      The game's name in its directory on the card, such as "star-hunt".
+    /// @param title   The name the game choice shows.
+    /// @param source  Fills the game's definition. It runs once, in the constructor.
+    GameInterpreter(const char* id, const char* title, GameSource& source);
     GameInterpreter(const GameInterpreter&) = delete;
     GameInterpreter& operator=(const GameInterpreter&) = delete;
 
@@ -461,6 +476,10 @@ private:
     /// Hands the players and their scores as they stand to the strip of players, and builds the
     /// running modes' slides anew where the strip's slots changed.
     void followPlayers();
+
+    /// Ties the modes to the game and notes the names of the values the slides show, once the
+    /// definition stands.
+    void defined();
 
     /// Runs the intro's lines.
     void runIntro();

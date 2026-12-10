@@ -862,7 +862,7 @@ void testPresses() {
     SlideLayout layout(pressWidgets, 16, pressText, sizeof pressText);
     QuietTree quiet;
     LayoutProblems problems;
-    TEST_ASSERT_TRUE(tree.parse(yaml, strlen(yaml), quiet));
+    TEST_ASSERT_TRUE(tree.parse(yaml, strlen(yaml), quiet, YamlTree::Names::WORDS));
     TEST_ASSERT_TRUE_MESSAGE(
         SlideReader::read(tree, "presses.yml", SlideReader::Format::HOST, layout, problems),
         problems.text);

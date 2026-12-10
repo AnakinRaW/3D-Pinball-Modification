@@ -159,7 +159,7 @@ bool SlideFiles::readInto(size_t i, const char* file, const char* yaml, size_t b
     layout.assign(&rooms.widgets[start], free < WIDGETS ? free : WIDGETS, rooms.texts[i],
                   TEXT_BYTES, rooms.moves[i], TRANSITIONS);
     TreeReport treeReport(file, report);
-    bool ok = tree.parse(yaml, bytes, treeReport);
+    bool ok = tree.parse(yaml, bytes, treeReport, YamlTree::Names::WORDS);
     if (ok) {
         ok = SlideReader::read(tree, file, formatOf(i), layout, report, contractOf(nameOf(i)),
                                &lookup);

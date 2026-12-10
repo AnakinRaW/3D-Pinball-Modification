@@ -40,6 +40,8 @@
 //   broken-game  a firmware's game with a mistake shows it on its card and never starts
 //   choice       the game choice lists the firmware's games first and the card's others as games
 //                that cannot start, and without a card the notice leads to the built-in game
+//   card-games   the game choice lists the card's games by their titles, a broken one with its
+//                mistake, and a game of the card plays to Game over
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
 //                game behind the curtain and shows the game choice
 //   menu-tap     a swipe from the right edge opens the menu during a game, and a tap on the game
@@ -85,6 +87,7 @@
 #include "components/video-player.h"
 #include "core/device-monitor.h"
 #include "drivers/magnetic-rotary.h"
+#include "game/card-games.h"
 #include "game/free-play.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "game/mode-stack.h"
@@ -233,6 +236,14 @@ static Lamps lamps(lighting);
 static RotatingSeaLion seaLion;
 static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles()};
 static Config config(files);
+// The loader's rooms and the games of the card, too large for the stack.
+static YamlTree::Entry loaderEntries[GameLoader::TREE_ENTRIES];
+static char loaderTree[GameLoader::TREE_TEXT_BYTES];
+static char loaderFile[GameLoader::FILE_BYTES];
+static char loaderText[GameLoader::TEXT_BYTES];
+static GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText});
+static CardGames::Engine cardEngine;
+static CardGames cardGames(machine, loader, cardEngine);
 static io::I2cBus touchBus;
 static EventQueue touchEvents;
 static DriverTick touchTick;
@@ -1312,6 +1323,45 @@ static void testChoice() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static void testCardGames() {
+    card.files["/games/x/game.yml"] = "format: 1\ntitle: Star X\nballs: 1\nvariables: {score: 0}\n";
+    card.files["/games/x/modes/base.yml"] =
+        "priority: 0\non: {screen_tapped: score += 500, screen_held: ball.end}\n";
+    card.files["/games/y/game.yml"] = "title: Y\n";
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, &cardGames});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    // The card's games follow the firmware's, each with the title its game.yml gives.
+    TEST_ASSERT_EQUAL_UINT8(3, screens.gameCount());
+    TEST_ASSERT_EQUAL_STRING("Star X", screens.gameCard(1).name);
+    TEST_ASSERT_FALSE(screens.gameCard(1).broken);
+    TEST_ASSERT_EQUAL_STRING("Y", screens.gameCard(2).name);
+    TEST_ASSERT_TRUE(screens.gameCard(2).broken);
+    TEST_ASSERT_EQUAL_STRING("game.yml", screens.gameCard(2).errorAt);
+    TEST_ASSERT_EQUAL_STRING("format missing", screens.gameCard(2).error);
+    screens.play(2);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    // The good game starts from its card, plays and ends in Game over.
+    screens.play(1);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    Game* x = cardGames.game(0);
+    TEST_ASSERT_EQUAL_PTR(x, host.game());
+    x->event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
+    TEST_ASSERT_EQUAL_INT64(500, x->score(0));
+    x->event({GPT2_CNT, EventType::SCREEN_HELD, 0, 0});
+    passUntil(host, screens, HostScreens::Stage::GAME_OVER);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::POST_GAME);
+    card.files.erase("/games/x/game.yml");
+    card.files.erase("/games/x/modes/base.yml");
+    card.files.erase("/games/y/game.yml");
+    host.stop();
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 static void testBrokenGame() {
     gameB.broken = true;
     Game* const games[] = {&gameA, &gameB};
@@ -2204,6 +2254,7 @@ int main() {
     RUN_TEST(testStop);
     RUN_TEST(testTestState);
     RUN_TEST(testChoice);
+    RUN_TEST(testCardGames);
     RUN_TEST(testBrokenGame);
     RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);

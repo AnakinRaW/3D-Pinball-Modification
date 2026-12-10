@@ -76,7 +76,9 @@ Free play is the built-in game and the first game built with the builder. Its de
 
 ### Step 5: the loader
 
-The loader reads `game.yml`, the files in `modes/` and the files in `slides/` into a second `YamlTree`, creates the objects from it and checks all files before the game starts. A game with one error does not start, and every error names the file, the line and the column. It takes the slides through the slide reader. The classes of the rules produce the rest of the JSON Schema. The host lists the games on the card. The first game is written again as `game.yml`. Replays then have to reach the same score and the same modes with the C++ game and with the file.
+The loader reads `game.yml` and the files in `modes/` and fills the definition the interpreter runs. It stands as code in [`firmware/src/game/rules/loader/`](../../firmware/src/game/rules/loader/). A game with one error does not start, and every error names the file, the line and the column. The host lists the games on the card. They share one interpreter in the PSRAM, which reads a game's files again whenever another game was read after it. Free play stands again as game files in the loader's computer test, and a replay reaches the same scores, players and modes with the C++ game and with the files.
+
+The slides of a game on the card and the JSON Schema of the rules remain. Until then a game on the card names only the slides of the built-in game whose id it carries.
 
 ### Step 6: the Arcade
 

@@ -33,12 +33,14 @@
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
+#include "game/card-games.h"
 #include "game/machine.h"
 #include "host/boot-film-coils.h"
 #include "host/film-coils.h"
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
+#include "host/main-helpers.h"
 #include "host/operator-test.h"
 #include "host/status-lines.h"
 #include "host/screen-access.h"
@@ -141,44 +143,19 @@ static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewF
 static FilmCoils filmCoils(BOOT_FILM_COILS, BOOT_FILM_COIL_COUNT, fireFilmCoil);
 // The host's show player holds its steps in RAM2. Its constructor runs at the start.
 DMAMEM static HostLights hostLights(lamps);
-static GameHost host(machine, {armBumpers, guardCard, &hostLights, &filmCoils});
+// The games on the card share one interpreter, which the PSRAM holds with the loader's rooms.
+// Their constructors run at the start.
+EXTMEM static YamlTree::Entry gameEntries[GameLoader::TREE_ENTRIES];
+EXTMEM static char gameTreeText[GameLoader::TREE_TEXT_BYTES];
+EXTMEM static char gameFile[GameLoader::FILE_BYTES];
+EXTMEM static char gameText[GameLoader::TEXT_BYTES];
+EXTMEM static CardGames::Engine cardEngine;
+static ScreenWait cardWait(screen, watchdog);
+DMAMEM static GameLoader gameLoader(files, {gameEntries, gameTreeText, gameFile, gameText},
+                                    &cardWait);
+DMAMEM static CardGames cardGames(machine, gameLoader, cardEngine);
+static GameHost host(machine, {armBumpers, guardCard, &hostLights, &filmCoils, &cardGames});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch);
-
-/// The games the firmware carries, the built-in game first.
-
-namespace {
-/// Writes each mistake of a host view's layout to the log.
-class LayoutWarnings : public FileReport {
-public:
-    void found(const FileProblem& p) override {
-        logWarning("host", "%s:%u:%u: %s", p.file, unsigned(p.line), unsigned(p.column), p.text);
-    }
-};
-
-/// Keeps the screen drawing while a layout waits for the card, so the loading sign turns.
-class StartWait final : public CardWait {
-public:
-    void waiting() override {
-        screen.render();
-        // The read goes on in the storage task, which a tick of rest lets run.
-        vTaskDelay(1);
-    }
-};
-}   // namespace
-
-/// Gets why the machine restarted itself before this start, as the watchdog's begin() read it.
-static HostScreens::Restart restartOf(const Watchdog& w) {
-    if (w.lastCrashed()) {
-        return HostScreens::Restart::CRASH;
-    }
-    if (w.lastCause() == RestartCause::COIL) {
-        return HostScreens::Restart::COIL;
-    }
-    if (w.lastCause() == RestartCause::HANG) {
-        return HostScreens::Restart::HANG;
-    }
-    return w.lastByWatchdog() ? HostScreens::Restart::STOPPED : HostScreens::Restart::NONE;
-}
 
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
 /// which the firmware does not use.
@@ -246,9 +223,8 @@ static void runMainTask(void*) {
     // watchdog begins, so the wait only delays the start. libyaml takes its buffers from the
     // heap, which still has all its room here.
     lv_obj_t* sign = controls::loading(ScreenAccess::hostLayer(screen));
-    StartWait wait;
     LayoutWarnings layoutWarnings;
-    viewFiles().begin(files, layoutWarnings, &wait);
+    viewFiles().begin(files, layoutWarnings, &cardWait);
     lv_obj_delete(sign);
     // The watchdog begins ahead of the solenoids, so it guards the coils from their first pull.
     watchdog.watch(solenoids);
