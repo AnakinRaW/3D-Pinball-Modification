@@ -94,8 +94,8 @@ SECTIONS
 	} > DTCM  AT> FLASH
 
 	.bss ALIGN(4) : {
-		*(SORT_BY_ALIGNMENT(SORT_BY_NAME(.bss*)))
-		*(SORT_BY_ALIGNMENT(SORT_BY_NAME(COMMON)))
+		*(SORT_BY_ALIGNMENT(SORT_BY_NAME(EXCLUDE_FILE(*src?host?*.o *src?game?*.o) .bss*)))
+		*(SORT_BY_ALIGNMENT(SORT_BY_NAME(EXCLUDE_FILE(*src?host?*.o *src?game?*.o) COMMON)))
 		. = ALIGN(32);
 		. = . + 32; /* MPU to trap stack overflow */
 	} > DTCM
@@ -104,6 +104,15 @@ SECTIONS
 		*(.hab_log)
 		*(.dmabuffers)
 		. = ALIGN(32);
+		/* the host's and the game's static variables that start at zero, which
+		   core/ram2-statics.cpp clears; the alignment on both sides keeps every cache line
+		   apart from the DMA buffers and the heap */
+		_sbss_ram2 = .;
+		*src?host?*.o(SORT_BY_ALIGNMENT(SORT_BY_NAME(.bss*)))
+		*src?game?*.o(SORT_BY_ALIGNMENT(SORT_BY_NAME(.bss*)))
+		*src?host?*.o(COMMON) *src?game?*.o(COMMON)
+		. = ALIGN(32);
+		_ebss_ram2 = .;
 	} > RAM
 
 	.bss.extram (NOLOAD) : {
@@ -130,6 +139,8 @@ SECTIONS
 	_ebss = ADDR(.bss) + SIZEOF(.bss);
 
 	_heap_start = ADDR(.bss.dma) + SIZEOF(.bss.dma);
+	ASSERT(_sbss_ram2 == _ebss_ram2 || DEFINED(clear_ram2_statics),
+		"the host's or the game's static variables lie in RAM2, which only core/ram2-statics.cpp clears")
 	_heap_end = ORIGIN(RAM) + LENGTH(RAM);
 
 	_extram_start = ADDR(.bss.extram);
