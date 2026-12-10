@@ -19,10 +19,17 @@
 ///                after setUp(), which reads the machine config and starts the lamps.
 void hostBegin(Screen& screen, Touch& touch, EventQueue& events);
 
-/// Hands a driver event to the host, which offers it to the screen, the sounds and the sea lion.
+/// Hands a driver event to the host, which offers it to the screen, the sounds and the sea lion, and
+/// notes it in the run's log, which the browser reads with dispatched().
 ///
 /// @note  Before hostBegin() it does nothing.
 void hostDispatch(const DriverEvent& e);
+
+/// Publishes the fed events whose time the pass has reached, each stamped with its fed time, as the
+/// driver that detected it would have stamped it.
+///
+/// @note  A pass calls it before it reads the drivers' queues. Before hostBegin() it does nothing.
+void hostFeed();
 
 /// Starts a game the firmware carries from the game choice, as Play on its card does.
 ///

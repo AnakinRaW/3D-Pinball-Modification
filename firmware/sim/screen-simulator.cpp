@@ -397,7 +397,7 @@ bool screenBegin() {
     tickTimer = fakeTimers.running;
     lastTickUs = nowUs();
     screen.begin();
-    videoBegin(screen);
+    videoBegin(screen, driverEvents);
     buildGame();
     MenuStandIn::build(screen);
     standInObjects = lv_obj_get_child_count(ScreenAccess::hostLayer(screen));
@@ -613,6 +613,9 @@ void screenPass() {
         tickTimer->fire();
     }
     answerRead();
+    if (hostShown) {
+        hostFeed();
+    }
     DriverEvent pending[EVENTS_PER_PASS];
     const uint32_t n = driverEvents.read(pending, EVENTS_PER_PASS);
     for (uint32_t i = 0; i < n; ++i) {
