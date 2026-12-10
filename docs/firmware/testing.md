@@ -1164,7 +1164,7 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 
 ### Replay recorder
 
-The program `replay-recorder` checks the [replay recorder](../../firmware/src/host/replay-recorder.h) on a fake card in memory, with the host's calls made by the test and the clock moved by it.
+The program `replay-recorder` checks the [replay recorder](../../firmware/src/host/replay-recorder.h) with the host's calls made by the test. Its `computer` tests run on a fake card in memory with the clock moved by the test. Its `Teensy` tests write to the card in the socket and remove their replays afterwards.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
@@ -1182,6 +1182,8 @@ The program `replay-recorder` checks the [replay recorder](../../firmware/src/ho
 | `guard` | computer | Record a game through its phases | The replay's path is guarded at the start and the guard lifted at the stop, once each |
 | `early` | computer | Start a game before the folder's listing has ended, add an event, a score and a phase, then let the listing end. Start another game and stop it before its listing ends | The first game records into the number after the folder's highest once the listing has ended. Its replay begins with a lost record that counts the event and the score, then the phase it had reached. The second game leaves no replay |
 | `next-game` | computer | Start a game while the last is still recorded | The last replay closes with its length at the new start, and the new game records into the next number |
+| `card` | Teensy | Record a game on the card through its phases with a driver event and a score, then read its replay back | The replay stands in the folder under the number the listing found and reads as the [format](replays.md#format) gives it: the header names the firmware and the game, the entries stand in order with their times, and the length is the time from the start to the stop |
+| `load` | Teensy | Record a game that adds a driver event in every pass of the main loop for five minutes, then read its replay back | No entry is lost, the replay holds every event, and it ends with its closing lines |
 
 ### Operator test
 
