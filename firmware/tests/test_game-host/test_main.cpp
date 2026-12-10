@@ -1346,6 +1346,14 @@ static void testCardGames() {
     TEST_ASSERT_EQUAL_STRING("format missing", screens.gameCard(2).error);
     screens.play(2);
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    // The choice comes back from the good game with its card in the middle.
+    TEST_ASSERT_EQUAL_UINT8(0, screens.middleCard());
+    screens.play(1);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.askToEnd();
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_EQUAL_UINT8(1, screens.middleCard());
     // The good game starts from its card, plays and ends in Game over.
     screens.play(1);
     passUntil(host, screens, HostScreens::Stage::PLAYING);

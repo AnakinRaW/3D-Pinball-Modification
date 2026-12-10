@@ -371,8 +371,10 @@ void HostScreens::behindCurtain() {
     } else {
         host.stop();
         controls::holdTurning(false);
-        games.build(layer, cards, cardCount, 0, anyFailed(), settings.muted(), gamesPressed, this);
-        shownCard = 0;
+        // The choice comes back with the card of the game that ran in the middle.
+        shownCard = cardOf(starting);
+        games.build(layer, cards, cardCount, shownCard, anyFailed(), settings.muted(), gamesPressed,
+                    this);
         current = Stage::CHOICE;
         theme(true);
         if (memoryNotice) {
@@ -654,6 +656,15 @@ void HostScreens::turned(uint8_t shown) {
     const bool forward = shown == (shownCard + 1) % cardCount;
     shownCard = shown;
     host.lightTurn(forward);
+}
+
+uint8_t HostScreens::cardOf(const Game* game) const {
+    for (uint8_t n = 0; n < cardCount; ++n) {
+        if (game != nullptr && cardGame[n] == game) {
+            return n;
+        }
+    }
+    return 0;
 }
 
 void HostScreens::noticePressed(uint8_t action, int32_t value, void* context) {
