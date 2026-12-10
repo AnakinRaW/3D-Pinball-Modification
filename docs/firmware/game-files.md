@@ -36,7 +36,7 @@ A mode can let a variable fall over a time, as a hurry-up does. `hurry: {jackpot
 
 ## Players and balls
 
-Up to four players take turns. The action `player.add` adds a player while the first player's first ball runs. The action `ball.end` ends a ball. Every mode without `runs: play` then stops. A mode of kind `bonus` counts the ball's bonus. The next player's ball comes after it, or the same player's after `extra_ball`.
+Up to four players take turns. The action `player.add` adds a player while the first player's first ball runs. The action `ball.end` ends a ball. Every mode without `runs: play` then stops. A mode of kind `bonus` counts the ball's bonus. The next player's ball comes after it, or the same player's after `extra_ball`. The first player's next ball follows the last player's, and Play ends after the last player's last ball.
 
 The object `balls` counts the balls in play from the [drain](components/drain.md) and the [scoop](components/scoop.md). A ball released from the store comes into play. `ball.launched` is raised at the first contact on the playfield after a release, which is usually a top lane. A drained ball leaves play. A ball resting in the scoop counts as locked. A player's ball ends once no ball is left in play. While a ball save runs, a drained ball comes back from the store into the plunger lane instead. `multiball.started` is raised when a second ball comes into play. `multiball.ended` is raised when only one is left. The machine holds two balls, so a multiball has two.
 
@@ -76,7 +76,7 @@ An award list hands out awards one at a time, such as Extra Ball, 2x Scoring and
 
 ## Lamps
 
-A lamp or a group is named as the [machine config](components/config.md) names it, such as `drain` or `stars`. A game adds groups for its rules under `groups` in `game.yml`. A mode lights lamps with `lamps` for as long as it runs, with a show from `lights/`, or with the action `lamp`.
+A lamp or a group is named as the [machine config](components/config.md) names it, such as `drain` or `stars`. A strip of the cabinet is named as well: `perimeter_left`, `perimeter_right` and `ceiling`, both perimeters as one `perimeter`, and all three as one `ambient`. The color `rainbow` spreads its colors along the lamps it lights. A game adds groups for its rules under `groups` in `game.yml`. A mode lights lamps with `lamps` for as long as it runs, with a show from `lights/`, or with the action `lamp`.
 
 ## Shots
 

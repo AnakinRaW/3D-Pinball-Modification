@@ -81,6 +81,8 @@ file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/components/fonts/*.c)
 file(GLOB_RECURSE HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
 # the host and the host's screens, which run the built-in game
 file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
+# The game interpreter with its rules, which the built-in game runs on.
+file(GLOB_RECURSE RULES_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/game/rules/*.cpp)
 # The operator test and the status lines reach the machine's drivers, which the Arcade has no part
 # of. The test's pages show in the gallery and in the live view, which fill the test's views alone.
 list(REMOVE_ITEM HOST_SOURCES ${FIRMWARE}/src/host/operator-test.cpp
@@ -97,6 +99,8 @@ add_executable(simulator
     ${FIRMWARE}/src/game/players-strip.cpp
     ${FIRMWARE}/src/components/score-text.cpp
     ${FIRMWARE}/src/game/games.cpp
+    ${FIRMWARE}/src/game/mode-stack.cpp
+    ${RULES_SOURCES}
     ${FIRMWARE}/src/core/device-monitor.cpp
     ${FIRMWARE}/src/components/picture-memory.cpp
     ${FIRMWARE}/src/components/rotating-sea-lion.cpp

@@ -83,6 +83,7 @@
 #include "core/device-monitor.h"
 #include "drivers/magnetic-rotary.h"
 #include "game/free-play.h"
+#include "game/rules/interpreter/game-interpreter.h"
 #include "game/mode-stack.h"
 #include "host/file-system-access.h"
 #include "host/film-coils.h"
@@ -868,7 +869,7 @@ static void testPlayersStrip() {
 }
 
 static void testFreePlay() {
-    FreePlay freePlay;
+    GameInterpreter freePlay(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
     Game* const games[] = {&freePlay};
     GameHost host(machine, {});
     host.begin(games, 1, false);
@@ -887,10 +888,10 @@ static void testFreePlay() {
     // no value has none.
     size_t values = 0;
     const char* const* names = freePlay.slideValues(values);
-    TEST_ASSERT_EQUAL_size_t(7, values);
+    TEST_ASSERT_EQUAL_size_t(8, values);
     TEST_ASSERT_EQUAL_STRING("score", names[0]);
-    TEST_ASSERT_EQUAL_STRING("score_4", names[4]);
-    TEST_ASSERT_EQUAL_STRING("turn_score", names[6]);
+    TEST_ASSERT_EQUAL_STRING("score_4", names[5]);
+    TEST_ASSERT_EQUAL_STRING("turn_score", names[7]);
     TestGame plain("plain");
     TEST_ASSERT_NULL(plain.slideValues(values));
     TEST_ASSERT_EQUAL_size_t(0, values);
@@ -899,7 +900,7 @@ static void testFreePlay() {
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 1));
     host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 0));
-    TEST_ASSERT_EQUAL_INT32(3 * FreePlay::POINTS, freePlay.score(0));
+    TEST_ASSERT_EQUAL_INT32(3 * FREE_PLAY_POINTS, freePlay.score(0));
     lv_obj_t* slide = screen.slide({0, 0});
     TEST_ASSERT_NOT_NULL(slide);
     TEST_ASSERT_EQUAL_STRING("3000", lv_label_get_text(lv_obj_get_child(slide, 0)));
@@ -914,40 +915,41 @@ static void testFreePlay() {
     // the top edge stands while a player may join and for several players.
     TEST_ASSERT_FALSE(freePlay.joinable());
     TEST_ASSERT_FALSE(freePlay.addPlayer());
-    TEST_ASSERT_NULL(freePlay.built().object("players"));
+    TEST_ASSERT_NULL(freePlay.slideOf("play")->object("players"));
     pass(host);
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
     TEST_ASSERT_TRUE(freePlay.joinable());
-    TEST_ASSERT_NOT_NULL(freePlay.built().object("players"));
-    TEST_ASSERT_NULL(freePlay.built().object("player_2"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf("play")->object("players"));
+    TEST_ASSERT_NULL(freePlay.slideOf("play")->object("player_2"));
     // A press of + PLAYER adds a player once LVGL has handled the press, and the slide builds
     // anew with the second slot.
-    lv_obj_t* join = freePlay.built().object("join");
+    lv_obj_t* join = freePlay.slideOf("play")->object("join");
     TEST_ASSERT_NOT_NULL(join);
     lv_obj_send_event(join, LV_EVENT_CLICKED, nullptr);
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
     lv_timer_handler();
     TEST_ASSERT_EQUAL_UINT8(2, freePlay.players());
-    TEST_ASSERT_NOT_NULL(freePlay.built().object("player_2"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf("play")->object("player_2"));
     TEST_ASSERT_TRUE(freePlay.addPlayer());
     TEST_ASSERT_TRUE(freePlay.addPlayer());
     TEST_ASSERT_EQUAL_UINT8(Game::MAX_PLAYERS, freePlay.players());
     TEST_ASSERT_FALSE(freePlay.joinable());
     TEST_ASSERT_FALSE(freePlay.addPlayer());
-    TEST_ASSERT_NULL(freePlay.built().object("join"));
-    TEST_ASSERT_NOT_NULL(freePlay.built().object("player_4"));
+    TEST_ASSERT_NULL(freePlay.slideOf("play")->object("join"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf("play")->object("player_4"));
     // The slot of the player whose turn it is is lit.
-    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(freePlay.built(), "player_1"));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(*freePlay.slideOf("play"), "player_1"));
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     freePlay.event({GPT2_CNT, EventType::SCREEN_HELD, 0, 0});
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.currentPlayer());
-    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(freePlay.built().object("score")));
-    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(freePlay.built(), "player_2"));
-    TEST_ASSERT_EQUAL_STRING("1,000", lv_label_get_text(freePlay.built().object("score_1")));
+    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(freePlay.slideOf("play")->object("score")));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(*freePlay.slideOf("play"), "player_2"));
+    TEST_ASSERT_EQUAL_STRING("1,000",
+                             lv_label_get_text(freePlay.slideOf("play")->object("score_1")));
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
-    TEST_ASSERT_EQUAL_INT32(FreePlay::POINTS, freePlay.score(0));
-    TEST_ASSERT_EQUAL_INT32(2 * FreePlay::POINTS, freePlay.score(1));
+    TEST_ASSERT_EQUAL_INT32(FREE_PLAY_POINTS, freePlay.score(0));
+    TEST_ASSERT_EQUAL_INT32(2 * FREE_PLAY_POINTS, freePlay.score(1));
     for (int i = 0; i < 3; ++i) {
         pass(host);
         TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
@@ -975,6 +977,7 @@ static void testFreePlay() {
     TEST_ASSERT_TRUE(stripLighting.begin());
     TEST_ASSERT_TRUE(stripLamps.begin());
     Machine strip{screen, sounds, stripLamps, player, files, seaLion, viewFiles()};
+    freePlay.stop();
     freePlay.start(strip);
     TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
     const CRGB* leds = stripLighting.chain(0);

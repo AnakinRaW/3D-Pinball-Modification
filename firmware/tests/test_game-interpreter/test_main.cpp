@@ -17,9 +17,12 @@
 //   objects      the counters, accruals, sequences, shots, groups and hurry-ups raise their events
 //                and give their states, and a shot's lamp follows its state and its mode
 //   slide        a mode's slide shows the variables while the mode runs
+//   strip        a slide's strip of players follows the players and their scores, and a stage
+//                takes the slides in place of the screen
 //   machine-file the machine's variables come from the game's file before the intro's lines and
 //                go back at the end
-//   players      a change of player keeps each player's variables and timers
+//   players      players join in the first ball, a ball's end hands the turn on and ends Play
+//                after the last ball, and each player keeps the variables and timers
 //   seed         a seed repeats the draws of a game
 //
 // Run: pio test -e computer, which runs in CI as well.
@@ -49,6 +52,7 @@ constexpr uint16_t LAMP_LEDS = 4;   // left, right, jackpot and kicker on chain 
 constexpr uint16_t LEFT = 0;
 constexpr uint16_t RIGHT = 1;
 constexpr uint16_t JACKPOT = 2;
+constexpr uint16_t STRIP_LEDS = 10;   // the left perimeter on chain B
 
 // A card in memory. Each file is a string, each slot names its file.
 struct FakeCard : CardFiles {
@@ -157,13 +161,6 @@ const Lamps::LampSettings LAMPS[] = {
 const char* const LANES[] = {"left", "right"};
 const Lamps::LampGroupSettings LAMP_GROUPS[] = {{"lanes", LANES, 2}};
 
-// A game for two players, which the ball's rules will add.
-class TwoPlayers : public GameInterpreter {
-public:
-    TwoPlayers(const char* id, Define define) : GameInterpreter(id, id, define) {}
-    uint8_t players() const override { return 2; }
-};
-
 // Keeps every mistake a check reports as "file:line:column: text".
 struct Mistakes : FileReport {
     std::vector<std::string> seen;
@@ -228,6 +225,8 @@ void setUp() {
         Lamps::Settings groups;
         groups.of(Lamps::Group::PLAYFIELD_LOWER).chain = 0;
         groups.of(Lamps::Group::PLAYFIELD_LOWER).leds = LAMP_LEDS;
+        groups.of(Lamps::Group::PERIMETER_LEFT).chain = 1;
+        groups.of(Lamps::Group::PERIMETER_LEFT).leds = STRIP_LEDS;
         groups.lamps = LAMPS;
         groups.lampCount = sizeof LAMPS / sizeof LAMPS[0];
         groups.lampGroups = LAMP_GROUPS;
@@ -271,6 +270,7 @@ static void testEventNames() {
 }
 
 static void defineBroken(GameBuilder& g) {
+    g.players(5).balls(0);
     g.variable("score").variable("score");
     g.shot("lane", "screen_taped", "nowhere");
     g.group("lanes", {"lane", "ghost"});
@@ -314,6 +314,8 @@ static void testCheck() {
         "\"start ghost\": word unknown to the command",
         "\"lamp nowhere red\": word unknown to the command",
         "\"sound\": argument missing",
+        "players 5 outside 1 to 4",
+        "balls 0",
     };
     for (const char* text : expected) {
         TEST_ASSERT_TRUE_MESSAGE(report.holds(text), text);
@@ -513,11 +515,12 @@ static void defineActions(GameBuilder& g) {
     g.mode("show")
         .priority(10)
         .timer("clock", 5000, 1000)
-        .on("toggle_switched", {"sound hit.wav", "music theme.wav 1", "lamp jackpot red",
-                                "lamp lanes blue", "timer.start clock"})
+        .on("toggle_switched",
+            {"sound hit.wav", "music theme.wav 1", "lamp jackpot red", "lamp lanes blue",
+             "lamp perimeter_left rainbow", "timer.start clock"})
         .on("timer.clock.tick", {"ticks += 1"})
-        .on("sea_lion_shot",
-            {"timer.add clock 2000", "remaining = timer.clock.remaining", "lamp jackpot off"})
+        .on("sea_lion_shot", {"timer.add clock 2000", "remaining = timer.clock.remaining",
+                              "lamp jackpot off", "lamp perimeter_left off"})
         .after(500, {"late += 1"});
 }
 
@@ -542,6 +545,10 @@ static void testActions() {
     TEST_ASSERT_TRUE(c.b > 0 && c.r == 0 && c.g == 0);
     c = lighting.chain(0)[RIGHT];
     TEST_ASSERT_TRUE(c.b > 0 && c.r == 0 && c.g == 0);
+    // A strip takes the rainbow, which spreads its colors along the strip.
+    const CRGB* strip = lighting.chain(1);
+    TEST_ASSERT_FALSE(dark(strip[0]));
+    TEST_ASSERT_TRUE(strip[0] != strip[STRIP_LEDS - 2]);
     // The timer ticks, takes more time, and the lamp goes dark.
     later(game, 1000);
     TEST_ASSERT_EQUAL_INT64(1, game.value("ticks"));
@@ -549,6 +556,7 @@ static void testActions() {
     TEST_ASSERT_TRUE(game.value("remaining") > 5000);
     TEST_ASSERT_TRUE(game.value("remaining") <= 6000);
     TEST_ASSERT_TRUE(dark(shown(game, JACKPOT)));
+    TEST_ASSERT_TRUE(dark(lighting.chain(1)[0]));
     // The lines after the event run later, and not at all once the mode has stopped.
     later(game, 500);
     TEST_ASSERT_EQUAL_INT64(1, game.value("late"));
@@ -674,6 +682,49 @@ static void testSlide() {
     game.stop();
 }
 
+static void defineStrip(GameBuilder& g) {
+    g.players(2);
+    g.variable("score");
+    g.mode("base")
+        .priority(0)
+        .slide("play")
+        .on("screen_tapped", {"score += 1000"})
+        .on("toggle_switched", {"player.add"})
+        .on("screen_held", {"ball.end"});
+}
+
+static void testStrip() {
+    // The firmware's built-in game carries the slide play, whose strip shows the players.
+    static GameInterpreter game("free-play", "free-play", defineStrip);
+    begin(game);
+    game.play();
+    TEST_ASSERT_NOT_NULL(game.slideOf("base"));
+    TEST_ASSERT_NULL(game.slideOf("ghost"));
+    TEST_ASSERT_NOT_NULL(game.slideOf("base")->object("join"));
+    TEST_ASSERT_NULL(game.slideOf("base")->object("player_2"));
+    // A further player builds the slide anew with a slot for each player.
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_NOT_NULL(game.slideOf("base")->object("player_2"));
+    TEST_ASSERT_NULL(game.slideOf("base")->object("join"));
+    // The strip follows the scores and the turn.
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_STRING("1,000", lv_label_get_text(game.slideOf("base")->object("score_1")));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(game.slideOf("base")->object("score")));
+    // A stage takes the slide from the screen, and the screen's layers take it back.
+    lv_obj_t* stage = lv_obj_create(lv_screen_active());
+    lv_obj_t* layer = ScreenAccess::top(screen);
+    TEST_ASSERT_NOT_NULL(layer);
+    game.stage(stage);
+    TEST_ASSERT_TRUE(lv_obj_get_child_count(stage) > 0);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_obj_get_child_count(layer));
+    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(game.slideOf("base")->object("score")));
+    lv_obj_delete(stage);
+    game.stage(nullptr);
+    TEST_ASSERT_TRUE(lv_obj_get_child_count(layer) > 0);
+    game.stop();
+}
+
 static void defineMachineFile(GameBuilder& g) {
     g.variable("plays", 0, Scope::MACHINE).variable("best", 7, Scope::MACHINE);
     g.variable("seen", 0, Scope::GAME);
@@ -711,37 +762,62 @@ static void testMachineFile() {
 }
 
 static void definePlayers(GameBuilder& g) {
+    g.players(2).balls(2);
     g.variable("score").variable("ends");
     g.mode("base")
         .priority(0)
         .timer("clock", 3000)
         .on("screen_tapped", {"score += 10", "timer.start clock"})
-        .on("timer.clock.done", {"ends += 1"});
+        .on("timer.clock.done", {"ends += 1"})
+        .on("toggle_switched", {"player.add"})
+        .on("screen_held", {"ball.end"});
+    g.mode("ball").priority(5).startOn({"sea_lion_shot"});
+    g.mode("kept").priority(6).runsPlay().startOn({"sea_lion_shot"});
 }
 
 static void testPlayers() {
-    static TwoPlayers game("players", definePlayers);
+    static GameInterpreter game("players", "players", definePlayers);
     begin(game);
+    // A player joins only in Play, and up to the players the game takes.
+    TEST_ASSERT_FALSE(game.joinable());
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_UINT8(1, game.players());
     game.play();
+    TEST_ASSERT_TRUE(game.joinable());
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_UINT8(2, game.players());
+    TEST_ASSERT_FALSE(game.joinable());
+    TEST_ASSERT_FALSE(game.addPlayer());
+    hand(game, EventType::SEA_LION_SHOT);
     hand(game, EventType::SCREEN_TAPPED);
     TEST_ASSERT_EQUAL_INT64(10, game.score(0));
     later(game, 1000);
-    // The second player starts at 0, and the first player's timer stands still meanwhile.
-    game.changePlayer(1);
+    // The ball's end stops the modes that do not run through Play and hands the turn on. The
+    // second player starts at 0, and the first player's timer stands still meanwhile.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
+    TEST_ASSERT_FALSE(game.running("ball"));
+    TEST_ASSERT_TRUE(game.running("kept"));
     TEST_ASSERT_EQUAL_INT64(0, game.value("score"));
     later(game, 5000);
     TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
-    game.changePlayer(0);
+    // The first player's second ball follows the last player's first, and nobody joins then.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
+    TEST_ASSERT_FALSE(game.joinable());
     TEST_ASSERT_EQUAL_INT64(10, game.value("score"));
     later(game, 1999);
     TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
     later(game, 1);
     TEST_ASSERT_EQUAL_INT64(1, game.value("ends"));
-    TEST_ASSERT_EQUAL_INT64(10, game.score(0));
     TEST_ASSERT_EQUAL_INT64(0, game.score(1));
-    // A player past the game's players changes nothing.
-    game.changePlayer(2);
-    TEST_ASSERT_EQUAL_INT64(10, game.value("score"));
+    // Play ends after the last player's last ball, and a ball's end after it changes nothing.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.done());
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_TRUE(game.done());
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
     game.stop();
 }
 
@@ -776,6 +852,7 @@ int main() {
     RUN_TEST(testActions);
     RUN_TEST(testObjects);
     RUN_TEST(testSlide);
+    RUN_TEST(testStrip);
     RUN_TEST(testMachineFile);
     RUN_TEST(testPlayers);
     RUN_TEST(testSeed);

@@ -8,7 +8,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <vector>
+#include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 #include "game/free-play.h"
+#include "game/machine.h"
+#include "game/rules/interpreter/game-interpreter.h"
 #include "host/host-screens.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
@@ -39,6 +43,7 @@
 #include "host/views/test/test-menu-view.h"
 #include "host/views/test/toggle-test-view.h"
 #include "host/views/view-files.h"
+#include "video-simulator.h"
 
 namespace {
 
@@ -115,8 +120,15 @@ CurtainView curtain;
 CurtainView closedCurtain;   // the closed curtain as a picture
 GameOverView gameOver;
 GamesView games;
-FreePlay freePlay;       // the built-in game, whose slide the gallery shows
-FreePlay freePlayFour;   // the built-in game with four players
+Screen* screenShown = nullptr;   // the screen the gallery's games run on
+Lighting noLighting;             // without chains, so the gallery's games light nothing
+Lamps noLamps(noLighting);
+RotatingSeaLion noSeaLion;
+// the built-in game, whose slide the gallery shows, once with one player and once with four
+GameInterpreter freePlay(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
+GameInterpreter freePlayFour(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
+bool freePlayStarted = false;
+bool freePlayFourStarted = false;
 SettingsView settings;
 EffectsView effects;
 LevelsView levels;
@@ -313,12 +325,24 @@ void openCurtain(lv_timer_t* t) {
     lv_timer_set_period(t, curtain.openMs());
 }
 
-/// Lets a free play score its taps, once, so its slide shows a score.
-void scoreTaps(FreePlay& game) {
-    game.play();
-    while (game.score(0) < FREE_PLAY_TAPS * FreePlay::POINTS) {
-        game.event({0, EventType::SCREEN_TAPPED, 0, 0});
+/// Shows a game's slides in @p stage, and starts the game into Play the first time.
+///
+/// The game runs on the simulator's screen, sounds and files, on lamps without chains and on a sea
+/// lion that never turns.
+///
+/// @return  True the first time.
+bool playOn(GameInterpreter& game, lv_obj_t* stage, bool& started) {
+    game.stage(stage);
+    if (started) {
+        return false;
     }
+    started = true;
+    static Machine machine{*screenShown, videoSounds(), noLamps,    *videoPlayer(),
+                           videoFiles(), noSeaLion,     viewFiles()};
+    game.check(machine);
+    game.start(machine);
+    game.play();
+    return true;
 }
 
 /// Gets a black object across the parent, as the screen's background behind the game's slide.
@@ -334,13 +358,16 @@ lv_obj_t* blackBehind(lv_obj_t* parent) {
 /// Shows free play's slide during the first player's turn, where + PLAYER adds a player.
 void freePlayScene(lv_obj_t* parent) {
     lv_obj_t* back = blackBehind(parent);
-    scoreTaps(freePlay);
-    freePlay.buildSlide(back, viewFiles());
-    noteBuilt("free-play/play", freePlay.built());
+    if (playOn(freePlay, back, freePlayStarted)) {
+        while (freePlay.score(0) < FREE_PLAY_TAPS * FREE_PLAY_POINTS) {
+            freePlay.event({0, EventType::SCREEN_TAPPED, 0, 0});
+        }
+    }
+    noteBuilt("free-play/play", *freePlay.slideOf("play"));
 }
 
 /// Taps points for the player of free play whose turn it is.
-void tapPoints(FreePlay& game, int64_t points) {
+void tapPoints(GameInterpreter& game, int64_t points) {
     const uint8_t p = game.currentPlayer();
     while (game.score(p) < points) {
         game.event({0, EventType::SCREEN_TAPPED, 0, 0});
@@ -350,8 +377,7 @@ void tapPoints(FreePlay& game, int64_t points) {
 /// Shows free play's slide with four players, during the third player's turn.
 void freePlayFourScene(lv_obj_t* parent) {
     lv_obj_t* back = blackBehind(parent);
-    if (freePlayFour.players() == 1) {
-        freePlayFour.play();
+    if (playOn(freePlayFour, back, freePlayFourStarted)) {
         while (freePlayFour.addPlayer()) {
         }
         for (const int64_t points : FOUR_PLAYERS_POINTS) {
@@ -361,8 +387,7 @@ void freePlayFourScene(lv_obj_t* parent) {
             }
         }
     }
-    freePlayFour.buildSlide(back, viewFiles());
-    noteBuilt("free-play/play", freePlayFour.built());
+    noteBuilt("free-play/play", *freePlayFour.slideOf("play"));
 }
 
 void curtainScene(lv_obj_t* parent) {
@@ -1075,7 +1100,9 @@ void follow(const char* to) {
 
 }   // namespace
 
-void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview, GalleryMenu menu) {
+void galleryBegin(Screen& screen, GalleryNote note, GalleryGo go, GalleryPreview preview,
+                  GalleryMenu menu) {
+    screenShown = &screen;
     previewFn = preview;
     menuFn = menu;
     noteFn = note;

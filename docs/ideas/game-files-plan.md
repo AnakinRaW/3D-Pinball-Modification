@@ -68,11 +68,11 @@ The host takes the work every game shares:
 
 `GameInterpreter` runs every game from its definition, and `InterpretedMode` runs each mode. A built-in game is a function that fills the definition and no class. Both stand as code in [`firmware/src/game/rules/interpreter/`](../../firmware/src/game/rules/interpreter/). This covers the phases, the modes with their handlers, `take` and the actions, the file of the machine variables, and a builder that assembles a game in C++, such as `mode("jackpot").priority(30).on("ball_in_scoop", {...})`. Names stay text, and the host checks them when it starts, so a game built in C++ passes the same check as a file.
 
-The ball's classes follow once the drain component exists as code: the turns of the players, `ball.end` with the bonus, `extra_ball` and `player.add`. Until then `GameInterpreter` plays for one player, and its `endBall()`, `changePlayer()` and `endPlay()` are where those classes come in. A mode's show waits for the loader, which reads the show files. Combos, buttons, choices, the settings and the states of the scoop and the drain wait for their components.
+The players take turns ball by ball, with the actions `player.add` and `ball.end`. The bonus and `extra_ball` follow once the drain component exists as code, whose `ball_drained` a game answers with `ball.end`. A mode's show waits for the loader, which reads the show files. Combos, buttons, choices, the settings and the states of the scoop and the drain wait for their components.
 
 ### Step 4: the first game
 
-The first game is built with the builder. It runs in the computer tests and in the Arcade, and replays record it.
+Free play is the built-in game and the first game built with the builder. Its definition stands in [`free-play.cpp`](../../firmware/src/game/free-play.cpp). `GameInterpreter` runs it on the Teensy, in the computer tests and in the Arcade. Replays record it.
 
 ### Step 5: the loader
 

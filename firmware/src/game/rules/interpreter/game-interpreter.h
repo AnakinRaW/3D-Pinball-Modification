@@ -5,8 +5,9 @@
 // compiles every line once, so a running game looks nothing up. The host runs the game as it runs
 // any other, and its modes run on a mode stack, each on its layer.
 //
-// The ball's rules, which end a ball, pass the turn and end Play after the last ball, wait for the
-// drain. Until then endBall(), changePlayer() and endPlay() let them in.
+// The players take turns ball by ball. The action player.add adds a player during the first
+// player's first ball, and ball.end hands the turn on, which ends Play after the last ball. A slide
+// shows the players through the strip of players.
 //
 // Design: docs/firmware/game-files.md.
 #pragma once
@@ -15,6 +16,7 @@
 #include "drivers/storage-service.h"
 #include "game/game.h"
 #include "game/mode-stack.h"
+#include "game/players-strip.h"
 #include "game/rules/engine/rule.h"
 #include "game/rules/expressions/expression.h"
 #include "game/rules/interpreter/game-builder.h"
@@ -121,14 +123,22 @@ public:
 
     /// @param id      The game's name in its directory on the card, such as "free-play".
     /// @param title   The name the game choice shows.
-    /// @param define  Declares the game's rules. It runs once, in the first check().
+    /// @param define  Declares the game's rules. It runs once, in the constructor.
     GameInterpreter(const char* id, const char* title, Define define);
     GameInterpreter(const GameInterpreter&) = delete;
     GameInterpreter& operator=(const GameInterpreter&) = delete;
 
     const char* id() const override { return gameId; }
     const char* title() const override { return gameTitle; }
-    uint8_t players() const override { return 1; }
+    uint8_t players() const override { return playerCount; }
+    uint8_t currentPlayer() const override { return store.player(); }
+
+    /// Gets whether a further player may join: during the first player's first ball in Play,
+    /// while fewer players play than the game takes.
+    bool joinable() const override;
+
+    /// Adds a player while one may join, as the action player.add does.
+    bool addPlayer() override;
     int64_t score(uint8_t player) const override;
     uint8_t champions() const override { return championCount; }
     const char* championTitle(uint8_t category) const override;
@@ -148,7 +158,7 @@ public:
     void update(uint32_t now) override;
     bool done() const override { return phaseDone; }
 
-    /// Assembles the game through its define function and checks it against the machine.
+    /// Assembles the game from its definition and checks it against the machine.
     ///
     /// Every name, event, lamp, slide and line is resolved and compiled. A game is checked once,
     /// and a later call gives the first result.
@@ -159,22 +169,26 @@ public:
     ///                runs.
     bool check(Machine& machine, FileReport& report);
 
-    /// Ends every mode that does not run through Play, as failed, as a ball's end does.
-    ///
-    /// @note  The ball's rules call it.
+    /// Ends the ball, as the action ball.end does. Every mode that does not run through Play stops
+    /// as failed. The next player's ball follows, the first player's next ball follows the last
+    /// player's, and Play ends after the last ball.
     void endBall();
 
-    /// Makes another player the player up. The timers of the player before stand still, and those
-    /// of @p player run on.
-    ///
-    /// @param player  Counted from 0, below players().
-    /// @note          The ball's rules call it between two balls.
-    void changePlayer(uint8_t player);
-
-    /// Ends Play, so done() turns true, as after the last ball.
-    ///
-    /// @note  The ball's rules call it.
+    /// Ends Play, so done() turns true, whatever ball the players play.
     void endPlay();
+
+    /// Builds the slides of the running modes on @p parent in place of the screen's layers, now
+    /// and from then on, as a picture of the game beside the screen.
+    ///
+    /// @param parent  The object the slides go into, nullptr for the screen's layers.
+    /// @note          The objects the slides left stay in the object before, which its caller
+    ///                deletes. The Arcade's gallery calls it.
+    void stage(lv_obj_t* parent);
+
+    /// Gets the slide a running mode shows.
+    ///
+    /// @return  nullptr for a mode that does not run or shows no slide.
+    const Slide* slideOf(const char* mode) const;
 
     /// Gets a variable's value for the player up.
     ///
@@ -230,8 +244,8 @@ private:
         Rule* rule = nullptr;
         EventId firstEvent = NO_EVENT;
         const char* lamp = nullptr;   // the lamp of a shot, nullptr for none
-        bool lampIsGroup = false;
-        Layer lit = {};   // the layer the shot's lamp lights on
+        uint8_t lampTarget = 0;       // a lamp, a group or a strip, as findLamp() gives it
+        Layer lit = {};               // the layer the shot's lamp lights on
         bool lampOn = false;
     };
 
@@ -334,6 +348,8 @@ private:
     public:
         explicit Values(GameInterpreter& game) : game(game) {}
         lv_subject_t* value(const char* name) override;
+        void adjust(SlideWidget& w, uint16_t item) override;
+        bool inState(const SlideWidget& w, const char* state, uint16_t item) override;
 
     private:
         GameInterpreter& game;
@@ -372,8 +388,8 @@ private:
     /// Finds a mode by its name, @p length characters long, UINT8_MAX for none.
     uint8_t findMode(const char* name, size_t length) const;
 
-    /// Gets whether a lamp or a group of the lamps has the name, and which it is.
-    bool findLamp(const char* name, bool& group) const;
+    /// Gets whether a lamp, a group of the lamps or a strip has the name, and which it is.
+    bool findLamp(const char* name, uint8_t& target) const;
 
     /// Adds a state, or finds it where it stands already.
     bool addState(StateKind kind, uint8_t of, uint16_t& index);
@@ -422,7 +438,29 @@ private:
     Layer layerOfKey(uint8_t key) const;
 
     /// Lights or darkens a lamp or a group on a layer.
-    void paintLamp(const char* name, bool group, Layer layer, int32_t color);
+    void paintLamp(const char* name, uint8_t target, Layer layer, int32_t color);
+
+    /// Builds a running mode's slide on its layer of the screen, or on the stage.
+    void buildSlide(ModeRun& run);
+
+    /// Builds the slides of every running mode anew.
+    void buildSlides();
+
+    /// Forgets the slides of every running mode and empties the objects they stood in.
+    void clearSlides();
+
+    /// Gets the object a running mode's slide goes into, nullptr for none.
+    lv_obj_t* slideParent(const ModeRun& run) const;
+
+    /// Makes another player the player up. The timers of the player before stand still, and those
+    /// of @p player run on.
+    ///
+    /// @param player  Counted from 0, below players().
+    void changePlayer(uint8_t player);
+
+    /// Hands the players and their scores as they stand to the strip of players, and builds the
+    /// running modes' slides anew where the strip's slots changed.
+    void followPlayers();
 
     /// Runs the intro's lines.
     void runIntro();
@@ -433,7 +471,6 @@ private:
 
     const char* gameId;
     const char* gameTitle;
-    Define define;
     GameDefinition definition;
     VariableStore store;
     Target target{*this};
@@ -443,7 +480,9 @@ private:
     Delays delays{*this};
     ShotLamps shotLamps{*this};
     Values values{*this};
+    PlayersStrip strip;
     ModeStack stack;
+    lv_obj_t* stageParent = nullptr;   // the object the slides go into, nullptr for the screen
 
     RulePool<GameTimer, TIMERS> timers;
     RulePool<Counter, COUNTERS> counters;
@@ -476,9 +515,10 @@ private:
     uint16_t postFirst = 0;
     uint8_t postCount = 0;
     uint16_t postDone = UINT16_MAX;
-    const char* valueNames[VariableStore::VARIABLES] = {};
+    const char* valueNames[VariableStore::VARIABLES +
+                           sizeof PlayersStrip::VALUES / sizeof PlayersStrip::VALUES[0]] = {};
     uint8_t valueCount = 0;
-    bool lampGroup[GameDefinition::MODE_LAMPS] = {};   // a mode's lamp names a group
+    uint8_t lampTarget[GameDefinition::MODE_LAMPS] = {};   // a lamp, a group or a strip
     int8_t lampColor[GameDefinition::MODE_LAMPS] = {};
     uint16_t championSlot[Game::MAX_PLAYERS] = {};
     const char* championTitles[Game::MAX_PLAYERS] = {};
@@ -493,6 +533,8 @@ private:
     bool sound = false;   // the check passed
     bool phaseDone = false;
     bool playOver = false;
+    uint8_t playerCount = 1;   // the players who play
+    uint8_t ball = 1;          // the ball the players play, counted from 1
     uint32_t nextSeed = 0;
     bool seeded = false;
     uint8_t lineMode = GameDefinition::GAME;   // the mode whose line runs

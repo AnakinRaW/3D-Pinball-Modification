@@ -64,6 +64,7 @@ describe.runIf(built)("the host's layout files", () => {
   it("names the values a game's slide shows in braces, and none for a view", () => {
     expect(m.layoutValues("free-play/play")).toEqual([
       "score",
+      "points",
       "score_1",
       "score_2",
       "score_3",

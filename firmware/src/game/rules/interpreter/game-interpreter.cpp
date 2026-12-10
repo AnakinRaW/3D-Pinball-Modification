@@ -37,9 +37,11 @@ constexpr const char* FIELD_NAMES[] = {"source", "value", "x", "y"};
 constexpr uint32_t TOUCH_X_MASK = 0xFFFF;   // a TouchPoint packs x into the lower 16 bits
 constexpr uint8_t TOUCH_Y_SHIFT = 16;       // and y into the upper 16
 
-/// The colors a shot, a lamp and a mode's lamp take. A shot's color 0 is the lamp's default.
-constexpr const char* COLOR_NAMES[] = {"white", "red", "green", "blue", "amber"};
-const Color COLORS[] = {Color::WHITE, Color::RED, Color::GREEN, Color::BLUE, Color::AMBER};
+/// The colors a shot, a lamp and a mode's lamp take. A shot's color 0 is the lamp's default. The
+/// rainbow spreads its colors along the lamps it paints.
+constexpr const char* COLOR_NAMES[] = {"white", "red", "green", "blue", "amber", "rainbow"};
+const Paint PAINTS[] = {Color::WHITE, Color::RED,   Color::GREEN,
+                        Color::BLUE,  Color::AMBER, Paint(RainbowColors_p, By::POSITION)};
 constexpr int32_t COLOR_COUNT = sizeof COLOR_NAMES / sizeof COLOR_NAMES[0];
 /// The color word that darkens a lamp, which a lamp action takes.
 constexpr const char* OFF = "off";
@@ -63,6 +65,8 @@ enum Command : uint8_t {
     TIMER_RESTART,
     TIMER_ADD,
     AWARD,
+    PLAYER_ADD,
+    BALL_END,
 };
 
 struct CommandName {
@@ -88,10 +92,21 @@ constexpr CommandName COMMANDS[] = {
     {"timer.restart", TIMER_RESTART, "w"},
     {"timer.add", TIMER_ADD, "wv"},
     {"award", AWARD, "w"},
+    {"player.add", PLAYER_ADD, ""},
+    {"ball.end", BALL_END, ""},
 };
 
-/// A lamp word carries this bit where it names a group of the lamps.
-constexpr uint32_t GROUP_BIT = 0x100;
+/// What a lamp's name names, as findLamp() gives it: a lamp, a group of the lamps, or a strip from
+/// STRIP_TARGET on, in the order of STRIP_NAMES.
+constexpr uint8_t LAMP_TARGET = 0;
+constexpr uint8_t GROUP_TARGET = 1;
+constexpr uint8_t STRIP_TARGET = 2;
+constexpr const char* STRIP_NAMES[] = {"perimeter_left", "perimeter_right", "ceiling", "perimeter",
+                                       "ambient"};
+constexpr uint8_t STRIP_COUNT = sizeof STRIP_NAMES / sizeof STRIP_NAMES[0];
+
+/// A lamp word carries its target above the word.
+constexpr uint32_t TARGET_SHIFT = 8;
 constexpr uint32_t WORD_MASK = 0xFF;
 
 /// The longest name of a lamp, a slide's path or a file an action line names, with its end.
@@ -139,6 +154,22 @@ bool colorOf(const char* text, size_t length, bool off, int32_t& out) {
     return false;
 }
 
+/// Gets a strip of the lamps by its place in STRIP_NAMES.
+Strip& stripOf(LampGroups& groups, uint8_t strip) {
+    switch (strip) {
+    case 0:
+        return groups.perimeterLeft;
+    case 1:
+        return groups.perimeterRight;
+    case 2:
+        return groups.ceiling;
+    case 3:
+        return groups.perimeter;
+    default:
+        return groups.ambient;
+    }
+}
+
 /// Takes the mistakes of a check without keeping them.
 struct Quiet : FileReport {
     void found(const FileProblem& problem) override { (void)problem; }
@@ -165,10 +196,20 @@ bool InterpretedMode::event(const PinballEvent& e) {
 // --- The game's lifecycle -------------------------------------------------------------------
 
 GameInterpreter::GameInterpreter(const char* id, const char* title, Define define)
-    : gameId(id), gameTitle(title), define(define) {
+    : gameId(id), gameTitle(title) {
     for (uint8_t i = 0; i <= GameDefinition::MODES; ++i) {
         modes[i].mode.game = this;
         modes[i].mode.index = i;
+    }
+    // The definition stands from the start, so the game names its slides' values before its check.
+    GameBuilder builder(definition, id);
+    define(builder);
+    for (uint8_t i = 0; i < definition.variableCount; ++i) {
+        valueNames[valueCount++] = definition.variables[i].name;
+    }
+    // A slide shows the players with the strip's values.
+    for (const char* name : PlayersStrip::VALUES) {
+        valueNames[valueCount++] = name;
     }
 }
 
@@ -212,6 +253,8 @@ void GameInterpreter::start(Machine& on) {
     store.startGame(seeded ? nextSeed : nowUs());
     seeded = false;
     store.setPlayer(0);
+    playerCount = 1;
+    ball = 1;
     for (uint8_t i = 0; i < objectCount; ++i) {
         objects[i].rule->resetAll();
         objects[i].lampOn = false;
@@ -225,6 +268,7 @@ void GameInterpreter::start(Machine& on) {
     }
     playOver = false;
     phaseDone = false;
+    strip.follow(*this);
     stack.start(modes[baseMode].mode, on);
     // The intro's lines run once the machine's variables are read, so they see the values. A
     // request of the game before that still runs keeps the variables as they are.
@@ -255,6 +299,8 @@ void GameInterpreter::play() {
     }
     scheduler.raise(FIRST_RAISED);
     flush();
+    // A player may join from now on.
+    followPlayers();
 }
 
 void GameInterpreter::end() {
@@ -266,6 +312,7 @@ void GameInterpreter::end() {
     stack.stopAllBut(modes[baseMode].mode);
     runLines(postFirst, postCount, baseMode);
     flush();
+    followPlayers();
     size_t bytes = 0;
     if (machineVariables && file.status() != FileStatus::PENDING &&
         store.writeMachine(machineText, sizeof machineText, bytes)) {
@@ -299,6 +346,7 @@ void GameInterpreter::update(uint32_t now) {
     }
     scheduler.advance(now);
     followFile();
+    followPlayers();
     switch (phase) {
     case Phase::INTRO:
         phaseDone = !reading && (introDone == UINT16_MAX || holds(introDone, baseMode));
@@ -336,16 +384,95 @@ void GameInterpreter::followFile() {
 }
 
 void GameInterpreter::endBall() {
+    if (phase != Phase::PLAY || playOver) {
+        return;
+    }
     for (uint8_t i = 0; i < modeCount; ++i) {
         if (!modes[i].base && !modes[i].runsPlay) {
             stopMode(i, InterpretedMode::Outcome::FAILED);
         }
     }
     flush();
+    const uint8_t player = store.player();
+    if (player + 1 < playerCount) {
+        changePlayer(uint8_t(player + 1));
+    } else if (ball < definition.balls) {
+        ball = uint8_t(ball + 1);
+        changePlayer(0);
+    } else {
+        endPlay();
+    }
+    followPlayers();
+}
+
+bool GameInterpreter::joinable() const {
+    return phase == Phase::PLAY && !playOver && store.player() == 0 && ball == 1 &&
+           playerCount < definition.players && playerCount < MAX_PLAYERS;
+}
+
+bool GameInterpreter::addPlayer() {
+    if (!joinable()) {
+        DEBUG_LOG("GameInterpreter::addPlayer: no player may join now\n");
+        return false;
+    }
+    playerCount = uint8_t(playerCount + 1);
+    followPlayers();
+    return true;
+}
+
+void GameInterpreter::followPlayers() {
+    if (strip.follow(*this)) {
+        // The strip's slots changed, so the running modes' slides build anew with them.
+        buildSlides();
+    }
+}
+
+void GameInterpreter::stage(lv_obj_t* parent) {
+    // The slides leave the screen's layers. An earlier stage stays as it is for its caller.
+    if (stageParent == nullptr) {
+        clearSlides();
+    }
+    stageParent = parent;
+    buildSlides();
+}
+
+void GameInterpreter::buildSlides() {
+    if (machine == nullptr) {
+        return;
+    }
+    // Every slide goes before any builds, since two slides may share their parent.
+    clearSlides();
+    for (uint8_t i = 0; i < modeCount; ++i) {
+        ModeRun& run = modes[i];
+        if (run.slide != nullptr && stack.running(run.mode)) {
+            buildSlide(run);
+        }
+    }
+}
+
+void GameInterpreter::clearSlides() {
+    if (machine == nullptr) {
+        return;
+    }
+    for (uint8_t i = 0; i < modeCount; ++i) {
+        ModeRun& run = modes[i];
+        if (run.slide == nullptr || !stack.running(run.mode)) {
+            continue;
+        }
+        run.mode.slide.forget();
+        lv_obj_t* parent = slideParent(run);
+        if (parent != nullptr) {
+            lv_obj_clean(parent);
+        }
+    }
+}
+
+lv_obj_t* GameInterpreter::slideParent(const ModeRun& run) const {
+    return stageParent != nullptr ? stageParent : machine->screen.slide(run.mode.layer());
 }
 
 void GameInterpreter::changePlayer(uint8_t player) {
-    if (player >= players()) {
+    if (player >= playerCount) {
         DEBUG_LOG("GameInterpreter::changePlayer: player %u does not play\n", unsigned(player));
         return;
     }
@@ -396,9 +523,28 @@ bool GameInterpreter::running(const char* mode) const {
     return m != UINT8_MAX && stack.running(modes[m].mode);
 }
 
+const Slide* GameInterpreter::slideOf(const char* mode) const {
+    const uint8_t m = findMode(mode, strlen(mode));
+    if (m == UINT8_MAX || modes[m].slide == nullptr || !stack.running(modes[m].mode)) {
+        return nullptr;
+    }
+    return &modes[m].mode.slide;
+}
+
 lv_subject_t* GameInterpreter::Values::value(const char* name) {
     const uint8_t v = game.store.find(name, strlen(name));
-    return v == VariableStore::NONE ? nullptr : game.store.subject(game.store.slot(v));
+    return v == VariableStore::NONE ? game.strip.value(name)
+                                    : game.store.subject(game.store.slot(v));
+}
+
+void GameInterpreter::Values::adjust(SlideWidget& w, uint16_t item) {
+    (void)item;
+    game.strip.adjust(w, game);
+}
+
+bool GameInterpreter::Values::inState(const SlideWidget& w, const char* state, uint16_t item) {
+    (void)item;
+    return game.strip.inState(w, state, game);
 }
 
 // --- The check ------------------------------------------------------------------------------
@@ -423,8 +569,6 @@ void GameInterpreter::problem(FileReport& report, const EntryPlace& at, const ch
 }
 
 bool GameInterpreter::build(Machine& on, FileReport& report) {
-    GameBuilder builder(definition, id());
-    define(builder);
     store.clear();
     scheduler.clear();
     mistakes = 0;
@@ -449,8 +593,14 @@ void GameInterpreter::declareVariables(FileReport& report) {
                     v.name);
             continue;
         }
-        valueNames[valueCount++] = v.name;
         machineVariables = machineVariables || v.scope == Scope::MACHINE;
+    }
+    if (definition.players < 1 || definition.players > MAX_PLAYERS) {
+        problem(report, EntryPlace{id(), 0, 0}, "players %u outside 1 to %u",
+                unsigned(definition.players), unsigned(MAX_PLAYERS));
+    }
+    if (definition.balls < 1) {
+        problem(report, EntryPlace{id(), 0, 0}, "balls 0");
     }
     for (uint8_t i = 0; i < definition.variableCount; ++i) {
         const GameDefinition::Variable& v = definition.variables[i];
@@ -614,7 +764,7 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
                 Shot* shot = shots.make(context, hit, d.flag, Shot::Events{e, EventId(e + 1)});
                 o.rule = shot;
                 if (d.lamp != nullptr) {
-                    if (!findLamp(d.lamp, o.lampIsGroup)) {
+                    if (!findLamp(d.lamp, o.lampTarget)) {
                         problem(report, d.at, "shot \"%s\": lamp \"%s\" unknown", d.name, d.lamp);
                     }
                     o.lamp = d.lamp;
@@ -714,7 +864,7 @@ void GameInterpreter::resolveModes(Machine& on, FileReport& report) {
         if (l.mode >= definition.modeCount) {
             continue;
         }
-        if (!findLamp(l.lamp, lampGroup[i])) {
+        if (!findLamp(l.lamp, lampTarget[i])) {
             problem(report, l.at, "mode \"%s\": lamp \"%s\" unknown", definition.modes[l.mode].name,
                     l.lamp);
         }
@@ -812,17 +962,23 @@ uint8_t GameInterpreter::findMode(const char* name, size_t length) const {
     return UINT8_MAX;
 }
 
-bool GameInterpreter::findLamp(const char* name, bool& group) const {
+bool GameInterpreter::findLamp(const char* name, uint8_t& target) const {
+    for (uint8_t i = 0; i < STRIP_COUNT; ++i) {
+        if (strcmp(STRIP_NAMES[i], name) == 0) {
+            target = uint8_t(STRIP_TARGET + i);
+            return true;
+        }
+    }
     const ::Lamps& lamps = machine->lamps;
     for (uint16_t i = 0; lamps.lampName(i) != nullptr; ++i) {
         if (strcmp(lamps.lampName(i), name) == 0) {
-            group = false;
+            target = LAMP_TARGET;
             return true;
         }
     }
     for (uint16_t i = 0; i < lamps.lampGroupCount(); ++i) {
         if (strcmp(lamps.lampGroupName(i), name) == 0) {
-            group = true;
+            target = GROUP_TARGET;
             return true;
         }
     }
@@ -1064,11 +1220,11 @@ bool GameInterpreter::Names::word(uint8_t command, uint8_t position, const char*
         }
         memcpy(name, text, length);
         name[length] = '\0';
-        bool group = false;
-        if (!game.findLamp(name, group) || !game.addWord(text, length, out)) {
+        uint8_t target = 0;
+        if (!game.findLamp(name, target) || !game.addWord(text, length, out)) {
             return false;
         }
-        out = int32_t(uint32_t(out) | (group ? GROUP_BIT : 0U));
+        out = int32_t(uint32_t(out) | (uint32_t(target) << TARGET_SHIFT));
         return true;
     }
     case LIGHT:
@@ -1263,17 +1419,22 @@ void GameInterpreter::modeStarted(InterpretedMode& mode) {
     }
     for (uint8_t i = 0; i < definition.lampCount; ++i) {
         if (definition.lamps[i].mode == mode.index) {
-            paintLamp(definition.lamps[i].lamp, lampGroup[i], mode.layer(), lampColor[i]);
+            paintLamp(definition.lamps[i].lamp, lampTarget[i], mode.layer(), lampColor[i]);
         }
     }
     if (run.slide != nullptr) {
-        char path[NAME_BYTES];
-        snprintf(path, sizeof path, "%s/%s", id(), run.slide);
-        const SlideLayout* layout = machine->slides.find(path);
-        lv_obj_t* parent = machine->screen.slide(mode.layer());
-        if (layout != nullptr && parent != nullptr) {
-            mode.slide.build(parent, *layout, values);
-        }
+        buildSlide(run);
+    }
+}
+
+void GameInterpreter::buildSlide(ModeRun& run) {
+    char path[NAME_BYTES];
+    snprintf(path, sizeof path, "%s/%s", id(), run.slide);
+    const SlideLayout* layout = machine->slides.find(path);
+    lv_obj_t* parent = slideParent(run);
+    if (layout != nullptr && parent != nullptr) {
+        run.mode.slide.build(parent, *layout, values);
+        strip.attach(run.mode.slide, *this);
     }
 }
 
@@ -1314,14 +1475,24 @@ Layer GameInterpreter::layerOfKey(uint8_t key) const {
     return modes[baseMode].mode.layer();
 }
 
-void GameInterpreter::paintLamp(const char* name, bool group, Layer layer, int32_t color) {
+void GameInterpreter::paintLamp(const char* name, uint8_t target, Layer layer, int32_t color) {
     ::Lamps& lamps = machine->lamps;
-    if (group) {
+    if (target >= STRIP_TARGET) {
+        LampGroups groups = lamps.groups(layer);
+        Strip& strip = stripOf(groups, uint8_t(target - STRIP_TARGET));
+        if (color == OFF_COLOR) {
+            strip.clear();
+        } else {
+            strip.set(PAINTS[color]);
+        }
+        return;
+    }
+    if (target == GROUP_TARGET) {
         LampRange range = lamps.range(name, layer);
         if (color == OFF_COLOR) {
             range.clear();
         } else {
-            range.set(COLORS[color]);
+            range.set(PAINTS[color]);
         }
         return;
     }
@@ -1329,7 +1500,7 @@ void GameInterpreter::paintLamp(const char* name, bool group, Layer layer, int32
     if (color == OFF_COLOR) {
         lamp.clear();
     } else {
-        lamp.set(COLORS[color]);
+        lamp.set(PAINTS[color]);
     }
 }
 
@@ -1340,12 +1511,12 @@ void GameInterpreter::ShotLamps::changed(const Shot& shot) {
             continue;
         }
         if (o.lampOn) {
-            game.paintLamp(o.lamp, o.lampIsGroup, o.lit, OFF_COLOR);
+            game.paintLamp(o.lamp, o.lampTarget, o.lit, OFF_COLOR);
             o.lampOn = false;
         }
         if (shot.lit()) {
             o.lit = game.layerOfKey(shot.key());
-            game.paintLamp(o.lamp, o.lampIsGroup, o.lit,
+            game.paintLamp(o.lamp, o.lampTarget, o.lit,
                            shot.color() < COLOR_COUNT ? shot.color() : 0);
             o.lampOn = true;
         }
@@ -1441,10 +1612,16 @@ void GameInterpreter::Runner::run(uint8_t command, const int64_t* arguments, uin
     case LAMP: {
         const uint32_t word = uint32_t(a);
         if (g.wordText(word & WORD_MASK, name, sizeof name)) {
-            g.paintLamp(name, (word & GROUP_BIT) != 0, layer, color);
+            g.paintLamp(name, uint8_t(word >> TARGET_SHIFT), layer, color);
         }
         return;
     }
+    case PLAYER_ADD:
+        g.addPlayer();
+        return;
+    case BALL_END:
+        g.endBall();
+        return;
     default:
         break;
     }
