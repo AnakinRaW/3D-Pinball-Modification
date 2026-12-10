@@ -14,7 +14,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { featureAt } from "../model/features";
 import { resolveItem } from "../model/part-card";
 import { shortName } from "../model/playfield";
-import type { Model, State } from "../state";
+import { watchesMachine, type Model, type State } from "../state";
 import { SCREEN_HEIGHT, SCREEN_WIDTH, rgb565ToRgba, type ScreenModule } from "../sim/screen";
 import { loadMachine, type Machine } from "../three/model";
 import { RampSwitch } from "./RampSwitch";
@@ -351,8 +351,8 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
       const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
       const hit = ray.intersectObjects(parts, false).find((h) => shown(h.object));
       const item = resolveItem(model.pf, hit ? (hit.object.userData.ids as string[]) : []);
-      // the play view takes no clicks on the machine, whose inputs come from the ball
-      if (state.view.value === "play") return;
+      // a view that watches the machine takes no clicks on it, whose inputs come from the ball or the replay
+      if (watchesMachine(state.view.value)) return;
       if (state.view.value === "studio") {
         if (item && partClick.current?.(item.id)) return;
         if (hit && machine.current) state.pointed.value = machine.current.toDrawing(hit.point);
@@ -379,10 +379,11 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     };
   }, [model]);
 
-  // the lamps in the firmware's colors in the studio and the play view, in fixed colors elsewhere
+  // the lamps in the firmware's colors in the studio and the views that watch the machine, in fixed
+  // colors elsewhere
   const glow = state.glow.value;
   const inStudio = state.view.value === "studio";
-  const lit = inStudio || state.view.value === "play";
+  const lit = inStudio || watchesMachine(state.view.value);
   useEffect(() => api.current?.dim(lit), [lit]);
   useEffect(() => {
     if (ready) machine.current?.paint(glow);
@@ -471,9 +472,9 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
 
   // What the view takes apart for a selected feature, as the drawing does: the covers over its parts go,
   // the parts it shows through turn faint, and the parts it shows only in a state, such as a ball at rest,
-  // appear. The studio and the play view take nothing apart, and the play view marks nothing. The ramps
-  // the switch bar hides go in every view but the play view, which plays with every ramp.
-  const play = state.view.value === "play";
+  // appear. The studio and the views that watch the machine take nothing apart, and those views mark
+  // nothing. The ramps the switch bar hides go in every view but those, which show every ramp.
+  const play = watchesMachine(state.view.value);
   const studio = state.view.value === "studio" || play;
   const hl = state.highlight.value;
   const gone = [...(play ? [] : state.hiddenRamps.value), ...(studio ? [] : hl.hidden)];
