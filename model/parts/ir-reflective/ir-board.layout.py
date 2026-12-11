@@ -1,6 +1,6 @@
 """The IR board on a 30 x 42 perfboard. The netlist is the main board of schematic.py.
 
-    python tools/perfboard/build.py model/parts/ir-reflective/variants/ir-board.layout.py
+    python tools/perfboard/build.py model/parts/ir-reflective/ir-board.layout.py
 """
 from layout import Layout, row_name
 
@@ -18,7 +18,8 @@ def mirror(c, right):
 
 
 # ---- the two sensor bands, one along each short edge ------------------------------------
-# Each band holds eight channels in mirrored pairs. From the edge inward: the LED bus, ground,
+# Each band holds eight channels built alike, each three rows below the one before, so every
+# header has pin 1 at its lower end. From the edge inward: the LED bus, ground,
 # 3V3, the row of the resistor ends, the header. Each 220 ohm lies from the bus to its LED pin
 # across ground and 3V3; each 4.7 kohm stands at its signal pin with its ground lead bent over
 # 3V3. The left band sits one row lower than the right one, so the converters' supply pins
@@ -38,7 +39,7 @@ def band(right):
     bus, gnd, v33, ends, hdr = (mirror(c, right) for c in (2, 3, 5, 6, 8))
     step = 1 if not right else -1
     for r in BAND[right]:
-        for l, m, s in ((r, r + 1, r + 2), (r + 5, r + 4, r + 3)):
+        for l, m, s in ((r, r + 1, r + 2), (r + 3, r + 4, r + 5)):
             n = channel(right, m)
             L.part(f"J-S{n}", "header_male", [h(s, hdr), h(m, hdr), h(l, hdr)],
                    title=f"J-S{n}")
@@ -84,7 +85,7 @@ for right, pin_col in ((False, 16), (True, 28)):
         L.limit(f"R{16 + n}.1", f"{adc}.{ch}", 35, fig="place_channel")
 
 
-# ---- top: the LED switch, the supply module and the third housing of J-IR-ISO -------------
+# ---- top: the LED switch and its gate resistors ------------------------------------------
 L.bare(h(1, 3), h(1, 27))                               # ground along row B from the left band
 L.part("Q1", "to220", [h(1, 29), h(1, 28), h(1, 27)], tab=1)
 L.tin(h(0, 28), h(1, 28))                               # drain onto the LED bus
@@ -93,15 +94,17 @@ L.part("R35", "resistor", [h(3, 29), h(7, 29)])
 L.tin(h(3, 29), h(3, 28))
 L.part("R33", "resistor", [h(3, 24), h(3, 28)])
 L.bare(h(1, 27), h(26, 27))                             # ground from Q1's source down to the regulator
-L.bare(h(7, 25), h(7, 29))
-L.bare(h(7, 25), h(9, 25))                              # on to U2's DGND
+L.tin(h(7, 29), h(7, 28))                               # R35's ground lead onto the trunk
+L.tin(h(7, 28), h(7, 27))
+L.tin(h(9, 25), h(9, 26))                               # U2's DGND onto the trunk
+L.tin(h(9, 26), h(9, 27))
 
 
 L.limit("R33.2", "Q1.G", 10, fig="place_local")
 L.limit("R35.1", "Q1.G", 10, fig="place_local")
 
-# ---- the converters' supply: 3V3_ADC down column 19 to U1, C6 between the two VDD pins ---
-L.bare(h(9, 19), h(12, 19))
+# ---- the converters' supply: 3V3_ADC along column 19 to U1, C6 between the two VDD pins ---
+L.bare(h(6, 19), h(12, 19))
 L.tin(h(12, 19), h(13, 19))
 L.part("C1", "ceramic_k15", [h(10, 19), h(10, 18)])
 L.tin(h(10, 18), h(10, 17))
@@ -138,11 +141,12 @@ L.part("R37", "resistor", [h(20, 22), h(16, 22)])
 L.bare(h(20, 22), h(28, 22))
 L.bare(h(15, 19), h(15, 23))
 L.bare(h(15, 23), h(28, 23))                            # SCK
-L.piece("J-IR-ISO", "a", "header_male", [h(28, c) for c in range(18, 24)],
-        pins=[11, 10, 3, 2, 4, 1], title="J-IR-ISO", sub="U1's lines and the supply")
+L.piece("J-IR-ISO", "a", "header_male", [h(28, c) for c in range(19, 25)],
+        pins=[1, 2, 3, 4, 5, 6], title="J-IR-ISO", sub="U1's lines and the supply")
 L.bare(h(19, 17), h(28, 17))                            # ground down to the housing
 L.tin(h(28, 17), h(28, 18))
-L.tin(h(28, 19), h(29, 19))                             # 3V3 from the rail along the edge
+L.tin(h(28, 18), h(28, 19))
+L.tin(h(28, 24), h(29, 24))                             # 3V3 from the rail along the edge
 
 # ---- U2's lines up to the second housing, DOUT through R38 ------------------------------
 L.bare(h(10, 25), h(10, 24))
@@ -154,10 +158,11 @@ L.part("R38", "resistor", [h(8, 22), h(12, 22)])
 L.tin(h(8, 22), h(7, 22))
 L.bare(h(13, 25), h(13, 21))
 L.bare(h(13, 21), h(7, 21))                             # SCK
-L.piece("J-IR-ISO", "b", "header_male", [h(7, c) for c in range(20, 25)], pins=[9, 5, 8, 6, 7],
-        title="J-IR-ISO", sub="U2's lines and CLOCK")
-L.bare(h(7, 20), h(3, 20))                              # CLOCK up and across to R33
-L.bare(h(3, 20), h(3, 24))
+L.piece("J-IR-ISO", "b", "header_male", [h(7, c) for c in range(21, 26)],
+        pins=[11, 10, 9, 8, 7], title="J-IR-ISO", sub="U2's lines and CLOCK")
+L.bare(h(7, 25), h(4, 25))                              # CLOCK up to R33
+L.tin(h(4, 25), h(4, 24))
+L.tin(h(4, 24), h(3, 24))
 
 # ---- bottom edge: the regulator on the 3V3 rail, C5 and R39 beside it ---------------------
 # The power board's 5 V plugs onto the module's VIN and GND from above, so VIN's contact stays bare.
@@ -167,13 +172,12 @@ L.tin(h(27, 27), h(28, 27))                             # VOUT straight onto the
 L.tin(h(28, 27), h(29, 27))
 L.tin(h(27, 28), h(26, 28))                             # the module's GND up to the trunk
 L.tin(h(26, 28), h(26, 27))                             # and on to the ground trunk
-L.part("C5", "ceramic_fg11", [h(29, 25), h(28, 25)])
-L.bare(h(26, 25), h(28, 25))
-L.tin(h(26, 25), h(26, 26))
-L.tin(h(26, 26), h(26, 27))
-L.part("R39", "resistor", [h(28, 24), h(24, 24)])
-L.tin(h(28, 24), h(29, 24))
-L.bare(h(14, 24), h(24, 24))                            # 3V3_ADC up to C6 and U2
+L.part("C5", "ceramic_fg11", [h(25, 26), h(25, 27)])   # its ground lead on the trunk
+L.bare(h(25, 26), h(27, 26))                            # down to the module's VOUT
+L.tin(h(27, 26), h(27, 27))
+L.part("R39", "resistor", [h(27, 24), h(23, 24)])
+L.tin(h(27, 24), h(28, 24))
+L.bare(h(14, 24), h(23, 24))                            # 3V3_ADC up to C6 and U2
 L.limit("C5.1", "J-D24V5F3.4", 10, fig="place_local")
 L.limit("R39.1", "J-D24V5F3.4", 10, fig="place_local")
 
@@ -181,7 +185,7 @@ L.limit("R39.1", "J-D24V5F3.4", 10, fig="place_local")
 L.tin(h(28, 39), h(28, 40))
 L.wire(h(28, 39), h(25, 28), via=[h(28, 31), h(25, 31)])   # the right band's ground to the trunk
 L.tin(h(25, 28), h(25, 27))
-L.tin(h(9, 19), h(9, 20))
-L.wire(h(9, 20), h(14, 23), via=[h(13, 20)])            # 3V3_ADC on to U1
-VARIANT = ("IR sensing", ["16 channels"])
+L.tin(h(6, 19), h(6, 20))
+L.wire(h(6, 20), h(16, 26), via=[h(6, 26)])             # 3V3_ADC from U1 above J-IR-ISO/b to U2
+L.tin(h(16, 26), h(16, 25))
 LAYOUT = L

@@ -11,14 +11,27 @@
 //                number once the menu has closed (asks at the bench)
 //   menu-switch  End game in the menu and Play on the other game's card start the other game
 //   setting      a level set twice at once stands in the config as set last
+//   built-in-game  the built-in game runs on the game interpreter, scores each tap and ends its
+//                  ball on a held finger
+//   card-game    a game read from the card's files checks without a mistake, scores a tap at
+//                once and again after its delay, and ends its ball
+//   card-slide   a game on the card shows the slide its mode names from its folder slides/, with
+//                the score a tap brings
+//   card-lights  a game on the card plays the light show its mode names from its folder lights/
+//                on three lamps while the mode runs, each step at its time, and the lamps go dark
+//                once the game stops
+//   timing       a game of the card with several modes and rule objects loads within the closed
+//                curtain's stand, and each event and each pass stays within its budget. The line
+//                before PASS gives the times
 //   card-pulled  a pulled card stops the music and the film while the game counts on, fails
 //                every request at once and counts as failed until it is back. It then reads again,
 //                and the storage task leaves a quarter of its stack untouched (asks at the bench)
 //
 // Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
-// pin-assignment.md gives them, and the card with the boot film at its root. No LED lights. The
-// tests write their pictures, their music and their film to /games/tests/ and their config to
-// /tests/game-host/.
+// pin-assignment.md gives them, and the card with the boot film at its root. card-lights first
+// sends black to every LED a chain can hold, then lights LEDs 0 to 2 of chain A dimly in red, green
+// and blue a second apart, then all three dark. No other LED lights. The tests write their
+// pictures, their music and their film to /games/tests/ and their config to /tests/game-host/.
 
 #include <Arduino.h>
 // FastLED takes Arduino's macros, which arduino_freertos.h behind <mutex> in config.h hides, so the
@@ -37,8 +50,12 @@
 #include "drivers/display.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
+#include "game/card-games.h"
+#include "game/free-play.h"
+#include "game/game-lights.h"
 #include "game/game.h"
 #include "game/machine.h"
+#include "game/rules/loader/game-loader.h"
 #include "host/views/view-files.h"
 #include "host/file-system-access.h"
 #include "host/game-host.h"
@@ -75,6 +92,136 @@ constexpr float FULL_LEVEL = 1.0f;   // card-pulled: the music's level, at its t
 constexpr uint16_t RED = 0xF800;     // RGB565
 constexpr uint16_t GREEN = 0x07E0;   // RGB565
 constexpr size_t NUMBER_CHARS = 12;
+constexpr uint32_t START_MS = 100;   // a game's start, past its first pass
+constexpr uint32_t DELAY_MS = 300;   // card-game: past the 100 ms of its delayed line
+constexpr int64_t CARD_TAP = 10;     // card-game: a tap's points at once
+constexpr int64_t CARD_LATER = 5;    // and after its delay
+constexpr size_t MISTAKE_CHARS = 160;
+// card-game: the game, in the test game's directory
+constexpr char CARD_GAME_FILE[] = "/games/tests/game.yml";
+constexpr char CARD_MODE_FILE[] = "/games/tests/modes/base.yml";
+constexpr char CARD_GAME[] = "format: 1\n"
+                             "title: Card Test\n"
+                             "players: 1\n"
+                             "balls: 1\n"
+                             "variables:\n"
+                             "  score: 0\n";
+constexpr char CARD_MODE[] = "priority: 0\n"
+                             "on:\n"
+                             "  screen_tapped:\n"
+                             "    - score += 10\n"
+                             "    - after 100ms: [score += 5]\n"
+                             "  screen_held: ball.end\n";
+constexpr char CARD_TITLE[] = "Card Test";
+// card-slide: a second game on the card, whose mode shows a slide of its folder slides/
+constexpr char SLIDE_GAME_ID[] = "slide-test";
+constexpr char SLIDE_GAME_FILE[] = "/games/slide-test/game.yml";
+constexpr char SLIDE_MODE_FILE[] = "/games/slide-test/modes/base.yml";
+constexpr char SLIDE_FILE[] = "/games/slide-test/slides/board.yml";
+constexpr char SLIDE_GAME[] = "format: 1\n"
+                              "title: Slide Test\n"
+                              "variables:\n"
+                              "  score: 0\n";
+constexpr char SLIDE_MODE[] = "priority: 0\n"
+                              "slide: board.yml\n"
+                              "on:\n"
+                              "  screen_tapped: score += 10\n"
+                              "  screen_held: ball.end\n";
+constexpr char SLIDE_TEXT[] = "widgets:\n"
+                              "  - {type: label, name: title, text: CARD SLIDE, y: -30}\n"
+                              "  - {type: label, name: score, text: \"Score {score}\", y: 30}\n";
+constexpr char SLIDE_TITLE[] = "CARD SLIDE";
+constexpr char SLIDE_SCORE[] = "Score 10";   // after one tap of 10 points
+constexpr size_t WALK_OBJECTS = 256;         // far more objects than the screen holds
+// card-lights: a third game on the card, whose mode plays a light show of its folder lights/ on
+// three lamps, LEDs 0 to 2 of chain A, which light one after another
+constexpr char LIGHTS_GAME_ID[] = "lights-test";
+constexpr char LIGHTS_GAME_FILE[] = "/games/lights-test/game.yml";
+constexpr char LIGHTS_MODE_FILE[] = "/games/lights-test/modes/base.yml";
+constexpr char LIGHTS_FILE[] = "/games/lights-test/lights/glow.lights";
+constexpr char LIGHTS_GAME[] = "format: 1\n"
+                               "title: Lights Test\n";
+constexpr char LIGHTS_MODE[] = "priority: 0\n"
+                               "lights: glow.lights\n";
+constexpr char LIGHTS_TEXT[] = "name: glow\n"
+                               "length: 4000\n"
+                               "steps:\n"
+                               "  - {at: 0, lamps: g0, effect: set, a: \"#400000\"}\n"
+                               "  - {at: 1000, lamps: g1, effect: set, a: \"#004000\"}\n"
+                               "  - {at: 2000, lamps: g2, effect: set, a: \"#000040\"}\n";
+constexpr uint8_t CHAIN_A = 0;       // the bench's LEDs
+constexpr uint16_t GLOW_LEDS = 3;    // the LEDs the test lights
+constexpr float GLOW_SHARE = 0.5f;   // half the brightness the profile allows
+constexpr uint32_t BLANK_MS = 10;    // longer than black for MAX_CHAIN_LEDS LEDs takes to go out
+constexpr uint32_t LIT_MS = 2800;    // a second past the last step, to see it at the bench
+const uint16_t G0_LED[] = {0};
+const uint16_t G1_LED[] = {1};
+const uint16_t G2_LED[] = {2};
+const Lamps::LampSettings GLOW_LAMPS[] = {
+    {"g0", Lamps::Group::PLAYFIELD_LOWER, G0_LED, 1},
+    {"g1", Lamps::Group::PLAYFIELD_LOWER, G1_LED, 1},
+    {"g2", Lamps::Group::PLAYFIELD_LOWER, G2_LED, 1},
+};
+
+// timing: a fourth game on the card, with two modes and rule objects of several kinds, a slide that
+// follows three variables and a line that runs later. It names no lamp, so no LED lights.
+constexpr char TIMING_GAME_ID[] = "timing-test";
+constexpr char TIMING_GAME_FILE[] = "/games/timing-test/game.yml";
+constexpr char TIMING_BASE_FILE[] = "/games/timing-test/modes/base.yml";
+constexpr char TIMING_JACKPOT_FILE[] = "/games/timing-test/modes/jackpot.yml";
+constexpr char TIMING_SLIDE_FILE[] = "/games/timing-test/slides/board.yml";
+constexpr char TIMING_GAME[] = "format: 1\n"
+                               "title: Timing Test\n"
+                               "players: 2\n"
+                               "balls: 3\n"
+                               "variables:\n"
+                               "  score: 0\n"
+                               "  bonus: {value: 0, scope: ball}\n"
+                               "  multiplier: 1\n"
+                               "  jackpot: {value: 0, scope: ball}\n";
+constexpr char TIMING_BASE[] = "priority: 0\n"
+                               "runs: play\n"
+                               "slide: board.yml\n"
+                               "timers:\n"
+                               "  clock: {time: 20s, tick: 100}\n"
+                               "counters:\n"
+                               "  taps: {events: screen_tapped, target: 3, repeat: true}\n"
+                               "accruals:\n"
+                               "  both: {events: [screen_tapped, toggle_switched]}\n"
+                               "sequences:\n"
+                               "  combo: {events: [toggle_switched, screen_tapped], within: 2s}\n"
+                               "on:\n"
+                               "  play.started: timer.start clock\n"
+                               "  screen_tapped: score += 10 * multiplier\n"
+                               "  counter.taps.done:\n"
+                               "    - multiplier += 1\n"
+                               "    - after 200ms: [bonus += 1]\n"
+                               "  accrual.both.done: bonus += 5\n"
+                               "  sequence.combo.done: score += 100\n"
+                               "  timer.clock.done: timer.start clock\n"
+                               "  screen_held: ball.end\n";
+constexpr char TIMING_JACKPOT[] = "priority: 30\n"
+                                  "start_on: [toggle_switched]\n"
+                                  "stop_on: screen_held\n"
+                                  "timeout: 20s\n"
+                                  "hurry:\n"
+                                  "  jackpot: {from: 50000, to: 10000, over: 20s}\n"
+                                  "on:\n"
+                                  "  screen_tapped: score += jackpot\n";
+constexpr char TIMING_SLIDE[] = "widgets:\n"
+                                "  - {type: label, name: score, text: \"Score {score}\", y: -40}\n"
+                                "  - {type: label, name: bonus, text: \"Bonus {bonus}\", y: 0}\n"
+                                "  - {type: label, name: times, text: \"{multiplier} x\", y: 40}\n";
+// a decision: a tenth of the lamps' frame of 10 ms, which the game shares with the screen and
+// the lamps
+constexpr uint32_t EVENT_BUDGET_US = 1000;
+constexpr uint32_t PASS_BUDGET_US = 1000;
+constexpr uint32_t TIMING_QUICK_MS = 3000;
+constexpr uint32_t TIMING_SOAK_MS = 60000;
+constexpr uint32_t EVENT_EVERY_MS = 20;   // a tap or a switch every 20 ms, far more than a player
+constexpr uint32_t TOGGLE_EVERY = 5;      // every fifth event moves the toggle switch
+constexpr uint32_t US_PER_MS = 1000;
+constexpr size_t TIMES_CHARS = 160;
 
 using test::display;
 using test::files;
@@ -188,7 +335,9 @@ EXTMEM ColorGame green("GREEN", "host-green.img");
 ShowGame show;
 Game* const games[] = {&red, &green, &show};
 EXTMEM Lamps lamps(lighting);
-Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
+// The light shows of the card's games. Its constructor runs at the start.
+EXTMEM GameLights gameLights(lamps);
+Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles(), &gameLights};
 EXTMEM GameHost host(machine, {});
 // A host of its own, which begins with the boot film as the firmware's does
 EXTMEM GameHost filmHost(machine, {});
@@ -197,6 +346,15 @@ EXTMEM Config hostConfig(files, CONFIG_PATH);
 EXTMEM Config configAgain(files, CONFIG_PATH);
 EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds, touch);
 bool screensBegun = false;
+// The loader's rooms and the games of the card, which share one interpreter
+EXTMEM YamlTree::Entry loaderEntries[GameLoader::TREE_ENTRIES];
+EXTMEM char loaderTree[GameLoader::TREE_TEXT_BYTES];
+EXTMEM char loaderFile[GameLoader::FILE_BYTES];
+EXTMEM char loaderText[GameLoader::TEXT_BYTES];
+EXTMEM GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText}, nullptr,
+                         &viewFiles(), &gameLights);
+EXTMEM CardGames::Engine cardEngine;
+EXTMEM CardGames cardGames(machine, loader, cardEngine);
 
 }   // namespace
 
@@ -539,12 +697,388 @@ static void testCardPulled() {
     }
 }
 
+// Runs a game without the host for @p ms: the game's pass, then the lamps and the screen, as the
+// firmware's main loop runs them.
+static void runGame(Game& g, uint32_t ms) {
+    const uint32_t t0 = millis();
+    do {
+        g.update(nowUs());
+        lamps.update(nowUs());
+        screen.render();
+    } while (millis() - t0 < ms);
+}
+
+// Hands a game a pinball event of the moment.
+static void hand(Game& g, EventType type) {
+    g.event({nowUs(), type, 0, 0});
+}
+
+// Fails the test with a game's first mistake, when it has one.
+static bool checked(Game& g) {
+    if (g.check(machine)) {
+        return true;
+    }
+    const FileProblem* p = g.mistake();
+    char seen[MISTAKE_CHARS];
+    snprintf(seen, sizeof seen, "%s:%u:%u: %s", p != nullptr ? p->file : "?",
+             p != nullptr ? unsigned(p->line) : 0U, p != nullptr ? unsigned(p->column) : 0U,
+             p != nullptr ? p->text : "no mistake kept");
+    test::fail(seen, "the game checks without a mistake");
+    return false;
+}
+
+// Starts a game in its directory, as the host starts it, and lets it play.
+static void startGame(Game& g) {
+    if (host.game() != nullptr) {
+        host.stop();
+    }
+    FileSystemAccess::use(files, g.id());
+    g.start(machine);
+    runGame(g, START_MS);
+    g.play();
+    runGame(g, START_MS);
+}
+
+// Replaces a file on the card with a text.
+static bool writeText(const char* path, const char* text) {
+    FileRequest r;
+    storage.openWriter(path).rewrite(reinterpret_cast<const uint8_t*>(text), strlen(text), r);
+    return r.wait();
+}
+
+static void testBuiltInGame() {
+    if (!ready()) {
+        return;
+    }
+    Game& g = *GAMES[0];
+    if (!checked(g)) {
+        return;
+    }
+    startGame(g);
+    hand(g, EventType::SCREEN_TAPPED);
+    runGame(g, START_MS);
+    hand(g, EventType::SCREEN_TAPPED);
+    runGame(g, START_MS);
+    const int64_t score = g.score(0);
+    hand(g, EventType::SCREEN_HELD);
+    runGame(g, START_MS);
+    const bool done = g.done();
+    g.stop();
+    if (score != 2 * FREE_PLAY_POINTS) {
+        char seen[NUMBER_CHARS * 2];
+        snprintf(seen, sizeof seen, "%ld points", long(score));
+        test::fail(seen, "2000 points after two taps");
+    } else if (!done) {
+        test::fail("the game goes on", "a held finger ends the only ball");
+    } else {
+        test::pass();
+    }
+}
+
+static void testCardGame() {
+    if (!ready()) {
+        return;
+    }
+    if (!writeText(CARD_GAME_FILE, CARD_GAME) || !writeText(CARD_MODE_FILE, CARD_MODE)) {
+        test::fail("writing the game's files failed", "they reach the card");
+        return;
+    }
+    // The card's listing names the game by its directory.
+    const uint32_t t0 = millis();
+    Game* g = cardGames.offer(media::GAME);
+    const uint32_t readMs = millis() - t0;
+    if (g == nullptr) {
+        test::fail("no game", "the card's games take the game");
+        return;
+    }
+    if (g->mistake() != nullptr) {
+        checked(*g);
+        return;
+    }
+    if (strcmp(g->title(), CARD_TITLE) != 0) {
+        test::fail(g->title(), CARD_TITLE);
+        return;
+    }
+    if (readMs > LOAD_MS) {
+        char seen[NUMBER_CHARS * 2];
+        snprintf(seen, sizeof seen, "%lu ms", static_cast<unsigned long>(readMs));
+        test::fail(seen, "the game read and checked within 3 s");
+        return;
+    }
+    startGame(*g);
+    hand(*g, EventType::SCREEN_TAPPED);
+    runGame(*g, 1);
+    const int64_t atOnce = g->score(0);
+    runGame(*g, DELAY_MS);
+    const int64_t later = g->score(0);
+    hand(*g, EventType::SCREEN_HELD);
+    runGame(*g, START_MS);
+    const bool done = g->done();
+    g->stop();
+    if (atOnce != CARD_TAP || later != CARD_TAP + CARD_LATER) {
+        char seen[NUMBER_CHARS * 3];
+        snprintf(seen, sizeof seen, "%ld, then %ld points", long(atOnce), long(later));
+        test::fail(seen, "10 points at once, 15 after the delay");
+    } else if (!done) {
+        test::fail("the game goes on", "ball.end ends the only ball");
+    } else {
+        test::pass();
+    }
+}
+
+// Gets whether a label on the screen or on its top layer shows @p text, walking the objects with
+// a list instead of a call for each child.
+static bool labelShows(const char* text) {
+    static lv_obj_t* todo[WALK_OBJECTS];
+    size_t count = 0;
+    todo[count++] = lv_screen_active();
+    todo[count++] = lv_layer_top();
+    while (count > 0) {
+        lv_obj_t* o = todo[--count];
+        if (lv_obj_check_type(o, &lv_label_class) && strcmp(lv_label_get_text(o), text) == 0) {
+            return true;
+        }
+        const uint32_t children = lv_obj_get_child_count(o);
+        for (uint32_t i = 0; i < children && count < WALK_OBJECTS; ++i) {
+            todo[count++] = lv_obj_get_child(o, int32_t(i));
+        }
+    }
+    return false;
+}
+
+static void testCardSlide() {
+    if (!ready()) {
+        return;
+    }
+    if (!writeText(SLIDE_GAME_FILE, SLIDE_GAME) || !writeText(SLIDE_MODE_FILE, SLIDE_MODE) ||
+        !writeText(SLIDE_FILE, SLIDE_TEXT)) {
+        test::fail("writing the game's files failed", "they reach the card");
+        return;
+    }
+    Game* g = cardGames.offer(SLIDE_GAME_ID);
+    if (g == nullptr) {
+        test::fail("no game", "the card's games take the game");
+        return;
+    }
+    if (g->mistake() != nullptr) {
+        checked(*g);
+        return;
+    }
+    startGame(*g);
+    const bool titled = labelShows(SLIDE_TITLE);
+    hand(*g, EventType::SCREEN_TAPPED);
+    runGame(*g, START_MS);
+    const bool scored = labelShows(SLIDE_SCORE);
+    hand(*g, EventType::SCREEN_HELD);
+    runGame(*g, START_MS);
+    g->stop();
+    if (!titled) {
+        test::fail("no label shows CARD SLIDE", "the mode's slide from the card on the screen");
+    } else if (!scored) {
+        test::fail("no label shows Score 10", "the slide's label follows the score");
+    } else {
+        test::pass();
+    }
+}
+
+// Sends black to every LED a chain can hold, then places the lamps g0 to g2 on LEDs 0 to 2 of
+// chain A and begins the lighting and the lamps, once.
+static bool glowReady() {
+    static bool begun = false;
+    if (begun) {
+        return true;
+    }
+    if (!Lighting::blank()) {
+        test::fail("blank() false", "black to every LED");
+        return false;
+    }
+    delay(BLANK_MS);
+    Lamps::Settings settings;
+    settings.of(Lamps::Group::PLAYFIELD_LOWER) = {CHAIN_A, GLOW_LEDS};
+    settings.lamps = GLOW_LAMPS;
+    settings.lampCount = sizeof GLOW_LAMPS / sizeof GLOW_LAMPS[0];
+    Lighting::Settings bench;
+    if (!Lamps::chainLeds(settings, bench.leds)) {
+        test::fail("chainLeds() false", "true");
+        return false;
+    }
+    lighting.configure(bench);
+    lamps.configure(settings);
+    if (!lighting.begin() || !lamps.begin()) {
+        test::fail("the lighting's or the lamps' begin() false", "true");
+        return false;
+    }
+    lamps.brightness(GLOW_SHARE, GLOW_SHARE);
+    begun = true;
+    return true;
+}
+
+// Hands the lighting driver the lamps' next frame and gets the colors of LEDs 0 to 2 of chain A.
+static void glowColors(CRGB (&leds)[GLOW_LEDS]) {
+    while (!lamps.update(nowUs())) {
+    }
+    for (uint16_t i = 0; i < GLOW_LEDS; ++i) {
+        leds[i] = lighting.chain(CHAIN_A)[i];
+    }
+}
+
+// Gets whether a color is lit in its one channel @p channel alone, 0 to 2 for red to blue, or dark
+// where @p channel is none of them.
+static bool only(const CRGB& c, uint8_t channel) {
+    for (uint8_t k = 0; k < sizeof c.raw; ++k) {
+        if ((c.raw[k] != 0) != (k == channel)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void testCardLights() {
+    if (!ready() || !glowReady()) {
+        return;
+    }
+    if (!writeText(LIGHTS_GAME_FILE, LIGHTS_GAME) || !writeText(LIGHTS_MODE_FILE, LIGHTS_MODE) ||
+        !writeText(LIGHTS_FILE, LIGHTS_TEXT)) {
+        test::fail("writing the game's files failed", "they reach the card");
+        return;
+    }
+    Game* g = cardGames.offer(LIGHTS_GAME_ID);
+    if (g == nullptr) {
+        test::fail("no game", "the card's games take the game");
+        return;
+    }
+    if (g->mistake() != nullptr) {
+        checked(*g);
+        return;
+    }
+    constexpr uint8_t RED = 0;
+    constexpr uint8_t GREEN = 1;
+    constexpr uint8_t BLUE = 2;
+    constexpr uint8_t DARK = 3;
+    CRGB first[GLOW_LEDS];
+    CRGB lit[GLOW_LEDS];
+    CRGB after[GLOW_LEDS];
+    // The game's start takes less than the second step's 1000 ms, so only the first lamp lights.
+    startGame(*g);
+    glowColors(first);
+    runGame(*g, LIT_MS);
+    glowColors(lit);
+    g->stop();
+    glowColors(after);
+    if (!only(first[0], RED) || !only(first[1], DARK) || !only(first[2], DARK)) {
+        test::fail("more than LED 0 lit at the start", "LED 0 red alone");
+    } else if (!only(lit[0], RED) || !only(lit[1], GREEN) || !only(lit[2], BLUE)) {
+        test::fail("LEDs 0 to 2 not red, green and blue", "each step's color at its time");
+    } else if (!only(after[0], DARK) || !only(after[1], DARK) || !only(after[2], DARK)) {
+        test::fail("an LED lit after the game stopped", "dark");
+    } else {
+        test::pass();
+    }
+}
+
+// The longest and the mean of a run of times.
+struct Spread {
+    void add(uint32_t us) {
+        longestUs = us > longestUs ? us : longestUs;
+        sumUs += us;
+        ++count;
+    }
+    uint32_t meanUs() const { return count != 0 ? uint32_t(sumUs / count) : 0; }
+
+    uint32_t longestUs = 0;
+    uint64_t sumUs = 0;
+    uint32_t count = 0;
+};
+
+static void testTiming() {
+    if (!ready()) {
+        return;
+    }
+    if (!writeText(TIMING_GAME_FILE, TIMING_GAME) || !writeText(TIMING_BASE_FILE, TIMING_BASE) ||
+        !writeText(TIMING_JACKPOT_FILE, TIMING_JACKPOT) ||
+        !writeText(TIMING_SLIDE_FILE, TIMING_SLIDE)) {
+        test::fail("writing the game's files failed", "they reach the card");
+        return;
+    }
+    // The first offer reads and checks the game, as the start reads every game of the card.
+    const uint32_t offeredUs = nowUs();
+    Game* g = cardGames.offer(TIMING_GAME_ID);
+    const uint32_t loadUs = nowUs() - offeredUs;
+    if (g == nullptr) {
+        test::fail("no game", "the card's games take the game");
+        return;
+    }
+    if (g->mistake() != nullptr) {
+        checked(*g);
+        return;
+    }
+    startGame(*g);
+    // The passes run back to back, as the main loop runs them, and an event comes between two
+    // passes every EVENT_EVERY_MS. Only the game's call is timed. The lamps and the screen follow
+    // each pass, as in the main loop.
+    Spread events;
+    Spread passes;
+    const uint32_t runMs = test::durationMs(TIMING_QUICK_MS, TIMING_SOAK_MS);
+    const uint32_t startedMs = millis();
+    uint32_t handedMs = startedMs;
+    while (millis() - startedMs < runMs) {
+        if (millis() - handedMs >= EVENT_EVERY_MS) {
+            handedMs = millis();
+            const EventType type = events.count % TOGGLE_EVERY == 0 ? EventType::TOGGLE_SWITCHED
+                                                                    : EventType::SCREEN_TAPPED;
+            const uint32_t eventUs = nowUs();
+            hand(*g, type);
+            events.add(nowUs() - eventUs);
+        }
+        const uint32_t passUs = nowUs();
+        g->update(nowUs());
+        passes.add(nowUs() - passUs);
+        lamps.update(nowUs());
+        screen.render();
+    }
+    const int64_t score = g->score(0);
+    g->stop();
+    Serial.printf(
+        "load %lu.%03lu ms, %lu events %lu us mean %lu us longest, %lu passes %lu us "
+        "mean %lu us longest\n",
+        static_cast<unsigned long>(loadUs / US_PER_MS),
+        static_cast<unsigned long>(loadUs % US_PER_MS), static_cast<unsigned long>(events.count),
+        static_cast<unsigned long>(events.meanUs()), static_cast<unsigned long>(events.longestUs),
+        static_cast<unsigned long>(passes.count), static_cast<unsigned long>(passes.meanUs()),
+        static_cast<unsigned long>(passes.longestUs));
+    char seen[TIMES_CHARS];
+    if (score <= 0) {
+        snprintf(seen, sizeof seen, "%ld points", long(score));
+        test::fail(seen, "the events score");
+    } else if (loadUs > HostScreens::CURTAIN_HOLD_MS * US_PER_MS) {
+        snprintf(seen, sizeof seen, "a load of %lu us", static_cast<unsigned long>(loadUs));
+        test::fail(seen, "within the closed curtain's 200 ms");
+    } else if (events.longestUs > EVENT_BUDGET_US) {
+        snprintf(seen, sizeof seen, "an event of %lu us",
+                 static_cast<unsigned long>(events.longestUs));
+        test::fail(seen, "every event within 1 ms");
+    } else if (passes.longestUs > PASS_BUDGET_US) {
+        snprintf(seen, sizeof seen, "a pass of %lu us",
+                 static_cast<unsigned long>(passes.longestUs));
+        test::fail(seen, "every pass within 1 ms");
+    } else {
+        test::pass();
+    }
+}
+
 static const Test TESTS[] = {
     {"game-host.boot-film", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBootFilm, nullptr},
     {"game-host.switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testSwitch, nullptr},
     {"game-host.menu", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMenu, nullptr},
     {"game-host.menu-switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMenuSwitch, nullptr},
     {"game-host.setting", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testSetting, nullptr},
+    {"game-host.built-in-game", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testBuiltInGame,
+     nullptr},
+    {"game-host.card-game", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardGame, nullptr},
+    {"game-host.card-slide", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardSlide, nullptr},
+    {"game-host.card-lights", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardLights,
+     nullptr},
+    {"game-host.timing", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testTiming, nullptr},
     {"game-host.card-pulled", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardPulled, nullptr},
 };
 

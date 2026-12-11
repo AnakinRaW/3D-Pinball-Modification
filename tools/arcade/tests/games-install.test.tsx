@@ -1,16 +1,25 @@
 // @vitest-environment jsdom
 // A game's version, and the install of a repository game on the machine over the fake card
-// service: a game the machine lacks is installed, an older one is updated, a current one is left.
+// service: a game the machine lacks is installed, an older one is updated, a current one is left. Play
+// opens a game the firmware carries in the play view. The launch card lists the mistakes the
+// firmware's loader finds and opens the rules it reads.
 import { render } from "preact";
 import { act } from "preact/test-utils";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CardLink } from "../src/link/card-link";
-import { compareVersions, gamesFromFiles, installOf, readGame, readMachineGames } from "../src/model/games";
+import { FIRMWARE_GAMES, compareVersions, gamesFromFiles, installOf, readGame, readMachineGames } from "../src/model/games";
 import { sources } from "../src/sources";
 import { createState, loadModel, type State } from "../src/state";
+import { lightsOptions } from "../src/sim/lights";
 import { GamesView } from "../src/ui/Games";
 import { connection } from "../src/ui/machine/connection";
 import { bytes, FakeProgram, text } from "./fake-program";
+
+// the module's bytes from disk, since the test environment cannot fetch them
+const wasm = resolve("src/wasm/simulator.wasm");
+if (existsSync(wasm)) lightsOptions.wasmBinary = readFileSync(wasm);
 
 describe("a game's version", () => {
   it("is read from game.yml and compared part by part as numbers", () => {
@@ -33,8 +42,11 @@ describe("a game's version", () => {
   it("of the machine's games comes over the card service", async () => {
     const program = new FakeProgram();
     program.files.set("/games/star/game.yml", bytes("name: Star Hunt\nversion: 1.1.0\n"));
+    program.files.set("/games/star/modes/base.yml", bytes("priority: 0\n"));
+    program.files.set("/games/star/thumbnail.png", bytes("png"));
     const games = await readMachineGames(new CardLink(program));
     expect(games.map((g) => [g.key, g.title, g.version])).toEqual([["card:star", "Star Hunt", "1.1.0"]]);
+    expect(Object.keys(games[0]!.files!).sort()).toEqual(["game.yml", "modes/base.yml"]);
     expect(await readMachineGames(new CardLink(new FakeProgram()))).toEqual([]);
   });
 });
@@ -98,5 +110,80 @@ describe("the install on the machine", () => {
     const button = root.querySelector("[data-action=install]") as HTMLButtonElement;
     expect(button.textContent).toBe("Install on the machine");
     expect(button.disabled).toBe(true);
+  });
+});
+
+describe("the Play of the Games view", () => {
+  const model = loadModel(sources);
+  let root: HTMLElement;
+
+  afterEach(() => {
+    render(null, root);
+    root.remove();
+  });
+
+  it("opens a game the firmware carries in the play view and leaves the others to the game loader", () => {
+    const firmware = FIRMWARE_GAMES[0];
+    if (!firmware) return;
+    root = document.createElement("div");
+    document.body.appendChild(root);
+    const state = createState({ ...model, repoGames: gamesFromFiles("repo", { "games/star/game.yml": "name: Star Hunt\n" }) });
+    state.view.value = "games";
+    act(() => {
+      state.selectedGame.value = "repo:star";
+      render(<GamesView state={state} />, root);
+    });
+    const play = () => root.querySelector("[data-action=play]") as HTMLButtonElement;
+    expect(play().disabled).toBe(true);
+    act(() => void (state.selectedGame.value = firmware.key));
+    expect(play().disabled).toBe(false);
+    act(() => play().click());
+    expect(state.view.value).toBe("play");
+    expect(state.game.value?.key).toBe(firmware.key);
+  });
+});
+
+describe.skipIf(!existsSync(wasm))("the check of the Games view", () => {
+  const model = loadModel(sources);
+  let root: HTMLElement;
+
+  beforeEach(() => {
+    root = document.createElement("div");
+    document.body.appendChild(root);
+  });
+
+  afterEach(() => {
+    render(null, root);
+    root.remove();
+  });
+
+  async function until(ready: () => boolean) {
+    for (let i = 0; i < 100 && !ready(); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+  }
+
+  it("lists the mistakes the firmware finds, counts them on the cover and opens a sound game's rules", async () => {
+    const state = createState({
+      ...model,
+      repoGames: gamesFromFiles("repo", {
+        "games/broken/game.yml": "format: 1\ntitle: Broken\nplayers: 9\n",
+        "games/sound/game.yml": "format: 1\ntitle: Sound\nvariables: {score: 0}\n",
+        "games/sound/modes/base.yml": "priority: 0\non:\n  screen_tapped: score += 10\n",
+      }),
+    });
+    await act(() => {
+      state.selectedGame.value = "repo:broken";
+    });
+    await act(() => render(<GamesView state={state} />, root));
+    await until(() => root.querySelector(".game-problems") !== null);
+    expect(root.querySelector(".game-problems")!.textContent).toBe('game.yml:3:1: "9": a whole number from 1 to 4 expected');
+    expect((root.querySelector("[data-action=rules]") as HTMLButtonElement).disabled).toBe(true);
+    await act(() => void (state.selectedGame.value = "repo:sound"));
+    expect(root.querySelector('[data-game="repo:broken"] .game-error')!.textContent).toBe("1 mistakes");
+    const rules = root.querySelector("[data-action=rules]") as HTMLButtonElement;
+    expect(rules.disabled).toBe(false);
+    await act(() => rules.click());
+    expect(root.querySelector('.game-rules [data-mode="base"]')!.textContent).toContain("score += 10");
+    await act(() => rules.click());
+    expect(root.querySelector(".game-rules")).toBeNull();
   });
 });

@@ -1,15 +1,40 @@
 // The games of the three sources: the memory card, the firmware and the repository. The card's games
 // come from the machine over USB while the pinball firmware is connected, or from a card the browser
-// opens. The Games view shows them as covers below the picked game, and installs a game of the
-// repository on the machine or brings it up to the repository's version. The studio lists them to
-// pick the game it edits.
+// opens. The Games view shows the picked game as the machine's launch card beside a line-up of every
+// game as the card the machine shows for it, in the look of the machine's screens, and installs a game
+// of the repository on the machine or brings it up to the repository's version. The firmware's loader
+// reads each game's files in WebAssembly, so the launch card lists the mistakes the machine would find and
+// opens the game's rules. The studio lists the games to pick the game it edits.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { joinPath, upload } from "../link/card-link";
 import { installOf, readCardGames, readMachineGames, type DirectoryHandle, type GameEntry, type GameSource } from "../model/games";
+import { checkGame, loadGameCheck, problemLine, type GameCheck } from "../sim/game-check";
 import { sources } from "../sources";
 import type { State } from "../state";
+import { GameRulesView } from "./GameRules";
 import { connection } from "./machine/connection";
+
+// what the firmware's loader made of each game, by the game's entry, which a new read of its files replaces
+export const gameChecks = signal<Map<GameEntry, GameCheck>>(new Map());
+// the game whose rules stand open, by its key
+const rulesOpen = signal<string | null>(null);
+// the mistakes the launch card lists, the rest counted
+const PROBLEMS_SHOWN = 8;
+
+// Reads every game the checks lack with the firmware's loader, where "npm run wasm" has built it.
+async function checkGames(games: GameEntry[]) {
+  const missing = games.filter((g) => !gameChecks.value.has(g));
+  if (missing.length === 0) return;
+  const m = await loadGameCheck(sources.configYml);
+  if (!m) return;
+  const next = new Map([...gameChecks.value].filter(([g]) => games.includes(g)));
+  for (const g of missing) next.set(g, checkGame(m, g));
+  gameChecks.value = next;
+}
+
+// how many mistakes the firmware finds in a game, 0 before its check
+const mistakes = (g: GameEntry): number => gameChecks.value.get(g)?.problems.length ?? 0;
 
 // what the last install did, or why it failed
 const installed = signal<{ key: string; text: string; failed: boolean } | null>(null);
@@ -66,7 +91,7 @@ async function openCard(state: State) {
   }
 }
 
-// A game's picture: its thumbnail, or its initials on a color its id picks.
+// A game's picture: its thumbnail, or its initials on the hue its id picks.
 export function GameThumb({ game, size = "large" }: { game: GameEntry; size?: "large" | "small" }) {
   if (game.thumbnail) {
     return <img class={`game-thumb ${size}`} src={game.thumbnail} alt="" />;
@@ -79,10 +104,7 @@ export function GameThumb({ game, size = "large" }: { game: GameEntry; size?: "l
     .map((w) => w[0]!.toUpperCase())
     .join("");
   return (
-    <span
-      class={`game-thumb placeholder ${size}`}
-      style={{ background: `hsl(${hash} 55% 40%)` }}
-    >
+    <span class={`game-thumb placeholder ${size}`} style={{ "--hue": String(hash) }}>
       {initials}
     </span>
   );
@@ -122,7 +144,7 @@ export function GameList({ state, compact = false, onPick }: { state: State; com
                   >
                     <GameThumb game={g} size={compact ? "small" : "large"} />
                     <span class="game-title">{g.title}</span>
-                    {g.error && <span class="game-error">unreadable</span>}
+                    {g.error ? <span class="game-error">unreadable</span> : mistakes(g) > 0 && <span class="game-error">{mistakes(g)} mistakes</span>}
                   </button>
                 ))}
               </div>
@@ -149,8 +171,9 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "repo", label: "Repository" },
 ];
 
-// The Games view over the whole screen: the picked game large on top, every game of the chosen source as
-// a cover below it, the sources to choose from in a bar above.
+// The Games view over the whole screen: the sources to choose from on the header band, and the line-up of
+// every game of the chosen source as a card, the picked game opened in its place as the launch card. A
+// picked game the source leaves out opens ahead of the line-up.
 export function GamesView({ state }: { state: State }) {
   const [filter, setFilter] = useState<Filter>("all");
   const c = connection.value;
@@ -159,6 +182,9 @@ export function GamesView({ state }: { state: State }) {
     if (c) void loadMachineGames(state);
   }, [c]);
   const games = state.games.value;
+  useEffect(() => {
+    void checkGames(games);
+  }, [games]);
   const shown = filter === "all" ? games : games.filter((g) => g.source === filter);
   const game = state.game.value ?? shown[0] ?? null;
   return (
@@ -180,32 +206,41 @@ export function GamesView({ state }: { state: State }) {
             );
           })}
         </nav>
-        <button class="open-card" data-action="open-card" disabled={!picker()} onClick={() => void openCard(state)}>
+        <button class="open-card plate gold" data-action="open-card" disabled={!picker()} onClick={() => void openCard(state)}>
+          <span class="glyph" data-glyph="card" aria-hidden="true" />
           Open memory card
         </button>
       </div>
+      <div class="bulbs" aria-hidden="true" />
       <section class="games-stage">
-        <GameHero game={game} state={state} />
-        {shown.length > 0 && (
-          <div class="cover-grid">
-            {shown.map((g) => (
-              <button
-                key={g.key}
-                class={`cover${g.key === game?.key ? " selected" : ""}`}
-                data-game={g.key}
-                style={{ "--hue": String(gameHue(g)) }}
-                onClick={() => (state.selectedGame.value = g.key)}
-              >
-                <GameThumb game={g} />
-                <span class={`badge cover-badge ${g.source}`}>{SOURCE_NAMES[g.source]}</span>
-                <span class="cover-info">
-                  <span class="game-title">{g.title}</span>
-                </span>
-                {g.error && <span class="game-error">unreadable</span>}
-              </button>
-            ))}
+        {!game ? (
+          <GameHero game={null} state={state} />
+        ) : (
+          <div class="cover-grid" aria-label="Games">
+            {!shown.some((g) => g.key === game.key) && <GameHero game={game} state={state} />}
+            {shown.map((g) =>
+              g.key === game.key ? (
+                <GameHero key={g.key} game={g} state={state} inLineUp />
+              ) : (
+                <button
+                  key={g.key}
+                  class="cover"
+                  data-game={g.key}
+                  style={{ "--hue": String(gameHue(g)) }}
+                  onClick={() => (state.selectedGame.value = g.key)}
+                >
+                  <GameThumb game={g} />
+                  <span class="cover-info">
+                    <span class="game-title">{g.title}</span>
+                    <span class={`badge cover-badge ${g.source}`}>{SOURCE_NAMES[g.source]}</span>
+                  </span>
+                  {g.error ? <span class="game-error">unreadable</span> : mistakes(g) > 0 && <span class="game-error">{mistakes(g)} mistakes</span>}
+                </button>
+              ),
+            )}
           </div>
         )}
+        {game && rulesOpen.value === game.key && gameChecks.value.get(game)?.rules && <GameRulesView rules={gameChecks.value.get(game)!.rules!} />}
       </section>
     </main>
   );
@@ -229,12 +264,13 @@ function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
         <span class="muted">On the machine at version {machine?.version ?? "none"}</span>
       ) : (
         <button
-          class="primary"
+          class="plate"
           data-action="install"
           disabled={!c || installing.value}
           title={c ? undefined : "Connect the pinball firmware"}
           onClick={() => void install(state, repo)}
         >
+          <span class="glyph" data-glyph="upload" aria-hidden="true" />
           {need === "install" ? "Install on the machine" : `Update on the machine to ${repo.version ?? "the repository's version"}`}
         </button>
       )}
@@ -243,15 +279,22 @@ function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
   );
 }
 
-// The picked game across the top of the Games view, or the way to a card while no game is found.
-function GameHero({ game, state }: { game: GameEntry | null; state: State }) {
+// Plays a game the firmware carries in the play view.
+function play(state: State, game: GameEntry): void {
+  state.selectedGame.value = game.key;
+  state.view.value = "play";
+}
+
+// The picked game as the machine's launch card, or the way to a card while no game is found. In the
+// line-up the launch card stands as the picked game's card.
+function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; state: State; inLineUp?: boolean }) {
   if (!game) {
     return (
       <div class="game-hero empty">
         <div class="hero-body">
-          <p class="hero-kicker">Pinball Arcade</p>
           <h1>No games yet</h1>
-          <button class="hero-play" data-action="open-card" disabled={!picker()} onClick={() => void openCard(state)}>
+          <button class="plate gold" data-action="open-card" disabled={!picker()} onClick={() => void openCard(state)}>
+            <span class="glyph" data-glyph="card" aria-hidden="true" />
             Open memory card
           </button>
         </div>
@@ -259,38 +302,72 @@ function GameHero({ game, state }: { game: GameEntry | null; state: State }) {
     );
   }
   const hue = gameHue(game);
+  const check = gameChecks.value.get(game);
+  const problems = check?.problems ?? [];
   return (
-    <div class="game-hero" data-hero={game.key} style={{ "--hue": String(hue) }}>
+    <div
+      class={`game-hero${inLineUp ? " cover selected" : ""}`}
+      data-hero={game.key}
+      data-game={inLineUp ? game.key : undefined}
+      style={{ "--hue": String(hue) }}
+    >
+      <div class="hero-stage">
+        <div class="hero-art">
+          <GameThumb game={game} />
+        </div>
+      </div>
       <div class="hero-body">
         <span class={`badge ${game.source}`}>{SOURCE_NAMES[game.source]}</span>
         <h1>{game.title}</h1>
-        <p class="hero-path">
-          <code>{game.path}</code>
-          {game.version && <span class="hero-version"> · version {game.version}</span>}
-        </p>
-        <MachineInstall game={game} state={state} />
+        {(game.path || game.version) && (
+          <p class="hero-path">
+            {game.path && <code>{game.path}</code>}
+            {game.version && <span class="hero-version">Version {game.version}</span>}
+          </p>
+        )}
         {game.error ? (
           <p class="errors">{game.error}</p>
         ) : (
-          <div class="chips">
-            {game.sections.map((s) => (
-              <span key={s} class="chip">
-                {s}
-              </span>
+          game.sections.length > 0 && (
+            <div class="chips">
+              {game.sections.map((s) => (
+                <span key={s} class="chip">
+                  {s}
+                </span>
+              ))}
+            </div>
+          )
+        )}
+        {problems.length > 0 && (
+          <ul class="errors game-problems">
+            {problems.slice(0, PROBLEMS_SHOWN).map((p, i) => (
+              <li key={i}>{problemLine(p)}</li>
             ))}
-          </div>
+            {problems.length > PROBLEMS_SHOWN && <li>{problems.length - PROBLEMS_SHOWN} more</li>}
+          </ul>
         )}
         <div class="hero-actions">
-          <button class="hero-play" disabled title="Comes with the game loader">
-            ▶ Play
+          <button
+            class="hero-play plate gold"
+            data-action="play"
+            disabled={game.source !== "firmware"}
+            title={game.source === "firmware" ? undefined : "Comes with the game loader"}
+            onClick={() => play(state, game)}
+          >
+            <span class="glyph" data-glyph="play" aria-hidden="true" />
+            Play
           </button>
-          <button class="hero-rules" disabled title="Comes with the game loader">
+          <button
+            class={`hero-rules plate violet${rulesOpen.value === game.key ? " on" : ""}`}
+            data-action="rules"
+            disabled={!check?.rules}
+            onClick={() => (rulesOpen.value = rulesOpen.value === game.key ? null : game.key)}
+          >
+            <span class="glyph" data-glyph="rules" aria-hidden="true" />
             Rules
           </button>
         </div>
-      </div>
-      <div class="hero-art">
-        <GameThumb game={game} />
+        <MachineInstall game={game} state={state} />
       </div>
     </div>
   );

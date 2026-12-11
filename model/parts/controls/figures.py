@@ -1,7 +1,7 @@
 """The figures of the toggle switch and the flipper buttons, as inputs plus formulas."""
 from figcheck import *
 
-MODEL = Model.at(__file__, "controls", drawings=["toggle-switch-schematic.svg"],
+MODEL = Model.at(__file__, "controls", drawings=["toggle-switch-schematic.svg", "flipper-buttons-schematic.svg"],
                  documents=["../../firmware/drivers/controls.md",
                             "../../firmware/drivers/flipper-buttons.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()

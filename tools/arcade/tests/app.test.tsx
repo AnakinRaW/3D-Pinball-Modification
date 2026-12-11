@@ -484,7 +484,7 @@ describe.runIf(built)("the studio", () => {
     expect($(".studio-controls .actions")).not.toBeNull();
   });
 
-  it("shows the machine beside its dark display, the power switch and the lights' brightness on Simulate, and the pages on Screens alone", async () => {
+  it("shows the machine beside its dark display, the power switch and the toggle switch on Simulate, and the pages on Screens alone", async () => {
     await open();
     const tab = (name: string) =>
       [...root.querySelectorAll(".sub-tabs .tab")].find((t) => t.textContent === name)!;
@@ -496,8 +496,9 @@ describe.runIf(built)("the studio", () => {
     expect($(".screen-scenes")).toBeNull();
     expect($("[data-screen-group]")).toBeNull();
     expect($("[data-action=layout-text]")).toBeNull();
-    expect(root.textContent).toContain("Playfield");
-    expect(root.textContent).toContain("Ambient");
+    expect($("[data-action=toggle]")).not.toBeNull();
+    // the lights' brightness stays with Lights
+    expect(root.textContent).not.toContain("Ambient");
     click(tab("Screens"));
     expect($(".screen-scenes")).not.toBeNull();
     click(tab("Lights"));

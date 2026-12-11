@@ -1,0 +1,73 @@
+// The JSON Schema of a game's files from the firmware's WebAssembly module, built by "npm run wasm":
+// it takes free play written as files and refuses what the firmware's loader refuses.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import Ajv2020 from "ajv/dist/2020";
+import { parse } from "yaml";
+import { beforeAll, describe, expect, it } from "vitest";
+import { lightsOptions, loadSimulator } from "../src/sim/lights";
+
+// the module's function, as firmware/sim/game-schema.cpp binds it
+interface GameSchemaModule {
+  gameSchema(gameFile: boolean): object; // game.yml, or a mode's file where gameFile is false
+}
+
+const wasm = resolve("src/wasm/simulator.wasm");
+let built = false;
+try {
+  lightsOptions.wasmBinary = readFileSync(wasm);
+  const probe = await loadSimulator<Partial<GameSchemaModule>>();
+  built = typeof probe?.gameSchema === "function";
+} catch {
+  built = false;
+}
+
+const FIXTURES = resolve("../../firmware/tests/test_game-loader/free-play");
+const fixture = (name: string) => parse(readFileSync(resolve(FIXTURES, name), "utf8"));
+
+describe.skipIf(!built)("game files' schema", () => {
+  let m: GameSchemaModule;
+  beforeAll(async () => {
+    m = (await loadSimulator<GameSchemaModule>()) as GameSchemaModule;
+  });
+
+  it("takes free play written as files and refuses what the loader refuses", () => {
+    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    const game = ajv.compile(m.gameSchema(true));
+    const mode = ajv.compile(m.gameSchema(false));
+    expect(game(fixture("game.yml")), JSON.stringify(game.errors)).toBe(true);
+    expect(mode(fixture("modes/play.yml")), JSON.stringify(mode.errors)).toBe(true);
+
+    const base = { format: 1, title: "Test" };
+    expect(game({ ...base, variables: { lives: 3, bonus: { value: 0, scope: "ball", size: 4 } } })).toBe(true);
+    expect(game({ title: "Test" })).toBe(false); // format missing
+    expect(game({ ...base, format: 2 })).toBe(false);
+    expect(game({ ...base, players: 5 })).toBe(false);
+    expect(game({ ...base, colour: "red" })).toBe(false);
+    expect(game({ ...base, settings: { level: { label: "Level" } } })).toBe(false); // no default
+    expect(game({ ...base, variables: { bonus: { scope: "team" } } })).toBe(false);
+    expect(game({ ...base, shots: { left: { lamp: "lane_1" } } })).toBe(false); // event missing
+
+    expect(mode({ priority: 10, timers: { hurry: "20s", clock: { time: 1500, tick: "1s" } } })).toBe(true);
+    expect(mode({ timers: { clock: { tick: "1s" } } })).toBe(false); // time missing
+    expect(mode({ timers: { clock: "soon" } })).toBe(false);
+    expect(mode({ counters: { hits: { events: "hit", target: 3 } } })).toBe(true);
+    expect(mode({ accruals: { lanes: { events: ["a", "b"], target: 3 } } })).toBe(false);
+    expect(mode({ lamps: { lane_1: "purple" } })).toBe(false);
+    expect(mode({ slide: "board" })).toBe(false); // names no .yml file
+    expect(
+      mode({
+        on: {
+          screen_tapped: ["score += 10", { "after 100ms": ["score += 5"] }],
+          screen_held: { do: "ball.end", take: true },
+        },
+      }),
+    ).toBe(true);
+    expect(mode({ on: { screen_tapped: [{ "later 100ms": "score += 5" }] } })).toBe(false);
+    expect(mode({ on: { screen_held: { take: true } } })).toBe(false); // do missing
+    expect(mode({ lights: "sparkle.lights" })).toBe(true);
+    expect(mode({ lights: "sparkle" })).toBe(false); // names no .lights file
+    expect(mode({ kind: "bonus" })).toBe(true);
+    expect(mode({ kind: "wizard" })).toBe(false); // bonus is the only kind
+  }, 20_000);
+});

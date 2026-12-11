@@ -42,6 +42,10 @@
   .wall-red { fill: #b8323a; stroke: #6d141b; stroke-width: 0.37; }
   .target-base { fill: #2b2d33; stroke: #111114; stroke-width: 0.3; }
   .target-face { fill: #f2c230; stroke: #8a6a10; stroke-width: 0.35; }
+  .spinner-plate { fill: #b8323a; stroke: #5a1418; stroke-width: 0.25; }
+  .spinner-rod { fill: #9aa0a8; stroke: #4a4f57; stroke-width: 0.15; }
+  .spinner-cap { fill: #eef3f6; stroke: #8a959e; stroke-width: 0.15; }
+  .spinner-flap { fill: #2f7fb0; stroke: #173f58; stroke-width: 0.25; }
   .edge { fill: none; stroke: #1d1d22; stroke-width: 1.02; stroke-linejoin: round; stroke-linecap: round; }
   .wood-light { fill: #ead9b4; stroke: none; }
   .wood-part { fill: #dcc79a; stroke: #b39a67; stroke-width: 0.28; }
@@ -610,6 +614,14 @@
   <g id="target-right" inkscape:label="Stand-up target between the right guide's rubber rings, facing the opposite flipper (planned, size drawn)" inkscape:groupmode="layer" transform="translate(187.62 232.4) rotate(36.41)">
    <rect class="target-base" x="-3.2" y="-2.6" width="6.4" height="1.7" rx="0.3" />
    <rect class="target-face" x="-4" y="-1" width="8" height="2" rx="0.5" id="target-right-face" />
+  </g>
+  <g id="spinner" inkscape:label="Spinner across the left lane" inkscape:groupmode="layer" transform="translate(24.69 166.42) rotate(165)">
+   <rect class="spinner-plate" x="-8.25" y="-2.5" width="1.5" height="5" rx="0.3" />
+   <rect class="spinner-plate" x="6.75" y="-2.5" width="1.5" height="5" rx="0.3" />
+   <rect class="spinner-rod" x="-10.5" y="-0.6" width="21" height="1.2" />
+   <rect class="spinner-cap" x="-10.35" y="-1.2" width="1.5" height="2.4" rx="0.3" />
+   <rect class="spinner-cap" x="8.85" y="-1.2" width="1.5" height="2.4" rx="0.3" />
+   <rect class="spinner-flap" x="-6" y="-0.75" width="12" height="1.5" rx="0.3" id="spinner-flap" />
   </g>
   <g id="diffuser-target-left" inkscape:label="Diffuser in front of the left stand-up target" class="diffuser-small" transform="translate(32.93 237.11) scale(0.817)">
    <circle class="insert" cx="0" cy="0" r="4.1" />

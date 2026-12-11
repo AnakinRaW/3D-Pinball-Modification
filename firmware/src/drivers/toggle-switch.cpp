@@ -1,6 +1,7 @@
 #include "toggle-switch.h"
 #include "core/clock.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 
 #if !defined(BOUNCE_LOCK_OUT)
 #error "the toggle switch needs Bounce2 built with BOUNCE_LOCK_OUT, which platformio.ini defines"
@@ -18,7 +19,7 @@ bool ToggleSwitch::Contact::readCurrentState() {
     return (uint32_t(expander.levels()) & PIN) != 0;
 }
 
-bool ToggleSwitch::begin() {
+FLASHMEM bool ToggleSwitch::begin() {
     if (begun) {
         return begunOk;
     }

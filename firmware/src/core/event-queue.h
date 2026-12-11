@@ -14,44 +14,46 @@
 #include <limits>
 #include <type_traits>
 
+/// The kinds of events the drivers publish. Each keeps its number for good, since the Arcade and a
+/// replay name the types in the order of their numbers. A new type takes the next number.
 enum class DriverEventType : uint16_t {
     /// A part of a device has failed. The source packs device and part, as faultSource() of
     /// core/device-monitor.h does, and the payload is the driver's error code.
-    DEVICE_FAILED,
+    DEVICE_FAILED = 0,
     /// That part works again. The source as for DEVICE_FAILED, no payload.
-    DEVICE_RECOVERED,
+    DEVICE_RECOVERED = 1,
     /// A finger touches the screen. The source is 0, and the payload is a TouchPoint.
-    TOUCH_DOWN,
+    TOUCH_DOWN = 2,
     /// The finger has moved far enough from the position last reported. Payload as for TOUCH_DOWN.
-    TOUCH_MOVED,
+    TOUCH_MOVED = 3,
     /// The finger has rested where it touched down for long enough. Payload as for TOUCH_DOWN.
-    TOUCH_HELD,
+    TOUCH_HELD = 4,
     /// The finger has left the screen. The payload is where it was last.
-    TOUCH_UP,
-    /// A contact on the port expander has closed after it was open long enough. The source is the
-    /// pin, 0 for E-1 up to 6 for E-7, and there is no payload.
-    CONTACT_CLOSED,
+    TOUCH_UP = 5,
     /// A sound has played to its end, or its file could not be played. The source is the audio
     /// channel, and the payload is a SoundEnd.
-    SOUND_ENDED,
+    SOUND_ENDED = 6,
     /// A ball has broken the beam across the drain. The source is the gate, always 0 in this
     /// build, and there is no payload.
-    BALL_DRAINED,
+    BALL_DRAINED = 7,
     /// The toggle switch has moved. The source is the switch, always 0 in this build, and the
     /// payload is the position printed on the switch that it moved to, 1 or 0.
-    TOGGLE_SWITCHED,
+    TOGGLE_SWITCHED = 8,
     /// The sea lion rod has turned at least the rotary sensor's dead band since the position last
     /// published. The source is the sensor, always 0 in this build, and the payload is the
     /// position.
-    ROTOR_MOVED,
+    ROTOR_MOVED = 9,
     /// The rod has come to rest after a movement. Source and payload as for ROTOR_MOVED.
-    ROTOR_STOPPED,
+    ROTOR_STOPPED = 10,
     /// A ball has closed the contact of a sensed solenoid, which fired its coil. The source is the
     /// sensed solenoid, 0 to 2, and there is no payload.
-    SOLENOID_HIT,
+    SOLENOID_HIT = 11,
+    /// A contact on the port expander has closed after it was open long enough. The source is the
+    /// pin, 0 for E-1 up to 6 for E-7, and there is no payload.
+    CONTACT_CLOSED = 12,
     /// A flipper button has been pressed or let go. The source is the button, 0 for the left and 1
     /// for the right, and the payload is 1 for a press and 0 for a release.
-    FLIPPER_BUTTON,
+    FLIPPER_BUTTON = 13,
 };
 
 struct DriverEvent {

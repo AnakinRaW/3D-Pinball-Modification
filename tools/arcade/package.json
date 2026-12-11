@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "wasm": "node scripts/build-wasm.mjs"
+    "wasm": "node scripts/build-wasm.mjs",
+    "check-game": "node scripts/check-game.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
@@ -29,6 +30,7 @@
     "codemirror": "6.0.2",
     "preact": "10.29.8",
     "three": "0.187.0",
+    "three-mesh-bvh": "0.10.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {

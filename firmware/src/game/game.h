@@ -4,10 +4,24 @@
 //
 // Design: docs/firmware/game-abstraction.md, A game.
 #pragma once
+#include "components/file-report.h"
 #include "game/machine.h"
 #include "game/pinball-event.h"
 #include <stddef.h>
 #include <stdint.h>
+
+struct GameDefinition;
+class CardWait;
+class FileSystem;
+
+/// A setting of a game as the host's page shows it.
+struct GameSetting {
+    const char* name = nullptr;
+    const char* label = nullptr;
+    int32_t min = 0;   // a number's range, the options' numbers for options
+    int32_t max = 0;
+    const char* const* options = nullptr;   // the options' names, nullptr for a number
+};
 
 class Game {
 public:
@@ -34,6 +48,27 @@ public:
     /// @return  From 1 to MAX_PLAYERS.
     /// @note    The host reads it once Play ends.
     virtual uint8_t players() const = 0;
+
+    /// Gets the player whose turn it is.
+    ///
+    /// The default is the first player.
+    ///
+    /// @return  Counted from 0, below players().
+    virtual uint8_t currentPlayer() const { return 0; }
+
+    /// Gets whether a further player may join the game now.
+    ///
+    /// The default lets no player join. A game that takes several players lets one join while
+    /// the first player plays the first ball and fewer than MAX_PLAYERS play.
+    virtual bool joinable() const { return false; }
+
+    /// Adds a player to the game, as the start button of a pinball machine does during the first
+    /// ball.
+    ///
+    /// The default adds none.
+    ///
+    /// @return  True where the player joined, false where joinable() was false.
+    virtual bool addPlayer() { return false; }
 
     /// Gets the names of the values the game's slides show in braces, such as "score" for
     /// "{score}".
@@ -77,6 +112,84 @@ public:
         (void)player;
         return 0;
     }
+
+    /// Checks the game against the machine before the host lists it, such as the names its rules
+    /// give the lamps.
+    ///
+    /// The default finds nothing. A game checks itself once, and a later call gives the first
+    /// result.
+    ///
+    /// @return  False where the game holds a mistake. The host then never starts it.
+    /// @note    The host calls it in begin(), after the components' begin().
+    virtual bool check(Machine& machine) {
+        (void)machine;
+        return true;
+    }
+
+    /// Gets the first mistake check() found, with its place.
+    ///
+    /// @return  nullptr where the game holds none or was not checked.
+    virtual const FileProblem* mistake() const { return nullptr; }
+
+    /// Gets how many settings the game offers on its page of the host's settings.
+    virtual uint8_t settingCount() const { return 0; }
+
+    /// Gets a setting the host shows.
+    ///
+    /// @param i  Counted from 0, below settingCount().
+    /// @return   False where @p i is past the settings.
+    virtual bool setting(uint8_t i, GameSetting& out) const {
+        (void)i;
+        (void)out;
+        return false;
+    }
+
+    /// Gets a setting's value, an option's number for a setting with options.
+    virtual int32_t settingValue(uint8_t i) const {
+        (void)i;
+        return 0;
+    }
+
+    /// Changes a setting's value for the games to come, until readSettings() or a restart.
+    ///
+    /// @return  False where @p i is past the settings or @p value outside its range.
+    virtual bool changeSetting(uint8_t i, int32_t value) {
+        (void)i;
+        (void)value;
+        return false;
+    }
+
+    /// Reads the settings' values from the game's directory on the card.
+    ///
+    /// @param wait  Runs while the file waits for the card.
+    /// @return      False where the card cannot read them, which leaves the defaults.
+    /// @note        The main loop, while no game runs, since it waits for the card.
+    virtual bool readSettings(const FileSystem& files, CardWait* wait) {
+        (void)files;
+        (void)wait;
+        return true;
+    }
+
+    /// Writes the settings' values into the game's directory on the card.
+    ///
+    /// @return  False where the card cannot write them.
+    /// @note    The main loop, while no game runs, since it waits for the card.
+    virtual bool writeSettings(const FileSystem& files, CardWait* wait) {
+        (void)files;
+        (void)wait;
+        return true;
+    }
+
+    /// Gets the rules the game runs: its variables, its modes with their handlers and its objects.
+    ///
+    /// @return  nullptr for a game that keeps no definition, such as a game written as a class.
+    virtual const GameDefinition* rules() const { return nullptr; }
+
+    /// Takes the seed the game's draws start from at its next start(), so a replay draws the same
+    /// numbers.
+    ///
+    /// The default draws nothing. A game that draws and gets no seed draws a seed at its start.
+    virtual void seed(uint32_t value) { (void)value; }
 
     /// Starts a new game, from Stopped to Intro.
     ///

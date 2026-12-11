@@ -33,6 +33,8 @@
 //             to an angle, counted modulo a turn
 //   drag      a finger drags once it moved the slop, rightward alone where asked, until the next
 //             press
+//   score-text  a score stands with commas, and a score of a million and more shortens to three
+//             digits
 //   loading   the loading sign holds a bumper, a line, a flipper and a ball over its word, takes no
 //             touch, stays clear for the loading delay and fades in after it, and in each loop the
 //             ball touches the bumper, which lights a while, and comes back
@@ -40,6 +42,7 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "components/controls.h"
+#include "components/score-text.h"
 #include <Arduino.h>
 #include <string.h>
 #include <unity.h>
@@ -735,6 +738,37 @@ void testSteps() {
 
 // drag: a finger drags once it has moved the slop in either direction, or to the right alone where
 // asked, and goes on dragging until the next press.
+// score-text: a score stands with commas, and a score of a million and more shortens to three
+// digits.
+void testScoreText() {
+    char out[SCORE_TEXT_CHARS];
+    writeScore(0, out);
+    TEST_ASSERT_EQUAL_STRING("0", out);
+    writeScore(1352330, out);
+    TEST_ASSERT_EQUAL_STRING("1,352,330", out);
+    writeScore(INT64_MAX, out);
+    TEST_ASSERT_EQUAL_STRING("9,223,372,036,854,775,807", out);
+    writeScore(-5, out);
+    TEST_ASSERT_EQUAL_STRING("0", out);
+    writeShortScore(999999, out);
+    TEST_ASSERT_EQUAL_STRING("999,999", out);
+    writeShortScore(1000000, out);
+    TEST_ASSERT_EQUAL_STRING("1.00M", out);
+    // The digits are cut, so a score never reads higher than it is.
+    writeShortScore(1289999, out);
+    TEST_ASSERT_EQUAL_STRING("1.28M", out);
+    writeShortScore(12345678, out);
+    TEST_ASSERT_EQUAL_STRING("12.3M", out);
+    writeShortScore(123456789, out);
+    TEST_ASSERT_EQUAL_STRING("123M", out);
+    writeShortScore(5000000000, out);
+    TEST_ASSERT_EQUAL_STRING("5.00B", out);
+    writeShortScore(1000000000000, out);
+    TEST_ASSERT_EQUAL_STRING("1,000,000,000,000", out);
+    writeShortScore(-5, out);
+    TEST_ASSERT_EQUAL_STRING("0", out);
+}
+
 void testCompass() {
     Rig rig;
     lv_obj_t* c = controls::compass(rig.parent, 120);
@@ -792,6 +826,7 @@ int main() {
     RUN_TEST(testFonts);
     RUN_TEST(testSteps);
     RUN_TEST(testCompass);
+    RUN_TEST(testScoreText);
     RUN_TEST(testDrag);
     RUN_TEST(testLoading);
     return UNITY_END();

@@ -8,6 +8,7 @@
 #include <string.h>
 #include "components/slide-reader.h"
 #include "game/game.h"
+#include "game/players-strip.h"
 #include "host/views/view-files.h"
 #include "view-gallery.h"
 
@@ -30,95 +31,142 @@ public:
     val problems = val::array();
 };
 
-/// Writes a text as a JSON string.
-std::string quoted(const char* s) {
-    std::string out = "\"";
-    for (const char* c = s; *c != '\0'; ++c) {
-        if (*c == '"' || *c == '\\') {
-            out += '\\';
-            out += *c;
-        } else if (*c == '\n') {
-            out += "\\n";
-        } else {
-            out += *c;
-        }
-    }
-    return out + "\"";
+/// Gets a JavaScript string of a text in UTF-8.
+val text(const char* s) {
+    return val::u8string(s);
 }
 
-/// Writes the schema of one key's value.
-std::string valueSchema(const SlideReader::Key& key) {
-    using Value = SlideReader::Value;
-    const std::string about = ", \"description\": " + quoted(key.about);
-    switch (key.value) {
-    case Value::NUMBER:
-        return "{\"type\": \"integer\", \"minimum\": " + std::to_string(key.min) +
-               ", \"maximum\": " + std::to_string(key.max) + about + "}";
-    case Value::SIZE:
-        return "{\"anyOf\": [{\"type\": \"integer\", \"minimum\": " + std::to_string(key.min) +
-               ", \"maximum\": " + std::to_string(key.max) +
-               "}, {\"type\": \"string\", \"pattern\": \"^(100|[1-9]?[0-9])%$\"}, "
-               "{\"const\": \"content\"}]" +
-               about + "}";
-    case Value::TEXT:
-        return "{\"type\": \"string\"" + about + "}";
-    case Value::CHOICE: {
-        std::string out = "{\"enum\": [";
-        for (uint8_t i = 0; i < key.choiceCount; ++i) {
-            out += (i > 0 ? ", " : "") + quoted(key.choices[i]);
-        }
-        return out + "]" + about + "}";
-    }
-    case Value::FLAG:
-        return "{\"type\": \"boolean\"" + about + "}";
-    case Value::COLOR:
-        return "{\"$ref\": \"#/$defs/color\"" + about + "}";
-    case Value::FONT:
-        return "{\"$ref\": \"#/$defs/font\"" + about + "}";
-    case Value::FONT_SIZE:
-        return "{\"$ref\": \"#/$defs/size\"" + about + "}";
-    case Value::SPACING: {
-        const std::string side = "{\"type\": \"integer\", \"minimum\": " + std::to_string(key.min) +
-                                 ", \"maximum\": " + std::to_string(key.max) + "}";
-        return "{\"anyOf\": [" + side + ", {\"type\": \"array\", \"items\": " + side +
-               ", \"minItems\": 2, \"maxItems\": 4, \"not\": {\"minItems\": 3, "
-               "\"maxItems\": 3}}]" +
-               about + "}";
-    }
-    case Value::FILES:
-        return "{\"type\": \"array\", \"items\": {\"type\": \"string\"}" + about + "}";
-    case Value::WIDGETS:
-        return "{\"$ref\": \"#/$defs/widgets\"" + about + "}";
-    case Value::ANIMATION:
-        return "{\"$ref\": \"#/$defs/animation\"" + about + "}";
-    case Value::TRANSITIONS:
-        // A name holds one animation or a list of them.
-        return "{\"type\": \"object\", \"additionalProperties\": {\"anyOf\": [{\"$ref\": "
-               "\"#/$defs/animation\"}, {\"type\": \"array\", \"items\": {\"$ref\": "
-               "\"#/$defs/animation\"}, \"minItems\": 1}]}" +
-               about + "}";
-    }
-    return "{}";
+/// Gets an object whose one key holds a value.
+val with(const char* key, const val& value) {
+    val o = val::object();
+    o.set(key, value);
+    return o;
 }
 
-/// Writes the properties of a list of keys, each after a comma but the first.
-std::string properties(const SlideReader::Key* const* keys, size_t count, bool host, bool& first) {
-    std::string out;
-    for (size_t i = 0; i < count; ++i) {
-        if (keys[i]->host && !host) {
-            continue;
-        }
-        out += (first ? "" : ", ") + quoted(keys[i]->name) + ": " + valueSchema(*keys[i]);
-        first = false;
+/// Gets the schema of a value of one JSON type, such as "string".
+val typed(const char* type) {
+    return with("type", text(type));
+}
+
+/// Gets an array of values.
+val list(std::initializer_list<val> items) {
+    val out = val::array();
+    for (const val& item : items) {
+        out.call<void>("push", item);
     }
     return out;
 }
 
-/// Writes a list of names from a function that gives nullptr past the last.
-std::string names(const char* (*name)(size_t)) {
-    std::string out;
+/// Gets a reference to a definition, such as "widgets".
+val ref(const std::string& name) {
+    return with("$ref", text(("#/$defs/" + name).c_str()));
+}
+
+/// Gets the schema of a whole number from @p min to @p max.
+val number(int32_t min, int32_t max) {
+    val o = typed("integer");
+    o.set("minimum", min);
+    o.set("maximum", max);
+    return o;
+}
+
+/// Gets the schema of one key's value without its description.
+val bare(const SlideReader::Key& key) {
+    using Value = SlideReader::Value;
+    switch (key.value) {
+    case Value::NUMBER:
+        return number(key.min, key.max);
+    case Value::SIZE: {
+        val percent = typed("string");
+        percent.set("pattern", text("^(100|[1-9]?[0-9])%$"));
+        return with("anyOf",
+                    list({number(key.min, key.max), percent, with("const", text("content"))}));
+    }
+    case Value::TEXT:
+    case Value::TEMPLATE:
+        return typed("string");
+    case Value::CHOICE: {
+        val choices = val::array();
+        for (uint8_t i = 0; i < key.choiceCount; ++i) {
+            choices.call<void>("push", text(key.choices[i]));
+        }
+        return with("enum", choices);
+    }
+    case Value::FLAG:
+        return typed("boolean");
+    case Value::COLOR:
+        return ref("color");
+    case Value::FONT:
+        return ref("font");
+    case Value::FONT_SIZE:
+        return ref("size");
+    case Value::SPACING: {
+        // Two or four sides, never three.
+        val sides = typed("array");
+        sides.set("items", number(key.min, key.max));
+        sides.set("minItems", 2);
+        sides.set("maxItems", 4);
+        val three = val::object();
+        three.set("minItems", 3);
+        three.set("maxItems", 3);
+        sides.set("not", three);
+        return with("anyOf", list({number(key.min, key.max), sides}));
+    }
+    case Value::FILES: {
+        val o = typed("array");
+        o.set("items", typed("string"));
+        return o;
+    }
+    case Value::WIDGETS:
+        return ref("widgets");
+    case Value::ANIMATION:
+        return ref("animation");
+    case Value::TRANSITIONS: {
+        // A name holds one animation or a list of them.
+        val animations = typed("array");
+        animations.set("items", ref("animation"));
+        animations.set("minItems", 1);
+        val o = typed("object");
+        o.set("additionalProperties", with("anyOf", list({ref("animation"), animations})));
+        return o;
+    }
+    case Value::STATES: {
+        // A state holds keys of the widget's kind, which the reader checks.
+        val states = val::array();
+        for (size_t i = 0; SlideReader::stateName(i) != nullptr; ++i) {
+            states.call<void>("push", text(SlideReader::stateName(i)));
+        }
+        val o = typed("object");
+        o.set("propertyNames", with("enum", states));
+        o.set("additionalProperties", typed("object"));
+        return o;
+    }
+    }
+    return val::object();
+}
+
+/// Gets the schema of one key's value with its description.
+val valueSchema(const SlideReader::Key& key) {
+    val out = bare(key);
+    out.set("description", text(key.about));
+    return out;
+}
+
+/// Adds the schemas of a list of keys to @p out, leaving out a host's key unless @p host is set.
+void properties(val& out, const SlideReader::Key* const* keys, size_t count, bool host) {
+    for (size_t i = 0; i < count; ++i) {
+        if (keys[i]->host && !host) {
+            continue;
+        }
+        out.set(keys[i]->name, valueSchema(*keys[i]));
+    }
+}
+
+/// Gets a list of names from a function that gives nullptr past the last.
+val names(const char* (*name)(size_t)) {
+    val out = val::array();
     for (size_t i = 0; name(i) != nullptr; ++i) {
-        out += (i > 0 ? ", " : "") + quoted(name(i));
+        out.call<void>("push", text(name(i)));
     }
     return out;
 }
@@ -145,12 +193,19 @@ std::string layoutText(std::string name) {
 }
 
 // Gets the names of the values a layout shows in braces, such as "score" for "{score}". A game's
-// slide, named "<id>/<slide>", takes the values its game names. A host's view takes none, since
-// its class fills the texts.
+// slide, named "<id>/<slide>", takes the values its game names, and so does a game's template. A
+// template of the firmware takes those of a strip of players. A host's view takes none, since its
+// class fills the texts.
 val layoutValues(std::string name) {
     val out = val::array();
     const size_t slash = name.find('/');
     if (slash == std::string::npos) {
+        return out;
+    }
+    if (name.compare(0, slash, "templates") == 0) {
+        for (const char* v : PlayersStrip::VALUES) {
+            out.call<void>("push", std::string(v));
+        }
         return out;
     }
     const std::string id = name.substr(0, slash);
@@ -225,8 +280,6 @@ bool layoutPlay(std::string name, std::string transition) {
     return galleryPlay(name.c_str(), transition.c_str());
 }
 
-// Gets the JSON Schema of a host's layout, or of a game's slide where host is false, from the
-// slide reader's tables.
 // Gets the palette's colors by their names, each as "#rrggbb", for the editor's swatches.
 val layoutColors() {
     val out = val::object();
@@ -238,7 +291,9 @@ val layoutColors() {
     return out;
 }
 
-std::string layoutSchema(bool host) {
+// Gets the JSON Schema of a host's layout, or of a game's slide where host is false, from the
+// slide reader's tables.
+val layoutSchema(bool host) {
     size_t kindCount = 0;
     size_t commonCount = 0;
     size_t animationCount = 0;
@@ -253,87 +308,91 @@ std::string layoutSchema(bool host) {
     for (size_t i = 0; i < animationCount; ++i) {
         animationKeys.push_back(&animation[i]);
     }
-    std::string kindNames;
+    val defs = val::object();
+    val kindNames = val::array();
     // A widget's type picks the keys of its kind. Each kind is checked only where the type names
     // it, so a file checks in one pass through its widgets, however deep they lie.
-    std::string kindChecks;
-    std::string defs;
-    bool firstKind = true;
+    val kindChecks = val::array();
     for (size_t k = 0; k < kindCount; ++k) {
         const SlideReader::Kind& kind = kinds[k];
         if (kind.host && !host) {
             continue;
         }
-        kindNames += (firstKind ? "" : ", ") + quoted(kind.name);
-        kindChecks += std::string(firstKind ? "" : ", ") +
-                      "{\"if\": {\"properties\": {\"type\": {\"const\": " + quoted(kind.name) +
-                      "}}}, \"then\": {\"$ref\": \"#/$defs/kind_" + kind.name + "\"}}";
-        firstKind = false;
-        bool first = false;
-        defs += std::string(", \"kind_") + kind.name +
-                "\": {\"type\": \"object\", \"description\": " + quoted(kind.about) +
-                ", \"required\": [\"type\"], \"additionalProperties\": false, \"properties\": "
-                "{\"type\": {\"const\": " +
-                quoted(kind.name) + "}" +
-                properties(commonKeys.data(), commonKeys.size(), host, first) +
-                properties(kind.keys, kind.keyCount, host, first) + "}}";
+        const std::string def = std::string("kind_") + kind.name;
+        kindNames.call<void>("push", text(kind.name));
+        val check = val::object();
+        check.set("if", with("properties", with("type", with("const", text(kind.name)))));
+        check.set("then", ref(def));
+        kindChecks.call<void>("push", check);
+        val properties = with("type", with("const", text(kind.name)));
+        ::properties(properties, commonKeys.data(), commonKeys.size(), host);
+        ::properties(properties, kind.keys, kind.keyCount, host);
+        val schema = typed("object");
+        schema.set("description", text(kind.about));
+        schema.set("required", list({text("type")}));
+        schema.set("additionalProperties", false);
+        schema.set("properties", properties);
+        defs.set(def.c_str(), schema);
     }
     // A font's sizes are those it comes in. A widget without a font takes the standard font's.
-    std::string allSizes;
+    val allSizes = val::array();
     std::vector<uint8_t> seen;
     for (size_t f = 0; SlideReader::fontName(f) != nullptr; ++f) {
-        std::string sizes;
+        val sizes = val::array();
         for (size_t i = 0; SlideReader::fontSize(f, i) != 0; ++i) {
             const uint8_t px = SlideReader::fontSize(f, i);
-            sizes += (i > 0 ? ", " : "") + std::to_string(px);
+            sizes.call<void>("push", px);
             bool known = false;
             for (uint8_t p : seen) {
                 known = known || p == px;
             }
             if (!known) {
                 seen.push_back(px);
-                allSizes += (allSizes.empty() ? "" : ", ") + std::to_string(px);
+                allSizes.call<void>("push", px);
             }
         }
-        const std::string when =
-            f == SlideReader::standardFont()
-                ? "{\"not\": {\"required\": [\"font\"]}}"
-                : "{\"required\": [\"font\"], \"properties\": {\"font\": {\"const\": " +
-                      quoted(SlideReader::fontName(f)) + "}}}";
-        kindChecks += ", {\"if\": " + when +
-                      ", \"then\": {\"properties\": {\"size\": {\"enum\": [" + sizes + "]}}}}";
+        val named = val::object();
+        named.set("required", list({text("font")}));
+        named.set("properties", with("font", with("const", text(SlideReader::fontName(f)))));
+        const val then = with("properties", with("size", with("enum", sizes)));
+        val check = val::object();
+        check.set("if", f == SlideReader::standardFont()
+                            ? with("not", with("required", list({text("font")})))
+                            : named);
+        check.set("then", then);
+        kindChecks.call<void>("push", check);
         if (f == SlideReader::standardFont()) {
-            kindChecks += ", {\"if\": {\"required\": [\"font\"], \"properties\": "
-                          "{\"font\": {\"const\": " +
-                          quoted(SlideReader::fontName(f)) +
-                          "}}}, \"then\": {\"properties\": {\"size\": {\"enum\": [" + sizes +
-                          "]}}}}";
+            val also = val::object();
+            also.set("if", named);
+            also.set("then", then);
+            kindChecks.call<void>("push", also);
         }
     }
-    bool firstAnimation = true;
-    const std::string animationProperties =
-        properties(animationKeys.data(), animationKeys.size(), host, firstAnimation);
-    return "{\"$schema\": \"https://json-schema.org/draft/2020-12/schema\", "
-           "\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"widgets\"], "
-           "\"properties\": {\"widgets\": {\"$ref\": \"#/$defs/widgets\"}}, "
-           "\"$defs\": {"
-           "\"widgets\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/widget\"}}, "
-           "\"widget\": {\"type\": \"object\", \"required\": [\"type\"], \"properties\": "
-           "{\"type\": {\"enum\": [" +
-           kindNames + "]}}, \"allOf\": [" + kindChecks +
-           "]}, "
-           "\"color\": {\"enum\": [" +
-           names(SlideReader::colorName) +
-           "]}, "
-           "\"font\": {\"enum\": [" +
-           names(SlideReader::fontName) +
-           "]}, "
-           "\"size\": {\"enum\": [" +
-           allSizes +
-           "]}, "
-           "\"animation\": {\"type\": \"object\", \"additionalProperties\": false, "
-           "\"required\": [\"property\", \"ms\"], \"properties\": {" +
-           animationProperties + "}}" + defs + "}}";
+    val widgets = typed("array");
+    widgets.set("items", ref("widget"));
+    val widget = typed("object");
+    widget.set("required", list({text("type")}));
+    widget.set("properties", with("type", with("enum", kindNames)));
+    widget.set("allOf", kindChecks);
+    val animationProperties = val::object();
+    properties(animationProperties, animationKeys.data(), animationKeys.size(), host);
+    val animationSchema = typed("object");
+    animationSchema.set("additionalProperties", false);
+    animationSchema.set("required", list({text("property"), text("ms")}));
+    animationSchema.set("properties", animationProperties);
+    defs.set("widgets", widgets);
+    defs.set("widget", widget);
+    defs.set("color", with("enum", names(SlideReader::colorName)));
+    defs.set("font", with("enum", names(SlideReader::fontName)));
+    defs.set("size", with("enum", allSizes));
+    defs.set("animation", animationSchema);
+    val schema = typed("object");
+    schema.set("$schema", text("https://json-schema.org/draft/2020-12/schema"));
+    schema.set("additionalProperties", false);
+    schema.set("required", list({text("widgets")}));
+    schema.set("properties", with("widgets", ref("widgets")));
+    schema.set("$defs", defs);
+    return schema;
 }
 
 }   // namespace

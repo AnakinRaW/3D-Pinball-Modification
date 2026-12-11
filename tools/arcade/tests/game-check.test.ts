@@ -1,0 +1,160 @@
+// Reads games with the firmware's loader and the interpreter's check, built by "npm run wasm", as the
+// machine reads a game of the card, and checks the words the rules view draws them with. Skipped
+// where the module is not built.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { readGame } from "../src/model/games";
+import { checkGame, loadGameCheck, problemLine } from "../src/sim/game-check";
+import { lightsOptions } from "../src/sim/lights";
+import { duration, objectSummary } from "../src/ui/GameRules";
+import type { RuleObject } from "../src/sim/game-check";
+
+const wasm = resolve("src/wasm/simulator.wasm");
+if (existsSync(wasm)) lightsOptions.wasmBinary = readFileSync(wasm);
+const config = readFileSync(resolve("../../firmware/src/resources/config.yml"), "utf8");
+const module = existsSync(wasm) ? await loadGameCheck(config) : null;
+const built = module !== null && typeof module.checkGame === "function";
+
+const freePlay = resolve("../../firmware/tests/test_game-loader/free-play");
+const freePlayFiles = {
+  "game.yml": readFileSync(join(freePlay, "game.yml"), "utf8"),
+  "modes/play.yml": readFileSync(join(freePlay, "modes/play.yml"), "utf8"),
+};
+
+describe.skipIf(!built)("checkGame", () => {
+  it("reads a sound game with its title and its rules", () => {
+    const r = module!.checkGame("free-play", freePlayFiles);
+    expect(r.problems).toEqual([]);
+    expect(r.title).toBe("FREE PLAY");
+    expect(r.rules!.players).toBe(4);
+    expect(r.rules!.variables.map((v) => [v.name, v.scope, v.start])).toEqual([
+      ["score", "player", 0],
+      ["points", "game", 1000],
+    ]);
+    const play = r.rules!.modes[0];
+    expect(play).toMatchObject({ name: "play", priority: 0, slide: "play" });
+    expect(play.lamps).toEqual([{ lamp: "perimeter_left", color: "rainbow" }]);
+    expect(play.handlers.map((h) => [h.event, h.actions])).toContainEqual(["screen_held", ["ball.end"]]);
+  });
+
+  it("reports a file's mistake with its place and draws no rules", () => {
+    const r = module!.checkGame("broken", { "game.yml": "format: 1\ntitle: Broken\nplayers: 9\n" });
+    expect(r.rules).toBeNull();
+    expect(r.problems).toEqual([{ file: "game.yml", line: 3, column: 1, text: '"9": a whole number from 1 to 4 expected' }]);
+  });
+
+  it("reports the check's mistakes against the machine config's lamps", () => {
+    const r = module!.checkGame("lamps", {
+      "game.yml": "format: 1\ntitle: Lamps\nvariables: {score: 0}\n",
+      "modes/a.yml": "priority: 5\non:\n  screen_taped: score += 1\n  screen_held: lamp nowhere red\n",
+    });
+    expect(r.problems.map((p) => [p.file, p.line, p.text])).toEqual([
+      ["modes/a.yml", 3, 'mode "a": event "screen_taped" unknown'],
+      ["modes/a.yml", 4, '"lamp nowhere red": word unknown to the command at column 6'],
+    ]);
+  });
+
+  it("draws every key of a mode and the objects no mode holds", () => {
+    const r = module!.checkGame("full", {
+      "game.yml":
+        "format: 1\ntitle: Full\nplayers: 2\nballs: 3\nvariables:\n  score: 0\n  bonus: {value: 0, scope: ball}\n" +
+        'shots:\n  lane: {event: "screen_tapped:0", stay: true}\ngroups:\n  lanes: [lane]\n',
+      "modes/base.yml": "priority: 0\nruns: play\ncounters:\n  taps: {events: screen_tapped, target: 3}\non:\n  screen_held: ball.end\n",
+      "modes/tally.yml": "priority: 40\nkind: bonus\ntimeout: 3s\non:\n  ball.ended: score += bonus * 100\n",
+      "modes/jackpot.yml":
+        "priority: 30\nstart_on: toggle_switched\nstop_on: screen_held\ntimeout: 20s\nonce: game\n" +
+        "hurry:\n  bonus: {from: 500, to: 100, over: 20s}\non:\n  screen_tapped: {do: [score += bonus], take: true}\n",
+    });
+    expect(r.problems).toEqual([]);
+    const rules = r.rules!;
+    expect(rules.objects.map((o) => `${o.kind}.${o.name}`)).toEqual(["shot.lane", "group.lanes"]);
+    const mode = (name: string) => rules.modes.find((m) => m.name === name)!;
+    expect(mode("tally")).toMatchObject({ bonus: true, timeoutMs: 3000 });
+    expect(mode("jackpot")).toMatchObject({ once: true, startOn: ["toggle_switched"], stopOn: ["screen_held"] });
+    expect(mode("jackpot").handlers[0]).toMatchObject({ event: "screen_tapped", take: true });
+    expect(mode("jackpot").objects[0]).toMatchObject({ kind: "hurry", name: "bonus", from: 500, to: 100, ms: 20000 });
+    expect(mode("base").objects[0]).toMatchObject({ kind: "counter", target: 3, texts: ["screen_tapped"] });
+  });
+
+  it("reads a game anew after another", () => {
+    module!.checkGame("broken", { "game.yml": "title: x\n" });
+    expect(module!.checkGame("free-play", freePlayFiles).problems).toEqual([]);
+  });
+
+  it("gives the rules of a game the firmware carries", () => {
+    const game = { ...readGame("repo", "free-play", "", ""), source: "firmware" as const };
+    const r = checkGame(module!, game);
+    expect(r.problems).toEqual([]);
+    expect(r.rules!.modes.length).toBeGreaterThan(0);
+    expect(module!.firmwareRules("nowhere")).toBeNull();
+  });
+
+  it("runs as a command in Node", () => {
+    const dir = mkdtempSync(join(tmpdir(), "game-"));
+    const game = join(dir, "lamps");
+    mkdirSync(join(game, "modes"), { recursive: true });
+    writeFileSync(join(game, "game.yml"), "format: 1\ntitle: Lamps\n");
+    writeFileSync(join(game, "modes", "a.yml"), "priority: 5\non:\n  screen_held: lamp nowhere red\n");
+    let out = "";
+    let code = 0;
+    try {
+      execFileSync("node", ["scripts/check-game.mjs", game], { encoding: "utf8" });
+    } catch (e) {
+      const failed = e as { status: number; stdout: string };
+      code = failed.status;
+      out = failed.stdout;
+    }
+    expect(code).toBe(1);
+    expect(out).toMatch(/^modes\/a\.yml:3:\d+: "lamp nowhere red": word unknown/m);
+    expect(out).toContain("Lamps: 1 mistakes");
+    expect(execFileSync("node", ["scripts/check-game.mjs", freePlay], { encoding: "utf8" })).toContain("FREE PLAY: no mistakes");
+  }, 20_000);
+});
+
+if (!built) it.skip("the game check needs npm run wasm", () => {});
+
+describe("the rules view's words", () => {
+  const object = (o: Partial<RuleObject>): RuleObject => ({
+    kind: "timer",
+    name: "t",
+    ms: 0,
+    tickMs: 0,
+    from: 0,
+    to: 0,
+    target: 0,
+    repeat: false,
+    flag: false,
+    event: null,
+    lamp: null,
+    order: "listed",
+    weights: [],
+    texts: [],
+    conditions: [],
+    at: { file: "", line: 0, column: 0 },
+    ...o,
+  });
+
+  it("writes a time as the files write it", () => {
+    expect([duration(20000), duration(1500), duration(200)]).toEqual(["20s", "1500ms", "200ms"]);
+  });
+
+  it("sums up each kind of object", () => {
+    expect(objectSummary(object({ ms: 20000, tickMs: 100 }))).toBe("20s, tick 100ms");
+    expect(objectSummary(object({ kind: "counter", texts: ["screen_tapped"], target: 3, repeat: true }))).toBe("screen_tapped × 3, repeats");
+    expect(objectSummary(object({ kind: "sequence", texts: ["a", "b"], ms: 2000, flag: true }))).toBe("a → b within 2s");
+    expect(objectSummary(object({ kind: "shot", event: "top_lane_passed:1", lamp: "left", flag: true }))).toBe("top_lane_passed:1, lamp left, stays lit");
+    expect(objectSummary(object({ kind: "awards", target: 3, order: "weighted", weights: [1, 2, 3] }))).toBe("3 awards, weighted 1:2:3");
+    expect(objectSummary(object({ kind: "hurry", from: 500, to: 100, ms: 20000 }))).toBe("500 → 100 over 20s");
+    expect(objectSummary(object({ kind: "combo", texts: ["orbit", "ramp"], ms: 3000, flag: true }))).toBe("orbit → ramp within 3s");
+    expect(
+      objectSummary(object({ kind: "choice", texts: ["yes", "no"], conditions: [null, "score > 0"], event: "yes", ms: 5000 })),
+    ).toBe("yes | no if score > 0, default yes, within 5s");
+  });
+
+  it("writes a mistake without a place without one", () => {
+    expect(problemLine({ file: "game.yml", line: 0, column: 0, text: "missing" })).toBe("game.yml: missing");
+  });
+});

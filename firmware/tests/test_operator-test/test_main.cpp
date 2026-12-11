@@ -31,6 +31,7 @@
 #include "components/video-player.h"
 #include "core/clock.h"
 #include "game/free-play.h"
+#include "game/rules/interpreter/game-interpreter.h"
 #include "host/game-host.h"
 #include "host/operator-test.h"
 #include "host/page-stack.h"
@@ -171,7 +172,7 @@ static io::PortExpander expander(bus, tick);
 static ToggleSwitch toggle(expander, queue, tick);
 static FakePort port;
 
-static FreePlay freePlay;
+static GameInterpreter freePlay(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
 static Game* const TEST_GAMES[] = {&freePlay};
 
 // three playfield lamps of one LED each on chain A, which the lights' station lights one by one

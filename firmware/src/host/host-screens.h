@@ -78,10 +78,8 @@ public:
     /// @param sounds  The sounds whose volumes the Sound page sets.
     /// @param touch   The touch driver, which the touch calibration reads and sets.
     HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
-                Config& config, Sounds& sounds, Touch& touch)
-        : host(host), screen(screen), files(files), card(card), sounds(sounds),
-          pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, menu),
-          postGame(host, files, card, leftScores, this) {}
+                Config& config, Sounds& sounds, Touch& touch);
+    ~HostScreens();
 
     HostScreens(const HostScreens&) = delete;
     HostScreens& operator=(const HostScreens&) = delete;
@@ -127,6 +125,11 @@ public:
     /// Gets how many cards the game choice holds, the built-in game's first.
     uint8_t gameCount() const { return cardCount; }
 
+    /// Gets the card in the middle of the game choice, counted from 0.
+    ///
+    /// After a game the choice comes back with that game's card in the middle.
+    uint8_t middleCard() const { return shownCard; }
+
     /// Gets a card of the game choice.
     ///
     /// @param index  The card, counted from 0, below gameCount().
@@ -166,6 +169,13 @@ public:
 
     /// Opens Service, as its row in Settings does.
     void openService();
+
+    /// Opens the settings of the game the choice showed, as its row in Settings does.
+    void openGameSettings();
+
+    /// Moves a setting of the game the choice showed to its next value and writes it to the card,
+    /// as a tap on its row does.
+    void stepSetting(uint8_t i);
 
     /// Opens the warning lights, as the Status tile in Settings and the menu's Status row do. From
     /// the menu, the page stands over the running game.
@@ -250,6 +260,13 @@ public:
     /// @param again  True starts the same game again, false shows the game choice.
     void afterScores(bool again) { postGame.afterScores(again); }
 
+    /// Shows the champions in place of the list on the high scores, or the list again, as the
+    /// tabs do.
+    void showChampions(bool champions) { postGame.showChampions(champions); }
+
+    /// Gets whether the high scores show the champions in place of the list.
+    bool championsShown() const { return postGame.championsShown(); }
+
     /// Gets the high scores of the game that started last.
     const HighScoreList& highScores() const { return postGame.highScores(); }
 
@@ -323,6 +340,8 @@ private:
     /// Runs the host's lights along the turn of the game choice that brought @p shown into the
     /// middle: up for the next card, down for the card before.
     void turned(uint8_t shown);
+    /// Gets the card of @p game, the first card where no card starts it.
+    uint8_t cardOf(const Game* game) const;
     static void noticePressed(uint8_t action, int32_t value, void* context);
     static void menuChosen(EdgeMenuView::Item item, void* context);
 

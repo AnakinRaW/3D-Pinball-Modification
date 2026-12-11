@@ -30,6 +30,10 @@ bool GameHost::add(Component& component) {
 void GameHost::begin(Game* const* list, size_t count, bool bootFilm, bool startFirst) {
     games = list;
     gameCount = count;
+    // A game with a mistake shows it on its card and never starts.
+    for (size_t i = 0; i < count; ++i) {
+        list[i]->check(machine);
+    }
     begun = true;
     filmPlaying = bootFilm && playBootFilm();
     firstDue = startFirst;
@@ -205,6 +209,10 @@ void GameHost::launch(Game& next) {
         DEBUG_LOG("GameHost::launch: %s refused while the operator test runs\n", next.id());
         return;
     }
+    if (next.mistake() != nullptr) {
+        DEBUG_LOG("GameHost::launch: %s holds a mistake\n", next.id());
+        return;
+    }
     if (current != Phase::STOPPED) {
         running->stop();
         enter(Phase::STOPPED);
@@ -289,6 +297,10 @@ void GameHost::startLaunched() {
     logInfo("host", "%s starts", running->id());
     // The game's directory is guarded before the game reads its first file.
     enter(Phase::INTRO);
+    // The settings take the values the operator saved for the game.
+    if (!running->readSettings(machine.files, nullptr)) {
+        logWarning("host", "%s: the settings could not be read", running->id());
+    }
     running->start(machine);
 }
 

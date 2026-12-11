@@ -23,6 +23,10 @@ inline uint32_t millis() {
 #define DMAMEM
 #define EXTMEM
 
+// The computer runs every function from the same memory, so a function that names the flash lies
+// with the others.
+#define FLASHMEM
+
 inline void noInterrupts() {}
 inline void interrupts() {}
 

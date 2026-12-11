@@ -34,6 +34,8 @@ The bumpers fire only while a game is in its [Play](#game-lifecycle) phase. The 
 
 The host also carries the [screens](host-screens.md) on the touch display. There the player switches games or configures the machine.
 
+A game names lamps, sounds and slides by their text, so a misspelled name surfaces only against the machine's config. The host therefore checks every game against the config once at start-up. A game with a mistake shows the first one on its card in the game choice and never starts.
+
 The host can provide what all games share, such as settings the player changes in the menu. A game then needs no code for them.
 
 The [operator test](operator-test.md#the-hosts-test-state) takes the machine from the host between games, while no game runs and the host's lights stay dark.
@@ -55,7 +57,9 @@ A game runs through phases. The host moves it from one phase to the next once th
 
 Every game meets these requirements, whether it is written in C++ or in [`game.yml`](game-files.md):
 
-- A game has at most four players. `players()` gives how many play, and `score()` gives each player's score. The host reads both once Play ends.
+- A game has at most four players. `players()` gives how many play, `currentPlayer()` whose turn it is and `score()` each player's score. The host reads the count and the scores once Play ends.
+- A player joins during the first player's first ball, up to four. `joinable()` says when, and `addPlayer()` adds the player.
+- A game shows its players where its slide puts the widget `players`, or not at all. [`game/players-strip.h`](../../firmware/src/game/players-strip.h) fills that widget from the game's players.
 - A game keeps no high scores. The host keeps each game's list in `/games/<id>/highscores.yml`. After every game the host asks the players for their [names](../../firmware/src/host/views/post-game/choose-name-view.h), compares the scores with the list, writes it and shows it. Without a card, the built-in game's list lasts until power-off. The names the players entered stand in `/names.yml` at the card's root.
 - The host also keeps the record of each champion category a game names, such as the most sea lion shots of one game.
 - A game leaves the swipe from the right edge of the screen to the host. The swipe opens the host's [menu](../../firmware/src/host/views/in-game/edge-menu-view.h). A tap or a hold at the right edge reaches the game. The game draws up to the right edge.
@@ -97,7 +101,7 @@ A game writes to the card only outside Play. A game keeps what it saves in RAM d
 
 ## Interfaces
 
-A game implements [`Game`](../../firmware/src/game/game.h), and `GAMES` there lists the games the firmware carries. The host hands every game the [`Machine`](../../firmware/src/game/machine.h). The host is [`GameHost`](../../firmware/src/host/game-host.h).
+A game implements [`Game`](../../firmware/src/game/game.h), and `GAMES` there lists the games the firmware carries. The host hands every game the [`Machine`](../../firmware/src/game/machine.h). The host is [`GameHost`](../../firmware/src/host/game-host.h). A mode implements [`Mode`](../../firmware/src/game/mode.h) and runs on a [`ModeStack`](../../firmware/src/game/mode-stack.h).
 
 ```cpp
 // the three top roll-over lanes, each with its IR channel
@@ -107,37 +111,4 @@ public:
     bool     translate(const DriverEvent& in, PinballEvents& out) override;
     uint32_t passedAt(uint8_t lane) const;       // gets when a ball last rolled through a lane
 };
-
-// a part of a game's rules that runs for a while; the game runs it
-class Mode {
-public:
-    virtual ~Mode() = default;
-
-    virtual uint8_t priority() const = 0;           // its place in the stack
-    uint8_t key() const;                            // the key the mode stack gave it at its start; no other running mode has it
-    Layer layer() const;                            // its key and priority, which the lamps, the screen and the sounds take
-
-    virtual void start(Machine& machine) = 0;       // sets the mode up
-    virtual void stop() {}                          // ends what the mode started beyond its lamps, slide and track
-    virtual bool event(const PinballEvent& e) = 0;  // handles an event; true takes it, and the modes below never see it
-    virtual void update(uint32_t now) {}            // once per pass of the loop
-    virtual bool done() const { return false; }     // true once the mode has ended itself
-};
-
-// the modes of a game that run, ordered by priority
-class ModeStack {
-public:
-    void start(Mode& mode, Machine& machine);   // starts a mode and puts it at its priority; nothing when it already runs
-    void stop(Mode& mode);                      // ends a mode, then has the lamps, the screen and the sounds remove what it holds
-    void stopAll();                             // ends every mode, the game's stop() calls it
-    void stopAllBut(Mode& kept);                // ends every mode but kept, such as the base mode at the end of Play
-    bool running(const Mode& mode) const;       // gets whether a mode runs
-
-    void event(const PinballEvent& e);          // hands an event down from the highest priority until a mode takes it, then stops those whose done() is true
-    void update(uint32_t now);                  // runs every mode, then stops those whose done() is true
-};
 ```
-
-## An example game
-
-[`firmware/gist/game-abstraction.cpp`](../../firmware/gist/game-abstraction.cpp) holds an example game: three balls, 100 points a lane, a base mode that runs the whole game and a ball save after each launch.

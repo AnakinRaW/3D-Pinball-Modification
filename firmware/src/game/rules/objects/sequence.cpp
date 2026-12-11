@@ -25,7 +25,7 @@ void Sequence::event(const RuleEvent& e) {
     }
     bool next = false;
     if (ordered) {
-        next = steps[s.run].matches(e);
+        next = steps[s.run % stepCount].matches(e);
     } else {
         for (uint8_t i = 0; i < stepCount && !next; ++i) {
             next = steps[i].matches(e);
@@ -38,7 +38,7 @@ void Sequence::event(const RuleEvent& e) {
         ++s.run;
     }
     rules.scheduler.raise(events.advanced, s.run);
-    if (ordered && s.run >= stepCount) {
+    if (ordered && events.done != NO_EVENT && s.run >= stepCount) {
         s.run = 0;
         s.stopped = !repeat;
         rules.scheduler.cancelAll(*this);

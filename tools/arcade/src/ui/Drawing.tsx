@@ -2,7 +2,7 @@
 // halo and labels them. A click on a part selects the feature that shows it, or opens the part's card
 // where no feature does. In the studio a canvas over it paints the colors the firmware's lamps show, and
 // a click picks the effect's target. The wheel zooms around the pointer and a drag pans.
-import { useSignalEffect } from "@preact/signals";
+import { useSignalEffect, type ReadonlySignal } from "@preact/signals";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { featureAt } from "../model/features";
 import { resolveItem } from "../model/part-card";
@@ -11,6 +11,7 @@ import { targetOf } from "./studio/tabs/lights/Lights";
 import type { Point } from "../model/playfield";
 import { placeLabels, LABEL_FONT, type Ring } from "../model/highlight";
 import type { Model, State } from "../state";
+import type { Moving } from "./View3D";
 
 // the playfield's inner walls are 230 mm apart, so its middle lies at 115 mm
 const MIDDLE = 115;
@@ -127,8 +128,17 @@ function idsUp(target: EventTarget | null, stop: Element): string[] {
   return ids;
 }
 
+const BALL_R = 4.5; // mm, the ball of virtual play, parts/ball.svg
+
+// The ball of virtual play seen from above, drawn alone each frame it moves.
+function BallMark({ moving }: { moving: ReadonlySignal<Moving> }) {
+  const at = moving.value.ball;
+  return at ? <circle class="virtual-ball" data-testid="ball" cx={at[0]} cy={at[1]} r={BALL_R} /> : null;
+}
+
 // onPart takes a click on a part that sets something off in place of the pick, where it returns true.
-export function Drawing({ model, state, onPart }: { model: Model; state: State; onPart?: (id: string) => boolean }) {
+// moving holds the ball of virtual play.
+export function Drawing({ model, state, onPart, moving }: { model: Model; state: State; onPart?: (id: string) => boolean; moving?: ReadonlySignal<Moving> }) {
   const host = useRef<HTMLDivElement>(null);
   const markup = useMemo(
     () => ({ __html: prepareSvg(model.svg) }),
@@ -137,10 +147,12 @@ export function Drawing({ model, state, onPart }: { model: Model; state: State; 
   const [rings, setRings] = useState<Ring[]>([]);
   const [inspectRing, setInspectRing] = useState<Ring | null>(null);
   const hl = state.highlight.value;
-  const studio = state.view.value === "studio";
+  // the play view shows the lamps as the studio does, and marks nothing
+  const play = state.view.value === "play";
+  const studio = state.view.value === "studio" || play;
   // the Games view shows the machine as it stands, with no feature marked
   const plain = state.view.value === "games";
-  const inspected = studio
+  const inspected = play ? null : studio
     ? (state.picked.value?.id ?? null)
     : state.inspected.value;
   const { pf } = model;
@@ -164,10 +176,11 @@ export function Drawing({ model, state, onPart }: { model: Model; state: State; 
       const it = pf.items.get(id);
       return it && "point" in it ? it.point : [MIDDLE, 0];
     };
-    // the ramps the switch bar hides, in every view
-    state.hiddenRamps.value.forEach((id) =>
-      byId(root, id)?.classList.add("sim-hidden"),
-    );
+    // the ramps the switch bar hides, in every view but the play view, which plays with every ramp
+    if (!play)
+      state.hiddenRamps.value.forEach((id) =>
+        byId(root, id)?.classList.add("sim-hidden"),
+      );
     if (plain) {
       setRings([]);
       setInspectRing(null);
@@ -211,7 +224,7 @@ export function Drawing({ model, state, onPart }: { model: Model; state: State; 
         ...measure(root, byId(root, inspected), anchorOf(inspected)),
       });
     } else setInspectRing(null);
-  }, [hl, inspected, pf, studio, plain, state.hiddenRamps.value]);
+  }, [hl, inspected, pf, studio, plain, play, state.hiddenRamps.value]);
 
   const stage = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<View>(HOME);
@@ -283,6 +296,8 @@ export function Drawing({ model, state, onPart }: { model: Model; state: State; 
       dragged.current = false;
       return;
     }
+    // the play view takes no clicks on the machine, whose inputs come from the ball
+    if (state.view.value === "play") return;
     const item = resolveItem(pf, idsUp(e.target, host.current));
     if (state.view.value === "studio") {
       if (item && onPart?.(item.id)) return;
@@ -434,6 +449,7 @@ export function Drawing({ model, state, onPart }: { model: Model; state: State; 
               </g>
             );
           })}
+          {moving && <BallMark moving={moving} />}
           {inspectRing && (
             <circle
               class="inspect-ring"
@@ -463,7 +479,7 @@ export function Drawing({ model, state, onPart }: { model: Model; state: State; 
           )}
         </svg>
       </div>
-      <RampSwitch model={model} state={state} />
+      {!play && <RampSwitch model={model} state={state} />}
       <div class="zoom-controls">
         <button
           data-action="zoom-in"

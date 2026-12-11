@@ -12,6 +12,7 @@
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/effects-view.h"
+#include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -74,9 +75,10 @@ static_assert(countOf(WarningLightsView::ACTIONS) == WarningLightsView::WARNINGS
 static_assert(countOf(WarningsView::ACTIONS) == WarningsView::BACK + 1, "names");
 static_assert(countOf(ChooseNameView::ACTIONS) == ChooseNameView::OTHER + 1, "names");
 static_assert(countOf(NameView::ACTIONS) == NameView::ERASE + 1, "names");
-static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::PLAY_AGAIN + 1, "names");
+static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::CHAMPIONS + 1, "names");
 static_assert(countOf(NoticeView::ACTIONS) == NoticeView::SECONDARY + 1, "names");
-static_assert(countOf(SettingsView::ACTIONS) == SettingsView::EFFECTS + 1, "names");
+static_assert(countOf(SettingsView::ACTIONS) == SettingsView::GAME + 1, "names");
+static_assert(countOf(GameSettingsView::ACTIONS) == GameSettingsView::SETTING + 1, "names");
 static_assert(countOf(EffectsView::ACTIONS) == EffectsView::BOOT_FILM + 1, "names");
 static_assert(countOf(LevelsView::ACTIONS) == LevelsView::SECOND + 1, "names");
 static_assert(countOf(ServiceView::ACTIONS) == ServiceView::ANSWER + 1, "names");
@@ -123,6 +125,7 @@ const Row ROWS[] = {
     {"name-view", needs(NameView::WIDGETS, NameView::ACTIONS)},
     {"notice-view", needs(NoticeView::WIDGETS, NoticeView::ACTIONS)},
     {"effects-view", needs(EffectsView::WIDGETS, EffectsView::ACTIONS)},
+    {"game-settings-view", needs(GameSettingsView::WIDGETS, GameSettingsView::ACTIONS)},
     {"record-sensor-view", needs(RecordSensorView::WIDGETS, RecordSensorView::ACTIONS)},
     {"sensors-view", needs(SensorsView::WIDGETS, SensorsView::ACTIONS)},
     {"service-view", needs(ServiceView::WIDGETS, ServiceView::ACTIONS, SERVICE_CONTENTS)},

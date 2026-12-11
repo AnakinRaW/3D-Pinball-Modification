@@ -1,6 +1,7 @@
 #include "host/settings-pages.h"
 #include "components/config-keys.h"
 #include "core/version.h"
+#include "game/rules/interpreter/game-definition.h"
 #include "host/device-tiles.h"
 #include "host/sounds-access.h"
 #include "logging/debug-log.h"
@@ -37,6 +38,12 @@ static void capitals(const char* from, char* to, size_t room) {
     to[i] = '\0';
 }
 
+SettingsPages::SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds,
+                             Touch& touch, EdgeMenuView& menu)
+    : stack(stack), host(host), config(config), sounds(sounds), touch(touch), menu(menu),
+      settingsPage(*this), levelsPage(*this), effectsPage(*this), gamePage(*this),
+      servicePage(*this), calibratePage(*this), statusPage(*this), warningsPage(*this) {}
+
 void SettingsPages::begin() {
     for (uint8_t i = 0; i < LEVELS_COUNT; ++i) {
         levels[i] = int32_t(lround(config.get(LEVEL_KEYS[i], LEVEL_DEFAULTS[i], 0, 1) * PERCENT));
@@ -60,8 +67,33 @@ void SettingsPages::update() {
     }
 }
 
-void SettingsPages::openSettings() {
+void SettingsPages::openSettings(Game* shown) {
+    settingsGame = shown;
     stack.push(settingsPage);
+}
+
+void SettingsPages::openGameSettings() {
+    if (settingsGame == nullptr || settingsGame->settingCount() == 0) {
+        return;
+    }
+    if (!settingsGame->readSettings(host.files(), nullptr)) {
+        logWarning("host", "%s: the settings could not be read", settingsGame->id());
+    }
+    stack.push(gamePage);
+}
+
+void SettingsPages::stepSetting(uint8_t i) {
+    GameSetting s;
+    if (settingsGame == nullptr || !settingsGame->setting(i, s)) {
+        DEBUG_LOG("SettingsPages::stepSetting: no setting %u\n", unsigned(i));
+        return;
+    }
+    const int32_t value = settingsGame->settingValue(i);
+    settingsGame->changeSetting(i, value >= s.max ? s.min : value + 1);
+    if (!settingsGame->writeSettings(host.files(), nullptr)) {
+        logWarning("host", "%s: the settings could not be written", settingsGame->id());
+    }
+    gamePage.show(i);
 }
 
 void SettingsPages::openLevels(bool sound) {
@@ -225,6 +257,8 @@ void SettingsPages::SettingsPage::open(lv_obj_t* layer) {
     s.lights = owner.lightsText;
     s.status = owner.statusText;
     s.fault = deviceTiles::anyFailed(owner.host.failedDevices());
+    Game* game = owner.settingsGame;
+    s.game = game != nullptr && game->settingCount() > 0 ? game->title() : nullptr;
     view.build(layer, s, pressed, this);
 }
 
@@ -250,8 +284,59 @@ void SettingsPages::SettingsPage::pressed(uint8_t action, int32_t value, void* c
     case SettingsView::STATUS:
         owner.openStatus();
         return;
+    case SettingsView::GAME:
+        owner.openGameSettings();
+        return;
     default:
         return;
+    }
+}
+
+// ---- A game's settings
+
+static_assert(GameSettingsView::ROWS == GameDefinition::SETTINGS, "a row for each setting");
+
+void SettingsPages::GameSettingsPage::open(lv_obj_t* layer) {
+    Game& game = *owner.settingsGame;
+    // The header shows the game's name in capitals, as the game choice does.
+    size_t n = 0;
+    for (const char* c = game.title(); *c != '\0' && n + 1 < sizeof title; ++c) {
+        title[n++] = char(toupper(static_cast<unsigned char>(*c)));
+    }
+    title[n] = '\0';
+    const uint8_t count =
+        game.settingCount() < GameSettingsView::ROWS ? game.settingCount() : GameSettingsView::ROWS;
+    for (uint8_t i = 0; i < count; ++i) {
+        GameSetting s;
+        game.setting(i, s);
+        rows[i].label = s.label;
+        rows[i].value = values[i];
+        show(i);
+    }
+    view.build(layer, title, rows, count, pressed, this);
+}
+
+void SettingsPages::GameSettingsPage::show(uint8_t i) {
+    Game* game = owner.settingsGame;
+    GameSetting s;
+    if (game == nullptr || i >= GameSettingsView::ROWS || !game->setting(i, s)) {
+        return;
+    }
+    const int32_t value = game->settingValue(i);
+    if (s.options != nullptr) {
+        snprintf(values[i], VALUE_BYTES, "%s", s.options[value - s.min]);
+    } else {
+        snprintf(values[i], VALUE_BYTES, "%ld", long(value));
+    }
+    view.show(i, values[i]);
+}
+
+void SettingsPages::GameSettingsPage::pressed(uint8_t action, int32_t value, void* context) {
+    SettingsPages& owner = static_cast<GameSettingsPage*>(context)->owner;
+    if (action == GameSettingsView::BACK) {
+        owner.stack.pop();
+    } else if (action == GameSettingsView::SETTING && value >= 0) {
+        owner.stepSetting(uint8_t(value));
     }
 }
 

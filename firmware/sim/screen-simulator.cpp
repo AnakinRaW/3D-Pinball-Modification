@@ -397,13 +397,13 @@ bool screenBegin() {
     tickTimer = fakeTimers.running;
     lastTickUs = nowUs();
     screen.begin();
-    videoBegin(screen);
+    videoBegin(screen, driverEvents);
     buildGame();
     MenuStandIn::build(screen);
     standInObjects = lv_obj_get_child_count(ScreenAccess::hostLayer(screen));
-    galleryBegin([](const char* name, int32_t value) { noteControl(name, uint16_t(value)); },
-                 [](const char* key) { pendingScene = key; }, MenuStandIn::playPreview,
-                 MenuStandIn::open);
+    galleryBegin(
+        screen, [](const char* name, int32_t value) { noteControl(name, uint16_t(value)); },
+        [](const char* key) { pendingScene = key; }, MenuStandIn::playPreview, MenuStandIn::open);
     result = true;
     return true;
 }
@@ -411,7 +411,8 @@ bool screenBegin() {
 /// Notes the scene that shows, so the Arcade's picker follows a press that led elsewhere.
 ///
 /// @param picked  True for a scene the Arcade picked, which is noted only where it differs from the
-///                scene noted last, since the Arcade draws a scene again after each change it makes.
+///                scene noted last, since the Arcade draws a scene again after each change it
+///                makes.
 void noteScene(const char* key, bool picked) {
     if (picked && notedScene == key) {
         return;
@@ -613,6 +614,9 @@ void screenPass() {
         tickTimer->fire();
     }
     answerRead();
+    if (hostShown) {
+        hostFeed();
+    }
     DriverEvent pending[EVENTS_PER_PASS];
     const uint32_t n = driverEvents.read(pending, EVENTS_PER_PASS);
     for (uint32_t i = 0; i < n; ++i) {

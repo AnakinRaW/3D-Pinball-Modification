@@ -5,6 +5,7 @@ The simulator is a browser tool. It shows the machine as the drawing in [`assets
 | View | For | What it shows |
 |---|---|---|
 | Features | A player | The features of the mod, one at a time, each on the machine and in a short live demonstration |
+| Games | A player | A game of the firmware played on the machine in 3D with the keys, its display beside it |
 | Rules | A player | A game's rules: its modes, what starts each, and how far a running game has come |
 | Play | Testing a game | A game reacting to sensors clicked in the drawing, with its state, its screen and its sounds |
 | Studio | Building a game | One mode of a game with its lights, its slide and its sounds, the same as on the device |
@@ -71,7 +72,13 @@ Every input of the machine is clickable in the drawing: a lane's IR sensor fires
 
 A scenario is a file of timed inputs and the expected outcome, such as a score, a mode that runs, a lamp's color, a slide on top or a track that plays. The view records the inputs clicked into a scenario and plays a scenario back with its checks.
 
-The ball itself is not simulated. A test or a person decides where the ball goes.
+A ball can roll on the machine as well. Its physics runs once, in the machine's frame in 3D, and the drawing shows the same ball from above. Keys work the flippers, the plunger and a shove of the cabinet. Every sensor the ball crosses publishes the driver event its driver would publish, stamped with the time of the pass it happens in. The game in the module therefore plays on the ball as on the machine's sensors. The stock machine's mechanics that no driver reports stand in for the real ones: the plunger shoots the ball, the drain's ball store gives it back at once, and the scoop holds a ball for a second before its kicker throws it out.
+
+The ball is the trailer's ball model of [`physics.py`](../../assets/videos/trailer/blender/physics.py), carried over to TypeScript. It rolls on the surfaces that file solved the trailer's game on, the snapshot `physics-surfaces.json.gz`. [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) finds the surfaces near the ball, and the ball's center keeps a radius off each of them. A step lasts 1 ms, one pass of the main loop. A rigid-body engine such as Rapier costs a second tuning of every contact against the kit, while the trailer's model already plays a whole game on these surfaces. Where the snapshot leaves a gap that would trap or lose the ball, a few guides that the ball meets and the views do not show close it. The ball runs in real time. Its flippers and its plunger move at the pace of the kit's hand levers, slower than the trailer's flippers, which strike like coils. A plunger pulled less than about half way lets the ball roll back down the shooter lane.
+
+A virtual mode adds what the machine cannot have, beside the firmware's score. It starts with points for each turn of the spinner.
+
+The Games view plays a game on the same machine, clock and ball, at real time and without the tools of Play. It shows the machine, its display as the touch panel and the keys, with start, pause and leave. The game records a run, which Replays plays back.
 
 ### Studio
 
@@ -96,7 +103,11 @@ The view shows the score, the ball, the phase and the running modes at the curso
 
 Live over USB, the Teensy sends every event and every game record while the game runs on the machine, and the view follows the game as it happens. The stream carries the same records as a replay file.
 
-The sensor that saw the ball last lights in the drawing. Where the ball is between two sensors stays unknown.
+The sensor that saw the ball last lights in the drawing. Where the ball is between two sensors stays unknown, so a replay of the machine draws no ball.
+
+A run of the Arcade holds one game's driver events, each with its time in µs since the game started, together with the firmware build, the machine config, the game and a seed. It is a JSON file named `<game>.run.json`, with one entry to a line in the order the machine's replay recorder streams it, so a replay from the machine and a run of the Arcade are one format. The game's records, such as its phase and a changed score, stand among the driver events in the order the host took them. A file cut off inside its events, as a replay whose power went, reads up to its last whole line. The module's event feed publishes each event into the real event queue in the pass its time falls in, so a run plays back the same frames. A live game in Play records a run, the ball's events included, and the virtual mode's points as records beside the events. A seek forward runs fast. A seek back plays the run again from its start.
+
+A run of virtual play also holds a ball track. The track samples the ball's place and the flippers' turns from the physics 60 times a second. A playback draws the ball where the last sample before its position put it, in 3D and in the drawing. A run without a track, such as one recorded on the machine, shows no ball.
 
 ### Part card
 
@@ -132,6 +143,7 @@ A bar at the top of every view switches between the views and holds the simulate
 | Drawing | `playfield.svg` inline in the page for the parts, a canvas over it for the LED glow, a canvas for the screen | The DOM gives hit testing and ids. A canvas paints the LEDs of the [light layout](../parts/lighting/design.md#light-layout) every frame faster than SVG attributes |
 | Sound | Web Audio API, one gain node per channel | Plays the same files the card holds |
 | Card and USB | The File System Access API for a card in the reader, the Web Serial API for the Teensy over USB | Both run in Chrome and Edge, which the tool takes as its browsers |
+| Ball | The trailer's ball model in TypeScript on [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | Plays on the surfaces the trailer's game was solved on, with the model tuned for them |
 | Tests | Node.js 22 with Vitest | Runs the same module as the browser |
 | Place in the repository | `firmware/sim/` for the simulated drivers, the entry point and the CMake build; `tools/simulator/` for the web app; `firmware/tests/scenarios/` for the scenarios | The C++ sits beside the firmware's other builds, the app beside the other tools |
 
@@ -162,7 +174,9 @@ Each phase ends in a working tool. Phases 1 and 2 can start now.
 
 ## Known limitations
 
-- The ball's motion is not simulated. A replay shows what the sensors saw, and a test states where the ball goes.
+- The ball plays on the trailer's snapshot of the machine in 3D, which the Arcade's model of the machine can outgrow. A ball that leaves the machine through a gap in the snapshot goes back onto the plunger. Along the top wall, the snapshot's U lane is narrower than the ball, as the drawing's U-lane wall is. The ball's surfaces move the top wall out to let it pass.
+- The ball's rolling resistance, the friction at a wall it hits and the rubbers' restitution are estimates, set by how the ball plays and not measured on the kit.
+- A replay of the machine shows what the sensors saw and draws no ball, since where the ball went between them stays unknown.
 - Interrupt latencies, the display bus and the SD card's delays are not modeled. An event reaches the queue at its stamped time, and every transfer ends at once.
-- Web Audio resamples and mixes differently from the Teensy's audio library, so a sound's level comes close to the machine's without matching it sample for sample.
+- Web Audio resamples and mixes differently from the Teensy's audio library, so a sound's level comes close to the machine's without matching it sample for sample. The firmware's channels play the same files at the simulated clock's pace. The browser plays each sound on its audio clock and holds it to the simulated clock, which loses time on a long frame. A small gap is closed by bending the sound's pace by at most 2 %, and a gap over 100 ms makes the sound jump to where the simulated clock has it. At a pace other than real time a sound plays faster or slower and changes its pitch with it.
 - The colors of the LEDs on a computer screen approximate the LEDs in the room.

@@ -12,6 +12,7 @@
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
+#include "components/score-text.h"
 #include "components/slide.h"
 #include <lvgl.h>
 #include <stddef.h>
@@ -101,7 +102,7 @@ public:
     /// Gets the view's outermost object, nullptr while the view is closed.
     lv_obj_t* root() const { return root_; }
 
-    static constexpr size_t SCORE_CHARS = 26;   // "9,223,372,036,854,775,807" and its end
+    static constexpr size_t SCORE_CHARS = SCORE_TEXT_CHARS;
 
     /// Writes a score with a comma between each group of three digits, as "1,352,330".
     ///

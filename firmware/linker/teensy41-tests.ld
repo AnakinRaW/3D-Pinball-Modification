@@ -1,7 +1,7 @@
 /* The test image's linker script: teensy41.ld with lines added. The code and the constant data
    of the test programs, the objects compiled from firmware/tests/teensy/src, go into the flash.
-   The firmware's code, the library under test, stays in ITCM as in the release firmware, and a
-   test function marked FASTRUN stays there as well. The tables of character classes that scanf
+   The firmware's code, the library under test, goes where teensy41.ld puts it, and a test
+   function marked FASTRUN stays in ITCM. The tables of character classes that scanf
    reads go into the flash too, since only the tests parse text with it. Everything else is
    teensy41.ld unchanged. A pattern that starts with a colon matches a file outside an archive, so
    the members of the firmware's archive that share a name with a test program stay out of it. The
@@ -43,6 +43,14 @@ SECTIONS
 		*src?host?*.o(.text*) *src?game?*.o(.text*)   /* the host's and the game's code */
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
+		*controls.cpp.o(.text*) *:controls.cpp.o(.text*)   /* the controls of the host's screens */
+		*slide.cpp.o(.text*) *:slide.cpp.o(.text*)
+		*card-service.cpp.o(.text*) *:card-service.cpp.o(.text*)
+		*config-settings.cpp.o(.text*) *:config-settings.cpp.o(.text*)   /* the config's readers */
+		*config-settings-lamps.cpp.o(.text*) *:config-settings-lamps.cpp.o(.text*)
+		*src?main.cpp.o(.text.startup*)   /* the static objects' constructors */
+		*src?drivers?storage.cpp.o(.text.startup*)
+		*libc*.a:libc_a-strerror.o(.text*)   /* the C library's strerror() */
 		:*teensy41?src?*.o(.text*)   /* the test programs' code */
 		. = ALIGN(4);
 		KEEP(*(.init))
@@ -65,6 +73,7 @@ SECTIONS
 		*view-files.cpp.o(.rodata*) *:view-files.cpp.o(.rodata*)
 		*host-lights.cpp.o(.rodata*) *:host-lights.cpp.o(.rodata*)
 		*config.cpp.o(.rodata*) *:config.cpp.o(.rodata*)
+		*game-keys.cpp.o(.rodata*) *:game-keys.cpp.o(.rodata*)   /* the keys of a game's files */
 		*(.rodata.str1* .rodata.*.str1*)   /* every string literal */
 		*archivo_black_*.c.o(.rodata*) *host_icons_*.c.o(.rodata*)   /* the host's fonts */
 		*jetbrains_mono_*.c.o(.rodata*) *montserrat_*.c.o(.rodata*)
@@ -94,8 +103,8 @@ SECTIONS
 	} > DTCM  AT> FLASH
 
 	.bss ALIGN(4) : {
-		*(SORT_BY_ALIGNMENT(SORT_BY_NAME(.bss*)))
-		*(SORT_BY_ALIGNMENT(SORT_BY_NAME(COMMON)))
+		*(SORT_BY_ALIGNMENT(SORT_BY_NAME(EXCLUDE_FILE(*src?host?*.o *src?game?*.o) .bss*)))
+		*(SORT_BY_ALIGNMENT(SORT_BY_NAME(EXCLUDE_FILE(*src?host?*.o *src?game?*.o) COMMON)))
 		. = ALIGN(32);
 		. = . + 32; /* MPU to trap stack overflow */
 	} > DTCM
@@ -104,6 +113,15 @@ SECTIONS
 		*(.hab_log)
 		*(.dmabuffers)
 		. = ALIGN(32);
+		/* the host's and the game's static variables that start at zero, which
+		   core/ram2-statics.cpp clears; the alignment on both sides keeps every cache line
+		   apart from the DMA buffers and the heap */
+		_sbss_ram2 = .;
+		*src?host?*.o(SORT_BY_ALIGNMENT(SORT_BY_NAME(.bss*)))
+		*src?game?*.o(SORT_BY_ALIGNMENT(SORT_BY_NAME(.bss*)))
+		*src?host?*.o(COMMON) *src?game?*.o(COMMON)
+		. = ALIGN(32);
+		_ebss_ram2 = .;
 	} > RAM
 
 	.bss.extram (NOLOAD) : {
@@ -130,6 +148,8 @@ SECTIONS
 	_ebss = ADDR(.bss) + SIZEOF(.bss);
 
 	_heap_start = ADDR(.bss.dma) + SIZEOF(.bss.dma);
+	ASSERT(_sbss_ram2 == _ebss_ram2 || DEFINED(clear_ram2_statics),
+		"the host's or the game's static variables lie in RAM2, which only core/ram2-statics.cpp clears")
 	_heap_end = ORIGIN(RAM) + LENGTH(RAM);
 
 	_extram_start = ADDR(.bss.extram);

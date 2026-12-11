@@ -1,7 +1,8 @@
 # The keyboard of NameView for a new name: a key for each letter from A to Z, seven across, with
-# delete and OK closing the last row, under the box that shows the name typed so far. The class
-# fills the box's caption and builds the key once for each letter of the list letters. The cursor
-# follows the last letter in a row with the field.
+# delete and OK closing the last row, under the box that shows the name typed so far. The box holds
+# a bulb for each player of a game of several, the one asked lit. The class fills the box's caption
+# and builds the key once for each letter of the list letters. The cursor follows the last letter in
+# a row with the field.
 widgets:
   - {type: rect, color: night, width: 320, height: 240}
   - type: rect
@@ -16,6 +17,7 @@ widgets:
     opacity: 242
     widgets:
       - {type: label, name: caption, font: display, size: 9, color: gold, recolor: true, letter_space: 1, x: 6, y: 2}
+      - {type: pager, name: turns, pages: 4, h_align: right, margin: [0, 5, 6, 0]}
       # the room at the right and below holds the cursor's glow
       - type: stack
         flow: row

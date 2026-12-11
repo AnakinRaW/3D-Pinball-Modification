@@ -44,6 +44,12 @@ public:
         bool broken;        // the file is broken and the tree stays empty
     };
 
+    /// What the names of a file's sections are, which decides whether a name may hold a dot.
+    enum class Names : uint8_t {
+        WORDS,    // each name is one step of a path that find() takes, so a dot is a mistake
+        EVENTS,   // a name may be an event's name with dots, which child() finds and find() not
+    };
+
     /// Takes what parse() finds in a file.
     class Report {
     public:
@@ -72,7 +78,8 @@ public:
     /// Reads the text of a YAML file into the tree, in place of what it held.
     ///
     /// The file's top has to be a section. An entry the tree cannot hold is left out with
-    /// everything under it. @p report takes a problem for each: a name with a dot, a name that
+    /// everything under it. @p report takes a problem for each: a name with a dot under
+    /// Names::WORDS, a name with a 0 byte, a name that
     /// stands twice in a section, a reference to an anchor, a level past LEVELS, every entry past
     /// the tree's room and every text past the room for text. A broken file leaves the tree empty
     /// with a broken problem. A file counts as broken where it is no valid YAML or its top is no
@@ -81,10 +88,11 @@ public:
     /// @param yaml    The file's text. The tree keeps nothing of it.
     /// @param bytes   The length of @p yaml.
     /// @param report  Takes every problem found.
+    /// @param names   What the names of the file's sections are.
     /// @return        False where the file is broken, or where libyaml finds no room on the heap.
     /// @note          libyaml takes its input buffers from the heap and gives them back before
     ///                parse() returns. Nothing else of the tree touches the heap.
-    bool parse(const char* yaml, size_t bytes, Report& report);
+    bool parse(const char* yaml, size_t bytes, Report& report, Names names);
 
     /// Empties the tree, so it holds the empty top alone.
     void clear();

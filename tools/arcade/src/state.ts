@@ -44,7 +44,7 @@ export function createState(model: Model) {
   const inspected = signal<string | null>(null); // the part whose card shows instead of the feature's
   const feature = computed(() => model.all.find((f) => f.key === selected.value));
   const highlight = computed<Highlight>(() => planHighlight(model.pf, feature.value?.targets ?? [], model.hw.map.covers, model.hw.map.reveals));
-  const view = signal<"features" | "games" | "machine" | "studio">("features");
+  const view = signal<"features" | "games" | "machine" | "studio" | "play">("features");
   // the colors the firmware's lamps show, by the drawing's lamp and LED ids, null outside the studio
   const glow = signal<Map<string, Rgb> | null>(null);
   // the part a click in the studio picked as the effect's target

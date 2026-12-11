@@ -27,8 +27,6 @@ public:
     static constexpr uint32_t GAME_OVER_MS = 3000;    // firmware model: t_game_over
     static constexpr uint32_t NAME_IDLE_MS = 30000;   // firmware model: t_name_idle
     static constexpr uint8_t PLAY_AGAIN_S = 15;       // firmware model: t_play_again
-    /// How long the high scores show the list or the champions before they turn, a decision.
-    static constexpr uint32_t TURN_MS = 5000;
     /// The room for a game's highscores.yml, a decision with room for five long names and the
     /// champions with long titles.
     static constexpr size_t SCORES_BYTES = 1024;
@@ -45,8 +43,7 @@ public:
     /// @param card   The card's storage driver, whose fault tells that no card is in.
     /// @param leave  Runs when the players leave the high scores.
     PostGamePages(GameHost& host, FileSystem& files, const FaultSource& card, Leave leave,
-                  void* context)
-        : host(host), files(files), card(card), leave(leave), context(context) {}
+                  void* context);
 
     PostGamePages(const PostGamePages&) = delete;
     PostGamePages& operator=(const PostGamePages&) = delete;
@@ -110,6 +107,15 @@ public:
     /// there under HighScoreList::SKIPPED.
     void skipName();
 
+    /// Shows the champions in place of the list on the high scores, or the list again, as the
+    /// tabs do, and starts the countdown to Play again anew.
+    ///
+    /// @note  Outside the high scores it does nothing. A list without champions keeps the list.
+    void showChampions(bool champions);
+
+    /// Gets whether the high scores show the champions in place of the list.
+    bool championsShown() const { return scoresPage.championsShown(); }
+
     /// Leaves the high scores, as Play again and Games do.
     ///
     /// @param again  True starts the same game again, false shows the game choice.
@@ -133,6 +139,12 @@ private:
 
     /// Asks the next player for a name, or saves the names once every player has one.
     void askName();
+
+    /// Gets whose name the name entry asks for.
+    NameFor asked() const;
+
+    /// Gets whether a player before the one asked took a name in this game.
+    bool takenBefore(const char* name) const;
 
     /// Takes a player's name, or nullptr for Skip, and asks the next player.
     void named(const char* name);
@@ -188,11 +200,11 @@ private:
     uint8_t players = 0;     // its players
     uint8_t asking = 0;      // the player the name entry asks, counted from 0
     int64_t endScores[HighScoreList::PLAYERS] = {};
-    uint8_t places[HighScoreList::PLAYERS] = {};   // each player's place, 0 for none
+    uint8_t places[HighScoreList::PLAYERS] = {};           // each player's place, 0 for none
+    char given[HighScoreList::PLAYERS][NAME_BYTES] = {};   // each name taken, "" for a skip
     const char* choices[KnownNames::CHOICES] = {};
     uint8_t choiceCount = 0;
-    uint8_t secondsShown = 0;      // the countdown's seconds Play again shows
-    bool championsShown = false;   // the high scores show the champions in place of the list
+    uint8_t secondsShown = 0;   // the countdown's seconds Play again shows
     char gameName[LINE_BYTES] = {};
     char othersText[LINE_BYTES] = {};
     GameOverView gameOver;

@@ -9,7 +9,7 @@ The modification keeps every feature of the stock machine and builds on it.
 | Feature | Stock machine | Modification |
 |---|---|---|
 | **Multiball** | None. | **Two balls may be in play at the same time.** Sensors in the drain see each ball in the store. A **seesaw separates the two balls** and releases one at a time into the plunger lane. [Drain](firmware/components/drain.md) |
-| **Modes** | None. | A game splits its rules into **modes**, such as **a skill shot**, **the ball save** or the multiball. The ball save returns **a ball that drains soon after its launch** into the plunger lane. **Several modes run at the same time**. Each mode can set lights, the screen and music. [Modes](firmware/game-abstraction.md#modes), [example game](firmware/game-abstraction.md#an-example-game) |
+| **Modes** | None. | A game splits its rules into **modes**, such as **a skill shot**, **the ball save** or the multiball. The ball save returns **a ball that drains soon after its launch** into the plunger lane. **Several modes run at the same time**. Each mode can set lights, the screen and music. [Modes](firmware/game-abstraction.md#modes), [game files](firmware/game-files.md#modes) |
 | Rules | One built-in game, which the player wins or loses. | **Several games** lie on the memory card, each with rules, sounds and pictures. A new game needs no firmware build. **Up to four players** take turns. Each game **keeps a high-score list** with a name for each entry. [Game abstraction](firmware/game-abstraction.md), [game files](firmware/game-files.md) |
 
 ## Playfield

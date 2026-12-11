@@ -27,6 +27,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | J-MB-PWR, from J-MAIN | 2 | XH header | 5 V |
 | | J-MB-SERVO | 1 | pin header | The servo's signal |
 | Port expander board | J-PE-TEENSY, both ends | 5 | XH header | The board's lines to the Teensy, with its 3V3 and GND |
+| Second port expander board | J-PE2-TEENSY, both ends | 5 | XH header | The board's lines to the Teensy, with its 3V3 and GND |
 | IR sensing | input of the D24V5F3 | 2 | soldered | The module has no reverse-voltage protection. VIN, GND and VOUT sit in one row |
 | | the D24V5F3 on the IR board | 4 | socket header | The module stays pluggable. On the bench the Teensy's 3V3 feeds the socket in its place |
 | | J-IR-TEENSY at the Teensy motherboard | 5 and 3 | XH header | The board's lines to the Teensy, with the Teensy's 3V3 and GND, in two housings |
@@ -60,6 +61,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Break beam | at the emitter and the receiver | 2 each | soldered | The bare parts sit in the niches |
 | | at the Teensy motherboard | 2 each | XH header | One plug for the emitter, with the feed behind R2 and GND. One for the receiver, with its output and GND |
 | Controls | toggle switch | 2 | the stock plug's counterpart at the switch, J-PE-SWITCH's housing at the port expander board | J-PE-SWITCH carries E-3 and GND. A switch has no polarity |
+| | J-PE2-FLIPPER, at the second port expander board | 4 | pin header | The two flipper buttons' lines into U2's E pins, each with a GND pin beside it |
 | Contacts | J-PE-STORE, at the port expander board | 3 | pin header | The two floor foils' lines into the port expander's E pins and the wall foil's GND |
 | | J-PE-STANDUP and J-PE-BELLS, at the port expander board | 4 each | pin header | Two contact lines into the port expander's E pins, each with a GND pin beside it |
 
@@ -70,8 +72,8 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
 | 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 4 (J-PE-SWITCH, J-C1 to J-C3) | the toggle switch |
 | 3 | | 5 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY) | J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
-| 4 | | 1 (J-MB-ROTARY) | 3 (J-PE-STANDUP, J-PE-BELLS, the D24V5F3's socket) | the rotary sensor's Grove plug |
-| 5 | | 5 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, J-IR-TEENSY's first housing) | | |
+| 4 | | 1 (J-MB-ROTARY) | 4 (J-PE-STANDUP, J-PE-BELLS, J-PE2-FLIPPER, the D24V5F3's socket) | the rotary sensor's Grove plug |
+| 5 | | 7 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-IR-TEENSY's first housing) | | |
 | 6 | | | 4 socket headers, two for the Adafruit 757 and two for the DFR0954, and the display bus's housing for D0, D2, D4, D6, D/C and the backlight at the display board | |
 | 7 | | | 1 (the display bus's housing for GND, D1, D3, D5, D7, CS and WR at the display board) | |
 | 8 | | | 1 (J-IR-TEENSY at the isolator board) | |

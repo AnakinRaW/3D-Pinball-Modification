@@ -2,6 +2,7 @@
 #include "core/clock.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,7 +12,7 @@ constexpr uint32_t PIXEL_BYTES = 2;   // RGB565
 constexpr uint32_t PAUSED_PERIOD_MS = UINT32_MAX;
 constexpr uint32_t US_PER_MS = 1000;
 
-void VideoPlayer::begin() {
+FLASHMEM void VideoPlayer::begin() {
     if (timer != nullptr) {
         return;
     }

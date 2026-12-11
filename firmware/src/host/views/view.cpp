@@ -150,25 +150,7 @@ const char* View::placeName(uint8_t place) {
 }
 
 void View::score(int64_t score, char (&out)[SCORE_CHARS]) {
-    constexpr uint64_t BASE = 10;
-    uint64_t value = score > 0 ? uint64_t(score) : 0;
-    constexpr uint8_t GROUP = 3;
-    char reversed[SCORE_CHARS] = {};
-    size_t n = 0;
-    uint8_t digits = 0;
-    do {
-        if (digits == GROUP) {
-            reversed[n++] = ',';
-            digits = 0;
-        }
-        reversed[n++] = char('0' + value % BASE);
-        value /= BASE;
-        ++digits;
-    } while (value != 0);
-    for (size_t i = 0; i < n; ++i) {
-        out[i] = reversed[n - 1 - i];
-    }
-    out[n] = '\0';
+    writeScore(score, out);
 }
 
 View::~View() {

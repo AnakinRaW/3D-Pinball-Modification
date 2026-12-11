@@ -40,6 +40,7 @@ The views in [`firmware/src/host/views/`](../../firmware/src/host/views/) draw t
 - Type is English. Archivo Black sets titles and buttons, as the film's MULTIBALL. Montserrat SemiBold sets text at 14 px and never below 12 px, and Montserrat Bold sets a line in bold. JetBrains Mono Bold sets numbers in cyan, as the film's score. Archivo Black, Montserrat and JetBrains Mono are free fonts under the SIL Open Font License. `lv_font_conv` converts them for LVGL.
 - Motion stays short. The menu follows the finger in from the right edge and snaps open or back. A finger at the right edge fades in a gold tab that hints at the menu. Pages slide sideways. A game's preview plays once its card has stood a moment in the middle. Toasts drop in from the top, and the toast of a failed device stays longer than that of a device that works again.
 - The background is the film's sunburst: rays of crimson and violet that fan out from one point. It turns slowly as in the boot film. A switch in Effects stops it. It stands still while a game runs. The host saves the choice. By default the sunburst turns.
+- Tabs stand at the right of the header's band as gold-rimmed pills. The tab shown is gold, and a tab with a new entry behind it carries a lit bulb.
 - A list that scrolls shows no scroll bar. A fade to night with a gold arrow at the list's foot shows that more lies below. One at its top shows that more lies above.
 
 ## Decisions
@@ -51,5 +52,11 @@ Sound and lights each run over their full range. The [sounds component](componen
 The larger lights adapter is chosen in Service only after a warning, since a smaller adapter switches off or runs hot under the brighter lights. The [lighting driver](drivers/lighting.md#adapter-profile) takes the choice at the next start.
 
 A touch calibration takes effect at once, since the [touch driver](drivers/touch.md#config) maps every read with the edges it holds.
+
+The high scores show the champions only on a tab, since a page that turned by itself took the list away while it was read.
+
+A name an earlier player of the same game took is no choice for the next, since one person plays one player.
+
+Reading the host's layouts at start-up has a budget of 200 ms. The code of libyaml and of the tree stays in the flash. Moving it into ITCM would shorten the parsing by 23.5 ms and take a further 32 KB of RAM1, which costs more than the start-up time is worth.
 
 Ball sensors are recorded again one at a time. A sensor's readings depend on its place in the order the [IR sensing driver](drivers/ir-sensing.md#build-step) reads them, so a recording that moves another sensor marks that one to be recorded again.
