@@ -299,7 +299,7 @@ The figures are assumptions. No datasheet states one.
 - R33 and R35 should stay within 10 mm of Q1's gate
 - each channel's 4.7 kΩ should stay within 35 mm of its converter input, so the stub adds little to the source resistance the acquisition window is derived from
 
-![IR board on perfboard](variants/ir-board.svg)
+![IR board on perfboard](ir-board.svg)
 
 ![IR isolator board on perfboard](isolator-board.svg)
 
