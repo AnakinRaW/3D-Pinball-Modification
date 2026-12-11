@@ -104,7 +104,8 @@ public:
     /// lacks a widget the view needs, that leaves an action of the view without a widget or that
     /// names an action the view lacks holds a mistake. A template on the card with a mistake leaves
     /// the firmware's template. Each mistake of a file goes to @p report with the file's path, its
-    /// line and its column. A later call reads every layout again.
+    /// line and its column. A later call reads every layout again. The card is asked once for each
+    /// directory above the files, and a file below a directory the card lacks is not asked for.
     ///
     /// @param files  The file system the card's files come from.
     /// @param wait   Runs while a file waits for the card. Without it, each read waits as
@@ -175,6 +176,15 @@ private:
 
     class Lookup;
 
+    /// The directories of the card that begin() has asked for, each with whether the card holds
+    /// it.
+    struct CardDirectories {
+        static constexpr uint8_t MOST = 16;   // a decision: more than the layouts' folders
+        char paths[MOST][NAME_BYTES];
+        bool held[MOST];
+        uint8_t count = 0;
+    };
+
     size_t layoutCount() const { return fileCount + CARD_LAYOUTS; }
     size_t slideSlot(uint8_t s) const { return fileCount + CARD_TEMPLATES + s; }
     size_t cardSlideOf(const char* name) const;
@@ -189,6 +199,7 @@ private:
     bool readInto(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report,
                   Lookup& lookup);
     bool readCarried(size_t i, FileReport& report);
+    bool heldOnCard(const char* path);
     bool fetch(const char* path, char* to, size_t capacity, FileRequest& r);
     CardLayout readCard(size_t i, FileReport& report, size_t& bytes);
     bool readCardTemplate(const char* name, char* to, size_t capacity, FileReport& report);
@@ -237,4 +248,10 @@ private:
     bool cardFull = false;              // a template found no layout left, which the log names
     const FileSystem* card = nullptr;   // the card while begin() reads
     CardWait* cardWait = nullptr;       // the caller's wait while begin() reads
+    CardDirectories* directories = nullptr;   // the card's directories while begin() reads
+    // The time begin() spent parsing the files and filling the widgets, and the parses it ran,
+    // which its debug line gives.
+    uint32_t parseUs = 0;
+    uint32_t fillUs = 0;
+    uint16_t parses = 0;
 };

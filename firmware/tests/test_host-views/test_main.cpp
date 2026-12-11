@@ -16,7 +16,9 @@
 //                    the view needs leaves the carried layout
 //   templates        a game's slide takes its template's widgets, and a template read anew
 //                    reads the slides anew
-//   card wait        a caller's wait runs while each layout's file waits for the card
+//   card wait        a caller's wait runs while each request of the layouts waits for the card
+//   card directories the card is asked once for each directory above the layouts, and for no file
+//                    below a directory it lacks
 //   card layouts     a layout file on the card takes the place of the one the firmware carries,
 //                    and one with a mistake, a missing widget or past the size limit leaves the
 //                    firmware's layout
@@ -641,21 +643,36 @@ void testTemplates() {
     TEST_ASSERT_EQUAL_INT32(64, store.find("free-play/play")->named("player_1")->width);
 }
 
-// The fake card keeps its files in memory, each a string, and reads them.
+// The fake card keeps its files in memory, each a string, and reads them. A directory is there
+// while a file lies below it. It keeps every path it was asked to open and to list.
 struct FakeCard : CardFiles {
     std::map<std::string, std::string> files;
     std::string slotPath[SLOTS];
+    std::vector<std::string> opened;
+    std::vector<std::string> listed;
 
     bool mount() override { return true; }
     bool remount() override { return true; }
     uint32_t failedTransfers() const override { return 0; }
     uint32_t errorCode() const override { return 0; }
     bool open(uint8_t slot, const char* path, bool writes) override {
+        opened.push_back(path);
         if (writes || files.count(path) == 0) {
             return false;
         }
         slotPath[slot] = path;
         return true;
+    }
+    bool list(const char* path, uint32_t, uint8_t*, size_t, size_t& got) override {
+        listed.push_back(path);
+        got = 0;
+        const std::string below = std::string(path) + "/";
+        for (const auto& f : files) {
+            if (f.first.compare(0, below.size(), below) == 0) {
+                return true;
+            }
+        }
+        return false;
     }
     void close(uint8_t) override {}
     uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
@@ -732,8 +749,8 @@ struct ServedWait final : CardWait {
     uint32_t calls = 0;
 };
 
-// card wait: a caller's wait runs while each layout's file waits for the card, and the card's file
-// takes the place of the carried one as without the wait.
+// card wait: a caller's wait runs while each request of the layouts waits for the card, and the
+// card's file takes the place of the carried one as without the wait.
 void testCardWait() {
     const auto own = std::make_unique<OwnFiles>();
     SlideFiles& store = own->files;
@@ -746,8 +763,39 @@ void testCardWait() {
     LayoutProblems none;
     TEST_ASSERT_TRUE(store.begin(files, none, &wait));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(store.count(), wait.calls);
+    const size_t requests = card.opened.size() + card.listed.size();
+    TEST_ASSERT_GREATER_THAN_size_t(0, requests);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(requests, wait.calls);
     TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+}
+
+// card directories: the card is asked once for each directory above the layouts, and for no file
+// below a directory it lacks, while the file it holds takes the place of the carried one.
+void testCardDirectories() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    card.files["/views/notice-view.yml"] = NOTICE;
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(store.begin(files, none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+    // Each directory is listed once, /views among them.
+    std::vector<std::string> listed = card.listed;
+    std::sort(listed.begin(), listed.end());
+    TEST_ASSERT_TRUE(std::adjacent_find(listed.begin(), listed.end()) == listed.end());
+    TEST_ASSERT_EQUAL_size_t(1, std::count(listed.begin(), listed.end(), "/views"));
+    // Only the files right below /views are asked for, since no other directory is there.
+    TEST_ASSERT_GREATER_THAN_size_t(0, card.opened.size());
+    for (const std::string& path : card.opened) {
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("/views/", path.substr(0, 7).c_str(), path.c_str());
+        TEST_ASSERT_TRUE_MESSAGE(path.find('/', 7) == std::string::npos, path.c_str());
+    }
+    // The carried layouts below the other directories were read, each without the card.
+    TEST_ASSERT_LESS_THAN_size_t(store.count(), card.opened.size());
 }
 
 // Gets the text the firmware carries for a layout.
@@ -1927,6 +1975,7 @@ int main() {
     RUN_TEST(testTemplates);
     RUN_TEST(testCardLayouts);
     RUN_TEST(testCardWait);
+    RUN_TEST(testCardDirectories);
     RUN_TEST(testCardTemplates);
     RUN_TEST(testCardSlides);
     RUN_TEST(testPresses);

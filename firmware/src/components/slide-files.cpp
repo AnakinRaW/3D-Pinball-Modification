@@ -10,6 +10,7 @@ namespace {
 constexpr char WHO[] = "layouts";           // the writer's name in the log
 constexpr char TEMPLATES[] = "templates";   // the folder of the templates
 constexpr size_t MESSAGE_BYTES = 96;
+constexpr size_t LISTING_BYTES = 64;   // one line of a listing, which shows the directory opens
 
 /// Hands what the tree finds to a file report under the file's name.
 class TreeReport : public YamlTree::Report {
@@ -193,11 +194,16 @@ bool SlideFiles::readInto(size_t i, const char* file, const char* yaml, size_t b
     layout.assign(&rooms.widgets[start], free < WIDGETS ? free : WIDGETS, rooms.texts[i],
                   TEXT_BYTES, rooms.moves[i], TRANSITIONS);
     TreeReport treeReport(file, report);
+    const uint32_t parseStartUs = nowUs();
     bool ok = tree.parse(yaml, bytes, treeReport, YamlTree::Names::WORDS);
+    const uint32_t fillStartUs = nowUs();
+    parseUs += fillStartUs - parseStartUs;
+    ++parses;
     if (ok) {
         ok = SlideReader::read(tree, file, formatOf(i), layout, report, contractOf(nameOf(i)),
                                &lookup);
         tree.clear();
+        fillUs += nowUs() - fillStartUs;
     } else {
         DEBUG_LOG("SlideFiles: %s does not parse\n", file);
     }
@@ -213,10 +219,59 @@ bool SlideFiles::readCarried(size_t i, FileReport& report) {
     return read(i, file, files[i].text, files[i].bytes, report);
 }
 
+/// Gets whether the card holds every directory above @p path, while begin() reads.
+///
+/// Each directory is asked for once, by the first page of its listing, which fails where the
+/// directory does not open. A missing directory spares the card a miss for every file below it.
+bool SlideFiles::heldOnCard(const char* path) {
+    if (directories == nullptr) {
+        return true;
+    }
+    char dir[NAME_BYTES];
+    for (const char* slash = strchr(path + 1, '/'); slash != nullptr;
+         slash = strchr(slash + 1, '/')) {
+        const size_t length = size_t(slash - path);
+        if (length >= sizeof dir) {
+            return true;
+        }
+        memcpy(dir, path, length);
+        dir[length] = '\0';
+        uint8_t k = 0;
+        while (k < directories->count && strcmp(directories->paths[k], dir) != 0) {
+            ++k;
+        }
+        bool held = false;
+        if (k < directories->count) {
+            held = directories->held[k];
+        } else {
+            char line[LISTING_BYTES];
+            FileRequest r;
+            card->openFull(dir).list(0, line, sizeof line, r);
+            while (cardWait != nullptr && r.status() == FileStatus::PENDING) {
+                cardWait->waiting();
+            }
+            held = r.wait();
+            if (directories->count < CardDirectories::MOST) {
+                memcpy(directories->paths[directories->count], dir, length + 1);
+                directories->held[directories->count] = held;
+                ++directories->count;
+            }
+        }
+        if (!held) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /// Reads a file of the card into @p to while begin() reads, with the caller's wait.
 ///
-/// @return  False where the card did not read the file, which the storage reports.
+/// @return  False where the card did not read the file, which the storage reports, and where the
+///          card lacks a directory above it.
 bool SlideFiles::fetch(const char* path, char* to, size_t capacity, FileRequest& r) {
+    if (!heldOnCard(path)) {
+        return false;
+    }
     card->openFull(path).read(0, to, capacity, r);
     while (cardWait != nullptr && r.status() == FileStatus::PENDING) {
         cardWait->waiting();
@@ -319,6 +374,11 @@ bool SlideFiles::begin(const FileSystem& from, FileReport& report, CardWait* wai
     loaded = true;
     card = &from;
     cardWait = wait;
+    CardDirectories asked;
+    directories = &asked;
+    parseUs = 0;
+    fillUs = 0;
+    parses = 0;
     begunCount = 0;
     clearGame();
     bool ok = true;
@@ -348,11 +408,15 @@ bool SlideFiles::begin(const FileSystem& from, FileReport& report, CardWait* wai
     begunCount = cardCount;
     card = nullptr;
     cardWait = nullptr;
-    DEBUG_LOG("SlideFiles: %u layouts of %u bytes and %u of %u widgets read in %lu us, %lu us of "
-              "them on the card\n",
+    directories = nullptr;
+    DEBUG_LOG("SlideFiles: %u layouts of %u bytes and %u of %u widgets read in %lu us\n",
               unsigned(fileCount + cardCount), unsigned(total), unsigned(held),
-              unsigned(ALL_WIDGETS), static_cast<unsigned long>(nowUs() - startedUs),
-              static_cast<unsigned long>(cardUs));
+              unsigned(ALL_WIDGETS), static_cast<unsigned long>(nowUs() - startedUs));
+    DEBUG_LOG("SlideFiles: %lu us on the card for %u directories, %lu us in %u parses, %lu us "
+              "filling the widgets\n",
+              static_cast<unsigned long>(cardUs), unsigned(asked.count),
+              static_cast<unsigned long>(parseUs), unsigned(parses),
+              static_cast<unsigned long>(fillUs));
     return ok;
 }
 

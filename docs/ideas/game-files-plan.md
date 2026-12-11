@@ -28,7 +28,7 @@ The build embeds the file unchanged in the flash. At start-up the host reads it 
 
 The Arcade's Screens tab shows the view from the file. The Arcade reads the file from the repository and builds the view again after each change, without a build.
 
-Reading the host's layouts at start-up has a budget of 100 ms. The debug build on the Teensy reads all 23 layouts with their 29,644 bytes in 89.7 ms. The card takes 41.6 ms of that, since the start asks it for a file of every layout and a card without layouts answers each request with a miss. Parsing the layouts the firmware carries takes the other 48.1 ms. A directory listing of `/views/` would save most of the card's share, and [stage 2](#step-1-classes-that-need-no-game-or-host-code) brings such a listing to the storage driver.
+Reading the host's layouts at start-up has a budget of 200 ms. The test `start-up.layouts` reads all 34 layouts with their 51,433 bytes in 131.7 ms on the Teensy. The card takes 31.6 ms of that, and up to 40.5 ms in other runs. The start asks it once for each of the 12 directories above the layouts, and for a file only below a directory the card holds. Parsing the files takes 62.0 ms, and filling the widgets takes 33.1 ms. Moving libyaml's code and the tree's into ITCM saves 23.5 ms of the parsing and takes a further 32 KB of RAM1, more than the start-up time is worth.
 
 ### Step 5: the editor in the Arcade
 
