@@ -25,7 +25,7 @@ export interface LayoutModule {
   layoutText(name: string): string; // the file the firmware carries
   layoutValues(name: string): string[]; // the values the layout shows in braces, such as "score"
   layoutLoad(name: string, yaml: string): { ok: boolean; problems: LayoutProblem[] };
-  layoutSchema(host: boolean): string; // a host's layout, or a game's slide where host is false
+  layoutSchema(host: boolean): object; // a host's layout, or a game's slide where host is false
   layoutColors(): Record<string, string>; // the palette's colors by name, each as "#rrggbb"
   layoutBoxes(name: string): LayoutBox[]; // the widgets of the file's view the scene shows, none where it shows none
   layoutTransitions(name: string): string[]; // the transitions the file holds, such as "close", each once
@@ -47,6 +47,7 @@ export const LAYOUT_SCENES: Record<string, string[]> = {
   "extras-view": ["extras"],
   "game-card": ["games", "broken-game"],
   "game-over-view": ["game-over", "game-over-best", "game-over-single", "game-over-single-best", "game-over-single-missed"],
+  "game-settings-view": ["game-settings"],
   "games-view": ["games", "broken-game"],
   "high-scores-view": ["high-scores", "high-scores-champions"],
   "launch-card-view": ["launch-card"],

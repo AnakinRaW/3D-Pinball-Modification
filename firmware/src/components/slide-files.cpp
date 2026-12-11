@@ -9,6 +9,8 @@
 namespace {
 constexpr char WHO[] = "layouts";           // the writer's name in the log
 constexpr char TEMPLATES[] = "templates";   // the folder of the templates
+constexpr size_t MESSAGE_BYTES = 96;
+constexpr size_t LISTING_BYTES = 64;   // one line of a listing, which shows the directory opens
 
 /// Hands what the tree finds to a file report under the file's name.
 class TreeReport : public YamlTree::Report {
@@ -56,14 +58,47 @@ SlideFiles::SlideFiles(const SlideFile* files, size_t count, const Rooms& rooms,
     }
 }
 
-/// Gets the name of the layout at @p i, a file's or a template's from the card.
+/// Gets the name of the layout at @p i, a file's, a template's from the card or a slide's from the
+/// card.
 const char* SlideFiles::nameOf(size_t i) const {
-    return i < fileCount ? files[i].name : cardNames[i - fileCount];
+    if (i < fileCount) {
+        return files[i].name;
+    }
+    return i < slideSlot(0) ? cardNames[i - fileCount] : slideNames[i - slideSlot(0)];
 }
 
-/// Gets the format of the layout at @p i, where a layout after the files is a template.
+/// Gets the format of the layout at @p i: after the files come the card's templates, then the
+/// card's slides.
 SlideReader::Format SlideFiles::formatOf(size_t i) const {
-    return i < fileCount ? files[i].format : SlideReader::Format::TEMPLATE;
+    if (i < fileCount) {
+        return files[i].format;
+    }
+    return i < slideSlot(0) ? SlideReader::Format::TEMPLATE : SlideReader::Format::SLIDE;
+}
+
+/// Gets the place of a slide readGame() read by its name, layoutCount() where it read none.
+size_t SlideFiles::cardSlideOf(const char* name) const {
+    for (uint8_t s = 0; s < slideCount; ++s) {
+        if (strcmp(slideNames[s], name) == 0) {
+            return slideSlot(s);
+        }
+    }
+    return layoutCount();
+}
+
+/// Gives back the places of the slides readGame() read and of the templates they asked for.
+void SlideFiles::clearGame() {
+    for (uint8_t s = begunCount; s < cardCount; ++s) {
+        rooms.layouts[fileCount + s].clear();
+        cardNames[s][0] = '\0';
+    }
+    cardCount = begunCount;
+    cardFull = false;
+    for (uint8_t s = 0; s < CARD_SLIDES; ++s) {
+        rooms.layouts[slideSlot(s)].clear();
+        slideNames[s][0] = '\0';
+    }
+    slideCount = 0;
 }
 
 /// Gets the place of a layout by its name, the count of files where there is none.
@@ -159,11 +194,16 @@ bool SlideFiles::readInto(size_t i, const char* file, const char* yaml, size_t b
     layout.assign(&rooms.widgets[start], free < WIDGETS ? free : WIDGETS, rooms.texts[i],
                   TEXT_BYTES, rooms.moves[i], TRANSITIONS);
     TreeReport treeReport(file, report);
-    bool ok = tree.parse(yaml, bytes, treeReport);
+    const uint32_t parseStartUs = nowUs();
+    bool ok = tree.parse(yaml, bytes, treeReport, YamlTree::Names::WORDS);
+    const uint32_t fillStartUs = nowUs();
+    parseUs += fillStartUs - parseStartUs;
+    ++parses;
     if (ok) {
         ok = SlideReader::read(tree, file, formatOf(i), layout, report, contractOf(nameOf(i)),
                                &lookup);
         tree.clear();
+        fillUs += nowUs() - fillStartUs;
     } else {
         DEBUG_LOG("SlideFiles: %s does not parse\n", file);
     }
@@ -179,10 +219,59 @@ bool SlideFiles::readCarried(size_t i, FileReport& report) {
     return read(i, file, files[i].text, files[i].bytes, report);
 }
 
+/// Gets whether the card holds every directory above @p path, while begin() reads.
+///
+/// Each directory is asked for once, by the first page of its listing, which fails where the
+/// directory does not open. A missing directory spares the card a miss for every file below it.
+bool SlideFiles::heldOnCard(const char* path) {
+    if (directories == nullptr) {
+        return true;
+    }
+    char dir[NAME_BYTES];
+    for (const char* slash = strchr(path + 1, '/'); slash != nullptr;
+         slash = strchr(slash + 1, '/')) {
+        const size_t length = size_t(slash - path);
+        if (length >= sizeof dir) {
+            return true;
+        }
+        memcpy(dir, path, length);
+        dir[length] = '\0';
+        uint8_t k = 0;
+        while (k < directories->count && strcmp(directories->paths[k], dir) != 0) {
+            ++k;
+        }
+        bool held = false;
+        if (k < directories->count) {
+            held = directories->held[k];
+        } else {
+            char line[LISTING_BYTES];
+            FileRequest r;
+            card->openFull(dir).list(0, line, sizeof line, r);
+            while (cardWait != nullptr && r.status() == FileStatus::PENDING) {
+                cardWait->waiting();
+            }
+            held = r.wait();
+            if (directories->count < CardDirectories::MOST) {
+                memcpy(directories->paths[directories->count], dir, length + 1);
+                directories->held[directories->count] = held;
+                ++directories->count;
+            }
+        }
+        if (!held) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /// Reads a file of the card into @p to while begin() reads, with the caller's wait.
 ///
-/// @return  False where the card did not read the file, which the storage reports.
+/// @return  False where the card did not read the file, which the storage reports, and where the
+///          card lacks a directory above it.
 bool SlideFiles::fetch(const char* path, char* to, size_t capacity, FileRequest& r) {
+    if (!heldOnCard(path)) {
+        return false;
+    }
     card->openFull(path).read(0, to, capacity, r);
     while (cardWait != nullptr && r.status() == FileStatus::PENDING) {
         cardWait->waiting();
@@ -285,11 +374,13 @@ bool SlideFiles::begin(const FileSystem& from, FileReport& report, CardWait* wai
     loaded = true;
     card = &from;
     cardWait = wait;
-    cardCount = 0;
-    cardFull = false;
-    for (uint8_t s = 0; s < CARD_TEMPLATES; ++s) {
-        rooms.layouts[fileCount + s].clear();
-    }
+    CardDirectories asked;
+    directories = &asked;
+    parseUs = 0;
+    fillUs = 0;
+    parses = 0;
+    begunCount = 0;
+    clearGame();
     bool ok = true;
     // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores): only the debug build's log line reads it
     const uint32_t startedUs = nowUs();
@@ -314,20 +405,77 @@ bool SlideFiles::begin(const FileSystem& from, FileReport& report, CardWait* wai
     for (uint8_t s = 0; s < cardCount; ++s) {
         held += rooms.layouts[fileCount + s].size();
     }
+    begunCount = cardCount;
     card = nullptr;
     cardWait = nullptr;
-    DEBUG_LOG("SlideFiles: %u layouts of %u bytes and %u of %u widgets read in %lu us, %lu us of "
-              "them on the card\n",
+    directories = nullptr;
+    DEBUG_LOG("SlideFiles: %u layouts of %u bytes and %u of %u widgets read in %lu us\n",
               unsigned(fileCount + cardCount), unsigned(total), unsigned(held),
-              unsigned(ALL_WIDGETS), static_cast<unsigned long>(nowUs() - startedUs),
-              static_cast<unsigned long>(cardUs));
+              unsigned(ALL_WIDGETS), static_cast<unsigned long>(nowUs() - startedUs));
+    DEBUG_LOG("SlideFiles: %lu us on the card for %u directories, %lu us in %u parses, %lu us "
+              "filling the widgets\n",
+              static_cast<unsigned long>(cardUs), unsigned(asked.count),
+              static_cast<unsigned long>(parseUs), unsigned(parses),
+              static_cast<unsigned long>(fillUs));
+    return ok;
+}
+
+bool SlideFiles::readGame(const FileSystem& from, const char* id, const char* const* names,
+                          uint8_t count, FileReport& report, CardWait* wait) {
+    loadCarried();
+    clearGame();
+    card = &from;
+    cardWait = wait;
+    bool ok = true;
+    for (uint8_t k = 0; k < count; ++k) {
+        char name[NAME_BYTES];
+        snprintf(name, sizeof name, "%s/%s", id, names[k]);
+        if (cardSlideOf(name) != layoutCount()) {
+            continue;
+        }
+        char file[NAME_BYTES];
+        snprintf(file, sizeof file, "slides/%s.yml", names[k]);
+        char message[MESSAGE_BYTES];
+        if (slideCount == CARD_SLIDES) {
+            snprintf(message, sizeof message, "more than %u slides", unsigned(CARD_SLIDES));
+            report.found(FileProblem{file, 0, 0, message});
+            ok = false;
+            break;
+        }
+        // The game's folder and the file inside it, each a name at most
+        char path[2 * NAME_BYTES];
+        snprintf(path, sizeof path, "/games/%s/%s", id, file);
+        FileRequest r;
+        // A slide the card lacks stays unread, and the game's check names the mode that wants it.
+        if (!fetch(path, rooms.cardText, CARD_FILE_BYTES, r) || r.bytes() == 0) {
+            continue;
+        }
+        if (r.fileSize() > CARD_FILE_BYTES) {
+            snprintf(message, sizeof message, "larger than %u bytes", unsigned(CARD_FILE_BYTES));
+            report.found(FileProblem{file, 0, 0, message});
+            ok = false;
+            continue;
+        }
+        snprintf(slideNames[slideCount], NAME_BYTES, "%s", name);
+        const size_t slot = slideSlot(slideCount);
+        ++slideCount;
+        Counted counted(report);
+        ok = read(slot, file, rooms.cardText, r.bytes(), counted, r.bytes()) &&
+             counted.problems == 0 && ok;
+    }
+    card = nullptr;
+    cardWait = nullptr;
+    DEBUG_LOG("SlideFiles: %s's %u slides read from the card\n", id, unsigned(slideCount));
     return ok;
 }
 
 const SlideLayout* SlideFiles::find(const char* name) {
     loadCarried();
-    const size_t i = placeOf(name);
+    size_t i = placeOf(name);
     if (i == fileCount) {
+        i = cardSlideOf(name);
+    }
+    if (i == fileCount || i == layoutCount()) {
         DEBUG_LOG("SlideFiles::find: no layout is called %s\n", name);
         return nullptr;
     }

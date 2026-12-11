@@ -290,7 +290,7 @@ function fakeModule(problems: (text: string) => LayoutProblem[] = () => []) {
       const found = problems(text);
       return { ok: !found.length, problems: found };
     },
-    layoutSchema: () => JSON.stringify(SCHEMA),
+    layoutSchema: () => SCHEMA,
     layoutColors: () => ({ cream: "#fff3d6", gold: "#ffc94a" }),
     layoutBoxes: () => m.boxes,
     layoutTransitions: (name: string) => (name === "curtain-view" ? ["close", "open"] : []),

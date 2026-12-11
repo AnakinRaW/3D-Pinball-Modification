@@ -1,0 +1,209 @@
+// Assembles a game of rules in C++, entry by entry as game.yml writes it:
+//
+//   constexpr ModeName JACKPOT{"jackpot"};
+//   game.variable("score").variable("jackpot", 0, Scope::BALL);
+//   game.mode(JACKPOT).priority(30).startOn({EventType::SEA_LION_SHOT}).timeout(20000)
+//       .hurry(HurryName{"jackpot"}, 50000, 10000, 20000)
+//       .on(EventType::TOGGLE_SWITCHED, {"score += jackpot", "sound jackpot.wav", "stop jackpot"});
+//
+// Modes, objects, events and colors take the typed names of game-names.h, so a misspelled one
+// fails to compile. Variables, lamps, slides and the lines stay text, since a lamp comes from the
+// machine's config and a line from the language of game.yml. GameInterpreter checks all of them
+// before the game is listed, as it checks a game read from game.yml.
+//
+// Design: docs/firmware/game-files.md.
+#pragma once
+#include "game/rules/interpreter/game-definition.h"
+#include "game/rules/interpreter/game-names.h"
+#include <initializer_list>
+#include <stdint.h>
+
+class GameBuilder;
+
+/// Assembles one mode. Each call returns the builder, so the calls chain.
+class ModeBuilder {
+public:
+    /// Sets the mode's priority, its place in the stack. 0 makes it the base mode, which runs from
+    /// the game's start to its stop. A mode's priority is 1 unless set.
+    ModeBuilder& priority(uint8_t value);
+
+    /// Starts the mode on any of these events while Play runs.
+    ModeBuilder& startOn(std::initializer_list<GameEvent> events);
+
+    /// Stops the mode on any of these events, as failed.
+    ModeBuilder& stopOn(std::initializer_list<GameEvent> events);
+
+    /// Stops the mode this long after its start, as failed.
+    ModeBuilder& timeout(uint32_t ms);
+
+    /// Keeps the mode through a ball's end, until Play ends.
+    ModeBuilder& runsPlay();
+
+    /// Starts the mode at most once for each player and game.
+    ModeBuilder& once();
+
+    /// Makes the mode the game's bonus, which starts at each ball's end and holds the next ball
+    /// back until it ends.
+    ModeBuilder& bonus();
+
+    /// Names the mode's group, such as "missions", which completed(missions) counts.
+    ModeBuilder& group(const char* name);
+
+    /// Completes the mode once a condition holds, such as "lanes == 3".
+    ModeBuilder& doneWhen(const char* condition);
+
+    /// Shows a slide of the game while the mode runs, such as "jackpot" for the game's
+    /// slides/jackpot.yml.
+    ModeBuilder& slide(const char* name);
+
+    /// Lights a lamp, a named group or a strip of the cabinet in a color while the mode runs.
+    ModeBuilder& lamp(const char* name, LampColor color);
+
+    /// Holds a timer, which counts down from @p ms and raises timer.<name>.done. A tick raises
+    /// timer.<name>.tick at its interval.
+    ModeBuilder& timer(TimerName timer, uint32_t ms, uint32_t tickMs = 0);
+
+    /// Holds a counter, which counts the events toward @p target.
+    ModeBuilder& counter(CounterName counter, std::initializer_list<GameEvent> events,
+                         int32_t target, bool repeat = false);
+
+    /// Holds an accrual, which collects each of the events once in any order.
+    ModeBuilder& accrual(AccrualName accrual, std::initializer_list<GameEvent> events,
+                         bool repeat = false);
+
+    /// Holds a sequence, which follows the events, each within @p windowMs of the one before.
+    ///
+    /// @param ordered  True follows them in their order, false any of them at any time.
+    ModeBuilder& sequence(SequenceName sequence, std::initializer_list<GameEvent> events,
+                          uint32_t windowMs, bool ordered = true, bool repeat = false);
+
+    /// Holds an award list of @p count awards, numbered from 0.
+    ///
+    /// @param weights  A weighted list's weights, one for each award.
+    ModeBuilder& awards(AwardsName awards, uint8_t count,
+                        AwardList::Order order = AwardList::Order::LISTED,
+                        std::initializer_list<uint8_t> weights = {});
+
+    /// Lets a variable fall from @p from to @p to over @p overMs from the mode's start, and
+    /// raises hurry.<variable>.done at the end.
+    ModeBuilder& hurry(HurryName hurry, int64_t from, int64_t to, uint32_t overMs);
+
+    /// Holds a choice among buttons of the mode's slide, which opens as the mode starts.
+    ///
+    /// @param options        The buttons' names, one for each option.
+    /// @param defaultOption  The option the time picks, counted from 0.
+    /// @param timeMs         The time the choice waits, 0 for as long as the mode runs.
+    /// @param when           The condition that shows each option, nullptr for none, one for each
+    ///                       option or none at all.
+    ModeBuilder& choice(ChoiceName choice, std::initializer_list<const char*> options,
+                        uint8_t defaultOption = 0, uint32_t timeMs = 0,
+                        std::initializer_list<const char*> when = {});
+
+    /// Runs action lines on an event, such as "score += 100".
+    ///
+    /// @param take  Keeps the event from the modes below.
+    ModeBuilder& on(GameEvent event, std::initializer_list<const char*> actions, bool take = false);
+
+    /// Runs action lines @p ms after the event of the on() before.
+    ModeBuilder& after(uint32_t ms, std::initializer_list<const char*> actions);
+
+private:
+    friend class GameBuilder;
+    ModeBuilder(GameBuilder& game, uint8_t mode) : game(&game), mode(mode) {}
+
+    GameBuilder* game;
+    uint8_t mode;   // the mode's entry, GameDefinition::MODES where it found no room
+};
+
+/// Assembles a game into a GameDefinition. Each call returns the builder, so the calls chain.
+class GameBuilder {
+public:
+    /// Assembles into @p definition, which it clears first.
+    ///
+    /// @param file  Names the game in the mistakes the check reports, such as the game's id.
+    GameBuilder(GameDefinition& definition, const char* file);
+
+    /// Sets the most players the game takes, from 1 to four.
+    GameBuilder& players(uint8_t count);
+
+    /// Sets the balls each player plays.
+    GameBuilder& balls(uint8_t count);
+
+    /// Declares a variable.
+    ///
+    /// @param size  1 for a number, more for a list.
+    GameBuilder& variable(const char* name, int64_t start = 0, Scope scope = Scope::PLAYER,
+                          uint8_t size = 1);
+
+    /// Multiplies every addition to the variable declared last by another variable.
+    GameBuilder& times(const char* by);
+
+    /// Makes the variable declared last a champion category with a title.
+    GameBuilder& champion(const char* title);
+
+    /// Runs action lines when the intro begins, and ends the intro once a condition holds.
+    ///
+    /// @param doneWhen  nullptr ends the intro at once.
+    GameBuilder& intro(std::initializer_list<const char*> actions, const char* doneWhen = nullptr);
+
+    /// Runs action lines when Post-game begins, and ends it once a condition holds.
+    GameBuilder& postGame(std::initializer_list<const char*> actions,
+                          const char* doneWhen = nullptr);
+
+    /// Declares a shot that an event hits, such as EventType::SEA_LION_SHOT.
+    ///
+    /// @param lamp  The lamp or named group that shows its state, nullptr for none.
+    /// @param stay  Keeps it lit after a hit.
+    GameBuilder& shot(ShotName shot, GameEvent hit, const char* lamp = nullptr, bool stay = false);
+
+    /// Declares a group of shots, in the order roving moves along.
+    GameBuilder& group(GroupName group, std::initializer_list<ShotName> shots);
+
+    /// Declares a setting that holds a whole number from @p min to @p max.
+    GameBuilder& setting(const char* name, const char* label, int32_t start, int32_t min,
+                         int32_t max);
+
+    /// Declares a setting that holds one of its options, which the rules read by its number.
+    ///
+    /// @param start  The default option's number, counted from 0.
+    GameBuilder& setting(const char* name, const char* label,
+                         std::initializer_list<const char*> options, int32_t start = 0);
+
+    /// Takes the balls of each player from a setting.
+    GameBuilder& ballsFrom(const char* setting);
+
+    /// Declares a combo, a run of shots each hit within @p windowMs of the one before.
+    ///
+    /// @param ordered  True counts the shots in their order, round and round. False counts any of
+    ///                 them hit while lit.
+    GameBuilder& combo(ComboName combo, std::initializer_list<ShotName> shots, uint32_t windowMs,
+                       bool ordered = true);
+
+    /// Declares a mode, priority 1 unless set.
+    ModeBuilder mode(ModeName name);
+
+private:
+    friend class ModeBuilder;
+
+    /// Copies texts into the definition's lists.
+    GameDefinition::Texts keep(std::initializer_list<const char*> list);
+    GameDefinition::Texts keep(std::initializer_list<GameEvent> events);
+    GameDefinition::Texts keep(std::initializer_list<ShotName> shots);
+
+    /// Gets an event's name as game.yml writes it, joined into the definition's names where it
+    /// has more than one part or a source.
+    ///
+    /// @return  nullptr where the names have no room left, which the check reports.
+    const char* name(const GameEvent& event);
+
+    /// Takes the next object entry of a kind, nullptr where the table is full.
+    GameDefinition::Object* object(RuleKind kind, const char* name, uint8_t mode);
+
+    /// Notes the first table found full.
+    void full(const char* table);
+
+    EntryPlace place() const { return EntryPlace{file, 0, 0}; }
+
+    GameDefinition& definition;
+    const char* file;
+};

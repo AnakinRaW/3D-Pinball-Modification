@@ -91,10 +91,13 @@ file(GLOB HOST_FONTS CONFIGURE_DEPENDS ${FIRMWARE}/src/components/fonts/*.c)
 file(GLOB_RECURSE HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
 # the host and the host's screens, which run the built-in game
 file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
+# The game interpreter with its rules, which the built-in game runs on.
+file(GLOB_RECURSE RULES_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/game/rules/*.cpp)
 # The operator test and the status lines reach the machine's drivers, which the Arcade has no part
 # of. The test's pages show in the gallery and in the live view, which fill the test's views alone.
+# The main task's helpers wait on FreeRTOS and feed the watchdog, which only the Teensy has.
 list(REMOVE_ITEM HOST_SOURCES ${FIRMWARE}/src/host/operator-test.cpp
-     ${FIRMWARE}/src/host/status-lines.cpp)
+     ${FIRMWARE}/src/host/status-lines.cpp ${FIRMWARE}/src/host/main-helpers.cpp)
 
 add_executable(simulator
     simulator.cpp
@@ -103,10 +106,14 @@ add_executable(simulator
     host-simulator.cpp
     fastled-platform.cpp
     ${HOST_SOURCES}
+    ${FIRMWARE}/src/game/card-games.cpp
     ${FIRMWARE}/src/game/free-play.cpp
+    ${FIRMWARE}/src/game/game-lights.cpp
     ${FIRMWARE}/src/game/players-strip.cpp
     ${FIRMWARE}/src/components/score-text.cpp
     ${FIRMWARE}/src/game/games.cpp
+    ${FIRMWARE}/src/game/mode-stack.cpp
+    ${RULES_SOURCES}
     ${FIRMWARE}/src/core/device-monitor.cpp
     ${FIRMWARE}/src/components/picture-memory.cpp
     ${FIRMWARE}/src/components/rotating-sea-lion.cpp
@@ -126,6 +133,8 @@ add_executable(simulator
     ${HOST_VIEWS}
     view-gallery.cpp
     layout-simulator.cpp
+    game-schema.cpp
+    game-check.cpp
     ${HOST_FONTS}
     ${FIRMWARE}/src/components/config.cpp
     ${FIRMWARE}/src/components/config-settings-lamps.cpp

@@ -1,0 +1,712 @@
+// Runs any game from its definition: its variables, its modes with their handlers and action
+// lines, and its timers, counters, shots and award lists. A game is a definition and no class. A
+// built-in game is a function that fills the definition through the builder, and the loader of
+// game.yml will fill it the same way. The check before the game is listed resolves every name and
+// compiles every line once, so a running game looks nothing up. The host runs the game as it runs
+// any other, and its modes run on a mode stack, each on its layer.
+//
+// The players take turns ball by ball. The action player.add adds a player during the first
+// player's first ball, and ball.end hands the turn on, which ends Play after the last ball. A
+// bonus mode runs between a ball's end and the next ball, and extra_ball gives the player up a
+// further ball. A slide shows the players through the strip of players.
+//
+// Design: docs/firmware/game-files.md.
+#pragma once
+#include "components/file-report.h"
+#include "components/slide.h"
+#include "drivers/storage-service.h"
+#include "game/game.h"
+#include "game/mode-stack.h"
+#include "game/players-strip.h"
+#include "game/rules/engine/rule.h"
+#include "game/rules/expressions/expression.h"
+#include "game/rules/interpreter/game-builder.h"
+#include "game/rules/objects/accrual.h"
+#include "game/rules/objects/award-list.h"
+#include "game/rules/objects/choice.h"
+#include "game/rules/objects/counter.h"
+#include "game/rules/objects/game-timer.h"
+#include "game/rules/objects/hurry-up.h"
+#include "game/rules/objects/sequence.h"
+#include "game/rules/objects/shot-group.h"
+#include "game/rules/objects/shot.h"
+#include <stddef.h>
+#include <stdint.h>
+
+class GameInterpreter;
+class ShowPlayer;
+
+/// Fills a game's definition, as the loader of game.yml does from a game's files.
+class GameSource {
+public:
+    /// Fills @p definition, which is empty.
+    virtual void fill(GameDefinition& definition) = 0;
+
+protected:
+    ~GameSource() = default;
+};
+
+/// Places a rule object of type T in memory set aside for N of them, once, when the game is
+/// checked.
+template <typename T, size_t N> class RulePool {
+public:
+    RulePool() = default;
+    RulePool(const RulePool&) = delete;
+    RulePool& operator=(const RulePool&) = delete;
+
+    /// Creates an object from its constructor's arguments.
+    ///
+    /// @return  The object, nullptr once N are made.
+    template <typename... Args> T* make(Args&&... args) {
+        if (made >= N) {
+            return nullptr;
+        }
+        T* t = new (space + made * sizeof(T)) T(static_cast<Args&&>(args)...);
+        ++made;
+        return t;
+    }
+
+private:
+    alignas(T) uint8_t space[N * sizeof(T)] = {};
+    size_t made = 0;
+};
+
+/// A mode of a GameInterpreter, which runs its handlers and holds the objects of its rules.
+class InterpretedMode : public Mode {
+public:
+    /// How a mode ended.
+    enum class Outcome : uint8_t { NONE, COMPLETED, FAILED };
+
+    uint8_t priority() const override { return place; }
+    void start(Machine& machine) override;
+    void stop() override;
+
+    /// Hands a pinball event to the mode's rules and handlers.
+    bool event(const PinballEvent& e) override;
+
+    /// Gets whether the mode has completed or failed, so the stack stops it.
+    bool done() const override { return outcome != Outcome::NONE; }
+
+private:
+    friend class GameInterpreter;
+
+    GameInterpreter* game = nullptr;
+    uint8_t index = 0;   // its place among the game's modes
+    uint8_t place = 0;   // its priority
+    Outcome outcome = Outcome::NONE;
+    Slide slide;
+};
+
+class GameInterpreter : public Game {
+public:
+    /// The timers of the rules, the modes' time limits included.
+    static constexpr uint8_t TIMERS = 32;
+    /// The counters, the accruals, the sequences, the award lists and the hurry-ups each.
+    static constexpr uint8_t COUNTERS = 16;
+    static constexpr uint8_t ACCRUALS = 8;
+    static constexpr uint8_t SEQUENCES = 8;
+    static constexpr uint8_t AWARD_LISTS = 8;
+    static constexpr uint8_t HURRIES = 8;
+    static constexpr uint8_t COMBOS = 8;
+    static constexpr uint8_t CHOICES = 8;
+    /// The named buttons of the game's slides, and the options of its choices together.
+    static constexpr uint8_t BUTTONS = 16;
+    static constexpr uint8_t OPTIONS = 32;
+    /// The longest name of a button, its end included.
+    static constexpr uint8_t BUTTON_NAME_BYTES = 32;
+    /// The shots and the groups of shots.
+    static constexpr uint8_t SHOTS = 16;
+    static constexpr uint8_t GROUPS = 8;
+    /// The bytes of the compiled conditions and action lines together.
+    static constexpr uint16_t CODE_BYTES = 8192;   // a decision: about 40 bytes a line
+    /// The states the expressions read, such as timer.save.remaining.
+    static constexpr uint8_t STATES = 128;
+    /// The words the action lines name, such as a sound's file or a lamp.
+    static constexpr uint8_t WORDS = 64;
+    /// The handlers waiting to run their actions later at once.
+    static constexpr uint8_t PENDING = 16;
+    /// The balls the machine holds.
+    static constexpr uint8_t MACHINE_BALLS = 2;   // game-files.md: the machine holds two balls
+    /// How long a ball rests in the scoop before the game kicks it out, unless a choice is open.
+    static constexpr uint32_t SCOOP_EJECT_MS = 1000;   // a decision: as a pinball machine's lock
+    /// The text of the machine's variables in their file.
+    static constexpr size_t MACHINE_TEXT_BYTES = 1024;
+    /// The file of the machine's variables in the game's directory.
+    static constexpr const char* MACHINE_FILE = "machine.yml";   // game-files.md: the file
+    /// The first number of an event the rules raise, above every pinball event type.
+    static constexpr EventId FIRST_RAISED = 256;
+    /// The events that start a mode, and those that stop it, each.
+    static constexpr uint8_t START_EVENTS = 4;
+    /// The bytes of the first mistake's text, which the game choice shows.
+    static constexpr size_t MISTAKE_BYTES = 96;
+    /// The event the game raises as Play begins.
+    static constexpr const char* PLAY_STARTED = "play.started";
+    /// The event the game raises as a ball ends, after the bonus mode has started.
+    static constexpr const char* BALL_ENDED = "ball.ended";
+
+    /// Fills a game's definition through the builder.
+    using Define = void (*)(GameBuilder& game);
+
+    /// @param id      The game's name in its directory on the card, such as "free-play".
+    /// @param title   The name the game choice shows.
+    /// @param define  Declares the game's rules. It runs once, in the constructor.
+    GameInterpreter(const char* id, const char* title, Define define);
+
+    /// @param id      The game's name in its directory on the card, such as "star-hunt".
+    /// @param title   The name the game choice shows.
+    /// @param source  Fills the game's definition. It runs once, in the constructor.
+    GameInterpreter(const char* id, const char* title, GameSource& source);
+    GameInterpreter(const GameInterpreter&) = delete;
+    GameInterpreter& operator=(const GameInterpreter&) = delete;
+
+    const char* id() const override { return gameId; }
+    const char* title() const override { return gameTitle; }
+    uint8_t players() const override { return playerCount; }
+    uint8_t currentPlayer() const override { return store.player(); }
+
+    /// Gets whether a further player may join: during the first player's first ball in Play,
+    /// while fewer players play than the game takes.
+    bool joinable() const override;
+
+    /// Adds a player while one may join, as the action player.add does.
+    bool addPlayer() override;
+    int64_t score(uint8_t player) const override;
+    uint8_t champions() const override { return championCount; }
+    const char* championTitle(uint8_t category) const override;
+    int64_t championValue(uint8_t category, uint8_t player) const override;
+    const char* const* slideValues(size_t& count) const override;
+
+    /// Checks the game once, as check(machine, report) does, and writes its mistakes to the log.
+    bool check(Machine& machine) override;
+
+    const FileProblem* mistake() const override;
+
+    /// Gets the definition the game runs from, also before its check.
+    const GameDefinition* rules() const override { return &definition; }
+
+    void seed(uint32_t value) override;
+    void start(Machine& machine) override;
+    void play() override;
+    void end() override;
+    void stop() override;
+    void event(const PinballEvent& e) override;
+    void update(uint32_t now) override;
+    bool done() const override { return phaseDone; }
+
+    /// Assembles the game from its definition and checks it against the machine.
+    ///
+    /// Every name, event, lamp, slide and line is resolved and compiled. A game is checked once,
+    /// and a later call gives the first result.
+    ///
+    /// @param report  Takes every mistake, with its place.
+    /// @return        False where the game holds a mistake. It then never starts.
+    /// @note          The main loop, after the lamps' and the slide files' begin(), while no game
+    ///                runs.
+    bool check(Machine& machine, FileReport& report);
+
+    /// Ends the ball, as the action ball.end does. Every mode that does not run through Play stops
+    /// as failed. The bonus mode starts, and the game raises ball.ended. Once the bonus mode has
+    /// ended, or at once without one, the next ball follows: the same player's after an extra
+    /// ball, else the next player's, the first player's next ball after the last player's. Play
+    /// ends after the last ball. A ball's variables start again with each ball.
+    ///
+    /// @note  A call while the bonus mode runs does nothing. No mode starts on an event while it
+    ///        runs.
+    void endBall();
+
+    /// Gives the player up a further ball, as the action extra_ball does, which follows the
+    /// player's ball at its end before the next player's.
+    ///
+    /// @note  A call outside Play does nothing.
+    void giveExtraBall();
+
+    /// Ends Play, so done() turns true, whatever ball the players play.
+    void endPlay();
+
+    /// Builds the slides of the running modes on @p parent in place of the screen's layers, now
+    /// and from then on, as a picture of the game beside the screen.
+    ///
+    /// @param parent  The object the slides go into, nullptr for the screen's layers.
+    /// @note          The objects the slides left stay in the object before, which its caller
+    ///                deletes. The Arcade's gallery calls it.
+    void stage(lv_obj_t* parent);
+
+    /// Gets the slide a running mode shows.
+    ///
+    /// @return  nullptr for a mode that does not run or shows no slide.
+    const Slide* slideOf(ModeName mode) const;
+
+    /// Gets a variable's value for the player up.
+    ///
+    /// @return  0 for a name no variable has.
+    int64_t value(const char* name) const;
+
+    /// Gets whether a mode of the game runs.
+    bool running(ModeName mode) const;
+
+    uint8_t settingCount() const override { return definition.settingCount; }
+    bool setting(uint8_t i, GameSetting& out) const override;
+    int32_t settingValue(uint8_t i) const override;
+    bool changeSetting(uint8_t i, int32_t value) override;
+    bool readSettings(const FileSystem& files, CardWait* wait) override;
+    bool writeSettings(const FileSystem& files, CardWait* wait) override;
+
+    /// Presses a named button of the game's slides, as a touch on it does. The game raises
+    /// button.<name>.pressed, and an open choice of a running mode with the button among its
+    /// options picks it, where its condition holds.
+    ///
+    /// @return  False where no slide of the game names the button or the game does not run.
+    bool press(const char* button);
+
+    /// Gets whether a choice of a running mode waits for its pick.
+    bool choosing() const;
+
+    /// Gets how many events the rules raised that were dropped since the game started.
+    uint32_t droppedEvents() const { return scheduler.dropped(); }
+
+private:
+    friend class InterpretedMode;
+
+    /// The fields of an event the expressions read: source, value, x and y.
+    static constexpr uint8_t FIELDS = 4;
+
+    /// What a state the expressions read stands for.
+    enum class StateKind : uint8_t {
+        TIMER_REMAINING,
+        TIMER_RUNNING,
+        COUNTER_COUNT,
+        ACCRUAL_COLLECTED,
+        SEQUENCE_LENGTH,
+        SHOT_LIT,
+        SHOT_AGO,
+        GROUP_LIT,
+        AWARDS_NEXT,
+        MODE_RUNNING,
+        MODE_PLAYED,
+        MODE_COMPLETED,
+        MUSIC_ENDED,
+        GROUP_COMPLETED,
+        CHOICE_OPEN,
+        SETTING,
+        BALLS_IN_PLAY,
+        BALLS_LOCKED,
+    };
+
+    struct StateRef {
+        StateKind kind = StateKind::TIMER_REMAINING;
+        uint8_t of = 0;   // the object, the mode or the definition's mode whose group counts
+    };
+
+    /// A text an action line names, such as "jackpot.wav", and its length.
+    struct Word {
+        const char* text = nullptr;
+        uint8_t length = 0;
+    };
+
+    /// An object of the rules with the events it raises.
+    struct Object {
+        RuleKind kind = RuleKind::TIMER;
+        const char* name = nullptr;   // nullptr for a mode's time limit
+        uint8_t mode = GameDefinition::GAME;
+        Rule* rule = nullptr;
+        EventId firstEvent = NO_EVENT;
+        const char* lamp = nullptr;   // the lamp of a shot, nullptr for none
+        uint8_t lampTarget = 0;       // a lamp, a group or a strip, as findLamp() gives it
+        Layer lit = {};               // the layer the shot's lamp lights on
+        bool lampOn = false;
+        uint8_t firstOption = 0;   // a choice's first option among the options
+        uint8_t optionCount = 0;
+    };
+
+    /// A named button of the game's slides, which a press hands to the game.
+    struct Button {
+        GameInterpreter* game = nullptr;
+        uint8_t index = 0;
+        EventId pressed = NO_EVENT;
+        char name[BUTTON_NAME_BYTES] = {};
+    };
+
+    /// An option of a choice: its button and the code of its condition.
+    struct Option {
+        uint8_t button = 0;
+        uint16_t when = UINT16_MAX;   // UINT16_MAX for none
+    };
+
+    /// A mode with what it starts on, stops on and completes on.
+    struct ModeRun {
+        InterpretedMode mode;
+        const char* name = nullptr;
+        const char* group = nullptr;
+        bool runsPlay = false;
+        bool once = false;
+        bool base = false;
+        bool bonus = false;
+        uint8_t timeout = UINT8_MAX;      // the object of its time limit
+        EventId firstEvent = NO_EVENT;    // completed, failed, then its time limit's end
+        uint16_t doneWhen = UINT16_MAX;   // the condition's code
+        const char* slide = nullptr;
+        EventMatch startOn[START_EVENTS] = {};
+        uint8_t startCount = 0;
+        EventMatch stopOn[START_EVENTS] = {};
+        uint8_t stopCount = 0;
+        int32_t played[VariableStore::PLAYERS] = {};
+        int32_t completed[VariableStore::PLAYERS] = {};
+    };
+
+    /// A handler with its compiled lines.
+    struct Handler {
+        uint8_t mode = 0;
+        EventMatch match;
+        bool take = false;
+        uint32_t afterUs = 0;
+        uint16_t first = 0;   // its first line among lines
+        uint8_t count = 0;
+    };
+
+    /// A handler's lines waiting to run.
+    struct Later {
+        bool used = false;
+        uint8_t handler = 0;
+        int32_t fields[FIELDS] = {};   // the fields of the event that set them off
+    };
+
+    /// Resolves the names of the lines of one mode, or of the game's phases.
+    class Names : public ExpressionNames {
+    public:
+        Names(GameInterpreter& game, uint8_t mode) : game(game), mode(mode) {}
+        bool name(const char* text, size_t length, NameRef& out) const override;
+        bool call(const char* function, size_t functionLength, const char* argument,
+                  size_t argumentLength, uint16_t& state) const override;
+        bool command(const char* text, size_t length, CommandSpec& out) const override;
+        bool word(uint8_t command, uint8_t position, const char* text, size_t length,
+                  int32_t& out) const override;
+
+    private:
+        GameInterpreter& game;
+        uint8_t mode;
+    };
+
+    /// Reads the states and runs the commands of the lines, for the mode whose line runs.
+    class Runner : public StateReader, public CommandRunner {
+    public:
+        explicit Runner(GameInterpreter& game) : game(game) {}
+        int64_t state(uint16_t index) const override;
+        void run(uint8_t command, const int64_t* arguments, uint8_t count) override;
+
+    private:
+        GameInterpreter& game;
+    };
+
+    /// Hands the scheduler's events to the game.
+    class Target : public EventTarget {
+    public:
+        explicit Target(GameInterpreter& game) : game(game) {}
+        void handle(const RuleEvent& e) override;
+
+    private:
+        GameInterpreter& game;
+    };
+
+    /// Runs the handlers' lines that wait, as their timers fire.
+    class Delays : public TimerClient {
+    public:
+        explicit Delays(GameInterpreter& game) : game(game) {}
+        void fired(uint8_t tag, uint32_t time) override;
+
+    private:
+        GameInterpreter& game;
+    };
+
+    /// Lights the shots' lamps as their states change.
+    class ShotLamps : public ShotWatcher {
+    public:
+        explicit ShotLamps(GameInterpreter& game) : game(game) {}
+        void changed(const Shot& shot) override;
+
+    private:
+        GameInterpreter& game;
+    };
+
+    /// Gives a slide the values of the variables.
+    class Values : public SlideContext {
+    public:
+        explicit Values(GameInterpreter& game) : game(game) {}
+        lv_subject_t* value(const char* name) override;
+        void adjust(SlideWidget& w, uint16_t item) override;
+        bool inState(const SlideWidget& w, const char* state, uint16_t item) override;
+
+    private:
+        GameInterpreter& game;
+    };
+
+    // The check, in its order.
+    bool build(Machine& machine, FileReport& report);
+    void declareVariables(FileReport& report);
+    void declareModes(FileReport& report);
+    void declareObjects(FileReport& report);
+    void declareButtons(Machine& machine, FileReport& report);
+    void declareSettings(FileReport& report);
+
+    /// Finds a setting by its name, @p length characters long, UINT8_MAX for none.
+    uint8_t findSetting(const char* name, size_t length) const;
+
+    /// Gets the balls each player plays.
+    uint8_t balls() const;
+
+    /// Takes the balls in play from the count of the drain's store, before the rules take the
+    /// event. A drained ball stays in play until the store holds it. Does nothing in a machine
+    /// without a drain.
+    void countBalls(const PinballEvent& e);
+
+    /// Ends a multiball and the player's ball once a drained ball reached the store and no ball
+    /// replaces it. Does nothing in a machine without a drain.
+    void settleBalls(const PinballEvent& e);
+
+    /// Asks the store for the balls it has to release, and the scoop to kick its ball out once it
+    /// rested SCOOP_EJECT_MS while no choice is open.
+    void driveBalls();
+
+    /// Asks the store for one more ball, unless the machine's balls are all in play.
+    void addBall();
+
+    /// Gets the balls in play from the balls the store holds.
+    static uint8_t outsideStore(uint32_t stored) {
+        return stored < MACHINE_BALLS ? uint8_t(MACHINE_BALLS - stored) : 0;
+    }
+    void makeObjects(Machine& machine, FileReport& report);
+    void resolveModes(Machine& machine, FileReport& report);
+    void compileHandlers(FileReport& report);
+    void compilePhases(FileReport& report);
+
+    /// Reports a mistake at an entry's place.
+    void problem(FileReport& report, const EntryPlace& at, const char* format, ...)
+        __attribute__((format(printf, 4, 5)));
+
+    /// Resolves an event's name, such as "timer.save.done" or "screen_tapped:0".
+    bool resolveEvent(const char* text, EventMatch& out) const;
+
+    /// Resolves a list of event names into matches, reporting each unknown one.
+    uint8_t resolveEvents(GameDefinition::Texts texts, EventMatch* out, uint8_t room,
+                          const EntryPlace& at, const char* what, FileReport& report);
+
+    /// Compiles a line into the code and gives its place there.
+    bool compile(const char* text, bool action, uint8_t mode, const EntryPlace& at,
+                 FileReport& report, uint16_t& code);
+
+    /// Finds an object of a kind by its name, @p length characters long.
+    ///
+    /// @return  Its place among the objects, UINT8_MAX for none.
+    uint8_t findObject(RuleKind kind, const char* name, size_t length) const;
+
+    /// Finds a button by its name, @p length characters long, UINT8_MAX for none.
+    uint8_t findButton(const char* name, size_t length) const;
+
+    /// Presses a button by its place among the buttons.
+    void pressButton(uint8_t button);
+
+    /// Hands a press on a button's object to the game once LVGL is done with the press, since the
+    /// press may build the slide anew.
+    static void buttonClicked(lv_event_t* e);
+    static void buttonLater(void* button);
+
+    /// Gets whether an option of a choice shows: its condition holds or it has none.
+    bool shows(const Option& option, uint8_t mode);
+
+    /// Finds a mode by its name, @p length characters long, UINT8_MAX for none.
+    uint8_t findMode(const char* name, size_t length) const;
+
+    /// Gets whether a lamp, a group of the lamps or a strip has the name, and which it is.
+    bool findLamp(const char* name, uint8_t& target) const;
+
+    /// Adds a state, or finds it where it stands already.
+    bool addState(StateKind kind, uint8_t of, uint16_t& index);
+
+    /// Adds a word an action line names, or finds it.
+    bool addWord(const char* text, size_t length, int32_t& index);
+
+    /// Copies a word into @p out as a text with its end, false where it does not fit.
+    bool wordText(int64_t index, char* out, size_t room) const;
+
+    /// Takes an event of the scheduler: the game's shots, the modes from the highest, then the
+    /// starts and stops it sets off.
+    void handle(const RuleEvent& e);
+
+    /// Hands an event to one mode's rules and handlers.
+    ///
+    /// @return  True where a handler took it.
+    bool handleIn(ModeRun& run, const RuleEvent& e);
+
+    /// Runs a handler's lines or sets them to run later.
+    void runHandler(uint8_t handler);
+
+    /// Runs compiled lines in the context of a mode.
+    void runLines(uint16_t first, uint8_t count, uint8_t mode);
+
+    /// Evaluates a compiled condition in the context of a mode.
+    bool holds(uint16_t code, uint8_t mode);
+
+    /// Completes the modes whose condition holds and stops the modes that ended.
+    void settle();
+
+    /// Fires the timers due by now and hands on the events raised outside an event or a timer.
+    void flush();
+
+    /// Starts a mode of the game on the stack.
+    void startMode(uint8_t mode);
+
+    /// Stops a running mode with an outcome.
+    void stopMode(uint8_t mode, InterpretedMode::Outcome outcome);
+
+    /// What InterpretedMode::start() and stop() do for the game.
+    void modeStarted(InterpretedMode& mode);
+    void modeStopped(InterpretedMode& mode);
+
+    /// Gets the layer of a running mode by its key, the base mode's layer for a key none has.
+    Layer layerOfKey(uint8_t key) const;
+
+    /// Lights or darkens a lamp or a group on a layer.
+    void paintLamp(const char* name, uint8_t target, Layer layer, int32_t color);
+
+    /// Builds a running mode's slide on its layer of the screen, or on the stage.
+    void buildSlide(ModeRun& run);
+    /// Gets the player of a mode's light show, nullptr where the mode names none or none was read.
+    ShowPlayer* lightsOf(uint8_t mode) const;
+
+    /// Builds the slides of every running mode anew.
+    void buildSlides();
+
+    /// Forgets the slides of every running mode and empties the objects they stood in.
+    void clearSlides();
+
+    /// Gets the object a running mode's slide goes into, nullptr for none.
+    lv_obj_t* slideParent(const ModeRun& run) const;
+
+    /// Makes another player the player up. The timers of the player before stand still, and those
+    /// of @p player run on.
+    ///
+    /// @param player  Counted from 0, below players().
+    void changePlayer(uint8_t player);
+
+    /// Starts the next ball, the same player's after an extra ball, or ends Play after the last.
+    void handOn();
+
+    /// Hands the turn on once the bonus mode has ended.
+    void followBonus();
+
+    /// Hands the players and their scores as they stand to the strip of players, and builds the
+    /// running modes' slides anew where the strip's slots changed.
+    void followPlayers();
+
+    /// Ties the modes to the game and notes the names of the values the slides show, once the
+    /// definition stands.
+    void defined();
+
+    /// Runs the intro's lines.
+    void runIntro();
+
+    /// Moves on the reading and the writing of the machine's variables, and runs the intro's
+    /// lines once the read has ended.
+    void followFile();
+
+    const char* gameId;
+    const char* gameTitle;
+    GameDefinition definition;
+    VariableStore store;
+    Target target{*this};
+    Scheduler scheduler{target};
+    RuleContext context{scheduler, store};
+    Runner runner{*this};
+    Delays delays{*this};
+    ShotLamps shotLamps{*this};
+    Values values{*this};
+    PlayersStrip strip;
+    ModeStack stack;
+    lv_obj_t* stageParent = nullptr;   // the object the slides go into, nullptr for the screen
+
+    RulePool<GameTimer, TIMERS> timers;
+    RulePool<Counter, COUNTERS> counters;
+    RulePool<Accrual, ACCRUALS> accruals;
+    RulePool<Sequence, SEQUENCES> sequences;
+    RulePool<Shot, SHOTS> shots;
+    RulePool<ShotGroup, GROUPS> groups;
+    RulePool<AwardList, AWARD_LISTS> awardLists;
+    RulePool<HurryUp, HURRIES> hurries;
+    RulePool<Sequence, COMBOS> combos;
+    RulePool<Choice, CHOICES> choices;
+    Button buttons[BUTTONS];
+    uint8_t buttonCount = 0;
+    Option options[OPTIONS];
+    uint8_t optionCount = 0;
+    uint8_t building = GameDefinition::GAME;   // the mode whose slide builds
+    int32_t settings[GameDefinition::SETTINGS] = {};
+    uint8_t inPlay = 0;   // the balls the store lacks, the plunger lane's and the scoop's included
+    uint8_t draining = 0;     // the balls the drain reported that the store does not hold yet
+    uint8_t wanted = 0;       // the balls the store still has to release
+    uint8_t underway = 0;     // the releases started whose ball has not come
+    bool launchDue = false;   // a ball came into the plunger lane and passed no top lane yet
+    bool ejectDue = false;    // scoop.eject waits for the scoop's coil
+    bool multiball = false;   // two balls are in play or on their way
+    uint8_t ballsSetting = UINT8_MAX;   // the setting that gives the balls, UINT8_MAX for none
+    Object objects[GameDefinition::OBJECTS + GameDefinition::MODES];
+    uint8_t objectCount = 0;
+    ModeRun modes[GameDefinition::MODES + 1];
+    uint8_t modeCount = 0;
+    uint8_t baseMode = 0;
+    uint8_t bonusMode = UINT8_MAX;   // UINT8_MAX for a game without one
+    Handler handlers[GameDefinition::HANDLERS];
+    uint8_t handlerCount = 0;
+    uint16_t lines[GameDefinition::TEXTS] = {};   // the code of each compiled line
+    uint16_t lineCount = 0;
+    uint8_t code[CODE_BYTES] = {};
+    uint16_t codeUsed = 0;
+    StateRef states[STATES];
+    uint8_t stateCount = 0;
+    Word words[WORDS];
+    uint8_t wordCount = 0;
+    Later later[PENDING];
+    /// The event ball.ended, after play.started.
+    static constexpr EventId BALL_ENDED_EVENT = FIRST_RAISED + 1;
+    static constexpr EventId BALL_LAUNCHED_EVENT = FIRST_RAISED + 2;
+    static constexpr EventId MULTIBALL_STARTED_EVENT = FIRST_RAISED + 3;
+    static constexpr EventId MULTIBALL_ENDED_EVENT = FIRST_RAISED + 4;
+    EventId nextEvent = FIRST_RAISED + 5;
+    uint16_t introFirst = 0;
+    uint8_t introCount = 0;
+    uint16_t introDone = UINT16_MAX;
+    uint16_t postFirst = 0;
+    uint8_t postCount = 0;
+    uint16_t postDone = UINT16_MAX;
+    const char* valueNames[VariableStore::VARIABLES +
+                           sizeof PlayersStrip::VALUES / sizeof PlayersStrip::VALUES[0]] = {};
+    uint8_t valueCount = 0;
+    uint8_t lampTarget[GameDefinition::MODE_LAMPS] = {};   // a lamp, a group or a strip
+    int8_t lampColor[GameDefinition::MODE_LAMPS] = {};
+    uint16_t championSlot[Game::MAX_PLAYERS] = {};
+    const char* championTitles[Game::MAX_PLAYERS] = {};
+    uint8_t championCount = 0;
+    uint16_t scoreSlot = UINT16_MAX;
+    bool machineVariables = false;   // the game declares a machine variable
+
+    enum class Phase : uint8_t { STOPPED, INTRO, PLAY, POST_GAME };
+    Machine* machine = nullptr;
+    Phase phase = Phase::STOPPED;
+    bool checked = false;
+    bool sound = false;   // the check passed
+    bool phaseDone = false;
+    bool playOver = false;
+    uint8_t playerCount = 1;     // the players who play
+    uint8_t ball = 1;            // the ball the players play, counted from 1
+    bool betweenBalls = false;   // the bonus mode runs, and the next ball waits for its end
+    uint8_t extraBalls[VariableStore::PLAYERS] = {};   // each player's extra balls to come
+    uint32_t nextSeed = 0;
+    bool seeded = false;
+    uint8_t lineMode = GameDefinition::GAME;   // the mode whose line runs
+    int32_t fields[FIELDS] = {};               // the event in hand: source, value, x and y
+    FileRequest file;
+    bool reading = false;
+    bool writing = false;
+    char machineText[MACHINE_TEXT_BYTES] = {};
+    FileProblem first = {};
+    char firstText[MISTAKE_BYTES] = {};
+    uint16_t mistakes = 0;
+};

@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "wasm": "node scripts/build-wasm.mjs"
+    "wasm": "node scripts/build-wasm.mjs",
+    "check-game": "node scripts/check-game.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",

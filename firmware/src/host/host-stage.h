@@ -32,4 +32,5 @@ enum class HostStage : uint8_t {
     HIGH_SCORES,     // the game's high scores with the countdown to Play again
     TEST_MENU,       // the operator test's menu, reached from Service
     TEST_STATION,    // a device's station of the operator test, reached from its menu or a tile
+    GAME_SETTINGS,   // the settings of the game the choice showed, reached from Settings
 };

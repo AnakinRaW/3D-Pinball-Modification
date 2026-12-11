@@ -17,6 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+class CardGames;
 class FilmCoils;
 class GameRecorder;
 class HostLights;
@@ -64,6 +65,8 @@ public:
         /// Draws the seed of a game's random generator at the game's start, nullptr for a seed
         /// of 0.
         uint32_t (*seed)() = nullptr;
+        /// The games on the card, nullptr where the host lists the firmware's games alone.
+        CardGames* cards = nullptr;
     };
 
     /// Creates the host of a machine. No game runs yet.
@@ -84,9 +87,10 @@ public:
     /// Starts the host with the games the firmware carries.
     ///
     /// With @p bootFilm, the boot film plays on the whole screen first, and ready() turns true
-    /// after its end. A card without the film ends it at once.
+    /// after its end. A card without the film ends it at once. Every game's check() runs first,
+    /// so a game with a mistake shows it in the game choice and never starts.
     ///
-    /// @param games       The games, the built-in game first. They stay valid while the host runs.
+    /// @param games      The games, the built-in game first. They stay valid while the host runs.
     /// @param count       How many games @p games holds, at least 1.
     /// @param bootFilm    Plays the boot film, host.boot_film's setting.
     /// @param startFirst  Launches the first of @p games once ready() turns true. Without it, the
@@ -123,7 +127,8 @@ public:
     ///
     /// The host stops the running game and the host's lights. It clears the lamps, the video, the
     /// screen and the sounds, and starts @p next in a later update() once the screen has settled.
-    /// Before the boot film has ended it does nothing.
+    /// Before the boot film has ended it does nothing. A game whose check found a mistake is
+    /// refused, and the running game goes on.
     ///
     /// @param next  The game to start, one of the games begin() took. It may be the running one.
     /// @note        The main loop calls it.
@@ -177,8 +182,14 @@ public:
     /// Gets how many games begin() took.
     size_t allGameCount() const { return gameCount; }
 
+    /// Gets the games on the card, nullptr where the host lists the firmware's games alone.
+    CardGames* cardGames() const { return links.cards; }
+
     /// Gets the game launch() chose last, nullptr before the first.
     const Game* game() const { return running; }
+
+    /// Gets the card's files, which a game's settings are read from and written to.
+    const FileSystem& files() const { return machine.files; }
 
     /// Gets the phase of the game launch() chose last. It is STOPPED until the game has started.
     Phase phase() const { return current; }

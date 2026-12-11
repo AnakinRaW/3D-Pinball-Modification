@@ -4,7 +4,8 @@
 // its file and fills the widgets the file names. A file of the same name on the card takes the
 // place of the one the firmware carries, so a layout changes without a new firmware. A game's
 // template takes the place of the firmware's template of the same name in that game's slides, and a
-// game's slide reads a template the firmware does not carry from the game's folder on the card. A
+// game's slide reads a template the firmware does not carry from the game's folder on the card. The
+// slides of a game the firmware does not carry come from the card, for one game at a time. A
 // view's layout always holds every widget the view needs, so the view fills them without a check.
 // The layouts share one room for their widgets, from which each takes as many as its file holds.
 //
@@ -52,15 +53,19 @@ public:
     static constexpr size_t TREE_TEXT_BYTES = 16384;
     static constexpr size_t CARD_FILE_BYTES = 16384;   // a decision: the largest file on the card
     static constexpr uint8_t CARD_TEMPLATES = 8;   // a decision: the games' templates on the card
+    static constexpr uint8_t CARD_SLIDES = 8;      // a decision: the slides of one game on the card
+    /// The layouts the card adds to the files the firmware carries.
+    static constexpr uint8_t CARD_LAYOUTS = CARD_TEMPLATES + CARD_SLIDES;
 
     /// Gets what a layout's view needs of its file, nullptr for a layout no view takes.
     using ContractOf = const SlideReader::Contract* (*)(const char* name);
 
     /// The rooms the layouts are read into, one of each per layout where it says so.
     ///
-    /// The layouts are the files the firmware carries and CARD_TEMPLATES further templates that
-    /// the games' folders on the card hold. The layouts need RAM1, since their constructors have to
-    /// run at the start. Every other room may lie in the PSRAM.
+    /// The layouts are the files the firmware carries, CARD_TEMPLATES further templates that the
+    /// games' folders on the card hold and CARD_SLIDES slides of a game on the card. The layouts
+    /// need RAM1, since their constructors have to run at the start. Every other room may lie in
+    /// the PSRAM.
     struct Rooms {
         SlideLayout* layouts;                    // one per layout
         uint16_t* starts;                        // one per layout
@@ -77,7 +82,7 @@ public:
     /// @param files       The files the firmware carries, which stay in place.
     /// @param count       How many files @p files holds.
     /// @param rooms       The rooms, which stay in place and which no other object uses. Its rooms
-    ///                    of one per layout hold @p count + CARD_TEMPLATES each.
+    ///                    of one per layout hold @p count + CARD_LAYOUTS each.
     /// @param contractOf  What each file's view needs of it.
     SlideFiles(const SlideFile* files, size_t count, const Rooms& rooms, ContractOf contractOf);
 
@@ -99,7 +104,8 @@ public:
     /// lacks a widget the view needs, that leaves an action of the view without a widget or that
     /// names an action the view lacks holds a mistake. A template on the card with a mistake leaves
     /// the firmware's template. Each mistake of a file goes to @p report with the file's path, its
-    /// line and its column. A later call reads every layout again.
+    /// line and its column. A later call reads every layout again. The card is asked once for each
+    /// directory above the files, and a file below a directory the card lacks is not asked for.
     ///
     /// @param files  The file system the card's files come from.
     /// @param wait   Runs while a file waits for the card. Without it, each read waits as
@@ -109,6 +115,26 @@ public:
     ///               waits for the card. libyaml takes its buffers from the heap during the call.
     bool begin(const FileSystem& files, FileReport& report, CardWait* wait = nullptr);
 
+    /// Reads the slides of a game the firmware does not carry from the card, in place of the
+    /// slides and the templates of the game read before.
+    ///
+    /// Each slide reads from /games/<id>/slides/<name>.yml and takes its templates as a slide the
+    /// firmware carries does, those of the game's folder on the card included. A slide the card
+    /// lacks stays unread, so find() gives none for it. A slide past CARD_SLIDES, a file larger
+    /// than CARD_FILE_BYTES and a file with a mistake go to @p report with the file inside the
+    /// game's folder, such as slides/jackpot.yml.
+    ///
+    /// @param id     The game's folder, such as "star-hunt".
+    /// @param names  The slides' file names without .yml, such as "jackpot". A name may stand
+    ///               twice.
+    /// @param wait   Runs while a file waits for the card. Without it, each read waits as
+    ///               FileRequest::wait() does.
+    /// @return       False where a slide holds a mistake or finds no room.
+    /// @note         The main loop calls it while no game of the card runs, since it waits for the
+    ///               card. libyaml takes its buffers from the heap during the call.
+    bool readGame(const FileSystem& files, const char* id, const char* const* names, uint8_t count,
+                  FileReport& report, CardWait* wait = nullptr);
+
     /// Gets the layout of a view by its file's name.
     ///
     /// Before begin() the layouts the firmware carries are read now, with every mistake written
@@ -116,7 +142,7 @@ public:
     ///
     /// @param name  The file's name without .yml, such as "notice-view". A game's slide joins the
     ///              game's id and the file's name, such as "free-play/play".
-    /// @return      nullptr where the firmware carries no such file.
+    /// @return      nullptr where the firmware carries no such file and readGame() read none.
     const SlideLayout* find(const char* name);
 
     /// Reads a layout from a text in place of the one the firmware carries, until the next call.
@@ -150,7 +176,19 @@ private:
 
     class Lookup;
 
-    size_t layoutCount() const { return fileCount + CARD_TEMPLATES; }
+    /// The directories of the card that begin() has asked for, each with whether the card holds
+    /// it.
+    struct CardDirectories {
+        static constexpr uint8_t MOST = 16;   // a decision: more than the layouts' folders
+        char paths[MOST][NAME_BYTES];
+        bool held[MOST];
+        uint8_t count = 0;
+    };
+
+    size_t layoutCount() const { return fileCount + CARD_LAYOUTS; }
+    size_t slideSlot(uint8_t s) const { return fileCount + CARD_TEMPLATES + s; }
+    size_t cardSlideOf(const char* name) const;
+    void clearGame();
     const char* nameOf(size_t i) const;
     SlideReader::Format formatOf(size_t i) const;
     size_t placeOf(const char* name) const;
@@ -161,6 +199,7 @@ private:
     bool readInto(size_t i, const char* file, const char* yaml, size_t bytes, FileReport& report,
                   Lookup& lookup);
     bool readCarried(size_t i, FileReport& report);
+    bool heldOnCard(const char* path);
     bool fetch(const char* path, char* to, size_t capacity, FileRequest& r);
     CardLayout readCard(size_t i, FileReport& report, size_t& bytes);
     bool readCardTemplate(const char* name, char* to, size_t capacity, FileReport& report);
@@ -201,7 +240,18 @@ private:
     // holds no widget.
     char cardNames[CARD_TEMPLATES][NAME_BYTES] = {};
     uint8_t cardCount = 0;
+    uint8_t begunCount = 0;   // the templates begin() asked the card for, for the firmware's games
+    // The slides readGame() read, such as "star-hunt/jackpot", in the order of their layouts after
+    // the templates
+    char slideNames[CARD_SLIDES][NAME_BYTES] = {};
+    uint8_t slideCount = 0;
     bool cardFull = false;              // a template found no layout left, which the log names
     const FileSystem* card = nullptr;   // the card while begin() reads
     CardWait* cardWait = nullptr;       // the caller's wait while begin() reads
+    CardDirectories* directories = nullptr;   // the card's directories while begin() reads
+    // The time begin() spent parsing the files and filling the widgets, and the parses it ran,
+    // which its debug line gives.
+    uint32_t parseUs = 0;
+    uint32_t fillUs = 0;
+    uint16_t parses = 0;
 };

@@ -145,14 +145,14 @@ YamlTree::YamlTree(Entry* entries, uint16_t count, char* text, size_t textBytes)
     clear();
 }
 
-bool YamlTree::parse(const char* yaml, size_t bytes, Report& report) {
+bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names) {
     // Each frame stands for a section or a list the parser is inside, the file's top first.
     struct Frame {
         Id at;           // the entry its entries go under, NONE where they are left out
         Id last;         // its last entry so far, NONE for none
         Kind kind;       // SECTION or LIST
         bool named;      // a section's name came, so its value comes next
-        bool nameFits;   // the name went into the text and holds no dot
+        bool nameFits;   // the name went into the text and holds no dot it may not hold
         uint32_t name;   // where the name stands in the text
         uint16_t line;   // where the name stands in the file
         uint16_t column;
@@ -235,7 +235,8 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report) {
                 done = true;
             } else if (f.at == NONE) {
                 // The section was left out. Its problem is reported already.
-            } else if (strlen(scalar) != length || memchr(scalar, '.', length) != nullptr) {
+            } else if (strlen(scalar) != length ||
+                       (names == Names::WORDS && memchr(scalar, '.', length) != nullptr)) {
                 snprintf(message, sizeof message, "the name %s holds a dot or a 0 byte, left out",
                          scalar);
                 report.found({line, column, message, false});

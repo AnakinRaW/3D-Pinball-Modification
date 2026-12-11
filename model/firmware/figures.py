@@ -317,6 +317,13 @@ for _key, _name, _unit in (("t_game_over", "GAME_OVER_MS", "ms"),
                            ("t_play_again", "PLAY_AGAIN_S", "s")):
     MODEL.in_code(_key, file="firmware/src/host/post-game-pages.h", name=_name, unit=_unit)
 MODEL.in_code("step_slider", file="firmware/src/components/controls.h", name="STEP_PERCENT", unit="%")
+dec("t_layouts_budget", 200, "ms", src="the start's budget for reading every layout of the host, "
+    "decided as a share of the start that the boot film covers")
+MODEL.in_code("t_layouts_budget", file="firmware/tests/teensy/src/start-up/start-up.cpp",
+              name="LAYOUTS_US", unit="µs")
+msr("t_parse_itcm_saving", 23.5, "ms", src="start-up.layouts of the Teensy test image on the "
+    "Teensy 4.1: the parsing of every layout with the code of libyaml and of the tree in ITCM, "
+    "against the same parsing with that code in the flash")
 
 # -- the operator test, operator-test.md ----------------------------------------
 dec("t_test_refresh", 50, "ms", src="how often a station of the operator test refreshes its values, "

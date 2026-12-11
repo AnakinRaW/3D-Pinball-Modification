@@ -1,4 +1,5 @@
 #include "host/post-game-pages.h"
+#include "game/card-games.h"
 #include "host/file-system-access.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
@@ -98,6 +99,12 @@ void PostGamePages::start() {
     for (size_t i = 0; i < host.allGameCount(); ++i) {
         if (host.allGames()[i] == host.game()) {
             ended = host.allGames()[i];
+        }
+    }
+    CardGames* card = host.cardGames();
+    for (uint8_t i = 0; card != nullptr && i < card->count(); ++i) {
+        if (card->game(i) == host.game()) {
+            ended = card->game(i);
         }
     }
     if (ended == nullptr) {

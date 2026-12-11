@@ -64,6 +64,7 @@ describe.runIf(built)("the host's layout files", () => {
   it("names the values a game's slide shows in braces, and none for a view", () => {
     expect(m.layoutValues("free-play/play")).toEqual([
       "score",
+      "points",
       "score_1",
       "score_2",
       "score_3",
@@ -190,12 +191,12 @@ describe.runIf(built)("the host's layout files", () => {
 
   it("gives a schema that takes every file the firmware carries and refuses a host's widget in a slide", () => {
     const ajv = new Ajv2020({ allErrors: true, strict: false });
-    const host = ajv.compile(JSON.parse(m.layoutSchema(true)));
+    const host = ajv.compile(m.layoutSchema(true));
     for (const name of m.layoutNames()) {
       expect(host(parse(file(name))), JSON.stringify(host.errors)).toBe(true);
     }
     expect(host({ widgets: [{ type: "card", wobble: 3 }] })).toBe(false);
-    const slide = ajv.compile(JSON.parse(m.layoutSchema(false)));
+    const slide = ajv.compile(m.layoutSchema(false));
     expect(slide({ widgets: [{ type: "label", text: "Score {score}", font: "display", size: 20, color: "gold" }] })).toBe(true);
     // a size is one its font comes in, the standard font's where the widget names none
     expect(slide({ widgets: [{ type: "label", font: "mono", size: 20 }] })).toBe(true);

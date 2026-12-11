@@ -217,7 +217,7 @@ void Config::begin() {
         return;
     }
     LogReport report(path);
-    const bool parsed = tree.parse(buffer, r.bytes(), report);
+    const bool parsed = tree.parse(buffer, r.bytes(), report, YamlTree::Names::WORDS);
     if (!parsed || report.problems() != 0 || !checkSchema()) {
         tree.clear();
         logWarning(WHO, "%s does not match the schema, every setting at its default", path);
