@@ -229,7 +229,7 @@ The four resistors around U3 keep the DOUT path defined: R37 and R38 bound the c
 
 ##### U3 sits on the isolator board
 
-The isolator board is a 10 x 24 perfboard that carries U3, R34, R36, C3 and C4. On the IR board the control pins of U1 and U2 face each other in reversed order. U3's outputs reach neither converter in copper without a crossing. The cable between the boards therefore carries SCK, MOSI and ADC-DOUT in two leads each, one per converter. The isolator board joins each pair. The IR board keeps U1's lines apart from U2's.
+The isolator board is a 10 x 24 perfboard that carries U3, R34, R36, C3 and C4. On the IR board the control pins of U1 and U2 face each other in reversed order. U3's outputs reach neither converter in copper without a crossing. The cable between the boards therefore carries SCK, MOSI and ADC-DOUT in two leads each, one per converter. J-IR-ISO has a housing of six pins for U1's lines and the supply and one of five pins for U2's lines and CLOCK, on both boards. The isolator board joins each pair. The IR board keeps U1's lines apart from U2's.
 
 ### One LED driver for the whole bus
 
@@ -260,21 +260,21 @@ The cable to the Teensy has eight conductors on a plug that cannot go in reverse
 | MISO | 7 | 7 | board to the Teensy, through U3 |
 | 3V3 | 8 | 1 | the Teensy's rail, supplying U3's side 1 |
 
-The cable to the isolator board has eleven conductors.
+Two cables join the boards: six conductors for U1's lines and the supply, five for U2's lines and CLOCK.
 
 | Signal | J-IR-ISO pin at the IR isolator board | J-IR-ISO pin at the IR board | IR board end |
 |---|---|---|---|
 | 3V3 | 1 | 6 | the board's rail, supplying U3's side 2 and R36 |
 | SCK (board) | 2 | 5 | U1 |
-| SCK (board) | 3 | 11 | U2 |
-| MOSI (board) | 4 | 3 | U1 |
-| MOSI (board) | 5 | 9 | U2 |
-| CS-A (board) | 6 | 2 | U1 |
-| CS-B (board) | 7 | 8 | U2 |
-| CLOCK (board) | 8 | 7 | R33 |
-| ADC-DOUT | 9 | 4 | R37 |
-| ADC-DOUT | 10 | 10 | R38 |
-| GND | 11 | 1 | the board's ground, to U3's GND2 and C4 |
+| MOSI (board) | 3 | 3 | U1 |
+| CS-A (board) | 4 | 2 | U1 |
+| ADC-DOUT | 5 | 4 | R37 |
+| GND | 6 | 1 | the board's ground, to U3's GND2 and C4 |
+| SCK (board) | 7 | 11 | U2 |
+| MOSI (board) | 8 | 9 | U2 |
+| CS-B (board) | 9 | 8 | U2 |
+| CLOCK (board) | 10 | 7 | R33 |
+| ADC-DOUT | 11 | 10 | R38 |
 
 Each sensor board takes three conductors, wired identically:
 
@@ -299,7 +299,7 @@ The figures are assumptions. No datasheet states one.
 - R33 and R35 should stay within 10 mm of Q1's gate
 - each channel's 4.7 kΩ should stay within 35 mm of its converter input, so the stub adds little to the source resistance the acquisition window is derived from
 
-![IR board on perfboard](variants/ir-board.svg)
+![IR board on perfboard](ir-board.svg)
 
 ![IR isolator board on perfboard](isolator-board.svg)
 
@@ -324,7 +324,7 @@ The two boards need these parts beyond the Teensy 4.1 and the sensor boards.
 | 1 | Ceramic 22 µF, X5R or X7R, 10 V or more, ≥ 11 µF at 3.3 V bias | radial MLCC | **C5.** Bulk at the 3V3 entry. Carries the 202 mA phase-start step until the regulator responds |
 | 1 | Ceramic 22 µF, X5R or X7R, 10 V or more, ≥ 11 µF at 3.3 V bias | radial MLCC | **C6.** At the converters' VDD pins, behind R39: gives the regulator's ripple a path to ground, the power-save bursts at 9 kHz included, and is the bypass their sheet asks for at the pin |
 | 1 | Connector, 8-pin | | **J-IR-TEENSY** to the Teensy, on the isolator board |
-| 1 | Connector, 11-pin | | **J-IR-ISO** between the two boards: one 11-pin header on the isolator board, housings of 6 and 5 pins on the IR board |
+| 1 | Connector, 11-pin | | **J-IR-ISO** between the two boards, in housings of 6 and 5 pins on each board |
 | 1 | Socket header, 4-pin | | For the D24V5F3 |
 | 1 | Stacking header, 4-pin | | Soldered into the D24V5F3, so the power board's 5 V cable plugs onto its VIN and GND from above |
 | up to 16 | Connector, 3-pin | | **J-S1 … J-S16**, one per sensor board |

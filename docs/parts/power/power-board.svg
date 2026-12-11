@@ -1101,30 +1101,30 @@
 <text x="1235.6" y="780.0" text-anchor="start" font-size="11" font-weight="700" fill="#1a1a1a">J-LIGHT2 pin 2, GND</text>
 <text x="514.8" y="246.9" text-anchor="start" font-size="11" font-weight="700" fill="#c0392b" transform="rotate(-90.0 514.8 243.0)" data-fig="lighting:v_rail">1  5 V</text>
 <text x="448.8" y="246.9" text-anchor="start" font-size="11" font-weight="700" fill="#1a1a1a" transform="rotate(-90.0 448.8 243.0)">2  GND</text>
-<rect x="389.7" y="787.3" width="50.6" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="415.0" y="799.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SERVO</text>
-<text x="415.0" y="812.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="415.0" y="825.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="608.1" y="711.5" width="44.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="630.4" y="723.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MAIN</text>
-<text x="630.4" y="737.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="630.4" y="750.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="743.2" y="711.5" width="38.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="762.5" y="723.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR</text>
-<text x="762.5" y="737.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="762.5" y="750.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="952.6" y="787.3" width="44.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="974.8" y="799.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-DISP</text>
-<text x="974.8" y="812.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="974.8" y="825.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="521.8" y="622.2" width="50.6" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="547.1" y="634.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SCOOP</text>
-<text x="547.1" y="647.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="547.1" y="660.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="820.5" y="622.2" width="38.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="839.7" y="634.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SOL</text>
-<text x="839.7" y="647.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="839.7" y="660.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
+<rect x="390.4" y="770.8" width="50.6" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="415.8" y="783.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SERVO</text>
+<text x="415.8" y="796.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
+<text x="415.8" y="809.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
+<rect x="575.1" y="721.3" width="44.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="597.4" y="733.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MAIN</text>
+<text x="597.4" y="746.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
+<text x="597.4" y="759.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
+<rect x="710.2" y="721.3" width="38.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="729.4" y="733.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR</text>
+<text x="729.4" y="746.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
+<text x="729.4" y="759.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
+<rect x="839.3" y="721.3" width="44.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="861.5" y="733.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-DISP</text>
+<text x="861.5" y="746.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
+<text x="861.5" y="759.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
+<rect x="522.5" y="638.7" width="50.6" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="547.8" y="651.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SCOOP</text>
+<text x="547.8" y="664.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
+<text x="547.8" y="677.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
+<rect x="710.2" y="556.2" width="38.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="729.4" y="568.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SOL</text>
+<text x="729.4" y="581.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
+<text x="729.4" y="594.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
 <line x1="442.8" y1="197.7" x2="520.8" y2="197.7" stroke="#999999" stroke-width="1"/>
 <text x="481.8" y="193.0" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-IN</text>
 <text x="30.0" y="1075.2" text-anchor="start" font-size="16" font-weight="700" fill="#1a1a1a">Bottom side, turned over</text>
@@ -2321,30 +2321,6 @@
 <text x="1235.6" y="1378.2" text-anchor="start" font-size="11" font-weight="700" fill="#1a1a1a">J-LIGHT2 pin 2, GND</text>
 <text x="514.8" y="1913.2" text-anchor="end" font-size="11" font-weight="700" fill="#c0392b" transform="rotate(-90.0 514.8 1909.3)" data-fig="lighting:v_rail">1  5 V</text>
 <text x="448.8" y="1913.2" text-anchor="end" font-size="11" font-weight="700" fill="#1a1a1a" transform="rotate(-90.0 448.8 1909.3)">2  GND</text>
-<rect x="389.7" y="1319.5" width="50.6" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="415.0" y="1331.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SERVO</text>
-<text x="415.0" y="1345.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="415.0" y="1358.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="608.1" y="1395.3" width="44.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="630.4" y="1407.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MAIN</text>
-<text x="630.4" y="1420.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="630.4" y="1433.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="743.2" y="1395.3" width="38.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="762.5" y="1407.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR</text>
-<text x="762.5" y="1420.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="762.5" y="1433.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="952.6" y="1319.5" width="44.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="974.8" y="1331.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-DISP</text>
-<text x="974.8" y="1345.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="974.8" y="1358.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="521.8" y="1484.6" width="50.6" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="547.1" y="1497.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SCOOP</text>
-<text x="547.1" y="1510.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="547.1" y="1523.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
-<rect x="820.5" y="1484.6" width="38.5" height="43.4" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="839.7" y="1497.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SOL</text>
-<text x="839.7" y="1510.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
-<text x="839.7" y="1523.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a" data-fig="lighting:v_rail">2 5 V</text>
 <line x1="442.8" y1="1953.6" x2="520.8" y2="1953.6" stroke="#999999" stroke-width="1"/>
 <text x="481.8" y="1969.9" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-IN</text>
 <text x="40.0" y="2010.2" text-anchor="start" font-size="13" font-weight="700" fill="#1a1a1a">Notes</text>

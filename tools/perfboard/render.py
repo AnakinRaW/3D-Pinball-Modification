@@ -267,7 +267,7 @@ def label_part(o, V, p):
     if standing:
         cx, cy = _beside_body(V, p, lines)
     o += plate(cx, cy, lines, figs, size=9.5)
-    # a connector's plate inside the board steers around the parts' plates
+    # a box header's plate keeps clear of the parts' plates
     V.part_plates = getattr(V, "part_plates", []) + [plate_box(cx, cy, lines, size=9.5)]
 
 
@@ -691,6 +691,73 @@ def _side(frame, pts):
     return min(dist, key=dist.get)
 
 
+def _top_blocked(V, o):
+    """What a plate on the top must leave visible: every part's body, every lead, the edge pads,
+    the top's copper and every text already set. Copper of the bottom, shown faintly, may lie
+    under it."""
+    L = V.L
+    rects, dots = [], []
+    for q in L.parts:
+        f = module_rect(L, q) if q.kind == "module" else footprint(L, q)
+        if f:
+            (qx0, qy0), (qx1, qy1) = V.mm_to_px(f[0], f[1]), V.mm_to_px(f[2], f[3])
+            rects.append((min(qx0, qx1), min(qy0, qy1), max(qx0, qx1), max(qy0, qy1)))
+        dots += [V.px(h) for h in q.holes]
+    B = L.board
+    for r_ in range(B.rows):
+        for c_ in (B.c0 - 1, B.c1 + 1):
+            if B.is_pad((r_, c_)):
+                px, py = V.px((r_, c_))
+                rects.append((px - 1.5 * S, py - 0.75 * S, px + 1.5 * S, py + 0.75 * S))
+    for a, b, side in L.bares + L.tins + L.links:
+        if side == "top":
+            dots += [V.px(h) for h in (run_holes(a, b) or [a, b])]
+    for pts_w, side in L.wires:
+        if side == "top":
+            for a, b in zip(pts_w, pts_w[1:]):
+                dots += [V.px(h) for h in (run_holes(a, b) or [a, b])]
+    for m in re.finditer(r'<text x="([\d.-]+)" y="([\d.-]+)" text-anchor="(\w+)" '
+                         r'font-size="([\d.]+)"[^>]*>([^<]*)</text>', "\n".join(o)):
+        if "rotate(" in m.group(0):
+            continue
+        x, y, anc, size, s = (float(m.group(1)), float(m.group(2)), m.group(3),
+                              float(m.group(4)), m.group(5))
+        w = len(s) * size * 0.58
+        tx0 = x - w / 2 if anc == "middle" else x - w if anc == "end" else x
+        rects.append((tx0, y - size, tx0 + w, y + size * 0.3))
+    return rects, dots
+
+
+def _clear_spot(V, p, pts, lines_, frame, o):
+    """The spot nearest the connector where its plate stays on the board and hides nothing the
+    top shows, or None."""
+    x0, y0, x1, y1 = frame
+    rects, dots = _top_blocked(V, o)
+    rects = rects + getattr(V, "part_plates", [])
+    cx = sum(x for x, _ in pts) / len(pts)
+    cy = sum(y for _, y in pts) / len(pts)
+    r = 0.36 * P                          # a hole's pad
+    best = None
+    for i in range(-24, 25):
+        for j in range(-24, 25):
+            sx, sy = cx + i * P / 2, cy + j * P / 2
+            b = plate_box(sx, sy, lines_)
+            if not (x0 <= b[0] and b[2] <= x1 and y0 <= b[1] and b[3] <= y1):
+                continue
+            if any(min(b[2], q[2]) > max(b[0], q[0]) and min(b[3], q[3]) > max(b[1], q[1])
+                   for q in rects):
+                continue
+            if any(b[0] - r < x < b[2] + r and b[1] - r < y < b[3] + r for x, y in dots):
+                continue
+            # nearest to the connector's pins, by the gap between the plate and the pins
+            gx = max(b[0] - max(x for x, _ in pts), min(x for x, _ in pts) - b[2], 0)
+            gy = max(b[1] - max(y for _, y in pts), min(y for _, y in pts) - b[3], 0)
+            d_ = math.hypot(gx, gy)
+            if d_ <= 6 * P and (best is None or d_ < best[0]):
+                best = (d_, (sx, sy))
+    return best[1] if best else None
+
+
 def _connector_label(o, V, frame, p, pts, pins, nets, placed):
     L = V.L
     x0, y0, x1, y1 = frame
@@ -702,97 +769,26 @@ def _connector_label(o, V, frame, p, pts, pins, nets, placed):
     inner = p.kind != "pads" and all(B.c0 < h[1] < B.c1 for h in p.holes)
     # a header further in than the edge's own two rows stands inside the board
     inner_tb = p.kind != "pads" and all(1 < h[0] < B.rows - 2 for h in p.holes)
-    if (side in ("left", "right") and inner) or (side in ("top", "bottom") and inner_tb):
-        # a connector inside the board carries its name and its pins on a plate beside it,
-        # toward the board's middle, so its lines never share the edge's rows with another's
+    if p.kind == "box_header" or (side in ("left", "right") and inner) or (
+            side in ("top", "bottom") and inner_tb):
+        if V.bottom and p.kind != "box_header":
+            # the bottom shows a connector inside the board by the numbers in its pins alone
+            return
+        # a connector inside the board carries its name and its pins on a plate on the top, near
+        # its body, where the plate hides no part, no lead and no copper of the top; a box
+        # header's plate stands left of the board, beside the row names
         lines_ = [title] + [f"{pin} {L.net_labels.get(nets.get(f'{p.netref}.{pin}'), '')}"
                             for pin in pins]
-        w = max(len(t) for t in lines_) * 10.5 * 0.58 + 8
-        xs_, ys_ = [x for x, _ in pts], [y for _, y in pts]
-        py_ = sum(ys_) / len(ys_)
-        # the plate stands beside the connector's body where it has one, else beside its pins
-        ex0, ey0 = min(xs_) - 0.8 * P, min(ys_) - 0.8 * P
-        ex1, ey1 = max(xs_) + 0.8 * P, max(ys_) + 0.8 * P
-        f_ = footprint(L, p) if p.kind in ("header", "socket", "terminal", "xh") else None
-        if f_:
-            (fx0, fy0), (fx1, fy1) = V.mm_to_px(f_[0], f_[1]), V.mm_to_px(f_[2], f_[3])
-            ex0, ex1 = min(ex0, min(fx0, fx1) - 0.3 * P), max(ex1, max(fx0, fx1) + 0.3 * P)
-            ey0, ey1 = min(ey0, min(fy0, fy1) - 0.3 * P), max(ey1, max(fy0, fy1) + 0.3 * P)
-        right_ = ex1 + w / 2
-        left_ = ex0 - w / 2
-        _, h0, _, h1 = plate_box(0, 0, lines_)
-        above_ = (sum(xs_) / len(xs_), ey0 + h0)
-        below_ = (sum(xs_) / len(xs_), ey1 + h1)
-        # toward the board's middle first, then the other side, then across the pins
-        if side == "left":
-            spots = [(right_, py_), (left_, py_), above_, below_]
-        elif side == "right":
-            spots = [(left_, py_), (right_, py_), above_, below_]
-        elif side == "top":
-            spots = [below_, above_, (right_, py_), (left_, py_)]
-        else:
-            spots = [above_, below_, (right_, py_), (left_, py_)]
         if p.kind == "box_header":
-            # a box header's plate names twenty pins and would hide the board: it stands left of
-            # the board, beside the row names
             b_ = plate_box(0, 0, lines_)
-            spots = [(x0 - 40 - (b_[2] - b_[0]) / 2, py_)]
-
-        if not hasattr(V, "header_boxes"):
-            # the connectors' bodies, which a plate never hides
-            V.header_boxes = []
-            for q in L.parts:
-                # a module's pins carry their names, so a plate keeps off its body as well
-                f = (module_rect(L, q) if q.kind == "module" else
-                     footprint(L, q) if q.kind in ("header", "socket", "header_90",
-                                                   "terminal", "box_header", "xh") else None)
-                if f:
-                    (qx0, qy0), (qx1, qy1) = V.mm_to_px(f[0], f[1]), V.mm_to_px(f[2], f[3])
-                    V.header_boxes.append((min(qx0, qx1), min(qy0, qy1), max(qx0, qx1),
-                                           max(qy0, qy1)))
-
-        def free(spot):
-            b = plate_box(spot[0], spot[1], lines_)
-            return not any(min(b[2], q[2]) > max(b[0], q[0]) and min(b[3], q[3]) > max(b[1], q[1])
-                           for q in getattr(V, "part_plates", []) + V.header_boxes)
-
-        if not hasattr(V, "busy_px"):
-            # every hole that carries copper or a lead, in this view's coordinates
-            busy = set(_hole_nets(L))
-            for a, b, _ in L.bares + L.tins + L.links:
-                busy.update(run_holes(a, b) or [a, b])
-            for pts_w, _ in L.wires:
-                for a, b in zip(pts_w, pts_w[1:]):
-                    busy.update(run_holes(a, b) or [a, b])
-            busy.update(h for q in L.parts for h in q.holes)
-            V.busy_px = [V.px(h) for h in busy]
-
-        def covered(spot):
-            # the holes with copper the plate would hide
-            b = plate_box(spot[0], spot[1], lines_)
-            return sum(b[0] - 0.4 * P < x < b[2] + 0.4 * P and b[1] - 0.4 * P < y < b[3] + 0.4 * P
-                       for x, y in V.busy_px)
-
-        def inside(spot):
-            b = plate_box(spot[0], spot[1], lines_)
-            return x0 <= b[0] and b[2] <= x1 and y0 <= b[1] and b[3] <= y1
-        # of the free spots on the board the one that hides the least copper, the order breaking
-        # a tie
-        def overlap(spot):
-            # the area the plate shares with other plates and the connectors' bodies
-            b = plate_box(spot[0], spot[1], lines_)
-            return sum(max(0, min(b[2], q[2]) - max(b[0], q[0]))
-                       * max(0, min(b[3], q[3]) - max(b[1], q[1]))
-                       for q in getattr(V, "part_plates", []) + V.header_boxes)
-
-        # where no spot is free, the one that hides the least of another plate
-        ok = ([s for s in spots if free(s) and inside(s)] or [s for s in spots if free(s)]
-              or [min(spots, key=overlap)])
-        px_, py_ = min(ok, key=lambda s: (covered(s), ok.index(s)))
-        # the next connector's plate keeps clear of this one too
-        V.part_plates = getattr(V, "part_plates", []) + [plate_box(px_, py_, lines_)]
-        o.extend(plate(px_, py_, lines_))
-        return
+            spot = (x0 - 40 - (b_[2] - b_[0]) / 2, sum(y for _, y in pts) / len(pts))
+        else:
+            spot = _clear_spot(V, p, pts, lines_, frame, o)
+        if spot:
+            V.part_plates = getattr(V, "part_plates", []) + [plate_box(*spot, lines_)]
+            o.extend(plate(*spot, lines_))
+            return
+        # no clear spot near the connector: its pins are named outside the board as at the edge
     if side in ("left", "right"):
         tx = x0 - 34 if side == "left" else x1 + 34
         anc = "end" if side == "left" else "start"
