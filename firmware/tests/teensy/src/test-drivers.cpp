@@ -17,6 +17,7 @@
 #include "drivers/magnetic-rotary.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
+#include "drivers/flipper-buttons.h"
 #include "drivers/touch.h"
 #include "io/i2c-bus.h"
 #include "io/port-expander.h"
@@ -37,6 +38,7 @@ io::PortExpander expander(io::wireBus, driverTick);
 ContactDriver contacts(expander, events);
 HitTargets hitTargets(contacts);
 ToggleSwitch toggleSwitch(expander, events, driverTick);
+FlipperButtons flipperButtons(expander, events, driverTick);
 MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
 RotatingSeaLion seaLion;
 

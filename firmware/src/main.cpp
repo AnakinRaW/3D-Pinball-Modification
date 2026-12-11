@@ -32,6 +32,7 @@
 #include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
+#include "drivers/flipper-buttons.h"
 #include "drivers/touch.h"
 #include "game/machine.h"
 #include "host/boot-film-coils.h"
@@ -107,6 +108,7 @@ static VideoPlayer videoPlayer(screen, files, sounds);
 static BreakBeamDriver breakBeam(events);
 static io::PortExpander expander(io::wireBus, driverTick);
 static ToggleSwitch toggleSwitch(expander, events, driverTick);
+static FlipperButtons flipperButtons(expander, events, driverTick);
 static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
@@ -314,6 +316,9 @@ static void runMainTask(void*) {
     }
     if (!deviceMonitor.watch(Device::TOGGLE_SWITCH, toggleSwitch)) {
         logWarning("main", "the device monitor does not watch the toggle switch");
+    }
+    if (!flipperButtons.begin()) {
+        logWarning("main", "the flipper buttons do not begin, so no game sees a press");
     }
     servo.configure(servoSettings(config));
     if (!servo.begin()) {

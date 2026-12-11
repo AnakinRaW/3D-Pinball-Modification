@@ -49,6 +49,9 @@ enum class DriverEventType : uint16_t {
     /// A ball has closed the contact of a sensed solenoid, which fired its coil. The source is the
     /// sensed solenoid, 0 to 2, and there is no payload.
     SOLENOID_HIT,
+    /// A flipper button has been pressed or let go. The source is the button, 0 for the left and 1
+    /// for the right, and the payload is 1 for a press and 0 for a release.
+    FLIPPER_BUTTON,
 };
 
 struct DriverEvent {
@@ -137,6 +140,9 @@ template <> struct DriverPayloadOf<DriverEventType::ROTOR_STOPPED> {
 };
 template <> struct DriverPayloadOf<DriverEventType::SOLENOID_HIT> {
     using type = NoPayload;
+};
+template <> struct DriverPayloadOf<DriverEventType::FLIPPER_BUTTON> {
+    using type = uint8_t;   // 1 for a press, 0 for a release
 };
 
 /// Gets the payload of an event of type TAG.

@@ -35,6 +35,7 @@
 #include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
+#include "drivers/flipper-buttons.h"
 #include "drivers/touch.h"
 #include "drivers/ws2812-color-encoder.h"
 #include "io/port-expander.h"
@@ -591,6 +592,37 @@ static bool toggleBeginFails(Verdict& v) {
     return toggleEmpty(toggleStarved, v);
 }
 
+// ---- the flipper button driver
+
+static FlipperButtons flippersFresh(expanderFresh, events, driverTick);   // before-begin
+static FlipperButtons flippersStarved(expanderStarved, events,
+                                      driverTick);   // begin-fails: the driver tick full
+
+// Gets whether a flipper button driver answers at once with both buttons released.
+static bool flippersEmpty(FlipperButtons& flippers, Verdict& v) {
+    bool left = true;
+    bool right = true;
+    const uint32_t us = timedUs([&] {
+        left = flippers.pressed(FlipperButtons::LEFT);
+        right = flippers.pressed(FlipperButtons::RIGHT);
+    });
+    if (left || right) {
+        return v.want("both released").saw("left %d, right %d", left, right);
+    }
+    return atOnce(us, "pressed()", v);
+}
+
+static bool flippersBeforeBegin(Verdict& v) {
+    return flippersEmpty(flippersFresh, v);
+}
+
+static bool flippersBeginFails(Verdict& v) {
+    if (flippersStarved.begin()) {
+        return v.want("false").saw("begin() true with the driver tick full");
+    }
+    return flippersEmpty(flippersStarved, v);
+}
+
 // ---- the solenoid driver
 
 static SolenoidDriver solenoidFresh(events, driverTick);    // before-begin: never begun
@@ -750,6 +782,7 @@ static const DriverCase DRIVERS[] = {
     {"break-beam", beamBeforeBegin, nullptr, nullptr, beamBeginFails},
     // the controls driver takes no settings and starts no transfer
     {"controls", toggleBeforeBegin, nullptr, nullptr, toggleBeginFails},
+    {"flipper-buttons", flippersBeforeBegin, nullptr, nullptr, flippersBeginFails},
     // begin() pulls every trigger pin once. It fails when another solenoid driver holds the pins
     // or the driver tick is full
     {"solenoid", solenoidBeforeBegin, solenoidOutOfRange, solenoidAtOnce, solenoidBeginFails},

@@ -1,0 +1,343 @@
+// Tests on the computer whether the flipper button driver turns the changes of E-9 and E-10 on the
+// port expander's second MCP23008 into one FLIPPER_BUTTON per press and per release, and always
+// ends on the state a button rests in. The real port expander runs with both chips on a fake I²C
+// bus. An edge is a fall of INT through the fake pin followed by the reads the fall requests, which
+// a test ends with INTF, INTCAP and GPIO. A fake IntervalTimer stands in for the driver tick's, and
+// the tests step it one tick at a time, with millis() and nowUs() at the tick's moment.
+//
+//   queue-full     begin() fails while the event queue takes no further queue, with a warning
+//   tick-full      begin() fails while the driver tick has no free slot, with a warning
+//   no-expander    begin() fails while the port expander does not answer, with a warning
+//   at-start       begin() takes E-9 and E-10 and reports a button held at the start without an
+//                  event
+//   press          a press and a release each give one FLIPPER_BUTTON on the next tick, with that
+//                  tick's time, and the two buttons run apart
+//   bounce         edges within 50 ms of a report publish nothing, and a bounce that ends in the
+//                  reported state stays silent after the window
+//   quick-release  a button let go inside the window gets its release on the tick that ends the
+//                  window
+//   second-driver  a second driver finds the pins held, warns and answers with both released
+//
+// One port expander holds INT for the whole program and at-start sets it up, so no-expander, which
+// needs INT free, runs before it.
+//
+// Run: pio test -e computer, which runs in CI as well.
+
+#include "drivers/flipper-buttons.h"
+#include "logging/logger.h"
+#include <string>
+#include <unity.h>
+
+constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
+constexpr uint8_t EVERY_PIN = 0xFF;
+constexpr uint8_t LEFT_PIN = 0x01;    // E-9, GP0 of the second chip
+constexpr uint8_t RIGHT_PIN = 0x02;   // E-10, GP1 of the second chip
+constexpr uint8_t PRESSED = 1;
+constexpr uint8_t RELEASED = 0;
+constexpr uint8_t READ_BYTES = 3;   // INTF, INTCAP and GPIO
+// both chips' IOCON, GPPU and GPINTEN, then both reads
+constexpr uint8_t SET_UP_TRANSFERS = 8;
+constexpr uint8_t FIRST_READ = 6;    // the first chip's read among the set-up's transfers
+constexpr uint8_t SECOND_READ = 7;   // the second chip's read
+constexpr uint8_t CHIP_PINS = 8;
+constexpr uint32_t NO_ANSWER = LPI2C_MSR_NDF;
+constexpr uint32_t US_PER_MS = 1000;
+constexpr uint32_t T0_MS = 5000;   // begin(), some time after the start
+constexpr uint32_t QUIET_MS = FlipperButtons::QUIET_MS;
+constexpr uint32_t TICK_MS = DriverTick::PERIOD_US / US_PER_MS;
+constexpr uint32_t BOUNCE_MS = 1;    // the step between two edges of a switch's bounce
+constexpr uint32_t LONG_MS = 1000;   // a button resting this long has closed every window
+constexpr uint32_t EVENTS = 8;
+
+// A log file whose writes end at once.
+struct LogFile : AppendFile {
+    std::string content;
+    AppendStatus state = AppendStatus::IDLE;
+
+    void write(uint32_t at, const uint8_t* data, size_t n) override {
+        content.resize(at);
+        content.append(reinterpret_cast<const char*>(data), n);
+        state = AppendStatus::SUCCEEDED;
+    }
+
+    void rewrite(const uint8_t* data, size_t n) override {
+        content.clear();
+        write(0, data, n);
+    }
+
+    AppendStatus status() const override { return state; }
+};
+
+// The firmware's log, begun before the first test. It lives as long as the program, since
+// logWarning() keeps writing to the logger that began last.
+static LogFile logA;
+static LogFile logB;
+static uint8_t logBuffer[1024];
+static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
+
+static io::I2cBus bus;
+static DriverTick ticker;
+static io::PortExpander expander(bus, ticker);
+static EventQueue queue;
+static FlipperButtons flippers(expander, queue, ticker);
+static DriverEvent out[EVENTS];
+static IntervalTimer* timer = nullptr;   // the timer ticker started at begin()
+static io::I2cTransfer* firstRead = nullptr;
+static io::I2cTransfer* secondRead = nullptr;
+
+// Sets millis() to ms and nowUs() to the same moment.
+static void at(uint32_t ms) {
+    fakeMillis = ms;
+    GPT2_CNT = ms * US_PER_MS;
+}
+
+// Gets the second chip's pins as levels() gives them.
+static uint8_t secondLevels() {
+    return uint8_t(uint32_t(expander.levels()) >> CHIP_PINS);
+}
+
+// Lets INT fall at ms with the second chip's pins at levels, and ends both reads the fall
+// requests. The first chip's pins stay as they are.
+static void edge(uint32_t ms, uint8_t levels) {
+    at(ms);
+    TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
+    fakePins[INT_PIN].isr();
+    const uint8_t first = uint8_t(expander.levels());
+    const uint8_t firstBytes[READ_BYTES] = {0, first, first};
+    bus.end(*firstRead, firstBytes, 0);
+    const uint8_t secondBytes[READ_BYTES] = {uint8_t(levels ^ secondLevels()), levels, levels};
+    bus.end(*secondRead, secondBytes, 0);
+}
+
+// Gets the second chip's pins with the buttons given held.
+static uint8_t held(uint8_t pins) {
+    return uint8_t(EVERY_PIN & ~pins);
+}
+
+// Runs the driver tick once at ms.
+static void tickAt(uint32_t ms) {
+    at(ms);
+    TEST_ASSERT_NOT_NULL(timer);
+    timer->fire();
+}
+
+// Runs the driver tick on every tick from fromMs up to and including toMs.
+static void ticksUntil(uint32_t fromMs, uint32_t toMs) {
+    for (uint32_t t = fromMs; t - fromMs <= toMs - fromMs; t += TICK_MS) {
+        tickAt(t);
+    }
+}
+
+// Gets how often the log holds a warning of the flipper button driver with the text given.
+static uint32_t warnings(const char* text) {
+    logger.flush();
+    logger.update();
+    logger.update();
+    const std::string line = std::string(" W flippers ") + text + "\n";
+    uint32_t count = 0;
+    for (size_t at = logA.content.find(line); at != std::string::npos;
+         at = logA.content.find(line, at + 1)) {
+        ++count;
+    }
+    return count;
+}
+
+// Gets the events published since the last call.
+static uint32_t taken() {
+    return queue.read(out, EVENTS);
+}
+
+// Checks that event i is a FLIPPER_BUTTON from button with the time of the tick at ms and the
+// state given.
+static void assertButton(uint32_t i, uint8_t button, uint32_t ms, uint8_t state) {
+    TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::FLIPPER_BUTTON), uint16_t(out[i].type));
+    TEST_ASSERT_EQUAL_UINT8(button, out[i].source);
+    TEST_ASSERT_EQUAL_UINT32(ms * US_PER_MS, out[i].time);
+    TEST_ASSERT_EQUAL_UINT8(state, payload<DriverEventType::FLIPPER_BUTTON>(out[i]));
+}
+
+// Lets the buttons rest at ms long enough that every window has closed, and drops their events.
+// Returns the time they rest until.
+static uint32_t rest(uint32_t ms) {
+    tickAt(ms + QUIET_MS);
+    taken();
+    return ms + LONG_MS;
+}
+
+static void testQueueFull() {
+    EventQueue full;
+    static DriverEvent filled[EventQueue::PRODUCERS];
+    EventQueue::Producer* producer = nullptr;
+    for (uint8_t i = 0; i < EventQueue::PRODUCERS; ++i) {
+        TEST_ASSERT_TRUE(full.attach(&filled[i], 1, producer));
+    }
+    DriverTick otherTicker;
+    FlipperButtons refused(expander, full, otherTicker);
+    TEST_ASSERT_FALSE(refused.begin());
+    TEST_ASSERT_FALSE(refused.begin());
+    TEST_ASSERT_FALSE(refused.pressed(FlipperButtons::LEFT));
+    // The port expander is never asked for the pins.
+    TEST_ASSERT_EQUAL_UINT8(0, bus.waitedCount);
+    // The second call answers without a second warning.
+    TEST_ASSERT_EQUAL_UINT32(1, warnings("the event queue takes no further queue"));
+}
+
+static void testTickFull() {
+    EventQueue otherQueue;
+    DriverTick full;
+    for (uint8_t i = 0; i < DriverTick::SLOTS; ++i) {
+        TEST_ASSERT_TRUE(full.attach([] {}, DriverTick::PERIOD_US));
+    }
+    FlipperButtons refused(expander, otherQueue, full);
+    TEST_ASSERT_FALSE(refused.begin());
+    TEST_ASSERT_FALSE(refused.begin());
+    TEST_ASSERT_FALSE(refused.pressed(FlipperButtons::RIGHT));
+    TEST_ASSERT_EQUAL_UINT8(0, bus.waitedCount);
+    TEST_ASSERT_EQUAL_UINT32(1, warnings("the driver tick has no free slot"));
+}
+
+static void testNoExpander() {
+    io::I2cBus deadBus;
+    DriverTick deadTicker;
+    io::PortExpander dead(deadBus, deadTicker);
+    EventQueue otherQueue;
+    FlipperButtons refused(dead, otherQueue, deadTicker);
+    deadBus.waitErrors = NO_ANSWER;
+    TEST_ASSERT_FALSE(refused.begin());
+    TEST_ASSERT_FALSE(refused.begin());
+    TEST_ASSERT_FALSE(refused.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_EQUAL_UINT32(1, warnings("the port expander refused E-9 and E-10"));
+}
+
+// The left button is held at the start.
+static void testAtStart() {
+    at(T0_MS);
+    const uint8_t atStart[READ_BYTES] = {0, held(LEFT_PIN), held(LEFT_PIN)};
+    bus.waitIn = atStart;
+    TEST_ASSERT_FALSE(flippers.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_TRUE(flippers.begin());
+    bus.waitIn = nullptr;
+    timer = fakeTimers.running;
+    TEST_ASSERT_EQUAL_UINT8(SET_UP_TRANSFERS, bus.waitedCount);
+    firstRead = bus.waited[FIRST_READ];
+    secondRead = bus.waited[SECOND_READ];
+    // A second call answers as the first and sets nothing up again.
+    TEST_ASSERT_TRUE(flippers.begin());
+    TEST_ASSERT_EQUAL_UINT8(SET_UP_TRANSFERS, bus.waitedCount);
+    TEST_ASSERT_TRUE(flippers.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_FALSE(flippers.pressed(FlipperButtons::RIGHT));
+    TEST_ASSERT_FALSE(flippers.pressed(FlipperButtons::BUTTONS));
+    ticksUntil(T0_MS, T0_MS + 2 * QUIET_MS);
+    TEST_ASSERT_EQUAL_UINT32(0, taken());
+    // The left button is let go for the tests after this one.
+    edge(T0_MS + 3 * QUIET_MS, EVERY_PIN);
+    tickAt(T0_MS + 3 * QUIET_MS);
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    assertButton(0, FlipperButtons::LEFT, T0_MS + 3 * QUIET_MS, RELEASED);
+}
+
+static void testPress() {
+    const uint32_t t = rest(T0_MS + 10 * QUIET_MS);
+    edge(t, held(RIGHT_PIN));
+    // The state follows the debouncer, which the next tick updates.
+    TEST_ASSERT_FALSE(flippers.pressed(FlipperButtons::RIGHT));
+    tickAt(t + TICK_MS);
+    TEST_ASSERT_TRUE(flippers.pressed(FlipperButtons::RIGHT));
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    assertButton(0, FlipperButtons::RIGHT, t + TICK_MS, PRESSED);
+    // The left button is pressed inside the right button's window and counts at once.
+    edge(t + 2 * TICK_MS, held(RIGHT_PIN | LEFT_PIN));
+    tickAt(t + 3 * TICK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    assertButton(0, FlipperButtons::LEFT, t + 3 * TICK_MS, PRESSED);
+    // Both are let go once their windows have closed.
+    const uint32_t up = t + 2 * QUIET_MS;
+    edge(up, EVERY_PIN);
+    tickAt(up + TICK_MS);
+    TEST_ASSERT_EQUAL_UINT32(2, taken());
+    assertButton(0, FlipperButtons::LEFT, up + TICK_MS, RELEASED);
+    assertButton(1, FlipperButtons::RIGHT, up + TICK_MS, RELEASED);
+    TEST_ASSERT_FALSE(flippers.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_FALSE(flippers.pressed(FlipperButtons::RIGHT));
+}
+
+static void testBounce() {
+    const uint32_t t = rest(T0_MS + 100 * QUIET_MS);
+    edge(t, held(LEFT_PIN));
+    tickAt(t);
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    // The switch bounces across several ticks and comes to rest pressed.
+    edge(t + BOUNCE_MS, EVERY_PIN);
+    tickAt(t + TICK_MS);
+    edge(t + TICK_MS + BOUNCE_MS, held(LEFT_PIN));
+    edge(t + QUIET_MS - 2 * TICK_MS, EVERY_PIN);
+    ticksUntil(t + 2 * TICK_MS, t + QUIET_MS - TICK_MS);
+    edge(t + QUIET_MS - BOUNCE_MS, held(LEFT_PIN));
+    TEST_ASSERT_EQUAL_UINT32(0, taken());
+    // The window ends at QUIET_MS, and the button rests where it was reported.
+    ticksUntil(t + QUIET_MS, t + 2 * QUIET_MS);
+    TEST_ASSERT_EQUAL_UINT32(0, taken());
+    // With the window over, a release counts again.
+    const uint32_t up = t + 2 * QUIET_MS + BOUNCE_MS;
+    edge(up, EVERY_PIN);
+    tickAt(up + TICK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    assertButton(0, FlipperButtons::LEFT, up + TICK_MS, RELEASED);
+}
+
+static void testQuickRelease() {
+    const uint32_t t = rest(T0_MS + 200 * QUIET_MS);
+    edge(t, held(RIGHT_PIN));
+    tickAt(t);
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    // The button is let go inside the window, and no further edge comes.
+    const uint32_t up = t + QUIET_MS / 2;
+    edge(up, EVERY_PIN);
+    edge(up + BOUNCE_MS, held(RIGHT_PIN));
+    edge(up + 2 * BOUNCE_MS, EVERY_PIN);
+    ticksUntil(t + TICK_MS, t + QUIET_MS - 1);
+    TEST_ASSERT_EQUAL_UINT32(0, taken());
+    TEST_ASSERT_TRUE(flippers.pressed(FlipperButtons::RIGHT));
+    // The tick that ends the window publishes the release.
+    tickAt(t + QUIET_MS);
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    assertButton(0, FlipperButtons::RIGHT, t + QUIET_MS, RELEASED);
+    TEST_ASSERT_FALSE(flippers.pressed(FlipperButtons::RIGHT));
+}
+
+static void testSecondDriver() {
+    EventQueue otherQueue;
+    DriverTick otherTicker;
+    FlipperButtons second(expander, otherQueue, otherTicker);
+    TEST_ASSERT_FALSE(second.begin());
+    TEST_ASSERT_FALSE(second.begin());
+    // no-expander wrote the first of the two warnings.
+    TEST_ASSERT_EQUAL_UINT32(2, warnings("the port expander refused E-9 and E-10"));
+    // The first driver keeps the pins and its events.
+    const uint32_t t = rest(UINT32_MAX / 2);
+    edge(t, held(LEFT_PIN));
+    tickAt(t);
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    assertButton(0, FlipperButtons::LEFT, t, PRESSED);
+    DriverEvent none[1];
+    TEST_ASSERT_EQUAL_UINT32(0, otherQueue.read(none, 1));
+    TEST_ASSERT_FALSE(second.pressed(FlipperButtons::LEFT));
+}
+
+void setUp() {}
+void tearDown() {}
+
+int main() {
+    logger.begin(LogFileStart{}, LogFileStart{});
+    UNITY_BEGIN();
+    RUN_TEST(testQueueFull);
+    RUN_TEST(testTickFull);
+    RUN_TEST(testNoExpander);
+    RUN_TEST(testAtStart);
+    RUN_TEST(testPress);
+    RUN_TEST(testBounce);
+    RUN_TEST(testQuickRelease);
+    RUN_TEST(testSecondDriver);
+    return UNITY_END();
+}

@@ -539,6 +539,23 @@ The program `controls` checks the [controls driver](drivers/controls.md). Its co
 | `position` | bench | Set the switch to 1, then to 0 | `position()` gives the position printed on the switch each time, and the move to 0 gives a `TOGGLE_SWITCHED` with position 0 |
 | `flips` | bench | Flip the switch five times with a second or more between flips, then ten times as fast as possible and leave it | The slow flips give five `TOGGLE_SWITCHED` with alternating positions, and the fast flips give events with alternating positions, the last carrying the position the switch rests in |
 
+### Flipper buttons
+
+The program `flipper-buttons` checks the [flipper button driver](drivers/flipper-buttons.md). Its computer tests run the port expander with both chips on a fake I²C bus.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `queue-full` | computer | Begin a driver twice while the event queue takes no further queue | `begin()` returns false both times, `pressed()` gives false, the port expander is not asked for the pins, and the log holds one warning that names the queue |
+| `tick-full` | computer | Begin a driver twice while the driver tick has no free slot | `begin()` returns false both times, `pressed()` gives false, the port expander is not asked for the pins, and the log holds one warning that names the driver tick |
+| `no-expander` | computer | Begin a driver twice while the port expander does not answer | `begin()` returns false both times, `pressed()` gives false, INT gets no interrupt, and the log holds one warning that names the port expander |
+| `at-start` | computer | Begin with the left button held, let two [bounce windows](drivers/flipper-buttons.md#driver-events) pass, then let it go | The port expander is set up once, `pressed()` gives the left button held and the right released, and only the release gives a `FLIPPER_BUTTON` |
+| `press` | computer | Press the right button, then the left inside the right's window, then let both go | Each press and each release gives one `FLIPPER_BUTTON` from its button on the next driver tick, with that tick's time and its state |
+| `bounce` | computer | Bounce a button after a press for just under the window, ending pressed, then let it go once the window has closed | The bounce gives no event during the window or after it, and the release after it gives one |
+| `quick-release` | computer | Press a button and let it go inside the window, with no edge after that | The tick that ends the window gives one `FLIPPER_BUTTON` with the release |
+| `second-driver` | computer | Begin a second driver twice while the first holds E-9 and E-10 | Its `begin()` returns false both times with one warning in the log that names the port expander, its `pressed()` gives false, and the first driver keeps its events |
+| `at-rest` | Teensy | Begin the driver with the port expander connected, leave the buttons alone for two seconds, then read the second MCP23008's GPIO | No `FLIPPER_BUTTON` comes. `pressed()` gives a button held where its pin reads low, and both released where the second MCP23008 does not answer |
+| `presses` | bench | Press each button five times with a second or more between presses, then ten times as fast as possible and leave it | The slow presses give a press and a release by turns, and the fast presses give events by turns, the last carrying the state the button rests in |
+
 ### Servo
 
 The program `servo` checks the [servo driver](drivers/servo.md). A wire from the servo pin to a pin that no driver of the program drives lets its `Teensy` tests time every pulse.
