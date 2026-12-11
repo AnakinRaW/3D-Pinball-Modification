@@ -2,13 +2,14 @@
 #include "core/clock.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 
 constexpr uint8_t PIN = 31;   // pin-assignment.md: Receiver output of the ball drain gate
 
 /// The driver that has begun and holds the pin's interrupt, nullptr before.
 static BreakBeamDriver* holder = nullptr;
 
-bool BreakBeamDriver::begin() {
+FLASHMEM bool BreakBeamDriver::begin() {
     if (begun) {
         return begunOk;
     }

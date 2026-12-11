@@ -3,6 +3,7 @@
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <inttypes.h>
 
 constexpr uint8_t TRIGGER_PINS[] = {41, 40, 37, 30};   // pin-assignment.md: Solenoid trigger 1 to 4
@@ -17,7 +18,7 @@ template <uint8_t SOLENOID> void SolenoidDriver::onEdge() {
     holder->edge(SOLENOID);
 }
 
-bool SolenoidDriver::begin() {
+FLASHMEM bool SolenoidDriver::begin() {
     if (begun) {
         return begunOk;
     }
@@ -37,7 +38,7 @@ bool SolenoidDriver::begin() {
     return begunOk;
 }
 
-bool SolenoidDriver::setUp() {
+FLASHMEM bool SolenoidDriver::setUp() {
     // The pull-downs on the coil board hold every coil off until now. The level is written before
     // the pin becomes an output, so no coil sees a pulse while the pins are set up.
     for (const uint8_t pin : TRIGGER_PINS) {
@@ -95,7 +96,7 @@ bool SolenoidDriver::setUp() {
     return true;
 }
 
-void SolenoidDriver::configure(const Settings& settings) {
+FLASHMEM void SolenoidDriver::configure(const Settings& settings) {
     // One warning names every pull time out of range, with the first of them.
     uint8_t outside = 0;
     uint8_t first = 0;

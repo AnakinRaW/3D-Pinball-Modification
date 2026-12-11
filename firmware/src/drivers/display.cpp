@@ -3,6 +3,7 @@
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <atomic>
 #include <string.h>
 #include <utility>
@@ -350,7 +351,7 @@ void blackScreen() {
 
 Display* Display::active = nullptr;
 
-bool Display::begin() {
+FLASHMEM bool Display::begin() {
     if (begun) {
         return begunOk;
     }

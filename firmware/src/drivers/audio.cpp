@@ -3,6 +3,7 @@
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <output_i2s2.h>
 #include <string.h>
 
@@ -17,7 +18,7 @@ EXTMEM static uint8_t rings[AudioDriver::CHANNELS][SoundChannel::RING_BYTES]
 /// The driver that has begun and holds the I²S2 port, nullptr before.
 static AudioDriver* owner = nullptr;
 
-ChannelPlayer::ChannelPlayer(uint8_t index, uint8_t* ring)
+FLASHMEM ChannelPlayer::ChannelPlayer(uint8_t index, uint8_t* ring)
     : AudioStream(0, nullptr), sound(ring), index(index) {}
 
 void ChannelPlayer::update() {
@@ -40,7 +41,7 @@ void ChannelPlayer::update() {
     release(b);
 }
 
-ChannelMixer::ChannelMixer() : AudioStream(SoundMixer::INPUTS, inputs) {}
+FLASHMEM ChannelMixer::ChannelMixer() : AudioStream(SoundMixer::INPUTS, inputs) {}
 
 void ChannelMixer::update() {
     audio_block_t* in[SoundMixer::INPUTS] = {};
@@ -79,10 +80,10 @@ void ChannelMixer::update() {
     }
 }
 
-AudioDriver::AudioDriver(EventQueue& queue)
+FLASHMEM AudioDriver::AudioDriver(EventQueue& queue)
     : players{{0, rings[0]}, {1, rings[1]}, {2, rings[2]}, {3, rings[3]}}, queue(queue) {}
 
-bool AudioDriver::begin() {
+FLASHMEM bool AudioDriver::begin() {
     if (begun) {
         return begunOk;
     }

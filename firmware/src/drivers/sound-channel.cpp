@@ -1,5 +1,6 @@
 #include "sound-channel.h"
 #include "logging/debug-trace.h"
+#include <Arduino.h>
 #include <string.h>
 
 // the WAV format the channel plays
@@ -34,7 +35,8 @@ static uint32_t le32(const uint8_t* p) {
            uint32_t(p[3]) << 3 * BYTE_BITS;
 }
 
-SoundChannel::SoundChannel(uint8_t* ring) : stream(ring, CHUNK_BYTES, FilePriority::HIGHEST) {}
+FLASHMEM SoundChannel::SoundChannel(uint8_t* ring)
+    : stream(ring, CHUNK_BYTES, FilePriority::HIGHEST) {}
 
 void SoundChannel::request(const SoundPosition& from, uint32_t numberOfSound) {
     const uint32_t count = made.load(std::memory_order_relaxed);

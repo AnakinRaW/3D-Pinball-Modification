@@ -54,6 +54,7 @@
 #include "io/usb-command-port.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <Entropy.h>
 #include <new>
 #include <stdio.h>
@@ -223,7 +224,7 @@ static void guardStack(uintptr_t at) {
 /// @param path  The log file's full path.
 /// @param head  Takes the file's first bytes.
 /// @note        It waits for the card, so the main task calls it at start-up only.
-static LogFileStart readLogStart(const char* path, uint8_t (&head)[Logger::HEAD_BYTES]) {
+FLASHMEM static LogFileStart readLogStart(const char* path, uint8_t (&head)[Logger::HEAD_BYTES]) {
     FileRequest r;
     storage.open(path).read(0, head, sizeof head, r);
     r.wait();
@@ -419,7 +420,7 @@ static void runMainTask(void*) {
 
 /// The main task's stack is the rest of RAM1, between PJRC's guard behind the static variables and
 /// a guard below the interrupts' stack of configMAIN_STACK_DEPTH bytes at the top of RAM1.
-void setup() {
+FLASHMEM void setup() {
     startClock();   // before anything takes a time
     const uintptr_t bottom = reinterpret_cast<uintptr_t>(_ebss) + GUARD_BYTES;
     const uintptr_t guard =

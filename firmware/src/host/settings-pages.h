@@ -45,10 +45,7 @@ public:
     /// @param touch   The touch driver, which the touch calibration reads and sets.
     /// @param menu    The menu at the right edge, which shows the levels and the devices.
     SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds, Touch& touch,
-                  EdgeMenuView& menu)
-        : stack(stack), host(host), config(config), sounds(sounds), touch(touch), menu(menu),
-          settingsPage(*this), levelsPage(*this), extrasPage(*this), gamePage(*this),
-          servicePage(*this), calibratePage(*this), statusPage(*this), warningsPage(*this) {}
+                  EdgeMenuView& menu);
 
     SettingsPages(const SettingsPages&) = delete;
     SettingsPages& operator=(const SettingsPages&) = delete;

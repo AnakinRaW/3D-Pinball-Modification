@@ -1,7 +1,7 @@
 /* The test image's linker script: teensy41.ld with lines added. The code and the constant data
    of the test programs, the objects compiled from firmware/tests/teensy/src, go into the flash.
-   The firmware's code, the library under test, stays in ITCM as in the release firmware, and a
-   test function marked FASTRUN stays there as well. The tables of character classes that scanf
+   The firmware's code, the library under test, goes where teensy41.ld puts it, and a test
+   function marked FASTRUN stays in ITCM. The tables of character classes that scanf
    reads go into the flash too, since only the tests parse text with it. Everything else is
    teensy41.ld unchanged. A pattern that starts with a colon matches a file outside an archive, so
    the members of the firmware's archive that share a name with a test program stay out of it. The
@@ -43,6 +43,14 @@ SECTIONS
 		*src?host?*.o(.text*) *src?game?*.o(.text*)   /* the host's and the game's code */
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
+		*controls.cpp.o(.text*) *:controls.cpp.o(.text*)   /* the controls of the host's screens */
+		*slide.cpp.o(.text*) *:slide.cpp.o(.text*)
+		*card-service.cpp.o(.text*) *:card-service.cpp.o(.text*)
+		*config-settings.cpp.o(.text*) *:config-settings.cpp.o(.text*)   /* the config's readers */
+		*config-settings-lamps.cpp.o(.text*) *:config-settings-lamps.cpp.o(.text*)
+		*src?main.cpp.o(.text.startup*)   /* the static objects' constructors */
+		*src?drivers?storage.cpp.o(.text.startup*)
+		*libc*.a:libc_a-strerror.o(.text*)   /* the C library's strerror() */
 		:*teensy41?src?*.o(.text*)   /* the test programs' code */
 		. = ALIGN(4);
 		KEEP(*(.init))

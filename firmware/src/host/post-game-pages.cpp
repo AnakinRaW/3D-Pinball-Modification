@@ -18,6 +18,10 @@ static_assert(HighScoreList::PLAYERS == GameOverView::PLAYERS_MAX, "Game over sh
 static_assert(KnownNames::CHOICES == ChooseNameView::NAMES_MAX, "the page shows every choice");
 static_assert(NAME_LETTERS == NameView::LETTERS_MAX, "the keyboard types a whole name");
 
+PostGamePages::PostGamePages(GameHost& host, FileSystem& files, const FaultSource& card,
+                             Leave leave, void* context)
+    : host(host), files(files), card(card), leave(leave), context(context) {}
+
 void PostGamePages::begin(lv_obj_t* layerIn, lv_obj_t* aboveIn) {
     layer = layerIn;
     above = aboveIn;
