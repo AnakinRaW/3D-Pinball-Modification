@@ -453,13 +453,13 @@ private:
     /// Gets the balls each player plays.
     uint8_t balls() const;
 
-    /// Counts the balls in play from the drain's and the scoop's events, before the rules take
-    /// the event. A drained ball has left play when a rule answers it with ball.add. Does nothing
-    /// in a machine without a drain.
+    /// Takes the balls in play from the count of the drain's store, before the rules take the
+    /// event. A drained ball stays in play until the store holds it. Does nothing in a machine
+    /// without a drain.
     void countBalls(const PinballEvent& e);
 
-    /// Ends a multiball and the player's ball once the rules took a drain and no ball replaces
-    /// the drained one. Does nothing in a machine without a drain.
+    /// Ends a multiball and the player's ball once a drained ball reached the store and no ball
+    /// replaces it. Does nothing in a machine without a drain.
     void settleBalls(const PinballEvent& e);
 
     /// Asks the store for the balls it has to release, and the scoop to kick its ball out once it
@@ -468,6 +468,11 @@ private:
 
     /// Asks the store for one more ball, unless the machine's balls are all in play.
     void addBall();
+
+    /// Gets the balls in play from the balls the store holds.
+    static uint8_t outsideStore(uint32_t stored) {
+        return stored < MACHINE_BALLS ? uint8_t(MACHINE_BALLS - stored) : 0;
+    }
     void makeObjects(Machine& machine, FileReport& report);
     void resolveModes(Machine& machine, FileReport& report);
     void compileHandlers(FileReport& report);
@@ -634,10 +639,11 @@ private:
     uint8_t optionCount = 0;
     uint8_t building = GameDefinition::GAME;   // the mode whose slide builds
     int32_t settings[GameDefinition::SETTINGS] = {};
-    uint8_t inPlay = 0;       // the balls on the playfield, the one resting in the scoop included
+    uint8_t inPlay = 0;   // the balls the store lacks, the plunger lane's and the scoop's included
+    uint8_t draining = 0;     // the balls the drain reported that the store does not hold yet
     uint8_t wanted = 0;       // the balls the store still has to release
     uint8_t underway = 0;     // the releases started whose ball has not come
-    bool launchDue = false;   // a ball came into the plunger lane and touched nothing yet
+    bool launchDue = false;   // a ball came into the plunger lane and passed no top lane yet
     bool ejectDue = false;    // scoop.eject waits for the scoop's coil
     bool multiball = false;   // two balls are in play or on their way
     uint8_t ballsSetting = UINT8_MAX;   // the setting that gives the balls, UINT8_MAX for none

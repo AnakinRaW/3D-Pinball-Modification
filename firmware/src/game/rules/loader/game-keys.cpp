@@ -67,7 +67,7 @@ constexpr Key PHASE_KEYS[] = {
     plain("done_when", Value::TEXT, "The condition that ends the phase."),
 };
 constexpr Key SHOT_KEYS[] = {
-    plain("event", Value::TEXT, "The event that hits the shot, such as lane_passed:1.", true),
+    plain("event", Value::TEXT, "The event that hits the shot, such as top_lane_passed:1.", true),
     plain("lamp", Value::TEXT, "The lamp that marks the shot."),
     plain("stay", Value::FLAG, "Whether the shot stays lit once hit."),
 };

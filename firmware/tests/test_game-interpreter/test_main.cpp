@@ -35,7 +35,7 @@
 //                again with each ball
 //   settings     the settings start at their defaults, read their values from the game's file and
 //                write them back, the rules read them, and the balls come from one
-//   balls        the store releases each ball, the first contact launches it, a drain ends the
+//   balls        the store releases each ball, the first top lane launches it, a drain ends the
 //                ball unless a rule releases a further one, a second ball starts a multiball,
 //                and the scoop kicks its ball out after a rest unless a choice is open
 //   seed         a seed repeats the draws of a game
@@ -273,7 +273,8 @@ static void testEventNames() {
     TEST_ASSERT_EQUAL_UINT16(5, uint16_t(EventType::SEA_LION_SHOT));
     TEST_ASSERT_EQUAL_UINT16(6, uint16_t(EventType::BALL_DRAINED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(EventType::BALL_LEFT_SCOOP));
-    TEST_ASSERT_EQUAL_UINT16(12, PINBALL_EVENT_TYPES);
+    TEST_ASSERT_EQUAL_UINT16(12, uint16_t(EventType::TOP_LANE_PASSED));
+    TEST_ASSERT_EQUAL_UINT16(13, PINBALL_EVENT_TYPES);
     TEST_ASSERT_EQUAL_UINT16(0, uint16_t(DriverEventType::DEVICE_FAILED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(DriverEventType::SOLENOID_HIT));
     for (uint16_t i = 0; i < PINBALL_EVENT_TYPES; ++i) {
@@ -1161,14 +1162,16 @@ static void testSettings() {
     TEST_ASSERT_TRUE(mistakes.holds("balls: setting \"gone\" unknown"));
 }
 
-// A drain that releases a ball whenever no release runs, until the test ends it.
+// A drain whose store holds both balls at first and releases one whenever no release runs, until
+// the test ends the release.
 struct StandInDrain : GameDrain {
+    uint8_t held = GameInterpreter::MACHINE_BALLS;
     bool busy = false;
     uint8_t releases = 0;
 
-    uint8_t stored() const override { return 1; }
+    uint8_t stored() const override { return held; }
     bool release() override {
-        if (busy) {
+        if (busy || held == 0) {
             return false;
         }
         busy = true;
@@ -1198,7 +1201,14 @@ static StandInScoop standInScoop;
 // Ends the release the game started, as the store's event does.
 static void released(GameInterpreter& game) {
     standInDrain.busy = false;
-    hand(game, EventType::BALL_RELEASED);
+    --standInDrain.held;
+    hand(game, EventType::BALL_RELEASED, 0, standInDrain.held);
+}
+
+// Brings a drained ball into the store, as the store's event does.
+static void stored(GameInterpreter& game) {
+    ++standInDrain.held;
+    hand(game, EventType::BALL_STORED, 0, standInDrain.held);
 }
 
 static void defineBalls(GameBuilder& g) {
@@ -1232,23 +1242,28 @@ static void testBalls() {
     standInScoop = StandInScoop{};
     static GameInterpreter game("balls", "balls", defineBalls);
     begin(game);
-    // Play asks the store for the first ball, and the first contact after it launches the ball.
+    // Play asks the store for the first ball, and the first top lane after it launches the ball.
+    // Another contact launches nothing.
     game.play();
     TEST_ASSERT_EQUAL_UINT8(1, standInDrain.releases);
     released(game);
     hand(game, EventType::SEA_LION_SHOT);
-    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("launched"));
+    hand(game, EventType::TOP_LANE_PASSED);
+    hand(game, EventType::TOP_LANE_PASSED);
     TEST_ASSERT_EQUAL_INT64(1, game.value("launched"));
     hand(game, EventType::TOGGLE_SWITCHED);
     TEST_ASSERT_EQUAL_INT64(1, game.value("playing"));
-    // A drain while the ball save runs releases a further ball, and the ball goes on.
+    // A drain while the ball save runs releases a further ball, and the ball goes on once the
+    // drained one reaches the store.
     hand(game, EventType::SCREEN_TAPPED);
     hand(game, EventType::BALL_DRAINED);
     TEST_ASSERT_EQUAL_INT64(1, game.value("saved"));
-    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
     TEST_ASSERT_EQUAL_UINT8(2, standInDrain.releases);
+    stored(game);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
     released(game);
-    hand(game, EventType::BALL_IN_SCOOP);
+    hand(game, EventType::TOP_LANE_PASSED);
     TEST_ASSERT_EQUAL_INT64(2, game.value("launched"));
     // A second ball starts a multiball, and a third is refused.
     hand(game, EventType::SCREEN_HELD);
@@ -1257,16 +1272,21 @@ static void testBalls() {
     TEST_ASSERT_EQUAL_INT64(1, game.value("started"));
     hand(game, EventType::SCREEN_HELD);
     TEST_ASSERT_EQUAL_UINT8(3, standInDrain.releases);
-    // The ball save replaces a drained ball of the multiball, which goes on.
+    // The ball save replaces a drained ball of the multiball, which goes on. The store releases
+    // the ball once it holds it.
     hand(game, EventType::BALL_DRAINED);
     TEST_ASSERT_EQUAL_INT64(2, game.value("saved"));
+    TEST_ASSERT_EQUAL_UINT8(3, standInDrain.releases);
+    stored(game);
     TEST_ASSERT_EQUAL_INT64(0, game.value("ended"));
     TEST_ASSERT_EQUAL_UINT8(4, standInDrain.releases);
     released(game);
     TEST_ASSERT_EQUAL_INT64(1, game.value("started"));
-    // Once the save is over, a drain down to one ball ends the multiball.
+    // Once the save is over, a drain down to one ball ends the multiball when the store holds it.
     later(game, 5001);
     hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ended"));
+    stored(game);
     TEST_ASSERT_EQUAL_INT64(1, game.value("ended"));
     TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
     // The scoop kicks its ball out once it has rested, which an open choice would hold back.
@@ -1280,15 +1300,27 @@ static void testBalls() {
     TEST_ASSERT_EQUAL_UINT8(1, standInScoop.fired);
     standInScoop.ball = false;
     hand(game, EventType::BALL_LEFT_SCOOP);
-    // The last ball's drain ends the ball, and the next ball comes from the store.
+    // The last ball ends the ball once the store holds it, and the next ball comes from the store.
     hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    stored(game);
     TEST_ASSERT_EQUAL_INT64(1, game.value("ends"));
     TEST_ASSERT_EQUAL_INT64(2, game.value("saved"));
     TEST_ASSERT_EQUAL_UINT8(5, standInDrain.releases);
     released(game);
     TEST_ASSERT_FALSE(game.done());
     hand(game, EventType::BALL_DRAINED);
+    stored(game);
     TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    // A ball left outside the store at the start is in play, so Play asks the store for none.
+    standInDrain = StandInDrain{};
+    standInDrain.held = 1;
+    begin(game);
+    game.play();
+    TEST_ASSERT_EQUAL_UINT8(0, standInDrain.releases);
+    hand(game, EventType::TOP_LANE_PASSED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("launched"));
     game.stop();
     machine.drain = nullptr;
     machine.scoop = nullptr;
