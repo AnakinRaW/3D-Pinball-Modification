@@ -637,7 +637,7 @@ private:
     uint8_t inPlay = 0;       // the balls on the playfield, the one resting in the scoop included
     uint8_t wanted = 0;       // the balls the store still has to release
     uint8_t underway = 0;     // the releases started whose ball has not come
-    bool launchDue = false;   // a ball came into the plunger lane and touched nothing yet
+    bool launchDue = false;   // a ball came into the plunger lane and passed no top lane yet
     bool ejectDue = false;    // scoop.eject waits for the scoop's coil
     bool multiball = false;   // two balls are in play or on their way
     uint8_t ballsSetting = UINT8_MAX;   // the setting that gives the balls, UINT8_MAX for none

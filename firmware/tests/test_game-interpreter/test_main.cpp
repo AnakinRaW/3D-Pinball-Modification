@@ -35,7 +35,7 @@
 //                again with each ball
 //   settings     the settings start at their defaults, read their values from the game's file and
 //                write them back, the rules read them, and the balls come from one
-//   balls        the store releases each ball, the first contact launches it, a drain ends the
+//   balls        the store releases each ball, the first top lane launches it, a drain ends the
 //                ball unless a rule releases a further one, a second ball starts a multiball,
 //                and the scoop kicks its ball out after a rest unless a choice is open
 //   seed         a seed repeats the draws of a game
@@ -273,7 +273,8 @@ static void testEventNames() {
     TEST_ASSERT_EQUAL_UINT16(5, uint16_t(EventType::SEA_LION_SHOT));
     TEST_ASSERT_EQUAL_UINT16(6, uint16_t(EventType::BALL_DRAINED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(EventType::BALL_LEFT_SCOOP));
-    TEST_ASSERT_EQUAL_UINT16(12, PINBALL_EVENT_TYPES);
+    TEST_ASSERT_EQUAL_UINT16(12, uint16_t(EventType::TOP_LANE_PASSED));
+    TEST_ASSERT_EQUAL_UINT16(13, PINBALL_EVENT_TYPES);
     TEST_ASSERT_EQUAL_UINT16(0, uint16_t(DriverEventType::DEVICE_FAILED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(DriverEventType::SOLENOID_HIT));
     for (uint16_t i = 0; i < PINBALL_EVENT_TYPES; ++i) {
@@ -1232,12 +1233,15 @@ static void testBalls() {
     standInScoop = StandInScoop{};
     static GameInterpreter game("balls", "balls", defineBalls);
     begin(game);
-    // Play asks the store for the first ball, and the first contact after it launches the ball.
+    // Play asks the store for the first ball, and the first top lane after it launches the ball.
+    // Another contact launches nothing.
     game.play();
     TEST_ASSERT_EQUAL_UINT8(1, standInDrain.releases);
     released(game);
     hand(game, EventType::SEA_LION_SHOT);
-    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("launched"));
+    hand(game, EventType::TOP_LANE_PASSED);
+    hand(game, EventType::TOP_LANE_PASSED);
     TEST_ASSERT_EQUAL_INT64(1, game.value("launched"));
     hand(game, EventType::TOGGLE_SWITCHED);
     TEST_ASSERT_EQUAL_INT64(1, game.value("playing"));
@@ -1248,7 +1252,7 @@ static void testBalls() {
     TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
     TEST_ASSERT_EQUAL_UINT8(2, standInDrain.releases);
     released(game);
-    hand(game, EventType::BALL_IN_SCOOP);
+    hand(game, EventType::TOP_LANE_PASSED);
     TEST_ASSERT_EQUAL_INT64(2, game.value("launched"));
     // A second ball starts a multiball, and a third is refused.
     hand(game, EventType::SCREEN_HELD);

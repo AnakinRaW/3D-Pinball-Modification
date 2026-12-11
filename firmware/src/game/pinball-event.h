@@ -47,17 +47,20 @@ enum class EventType : uint16_t {
     /// The scoop's ball has left it. The source is 0, and the payload is how long it rested there
     /// in milliseconds.
     BALL_LEFT_SCOOP = 11,
+    /// A ball has rolled through a top lane. The source is the lane, 1 to 3 from the left, as the
+    /// config names the lanes' lamps, and the payload is 0.
+    TOP_LANE_PASSED = 12,
 };
 
 /// How many pinball event types there are: one past the highest number.
-constexpr uint16_t PINBALL_EVENT_TYPES = uint16_t(EventType::BALL_LEFT_SCOOP) + 1;
+constexpr uint16_t PINBALL_EVENT_TYPES = uint16_t(EventType::TOP_LANE_PASSED) + 1;
 
 /// The names a game file gives the pinball event types, in the order of their numbers, such as
 /// "sea_lion_shot" for SEA_LION_SHOT.
 inline constexpr const char* PINBALL_EVENT_NAMES[] = {
-    "music_ended",     "movie_ended",    "screen_tapped", "screen_held",
-    "toggle_switched", "sea_lion_shot",  "ball_drained",  "ball_stored",
-    "ball_released",   "release_failed", "ball_in_scoop", "ball_left_scoop",
+    "music_ended",   "movie_ended",     "screen_tapped",   "screen_held",   "toggle_switched",
+    "sea_lion_shot", "ball_drained",    "ball_stored",     "ball_released", "release_failed",
+    "ball_in_scoop", "ball_left_scoop", "top_lane_passed",
 };
 static_assert(sizeof PINBALL_EVENT_NAMES / sizeof PINBALL_EVENT_NAMES[0] == PINBALL_EVENT_TYPES,
               "every pinball event type has a name");

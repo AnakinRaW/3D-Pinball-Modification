@@ -145,7 +145,7 @@ describe("the rules view's words", () => {
     expect(objectSummary(object({ ms: 20000, tickMs: 100 }))).toBe("20s, tick 100ms");
     expect(objectSummary(object({ kind: "counter", texts: ["screen_tapped"], target: 3, repeat: true }))).toBe("screen_tapped × 3, repeats");
     expect(objectSummary(object({ kind: "sequence", texts: ["a", "b"], ms: 2000, flag: true }))).toBe("a → b within 2s");
-    expect(objectSummary(object({ kind: "shot", event: "lane_passed:1", lamp: "left", flag: true }))).toBe("lane_passed:1, lamp left, stays lit");
+    expect(objectSummary(object({ kind: "shot", event: "top_lane_passed:1", lamp: "left", flag: true }))).toBe("top_lane_passed:1, lamp left, stays lit");
     expect(objectSummary(object({ kind: "awards", target: 3, order: "weighted", weights: [1, 2, 3] }))).toBe("3 awards, weighted 1:2:3");
     expect(objectSummary(object({ kind: "hurry", from: 500, to: 100, ms: 20000 }))).toBe("500 → 100 over 20s");
     expect(objectSummary(object({ kind: "combo", texts: ["orbit", "ramp"], ms: 3000, flag: true }))).toBe("orbit → ramp within 3s");

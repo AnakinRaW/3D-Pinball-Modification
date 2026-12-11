@@ -404,9 +404,9 @@ void GameInterpreter::countBalls(const PinballEvent& e) {
     case EventType::BALL_DRAINED:
         inPlay = inPlay > 0 ? uint8_t(inPlay - 1) : 0;
         break;
-    case EventType::SEA_LION_SHOT:
-    case EventType::BALL_IN_SCOOP:
-        // The first contact on the playfield after a release launches the ball.
+    case EventType::TOP_LANE_PASSED:
+        // A launched ball runs through a top lane first, so the first top lane after a release
+        // launches the ball.
         if (launchDue) {
             launchDue = false;
             scheduler.raise(BALL_LAUNCHED_EVENT);
