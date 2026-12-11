@@ -717,7 +717,7 @@
   <line x1="2292" y1="1070" x2="2250" y2="1070" stroke="#9a7d0a" stroke-width="5.0" stroke-linecap="square" data-net="3V3"/>
   <line x1="2292" y1="1070" x2="2250" y2="1070" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="R7.2"/>
   <rect x="2292" y="1060" width="70" height="20" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R7"/>
-  <text x="2327" y="1074" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a" data-fig="port-expander:r_pu_board">4.7 kΩ</text>
+  <text x="2327" y="1074" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a" data-fig="port-expander:r_int">4.7 kΩ</text>
   <text x="2327" y="1053" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a">R7</text>
   <line x1="1720" y1="1100" x2="2394" y2="1100" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SCL"/>
   <line x1="1720" y1="1100" x2="2394" y2="1100" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SCL" data-ends="J-PE2-TEENSY.3"/>
@@ -781,7 +781,7 @@
   <text x="560" y="3160" font-size="11.5" fill="#444">1</text>
   <text x="620" y="3160" font-size="11.5" fill="#444">audio</text>
   <text x="30" y="3182" font-size="11.5" fill="#444">R7</text>
-  <text x="230" y="3182" font-size="11.5" fill="#444" data-fig="port-expander:r_pu_board">4.7 kΩ resistor</text>
+  <text x="230" y="3182" font-size="11.5" fill="#444" data-fig="port-expander:r_int">4.7 kΩ resistor</text>
   <text x="560" y="3182" font-size="11.5" fill="#444">1</text>
   <text x="620" y="3182" font-size="11.5" fill="#444">port expander</text>
   <text x="30" y="3204" font-size="11.5" fill="#444">R8</text>

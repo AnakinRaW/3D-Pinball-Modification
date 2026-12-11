@@ -52,14 +52,17 @@ BUS       the rotary module's pull-up              4.7 kΩ
           R5 and R6 on the expander board          4.7 kΩ
           the two in parallel                    = 2.35 kΩ
           the rotary sensor's side, each line      39 pF
-          U1, both boards and the cable between
-          them, each line, assumed                 100 pF
-          each bus line in all                   = 139 pF
+          each line, for U1, its board, the
+          motherboard and
+          J-PE-TEENSY's cable, assumed             100 pF
+          each line, for U2, its board and
+          J-PE2-TEENSY's cable, assumed            100 pF
+          each bus line in all                   = 239 pF
           what U1 allows on SDA                    400 pF
           a rising edge between the low and the
-          high input level                       = 276 ns
+          high input level                       = 476 ns
           the same with R5 and R6 alone, on the
-          boards' load alone                    = 399 ns
+          boards' load alone                    = 797 ns
           what Standard-mode allows                1000 ns
           the Teensy's own pull-up                 22 kΩ
           every pull-up in parallel              = 2.12 kΩ
@@ -92,12 +95,20 @@ READ      the bus clock                            100 kHz
 SUPPLY    U1's supply range in Standard-mode,
           from                                     1.8 V
           up to                                    5.5 V
-          U1's current, at most                    1 mA
+          U1's and U2's current, each, at most     1 mA
           an input's pull-up into a closed
           contact, at most                         115 µA
           the eight inputs                       = 0.92 mA
           R5 and R6 while both lines are low     = 1.42 mA
           U1, R5 and R6 on the Teensy's 3V3      = 3.34 mA
+          R7 between INT and 3V3                   4.7 kΩ
+          INT's current into a chip holding it
+          low, with the Teensy's own pull-up     = 0.87 mA
+          what INT's low level is given at         1.6 mA
+          the pull-ups of the two flipper
+          buttons' inputs on U2                  = 0.23 mA
+          U2, its two inputs, R7 and the
+          Teensy's pull-up on the Teensy's 3V3   = 2.1 mA
 ```
 
 ## Sources

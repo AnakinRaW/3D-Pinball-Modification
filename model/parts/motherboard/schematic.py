@@ -34,7 +34,7 @@ MB.part("R1", "resistor", value="r_b", listed_in="display")
 MB.part("R2", "resistor", value="r_e", listed_in="break-beam")
 MB.part("R3", "resistor", value="r_pu", listed_in="break-beam")
 MB.part("R4", "resistor", value="r_gain", listed_in="audio")
-MB.part("R7", "resistor", value="r_pu_board", listed_in="port-expander")
+MB.part("R7", "resistor", value="r_int", listed_in="port-expander")
 MB.part("R8", "resistor", value="r_pd_b", listed_in="display")
 
 MB.part("J-MB-PWR", "jst_xh", pins=2)
