@@ -182,6 +182,9 @@ public:
     /// Gets the game launch() chose last, nullptr before the first.
     const Game* game() const { return running; }
 
+    /// Gets the card's files, which a game's settings are read from and written to.
+    const FileSystem& files() const { return machine.files; }
+
     /// Gets the phase of the game launch() chose last. It is STOPPED until the game has started.
     Phase phase() const { return current; }
 

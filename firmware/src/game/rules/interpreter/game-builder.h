@@ -88,6 +88,17 @@ public:
     /// raises hurry.<variable>.done at the end.
     ModeBuilder& hurry(HurryName hurry, int64_t from, int64_t to, uint32_t overMs);
 
+    /// Holds a choice among buttons of the mode's slide, which opens as the mode starts.
+    ///
+    /// @param options        The buttons' names, one for each option.
+    /// @param defaultOption  The option the time picks, counted from 0.
+    /// @param timeMs         The time the choice waits, 0 for as long as the mode runs.
+    /// @param when           The condition that shows each option, nullptr for none, one for each
+    ///                       option or none at all.
+    ModeBuilder& choice(ChoiceName choice, std::initializer_list<const char*> options,
+                        uint8_t defaultOption = 0, uint32_t timeMs = 0,
+                        std::initializer_list<const char*> when = {});
+
     /// Runs action lines on an event, such as "score += 100".
     ///
     /// @param take  Keeps the event from the modes below.
@@ -147,6 +158,26 @@ public:
 
     /// Declares a group of shots, in the order roving moves along.
     GameBuilder& group(GroupName group, std::initializer_list<ShotName> shots);
+
+    /// Declares a setting that holds a whole number from @p min to @p max.
+    GameBuilder& setting(const char* name, const char* label, int32_t start, int32_t min,
+                         int32_t max);
+
+    /// Declares a setting that holds one of its options, which the rules read by its number.
+    ///
+    /// @param start  The default option's number, counted from 0.
+    GameBuilder& setting(const char* name, const char* label,
+                         std::initializer_list<const char*> options, int32_t start = 0);
+
+    /// Takes the balls of each player from a setting.
+    GameBuilder& ballsFrom(const char* setting);
+
+    /// Declares a combo, a run of shots each hit within @p windowMs of the one before.
+    ///
+    /// @param ordered  True counts the shots in their order, round and round. False counts any of
+    ///                 them hit while lit.
+    GameBuilder& combo(ComboName combo, std::initializer_list<ShotName> shots, uint32_t windowMs,
+                       bool ordered = true);
 
     /// Declares a mode, priority 1 unless set.
     ModeBuilder mode(ModeName name);

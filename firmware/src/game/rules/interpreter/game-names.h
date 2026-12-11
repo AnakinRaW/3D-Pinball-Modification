@@ -32,6 +32,14 @@ public:
 
     /// The end of a ball, ball.ended.
     static constexpr GameEvent ballEnded() { return GameEvent("ball", "ended", nullptr); }
+    /// The first contact on the playfield after a ball came from the store.
+    static constexpr GameEvent ballLaunched() { return GameEvent("ball", "launched", nullptr); }
+    /// A second ball came into play.
+    static constexpr GameEvent multiballStarted() {
+        return GameEvent("multiball", "started", nullptr);
+    }
+    /// One ball is left in play after a multiball.
+    static constexpr GameEvent multiballEnded() { return GameEvent("multiball", "ended", nullptr); }
 
     /// An event by the name a game file gives it, such as "timer.clock.done". Only the check finds
     /// a mistake in it.
@@ -54,6 +62,9 @@ private:
     friend struct GroupName;
     friend struct AwardsName;
     friend struct HurryName;
+    friend struct ComboName;
+    friend struct ChoiceName;
+    friend struct ButtonName;
 
     constexpr GameEvent(const char* kind, const char* name, const char* event,
                         int16_t source = ANY_SOURCE)
@@ -131,6 +142,33 @@ struct GroupName {
     constexpr GameEvent complete() const { return GameEvent("group", name, "complete"); }
     /// The group's last lit shot went out.
     constexpr GameEvent cleared() const { return GameEvent("group", name, "cleared"); }
+};
+
+/// A combo's name.
+struct ComboName {
+    const char* name;
+
+    /// The combo's run grew by a shot, its length in event.value.
+    constexpr GameEvent advanced() const { return GameEvent("combo", name, "advanced"); }
+    /// The time for the next shot ran out, the run's length in event.value.
+    constexpr GameEvent broken() const { return GameEvent("combo", name, "broken"); }
+};
+
+/// A choice's name.
+struct ChoiceName {
+    const char* name;
+
+    /// The player picked an option, or its time picked the default, the option's number in
+    /// event.value.
+    constexpr GameEvent picked() const { return GameEvent("choice", name, "picked"); }
+};
+
+/// The name of a button on a slide of the game.
+struct ButtonName {
+    const char* name;
+
+    /// The player pressed the button.
+    constexpr GameEvent pressed() const { return GameEvent("button", name, "pressed"); }
 };
 
 /// An award list's name.

@@ -32,16 +32,32 @@ enum class EventType : uint16_t {
     /// is 0, and the payload is the shot's angle in whole degrees, positive clockwise seen from
     /// above.
     SEA_LION_SHOT = 5,
+    /// A ball has run into the drain. The source and the payload are 0.
+    BALL_DRAINED = 6,
+    /// A drained ball has come to rest in the drain's store. The source is 0, and the payload is
+    /// the balls the store holds.
+    BALL_STORED = 7,
+    /// A ball has left the store for the plunger lane. The source is 0, and the payload is the
+    /// balls the store still holds.
+    BALL_RELEASED = 8,
+    /// A release brought no ball into the plunger lane. The source and the payload are 0.
+    RELEASE_FAILED = 9,
+    /// A ball has come to rest in the scoop. The source and the payload are 0.
+    BALL_IN_SCOOP = 10,
+    /// The scoop's ball has left it. The source is 0, and the payload is how long it rested there
+    /// in milliseconds.
+    BALL_LEFT_SCOOP = 11,
 };
 
 /// How many pinball event types there are: one past the highest number.
-constexpr uint16_t PINBALL_EVENT_TYPES = uint16_t(EventType::SEA_LION_SHOT) + 1;
+constexpr uint16_t PINBALL_EVENT_TYPES = uint16_t(EventType::BALL_LEFT_SCOOP) + 1;
 
 /// The names a game file gives the pinball event types, in the order of their numbers, such as
 /// "sea_lion_shot" for SEA_LION_SHOT.
 inline constexpr const char* PINBALL_EVENT_NAMES[] = {
-    "music_ended", "movie_ended",     "screen_tapped",
-    "screen_held", "toggle_switched", "sea_lion_shot",
+    "music_ended",     "movie_ended",    "screen_tapped", "screen_held",
+    "toggle_switched", "sea_lion_shot",  "ball_drained",  "ball_stored",
+    "ball_released",   "release_failed", "ball_in_scoop", "ball_left_scoop",
 };
 static_assert(sizeof PINBALL_EVENT_NAMES / sizeof PINBALL_EVENT_NAMES[0] == PINBALL_EVENT_TYPES,
               "every pinball event type has a name");

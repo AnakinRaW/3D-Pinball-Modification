@@ -1,6 +1,6 @@
 # Game files
 
-A game is either written in C++ against the [game abstraction](game-abstraction.md) or described in the file `game.yml` on the SD card. A game in `game.yml` needs no C++ and no firmware build. The firmware runs it with C++ classes for the rules that many games share, such as a timer, a counter or a ball save. Each entry of the file creates an object of one of these classes and gives it its values: what a lane is worth, how long the ball save lasts, which lamps blink and which video plays.
+A game is either written in C++ against the [game abstraction](game-abstraction.md) or described in the file `game.yml` on the SD card. A game in `game.yml` needs no C++ and no firmware build. The firmware runs it with C++ classes for the rules that many games share, such as a timer, a counter or a shot. Each entry of the file creates an object of one of these classes and gives it its values: what a lane is worth, how long the ball save lasts, which lamps blink and which video plays.
 
 A game described in `game.yml` becomes a `Game` with its `Mode`s, so the host, the mode stack and the components run it as they run any game. Each class's interface mirrors its entry one to one, so a game assembled in C++ from the classes and a game read from the file are the same objects. A game is its definition. [`GameBuilder`](../../firmware/src/game/rules/interpreter/game-builder.h) fills one in C++ entry by entry, and [`GameInterpreter`](../../firmware/src/game/rules/interpreter/game-interpreter.h) runs every game from its definition.
 
@@ -38,7 +38,7 @@ A mode can let a variable fall over a time, as a hurry-up does. `hurry: {jackpot
 
 Up to four players take turns. The action `player.add` adds a player while the first player's first ball runs. The action `ball.end` ends a ball. Every mode without `runs: play` then stops. The mode with `kind: bonus` then starts, and the game raises `ball.ended`, on which the bonus mode counts the ball's bonus. The next ball waits until the bonus mode ends by its `timeout`, its `done_when` or the action `stop`. No mode starts while it runs. The action `extra_ball` gives the player up a further ball, which comes before the next player's. The first player's next ball follows the last player's, and Play ends after the last player's last ball.
 
-The object `balls` counts the balls in play from the [drain](components/drain.md) and the [scoop](components/scoop.md). A ball released from the store comes into play. `ball.launched` is raised at the first contact on the playfield after a release, which is usually a top lane. A drained ball leaves play. A ball resting in the scoop counts as locked. A player's ball ends once no ball is left in play. While a ball save runs, a drained ball comes back from the store into the plunger lane instead. `multiball.started` is raised when a second ball comes into play. `multiball.ended` is raised when only one is left. The machine holds two balls, so a multiball has two.
+The object `balls` counts the balls in play from the [drain](components/drain.md) and the [scoop](components/scoop.md). A ball released from the store comes into play. `ball.launched` is raised at the first contact on the playfield after a release, which is usually a top lane. A drained ball leaves play. A ball resting in the scoop counts as locked. The action `ball.add` releases a further ball from the store into the plunger lane. A player's ball ends once no ball is left in play. A rule that answers `ball_drained` with `ball.add` keeps the ball going. A ball save is a mode with such a rule and a timeout. `multiball.started` is raised when a second ball comes into play. `multiball.ended` is raised when only one is left. The machine holds two balls, so a multiball has two. The action `scoop.eject` kicks the scoop's ball out. A ball that rests a second in the scoop is kicked out as well, unless a choice is open. An expression reads `balls.in_play` and `scoop.holding`.
 
 ## Events
 
@@ -60,7 +60,7 @@ The rules read the time from the events, and the timers run on that time. The ou
 
 ## Timers
 
-A timer counts down from its time and raises `timer.<name>.done` when it runs out, such as a ball save or the time limit of a mode. `timers` names each timer with its time. A timer with a tick also raises `timer.<name>.tick` at that interval, carrying the milliseconds left. No tick comes at the moment it runs out. The actions start, stop, pause, resume and restart a timer and give it more time or take time away. A timer taken to 0 runs out at once. An expression reads `timer.<name>.remaining`. A timer holds 30 minutes at most.
+A timer counts down from its time and raises `timer.<name>.done` when it runs out, such as the time limit of a mode. `timers` names each timer with its time. A timer with a tick also raises `timer.<name>.tick` at that interval, carrying the milliseconds left. No tick comes at the moment it runs out. The actions start, stop, pause, resume and restart a timer and give it more time or take time away. A timer taken to 0 runs out at once. An expression reads `timer.<name>.remaining`. A timer holds 30 minutes at most.
 
 ## Counters
 
@@ -104,7 +104,7 @@ A game can offer settings the player changes on the touch screen, such as the ba
 
 ## Loading and checking
 
-The loader reads all files of a game and checks them before the game starts: every key, every lamp against the config, every name, every file the game names and every expression. A game with one error does not start. Every error carries the file, the line and the column, such as `modes/lanes.yml:7:42: lamp "top-lane-4" unknown`. A key of the format that the firmware cannot read yet, such as `combos`, reports that the game needs a newer firmware. The host loads every game at start-up, so a broken game shows its error on its card before anyone picks it. A game assembled in C++ passes the same check at the same moment. The classes produce a JSON Schema that lists every entry with its keys and their types. The schema checks the keys of the files. The grammar checks the text of a line.
+The loader reads all files of a game and checks them before the game starts: every key, every lamp against the config, every name, every file the game names and every expression. A game with one error does not start. Every error carries the file, the line and the column, such as `modes/lanes.yml:7:42: lamp "top-lane-4" unknown`. A key that only a newer firmware reads reports that the game needs a newer firmware. The host loads every game at start-up, so a broken game shows its error on its card before anyone picks it. A game assembled in C++ passes the same check at the same moment. The classes produce a JSON Schema that lists every entry with its keys and their types. The schema checks the keys of the files. The grammar checks the text of a line.
 
 ## Example
 

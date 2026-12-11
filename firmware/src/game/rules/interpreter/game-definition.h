@@ -30,10 +30,12 @@ enum class RuleKind : uint8_t {
     GROUP,      // group.<name>: shots lit and put out together, game-wide
     AWARDS,     // awards.<name>: hands out awards one at a time
     HURRY,      // hurry.<variable>: lets a variable fall over a time
+    COMBO,      // combo.<name>: counts shots hit each within a time of the one before, game-wide
+    CHOICE,     // choice.<name>: options on the mode's slide, of which the player picks one
 };
 
 /// How many kinds RuleKind has.
-constexpr uint8_t RULE_KINDS = uint8_t(RuleKind::HURRY) + 1;
+constexpr uint8_t RULE_KINDS = uint8_t(RuleKind::CHOICE) + 1;
 
 struct GameDefinition {
     /// The most modes a game declares, the base mode included.
@@ -55,6 +57,8 @@ struct GameDefinition {
     static constexpr uint16_t JOINED_BYTES = 2048;   // a decision: 128 names of 16 characters
     /// The longest name of an event, its end included.
     static constexpr uint8_t JOINED_NAME_BYTES = 64;
+    /// The settings of a game, which fill a page of the host's settings.
+    static constexpr uint8_t SETTINGS = 8;   // a decision: one page of the host
     /// The balls each player plays unless the game sets them.
     static constexpr uint8_t BALLS = 3;   // a decision: as most pinball machines
     /// The mode that stands for the game, for an object no mode holds.
@@ -103,19 +107,20 @@ struct GameDefinition {
         RuleKind kind = RuleKind::TIMER;
         const char* name = nullptr;   // a hurry-up's variable
         uint8_t mode = GAME;
-        uint32_t ms = 0;               // a timer's time, a sequence's window, a hurry-up's span
+        uint32_t ms = 0;   // a timer's or a choice's time, a sequence's or a combo's window, a span
         uint32_t tickMs = 0;           // a timer's tick
         int64_t from = 0;              // a hurry-up's start value
         int64_t to = 0;                // a hurry-up's end value
         int32_t target = 0;            // a counter's target, the awards of a list
         bool repeat = false;           // a counter, an accrual and a sequence
-        bool flag = false;             // a sequence's order, a shot that stays lit
-        const char* event = nullptr;   // the event that hits a shot
+        bool flag = false;             // a sequence's or a combo's order, a shot that stays lit
+        const char* event = nullptr;   // the event that hits a shot, a choice's default option
         const char* lamp = nullptr;    // the lamp or group that marks a shot, nullptr for none
         AwardList::Order order = AwardList::Order::LISTED;
         uint8_t firstWeight = 0;
         uint8_t weightCount = 0;
-        Texts texts;   // the events counted, collected or followed, a group's shots
+        Texts texts;        // the events counted, collected or followed, shots, a choice's buttons
+        Texts conditions;   // a choice's: the condition of each option, nullptr for none
         EntryPlace at;
     };
 
@@ -136,14 +141,28 @@ struct GameDefinition {
         EntryPlace at;
     };
 
+    /// A setting, which the operator sets on the game's page of the host's settings.
+    struct Setting {
+        const char* name = nullptr;
+        const char* label = nullptr;   // what the host's page shows
+        int32_t start = 0;             // the default, an option's number where it has options
+        int32_t min = 0;               // a number's range, the options' numbers for options
+        int32_t max = 0;
+        Texts options;   // the options' names, none for a number
+        EntryPlace at;
+    };
+
     /// Forgets every entry.
     void clear();
 
     /// Where the entries of the whole game stand, such as its players: game.yml, or the id of a
     /// game in C++.
     const char* file = "";
-    uint8_t players = 1;     // the most players the game takes
-    uint8_t balls = BALLS;   // the balls each player plays
+    uint8_t players = 1;                  // the most players the game takes
+    uint8_t balls = BALLS;                // the balls each player plays
+    const char* ballsSetting = nullptr;   // the setting that gives the balls, nullptr for balls
+    Setting settings[SETTINGS];
+    uint8_t settingCount = 0;
     Variable variables[VariableStore::VARIABLES];
     uint8_t variableCount = 0;
     Phase intro;

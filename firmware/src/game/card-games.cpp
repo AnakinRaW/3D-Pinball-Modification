@@ -96,6 +96,7 @@ bool CardGame::check(Machine& machine) {
     // A game whose files hold a mistake is not checked further, since the check would report what
     // the files left out.
     sound = read && e.check(machine, mistakes);
+    settings = sound ? e.settingCount() : 0;
     if (!sound) {
         logWarning("game", "%s: %u mistakes, the first %s:%u:%u: %s", gameId,
                    unsigned(mistakes.count), first.file, unsigned(first.line),
@@ -106,6 +107,38 @@ bool CardGame::check(Machine& machine) {
 
 const FileProblem* CardGame::mistake() const {
     return checked && !sound ? &first : nullptr;
+}
+
+uint8_t CardGame::settingCount() const {
+    return settings;
+}
+
+bool CardGame::setting(uint8_t i, GameSetting& out) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr && e->setting(i, out);
+}
+
+int32_t CardGame::settingValue(uint8_t i) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->settingValue(i) : 0;
+}
+
+bool CardGame::changeSetting(uint8_t i, int32_t value) {
+    GameInterpreter* e = engine();
+    return e != nullptr && e->changeSetting(i, value);
+}
+
+bool CardGame::readSettings(const FileSystem& files, CardWait* wait) {
+    Quiet quiet;
+    bool read = false;
+    GameInterpreter& e = games->bind(*this, quiet, read);
+    // A game bound anew is checked anew, which gives its settings their defaults.
+    return read && e.check(games->machine) && e.readSettings(files, wait);
+}
+
+bool CardGame::writeSettings(const FileSystem& files, CardWait* wait) {
+    GameInterpreter* e = engine();
+    return e != nullptr && e->writeSettings(files, wait);
 }
 
 void CardGame::seed(uint32_t value) {

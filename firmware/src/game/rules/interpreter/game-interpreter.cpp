@@ -8,6 +8,9 @@
 #include "core/clock.h"
 #include "game/game-lights.h"
 #include "game/machine.h"
+#include "game/game-drain.h"
+#include "game/game-scoop.h"
+#include "game/rules/loader/settings-file.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 #include <stdarg.h>
@@ -18,14 +21,16 @@ namespace {
 
 /// The name each kind of object takes in an event's or a state's name, in the order of RuleKind.
 constexpr const char* KIND_NAMES[RULE_KINDS] = {"timer", "counter", "accrual", "sequence",
-                                                "shot",  "group",   "awards",  "hurry"};
+                                                "shot",  "group",   "awards",  "hurry",
+                                                "combo", "choice"};
 
 /// The events each kind of object raises, in the order of its Events.
 constexpr uint8_t EVENTS_MAX = 3;
 constexpr const char* KIND_EVENTS[RULE_KINDS][EVENTS_MAX] = {
     {"done", "tick", nullptr},      {"counted", "done", nullptr},  {"advanced", "done", nullptr},
     {"advanced", "done", "broken"}, {"hit", "collected", nullptr}, {"complete", "cleared", nullptr},
-    {"given", nullptr, nullptr},    {"done", nullptr, nullptr},
+    {"given", nullptr, nullptr},    {"done", nullptr, nullptr},    {"advanced", "broken", nullptr},
+    {"picked", nullptr, nullptr},
 };
 
 /// The events a mode raises, then the hidden end of its time limit.
@@ -70,6 +75,8 @@ enum Command : uint8_t {
     PLAYER_ADD,
     BALL_END,
     EXTRA_BALL,
+    BALL_ADD,
+    SCOOP_EJECT,
 };
 
 struct CommandName {
@@ -98,6 +105,8 @@ constexpr CommandName COMMANDS[] = {
     {"player.add", PLAYER_ADD, ""},
     {"ball.end", BALL_END, ""},
     {"extra_ball", EXTRA_BALL, ""},
+    {"ball.add", BALL_ADD, ""},
+    {"scoop.eject", SCOOP_EJECT, ""},
 };
 
 /// What a lamp's name names, as findLamp() gives it: a lamp, a group of the lamps, or a strip from
@@ -287,6 +296,12 @@ void GameInterpreter::start(Machine& on) {
     }
     playOver = false;
     phaseDone = false;
+    inPlay = 0;
+    wanted = 0;
+    underway = 0;
+    launchDue = false;
+    ejectDue = false;
+    multiball = false;
     strip.follow(*this);
     stack.start(modes[baseMode].mode, on);
     // The intro's lines run once the machine's variables are read, so they see the values. A
@@ -320,6 +335,11 @@ void GameInterpreter::play() {
     flush();
     // A player may join from now on.
     followPlayers();
+    // The first ball comes from the store.
+    if (machine->drain != nullptr) {
+        wanted = 1;
+        driveBalls();
+    }
 }
 
 void GameInterpreter::end() {
@@ -356,8 +376,94 @@ void GameInterpreter::event(const PinballEvent& e) {
     if (phase == Phase::STOPPED || !sound) {
         return;
     }
+    countBalls(e);
     scheduler.deliver(ruleEvent(e));
+    settleBalls(e);
     update(scheduler.time());
+}
+
+void GameInterpreter::countBalls(const PinballEvent& e) {
+    if (machine->drain == nullptr) {
+        return;
+    }
+    switch (e.type) {
+    case EventType::BALL_RELEASED:
+        underway = underway > 0 ? uint8_t(underway - 1) : 0;
+        inPlay = uint8_t(inPlay + 1);
+        launchDue = true;
+        if (inPlay == 2 && !multiball) {
+            multiball = true;
+            scheduler.raise(MULTIBALL_STARTED_EVENT);
+        }
+        break;
+    case EventType::RELEASE_FAILED:
+        // The store tries again with the next pass.
+        underway = underway > 0 ? uint8_t(underway - 1) : 0;
+        wanted = uint8_t(wanted + 1);
+        break;
+    case EventType::BALL_DRAINED:
+        inPlay = inPlay > 0 ? uint8_t(inPlay - 1) : 0;
+        break;
+    case EventType::SEA_LION_SHOT:
+    case EventType::BALL_IN_SCOOP:
+        // The first contact on the playfield after a release launches the ball.
+        if (launchDue) {
+            launchDue = false;
+            scheduler.raise(BALL_LAUNCHED_EVENT);
+        }
+        break;
+    default:
+        break;
+    }
+    flush();
+}
+
+void GameInterpreter::settleBalls(const PinballEvent& e) {
+    if (machine->drain == nullptr) {
+        return;
+    }
+    if (e.type == EventType::BALL_DRAINED) {
+        // A ball that a rule released in answer to the drain keeps the multiball and the ball.
+        const uint8_t balls = uint8_t(inPlay + wanted + underway);
+        if (multiball && balls < 2) {
+            multiball = false;
+            scheduler.raise(MULTIBALL_ENDED_EVENT);
+            flush();
+        }
+        if (phase == Phase::PLAY && balls == 0) {
+            endBall();
+        }
+    }
+    driveBalls();
+}
+
+void GameInterpreter::driveBalls() {
+    if (machine == nullptr) {
+        return;
+    }
+    GameDrain* drain = machine->drain;
+    if (drain != nullptr && wanted > 0 && !drain->releasing() && drain->release()) {
+        wanted = uint8_t(wanted - 1);
+        underway = uint8_t(underway + 1);
+    }
+    GameScoop* scoop = machine->scoop;
+    if (scoop == nullptr || !scoop->holding()) {
+        ejectDue = false;
+        return;
+    }
+    const bool rested = phase == Phase::PLAY && scoop->heldMs() >= SCOOP_EJECT_MS && !choosing();
+    if ((ejectDue || rested) && scoop->fire()) {
+        ejectDue = false;
+    }
+}
+
+void GameInterpreter::addBall() {
+    if (machine->drain == nullptr || inPlay + wanted + underway >= MACHINE_BALLS) {
+        DEBUG_LOG("GameInterpreter::addBall: every ball is in play or on its way\n");
+        return;
+    }
+    wanted = uint8_t(wanted + 1);
+    driveBalls();
 }
 
 void GameInterpreter::update(uint32_t now) {
@@ -365,6 +471,7 @@ void GameInterpreter::update(uint32_t now) {
         return;
     }
     scheduler.advance(now);
+    driveBalls();
     if (machine->lights != nullptr) {
         machine->lights->update(millis());
     }
@@ -449,7 +556,7 @@ void GameInterpreter::handOn() {
     } else if (player + 1 < playerCount) {
         changePlayer(uint8_t(player + 1));
         store.startBall();
-    } else if (ball < definition.balls) {
+    } else if (ball < balls()) {
         ball = uint8_t(ball + 1);
         changePlayer(0);
         store.startBall();
@@ -457,6 +564,11 @@ void GameInterpreter::handOn() {
         endPlay();
     }
     followPlayers();
+    // The next ball comes from the store.
+    if (!playOver && machine->drain != nullptr) {
+        wanted = 1;
+        driveBalls();
+    }
 }
 
 void GameInterpreter::followBonus() {
@@ -601,6 +713,22 @@ lv_subject_t* GameInterpreter::Values::value(const char* name) {
 void GameInterpreter::Values::adjust(SlideWidget& w, uint16_t item) {
     (void)item;
     game.strip.adjust(w, game);
+    // An option whose condition fails stays off the mode's slide.
+    const uint8_t b = w.kind == WidgetKind::BUTTON && game.building != GameDefinition::GAME
+                          ? game.findButton(w.name, strlen(w.name))
+                          : UINT8_MAX;
+    for (uint8_t i = 0; i < game.objectCount && b != UINT8_MAX; ++i) {
+        const Object& o = game.objects[i];
+        if (o.kind != RuleKind::CHOICE || o.mode != game.building) {
+            continue;
+        }
+        for (uint8_t k = 0; k < o.optionCount; ++k) {
+            const Option& option = game.options[o.firstOption + k];
+            if (option.button == b && !game.shows(option, o.mode)) {
+                w.skip = true;
+            }
+        }
+    }
 }
 
 bool GameInterpreter::Values::inState(const SlideWidget& w, const char* state, uint16_t item) {
@@ -640,6 +768,8 @@ bool GameInterpreter::build(Machine& on, FileReport& report) {
     declareVariables(report);
     declareModes(report);
     declareObjects(report);
+    declareButtons(on, report);
+    declareSettings(report);
     makeObjects(on, report);
     resolveModes(on, report);
     compileHandlers(report);
@@ -770,6 +900,115 @@ void GameInterpreter::declareObjects(FileReport& report) {
     }
 }
 
+void GameInterpreter::declareSettings(FileReport& report) {
+    for (uint8_t i = 0; i < definition.settingCount; ++i) {
+        const GameDefinition::Setting& s = definition.settings[i];
+        if (findSetting(s.name, strlen(s.name)) != i) {
+            problem(report, s.at, "setting \"%s\" declared twice", s.name);
+        }
+        if (s.min > s.max || s.start < s.min || s.start > s.max) {
+            problem(report, s.at, "setting \"%s\": default %ld outside %ld to %ld", s.name,
+                    long(s.start), long(s.min), long(s.max));
+        }
+        settings[i] = s.start;
+    }
+    ballsSetting = UINT8_MAX;
+    if (definition.ballsSetting == nullptr) {
+        return;
+    }
+    ballsSetting = findSetting(definition.ballsSetting, strlen(definition.ballsSetting));
+    const EntryPlace at{definition.file, 0, 0};
+    if (ballsSetting == UINT8_MAX) {
+        problem(report, at, "balls: setting \"%s\" unknown", definition.ballsSetting);
+        return;
+    }
+    const GameDefinition::Setting& s = definition.settings[ballsSetting];
+    if (s.options.count > 0 || s.min < 1 || s.max > UINT8_MAX) {
+        problem(report, at, "balls: setting \"%s\" holds no count of balls", s.name);
+        ballsSetting = UINT8_MAX;
+    }
+}
+
+uint8_t GameInterpreter::findSetting(const char* name, size_t length) const {
+    for (uint8_t i = 0; i < definition.settingCount; ++i) {
+        if (same(name, length, definition.settings[i].name)) {
+            return i;
+        }
+    }
+    return UINT8_MAX;
+}
+
+uint8_t GameInterpreter::balls() const {
+    return ballsSetting == UINT8_MAX ? definition.balls : uint8_t(settings[ballsSetting]);
+}
+
+bool GameInterpreter::setting(uint8_t i, GameSetting& out) const {
+    if (i >= definition.settingCount) {
+        return false;
+    }
+    const GameDefinition::Setting& s = definition.settings[i];
+    out.name = s.name;
+    out.label = s.label;
+    out.min = s.min;
+    out.max = s.max;
+    out.options = s.options.count > 0 ? definition.texts + s.options.first : nullptr;
+    return true;
+}
+
+int32_t GameInterpreter::settingValue(uint8_t i) const {
+    return i < definition.settingCount ? settings[i] : 0;
+}
+
+bool GameInterpreter::changeSetting(uint8_t i, int32_t value) {
+    if (i >= definition.settingCount || value < definition.settings[i].min ||
+        value > definition.settings[i].max) {
+        DEBUG_LOG("GameInterpreter::changeSetting: %u to %ld refused\n", unsigned(i), long(value));
+        return false;
+    }
+    settings[i] = value;
+    return true;
+}
+
+bool GameInterpreter::readSettings(const FileSystem& files, CardWait* wait) {
+    return definition.settingCount == 0 ||
+           SettingsFile::read(files, id(), definition, settings, wait);
+}
+
+bool GameInterpreter::writeSettings(const FileSystem& files, CardWait* wait) {
+    return definition.settingCount == 0 ||
+           SettingsFile::write(files, id(), definition, settings, wait);
+}
+
+void GameInterpreter::declareButtons(Machine& on, FileReport& report) {
+    for (uint8_t m = 0; m < definition.modeCount; ++m) {
+        const GameDefinition::Mode& d = definition.modes[m];
+        if (d.slide == nullptr) {
+            continue;
+        }
+        char path[NAME_BYTES];
+        snprintf(path, sizeof path, "%s/%s", id(), d.slide);
+        const SlideLayout* layout = on.slides.find(path);
+        for (uint16_t i = 0; layout != nullptr && i < layout->size(); ++i) {
+            const SlideWidget& w = (*layout)[i];
+            const size_t length = strlen(w.name);
+            if (w.kind != WidgetKind::BUTTON || length == 0 ||
+                findButton(w.name, length) != UINT8_MAX) {
+                continue;
+            }
+            if (buttonCount >= BUTTONS || length >= BUTTON_NAME_BYTES) {
+                problem(report, d.at, "mode \"%s\": button \"%s\" past the %u buttons kept", d.name,
+                        w.name, unsigned(BUTTONS));
+                continue;
+            }
+            Button& b = buttons[buttonCount];
+            b.game = this;
+            b.index = buttonCount++;
+            b.pressed = nextEvent++;
+            memcpy(b.name, w.name, length + 1);
+        }
+    }
+}
+
 uint8_t GameInterpreter::resolveEvents(GameDefinition::Texts texts, EventMatch* out, uint8_t room,
                                        const EntryPlace& at, const char* what, FileReport& report) {
     if (texts.count > room) {
@@ -881,6 +1120,69 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
                                          d.weightCount == 0 ? nullptr
                                                             : definition.weights + d.firstWeight);
                 break;
+            case RuleKind::COMBO: {
+                // An ordered combo follows the hits of its shots, any other the collections.
+                const uint8_t which = d.flag ? 0 : 1;
+                uint8_t n = 0;
+                for (uint16_t k = 0; k < d.texts.count; ++k) {
+                    const char* name = definition.texts[d.texts.first + k];
+                    const uint8_t s = findObject(RuleKind::SHOT, name, strlen(name));
+                    if (s == UINT8_MAX) {
+                        problem(report, d.at, "combo \"%s\": shot \"%s\" unknown", d.name, name);
+                    } else if (n >= Sequence::STEPS_MAX) {
+                        problem(report, d.at, "combo \"%s\": more than %u shots", d.name,
+                                unsigned(Sequence::STEPS_MAX));
+                    } else {
+                        matches[n++] = EventMatch{EventId(objects[s].firstEvent + which)};
+                    }
+                }
+                if (d.ms == 0 || d.ms > Sequence::WINDOW_MAX_MS) {
+                    problem(report, d.at, "combo \"%s\": window out of range", d.name);
+                }
+                o.rule = combos.make(context, matches, n, d.flag, d.ms, true,
+                                     Sequence::Events{e, NO_EVENT, EventId(e + 1)});
+                break;
+            }
+            case RuleKind::CHOICE: {
+                o.firstOption = optionCount;
+                uint8_t picked = 0;
+                for (uint16_t k = 0; k < d.texts.count; ++k) {
+                    const char* name = definition.texts[d.texts.first + k];
+                    const uint8_t b = findButton(name, strlen(name));
+                    if (b == UINT8_MAX) {
+                        problem(report, d.at,
+                                "choice \"%s\": option \"%s\" is no button of a slide", d.name,
+                                name);
+                    } else if (o.optionCount >= Choice::OPTIONS_MAX || optionCount >= OPTIONS) {
+                        problem(report, d.at, "choice \"%s\": past the options kept", d.name);
+                        break;
+                    }
+                    if (d.event != nullptr && strcmp(d.event, name) == 0) {
+                        picked = uint8_t(k);
+                    }
+                    Option& option = options[optionCount++];
+                    option.button = b == UINT8_MAX ? 0 : b;
+                    const char* when =
+                        k < d.conditions.count ? definition.texts[d.conditions.first + k] : nullptr;
+                    if (when != nullptr) {
+                        compile(when, false, d.mode, d.at, report, option.when);
+                    }
+                    ++o.optionCount;
+                }
+                if (o.optionCount == 0) {
+                    problem(report, d.at, "choice \"%s\": no option", d.name);
+                }
+                if (d.event != nullptr && o.optionCount > 0 &&
+                    strcmp(d.event, definition.texts[d.texts.first + picked]) != 0) {
+                    problem(report, d.at, "choice \"%s\": default \"%s\" is no option", d.name,
+                            d.event);
+                }
+                if (d.ms > Choice::TIME_MAX_MS) {
+                    problem(report, d.at, "choice \"%s\": time out of range", d.name);
+                }
+                o.rule = choices.make(context, o.optionCount, picked, d.ms, e);
+                break;
+            }
             case RuleKind::HURRY: {
                 const uint8_t v = store.find(d.name, strlen(d.name));
                 if (v == VariableStore::NONE || d.ms == 0 || d.ms > HurryUp::SPAN_MAX_MS) {
@@ -1032,6 +1334,15 @@ uint8_t GameInterpreter::findObject(RuleKind kind, const char* name, size_t leng
     return UINT8_MAX;
 }
 
+uint8_t GameInterpreter::findButton(const char* name, size_t length) const {
+    for (uint8_t i = 0; i < buttonCount; ++i) {
+        if (same(name, length, buttons[i].name)) {
+            return i;
+        }
+    }
+    return UINT8_MAX;
+}
+
 uint8_t GameInterpreter::findMode(const char* name, size_t length) const {
     for (uint8_t i = 0; i < modeCount; ++i) {
         if (same(name, length, modes[i].name)) {
@@ -1089,6 +1400,18 @@ bool GameInterpreter::resolveEvent(const char* text, EventMatch& out) const {
         out.id = BALL_ENDED_EVENT;
         return true;
     }
+    const struct {
+        const char* name;
+        EventId id;
+    } BALL_EVENTS[] = {{"ball.launched", BALL_LAUNCHED_EVENT},
+                       {"multiball.started", MULTIBALL_STARTED_EVENT},
+                       {"multiball.ended", MULTIBALL_ENDED_EVENT}};
+    for (const auto& b : BALL_EVENTS) {
+        if (same(text, length, b.name)) {
+            out.id = b.id;
+            return true;
+        }
+    }
     // <kind>.<name>.<event>
     const char* firstDot = firstDotOf(text, length);
     const char* lastDot = text + length;
@@ -1103,6 +1426,14 @@ bool GameInterpreter::resolveEvent(const char* text, EventMatch& out) const {
     const size_t nameLength = size_t(lastDot - 1 - name);
     const char* what = lastDot;
     const size_t whatLength = size_t(text + length - lastDot);
+    if (same(text, kindLength, "button")) {
+        const uint8_t b = findButton(name, nameLength);
+        if (b == UINT8_MAX || !same(what, whatLength, "pressed")) {
+            return false;
+        }
+        out.id = buttons[b].pressed;
+        return true;
+    }
     if (same(text, kindLength, "mode")) {
         const uint8_t m = findMode(name, nameLength);
         if (m == UINT8_MAX) {
@@ -1189,6 +1520,30 @@ bool GameInterpreter::Names::name(const char* text, size_t length, NameRef& out)
         return false;
     }
     uint16_t index = 0;
+    constexpr size_t SETTING_PREFIX = sizeof "setting." - 1;
+    if (length > SETTING_PREFIX && strncmp(text, "setting.", SETTING_PREFIX) == 0) {
+        const uint8_t s = game.findSetting(text + SETTING_PREFIX, length - SETTING_PREFIX);
+        if (s == UINT8_MAX || !game.addState(StateKind::SETTING, s, index)) {
+            return false;
+        }
+        out = NameRef{NameRef::Kind::STATE, index, 1};
+        return true;
+    }
+    const struct {
+        const char* name;
+        StateKind state;
+    } BALL_STATES[] = {{"balls.in_play", StateKind::BALLS_IN_PLAY},
+                       {"balls.locked", StateKind::BALLS_LOCKED},
+                       {"scoop.holding", StateKind::BALLS_LOCKED}};
+    for (const auto& b : BALL_STATES) {
+        if (same(text, length, b.name)) {
+            if (!game.addState(b.state, 0, index)) {
+                return false;
+            }
+            out = NameRef{NameRef::Kind::STATE, index, 1};
+            return true;
+        }
+    }
     if (same(text, length, "music.ended")) {
         if (!game.addState(StateKind::MUSIC_ENDED, mode, index)) {
             return false;
@@ -1221,10 +1576,12 @@ bool GameInterpreter::Names::name(const char* text, size_t length, NameRef& out)
         {"counter", "count", StateKind::COUNTER_COUNT},
         {"accrual", "collected", StateKind::ACCRUAL_COLLECTED},
         {"sequence", "length", StateKind::SEQUENCE_LENGTH},
+        {"combo", "count", StateKind::SEQUENCE_LENGTH},
         {"shot", "lit", StateKind::SHOT_LIT},
         {"shot", "ago", StateKind::SHOT_AGO},
         {"group", "lit", StateKind::GROUP_LIT},
         {"awards", "next", StateKind::AWARDS_NEXT},
+        {"choice", "open", StateKind::CHOICE_OPEN},
         {"mode", "running", StateKind::MODE_RUNNING},
         {"mode", "played", StateKind::MODE_PLAYED},
         {"mode", "completed", StateKind::MODE_COMPLETED},
@@ -1497,6 +1854,9 @@ void GameInterpreter::modeStarted(InterpretedMode& mode) {
         if (objects[i].kind == RuleKind::HURRY) {
             static_cast<HurryUp*>(objects[i].rule)->start();
         }
+        if (objects[i].kind == RuleKind::CHOICE) {
+            static_cast<Choice*>(objects[i].rule)->open();
+        }
     }
     if (run.timeout != UINT8_MAX) {
         static_cast<GameTimer*>(objects[run.timeout].rule)->start();
@@ -1528,10 +1888,79 @@ void GameInterpreter::buildSlide(ModeRun& run) {
     snprintf(path, sizeof path, "%s/%s", id(), run.slide);
     const SlideLayout* layout = machine->slides.find(path);
     lv_obj_t* parent = slideParent(run);
-    if (layout != nullptr && parent != nullptr) {
-        run.mode.slide.build(parent, *layout, values);
-        strip.attach(run.mode.slide, *this);
+    if (layout == nullptr || parent == nullptr) {
+        return;
     }
+    building = run.mode.index;
+    run.mode.slide.build(parent, *layout, values);
+    building = GameDefinition::GAME;
+    strip.attach(run.mode.slide, *this);
+    for (uint16_t i = 0; i < layout->size(); ++i) {
+        const SlideWidget& w = (*layout)[i];
+        const uint8_t b =
+            w.kind == WidgetKind::BUTTON ? findButton(w.name, strlen(w.name)) : UINT8_MAX;
+        lv_obj_t* object = run.mode.slide.object(i);
+        if (b != UINT8_MAX && object != nullptr) {
+            lv_obj_add_event_cb(object, buttonClicked, LV_EVENT_CLICKED, &buttons[b]);
+        }
+    }
+}
+
+void GameInterpreter::buttonClicked(lv_event_t* e) {
+    lv_async_call(buttonLater, lv_event_get_user_data(e));
+}
+
+void GameInterpreter::buttonLater(void* button) {
+    const Button* b = static_cast<const Button*>(button);
+    b->game->pressButton(b->index);
+}
+
+bool GameInterpreter::press(const char* button) {
+    const uint8_t b = findButton(button, strlen(button));
+    if (b == UINT8_MAX || phase == Phase::STOPPED || !sound) {
+        DEBUG_LOG("GameInterpreter::press: no button \"%s\" of a running game\n", button);
+        return false;
+    }
+    pressButton(b);
+    return true;
+}
+
+void GameInterpreter::pressButton(uint8_t button) {
+    if (phase == Phase::STOPPED || !sound) {
+        return;
+    }
+    scheduler.raise(buttons[button].pressed);
+    for (uint8_t i = 0; i < objectCount; ++i) {
+        const Object& o = objects[i];
+        if (o.kind != RuleKind::CHOICE || o.mode >= modeCount ||
+            !stack.running(modes[o.mode].mode)) {
+            continue;
+        }
+        Choice* choice = static_cast<Choice*>(o.rule);
+        for (uint8_t k = 0; k < o.optionCount && choice->waiting(); ++k) {
+            const Option& option = options[o.firstOption + k];
+            if (option.button == button && shows(option, o.mode)) {
+                choice->pick(k);
+            }
+        }
+    }
+    flush();
+    update(nowUs());
+}
+
+bool GameInterpreter::shows(const Option& option, uint8_t mode) {
+    return option.when == UINT16_MAX || holds(option.when, mode);
+}
+
+bool GameInterpreter::choosing() const {
+    for (uint8_t i = 0; i < objectCount; ++i) {
+        const Object& o = objects[i];
+        if (o.kind == RuleKind::CHOICE && o.mode < modeCount && stack.running(modes[o.mode].mode) &&
+            static_cast<const Choice*>(o.rule)->waiting()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void GameInterpreter::modeStopped(InterpretedMode& mode) {
@@ -1633,6 +2062,12 @@ int64_t GameInterpreter::Runner::state(uint16_t index) const {
     switch (s.kind) {
     case StateKind::MODE_RUNNING:
         return game.stack.running(game.modes[s.of].mode) ? 1 : 0;
+    case StateKind::SETTING:
+        return game.settings[s.of];
+    case StateKind::BALLS_IN_PLAY:
+        return game.inPlay;
+    case StateKind::BALLS_LOCKED:
+        return game.machine->scoop != nullptr && game.machine->scoop->holding() ? 1 : 0;
     case StateKind::MODE_PLAYED:
         return game.modes[s.of].played[player];
     case StateKind::MODE_COMPLETED:
@@ -1680,6 +2115,8 @@ int64_t GameInterpreter::Runner::state(uint16_t index) const {
         return static_cast<ShotGroup*>(rule)->litCount();
     case StateKind::AWARDS_NEXT:
         return static_cast<AwardList*>(rule)->upcoming();
+    case StateKind::CHOICE_OPEN:
+        return static_cast<Choice*>(rule)->waiting() ? 1 : 0;
     default:
         return 0;
     }
@@ -1724,6 +2161,13 @@ void GameInterpreter::Runner::run(uint8_t command, const int64_t* arguments, uin
         return;
     case EXTRA_BALL:
         g.giveExtraBall();
+        return;
+    case BALL_ADD:
+        g.addBall();
+        return;
+    case SCOOP_EJECT:
+        g.ejectDue = true;
+        g.driveBalls();
         return;
     default:
         break;

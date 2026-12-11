@@ -184,7 +184,11 @@ void GameLoader::readGame() {
                 d.players = uint8_t(number);
             }
         } else if (strcmp(key, "balls") == 0) {
-            if (whole(e, k->min, k->max, number)) {
+            const char* text = valueOf(e);
+            int64_t probe = 0;
+            if (text != nullptr && !readWhole(text, strlen(text), probe)) {
+                d.ballsSetting = keep(text);
+            } else if (whole(e, k->min, k->max, number)) {
                 d.balls = uint8_t(number);
             }
         } else if (strcmp(key, "variables") == 0) {
@@ -199,6 +203,10 @@ void GameLoader::readGame() {
             readShots(e);
         } else if (strcmp(key, "groups") == 0) {
             readGroups(e);
+        } else if (strcmp(key, "combos") == 0) {
+            readCombos(e);
+        } else if (strcmp(key, "settings") == 0) {
+            readSettings(e);
         } else {
             unknown(e);
         }
@@ -357,6 +365,124 @@ void GameLoader::readGroups(YamlTree::Id at) {
             return;
         }
         o->texts = keepList(e);
+    }
+}
+
+void GameLoader::readSettings(YamlTree::Id at) {
+    if (!isSection(at)) {
+        return;
+    }
+    GameDefinition& d = *definition;
+    const GameKeys::Key& keys = *GameKeys::entry(GameKeys::gameFile(), "settings");
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        if (!isSection(e)) {
+            continue;
+        }
+        if (d.settingCount >= GameDefinition::SETTINGS) {
+            full("settings");
+            return;
+        }
+        GameDefinition::Setting& s = d.settings[d.settingCount++];
+        s = GameDefinition::Setting{};
+        s.name = keep(tree.name(e));
+        s.at = place(e);
+        YamlTree::Id start = YamlTree::NONE;
+        bool minSeen = false;
+        bool maxSeen = false;
+        for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
+            const GameKeys::Key* is = keyOf(k, keys);
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
+            int64_t number = 0;
+            if (strcmp(key, "label") == 0) {
+                const char* text = valueOf(k);
+                s.label = text != nullptr ? keep(text) : nullptr;
+            } else if (strcmp(key, "default") == 0) {
+                start = k;
+            } else if (strcmp(key, "min") == 0) {
+                minSeen = whole(k, is->min, is->max, number);
+                s.min = int32_t(number);
+            } else if (strcmp(key, "max") == 0) {
+                maxSeen = whole(k, is->min, is->max, number);
+                s.max = int32_t(number);
+            } else if (strcmp(key, "options") == 0) {
+                s.options = keepList(k);
+            } else {
+                unknown(k);
+            }
+        }
+        if (s.label == nullptr) {
+            problem(e, "setting \"%s\": label missing", s.name);
+        }
+        const char* text = start == YamlTree::NONE ? nullptr : valueOf(start);
+        if (text == nullptr) {
+            problem(e, "setting \"%s\": default missing", s.name);
+            continue;
+        }
+        if (s.options.count > 0) {
+            // A setting with options holds an option's number.
+            s.min = 0;
+            s.max = int32_t(s.options.count) - 1;
+            bool found = false;
+            for (uint16_t i = 0; i < s.options.count && !found; ++i) {
+                found = strcmp(d.texts[s.options.first + i], text) == 0;
+                s.start = int32_t(i);
+            }
+            if (!found) {
+                problem(start, "setting \"%s\": default \"%s\" is no option", s.name, text);
+            }
+            continue;
+        }
+        int64_t number = 0;
+        if (!minSeen || !maxSeen) {
+            problem(e, "setting \"%s\": min and max or options missing", s.name);
+        } else if (whole(start, s.min, s.max, number)) {
+            s.start = int32_t(number);
+        }
+    }
+}
+
+void GameLoader::readCombos(YamlTree::Id at) {
+    if (!isSection(at)) {
+        return;
+    }
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        if (!isSection(e)) {
+            continue;
+        }
+        GameDefinition::Object* o = object(RuleKind::COMBO, e, GameDefinition::GAME);
+        if (o == nullptr) {
+            return;
+        }
+        // A combo counts its shots in their order unless it says otherwise.
+        o->flag = true;
+        bool shotsSeen = false;
+        bool windowSeen = false;
+        for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
+            const GameKeys::Key* is = keyOf(k, *GameKeys::entry(GameKeys::gameFile(), "combos"));
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
+            if (strcmp(key, "shots") == 0) {
+                o->texts = keepList(k);
+                shotsSeen = true;
+            } else if (strcmp(key, "within") == 0) {
+                windowSeen = duration(k, o->ms);
+            } else if (strcmp(key, "ordered") == 0) {
+                flag(k, o->flag);
+            } else {
+                unknown(k);
+            }
+        }
+        if (!shotsSeen) {
+            problem(e, "combo \"%s\": shots missing", o->name);
+        }
+        if (!windowSeen) {
+            problem(e, "combo \"%s\": within missing", o->name);
+        }
     }
 }
 
@@ -546,6 +672,8 @@ void GameLoader::readMode(const char* fileName) {
             readAwards(e, mode);
         } else if (strcmp(key, "hurry") == 0) {
             readHurries(e, mode);
+        } else if (strcmp(key, "choices") == 0) {
+            readChoices(e, mode);
         } else if (strcmp(key, "on") == 0) {
             readHandlers(e, mode);
         } else {
@@ -764,6 +892,78 @@ void GameLoader::readAwards(YamlTree::Id at, uint8_t mode) {
         }
         if (!countSeen) {
             problem(e, "awards \"%s\": count missing", o->name);
+        }
+    }
+}
+
+void GameLoader::readChoices(YamlTree::Id at, uint8_t mode) {
+    if (!isSection(at)) {
+        return;
+    }
+    GameDefinition& d = *definition;
+    const GameKeys::Key& keys = *GameKeys::entry(GameKeys::modeFile(), "choices");
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        if (!isSection(e)) {
+            continue;
+        }
+        GameDefinition::Object* o = object(RuleKind::CHOICE, e, mode);
+        if (o == nullptr) {
+            return;
+        }
+        bool optionsSeen = false;
+        YamlTree::Id when = YamlTree::NONE;
+        for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
+            const GameKeys::Key* is = keyOf(k, keys);
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
+            if (strcmp(key, "options") == 0) {
+                o->texts = keepList(k);
+                optionsSeen = true;
+            } else if (strcmp(key, "default") == 0) {
+                const char* text = valueOf(k);
+                o->event = text == nullptr ? nullptr : keep(text);
+            } else if (strcmp(key, "time") == 0) {
+                duration(k, o->ms);
+            } else if (strcmp(key, "when") == 0) {
+                when = isSection(k) ? k : YamlTree::NONE;
+            } else {
+                unknown(k);
+            }
+        }
+        if (!optionsSeen) {
+            problem(e, "choice \"%s\": options missing", o->name);
+            continue;
+        }
+        if (when == YamlTree::NONE) {
+            continue;
+        }
+        // The conditions follow the options in their order, nullptr where an option has none.
+        o->conditions = GameDefinition::Texts{d.textCount, 0};
+        for (uint16_t k = 0; k < o->texts.count; ++k) {
+            if (d.textCount >= GameDefinition::TEXTS) {
+                full("texts");
+                break;
+            }
+            const char* option = d.texts[o->texts.first + k];
+            const char* condition = nullptr;
+            for (YamlTree::Id c = tree.first(when); c != YamlTree::NONE; c = tree.next(c)) {
+                if (strcmp(tree.name(c), option) == 0) {
+                    condition = valueOf(c);
+                }
+            }
+            d.texts[d.textCount++] = condition == nullptr ? nullptr : keep(condition);
+            o->conditions.count = uint16_t(o->conditions.count + 1);
+        }
+        for (YamlTree::Id c = tree.first(when); c != YamlTree::NONE; c = tree.next(c)) {
+            bool named = false;
+            for (uint16_t k = 0; k < o->texts.count; ++k) {
+                named = named || strcmp(tree.name(c), d.texts[o->texts.first + k]) == 0;
+            }
+            if (!named) {
+                problem(c, "choice \"%s\": \"%s\" is no option", o->name, tree.name(c));
+            }
         }
     }
 }

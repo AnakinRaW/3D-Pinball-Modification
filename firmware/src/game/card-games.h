@@ -48,6 +48,16 @@ public:
     bool check(Machine& machine) override;
 
     const FileProblem* mistake() const override;
+    /// Gets the settings the check found, also while another game of the card is bound.
+    uint8_t settingCount() const override;
+    bool setting(uint8_t i, GameSetting& out) const override;
+    int32_t settingValue(uint8_t i) const override;
+    bool changeSetting(uint8_t i, int32_t value) override;
+
+    /// Reads the game's files where another game of the card ran since, then its settings.
+    bool readSettings(const FileSystem& files, CardWait* wait) override;
+
+    bool writeSettings(const FileSystem& files, CardWait* wait) override;
     void seed(uint32_t value) override;
 
     /// Starts the game, after reading its files anew where another game of the card ran since.
@@ -81,7 +91,8 @@ private:
     char gameId[ID_BYTES] = {};
     char gameTitle[TITLE_BYTES] = {};
     bool checked = false;
-    bool sound = false;   // the files read and the check passed
+    bool sound = false;     // the files read and the check passed
+    uint8_t settings = 0;   // the settings the check found, kept for when another game is bound
     FileProblem first = {};
     char firstFile[FILE_BYTES] = {};
     char firstText[GameInterpreter::MISTAKE_BYTES] = {};

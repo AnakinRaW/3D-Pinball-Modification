@@ -271,7 +271,10 @@ static void testRead() {
                          "version: 1.2.0\n"
                          "title: Full House\n"
                          "players: 2\n"
-                         "balls: 3\n"
+                         "balls: rounds\n"
+                         "settings:\n"
+                         "  rounds: {label: Balls, default: 3, min: 1, max: 5}\n"
+                         "  level: {label: Difficulty, default: hard, options: [easy, hard]}\n"
                          "variables:\n"
                          "  score: 0\n"
                          "  bonus: {value: 5, scope: ball, times: multiplier}\n"
@@ -287,7 +290,9 @@ static void testRead() {
                          "shots:\n"
                          "  lane: {event: \"screen_tapped:0\", lamp: left, stay: true}\n"
                          "groups:\n"
-                         "  lanes: [lane]\n"},
+                         "  lanes: [lane]\n"
+                         "combos:\n"
+                         "  orbit: {shots: [lane], within: 3s, ordered: false}\n"},
             {"modes/base.yml", "priority: 0\n"
                                "runs: play\n"
                                "slide: play.yml\n"
@@ -320,7 +325,10 @@ static void testRead() {
                                   "done_when: score > 100\n"
                                   "kind: bonus\n"
                                   "hurry:\n"
-                                  "  bonus: {from: 50000, to: 10000, over: 20s}\n"},
+                                  "  bonus: {from: 50000, to: 10000, over: 20s}\n"
+                                  "choices:\n"
+                                  "  mission: {options: [ramp, orbit], default: orbit, time: 10s,"
+                                  " when: {orbit: score > 5}}\n"},
             {"modes/notes.txt", "not a mode"},
         });
     load("full", true);
@@ -328,7 +336,14 @@ static void testRead() {
     const GameDefinition& d = definition;
     TEST_ASSERT_EQUAL_STRING("game.yml", d.file);
     TEST_ASSERT_EQUAL_UINT8(2, d.players);
-    TEST_ASSERT_EQUAL_UINT8(3, d.balls);
+    TEST_ASSERT_EQUAL_STRING("rounds", d.ballsSetting);
+    TEST_ASSERT_EQUAL_UINT8(2, d.settingCount);
+    TEST_ASSERT_EQUAL_STRING("Balls", d.settings[0].label);
+    TEST_ASSERT_EQUAL_INT32(3, d.settings[0].start);
+    TEST_ASSERT_EQUAL_INT32(5, d.settings[0].max);
+    TEST_ASSERT_EQUAL_INT32(1, d.settings[1].start);
+    TEST_ASSERT_EQUAL_INT32(1, d.settings[1].max);
+    TEST_ASSERT_EQUAL_STRING("easy", d.texts[d.settings[1].options.first]);
     // The variables, with their places.
     TEST_ASSERT_EQUAL_UINT8(4, d.variableCount);
     TEST_ASSERT_EQUAL_STRING("bonus", d.variables[1].name);
@@ -337,7 +352,7 @@ static void testRead() {
     TEST_ASSERT_EQUAL_STRING("multiplier", d.variables[1].times);
     TEST_ASSERT_EQUAL_STRING("Bonus Hunter", d.variables[1].champion);
     TEST_ASSERT_EQUAL_STRING("game.yml", d.variables[1].at.file);
-    TEST_ASSERT_EQUAL_UINT16(8, d.variables[1].at.line);
+    TEST_ASSERT_EQUAL_UINT16(11, d.variables[1].at.line);
     TEST_ASSERT_EQUAL_UINT16(3, d.variables[1].at.column);
     TEST_ASSERT_EQUAL_UINT8(4, d.variables[2].size);
     TEST_ASSERT_TRUE(d.variables[2].scope == Scope::GAME);
@@ -372,8 +387,8 @@ static void testRead() {
     TEST_ASSERT_EQUAL_STRING("right", d.lamps[0].lamp);
     TEST_ASSERT_TRUE(d.lamps[0].color == LampColor::AMBER);
     TEST_ASSERT_EQUAL_UINT8(0, d.lamps[0].mode);
-    // The objects: the shot and the group of game.yml, then the mode's in their order.
-    TEST_ASSERT_EQUAL_UINT8(9, d.objectCount);
+    // The objects: the shot, the group and the combo of game.yml, then the mode's in their order.
+    TEST_ASSERT_EQUAL_UINT8(11, d.objectCount);
     const GameDefinition::Object* o = d.objects;
     TEST_ASSERT_TRUE(o[0].kind == RuleKind::SHOT);
     TEST_ASSERT_EQUAL_STRING("screen_tapped:0", o[0].event);
@@ -381,28 +396,39 @@ static void testRead() {
     TEST_ASSERT_TRUE(o[0].flag);
     TEST_ASSERT_TRUE(o[1].kind == RuleKind::GROUP);
     TEST_ASSERT_EQUAL_STRING("lane", d.texts[o[1].texts.first]);
-    TEST_ASSERT_EQUAL_UINT32(20000, o[2].ms);
-    TEST_ASSERT_EQUAL_UINT32(1500, o[3].ms);
-    TEST_ASSERT_EQUAL_UINT32(500, o[3].tickMs);
-    TEST_ASSERT_TRUE(o[4].kind == RuleKind::COUNTER);
-    TEST_ASSERT_EQUAL_INT32(3, o[4].target);
-    TEST_ASSERT_TRUE(o[4].repeat);
-    TEST_ASSERT_EQUAL_UINT16(1, o[4].texts.count);
-    TEST_ASSERT_TRUE(o[5].kind == RuleKind::ACCRUAL);
-    TEST_ASSERT_EQUAL_UINT16(2, o[5].texts.count);
-    TEST_ASSERT_TRUE(o[6].kind == RuleKind::SEQUENCE);
-    TEST_ASSERT_EQUAL_UINT32(2000, o[6].ms);
-    TEST_ASSERT_FALSE(o[6].flag);
-    TEST_ASSERT_TRUE(o[7].kind == RuleKind::AWARDS);
-    TEST_ASSERT_TRUE(o[7].order == AwardList::Order::WEIGHTED);
-    TEST_ASSERT_EQUAL_UINT8(3, o[7].weightCount);
-    TEST_ASSERT_EQUAL_UINT8(2, d.weights[o[7].firstWeight + 1]);
-    TEST_ASSERT_TRUE(o[8].kind == RuleKind::HURRY);
-    TEST_ASSERT_EQUAL_STRING("bonus", o[8].name);
-    TEST_ASSERT_EQUAL_INT64(50000, o[8].from);
-    TEST_ASSERT_EQUAL_INT64(10000, o[8].to);
-    TEST_ASSERT_EQUAL_UINT32(20000, o[8].ms);
-    TEST_ASSERT_EQUAL_UINT8(1, o[8].mode);
+    TEST_ASSERT_TRUE(o[2].kind == RuleKind::COMBO);
+    TEST_ASSERT_EQUAL_UINT32(3000, o[2].ms);
+    TEST_ASSERT_FALSE(o[2].flag);
+    TEST_ASSERT_EQUAL_STRING("lane", d.texts[o[2].texts.first]);
+    TEST_ASSERT_EQUAL_UINT32(20000, o[3].ms);
+    TEST_ASSERT_EQUAL_UINT32(1500, o[4].ms);
+    TEST_ASSERT_EQUAL_UINT32(500, o[4].tickMs);
+    TEST_ASSERT_TRUE(o[5].kind == RuleKind::COUNTER);
+    TEST_ASSERT_EQUAL_INT32(3, o[5].target);
+    TEST_ASSERT_TRUE(o[5].repeat);
+    TEST_ASSERT_EQUAL_UINT16(1, o[5].texts.count);
+    TEST_ASSERT_TRUE(o[6].kind == RuleKind::ACCRUAL);
+    TEST_ASSERT_EQUAL_UINT16(2, o[6].texts.count);
+    TEST_ASSERT_TRUE(o[7].kind == RuleKind::SEQUENCE);
+    TEST_ASSERT_EQUAL_UINT32(2000, o[7].ms);
+    TEST_ASSERT_FALSE(o[7].flag);
+    TEST_ASSERT_TRUE(o[8].kind == RuleKind::AWARDS);
+    TEST_ASSERT_TRUE(o[8].order == AwardList::Order::WEIGHTED);
+    TEST_ASSERT_EQUAL_UINT8(3, o[8].weightCount);
+    TEST_ASSERT_EQUAL_UINT8(2, d.weights[o[8].firstWeight + 1]);
+    TEST_ASSERT_TRUE(o[9].kind == RuleKind::HURRY);
+    TEST_ASSERT_EQUAL_STRING("bonus", o[9].name);
+    TEST_ASSERT_EQUAL_INT64(50000, o[9].from);
+    TEST_ASSERT_EQUAL_INT64(10000, o[9].to);
+    TEST_ASSERT_EQUAL_UINT32(20000, o[9].ms);
+    TEST_ASSERT_EQUAL_UINT8(1, o[9].mode);
+    TEST_ASSERT_TRUE(o[10].kind == RuleKind::CHOICE);
+    TEST_ASSERT_EQUAL_UINT16(2, o[10].texts.count);
+    TEST_ASSERT_EQUAL_STRING("orbit", o[10].event);
+    TEST_ASSERT_EQUAL_UINT32(10000, o[10].ms);
+    TEST_ASSERT_EQUAL_UINT16(2, o[10].conditions.count);
+    TEST_ASSERT_NULL(d.texts[o[10].conditions.first]);
+    TEST_ASSERT_EQUAL_STRING("score > 5", d.texts[o[10].conditions.first + 1]);
     // The handlers: a line, a list with lines for later, and a section that takes its event.
     TEST_ASSERT_EQUAL_UINT8(4, d.handlerCount);
     const GameDefinition::Handler* h = d.handlers;
@@ -431,11 +457,12 @@ static void testMistakes() {
     put("wrong", {
                      {"game.yml", "format: 2\n"
                                   "players: many\n"
-                                  "combos: {}\n"
+                                  "settings: {level: {label: Level}}\n"
                                   "colors: 3\n"
                                   "variables:\n"
                                   "  score: {scope: team}\n"
-                                  "intro: [score = 1]\n"},
+                                  "intro: [score = 1]\n"
+                                  "combos: {spin: {within: 1s}}\n"},
                      {"modes/a.yml", "priority: 300\n"
                                      "timeout: soon\n"
                                      "runs: ball\n"
@@ -448,17 +475,19 @@ static void testMistakes() {
                                      "    - after soon: [stop]\n"
                                      "  screen_held: {take: maybe}\n"
                                      "loud: true\n"
-                                     "kind: tally\n"},
+                                     "kind: tally\n"
+                                     "choices: {pick: {time: 1s}}\n"},
                      {"modes/b.yml", "priority: [1\n"},
                  });
     seen = load("wrong", false);
     const char* const expected[] = {
         "game.yml:1:1: format 2 needs a newer firmware",
         "game.yml:2:1: \"many\": a whole number from 1 to 4 expected",
-        "game.yml:3:1: combos needs a newer firmware",
+        "game.yml:3:12: setting \"level\": default missing",
         "game.yml:4:1: key \"colors\" unknown",
         "game.yml:6:11: scope \"team\" unknown",
         "game.yml:7:1: \"intro\": a section expected",
+        "game.yml:8:10: combo \"spin\": shots missing",
         "game.yml:0:0: title missing",
         "modes/a.yml:1:1: \"300\": a whole number from 0 to 255 expected",
         "modes/a.yml:2:1: \"soon\": a time such as 1500ms or 20s expected",
@@ -472,6 +501,7 @@ static void testMistakes() {
         "modes/a.yml:11:3: \"screen_held\": do missing",
         "modes/a.yml:12:1: key \"loud\" unknown",
         "modes/a.yml:13:1: kind \"tally\" unknown, bonus expected",
+        "modes/a.yml:14:11: choice \"pick\": options missing",
     };
     for (const char* text : expected) {
         TEST_ASSERT_TRUE_MESSAGE(std::find(seen.begin(), seen.end(), text) != seen.end(), text);
@@ -509,7 +539,7 @@ static void testKeys() {
     TEST_ASSERT_EQUAL_INT64(1, players->min);
     TEST_ASSERT_EQUAL_INT64(Game::MAX_PLAYERS, players->max);
     TEST_ASSERT_TRUE(GameKeys::find(game, "format")->required);
-    TEST_ASSERT_EQUAL(Value::NEWER, GameKeys::find(game, "combos")->value);
+    TEST_ASSERT_EQUAL(Value::WHOLE_OR_NAME, GameKeys::find(game, "balls")->value);
     TEST_ASSERT_NULL(GameKeys::find(game, "colour"));
     // A variable is a section whose short form is its starting value.
     const GameKeys::Key* variable = GameKeys::entry(game, "variables");
@@ -655,7 +685,8 @@ static void testLights() {
 
 static void testCardGames() {
     put("good", {
-                    {"game.yml", "format: 1\ntitle: Good Game\nvariables: {score: 0}\n"},
+                    {"game.yml", "format: 1\ntitle: Good Game\nvariables: {score: 0}\n"
+                                 "settings: {level: {label: Level, default: 2, min: 1, max: 3}}\n"},
                     {"modes/base.yml", "priority: 0\non: {screen_tapped: score += 10}\n"},
                 });
     put("bad", {
@@ -681,6 +712,9 @@ static void testCardGames() {
                                               std::to_string(unread->mistake()->column))
                                                  .c_str());
     TEST_ASSERT_EQUAL_STRING("format missing", unread->mistake()->text);
+    // A game keeps the count of its settings while another game is bound.
+    TEST_ASSERT_EQUAL_UINT8(1, good->settingCount());
+    TEST_ASSERT_EQUAL_UINT8(0, bad->settingCount());
     // A second offer reads nothing.
     const uint32_t opened = card.reads;
     TEST_ASSERT_EQUAL_PTR(good, cardGames.offer("good"));
@@ -705,6 +739,12 @@ static void testCardGames() {
     good->start(machine);
     TEST_ASSERT_EQUAL_UINT32(before, card.reads);
     good->stop();
+    // Reading the settings of a game binds it, so its values follow.
+    put("other", {{"game.yml", "format: 1\ntitle: Other\n"}, {"modes/base.yml", "priority: 0\n"}});
+    TEST_ASSERT_NULL(cardGames.offer("other")->mistake());
+    TEST_ASSERT_EQUAL_UINT8(1, good->settingCount());
+    TEST_ASSERT_TRUE(good->readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_INT32(2, good->settingValue(0));
     // The list holds GAMES games.
     for (uint8_t i = cardGames.count(); i < CardGames::GAMES; ++i) {
         TEST_ASSERT_NOT_NULL(cardGames.offer(("more" + std::to_string(i)).c_str()));

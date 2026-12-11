@@ -28,6 +28,8 @@ std::string bare(Value value, const Key& key) {
     switch (value) {
     case Value::WHOLE:
         return "{" + range(key) + "}";
+    case Value::WHOLE_OR_NAME:
+        return "{\"anyOf\": [{" + range(key) + "}, {\"type\": \"string\"}]}";
     case Value::DURATION:
         return "{\"anyOf\": [{\"type\": \"integer\", \"minimum\": 0, \"maximum\": " +
                std::to_string(GameKeys::LONGEST_MS) +

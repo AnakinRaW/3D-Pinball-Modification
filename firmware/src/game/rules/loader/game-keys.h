@@ -11,21 +11,22 @@ class GameKeys {
 public:
     /// What a key holds.
     enum class Value : uint8_t {
-        WHOLE,         // a whole number from min to max
-        DURATION,      // a time such as 1500ms or 20s, or a whole number of milliseconds
-        TEXT,          // a text
-        TEXTS,         // a text or a list of texts, such as events
-        FLAG,          // true or false
-        CHOICE,        // one of the choices
-        FILE,          // the name of a .yml file
-        LIGHTS,        // the name of a .lights file
-        WHOLES,        // a list of whole numbers from min to max
-        LINES,         // an action line or a list of them
-        TIMED_LINES,   // LINES, whose list may hold items such as "after 1500ms" with later lines
-        SECTION,       // the keys of keys
-        NAMED,         // names the game chooses, each holding what keys[0] describes
-        HANDLERS,      // events, each holding lines, a list with lines for later, or a section
-        NEWER,         // a key of the format that a newer firmware reads
+        WHOLE,           // a whole number from min to max
+        WHOLE_OR_NAME,   // a whole number from min to max, or a name such as a setting's
+        DURATION,        // a time such as 1500ms or 20s, or a whole number of milliseconds
+        TEXT,            // a text
+        TEXTS,           // a text or a list of texts, such as events
+        FLAG,            // true or false
+        CHOICE,          // one of the choices
+        FILE,            // the name of a .yml file
+        LIGHTS,          // the name of a .lights file
+        WHOLES,          // a list of whole numbers from min to max
+        LINES,           // an action line or a list of them
+        TIMED_LINES,     // LINES, whose list may hold items such as "after 1500ms" with later lines
+        SECTION,         // the keys of keys
+        NAMED,           // names the game chooses, each holding what keys[0] describes
+        HANDLERS,        // events, each holding lines, a list with lines for later, or a section
+        NEWER,           // a key of the format that a newer firmware reads
     };
 
     /// One key of a file or of a section.

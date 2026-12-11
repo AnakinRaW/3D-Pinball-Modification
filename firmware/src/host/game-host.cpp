@@ -297,6 +297,10 @@ void GameHost::startLaunched() {
     logInfo("host", "%s starts", running->id());
     // The game's directory is guarded before the game reads its first file.
     enter(Phase::INTRO);
+    // The settings take the values the operator saved for the game.
+    if (!running->readSettings(machine.files, nullptr)) {
+        logWarning("host", "%s: the settings could not be read", running->id());
+    }
     running->start(machine);
 }
 

@@ -23,6 +23,7 @@
 #include "game/rules/interpreter/game-builder.h"
 #include "game/rules/objects/accrual.h"
 #include "game/rules/objects/award-list.h"
+#include "game/rules/objects/choice.h"
 #include "game/rules/objects/counter.h"
 #include "game/rules/objects/game-timer.h"
 #include "game/rules/objects/hurry-up.h"
@@ -106,6 +107,13 @@ public:
     static constexpr uint8_t SEQUENCES = 8;
     static constexpr uint8_t AWARD_LISTS = 8;
     static constexpr uint8_t HURRIES = 8;
+    static constexpr uint8_t COMBOS = 8;
+    static constexpr uint8_t CHOICES = 8;
+    /// The named buttons of the game's slides, and the options of its choices together.
+    static constexpr uint8_t BUTTONS = 16;
+    static constexpr uint8_t OPTIONS = 32;
+    /// The longest name of a button, its end included.
+    static constexpr uint8_t BUTTON_NAME_BYTES = 32;
     /// The shots and the groups of shots.
     static constexpr uint8_t SHOTS = 16;
     static constexpr uint8_t GROUPS = 8;
@@ -117,6 +125,10 @@ public:
     static constexpr uint8_t WORDS = 64;
     /// The handlers waiting to run their actions later at once.
     static constexpr uint8_t PENDING = 16;
+    /// The balls the machine holds.
+    static constexpr uint8_t MACHINE_BALLS = 2;   // game-files.md: the machine holds two balls
+    /// How long a ball rests in the scoop before the game kicks it out, unless a choice is open.
+    static constexpr uint32_t SCOOP_EJECT_MS = 1000;   // a decision: as a pinball machine's lock
     /// The text of the machine's variables in their file.
     static constexpr size_t MACHINE_TEXT_BYTES = 1024;
     /// The file of the machine's variables in the game's directory.
@@ -232,6 +244,23 @@ public:
     /// Gets whether a mode of the game runs.
     bool running(ModeName mode) const;
 
+    uint8_t settingCount() const override { return definition.settingCount; }
+    bool setting(uint8_t i, GameSetting& out) const override;
+    int32_t settingValue(uint8_t i) const override;
+    bool changeSetting(uint8_t i, int32_t value) override;
+    bool readSettings(const FileSystem& files, CardWait* wait) override;
+    bool writeSettings(const FileSystem& files, CardWait* wait) override;
+
+    /// Presses a named button of the game's slides, as a touch on it does. The game raises
+    /// button.<name>.pressed, and an open choice of a running mode with the button among its
+    /// options picks it, where its condition holds.
+    ///
+    /// @return  False where no slide of the game names the button or the game does not run.
+    bool press(const char* button);
+
+    /// Gets whether a choice of a running mode waits for its pick.
+    bool choosing() const;
+
     /// Gets how many events the rules raised that were dropped since the game started.
     uint32_t droppedEvents() const { return scheduler.dropped(); }
 
@@ -257,6 +286,10 @@ private:
         MODE_COMPLETED,
         MUSIC_ENDED,
         GROUP_COMPLETED,
+        CHOICE_OPEN,
+        SETTING,
+        BALLS_IN_PLAY,
+        BALLS_LOCKED,
     };
 
     struct StateRef {
@@ -281,6 +314,22 @@ private:
         uint8_t lampTarget = 0;       // a lamp, a group or a strip, as findLamp() gives it
         Layer lit = {};               // the layer the shot's lamp lights on
         bool lampOn = false;
+        uint8_t firstOption = 0;   // a choice's first option among the options
+        uint8_t optionCount = 0;
+    };
+
+    /// A named button of the game's slides, which a press hands to the game.
+    struct Button {
+        GameInterpreter* game = nullptr;
+        uint8_t index = 0;
+        EventId pressed = NO_EVENT;
+        char name[BUTTON_NAME_BYTES] = {};
+    };
+
+    /// An option of a choice: its button and the code of its condition.
+    struct Option {
+        uint8_t button = 0;
+        uint16_t when = UINT16_MAX;   // UINT16_MAX for none
     };
 
     /// A mode with what it starts on, stops on and completes on.
@@ -395,6 +444,30 @@ private:
     void declareVariables(FileReport& report);
     void declareModes(FileReport& report);
     void declareObjects(FileReport& report);
+    void declareButtons(Machine& machine, FileReport& report);
+    void declareSettings(FileReport& report);
+
+    /// Finds a setting by its name, @p length characters long, UINT8_MAX for none.
+    uint8_t findSetting(const char* name, size_t length) const;
+
+    /// Gets the balls each player plays.
+    uint8_t balls() const;
+
+    /// Counts the balls in play from the drain's and the scoop's events, before the rules take
+    /// the event. A drained ball has left play when a rule answers it with ball.add. Does nothing
+    /// in a machine without a drain.
+    void countBalls(const PinballEvent& e);
+
+    /// Ends a multiball and the player's ball once the rules took a drain and no ball replaces
+    /// the drained one. Does nothing in a machine without a drain.
+    void settleBalls(const PinballEvent& e);
+
+    /// Asks the store for the balls it has to release, and the scoop to kick its ball out once it
+    /// rested SCOOP_EJECT_MS while no choice is open.
+    void driveBalls();
+
+    /// Asks the store for one more ball, unless the machine's balls are all in play.
+    void addBall();
     void makeObjects(Machine& machine, FileReport& report);
     void resolveModes(Machine& machine, FileReport& report);
     void compileHandlers(FileReport& report);
@@ -419,6 +492,20 @@ private:
     ///
     /// @return  Its place among the objects, UINT8_MAX for none.
     uint8_t findObject(RuleKind kind, const char* name, size_t length) const;
+
+    /// Finds a button by its name, @p length characters long, UINT8_MAX for none.
+    uint8_t findButton(const char* name, size_t length) const;
+
+    /// Presses a button by its place among the buttons.
+    void pressButton(uint8_t button);
+
+    /// Hands a press on a button's object to the game once LVGL is done with the press, since the
+    /// press may build the slide anew.
+    static void buttonClicked(lv_event_t* e);
+    static void buttonLater(void* button);
+
+    /// Gets whether an option of a choice shows: its condition holds or it has none.
+    bool shows(const Option& option, uint8_t mode);
 
     /// Finds a mode by its name, @p length characters long, UINT8_MAX for none.
     uint8_t findMode(const char* name, size_t length) const;
@@ -539,6 +626,21 @@ private:
     RulePool<ShotGroup, GROUPS> groups;
     RulePool<AwardList, AWARD_LISTS> awardLists;
     RulePool<HurryUp, HURRIES> hurries;
+    RulePool<Sequence, COMBOS> combos;
+    RulePool<Choice, CHOICES> choices;
+    Button buttons[BUTTONS];
+    uint8_t buttonCount = 0;
+    Option options[OPTIONS];
+    uint8_t optionCount = 0;
+    uint8_t building = GameDefinition::GAME;   // the mode whose slide builds
+    int32_t settings[GameDefinition::SETTINGS] = {};
+    uint8_t inPlay = 0;       // the balls on the playfield, the one resting in the scoop included
+    uint8_t wanted = 0;       // the balls the store still has to release
+    uint8_t underway = 0;     // the releases started whose ball has not come
+    bool launchDue = false;   // a ball came into the plunger lane and touched nothing yet
+    bool ejectDue = false;    // scoop.eject waits for the scoop's coil
+    bool multiball = false;   // two balls are in play or on their way
+    uint8_t ballsSetting = UINT8_MAX;   // the setting that gives the balls, UINT8_MAX for none
     Object objects[GameDefinition::OBJECTS + GameDefinition::MODES];
     uint8_t objectCount = 0;
     ModeRun modes[GameDefinition::MODES + 1];
@@ -558,7 +660,10 @@ private:
     Later later[PENDING];
     /// The event ball.ended, after play.started.
     static constexpr EventId BALL_ENDED_EVENT = FIRST_RAISED + 1;
-    EventId nextEvent = FIRST_RAISED + 2;
+    static constexpr EventId BALL_LAUNCHED_EVENT = FIRST_RAISED + 2;
+    static constexpr EventId MULTIBALL_STARTED_EVENT = FIRST_RAISED + 3;
+    static constexpr EventId MULTIBALL_ENDED_EVENT = FIRST_RAISED + 4;
+    EventId nextEvent = FIRST_RAISED + 5;
     uint16_t introFirst = 0;
     uint8_t introCount = 0;
     uint16_t introDone = UINT16_MAX;

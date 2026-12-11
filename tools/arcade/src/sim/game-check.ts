@@ -21,20 +21,21 @@ export interface RulePlace {
 
 // an object of the rules, with the fields its kind takes
 export interface RuleObject {
-  kind: "timer" | "counter" | "accrual" | "sequence" | "shot" | "group" | "awards" | "hurry";
+  kind: "timer" | "counter" | "accrual" | "sequence" | "shot" | "group" | "awards" | "hurry" | "combo" | "choice";
   name: string;
-  ms: number; // a timer's time, a sequence's window, a hurry-up's span
+  ms: number; // a timer's or a choice's time, a sequence's or a combo's window, a hurry-up's span
   tickMs: number;
   from: number; // a hurry-up's start value
   to: number; // a hurry-up's end value
   target: number; // a counter's target, the awards of a list
   repeat: boolean;
-  flag: boolean; // a sequence's order, a shot that stays lit
-  event: string | null; // the event that hits a shot
+  flag: boolean; // a sequence's or a combo's order, a shot that stays lit
+  event: string | null; // the event that hits a shot, a choice's default option
   lamp: string | null;
   order: "listed" | "shuffled" | "weighted";
   weights: number[];
-  texts: string[]; // the events counted, collected or followed, a group's shots
+  texts: string[]; // the events counted, collected or followed, shots, a choice's options
+  conditions: (string | null)[]; // a choice's: the condition of each option
   at: RulePlace;
 }
 

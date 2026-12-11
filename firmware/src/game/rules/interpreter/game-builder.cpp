@@ -10,6 +10,8 @@ void GameDefinition::clear() {
     // Every entry is written whole when it is added, so the counts alone forget the entries.
     players = 1;
     balls = BALLS;
+    ballsSetting = nullptr;
+    settingCount = 0;
     variableCount = 0;
     intro = Phase{};
     postGame = Phase{};
@@ -219,6 +221,49 @@ GameBuilder& GameBuilder::group(GroupName group, std::initializer_list<ShotName>
     return *this;
 }
 
+GameBuilder& GameBuilder::setting(const char* name, const char* label, int32_t start, int32_t min,
+                                  int32_t max) {
+    if (definition.settingCount >= GameDefinition::SETTINGS) {
+        full("settings");
+        return *this;
+    }
+    GameDefinition::Setting& s = definition.settings[definition.settingCount++];
+    s = GameDefinition::Setting{};
+    s.name = name;
+    s.label = label;
+    s.start = start;
+    s.min = min;
+    s.max = max;
+    s.at = EntryPlace{definition.file, 0, 0};
+    return *this;
+}
+
+GameBuilder& GameBuilder::setting(const char* name, const char* label,
+                                  std::initializer_list<const char*> options, int32_t start) {
+    const uint8_t before = definition.settingCount;
+    setting(name, label, start, 0, int32_t(options.size()) - 1);
+    if (definition.settingCount > before) {
+        definition.settings[before].options = keep(options);
+    }
+    return *this;
+}
+
+GameBuilder& GameBuilder::ballsFrom(const char* setting) {
+    definition.ballsSetting = setting;
+    return *this;
+}
+
+GameBuilder& GameBuilder::combo(ComboName combo, std::initializer_list<ShotName> shots,
+                                uint32_t windowMs, bool ordered) {
+    GameDefinition::Object* o = object(RuleKind::COMBO, combo.name, GameDefinition::GAME);
+    if (o != nullptr) {
+        o->texts = keep(shots);
+        o->ms = windowMs;
+        o->flag = ordered;
+    }
+    return *this;
+}
+
 ModeBuilder GameBuilder::mode(ModeName name) {
     if (definition.modeCount >= GameDefinition::MODES) {
         full("modes");
@@ -350,6 +395,19 @@ ModeBuilder& ModeBuilder::sequence(SequenceName sequence, std::initializer_list<
         o->ms = windowMs;
         o->flag = ordered;
         o->repeat = repeat;
+    }
+    return *this;
+}
+
+ModeBuilder& ModeBuilder::choice(ChoiceName choice, std::initializer_list<const char*> options,
+                                 uint8_t defaultOption, uint32_t timeMs,
+                                 std::initializer_list<const char*> when) {
+    GameDefinition::Object* o = game->object(RuleKind::CHOICE, choice.name, mode);
+    if (o != nullptr) {
+        o->texts = game->keep(options);
+        o->conditions = game->keep(when);
+        o->ms = timeMs;
+        o->event = defaultOption < options.size() ? options.begin()[defaultOption] : nullptr;
     }
     return *this;
 }

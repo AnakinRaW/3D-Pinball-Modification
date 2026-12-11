@@ -44,7 +44,7 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(game({ ...base, format: 2 })).toBe(false);
     expect(game({ ...base, players: 5 })).toBe(false);
     expect(game({ ...base, colour: "red" })).toBe(false);
-    expect(game({ ...base, combos: {} })).toBe(false); // a newer firmware reads it
+    expect(game({ ...base, settings: { level: { label: "Level" } } })).toBe(false); // no default
     expect(game({ ...base, variables: { bonus: { scope: "team" } } })).toBe(false);
     expect(game({ ...base, shots: { left: { lamp: "lane_1" } } })).toBe(false); // event missing
 

@@ -5,7 +5,9 @@
 #pragma once
 
 class FileSystem;
+class GameDrain;
 class GameLights;
+class GameScoop;
 class Lamps;
 class RotatingSeaLion;
 class Screen;
@@ -22,4 +24,6 @@ struct Machine {
     RotatingSeaLion& seaLion;       // the sea lion's shots and turns
     SlideFiles& slides;             // the slides the firmware carries, by their files' names
     GameLights* lights = nullptr;   // the light shows of the modes, nullptr where none plays
+    GameDrain* drain = nullptr;     // the drain and its store of balls, nullptr where none is built
+    GameScoop* scoop = nullptr;     // the scoop, nullptr where none is built
 };

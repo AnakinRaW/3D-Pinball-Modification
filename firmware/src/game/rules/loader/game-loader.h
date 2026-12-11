@@ -120,6 +120,9 @@ private:
     void readPhase(YamlTree::Id at, GameDefinition::Phase& phase);
     void readShots(YamlTree::Id at);
     void readGroups(YamlTree::Id at);
+    void readCombos(YamlTree::Id at);
+    void readSettings(YamlTree::Id at);
+    void readChoices(YamlTree::Id at, uint8_t mode);
 
     // The entries of a mode's file.
     void readMode(const char* name);

@@ -35,6 +35,7 @@ private:
     friend class Sounds;
     friend class SlideFiles;
     friend class GameLoader;
+    friend class SettingsFile;
 
     /// Gets a file at any place of the card.
     ///

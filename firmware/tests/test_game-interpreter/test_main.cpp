@@ -18,6 +18,11 @@
 //                mode stops
 //   objects      the counters, accruals, sequences, shots, groups and hurry-ups raise their events
 //                and give their states, and a shot's lamp follows its state and its mode
+//   combo        an ordered combo counts its shots' hits round and round, any other the lit shots
+//                collected, and a run that waits too long breaks
+//   choice       a slide's button raises its event, an open choice picks the option pressed or
+//                tapped, holds back an option whose condition fails and picks its default once
+//                its time runs out
 //   slide        a mode's slide shows the variables while the mode runs
 //   strip        a slide's strip of players follows the players and their scores, and a stage
 //                takes the slides in place of the screen
@@ -28,6 +33,11 @@
 //   bonus        the bonus mode runs between a ball's end and the next ball, which waits for it,
 //                an extra ball gives the same player the next ball, and a ball's variables start
 //                again with each ball
+//   settings     the settings start at their defaults, read their values from the game's file and
+//                write them back, the rules read them, and the balls come from one
+//   balls        the store releases each ball, the first contact launches it, a drain ends the
+//                ball unless a rule releases a further one, a second ball starts a multiball,
+//                and the scoop kicks its ball out after a rest unless a choice is open
 //   seed         a seed repeats the draws of a game
 //
 // Run: pio test -e computer, which runs in CI as well.
@@ -38,6 +48,8 @@
 #include "components/screen.h"
 #include "components/sounds.h"
 #include "components/video-player.h"
+#include "game/game-drain.h"
+#include "game/game-scoop.h"
 #include "game/machine.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "host/file-system-access.h"
@@ -259,7 +271,9 @@ static void testEventNames() {
     TEST_ASSERT_EQUAL_UINT16(0, uint16_t(EventType::MUSIC_ENDED));
     TEST_ASSERT_EQUAL_UINT16(2, uint16_t(EventType::SCREEN_TAPPED));
     TEST_ASSERT_EQUAL_UINT16(5, uint16_t(EventType::SEA_LION_SHOT));
-    TEST_ASSERT_EQUAL_UINT16(6, PINBALL_EVENT_TYPES);
+    TEST_ASSERT_EQUAL_UINT16(6, uint16_t(EventType::BALL_DRAINED));
+    TEST_ASSERT_EQUAL_UINT16(11, uint16_t(EventType::BALL_LEFT_SCOOP));
+    TEST_ASSERT_EQUAL_UINT16(12, PINBALL_EVENT_TYPES);
     TEST_ASSERT_EQUAL_UINT16(0, uint16_t(DriverEventType::DEVICE_FAILED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(DriverEventType::SOLENOID_HIT));
     for (uint16_t i = 0; i < PINBALL_EVENT_TYPES; ++i) {
@@ -272,7 +286,7 @@ static void testEventNames() {
     TEST_ASSERT_TRUE(pinballEventType("screen_tapped:1", strlen("screen_tapped"), type));
     TEST_ASSERT_TRUE(type == EventType::SCREEN_TAPPED);
     TEST_ASSERT_FALSE(pinballEventType("screen_tap", strlen("screen_tap"), type));
-    TEST_ASSERT_FALSE(pinballEventType("ball_drained", strlen("ball_drained"), type));
+    TEST_ASSERT_FALSE(pinballEventType("solenoid_hit", strlen("solenoid_hit"), type));
 }
 
 static void defineBroken(GameBuilder& g) {
@@ -755,6 +769,160 @@ static void testObjects() {
     game.stop();
 }
 
+static void defineCombo(GameBuilder& g) {
+    constexpr ShotName LEFT_SHOT{"left"};
+    constexpr ShotName RIGHT_SHOT{"right"};
+    constexpr ComboName ORBIT{"orbit"};
+    constexpr ComboName LIT{"lit"};
+    g.variable("run", 0, Scope::GAME)
+        .variable("broken", 0, Scope::GAME)
+        .variable("count", -1, Scope::GAME)
+        .variable("lit", 0, Scope::GAME);
+    g.shot(LEFT_SHOT, {EventType::SCREEN_TAPPED, 0})
+        .shot(RIGHT_SHOT, {EventType::SCREEN_TAPPED, 1});
+    g.combo(ORBIT, {LEFT_SHOT, RIGHT_SHOT}, 1000).combo(LIT, {LEFT_SHOT, RIGHT_SHOT}, 1000, false);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(ORBIT.advanced(), {"run = event.value"})
+        .on(ORBIT.broken(), {"broken = event.value", "count = combo.orbit.count"})
+        .on(LIT.advanced(), {"lit = combo.lit.count"})
+        .on(EventType::SCREEN_HELD, {"light left", "light right"});
+}
+
+static void defineBadCombo(GameBuilder& g) {
+    g.shot(ShotName{"left"}, {EventType::SCREEN_TAPPED, 0});
+    g.combo(ComboName{"bad"}, {ShotName{"left"}, ShotName{"nowhere"}}, 0);
+}
+
+static void testCombo() {
+    static GameInterpreter game("combo", "combo", defineCombo);
+    begin(game);
+    game.play();
+    // The ordered combo takes its shots in their order and goes round them.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("run"));
+    later(game, 500);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("run"));
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("run"));
+    later(game, 900);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(3, game.value("run"));
+    // The run breaks once the next shot waits past its window, and the count starts over.
+    later(game, 1001);
+    TEST_ASSERT_EQUAL_INT64(3, game.value("broken"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("count"));
+    // The other combo counts only the shots collected while lit.
+    TEST_ASSERT_EQUAL_INT64(0, game.value("lit"));
+    hand(game, EventType::SCREEN_HELD);
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("lit"));
+    game.stop();
+    // A combo names only shots of the game and needs a window.
+    static GameInterpreter bad("bad-combo", "bad", defineBadCombo);
+    Mistakes report;
+    TEST_ASSERT_FALSE(bad.check(machine, report));
+    TEST_ASSERT_TRUE(report.holds("combo \"bad\": shot \"nowhere\" unknown"));
+    TEST_ASSERT_TRUE(report.holds("combo \"bad\": window out of range"));
+}
+
+static void defineChoice(GameBuilder& g) {
+    constexpr ChoiceName MISSION{"mission"};
+    g.variable("score", 0, Scope::GAME)
+        .variable("chosen", 0, Scope::GAME)
+        .variable("presses", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(EventType::SCREEN_TAPPED, {"score += 10"})
+        .on(ButtonName{"ramp"}.pressed(), {"presses += 1"});
+    g.mode(ModeName{"pick"})
+        .priority(10)
+        .slide("pick")
+        .startOn({EventType::SCREEN_HELD})
+        .stopOn({EventType::TOGGLE_SWITCHED})
+        .choice(MISSION, {"ramp", "orbit", "scoop"}, 1, 2000, {nullptr, nullptr, "score > 5"})
+        .on(MISSION.picked(), {"chosen = event.value + 1"});
+}
+
+static void defineBadChoice(GameBuilder& g) {
+    g.mode(ModeName{"base"}).priority(0).choice(ChoiceName{"bad"}, {"nowhere"}, 3);
+}
+
+// Reads the slide of the game pick from the card, with three buttons.
+static void putPickSlide() {
+    card.files["/games/pick/slides/pick.yml"] = "widgets:\n"
+                                                "  - {type: button, name: ramp, text: RAMP}\n"
+                                                "  - {type: button, name: orbit, text: ORBIT}\n"
+                                                "  - {type: button, name: scoop, text: SCOOP}\n";
+    const char* const names[] = {"pick"};
+    Mistakes report;
+    TEST_ASSERT_TRUE_MESSAGE(machine.slides.readGame(files, "pick", names, 1, report),
+                             report.seen.empty() ? "" : report.seen[0].c_str());
+}
+
+static void testChoice() {
+    putPickSlide();
+    static GameInterpreter game("pick", "pick", defineChoice);
+    begin(game);
+    game.play();
+    TEST_ASSERT_FALSE(game.choosing());
+    TEST_ASSERT_FALSE(game.press("nowhere"));
+    // The choice opens with its mode, and the option whose condition fails stays off the slide.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_TRUE(game.choosing());
+    lv_obj_t* slide = ScreenAccess::top(screen);
+    TEST_ASSERT_NOT_NULL(slide);
+    TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(slide));
+    // A press on the held-back option picks nothing. A press on an option picks it once.
+    TEST_ASSERT_TRUE(game.press("scoop"));
+    TEST_ASSERT_TRUE(game.choosing());
+    TEST_ASSERT_TRUE(game.press("ramp"));
+    TEST_ASSERT_FALSE(game.choosing());
+    TEST_ASSERT_EQUAL_INT64(1, game.value("chosen"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("presses"));
+    TEST_ASSERT_TRUE(game.press("ramp"));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("presses"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("chosen"));
+    // Once its condition holds, the option shows, and a tap on its button picks it.
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::SCREEN_TAPPED);
+    hand(game, EventType::SCREEN_HELD);
+    slide = ScreenAccess::top(screen);
+    TEST_ASSERT_EQUAL_UINT32(3, lv_obj_get_child_count(slide));
+    lv_obj_send_event(lv_obj_get_child(slide, 2), LV_EVENT_CLICKED, nullptr);
+    screen.render();
+    TEST_ASSERT_EQUAL_INT64(3, game.value("chosen"));
+    // The time picks the default option. The scoop holds its ball while the choice is open.
+    struct HeldScoop : GameScoop {
+        uint8_t fired = 0;
+        bool holding() const override { return true; }
+        uint32_t heldMs() const override { return 60000; }
+        bool fire() override {
+            fired = uint8_t(fired + 1);
+            return true;
+        }
+    } scoop;
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::SCREEN_HELD);
+    machine.scoop = &scoop;
+    later(game, 1999);
+    TEST_ASSERT_TRUE(game.choosing());
+    TEST_ASSERT_EQUAL_UINT8(0, scoop.fired);
+    later(game, 2);
+    TEST_ASSERT_FALSE(game.choosing());
+    machine.scoop = nullptr;
+    TEST_ASSERT_EQUAL_INT64(2, game.value("chosen"));
+    TEST_ASSERT_EQUAL_UINT8(1, scoop.fired);
+    game.stop();
+    // A choice names buttons of the mode's slide and picks one of its options.
+    static GameInterpreter bad("bad-choice", "bad", defineBadChoice);
+    Mistakes report;
+    TEST_ASSERT_FALSE(bad.check(machine, report));
+    TEST_ASSERT_TRUE(report.holds("choice \"bad\": option \"nowhere\" is no button of a slide"));
+}
+
 static void defineSlide(GameBuilder& g) {
     g.variable("score");
     g.mode(ModeName{"base"}).priority(0).on(EventType::SCREEN_TAPPED, {"score += 10"});
@@ -922,6 +1090,210 @@ static void testPlayers() {
     game.stop();
 }
 
+static void defineSettings(GameBuilder& g) {
+    g.setting("rounds", "Balls", 3, 1, 5)
+        .setting("level", "Difficulty", {"easy", "normal", "hard"}, 1)
+        .ballsFrom("rounds");
+    g.variable("level", -1, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(EventType::SCREEN_TAPPED, {"level = setting.level"})
+        .on(EventType::SCREEN_HELD, {"ball.end"});
+}
+
+static void defineBadSettings(GameBuilder& g) {
+    g.setting("rounds", "Balls", 9, 1, 5).setting("rounds", "Again", 1, 1, 5).ballsFrom("gone");
+}
+
+static void testSettings() {
+    static GameInterpreter game("settings", "settings", defineSettings);
+    Mistakes report;
+    TEST_ASSERT_TRUE(game.check(machine, report));
+    // The defaults stand until the file is read.
+    TEST_ASSERT_EQUAL_UINT8(2, game.settingCount());
+    TEST_ASSERT_EQUAL_INT32(3, game.settingValue(0));
+    TEST_ASSERT_EQUAL_INT32(1, game.settingValue(1));
+    GameSetting level;
+    TEST_ASSERT_TRUE(game.setting(1, level));
+    TEST_ASSERT_EQUAL_STRING("Difficulty", level.label);
+    TEST_ASSERT_EQUAL_INT32(2, level.max);
+    TEST_ASSERT_EQUAL_STRING("hard", level.options[2]);
+    TEST_ASSERT_FALSE(game.setting(2, level));
+    // The file gives the values it holds. A name the game lacks and a value outside its range
+    // change nothing.
+    card.files["/games/settings/settings.yml"] = "# saved by the host\n"
+                                                 "rounds: 1\n"
+                                                 "level: hard\n"
+                                                 "speed: 4\n";
+    TEST_ASSERT_TRUE(game.readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_INT32(1, game.settingValue(0));
+    TEST_ASSERT_EQUAL_INT32(2, game.settingValue(1));
+    card.files["/games/settings/settings.yml"] = "rounds: 7\nlevel: wild\n";
+    TEST_ASSERT_TRUE(game.readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_INT32(3, game.settingValue(0));
+    TEST_ASSERT_EQUAL_INT32(1, game.settingValue(1));
+    card.files.erase("/games/settings/settings.yml");
+    TEST_ASSERT_TRUE(game.readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_INT32(3, game.settingValue(0));
+    // A change stays inside the range and is written as the file.
+    TEST_ASSERT_FALSE(game.changeSetting(0, 6));
+    TEST_ASSERT_TRUE(game.changeSetting(0, 1));
+    TEST_ASSERT_TRUE(game.changeSetting(1, 2));
+    TEST_ASSERT_TRUE(game.writeSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_STRING("rounds: 1\nlevel: hard\n",
+                             card.files["/games/settings/settings.yml"].c_str());
+    // The rules read a setting, and the balls come from one.
+    begin(game);
+    game.play();
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("level"));
+    TEST_ASSERT_FALSE(game.done());
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    // A default outside its range, a setting declared twice and balls from no setting are
+    // mistakes.
+    static GameInterpreter bad("bad-settings", "bad", defineBadSettings);
+    Mistakes mistakes;
+    TEST_ASSERT_FALSE(bad.check(machine, mistakes));
+    TEST_ASSERT_TRUE(mistakes.holds("setting \"rounds\": default 9 outside 1 to 5"));
+    TEST_ASSERT_TRUE(mistakes.holds("setting \"rounds\" declared twice"));
+    TEST_ASSERT_TRUE(mistakes.holds("balls: setting \"gone\" unknown"));
+}
+
+// A drain that releases a ball whenever no release runs, until the test ends it.
+struct StandInDrain : GameDrain {
+    bool busy = false;
+    uint8_t releases = 0;
+
+    uint8_t stored() const override { return 1; }
+    bool release() override {
+        if (busy) {
+            return false;
+        }
+        busy = true;
+        ++releases;
+        return true;
+    }
+    bool releasing() const override { return busy; }
+};
+
+// A scoop that holds a ball while the test says so.
+struct StandInScoop : GameScoop {
+    bool ball = false;
+    uint32_t sinceMs = 0;
+    uint8_t fired = 0;
+
+    bool holding() const override { return ball; }
+    uint32_t heldMs() const override { return ball ? fakeMillis - sinceMs : 0; }
+    bool fire() override {
+        fired = uint8_t(fired + 1);
+        return true;
+    }
+};
+
+static StandInDrain standInDrain;
+static StandInScoop standInScoop;
+
+// Ends the release the game started, as the store's event does.
+static void released(GameInterpreter& game) {
+    standInDrain.busy = false;
+    hand(game, EventType::BALL_RELEASED);
+}
+
+static void defineBalls(GameBuilder& g) {
+    g.balls(2);
+    const char* const names[] = {"launched", "saved",   "started", "ended",
+                                 "ends",     "playing", "locked"};
+    for (const char* name : names) {
+        g.variable(name, 0, Scope::GAME);
+    }
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(GameEvent::ballLaunched(), {"launched += 1"})
+        .on(GameEvent::multiballStarted(), {"started += 1"})
+        .on(GameEvent::multiballEnded(), {"ended += 1"})
+        .on(GameEvent::ballEnded(), {"ends += 1"})
+        .on(EventType::SCREEN_HELD, {"ball.add"})
+        .on(EventType::TOGGLE_SWITCHED, {"playing = balls.in_play"})
+        .on(EventType::BALL_IN_SCOOP, {"locked = scoop.holding"});
+    // A ball save is a mode that answers a drain with a further ball while it runs.
+    g.mode(ModeName{"save"})
+        .priority(10)
+        .startOn({EventType::SCREEN_TAPPED})
+        .timeout(5000)
+        .on(EventType::BALL_DRAINED, {"ball.add", "saved += 1"});
+}
+
+static void testBalls() {
+    machine.drain = &standInDrain;
+    machine.scoop = &standInScoop;
+    standInDrain = StandInDrain{};
+    standInScoop = StandInScoop{};
+    static GameInterpreter game("balls", "balls", defineBalls);
+    begin(game);
+    // Play asks the store for the first ball, and the first contact after it launches the ball.
+    game.play();
+    TEST_ASSERT_EQUAL_UINT8(1, standInDrain.releases);
+    released(game);
+    hand(game, EventType::SEA_LION_SHOT);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("launched"));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("playing"));
+    // A drain while the ball save runs releases a further ball, and the ball goes on.
+    hand(game, EventType::SCREEN_TAPPED);
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("saved"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    TEST_ASSERT_EQUAL_UINT8(2, standInDrain.releases);
+    released(game);
+    hand(game, EventType::BALL_IN_SCOOP);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("launched"));
+    // A second ball starts a multiball, and a third is refused.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(3, standInDrain.releases);
+    released(game);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("started"));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(3, standInDrain.releases);
+    // The ball save replaces a drained ball of the multiball, which goes on.
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("saved"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ended"));
+    TEST_ASSERT_EQUAL_UINT8(4, standInDrain.releases);
+    released(game);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("started"));
+    // Once the save is over, a drain down to one ball ends the multiball.
+    later(game, 5001);
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ended"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    // The scoop kicks its ball out once it has rested, which an open choice would hold back.
+    standInScoop.ball = true;
+    standInScoop.sinceMs = fakeMillis;
+    hand(game, EventType::BALL_IN_SCOOP);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("locked"));
+    later(game, GameInterpreter::SCOOP_EJECT_MS - 1);
+    TEST_ASSERT_EQUAL_UINT8(0, standInScoop.fired);
+    later(game, 2);
+    TEST_ASSERT_EQUAL_UINT8(1, standInScoop.fired);
+    standInScoop.ball = false;
+    hand(game, EventType::BALL_LEFT_SCOOP);
+    // The last ball's drain ends the ball, and the next ball comes from the store.
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ends"));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("saved"));
+    TEST_ASSERT_EQUAL_UINT8(5, standInDrain.releases);
+    released(game);
+    TEST_ASSERT_FALSE(game.done());
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    machine.drain = nullptr;
+    machine.scoop = nullptr;
+}
+
 static void defineBonus(GameBuilder& g) {
     g.players(2).balls(2);
     g.variable("score").variable("bonus", 0, Scope::BALL).variable("counted", 0, Scope::GAME);
@@ -1042,11 +1414,15 @@ int main() {
     RUN_TEST(testModes);
     RUN_TEST(testActions);
     RUN_TEST(testObjects);
+    RUN_TEST(testCombo);
+    RUN_TEST(testChoice);
     RUN_TEST(testSlide);
     RUN_TEST(testStrip);
     RUN_TEST(testMachineFile);
     RUN_TEST(testPlayers);
     RUN_TEST(testBonus);
+    RUN_TEST(testSettings);
+    RUN_TEST(testBalls);
     RUN_TEST(testSeed);
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

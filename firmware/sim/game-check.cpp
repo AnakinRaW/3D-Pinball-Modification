@@ -28,8 +28,8 @@ using emscripten::val;
 namespace {
 
 /// The names of the kinds of rule objects, in the order of RuleKind, as game.yml names them.
-constexpr const char* KINDS[] = {"timer", "counter", "accrual", "sequence",
-                                 "shot",  "group",   "awards",  "hurry"};
+constexpr const char* KINDS[] = {"timer", "counter", "accrual", "sequence", "shot",
+                                 "group", "awards",  "hurry",   "combo",    "choice"};
 static_assert(sizeof KINDS / sizeof KINDS[0] == RULE_KINDS, "a name for each kind");
 
 /// A memory card that holds the files of one game as text and serves reads only.
@@ -200,6 +200,7 @@ val object(const GameDefinition& d, const GameDefinition::Object& o) {
     }
     out.set("weights", weights);
     out.set("texts", texts(d, o.texts));
+    out.set("conditions", texts(d, o.conditions));
     out.set("at", place(o.at));
     return out;
 }

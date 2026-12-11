@@ -73,6 +73,23 @@ constexpr Key SHOT_KEYS[] = {
 };
 constexpr Key SHOT = section("", SHOT_KEYS, "A place on the playfield the player aims at.");
 constexpr Key GROUP = plain("", Value::TEXTS, "The shots of the group.");
+constexpr Key COMBO_KEYS[] = {
+    plain("shots", Value::TEXTS, "The shots of the combo.", true),
+    plain("within", Value::DURATION, "The time the next shot of a run has.", true),
+    plain("ordered", Value::FLAG,
+          "Whether the shots count in their order, round and round, or any lit one counts."),
+};
+constexpr Key COMBO = section("", COMBO_KEYS, "A run of shots, each within a time of the last.");
+
+constexpr Key SETTING_KEYS[] = {
+    plain("label", Value::TEXT, "What the host's page shows for the setting.", true),
+    whole("default", Value::WHOLE_OR_NAME, -BIGGEST, BIGGEST,
+          "The value it starts at, a number or the name of an option.", true),
+    whole("min", Value::WHOLE, -BIGGEST, BIGGEST, "The smallest number it takes."),
+    whole("max", Value::WHOLE, -BIGGEST, BIGGEST, "The largest number it takes."),
+    plain("options", Value::TEXTS, "The names it takes, which the rules read by their number."),
+};
+constexpr Key SETTING = section("", SETTING_KEYS, "A setting the operator sets on the host.");
 
 constexpr Key GAME_KEYS[] = {
     whole("format", Value::WHOLE, GameKeys::FORMAT, GameKeys::FORMAT,
@@ -80,15 +97,16 @@ constexpr Key GAME_KEYS[] = {
     plain("version", Value::TEXT, "The game's version, such as 1.2.0."),
     plain("title", Value::TEXT, "The game's name on its card.", true),
     whole("players", Value::WHOLE, 1, Game::MAX_PLAYERS, "The players that may play at once."),
-    whole("balls", Value::WHOLE, 1, BALLS_MAX, "The balls of each player."),
+    whole("balls", Value::WHOLE_OR_NAME, 1, BALLS_MAX,
+          "The balls of each player, or the setting that gives them."),
     named("variables", VARIABLE, "The game's variables by their names."),
     named("champions", CHAMPION, "A title for the best value of a variable, by its name."),
     section("intro", PHASE_KEYS, "What runs before Play."),
     section("post_game", PHASE_KEYS, "What runs after Play."),
     named("shots", SHOT, "The shots by their names."),
     named("groups", GROUP, "Groups of shots by their names."),
-    plain("combos", Value::NEWER, "Combos, which a newer firmware reads."),
-    plain("settings", Value::NEWER, "Settings, which a newer firmware reads."),
+    named("combos", COMBO, "Combos by their names."),
+    named("settings", SETTING, "The settings by their names."),
 };
 constexpr Key GAME_FILE = section("", GAME_KEYS, "A game's game.yml.");
 
@@ -128,6 +146,14 @@ constexpr Key HURRY_KEYS[] = {
     plain("over", Value::DURATION, "The time it falls over.", true),
 };
 constexpr Key HURRY = section("", HURRY_KEYS, "A variable that falls over a time.");
+constexpr Key OPTION_WHEN = plain("", Value::TEXT, "The condition that shows the option.");
+constexpr Key CHOICE_KEYS[] = {
+    plain("options", Value::TEXTS, "The buttons of the mode's slide the player picks from.", true),
+    plain("default", Value::TEXT, "The option the time picks, the first where none is named."),
+    plain("time", Value::DURATION, "The time the choice waits, as long as the mode where none."),
+    named("when", OPTION_WHEN, "The condition that shows an option, by the option's name."),
+};
+constexpr Key CHOICE = section("", CHOICE_KEYS, "Options the player picks one of by touch.");
 
 constexpr Key MODE_KEYS[] = {
     whole("priority", Value::WHOLE, 0, PRIORITY_MAX, "The mode's place above the others."),
@@ -147,6 +173,7 @@ constexpr Key MODE_KEYS[] = {
     named("sequences", SEQUENCE, "The mode's sequences by their names."),
     named("awards", AWARDS, "The mode's award lists by their names."),
     named("hurry", HURRY, "Variables that fall over a time, by their names."),
+    named("choices", CHOICE, "The mode's choices by their names."),
     plain("on", Value::HANDLERS, "What the mode does on each event."),
     choice("kind", KINDS, "The bonus, which runs between a ball's end and the next ball."),
 };

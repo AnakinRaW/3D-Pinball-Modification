@@ -28,6 +28,16 @@ export function objectSummary(o: RuleObject): string {
       return `${o.target} awards, ${o.order}${o.weights.length > 0 ? ` ${o.weights.join(":")}` : ""}`;
     case "hurry":
       return `${o.from} → ${o.to} over ${duration(o.ms)}`;
+    case "combo":
+      return `${o.texts.join(o.flag ? " → " : " + ")} within ${duration(o.ms)}`;
+    case "choice":
+      return [
+        o.texts.map((t, i) => (o.conditions[i] ? `${t} if ${o.conditions[i]}` : t)).join(" | "),
+        o.event && `default ${o.event}`,
+        o.ms > 0 && `within ${duration(o.ms)}`,
+      ]
+        .filter(Boolean)
+        .join(", ");
   }
 }
 

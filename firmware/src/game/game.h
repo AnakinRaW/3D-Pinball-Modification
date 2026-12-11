@@ -11,6 +11,17 @@
 #include <stdint.h>
 
 struct GameDefinition;
+class CardWait;
+class FileSystem;
+
+/// A setting of a game as the host's page shows it.
+struct GameSetting {
+    const char* name = nullptr;
+    const char* label = nullptr;
+    int32_t min = 0;   // a number's range, the options' numbers for options
+    int32_t max = 0;
+    const char* const* options = nullptr;   // the options' names, nullptr for a number
+};
 
 class Game {
 public:
@@ -119,6 +130,55 @@ public:
     ///
     /// @return  nullptr where the game holds none or was not checked.
     virtual const FileProblem* mistake() const { return nullptr; }
+
+    /// Gets how many settings the game offers on its page of the host's settings.
+    virtual uint8_t settingCount() const { return 0; }
+
+    /// Gets a setting the host shows.
+    ///
+    /// @param i  Counted from 0, below settingCount().
+    /// @return   False where @p i is past the settings.
+    virtual bool setting(uint8_t i, GameSetting& out) const {
+        (void)i;
+        (void)out;
+        return false;
+    }
+
+    /// Gets a setting's value, an option's number for a setting with options.
+    virtual int32_t settingValue(uint8_t i) const {
+        (void)i;
+        return 0;
+    }
+
+    /// Changes a setting's value for the games to come, until readSettings() or a restart.
+    ///
+    /// @return  False where @p i is past the settings or @p value outside its range.
+    virtual bool changeSetting(uint8_t i, int32_t value) {
+        (void)i;
+        (void)value;
+        return false;
+    }
+
+    /// Reads the settings' values from the game's directory on the card.
+    ///
+    /// @param wait  Runs while the file waits for the card.
+    /// @return      False where the card cannot read them, which leaves the defaults.
+    /// @note        The main loop, while no game runs, since it waits for the card.
+    virtual bool readSettings(const FileSystem& files, CardWait* wait) {
+        (void)files;
+        (void)wait;
+        return true;
+    }
+
+    /// Writes the settings' values into the game's directory on the card.
+    ///
+    /// @return  False where the card cannot write them.
+    /// @note    The main loop, while no game runs, since it waits for the card.
+    virtual bool writeSettings(const FileSystem& files, CardWait* wait) {
+        (void)files;
+        (void)wait;
+        return true;
+    }
 
     /// Gets the rules the game runs: its variables, its modes with their handlers and its objects.
     ///

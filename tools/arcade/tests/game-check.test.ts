@@ -132,6 +132,7 @@ describe("the rules view's words", () => {
     order: "listed",
     weights: [],
     texts: [],
+    conditions: [],
     at: { file: "", line: 0, column: 0 },
     ...o,
   });
@@ -147,6 +148,10 @@ describe("the rules view's words", () => {
     expect(objectSummary(object({ kind: "shot", event: "lane_passed:1", lamp: "left", flag: true }))).toBe("lane_passed:1, lamp left, stays lit");
     expect(objectSummary(object({ kind: "awards", target: 3, order: "weighted", weights: [1, 2, 3] }))).toBe("3 awards, weighted 1:2:3");
     expect(objectSummary(object({ kind: "hurry", from: 500, to: 100, ms: 20000 }))).toBe("500 → 100 over 20s");
+    expect(objectSummary(object({ kind: "combo", texts: ["orbit", "ramp"], ms: 3000, flag: true }))).toBe("orbit → ramp within 3s");
+    expect(
+      objectSummary(object({ kind: "choice", texts: ["yes", "no"], conditions: [null, "score > 0"], event: "yes", ms: 5000 })),
+    ).toBe("yes | no if score > 0, default yes, within 5s");
   });
 
   it("writes a mistake without a place without one", () => {
