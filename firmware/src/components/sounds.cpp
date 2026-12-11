@@ -1,13 +1,14 @@
 #include "sounds.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <math.h>
 #include <stdio.h>
 
 constexpr char AUDIO_DIRECTORY[] = "audio/";            // sounds.md: the game's audio directory
 constexpr char MACHINE_AUDIO_DIRECTORY[] = "/audio/";   // sounds.md: the machine's sounds
 
-void Sounds::begin() {
+FLASHMEM void Sounds::begin() {
     musicVolume(settings.musicVolume);
     effectsVolume(settings.effectsVolume);
 }

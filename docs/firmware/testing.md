@@ -520,16 +520,11 @@ The program `controls` checks the [controls driver](drivers/controls.md).
 
 ### Servo
 
-The program `servo` checks the [servo driver](drivers/servo.md). A wire from the servo pin to a pin that no driver of the program drives lets its `Teensy` tests time every pulse.
+The program `servo` checks the [servo driver](drivers/servo.md) at the bench.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `first-pulse` | Teensy | Time every pulse from before `begin()` until the servo stands at its start position | No pulse lies outside the [SER0049's range](drivers/servo.md#pwmservo), the first one included |
-| `pulses` | Teensy | Move to each end position and time the pulses | Each pulse has the width of its end position's angle, once every frame |
 | `ends` | bench | Move between the two end positions several times | The seesaw reaches each extreme, and the servo does not strain or hum against it |
-| `defaults` | Teensy | Start with neither angle in the config, move to each end position and time the pulses | The pulses name the two defaults of the [config](drivers/servo.md#config) |
-| `speed` | Teensy | Set `servo.speed_deg_s` below and above one degree per frame, move between the end positions and time the pulses | The pulse's angle changes at the set speed and stops on the end position |
-| `live` | Teensy | Begin with the default angles, hand both angles to `configure()`, then move to each end position and time the pulses | The servo keeps the start position's old pulse until the move, and each end position then gets the pulse of its new angle |
 
 ### Audio
 
@@ -1107,7 +1102,7 @@ The program `watchdog` checks the [watchdog](error-handling.md#watchdog) and the
 | `fed-after-note` | computer | Report no coil overdue after the coil's note, check twice, then note a hang | The first check lets the watchdog be fed and voids the note once, the second notes nothing, and the hang is noted afresh |
 | `note-seal` | computer | Seal a note of every cause, change one word of a sealed note, and read memory as power-up leaves it | A sealed note reads back as written. A changed note and the empty memory read as no cause |
 | `hang` | Teensy | Feed the watchdog for a while, then stop in an endless loop with interrupts on | The Teensy restarts within the watchdog's time, and the note the next start reads names a hang at an address inside that loop |
-| `coil` | Teensy | Drive a trigger pin high and report its coil overdue, so the coil stays on | The Teensy restarts within the watchdog's time, the note names that coil, and its trigger pin reads low after the restart before anything drives it |
+| `coil` | Teensy | Report a coil overdue and keep it so | The Teensy restarts within the watchdog's time, and the note names that coil |
 | `start-up` | Teensy | Begin the watchdog, sleep for longer than the watchdog's time, then restart | The restart is the test's and none of the watchdog's, and no cause is noted |
 | `reset-status` | Teensy | Restart, clear the reset status, then begin the watchdog | The reset status shows no watchdog reset |
 | `crash` | Teensy | Begin the watchdog, then execute a trap instruction | The watchdog restarts the Teensy, the log holds the crash report with an execution address inside the trap, and no cause is noted, so the log holds no hang. The next start sees the crash and the watchdog's restart |

@@ -44,7 +44,7 @@ static size_t formatOwnLine(char* out, uint32_t ms, const char* tag, const char*
 /// @param start   The start of the file.
 /// @param number  Receives the number.
 /// @return        False when the bytes start with no head line.
-static bool readHead(const LogFileStart& start, uint32_t& number) {
+FLASHMEM static bool readHead(const LogFileStart& start, uint32_t& number) {
     char text[Logger::HEAD_BYTES + 1];
     const size_t n = start.got < Logger::HEAD_BYTES ? start.got : Logger::HEAD_BYTES;
     if (start.bytes == nullptr) {
@@ -72,10 +72,10 @@ static bool readHead(const LogFileStart& start, uint32_t& number) {
     return true;
 }
 
-Logger::Logger(AppendFile& first, AppendFile& second, uint8_t* buffer, size_t bytes)
+FLASHMEM Logger::Logger(AppendFile& first, AppendFile& second, uint8_t* buffer, size_t bytes)
     : files{&first, &second}, appender(buffer, bytes) {}
 
-void Logger::begin(const LogFileStart& first, const LogFileStart& second) {
+FLASHMEM void Logger::begin(const LogFileStart& first, const LogFileStart& second) {
     const uint32_t sizeBytes[2] = {first.sizeBytes, second.sizeBytes};
     uint32_t number[2] = {0, 0};
     const bool numbered[2] = {readHead(first, number[0]), readHead(second, number[1])};

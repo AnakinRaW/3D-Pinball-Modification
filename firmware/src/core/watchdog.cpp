@@ -3,6 +3,7 @@
 #include "logging/debug-trace.h"
 #include "logging/log-line.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <Watchdog_t4.h>
 
 /// model/firmware/figures.py, t_wdt_warn: how long before the restart the warning comes
@@ -33,7 +34,7 @@ static_assert(sizeof(CacheRowNote) == CACHE_ROW_BYTES, "the note fills one cache
 DMAMEM static CacheRowNote kept;
 static RestartNote& restartNote = kept.note;
 
-Watchdog::Watchdog() : guard(write) {}
+FLASHMEM Watchdog::Watchdog() : guard(write) {}
 
 /// Finds the frame the warning interrupt saved, on a task's stack or on the interrupts' stack, and
 /// hands it to watchdogWarned().
@@ -59,7 +60,7 @@ extern "C" void vApplicationIdleHook() {
     }
 }
 
-void Watchdog::begin() {
+FLASHMEM void Watchdog::begin() {
     if (begun) {
         DEBUG_LOG("watchdog: begin() has run before\n");
         return;

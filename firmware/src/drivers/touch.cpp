@@ -64,7 +64,7 @@ static bool spanned(uint16_t a, uint16_t b) {
     return (a > b ? a - b : b - a) >= Touch::SPAN_MIN;
 }
 
-void Touch::configure(const Settings& s) {
+FLASHMEM void Touch::configure(const Settings& s) {
     const uint16_t left = heldReading("left_edge", s.rawLeft);
     const uint16_t right = heldReading("right_edge", s.rawRight);
     const uint16_t top = heldReading("top_edge", s.rawTop);
@@ -90,11 +90,11 @@ void Touch::configure(const Settings& s) {
     interrupts();
 }
 
-Touch::Touch(io::I2cBus& bus, EventQueue& queue, DriverTick& ticker)
+FLASHMEM Touch::Touch(io::I2cBus& bus, EventQueue& queue, DriverTick& ticker)
     : bus(bus), queue(queue), ticker(ticker), probe(ADDRESS, nullptr, 0, nullptr, 0, {}),
       read(ADDRESS, &TD_STATUS, 1, bytes, READ_BYTES, [this](uint32_t errors) { done(errors); }) {}
 
-bool Touch::begin() {
+FLASHMEM bool Touch::begin() {
     if (begun) {
         return begunOk;
     }

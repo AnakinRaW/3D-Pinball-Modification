@@ -38,6 +38,12 @@ static void capitals(const char* from, char* to, size_t room) {
     to[i] = '\0';
 }
 
+SettingsPages::SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds,
+                             Touch& touch, EdgeMenuView& menu)
+    : stack(stack), host(host), config(config), sounds(sounds), touch(touch), menu(menu),
+      settingsPage(*this), levelsPage(*this), effectsPage(*this), gamePage(*this),
+      servicePage(*this), calibratePage(*this), statusPage(*this), warningsPage(*this) {}
+
 void SettingsPages::begin() {
     for (uint8_t i = 0; i < LEVELS_COUNT; ++i) {
         levels[i] = int32_t(lround(config.get(LEVEL_KEYS[i], LEVEL_DEFAULTS[i], 0, 1) * PERCENT));

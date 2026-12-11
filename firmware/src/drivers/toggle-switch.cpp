@@ -1,6 +1,7 @@
 #include "toggle-switch.h"
 #include "core/clock.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 
 constexpr uint8_t PIN = 5;               // pin-assignment.md: Toggle switch
 constexpr uint8_t CLOSED_POSITION = 1;   // controls design: the contact closes in position 1
@@ -18,7 +19,7 @@ static uint8_t readPosition() {
     return digitalReadFast(PIN) == LOW ? CLOSED_POSITION : OPEN_POSITION;
 }
 
-bool ToggleSwitch::begin() {
+FLASHMEM bool ToggleSwitch::begin() {
     if (begun) {
         return begunOk;
     }
