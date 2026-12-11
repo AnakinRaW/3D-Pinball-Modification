@@ -28,6 +28,7 @@ export interface RuleObject {
   from: number; // a hurry-up's start value
   to: number; // a hurry-up's end value
   target: number; // a counter's target, the awards of a list
+  line: string | null; // a counter's target or a hurry-up's start value as an expression
   repeat: boolean;
   flag: boolean; // a sequence's or a combo's order, a shot that stays lit
   event: string | null; // the event that hits a shot, a choice's default option
@@ -60,7 +61,14 @@ export interface RuleMode {
   startOn: string[];
   stopOn: string[];
   at: RulePlace;
-  lamps: { lamp: string; color: string; when: string | null }[];
+  lamps: {
+    lamp: string;
+    color: string;
+    when: string | null;
+    effect: "steady" | "blink" | "pulse";
+    with: string | null; // the second color of a blink or a pulse
+    periodMs: number; // 0 for the firmware's default
+  }[];
   objects: RuleObject[];
   handlers: RuleHandler[];
 }

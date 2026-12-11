@@ -13,7 +13,7 @@ export function objectSummary(o: RuleObject): string {
     case "timer":
       return o.tickMs > 0 ? `${duration(o.ms)}, tick ${duration(o.tickMs)}` : duration(o.ms);
     case "counter":
-      return `${events} × ${o.target}${o.repeat ? ", repeats" : ""}`;
+      return `${events} × ${o.line ?? o.target}${o.repeat ? ", repeats" : ""}`;
     case "accrual":
       return `${events}${o.repeat ? ", repeats" : ""}`;
     case "sequence":
@@ -25,7 +25,7 @@ export function objectSummary(o: RuleObject): string {
     case "awards":
       return `${o.target} awards, ${o.order}${o.weights.length > 0 ? ` ${o.weights.join(":")}` : ""}`;
     case "hurry":
-      return `${o.from} → ${o.to} over ${duration(o.ms)}`;
+      return `${o.line ?? o.from} → ${o.to} over ${duration(o.ms)}`;
     case "combo":
       return `${o.texts.join(o.flag ? " → " : " + ")} within ${duration(o.ms)}`;
     case "choice":
@@ -171,6 +171,7 @@ function Mode({ mode }: { mode: RuleMode }) {
             {mode.lamps.map((l) => (
               <span key={l.lamp} class="rule-lamp" data-color={l.color}>
                 {l.lamp} {l.color}
+                {l.effect !== "steady" && ` ${l.effect}${l.with ? ` with ${l.with}` : ""}`}
               </span>
             ))}
           </span>

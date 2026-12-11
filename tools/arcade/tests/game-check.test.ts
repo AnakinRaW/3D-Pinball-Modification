@@ -36,7 +36,7 @@ describe.skipIf(!built)("checkGame", () => {
     ]);
     const play = r.rules!.modes[0];
     expect(play).toMatchObject({ name: "play", priority: 0, slide: "play" });
-    expect(play.lamps).toEqual([{ lamp: "perimeter_left", color: "rainbow", when: null }]);
+    expect(play.lamps).toEqual([{ lamp: "perimeter_left", color: "rainbow", when: null, effect: "steady", with: null, periodMs: 0 }]);
     expect(play.handlers.map((h) => [h.event, h.actions])).toContainEqual(["screen_held", ["ball.end"]]);
   });
 
@@ -125,6 +125,7 @@ describe("the rules view's words", () => {
     from: 0,
     to: 0,
     target: 0,
+    line: null,
     repeat: false,
     flag: false,
     event: null,
@@ -148,6 +149,8 @@ describe("the rules view's words", () => {
     expect(objectSummary(object({ kind: "shot", event: "top_lane_passed:1", lamp: "left", flag: true }))).toBe("top_lane_passed:1, lamp left, stays lit");
     expect(objectSummary(object({ kind: "awards", target: 3, order: "weighted", weights: [1, 2, 3] }))).toBe("3 awards, weighted 1:2:3");
     expect(objectSummary(object({ kind: "hurry", from: 500, to: 100, ms: 20000 }))).toBe("500 → 100 over 20s");
+    expect(objectSummary(object({ kind: "hurry", line: "base * 2", to: 100, ms: 20000 }))).toBe("base * 2 → 100 over 20s");
+    expect(objectSummary(object({ kind: "counter", texts: ["ramp_passed"], line: "need + 1" }))).toBe("ramp_passed × need + 1");
     expect(objectSummary(object({ kind: "combo", texts: ["orbit", "ramp"], ms: 3000, flag: true }))).toBe("orbit → ramp within 3s");
     expect(
       objectSummary(object({ kind: "choice", texts: ["yes", "no"], conditions: [null, "score > 0"], event: "yes", ms: 5000 })),

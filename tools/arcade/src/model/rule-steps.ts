@@ -22,11 +22,11 @@ function objectFigure(o: RuleObject, field: string): string | null {
   const time = ["timer", "hurry", "sequence", "combo", "choice"].includes(o.kind) ? duration(o.ms) : null;
   switch (field) {
     case "target":
-      return o.kind === "counter" ? amount(o.target) : null;
+      return o.kind === "counter" ? (o.line ?? amount(o.target)) : null;
     case "count":
       return o.kind === "awards" ? amount(o.target) : null;
     case "from":
-      return o.kind === "hurry" ? amount(o.from) : null;
+      return o.kind === "hurry" ? (o.line ?? amount(o.from)) : null;
     case "to":
       return o.kind === "hurry" ? amount(o.to) : null;
     case "tick":
