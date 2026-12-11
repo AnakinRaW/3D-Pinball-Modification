@@ -183,7 +183,7 @@ static void resumeRam2Statics() {
     arm_dcache_flush(&kept, sizeof kept);
 }
 
-// the start's budget for reading the host's layouts, game-files-plan.md: step 4
+// the start's budget for reading the host's layouts, host-screens.md: Decisions
 constexpr uint32_t LAYOUTS_US = 200000;
 constexpr uint32_t US_PER_MS = 1000;
 constexpr size_t PROBLEM_CHARS = 160;
