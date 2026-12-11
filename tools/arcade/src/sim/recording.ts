@@ -3,7 +3,7 @@
 // them. A fresh module with the same
 // config, the same game and the same events at the same times shows the same lamps, screens and
 // coils, so a run plays back through the event feed. A virtual game of the Simulate tab saves in this
-// format, and so will a game recorded on the machine.
+// format, and the machine writes its replays in it. firmware/src/host/replay.schema.json defines it.
 //
 // The file is JSON with one entry to a line, written in the order the machine streams it: the header,
 // the events, the run's length, then what virtual play adds. A file cut off while the machine wrote it
@@ -76,7 +76,7 @@ export type VirtualFeature = (typeof VIRTUAL_FEATURES)[number];
 export interface Recording {
   format: typeof RUN_FORMAT;
   version: typeof RUN_VERSION;
-  firmware: string; // the firmware's version and build the run ran on, such as "0.1.0 release"
+  firmware: string; // the firmware's version, build and commit the run ran on, such as "0.1.0 release f1ac42a"
   config: string; // the machine config's text
   game: string; // the game's id, such as "free-play"
   seed: number; // the seed of the game's generator, a 32-bit unsigned number

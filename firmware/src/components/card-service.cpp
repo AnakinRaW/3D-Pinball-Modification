@@ -293,28 +293,41 @@ void CardService::hello(const char* word) {
 }
 
 void CardService::guard(const char* directory) {
-    const size_t n = directory == nullptr ? 0 : strlen(directory);
+    keep(guarded, directory);
+}
+
+void CardService::guardReplay(const char* path) {
+    keep(replay, path);
+}
+
+void CardService::keep(char (&to)[FILE_PATH_BYTES], const char* path) {
+    const size_t n = path == nullptr ? 0 : strlen(path);
     if (n >= FILE_PATH_BYTES) {
-        DEBUG_LOG("card service: the guard of %s refused, the path is too long\n", directory);
-        guarded[0] = '\0';
+        DEBUG_LOG("card service: the guard of %s refused, the path is too long\n", path);
+        to[0] = '\0';
         return;
     }
-    memcpy(guarded, directory == nullptr ? "" : directory, n + 1);
+    memcpy(to, path == nullptr ? "" : path, n + 1);
 }
 
 bool CardService::inGuarded(const char* full) const {
-    const size_t g = strlen(guarded);
+    return inPath(full, guarded) || inPath(full, replay);
+}
+
+bool CardService::inPath(const char* full, const char* guardedPath) {
+    const size_t g = strlen(guardedPath);
     if (g == 0) {
         return false;
     }
     const size_t n = strlen(full);
     // The path is the directory or lies inside it.
-    if (n >= g && strncmp(full, guarded, g) == 0 && (full[g] == '\0' || full[g] == '/')) {
+    if (n >= g && strncmp(full, guardedPath, g) == 0 && (full[g] == '\0' || full[g] == '/')) {
         DEBUG_LOG("card service: %s refused, the running game uses it\n", full);
         return true;
     }
     // The path is a directory that holds the guarded one. The root holds every directory.
-    if (g > n && strncmp(guarded, full, n) == 0 && (guarded[n] == '/' || full[n - 1] == '/')) {
+    if (g > n && strncmp(guardedPath, full, n) == 0 &&
+        (guardedPath[n] == '/' || full[n - 1] == '/')) {
         DEBUG_LOG("card service: %s refused, it holds the running game's directory\n", full);
         return true;
     }

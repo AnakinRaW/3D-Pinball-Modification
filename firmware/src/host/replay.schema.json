@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Replay",
+  "description": "A game recorded on the machine or in the Arcade's virtual play, as a *.run.json file. The game's outcome depends only on its events, their times and its seed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "firmware", "config", "game", "seed", "events", "lengthUs"],
+  "properties": {
+    "format": { "const": "pinball-run" },
+    "version": { "const": 1, "description": "The format's version." },
+    "firmware": {
+      "type": "string",
+      "description": "The firmware's version, its kind of build and its commit, such as \"0.1.0 release f1ac42a\"."
+    },
+    "config": { "type": "string", "description": "The machine config's text at the game's start." },
+    "game": { "type": "string", "description": "The game's id, such as \"free-play\"." },
+    "seed": { "$ref": "#/$defs/word", "description": "The seed of the game's random number generator." },
+    "events": {
+      "type": "array",
+      "description": "The driver events and the game's records, in the order the host took them.",
+      "items": { "oneOf": [{ "$ref": "#/$defs/driverEvent" }, { "$ref": "#/$defs/record" }] }
+    },
+    "lengthUs": { "$ref": "#/$defs/at", "description": "The time from the game's start to its stop in µs." },
+    "virtual": {
+      "type": "array",
+      "description": "What virtual play adds to a run, oldest first. A replay of the machine has none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "feature", "value"],
+        "properties": {
+          "at": { "$ref": "#/$defs/at" },
+          "feature": { "enum": ["spinner"] },
+          "value": { "type": "number" }
+        }
+      }
+    },
+    "ball": {
+      "type": "array",
+      "description": "Where the ball of virtual play rolled, oldest first. A sample with only its time has no ball on the table from then on. A replay of the machine has none.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at"],
+            "properties": { "at": { "$ref": "#/$defs/at" } }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "x", "y", "z", "left", "right"],
+            "properties": {
+              "at": { "$ref": "#/$defs/at" },
+              "x": { "type": "number", "description": "The ball's center across the drawing in mm." },
+              "y": { "type": "number", "description": "The ball's center down the drawing in mm." },
+              "z": { "type": "number", "description": "The ball's center over the board in mm." },
+              "left": { "type": "number", "description": "The left flipper's turn in radians, clockwise positive." },
+              "right": { "type": "number", "description": "The right flipper's turn in radians, clockwise positive." }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "at": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A time in µs since the game's start."
+    },
+    "word": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "byte": { "type": "integer", "minimum": 0, "maximum": 255 },
+    "driverEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "type", "source", "payload"],
+      "properties": {
+        "at": { "$ref": "#/$defs/at" },
+        "type": {
+          "enum": [
+            "deviceFailed", "deviceRecovered", "touchDown", "touchMoved",
+            "touchHeld", "touchUp", "soundEnded", "ballDrained",
+            "toggleSwitched", "rotorMoved", "rotorStopped", "solenoidHit"
+          ]
+        },
+        "source": { "$ref": "#/$defs/byte", "description": "The channel, switch or target inside its subsystem." },
+        "payload": { "$ref": "#/$defs/word", "description": "The value the event's type gives it." }
+      }
+    },
+    "record": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "record", "phase"],
+          "properties": {
+            "at": { "$ref": "#/$defs/at" },
+            "record": { "const": "phase" },
+            "phase": { "enum": ["stopped", "intro", "play", "post_game"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "record", "player", "score"],
+          "properties": {
+            "at": { "$ref": "#/$defs/at" },
+            "record": { "const": "score" },
+            "player": { "$ref": "#/$defs/byte" },
+            "score": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "The player's score. Its maximum is the largest whole number a JSON reader in the browser takes exactly."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "record", "count"],
+          "description": "The entries that found the recorder's buffer full, or that came before the recorder had listed its folder.",
+          "properties": {
+            "at": { "$ref": "#/$defs/at" },
+            "record": { "const": "lost" },
+            "count": { "$ref": "#/$defs/word" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "record"],
+          "description": "The file has reached its size limit. It is the last entry.",
+          "properties": {
+            "at": { "$ref": "#/$defs/at" },
+            "record": { "const": "limit" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "record", "mode", "outcome"],
+          "properties": {
+            "at": { "$ref": "#/$defs/at" },
+            "record": { "const": "mode" },
+            "mode": { "type": "string" },
+            "outcome": { "enum": ["started", "completed", "failed"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "record", "player", "ball"],
+          "properties": {
+            "at": { "$ref": "#/$defs/at" },
+            "record": { "const": "ball" },
+            "player": { "$ref": "#/$defs/byte" },
+            "ball": { "$ref": "#/$defs/byte" }
+          }
+        }
+      ]
+    }
+  }
+}

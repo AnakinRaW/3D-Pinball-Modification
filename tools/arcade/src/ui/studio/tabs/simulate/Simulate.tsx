@@ -13,7 +13,7 @@ import { ScreenPanel } from "../screens/ScreenPanel";
 import { BallPanel } from "./BallPanel";
 import { shown } from "./ball-state";
 import { RunPanel } from "./RunPanel";
-import { busy, clickPart, flashed, flipToggle, machine, paused, pickChanged, power, powerOff, powerOn, pulled, replay, rotor, runMachine, screenShown, speed, stage, toggle } from "./simulate-state";
+import { busy, clickPart, flashed, flipToggle, machine, paused, pickChanged, position, power, powerOff, powerOn, pulled, replay, rotor, runMachine, screenShown, speed, stage, toggle } from "./simulate-state";
 import "./simulate.css";
 
 const MAX_STEP_MS = 100; // a pass of the clock never runs the machine further, so a hidden tab does not jump
@@ -45,8 +45,13 @@ export function useMachineClock(model: Model, state: State) {
       const m = machine.value;
       if (m && power.value === "on" && !paused.value && !busy.value) {
         carry += dt * speed.value;
-        const ms = Math.floor(carry);
+        let ms = Math.floor(carry);
         carry -= ms;
+        const r = replay.value;
+        if (r?.run.cut) {
+          // a replay cut short plays up to its last entry and no further
+          ms = Math.min(ms, Math.max(0, Math.ceil((r.run.lengthUs - position.value) / 1000)));
+        }
         if (ms > 0) runMachine(m, ms, model, state);
       }
       machineSound.follow(power.value === "on" ? m : null, paused.value || busy.value, speed.value);

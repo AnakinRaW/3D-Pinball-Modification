@@ -590,6 +590,9 @@ private:
     /// Starts the next ball, the same player's after an extra ball, or ends Play after the last.
     void handOn();
 
+    /// Hands the ball that starts to the machine's journal, where it has one.
+    void journalBall();
+
     /// Hands the turn on once the bonus mode has ended.
     void followBonus();
 

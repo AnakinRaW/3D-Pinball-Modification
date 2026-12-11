@@ -164,8 +164,8 @@ public:
     /// @param sound  True for Sound, false for Lights.
     void openLevels(bool sound);
 
-    /// Opens Effects, as its tile in Settings does.
-    void openEffects();
+    /// Opens Extras, as its tile in Settings does.
+    void openExtras();
 
     /// Opens Service, as its row in Settings does.
     void openService();
@@ -230,10 +230,16 @@ public:
     /// Gets a level the player set, from 0 to 100.
     int32_t level(Level which) const { return settings.level(which); }
 
-    /// Turns an effect on or off, as its switch on Effects does, and saves it in the config.
+    /// Turns an extra on or off, as its switch on Extras does, and saves it in the config.
     ///
-    /// @param effect  EffectsView::ANIMATED or EffectsView::BOOT_FILM.
-    void setEffect(uint8_t effect, bool on) { settings.setEffect(effect, on); }
+    /// @param extra  ExtrasView::ANIMATED, ExtrasView::BOOT_FILM or ExtrasView::REPLAYS.
+    void setExtra(uint8_t extra, bool on) { settings.setExtra(extra, on); }
+
+    /// Gets whether the boot film plays at the start, as the config's host.boot_film holds it.
+    bool bootFilm() const { return settings.bootFilm(); }
+
+    /// Gets whether the games are recorded as replays, as the config's host.replays holds it.
+    bool replays() const { return settings.replays(); }
 
     /// Leads from Game over to the first player's name, as a tap on Game over does.
     void goOn() { postGame.goOn(); }

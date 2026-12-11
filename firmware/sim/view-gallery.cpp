@@ -25,7 +25,7 @@
 #include "host/views/notice-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/effects-view.h"
+#include "host/views/settings/extras-view.h"
 #include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
@@ -132,7 +132,7 @@ bool freePlayStarted = false;
 bool freePlayFourStarted = false;
 SettingsView settings;
 GameSettingsView gameSettings;
-EffectsView effects;
+ExtrasView extras;
 LevelsView levels;
 ServiceView service;
 SensorsView sensors;
@@ -418,7 +418,7 @@ void curtainClosed(lv_obj_t* parent) {
 
 const Step SETTINGS_STEPS[] = {{"BACK", BACK},         {"SOUND", "sound"},
                                {"LIGHTS", "lights"},   {"STATUS", "warning-lights"},
-                               {"SERVICE", "service"}, {"EFFECTS", "effects"},
+                               {"SERVICE", "service"}, {"EXTRAS", "extras"},
                                {"GAME", "game-settings"}};
 const Step GAME_SETTINGS_STEPS[] = {{"BACK", BACK}, {"SETTING", nullptr}};
 
@@ -457,15 +457,15 @@ void gameSettingsPage(lv_obj_t* parent) {
                        const_cast<Step*>(GAME_SETTINGS_STEPS));
     noteBuilt("game-settings-view", gameSettings.built());
 }
-const Step EFFECTS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
+const Step EXTRAS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
 bool bootFilm = true;   // the boot film's switch, which the host saves for the next start
 
-void effectsPressed(uint8_t action, int32_t value, void* context) {
+void extrasPressed(uint8_t action, int32_t value, void* context) {
     // The host keeps both choices in the saved settings. Every sunburst follows the first at once,
     // the boot film the second at the next start.
-    if (action == EffectsView::ANIMATED) {
+    if (action == ExtrasView::ANIMATED) {
         controls::setAnimated(value != 0);
-    } else if (action == EffectsView::BOOT_FILM) {
+    } else if (action == ExtrasView::BOOT_FILM) {
         bootFilm = value != 0;
     }
     pressed(action, value, context);
@@ -484,12 +484,12 @@ void settingsPage(lv_obj_t* parent) {
     noteBuilt("settings-view", settings.built());
 }
 
-void effectsPage(lv_obj_t* parent) {
-    EffectsView::State s;
+void extrasPage(lv_obj_t* parent) {
+    ExtrasView::State s;
     s.animated = controls::isAnimated();
     s.bootFilm = bootFilm;
-    effects.build(parent, s, effectsPressed, const_cast<Step*>(EFFECTS_STEPS));
-    noteBuilt("effects-view", effects.built());
+    extras.build(parent, s, extrasPressed, const_cast<Step*>(EXTRAS_STEPS));
+    noteBuilt("extras-view", extras.built());
 }
 
 // -- in a game
@@ -1064,7 +1064,7 @@ const Entry SCENES[] = {
     {{"curtain", "Curtain", "games"}, curtainScene, false},
     {{"curtain-closed", "Curtain, closed", "games"}, curtainClosed, false},
     {{"settings", "Settings", "settings"}, settingsPage, false},
-    {{"effects", "Effects", "settings"}, effectsPage, false},
+    {{"extras", "Extras", "settings"}, extrasPage, false},
     {{"game-settings", "A game's settings", "settings"}, gameSettingsPage, false},
     {{"game-runs", "Game runs", "in-game"}, gameRuns, true},
     {{"menu", "Menu", "in-game"}, menuScene, true},

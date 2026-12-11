@@ -58,12 +58,13 @@ function saveRun(): void {
   URL.revokeObjectURL(url);
 }
 
-// The machine's display, drawn each frame it changes, taking the finger as its touch panel.
-function PlayDisplay({ module }: { module: ScreenModule }) {
+// The machine's display, drawn each frame it changes, taking the finger as its touch panel where touch
+// is on.
+export function PlayDisplay({ module, touch = true }: { module: ScreenModule; touch?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<TouchInput | null>(null);
   useEffect(() => {
-    input.current = new TouchInput(module);
+    input.current = touch ? new TouchInput(module) : null;
     const ctx = canvas.current?.getContext("2d") ?? null;
     let shownRectangles = -1;
     let frame = 0;
@@ -83,7 +84,7 @@ function PlayDisplay({ module }: { module: ScreenModule }) {
       cancelAnimationFrame(frame);
       input.current?.release();
     };
-  }, [module]);
+  }, [module, touch]);
   const at = (e: PointerEvent) => screenPoint(e.clientX, e.clientY, (e.currentTarget as HTMLCanvasElement).getBoundingClientRect());
   return (
     <canvas

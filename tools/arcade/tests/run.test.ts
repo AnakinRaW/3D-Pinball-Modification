@@ -82,31 +82,14 @@ describe("a run's file", () => {
   });
 
   it("reads the replay the machine writes, whole and cut, and writes it back to the letter", () => {
-    // the text the firmware's replay recorder test expects, in test_replay-recorder
-    const machine = String.raw`{
-  "format": "pinball-run",
-  "version": 1,
-  "firmware": "1.0 debug abc1234",
-  "config": "host:\n  title: \"a\\b\"\t\r\n",
-  "game": "free-play",
-  "seed": 1234,
-  "events": [
-    {"at":0,"record":"phase","phase":"intro"},
-    {"at":500,"type":"solenoidHit","source":2,"payload":0},
-    {"at":700,"record":"score","player":0,"score":100},
-    {"at":800,"record":"phase","phase":"play"},
-    {"at":1000,"type":"ballDrained","source":0,"payload":7},
-    {"at":1500,"record":"phase","phase":"stopped"}
-  ],
-  "lengthUs": 1500
-}
-`;
+    // the replay the firmware's recorder test expects, without the carriage returns of a Windows checkout
+    const machine = readFileSync(resolve("../../firmware/tests/test_replay-recorder/replay.run.json"), "utf8").replaceAll("\r", "");
     const read = parseRecording(machine) as { run: Recording };
-    expect(read.run.events).toHaveLength(6);
+    expect(read.run.events).toHaveLength(9);
     expect(read.run.virtual).toEqual([]);
     expect(serializeRecording(read.run)).toBe(machine);
     const cut = parseRecording(machine.slice(0, machine.indexOf('"ballDrained"'))) as { run: Recording };
-    expect([cut.run.cut, cut.run.events.length, cut.run.lengthUs]).toEqual([true, 4, 800]);
+    expect([cut.run.cut, cut.run.events.length, cut.run.lengthUs]).toEqual([true, 6, 900]);
   });
 
   it("keeps driver events in the host's order where one driver stamped earlier than the event before", () => {
@@ -261,7 +244,7 @@ describe.runIf(built)("the module's event feed", () => {
     m.step(1);
     expect(m.dispatched().events.map((e) => e.type)).toEqual(["rotorMoved", "solenoidHit", "rotorStopped"]);
     expect(m.coilPulls().map((p) => p.coil)).toEqual([1]);
-    expect(m.firmwareVersion()).toMatch(/^\d+\.\d+\.\d+ (debug|release)$/);
+    expect(m.firmwareVersion()).toMatch(/^\d+\.\d+\.\d+ (debug|release) [0-9a-f]{7}(-dirty)?$/);
     expect(m.contactsArmed()).toBe(true);
   });
 

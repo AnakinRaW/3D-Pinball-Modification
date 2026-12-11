@@ -44,7 +44,7 @@ export const LAYOUT_SCENES: Record<string, string[]> = {
   "curtain-view": ["curtain-closed"],
   "drain-beam-test-view": ["test-drain-beam"],
   "edge-menu-view": ["menu"],
-  "effects-view": ["effects"],
+  "extras-view": ["extras"],
   "game-card": ["games", "broken-game"],
   "game-over-view": ["game-over", "game-over-best", "game-over-single", "game-over-single-best", "game-over-single-missed"],
   "game-settings-view": ["game-settings"],

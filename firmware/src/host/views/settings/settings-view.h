@@ -7,19 +7,19 @@
 #include "components/slide.h"
 #include "host/views/view.h"
 
-/// Settings: tiles for Sound, Lights, Status and Effects, each with its current state, and the row
+/// Settings: tiles for Sound, Lights, Status and Extras, each with its current state, and the row
 /// that leads to Service below them. The layout comes from settings-view.yml.
 class SettingsView : public View {
 public:
     /// What the player can press.
-    enum Action : uint8_t { BACK, SOUND, LIGHTS, STATUS, SERVICE, EFFECTS, GAME };
+    enum Action : uint8_t { BACK, SOUND, LIGHTS, STATUS, SERVICE, EXTRAS, GAME };
     /// The names on_press takes for the actions.
-    static constexpr const char* ACTIONS[] = {"back",    "sound",   "lights", "status",
-                                              "service", "effects", "game"};
+    static constexpr const char* ACTIONS[] = {"back",    "sound",  "lights", "status",
+                                              "service", "extras", "game"};
     /// The widgets the view needs in its layout file.
     static constexpr const char* WIDGETS[] = {
-        "back",       "sound",       "lights",      "status",       "effects", "service",
-        "sound_line", "lights_line", "status_line", "effects_line", "game"};
+        "back",       "sound",       "lights",      "status",      "extras", "service",
+        "sound_line", "lights_line", "status_line", "extras_line", "game"};
     /// The width of the row that leads to Service where the game's row stands beside it.
     static constexpr int32_t HALF_ROW_PX = 148;   // a decision: two rows across the screen
 
@@ -29,7 +29,7 @@ public:
         const char* lights = "";      // the brightnesses, each after its icon
         const char* status = "";      // the count of faults and warnings
         bool fault = false;           // a device is failed, so the Status tile glows red
-        const char* effects = "";     // what the effects hold
+        const char* extras = "";      // what the extras hold
         const char* game = nullptr;   // the shown game's name, nullptr where it has no settings
     };
 

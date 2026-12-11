@@ -1,11 +1,12 @@
 // The app: the Features view with the list, the drawing or the machine in 3D, and the feature's or the
 // part's card; the Games view with every source's games as cards, the picked one as its launch card; the Machine
-// view with the real machine over USB; the studio with the game it edits in its tabs; and the play view,
-// which the Games view opens to play a game.
+// view with the real machine over USB; the studio with the game it edits in its tabs; the play view,
+// which the Games view opens to play a game; and the Replays view, which plays the machine's replays.
 import { lazy, Suspense } from "preact/compat";
 import type { Model, State } from "./state";
 import { GamesView } from "./ui/Games";
 import { PlayView } from "./ui/play/Play";
+import { ReplaysView } from "./ui/replays/Replays";
 import { FeatureCard, FeatureList, PartCard, ThemeSwitch, TopBar } from "./ui/Panels";
 import { useStudioClock } from "./ui/studio/tabs/lights/Lights";
 import { MachineStage } from "./ui/studio/MachineStage";
@@ -30,6 +31,8 @@ export function App({ model, state }: { model: Model; state: State }) {
         <StudioView model={model} state={state} />
       ) : view === "play" ? (
         <PlayView model={model} state={state} />
+      ) : view === "replays" ? (
+        <ReplaysView model={model} state={state} />
       ) : (
         <main class="features-view features-page">
           <FeatureList model={model} state={state} />

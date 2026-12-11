@@ -38,13 +38,20 @@ export function loadModel(s: Sources): Model {
   };
 }
 
+// the app's views: the top bar's, the studio and the play view the Games view opens
+export type AppView = "features" | "games" | "replays" | "machine" | "studio" | "play";
+
+// Gets whether a view runs the simulated machine for the player to watch: the play view and the
+// Replays view. Such a view shows the firmware's lamps and takes no click on the machine.
+export const watchesMachine = (view: AppView) => view === "play" || view === "replays";
+
 export function createState(model: Model) {
   // the feature the view shows, none at first
   const selected = signal<string>("");
   const inspected = signal<string | null>(null); // the part whose card shows instead of the feature's
   const feature = computed(() => model.all.find((f) => f.key === selected.value));
   const highlight = computed<Highlight>(() => planHighlight(model.pf, feature.value?.targets ?? [], model.hw.map.covers, model.hw.map.reveals));
-  const view = signal<"features" | "games" | "machine" | "studio" | "play">("features");
+  const view = signal<AppView>("features");
   // the colors the firmware's lamps show, by the drawing's lamp and LED ids, null outside the studio
   const glow = signal<Map<string, Rgb> | null>(null);
   // the part a click in the studio picked as the effect's target

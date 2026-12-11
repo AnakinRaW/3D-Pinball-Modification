@@ -9,7 +9,7 @@ MODEL = Model.at(__file__, "firmware", "general-design.md",
                             "components/file-system.md", "game-abstraction.md",
                             "input-handling.md", "components/config.md", "host-screens.md",
                             "components/card-service.md", "io/command-input.md",
-                            "operator-test.md"])
+                            "operator-test.md", "replays.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("README.md", "the index of the firmware documents for a visitor, which states no figure")
 MODEL.ignores("game-files.md", "the format of a game file, whose numbers are the values of its example game")
@@ -255,6 +255,26 @@ fig("ram_card_service", "KB", "card_chunk + card_page", moves="+card_chunk +card
 MODEL.invariant("a chunk GET sends fits the answers waiting for USB", "card_send < answer_buffer")
 MODEL.invariant("GET reads into the buffer of a chunk", "card_send <= card_chunk")
 MODEL.draws("ram_card_service", pool="RAM2")
+
+# -- the replays, replays.md ----------------------------------------------------
+dec("replay_buffer", 64, "KB", src="the entries the replay recorder holds in the PSRAM until they are "
+    "on the card, a decision: the log's size, which holds the header with the longest config and "
+    "several seconds of the busiest play")
+dec("replay_file_max", 32, "MB", src="the size at which a replay stops growing, a decision: many "
+    "times a long game with the sea lion turning")
+dec("n_replays", 100, "", src="the replays /replays keeps, the newest by their number, a decision")
+dec("replay_name_max", 32, "", src="the most characters of a replay's name before its "
+    "number, a decision that keeps /replays/<name>-<number>.run.json inside the storage driver's "
+    "63 characters")
+dec("seed_bits", 32, "bits", src="the width of a game's seed, the run format's seed in "
+    "tools/arcade/src/sim/recording.ts")
+dec("clock_bits", 32, "bits", src="the width of the driver's stamp, nowUs() in firmware/src/core/clock.h")
+dec("replay_at_bits", 64, "bits", src="the width in which the recorder counts an entry's time since "
+    "the game's start, a decision that outlasts the driver's clock")
+# the buffer and the config's text, which the recorder copies into the header at a game's start
+fig("ram_replays", "KB", "replay_buffer + config_max", moves="+replay_buffer +config_max",
+    stated=False)
+MODEL.draws("ram_replays", pool="PSRAM")
 
 # -- RAM2 that the libraries take, beside the buffers the drivers declare -----
 ds("ram_usb_tx", 8, "KB", src=f"{CORE}/usb_serial.c: txbuffer, TX_SIZE 2048 times TX_NUM 4 bytes "

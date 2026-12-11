@@ -539,6 +539,17 @@ bool Config::save() {
     return true;
 }
 
+bool Config::write(char* out, size_t room, size_t& bytes) const {
+    const std::lock_guard<std::mutex> hold(mutex);
+    bytes = 0;
+    if (!tree.write(out, room, bytes)) {
+        DEBUG_LOG("Config::write: the text takes more than %u bytes\n", unsigned(room));
+        bytes = 0;
+        return false;
+    }
+    return true;
+}
+
 std::optional<double> Config::number(const char* key, YamlTree::Id at, const double* fallback,
                                      double min, double max) const {
     if (at == YamlTree::NONE) {
