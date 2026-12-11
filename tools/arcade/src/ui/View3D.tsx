@@ -42,6 +42,12 @@ const PILLS_PX = 60;
 const SVG = "http://www.w3.org/2000/svg";
 const BADGE_RISE = 34; // mm, how high a rule card's badge stands above its part, on a stem
 const BADGE_R = 13; // px, the badge's radius on screen
+// the parts that hide a rule's arrows: the band's points between two rays from the camera, how far in
+// front of a point a part has to stand, in mm, and how long the view waits after a camera move before it
+// looks again, in ms
+const OVER_EVERY = 3;
+const OVER_SPARE_MM = 6;
+const OVER_LOOK_MS = 120;
 // a step's count and time on a dark tag beside its badge, in px: the text's size, its width per character,
 // the tag's padding and its height
 const NOTE_3D = { font: 14, char: 9.5, pad: 8, height: 24 };
@@ -183,6 +189,9 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     invalidate: () => void;
     drawNow: () => void;
     scene: THREE.Scene;
+    camera: THREE.Camera;
+    // calls back whenever the camera moves, until the returned function lets go
+    watch: (moved: () => void) => () => void;
   } | null>(null);
   const machine = useRef<Machine | null>(null);
   const overlay = useRef<SVGSVGElement>(null);
@@ -190,6 +199,8 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
   const badgeLayer = useRef<SVGSVGElement>(null);
   const badges = useRef<{ anchor: THREE.Vector3; base: THREE.Vector3; g: SVGGElement; stem: SVGLineElement; arrow?: number }[]>([]);
   const [ready, setReady] = useState(false);
+  // the parts between the camera and the rule's arrows, which turn faint so the arrows show
+  const [over, setOver] = useState<string[]>([]);
   const [failed, setFailed] = useState<string | null>(model.machineGlb ? null : "assets/cgi/machine.glb is not in this checkout.");
 
   useEffect(() => {
@@ -262,6 +273,12 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     let dirty = true;
     const invalidate = () => (dirty = true);
     controls.addEventListener("change", invalidate);
+    const watchers = new Set<() => void>();
+    controls.addEventListener("change", () => watchers.forEach((w) => w()));
+    const watch = (moved: () => void) => {
+      watchers.add(moved);
+      return () => void watchers.delete(moved);
+    };
 
 
     // the studio dims the room's light, so the lamps stand out
@@ -336,7 +353,7 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
         mesh.material = v;
       }
     };
-    api.current = { go, mark, dim, invalidate, drawNow: () => draw(), scene };
+    api.current = { go, mark, dim, invalidate, drawNow: () => draw(), scene, camera, watch };
 
     if (model.machineGlb)
       loadMachine(model.machineGlb, model.pf).then(
@@ -582,14 +599,15 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
   // the parts it shows through turn faint, and the parts it shows only in a state, such as a ball at rest,
   // appear. The studio and the play view take nothing apart, and the play view marks nothing. The ramps
   // the switch bar hides go in every view but the play view, which plays with every ramp.
-  // The rules explorer takes nothing apart and marks no part.
+  // The rules explorer takes nothing apart and marks no part. The parts above the shots its arrows
+  // point at and the parts in front of its arrows turn faint.
   const play = state.view.value === "play";
   const plain = state.view.value === "games";
   const studio = state.view.value === "studio" || play || plain;
   const hl = state.highlight.value;
   const gone = [...(play ? [] : state.hiddenRamps.value), ...(studio ? [] : hl.hidden)];
   const reveal = studio ? [] : hl.reveal;
-  const through = studio ? [] : hl.through;
+  const through = [...(studio ? [] : hl.through), ...(rules?.covers ?? []), ...over];
   // the marked parts: in the studio the picked target, elsewhere the feature's targets or the part whose
   // card shows
   const picked = state.picked.value?.id;
@@ -750,6 +768,8 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
       const z = x.clone().cross(y).normalize();
       return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
     };
+    // the points of each band the camera has to see, every few along it, with the parts its way runs along
+    const looked: { at: THREE.Vector3; along: string[] }[] = [];
     const bands = arrows.map((arrow) => {
       // each corner on a ramp lifts the way to the ramp's top, and the way never sinks under the surface
       const cornerH = arrow.ids.map((id, i) => {
@@ -768,6 +788,8 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
         return Math.max(way, m.ground(p)) + BAND.rise + 4 * peak * t * (1 - t);
       };
       const centers = arrow.points.map((p, k) => m.onBoard(p, heightAt(arrow.dists[k]!, p)));
+      for (let k = 0; k < centers.length; k += OVER_EVERY) looked.push({ at: centers[k]!, along: arrow.ids });
+      looked.push({ at: centers[centers.length - 1]!, along: arrow.ids });
       const ribbon = ribbonGeometry(centers, up, BAND.width, BAND.thick);
       const rimRibbon = ribbonGeometry(centers, up, BAND.rim.width, BAND.rim.thick);
       geometries.push(ribbon, rimRibbon);
@@ -819,6 +841,36 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
       return { arrow, reveal };
     });
     a.scene.add(group);
+    // The parts between the camera and the bands turn faint: a ray from the camera to each point the
+    // band has to show meets them first. The parts the way runs along stay, since they show the way.
+    const ray = new THREE.Raycaster();
+    const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+    const eye = new THREE.Vector3();
+    let last = "";
+    const look = () => {
+      const covering = new Set<string>();
+      a.camera.getWorldPosition(eye);
+      for (const { at, along } of looked) {
+        const toward = at.clone().sub(eye);
+        const far = toward.length() - OVER_SPARE_MM;
+        ray.set(eye, toward.normalize());
+        ray.far = far;
+        for (const h of ray.intersectObjects(m.parts, false)) {
+          if (!shown(h.object)) continue;
+          for (const id of h.object.userData.ids as string[]) if (!along.includes(id)) covering.add(id);
+        }
+      }
+      const ids = [...covering].sort();
+      if (ids.join(" ") === last) return;
+      last = ids.join(" ");
+      setOver(ids);
+    };
+    look();
+    // the camera's moves look again, at most once in OVER_LOOK_MS
+    let waiting: ReturnType<typeof setTimeout> | null = null;
+    const unwatch = a.watch(() => {
+      if (waiting === null) waiting = setTimeout(() => ((waiting = null), look()), OVER_LOOK_MS);
+    });
     // the clock: how far each trail has come, and a badge once its arrow arrived
     const stop = effect(() => {
       const shown = rules?.shown?.value ?? [];
@@ -834,6 +886,9 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     });
     return () => {
       stop();
+      unwatch();
+      if (waiting !== null) clearTimeout(waiting);
+      setOver([]);
       a.scene.remove(group);
       [chevronShape, headShape, headRimShape, ...geometries].forEach((x) => x.dispose());
       [gold, teal, cream, dark].forEach((x) => x.dispose());
@@ -843,7 +898,7 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
 
   return (
     <div class="stage stage-3d">
-      <div class="view3d-host" ref={host} />
+      <div class="view3d-host" ref={host} data-over={over.join(" ")} />
       <svg class="view3d-marks" ref={overlay} aria-hidden="true" />
       <svg class="view3d-badges" ref={badgeLayer} aria-hidden="true" />
       {!play && <RampSwitch model={model} state={state} />}

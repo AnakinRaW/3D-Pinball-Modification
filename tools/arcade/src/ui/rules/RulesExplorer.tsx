@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { GameEntry } from "../../model/games";
 import type { Playfield } from "../../model/playfield";
 import { badgesOf, ruleCard, wordsOf } from "../../model/rule-card";
-import { arrowsOf, exploreOf, stepBadges, trailAt, type Arrow, type ExploredRule } from "../../model/rule-steps";
+import { arrowsOf, coversOf, exploreOf, stepBadges, trailAt, type Arrow, type ExploredRule } from "../../model/rule-steps";
 import type { GameRules } from "../../sim/game-check";
 import type { Model, State } from "../../state";
 import { Drawing, type RuleMarks } from "../Drawing";
@@ -98,7 +98,7 @@ export function RulesExplorer({
   };
   const firstExplore = card.lines.find((l) => l.explore)?.explore ?? null;
   const marks: RuleMarks = steps
-    ? { badges: steps.badges, focus: null, arrows: steps.arrows, shown }
+    ? { badges: steps.badges, focus: null, arrows: steps.arrows, shown, covers: coversOf(steps.arrows, model.pf) }
     : { badges: badgesOf(card), focus };
 
   return (

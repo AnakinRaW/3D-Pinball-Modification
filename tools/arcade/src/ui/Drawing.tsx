@@ -45,6 +45,7 @@ export interface RuleMarks {
   focus: number | null;
   arrows?: Arrow[];
   shown?: ReadonlySignal<number[]>;
+  covers?: string[]; // the parts above the arrows' shots, which show see-through
 }
 
 // a chevron and the head, each pointing along +x with its tip at the origin
@@ -284,6 +285,7 @@ export function Drawing({ model, state, onPart, moving, rules }: { model: Model;
     : state.inspected.value;
   const { pf } = model;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const coversKey = rules?.covers?.join(" ") ?? "";
 
   useEffect(() => {
     const root = host.current?.querySelector(
@@ -308,6 +310,8 @@ export function Drawing({ model, state, onPart, moving, rules }: { model: Model;
       state.hiddenRamps.value.forEach((id) =>
         byId(root, id)?.classList.add("sim-hidden"),
       );
+    // the parts above the shots the rule's arrows point at
+    rules?.covers?.forEach((id) => byId(root, id)?.classList.add("sim-through"));
     if (plain) {
       setRings([]);
       setInspectRing(null);
@@ -351,7 +355,7 @@ export function Drawing({ model, state, onPart, moving, rules }: { model: Model;
         ...measure(root, byId(root, inspected), anchorOf(inspected)),
       });
     } else setInspectRing(null);
-  }, [hl, inspected, pf, studio, plain, play, state.hiddenRamps.value]);
+  }, [hl, inspected, pf, studio, plain, play, state.hiddenRamps.value, coversKey]);
 
   const stage = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<View>(HOME);

@@ -3,7 +3,7 @@
 // flipper the shot is made from along the ball's way to the shot. The arrow is a trail of chevrons,
 // which a clock lays down one after another.
 import type { GameRules, RuleMode, RuleObject } from "../sim/game-check";
-import type { Playfield, Point } from "./playfield";
+import { seeThrough, type Playfield, type Point } from "./playfield";
 import { shotNames, shotOf, type Badge, type CardShot, type GameWords } from "./rule-card";
 
 const CHEVRON_MM = 10; // the distance between two chevrons of a trail
@@ -251,6 +251,20 @@ export function arrowsOf(rule: ExploredRule, pf: Playfield, done: number): Arrow
       ];
     }),
   );
+}
+
+// The parts above the shots the arrows point at, which the views show see-through, as the feature
+// windows name them. A lamp's shot looks under the placement the lamp sits on. A part an arrow runs
+// along stays as it is, since it shows the way.
+export function coversOf(arrows: Arrow[], pf: Playfield): string[] {
+  const out = new Set<string>();
+  for (const a of arrows) {
+    const shot = a.ids[a.ids.length - 1];
+    if (!shot) continue;
+    const on = pf.lamps.find((l) => l.id === shot)?.on;
+    for (const id of seeThrough(pf, on ? [shot, on] : [shot])) if (!a.ids.includes(id)) out.add(id);
+  }
+  return [...out].sort();
 }
 
 // A step's badges, with its count and its time beside the number.
