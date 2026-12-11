@@ -60,7 +60,7 @@ export interface RuleMode {
   startOn: string[];
   stopOn: string[];
   at: RulePlace;
-  lamps: { lamp: string; color: string }[];
+  lamps: { lamp: string; color: string; when: string | null }[];
   objects: RuleObject[];
   handlers: RuleHandler[];
 }
@@ -72,6 +72,17 @@ export interface RuleVariable {
   size: number;
   times: string | null;
   champion: string | null;
+  title: string | null; // a machine variable's title on the page of the game's statistics
+}
+
+// a setting the operator sets, a number from min to max or one of its options
+export interface RuleSetting {
+  name: string;
+  label: string;
+  start: number; // the default, an option's number where it has options
+  min: number;
+  max: number;
+  options: string[];
 }
 
 export interface RulePhase {
@@ -79,11 +90,23 @@ export interface RulePhase {
   doneWhen: string | null;
 }
 
+// a line of the rule card: a feature in capitals, a sentence on it, the shots or groups whose
+// badges it places and the mode whose steps explain it
+export interface RuleCardLine {
+  title: string | null;
+  text: string | null;
+  shots: string[];
+  explore: string | null;
+  at: RulePlace;
+}
+
 // a game's rules as the firmware reads them
 export interface GameRules {
   players: number;
   balls: number;
   variables: RuleVariable[];
+  settings: RuleSetting[];
+  card: RuleCardLine[];
   intro: RulePhase;
   postGame: RulePhase;
   objects: RuleObject[]; // the objects no mode holds, the shots and their groups

@@ -36,7 +36,7 @@ describe.skipIf(!built)("checkGame", () => {
     ]);
     const play = r.rules!.modes[0];
     expect(play).toMatchObject({ name: "play", priority: 0, slide: "play" });
-    expect(play.lamps).toEqual([{ lamp: "perimeter_left", color: "rainbow" }]);
+    expect(play.lamps).toEqual([{ lamp: "perimeter_left", color: "rainbow", when: null }]);
     expect(play.handlers.map((h) => [h.event, h.actions])).toContainEqual(["screen_held", ["ball.end"]]);
   });
 

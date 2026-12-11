@@ -1,12 +1,10 @@
 // A game's rules as the firmware reads them from its files: the players and the balls, the variables,
 // the intro and Post-game, the modes as a stack from the highest priority down with what starts and
 // stops each, its lamps, its objects and its handlers, and the shots and groups no mode holds.
+import { duration } from "../model/rule-steps";
 import type { GameRules, RuleHandler, RuleMode, RuleObject, RulePhase } from "../sim/game-check";
 
-// A time in milliseconds as the game files write it: 1500ms, 20s.
-export function duration(ms: number): string {
-  return ms >= 1000 && ms % 1000 === 0 ? `${ms / 1000}s` : `${ms}ms`;
-}
+export { duration };
 
 // What an object does, in the words of its keys.
 export function objectSummary(o: RuleObject): string {

@@ -13,7 +13,7 @@ import { focus, tab as studioTab } from "../src/ui/studio/state";
 import { panels, PANEL_MAX_PX, PANEL_MIN_PX } from "../src/ui/Splitter";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { FIGURES as f } from "../src/model/current";
-import { FIRMWARE_GAMES } from "../src/model/games";
+import { FIRMWARE_GAMES, gamesFromFiles } from "../src/model/games";
 import { amps } from "../src/ui/CurrentReadout";
 
 // the module's bytes from disk, since the test environment cannot fetch them
@@ -100,9 +100,17 @@ describe("the Games view", () => {
     thumbnail: "blob:zoo",
   };
 
+  // One game of the repository, so the counts do not follow what games/ holds. The firmware's games,
+  // which "npm run wasm" lists, are there before any card.
+  const ocean = gamesFromFiles("repo", { "games/ocean/game.yml": "format: 1\ntitle: Ocean\n" });
+  const firmware = FIRMWARE_GAMES.length;
+  beforeEach(() => {
+    const games = { ...model, repoGames: ocean };
+    state = createState(games);
+    act(() => render(<App model={games} state={state} />, root));
+  });
+
   it("filters by source, each with its count, and invites to a card while no game is found", () => {
-    // the firmware's games, which "npm run wasm" lists, are there before any card
-    const firmware = FIRMWARE_GAMES.length;
     click($('[data-view="games"]'));
     const chips = [...root.querySelectorAll(".filter-chip")];
     expect(chips.map((c) => c.getAttribute("data-filter"))).toEqual([
@@ -112,13 +120,17 @@ describe("the Games view", () => {
       "repo",
     ]);
     expect(chips.map((c) => c.querySelector(".count")!.textContent)).toEqual([
-      String(firmware),
+      String(firmware + 1),
       "0",
       String(firmware),
-      "0",
+      "1",
     ]);
-    expect(root.querySelectorAll(".cover").length).toBe(firmware);
-    if (firmware === 0) expect($(".game-hero.empty h1")!.textContent).toBe("No games yet");
+    expect(root.querySelectorAll(".cover").length).toBe(firmware + 1);
+    // the card holds no game yet, so its filter shows the way to one
+    click($('[data-filter="card"]'));
+    expect(root.querySelectorAll(".cover").length).toBe(0);
+    expect($(".game-hero.empty h1")!.textContent).toBe("No games yet");
+    expect($("[data-action=open-card]")).not.toBeNull();
   });
 
   it("shows the picked game large, with its source, file and sections, above every game as a cover", () => {
@@ -126,7 +138,7 @@ describe("the Games view", () => {
       state.cardGames.value = [circus, zoo];
     });
     click($('[data-view="games"]'));
-    expect(root.querySelectorAll(".cover").length).toBe(2 + FIRMWARE_GAMES.length);
+    expect(root.querySelectorAll(".cover").length).toBe(2 + firmware + 1);
     click($('[data-game="card:circus"]'));
     const hero = $(".game-hero")!;
     expect(hero.querySelector("h1")!.textContent).toBe("Big Top Circus");
@@ -146,7 +158,7 @@ describe("the Games view", () => {
     });
     click($('[data-view="games"]'));
     click($('[data-filter="repo"]'));
-    expect(root.querySelectorAll(".cover").length).toBe(model.repoGames.length);
+    expect([...root.querySelectorAll(".cover")].map((c) => c.getAttribute("data-game"))).toEqual(["repo:ocean"]);
     click($('[data-filter="card"]'));
     expect(root.querySelectorAll(".cover").length).toBe(1);
   });

@@ -70,4 +70,18 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(mode({ kind: "bonus" })).toBe(true);
     expect(mode({ kind: "wizard" })).toBe(false); // bonus is the only kind
   }, 20_000);
+
+  it("takes the rule card, the words of the shots and the steps of a mode", () => {
+    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    const game = ajv.compile(m.gameSchema(true));
+    const mode = ajv.compile(m.gameSchema(false));
+    const base = { format: 1, title: "Test" };
+    const scoop = { event: "ball_in_scoop", title: "Scoop", place: "scoop", from: "right", path: ["spinner"] };
+    expect(game({ ...base, shots: { scoop }, card: [{ title: "SCOOP", text: "Starts it.", shots: ["scoop"], explore: "rescue" }] })).toBe(true);
+    expect(game({ ...base, shots: { scoop: { ...scoop, from: "middle" } } })).toBe(false);
+    expect(game({ ...base, card: [{ title: "SCOOP" }] })).toBe(false); // text missing
+    expect(game({ ...base, card: { scoop: { title: "SCOOP", text: "Starts it." } } })).toBe(false); // a list
+    expect(mode({ title: "Rescue", about: "Free the sea lion.", steps: [{ text: "Hit it {hits.target} times.", shots: "sea_lion", object: "hits" }] })).toBe(true);
+    expect(mode({ steps: [{ shots: ["scoop"] }] })).toBe(false); // text missing
+  });
 });

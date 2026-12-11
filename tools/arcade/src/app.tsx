@@ -21,7 +21,7 @@ export function App({ model, state }: { model: Model; state: State }) {
     <div class="app">
       <TopBar state={state} />
       {view === "games" ? (
-        <GamesView state={state} />
+        <GamesView model={model} state={state} />
       ) : view === "machine" ? (
         <Suspense fallback={<main class="machine-view" />}>
           <MachineView model={model} />

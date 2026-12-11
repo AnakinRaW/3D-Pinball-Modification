@@ -2,7 +2,7 @@
 // A game's version, and the install of a repository game on the machine over the fake card
 // service: a game the machine lacks is installed, an older one is updated, a current one is left. Play
 // opens a game the firmware carries in the play view. The launch card lists the mistakes the
-// firmware's loader finds and opens the rules it reads.
+// firmware's loader finds and opens the rules explorer on what it reads.
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { existsSync, readFileSync } from "node:fs";
@@ -91,7 +91,7 @@ describe("the install on the machine", () => {
       connection.value = { link: new CardLink(program), close: async () => {} };
       state.selectedGame.value = "repo:star";
     });
-    await act(() => render(<GamesView state={state} />, root));
+    await act(() => render(<GamesView model={model} state={state} />, root));
     await until(() => root.querySelector("[data-install=update]") !== null);
     expect(root.querySelector("[data-action=install]")!.textContent).toBe("Update on the machine to 1.2.0");
     await act(() => {
@@ -106,7 +106,7 @@ describe("the install on the machine", () => {
     await act(() => {
       state.selectedGame.value = "repo:star";
     });
-    await act(() => render(<GamesView state={state} />, root));
+    await act(() => render(<GamesView model={model} state={state} />, root));
     const button = root.querySelector("[data-action=install]") as HTMLButtonElement;
     expect(button.textContent).toBe("Install on the machine");
     expect(button.disabled).toBe(true);
@@ -131,7 +131,7 @@ describe("the Play of the Games view", () => {
     state.view.value = "games";
     act(() => {
       state.selectedGame.value = "repo:star";
-      render(<GamesView state={state} />, root);
+      render(<GamesView model={model} state={state} />, root);
     });
     const play = () => root.querySelector("[data-action=play]") as HTMLButtonElement;
     expect(play().disabled).toBe(true);
@@ -161,7 +161,7 @@ describe.skipIf(!existsSync(wasm))("the check of the Games view", () => {
     for (let i = 0; i < 100 && !ready(); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
   }
 
-  it("lists the mistakes the firmware finds, counts them on the cover and opens a sound game's rules", async () => {
+  it("lists the mistakes the firmware finds, counts them on the cover and opens a sound game's rule card", async () => {
     const state = createState({
       ...model,
       repoGames: gamesFromFiles("repo", {
@@ -173,7 +173,7 @@ describe.skipIf(!existsSync(wasm))("the check of the Games view", () => {
     await act(() => {
       state.selectedGame.value = "repo:broken";
     });
-    await act(() => render(<GamesView state={state} />, root));
+    await act(() => render(<GamesView model={model} state={state} />, root));
     await until(() => root.querySelector(".game-problems") !== null);
     expect(root.querySelector(".game-problems")!.textContent).toBe('game.yml:3:1: "9": a whole number from 1 to 4 expected');
     expect((root.querySelector("[data-action=rules]") as HTMLButtonElement).disabled).toBe(true);
@@ -182,8 +182,10 @@ describe.skipIf(!existsSync(wasm))("the check of the Games view", () => {
     const rules = root.querySelector("[data-action=rules]") as HTMLButtonElement;
     expect(rules.disabled).toBe(false);
     await act(() => rules.click());
-    expect(root.querySelector('.game-rules [data-mode="base"]')!.textContent).toContain("score += 10");
-    await act(() => rules.click());
-    expect(root.querySelector(".game-rules")).toBeNull();
+    // a game without a card lists its modes by name
+    expect(root.querySelector('[data-explorer="repo:sound"] [data-line="1"] h3')!.textContent).toBe("BASE");
+    await act(() => (root.querySelector("[data-action=close-rules]") as HTMLButtonElement).click());
+    expect(root.querySelector("[data-explorer]")).toBeNull();
+    expect(root.querySelector('[data-hero="repo:sound"]')).not.toBeNull();
   });
 });
