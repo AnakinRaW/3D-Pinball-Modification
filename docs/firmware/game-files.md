@@ -1,8 +1,8 @@
 # Game files
 
-A game is either written in C++ against the [game abstraction](game-abstraction.md) or described in the file `game.yml` on the SD card. A game in `game.yml` needs no C++ and no firmware build. The firmware runs it with C++ classes for the rules that many games share, such as a timer, a counter or a ball save. Each entry of the file creates an object of one of these classes and gives it its values: what a lane is worth, how long the ball save lasts, which lamps blink and which video plays.
+A game is either written in C++ against the [game abstraction](game-abstraction.md) or described in the file `game.yml` on the SD card. A game in `game.yml` needs no C++ and no firmware build. The firmware runs it with C++ classes for the rules that many games share, such as a timer, a counter or a shot. Each entry of the file creates an object of one of these classes and gives it its values: what a lane is worth, how long the ball save lasts, which lamps blink and which video plays.
 
-A game described in `game.yml` becomes a `Game` with its `Mode`s, so the host, the mode stack and the components run it as they run any game. Each class's interface mirrors its entry one to one, so a game assembled in C++ from the classes and a game read from the file are the same objects.
+A game described in `game.yml` becomes a `Game` with its `Mode`s, so the host, the mode stack and the components run it as they run any game. Each class's interface mirrors its entry one to one, so a game assembled in C++ from the classes and a game read from the file are the same objects. A game is its definition. [`GameBuilder`](../../firmware/src/game/rules/interpreter/game-builder.h) fills one in C++ entry by entry, and [`GameInterpreter`](../../firmware/src/game/rules/interpreter/game-interpreter.h) runs every game from its definition.
 
 ## A game on the card
 
@@ -36,13 +36,13 @@ A mode can let a variable fall over a time, as a hurry-up does. `hurry: {jackpot
 
 ## Players and balls
 
-Up to four players take turns. The action `player.add` adds a player while the first player's first ball runs. The action `ball.end` ends a ball. Every mode without `runs: play` then stops. A mode of kind `bonus` counts the ball's bonus. The next player's ball comes after it, or the same player's after `extra_ball`.
+Up to four players take turns. The action `player.add` adds a player while the first player's first ball runs. The action `ball.end` ends a ball. Every mode without `runs: play` then stops. The mode with `kind: bonus` then starts, and the game raises `ball.ended`, on which the bonus mode counts the ball's bonus. The next ball waits until the bonus mode ends by its `timeout`, its `done_when` or the action `stop`. No mode starts while it runs. The action `extra_ball` gives the player up a further ball, which comes before the next player's. The first player's next ball follows the last player's, and Play ends after the last player's last ball.
 
-The object `balls` counts the balls in play from the [drain](components/drain.md) and the [scoop](components/scoop.md). A ball released from the store comes into play. `ball.launched` is raised at the first contact on the playfield after a release, which is usually a top lane. A drained ball leaves play. A ball resting in the scoop counts as locked. A player's ball ends once no ball is left in play. While a ball save runs, a drained ball comes back from the store into the plunger lane instead. `multiball.started` is raised when a second ball comes into play. `multiball.ended` is raised when only one is left. The machine holds two balls, so a multiball has two.
+The object `balls` counts the balls in play from the [drain](components/drain.md) and the [scoop](components/scoop.md). A ball released from the store comes into play. `ball.launched` is raised at the first contact on the playfield after a release, which is usually a top lane. A drained ball leaves play. A ball resting in the scoop counts as locked. The action `ball.add` releases a further ball from the store into the plunger lane. A player's ball ends once no ball is left in play. A rule that answers `ball_drained` with `ball.add` keeps the ball going. A ball save is a mode with such a rule and a timeout. `multiball.started` is raised when a second ball comes into play. `multiball.ended` is raised when only one is left. The machine holds two balls, so a multiball has two. The action `scoop.eject` kicks the scoop's ball out. A ball that rests a second in the scoop is kicked out as well, unless a choice is open. An expression reads `balls.in_play` and `scoop.holding`.
 
 ## Events
 
-`game.yml` names a pinball event by its type in lowercase, such as `lane_passed`. The objects raise further events named after them, such as `timer.<name>.done`. A mode's handlers run actions for an event. With `take: true`, the event goes no further down the mode stack.
+`game.yml` names a pinball event by its type in lowercase, such as `lane_passed`. A source after a colon narrows it to one source, such as `screen_tapped:1`. The objects raise further events named after them, such as `timer.<name>.done`. Play raises `play.started` as it begins, which a mode can start on. A mode's handlers run actions for an event. With `take: true`, the event goes no further down the mode stack.
 
 ## Conditions and values
 
@@ -60,7 +60,7 @@ The rules read the time from the events, and the timers run on that time. The ou
 
 ## Timers
 
-A timer counts down from its time and raises `timer.<name>.done` when it runs out, such as a ball save or the time limit of a mode. `timers` names each timer with its time. A timer with a tick also raises `timer.<name>.tick` at that interval, carrying the milliseconds left. No tick comes at the moment it runs out. The actions start, stop, pause, resume and restart a timer and give it more time or take time away. A timer taken to 0 runs out at once. An expression reads `timer.<name>.remaining`. A timer holds 30 minutes at most.
+A timer counts down from its time and raises `timer.<name>.done` when it runs out, such as the time limit of a mode. `timers` names each timer with its time. A timer with a tick also raises `timer.<name>.tick` at that interval, carrying the milliseconds left. No tick comes at the moment it runs out. The actions start, stop, pause, resume and restart a timer and give it more time or take time away. A timer taken to 0 runs out at once. An expression reads `timer.<name>.remaining`. A timer holds 30 minutes at most.
 
 ## Counters
 
@@ -76,7 +76,7 @@ An award list hands out awards one at a time, such as Extra Ball, 2x Scoring and
 
 ## Lamps
 
-A lamp or a group is named as the [machine config](components/config.md) names it, such as `drain` or `stars`. A game adds groups for its rules under `groups` in `game.yml`. A mode lights lamps with `lamps` for as long as it runs, with a show from `lights/`, or with the action `lamp`.
+A lamp or a group is named as the [machine config](components/config.md) names it, such as `drain` or `stars`. A strip of the cabinet is named as well: `perimeter_left`, `perimeter_right` and `ceiling`, both perimeters as one `perimeter`, and all three as one `ambient`. The color `rainbow` spreads its colors along the lamps it lights. A game adds groups for its rules under `groups` in `game.yml`. A mode lights lamps with `lamps` for as long as it runs, with a light show from `lights/` under `lights`, or with the action `lamp`.
 
 ## Shots
 
@@ -94,7 +94,7 @@ The widget `players` shows the players with their scores and + PLAYER, which add
 
 The touch screen is the player's only input. A button raises `button.<name>.pressed` when the player presses it. A slide can hold a choice, a row of options the player picks from by touch, such as the next mode. An option shows a text or a picture. A condition can hold an option back. The choice raises `choice.<name>.picked` with the option the player tapped. Once its time has run out, it picks its default option. A game that lets the player choose holds the ball in the scoop until the choice is made.
 
-The host's screens take the same format. Each view in [`host/views/`](../../firmware/src/host/views/) takes its layout from a file of its name in [`resources/views/`](../../firmware/src/resources/views/), such as `notice-view.yml`. The file stands in the folder of the view's group, as the view's class does, such as `in-game/toast-view.yml`. The build embeds these files in the flash. A file of the same path under `/views/` on the card, such as `/views/in-game/toast-view.yml`, takes the place of the embedded one, so a layout changes without a new firmware. A file on the card with a mistake leaves the embedded layout, since the host's notices have to show without a card as well. The host reads the layouts at start-up with the reader that reads a game's slides. LVGL's XML loader is missing from the LVGL 9.6.0 package the firmware builds with, so it cannot read these files. The view's class fills the named widgets and does what a press asks. It fills a copy of each widget for one build, so every build starts from what the file holds. Each view names the widgets it fills and the actions its presses report. The reader holds a host's file to that list. A file that lacks one of those widgets holds a mistake. So does a file that leaves one of those actions without a widget. A page therefore always builds with its controls. The firmware's built-in games carry their slides in the same way, in [`resources/games/`](../../firmware/src/resources/games/), such as `free-play/slides/play.yml`. A file of the same path under `/games/` on the card takes the place of the embedded one.
+The host's screens take the same format. Each view in [`host/views/`](../../firmware/src/host/views/) takes its layout from a file of its name in [`resources/views/`](../../firmware/src/resources/views/), such as `notice-view.yml`. The file stands in the folder of the view's group, as the view's class does, such as `in-game/toast-view.yml`. The build embeds these files in the flash. A file of the same path under `/views/` on the card, such as `/views/in-game/toast-view.yml`, takes the place of the embedded one, so a layout changes without a new firmware. A file on the card with a mistake leaves the embedded layout, since the host's notices have to show without a card as well. The host reads the layouts at start-up with the reader that reads a game's slides. LVGL's XML loader is missing from the LVGL 9.6.0 package the firmware builds with, so it cannot read these files. The view's class fills the named widgets and does what a press asks. It fills a copy of each widget for one build, so every build starts from what the file holds. Each view names the widgets it fills and the actions its presses report. The reader holds a host's file to that list. A file that lacks one of those widgets holds a mistake. So does a file that leaves one of those actions without a widget. A page therefore always builds with its controls. The firmware's built-in games carry their slides in the same way, in [`resources/games/`](../../firmware/src/resources/games/), such as `free-play/slides/play.yml`. A file of the same path under `/games/` on the card takes the place of the embedded one. Their pictures and sounds lie in the flash as well. A full-screen picture takes 153.6 KB of it.
 
 A host's file takes further widgets, which a game's slide never holds. `on_press` names the view's action that a press on the widget reports, such as `back`. `repeat` builds an entry for each item the view hands over, such as a row for each sensor. `content` names another host's file that the view builds inside the widget, such as `game-card` in the ring of the game choice, which the view builds once for each game it shows. The view decides when it builds the file and fills it. The file has to hold what the view fills there, or the reader reports it. Widgets that follow the finger exist only in a host's file. The JSON Schema gives the widgets of a slide and those of a host's file separately, so a slide that holds a host's widget fails its check.
 
@@ -104,7 +104,7 @@ A game can offer settings the player changes on the touch screen, such as the ba
 
 ## Loading and checking
 
-The loader reads all files of a game and checks them before the game starts: every key, every lamp against the config, every name, every file the game names and every expression. A game with one error does not start. Every error carries the file, the line and the column, such as `modes/lanes.yml:7:42: lamp "top-lane-4" unknown`. The host loads every game at start-up, so a broken game shows its error on its card before anyone picks it. The classes produce a JSON Schema that lists every entry with its keys and their types. The schema checks the keys of the files. The grammar checks the text of a line.
+The loader reads all files of a game and checks them before the game starts: every key, every lamp against the config, every name, every file the game names and every expression. A game with one error does not start. Every error carries the file, the line and the column, such as `modes/lanes.yml:7:42: lamp "top-lane-4" unknown`. A key that only a newer firmware reads reports that the game needs a newer firmware. The host loads every game at start-up, so a broken game shows its error on its card before anyone picks it. A game assembled in C++ passes the same check at the same moment. The classes produce a JSON Schema that lists every entry with its keys and their types. The schema checks the keys of the files. The grammar checks the text of a line.
 
 ## Example
 
@@ -136,7 +136,7 @@ post_game:
 priority: 30
 start_on: [ball.launched]
 timeout: 20s
-show: jackpot.lights
+lights: jackpot.lights
 hurry:
   jackpot: {from: 50000, to: 10000, over: 20s}
 slide: jackpot.yml

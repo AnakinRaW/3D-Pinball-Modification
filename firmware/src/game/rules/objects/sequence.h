@@ -2,7 +2,8 @@
 // one before. In order, it waits for its events one after the other, such as the left orbit, then
 // the ramp, then the scoop. It raises an event once the last has come. In any order, every one of
 // its events extends the run, which is how a combo counts lit shots. A run whose time runs out
-// raises an event and starts over.
+// raises an event and starts over. A sequence without an event for its end goes round its events
+// in order and never completes, which is how a combo counts shots in their order.
 //
 // Design: docs/firmware/game-files.md, Combos.
 #pragma once
@@ -25,8 +26,9 @@ public:
     /// Creates a sequence without a run for every player.
     ///
     /// @param steps     Its events, up to STEPS_MAX. The sequence copies them.
-    /// @param ordered   True waits for the events in their order and completes after the last.
-    ///                  False takes any of them at any time and never completes.
+    /// @param ordered   True waits for the events in their order and completes after the last,
+    ///                  or goes round them where @p events has no done. False takes any of them
+    ///                  at any time and never completes.
     /// @param windowMs  The time the next event of a run has, up to WINDOW_MAX_MS. 0 gives a run
     ///                  that never breaks.
     /// @param repeat    Follows a new run after a complete one, rather than stopping there.

@@ -131,6 +131,7 @@ const char* stageName(HostStage s) {
         case HostStage::HIGH_SCORES: return "high-scores";
         case HostStage::TEST_MENU: return "test-menu";
         case HostStage::TEST_STATION: return "test-station";
+        case HostStage::GAME_SETTINGS: return "game-settings";
     }
     return "";
 }

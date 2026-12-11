@@ -34,11 +34,14 @@ private:
     friend class Config;
     friend class Sounds;
     friend class SlideFiles;
+    friend class GameLoader;
+    friend class SettingsFile;
 
     /// Gets a file at any place of the card.
     ///
     /// @param path  The file's full path, such as "/config.yml".
-    /// @note        Touches no card. The host, the logger, the config and the sounds only.
+    /// @note        Touches no card. The host, the logger, the config, the sounds, the slide files
+    ///              and the game loader only.
     FileWriter openFull(const char* path) const;
 
     /// Names the game in whose directory open() opens files.

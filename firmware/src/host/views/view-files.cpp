@@ -5,9 +5,8 @@
 
 namespace {
 // The layouts stay in RAM1, since their constructors have to run at the start. Every other room
-// lies in the PSRAM. The rooms of one per layout hold the files and the games' templates on the
-// card.
-constexpr size_t LAYOUTS = VIEW_LAYOUT_COUNT + SlideFiles::CARD_TEMPLATES;
+// lies in the PSRAM. The rooms of one per layout hold the files and the layouts of the card.
+constexpr size_t LAYOUTS = VIEW_LAYOUT_COUNT + SlideFiles::CARD_LAYOUTS;
 EXTMEM SlideWidget widgets[SlideFiles::ALL_WIDGETS];
 EXTMEM char texts[LAYOUTS][SlideFiles::TEXT_BYTES];
 EXTMEM SlideTransition moves[LAYOUTS][SlideFiles::TRANSITIONS];

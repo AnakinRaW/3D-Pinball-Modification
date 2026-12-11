@@ -195,7 +195,8 @@ struct Rig {
 static bool read(const char* yaml, SlideReader::Format format = SlideReader::Format::HOST,
                  SlideLayout& into = layout) {
     problems.count = 0;
-    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems), "the file parses");
+    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems, YamlTree::Names::WORDS),
+                             "the file parses");
     return SlideReader::read(tree, "test.yml", format, into, problems);
 }
 
@@ -1584,7 +1585,8 @@ const SlideReader::Contract CONTRACT = {CONTRACT_WIDGETS, 2, CONTRACT_ACTIONS, 3
 // Reads @p yaml into the layout with the contract and gets what the reader said.
 static bool readContracted(const char* yaml) {
     problems.count = 0;
-    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems), "the file parses");
+    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems, YamlTree::Names::WORDS),
+                             "the file parses");
     return SlideReader::read(tree, "test.yml", SlideReader::Format::HOST, layout, problems,
                              &CONTRACT);
 }
@@ -1633,7 +1635,8 @@ const SlideReader::Contract BOXED = {CONTRACT_WIDGETS, 2, CONTRACT_ACTIONS, 3, B
 // Reads @p yaml into the layout with the contract that holds a box and gets what the reader said.
 static bool readBoxed(const char* yaml) {
     problems.count = 0;
-    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems), "the file parses");
+    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems, YamlTree::Names::WORDS),
+                             "the file parses");
     return SlideReader::read(tree, "test.yml", SlideReader::Format::HOST, layout, problems, &BOXED);
 }
 
@@ -1790,7 +1793,8 @@ struct TestTemplates : SlideReader::Templates {
 static bool readTemplated(const char* yaml, TestTemplates& templates,
                           SlideReader::Format format = SlideReader::Format::SLIDE) {
     problems.count = 0;
-    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems), "the file parses");
+    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems, YamlTree::Names::WORDS),
+                             "the file parses");
     return SlideReader::read(tree, "test.yml", format, layout, problems, nullptr, &templates);
 }
 

@@ -1,0 +1,1433 @@
+// Tests the game interpreter on the computer, with test games that the builder declares. The lamps,
+// the screen, the sounds and the video player run on the computer tests' fakes and a fake card in
+// memory, which holds the lamps left, right, jackpot and kicker and the named group lanes of left
+// and right.
+//
+//   event-names  each pinball event keeps its number and is found by its name
+//   typed-names  the builder writes typed events as game.yml writes them, joins an equal name
+//                once and notes a name past its length or past the room
+//   check        every mistake of a game is reported with its place, a game with one never
+//                starts, and a sound game gives the definition it runs from
+//   phases       the intro's lines and condition, play.started, the end of Play and the post-game
+//                phase
+//   handlers     the modes get an event from the highest priority down, take stops it, and a
+//                source and the event's fields reach the lines
+//   modes        start_on, stop_on, done_when, a time limit, once, the events and states of a
+//                mode, completed() of a group and the end of a ball
+//   actions      the commands of the action lines, and a line that runs later or never once its
+//                mode stops
+//   objects      the counters, accruals, sequences, shots, groups and hurry-ups raise their events
+//                and give their states, and a shot's lamp follows its state and its mode
+//   combo        an ordered combo counts its shots' hits round and round, any other the lit shots
+//                collected, and a run that waits too long breaks
+//   choice       a slide's button raises its event, an open choice picks the option pressed or
+//                tapped, holds back an option whose condition fails and picks its default once
+//                its time runs out
+//   slide        a mode's slide shows the variables while the mode runs
+//   strip        a slide's strip of players follows the players and their scores, and a stage
+//                takes the slides in place of the screen
+//   machine-file the machine's variables come from the game's file before the intro's lines and
+//                go back at the end
+//   players      players join in the first ball, a ball's end hands the turn on and ends Play
+//                after the last ball, and each player keeps the variables and timers
+//   bonus        the bonus mode runs between a ball's end and the next ball, which waits for it,
+//                an extra ball gives the same player the next ball, and a ball's variables start
+//                again with each ball
+//   settings     the settings start at their defaults, read their values from the game's file and
+//                write them back, the rules read them, and the balls come from one
+//   balls        the store releases each ball, the first contact launches it, a drain ends the
+//                ball unless a rule releases a further one, a second ball starts a multiball,
+//                and the scoop kicks its ball out after a rest unless a choice is open
+//   seed         a seed repeats the draws of a game
+//
+// Run: pio test -e computer, which runs in CI as well.
+
+#include "components/file-system.h"
+#include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
+#include "components/screen.h"
+#include "components/sounds.h"
+#include "components/video-player.h"
+#include "game/game-drain.h"
+#include "game/game-scoop.h"
+#include "game/machine.h"
+#include "game/rules/interpreter/game-interpreter.h"
+#include "host/file-system-access.h"
+#include "host/screen-access.h"
+#include "host/sounds-access.h"
+#include "host/video-player-access.h"
+#include "host/views/view-files.h"
+#include "logging/logger.h"
+#include <algorithm>
+#include <map>
+#include <stdio.h>
+#include <string>
+#include <unity.h>
+#include <vector>
+
+constexpr uint32_t US_PER_MS = 1000;
+constexpr uint16_t LAMP_LEDS = 4;   // left, right, jackpot and kicker on chain A
+constexpr uint16_t LEFT = 0;
+constexpr uint16_t RIGHT = 1;
+constexpr uint16_t JACKPOT = 2;
+constexpr uint16_t STRIP_LEDS = 10;   // the left perimeter on chain B
+
+// A card in memory. Each file is a string, each slot names its file.
+struct FakeCard : CardFiles {
+    std::map<std::string, std::string> files;
+    std::string slotPath[SLOTS];
+
+    bool mount() override { return true; }
+    bool remount() override { return true; }
+    uint32_t failedTransfers() const override { return 0; }
+    uint32_t errorCode() const override { return 0; }
+    bool open(uint8_t slot, const char* path, bool writes) override {
+        if (files.count(path) == 0 && !writes) {
+            return false;
+        }
+        slotPath[slot] = path;
+        files[path];
+        return true;
+    }
+    void close(uint8_t) override {}
+    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
+    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
+        const std::string& f = files[slotPath[slot]];
+        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
+        f.copy(reinterpret_cast<char*>(to), got, at);
+        return true;
+    }
+    bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
+        std::string& f = files[slotPath[slot]];
+        if (f.size() < at + n) {
+            f.resize(at + n);
+        }
+        f.replace(at, n, reinterpret_cast<const char*>(data), n);
+        return true;
+    }
+    bool cut(uint8_t slot, uint32_t size) override {
+        files[slotPath[slot]].resize(size);
+        return true;
+    }
+    bool commit(uint8_t) override { return true; }
+    bool list(const char*, uint32_t, uint8_t*, size_t, size_t& got) override {
+        got = 0;
+        return false;
+    }
+};
+
+// The service with the storage task played by the test.
+struct TestService : StorageService {
+    explicit TestService(FakeCard& card) : StorageService(card) {}
+    ~TestService() = default;
+
+    // A request that waits is served at once.
+    void pause() override { serveNext(); }
+
+    void serveAll() {
+        while (serveNext()) {
+        }
+    }
+};
+
+// A log file whose writes end at once.
+struct LogFile : AppendFile {
+    std::string content;
+    AppendStatus state = AppendStatus::IDLE;
+
+    void write(uint32_t at, const uint8_t* data, size_t n) override {
+        content.resize(at);
+        content.append(reinterpret_cast<const char*>(data), n);
+        state = AppendStatus::SUCCEEDED;
+    }
+
+    void rewrite(const uint8_t* data, size_t n) override {
+        content.clear();
+        write(0, data, n);
+    }
+
+    AppendStatus status() const override { return state; }
+};
+
+static FakeCard card;
+static TestService service(card);
+static FileSystem files(service);
+static Display display;
+static Screen screen(display);
+static AudioDriver audio;
+static Sounds sounds(audio, files);
+static VideoPlayer player(screen, files, sounds);
+static Lighting lighting;
+static Lamps lamps(lighting);
+static RotatingSeaLion seaLion;
+static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles()};
+static LogFile logA;
+static LogFile logB;
+static uint8_t logBuffer[16384];
+static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
+
+const uint16_t LED_LEFT[] = {LEFT};
+const uint16_t LED_RIGHT[] = {RIGHT};
+const uint16_t LED_JACKPOT[] = {JACKPOT};
+const uint16_t LED_KICKER[] = {3};
+const Lamps::LampSettings LAMPS[] = {
+    {"left", Lamps::Group::PLAYFIELD_LOWER, LED_LEFT, 1},
+    {"right", Lamps::Group::PLAYFIELD_LOWER, LED_RIGHT, 1},
+    {"jackpot", Lamps::Group::PLAYFIELD_LOWER, LED_JACKPOT, 1},
+    {"kicker", Lamps::Group::PLAYFIELD_LOWER, LED_KICKER, 1},
+};
+const char* const LANES[] = {"left", "right"};
+const Lamps::LampGroupSettings LAMP_GROUPS[] = {{"lanes", LANES, 2}};
+
+// Keeps every mistake a check reports as "file:line:column: text".
+struct Mistakes : FileReport {
+    std::vector<std::string> seen;
+
+    void found(const FileProblem& p) override {
+        seen.push_back(std::string(p.file) + ":" + std::to_string(p.line) + ":" +
+                       std::to_string(p.column) + ": " + p.text);
+    }
+
+    // Gets whether a mistake holds a text.
+    bool holds(const char* text) const {
+        return std::any_of(seen.begin(), seen.end(),
+                           [&](const std::string& s) { return s.find(text) != std::string::npos; });
+    }
+};
+
+// Moves the clock on and runs the game's timed work, with the card serving its requests.
+static void later(GameInterpreter& game, uint32_t ms) {
+    GPT2_CNT = GPT2_CNT + ms * US_PER_MS;
+    fakeMillis = GPT2_CNT / US_PER_MS;
+    service.serveAll();
+    game.update(GPT2_CNT);
+}
+
+// Hands the game a pinball event at the time on the clock.
+static void hand(GameInterpreter& game, EventType type, uint8_t source = 0, uint32_t payload = 0) {
+    game.event({GPT2_CNT, type, source, payload});
+}
+
+// Checks the game and starts it in its directory.
+static void begin(GameInterpreter& game) {
+    Mistakes report;
+    TEST_ASSERT_TRUE_MESSAGE(game.check(machine, report),
+                             report.seen.empty() ? "" : report.seen[0].c_str());
+    FileSystemAccess::use(files, game.id());
+    game.start(machine);
+    service.serveAll();
+    game.update(GPT2_CNT);
+}
+
+// Gets the color of a lamp in the next frame.
+static CRGB shown(GameInterpreter& game, uint16_t led) {
+    later(game, Lamps::FRAME_US / US_PER_MS);
+    TEST_ASSERT_TRUE(lamps.update(GPT2_CNT));
+    return lighting.chain(0)[led];
+}
+
+static bool dark(const CRGB& c) {
+    return c.r == 0 && c.g == 0 && c.b == 0;
+}
+
+void setUp() {
+    static bool begun = false;
+    if (!begun) {
+        begun = true;
+        logger.begin(LogFileStart{}, LogFileStart{});
+        service.mount();
+        audio.begin();
+        sounds.begin();
+        screen.begin();
+        player.begin();
+        Lamps::Settings groups;
+        groups.of(Lamps::Group::PLAYFIELD_LOWER).chain = 0;
+        groups.of(Lamps::Group::PLAYFIELD_LOWER).leds = LAMP_LEDS;
+        groups.of(Lamps::Group::PERIMETER_LEFT).chain = 1;
+        groups.of(Lamps::Group::PERIMETER_LEFT).leds = STRIP_LEDS;
+        groups.lamps = LAMPS;
+        groups.lampCount = sizeof LAMPS / sizeof LAMPS[0];
+        groups.lampGroups = LAMP_GROUPS;
+        groups.lampGroupCount = 1;
+        Lighting::Settings chains;
+        TEST_ASSERT_TRUE(Lamps::chainLeds(groups, chains.leds));
+        lighting.configure(chains);
+        lamps.configure(groups);
+        TEST_ASSERT_TRUE(lighting.begin());
+        TEST_ASSERT_TRUE(lamps.begin());
+    }
+    lamps.clear();
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
+    SoundsAccess::reset(sounds);
+    service.serveAll();
+    screen.render();
+}
+
+void tearDown() {}
+
+static void testEventNames() {
+    // The numbers stand for good, since the Arcade and a replay name the types in their order.
+    TEST_ASSERT_EQUAL_UINT16(0, uint16_t(EventType::MUSIC_ENDED));
+    TEST_ASSERT_EQUAL_UINT16(2, uint16_t(EventType::SCREEN_TAPPED));
+    TEST_ASSERT_EQUAL_UINT16(5, uint16_t(EventType::SEA_LION_SHOT));
+    TEST_ASSERT_EQUAL_UINT16(6, uint16_t(EventType::BALL_DRAINED));
+    TEST_ASSERT_EQUAL_UINT16(11, uint16_t(EventType::BALL_LEFT_SCOOP));
+    TEST_ASSERT_EQUAL_UINT16(12, PINBALL_EVENT_TYPES);
+    TEST_ASSERT_EQUAL_UINT16(0, uint16_t(DriverEventType::DEVICE_FAILED));
+    TEST_ASSERT_EQUAL_UINT16(11, uint16_t(DriverEventType::SOLENOID_HIT));
+    for (uint16_t i = 0; i < PINBALL_EVENT_TYPES; ++i) {
+        EventType type{};
+        const char* name = PINBALL_EVENT_NAMES[i];
+        TEST_ASSERT_TRUE(pinballEventType(name, strlen(name), type));
+        TEST_ASSERT_EQUAL_UINT16(i, uint16_t(type));
+    }
+    EventType type{};
+    TEST_ASSERT_TRUE(pinballEventType("screen_tapped:1", strlen("screen_tapped"), type));
+    TEST_ASSERT_TRUE(type == EventType::SCREEN_TAPPED);
+    TEST_ASSERT_FALSE(pinballEventType("screen_tap", strlen("screen_tap"), type));
+    TEST_ASSERT_FALSE(pinballEventType("solenoid_hit", strlen("solenoid_hit"), type));
+}
+
+static void defineBroken(GameBuilder& g) {
+    constexpr ModeName BASE{"base"};
+    constexpr ModeName BASE_2{"base2"};
+    constexpr ModeName A{"a"};
+    constexpr ModeName B{"b"};
+    constexpr ModeName GHOST{"ghost"};
+    constexpr ShotName LANE{"lane"};
+    g.players(5).balls(0);
+    g.variable("score").variable("score");
+    g.shot(LANE, GameEvent::named("screen_taped"), "nowhere");
+    g.group(GroupName{"lanes"}, {LANE, ShotName{"ghost"}});
+    g.mode(BASE).priority(0).startOn({EventType::SCREEN_TAPPED});
+    g.mode(BASE_2).priority(0);
+    g.mode(A)
+        .startOn({GHOST.completed()})
+        .slide("missing")
+        .counter(CounterName{"hits"}, {EventType::SCREEN_TAPPED}, 0)
+        .on(EventType::SCREEN_TAPPED, {"score += ", "start ghost", "lamp nowhere red", "sound"});
+    g.mode(A);
+    g.mode(B)
+        .hurry(HurryName{"ghost"}, 100, 0, 1000)
+        .awards(AwardsName{"prizes"}, 0)
+        .timer(TimerName{"t"}, 100, 1);
+}
+
+static void defineSound(GameBuilder& g) {
+    g.variable("score");
+    g.mode(ModeName{"base"}).priority(0).on(EventType::SCREEN_TAPPED, {"score += 10"});
+}
+
+// The definition the names' test fills, too large for the stack.
+static GameDefinition named;
+
+static void testTypedNames() {
+    constexpr ModeName BASE{"base"};
+    constexpr TimerName CLOCK{"clock"};
+    constexpr ShotName LANE{"lane"};
+    {
+        GameBuilder g(named, "named");
+        g.shot(LANE, {EventType::SCREEN_TAPPED, 3});
+        g.mode(BASE)
+            .startOn({GameEvent::playStarted(), {EventType::TOGGLE_SWITCHED, 1}})
+            .lamp("jackpot", LampColor::AMBER)
+            .on(EventType::SCREEN_TAPPED, {})
+            .on(CLOCK.done(), {})
+            .on(BASE.completed(), {})
+            .on(LANE.collected(), {})
+            .on(CLOCK.done(), {})
+            .on(GameEvent::named("timer.clock.tick"), {});
+    }
+    // Each event stands as game.yml writes it.
+    TEST_ASSERT_EQUAL_STRING("screen_tapped:3", named.objects[0].event);
+    TEST_ASSERT_EQUAL_STRING("play.started", named.texts[named.modes[0].startOn.first]);
+    TEST_ASSERT_EQUAL_STRING("toggle_switched:1", named.texts[named.modes[0].startOn.first + 1]);
+    const char* const expected[] = {"screen_tapped",       "timer.clock.done",
+                                    "mode.base.completed", "shot.lane.collected",
+                                    "timer.clock.done",    "timer.clock.tick"};
+    TEST_ASSERT_EQUAL_UINT8(6, named.handlerCount);
+    for (uint8_t i = 0; i < named.handlerCount; ++i) {
+        TEST_ASSERT_EQUAL_STRING(expected[i], named.handlers[i].event);
+    }
+    // A pinball event keeps its name in the table, and an equal name is joined once.
+    TEST_ASSERT_EQUAL_PTR(PINBALL_EVENT_NAMES[uint16_t(EventType::SCREEN_TAPPED)],
+                          named.handlers[0].event);
+    TEST_ASSERT_EQUAL_PTR(named.handlers[1].event, named.handlers[4].event);
+    TEST_ASSERT_TRUE(named.lamps[0].color == LampColor::AMBER);
+    TEST_ASSERT_NULL(named.full);
+
+    // A name past its length and names past their room are noted for the check.
+    static char tooLong[GameDefinition::JOINED_NAME_BYTES];
+    memset(tooLong, 'x', sizeof tooLong - 1);
+    {
+        GameBuilder g(named, "named");
+        g.mode(BASE).on(TimerName{tooLong}.done(), {});
+    }
+    TEST_ASSERT_EQUAL_STRING("name length", named.full);
+    // Each name fills 62 of the names' bytes with its end, so the room runs out on the way.
+    constexpr uint8_t NAME_CHARS = 50;
+    constexpr uint8_t NAMES = GameDefinition::JOINED_BYTES / (NAME_CHARS + 12) + 2;
+    static char names[NAMES][NAME_CHARS + 1];
+    {
+        GameBuilder g(named, "named");
+        ModeBuilder m = g.mode(BASE);
+        for (uint8_t i = 0; i < NAMES; ++i) {
+            snprintf(names[i], sizeof names[i], "%0*u", int(NAME_CHARS), unsigned(i));
+            m.on(TimerName{names[i]}.done(), {});
+        }
+    }
+    TEST_ASSERT_EQUAL_STRING("names", named.full);
+    TEST_ASSERT_TRUE(named.nameBytes <= GameDefinition::JOINED_BYTES);
+}
+
+static void testCheck() {
+    static GameInterpreter broken("broken", "broken", defineBroken);
+    Mistakes report;
+    TEST_ASSERT_FALSE(broken.check(machine, report));
+    const char* const expected[] = {
+        "variable \"score\" declared twice",
+        "base mode \"base\" runs from the game's start",
+        "mode \"base2\" is a second base mode",
+        "mode \"a\" declared twice",
+        "shot \"lane\": event \"screen_taped\" unknown",
+        "shot \"lane\": lamp \"nowhere\" unknown",
+        "counter \"hits\": target below 1",
+        "hurry \"ghost\": variable unknown",
+        "awards \"prizes\": count or weights out of range",
+        "timer \"t\": time or tick out of range",
+        "group \"lanes\": shot \"ghost\" unknown",
+        "a: event \"mode.ghost.completed\" unknown",
+        "mode \"a\": slide \"missing\" unknown",
+        "\"score += \": value expected",
+        "\"start ghost\": word unknown to the command",
+        "\"lamp nowhere red\": word unknown to the command",
+        "\"sound\": argument missing",
+        "players 5 outside 1 to 4",
+        "balls 0",
+    };
+    for (const char* text : expected) {
+        TEST_ASSERT_TRUE_MESSAGE(report.holds(text), text);
+    }
+    TEST_ASSERT_EQUAL_size_t(sizeof expected / sizeof expected[0], report.seen.size());
+    // Each mistake names the game, and the first one stays for the game choice.
+    TEST_ASSERT_EQUAL_STRING(
+        "broken:0:0: variable \"score\" declared twice, of a wrong size or past "
+        "room",
+        report.seen[0].c_str());
+    const FileProblem* first = broken.mistake();
+    TEST_ASSERT_NOT_NULL(first);
+    TEST_ASSERT_EQUAL_STRING("broken", first->file);
+    TEST_ASSERT_NOT_NULL(strstr(first->text, "declared twice"));
+    // A second check reports nothing more, and the game never starts.
+    Mistakes again;
+    TEST_ASSERT_FALSE(broken.check(machine, again));
+    TEST_ASSERT_TRUE(again.seen.empty());
+    TEST_ASSERT_FALSE(broken.check(machine));
+    broken.start(machine);
+    TEST_ASSERT_TRUE(broken.done());
+    hand(broken, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(0, broken.score(0));
+    broken.stop();
+    // A game without a mistake passes.
+    static GameInterpreter sound("sound", "sound", defineSound);
+    TEST_ASSERT_TRUE(sound.check(machine));
+    TEST_ASSERT_NULL(sound.mistake());
+    // Its rules are the definition it runs from.
+    const GameDefinition* rules = sound.rules();
+    TEST_ASSERT_NOT_NULL(rules);
+    TEST_ASSERT_EQUAL_UINT8(1, rules->modeCount);
+    TEST_ASSERT_EQUAL_STRING("base", rules->modes[0].name);
+}
+
+static void definePhases(GameBuilder& g) {
+    g.variable("score")
+        .variable("ready", 0, Scope::GAME)
+        .variable("plays", 0, Scope::GAME)
+        .variable("over", 0, Scope::GAME);
+    g.intro({"score = 5", "plays += 1"}, "ready == 1");
+    g.postGame({"over = 1"}, "ready == 2");
+    g.mode(ModeName{"base"}).priority(0).on(EventType::TOGGLE_SWITCHED, {"ready += 1"});
+    g.mode(ModeName{"play"})
+        .startOn({GameEvent::playStarted()})
+        .on(EventType::SCREEN_TAPPED, {"score += 10"});
+}
+
+static void testPhases() {
+    static GameInterpreter game("phases", "phases", definePhases);
+    for (int round = 0; round < 2; ++round) {
+        begin(game);
+        // The intro's lines ran, and the intro lasts until its condition holds.
+        TEST_ASSERT_EQUAL_INT64(5, game.score(0));
+        TEST_ASSERT_EQUAL_INT64(1, game.value("plays"));
+        TEST_ASSERT_FALSE(game.done());
+        hand(game, EventType::TOGGLE_SWITCHED);
+        TEST_ASSERT_TRUE(game.done());
+        // Play raises play.started, which starts a mode, and lasts until endPlay().
+        game.play();
+        TEST_ASSERT_FALSE(game.done());
+        TEST_ASSERT_TRUE(game.running({"play"}));
+        hand(game, EventType::SCREEN_TAPPED);
+        TEST_ASSERT_EQUAL_INT64(15, game.score(0));
+        later(game, 1);
+        TEST_ASSERT_FALSE(game.done());
+        game.endPlay();
+        TEST_ASSERT_TRUE(game.done());
+        // Post-game stops every mode but the base, runs its lines and lasts until its condition.
+        game.end();
+        TEST_ASSERT_FALSE(game.running({"play"}));
+        TEST_ASSERT_EQUAL_INT64(1, game.value("over"));
+        TEST_ASSERT_FALSE(game.done());
+        hand(game, EventType::TOGGLE_SWITCHED);
+        TEST_ASSERT_TRUE(game.done());
+        game.stop();
+    }
+}
+
+static void defineHandlers(GameBuilder& g) {
+    g.variable("low", 0, Scope::GAME)
+        .variable("high", 0, Scope::GAME)
+        .variable("place", 0, Scope::GAME)
+        .variable("order", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(EventType::SCREEN_TAPPED, {"low += 1"})
+        .on(EventType::SEA_LION_SHOT, {"order = order * 10 + 1"});
+    g.mode(ModeName{"cover"})
+        .priority(20)
+        .startOn({EventType::TOGGLE_SWITCHED})
+        .on(EventType::SCREEN_TAPPED, {"high += 1"}, true)
+        .on({EventType::SCREEN_TAPPED, 2},
+            {"place = event.source * 1000 + event.x * 10 + event.y"});
+    g.mode(ModeName{"middle"})
+        .priority(10)
+        .startOn({EventType::TOGGLE_SWITCHED})
+        .on(EventType::SCREEN_TAPPED, {"high += 100"})
+        .on(EventType::SEA_LION_SHOT, {"order = order * 10 + 2"});
+}
+
+static void testHandlers() {
+    static GameInterpreter game("handlers", "handlers", defineHandlers);
+    begin(game);
+    game.play();
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("low"));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_TRUE(game.running({"cover"}));
+    TEST_ASSERT_TRUE(game.running({"middle"}));
+    // The mode on top takes the tap, so the modes below never see it.
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("high"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("low"));
+    // A handler of one source runs only for that source and reads the event's fields.
+    TEST_ASSERT_EQUAL_INT64(0, game.value("place"));
+    hand(game, EventType::SCREEN_TAPPED, 2, 7 | (3u << 16));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("high"));
+    TEST_ASSERT_EQUAL_INT64(2073, game.value("place"));
+    // An event nobody takes reaches every mode from the highest priority down.
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(21, game.value("order"));
+    game.stop();
+}
+
+static void defineModes(GameBuilder& g) {
+    constexpr ModeName LANES{"lanes"};
+    constexpr ModeName TIMED{"timed"};
+    g.variable("lanes", 0, Scope::GAME)
+        .variable("wins", 0, Scope::GAME)
+        .variable("losses", 0, Scope::GAME)
+        .variable("count", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(LANES.completed(), {"wins += 1", "lanes = 0"})
+        .on(LANES.failed(), {"losses += 1"})
+        .on(TIMED.failed(), {"losses += 10"})
+        .on(EventType::SEA_LION_SHOT,
+            {"count = completed(missions) * 100 + mode.lanes.played * 10 + "
+             "mode.lanes.completed + mode.keeps.running * 1000"});
+    g.mode(LANES)
+        .group("missions")
+        .startOn({{EventType::SCREEN_TAPPED, 0}})
+        .stopOn({EventType::SCREEN_HELD})
+        .doneWhen("lanes >= 2")
+        .on(EventType::TOGGLE_SWITCHED, {"lanes += 1"});
+    g.mode(TIMED).group("missions").once().startOn({{EventType::SCREEN_TAPPED, 1}}).timeout(1000);
+    g.mode(ModeName{"keeps"}).runsPlay().startOn({{EventType::SCREEN_TAPPED, 2}});
+}
+
+static void testModes() {
+    static GameInterpreter game("modes", "modes", defineModes);
+    begin(game);
+    // A mode starts on its events only in Play.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_FALSE(game.running({"lanes"}));
+    game.play();
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_TRUE(game.running({"lanes"}));
+    // Its condition completes it.
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_TRUE(game.running({"lanes"}));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_FALSE(game.running({"lanes"}));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("wins"));
+    // A stop event fails it.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_TRUE(game.running({"lanes"}));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.running({"lanes"}));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("losses"));
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(121, game.value("count"));
+    // A time limit fails a mode, and a mode that runs once starts no more.
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_TRUE(game.running({"timed"}));
+    later(game, 999);
+    TEST_ASSERT_TRUE(game.running({"timed"}));
+    later(game, 1);
+    TEST_ASSERT_FALSE(game.running({"timed"}));
+    TEST_ASSERT_EQUAL_INT64(11, game.value("losses"));
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_FALSE(game.running({"timed"}));
+    // A ball's end fails every mode but those that run through Play.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    hand(game, EventType::SCREEN_TAPPED, 2);
+    game.endBall();
+    TEST_ASSERT_FALSE(game.running({"lanes"}));
+    TEST_ASSERT_TRUE(game.running({"keeps"}));
+    TEST_ASSERT_EQUAL_INT64(12, game.value("losses"));
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(1131, game.value("count"));
+    game.stop();
+}
+
+static void defineActions(GameBuilder& g) {
+    constexpr AwardsName PRIZES{"prizes"};
+    constexpr TimerName CLOCK{"clock"};
+    g.variable("given", -1, Scope::GAME)
+        .variable("ticks", 0, Scope::GAME)
+        .variable("late", 0, Scope::GAME)
+        .variable("remaining", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .awards(PRIZES, 3)
+        .on({EventType::SCREEN_TAPPED, 0}, {"start show"})
+        .on({EventType::SCREEN_TAPPED, 1}, {"stop show"})
+        .on(EventType::SCREEN_HELD, {"award prizes"})
+        .on(PRIZES.given(), {"given = event.value"});
+    g.mode(ModeName{"show"})
+        .priority(10)
+        .timer(CLOCK, 5000, 1000)
+        .on(EventType::TOGGLE_SWITCHED,
+            {"sound hit.wav", "music theme.wav 1", "lamp jackpot red", "lamp lanes blue",
+             "lamp perimeter_left rainbow", "timer.start clock"})
+        .on(CLOCK.tick(), {"ticks += 1"})
+        .on(EventType::SEA_LION_SHOT, {"timer.add clock 2000", "remaining = timer.clock.remaining",
+                                       "lamp jackpot off", "lamp perimeter_left off"})
+        .after(500, {"late += 1"});
+}
+
+static void testActions() {
+    static GameInterpreter game("actions", "actions", defineActions);
+    begin(game);
+    game.play();
+    // start and stop take a mode by its name.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_TRUE(game.running({"show"}));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_STRING("/games/actions/audio/theme.wav", audio.files[Sounds::MUSIC].c_str());
+    bool effect = false;
+    for (uint8_t c = 1; c < 4; ++c) {
+        effect = effect || audio.files[c] == "/games/actions/audio/hit.wav";
+    }
+    TEST_ASSERT_TRUE(effect);
+    // A lamp and a named group light in their colors.
+    CRGB c = shown(game, JACKPOT);
+    TEST_ASSERT_TRUE(c.r > 0 && c.g == 0 && c.b == 0);
+    c = lighting.chain(0)[LEFT];
+    TEST_ASSERT_TRUE(c.b > 0 && c.r == 0 && c.g == 0);
+    c = lighting.chain(0)[RIGHT];
+    TEST_ASSERT_TRUE(c.b > 0 && c.r == 0 && c.g == 0);
+    // A strip takes the rainbow, which spreads its colors along the strip.
+    const CRGB* strip = lighting.chain(1);
+    TEST_ASSERT_FALSE(dark(strip[0]));
+    TEST_ASSERT_TRUE(strip[0] != strip[STRIP_LEDS - 2]);
+    // The timer ticks, takes more time, and the lamp goes dark.
+    later(game, 1000);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ticks"));
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_TRUE(game.value("remaining") > 5000);
+    TEST_ASSERT_TRUE(game.value("remaining") <= 6000);
+    TEST_ASSERT_TRUE(dark(shown(game, JACKPOT)));
+    TEST_ASSERT_TRUE(dark(lighting.chain(1)[0]));
+    // The lines after the event run later, and not at all once the mode has stopped.
+    later(game, 500);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("late"));
+    hand(game, EventType::SEA_LION_SHOT);
+    later(game, 100);
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_FALSE(game.running({"show"}));
+    later(game, 1000);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("late"));
+    TEST_ASSERT_TRUE(dark(shown(game, LEFT)));
+    // The awards come in their order.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("given"));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("given"));
+    game.stop();
+}
+
+static void defineObjects(GameBuilder& g) {
+    constexpr ShotName LEFT_SHOT{"left"};
+    constexpr ShotName RIGHT_SHOT{"right"};
+    constexpr GroupName LANES{"lanes"};
+    constexpr CounterName TAPS{"taps"};
+    constexpr AccrualName BOTH{"both"};
+    constexpr SequenceName COMBO{"combo"};
+    constexpr HurryName JACKPOT_HURRY{"jackpot"};
+    g.variable("jackpot", 0, Scope::GAME)
+        .variable("counted", 0, Scope::GAME)
+        .variable("collected", 0, Scope::GAME)
+        .variable("combos", 0, Scope::GAME)
+        .variable("complete", 0, Scope::GAME)
+        .variable("collects", 0, Scope::GAME)
+        .variable("lit", 0, Scope::GAME);
+    g.shot(LEFT_SHOT, {EventType::SCREEN_TAPPED, 0}, "left")
+        .shot(RIGHT_SHOT, {EventType::SCREEN_TAPPED, 1}, "right");
+    g.group(LANES, {LEFT_SHOT, RIGHT_SHOT});
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .counter(TAPS, {EventType::SCREEN_TAPPED}, 3)
+        .accrual(BOTH, {{EventType::SCREEN_TAPPED, 0}, {EventType::SCREEN_TAPPED, 1}})
+        .sequence(COMBO, {{EventType::TOGGLE_SWITCHED, 0}, EventType::SEA_LION_SHOT}, 1000)
+        .on(TAPS.done(), {"counted = event.value"})
+        .on(BOTH.done(), {"collected = event.value"})
+        .on(COMBO.done(), {"combos += 1"})
+        .on(LANES.complete(), {"complete += 1"})
+        .on(LEFT_SHOT.collected(), {"collects += 1"})
+        .on({EventType::SCREEN_HELD, 0},
+            {"light lanes green", "lit = group.lanes.lit + shot.left.lit * 10"});
+    g.mode(ModeName{"glow"})
+        .priority(5)
+        .startOn({{EventType::SCREEN_HELD, 1}})
+        .stopOn({{EventType::TOGGLE_SWITCHED, 2}})
+        .on({EventType::TOGGLE_SWITCHED, 1}, {"light right amber"});
+    g.mode(ModeName{"hurry"})
+        .priority(5)
+        .startOn({{EventType::SCREEN_HELD, 2}})
+        .hurry(JACKPOT_HURRY, 1000, 100, 900)
+        .on(JACKPOT_HURRY.done(), {"stop"});
+}
+
+static void testObjects() {
+    static GameInterpreter game("objects", "objects", defineObjects);
+    begin(game);
+    game.play();
+    // A light on the group lights both shots with their lamps and completes the group.
+    hand(game, EventType::SCREEN_HELD, 0);
+    TEST_ASSERT_EQUAL_INT64(12, game.value("lit"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("complete"));
+    CRGB c = shown(game, LEFT);
+    TEST_ASSERT_TRUE(c.g > 0 && c.r == 0 && c.b == 0);
+    // A hit on a lit shot collects it and puts its lamp out. The accrual collects both lanes, and
+    // the counter counts to its target.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("collects"));
+    TEST_ASSERT_TRUE(dark(shown(game, LEFT)));
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("collected"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("counted"));
+    hand(game, EventType::SCREEN_TAPPED, 3);
+    TEST_ASSERT_EQUAL_INT64(3, game.value("counted"));
+    // The sequence follows its events within its window.
+    hand(game, EventType::TOGGLE_SWITCHED, 0);
+    later(game, 1001);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("combos"));
+    hand(game, EventType::TOGGLE_SWITCHED, 0);
+    later(game, 500);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("combos"));
+    // A shot a mode lights goes out with the mode.
+    hand(game, EventType::SCREEN_HELD, 1);
+    TEST_ASSERT_TRUE(game.running({"glow"}));
+    hand(game, EventType::TOGGLE_SWITCHED, 1);
+    c = shown(game, RIGHT);
+    TEST_ASSERT_TRUE(c.r > 0 && c.b == 0);
+    hand(game, EventType::TOGGLE_SWITCHED, 2);
+    TEST_ASSERT_FALSE(game.running({"glow"}));
+    TEST_ASSERT_TRUE(dark(shown(game, RIGHT)));
+    // The hurry-up falls while its mode runs, and its end stops the mode.
+    hand(game, EventType::SCREEN_HELD, 2);
+    TEST_ASSERT_EQUAL_INT64(1000, game.value("jackpot"));
+    later(game, 450);
+    TEST_ASSERT_TRUE(game.value("jackpot") < 1000);
+    TEST_ASSERT_TRUE(game.value("jackpot") > 100);
+    later(game, 450);
+    TEST_ASSERT_EQUAL_INT64(100, game.value("jackpot"));
+    TEST_ASSERT_FALSE(game.running({"hurry"}));
+    game.stop();
+}
+
+static void defineCombo(GameBuilder& g) {
+    constexpr ShotName LEFT_SHOT{"left"};
+    constexpr ShotName RIGHT_SHOT{"right"};
+    constexpr ComboName ORBIT{"orbit"};
+    constexpr ComboName LIT{"lit"};
+    g.variable("run", 0, Scope::GAME)
+        .variable("broken", 0, Scope::GAME)
+        .variable("count", -1, Scope::GAME)
+        .variable("lit", 0, Scope::GAME);
+    g.shot(LEFT_SHOT, {EventType::SCREEN_TAPPED, 0})
+        .shot(RIGHT_SHOT, {EventType::SCREEN_TAPPED, 1});
+    g.combo(ORBIT, {LEFT_SHOT, RIGHT_SHOT}, 1000).combo(LIT, {LEFT_SHOT, RIGHT_SHOT}, 1000, false);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(ORBIT.advanced(), {"run = event.value"})
+        .on(ORBIT.broken(), {"broken = event.value", "count = combo.orbit.count"})
+        .on(LIT.advanced(), {"lit = combo.lit.count"})
+        .on(EventType::SCREEN_HELD, {"light left", "light right"});
+}
+
+static void defineBadCombo(GameBuilder& g) {
+    g.shot(ShotName{"left"}, {EventType::SCREEN_TAPPED, 0});
+    g.combo(ComboName{"bad"}, {ShotName{"left"}, ShotName{"nowhere"}}, 0);
+}
+
+static void testCombo() {
+    static GameInterpreter game("combo", "combo", defineCombo);
+    begin(game);
+    game.play();
+    // The ordered combo takes its shots in their order and goes round them.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("run"));
+    later(game, 500);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("run"));
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("run"));
+    later(game, 900);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(3, game.value("run"));
+    // The run breaks once the next shot waits past its window, and the count starts over.
+    later(game, 1001);
+    TEST_ASSERT_EQUAL_INT64(3, game.value("broken"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("count"));
+    // The other combo counts only the shots collected while lit.
+    TEST_ASSERT_EQUAL_INT64(0, game.value("lit"));
+    hand(game, EventType::SCREEN_HELD);
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("lit"));
+    game.stop();
+    // A combo names only shots of the game and needs a window.
+    static GameInterpreter bad("bad-combo", "bad", defineBadCombo);
+    Mistakes report;
+    TEST_ASSERT_FALSE(bad.check(machine, report));
+    TEST_ASSERT_TRUE(report.holds("combo \"bad\": shot \"nowhere\" unknown"));
+    TEST_ASSERT_TRUE(report.holds("combo \"bad\": window out of range"));
+}
+
+static void defineChoice(GameBuilder& g) {
+    constexpr ChoiceName MISSION{"mission"};
+    g.variable("score", 0, Scope::GAME)
+        .variable("chosen", 0, Scope::GAME)
+        .variable("presses", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(EventType::SCREEN_TAPPED, {"score += 10"})
+        .on(ButtonName{"ramp"}.pressed(), {"presses += 1"});
+    g.mode(ModeName{"pick"})
+        .priority(10)
+        .slide("pick")
+        .startOn({EventType::SCREEN_HELD})
+        .stopOn({EventType::TOGGLE_SWITCHED})
+        .choice(MISSION, {"ramp", "orbit", "scoop"}, 1, 2000, {nullptr, nullptr, "score > 5"})
+        .on(MISSION.picked(), {"chosen = event.value + 1"});
+}
+
+static void defineBadChoice(GameBuilder& g) {
+    g.mode(ModeName{"base"}).priority(0).choice(ChoiceName{"bad"}, {"nowhere"}, 3);
+}
+
+// Reads the slide of the game pick from the card, with three buttons.
+static void putPickSlide() {
+    card.files["/games/pick/slides/pick.yml"] = "widgets:\n"
+                                                "  - {type: button, name: ramp, text: RAMP}\n"
+                                                "  - {type: button, name: orbit, text: ORBIT}\n"
+                                                "  - {type: button, name: scoop, text: SCOOP}\n";
+    const char* const names[] = {"pick"};
+    Mistakes report;
+    TEST_ASSERT_TRUE_MESSAGE(machine.slides.readGame(files, "pick", names, 1, report),
+                             report.seen.empty() ? "" : report.seen[0].c_str());
+}
+
+static void testChoice() {
+    putPickSlide();
+    static GameInterpreter game("pick", "pick", defineChoice);
+    begin(game);
+    game.play();
+    TEST_ASSERT_FALSE(game.choosing());
+    TEST_ASSERT_FALSE(game.press("nowhere"));
+    // The choice opens with its mode, and the option whose condition fails stays off the slide.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_TRUE(game.choosing());
+    lv_obj_t* slide = ScreenAccess::top(screen);
+    TEST_ASSERT_NOT_NULL(slide);
+    TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(slide));
+    // A press on the held-back option picks nothing. A press on an option picks it once.
+    TEST_ASSERT_TRUE(game.press("scoop"));
+    TEST_ASSERT_TRUE(game.choosing());
+    TEST_ASSERT_TRUE(game.press("ramp"));
+    TEST_ASSERT_FALSE(game.choosing());
+    TEST_ASSERT_EQUAL_INT64(1, game.value("chosen"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("presses"));
+    TEST_ASSERT_TRUE(game.press("ramp"));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("presses"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("chosen"));
+    // Once its condition holds, the option shows, and a tap on its button picks it.
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::SCREEN_TAPPED);
+    hand(game, EventType::SCREEN_HELD);
+    slide = ScreenAccess::top(screen);
+    TEST_ASSERT_EQUAL_UINT32(3, lv_obj_get_child_count(slide));
+    lv_obj_send_event(lv_obj_get_child(slide, 2), LV_EVENT_CLICKED, nullptr);
+    screen.render();
+    TEST_ASSERT_EQUAL_INT64(3, game.value("chosen"));
+    // The time picks the default option. The scoop holds its ball while the choice is open.
+    struct HeldScoop : GameScoop {
+        uint8_t fired = 0;
+        bool holding() const override { return true; }
+        uint32_t heldMs() const override { return 60000; }
+        bool fire() override {
+            fired = uint8_t(fired + 1);
+            return true;
+        }
+    } scoop;
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::SCREEN_HELD);
+    machine.scoop = &scoop;
+    later(game, 1999);
+    TEST_ASSERT_TRUE(game.choosing());
+    TEST_ASSERT_EQUAL_UINT8(0, scoop.fired);
+    later(game, 2);
+    TEST_ASSERT_FALSE(game.choosing());
+    machine.scoop = nullptr;
+    TEST_ASSERT_EQUAL_INT64(2, game.value("chosen"));
+    TEST_ASSERT_EQUAL_UINT8(1, scoop.fired);
+    game.stop();
+    // A choice names buttons of the mode's slide and picks one of its options.
+    static GameInterpreter bad("bad-choice", "bad", defineBadChoice);
+    Mistakes report;
+    TEST_ASSERT_FALSE(bad.check(machine, report));
+    TEST_ASSERT_TRUE(report.holds("choice \"bad\": option \"nowhere\" is no button of a slide"));
+}
+
+static void defineSlide(GameBuilder& g) {
+    g.variable("score");
+    g.mode(ModeName{"base"}).priority(0).on(EventType::SCREEN_TAPPED, {"score += 10"});
+    g.mode(ModeName{"show"})
+        .slide("play")
+        .startOn({EventType::TOGGLE_SWITCHED})
+        .stopOn({EventType::SCREEN_HELD});
+}
+
+static void testSlide() {
+    // The firmware's built-in game carries the slide play.
+    static GameInterpreter game("free-play", "free-play", defineSlide);
+    begin(game);
+    game.play();
+    TEST_ASSERT_NULL(ScreenAccess::top(screen));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    lv_obj_t* slide = ScreenAccess::top(screen);
+    TEST_ASSERT_NOT_NULL(slide);
+    TEST_ASSERT_TRUE(lv_obj_get_child_count(slide) > 0);
+    hand(game, EventType::SCREEN_TAPPED);
+    lv_obj_t* score = lv_obj_get_child(slide, 0);
+    TEST_ASSERT_EQUAL_STRING("10", lv_label_get_text(score));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_NULL(ScreenAccess::top(screen));
+    game.stop();
+}
+
+static void defineStrip(GameBuilder& g) {
+    g.players(2);
+    g.variable("score");
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .slide("play")
+        .on(EventType::SCREEN_TAPPED, {"score += 1000"})
+        .on(EventType::TOGGLE_SWITCHED, {"player.add"})
+        .on(EventType::SCREEN_HELD, {"ball.end"});
+}
+
+static void testStrip() {
+    // The firmware's built-in game carries the slide play, whose strip shows the players.
+    static GameInterpreter game("free-play", "free-play", defineStrip);
+    begin(game);
+    game.play();
+    TEST_ASSERT_NOT_NULL(game.slideOf({"base"}));
+    TEST_ASSERT_NULL(game.slideOf({"ghost"}));
+    TEST_ASSERT_NOT_NULL(game.slideOf({"base"})->object("join"));
+    TEST_ASSERT_NULL(game.slideOf({"base"})->object("player_2"));
+    // A further player builds the slide anew with a slot for each player.
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_NOT_NULL(game.slideOf({"base"})->object("player_2"));
+    TEST_ASSERT_NULL(game.slideOf({"base"})->object("join"));
+    // The strip follows the scores and the turn.
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_STRING("1,000", lv_label_get_text(game.slideOf({"base"})->object("score_1")));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(game.slideOf({"base"})->object("score")));
+    // A stage takes the slide from the screen, and the screen's layers take it back.
+    lv_obj_t* stage = lv_obj_create(lv_screen_active());
+    lv_obj_t* layer = ScreenAccess::top(screen);
+    TEST_ASSERT_NOT_NULL(layer);
+    game.stage(stage);
+    TEST_ASSERT_TRUE(lv_obj_get_child_count(stage) > 0);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_obj_get_child_count(layer));
+    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(game.slideOf({"base"})->object("score")));
+    lv_obj_delete(stage);
+    game.stage(nullptr);
+    TEST_ASSERT_TRUE(lv_obj_get_child_count(layer) > 0);
+    game.stop();
+}
+
+static void defineMachineFile(GameBuilder& g) {
+    g.variable("plays", 0, Scope::MACHINE).variable("best", 7, Scope::MACHINE);
+    g.variable("seen", 0, Scope::GAME);
+    g.intro({"plays += 1", "seen = best"});
+}
+
+static void testMachineFile() {
+    static GameInterpreter game("machine", "machine", defineMachineFile);
+    const std::string path = "/games/machine/machine.yml";
+    card.files.erase(path);
+    // A first start finds no file and keeps the start values.
+    begin(game);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("plays"));
+    TEST_ASSERT_EQUAL_INT64(7, game.value("seen"));
+    game.play();
+    game.endPlay();
+    game.end();
+    service.serveAll();
+    later(game, 1);
+    TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, card.files[path].find("plays: 1"));
+    // The next start reads the file before the intro's lines run.
+    card.files[path] = "plays: 4\nbest: 9\n";
+    begin(game);
+    TEST_ASSERT_EQUAL_INT64(5, game.value("plays"));
+    TEST_ASSERT_EQUAL_INT64(9, game.value("seen"));
+    game.stop();
+    // A broken file leaves the values as they were.
+    card.files[path] = "plays: [";
+    begin(game);
+    TEST_ASSERT_EQUAL_INT64(6, game.value("plays"));
+    game.stop();
+    card.files.erase(path);
+}
+
+static void definePlayers(GameBuilder& g) {
+    constexpr TimerName CLOCK{"clock"};
+    g.players(2).balls(2);
+    g.variable("score").variable("ends");
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .timer(CLOCK, 3000)
+        .on(EventType::SCREEN_TAPPED, {"score += 10", "timer.start clock"})
+        .on(CLOCK.done(), {"ends += 1"})
+        .on(EventType::TOGGLE_SWITCHED, {"player.add"})
+        .on(EventType::SCREEN_HELD, {"ball.end"});
+    g.mode(ModeName{"ball"}).priority(5).startOn({EventType::SEA_LION_SHOT});
+    g.mode(ModeName{"kept"}).priority(6).runsPlay().startOn({EventType::SEA_LION_SHOT});
+}
+
+static void testPlayers() {
+    static GameInterpreter game("players", "players", definePlayers);
+    begin(game);
+    // A player joins only in Play, and up to the players the game takes.
+    TEST_ASSERT_FALSE(game.joinable());
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_UINT8(1, game.players());
+    game.play();
+    TEST_ASSERT_TRUE(game.joinable());
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_UINT8(2, game.players());
+    TEST_ASSERT_FALSE(game.joinable());
+    TEST_ASSERT_FALSE(game.addPlayer());
+    hand(game, EventType::SEA_LION_SHOT);
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(10, game.score(0));
+    later(game, 1000);
+    // The ball's end stops the modes that do not run through Play and hands the turn on. The
+    // second player starts at 0, and the first player's timer stands still meanwhile.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
+    TEST_ASSERT_FALSE(game.running({"ball"}));
+    TEST_ASSERT_TRUE(game.running({"kept"}));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("score"));
+    later(game, 5000);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    // The first player's second ball follows the last player's first, and nobody joins then.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
+    TEST_ASSERT_FALSE(game.joinable());
+    TEST_ASSERT_EQUAL_INT64(10, game.value("score"));
+    later(game, 1999);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    later(game, 1);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ends"));
+    TEST_ASSERT_EQUAL_INT64(0, game.score(1));
+    // Play ends after the last player's last ball, and a ball's end after it changes nothing.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.done());
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_TRUE(game.done());
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
+    game.stop();
+}
+
+static void defineSettings(GameBuilder& g) {
+    g.setting("rounds", "Balls", 3, 1, 5)
+        .setting("level", "Difficulty", {"easy", "normal", "hard"}, 1)
+        .ballsFrom("rounds");
+    g.variable("level", -1, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(EventType::SCREEN_TAPPED, {"level = setting.level"})
+        .on(EventType::SCREEN_HELD, {"ball.end"});
+}
+
+static void defineBadSettings(GameBuilder& g) {
+    g.setting("rounds", "Balls", 9, 1, 5).setting("rounds", "Again", 1, 1, 5).ballsFrom("gone");
+}
+
+static void testSettings() {
+    static GameInterpreter game("settings", "settings", defineSettings);
+    Mistakes report;
+    TEST_ASSERT_TRUE(game.check(machine, report));
+    // The defaults stand until the file is read.
+    TEST_ASSERT_EQUAL_UINT8(2, game.settingCount());
+    TEST_ASSERT_EQUAL_INT32(3, game.settingValue(0));
+    TEST_ASSERT_EQUAL_INT32(1, game.settingValue(1));
+    GameSetting level;
+    TEST_ASSERT_TRUE(game.setting(1, level));
+    TEST_ASSERT_EQUAL_STRING("Difficulty", level.label);
+    TEST_ASSERT_EQUAL_INT32(2, level.max);
+    TEST_ASSERT_EQUAL_STRING("hard", level.options[2]);
+    TEST_ASSERT_FALSE(game.setting(2, level));
+    // The file gives the values it holds. A name the game lacks and a value outside its range
+    // change nothing.
+    card.files["/games/settings/settings.yml"] = "# saved by the host\n"
+                                                 "rounds: 1\n"
+                                                 "level: hard\n"
+                                                 "speed: 4\n";
+    TEST_ASSERT_TRUE(game.readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_INT32(1, game.settingValue(0));
+    TEST_ASSERT_EQUAL_INT32(2, game.settingValue(1));
+    card.files["/games/settings/settings.yml"] = "rounds: 7\nlevel: wild\n";
+    TEST_ASSERT_TRUE(game.readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_INT32(3, game.settingValue(0));
+    TEST_ASSERT_EQUAL_INT32(1, game.settingValue(1));
+    card.files.erase("/games/settings/settings.yml");
+    TEST_ASSERT_TRUE(game.readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_INT32(3, game.settingValue(0));
+    // A change stays inside the range and is written as the file.
+    TEST_ASSERT_FALSE(game.changeSetting(0, 6));
+    TEST_ASSERT_TRUE(game.changeSetting(0, 1));
+    TEST_ASSERT_TRUE(game.changeSetting(1, 2));
+    TEST_ASSERT_TRUE(game.writeSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_STRING("rounds: 1\nlevel: hard\n",
+                             card.files["/games/settings/settings.yml"].c_str());
+    // The rules read a setting, and the balls come from one.
+    begin(game);
+    game.play();
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("level"));
+    TEST_ASSERT_FALSE(game.done());
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    // A default outside its range, a setting declared twice and balls from no setting are
+    // mistakes.
+    static GameInterpreter bad("bad-settings", "bad", defineBadSettings);
+    Mistakes mistakes;
+    TEST_ASSERT_FALSE(bad.check(machine, mistakes));
+    TEST_ASSERT_TRUE(mistakes.holds("setting \"rounds\": default 9 outside 1 to 5"));
+    TEST_ASSERT_TRUE(mistakes.holds("setting \"rounds\" declared twice"));
+    TEST_ASSERT_TRUE(mistakes.holds("balls: setting \"gone\" unknown"));
+}
+
+// A drain that releases a ball whenever no release runs, until the test ends it.
+struct StandInDrain : GameDrain {
+    bool busy = false;
+    uint8_t releases = 0;
+
+    uint8_t stored() const override { return 1; }
+    bool release() override {
+        if (busy) {
+            return false;
+        }
+        busy = true;
+        ++releases;
+        return true;
+    }
+    bool releasing() const override { return busy; }
+};
+
+// A scoop that holds a ball while the test says so.
+struct StandInScoop : GameScoop {
+    bool ball = false;
+    uint32_t sinceMs = 0;
+    uint8_t fired = 0;
+
+    bool holding() const override { return ball; }
+    uint32_t heldMs() const override { return ball ? fakeMillis - sinceMs : 0; }
+    bool fire() override {
+        fired = uint8_t(fired + 1);
+        return true;
+    }
+};
+
+static StandInDrain standInDrain;
+static StandInScoop standInScoop;
+
+// Ends the release the game started, as the store's event does.
+static void released(GameInterpreter& game) {
+    standInDrain.busy = false;
+    hand(game, EventType::BALL_RELEASED);
+}
+
+static void defineBalls(GameBuilder& g) {
+    g.balls(2);
+    const char* const names[] = {"launched", "saved",   "started", "ended",
+                                 "ends",     "playing", "locked"};
+    for (const char* name : names) {
+        g.variable(name, 0, Scope::GAME);
+    }
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(GameEvent::ballLaunched(), {"launched += 1"})
+        .on(GameEvent::multiballStarted(), {"started += 1"})
+        .on(GameEvent::multiballEnded(), {"ended += 1"})
+        .on(GameEvent::ballEnded(), {"ends += 1"})
+        .on(EventType::SCREEN_HELD, {"ball.add"})
+        .on(EventType::TOGGLE_SWITCHED, {"playing = balls.in_play"})
+        .on(EventType::BALL_IN_SCOOP, {"locked = scoop.holding"});
+    // A ball save is a mode that answers a drain with a further ball while it runs.
+    g.mode(ModeName{"save"})
+        .priority(10)
+        .startOn({EventType::SCREEN_TAPPED})
+        .timeout(5000)
+        .on(EventType::BALL_DRAINED, {"ball.add", "saved += 1"});
+}
+
+static void testBalls() {
+    machine.drain = &standInDrain;
+    machine.scoop = &standInScoop;
+    standInDrain = StandInDrain{};
+    standInScoop = StandInScoop{};
+    static GameInterpreter game("balls", "balls", defineBalls);
+    begin(game);
+    // Play asks the store for the first ball, and the first contact after it launches the ball.
+    game.play();
+    TEST_ASSERT_EQUAL_UINT8(1, standInDrain.releases);
+    released(game);
+    hand(game, EventType::SEA_LION_SHOT);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("launched"));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("playing"));
+    // A drain while the ball save runs releases a further ball, and the ball goes on.
+    hand(game, EventType::SCREEN_TAPPED);
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("saved"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    TEST_ASSERT_EQUAL_UINT8(2, standInDrain.releases);
+    released(game);
+    hand(game, EventType::BALL_IN_SCOOP);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("launched"));
+    // A second ball starts a multiball, and a third is refused.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(3, standInDrain.releases);
+    released(game);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("started"));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(3, standInDrain.releases);
+    // The ball save replaces a drained ball of the multiball, which goes on.
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("saved"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ended"));
+    TEST_ASSERT_EQUAL_UINT8(4, standInDrain.releases);
+    released(game);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("started"));
+    // Once the save is over, a drain down to one ball ends the multiball.
+    later(game, 5001);
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ended"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    // The scoop kicks its ball out once it has rested, which an open choice would hold back.
+    standInScoop.ball = true;
+    standInScoop.sinceMs = fakeMillis;
+    hand(game, EventType::BALL_IN_SCOOP);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("locked"));
+    later(game, GameInterpreter::SCOOP_EJECT_MS - 1);
+    TEST_ASSERT_EQUAL_UINT8(0, standInScoop.fired);
+    later(game, 2);
+    TEST_ASSERT_EQUAL_UINT8(1, standInScoop.fired);
+    standInScoop.ball = false;
+    hand(game, EventType::BALL_LEFT_SCOOP);
+    // The last ball's drain ends the ball, and the next ball comes from the store.
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ends"));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("saved"));
+    TEST_ASSERT_EQUAL_UINT8(5, standInDrain.releases);
+    released(game);
+    TEST_ASSERT_FALSE(game.done());
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    machine.drain = nullptr;
+    machine.scoop = nullptr;
+}
+
+static void defineBonus(GameBuilder& g) {
+    g.players(2).balls(2);
+    g.variable("score").variable("bonus", 0, Scope::BALL).variable("counted", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on({EventType::SCREEN_TAPPED, 0}, {"score += 10", "bonus += 1"})
+        .on({EventType::SCREEN_TAPPED, 1}, {"extra_ball"})
+        .on(EventType::TOGGLE_SWITCHED, {"player.add"})
+        .on(EventType::SCREEN_HELD, {"ball.end"});
+    g.mode(ModeName{"ball"}).priority(5).startOn({EventType::SEA_LION_SHOT});
+    g.mode(ModeName{"count"})
+        .priority(50)
+        .bonus()
+        .timeout(3000)
+        .on(GameEvent::ballEnded(), {"score += bonus * 100", "counted += 1"})
+        .on(EventType::SCREEN_TAPPED, {"stop"}, true);
+}
+
+static void defineBadBonus(GameBuilder& g) {
+    g.mode(ModeName{"first"}).priority(10).bonus().timeout(1000);
+    g.mode(ModeName{"second"}).priority(20).bonus().runsPlay();
+}
+
+static void testBonus() {
+    static GameInterpreter game("bonus", "bonus", defineBonus);
+    begin(game);
+    game.play();
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("bonus"));
+    // The ball's end starts the bonus mode, which counts the ball's bonus on ball.ended, and the
+    // turn waits for it.
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_TRUE(game.running({"ball"}));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.running({"ball"}));
+    TEST_ASSERT_TRUE(game.running({"count"}));
+    TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
+    TEST_ASSERT_EQUAL_INT64(220, game.value("score"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("counted"));
+    // While it runs, a further ball's end changes nothing and no mode starts.
+    hand(game, EventType::SCREEN_HELD);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_FALSE(game.running({"ball"}));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("counted"));
+    // Its end hands the turn on, and the next player's ball variables start at their start.
+    later(game, 3000);
+    TEST_ASSERT_FALSE(game.running({"count"}));
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
+    TEST_ASSERT_EQUAL_INT64(0, game.value("bonus"));
+    // An extra ball gives the same player the next ball, once, and a bonus mode that stops early
+    // hands the turn on at once.
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    hand(game, EventType::SCREEN_HELD);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_FALSE(game.running({"count"}));
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("bonus"));
+    hand(game, EventType::SCREEN_HELD);
+    later(game, 3000);
+    TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
+    TEST_ASSERT_EQUAL_INT64(0, game.value("bonus"));
+    TEST_ASSERT_EQUAL_INT64(110, game.score(1));
+    // The first player's ball variables start again at the second ball as well.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("bonus"));
+    TEST_ASSERT_EQUAL_INT64(230, game.score(0));
+    // Play ends after the last ball's bonus.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.done());
+    later(game, 3000);
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.done());
+    later(game, 3000);
+    TEST_ASSERT_TRUE(game.done());
+    TEST_ASSERT_EQUAL_INT64(5, game.value("counted"));
+    game.stop();
+    // A second bonus mode, and one that never ends, are mistakes.
+    static GameInterpreter bad("bad-bonus", "bad-bonus", defineBadBonus);
+    Mistakes report;
+    TEST_ASSERT_FALSE(bad.check(machine, report));
+    TEST_ASSERT_TRUE(report.holds("mode \"second\" is a second bonus mode"));
+    TEST_ASSERT_TRUE(report.holds("bonus mode \"second\" starts at each ball's end"));
+    TEST_ASSERT_TRUE(report.holds("bonus mode \"second\" needs a timeout or done_when"));
+    TEST_ASSERT_EQUAL_size_t(3, report.seen.size());
+}
+
+static void defineSeed(GameBuilder& g) {
+    g.variable("draw", 0, Scope::GAME);
+    g.intro({"draw = random(1, 1000000)"});
+}
+
+static void testSeed() {
+    static GameInterpreter game("seed", "seed", defineSeed);
+    int64_t draws[2] = {};
+    for (int64_t& draw : draws) {
+        game.seed(42);
+        begin(game);
+        draw = game.value("draw");
+        game.stop();
+        later(game, 7);
+    }
+    TEST_ASSERT_EQUAL_INT64(draws[0], draws[1]);
+    begin(game);
+    TEST_ASSERT_TRUE(game.value("draw") != draws[0]);
+    game.stop();
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(testEventNames);
+    RUN_TEST(testTypedNames);
+    RUN_TEST(testCheck);
+    RUN_TEST(testPhases);
+    RUN_TEST(testHandlers);
+    RUN_TEST(testModes);
+    RUN_TEST(testActions);
+    RUN_TEST(testObjects);
+    RUN_TEST(testCombo);
+    RUN_TEST(testChoice);
+    RUN_TEST(testSlide);
+    RUN_TEST(testStrip);
+    RUN_TEST(testMachineFile);
+    RUN_TEST(testPlayers);
+    RUN_TEST(testBonus);
+    RUN_TEST(testSettings);
+    RUN_TEST(testBalls);
+    RUN_TEST(testSeed);
+    VideoPlayerAccess::reset(player);
+    ScreenAccess::reset(screen);
+    SoundsAccess::reset(sounds);
+    service.serveAll();
+    screen.render();
+    return UNITY_END();
+}

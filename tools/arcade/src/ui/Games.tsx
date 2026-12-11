@@ -2,15 +2,39 @@
 // come from the machine over USB while the pinball firmware is connected, or from a card the browser
 // opens. The Games view shows the picked game as the machine's launch card beside a line-up of every
 // game as the card the machine shows for it, in the look of the machine's screens, and installs a game
-// of the repository on the machine or brings it up to the repository's version. The studio lists them to
-// pick the game it edits.
+// of the repository on the machine or brings it up to the repository's version. The firmware's loader
+// reads each game's files in WebAssembly, so the launch card lists the mistakes the machine would find and
+// opens the game's rules. The studio lists the games to pick the game it edits.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { joinPath, upload } from "../link/card-link";
 import { installOf, readCardGames, readMachineGames, type DirectoryHandle, type GameEntry, type GameSource } from "../model/games";
+import { checkGame, loadGameCheck, problemLine, type GameCheck } from "../sim/game-check";
 import { sources } from "../sources";
 import type { State } from "../state";
+import { GameRulesView } from "./GameRules";
 import { connection } from "./machine/connection";
+
+// what the firmware's loader made of each game, by the game's entry, which a new read of its files replaces
+export const gameChecks = signal<Map<GameEntry, GameCheck>>(new Map());
+// the game whose rules stand open, by its key
+const rulesOpen = signal<string | null>(null);
+// the mistakes the launch card lists, the rest counted
+const PROBLEMS_SHOWN = 8;
+
+// Reads every game the checks lack with the firmware's loader, where "npm run wasm" has built it.
+async function checkGames(games: GameEntry[]) {
+  const missing = games.filter((g) => !gameChecks.value.has(g));
+  if (missing.length === 0) return;
+  const m = await loadGameCheck(sources.configYml);
+  if (!m) return;
+  const next = new Map([...gameChecks.value].filter(([g]) => games.includes(g)));
+  for (const g of missing) next.set(g, checkGame(m, g));
+  gameChecks.value = next;
+}
+
+// how many mistakes the firmware finds in a game, 0 before its check
+const mistakes = (g: GameEntry): number => gameChecks.value.get(g)?.problems.length ?? 0;
 
 // what the last install did, or why it failed
 const installed = signal<{ key: string; text: string; failed: boolean } | null>(null);
@@ -120,7 +144,7 @@ export function GameList({ state, compact = false, onPick }: { state: State; com
                   >
                     <GameThumb game={g} size={compact ? "small" : "large"} />
                     <span class="game-title">{g.title}</span>
-                    {g.error && <span class="game-error">unreadable</span>}
+                    {g.error ? <span class="game-error">unreadable</span> : mistakes(g) > 0 && <span class="game-error">{mistakes(g)} mistakes</span>}
                   </button>
                 ))}
               </div>
@@ -158,6 +182,9 @@ export function GamesView({ state }: { state: State }) {
     if (c) void loadMachineGames(state);
   }, [c]);
   const games = state.games.value;
+  useEffect(() => {
+    void checkGames(games);
+  }, [games]);
   const shown = filter === "all" ? games : games.filter((g) => g.source === filter);
   const game = state.game.value ?? shown[0] ?? null;
   return (
@@ -207,12 +234,13 @@ export function GamesView({ state }: { state: State }) {
                     <span class="game-title">{g.title}</span>
                     <span class={`badge cover-badge ${g.source}`}>{SOURCE_NAMES[g.source]}</span>
                   </span>
-                  {g.error && <span class="game-error">unreadable</span>}
+                  {g.error ? <span class="game-error">unreadable</span> : mistakes(g) > 0 && <span class="game-error">{mistakes(g)} mistakes</span>}
                 </button>
               ),
             )}
           </div>
         )}
+        {game && rulesOpen.value === game.key && gameChecks.value.get(game)?.rules && <GameRulesView rules={gameChecks.value.get(game)!.rules!} />}
       </section>
     </main>
   );
@@ -274,6 +302,8 @@ function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; s
     );
   }
   const hue = gameHue(game);
+  const check = gameChecks.value.get(game);
+  const problems = check?.problems ?? [];
   return (
     <div
       class={`game-hero${inLineUp ? " cover selected" : ""}`}
@@ -308,6 +338,14 @@ function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; s
             </div>
           )
         )}
+        {problems.length > 0 && (
+          <ul class="errors game-problems">
+            {problems.slice(0, PROBLEMS_SHOWN).map((p, i) => (
+              <li key={i}>{problemLine(p)}</li>
+            ))}
+            {problems.length > PROBLEMS_SHOWN && <li>{problems.length - PROBLEMS_SHOWN} more</li>}
+          </ul>
+        )}
         <div class="hero-actions">
           <button
             class="hero-play plate gold"
@@ -319,7 +357,12 @@ function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; s
             <span class="glyph" data-glyph="play" aria-hidden="true" />
             Play
           </button>
-          <button class="hero-rules plate violet" disabled title="Comes with the game loader">
+          <button
+            class={`hero-rules plate violet${rulesOpen.value === game.key ? " on" : ""}`}
+            data-action="rules"
+            disabled={!check?.rules}
+            onClick={() => (rulesOpen.value = rulesOpen.value === game.key ? null : game.key)}
+          >
             <span class="glyph" data-glyph="rules" aria-hidden="true" />
             Rules
           </button>

@@ -57,4 +57,6 @@ The high scores show the champions only on a tab, since a page that turned by it
 
 A name an earlier player of the same game took is no choice for the next, since one person plays one player.
 
+Reading the host's layouts at start-up has a budget of 200 ms. The code of libyaml and of the tree stays in the flash. Moving it into ITCM would shorten the parsing by 23.5 ms and take a further 32 KB of RAM1, which costs more than the start-up time is worth.
+
 Ball sensors are recorded again one at a time. A sensor's readings depend on its place in the order the [IR sensing driver](drivers/ir-sensing.md#build-step) reads them, so a recording that moves another sensor marks that one to be recorded again.

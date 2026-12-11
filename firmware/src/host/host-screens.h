@@ -127,6 +127,11 @@ public:
     /// Gets how many cards the game choice holds, the built-in game's first.
     uint8_t gameCount() const { return cardCount; }
 
+    /// Gets the card in the middle of the game choice, counted from 0.
+    ///
+    /// After a game the choice comes back with that game's card in the middle.
+    uint8_t middleCard() const { return shownCard; }
+
     /// Gets a card of the game choice.
     ///
     /// @param index  The card, counted from 0, below gameCount().
@@ -166,6 +171,13 @@ public:
 
     /// Opens Service, as its row in Settings does.
     void openService();
+
+    /// Opens the settings of the game the choice showed, as its row in Settings does.
+    void openGameSettings();
+
+    /// Moves a setting of the game the choice showed to its next value and writes it to the card,
+    /// as a tap on its row does.
+    void stepSetting(uint8_t i);
 
     /// Opens the warning lights, as the Status tile in Settings and the menu's Status row do. From
     /// the menu, the page stands over the running game.
@@ -330,6 +342,8 @@ private:
     /// Runs the host's lights along the turn of the game choice that brought @p shown into the
     /// middle: up for the next card, down for the card before.
     void turned(uint8_t shown);
+    /// Gets the card of @p game, the first card where no card starts it.
+    uint8_t cardOf(const Game* game) const;
     static void noticePressed(uint8_t action, int32_t value, void* context);
     static void menuChosen(EdgeMenuView::Item item, void* context);
 

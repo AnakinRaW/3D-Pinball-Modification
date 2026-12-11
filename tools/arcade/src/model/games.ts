@@ -1,9 +1,10 @@
 // The games the Arcade lists: each is a folder with a game.yml, on the memory card as /games/<id>/,
-// in the repository as games/<id>/, or built into the firmware. This file reads the folders' game.yml
-// files far enough to name each game, its version and its top-level sections; the rules themselves
-// come later. A picture named thumbnail.png, .jpg or .webp beside the game.yml is the game's thumbnail.
+// in the repository as games/<id>/, or built into the firmware. This file reads the folders' text
+// files, and each game.yml far enough to name the game, its version and its top-level sections. The
+// firmware's loader reads the rules from the text files in game-check.ts. A picture named
+// thumbnail.png, .jpg or .webp beside the game.yml is the game's thumbnail.
 import { parse } from "yaml";
-import { joinPath, type CardLink } from "../link/card-link";
+import { joinPath, listTree, type CardLink } from "../link/card-link";
 
 export type GameSource = "card" | "repo" | "firmware";
 
@@ -16,6 +17,7 @@ export interface GameEntry {
   version?: string; // the game's version, such as "1.2.0", which rises with every change to it
   sections: string[]; // the file's top-level keys
   text: string;
+  files?: Record<string, string>; // the game's text files by their paths inside its folder, such as "modes/base.yml"
   thumbnail?: string; // the URL of the game's thumbnail
   error?: string; // why the file could not be read
 }
@@ -33,16 +35,20 @@ export const FIRMWARE_GAMES: GameEntry[] = (firmwareList ?? []).map(({ id, title
   title,
   sections: [],
   text: "",
+  files: {},
 }));
 
-// a game file's path and a thumbnail's, each with the game's id as the first group
-const GAME_FILE = /(?:^|\/)games\/([^/]+)\/game\.yml$/;
+// a game's text file, with the game's id and the path inside its folder as the groups, and a
+// thumbnail's path, with the game's id as the first group
+const GAME_TEXT = /(?:^|\/)games\/([^/]+)\/(.+\.(?:yml|lights))$/;
+const TEXT_FILE = /\.(?:yml|lights)$/;
 const THUMBNAIL = /(?:^|\/)games\/([^/]+)\/thumbnail\.(?:png|jpe?g|webp)$/i;
 const slashes = (path: string) => path.split("\\").join("/");
 
-// Reads one game.yml.
-export function readGame(source: GameSource, id: string, path: string, text: string): GameEntry {
-  const entry: GameEntry = { key: `${source}:${id}`, id, source, path, title: id, sections: [], text };
+// Reads one game.yml, with the game's other text files by their paths inside its folder.
+export function readGame(source: GameSource, id: string, path: string, text: string, others: Record<string, string> = {}): GameEntry {
+  const files = { ...others, "game.yml": text };
+  const entry: GameEntry = { key: `${source}:${id}`, id, source, path, title: id, sections: [], text, files };
   try {
     const doc = parse(text);
     if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
@@ -62,9 +68,9 @@ export function readGame(source: GameSource, id: string, path: string, text: str
   }
 }
 
-// The games of a set of files, by their paths such as "games/demo/game.yml": every file at
-// games/<id>/game.yml is a game, sorted by id. thumbnails holds the URLs of the thumbnails by their
-// paths, such as "games/demo/thumbnail.png".
+// The games of a set of files, by their paths such as "games/demo/game.yml": every folder
+// games/<id>/ with a game.yml is a game, sorted by id, and takes the folder's .yml and .lights files.
+// thumbnails holds the URLs of the thumbnails by their paths, such as "games/demo/thumbnail.png".
 export function gamesFromFiles(
   source: GameSource,
   files: Record<string, string>,
@@ -75,12 +81,18 @@ export function gamesFromFiles(
     const m = THUMBNAIL.exec(slashes(path));
     if (m) pictures.set(m[1], url);
   }
-  const out: GameEntry[] = [];
+  const folders = new Map<string, Record<string, string>>();
   for (const [path, text] of Object.entries(files)) {
-    const m = GAME_FILE.exec(slashes(path));
+    const m = GAME_TEXT.exec(slashes(path));
     if (!m) continue;
-    const game = readGame(source, m[1], `games/${m[1]}/game.yml`, text);
-    out.push(pictures.has(m[1]) ? { ...game, thumbnail: pictures.get(m[1]) } : game);
+    if (!folders.has(m[1])) folders.set(m[1], {});
+    folders.get(m[1])![m[2]] = text;
+  }
+  const out: GameEntry[] = [];
+  for (const [id, texts] of folders) {
+    if (texts["game.yml"] === undefined) continue;
+    const game = readGame(source, id, `games/${id}/game.yml`, texts["game.yml"], texts);
+    out.push(pictures.has(id) ? { ...game, thumbnail: pictures.get(id) } : game);
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -119,8 +131,11 @@ export async function readMachineGames(link: CardLink): Promise<GameEntry[]> {
   }
   const files: Record<string, string> = {};
   for (const f of folders) {
-    const bytes = await link.get(joinPath(joinPath("/games", f.name), "game.yml"));
-    if (bytes.length > 0) files[`games/${f.name}/game.yml`] = new TextDecoder().decode(bytes);
+    const folder = joinPath("/games", f.name);
+    for (const e of await listTree(link, folder)) {
+      if (!TEXT_FILE.test(e.path)) continue;
+      files[`games/${f.name}/${e.path}`] = new TextDecoder().decode(await link.get(joinPath(folder, e.path)));
+    }
   }
   return gamesFromFiles("card", files);
 }
@@ -151,14 +166,17 @@ export async function readCardGames(picked: DirectoryHandle): Promise<GameEntry[
   }
   const files: Record<string, string> = {};
   const thumbnails: Record<string, string> = {};
-  for await (const folder of games.values()) {
-    if (folder.kind !== "directory") continue;
-    for await (const file of folder.values()) {
-      if (file.kind !== "file") continue;
-      const path = `games/${folder.name}/${file.name}`;
-      if (file.name === "game.yml") files[path] = await (await file.getFile()).text();
-      else if (THUMBNAIL.test(path)) thumbnails[path] = URL.createObjectURL(await file.getFile());
+  // Reads a folder of a game and the folders below it.
+  const read = async (folder: DirectoryHandle, path: string): Promise<void> => {
+    for await (const entry of folder.values()) {
+      const below = `${path}/${entry.name}`;
+      if (entry.kind === "directory") await read(entry, below);
+      else if (TEXT_FILE.test(entry.name)) files[below] = await (await entry.getFile()).text();
+      else if (THUMBNAIL.test(below)) thumbnails[below] = URL.createObjectURL(await entry.getFile());
     }
+  };
+  for await (const folder of games.values()) {
+    if (folder.kind === "directory") await read(folder, `games/${folder.name}`);
   }
   return gamesFromFiles("card", files, thumbnails);
 }

@@ -6,6 +6,8 @@
 //   lifecycle    a game whose done() is true moves through its phases and starts anew, or stays
 //                in Post-game while the host holds it
 //   stopped      before a game runs, no game gets a call
+//   mode-end     a mode that ends itself and a mode the stack stops leave the lamp, the slide
+//                and the track below, and their video stops
 //   dispatch     each driver event goes to the components in order, their events to the game,
 //                and an untaken event only when a service sent it
 //   faults       fault events reach no component and no game, the list marks and clears the part,
@@ -26,6 +28,8 @@
 //                until the game starts
 //   free-play    the built-in game plays from its first passes on until it is launched again, and
 //                lights the left perimeter in a rainbow
+//   built-in-games every game of the firmware passes its check against the machine config it
+//                carries
 //   players-strip  a strip of players follows the game's players with the scores and the
 //                player whose turn it is, finds that player's slot in the state turn, and a press
 //                of + PLAYER adds a player once LVGL has handled it
@@ -33,8 +37,11 @@
 //                until the next launch
 //   test-state   the operator test stops the game, takes every driver event first, keeps games,
 //                launches and the host's show off while it runs, and its end lets the show play
+//   broken-game  a firmware's game with a mistake shows it on its card and never starts
 //   choice       the game choice lists the firmware's games first and the card's others as games
 //                that cannot start, and without a card the notice leads to the built-in game
+//   card-games   the game choice lists the card's games by their titles, a broken one with its
+//                mistake, and a game of the card plays to Game over
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
 //                game behind the curtain and shows the game choice
 //   menu-tap     a swipe from the right edge opens the menu during a game, and a tap on the game
@@ -49,6 +56,8 @@
 //   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
 //                silences every channel and gives the levels back
 //   effects      the switches on Effects stand in the config
+//   game-settings  Settings leads to the settings of the game the choice showed, and a tap moves
+//                a setting on and writes the game's file
 //   touch-calibration  a finger that rests on each mark long enough takes it at its average
 //                reading, a short or a moving touch does not, and the four marks give the edges
 //   service      Service names the firmware and the config, saves the lights adapter, and its
@@ -71,6 +80,7 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "components/config.h"
+#include "components/config-settings-lamps.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/rotating-sea-lion.h"
@@ -79,7 +89,11 @@
 #include "components/video-player.h"
 #include "core/device-monitor.h"
 #include "drivers/magnetic-rotary.h"
+#include "game/card-games.h"
 #include "game/free-play.h"
+#include "game/rules/interpreter/game-interpreter.h"
+#include "game/mode-stack.h"
+#include "host/file-system-access.h"
 #include "host/film-coils.h"
 #include "host/game-host.h"
 #include "host/host-lights.h"
@@ -91,6 +105,8 @@
 #include "host/views/view-files.h"
 #include "logging/logger.h"
 #include <algorithm>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -222,6 +238,15 @@ static Lamps lamps(lighting);
 static RotatingSeaLion seaLion;
 static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles()};
 static Config config(files);
+// The loader's rooms and the games of the card, too large for the stack.
+static YamlTree::Entry loaderEntries[GameLoader::TREE_ENTRIES];
+static char loaderTree[GameLoader::TREE_TEXT_BYTES];
+static char loaderFile[GameLoader::FILE_BYTES];
+static char loaderText[GameLoader::TEXT_BYTES];
+static GameLoader loader(files, {loaderEntries, loaderTree, loaderFile, loaderText}, nullptr,
+                         &viewFiles());
+static CardGames::Engine cardEngine;
+static CardGames cardGames(machine, loader, cardEngine);
 static io::I2cBus touchBus;
 static EventQueue touchEvents;
 static DriverTick touchTick;
@@ -289,6 +314,7 @@ public:
     }
     void update(uint32_t) override { updates = updates + 1; }
     bool done() const override { return finished; }
+    const FileProblem* mistake() const override { return broken ? &problem : nullptr; }
 
     // Forgets what the last test set.
     void reset() {
@@ -302,6 +328,7 @@ public:
         std::fill(points, points + MAX_PLAYERS, 0);
         categories = 0;
         std::fill(loops, loops + MAX_PLAYERS, 0);
+        broken = false;
     }
 
     bool finished = false;
@@ -314,6 +341,8 @@ public:
     int64_t loops[MAX_PLAYERS] = {};
     bool loadsPicture = false;
     uint32_t updates = 0;
+    bool broken = false;   // mistake() gives problem
+    FileProblem problem = {"b", 0, 0, "mode \"x\" declared twice"};
 
 private:
     void note(const std::string& what) { calls.push_back(std::string(name) + " " + what); }
@@ -368,6 +397,11 @@ static bool fireCoil(uint8_t coil) {
 static void put16(std::string& s, uint16_t v) {
     s.push_back(char(v & 0xFF));
     s.push_back(char(v >> 8));
+}
+
+static void put32(std::string& s, uint32_t v) {
+    put16(s, uint16_t(v & 0xFFFF));
+    put16(s, uint16_t(v >> 16));
 }
 
 // Gets a full-screen picture file.
@@ -485,6 +519,123 @@ static void testStopped() {
     assertCalls({"drained translate", "drained translate", "drained translate"});
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::STOPPED);
     TEST_ASSERT_NULL(host.game());
+}
+
+// A mode of the mode-end test, which lights the lamp, takes a slide with a video and plays a track,
+// and leaves its stop to the mode stack.
+class TestMode : public Mode {
+public:
+    TestMode(uint8_t place, Color color, const char* track)
+        : place(place), color(color), track(track) {}
+
+    uint8_t priority() const override { return place; }
+    void start(Machine& m) override {
+        m.lamps.lamp("lamp", layer()).set(color);
+        lv_obj_t* slide = m.screen.slide(layer());
+        TEST_ASSERT_NOT_NULL(slide);
+        viewport = lv_obj_create(slide);
+        lv_obj_set_size(viewport, W / 2, H / 2);
+        if (place > 0) {
+            TEST_ASSERT_TRUE(m.videoPlayer.play(viewport, "v", true, false));
+        }
+        m.sounds.music(layer(), track, true);
+    }
+    bool event(const PinballEvent&) override { return false; }
+    bool done() const override { return finished; }
+
+    uint8_t place;
+    Color color;
+    const char* track;
+    lv_obj_t* viewport = nullptr;
+    bool finished = false;
+};
+
+// Gets a WAV file of a second of silence.
+static std::string silence() {
+    constexpr uint32_t rateHz = 44100;
+    std::string body = "WAVEfmt ";
+    put32(body, 16);
+    put16(body, 1);
+    put16(body, 1);
+    put32(body, rateHz);
+    put32(body, rateHz * 2);
+    put16(body, 2);
+    put16(body, 16);
+    body += "data";
+    put32(body, rateHz * 2);
+    body.append(size_t(rateHz) * 2, char(0));
+    std::string file = "RIFF";
+    put32(file, uint32_t(body.size()));
+    return file + body;
+}
+
+static void testModeEnd() {
+    // One lamp of one LED on chain A.
+    const uint16_t led[] = {0};
+    const Lamps::LampSettings lamp[] = {{"lamp", Lamps::Group::PLAYFIELD_LOWER, led, 1}};
+    Lighting modeLighting;
+    Lamps modeLamps(modeLighting);
+    Lamps::Settings groups;
+    groups.of(Lamps::Group::PLAYFIELD_LOWER).chain = 0;
+    groups.of(Lamps::Group::PLAYFIELD_LOWER).leds = 1;
+    groups.lamps = lamp;
+    groups.lampCount = 1;
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(groups, chains.leds));
+    modeLighting.configure(chains);
+    modeLamps.configure(groups);
+    TEST_ASSERT_TRUE(modeLighting.begin());
+    TEST_ASSERT_TRUE(modeLamps.begin());
+    Machine m{screen, sounds, modeLamps, player, files, seaLion, viewFiles()};
+    card.files["/games/a/video/v.rgb"] = std::string(size_t(FILM_FRAMES) * W * H * 2, char(0));
+    card.files["/games/a/audio/low.wav"] = silence();
+    card.files["/games/a/audio/high.wav"] = silence();
+    FileSystemAccess::use(files, "a");
+    // The lamp's color in the frame after the next pass.
+    auto shown = [&]() {
+        GPT2_CNT = GPT2_CNT + Lamps::FRAME_US;
+        fakeMillis = GPT2_CNT / 1000;
+        TEST_ASSERT_TRUE(modeLamps.update(GPT2_CNT));
+        return modeLighting.chain(0)[0];
+    };
+    TestMode base(0, Color::GREEN, "low.wav");
+    TestMode first(1, Color::RED, "high.wav");
+    TestMode second(1, Color::BLUE, "high.wav");
+    ModeStack stack;
+    TEST_ASSERT_TRUE(stack.start(base, m));
+    for (TestMode* mode : {&first, &second}) {
+        TEST_ASSERT_TRUE(stack.start(*mode, m));
+        service.serveAll();
+        CRGB c = shown();
+        const bool lit = mode == &first ? c.r > 0 && c.b == 0 : c.b > 0 && c.r == 0;
+        TEST_ASSERT_TRUE(lit);
+        TEST_ASSERT_EQUAL_PTR(m.screen.slide(mode->layer()), ScreenAccess::top(screen));
+        TEST_ASSERT_TRUE(player.playing(mode->viewport));
+        const lv_obj_t* viewport = mode->viewport;
+        const Layer layer = mode->layer();
+        // The first ends itself, the second is stopped.
+        if (mode == &first) {
+            mode->finished = true;
+            stack.sweep();
+        } else {
+            stack.stop(*mode);
+        }
+        TEST_ASSERT_FALSE(stack.running(*mode));
+        c = shown();
+        TEST_ASSERT_TRUE(c.g > 0 && c.r == 0 && c.b == 0);
+        TEST_ASSERT_EQUAL_PTR(m.screen.slide(base.layer()), ScreenAccess::top(screen));
+        TEST_ASSERT_FALSE(player.playing(viewport));
+        TEST_ASSERT_TRUE(sounds.musicEnded(layer));
+        TEST_ASSERT_FALSE(sounds.musicEnded(base.layer()));
+        TEST_ASSERT_TRUE(audio.playing(Sounds::MUSIC));
+    }
+    stack.stopAll();
+    TEST_ASSERT_EQUAL_size_t(0, stack.size());
+    TEST_ASSERT_TRUE(sounds.musicEnded(base.layer()));
+    FileSystemAccess::useRoot(files);
+    card.files.erase("/games/a/video/v.rgb");
+    card.files.erase("/games/a/audio/low.wav");
+    card.files.erase("/games/a/audio/high.wav");
 }
 
 static void testDispatch() {
@@ -737,7 +888,7 @@ static void testPlayersStrip() {
 }
 
 static void testFreePlay() {
-    FreePlay freePlay;
+    GameInterpreter freePlay(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
     Game* const games[] = {&freePlay};
     GameHost host(machine, {});
     host.begin(games, 1, false);
@@ -756,10 +907,10 @@ static void testFreePlay() {
     // no value has none.
     size_t values = 0;
     const char* const* names = freePlay.slideValues(values);
-    TEST_ASSERT_EQUAL_size_t(7, values);
+    TEST_ASSERT_EQUAL_size_t(8, values);
     TEST_ASSERT_EQUAL_STRING("score", names[0]);
-    TEST_ASSERT_EQUAL_STRING("score_4", names[4]);
-    TEST_ASSERT_EQUAL_STRING("turn_score", names[6]);
+    TEST_ASSERT_EQUAL_STRING("score_4", names[5]);
+    TEST_ASSERT_EQUAL_STRING("turn_score", names[7]);
     TestGame plain("plain");
     TEST_ASSERT_NULL(plain.slideValues(values));
     TEST_ASSERT_EQUAL_size_t(0, values);
@@ -768,7 +919,7 @@ static void testFreePlay() {
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 1));
     host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 0));
-    TEST_ASSERT_EQUAL_INT32(3 * FreePlay::POINTS, freePlay.score(0));
+    TEST_ASSERT_EQUAL_INT32(3 * FREE_PLAY_POINTS, freePlay.score(0));
     lv_obj_t* slide = screen.slide({0, 0});
     TEST_ASSERT_NOT_NULL(slide);
     TEST_ASSERT_EQUAL_STRING("3000", lv_label_get_text(lv_obj_get_child(slide, 0)));
@@ -783,40 +934,44 @@ static void testFreePlay() {
     // the top edge stands while a player may join and for several players.
     TEST_ASSERT_FALSE(freePlay.joinable());
     TEST_ASSERT_FALSE(freePlay.addPlayer());
-    TEST_ASSERT_NULL(freePlay.built().object("players"));
+    TEST_ASSERT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("players"));
     pass(host);
     TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
     TEST_ASSERT_TRUE(freePlay.joinable());
-    TEST_ASSERT_NOT_NULL(freePlay.built().object("players"));
-    TEST_ASSERT_NULL(freePlay.built().object("player_2"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("players"));
+    TEST_ASSERT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("player_2"));
     // A press of + PLAYER adds a player once LVGL has handled the press, and the slide builds
     // anew with the second slot.
-    lv_obj_t* join = freePlay.built().object("join");
+    lv_obj_t* join = freePlay.slideOf(FREE_PLAY_MODE)->object("join");
     TEST_ASSERT_NOT_NULL(join);
     lv_obj_send_event(join, LV_EVENT_CLICKED, nullptr);
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.players());
     lv_timer_handler();
     TEST_ASSERT_EQUAL_UINT8(2, freePlay.players());
-    TEST_ASSERT_NOT_NULL(freePlay.built().object("player_2"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("player_2"));
     TEST_ASSERT_TRUE(freePlay.addPlayer());
     TEST_ASSERT_TRUE(freePlay.addPlayer());
     TEST_ASSERT_EQUAL_UINT8(Game::MAX_PLAYERS, freePlay.players());
     TEST_ASSERT_FALSE(freePlay.joinable());
     TEST_ASSERT_FALSE(freePlay.addPlayer());
-    TEST_ASSERT_NULL(freePlay.built().object("join"));
-    TEST_ASSERT_NOT_NULL(freePlay.built().object("player_4"));
+    TEST_ASSERT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("join"));
+    TEST_ASSERT_NOT_NULL(freePlay.slideOf(FREE_PLAY_MODE)->object("player_4"));
     // The slot of the player whose turn it is is lit.
-    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(freePlay.built(), "player_1"));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
+                            borderOf(*freePlay.slideOf(FREE_PLAY_MODE), "player_1"));
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     freePlay.event({GPT2_CNT, EventType::SCREEN_HELD, 0, 0});
     TEST_ASSERT_EQUAL_UINT8(1, freePlay.currentPlayer());
-    TEST_ASSERT_EQUAL_STRING("0", lv_label_get_text(freePlay.built().object("score")));
-    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB, borderOf(freePlay.built(), "player_2"));
-    TEST_ASSERT_EQUAL_STRING("1,000", lv_label_get_text(freePlay.built().object("score_1")));
+    TEST_ASSERT_EQUAL_STRING("0",
+                             lv_label_get_text(freePlay.slideOf(FREE_PLAY_MODE)->object("score")));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
+                            borderOf(*freePlay.slideOf(FREE_PLAY_MODE), "player_2"));
+    TEST_ASSERT_EQUAL_STRING(
+        "1,000", lv_label_get_text(freePlay.slideOf(FREE_PLAY_MODE)->object("score_1")));
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
     freePlay.event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
-    TEST_ASSERT_EQUAL_INT32(FreePlay::POINTS, freePlay.score(0));
-    TEST_ASSERT_EQUAL_INT32(2 * FreePlay::POINTS, freePlay.score(1));
+    TEST_ASSERT_EQUAL_INT32(FREE_PLAY_POINTS, freePlay.score(0));
+    TEST_ASSERT_EQUAL_INT32(2 * FREE_PLAY_POINTS, freePlay.score(1));
     for (int i = 0; i < 3; ++i) {
         pass(host);
         TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
@@ -844,12 +999,47 @@ static void testFreePlay() {
     TEST_ASSERT_TRUE(stripLighting.begin());
     TEST_ASSERT_TRUE(stripLamps.begin());
     Machine strip{screen, sounds, stripLamps, player, files, seaLion, viewFiles()};
+    freePlay.stop();
     freePlay.start(strip);
     TEST_ASSERT_TRUE(stripLamps.update(GPT2_CNT));
     const CRGB* leds = stripLighting.chain(0);
     TEST_ASSERT_TRUE(leds[0] != CRGB());
     TEST_ASSERT_TRUE(leds[STRIP_LEDS - 2] != CRGB());
     TEST_ASSERT_TRUE(leds[0] != leds[STRIP_LEDS - 2]);
+}
+
+static void testBuiltInGames() {
+    // The machine config the firmware carries, as it lands on a card.
+    const std::string here = __FILE__;
+    const std::string path =
+        here.substr(0, here.find_last_of("/\\") + 1) + "../../src/resources/config.yml";
+    std::ifstream in(path, std::ios::binary);
+    TEST_ASSERT_TRUE_MESSAGE(in.good(), path.c_str());
+    card.files[Config::PATH] =
+        std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    static Config machineConfig(files);
+    machineConfig.begin();
+    static LampConfig lampConfig;
+    lampSettings(machineConfig, lampConfig);
+    static Lighting configLighting;
+    static Lamps configLamps(configLighting);
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(lampConfig.settings, chains.leds));
+    configLighting.configure(chains);
+    configLamps.configure(lampConfig.settings);
+    TEST_ASSERT_TRUE(configLighting.begin());
+    TEST_ASSERT_TRUE(configLamps.begin());
+    TEST_ASSERT_TRUE(configLamps.lampName(0) != nullptr);
+    // Every game of the firmware passes its check against those lamps.
+    static Machine onConfig{screen, sounds, configLamps, player, files, seaLion, viewFiles()};
+    TEST_ASSERT_TRUE(GAME_COUNT > 0);
+    for (size_t i = 0; i < GAME_COUNT; ++i) {
+        const bool sound = GAMES[i]->check(onConfig);
+        const FileProblem* first = GAMES[i]->mistake();
+        TEST_ASSERT_TRUE_MESSAGE(sound, first == nullptr ? GAMES[i]->id() : first->text);
+        TEST_ASSERT_NULL(first);
+    }
+    card.files.erase(Config::PATH);
 }
 
 static void testStop() {
@@ -1133,6 +1323,81 @@ static void testChoice() {
     screens.answer(true);
     passUntil(host, screens, HostScreens::Stage::PLAYING);
     assertCalls({"a start settled"});
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testCardGames() {
+    card.files["/games/x/game.yml"] = "format: 1\ntitle: Star X\nballs: 1\nvariables: {score: 0}\n";
+    card.files["/games/x/modes/base.yml"] =
+        "priority: 0\non: {screen_tapped: score += 500, screen_held: ball.end}\n";
+    card.files["/games/y/game.yml"] = "title: Y\n";
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, &cardGames});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    // The card's games follow the firmware's, each with the title its game.yml gives.
+    TEST_ASSERT_EQUAL_UINT8(3, screens.gameCount());
+    TEST_ASSERT_EQUAL_STRING("Star X", screens.gameCard(1).name);
+    TEST_ASSERT_FALSE(screens.gameCard(1).broken);
+    TEST_ASSERT_EQUAL_STRING("Y", screens.gameCard(2).name);
+    TEST_ASSERT_TRUE(screens.gameCard(2).broken);
+    TEST_ASSERT_EQUAL_STRING("game.yml", screens.gameCard(2).errorAt);
+    TEST_ASSERT_EQUAL_STRING("format missing", screens.gameCard(2).error);
+    screens.play(2);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    // The choice comes back from the good game with its card in the middle.
+    TEST_ASSERT_EQUAL_UINT8(0, screens.middleCard());
+    screens.play(1);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.askToEnd();
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_EQUAL_UINT8(1, screens.middleCard());
+    // The good game starts from its card, plays and ends in Game over.
+    screens.play(1);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    Game* x = cardGames.game(0);
+    TEST_ASSERT_EQUAL_PTR(x, host.game());
+    x->event({GPT2_CNT, EventType::SCREEN_TAPPED, 0, 0});
+    TEST_ASSERT_EQUAL_INT64(500, x->score(0));
+    x->event({GPT2_CNT, EventType::SCREEN_HELD, 0, 0});
+    passUntil(host, screens, HostScreens::Stage::GAME_OVER);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::POST_GAME);
+    card.files.erase("/games/x/game.yml");
+    card.files.erase("/games/x/modes/base.yml");
+    card.files.erase("/games/y/game.yml");
+    host.stop();
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testBrokenGame() {
+    gameB.broken = true;
+    Game* const games[] = {&gameA, &gameB};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_FALSE(screens.gameCard(0).broken);
+    TEST_ASSERT_TRUE(screens.gameCard(1).broken);
+    TEST_ASSERT_EQUAL_STRING("b", screens.gameCard(1).errorAt);
+    TEST_ASSERT_EQUAL_STRING("mode \"x\" declared twice", screens.gameCard(1).error);
+    screens.play(1);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    // A launch of the game leaves the running game.
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    calls.clear();
+    host.launch(gameB);
+    for (int i = 0; i < 4; ++i) {
+        pass(host);
+    }
+    assertCalls({});
+    TEST_ASSERT_EQUAL_PTR(&gameA, host.game());
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
@@ -1448,6 +1713,38 @@ static void testEffects() {
     screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
     card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void defineRated(GameBuilder& g) {
+    g.setting("rounds", "Balls", 3, 1, 5).setting("level", "Difficulty", {"easy", "hard"});
+    g.variable("score");
+    g.mode(ModeName{"base"}).priority(0);
+}
+
+static void testGameSettings() {
+    static GameInterpreter rated("rated", "Rated", defineRated);
+    Game* const games[] = {&rated, &gameA};
+    CardFault inserted;
+    card.files["/games/rated/settings.yml"] = "rounds: 5\n";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    screens.openGameSettings();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_SETTINGS);
+    // The page shows the values the file holds, and a tap past the largest leads to the smallest.
+    TEST_ASSERT_EQUAL_INT32(5, rated.settingValue(0));
+    screens.stepSetting(0);
+    screens.stepSetting(1);
+    TEST_ASSERT_EQUAL_STRING("rounds: 1\nlevel: hard\n",
+                             card.files["/games/rated/settings.yml"].c_str());
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    screens.back();
+    card.files.erase("/games/rated/settings.yml");
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
@@ -1983,6 +2280,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testLifecycle);
     RUN_TEST(testStopped);
+    RUN_TEST(testModeEnd);
     RUN_TEST(testDispatch);
     RUN_TEST(testFaults);
     RUN_TEST(testArming);
@@ -1995,9 +2293,12 @@ int main() {
     RUN_TEST(testFilmShow);
     RUN_TEST(testPlayersStrip);
     RUN_TEST(testFreePlay);
+    RUN_TEST(testBuiltInGames);
     RUN_TEST(testStop);
     RUN_TEST(testTestState);
     RUN_TEST(testChoice);
+    RUN_TEST(testCardGames);
+    RUN_TEST(testBrokenGame);
     RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);
     RUN_TEST(testMenuTap);
@@ -2007,6 +2308,7 @@ int main() {
     RUN_TEST(testSavedMute);
     RUN_TEST(testMenuLevels);
     RUN_TEST(testEffects);
+    RUN_TEST(testGameSettings);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
     RUN_TEST(testRestart);

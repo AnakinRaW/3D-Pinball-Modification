@@ -8,7 +8,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <vector>
+#include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 #include "game/free-play.h"
+#include "game/machine.h"
+#include "game/rules/interpreter/game-interpreter.h"
 #include "host/host-screens.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
@@ -22,6 +26,7 @@
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/effects-view.h"
+#include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -39,6 +44,7 @@
 #include "host/views/test/test-menu-view.h"
 #include "host/views/test/toggle-test-view.h"
 #include "host/views/view-files.h"
+#include "video-simulator.h"
 
 namespace {
 
@@ -115,9 +121,17 @@ CurtainView curtain;
 CurtainView closedCurtain;   // the closed curtain as a picture
 GameOverView gameOver;
 GamesView games;
-FreePlay freePlay;       // the built-in game, whose slide the gallery shows
-FreePlay freePlayFour;   // the built-in game with four players
+Screen* screenShown = nullptr;   // the screen the gallery's games run on
+Lighting noLighting;             // without chains, so the gallery's games light nothing
+Lamps noLamps(noLighting);
+RotatingSeaLion noSeaLion;
+// the built-in game, whose slide the gallery shows, once with one player and once with four
+GameInterpreter freePlay(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
+GameInterpreter freePlayFour(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
+bool freePlayStarted = false;
+bool freePlayFourStarted = false;
 SettingsView settings;
+GameSettingsView gameSettings;
 EffectsView effects;
 LevelsView levels;
 ServiceView service;
@@ -313,12 +327,24 @@ void openCurtain(lv_timer_t* t) {
     lv_timer_set_period(t, curtain.openMs());
 }
 
-/// Lets a free play score its taps, once, so its slide shows a score.
-void scoreTaps(FreePlay& game) {
-    game.play();
-    while (game.score(0) < FREE_PLAY_TAPS * FreePlay::POINTS) {
-        game.event({0, EventType::SCREEN_TAPPED, 0, 0});
+/// Shows a game's slides in @p stage, and starts the game into Play the first time.
+///
+/// The game runs on the simulator's screen, sounds and files, on lamps without chains and on a sea
+/// lion that never turns.
+///
+/// @return  True the first time.
+bool playOn(GameInterpreter& game, lv_obj_t* stage, bool& started) {
+    game.stage(stage);
+    if (started) {
+        return false;
     }
+    started = true;
+    static Machine machine{*screenShown, videoSounds(), noLamps,    *videoPlayer(),
+                           videoFiles(), noSeaLion,     viewFiles()};
+    game.check(machine);
+    game.start(machine);
+    game.play();
+    return true;
 }
 
 /// Gets a black object across the parent, as the screen's background behind the game's slide.
@@ -334,13 +360,16 @@ lv_obj_t* blackBehind(lv_obj_t* parent) {
 /// Shows free play's slide during the first player's turn, where + PLAYER adds a player.
 void freePlayScene(lv_obj_t* parent) {
     lv_obj_t* back = blackBehind(parent);
-    scoreTaps(freePlay);
-    freePlay.buildSlide(back, viewFiles());
-    noteBuilt("free-play/play", freePlay.built());
+    if (playOn(freePlay, back, freePlayStarted)) {
+        while (freePlay.score(0) < FREE_PLAY_TAPS * FREE_PLAY_POINTS) {
+            freePlay.event({0, EventType::SCREEN_TAPPED, 0, 0});
+        }
+    }
+    noteBuilt("free-play/play", *freePlay.slideOf(FREE_PLAY_MODE));
 }
 
 /// Taps points for the player of free play whose turn it is.
-void tapPoints(FreePlay& game, int64_t points) {
+void tapPoints(GameInterpreter& game, int64_t points) {
     const uint8_t p = game.currentPlayer();
     while (game.score(p) < points) {
         game.event({0, EventType::SCREEN_TAPPED, 0, 0});
@@ -350,8 +379,7 @@ void tapPoints(FreePlay& game, int64_t points) {
 /// Shows free play's slide with four players, during the third player's turn.
 void freePlayFourScene(lv_obj_t* parent) {
     lv_obj_t* back = blackBehind(parent);
-    if (freePlayFour.players() == 1) {
-        freePlayFour.play();
+    if (playOn(freePlayFour, back, freePlayFourStarted)) {
         while (freePlayFour.addPlayer()) {
         }
         for (const int64_t points : FOUR_PLAYERS_POINTS) {
@@ -361,8 +389,7 @@ void freePlayFourScene(lv_obj_t* parent) {
             }
         }
     }
-    freePlayFour.buildSlide(back, viewFiles());
-    noteBuilt("free-play/play", freePlayFour.built());
+    noteBuilt("free-play/play", *freePlayFour.slideOf(FREE_PLAY_MODE));
 }
 
 void curtainScene(lv_obj_t* parent) {
@@ -391,7 +418,45 @@ void curtainClosed(lv_obj_t* parent) {
 
 const Step SETTINGS_STEPS[] = {{"BACK", BACK},         {"SOUND", "sound"},
                                {"LIGHTS", "lights"},   {"STATUS", "warning-lights"},
-                               {"SERVICE", "service"}, {"EFFECTS", "effects"}};
+                               {"SERVICE", "service"}, {"EFFECTS", "effects"},
+                               {"GAME", "game-settings"}};
+const Step GAME_SETTINGS_STEPS[] = {{"BACK", BACK}, {"SETTING", nullptr}};
+
+// A made-up game's settings, each with its values, which a tap moves on.
+struct GallerySetting {
+    const char* label;
+    const char* const* values;
+    uint8_t count;
+    uint8_t value;
+};
+const char* const BALL_VALUES[] = {"1", "2", "3", "4", "5"};
+const char* const LEVEL_VALUES[] = {"easy", "normal", "hard"};
+const char* const SAVE_VALUES[] = {"off", "5 s", "10 s"};
+GallerySetting gallerySettings[] = {
+    {"Balls", BALL_VALUES, 5, 2},
+    {"Difficulty", LEVEL_VALUES, 3, 1},
+    {"Ball save", SAVE_VALUES, 3, 1},
+};
+GameSettingsView::Setting settingRows[3];
+
+void gameSettingsPressed(uint8_t action, int32_t value, void* context) {
+    pressed(action, value, context);
+    if (action == GameSettingsView::SETTING && value >= 0 && value < 3) {
+        GallerySetting& s = gallerySettings[value];
+        s.value = uint8_t((s.value + 1) % s.count);
+        gameSettings.show(uint8_t(value), s.values[s.value]);
+    }
+}
+
+void gameSettingsPage(lv_obj_t* parent) {
+    for (uint8_t i = 0; i < 3; ++i) {
+        settingRows[i] = {gallerySettings[i].label,
+                          gallerySettings[i].values[gallerySettings[i].value]};
+    }
+    gameSettings.build(parent, "STAR HUNT", settingRows, 3, gameSettingsPressed,
+                       const_cast<Step*>(GAME_SETTINGS_STEPS));
+    noteBuilt("game-settings-view", gameSettings.built());
+}
 const Step EFFECTS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
 bool bootFilm = true;   // the boot film's switch, which the host saves for the next start
 
@@ -414,6 +479,7 @@ void settingsPage(lv_obj_t* parent) {
     s.lights = lights;
     s.status = "1 fault \xC2\xB7 3 warnings";
     s.fault = true;
+    s.game = "Star Hunt";
     settings.build(parent, s, pressed, const_cast<Step*>(SETTINGS_STEPS));
     noteBuilt("settings-view", settings.built());
 }
@@ -999,6 +1065,7 @@ const Entry SCENES[] = {
     {{"curtain-closed", "Curtain, closed", "games"}, curtainClosed, false},
     {{"settings", "Settings", "settings"}, settingsPage, false},
     {{"effects", "Effects", "settings"}, effectsPage, false},
+    {{"game-settings", "A game's settings", "settings"}, gameSettingsPage, false},
     {{"game-runs", "Game runs", "in-game"}, gameRuns, true},
     {{"menu", "Menu", "in-game"}, menuScene, true},
     {{"end-game", "End the game", "in-game"}, endGame, true},
@@ -1075,7 +1142,9 @@ void follow(const char* to) {
 
 }   // namespace
 
-void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview, GalleryMenu menu) {
+void galleryBegin(Screen& screen, GalleryNote note, GalleryGo go, GalleryPreview preview,
+                  GalleryMenu menu) {
+    screenShown = &screen;
     previewFn = preview;
     menuFn = menu;
     noteFn = note;

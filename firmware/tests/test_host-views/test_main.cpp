@@ -16,7 +16,9 @@
 //                    the view needs leaves the carried layout
 //   templates        a game's slide takes its template's widgets, and a template read anew
 //                    reads the slides anew
-//   card wait        a caller's wait runs while each layout's file waits for the card
+//   card wait        a caller's wait runs while each request of the layouts waits for the card
+//   card directories the card is asked once for each directory above the layouts, and for no file
+//                    below a directory it lacks
 //   card layouts     a layout file on the card takes the place of the one the firmware carries,
 //                    and one with a mistake, a missing widget or past the size limit leaves the
 //                    firmware's layout
@@ -31,6 +33,9 @@
 //                    cards from the last game to the first, and keeps Play off for a broken game
 //   settings         the four tiles report their pages, Status glows red for a fault, and the
 //                    switch of the animated background reports
+//   game-settings    Settings shows the row of a game with settings beside Service, and the
+//                    game's page lists its settings with their values, reports a tap and shows a
+//                    value anew
 //   levels           the levels show and report their values, each from 0 to 100 %
 //   service          the steps report their pages, the firmware and the config show, and a change
 //                    of the lights' adapter asks first and warns before the larger one
@@ -84,6 +89,7 @@
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/effects-view.h"
+#include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -512,7 +518,7 @@ uint32_t widgetSum(const SlideLayout& layout) {
 /// Slide files over the files the firmware carries, with rooms of their own, so a test that reads
 /// them leaves the firmware's slide files as they were.
 struct OwnFiles {
-    static constexpr size_t LAYOUTS = VIEW_LAYOUT_COUNT + SlideFiles::CARD_TEMPLATES;
+    static constexpr size_t LAYOUTS = VIEW_LAYOUT_COUNT + SlideFiles::CARD_LAYOUTS;
     SlideWidget widgets[SlideFiles::ALL_WIDGETS];
     char texts[LAYOUTS][SlideFiles::TEXT_BYTES];
     SlideTransition moves[LAYOUTS][SlideFiles::TRANSITIONS];
@@ -641,21 +647,36 @@ void testTemplates() {
     TEST_ASSERT_EQUAL_INT32(64, store.find("free-play/play")->named("player_1")->width);
 }
 
-// The fake card keeps its files in memory, each a string, and reads them.
+// The fake card keeps its files in memory, each a string, and reads them. A directory is there
+// while a file lies below it. It keeps every path it was asked to open and to list.
 struct FakeCard : CardFiles {
     std::map<std::string, std::string> files;
     std::string slotPath[SLOTS];
+    std::vector<std::string> opened;
+    std::vector<std::string> listed;
 
     bool mount() override { return true; }
     bool remount() override { return true; }
     uint32_t failedTransfers() const override { return 0; }
     uint32_t errorCode() const override { return 0; }
     bool open(uint8_t slot, const char* path, bool writes) override {
+        opened.push_back(path);
         if (writes || files.count(path) == 0) {
             return false;
         }
         slotPath[slot] = path;
         return true;
+    }
+    bool list(const char* path, uint32_t, uint8_t*, size_t, size_t& got) override {
+        listed.push_back(path);
+        got = 0;
+        const std::string below = std::string(path) + "/";
+        for (const auto& f : files) {
+            if (f.first.compare(0, below.size(), below) == 0) {
+                return true;
+            }
+        }
+        return false;
     }
     void close(uint8_t) override {}
     uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
@@ -732,8 +753,8 @@ struct ServedWait final : CardWait {
     uint32_t calls = 0;
 };
 
-// card wait: a caller's wait runs while each layout's file waits for the card, and the card's file
-// takes the place of the carried one as without the wait.
+// card wait: a caller's wait runs while each request of the layouts waits for the card, and the
+// card's file takes the place of the carried one as without the wait.
 void testCardWait() {
     const auto own = std::make_unique<OwnFiles>();
     SlideFiles& store = own->files;
@@ -746,8 +767,39 @@ void testCardWait() {
     LayoutProblems none;
     TEST_ASSERT_TRUE(store.begin(files, none, &wait));
     TEST_ASSERT_EQUAL_UINT32(0, none.count);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(store.count(), wait.calls);
+    const size_t requests = card.opened.size() + card.listed.size();
+    TEST_ASSERT_GREATER_THAN_size_t(0, requests);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(requests, wait.calls);
     TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+}
+
+// card directories: the card is asked once for each directory above the layouts, and for no file
+// below a directory it lacks, while the file it holds takes the place of the carried one.
+void testCardDirectories() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    card.files["/views/notice-view.yml"] = NOTICE;
+    LayoutProblems none;
+    TEST_ASSERT_TRUE(store.begin(files, none));
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
+    // Each directory is listed once, /views among them.
+    std::vector<std::string> listed = card.listed;
+    std::sort(listed.begin(), listed.end());
+    TEST_ASSERT_TRUE(std::adjacent_find(listed.begin(), listed.end()) == listed.end());
+    TEST_ASSERT_EQUAL_size_t(1, std::count(listed.begin(), listed.end(), "/views"));
+    // Only the files right below /views are asked for, since no other directory is there.
+    TEST_ASSERT_GREATER_THAN_size_t(0, card.opened.size());
+    for (const std::string& path : card.opened) {
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("/views/", path.substr(0, 7).c_str(), path.c_str());
+        TEST_ASSERT_TRUE_MESSAGE(path.find('/', 7) == std::string::npos, path.c_str());
+    }
+    // The carried layouts below the other directories were read, each without the card.
+    TEST_ASSERT_LESS_THAN_size_t(store.count(), card.opened.size());
 }
 
 // Gets the text the firmware carries for a layout.
@@ -813,6 +865,57 @@ void testCardTemplates() {
     TEST_ASSERT_EQUAL_INT32(64, store.find("free-play/play")->named("player_1")->width);
 }
 
+// card slides: a game of the card reads the slides its modes name from its folder slides/, each
+// once and with the game's templates, reports a slide with a mistake with its file and leaves a
+// slide the card lacks unread. The next game's slides take the place of the first game's, and the
+// templates begin() read stand.
+void testCardSlides() {
+    const auto own = std::make_unique<OwnFiles>();
+    SlideFiles& store = own->files;
+    FakeCard card;
+    TestService storage{card};
+    FileSystem files{storage};
+    TEST_ASSERT_TRUE(storage.mount());
+    const std::string players = carriedText(store, "templates/players");
+    card.files["/games/free-play/templates/players.yml"] =
+        changed(players, "width: 64", "width: 72");
+    LayoutProblems none;
+    TEST_ASSERT_TRUE_MESSAGE(store.begin(files, none), none.text);
+    // A slide that names the game's template, a name twice, and a slide the card lacks.
+    card.files["/games/star/slides/board.yml"] =
+        "widgets:\n  - {type: label, name: score, text: \"{score}\"}\n"
+        "  - {type: players, template: wide}\n";
+    card.files["/games/star/templates/wide.yml"] = changed(players, "width: 64", "width: 70");
+    const char* const starNames[] = {"board", "board", "gone"};
+    TEST_ASSERT_TRUE_MESSAGE(store.readGame(files, "star", starNames, 3, none), none.text);
+    TEST_ASSERT_EQUAL_UINT32(0, none.count);
+    TEST_ASSERT_NOT_NULL(store.find("star/board")->named("score"));
+    TEST_ASSERT_EQUAL_INT32(70, store.find("star/board")->named("player_1")->width);
+    TEST_ASSERT_NULL(store.find("star/gone"));
+    // The next game's slide with a mistake is reported with its file inside the game's folder.
+    card.files["/games/moon/slides/board.yml"] = "widgets:\n  - {type: label, wobble: 3}\n";
+    const char* const moonNames[] = {"board"};
+    LayoutProblems problems;
+    TEST_ASSERT_FALSE(store.readGame(files, "moon", moonNames, 1, problems));
+    TEST_ASSERT_EQUAL_UINT32(1, problems.count);
+    TEST_ASSERT_EQUAL_UINT16(2, problems.line);
+    TEST_ASSERT_NOT_NULL(strstr(problems.text, "slides/board.yml: wobble"));
+    // The first game's slide gave its place back, and begin()'s template still stands.
+    TEST_ASSERT_NULL(store.find("star/board"));
+    TEST_ASSERT_EQUAL_INT32(72, store.find("free-play/play")->named("player_1")->width);
+    // A game whose modes name more slides than the room holds reports the first past it.
+    const char* const many[] = {"s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"};
+    for (const char* name : many) {
+        card.files[std::string("/games/many/slides/") + name + ".yml"] = "widgets: []\n";
+    }
+    static_assert(sizeof many / sizeof many[0] == SlideFiles::CARD_SLIDES + 1);
+    LayoutProblems full;
+    TEST_ASSERT_FALSE(store.readGame(files, "many", many, SlideFiles::CARD_SLIDES + 1, full));
+    TEST_ASSERT_EQUAL_UINT32(1, full.count);
+    TEST_ASSERT_NOT_NULL(strstr(full.text, "slides/s8.yml: more than 8 slides"));
+    TEST_ASSERT_NOT_NULL(store.find("many/s7"));
+}
+
 // A view of four actions, the second without a name, built from a layout the test reads.
 class PressView final : public View {
 public:
@@ -862,7 +965,7 @@ void testPresses() {
     SlideLayout layout(pressWidgets, 16, pressText, sizeof pressText);
     QuietTree quiet;
     LayoutProblems problems;
-    TEST_ASSERT_TRUE(tree.parse(yaml, strlen(yaml), quiet));
+    TEST_ASSERT_TRUE(tree.parse(yaml, strlen(yaml), quiet, YamlTree::Names::WORDS));
     TEST_ASSERT_TRUE_MESSAGE(
         SlideReader::read(tree, "presses.yml", SlideReader::Format::HOST, layout, problems),
         problems.text);
@@ -1256,7 +1359,7 @@ void testSettings() {
     // the tiles come from settings-view.yml
     TEST_ASSERT_EQUAL_PTR(status, v.built().object("status"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1 fault"));
-    TEST_ASSERT_NOT_NULL(find(v.root(), "Set up this machine"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "Machine setup"));
     // a tile's detail with its icons stands in one line inside the tile
     lv_obj_t* detail = find(v.root(), " 70 %");
     lv_area_t d;
@@ -1264,6 +1367,50 @@ void testSettings() {
     lv_obj_get_coords(detail, &d);
     lv_obj_get_coords(lv_obj_get_parent(detail), &t);
     TEST_ASSERT_TRUE(d.x2 < t.x2 && d.y2 < t.y2);
+}
+
+// game settings: Settings builds the game's row beside Service only for a game with settings, and
+// the game's page lists the settings with their values, reports a tap on one and shows its value
+// anew.
+void testGameSettings() {
+    Rig rig;
+    SettingsView settings;
+    SettingsView::State s;
+    settings.build(rig.parent, s, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(settings.built().object("game"));
+    lv_area_t service;
+    lv_obj_get_coords(settings.built().object("service"), &service);
+    const int32_t full = service.x2 - service.x1;
+    s.game = "Star Hunt";
+    settings.build(rig.parent, s, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(settings.root(), "Star Hunt"));
+    tapText(settings.root(), "Star Hunt");
+    TEST_ASSERT_EQUAL_INT32(SettingsView::GAME, last.action);
+    lv_area_t game;
+    lv_obj_get_coords(settings.built().object("service"), &service);
+    lv_obj_get_coords(settings.built().object("game"), &game);
+    TEST_ASSERT_TRUE(service.x2 - service.x1 < full);
+    TEST_ASSERT_TRUE(service.x2 < game.x1);
+
+    GameSettingsView v;
+    const GameSettingsView::Setting list[] = {{"Balls", "3"}, {"Difficulty", "normal"}};
+    v.build(rig.parent, "STAR HUNT", list, 2, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "STAR HUNT"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "normal"));
+    tapText(v.root(), "Difficulty");
+    TEST_ASSERT_EQUAL_INT32(GameSettingsView::SETTING, last.action);
+    TEST_ASSERT_EQUAL_INT32(1, last.value);
+    v.show(1, "hard");
+    TEST_ASSERT_NOT_NULL(find(v.root(), "hard"));
+    TEST_ASSERT_NULL(find(v.root(), "normal"));
+    // the rows come from game-settings-view.yml, and its row gives the objects of the last
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Difficulty")),
+                          v.built().object("setting"));
+    tapText(v.root(), LV_SYMBOL_LEFT);
+    TEST_ASSERT_EQUAL_INT32(GameSettingsView::BACK, last.action);
 }
 
 // effects: Effects lists a switch for the animated background and one for the boot film, each
@@ -1876,7 +2023,9 @@ int main() {
     RUN_TEST(testTemplates);
     RUN_TEST(testCardLayouts);
     RUN_TEST(testCardWait);
+    RUN_TEST(testCardDirectories);
     RUN_TEST(testCardTemplates);
+    RUN_TEST(testCardSlides);
     RUN_TEST(testPresses);
     RUN_TEST(testLaunchCard);
     RUN_TEST(testCurtain);
@@ -1884,6 +2033,7 @@ int main() {
     RUN_TEST(testGames);
     RUN_TEST(testGamesPreview);
     RUN_TEST(testSettings);
+    RUN_TEST(testGameSettings);
     RUN_TEST(testEffects);
     RUN_TEST(testLevels);
     RUN_TEST(testService);

@@ -1,7 +1,8 @@
 # Settings of SettingsView: tiles for Sound, Lights, Status and Effects, two across and two down,
 # each with its icon, its name and its state in one line, and the row that leads to Service below
 # them. The class fills the four lines. A failed device rims the Status tile in red and writes its
-# line in the fault's color.
+# line in the fault's color. Where the game the choice showed has settings, the class narrows the
+# Service row and builds the game's row beside it with the game's name.
 widgets:
   - type: sunburst_background
     dim: true
@@ -62,8 +63,17 @@ widgets:
     name: service
     on_press: service
     title: Service
-    detail: Set up this machine
+    detail: Machine setup
     x: 8
     y: 192
     width: 304
+    height: 44
+  - type: row
+    name: game
+    on_press: game
+    title: GAME
+    detail: Game settings
+    x: 164
+    y: 192
+    width: 148
     height: 44

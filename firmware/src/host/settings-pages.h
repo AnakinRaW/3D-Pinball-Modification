@@ -20,6 +20,7 @@
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/effects-view.h"
+#include "host/views/settings/game-settings-view.h"
 #include "host/views/service/service-view.h"
 #include "host/views/settings/settings-view.h"
 #include "logging/warning-list.h"
@@ -33,6 +34,7 @@ public:
 
     static constexpr size_t LINE_BYTES = 64;     // a decision: a line of text a page shows
     static constexpr size_t SOURCE_BYTES = 32;   // a decision: a warning's writer, such as "Config"
+    static constexpr size_t VALUE_BYTES = 16;    // a decision: a setting's value, such as "hard"
 
     /// Creates the pages over a page stack.
     ///
@@ -45,8 +47,8 @@ public:
     SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds, Touch& touch,
                   EdgeMenuView& menu)
         : stack(stack), host(host), config(config), sounds(sounds), touch(touch), menu(menu),
-          settingsPage(*this), levelsPage(*this), effectsPage(*this), servicePage(*this),
-          calibratePage(*this), statusPage(*this), warningsPage(*this) {}
+          settingsPage(*this), levelsPage(*this), effectsPage(*this), gamePage(*this),
+          servicePage(*this), calibratePage(*this), statusPage(*this), warningsPage(*this) {}
 
     SettingsPages(const SettingsPages&) = delete;
     SettingsPages& operator=(const SettingsPages&) = delete;
@@ -64,7 +66,22 @@ public:
     void update();
 
     /// Opens Settings on the stack.
-    void openSettings();
+    ///
+    /// @param shown  The game the choice showed, whose settings Settings leads to, nullptr for
+    ///               none.
+    void openSettings(Game* shown = nullptr);
+
+    /// Opens the settings of the game the choice showed on the stack, after reading their values
+    /// from the card. A game without settings opens nothing.
+    ///
+    /// @note  It waits for the card, which the main loop may while no game runs.
+    void openGameSettings();
+
+    /// Moves a setting of the game the choice showed to its next value, after the largest to the
+    /// smallest, and writes the settings to the card.
+    ///
+    /// @param i  Counted from 0, below the game's settings. Any other is refused.
+    void stepSetting(uint8_t i);
 
     /// Opens Sound or Lights on the stack.
     ///
@@ -159,6 +176,26 @@ private:
         static void pressed(uint8_t action, int32_t value, void* context);
         SettingsPages& owner;
         LevelsView view;
+    };
+
+    /// A game's settings, with a row for each setting.
+    class GameSettingsPage final : public Page {
+    public:
+        explicit GameSettingsPage(SettingsPages& owner)
+            : Page(HostStage::GAME_SETTINGS), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+
+        /// Shows a setting's value anew.
+        void show(uint8_t i);
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        GameSettingsView view;
+        GameSettingsView::Setting rows[GameSettingsView::ROWS];
+        char values[GameSettingsView::ROWS][VALUE_BYTES] = {};
+        char title[LINE_BYTES] = {};
     };
 
     /// Effects, with a switch for each effect.
@@ -272,7 +309,9 @@ private:
     SettingsPage settingsPage;
     LevelsPage levelsPage;
     EffectsPage effectsPage;
+    GameSettingsPage gamePage;
     ServicePage servicePage;
+    Game* settingsGame = nullptr;   // the game the choice showed as Settings opened
     CalibratePage calibratePage;
     StatusPage statusPage;
     WarningsPage warningsPage;

@@ -64,6 +64,7 @@ SECTIONS
 		*view-files.cpp.o(.rodata*) *:view-files.cpp.o(.rodata*)
 		*host-lights.cpp.o(.rodata*) *:host-lights.cpp.o(.rodata*)
 		*config.cpp.o(.rodata*) *:config.cpp.o(.rodata*)
+		*game-keys.cpp.o(.rodata*) *:game-keys.cpp.o(.rodata*)   /* the keys of a game's files */
 		*(.rodata.str1* .rodata.*.str1*)   /* every string literal */
 		. = ALIGN(4);
 	} > FLASH

@@ -33,7 +33,7 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 
 | Use case | Realized in |
 |---|---|
-| The game awards points for lanes, shots and hits by rules the game sets. | [Example game](firmware/game-abstraction.md#an-example-game) |
+| The game awards points for lanes, shots and hits by rules the game sets. | [Game files](firmware/game-files.md#actions) |
 | The score stays on the screen over every mode's slide. | [Screen slides](firmware/components/screen.md#slides) |
 | After every game, each player enters a name or skips it. Every score that makes the game's high-score list is entered there. The list survives a power cut. Without a card, the built-in game's list lasts until power-off. | [What the host expects of a game](firmware/game-abstraction.md#what-the-host-expects-of-a-game), [saved data](firmware/game-abstraction.md#saved-data) |
 | The ball count shows on the lights of the shooter lane, where the stock ball count board sat. | [Light layout](parts/lighting/design.md#light-layout), [lamp groups](firmware/components/lamps.md#groups) |
@@ -50,7 +50,7 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 | The machine knows how many balls the store holds, also right after power-up. | [Ball store](firmware/components/drain.md#ball-store) |
 | On the game's request the ball separator lets exactly one ball into the plunger lane. It moves only between its two end positions, at a limited speed. | [Release](firmware/components/drain.md#release), [servo](parts/servo/design.md#requirements), [servo driver](firmware/drivers/servo.md#servo-positions) |
 | A release that brings no ball into the plunger lane is reported. The game decides whether to try again. | [Release](firmware/components/drain.md#release) |
-| The next ball comes into the plunger lane once the drained one is in the store. | [Example game](firmware/game-abstraction.md#an-example-game) |
+| The next ball comes into the plunger lane once the drained one is in the store. | [Players and balls](firmware/game-files.md#players-and-balls) |
 | The game ends once its last ball has drained. | [Game lifecycle](firmware/game-abstraction.md#game-lifecycle) |
 | The ball separator moves only while no coil pulls. | **Not covered** during a game. The power budget relies on it. The [operator test](firmware/operator-test.md#safety) keeps the two apart. Nothing in a game does. A multiball releases a ball while the bumpers can fire. |
 | The drain lamp shows what the game sets. | [Drain lamp](firmware/components/drain.md#drain-lamp) |
@@ -69,7 +69,7 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 
 | Use case | Realized in |
 |---|---|
-| A ball save returns a ball that drains soon after its launch. | [Example game](firmware/game-abstraction.md#an-example-game) |
+| A ball save returns a ball that drains soon after its launch. | [Players and balls](firmware/game-files.md#players-and-balls) |
 | A skill shot, a ball save and a multiball run as modes of a game, several at the same time. | [Modes](firmware/game-abstraction.md#modes) |
 | Where two modes want the same hit, the mode of higher priority decides first. | [Modes](firmware/game-abstraction.md#modes) |
 | A multiball puts the second ball into play while the first is still on the playfield. | [Modes](firmware/game-abstraction.md#modes), [ball store](firmware/components/drain.md#ball-store) |

@@ -7,6 +7,8 @@
 //               apart
 //   ram2-statics  the host's and the game's static variables in RAM2 start at zero after a
 //               restart that left a pattern there
+//   layouts     the host's layouts read from a card without layouts, as the start reads them,
+//               without a mistake and within their budget, and the line before PASS gives the time
 //
 // Wiring: the Teensy, with the display module and the card for priorities. The image runs its tests
 // in a FreeRTOS task, as the firmware runs its main loop, and freertos-teensy brings an sbrk() for
@@ -15,11 +17,14 @@
 #include <Arduino.h>
 #include <FreeRTOS.h>
 #include <task.h>
+#include "components/file-report.h"
+#include "core/clock.h"
 #include "core/interrupt-priorities.h"
 #include "drivers/audio.h"
 #include "drivers/display.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
+#include "host/views/view-files.h"
 #include "host/views/view.h"
 #include "test-drivers.h"
 #include "test-harness.h"
@@ -178,10 +183,54 @@ static void resumeRam2Statics() {
     arm_dcache_flush(&kept, sizeof kept);
 }
 
+// the start's budget for reading the host's layouts, host-screens.md: Decisions
+constexpr uint32_t LAYOUTS_US = 200000;
+constexpr uint32_t US_PER_MS = 1000;
+constexpr size_t PROBLEM_CHARS = 160;
+
+// Keeps the first mistake a file holds.
+class FirstProblem final : public FileReport {
+public:
+    void found(const FileProblem& p) override {
+        if (count++ == 0) {
+            snprintf(first, sizeof first, "%s:%u:%u: %s", p.file, unsigned(p.line),
+                     unsigned(p.column), p.text);
+        }
+    }
+
+    uint32_t count = 0;
+    char first[PROBLEM_CHARS] = "";
+};
+
+// Reads every layout of the host as the main task does before its loop, from the bench's card,
+// which holds no layout, so each layout asks the card and reads the file the firmware carries.
+static void testLayouts() {
+    if (!storage.begin()) {
+        test::skip("no card in the socket");
+        return;
+    }
+    FirstProblem report;
+    const uint32_t startedUs = nowUs();
+    const bool read = viewFiles().begin(test::files, report);
+    const uint32_t tookUs = nowUs() - startedUs;
+    Serial.printf("layouts read in %lu.%03lu ms\n", static_cast<unsigned long>(tookUs / US_PER_MS),
+                  static_cast<unsigned long>(tookUs % US_PER_MS));
+    if (!read || report.count != 0) {
+        test::fail(report.count != 0 ? report.first : "begin() false", "no mistake in a layout");
+    } else if (tookUs > LAYOUTS_US) {
+        char seen[PROBLEM_CHARS];
+        snprintf(seen, sizeof seen, "%lu us", static_cast<unsigned long>(tookUs));
+        test::fail(seen, "every layout read within 200 ms");
+    } else {
+        test::pass();
+    }
+}
+
 static const Test TESTS[] = {
     {"start-up.priorities", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testPriorities, nullptr},
     {"start-up.heap", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testHeap, nullptr},
     {"start-up.ram2-statics", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRam2Statics, resumeRam2Statics},
+    {"start-up.layouts", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testLayouts, nullptr},
 };
 
 extern const Program START_UP = {TESTS, sizeof TESTS / sizeof TESTS[0]};
