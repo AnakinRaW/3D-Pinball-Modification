@@ -23,6 +23,9 @@
 #include <string>
 #include <unity.h>
 
+constexpr uint8_t SECOND_EXPANDER = 0x21;   // port-expander design: a second chip, left out
+// the first chip's IOCON, GPPU and GPINTEN, the second chip's IOCON and one read
+constexpr uint8_t SET_UP_TRANSFERS = 5;
 constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t EVERY_PIN = 0xFF;
 constexpr uint8_t READ_BYTES = 3;   // INTF, INTCAP and GPIO
@@ -121,7 +124,7 @@ static void testAtStart() {
     bus.waitIn = nullptr;
     // A second call answers as the first and sets nothing up again.
     TEST_ASSERT_TRUE(contacts.begin());
-    TEST_ASSERT_EQUAL_UINT8(READ_BYTES, bus.waitedCount);
+    TEST_ASSERT_EQUAL_UINT8(SET_UP_TRANSFERS, bus.waitedCount);
     TEST_ASSERT_EQUAL_HEX8(E2, contacts.closed());
     TEST_ASSERT_EQUAL_UINT32(0, taken());
 
@@ -257,6 +260,7 @@ static void testQueueFull() {
 }
 
 int main() {
+    bus.missing = SECOND_EXPANDER;
     UNITY_BEGIN();
     RUN_TEST(testAtStart);
     RUN_TEST(testSources);

@@ -1,9 +1,11 @@
-// Tests on the Teensy whether the port expander sets the MCP23008 up and hands a listener every
-// change of its pins, with the moment INT fell.
+// Tests on the Teensy whether the port expander sets the MCP23008 chips up and hands a listener
+// every change of their pins, with the moment INT fell.
 //
-//   registers    the first attach() switches every pull-up and interrupt on, arms INT on its
+//   registers    the first attach() makes INT open-drain and switches every pull-up and
+//                interrupt on at each chip that answers, arms INT with its pull-up on the
 //                falling edge and reads the pins every 100 ms
-//   changes      pulling each pin low and letting it go gives one change each (asks at the bench)
+//   changes      pulling each pin of every chip that answers low and letting it go gives one
+//                change each (asks at the bench)
 //   together     two pins pulled low at once both reach the listener (asks at the bench)
 //   failed-read  a change whose read fails while SDA is held low arrives after SDA is free, with
 //                the moment INT fell (asks at the bench)
@@ -12,8 +14,9 @@
 //   taken        a second listener on a held pin is refused, and the first keeps its changes
 //
 // Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it. A pin is
-// pulled low with a wire to GND on the port expander board. A test without an answer at the
-// MCP23008's address skips. The listener holds every pin, so no driver of the firmware takes them.
+// pulled low with a wire to GND on the port expander board. A second MCP23008 is checked where it
+// answers. A test without an answer at the first MCP23008's address skips. The listener holds
+// every pin, so no driver of the firmware takes them.
 
 #include <Arduino.h>
 #include "core/clock.h"
@@ -25,9 +28,14 @@
 
 constexpr uint8_t INT_PIN = 1;      // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t ADDRESS = 0x20;   // port-expander design: A0 to A2 at GND
+constexpr uint8_t SECOND = 0x21;    // port-expander design: the second chip's A0 at VDD
+constexpr uint8_t IOCON = 0x05;     // DS20001919F, Table 1-2
 constexpr uint8_t GPINTEN = 0x02;   // DS20001919F, Table 1-2
 constexpr uint8_t GPPU = 0x06;      // DS20001919F, Table 1-2
+constexpr uint8_t ODR = 0x04;       // DS20001919F, Register 1-6
 constexpr uint8_t EVERY_PIN = 0xFF;
+constexpr uint16_t EVERY_PIN_OF_BOTH = 0xFFFF;
+constexpr uint8_t CHIP_PINS = 8;
 /// RM GPIO, ICR1 and ICR2: two bits for each pin, 3 for an interrupt on the falling edge
 constexpr uint32_t ICR_FALLING = 3;
 constexpr uint32_t ICR_MASK = 3;
@@ -46,23 +54,33 @@ constexpr uint32_t KEPT = 32;   // the changes the listener notes
 
 // one change the listener got
 struct Seen {
-    uint8_t changed;
-    uint8_t levels;
+    uint16_t changed;
+    uint16_t levels;
     uint32_t timeUs;
 };
 
 using test::expander;
 static io::I2cTransfer probe(ADDRESS, nullptr, 0, nullptr, 0, {});
-static uint8_t configByte = 0;
-static io::I2cTransfer readPullUps(ADDRESS, &GPPU, 1, &configByte, 1, {});
-static io::I2cTransfer readInterrupts(ADDRESS, &GPINTEN, 1, &configByte, 1, {});
+// The reads of one chip's configuration registers, which share one byte.
+struct ConfigReads {
+    explicit ConfigReads(uint8_t address)
+        : config(address, &IOCON, 1, &value, 1, {}), pullUps(address, &GPPU, 1, &value, 1, {}),
+          interruptsOn(address, &GPINTEN, 1, &value, 1, {}) {}
+
+    uint8_t value = 0;
+    io::I2cTransfer config;
+    io::I2cTransfer pullUps;
+    io::I2cTransfer interruptsOn;
+};
+static ConfigReads firstChip(ADDRESS);
+static ConfigReads secondChip(SECOND);
 static Seen seen[KEPT];
 static volatile uint32_t seenCount = 0;
 static uint32_t takenCount = 0;   // the changes a test has looked at
 static bool attached = false;
 
 // Notes one change, in the bus's interrupt. The oldest of KEPT changes makes room.
-static void note(uint8_t changed, uint8_t levels, uint32_t timeUs) {
+static void note(uint16_t changed, uint16_t levels, uint32_t timeUs) {
     const uint32_t n = seenCount;
     seen[n % KEPT] = Seen{changed, levels, timeUs};
     seenCount = n + 1;
@@ -77,7 +95,7 @@ static bool ready() {
         test::skip("no MCP23008 answers at 0x20 on Wire");
         return false;
     }
-    attached = expander.attach(EVERY_PIN, note);
+    attached = expander.attach(EVERY_PIN_OF_BOTH, note);
     if (!attached) {
         test::fail("attach() false", "true");
     }
@@ -105,7 +123,7 @@ static void forget() {
 
 // Asks for a step, then waits for the change it brings on the pins in mask, toward the level
 // wanted. Fails the test and returns false when it does not come.
-static bool await(const char* text, uint8_t mask, bool low, Seen& s) {
+static bool await(const char* text, uint16_t mask, bool low, Seen& s) {
     forget();
     test::step(text);
     const uint32_t t0 = millis();
@@ -116,29 +134,46 @@ static bool await(const char* text, uint8_t mask, bool low, Seen& s) {
         }
     }
     char seenText[TEXT];
-    snprintf(seenText, sizeof seenText, "no change on pins 0x%02x", mask);
+    snprintf(seenText, sizeof seenText, "no change on pins 0x%04x", mask);
     test::fail(seenText, low ? "the pins low" : "the pins high");
     return false;
 }
 
-// Reads one configuration register back, and gets whether it holds every pin.
-static bool holdsEveryPin(io::I2cTransfer& read, const char* name) {
-    configByte = 0;
+// Reads one configuration register back, and gets whether it holds the value wanted.
+static bool holds(ConfigReads& chip, io::I2cTransfer& read, uint8_t wanted, const char* name) {
+    chip.value = uint8_t(~wanted);
     const uint32_t errors = io::wireBus.requestAndWait(read);
-    if (errors != 0 || configByte != EVERY_PIN) {
+    if (errors != 0 || chip.value != wanted) {
         char text[TEXT];
-        snprintf(text, sizeof text, "%s 0x%02x, error flags 0x%08lx", name, configByte, errors);
-        test::fail(text, "0xff without an error");
+        char want[TEXT];
+        snprintf(text, sizeof text, "%s 0x%02x, error flags 0x%08lx", name, chip.value, errors);
+        snprintf(want, sizeof want, "0x%02x without an error", wanted);
+        test::fail(text, want);
         return false;
     }
     return true;
+}
+
+// Gets whether a chip's IOCON, GPPU and GPINTEN hold what the set-up wrote.
+static bool configured(ConfigReads& chip) {
+    return holds(chip, chip.config, ODR, "IOCON") && holds(chip, chip.pullUps, EVERY_PIN, "GPPU") &&
+           holds(chip, chip.interruptsOn, EVERY_PIN, "GPINTEN");
 }
 
 static void testRegisters() {
     if (!ready()) {
         return;
     }
-    if (!holdsEveryPin(readPullUps, "GPPU") || !holdsEveryPin(readInterrupts, "GPINTEN")) {
+    if (!configured(firstChip) || (expander.fitted(1) && !configured(secondChip))) {
+        return;
+    }
+    Serial.printf("second MCP23008 %s\n", expander.fitted(1) ? "fitted" : "not fitted");
+    // Both chips drive INT open-drain, so the pin's pull-up holds it high.
+    const uint32_t pad = *portControlRegister(INT_PIN);
+    if ((pad & IOMUXC_PAD_PKE) == 0 || (pad & IOMUXC_PAD_PUE) == 0) {
+        char text[TEXT];
+        snprintf(text, sizeof text, "INT pad 0x%08lx", pad);
+        test::fail(text, "PKE and PUE set, the pull-up");
         return;
     }
     if (digitalReadFast(INT_PIN) != HIGH) {
@@ -158,10 +193,10 @@ static void testRegisters() {
         test::fail(text, "the pin's bit in IMR, none in EDGE_SEL, ICR 3");
         return;
     }
-    if (expander.levels() != EVERY_PIN) {
+    if (expander.levels() != EVERY_PIN_OF_BOTH) {
         char text[TEXT];
-        snprintf(text, sizeof text, "levels 0x%02x", expander.levels());
-        test::fail(text, "0xff with no pin pulled low");
+        snprintf(text, sizeof text, "levels 0x%04x", expander.levels());
+        test::fail(text, "0xffff with no pin pulled low");
         return;
     }
     // The driver tick reads the pins every POLL_US, and no change comes of it.
@@ -189,8 +224,9 @@ static void testChanges() {
         return;
     }
     char text[TEXT];
-    for (uint8_t i = 0; i < io::PortExpander::PINS; ++i) {
-        const uint8_t bit = uint8_t(1u << i);
+    const uint8_t pins = expander.fitted(1) ? io::PortExpander::PINS : CHIP_PINS;
+    for (uint8_t i = 0; i < pins; ++i) {
+        const uint16_t bit = uint16_t(1u << i);
         Seen s;
         snprintf(text, sizeof text, "pull E-%u low with the wire and hold it", i + 1);
         if (!await(text, bit, true, s)) {
@@ -198,7 +234,7 @@ static void testChanges() {
         }
         delay(SETTLE_MS);
         if ((expander.levels() & bit) != 0) {
-            snprintf(text, sizeof text, "levels 0x%02x with E-%u pulled low", expander.levels(),
+            snprintf(text, sizeof text, "levels 0x%04x with E-%u pulled low", expander.levels(),
                      i + 1);
             test::fail(text, "the pin's bit clear");
             return;
@@ -317,7 +353,7 @@ static void resumeRestart() {
     }
     if (digitalReadFast(INT_PIN) != HIGH || (expander.levels() & 0x01) == 0) {
         char text[TEXT];
-        snprintf(text, sizeof text, "INT %d, levels 0x%02x", digitalReadFast(INT_PIN),
+        snprintf(text, sizeof text, "INT %d, levels 0x%04x", digitalReadFast(INT_PIN),
                  expander.levels());
         test::fail(text, "INT high and E-1 high once attach() has returned");
         return;
@@ -333,11 +369,11 @@ static void testTaken() {
     if (!ready()) {
         return;
     }
-    if (expander.attach(0x01, [](uint8_t, uint8_t, uint32_t) {})) {
+    if (expander.attach(0x01, [](uint16_t, uint16_t, uint32_t) {})) {
         test::fail("a second attach() true", "false for a held pin");
         return;
     }
-    if (!holdsEveryPin(readPullUps, "GPPU")) {
+    if (!holds(firstChip, firstChip.pullUps, EVERY_PIN, "GPPU")) {
         return;
     }
     // The first listener still hears the regular reads, which find no change, and fails none.

@@ -431,11 +431,11 @@ static ContactDriver contactsStarved(expanderStarved, events);      // begin-fai
 // Gets whether a port expander answers every call at once with empty data: every pin high, no
 // working read and no failed one.
 static bool expanderEmpty(io::PortExpander& expander, Verdict& v) {
-    uint8_t levels = 0;
+    uint16_t levels = 0;
     const uint32_t us = timedUs([&] { levels = expander.levels(); });
-    if (levels != 0xFF || expander.lastReadUs() != 0 || expander.errors() != 0) {
-        return v.want("levels 0xff, no read, no error flags")
-            .saw("levels 0x%02x, last read %lu us, error flags 0x%08lx", levels,
+    if (levels != 0xFFFF || expander.lastReadUs() != 0 || expander.errors() != 0) {
+        return v.want("levels 0xffff, no read, no error flags")
+            .saw("levels 0x%04x, last read %lu us, error flags 0x%08lx", levels,
                  expander.lastReadUs(), expander.errors());
     }
     return atOnce(us, "levels()", v);
@@ -448,7 +448,7 @@ static bool expanderBeforeBegin(Verdict& v) {
 // The set-up needs a slot of the driver tick for its regular read, or the MCP23008 is missing.
 // Either way attach() fails.
 static bool expanderBeginFails(Verdict& v) {
-    if (expanderStarved.attach(0xFF, [](uint8_t, uint8_t, uint32_t) {})) {
+    if (expanderStarved.attach(0xFFFF, [](uint16_t, uint16_t, uint32_t) {})) {
         return v.want("false").saw("attach() true with the driver tick full");
     }
     return expanderEmpty(expanderStarved, v);

@@ -66,7 +66,7 @@ private:
     /// @param levels   Every pin's level after the change, 1 for an open contact.
     /// @param timeUs   nowUs() at the moment of the change.
     /// @note           Runs in the bus's interrupt.
-    void change(uint8_t changed, uint8_t levels, uint32_t timeUs);
+    void change(uint16_t changed, uint16_t levels, uint32_t timeUs);
 
     io::PortExpander& expander;
     EventQueue& queue;

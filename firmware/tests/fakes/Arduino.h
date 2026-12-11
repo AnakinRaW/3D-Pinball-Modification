@@ -37,6 +37,9 @@ inline void interrupts() {}
 #ifndef INPUT
 #define INPUT 0
 #endif
+#ifndef INPUT_PULLUP
+#define INPUT_PULLUP 2
+#endif
 #ifndef CHANGE
 #define CHANGE 4
 #endif
@@ -57,9 +60,13 @@ inline FakePin fakePins[FAKE_PINS];
 /// The pad's hysteresis bit, as the Teensy core names it.
 constexpr uint32_t IOMUXC_PAD_HYS = 1u << 16;
 
+/// Sets a pin's mode. A pin with the pull-up reads high until a test sets its level.
 inline void pinMode(uint8_t pin, int mode) {
     fakePins[pin].mode = mode;
     fakePins[pin].pad = 0;
+    if (mode == INPUT_PULLUP) {
+        fakePins[pin].level = HIGH;
+    }
 }
 
 inline uint8_t digitalReadFast(uint8_t pin) {
@@ -109,11 +116,6 @@ struct FakeSerial {
     }
 };
 inline FakeSerial Serial;
-
-// The pin mode with the Teensy's pull-up, as the Teensy core defines it.
-#ifndef INPUT_PULLUP
-#define INPUT_PULLUP 2
-#endif
 
 // The falling edge, as the Teensy core names the interrupt mode.
 #ifndef FALLING

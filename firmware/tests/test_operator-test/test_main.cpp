@@ -42,7 +42,8 @@
 #include <unity.h>
 #include <vector>
 
-constexpr uint32_t PASS_US = 5000;   // a pass of the main loop in the tests
+constexpr uint8_t SECOND_EXPANDER = 0x21;   // port-expander design: a second chip, left out
+constexpr uint32_t PASS_US = 5000;          // a pass of the main loop in the tests
 constexpr uint32_t PERIOD_US = DriverTick::PERIOD_US;
 constexpr uint32_t MOST_PASSES = 400;   // far more than a launch needs
 constexpr uint8_t SOLENOIDS_TILE = 2;   // the coils' tile of the warning lights
@@ -632,6 +633,7 @@ static void testStatusLines() {
 }
 
 int main() {
+    bus.missing = SECOND_EXPANDER;
     startLamps();
     UNITY_BEGIN();
     RUN_TEST(testStart);

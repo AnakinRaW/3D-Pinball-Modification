@@ -19,7 +19,8 @@
 #include "drivers/contacts.h"
 #include <unity.h>
 
-constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
+constexpr uint8_t SECOND_EXPANDER = 0x21;   // port-expander design: a second chip, left out
+constexpr uint8_t INT_PIN = 1;              // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t EVERY_PIN = 0xFF;
 constexpr uint8_t READ_BYTES = 3;   // INTF, INTCAP and GPIO
 constexpr uint32_t NO_ANSWER = LPI2C_MSR_NDF;
@@ -228,6 +229,7 @@ static void testWrap() {
 }
 
 int main() {
+    bus.missing = SECOND_EXPANDER;
     UNITY_BEGIN();
     RUN_TEST(testAtStart);
     RUN_TEST(testHold);

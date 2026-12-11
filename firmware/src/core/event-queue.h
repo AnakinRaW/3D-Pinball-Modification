@@ -29,7 +29,7 @@ enum class DriverEventType : uint16_t {
     /// The finger has left the screen. The payload is where it was last.
     TOUCH_UP,
     /// A contact on the port expander has closed after it was open long enough. The source is the
-    /// pin, 0 for E-1 up to 3 for E-4, and there is no payload.
+    /// pin, 0 for E-1 up to 6 for E-7, and there is no payload.
     CONTACT_CLOSED,
     /// A sound has played to its end, or its file could not be played. The source is the audio
     /// channel, and the payload is a SoundEnd.

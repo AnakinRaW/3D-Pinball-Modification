@@ -17,7 +17,7 @@ bool ContactDriver::begin() {
     for (uint32_t& t : openedUs) {
         t = now - QUIET_US;
     }
-    if (!expander.attach(PINS, [this](uint8_t changed, uint8_t levels, uint32_t timeUs) {
+    if (!expander.attach(PINS, [this](uint16_t changed, uint16_t levels, uint32_t timeUs) {
             change(changed, levels, timeUs);
         })) {
         logWarning("contacts", "the port expander refused the contacts' pins");
@@ -43,13 +43,13 @@ Fault ContactDriver::failed() const {
     return {1, expander.errors()};
 }
 
-void ContactDriver::change(uint8_t changed, uint8_t levels, uint32_t timeUs) {
+void ContactDriver::change(uint16_t changed, uint16_t levels, uint32_t timeUs) {
     for (uint8_t i = 0; i < io::PortExpander::PINS; ++i) {
-        const uint8_t bit = uint8_t(1u << i);
-        if ((uint32_t(changed) & uint32_t(PINS) & uint32_t(bit)) == 0) {
+        const uint32_t bit = 1u << i;
+        if ((uint32_t(changed) & uint32_t(PINS) & bit) == 0) {
             continue;
         }
-        if ((levels & bit) != 0) {
+        if ((uint32_t(levels) & bit) != 0) {
             openedUs[i] = timeUs;
             continue;
         }

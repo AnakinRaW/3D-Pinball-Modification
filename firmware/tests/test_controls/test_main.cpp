@@ -29,6 +29,9 @@
 #include <string>
 #include <unity.h>
 
+constexpr uint8_t SECOND_EXPANDER = 0x21;   // port-expander design: a second chip, left out
+// the first chip's IOCON, GPPU and GPINTEN, the second chip's IOCON and one read
+constexpr uint8_t SET_UP_TRANSFERS = 5;
 constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t EVERY_PIN = 0xFF;
 constexpr uint8_t CLOSED = EVERY_PIN & ~ToggleSwitch::PIN;   // the switch pulls E-3 to ground
@@ -200,7 +203,7 @@ static void testAtStart() {
     timer = fakeTimers.running;
     // A second call answers as the first and sets nothing up again.
     TEST_ASSERT_TRUE(toggle.begin());
-    TEST_ASSERT_EQUAL_UINT8(READ_BYTES, bus.waitedCount);
+    TEST_ASSERT_EQUAL_UINT8(SET_UP_TRANSFERS, bus.waitedCount);
     TEST_ASSERT_EQUAL_UINT8(POSITION_CLOSED, toggle.position());
     ticksUntil(T0_MS, T0_MS + 2 * QUIET_MS);
     TEST_ASSERT_EQUAL_UINT32(0, taken());
@@ -304,6 +307,7 @@ void setUp() {}
 void tearDown() {}
 
 int main() {
+    bus.missing = SECOND_EXPANDER;
     logger.begin(LogFileStart{}, LogFileStart{});
     UNITY_BEGIN();
     RUN_TEST(testQueueFull);

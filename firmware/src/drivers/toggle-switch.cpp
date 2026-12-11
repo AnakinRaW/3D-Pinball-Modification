@@ -15,7 +15,7 @@ constexpr uint32_t CHECK_US = DriverTick::PERIOD_US;
 bool ToggleSwitch::Contact::readCurrentState() {
     // The switch closes E-3 to ground, and the port expander's pull-up holds it high while the
     // contact is open.
-    return (expander.levels() & PIN) != 0;
+    return (uint32_t(expander.levels()) & PIN) != 0;
 }
 
 bool ToggleSwitch::begin() {
@@ -33,7 +33,7 @@ bool ToggleSwitch::begin() {
     }
     // The driver reads E-3 through the port expander's levels, so the pin's changes need no
     // listener. Attaching E-3 keeps every other driver off it.
-    if (!expander.attach(PIN, [](uint8_t, uint8_t, uint32_t) {})) {
+    if (!expander.attach(PIN, [](uint16_t, uint16_t, uint32_t) {})) {
         logWarning("controls", "the port expander refused E-3");
         return false;
     }
