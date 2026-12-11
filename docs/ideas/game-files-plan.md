@@ -86,7 +86,7 @@ The Arcade lists the games of the card, the firmware and the repository, and rea
 
 ### Step 7: the bench
 
-A test on the Teensy measures the time an event takes, the time a pass takes, the time a game takes to load and the time the start-up takes to read the host's layouts.
+The test `game-host.timing` measures the time an event takes, the time a pass takes and the time a game takes to load, on a game with two modes, a slide and five rule objects. The game loads in 114.5 ms. An event takes 179 µs on average and 396 µs at most, and a pass takes 1 µs on average and 111 µs at most. The test `start-up.layouts` measures the time the start-up takes to read the host's layouts, which [step 4](#step-4-the-first-host-layout) gives.
 
 ## Open
 

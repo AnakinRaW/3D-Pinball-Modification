@@ -1043,7 +1043,7 @@ The program `game-lights` checks the players of the light shows of a game's mode
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `find` | computer | Add two modes of one game, look them up, then look up another game's mode of the same name, a game whose id begins the same and a part of a mode's name, then add modes past the players | Each mode gets a player of its own and finds it. The other lookups find nothing, and the mode past the players gets none |
+| `find` | computer | Add two modes of one game, look them up, then look up another game's mode of the same name, a game whose id begins the same and a part of a mode's name, then add modes past the players | Each mode gets a player and finds it, and no two modes share one. The other lookups find nothing, and the mode past the players gets none |
 | `clear` | computer | Play a show that lights a lamp, then clear the players | The lamp lights, then goes dark. The show no longer plays, and its mode finds no player |
 | `update` | computer | Play a show whose step starts later and a blinking show on another layer, then run the players on | Each step starts at its time and the blink changes at its time |
 
@@ -1115,6 +1115,7 @@ The program `start-up` checks the [main program](general-design.md#main-program)
 | `priorities` | Teensy | Begin the card, the audio, the display and the touch as the main task does and run `checkInterruptPriorities()`. Then set the display's interrupt to another priority and run it again | The first run finds every enabled interrupt at the priority the [interrupt table](general-design.md#interrupts) lists. The second finds the display's interrupt off its row |
 | `heap` | Teensy | Take a block with `malloc()` in the constructor of a static object, and a second block in the main task | Both blocks lie in RAM2, and they do not overlap |
 | `ram2-statics` | Teensy | Fill the host's and the game's static variables in RAM2 with a pattern, read `Presses::starved()` and restart | `starved()` read the pattern, so its counter lies in RAM2. After the restart `starved()` and `Presses::used()` give 0, while a mark in RAM2 outside those variables kept its value |
+| `layouts` | Teensy | Read every layout of the host as the start does, from the test card, which holds no layout, and print the time | Every layout reads without a mistake within the start's budget for them |
 
 ### Page stack
 
@@ -1211,6 +1212,7 @@ The program `game-host` checks the [host](game-abstraction.md#host) with the tes
 | `built-in-game` | Teensy | Check the built-in game, start it without the host, tap twice and hold a finger | It checks without a mistake, scores 2 000 points and ends its only ball |
 | `card-game` | Teensy | Write a game's `game.yml` and a mode that scores a tap at once and after 100 ms, read it through the card's games, start it, tap and hold a finger | It reads and checks within 3 s without a mistake and with its title, scores 10 points at once and 15 after the delay, and ends its only ball |
 | `card-lights` | Teensy | Send black to every LED a chain can hold. Write a game whose mode names a light show of its folder `lights/` that lights three lamps on chain A one after another in red, green and blue, offer it, run it past its last step, then stop it | At the start only the first lamp lights. Past the last step each lamp shows its color, and all three go dark once the game stops |
+| `timing` | Teensy | Write a game with two modes, a slide and a timer, a counter, an accrual, a sequence and a hurry-up, offer it, start it, hand it a tap or a switch far faster than a player plays for a minute while the passes run back to back, and print the times | The game loads within the closed curtain's stand. Each event and each pass of the game takes 1 ms at most, and the events score |
 | `card-slide` | Teensy | Write a second game to the card whose mode names a slide of its folder `slides/` with a fixed label and one showing the score, offer it, start it, then tap once | The game checks without a mistake. Its slide stands on the screen with the fixed label, and the score's label shows the tap's points |
 | `card-pulled` | bench | Pull the card during a game that plays music and a movie, then put it back | The game goes on, the music and the movie stop, every request fails at once, and the menu lists the card as failed until the same card is back. The card then reads again, and a quarter of the storage task's stack stays untouched |
 | `ball-carries-on` | machine | Switch games while a ball is on the playfield | The ball's events reach the new game |

@@ -20,6 +20,9 @@
 //   card-lights  a game on the card plays the light show its mode names from its folder lights/
 //                on three lamps while the mode runs, each step at its time, and the lamps go dark
 //                once the game stops
+//   timing       a game of the card with several modes and rule objects loads within the closed
+//                curtain's stand, and each event and each pass stays within its budget. The line
+//                before PASS gives the times
 //   card-pulled  a pulled card stops the music and the film while the game counts on, fails
 //                every request at once and counts as failed until it is back. It then reads again,
 //                and the storage task leaves a quarter of its stack untouched (asks at the bench)
@@ -159,6 +162,66 @@ const Lamps::LampSettings GLOW_LAMPS[] = {
     {"g1", Lamps::Group::PLAYFIELD_LOWER, G1_LED, 1},
     {"g2", Lamps::Group::PLAYFIELD_LOWER, G2_LED, 1},
 };
+
+// timing: a fourth game on the card, with two modes and rule objects of several kinds, a slide that
+// follows three variables and a line that runs later. It names no lamp, so no LED lights.
+constexpr char TIMING_GAME_ID[] = "timing-test";
+constexpr char TIMING_GAME_FILE[] = "/games/timing-test/game.yml";
+constexpr char TIMING_BASE_FILE[] = "/games/timing-test/modes/base.yml";
+constexpr char TIMING_JACKPOT_FILE[] = "/games/timing-test/modes/jackpot.yml";
+constexpr char TIMING_SLIDE_FILE[] = "/games/timing-test/slides/board.yml";
+constexpr char TIMING_GAME[] = "format: 1\n"
+                               "title: Timing Test\n"
+                               "players: 2\n"
+                               "balls: 3\n"
+                               "variables:\n"
+                               "  score: 0\n"
+                               "  bonus: {value: 0, scope: ball}\n"
+                               "  multiplier: 1\n"
+                               "  jackpot: {value: 0, scope: ball}\n";
+constexpr char TIMING_BASE[] = "priority: 0\n"
+                               "runs: play\n"
+                               "slide: board.yml\n"
+                               "timers:\n"
+                               "  clock: {time: 20s, tick: 100}\n"
+                               "counters:\n"
+                               "  taps: {events: screen_tapped, target: 3, repeat: true}\n"
+                               "accruals:\n"
+                               "  both: {events: [screen_tapped, toggle_switched]}\n"
+                               "sequences:\n"
+                               "  combo: {events: [toggle_switched, screen_tapped], within: 2s}\n"
+                               "on:\n"
+                               "  play.started: timer.start clock\n"
+                               "  screen_tapped: score += 10 * multiplier\n"
+                               "  counter.taps.done:\n"
+                               "    - multiplier += 1\n"
+                               "    - after 200ms: [bonus += 1]\n"
+                               "  accrual.both.done: bonus += 5\n"
+                               "  sequence.combo.done: score += 100\n"
+                               "  timer.clock.done: timer.start clock\n"
+                               "  screen_held: ball.end\n";
+constexpr char TIMING_JACKPOT[] = "priority: 30\n"
+                                  "start_on: [toggle_switched]\n"
+                                  "stop_on: screen_held\n"
+                                  "timeout: 20s\n"
+                                  "hurry:\n"
+                                  "  jackpot: {from: 50000, to: 10000, over: 20s}\n"
+                                  "on:\n"
+                                  "  screen_tapped: score += jackpot\n";
+constexpr char TIMING_SLIDE[] = "widgets:\n"
+                                "  - {type: label, name: score, text: \"Score {score}\", y: -40}\n"
+                                "  - {type: label, name: bonus, text: \"Bonus {bonus}\", y: 0}\n"
+                                "  - {type: label, name: times, text: \"{multiplier} x\", y: 40}\n";
+// a decision: a tenth of the lamps' frame of 10 ms, which the game shares with the screen and
+// the lamps
+constexpr uint32_t EVENT_BUDGET_US = 1000;
+constexpr uint32_t PASS_BUDGET_US = 1000;
+constexpr uint32_t TIMING_QUICK_MS = 3000;
+constexpr uint32_t TIMING_SOAK_MS = 60000;
+constexpr uint32_t EVENT_EVERY_MS = 20;   // a tap or a switch every 20 ms, far more than a player
+constexpr uint32_t TOGGLE_EVERY = 5;      // every fifth event moves the toggle switch
+constexpr uint32_t US_PER_MS = 1000;
+constexpr size_t TIMES_CHARS = 160;
 
 using test::display;
 using test::files;
@@ -913,6 +976,96 @@ static void testCardLights() {
     }
 }
 
+// The longest and the mean of a run of times.
+struct Spread {
+    void add(uint32_t us) {
+        longestUs = us > longestUs ? us : longestUs;
+        sumUs += us;
+        ++count;
+    }
+    uint32_t meanUs() const { return count != 0 ? uint32_t(sumUs / count) : 0; }
+
+    uint32_t longestUs = 0;
+    uint64_t sumUs = 0;
+    uint32_t count = 0;
+};
+
+static void testTiming() {
+    if (!ready()) {
+        return;
+    }
+    if (!writeText(TIMING_GAME_FILE, TIMING_GAME) || !writeText(TIMING_BASE_FILE, TIMING_BASE) ||
+        !writeText(TIMING_JACKPOT_FILE, TIMING_JACKPOT) ||
+        !writeText(TIMING_SLIDE_FILE, TIMING_SLIDE)) {
+        test::fail("writing the game's files failed", "they reach the card");
+        return;
+    }
+    // The first offer reads and checks the game, as the start reads every game of the card.
+    const uint32_t offeredUs = nowUs();
+    Game* g = cardGames.offer(TIMING_GAME_ID);
+    const uint32_t loadUs = nowUs() - offeredUs;
+    if (g == nullptr) {
+        test::fail("no game", "the card's games take the game");
+        return;
+    }
+    if (g->mistake() != nullptr) {
+        checked(*g);
+        return;
+    }
+    startGame(*g);
+    // The passes run back to back, as the main loop runs them, and an event comes between two
+    // passes every EVENT_EVERY_MS. Only the game's call is timed. The lamps and the screen follow
+    // each pass, as in the main loop.
+    Spread events;
+    Spread passes;
+    const uint32_t runMs = test::durationMs(TIMING_QUICK_MS, TIMING_SOAK_MS);
+    const uint32_t startedMs = millis();
+    uint32_t handedMs = startedMs;
+    while (millis() - startedMs < runMs) {
+        if (millis() - handedMs >= EVENT_EVERY_MS) {
+            handedMs = millis();
+            const EventType type = events.count % TOGGLE_EVERY == 0 ? EventType::TOGGLE_SWITCHED
+                                                                    : EventType::SCREEN_TAPPED;
+            const uint32_t eventUs = nowUs();
+            hand(*g, type);
+            events.add(nowUs() - eventUs);
+        }
+        const uint32_t passUs = nowUs();
+        g->update(nowUs());
+        passes.add(nowUs() - passUs);
+        lamps.update(nowUs());
+        screen.render();
+    }
+    const int64_t score = g->score(0);
+    g->stop();
+    Serial.printf(
+        "load %lu.%03lu ms, %lu events %lu us mean %lu us longest, %lu passes %lu us "
+        "mean %lu us longest\n",
+        static_cast<unsigned long>(loadUs / US_PER_MS),
+        static_cast<unsigned long>(loadUs % US_PER_MS), static_cast<unsigned long>(events.count),
+        static_cast<unsigned long>(events.meanUs()), static_cast<unsigned long>(events.longestUs),
+        static_cast<unsigned long>(passes.count), static_cast<unsigned long>(passes.meanUs()),
+        static_cast<unsigned long>(passes.longestUs));
+    char seen[TIMES_CHARS];
+    if (score <= 0) {
+        snprintf(seen, sizeof seen, "%ld points", long(score));
+        test::fail(seen, "the events score");
+    } else if (loadUs > HostScreens::CURTAIN_HOLD_MS * US_PER_MS) {
+        snprintf(seen, sizeof seen, "a load of %lu us", static_cast<unsigned long>(loadUs));
+        test::fail(seen, "within the closed curtain's 200 ms");
+    } else if (events.longestUs > EVENT_BUDGET_US) {
+        snprintf(seen, sizeof seen, "an event of %lu us",
+                 static_cast<unsigned long>(events.longestUs));
+        test::fail(seen, "every event within 1 ms");
+    } else if (passes.longestUs > PASS_BUDGET_US) {
+        snprintf(seen, sizeof seen, "a pass of %lu us",
+                 static_cast<unsigned long>(passes.longestUs));
+        test::fail(seen, "every pass within 1 ms");
+    } else {
+        test::pass();
+    }
+}
+
 static const Test TESTS[] = {
     {"game-host.boot-film", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBootFilm, nullptr},
     {"game-host.switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testSwitch, nullptr},
@@ -925,6 +1078,7 @@ static const Test TESTS[] = {
     {"game-host.card-slide", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardSlide, nullptr},
     {"game-host.card-lights", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardLights,
      nullptr},
+    {"game-host.timing", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testTiming, nullptr},
     {"game-host.card-pulled", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardPulled, nullptr},
 };
 
