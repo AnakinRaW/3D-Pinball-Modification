@@ -500,6 +500,12 @@ void GameLoader::readMode(const char* fileName) {
             if (text != nullptr && !m.once) {
                 problem(e, "once \"%s\" unknown, game expected", text);
             }
+        } else if (strcmp(key, "kind") == 0) {
+            text = valueOf(e);
+            m.bonus = text != nullptr && strcmp(text, "bonus") == 0;
+            if (text != nullptr && !m.bonus) {
+                problem(e, "kind \"%s\" unknown, bonus expected", text);
+            }
         } else if (strcmp(key, "group") == 0) {
             text = valueOf(e);
             m.group = text != nullptr ? keep(text) : nullptr;

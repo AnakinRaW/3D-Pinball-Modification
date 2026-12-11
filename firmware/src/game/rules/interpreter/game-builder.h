@@ -42,6 +42,10 @@ public:
     /// Starts the mode at most once for each player and game.
     ModeBuilder& once();
 
+    /// Makes the mode the game's bonus, which starts at each ball's end and holds the next ball
+    /// back until it ends.
+    ModeBuilder& bonus();
+
     /// Names the mode's group, such as "missions", which completed(missions) counts.
     ModeBuilder& group(const char* name);
 

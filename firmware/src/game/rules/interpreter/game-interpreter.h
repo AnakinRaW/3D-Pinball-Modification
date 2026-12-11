@@ -6,8 +6,9 @@
 // any other, and its modes run on a mode stack, each on its layer.
 //
 // The players take turns ball by ball. The action player.add adds a player during the first
-// player's first ball, and ball.end hands the turn on, which ends Play after the last ball. A slide
-// shows the players through the strip of players.
+// player's first ball, and ball.end hands the turn on, which ends Play after the last ball. A
+// bonus mode runs between a ball's end and the next ball, and extra_ball gives the player up a
+// further ball. A slide shows the players through the strip of players.
 //
 // Design: docs/firmware/game-files.md.
 #pragma once
@@ -128,6 +129,8 @@ public:
     static constexpr size_t MISTAKE_BYTES = 96;
     /// The event the game raises as Play begins.
     static constexpr const char* PLAY_STARTED = "play.started";
+    /// The event the game raises as a ball ends, after the bonus mode has started.
+    static constexpr const char* BALL_ENDED = "ball.ended";
 
     /// Fills a game's definition through the builder.
     using Define = void (*)(GameBuilder& game);
@@ -186,9 +189,20 @@ public:
     bool check(Machine& machine, FileReport& report);
 
     /// Ends the ball, as the action ball.end does. Every mode that does not run through Play stops
-    /// as failed. The next player's ball follows, the first player's next ball follows the last
-    /// player's, and Play ends after the last ball.
+    /// as failed. The bonus mode starts, and the game raises ball.ended. Once the bonus mode has
+    /// ended, or at once without one, the next ball follows: the same player's after an extra
+    /// ball, else the next player's, the first player's next ball after the last player's. Play
+    /// ends after the last ball. A ball's variables start again with each ball.
+    ///
+    /// @note  A call while the bonus mode runs does nothing. No mode starts on an event while it
+    ///        runs.
     void endBall();
+
+    /// Gives the player up a further ball, as the action extra_ball does, which follows the
+    /// player's ball at its end before the next player's.
+    ///
+    /// @note  A call outside Play does nothing.
+    void giveExtraBall();
 
     /// Ends Play, so done() turns true, whatever ball the players play.
     void endPlay();
@@ -273,6 +287,7 @@ private:
         bool runsPlay = false;
         bool once = false;
         bool base = false;
+        bool bonus = false;
         uint8_t timeout = UINT8_MAX;      // the object of its time limit
         EventId firstEvent = NO_EVENT;    // completed, failed, then its time limit's end
         uint16_t doneWhen = UINT16_MAX;   // the condition's code
@@ -476,6 +491,12 @@ private:
     /// @param player  Counted from 0, below players().
     void changePlayer(uint8_t player);
 
+    /// Starts the next ball, the same player's after an extra ball, or ends Play after the last.
+    void handOn();
+
+    /// Hands the turn on once the bonus mode has ended.
+    void followBonus();
+
     /// Hands the players and their scores as they stand to the strip of players, and builds the
     /// running modes' slides anew where the strip's slots changed.
     void followPlayers();
@@ -519,6 +540,7 @@ private:
     ModeRun modes[GameDefinition::MODES + 1];
     uint8_t modeCount = 0;
     uint8_t baseMode = 0;
+    uint8_t bonusMode = UINT8_MAX;   // UINT8_MAX for a game without one
     Handler handlers[GameDefinition::HANDLERS];
     uint8_t handlerCount = 0;
     uint16_t lines[GameDefinition::TEXTS] = {};   // the code of each compiled line
@@ -530,7 +552,9 @@ private:
     Word words[WORDS];
     uint8_t wordCount = 0;
     Later later[PENDING];
-    EventId nextEvent = FIRST_RAISED + 1;   // FIRST_RAISED is play.started
+    /// The event ball.ended, after play.started.
+    static constexpr EventId BALL_ENDED_EVENT = FIRST_RAISED + 1;
+    EventId nextEvent = FIRST_RAISED + 2;
     uint16_t introFirst = 0;
     uint8_t introCount = 0;
     uint16_t introDone = UINT16_MAX;
@@ -555,8 +579,10 @@ private:
     bool sound = false;   // the check passed
     bool phaseDone = false;
     bool playOver = false;
-    uint8_t playerCount = 1;   // the players who play
-    uint8_t ball = 1;          // the ball the players play, counted from 1
+    uint8_t playerCount = 1;     // the players who play
+    uint8_t ball = 1;            // the ball the players play, counted from 1
+    bool betweenBalls = false;   // the bonus mode runs, and the next ball waits for its end
+    uint8_t extraBalls[VariableStore::PLAYERS] = {};   // each player's extra balls to come
     uint32_t nextSeed = 0;
     bool seeded = false;
     uint8_t lineMode = GameDefinition::GAME;   // the mode whose line runs

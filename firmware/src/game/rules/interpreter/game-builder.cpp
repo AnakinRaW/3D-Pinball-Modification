@@ -274,6 +274,13 @@ ModeBuilder& ModeBuilder::once() {
     return *this;
 }
 
+ModeBuilder& ModeBuilder::bonus() {
+    if (mode < GameDefinition::MODES) {
+        game->definition.modes[mode].bonus = true;
+    }
+    return *this;
+}
+
 ModeBuilder& ModeBuilder::group(const char* name) {
     if (mode < GameDefinition::MODES) {
         game->definition.modes[mode].group = name;

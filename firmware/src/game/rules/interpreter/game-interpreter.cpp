@@ -69,6 +69,7 @@ enum Command : uint8_t {
     AWARD,
     PLAYER_ADD,
     BALL_END,
+    EXTRA_BALL,
 };
 
 struct CommandName {
@@ -96,6 +97,7 @@ constexpr CommandName COMMANDS[] = {
     {"award", AWARD, "w"},
     {"player.add", PLAYER_ADD, ""},
     {"ball.end", BALL_END, ""},
+    {"extra_ball", EXTRA_BALL, ""},
 };
 
 /// What a lamp's name names, as findLamp() gives it: a lamp, a group of the lamps, or a strip from
@@ -268,6 +270,10 @@ void GameInterpreter::start(Machine& on) {
     store.setPlayer(0);
     playerCount = 1;
     ball = 1;
+    betweenBalls = false;
+    for (uint8_t& e : extraBalls) {
+        e = 0;
+    }
     for (uint8_t i = 0; i < objectCount; ++i) {
         objects[i].rule->resetAll();
         objects[i].lampOn = false;
@@ -341,6 +347,7 @@ void GameInterpreter::stop() {
         l.used = false;
     }
     phase = Phase::STOPPED;
+    betweenBalls = false;
     reading = false;
     writing = false;
 }
@@ -368,6 +375,7 @@ void GameInterpreter::update(uint32_t now) {
         phaseDone = !reading && (introDone == UINT16_MAX || holds(introDone, baseMode));
         break;
     case Phase::PLAY:
+        followBonus();
         phaseDone = playOver;
         break;
     case Phase::POST_GAME:
@@ -400,7 +408,7 @@ void GameInterpreter::followFile() {
 }
 
 void GameInterpreter::endBall() {
-    if (phase != Phase::PLAY || playOver) {
+    if (phase != Phase::PLAY || playOver || betweenBalls) {
         return;
     }
     for (uint8_t i = 0; i < modeCount; ++i) {
@@ -409,16 +417,53 @@ void GameInterpreter::endBall() {
         }
     }
     flush();
+    // The bonus mode starts before ball.ended, so its handlers take the event. The ball's
+    // variables keep their values until the next ball starts.
+    if (bonusMode != UINT8_MAX) {
+        betweenBalls = true;
+        startMode(bonusMode);
+    }
+    scheduler.raise(BALL_ENDED_EVENT);
+    flush();
+    if (!betweenBalls) {
+        handOn();
+    }
+}
+
+void GameInterpreter::giveExtraBall() {
+    if (phase != Phase::PLAY || playOver) {
+        DEBUG_LOG("GameInterpreter::giveExtraBall: no ball to give outside Play\n");
+        return;
+    }
+    uint8_t& extra = extraBalls[store.player()];
+    if (extra < UINT8_MAX) {
+        ++extra;
+    }
+}
+
+void GameInterpreter::handOn() {
     const uint8_t player = store.player();
-    if (player + 1 < playerCount) {
+    if (extraBalls[player] > 0) {
+        --extraBalls[player];
+        store.startBall();
+    } else if (player + 1 < playerCount) {
         changePlayer(uint8_t(player + 1));
+        store.startBall();
     } else if (ball < definition.balls) {
         ball = uint8_t(ball + 1);
         changePlayer(0);
+        store.startBall();
     } else {
         endPlay();
     }
     followPlayers();
+}
+
+void GameInterpreter::followBonus() {
+    if (betweenBalls && !stack.running(modes[bonusMode].mode)) {
+        betweenBalls = false;
+        handOn();
+    }
 }
 
 bool GameInterpreter::joinable() const {
@@ -645,6 +690,7 @@ void GameInterpreter::declareVariables(FileReport& report) {
 
 void GameInterpreter::declareModes(FileReport& report) {
     bool haveBase = false;
+    bonusMode = UINT8_MAX;
     for (uint8_t i = 0; i < definition.modeCount; ++i) {
         const GameDefinition::Mode& d = definition.modes[i];
         ModeRun& run = modes[i];
@@ -660,6 +706,23 @@ void GameInterpreter::declareModes(FileReport& report) {
         run.firstEvent = nextEvent;
         nextEvent = EventId(nextEvent + MODE_EVENTS);
         modeCount = uint8_t(i + 1);
+        if (d.bonus) {
+            if (bonusMode != UINT8_MAX) {
+                problem(report, d.at, "mode \"%s\" is a second bonus mode", d.name);
+            }
+            if (d.priority == 0 || d.startOn.count > 0 || d.runsPlay || d.once) {
+                problem(report, d.at,
+                        "bonus mode \"%s\" starts at each ball's end, above the base mode, and "
+                        "takes no start_on, runs or once",
+                        d.name);
+            }
+            if (d.timeoutMs == 0 && d.doneWhen == nullptr) {
+                problem(report, d.at, "bonus mode \"%s\" needs a timeout or done_when to end",
+                        d.name);
+            }
+            run.bonus = true;
+            bonusMode = i;
+        }
         if (d.priority != 0) {
             continue;
         }
@@ -1022,6 +1085,10 @@ bool GameInterpreter::resolveEvent(const char* text, EventMatch& out) const {
         out.id = FIRST_RAISED;
         return true;
     }
+    if (same(text, length, BALL_ENDED)) {
+        out.id = BALL_ENDED_EVENT;
+        return true;
+    }
     // <kind>.<name>.<event>
     const char* firstDot = firstDotOf(text, length);
     const char* lastDot = text + length;
@@ -1296,7 +1363,8 @@ void GameInterpreter::handle(const RuleEvent& e) {
             }
         }
     }
-    if (phase == Phase::PLAY) {
+    // No mode starts on an event while the bonus mode runs, since no ball is in play.
+    if (phase == Phase::PLAY && !betweenBalls) {
         const uint8_t player = store.player();
         for (uint8_t m = 0; m < modeCount; ++m) {
             ModeRun& run = modes[m];
@@ -1653,6 +1721,9 @@ void GameInterpreter::Runner::run(uint8_t command, const int64_t* arguments, uin
         return;
     case BALL_END:
         g.endBall();
+        return;
+    case EXTRA_BALL:
+        g.giveExtraBall();
         return;
     default:
         break;

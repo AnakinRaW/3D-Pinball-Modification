@@ -318,6 +318,7 @@ static void testRead() {
                                   "once: game\n"
                                   "group: missions\n"
                                   "done_when: score > 100\n"
+                                  "kind: bonus\n"
                                   "hurry:\n"
                                   "  bonus: {from: 50000, to: 10000, over: 20s}\n"},
             {"modes/notes.txt", "not a mode"},
@@ -354,6 +355,7 @@ static void testRead() {
     TEST_ASSERT_EQUAL_STRING("modes/base.yml", base.at.file);
     TEST_ASSERT_EQUAL_UINT8(0, base.priority);
     TEST_ASSERT_TRUE(base.runsPlay);
+    TEST_ASSERT_FALSE(base.bonus);
     TEST_ASSERT_EQUAL_STRING("play", base.slide);
     TEST_ASSERT_EQUAL_STRING("jackpot", jackpot.name);
     TEST_ASSERT_EQUAL_UINT8(30, jackpot.priority);
@@ -364,6 +366,7 @@ static void testRead() {
     TEST_ASSERT_TRUE(jackpot.once);
     TEST_ASSERT_EQUAL_STRING("missions", jackpot.group);
     TEST_ASSERT_EQUAL_STRING("score > 100", jackpot.doneWhen);
+    TEST_ASSERT_TRUE(jackpot.bonus);
     // The lamps.
     TEST_ASSERT_EQUAL_UINT8(1, d.lampCount);
     TEST_ASSERT_EQUAL_STRING("right", d.lamps[0].lamp);
@@ -444,7 +447,8 @@ static void testMistakes() {
                                      "  screen_tapped:\n"
                                      "    - after soon: [stop]\n"
                                      "  screen_held: {take: maybe}\n"
-                                     "loud: true\n"},
+                                     "loud: true\n"
+                                     "kind: tally\n"},
                      {"modes/b.yml", "priority: [1\n"},
                  });
     seen = load("wrong", false);
@@ -467,6 +471,7 @@ static void testMistakes() {
         "modes/a.yml:11:17: \"maybe\": true or false expected",
         "modes/a.yml:11:3: \"screen_held\": do missing",
         "modes/a.yml:12:1: key \"loud\" unknown",
+        "modes/a.yml:13:1: kind \"tally\" unknown, bonus expected",
     };
     for (const char* text : expected) {
         TEST_ASSERT_TRUE_MESSAGE(std::find(seen.begin(), seen.end(), text) != seen.end(), text);
@@ -522,7 +527,7 @@ static void testKeys() {
     TEST_ASSERT_NULL(GameKeys::find(*GameKeys::entry(mode, "accruals"), "target"));
     TEST_ASSERT_EQUAL(Value::HANDLERS, GameKeys::find(mode, "on")->value);
     TEST_ASSERT_EQUAL(Value::LIGHTS, GameKeys::find(mode, "lights")->value);
-    TEST_ASSERT_EQUAL(Value::NEWER, GameKeys::find(mode, "kind")->value);
+    TEST_ASSERT_EQUAL(Value::CHOICE, GameKeys::find(mode, "kind")->value);
     TEST_ASSERT_EQUAL(Value::TIMED_LINES, GameKeys::find(GameKeys::handler(), "do")->value);
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(game, 3));
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(mode, 3));

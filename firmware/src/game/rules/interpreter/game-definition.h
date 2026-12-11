@@ -88,6 +88,7 @@ struct GameDefinition {
         uint8_t priority = 1;
         bool runsPlay = false;            // runs: play, kept through a ball's end
         bool once = false;                // once: game, started at most once for each player
+        bool bonus = false;               // kind: bonus, started by each ball's end
         const char* group = nullptr;      // such as missions, nullptr for none
         uint32_t timeoutMs = 0;           // 0 for none
         const char* doneWhen = nullptr;   // nullptr for none

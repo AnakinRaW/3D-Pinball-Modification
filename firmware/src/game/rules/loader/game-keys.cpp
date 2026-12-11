@@ -49,6 +49,7 @@ constexpr Key named(const char* name, const Key& entry, const char* about) {
 
 constexpr const char* RUNS[] = {"play"};
 constexpr const char* ONCE[] = {"game"};
+constexpr const char* KINDS[] = {"bonus"};
 
 constexpr Key VARIABLE_KEYS[] = {
     whole("value", Value::WHOLE, -BIGGEST, BIGGEST, "The value it starts at."),
@@ -147,7 +148,7 @@ constexpr Key MODE_KEYS[] = {
     named("awards", AWARDS, "The mode's award lists by their names."),
     named("hurry", HURRY, "Variables that fall over a time, by their names."),
     plain("on", Value::HANDLERS, "What the mode does on each event."),
-    plain("kind", Value::NEWER, "A kind of mode, which a newer firmware reads."),
+    choice("kind", KINDS, "The bonus, which runs between a ball's end and the next ball."),
 };
 constexpr Key MODE_FILE = section("", MODE_KEYS, "A mode's file in modes/.");
 

@@ -25,6 +25,9 @@
 //                go back at the end
 //   players      players join in the first ball, a ball's end hands the turn on and ends Play
 //                after the last ball, and each player keeps the variables and timers
+//   bonus        the bonus mode runs between a ball's end and the next ball, which waits for it,
+//                an extra ball gives the same player the next ball, and a ball's variables start
+//                again with each ball
 //   seed         a seed repeats the draws of a game
 //
 // Run: pio test -e computer, which runs in CI as well.
@@ -914,6 +917,95 @@ static void testPlayers() {
     game.stop();
 }
 
+static void defineBonus(GameBuilder& g) {
+    g.players(2).balls(2);
+    g.variable("score").variable("bonus", 0, Scope::BALL).variable("counted", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on({EventType::SCREEN_TAPPED, 0}, {"score += 10", "bonus += 1"})
+        .on({EventType::SCREEN_TAPPED, 1}, {"extra_ball"})
+        .on(EventType::TOGGLE_SWITCHED, {"player.add"})
+        .on(EventType::SCREEN_HELD, {"ball.end"});
+    g.mode(ModeName{"ball"}).priority(5).startOn({EventType::SEA_LION_SHOT});
+    g.mode(ModeName{"count"})
+        .priority(50)
+        .bonus()
+        .timeout(3000)
+        .on(GameEvent::ballEnded(), {"score += bonus * 100", "counted += 1"})
+        .on(EventType::SCREEN_TAPPED, {"stop"}, true);
+}
+
+static void defineBadBonus(GameBuilder& g) {
+    g.mode(ModeName{"first"}).priority(10).bonus().timeout(1000);
+    g.mode(ModeName{"second"}).priority(20).bonus().runsPlay();
+}
+
+static void testBonus() {
+    static GameInterpreter game("bonus", "bonus", defineBonus);
+    begin(game);
+    game.play();
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("bonus"));
+    // The ball's end starts the bonus mode, which counts the ball's bonus on ball.ended, and the
+    // turn waits for it.
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_TRUE(game.running({"ball"}));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.running({"ball"}));
+    TEST_ASSERT_TRUE(game.running({"count"}));
+    TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
+    TEST_ASSERT_EQUAL_INT64(220, game.value("score"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("counted"));
+    // While it runs, a further ball's end changes nothing and no mode starts.
+    hand(game, EventType::SCREEN_HELD);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_FALSE(game.running({"ball"}));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("counted"));
+    // Its end hands the turn on, and the next player's ball variables start at their start.
+    later(game, 3000);
+    TEST_ASSERT_FALSE(game.running({"count"}));
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
+    TEST_ASSERT_EQUAL_INT64(0, game.value("bonus"));
+    // An extra ball gives the same player the next ball, once, and a bonus mode that stops early
+    // hands the turn on at once.
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    hand(game, EventType::SCREEN_HELD);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_FALSE(game.running({"count"}));
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("bonus"));
+    hand(game, EventType::SCREEN_HELD);
+    later(game, 3000);
+    TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
+    TEST_ASSERT_EQUAL_INT64(0, game.value("bonus"));
+    TEST_ASSERT_EQUAL_INT64(110, game.score(1));
+    // The first player's ball variables start again at the second ball as well.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("bonus"));
+    TEST_ASSERT_EQUAL_INT64(230, game.score(0));
+    // Play ends after the last ball's bonus.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.done());
+    later(game, 3000);
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(game.done());
+    later(game, 3000);
+    TEST_ASSERT_TRUE(game.done());
+    TEST_ASSERT_EQUAL_INT64(5, game.value("counted"));
+    game.stop();
+    // A second bonus mode, and one that never ends, are mistakes.
+    static GameInterpreter bad("bad-bonus", "bad-bonus", defineBadBonus);
+    Mistakes report;
+    TEST_ASSERT_FALSE(bad.check(machine, report));
+    TEST_ASSERT_TRUE(report.holds("mode \"second\" is a second bonus mode"));
+    TEST_ASSERT_TRUE(report.holds("bonus mode \"second\" starts at each ball's end"));
+    TEST_ASSERT_TRUE(report.holds("bonus mode \"second\" needs a timeout or done_when"));
+    TEST_ASSERT_EQUAL_size_t(3, report.seen.size());
+}
+
 static void defineSeed(GameBuilder& g) {
     g.variable("draw", 0, Scope::GAME);
     g.intro({"draw = random(1, 1000000)"});
@@ -949,6 +1041,7 @@ int main() {
     RUN_TEST(testStrip);
     RUN_TEST(testMachineFile);
     RUN_TEST(testPlayers);
+    RUN_TEST(testBonus);
     RUN_TEST(testSeed);
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

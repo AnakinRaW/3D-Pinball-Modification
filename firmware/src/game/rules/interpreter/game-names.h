@@ -30,6 +30,9 @@ public:
     /// The start of Play, play.started.
     static constexpr GameEvent playStarted() { return GameEvent("play", "started", nullptr); }
 
+    /// The end of a ball, ball.ended.
+    static constexpr GameEvent ballEnded() { return GameEvent("ball", "ended", nullptr); }
+
     /// An event by the name a game file gives it, such as "timer.clock.done". Only the check finds
     /// a mistake in it.
     static constexpr GameEvent named(const char* name) { return GameEvent(name, nullptr, nullptr); }
