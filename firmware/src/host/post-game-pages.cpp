@@ -50,6 +50,53 @@ int64_t PostGamePages::bestOf(const Game& game) const {
     return 0;
 }
 
+bool PostGamePages::scoresOf(const Game& game, HighScoreList& out) {
+    for (uint8_t k = 0; k < savedCount; ++k) {
+        if (savedGames[k] == &game) {
+            out = lists[k];
+            return true;
+        }
+    }
+    out.clear();
+    if (card.failed().parts != 0) {
+        return true;
+    }
+    char path[FILE_PATH_BYTES];
+    snprintf(path, sizeof path, "%s/%s/%s", GAMES_DIRECTORY, game.id(), HIGH_SCORES_FILE);
+    size_t n = 0;
+    return readWhole(path, scoresText, sizeof scoresText, n) &&
+           taken(path, n == 0 ? FileRead::READ : out.read(scoresText, n));
+}
+
+bool PostGamePages::resetScores(const Game& game) {
+    for (uint8_t k = 0; k < savedCount; ++k) {
+        if (savedGames[k] == &game) {
+            lists[k].clear();
+        }
+    }
+    if (strcmp(scoresId, game.id()) == 0) {
+        scores.clear();
+    }
+    if (card.failed().parts != 0) {
+        return true;
+    }
+    char path[FILE_PATH_BYTES];
+    snprintf(path, sizeof path, "%s/%s/%s", GAMES_DIRECTORY, game.id(), HIGH_SCORES_FILE);
+    FileRequest r;
+    const FileWriter file = FileSystemAccess::openFull(files, path);
+    file.remove(r);
+    if (r.wait()) {
+        return true;
+    }
+    // The removal fails for a missing file as well, which a read tells apart: it finds no bytes.
+    file.read(0, scoresText, 1, r);
+    if (r.wait() && r.fileSize() == 0) {
+        return true;
+    }
+    logWarning("host", "%s cannot be removed, so the high scores return at the next start", path);
+    return false;
+}
+
 bool PostGamePages::readWhole(const char* path, char* text, size_t room, size_t& bytes) {
     FileRequest r;
     FileSystemAccess::openFull(files, path).read(0, text, room, r);

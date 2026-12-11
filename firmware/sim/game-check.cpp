@@ -205,8 +205,8 @@ val object(const GameDefinition& d, const GameDefinition::Object& o) {
     return out;
 }
 
-/// Gets a definition as the Arcade draws it: the game's numbers, its variables, its phases, its
-/// objects that no mode holds, and its modes with their lamps, objects and handlers.
+/// Gets a definition as the Arcade draws it: the game's numbers, its variables, its settings, its
+/// phases, its objects that no mode holds, and its modes with their lamps, objects and handlers.
 val rulesOf(const GameDefinition& d) {
     val out = val::object();
     out.set("players", d.players);
@@ -221,9 +221,35 @@ val rulesOf(const GameDefinition& d) {
         e.set("size", v.size);
         e.set("times", text(v.times));
         e.set("champion", text(v.champion));
+        e.set("title", text(v.title));
         variables.call<void>("push", e);
     }
     out.set("variables", variables);
+    val settings = val::array();
+    for (uint8_t i = 0; i < d.settingCount; ++i) {
+        const GameDefinition::Setting& s = d.settings[i];
+        val e = val::object();
+        e.set("name", text(s.name));
+        e.set("label", text(s.label));
+        e.set("start", s.start);
+        e.set("min", s.min);
+        e.set("max", s.max);
+        e.set("options", texts(d, s.options));
+        settings.call<void>("push", e);
+    }
+    out.set("settings", settings);
+    val card = val::array();
+    for (uint8_t i = 0; i < d.cardCount; ++i) {
+        const GameDefinition::CardLine& c = d.card[i];
+        val e = val::object();
+        e.set("title", text(c.title));
+        e.set("text", text(c.text));
+        e.set("shots", texts(d, c.shots));
+        e.set("explore", text(c.explore));
+        e.set("at", place(c.at));
+        card.call<void>("push", e);
+    }
+    out.set("card", card);
     out.set("intro", phase(d, d.intro));
     out.set("postGame", phase(d, d.postGame));
     val shared = val::array();
@@ -256,6 +282,7 @@ val rulesOf(const GameDefinition& d) {
                 val l = val::object();
                 l.set("lamp", text(d.lamps[i].lamp));
                 l.set("color", std::string(LAMP_COLOR_NAMES[uint8_t(d.lamps[i].color)]));
+                l.set("when", text(d.lamps[i].when));
                 lamps.call<void>("push", l);
             }
         }
@@ -268,7 +295,7 @@ val rulesOf(const GameDefinition& d) {
         }
         e.set("objects", objects);
         val handlers = val::array();
-        for (uint8_t i = 0; i < d.handlerCount; ++i) {
+        for (uint16_t i = 0; i < d.handlerCount; ++i) {
             const GameDefinition::Handler& h = d.handlers[i];
             if (h.mode != m) {
                 continue;

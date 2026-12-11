@@ -288,16 +288,21 @@ static void testRead() {
                          "post_game:\n"
                          "  do: music outro.wav\n"
                          "shots:\n"
-                         "  lane: {event: \"screen_tapped:0\", lamp: left, stay: true}\n"
+                         "  lane: {event: \"screen_tapped:0\", lamp: left, stay: true, title: Lane,"
+                         " place: lane-1, from: left, path: [spinner, orbit]}\n"
                          "groups:\n"
                          "  lanes: [lane]\n"
                          "combos:\n"
-                         "  orbit: {shots: [lane], within: 3s, ordered: false}\n"},
+                         "  orbit: {shots: [lane], within: 3s, ordered: false}\n"
+                         "card:\n"
+                         "  - {title: LANES, text: \"Roll over the lane.\", shots: [lane, lanes],"
+                         " explore: jackpot}\n"},
             {"modes/base.yml", "priority: 0\n"
                                "runs: play\n"
                                "slide: play.yml\n"
                                "lamps:\n"
                                "  right: amber\n"
+                               "  left: {color: red, when: score > 100}\n"
                                "timers:\n"
                                "  clock: 20s\n"
                                "  save: {time: 1500ms, tick: 500}\n"
@@ -315,8 +320,20 @@ static void testRead() {
                                "  timer.clock.done:\n"
                                "    - score += 1\n"
                                "    - after 1500ms: [score += 2, score += 3]\n"
-                               "  \"screen_held:2\": {do: [stop], take: true}\n"},
+                               "  \"screen_held:2\": {do: [stop], take: true}\n"
+                               "  screen_tapped{score > 5}: score += 1\n"
+                               "steps:\n"
+                               "  - {text: \"The jackpot mode, read later, starts at"
+                               " {bonus.from}.\", object: bonus}\n"},
             {"modes/jackpot.yml", "priority: 30\n"
+                                  "title: Jackpot\n"
+                                  "about: Collect the bonus before it falls.\n"
+                                  "steps:\n"
+                                  "  - {text: \"Shoot the lane for {bonus.from}, falling to"
+                                  " {bonus.to} within {jackpot.timeout}.\", shots: lane,"
+                                  " object: bonus}\n"
+                                  "  - {text: \"Every {score} counts, {taps.target} taps"
+                                  " of the base mode as well.\"}\n"
                                   "start_on: [sea_lion_shot, play.started]\n"
                                   "stop_on: screen_held\n"
                                   "timeout: 20s\n"
@@ -383,10 +400,14 @@ static void testRead() {
     TEST_ASSERT_EQUAL_STRING("score > 100", jackpot.doneWhen);
     TEST_ASSERT_TRUE(jackpot.bonus);
     // The lamps.
-    TEST_ASSERT_EQUAL_UINT8(1, d.lampCount);
+    TEST_ASSERT_EQUAL_UINT8(2, d.lampCount);
     TEST_ASSERT_EQUAL_STRING("right", d.lamps[0].lamp);
     TEST_ASSERT_TRUE(d.lamps[0].color == LampColor::AMBER);
     TEST_ASSERT_EQUAL_UINT8(0, d.lamps[0].mode);
+    TEST_ASSERT_NULL(d.lamps[0].when);
+    TEST_ASSERT_EQUAL_STRING("left", d.lamps[1].lamp);
+    TEST_ASSERT_TRUE(d.lamps[1].color == LampColor::RED);
+    TEST_ASSERT_EQUAL_STRING("score > 100", d.lamps[1].when);
     // The objects: the shot, the group and the combo of game.yml, then the mode's in their order.
     TEST_ASSERT_EQUAL_UINT8(11, d.objectCount);
     const GameDefinition::Object* o = d.objects;
@@ -429,8 +450,9 @@ static void testRead() {
     TEST_ASSERT_EQUAL_UINT16(2, o[10].conditions.count);
     TEST_ASSERT_NULL(d.texts[o[10].conditions.first]);
     TEST_ASSERT_EQUAL_STRING("score > 5", d.texts[o[10].conditions.first + 1]);
-    // The handlers: a line, a list with lines for later, and a section that takes its event.
-    TEST_ASSERT_EQUAL_UINT8(4, d.handlerCount);
+    // The handlers: a line, a list with lines for later, a section that takes its event, and an
+    // event with its condition.
+    TEST_ASSERT_EQUAL_UINT16(5, d.handlerCount);
     const GameDefinition::Handler* h = d.handlers;
     TEST_ASSERT_EQUAL_STRING("screen_tapped", h[0].event);
     TEST_ASSERT_EQUAL_UINT16(1, h[0].actions.count);
@@ -444,8 +466,18 @@ static void testRead() {
     TEST_ASSERT_EQUAL_STRING("screen_held:2", h[3].event);
     TEST_ASSERT_TRUE(h[3].take);
     TEST_ASSERT_EQUAL_STRING("modes/base.yml", h[3].at.file);
-    TEST_ASSERT_EQUAL_UINT16(22, h[3].at.line);
+    TEST_ASSERT_EQUAL_UINT16(23, h[3].at.line);
     TEST_ASSERT_EQUAL_UINT16(3, h[3].at.column);
+    TEST_ASSERT_EQUAL_STRING("screen_tapped{score > 5}", h[4].event);
+    // The rule card.
+    TEST_ASSERT_EQUAL_UINT8(1, d.cardCount);
+    TEST_ASSERT_EQUAL_STRING("LANES", d.card[0].title);
+    TEST_ASSERT_EQUAL_STRING("Roll over the lane.", d.card[0].text);
+    TEST_ASSERT_EQUAL_UINT16(2, d.card[0].shots.count);
+    TEST_ASSERT_EQUAL_STRING("lanes", d.texts[d.card[0].shots.first + 1]);
+    TEST_ASSERT_EQUAL_STRING("jackpot", d.card[0].explore);
+    TEST_ASSERT_EQUAL_STRING("game.yml", d.card[0].at.file);
+    TEST_ASSERT_EQUAL_UINT16(28, d.card[0].at.line);
     TEST_ASSERT_NULL(d.full);
 }
 
@@ -454,31 +486,39 @@ static void testMistakes() {
     std::vector<std::string> seen = load("nowhere", false);
     TEST_ASSERT_EQUAL_size_t(1, seen.size());
     TEST_ASSERT_EQUAL_STRING("game.yml:0:0: missing", seen[0].c_str());
-    put("wrong", {
-                     {"game.yml", "format: 2\n"
-                                  "players: many\n"
-                                  "settings: {level: {label: Level}}\n"
-                                  "colors: 3\n"
-                                  "variables:\n"
-                                  "  score: {scope: team}\n"
-                                  "intro: [score = 1]\n"
-                                  "combos: {spin: {within: 1s}}\n"},
-                     {"modes/a.yml", "priority: 300\n"
-                                     "timeout: soon\n"
-                                     "runs: ball\n"
-                                     "slide: play\n"
-                                     "lights: a\n"
-                                     "lamps: {left: pink}\n"
-                                     "counters: {hits: {target: 2}}\n"
-                                     "on:\n"
-                                     "  screen_tapped:\n"
-                                     "    - after soon: [stop]\n"
-                                     "  screen_held: {take: maybe}\n"
-                                     "loud: true\n"
-                                     "kind: tally\n"
-                                     "choices: {pick: {time: 1s}}\n"},
-                     {"modes/b.yml", "priority: [1\n"},
-                 });
+    put("wrong",
+        {
+            {"game.yml", "format: 2\n"
+                         "players: many\n"
+                         "settings: {level: {label: Level}}\n"
+                         "colors: 3\n"
+                         "variables:\n"
+                         "  score: {scope: team}\n"
+                         "intro: [score = 1]\n"
+                         "combos: {spin: {within: 1s}}\n"
+                         "shots: {lane: {event: screen_tapped, from: middle}}\n"
+                         "card:\n"
+                         "  - {title: A, shots: [nowhere], explore: nomode}\n"},
+            {"modes/a.yml", "priority: 300\n"
+                            "timeout: soon\n"
+                            "runs: ball\n"
+                            "slide: play\n"
+                            "lights: a\n"
+                            "lamps: {left: pink, right: {when: score > 1}}\n"
+                            "counters: {hits: {target: 2}}\n"
+                            "on:\n"
+                            "  screen_tapped:\n"
+                            "    - after soon: [stop]\n"
+                            "  screen_held: {take: maybe}\n"
+                            "loud: true\n"
+                            "kind: tally\n"
+                            "choices: {pick: {time: 1s}}\n"
+                            "steps:\n"
+                            "  - {text: \"Hit {hits.count} and {ghost}.\", shots: [nowhere],"
+                            " object: ghost}\n"
+                            "  - {shots: lane}\n"},
+            {"modes/b.yml", "priority: [1\n"},
+        });
     seen = load("wrong", false);
     const char* const expected[] = {
         "game.yml:1:1: format 2 needs a newer firmware",
@@ -488,6 +528,10 @@ static void testMistakes() {
         "game.yml:6:11: scope \"team\" unknown",
         "game.yml:7:1: \"intro\": a section expected",
         "game.yml:8:10: combo \"spin\": shots missing",
+        "game.yml:9:38: from \"middle\" unknown, left or right expected",
+        "game.yml:11:5: card line: text missing",
+        "game.yml:11:5: card line \"A\": shot \"nowhere\" unknown",
+        "game.yml:11:5: card line \"A\": mode \"nomode\" unknown",
         "game.yml:0:0: title missing",
         "modes/a.yml:1:1: \"300\": a whole number from 0 to 255 expected",
         "modes/a.yml:2:1: \"soon\": a time such as 1500ms or 20s expected",
@@ -495,6 +539,7 @@ static void testMistakes() {
         "modes/a.yml:4:1: slide \"play\" names no .yml file",
         "modes/a.yml:5:1: lights \"a\" names no .lights file",
         "modes/a.yml:6:9: color \"pink\" unknown",
+        "modes/a.yml:6:21: lamp \"right\": color missing",
         "modes/a.yml:7:12: \"hits\": events missing",
         "modes/a.yml:10:7: \"after soon\": a time such as after 1500ms expected",
         "modes/a.yml:11:17: \"maybe\": true or false expected",
@@ -502,13 +547,20 @@ static void testMistakes() {
         "modes/a.yml:12:1: key \"loud\" unknown",
         "modes/a.yml:13:1: kind \"tally\" unknown, bonus expected",
         "modes/a.yml:14:11: choice \"pick\": options missing",
+        "modes/a.yml:16:6: figure \"hits.count\" unknown",
+        "modes/a.yml:16:6: figure \"ghost\" unknown",
+        "modes/a.yml:16:53: step 1: shot \"nowhere\" unknown",
+        "modes/a.yml:16:63: step 1: object \"ghost\" unknown",
+        "modes/a.yml:17:5: step 2: text missing",
     };
     for (const char* text : expected) {
         TEST_ASSERT_TRUE_MESSAGE(std::find(seen.begin(), seen.end(), text) != seen.end(), text);
     }
     // The broken file b.yml adds the one problem the tree finds in it.
     TEST_ASSERT_EQUAL_size_t(sizeof expected / sizeof expected[0] + 1, seen.size());
-    TEST_ASSERT_EQUAL_STRING("modes/b.yml", seen.back().substr(0, 11).c_str());
+    TEST_ASSERT_TRUE(std::any_of(seen.begin(), seen.end(), [](const std::string& t) {
+        return t.rfind("modes/b.yml", 0) == 0;
+    }));
     // A file past the loader's room.
     put("large", {{"game.yml",
                    "format: 1\ntitle: L\n# " + std::string(GameLoader::FILE_BYTES, 'x') + "\n"}});
@@ -547,7 +599,7 @@ static void testKeys() {
     TEST_ASSERT_EQUAL(Value::WHOLE, variable->shortForm);
     TEST_ASSERT_EQUAL(Value::CHOICE, GameKeys::find(*variable, "scope")->value);
     TEST_ASSERT_EQUAL_UINT8(4, GameKeys::find(*variable, "scope")->choiceCount);
-    // An entry exists only for a named key, and find() reads only a section.
+    // An entry exists only for a named key or a list, and find() reads only a section.
     TEST_ASSERT_NULL(GameKeys::entry(game, "title"));
     TEST_ASSERT_NULL(GameKeys::find(*players, "min"));
     const GameKeys::Key& mode = GameKeys::modeFile();
@@ -559,6 +611,13 @@ static void testKeys() {
     TEST_ASSERT_EQUAL(Value::LIGHTS, GameKeys::find(mode, "lights")->value);
     TEST_ASSERT_EQUAL(Value::CHOICE, GameKeys::find(mode, "kind")->value);
     TEST_ASSERT_EQUAL(Value::TIMED_LINES, GameKeys::find(GameKeys::handler(), "do")->value);
+    // The rule card and a mode's steps are lists, each item a section with a required text.
+    TEST_ASSERT_EQUAL(Value::LIST, GameKeys::find(game, "card")->value);
+    TEST_ASSERT_TRUE(GameKeys::find(*GameKeys::entry(game, "card"), "text")->required);
+    TEST_ASSERT_EQUAL(Value::LIST, GameKeys::find(mode, "steps")->value);
+    TEST_ASSERT_TRUE(GameKeys::find(*GameKeys::entry(mode, "steps"), "text")->required);
+    TEST_ASSERT_EQUAL(Value::CHOICE,
+                      GameKeys::find(*GameKeys::entry(game, "shots"), "from")->value);
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(game, 3));
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(mode, 3));
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(GameKeys::handler(), 1));

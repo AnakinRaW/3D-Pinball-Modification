@@ -18,6 +18,9 @@
 //                mode stops
 //   objects      the counters, accruals, sequences, shots, groups and hurry-ups raise their events
 //                and give their states, and a shot's lamp follows its state and its mode
+//   conditions   an event's condition decides its handler, a mode's start and its stop, a mode's
+//                start runs its handlers, its time limit takes more time under its name, a
+//                list's award narrows its event by its number, and a lamp follows its condition
 //   combo        an ordered combo counts its shots' hits round and round, any other the lit shots
 //                collected, and a run that waits too long breaks
 //   choice       a slide's button raises its event, an open choice picks the option pressed or
@@ -274,7 +277,8 @@ static void testEventNames() {
     TEST_ASSERT_EQUAL_UINT16(6, uint16_t(EventType::BALL_DRAINED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(EventType::BALL_LEFT_SCOOP));
     TEST_ASSERT_EQUAL_UINT16(12, uint16_t(EventType::TOP_LANE_PASSED));
-    TEST_ASSERT_EQUAL_UINT16(13, PINBALL_EVENT_TYPES);
+    TEST_ASSERT_EQUAL_UINT16(13, uint16_t(EventType::RAMP_PASSED));
+    TEST_ASSERT_EQUAL_UINT16(14, PINBALL_EVENT_TYPES);
     TEST_ASSERT_EQUAL_UINT16(0, uint16_t(DriverEventType::DEVICE_FAILED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(DriverEventType::SOLENOID_HIT));
     for (uint16_t i = 0; i < PINBALL_EVENT_TYPES; ++i) {
@@ -348,7 +352,7 @@ static void testTypedNames() {
                                     "mode.base.completed", "shot.lane.collected",
                                     "timer.clock.done",    "timer.clock.tick"};
     TEST_ASSERT_EQUAL_UINT8(6, named.handlerCount);
-    for (uint8_t i = 0; i < named.handlerCount; ++i) {
+    for (uint16_t i = 0; i < named.handlerCount; ++i) {
         TEST_ASSERT_EQUAL_STRING(expected[i], named.handlers[i].event);
     }
     // A pinball event keeps its name in the table, and an equal name is joined once.
@@ -675,6 +679,98 @@ static void testActions() {
     TEST_ASSERT_EQUAL_INT64(0, game.value("given"));
     hand(game, EventType::SCREEN_HELD);
     TEST_ASSERT_EQUAL_INT64(1, game.value("given"));
+    game.stop();
+}
+
+static void defineConditions(GameBuilder& g) {
+    constexpr ModeName RACE{"race"};
+    constexpr AwardsName PRIZES{"prizes"};
+    constexpr TimerName CLOCK{"clock"};
+    g.variable("level", 0, Scope::GAME)
+        .variable("low", 0, Scope::GAME)
+        .variable("high", 0, Scope::GAME)
+        .variable("second", 0, Scope::GAME)
+        .variable("ticks", 0, Scope::GAME)
+        .variable("left", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .awards(PRIZES, 3)
+        .on(GameEvent(EventType::SCREEN_TAPPED).when("level < 2"), {"low += 1"})
+        .on(GameEvent(EventType::SCREEN_TAPPED).when("level >= 2"), {"high += 1"})
+        .on(EventType::TOGGLE_SWITCHED, {"level += 1"})
+        .on(EventType::SCREEN_HELD, {"award prizes"})
+        .on(GameEvent::named("awards.prizes.given:1"), {"second += 1"});
+    g.mode(RACE)
+        .priority(10)
+        .startOn({GameEvent(EventType::SEA_LION_SHOT).when("level >= 3")})
+        .stopOn({GameEvent(EventType::SEA_LION_SHOT).when("level >= 9")})
+        .timeout(1000)
+        .timer(CLOCK, 5000, 100)
+        .lamp("jackpot", LampColor::RED, "level == 4")
+        .on(RACE.started(), {"timer.start clock"})
+        .on(CLOCK.tick(), {"ticks += 1"})
+        .on(EventType::RAMP_PASSED, {"timer.add race 2000", "left = timer.race.remaining"});
+}
+
+static void defineBrokenConditions(GameBuilder& g) {
+    g.variable("level");
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(GameEvent(EventType::SCREEN_TAPPED).when("level >"), {"level += 1"});
+    g.mode(ModeName{"dup"}).timeout(1000).timer(TimerName{"dup"}, 500);
+}
+
+static void testConditions() {
+    static GameInterpreter broken("broken-conditions", "broken", defineBrokenConditions);
+    Mistakes report;
+    TEST_ASSERT_FALSE(broken.check(machine, report));
+    TEST_ASSERT_TRUE(report.holds("\"level >\""));
+    TEST_ASSERT_TRUE(report.holds("mode \"dup\": a timer of the same name stands for its timeout"));
+
+    static GameInterpreter game("conditions", "conditions", defineConditions);
+    begin(game);
+    game.play();
+    // Of two handlers of one event, the one whose condition holds runs.
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("low"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("high"));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("low"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("high"));
+    // An award's number is its source, so the second award alone reaches the narrowed handler.
+    for (uint8_t i = 0; i < 3; ++i) {
+        hand(game, EventType::SCREEN_HELD);
+        TEST_ASSERT_EQUAL_INT64(i == 0 ? 0 : 1, game.value("second"));
+    }
+    // A mode starts on its event only while the condition holds.
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_FALSE(game.running({"race"}));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_TRUE(game.running({"race"}));
+    // A stop event whose condition fails leaves it running.
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_TRUE(game.running({"race"}));
+    // The mode's start starts its timer, which ticks.
+    later(game, 100);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ticks"));
+    // The lamp lights while its condition holds and goes dark once it fails.
+    TEST_ASSERT_TRUE(dark(shown(game, JACKPOT)));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    const CRGB c = shown(game, JACKPOT);
+    TEST_ASSERT_TRUE(c.r > 0 && c.g == 0 && c.b == 0);
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_TRUE(dark(shown(game, JACKPOT)));
+    // The time limit takes more time under the mode's name.
+    hand(game, EventType::RAMP_PASSED, 1);
+    TEST_ASSERT_TRUE(game.value("left") > 2000);
+    TEST_ASSERT_TRUE(game.value("left") <= 3000);
+    later(game, 1500);
+    TEST_ASSERT_TRUE(game.running({"race"}));
+    later(game, 1500);
+    TEST_ASSERT_FALSE(game.running({"race"}));
     game.stop();
 }
 
@@ -1446,6 +1542,7 @@ int main() {
     RUN_TEST(testModes);
     RUN_TEST(testActions);
     RUN_TEST(testObjects);
+    RUN_TEST(testConditions);
     RUN_TEST(testCombo);
     RUN_TEST(testChoice);
     RUN_TEST(testSlide);

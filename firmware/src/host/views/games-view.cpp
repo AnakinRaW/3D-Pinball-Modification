@@ -39,7 +39,7 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
 }
 
 void GamesView::pressed(uint8_t action, int32_t value) {
-    report(action, action == PLAY ? int32_t(index) : value);
+    report(action, action == PLAY || action == RULES ? int32_t(index) : value);
 }
 
 // The status bulb shows while a device is failed, and the pager has a bulb for each game.

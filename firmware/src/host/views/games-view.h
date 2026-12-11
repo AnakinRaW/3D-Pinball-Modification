@@ -22,13 +22,13 @@ public:
     static constexpr int32_t PREVIEW_HEIGHT = 64;
 
     /// What the player can press.
-    enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE };
+    enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE, RULES };
     /// The names on_press takes for the actions, nullptr for an action no press reports.
-    static constexpr const char* ACTIONS[] = {"play",  "settings", "status",
-                                              nullptr, nullptr,    "mute"};
+    static constexpr const char* ACTIONS[] = {"play",  "settings", "status", nullptr,
+                                              nullptr, "mute",     "rules"};
     /// The widgets the view needs in its layout file.
-    static constexpr const char* WIDGETS[] = {"ring", "status", "settings",
-                                              "mute", "pages",  "play"};
+    static constexpr const char* WIDGETS[] = {"ring",  "status", "settings", "mute",
+                                              "pages", "play",   "rules"};
     /// The widget the cards stand in, which names the layout file of a card with content.
     static constexpr const char* RING = "ring";
     /// The widgets the view needs in the layout file of a card.
@@ -53,7 +53,8 @@ public:
     /// @param count    The games, at least 1. The built-in game is the first.
     /// @param fault    A device is failed, so the status bulb shows.
     /// @param muted    The sound is muted, so the speaker shows crossed out.
-    /// @param pressed  Runs with PLAY and the game's index, SETTINGS for the gear, MUTE for the
+    /// @param pressed  Runs with PLAY and the game's index, RULES with the index for the info
+    ///                 button beside Play, SETTINGS for the gear, MUTE for the
     ///                 speaker, STATUS for the status bulb, SHOWN with the index once another card
     ///                 stands in the middle, and PREVIEW with the index once a card that can start
     ///                 has stood PREVIEW_MS in the middle, once for each time it comes there.

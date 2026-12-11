@@ -9,7 +9,7 @@
 class Counter : public Rule {
 public:
     /// The most events a counter counts.
-    static constexpr uint8_t EVENTS_MAX = 4;   // a decision: a group of targets or of lanes
+    static constexpr uint8_t EVENTS_MAX = 8;   // a decision: a group of targets or of lanes
 
     /// The events the counter raises.
     struct Events {

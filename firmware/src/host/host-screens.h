@@ -157,7 +157,7 @@ public:
     /// Asks whether the running game ends, as End game in the menu does.
     void askToEnd();
 
-    /// Opens Settings, as the gear on the game choice does.
+    /// Opens the menu, as the gear on the game choice does.
     void openSettings();
 
     /// Opens Sound or Lights, as their tiles in Settings and their rows in the menu do. From the
@@ -166,18 +166,38 @@ public:
     /// @param sound  True for Sound, false for Lights.
     void openLevels(bool sound);
 
-    /// Opens Effects, as its tile in Settings does.
-    void openEffects();
+    /// Opens Machine settings, as its tile in the menu does.
+    void openMachineSettings();
 
     /// Opens Service, as its row in Settings does.
     void openService();
 
-    /// Opens the settings of the game the choice showed, as its row in Settings does.
-    void openGameSettings();
+    /// Opens the games of Game settings, as its row in the menu does.
+    void openGameList();
 
-    /// Moves a setting of the game the choice showed to its next value and writes it to the card,
+    /// Opens a game's page of Game settings, as its row in the list does.
+    ///
+    /// @param i  The game's row, counted from 0. The list leaves out a game that cannot start.
+    void openGame(uint8_t i);
+
+    /// Moves a setting of the game the page shows to its next value and writes it to the card,
     /// as a tap on its row does.
     void stepSetting(uint8_t i);
+
+    /// Asks whether the statistics of the game the page shows are reset, as Reset stats does.
+    void askReset();
+
+    /// Answers the dialog of the reset, as RESET and CANCEL do.
+    ///
+    /// @param reset  True resets the game's statistics, false leaves them.
+    void answerReset(bool reset);
+
+    /// Opens a game's rule card, as the info button beside Play and the one in the menu do. From
+    /// the menu, the card stands over the running game.
+    ///
+    /// @param card  The game's card in the game choice, counted from 0. The menu passes none and
+    ///              opens the running game's card.
+    void openRules(uint8_t card = UINT8_MAX);
 
     /// Opens the warning lights, as the Status tile in Settings and the menu's Status row do. From
     /// the menu, the page stands over the running game.
@@ -232,9 +252,10 @@ public:
     /// Gets a level the player set, from 0 to 100.
     int32_t level(Level which) const { return settings.level(which); }
 
-    /// Turns an effect on or off, as its switch on Effects does, and saves it in the config.
+    /// Turns an effect on or off, as its switch on Machine settings does, and saves it in the
+    /// config.
     ///
-    /// @param effect  EffectsView::ANIMATED or EffectsView::BOOT_FILM.
+    /// @param effect  MachineSettingsView::ANIMATED or MachineSettingsView::BOOT_FILM.
     void setEffect(uint8_t effect, bool on) { settings.setEffect(effect, on); }
 
     /// Leads from Game over to the first player's name, as a tap on Game over does.
@@ -271,6 +292,10 @@ public:
 
     /// Gets the high scores of the game that started last.
     const HighScoreList& highScores() const { return postGame.highScores(); }
+
+    /// Gets the pages of the machine's settings, such as for the game their page of Game settings
+    /// shows.
+    const SettingsPages& settingsPages() const { return settings; }
 
     /// Gets the names the players have entered.
     const KnownNames& knownNames() const { return postGame.knownNames(); }

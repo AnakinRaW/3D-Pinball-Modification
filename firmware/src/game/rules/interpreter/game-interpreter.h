@@ -100,31 +100,31 @@ private:
 class GameInterpreter : public Game {
 public:
     /// The timers of the rules, the modes' time limits included.
-    static constexpr uint8_t TIMERS = 32;
+    static constexpr uint8_t TIMERS = 64;
     /// The counters, the accruals, the sequences, the award lists and the hurry-ups each.
-    static constexpr uint8_t COUNTERS = 16;
-    static constexpr uint8_t ACCRUALS = 8;
-    static constexpr uint8_t SEQUENCES = 8;
-    static constexpr uint8_t AWARD_LISTS = 8;
-    static constexpr uint8_t HURRIES = 8;
-    static constexpr uint8_t COMBOS = 8;
-    static constexpr uint8_t CHOICES = 8;
+    static constexpr uint8_t COUNTERS = 32;
+    static constexpr uint8_t ACCRUALS = 16;
+    static constexpr uint8_t SEQUENCES = 16;
+    static constexpr uint8_t AWARD_LISTS = 16;
+    static constexpr uint8_t HURRIES = 16;
+    static constexpr uint8_t COMBOS = 16;
+    static constexpr uint8_t CHOICES = 16;
     /// The named buttons of the game's slides, and the options of its choices together.
-    static constexpr uint8_t BUTTONS = 16;
-    static constexpr uint8_t OPTIONS = 32;
+    static constexpr uint8_t BUTTONS = 32;
+    static constexpr uint8_t OPTIONS = 64;
     /// The longest name of a button, its end included.
     static constexpr uint8_t BUTTON_NAME_BYTES = 32;
     /// The shots and the groups of shots.
-    static constexpr uint8_t SHOTS = 16;
-    static constexpr uint8_t GROUPS = 8;
+    static constexpr uint8_t SHOTS = 32;
+    static constexpr uint8_t GROUPS = 16;
     /// The bytes of the compiled conditions and action lines together.
-    static constexpr uint16_t CODE_BYTES = 8192;   // a decision: about 40 bytes a line
+    static constexpr uint16_t CODE_BYTES = 16384;   // a decision: about 40 bytes a line
     /// The states the expressions read, such as timer.save.remaining.
-    static constexpr uint8_t STATES = 128;
+    static constexpr uint16_t STATES = 256;
     /// The words the action lines name, such as a sound's file or a lamp.
-    static constexpr uint8_t WORDS = 64;
+    static constexpr uint8_t WORDS = 128;
     /// The handlers waiting to run their actions later at once.
-    static constexpr uint8_t PENDING = 16;
+    static constexpr uint8_t PENDING = 32;
     /// The balls the machine holds.
     static constexpr uint8_t MACHINE_BALLS = 2;   // game-files.md: the machine holds two balls
     /// How long a ball rests in the scoop before the game kicks it out, unless a choice is open.
@@ -136,7 +136,7 @@ public:
     /// The first number of an event the rules raise, above every pinball event type.
     static constexpr EventId FIRST_RAISED = 256;
     /// The events that start a mode, and those that stop it, each.
-    static constexpr uint8_t START_EVENTS = 4;
+    static constexpr uint8_t START_EVENTS = 8;
     /// The bytes of the first mistake's text, which the game choice shows.
     static constexpr size_t MISTAKE_BYTES = 96;
     /// The event the game raises as Play begins.
@@ -183,6 +183,11 @@ public:
 
     /// Gets the definition the game runs from, also before its check.
     const GameDefinition* rules() const override { return &definition; }
+    uint8_t ballsEach() const override { return balls(); }
+    /// Reads the settings, which may give the balls.
+    bool readRules(const FileSystem& files, CardWait* wait) override {
+        return readSettings(files, wait);
+    }
 
     void seed(uint32_t value) override;
     void start(Machine& machine) override;
@@ -250,6 +255,13 @@ public:
     bool changeSetting(uint8_t i, int32_t value) override;
     bool readSettings(const FileSystem& files, CardWait* wait) override;
     bool writeSettings(const FileSystem& files, CardWait* wait) override;
+    /// Counts the machine variables with a title.
+    uint8_t statCount() const override;
+    bool stat(uint8_t i, GameStat& out) const override;
+    /// Reads the file of the machine's variables, as the start of a game does.
+    bool readStats(const FileSystem& files, CardWait* wait) override;
+    /// Returns every machine variable to its start value and removes their file.
+    bool resetStats(const FileSystem& files, CardWait* wait) override;
 
     /// Presses a named button of the game's slides, as a touch on it does. The game raises
     /// button.<name>.pressed, and an open choice of a running mode with the button among its
@@ -306,7 +318,7 @@ private:
     /// An object of the rules with the events it raises.
     struct Object {
         RuleKind kind = RuleKind::TIMER;
-        const char* name = nullptr;   // nullptr for a mode's time limit
+        const char* name = nullptr;   // the mode's name for a mode's time limit
         uint8_t mode = GameDefinition::GAME;
         Rule* rule = nullptr;
         EventId firstEvent = NO_EVENT;
@@ -346,8 +358,10 @@ private:
         uint16_t doneWhen = UINT16_MAX;   // the condition's code
         const char* slide = nullptr;
         EventMatch startOn[START_EVENTS] = {};
+        uint16_t startWhen[START_EVENTS] = {};   // each event's condition, UINT16_MAX for none
         uint8_t startCount = 0;
         EventMatch stopOn[START_EVENTS] = {};
+        uint16_t stopWhen[START_EVENTS] = {};
         uint8_t stopCount = 0;
         int32_t played[VariableStore::PLAYERS] = {};
         int32_t completed[VariableStore::PLAYERS] = {};
@@ -357,6 +371,7 @@ private:
     struct Handler {
         uint8_t mode = 0;
         EventMatch match;
+        uint16_t when = UINT16_MAX;   // the condition's code, UINT16_MAX for none
         bool take = false;
         uint32_t afterUs = 0;
         uint16_t first = 0;   // its first line among lines
@@ -366,7 +381,7 @@ private:
     /// A handler's lines waiting to run.
     struct Later {
         bool used = false;
-        uint8_t handler = 0;
+        uint16_t handler = 0;
         int32_t fields[FIELDS] = {};   // the fields of the event that set them off
     };
 
@@ -486,11 +501,28 @@ private:
     bool resolveEvent(const char* text, EventMatch& out) const;
 
     /// Resolves a list of event names into matches, reporting each unknown one.
+    ///
+    /// @param when  Takes the code of each event's condition, such as "ball.ended{ball == 1}",
+    ///              UINT16_MAX for none. nullptr where the events take no condition.
+    /// @param mode  The mode whose names the conditions read.
     uint8_t resolveEvents(GameDefinition::Texts texts, EventMatch* out, uint8_t room,
-                          const EntryPlace& at, const char* what, FileReport& report);
+                          const EntryPlace& at, const char* what, FileReport& report,
+                          uint16_t* when = nullptr, uint8_t mode = GameDefinition::GAME);
+
+    /// Resolves an event's name with its condition in braces, which may stand after it.
+    ///
+    /// @param when  Takes the condition's code, UINT16_MAX for an event without one.
+    /// @return      False where the event is unknown, which the caller reports. A mistake in the
+    ///              condition is reported here.
+    bool resolveConditional(const char* text, EventMatch& out, uint16_t& when, uint8_t mode,
+                            const EntryPlace& at, FileReport& report);
 
     /// Compiles a line into the code and gives its place there.
     bool compile(const char* text, bool action, uint8_t mode, const EntryPlace& at,
+                 FileReport& report, uint16_t& code);
+
+    /// Compiles @p length characters of a line, as compile() does.
+    bool compile(const char* text, size_t length, bool action, uint8_t mode, const EntryPlace& at,
                  FileReport& report, uint16_t& code);
 
     /// Finds an object of a kind by its name, @p length characters long.
@@ -537,7 +569,7 @@ private:
     bool handleIn(ModeRun& run, const RuleEvent& e);
 
     /// Runs a handler's lines or sets them to run later.
-    void runHandler(uint8_t handler);
+    void runHandler(uint16_t handler);
 
     /// Runs compiled lines in the context of a mode.
     void runLines(uint16_t first, uint8_t count, uint8_t mode);
@@ -545,8 +577,12 @@ private:
     /// Evaluates a compiled condition in the context of a mode.
     bool holds(uint16_t code, uint8_t mode);
 
-    /// Completes the modes whose condition holds and stops the modes that ended.
+    /// Completes the modes whose condition holds and stops the modes that ended. Lights or darkens
+    /// the lamps of the running modes whose condition changed.
     void settle();
+
+    /// Lights or darkens a running mode's lamp that follows a condition, as the condition holds.
+    void followLamp(uint8_t lamp);
 
     /// Fires the timers due by now and hands on the events raised outside an event or a timer.
     void flush();
@@ -654,13 +690,13 @@ private:
     uint8_t baseMode = 0;
     uint8_t bonusMode = UINT8_MAX;   // UINT8_MAX for a game without one
     Handler handlers[GameDefinition::HANDLERS];
-    uint8_t handlerCount = 0;
+    uint16_t handlerCount = 0;
     uint16_t lines[GameDefinition::TEXTS] = {};   // the code of each compiled line
     uint16_t lineCount = 0;
     uint8_t code[CODE_BYTES] = {};
     uint16_t codeUsed = 0;
     StateRef states[STATES];
-    uint8_t stateCount = 0;
+    uint16_t stateCount = 0;
     Word words[WORDS];
     uint8_t wordCount = 0;
     Later later[PENDING];
@@ -681,6 +717,8 @@ private:
     uint8_t valueCount = 0;
     uint8_t lampTarget[GameDefinition::MODE_LAMPS] = {};   // a lamp, a group or a strip
     int8_t lampColor[GameDefinition::MODE_LAMPS] = {};
+    uint16_t lampWhen[GameDefinition::MODE_LAMPS] = {};   // the condition's code, or UINT16_MAX
+    bool lampLit[GameDefinition::MODE_LAMPS] = {};        // whether the lamp's condition holds
     uint16_t championSlot[Game::MAX_PLAYERS] = {};
     const char* championTitles[Game::MAX_PLAYERS] = {};
     uint8_t championCount = 0;

@@ -47,6 +47,11 @@ constexpr Key named(const char* name, const Key& entry, const char* about) {
     return Key{name, Value::NAMED, about, 0, 0, nullptr, 0, &entry, 1, Value::SECTION, false};
 }
 
+/// A key that holds a list, each item holding what @p entry describes.
+constexpr Key listOf(const char* name, const Key& entry, const char* about) {
+    return Key{name, Value::LIST, about, 0, 0, nullptr, 0, &entry, 1, Value::SECTION, false};
+}
+
 constexpr const char* RUNS[] = {"play"};
 constexpr const char* ONCE[] = {"game"};
 constexpr const char* KINDS[] = {"bonus"};
@@ -58,6 +63,8 @@ constexpr Key VARIABLE_KEYS[] = {
     whole("size", Value::WHOLE, 1, SIZE_MAX_ENTRIES,
           "The entries of a list, such as one for each hero."),
     plain("times", Value::TEXT, "A variable that multiplies every change of this one."),
+    plain("title", Value::TEXT,
+          "A machine variable's title on the page of the game's statistics, which shows it."),
 };
 constexpr Key VARIABLE = section("", VARIABLE_KEYS, "A variable, or the value it starts at.",
                                  Value::WHOLE, -BIGGEST, BIGGEST);
@@ -70,6 +77,11 @@ constexpr Key SHOT_KEYS[] = {
     plain("event", Value::TEXT, "The event that hits the shot, such as top_lane_passed:1.", true),
     plain("lamp", Value::TEXT, "The lamp that marks the shot."),
     plain("stay", Value::FLAG, "Whether the shot stays lit once hit."),
+    plain("title", Value::TEXT, "The shot's name for a player, such as Sea lion."),
+    plain("place", Value::TEXT,
+          "The placement of the playfield's drawing the shot's arrow ends at, such as sea-lion."),
+    choice("from", GameKeys::FLIPPER_NAMES, "The flipper the shot's arrow starts at."),
+    plain("path", Value::TEXTS, "The placements the shot's arrow passes on its way."),
 };
 constexpr Key SHOT = section("", SHOT_KEYS, "A place on the playfield the player aims at.");
 constexpr Key GROUP = plain("", Value::TEXTS, "The shots of the group.");
@@ -91,6 +103,14 @@ constexpr Key SETTING_KEYS[] = {
 };
 constexpr Key SETTING = section("", SETTING_KEYS, "A setting the operator sets on the host.");
 
+constexpr Key CARD_LINE_KEYS[] = {
+    plain("title", Value::TEXT, "The feature the line explains, in capitals.", true),
+    plain("text", Value::TEXT, "One sentence on the feature.", true),
+    plain("shots", Value::TEXTS, "The shots or groups whose badges the line places."),
+    plain("explore", Value::TEXT, "The mode whose steps the Arcade explains under the line."),
+};
+constexpr Key CARD_LINE = section("", CARD_LINE_KEYS, "A line of the rule card.");
+
 constexpr Key GAME_KEYS[] = {
     whole("format", Value::WHOLE, GameKeys::FORMAT, GameKeys::FORMAT,
           "The version of the format the file follows.", true),
@@ -107,10 +127,26 @@ constexpr Key GAME_KEYS[] = {
     named("groups", GROUP, "Groups of shots by their names."),
     named("combos", COMBO, "Combos by their names."),
     named("settings", SETTING, "The settings by their names."),
+    listOf("card", CARD_LINE, "The lines of the rule card in their order."),
 };
 constexpr Key GAME_FILE = section("", GAME_KEYS, "A game's game.yml.");
 
-constexpr Key LAMP = choice("", LAMP_COLOR_NAMES, "The lamp's color while the mode runs.");
+constexpr Key LAMP_KEYS[] = {
+    choice("color", LAMP_COLOR_NAMES, "The lamp's color."),
+    plain("when", Value::TEXT, "The condition that lights it, such as rank >= 2."),
+};
+/// A section whose short form is its color.
+constexpr Key LAMP = Key{"",
+                         Value::SECTION,
+                         "The lamp's color while the mode runs, or its color and condition.",
+                         0,
+                         0,
+                         LAMP_COLOR_NAMES,
+                         uint8_t(sizeof LAMP_COLOR_NAMES / sizeof LAMP_COLOR_NAMES[0]),
+                         LAMP_KEYS,
+                         uint8_t(sizeof LAMP_KEYS / sizeof LAMP_KEYS[0]),
+                         Value::CHOICE,
+                         false};
 constexpr Key TIMER_KEYS[] = {
     plain("time", Value::DURATION, "How long the timer runs.", true),
     plain("tick", Value::DURATION, "How often it raises its tick event."),
@@ -155,6 +191,14 @@ constexpr Key CHOICE_KEYS[] = {
 };
 constexpr Key CHOICE = section("", CHOICE_KEYS, "Options the player picks one of by touch.");
 
+constexpr Key STEP_KEYS[] = {
+    plain("text", Value::TEXT,
+          "One sentence of the step, with figures in braces such as {hits.target}.", true),
+    plain("shots", Value::TEXTS, "The shots or groups the step marks."),
+    plain("object", Value::TEXT, "The object of the mode whose figures the step shows."),
+};
+constexpr Key STEP = section("", STEP_KEYS, "A step of the mode's explanation.");
+
 constexpr Key MODE_KEYS[] = {
     whole("priority", Value::WHOLE, 0, PRIORITY_MAX, "The mode's place above the others."),
     plain("start_on", Value::TEXTS, "The events that start the mode."),
@@ -176,6 +220,9 @@ constexpr Key MODE_KEYS[] = {
     named("choices", CHOICE, "The mode's choices by their names."),
     plain("on", Value::HANDLERS, "What the mode does on each event."),
     choice("kind", KINDS, "The bonus, which runs between a ball's end and the next ball."),
+    plain("title", Value::TEXT, "The mode's name for a player, such as Sea Lion Rescue."),
+    plain("about", Value::TEXT, "One sentence on what the mode is about."),
+    listOf("steps", STEP, "The steps that explain the mode, in their order."),
 };
 constexpr Key MODE_FILE = section("", MODE_KEYS, "A mode's file in modes/.");
 
@@ -213,5 +260,6 @@ const GameKeys::Key* GameKeys::find(const Key& section, const char* name) {
 
 const GameKeys::Key* GameKeys::entry(const Key& section, const char* name) {
     const Key* key = find(section, name);
-    return key != nullptr && key->value == Value::NAMED ? key->keys : nullptr;
+    return key != nullptr && (key->value == Value::NAMED || key->value == Value::LIST) ? key->keys
+                                                                                       : nullptr;
 }

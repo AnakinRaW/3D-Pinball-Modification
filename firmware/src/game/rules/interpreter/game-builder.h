@@ -57,7 +57,10 @@ public:
     ModeBuilder& slide(const char* name);
 
     /// Lights a lamp, a named group or a strip of the cabinet in a color while the mode runs.
-    ModeBuilder& lamp(const char* name, LampColor color);
+    ///
+    /// @param when  A condition, such as "rank >= 2", which lights it only while it holds,
+    ///              nullptr for the whole of the mode.
+    ModeBuilder& lamp(const char* name, LampColor color, const char* when = nullptr);
 
     /// Holds a timer, which counts down from @p ms and raises timer.<name>.done. A tick raises
     /// timer.<name>.tick at its interval.
@@ -140,6 +143,17 @@ public:
 
     /// Makes the variable declared last a champion category with a title.
     GameBuilder& champion(const char* title);
+
+    /// Gives the machine variable declared last the title the page of the game's statistics
+    /// shows it under.
+    GameBuilder& title(const char* text);
+
+    /// Adds a line to the game's rule card, after the lines before. A line past CARD_LINES is
+    /// left out.
+    ///
+    /// @param title  The feature in capitals, such as "TAP".
+    /// @param text   One sentence on it.
+    GameBuilder& card(const char* title, const char* text);
 
     /// Runs action lines when the intro begins, and ends the intro once a condition holds.
     ///

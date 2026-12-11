@@ -1,10 +1,10 @@
-# Effects of EffectsView: a switch for each choice the host saves, in a list that scrolls. The class
+# Machine settings of MachineSettingsView: a switch for each choice the host saves, in a list that scrolls. The class
 # sets each switch to the saved choice and reports each change.
 widgets:
   - type: sunburst_background
     dim: true
   - type: header
-    title: EFFECTS
+    title: MACHINE SETTINGS
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
   - type: scroll_list

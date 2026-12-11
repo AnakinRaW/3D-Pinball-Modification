@@ -135,6 +135,11 @@ val bare(Value value, const Key& key) {
         o.set("additionalProperties", valueSchema(*key.keys));
         return o;
     }
+    case Value::LIST: {
+        val o = typed("array");
+        o.set("items", valueSchema(*key.keys));
+        return o;
+    }
     case Value::HANDLERS: {
         val o = typed("object");
         o.set("additionalProperties",

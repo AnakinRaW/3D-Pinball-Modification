@@ -13,8 +13,8 @@
 
 class ModeStack {
 public:
-    /// The most modes that run at once, as many as the sounds keep tracks for.
-    static constexpr size_t MAX_MODES = 8;
+    /// The most modes that run at once.
+    static constexpr size_t MAX_MODES = 16;
 
     ModeStack() = default;
     ModeStack(const ModeStack&) = delete;

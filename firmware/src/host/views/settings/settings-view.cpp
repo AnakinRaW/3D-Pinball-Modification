@@ -23,18 +23,14 @@ void SettingsView::adjust(SlideWidget& w, uint16_t) {
         w.text = shown->sound;
     } else if (w.is("lights_line")) {
         w.text = shown->lights;
-    } else if (w.is("effects_line")) {
-        w.text = shown->effects;
+    } else if (w.is("machine_line")) {
+        w.text = shown->machine;
     } else if (w.is("status_line")) {
         // A failed device rims the Status tile in red and writes its line in the fault's color.
         w.text = shown->status;
         w.color = shown->fault ? color::FAULT_TEXT : color::MUTED;
-    } else if (w.is("game")) {
-        // The row of the game the choice showed leads to its settings.
-        w.skip = shown->game == nullptr;
-        w.text = shown->game == nullptr ? "" : shown->game;
-    } else if (w.is("service") && shown->game != nullptr) {
-        w.width = HALF_ROW_PX;
+    } else if (w.is("games")) {
+        w.detail = shown->games;
     } else if (w.is("status")) {
         w.tone = shown->fault ? controls::Tone::FAULT : controls::Tone::NOTE;
     }

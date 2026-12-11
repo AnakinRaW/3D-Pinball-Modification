@@ -781,11 +781,15 @@ void MenuStandIn::tapped() {
 }
 
 void MenuStandIn::chosen(EdgeMenuView::Item item, void*) {
-    static const char* const NAMES[] = {"sound", "lights", "status", "endGame", "close", "mute"};
+    static const char* const NAMES[] = {"sound", "lights", "status", "endGame",
+                                        "close", "mute",   "rules"};
     // The items lead to the gallery's pages, as the host's menu opens them. Mute leaves the menu
     // open on the muted or unmuted sound.
-    static const char* const PAGES[] = {"sound",    "lights", "warning-lights",
-                                        "end-game", nullptr,  nullptr};
+    static const char* const PAGES[] = {"sound", "lights", "warning-lights", "end-game",
+                                        nullptr, nullptr,  "rules-in-game"};
+    static_assert(sizeof PAGES / sizeof PAGES[0] ==
+                      sizeof EdgeMenuView::ACTIONS / sizeof EdgeMenuView::ACTIONS[0],
+                  "a page for every item");
     note(NAMES[uint8_t(item)], 0, 0);
     if (item == EdgeMenuView::Item::MUTE) {
         muted = !muted;

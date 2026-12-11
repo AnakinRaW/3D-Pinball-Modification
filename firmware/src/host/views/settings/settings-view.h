@@ -1,5 +1,5 @@
-// Draws Settings with its four tiles and the way to Service. Settings opens from the gear and from
-// the menu.
+// Draws the menu of the machine's settings with its four tiles and the rows to Game settings and
+// Service. The menu opens from the gear of the game choice.
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
@@ -7,30 +7,29 @@
 #include "components/slide.h"
 #include "host/views/view.h"
 
-/// Settings: tiles for Sound, Lights, Status and Effects, each with its current state, and the row
-/// that leads to Service below them. The layout comes from settings-view.yml.
+/// The menu: tiles for Sound, Lights, Status and Machine settings, each with its current state, and
+/// the rows that lead to Game settings and to Service below them. The layout comes from
+/// settings-view.yml.
 class SettingsView : public View {
 public:
     /// What the player can press.
-    enum Action : uint8_t { BACK, SOUND, LIGHTS, STATUS, SERVICE, EFFECTS, GAME };
+    enum Action : uint8_t { BACK, SOUND, LIGHTS, STATUS, SERVICE, MACHINE, GAMES };
     /// The names on_press takes for the actions.
     static constexpr const char* ACTIONS[] = {"back",    "sound",   "lights", "status",
-                                              "service", "effects", "game"};
+                                              "service", "machine", "games"};
     /// The widgets the view needs in its layout file.
     static constexpr const char* WIDGETS[] = {
-        "back",       "sound",       "lights",      "status",       "effects", "service",
-        "sound_line", "lights_line", "status_line", "effects_line", "game"};
-    /// The width of the row that leads to Service where the game's row stands beside it.
-    static constexpr int32_t HALF_ROW_PX = 148;   // a decision: two rows across the screen
+        "back",       "sound",       "lights",      "status",       "machine", "service",
+        "sound_line", "lights_line", "status_line", "machine_line", "games"};
 
     /// What the tiles show, each in one line.
     struct State {
-        const char* sound = "";       // the volumes, each after its icon
-        const char* lights = "";      // the brightnesses, each after its icon
-        const char* status = "";      // the count of faults and warnings
-        bool fault = false;           // a device is failed, so the Status tile glows red
-        const char* effects = "";     // what the effects hold
-        const char* game = nullptr;   // the shown game's name, nullptr where it has no settings
+        const char* sound = "";     // the volumes, each after its icon
+        const char* lights = "";    // the brightnesses, each after its icon
+        const char* status = "";    // the count of faults and warnings
+        bool fault = false;         // a device is failed, so the Status tile glows red
+        const char* machine = "";   // what the machine settings hold, such as the background
+        const char* games = "";     // the games Game settings lists, such as "3 games"
     };
 
     void build(lv_obj_t* parent, const State& state, Pressed pressed, void* context);

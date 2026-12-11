@@ -52,6 +52,17 @@ public:
     /// Gets the source the event has to come from, ANY_SOURCE for any.
     int16_t source() const { return from; }
 
+    /// Gets the event taken only while a condition holds, such as "ball == 1", as game.yml writes
+    /// it in braces after the event.
+    constexpr GameEvent when(const char* condition) const {
+        GameEvent e = *this;
+        e.test = condition;
+        return e;
+    }
+
+    /// Gets the condition, nullptr for an event taken always.
+    const char* condition() const { return test; }
+
 private:
     friend struct ModeName;
     friend struct TimerName;
@@ -72,6 +83,7 @@ private:
 
     const char* parts[3];
     int16_t from;
+    const char* test = nullptr;
 };
 
 /// A mode's name.
@@ -82,6 +94,8 @@ struct ModeName {
     constexpr GameEvent completed() const { return GameEvent("mode", name, "completed"); }
     /// The mode's failure, by its stop, its time limit or the end of its ball.
     constexpr GameEvent failed() const { return GameEvent("mode", name, "failed"); }
+    /// The mode's start, which its handlers already take.
+    constexpr GameEvent started() const { return GameEvent("mode", name, "started"); }
 };
 
 /// A timer's name.

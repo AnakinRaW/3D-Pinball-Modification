@@ -31,7 +31,7 @@ bool Choice::pick(uint8_t option) {
     }
     s.open = false;
     rules.scheduler.cancelAll(*this);
-    rules.scheduler.raise(picked, option);
+    rules.scheduler.raise(picked, option, option);
     return true;
 }
 

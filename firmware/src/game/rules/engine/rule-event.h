@@ -17,7 +17,7 @@ constexpr EventId NO_EVENT = UINT16_MAX;
 struct RuleEvent {
     uint32_t time;    // nowUs() of the pinball event, or of the cause of a raised event
     EventId id;       // the pinball event's type, or a raised event's number
-    uint8_t source;   // lane, channel or key inside its component, 0 for a raised event
+    uint8_t source;   // lane, channel or key inside its component, or what a raised event names
     int32_t value;    // the pinball event's payload, or what the raising rule names
 };
 
