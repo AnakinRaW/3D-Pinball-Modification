@@ -1,12 +1,14 @@
 # Port expander
 
-The port expander gives the Teensy eight more inputs. An MCP23008 reads them and signals the Teensy on an interrupt line when one changes. The Teensy then reads the inputs over I²C.
+The port expanders give the Teensy more inputs. Two MCP23008 read them and signal the Teensy on an interrupt line when one changes. The Teensy then reads the inputs over I²C.
 
 ## Circuit
 
-U1, R5, R6 and C1 sit on the port expander board, which a cable joins to the [Teensy motherboard](../motherboard/design.md).
+U1, R5, R6 and C1 sit on the port expander board, which a cable joins to the [Teensy motherboard](../motherboard/design.md). U2 and C2 sit on the second port expander board, which a second cable joins to the motherboard. R7 sits on the motherboard.
 
 ![Port expander schematic](port-expander-schematic.svg)
+
+![Second port expander schematic](port-expander2-schematic.svg)
 
 ### Signal
 
@@ -18,9 +20,13 @@ INT goes to pin [1](../../pin-assignment.md "Interrupt from the port expander").
 
 U1's inputs GP0 to GP7 are the pins E-1 to E-8. Each takes a contact that closes to GND, such as a hit target, a foil of the ball store or the [toggle switch](../controls/design.md#toggle-switch) on E-3. U1's internal pull-up of 100 kΩ holds an open input high. The firmware switches the pull-up on at every input, so an input without a target stays high as well.
 
+U2 is a second MCP23008-E/P on the same bus. Its A0 sits at VDD and its A1 and A2 at GND, which gives it the address 0x21. U2 shares INT with U1. The firmware sets both chips to pull INT low only, as an open drain. R7 and the Teensy's internal pull-up pull INT back up to the 3V3 rail.
+
+U2's inputs GP0 and GP1 are the pins E-9 and E-10. They take the left and the right flipper button, each a microswitch that closes to GND. GP2 to GP7 carry no contact. Their internal pull-ups hold them high.
+
 ### Supply
 
-VDD comes from the Teensy's 3V3. C1 is a 100 nF ceramic. It decouples VDD and sits within 10 mm of it.
+VDD comes from the Teensy's 3V3. C1 and C2 are 100 nF ceramics. Each decouples the VDD of its chip and sits within 10 mm of it.
 
 ## Firmware
 
@@ -30,9 +36,10 @@ When INT goes low, the firmware reads the inputs over `Wire`. The read clears IN
 
 | Qty | Part | Where |
 |---|---|---|
-| 1 | Microchip MCP23008-E/P, PDIP-18 | U1 |
-| 1 | 100 nF ceramic | C1, at U1's VDD |
+| 2 | Microchip MCP23008-E/P, PDIP-18 | U1, U2 |
+| 2 | 100 nF ceramic | C1 at U1's VDD, C2 at U2's VDD |
 | 2 | 4.7 kΩ | R5 and R6, from SDA and SCL to 3V3 |
+| 1 | 4.7 kΩ | R7, from INT to 3V3, on the motherboard |
 
 ## Appendix: derivations
 

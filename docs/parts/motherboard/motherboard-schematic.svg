@@ -1,10 +1,10 @@
-<svg data-boards="motherboard:main" viewBox="0 0 2900 3210" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+<svg data-boards="motherboard:main" viewBox="0 0 2900 3232" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
   <defs>
     <pattern id="holes" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="12" cy="12" r="2.4" fill="#dcd7cb"/>
     </pattern>
   </defs>
-  <rect x="0" y="0" width="2900" height="3210" fill="#ffffff"/>
+  <rect x="0" y="0" width="2900" height="3232" fill="#ffffff"/>
   <text x="30" y="34" font-size="20" font-weight="700" fill="#1a1a1a">Teensy motherboard on a perfboard</text>
   <text x="30" y="56" font-size="13" fill="#666">The GND rail along the top edge, the 3V3 rail along the bottom edge, every connector at the board edge with its pins on one side</text>
   <rect x="30" y="70" width="2840" height="2860" rx="10" fill="#f4f2ec" stroke="#1a1a1a" stroke-width="2.5"/>
@@ -705,6 +705,46 @@
   <line x1="154" y1="2512" x2="194" y2="2512" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-part="wire color legend"/>
   <text x="204" y="2516" font-size="12" font-weight="700" fill="#4d4d4d">I2C, and a signal on the</text>
   <text x="204" y="2532" font-size="12" font-weight="700" fill="#4d4d4d" data-fig="lighting:v_rail">5 V side of a shifter or load</text>
+  <!-- ===== J-PE2-TEENSY to the second port expander board, and R7, INT's pull-up ===== -->
+  <line x1="2394" y1="1000" x2="2380" y2="1000" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-PE2-TEENSY.1"/>
+  <line x1="2380" y1="1000" x2="2380" y2="920" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
+  <line x1="2270" y1="760" x2="2270" y2="1030" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="INT"/>
+  <line x1="2270" y1="760" x2="2270" y2="1030" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="INT"/>
+  <line x1="2270" y1="1030" x2="2394" y2="1030" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="INT"/>
+  <line x1="2270" y1="1030" x2="2394" y2="1030" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="INT" data-ends="J-PE2-TEENSY.5"/>
+  <polyline points="2372,1030 2372,1070 2362,1070" fill="none" stroke="#23862f" stroke-width="5.0" data-net="INT"/>
+  <polyline points="2372,1030 2372,1070 2362,1070" fill="none" stroke="#3cbf4e" stroke-width="2.5" data-net="INT" data-ends="R7.1"/>
+  <line x1="2292" y1="1070" x2="2250" y2="1070" stroke="#9a7d0a" stroke-width="5.0" stroke-linecap="square" data-net="3V3"/>
+  <line x1="2292" y1="1070" x2="2250" y2="1070" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="R7.2"/>
+  <rect x="2292" y="1060" width="70" height="20" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R7"/>
+  <text x="2327" y="1074" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a" data-fig="port-expander:r_pu_board">4.7 kΩ</text>
+  <text x="2327" y="1053" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a">R7</text>
+  <line x1="1720" y1="1100" x2="2394" y2="1100" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SCL"/>
+  <line x1="1720" y1="1100" x2="2394" y2="1100" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SCL" data-ends="J-PE2-TEENSY.3"/>
+  <line x1="1740" y1="1126" x2="2394" y2="1126" stroke="#808080" stroke-width="5.0" stroke-linecap="square" data-net="SDA"/>
+  <line x1="1740" y1="1126" x2="2394" y2="1126" stroke="#ffffff" stroke-width="2.5" stroke-linecap="square" data-net="SDA" data-ends="J-PE2-TEENSY.4"/>
+  <line x1="2250" y1="1152" x2="2394" y2="1152" stroke="#9a7d0a" stroke-width="5.0" stroke-linecap="square" data-net="3V3"/>
+  <line x1="2250" y1="1152" x2="2394" y2="1152" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="J-PE2-TEENSY.2"/>
+  <rect x="2400" y="940" width="220" height="236" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-PE2-TEENSY"/>
+  <text x="2412" y="962" font-size="13" font-weight="700" fill="#333333">J-PE2-TEENSY</text>
+  <text x="2412" y="978" font-size="11" fill="#666">to the second port expander board</text>
+  <text x="2414" y="1004" font-size="12" font-weight="700" fill="#1a1a1a">GND</text>
+  <text x="2414" y="1034" font-size="12" font-weight="700" fill="#1f7a33">INT</text>
+  <text x="2414" y="1104" font-size="12" font-weight="700" fill="#4d4d4d">SCL</text>
+  <text x="2414" y="1130" font-size="12" font-weight="700" fill="#4d4d4d">SDA</text>
+  <text x="2414" y="1156" font-size="12" font-weight="700" fill="#8a6d0b">3V3</text>
+  <circle cx="2400" cy="1000" r="6" fill="#1a1a1a"/>
+  <circle cx="2400" cy="1030" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="2400" cy="1100" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
+  <circle cx="2400" cy="1126" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
+  <circle cx="2400" cy="1152" r="6" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
+  <circle cx="2380" cy="920" r="4" fill="#1a1a1a"/>
+  <circle cx="2270" cy="760" r="4" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="2372" cy="1030" r="4" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="2250" cy="1070" r="4" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
+  <circle cx="1720" cy="1100" r="4" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
+  <circle cx="1740" cy="1126" r="4" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
+  <circle cx="2250" cy="1152" r="4" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
   <!-- ===== Parts ===== -->
   <text x="30" y="2976" font-size="13" font-weight="700" fill="#1a1a1a">Parts</text>
   <text x="30" y="3000" font-size="12" font-weight="700" fill="#1a1a1a">Ref</text>
@@ -740,8 +780,12 @@
   <text x="230" y="3160" font-size="11.5" fill="#444" data-fig="audio:r_gain">100 kΩ resistor</text>
   <text x="560" y="3160" font-size="11.5" fill="#444">1</text>
   <text x="620" y="3160" font-size="11.5" fill="#444">audio</text>
-  <text x="30" y="3182" font-size="11.5" fill="#444">R8</text>
-  <text x="230" y="3182" font-size="11.5" fill="#444" data-fig="display:r_pd_b">100 kΩ resistor</text>
+  <text x="30" y="3182" font-size="11.5" fill="#444">R7</text>
+  <text x="230" y="3182" font-size="11.5" fill="#444" data-fig="port-expander:r_pu_board">4.7 kΩ resistor</text>
   <text x="560" y="3182" font-size="11.5" fill="#444">1</text>
-  <text x="620" y="3182" font-size="11.5" fill="#444">display</text>
+  <text x="620" y="3182" font-size="11.5" fill="#444">port expander</text>
+  <text x="30" y="3204" font-size="11.5" fill="#444">R8</text>
+  <text x="230" y="3204" font-size="11.5" fill="#444" data-fig="display:r_pd_b">100 kΩ resistor</text>
+  <text x="560" y="3204" font-size="11.5" fill="#444">1</text>
+  <text x="620" y="3204" font-size="11.5" fill="#444">display</text>
 </svg>

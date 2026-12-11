@@ -1,4 +1,4 @@
-"""The Teensy motherboard and the port expander board, pin by pin. figures.py loads this file.
+"""The Teensy motherboard and the port expander boards, pin by pin. figures.py loads this file.
 Every part on a board is listed by the subsystem it serves, and its value is that subsystem's
 figure.
 
@@ -10,9 +10,11 @@ carries trigger 3 to 1 on pins 1 to 3, as the coil board's end does. J-SCOOP-TRI
 on the solenoid boards, J-SENSE-TEENSY with GND, 3V3 and sense 3 to 1 on pins 1 to 5.
 J-MB-AMBIENT carries chains A to C and J-MB-PLAYFIELD chains D to F on pins 1 to 3. J-MB-TOUCH
 carries SDA, SCL and 3V3 on pins 1 to 3. J-MB-DISPLAY carries the backlight line, D4, D/C, CS, D7,
-GND, D6, D1, D0, D3, D2, D5 and WR on pins 1 to 13. J-PE-TEENSY joins the two boards and carries
-GND, 3V3, SCL, SDA and INT on pins 1 to 5, pin for pin at both ends. J-MB-ROTARY carries GND, 3V3,
-SCL and SDA on pins 1 to 4. J-PE-STORE carries the wall foil's GND, E-1 and E-2 on pins 1 to 3.
+GND, D6, D1, D0, D3, D2, D5 and WR on pins 1 to 13. J-PE-TEENSY joins the motherboard to the port
+expander board and carries GND, 3V3, SCL, SDA and INT on pins 1 to 5, pin for pin at both ends.
+J-PE2-TEENSY carries them the same way to the second port expander board. J-PE2-FLIPPER carries
+E-9, GND, E-10 and GND on pins 1 to 4, a GND beside each flipper button's input. J-MB-ROTARY
+carries GND, 3V3, SCL and SDA on pins 1 to 4. J-PE-STORE carries the wall foil's GND, E-1 and E-2 on pins 1 to 3.
 J-PE-SWITCH carries the toggle switch's E-3 on pin 1 and its GND on pin 2. J-PE-STANDUP carries
 E-4, GND, E-5 and GND on pins 1 to 4, a GND beside each stand-up target's input, and J-PE-BELLS
 carries E-6, GND, E-7 and GND the same way for the two bells. J-MB-EMITTER carries GND on pin 1
@@ -32,6 +34,7 @@ MB.part("R1", "resistor", value="r_b", listed_in="display")
 MB.part("R2", "resistor", value="r_e", listed_in="break-beam")
 MB.part("R3", "resistor", value="r_pu", listed_in="break-beam")
 MB.part("R4", "resistor", value="r_gain", listed_in="audio")
+MB.part("R7", "resistor", value="r_pu_board", listed_in="port-expander")
 MB.part("R8", "resistor", value="r_pd_b", listed_in="display")
 
 MB.part("J-MB-PWR", "jst_xh", pins=2)
@@ -45,6 +48,7 @@ MB.part("J-COIL-TEENSY", "jst_xh", pins=3)
 MB.part("J-SCOOP-TRIG", "header_male", pins=1)
 MB.part("J-SENSE-TEENSY", "jst_xh", pins=5)
 MB.part("J-PE-TEENSY", "jst_xh", pins=5)
+MB.part("J-PE2-TEENSY", "jst_xh", pins=5)
 MB.part("J-MB-ROTARY", "jst_xh", pins=4)
 MB.part("J-MB-EMITTER", "jst_xh", pins=2)
 MB.part("J-MB-RECEIVER", "jst_xh", pins=2)
@@ -53,10 +57,10 @@ MB.part("J-MB-RECEIVER", "jst_xh", pins=2)
 MB.net("5V", "J-MB-PWR.2", "D1.A", "A2.VCC#2", "R4.1", color="red", label="5 V", rail="5V")
 MB.net("VIN", "D1.K", "D2.K", "A1.Vin", "R2.1", color="red", label="VIN", rail="VIN")
 MB.net("GND", "J-MB-PWR.1", "A1.GND", "A1.GND#2", "A1.GND#3", "A2.GND", "J-MB-DISPLAY.6",
-       "J-IR-TEENSY.1", "J-SENSE-TEENSY.1", "J-PE-TEENSY.1", "J-MB-ROTARY.1", "J-MB-EMITTER.1", "J-MB-RECEIVER.1",
-       "R8.1", color="black", label="GND", rail="gnd")
+       "J-IR-TEENSY.1", "J-SENSE-TEENSY.1", "J-PE-TEENSY.1", "J-PE2-TEENSY.1", "J-MB-ROTARY.1",
+       "J-MB-EMITTER.1", "J-MB-RECEIVER.1", "R8.1", color="black", label="GND", rail="gnd")
 MB.net("3V3", "R3.2", "J-MB-TOUCH.3", "J-IR-TEENSY.8", "J-SENSE-TEENSY.2", "J-PE-TEENSY.2",
-       "J-MB-ROTARY.2",
+       "J-PE2-TEENSY.2", "J-MB-ROTARY.2", "R7.2",
        "A1.3.3V", "A1.3.3V#2", color="yellow", label="3V3", rail=TEENSY_RAIL)
 MB.unconnected("D2.A", why="D2 is soldered onto the Teensy, from its VUSB hole, which the "
                "inventory's teensy41 entry does not hold among its pins, to its VIN pin")
@@ -105,10 +109,12 @@ MB.net("TOUCH-SCL", "A1.24", "J-MB-TOUCH.2", color="white", label="SCL",
 MB.net("TOUCH-SDA", "A1.25", "J-MB-TOUCH.1", color="white", label="SDA",
        teensy="SDA to the touch controller")
 
-# -- Wire: the rotary sensor, and over J-PE-TEENSY the port expander board --------------------------------------
-MB.net("SDA", "A1.18", "J-PE-TEENSY.4", "J-MB-ROTARY.4", color="white", label="SDA", teensy="SDA on Wire")
-MB.net("SCL", "A1.19", "J-PE-TEENSY.3", "J-MB-ROTARY.3", color="white", label="SCL", teensy="SCL on Wire")
-MB.net("INT", "A1.1", "J-PE-TEENSY.5", color="green", label="INT",
+# -- Wire: the rotary sensor, and over J-PE-TEENSY and J-PE2-TEENSY the two port expander boards ------
+MB.net("SDA", "A1.18", "J-PE-TEENSY.4", "J-PE2-TEENSY.4", "J-MB-ROTARY.4", color="white",
+       label="SDA", teensy="SDA on Wire")
+MB.net("SCL", "A1.19", "J-PE-TEENSY.3", "J-PE2-TEENSY.3", "J-MB-ROTARY.3", color="white",
+       label="SCL", teensy="SCL on Wire")
+MB.net("INT", "A1.1", "J-PE-TEENSY.5", "J-PE2-TEENSY.5", "R7.1", color="green", label="INT",
        teensy="Interrupt from the port expander")
 
 # -- solenoids ----------------------------------------------------------------------------------
@@ -124,40 +130,72 @@ MB.net("FEED", "R2.2", "J-MB-EMITTER.2", color="red", label="feed")
 MB.net("RECEIVER", "A1.31", "R3.1", "J-MB-RECEIVER.2", color="green", label="receiver",
        teensy="Receiver output of the ball drain gate")
 
-# -- the port expander board ------------------------------------------------------------------
+# -- the port expanders, one board each ---------------------------------------------------------
+# U1 at the address 0x20 reads the contacts, U2 at 0x21 the flipper buttons. Each board has a cable
+# to the motherboard.
+
+
+def contacts_chip(b):
+    """U1 with C1, the bus pull-ups R5 and R6 and the contacts' headers on board b. Returns the
+    pins it puts on GND, 3V3, SCL, SDA and INT."""
+    b.part("U1", "mcp23008_p", type="MCP23008-E/P", listed_in="port-expander")
+    b.part("R5", "resistor", value="r_pu_board", listed_in="port-expander")
+    b.part("R6", "resistor", value="r_pu_board", listed_in="port-expander")
+    b.part("C1", "ceramic_k15", type="K104K15X7RF5TL2", value="c1", listed_in="port-expander")
+    b.part("J-PE-STORE", "header_male", pins=3)
+    b.part("J-PE-SWITCH", "header_male", pins=2)
+    b.part("J-PE-STANDUP", "header_male", pins=4)
+    b.part("J-PE-BELLS", "header_male", pins=4)
+    for n, conn, pin in ((1, "J-PE-STORE", 2), (2, "J-PE-STORE", 3), (3, "J-PE-SWITCH", 1),
+                         (4, "J-PE-STANDUP", 1), (5, "J-PE-STANDUP", 3), (6, "J-PE-BELLS", 1),
+                         (7, "J-PE-BELLS", 3)):
+        b.net(f"E-{n}", f"U1.{9 + n}", f"{conn}.{pin}", color="green", label=f"E-{n}")
+    b.contact("J-PE-STORE.2", "J-PE-STORE.1",
+              what="a stored ball between the front and the wall foil")
+    b.contact("J-PE-STORE.3", "J-PE-STORE.1",
+              what="a stored ball between the back and the wall foil")
+    b.contact("J-PE-SWITCH.1", "J-PE-SWITCH.2", what="the toggle switch in position 1")
+    b.contact("J-PE-BELLS.1", "J-PE-BELLS.2", what="the ball between bell 1 and the bell foil")
+    b.contact("J-PE-BELLS.3", "J-PE-BELLS.4", what="the ball between bell 2 and the bell foil")
+    # the stand-up targets have no design yet, so J-PE-STANDUP declares no contact
+    b.unconnected("U1.7", why="NC, DS20001919F Table 1-1")
+    b.unconnected("U1.17", why="E-8 carries no contact, U1's pull-up holds it high")
+    return {"GND": ["U1.3", "U1.4", "U1.5", "U1.9", "C1.2", "J-PE-STORE.1", "J-PE-SWITCH.2",
+                    "J-PE-STANDUP.2", "J-PE-STANDUP.4", "J-PE-BELLS.2", "J-PE-BELLS.4"],
+            "3V3": ["U1.6", "U1.18", "C1.1", "R5.2", "R6.2"],
+            "SCL": ["U1.1", "R6.1"], "SDA": ["U1.2", "R5.1"], "INT": ["U1.8"]}
+
+
+def flipper_chip(b):
+    """U2 with C2 and the flipper buttons' header on board b, its A0 at 3V3 for the address
+    0x21. Returns the pins it puts on GND, 3V3, SCL, SDA and INT."""
+    b.part("U2", "mcp23008_p", type="MCP23008-E/P", listed_in="port-expander")
+    b.part("C2", "ceramic_k15", type="K104K15X7RF5TL2", value="c1", listed_in="port-expander")
+    b.part("J-PE2-FLIPPER", "header_male", pins=4)
+    for n, pin in ((9, 1), (10, 3)):
+        b.net(f"E-{n}", f"U2.{n + 1}", f"J-PE2-FLIPPER.{pin}", color="green", label=f"E-{n}")
+    b.contact("J-PE2-FLIPPER.1", "J-PE2-FLIPPER.2", what="the left flipper button's microswitch")
+    b.contact("J-PE2-FLIPPER.3", "J-PE2-FLIPPER.4", what="the right flipper button's microswitch")
+    b.unconnected("U2.7", why="NC, DS20001919F Table 1-1")
+    b.unconnected("U2.12", "U2.13", "U2.14", "U2.15", "U2.16", "U2.17",
+                  why="E-11 to E-16 carry no contact, U2's pull-ups hold them high")
+    return {"GND": ["U2.3", "U2.4", "U2.9", "C2.2", "J-PE2-FLIPPER.2", "J-PE2-FLIPPER.4"],
+            "3V3": ["U2.5", "U2.6", "U2.18", "C2.1"],
+            "SCL": ["U2.1"], "SDA": ["U2.2"], "INT": ["U2.8"]}
+
+
+def bus(b, header, chip):
+    """The XH header to the motherboard on board b, and the nets it carries to the chip."""
+    b.part(header, "jst_xh", pins=5)
+    b.net("GND", f"{header}.1", *chip["GND"], color="black", label="GND", rail="gnd")
+    b.net("3V3", f"{header}.2", *chip["3V3"], color="yellow", label="3V3", rail=TEENSY_RAIL)
+    b.net("SDA", f"{header}.4", *chip["SDA"], color="white", label="SDA", teensy="SDA on Wire")
+    b.net("SCL", f"{header}.3", *chip["SCL"], color="white", label="SCL", teensy="SCL on Wire")
+    b.net("INT", f"{header}.5", *chip["INT"], color="green", label="INT",
+          teensy="Interrupt from the port expander")
+
+
 PE = SCHEMATIC.board("expander", "Port expander board")
-PE.part("U1", "mcp23008_p", type="MCP23008-E/P", listed_in="port-expander")
-PE.part("R5", "resistor", value="r_pu_board", listed_in="port-expander")
-PE.part("R6", "resistor", value="r_pu_board", listed_in="port-expander")
-PE.part("C1", "ceramic_k15", type="K104K15X7RF5TL2", value="c1", listed_in="port-expander")
-PE.part("J-PE-TEENSY", "jst_xh", pins=5)
-PE.part("J-PE-STORE", "header_male", pins=3)
-PE.part("J-PE-SWITCH", "header_male", pins=2)
-PE.part("J-PE-STANDUP", "header_male", pins=4)
-PE.part("J-PE-BELLS", "header_male", pins=4)
-
-PE.net("GND", "J-PE-TEENSY.1", "U1.3", "U1.4", "U1.5", "U1.9", "C1.2", "J-PE-STORE.1",
-       "J-PE-SWITCH.2", "J-PE-STANDUP.2", "J-PE-STANDUP.4", "J-PE-BELLS.2", "J-PE-BELLS.4",
-       color="black", label="GND", rail="gnd")
-PE.net("3V3", "J-PE-TEENSY.2", "U1.6", "U1.18", "C1.1", "R5.2", "R6.2", color="yellow",
-       label="3V3", rail=TEENSY_RAIL)
-PE.net("SDA", "J-PE-TEENSY.4", "U1.2", "R5.1", color="white", label="SDA",
-       teensy="SDA on Wire")
-PE.net("SCL", "J-PE-TEENSY.3", "U1.1", "R6.1", color="white", label="SCL",
-       teensy="SCL on Wire")
-PE.net("INT", "J-PE-TEENSY.5", "U1.8", color="green", label="INT",
-       teensy="Interrupt from the port expander")
-PE.unconnected("U1.7", why="NC, DS20001919F Table 1-1")
-
-# -- contacts on the port expander --------------------------------------------------------------
-for n, conn, pin in ((1, "J-PE-STORE", 2), (2, "J-PE-STORE", 3), (3, "J-PE-SWITCH", 1),
-                     (4, "J-PE-STANDUP", 1), (5, "J-PE-STANDUP", 3), (6, "J-PE-BELLS", 1),
-                     (7, "J-PE-BELLS", 3)):
-    PE.net(f"E-{n}", f"U1.{9 + n}", f"{conn}.{pin}", color="green", label=f"E-{n}")
-PE.contact("J-PE-STORE.2", "J-PE-STORE.1", what="a stored ball between the front and the wall foil")
-PE.contact("J-PE-STORE.3", "J-PE-STORE.1", what="a stored ball between the back and the wall foil")
-PE.contact("J-PE-SWITCH.1", "J-PE-SWITCH.2", what="the toggle switch in position 1")
-PE.contact("J-PE-BELLS.1", "J-PE-BELLS.2", what="the ball between bell 1 and the bell foil")
-PE.contact("J-PE-BELLS.3", "J-PE-BELLS.4", what="the ball between bell 2 and the bell foil")
-# the stand-up targets have no design yet, so J-PE-STANDUP declares no contact
-PE.unconnected("U1.17", why="E-8 carries no contact, U1's pull-up holds it high")
+bus(PE, "J-PE-TEENSY", contacts_chip(PE))
+PE2 = SCHEMATIC.board("expander2", "Second port expander board")
+bus(PE2, "J-PE2-TEENSY", flipper_chip(PE2))

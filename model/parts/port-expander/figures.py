@@ -2,7 +2,8 @@
 from figcheck import *
 
 MODEL = Model.at(__file__, "port-expander",
-                 drawings=["port-expander-schematic.svg", "expander-board.svg"],
+                 drawings=["port-expander-schematic.svg", "expander-board.svg",
+                           "expander2-board.svg", "port-expander2-schematic.svg"],
                  documents=["../../firmware/io/port-expander.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 
@@ -122,10 +123,14 @@ MODEL.net("SCL",
           reads("U1 SCL", src="DS20001919F, Table 1-1: SCL is U1's serial clock input"),
           pull("R6", TEENSY_RAIL, src=_R56),
           teensy="SCL on Wire")
+_ODR = ("DS20001919F, Register 1-6: the port expander's set-up writes IOCON.ODR = 1 at each chip "
+        "before GPINTEN, so INT drives open-drain and active low")
 MODEL.net("INT",
-          drives("U1 INT", "push-pull", rail=TEENSY_RAIL,
-                 src="DS20001919F, Register 1-6: IOCON at POR has ODR = 0 and INTPOL = 0, so "
-                     "INT drives push-pull and active low"),
+          drives("U1 INT", "open-drain", src=_ODR),
+          drives("U2 INT", "open-drain", src=_ODR),
+          pull("R7", TEENSY_RAIL, src="design.md, R7 from INT to 3V3 on the motherboard"),
+          pull("the Teensy's internal pull-up", TEENSY_RAIL,
+               src="the port expander's set-up runs the INT pin as INPUT_PULLUP"),
           teensy="Interrupt from the port expander")
 
 MODEL.draws(pool="driver tick")      # a read requested every t_poll

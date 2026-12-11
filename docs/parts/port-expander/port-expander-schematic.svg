@@ -1,5 +1,5 @@
-<svg data-boards="motherboard:expander" viewBox="0 0 1130 940" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
-  <rect x="0" y="0" width="1130" height="940" fill="#ffffff"/>
+<svg data-boards="motherboard:expander" viewBox="0 0 1130 960" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <rect x="0" y="0" width="1130" height="960" fill="#ffffff"/>
   <text x="30" y="34" font-size="20" font-weight="700" fill="#1a1a1a">Port expander</text>
   <text x="30" y="56" font-size="13" fill="#666">U1 on the port expander board adds the input pins E-1 to E-8 and signals the Teensy on INT when one changes</text>
 
@@ -14,20 +14,20 @@
   <text x="74" y="214" font-size="11.5" fill="#777">motherboard</text>
 
   <text x="258" y="164" text-anchor="end" font-size="13" font-weight="700" fill="#8a6d0b">3V3</text>
-  <text x="258" y="180" text-anchor="end" font-size="11.5" fill="#777">pin 4</text>
+  <text x="258" y="180" text-anchor="end" font-size="11.5" fill="#777">pin 2</text>
 
   <text x="258" y="356" text-anchor="end" font-size="13" font-weight="700" fill="#4d4d4d">SDA</text>
-  <text x="258" y="372" text-anchor="end" font-size="11.5" fill="#777">pin 3</text>
+  <text x="258" y="372" text-anchor="end" font-size="11.5" fill="#777">pin 4</text>
 
   <text x="258" y="416" text-anchor="end" font-size="13" font-weight="700" fill="#4d4d4d">SCL</text>
-  <text x="258" y="432" text-anchor="end" font-size="11.5" fill="#777">pin 2</text>
+  <text x="258" y="432" text-anchor="end" font-size="11.5" fill="#777">pin 3</text>
 
   <text x="258" y="476" text-anchor="end" font-size="13" font-weight="700" fill="#1f7a33">INT</text>
-  <text x="258" y="492" text-anchor="end" font-size="11.5" fill="#777">pin 1</text>
+  <text x="258" y="492" text-anchor="end" font-size="11.5" fill="#777">pin 5</text>
 
   <circle cx="270" cy="730" r="6" fill="#1a1a1a"/>
   <text x="258" y="734" text-anchor="end" font-size="13" font-weight="700" fill="#1a1a1a">GND</text>
-  <text x="258" y="716" text-anchor="end" font-size="11.5" fill="#777">pin 5</text>
+  <text x="258" y="716" text-anchor="end" font-size="11.5" fill="#777">pin 1</text>
 
   <!-- one bracket over both bus pins, so the bus label belongs to SDA and SCL together -->
   <polyline points="214,346 208,346 208,436 214,436" fill="none" stroke="#999" stroke-width="1"/>
@@ -180,15 +180,18 @@
   <text x="150" y="834" font-size="12" font-weight="700" fill="#1a1a1a">Part</text>
   <text x="420" y="834" font-size="12" font-weight="700" fill="#1a1a1a">Qty</text>
   <line x1="30" y1="842" x2="460" y2="842" stroke="#ccc" stroke-width="1"/>
-  <text x="30" y="862" font-size="11.5" fill="#444">U1</text>
+  <text x="30" y="862" font-size="11.5" fill="#444">U1, U2</text>
   <text x="150" y="862" font-size="11.5" fill="#444">Microchip MCP23008-E/P, PDIP-18</text>
-  <text x="420" y="862" font-size="11.5" fill="#444">1</text>
-  <text x="30" y="884" font-size="11.5" fill="#444">C1</text>
+  <text x="420" y="862" font-size="11.5" fill="#444">2</text>
+  <text x="30" y="884" font-size="11.5" fill="#444">C1, C2</text>
   <text x="150" y="884" font-size="11.5" fill="#444" data-fig="c1">100 nF ceramic</text>
-  <text x="420" y="884" font-size="11.5" fill="#444">1</text>
-  <text x="30" y="906" font-size="11.5" fill="#444">R5 and R6</text>
+  <text x="420" y="884" font-size="11.5" fill="#444">2</text>
+  <text x="30" y="906" font-size="11.5" fill="#444">R5, R6</text>
   <text x="150" y="906" font-size="11.5" fill="#444" data-fig="r_pu_board">4.7 kΩ</text>
   <text x="420" y="906" font-size="11.5" fill="#444">2</text>
+  <text x="30" y="928" font-size="11.5" fill="#444">R7</text>
+  <text x="150" y="928" font-size="11.5" fill="#444" data-fig="r_pu_board">4.7 kΩ, on the motherboard</text>
+  <text x="420" y="928" font-size="11.5" fill="#444">1</text>
   <!-- ===== pins and junctions of the light wires, on top ===== -->
   <circle cx="270" cy="160" r="6" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
   <circle cx="270" cy="360" r="6" fill="#ffffff" stroke="#808080" stroke-width="1.5"/>
