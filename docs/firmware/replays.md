@@ -24,8 +24,8 @@ A driver event stands as `{"at":…,"type":"solenoidHit","source":1,"payload":0}
 | `score` | `player`, `score` | when a player's score changes |
 | `lost` | `count` | when entries fit into the buffer again after it was full, or first in a replay whose game started before the recorder had listed its folder |
 | `limit` | none | when the file has reached its size limit, as its last entry |
-| `mode` | `mode`, `outcome`: `started`, `completed` or `failed` | when a mode starts or ends, once the mode stack runs games |
-| `ball` | `player`, `ball` | when a ball begins, once the classes of the game files count balls |
+| `mode` | `mode`, `outcome`: `started`, `completed` or `failed` | when a mode other than the base mode starts or ends. Every end without the mode's completion is `failed`, the game's stop included |
+| `ball` | `player`, `ball` | when a ball begins, with the ball counted from 1. An extra ball repeats the number |
 
 ## Writing during a game
 

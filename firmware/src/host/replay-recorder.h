@@ -1,19 +1,20 @@
 // Records every game the host runs into a replay file on the SD card, which the Arcade plays back
 // on the firmware's code. A replay names the firmware, the machine config, the game and its seed,
-// then holds every driver event the host dispatched with its time, and the game's phases and
-// scores between them. The file grows while the game runs, so a power cut loses about the last
-// second. The folder keeps the newest replays and drops the oldest.
+// then holds every driver event the host dispatched with its time, and the game's phases, scores,
+// balls and modes between them. The file grows while the game runs, so a power cut loses about the
+// last second. The folder keeps the newest replays and drops the oldest.
 //
 // Design: docs/firmware/replays.md.
 #pragma once
 #include "drivers/storage-service.h"
+#include "game/game-journal.h"
 #include "host/game-host.h"
 #include "io/card-appender.h"
 #include <cstddef>
 #include <stddef.h>
 #include <stdint.h>
 
-class ReplayRecorder : public GameRecorder {
+class ReplayRecorder : public GameRecorder, public GameJournal {
 public:
     /// The folder of the replays at the card's root.
     static constexpr char FOLDER[] = "/replays";   // replays.md: files
@@ -119,6 +120,12 @@ public:
     void dispatched(const DriverEvent& e) override;
     void entered(GameHost::Phase phase, uint32_t now) override;
     void scored(uint8_t player, int64_t score, uint32_t now) override;
+
+    /// Writes a ball record at the time nowUs() gives.
+    void ballStarted(uint8_t player, uint8_t ball) override;
+
+    /// Writes a mode record at the time nowUs() gives.
+    void modeChanged(const char* mode, ModeOutcome outcome) override;
 
 private:
     /// The bytes of a file name inside the folder, which leaves room for FOLDER and a slash.

@@ -22,6 +22,10 @@ constexpr uint32_t DECIMAL = 10;   // the base of a number's digits
 
 /// The phases as a replay names them, in the order of GameHost::Phase.
 constexpr const char* PHASE_NAMES[] = {"stopped", "intro", "play", "post_game"};
+constexpr const char* OUTCOME_NAMES[] = {"started", "completed", "failed"};
+static_assert(sizeof OUTCOME_NAMES / sizeof OUTCOME_NAMES[0] ==
+                  size_t(GameJournal::ModeOutcome::FAILED) + 1,
+              "an outcome without a name");
 static_assert(sizeof PHASE_NAMES / sizeof PHASE_NAMES[0] == size_t(GameHost::Phase::POST_GAME) + 1,
               "every phase has a name");
 
@@ -438,6 +442,32 @@ void ReplayRecorder::scored(uint8_t player, int64_t score, uint32_t now) {
     const Field fields[] = {
         {"record", "score", 0}, {"player", nullptr, player}, {"score", nullptr, score}};
     add(since(now), fields, sizeof fields / sizeof fields[0]);
+}
+
+void ReplayRecorder::ballStarted(uint8_t player, uint8_t ball) {
+    if (waiting != nullptr) {
+        waitingEntries = waitingEntries + 1;
+        return;
+    }
+    if (!active) {
+        return;
+    }
+    const Field fields[] = {
+        {"record", "ball", 0}, {"player", nullptr, player}, {"ball", nullptr, ball}};
+    add(since(nowUs()), fields, sizeof fields / sizeof fields[0]);
+}
+
+void ReplayRecorder::modeChanged(const char* mode, ModeOutcome outcome) {
+    if (waiting != nullptr) {
+        waitingEntries = waitingEntries + 1;
+        return;
+    }
+    if (!active) {
+        return;
+    }
+    const Field fields[] = {
+        {"record", "mode", 0}, {"mode", mode, 0}, {"outcome", OUTCOME_NAMES[size_t(outcome)], 0}};
+    add(since(nowUs()), fields, sizeof fields / sizeof fields[0]);
 }
 
 uint64_t ReplayRecorder::since(uint32_t stamp) {

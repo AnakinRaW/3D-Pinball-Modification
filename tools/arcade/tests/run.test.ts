@@ -85,11 +85,11 @@ describe("a run's file", () => {
     // the replay the firmware's recorder test expects, without the carriage returns of a Windows checkout
     const machine = readFileSync(resolve("../../firmware/tests/test_replay-recorder/replay.run.json"), "utf8").replaceAll("\r", "");
     const read = parseRecording(machine) as { run: Recording };
-    expect(read.run.events).toHaveLength(6);
+    expect(read.run.events).toHaveLength(9);
     expect(read.run.virtual).toEqual([]);
     expect(serializeRecording(read.run)).toBe(machine);
     const cut = parseRecording(machine.slice(0, machine.indexOf('"ballDrained"'))) as { run: Recording };
-    expect([cut.run.cut, cut.run.events.length, cut.run.lengthUs]).toEqual([true, 4, 800]);
+    expect([cut.run.cut, cut.run.events.length, cut.run.lengthUs]).toEqual([true, 6, 900]);
   });
 
   it("keeps driver events in the host's order where one driver stamped earlier than the event before", () => {

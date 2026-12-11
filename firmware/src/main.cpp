@@ -175,8 +175,8 @@ DMAMEM static ReplayRecorder replays(storage, replayBuffer, sizeof replayBuffer,
 
 // The light shows of the modes of the game read last. Its constructor runs at the start.
 EXTMEM static GameLights gameLights(lamps);
-static Machine machine{screen, sounds,  lamps,       videoPlayer,
-                       files,  seaLion, viewFiles(), &gameLights};
+static Machine machine{screen,      sounds,      lamps,   videoPlayer, files,   seaLion,
+                       viewFiles(), &gameLights, nullptr, nullptr,     &replays};
 static FilmCoils filmCoils(BOOT_FILM_COILS, BOOT_FILM_COIL_COUNT, fireFilmCoil);
 // The host's show player holds its steps in RAM2. Its constructor runs at the start.
 DMAMEM static HostLights hostLights(lamps);

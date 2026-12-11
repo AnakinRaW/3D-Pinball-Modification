@@ -1,14 +1,15 @@
 // Tests on the computer the replay recorder on a fake card in memory. The test plays the host,
-// which hands the recorder a game's start, its events, phases and scores, and the storage task,
-// and moves the clock itself.
+// which hands the recorder a game's start, its events, phases and scores, the game, which hands it
+// balls and modes, and the storage task, and moves the clock itself.
 //
 //   name        a title becomes a replay's name in lowercase letters and hyphens, and a title that
 //               leaves none takes the game's id
 //   number      a replay's number reads from its file name, and every other name is refused
-//   file        a game's replay holds the header, every event, phase and score with its time, and
-//               the closing lines with the length, as replay.run.json beside this file holds it
-//   schema      every field, driver event, record and phase the recorder writes is one the replay
-//               schema names, and the schema names every driver event type
+//   file        a game's replay holds the header, every event, phase, score, ball and mode with
+//               its time, and the closing lines with the length, as replay.run.json beside this
+//               file holds it
+//   schema      every field, driver event, record, phase and outcome the recorder writes is one the
+//               replay schema names, and the schema names every driver event type
 //   time       the time counts from the game's start beyond the clock's wrap, and an event stamped
 //               late keeps its place
 //   lost        entries that find the buffer full are counted and stand as one lost record
@@ -365,8 +366,13 @@ static void testFile() {
     rig.recorder.scored(0, 100, GPT2_CNT);
     GPT2_CNT = 1800;
     rig.recorder.entered(GameHost::Phase::PLAY, GPT2_CNT);
+    rig.recorder.ballStarted(0, 1);
+    GPT2_CNT = 1900;
+    rig.recorder.modeChanged("lanes", GameJournal::ModeOutcome::STARTED);
     GPT2_CNT = 2000;
     rig.event(DriverEventType::BALL_DRAINED, 0, 7);
+    GPT2_CNT = 2100;
+    rig.recorder.modeChanged("lanes", GameJournal::ModeOutcome::COMPLETED);
     GPT2_CNT = 2500;
     rig.recorder.entered(GameHost::Phase::STOPPED, GPT2_CNT);
     TEST_ASSERT_FALSE(rig.recorder.recording());
@@ -400,6 +406,13 @@ static void testSchema() {
         GPT2_CNT = GPT2_CNT + 100;
         rig.recorder.entered(phase, GPT2_CNT);
         rig.recorder.scored(1, 5, GPT2_CNT);
+    }
+    rig.recorder.ballStarted(1, 2);
+    const GameJournal::ModeOutcome outcomes[] = {GameJournal::ModeOutcome::STARTED,
+                                                 GameJournal::ModeOutcome::COMPLETED,
+                                                 GameJournal::ModeOutcome::FAILED};
+    for (const GameJournal::ModeOutcome outcome : outcomes) {
+        rig.recorder.modeChanged("lanes", outcome);
     }
     for (size_t i = 0; i < DRIVER_EVENT_NAME_COUNT; ++i) {
         rig.event(DriverEventType(i), 0, 0);
@@ -436,11 +449,14 @@ static void testSchema() {
             if (entry["phase"].is<const char*>()) {
                 TEST_ASSERT_TRUE(holds(properties["phase"]["enum"], entry["phase"]));
             }
+            if (entry["outcome"].is<const char*>()) {
+                TEST_ASSERT_TRUE(holds(properties["outcome"]["enum"], entry["outcome"]));
+            }
         }
         TEST_ASSERT_TRUE(named);
         records = records + 1;
     }
-    TEST_ASSERT_EQUAL_UINT32(7, records);
+    TEST_ASSERT_EQUAL_UINT32(11, records);
 }
 
 static void testTime() {
@@ -650,6 +666,8 @@ static void testEarly() {
     GPT2_CNT = GPT2_CNT + 100;
     rig.event(DriverEventType::SOLENOID_HIT, 0, 0);
     rig.recorder.scored(0, 10, GPT2_CNT);
+    rig.recorder.ballStarted(0, 1);
+    rig.recorder.modeChanged("lanes", GameJournal::ModeOutcome::STARTED);
     GPT2_CNT = GPT2_CNT + 100;
     rig.recorder.entered(GameHost::Phase::PLAY, GPT2_CNT);
     rig.settle();
@@ -661,7 +679,7 @@ static void testEarly() {
     const std::string text = rig.file("/replays/free-play-000005.run.json");
     TEST_ASSERT_TRUE(text.find("\"seed\": 9,\n") != std::string::npos);
     TEST_ASSERT_TRUE(text.find("\"events\": [\n"
-                               "    {\"at\":200,\"record\":\"lost\",\"count\":2},\n"
+                               "    {\"at\":200,\"record\":\"lost\",\"count\":4},\n"
                                "    {\"at\":200,\"record\":\"phase\",\"phase\":\"play\"},\n"
                                "    {\"at\":200,\"type\":\"ballDrained\"") != std::string::npos);
 
