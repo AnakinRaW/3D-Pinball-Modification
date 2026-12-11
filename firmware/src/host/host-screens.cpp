@@ -429,7 +429,7 @@ void HostScreens::openSettings() {
         return;
     }
     games.close();
-    settings.openSettings();
+    settings.openSettings(shownCard < cardCount ? cardGame[shownCard] : nullptr);
 }
 
 void HostScreens::openLevels(bool sound) {
@@ -443,6 +443,18 @@ void HostScreens::openLevels(bool sound) {
 void HostScreens::openEffects() {
     if (stage() == Stage::SETTINGS) {
         settings.openEffects();
+    }
+}
+
+void HostScreens::openGameSettings() {
+    if (stage() == Stage::SETTINGS) {
+        settings.openGameSettings();
+    }
+}
+
+void HostScreens::stepSetting(uint8_t i) {
+    if (stage() == Stage::GAME_SETTINGS) {
+        settings.stepSetting(i);
     }
 }
 

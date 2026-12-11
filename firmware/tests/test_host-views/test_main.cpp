@@ -33,6 +33,9 @@
 //                    cards from the last game to the first, and keeps Play off for a broken game
 //   settings         the four tiles report their pages, Status glows red for a fault, and the
 //                    switch of the animated background reports
+//   game-settings    Settings shows the row of a game with settings beside Service, and the
+//                    game's page lists its settings with their values, reports a tap and shows a
+//                    value anew
 //   levels           the levels show and report their values, each from 0 to 100 %
 //   service          the steps report their pages, the firmware and the config show, and a change
 //                    of the lights' adapter asks first and warns before the larger one
@@ -86,6 +89,7 @@
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/effects-view.h"
+#include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -1355,7 +1359,7 @@ void testSettings() {
     // the tiles come from settings-view.yml
     TEST_ASSERT_EQUAL_PTR(status, v.built().object("status"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1 fault"));
-    TEST_ASSERT_NOT_NULL(find(v.root(), "Set up this machine"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "Machine setup"));
     // a tile's detail with its icons stands in one line inside the tile
     lv_obj_t* detail = find(v.root(), " 70 %");
     lv_area_t d;
@@ -1363,6 +1367,50 @@ void testSettings() {
     lv_obj_get_coords(detail, &d);
     lv_obj_get_coords(lv_obj_get_parent(detail), &t);
     TEST_ASSERT_TRUE(d.x2 < t.x2 && d.y2 < t.y2);
+}
+
+// game settings: Settings builds the game's row beside Service only for a game with settings, and
+// the game's page lists the settings with their values, reports a tap on one and shows its value
+// anew.
+void testGameSettings() {
+    Rig rig;
+    SettingsView settings;
+    SettingsView::State s;
+    settings.build(rig.parent, s, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(settings.built().object("game"));
+    lv_area_t service;
+    lv_obj_get_coords(settings.built().object("service"), &service);
+    const int32_t full = service.x2 - service.x1;
+    s.game = "Star Hunt";
+    settings.build(rig.parent, s, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(settings.root(), "Star Hunt"));
+    tapText(settings.root(), "Star Hunt");
+    TEST_ASSERT_EQUAL_INT32(SettingsView::GAME, last.action);
+    lv_area_t game;
+    lv_obj_get_coords(settings.built().object("service"), &service);
+    lv_obj_get_coords(settings.built().object("game"), &game);
+    TEST_ASSERT_TRUE(service.x2 - service.x1 < full);
+    TEST_ASSERT_TRUE(service.x2 < game.x1);
+
+    GameSettingsView v;
+    const GameSettingsView::Setting list[] = {{"Balls", "3"}, {"Difficulty", "normal"}};
+    v.build(rig.parent, "STAR HUNT", list, 2, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "STAR HUNT"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "normal"));
+    tapText(v.root(), "Difficulty");
+    TEST_ASSERT_EQUAL_INT32(GameSettingsView::SETTING, last.action);
+    TEST_ASSERT_EQUAL_INT32(1, last.value);
+    v.show(1, "hard");
+    TEST_ASSERT_NOT_NULL(find(v.root(), "hard"));
+    TEST_ASSERT_NULL(find(v.root(), "normal"));
+    // the rows come from game-settings-view.yml, and its row gives the objects of the last
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Difficulty")),
+                          v.built().object("setting"));
+    tapText(v.root(), LV_SYMBOL_LEFT);
+    TEST_ASSERT_EQUAL_INT32(GameSettingsView::BACK, last.action);
 }
 
 // effects: Effects lists a switch for the animated background and one for the boot film, each
@@ -1985,6 +2033,7 @@ int main() {
     RUN_TEST(testGames);
     RUN_TEST(testGamesPreview);
     RUN_TEST(testSettings);
+    RUN_TEST(testGameSettings);
     RUN_TEST(testEffects);
     RUN_TEST(testLevels);
     RUN_TEST(testService);

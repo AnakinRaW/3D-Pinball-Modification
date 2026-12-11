@@ -47,6 +47,7 @@ export const LAYOUT_SCENES: Record<string, string[]> = {
   "effects-view": ["effects"],
   "game-card": ["games", "broken-game"],
   "game-over-view": ["game-over", "game-over-best", "game-over-single", "game-over-single-best", "game-over-single-missed"],
+  "game-settings-view": ["game-settings"],
   "games-view": ["games", "broken-game"],
   "high-scores-view": ["high-scores", "high-scores-champions"],
   "launch-card-view": ["launch-card"],

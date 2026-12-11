@@ -56,6 +56,8 @@
 //   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
 //                silences every channel and gives the levels back
 //   effects      the switches on Effects stand in the config
+//   game-settings  Settings leads to the settings of the game the choice showed, and a tap moves
+//                a setting on and writes the game's file
 //   touch-calibration  a finger that rests on each mark long enough takes it at its average
 //                reading, a short or a moving touch does not, and the four marks give the edges
 //   service      Service names the firmware and the config, saves the lights adapter, and its
@@ -1714,6 +1716,38 @@ static void testEffects() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static void defineRated(GameBuilder& g) {
+    g.setting("rounds", "Balls", 3, 1, 5).setting("level", "Difficulty", {"easy", "hard"});
+    g.variable("score");
+    g.mode(ModeName{"base"}).priority(0);
+}
+
+static void testGameSettings() {
+    static GameInterpreter rated("rated", "Rated", defineRated);
+    Game* const games[] = {&rated, &gameA};
+    CardFault inserted;
+    card.files["/games/rated/settings.yml"] = "rounds: 5\n";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    screens.openGameSettings();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_SETTINGS);
+    // The page shows the values the file holds, and a tap past the largest leads to the smallest.
+    TEST_ASSERT_EQUAL_INT32(5, rated.settingValue(0));
+    screens.stepSetting(0);
+    screens.stepSetting(1);
+    TEST_ASSERT_EQUAL_STRING("rounds: 1\nlevel: hard\n",
+                             card.files["/games/rated/settings.yml"].c_str());
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
+    screens.back();
+    card.files.erase("/games/rated/settings.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 // Gets the controller's readings at a picture's pixel under the touch driver's default edges.
 static Finger rawAt(TouchPoint p) {
     const auto at = [](int32_t first, int32_t last, int32_t pixel, int32_t pixels) {
@@ -2274,6 +2308,7 @@ int main() {
     RUN_TEST(testSavedMute);
     RUN_TEST(testMenuLevels);
     RUN_TEST(testEffects);
+    RUN_TEST(testGameSettings);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
     RUN_TEST(testRestart);

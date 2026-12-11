@@ -172,6 +172,13 @@ public:
     /// Opens Service, as its row in Settings does.
     void openService();
 
+    /// Opens the settings of the game the choice showed, as its row in Settings does.
+    void openGameSettings();
+
+    /// Moves a setting of the game the choice showed to its next value and writes it to the card,
+    /// as a tap on its row does.
+    void stepSetting(uint8_t i);
+
     /// Opens the warning lights, as the Status tile in Settings and the menu's Status row do. From
     /// the menu, the page stands over the running game.
     void openStatus();
