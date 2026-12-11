@@ -537,8 +537,8 @@ val screenScenes() {
     return out;
 }
 
-// Runs the firmware's host and starts a game the firmware carries, such as "free-play", once the
-// game choice shows. Returns false for an id the firmware carries no game of.
+// Runs the firmware's host and starts a game, such as "free-play" or a game in /games on the card,
+// once the game choice shows. Returns false for an id neither holds a game of.
 bool screenPlay(std::string id) {
     showScene(HOST_SCENE, true);
     return hostPlay(id.c_str());

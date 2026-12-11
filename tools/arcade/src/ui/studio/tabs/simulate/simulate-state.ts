@@ -31,6 +31,12 @@ const HOST_SCENE = "host";
 const BOOT_FILM: CardFile = { path: "/video/intro.rgb", url: sources.introRgb };
 // the machine's sounds on the card: the boot film's, the game choice's music and the effects' sample
 const MACHINE_SOUNDS: CardFile[] = sources.machineSounds;
+// every file of the repository's games, which the host reads from /games/<id>/ on the card
+const GAME_FILES: CardFile[] = Object.entries(sources.repoGameFiles).flatMap(([path, url]) => {
+  const inGames = /(?:^|\/)games\/(.+)$/.exec(path.split("\\").join("/"));
+  return inGames ? [{ path: `/games/${inGames[1]}`, url }] : [];
+});
+
 // how long a part whose sensor fired stays lit in the views, in ms of simulated time
 export const FLASH_MS = 150;
 
@@ -84,6 +90,8 @@ const turns = { position: 0 };
 let starting = 0;
 // the recorder of the game that runs live, and whether the last pass ran a game
 let recorder: Recorder | null = null;
+// the seed the game the host starts next draws from, which its run records
+let nextSeed = 0;
 let wasInGame = false;
 // the machine config the machine started with
 let startedConfig = "";
@@ -101,15 +109,22 @@ async function boot(config: string): Promise<SimulateModule | Power> {
   const m = (await loadLights().catch(() => null)) as SimulateModule | null;
   if (!m) return "missing";
   if (!m.setUp(config) || !m.screenBegin()) return "failed";
-  // The film and the sounds lie on the card before the host reads them.
-  await Promise.all([BOOT_FILM, ...MACHINE_SOUNDS].map((f) => putOnCard(m, f)));
+  // The film, the sounds and the games lie on the card before the host reads them.
+  await Promise.all([BOOT_FILM, ...MACHINE_SOUNDS, ...GAME_FILES].map((f) => putOnCard(m, f)));
   loadLayouts(m);
   m.screenScene(HOST_SCENE);
   return m;
 }
 
+// Draws the seed the game the host starts next draws from.
+function newSeed(m: SimulateModule): void {
+  nextSeed = drawSeed();
+  m.hostSeed(nextSeed);
+}
+
 // Takes a fresh instance as the machine, with everything it shows at rest.
 function takeOn(m: SimulateModule, config: string): void {
+  newSeed(m);
   launched = null;
   turns.position = 0;
   rotor.value = 0;
@@ -179,10 +194,10 @@ export async function playRun(run: Recording, atUs = 0): Promise<string | null> 
       return m === "missing" ? "the module is not built" : "the machine did not start";
     }
     takeOn(m, run.config);
-    const startUs = runToGame(m, run.game);
-    if (startUs === null) return `the firmware does not start ${run.game}`;
+    const startUs = runToGame(m, run.game, run.seed);
+    if (startUs === null) return `the machine does not start ${run.game}`;
     wasInGame = true;
-    if (!startPlayback(m, run, startUs)) return `the firmware carries no game ${run.game}`;
+    if (!startPlayback(m, run, startUs)) return `the machine holds no game ${run.game}`;
     replay.value = { run, startUs };
     stage.value = m.hostStage();
     if (atUs > 0) advanceFast(m, Math.round(atUs / 1000));
@@ -255,7 +270,7 @@ export function noteBall(place: BallPlace | null): void {
 // after a start or a new pick, so the choice stays where the player returns to it.
 export function launchPicked(m: SimulateModule, state: Pick<State, "game">): void {
   const game = state.game.value;
-  if (replay.value || stage.value !== "choice" || !game || game.source !== "firmware" || launched === game.key) return;
+  if (replay.value || stage.value !== "choice" || !game || launched === game.key) return;
   launched = game.key;
   m.screenPlay(game.id);
 }
@@ -333,10 +348,12 @@ export function runMachine(m: SimulateModule, ms: number, model: Model, state: P
       // the events of the boot and of the pass that started the game stay out of the run
       follow(m, m.dispatched().events);
       finishRun();
-      recorder = new Recorder({ firmware: m.firmwareVersion(), config: startedConfig, game: state.game.value?.id ?? "free-play", seed: drawSeed() }, nowUs(m));
+      recorder = new Recorder({ firmware: m.firmwareVersion(), config: startedConfig, game: m.hostGame(), seed: nextSeed }, nowUs(m));
       recording.value = { startUs: recorder.startUs, events: 0 };
       virtualScore.value = 0;
     }
+    // a game that ended leaves the next one a new seed
+    if (!inGame && wasInGame && !replay.value) newSeed(m);
     wasInGame = inGame;
   }
   const events = m.dispatched().events;

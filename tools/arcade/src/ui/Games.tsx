@@ -285,7 +285,15 @@ function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
   );
 }
 
-// Plays a game the firmware carries in the play view.
+// Gets why the play view cannot play a game, or null where it can: the simulated machine holds the
+// firmware's games and the repository's, which lie on its card, and starts none with a mistake.
+function unplayable(state: State, game: GameEntry, problems: number): string | null {
+  if (game.source === "firmware") return null;
+  if (!state.games.value.some((g) => g.source === "repo" && g.id === game.id)) return "Not in the repository";
+  return problems > 0 ? "The game holds mistakes" : null;
+}
+
+// Plays a game the firmware carries or the repository holds in the play view.
 function play(state: State, game: GameEntry): void {
   state.selectedGame.value = game.key;
   state.view.value = "play";
@@ -356,8 +364,8 @@ function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; s
           <button
             class="hero-play plate gold"
             data-action="play"
-            disabled={game.source !== "firmware"}
-            title={game.source === "firmware" ? undefined : "Comes with the game loader"}
+            disabled={unplayable(state, game, problems.length) !== null}
+            title={unplayable(state, game, problems.length) ?? undefined}
             onClick={() => play(state, game)}
           >
             <span class="glyph" data-glyph="play" aria-hidden="true" />

@@ -2,6 +2,7 @@
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <algorithm>
+#include <stdio.h>
 #include <string.h>
 #include <string>
 #include <vector>
@@ -12,7 +13,10 @@
 #include "core/clock.h"
 #include "core/version.h"
 #include "drivers/solenoid-driver.h"
+#include "game/card-games.h"
+#include "game/game-lights.h"
 #include "game/game.h"
+#include "game/rules/loader/game-loader.h"
 #include "host/boot-film-coils.h"
 #include "host/film-coils.h"
 #include "host/views/view-files.h"
@@ -32,6 +36,7 @@ constexpr uint32_t PULLS_KEPT = 16;    // the pulls kept between two reads of th
 constexpr uint32_t EVENT_DEPTH = 16;   // the stand-ins' queue, a power of two
 constexpr uint32_t US_PER_MS = 1000;
 constexpr uint32_t LOG_KEPT = 4096;   // the dispatched events kept between two reads of the browser
+constexpr size_t PATH_BYTES = 64;     // a game's game.yml on the card, /games/<id>/game.yml
 
 /// The browser's card, which is always in.
 struct CardIn : FaultSource {
@@ -46,6 +51,12 @@ struct Pull {
 
 RotatingSeaLion seaLion;
 CardIn cardIn;
+// The rooms of the loader that reads the games of the card, as main.cpp keeps them in the PSRAM.
+YamlTree::Entry gameEntries[GameLoader::TREE_ENTRIES];
+char gameTreeText[GameLoader::TREE_TEXT_BYTES];
+char gameFile[GameLoader::FILE_BYTES];
+char gameText[GameLoader::TEXT_BYTES];
+CardGames::Engine cardEngine;
 GameHost* host = nullptr;
 HostScreens* screens = nullptr;
 // The queue of the stand-ins for the playfield's drivers, which the browser's clicks fill.
@@ -63,6 +74,8 @@ struct Fed {
 std::vector<Fed> fed;   // the fed events still to publish, by time and order
 uint32_t fedCount = 0;
 std::vector<DriverEvent> logged;   // the events the host took since the browser last read them
+uint32_t nextSeed = 0;             // the seed the next game starts from
+bool seedSet = false;              // the browser has given a seed
 uint32_t loggedLost = 0;           // the events the log dropped since then, while it was full
 
 /// The names the browser gives the driver event types, in the order of DriverEventType.
@@ -178,10 +191,15 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
         DEBUG_LOG("simulator: the stand-ins for the playfield's drivers get no queue\n");
     }
     Config& config = simulatorConfig();
+    static GameLights gameLights(simulatorLamps());
     static Machine machine{screen,       videoSounds(), simulatorLamps(), *videoPlayer(),
-                           videoFiles(), seaLion,       viewFiles()};
+                           videoFiles(), seaLion,       viewFiles(),      &gameLights};
     static HostLights lights(simulatorLamps());
-    static GameHost made(machine, {arm, nullptr, &lights, &filmCoils});
+    // The games the browser put into /games on the card share one interpreter, as on the machine.
+    static GameLoader loader(videoFiles(), {gameEntries, gameTreeText, gameFile, gameText}, nullptr,
+                             &viewFiles(), &gameLights);
+    static CardGames cards(machine, loader, cardEngine);
+    static GameHost made(machine, {arm, nullptr, &lights, &filmCoils, &cards});
     static HostScreens shown(made, screen, videoFiles(), cardIn, config, videoSounds(), touch);
     // The heap still has room for libyaml's buffers, as at the machine's start.
     shown.loadSaved(GAMES, GAME_COUNT);
@@ -234,17 +252,40 @@ void hostFeed() {
     fed.erase(fed.begin(), fed.begin() + long(due));
 }
 
-bool hostPlay(const char* id) {
-    const Game* game = nullptr;
+namespace {
+
+/// Gets the game of an id among the firmware's games and the games of the card the host has read,
+/// nullptr for an id neither holds.
+const Game* gameOf(const char* id) {
     for (size_t i = 0; i < GAME_COUNT; ++i) {
         if (strcmp(GAMES[i]->id(), id) == 0) {
-            game = GAMES[i];
+            return GAMES[i];
         }
     }
-    if (game == nullptr) {
+    CardGames* cards = host != nullptr ? host->cardGames() : nullptr;
+    for (uint8_t i = 0; cards != nullptr && i < cards->count(); ++i) {
+        if (strcmp(cards->game(i)->id(), id) == 0) {
+            return cards->game(i);
+        }
+    }
+    return nullptr;
+}
+
+/// Gets whether the card holds a game of the id, whose game.yml the host reads for its choice.
+bool onCard(const char* id) {
+    char path[PATH_BYTES];
+    const int length = snprintf(path, sizeof path, "/games/%s/game.yml", id);
+    return length > 0 && size_t(length) < sizeof path && videoCardHolds(path);
+}
+
+}   // namespace
+
+bool hostPlay(const char* id) {
+    const Game* game = gameOf(id);
+    if (game == nullptr && !onCard(id)) {
         return false;
     }
-    if (screens == nullptr || screens->stage() != HostScreens::Stage::CHOICE) {
+    if (game == nullptr || screens == nullptr || screens->stage() != HostScreens::Stage::CHOICE) {
         return true;
     }
     for (uint8_t c = 0; c < screens->gameCount(); ++c) {
@@ -258,6 +299,18 @@ bool hostPlay(const char* id) {
 void hostPass() {
     if (host == nullptr) {
         return;
+    }
+    // Every game the host lists takes the seed while no game runs, so the game the player starts
+    // next draws from it. The card's games join the list once the host has read them.
+    const GameHost::Phase phase = host->phase();
+    if (seedSet && phase != GameHost::Phase::INTRO && phase != GameHost::Phase::PLAY) {
+        for (size_t i = 0; i < GAME_COUNT; ++i) {
+            GAMES[i]->seed(nextSeed);
+        }
+        CardGames* cards = host->cardGames();
+        for (uint8_t i = 0; cards != nullptr && i < cards->count(); ++i) {
+            cards->game(i)->seed(nextSeed);
+        }
     }
     host->update(nowUs());
     screens->update();
@@ -364,6 +417,18 @@ val dispatched() {
     return out;
 }
 
+// Sets the seed the game started next draws from, as a replay needs the recorded run's.
+void hostSeed(uint32_t seed) {
+    nextSeed = seed;
+    seedSet = true;
+}
+
+// Gets the id of the game the host started last, such as "free-play" or "star-hunt", and "" before
+// the first.
+std::string hostGame() {
+    return host == nullptr || host->game() == nullptr ? "" : host->game()->id();
+}
+
 // Gets the firmware's version and build the module was compiled from, such as "0.1.0 release".
 std::string firmwareVersion() {
     return std::string(FIRMWARE_VERSION) + " " + FIRMWARE_BUILD;
@@ -402,4 +467,6 @@ EMSCRIPTEN_BINDINGS(host) {
     emscripten::function("dispatched", &dispatched);
     emscripten::function("contactsArmed", &contactsArmed);
     emscripten::function("firmwareVersion", &firmwareVersion);
+    emscripten::function("hostSeed", &hostSeed);
+    emscripten::function("hostGame", &hostGame);
 }

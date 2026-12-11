@@ -7,6 +7,7 @@ import { useEffect } from "preact/hooks";
 import { ROTOR_STEPS } from "../../../../sim/host";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../../../../sim/screen";
 import { machineSound } from "../../../../sim/sound";
+import type { GameEntry } from "../../../../model/games";
 import type { Model, State } from "../../../../state";
 import { MachineStage } from "../../MachineStage";
 import { ScreenPanel } from "../screens/ScreenPanel";
@@ -107,6 +108,11 @@ export function SimulateStage({ model, state }: { model: Model; state: State }) 
   );
 }
 
+// Gets whether the simulated machine holds a game: the firmware's games and the repository's,
+// which lie on its card.
+const simulated = (model: Model, game: GameEntry) =>
+  game.source === "firmware" || model.repoGames.some((g) => g.id === game.id);
+
 export function SimulateSide({ model, state }: { model: Model; state: State }) {
   const p = power.value;
   const on = p === "on";
@@ -129,7 +135,7 @@ export function SimulateSide({ model, state }: { model: Model; state: State }) {
           <dt>Screen</dt>
           <dd data-testid="stage">{on ? stage.value || "–" : "–"}</dd>
           <dt>Game</dt>
-          <dd data-testid="simulate-game">{game ? `${game.title}${game.source === "firmware" ? "" : " · not in the firmware"}` : "–"}</dd>
+          <dd data-testid="simulate-game">{game ? `${game.title}${simulated(model, game) ? "" : " · not in the repository"}` : "–"}</dd>
         </dl>
       </section>
       <RunPanel model={model} state={state} />

@@ -122,19 +122,23 @@ describe("the Play of the Games view", () => {
     root.remove();
   });
 
-  it("opens a game the firmware carries in the play view and leaves the others to the game loader", () => {
+  it("opens a game the firmware carries or the repository holds in the play view, and no game of the card alone", () => {
     const firmware = FIRMWARE_GAMES[0];
     if (!firmware) return;
     root = document.createElement("div");
     document.body.appendChild(root);
     const state = createState({ ...model, repoGames: gamesFromFiles("repo", { "games/star/game.yml": "name: Star Hunt\n" }) });
+    state.cardGames.value = gamesFromFiles("card", { "games/moon/game.yml": "name: Moon\n" });
     state.view.value = "games";
     act(() => {
-      state.selectedGame.value = "repo:star";
+      state.selectedGame.value = "card:moon";
       render(<GamesView model={model} state={state} />, root);
     });
     const play = () => root.querySelector("[data-action=play]") as HTMLButtonElement;
     expect(play().disabled).toBe(true);
+    expect(play().title).toBe("Not in the repository");
+    act(() => void (state.selectedGame.value = "repo:star"));
+    expect(play().disabled).toBe(false);
     act(() => void (state.selectedGame.value = firmware.key));
     expect(play().disabled).toBe(false);
     act(() => play().click());
