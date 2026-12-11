@@ -297,6 +297,7 @@ void GameInterpreter::start(Machine& on) {
     playOver = false;
     phaseDone = false;
     inPlay = 0;
+    draining = 0;
     wanted = 0;
     underway = 0;
     launchDue = false;
@@ -335,9 +336,12 @@ void GameInterpreter::play() {
     flush();
     // A player may join from now on.
     followPlayers();
-    // The first ball comes from the store.
+    // Every ball the store lacks is in play, also one left in the plunger lane. The first ball
+    // comes from the store only where none is.
     if (machine->drain != nullptr) {
-        wanted = 1;
+        inPlay = outsideStore(machine->drain->stored());
+        launchDue = inPlay > 0;
+        wanted = inPlay == 0 ? 1 : 0;
         driveBalls();
     }
 }
@@ -388,8 +392,9 @@ void GameInterpreter::countBalls(const PinballEvent& e) {
     }
     switch (e.type) {
     case EventType::BALL_RELEASED:
+        // The store's count is the truth: every ball it lacks is in play.
         underway = underway > 0 ? uint8_t(underway - 1) : 0;
-        inPlay = uint8_t(inPlay + 1);
+        inPlay = outsideStore(e.payload);
         launchDue = true;
         if (inPlay == 2 && !multiball) {
             multiball = true;
@@ -402,7 +407,12 @@ void GameInterpreter::countBalls(const PinballEvent& e) {
         wanted = uint8_t(wanted + 1);
         break;
     case EventType::BALL_DRAINED:
-        inPlay = inPlay > 0 ? uint8_t(inPlay - 1) : 0;
+        // The ball stays in play until the store holds it.
+        draining = uint8_t(draining + 1);
+        break;
+    case EventType::BALL_STORED:
+        draining = draining > 0 ? uint8_t(draining - 1) : 0;
+        inPlay = outsideStore(e.payload);
         break;
     case EventType::TOP_LANE_PASSED:
         // A launched ball runs through a top lane first, so the first top lane after a release
@@ -422,7 +432,7 @@ void GameInterpreter::settleBalls(const PinballEvent& e) {
     if (machine->drain == nullptr) {
         return;
     }
-    if (e.type == EventType::BALL_DRAINED) {
+    if (e.type == EventType::BALL_STORED) {
         // A ball that a rule released in answer to the drain keeps the multiball and the ball.
         const uint8_t balls = uint8_t(inPlay + wanted + underway);
         if (multiball && balls < 2) {
@@ -458,7 +468,9 @@ void GameInterpreter::driveBalls() {
 }
 
 void GameInterpreter::addBall() {
-    if (machine->drain == nullptr || inPlay + wanted + underway >= MACHINE_BALLS) {
+    // A drained ball on its way to the store counts no more, so a rule replaces it at its drain.
+    const uint8_t staying = inPlay > draining ? uint8_t(inPlay - draining) : 0;
+    if (machine->drain == nullptr || staying + wanted + underway >= MACHINE_BALLS) {
         DEBUG_LOG("GameInterpreter::addBall: every ball is in play or on its way\n");
         return;
     }
