@@ -20,7 +20,8 @@ public:
     struct Events {
         EventId advanced = NO_EVENT;   // sequence.<name>.advanced, carrying the run's length
         EventId done = NO_EVENT;       // sequence.<name>.done, once an ordered run is complete
-        EventId broken = NO_EVENT;     // sequence.<name>.broken, carrying the run's length
+        // advanced and done take as their source the step the event matched, counted from 1.
+        EventId broken = NO_EVENT;   // sequence.<name>.broken, carrying the run's length
     };
 
     /// Creates a sequence without a run for every player.

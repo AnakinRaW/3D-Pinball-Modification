@@ -44,12 +44,12 @@ struct GameDefinition {
     /// The most objects of rules a game declares.
     static constexpr uint8_t OBJECTS = 128;   // a decision: a few timers, counters and shots a mode
     /// The most handlers of the modes together, the delayed ones included.
-    static constexpr uint16_t HANDLERS = 256;   // a decision: five events a mode
+    static constexpr uint16_t HANDLERS = 512;   // a decision: ten events a mode
     /// The most lamps the modes light while they run.
     static constexpr uint8_t MODE_LAMPS = 64;
     /// The most texts the lists of the entries hold together: the events of a handler, a counter
     /// or a mode's start, the shots of a group, and the action lines.
-    static constexpr uint16_t TEXTS = 1024;   // a decision: four lines for each handler
+    static constexpr uint16_t TEXTS = 2048;   // a decision: four lines for each handler
     /// The most weights of the award lists together.
     static constexpr uint8_t WEIGHTS = 128;
     /// The room for the names of events the builder joins from their parts, such as
@@ -116,6 +116,7 @@ struct GameDefinition {
         int64_t from = 0;              // a hurry-up's start value
         int64_t to = 0;                // a hurry-up's end value
         int32_t target = 0;            // a counter's target, the awards of a list
+        const char* line = nullptr;    // a counter's target or a hurry-up's start as an expression
         bool repeat = false;           // a counter, an accrual and a sequence
         bool flag = false;             // a sequence's or a combo's order, a shot that stays lit
         const char* event = nullptr;   // the event that hits a shot, a choice's default option
@@ -144,6 +145,10 @@ struct GameDefinition {
         LampColor color = LampColor::WHITE;
         EntryPlace at;
         const char* when = nullptr;   // the condition, nullptr for the whole of the mode
+        LampEffect effect = LampEffect::STEADY;
+        bool paired = false;               // a blink or a pulse names its second color
+        LampColor with = LampColor::OFF;   // the second color, where paired
+        uint32_t periodMs = 0;             // one blink or pulse, 0 for the default
     };
 
     /// A setting, which the operator sets on the game's page of the host's settings.

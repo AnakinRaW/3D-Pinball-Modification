@@ -106,6 +106,7 @@ add_executable(simulator
     ${RULES_SOURCES}
     ${FIRMWARE}/src/core/device-monitor.cpp
     ${FIRMWARE}/src/components/picture-memory.cpp
+    ${FIRMWARE}/src/components/bumpers.cpp
     ${FIRMWARE}/src/components/rotating-sea-lion.cpp
     ${FIRMWARE}/src/components/screen.cpp
     ${FIRMWARE}/src/components/file-system.cpp

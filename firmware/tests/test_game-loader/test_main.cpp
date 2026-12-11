@@ -302,9 +302,10 @@ static void testRead() {
                                "slide: play.yml\n"
                                "lamps:\n"
                                "  right: amber\n"
-                               "  left: {color: red, when: score > 100}\n"
+                               "  left: {color: red, when: score > 100, effect: pulse, with: off,"
+                               " period: 500ms}\n"
                                "timers:\n"
-                               "  clock: 20s\n"
+                               "  clock: 1min\n"
                                "  save: {time: 1500ms, tick: 500}\n"
                                "counters:\n"
                                "  taps: {events: screen_tapped, target: 3, repeat: true}\n"
@@ -342,7 +343,7 @@ static void testRead() {
                                   "done_when: score > 100\n"
                                   "kind: bonus\n"
                                   "hurry:\n"
-                                  "  bonus: {from: 50000, to: 10000, over: 20s}\n"
+                                  "  bonus: {from: bonus * 10000, to: 10000, over: 20s}\n"
                                   "choices:\n"
                                   "  mission: {options: [ramp, orbit], default: orbit, time: 10s,"
                                   " when: {orbit: score > 5}}\n"},
@@ -408,6 +409,12 @@ static void testRead() {
     TEST_ASSERT_EQUAL_STRING("left", d.lamps[1].lamp);
     TEST_ASSERT_TRUE(d.lamps[1].color == LampColor::RED);
     TEST_ASSERT_EQUAL_STRING("score > 100", d.lamps[1].when);
+    TEST_ASSERT_TRUE(d.lamps[1].effect == LampEffect::PULSE);
+    TEST_ASSERT_TRUE(d.lamps[1].paired);
+    TEST_ASSERT_TRUE(d.lamps[1].with == LampColor::OFF);
+    TEST_ASSERT_EQUAL_UINT32(500, d.lamps[1].periodMs);
+    TEST_ASSERT_TRUE(d.lamps[0].effect == LampEffect::STEADY);
+    TEST_ASSERT_FALSE(d.lamps[0].paired);
     // The objects: the shot, the group and the combo of game.yml, then the mode's in their order.
     TEST_ASSERT_EQUAL_UINT8(11, d.objectCount);
     const GameDefinition::Object* o = d.objects;
@@ -421,11 +428,12 @@ static void testRead() {
     TEST_ASSERT_EQUAL_UINT32(3000, o[2].ms);
     TEST_ASSERT_FALSE(o[2].flag);
     TEST_ASSERT_EQUAL_STRING("lane", d.texts[o[2].texts.first]);
-    TEST_ASSERT_EQUAL_UINT32(20000, o[3].ms);
+    TEST_ASSERT_EQUAL_UINT32(60000, o[3].ms);
     TEST_ASSERT_EQUAL_UINT32(1500, o[4].ms);
     TEST_ASSERT_EQUAL_UINT32(500, o[4].tickMs);
     TEST_ASSERT_TRUE(o[5].kind == RuleKind::COUNTER);
     TEST_ASSERT_EQUAL_INT32(3, o[5].target);
+    TEST_ASSERT_NULL(o[5].line);
     TEST_ASSERT_TRUE(o[5].repeat);
     TEST_ASSERT_EQUAL_UINT16(1, o[5].texts.count);
     TEST_ASSERT_TRUE(o[6].kind == RuleKind::ACCRUAL);
@@ -439,7 +447,7 @@ static void testRead() {
     TEST_ASSERT_EQUAL_UINT8(2, d.weights[o[8].firstWeight + 1]);
     TEST_ASSERT_TRUE(o[9].kind == RuleKind::HURRY);
     TEST_ASSERT_EQUAL_STRING("bonus", o[9].name);
-    TEST_ASSERT_EQUAL_INT64(50000, o[9].from);
+    TEST_ASSERT_EQUAL_STRING("bonus * 10000", o[9].line);
     TEST_ASSERT_EQUAL_INT64(10000, o[9].to);
     TEST_ASSERT_EQUAL_UINT32(20000, o[9].ms);
     TEST_ASSERT_EQUAL_UINT8(1, o[9].mode);
@@ -504,7 +512,8 @@ static void testMistakes() {
                             "runs: ball\n"
                             "slide: play\n"
                             "lights: a\n"
-                            "lamps: {left: pink, right: {when: score > 1}}\n"
+                            "lamps: {left: pink, right: {when: score > 1},"
+                            " top: {color: off, effect: glow}}\n"
                             "counters: {hits: {target: 2}}\n"
                             "on:\n"
                             "  screen_tapped:\n"
@@ -534,12 +543,13 @@ static void testMistakes() {
         "game.yml:11:5: card line \"A\": mode \"nomode\" unknown",
         "game.yml:0:0: title missing",
         "modes/a.yml:1:1: \"300\": a whole number from 0 to 255 expected",
-        "modes/a.yml:2:1: \"soon\": a time such as 1500ms or 20s expected",
+        "modes/a.yml:2:1: \"soon\": a time such as 1500ms, 20s or 2min expected",
         "modes/a.yml:3:1: runs \"ball\" unknown, play expected",
         "modes/a.yml:4:1: slide \"play\" names no .yml file",
         "modes/a.yml:5:1: lights \"a\" names no .lights file",
         "modes/a.yml:6:9: color \"pink\" unknown",
         "modes/a.yml:6:21: lamp \"right\": color missing",
+        "modes/a.yml:6:65: effect \"glow\" unknown",
         "modes/a.yml:7:12: \"hits\": events missing",
         "modes/a.yml:10:7: \"after soon\": a time such as after 1500ms expected",
         "modes/a.yml:11:17: \"maybe\": true or false expected",
@@ -624,8 +634,8 @@ static void testKeys() {
 }
 
 static void testRoom() {
-    // Four modes of 100 lines of 45 characters each hold more than the loader's room.
-    constexpr int MODES = 4;
+    // Twelve modes of 100 lines of 45 characters each hold more than the loader's room.
+    constexpr int MODES = 12;
     constexpr int LINES = 100;
     std::map<std::string, std::string> files = {{"game.yml", "format: 1\ntitle: Room\n"}};
     for (int m = 0; m < MODES; ++m) {
@@ -633,12 +643,12 @@ static void testRoom() {
         for (int i = 0; i < LINES; ++i) {
             text += "    - score += " + std::string(36, char('a' + m)) + "\n";
         }
-        files["modes/m" + std::to_string(m) + ".yml"] = text;
+        files["modes/m" + std::string(m < 10 ? "0" : "") + std::to_string(m) + ".yml"] = text;
     }
     put("room", files);
     const std::vector<std::string> seen = load("room", false);
     TEST_ASSERT_EQUAL_size_t(1, seen.size());
-    TEST_ASSERT_EQUAL_STRING("modes/m3.yml:0:0: more than 16384 bytes of names and lines",
+    TEST_ASSERT_EQUAL_STRING("modes/m10.yml:0:0: more than 49152 bytes of names and lines",
                              seen[0].c_str());
 }
 

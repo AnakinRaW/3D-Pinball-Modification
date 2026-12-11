@@ -1,4 +1,5 @@
 #include "host/game-host.h"
+#include "components/bumpers.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/rotating-sea-lion.h"
@@ -284,6 +285,9 @@ void GameHost::clearMachine() {
     ScreenAccess::reset(machine.screen);
     SoundsAccess::reset(machine.sounds);
     machine.seaLion.reset();
+    if (machine.bumpers != nullptr) {
+        machine.bumpers->reset();
+    }
 }
 
 void GameHost::startLaunched() {

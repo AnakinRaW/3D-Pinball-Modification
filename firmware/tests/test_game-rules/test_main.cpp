@@ -79,6 +79,7 @@ struct Seen {
     EventId id;
     uint32_t time;
     int32_t value;
+    uint8_t source;
 };
 
 /// Hands every event to the rules and notes the events the rules raise.
@@ -101,7 +102,7 @@ struct Rig : EventTarget {
             return;
         }
         if (e.id >= DONE && e.id != NO_EVENT) {
-            raised.push_back(Seen{e.id, e.time, e.value});
+            raised.push_back(Seen{e.id, e.time, e.value, e.source});
         }
         for (Rule* r : rules) {
             r->event(e);
@@ -125,7 +126,7 @@ struct Rig : EventTarget {
 
     // Gets the last raised event of an id.
     Seen last(EventId id) const {
-        Seen found{NO_EVENT, 0, 0};
+        Seen found{NO_EVENT, 0, 0, 0};
         for (const Seen& s : raised) {
             if (s.id == id) {
                 found = s;
@@ -284,6 +285,14 @@ static void testHurryUp() {
     TEST_ASSERT_EQUAL_INT64(6148914691236517205LL, r.variables.get(slot));
     r.at(9300);
     TEST_ASSERT_EQUAL_INT64(0, r.variables.get(slot));
+
+    // A start value given at the start replaces the one given at the creation.
+    r.action(10000, [&] { hurry.start(20000); });
+    TEST_ASSERT_EQUAL_INT64(20000, r.variables.get(slot));
+    r.at(11000);
+    TEST_ASSERT_EQUAL_INT64(15000, r.variables.get(slot));
+    r.at(12000);
+    TEST_ASSERT_EQUAL_INT64(10000, r.variables.get(slot));
 }
 
 static void testCounter() {
@@ -314,6 +323,17 @@ static void testCounter() {
     }
     TEST_ASSERT_EQUAL_size_t(3, r.count(DONE));
     TEST_ASSERT_TRUE(repeating.counting());
+
+    // A target moved below the count completes the counter at the next count.
+    r.raised.clear();
+    repeating.setTarget(4);
+    r.hit(LANE, 20);
+    r.hit(LANE, 21);
+    repeating.setTarget(0);
+    TEST_ASSERT_EQUAL_INT32(1, repeating.goal());
+    r.hit(LANE, 22);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(DONE));
+    TEST_ASSERT_EQUAL_INT32(1, r.last(DONE).value);
 }
 
 static void testAccrual() {
@@ -365,8 +385,10 @@ static void testSequence() {
     TEST_ASSERT_EQUAL_UINT16(0, ordered.length());
     r.hit(LANE, 5000);
     r.hit(RAMP, 6000);
+    TEST_ASSERT_EQUAL_UINT8(2, r.last(RUN_ADVANCED).source);
     r.hit(SCOOP, 7000);
     TEST_ASSERT_EQUAL_size_t(1, r.count(RUN_DONE));
+    TEST_ASSERT_EQUAL_UINT8(3, r.last(RUN_DONE).source);
     TEST_ASSERT_FALSE(ordered.following());
     r.at(20000);
     TEST_ASSERT_EQUAL_size_t(1, r.count(RUN_BROKEN));
@@ -378,6 +400,7 @@ static void testSequence() {
     r.hit(RAMP, 21000);
     r.hit(RAMP, 21500);
     r.hit(LANE, 22400);
+    TEST_ASSERT_EQUAL_UINT8(1, r.last(RUN_ADVANCED).source);
     r.hit(SCOOP, 22500);
     TEST_ASSERT_EQUAL_UINT16(3, combo.length());
     TEST_ASSERT_EQUAL_INT32(3, r.last(RUN_ADVANCED).value);
@@ -437,6 +460,25 @@ static void testShot() {
     });
     TEST_ASSERT_FALSE(a.lit());
     TEST_ASSERT_FALSE(b.lit());
+
+    // Each mode lights on its layer. The highest priority shows and is collected first, and the
+    // layer below stays lit.
+    r.action(3000, [&] {
+        a.light(3, 7, 1);
+        a.light(1, 5, 2);
+        a.light(2, 6, 0);
+    });
+    TEST_ASSERT_EQUAL_UINT8(3, a.marks().count);
+    TEST_ASSERT_EQUAL_UINT8(1, a.color());
+    TEST_ASSERT_EQUAL_UINT8(5, a.key());
+    r.hit(LANE, 3100, 0);
+    TEST_ASSERT_EQUAL_INT32(1, r.last(COLLECTED_A).value);
+    TEST_ASSERT_TRUE(a.lit());
+    TEST_ASSERT_EQUAL_UINT8(7, a.key());
+    r.action(3200, [&] { a.release(7); });
+    TEST_ASSERT_EQUAL_UINT8(6, a.key());
+    r.action(3300, [&] { a.unlight(); });
+    TEST_ASSERT_FALSE(a.lit());
 }
 
 static void testShotGroup() {

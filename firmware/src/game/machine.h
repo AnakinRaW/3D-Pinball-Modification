@@ -4,6 +4,7 @@
 // Design: docs/firmware/game-abstraction.md, A game.
 #pragma once
 
+class Bumpers;
 class FileSystem;
 class GameDrain;
 class GameLights;
@@ -26,4 +27,5 @@ struct Machine {
     GameLights* lights = nullptr;   // the light shows of the modes, nullptr where none plays
     GameDrain* drain = nullptr;     // the drain and its store of balls, nullptr where none is built
     GameScoop* scoop = nullptr;     // the scoop, nullptr where none is built
+    Bumpers* bumpers = nullptr;     // the top bumpers and their lamps, nullptr where none is built
 };

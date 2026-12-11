@@ -7,6 +7,7 @@
 #include <vector>
 #include "components/config.h"
 #include "components/lamps.h"
+#include "components/bumpers.h"
 #include "components/rotating-sea-lion.h"
 #include "core/clock.h"
 #include "core/version.h"
@@ -192,6 +193,9 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
     made.add(videoSounds());
     made.add(*videoPlayer());
     made.add(seaLion);
+    static Bumpers bumpers(simulatorLamps());
+    machine.bumpers = &bumpers;
+    made.add(bumpers);
     made.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
     shown.begin();
     host = &made;

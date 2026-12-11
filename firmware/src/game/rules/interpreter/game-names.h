@@ -209,6 +209,7 @@ enum class LampColor : uint8_t {
     BLUE,
     AMBER,
     RAINBOW,   // spreads its colors along the lamps it lights
+    OFF,       // a mode's lamp lit dark, which hides the modes below
 };
 
 /// The name of each color in an action line, in the order of LampColor.
@@ -217,3 +218,23 @@ inline constexpr const char* LAMP_COLOR_NAMES[] = {"white", "red",   "green",
 static_assert(sizeof LAMP_COLOR_NAMES / sizeof LAMP_COLOR_NAMES[0] ==
                   uint8_t(LampColor::RAINBOW) + 1,
               "every lamp color has a name");
+
+/// The name of each color of a mode's lamp, in the order of LampColor, off included.
+inline constexpr const char* MODE_LAMP_COLOR_NAMES[] = {"white", "red",     "green", "blue",
+                                                        "amber", "rainbow", "off"};
+static_assert(sizeof MODE_LAMP_COLOR_NAMES / sizeof MODE_LAMP_COLOR_NAMES[0] ==
+                  uint8_t(LampColor::OFF) + 1,
+              "every color of a mode's lamp has a name");
+
+/// How a mode's lamp shows its color.
+enum class LampEffect : uint8_t {
+    STEADY,
+    BLINK,   // on and off, or between its two colors, over its period
+    PULSE,   // fades to its second color and back, or to dark, over its period
+};
+
+/// The name of each effect of a mode's lamp, in the order of LampEffect.
+inline constexpr const char* LAMP_EFFECT_NAMES[] = {"steady", "blink", "pulse"};
+static_assert(sizeof LAMP_EFFECT_NAMES / sizeof LAMP_EFFECT_NAMES[0] ==
+                  uint8_t(LampEffect::PULSE) + 1,
+              "every lamp effect has a name");

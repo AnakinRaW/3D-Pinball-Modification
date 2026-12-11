@@ -16,10 +16,10 @@ ShotGroup::ShotGroup(RuleContext& context, Shot* const* shots, uint8_t count, Ev
     }
 }
 
-void ShotGroup::lightAll(uint8_t color, uint8_t key) {
+void ShotGroup::lightAll(uint8_t color, uint8_t key, uint8_t priority) {
     quiet = true;
     for (uint8_t i = 0; i < shotCount; ++i) {
-        shots[i]->light(color, key);
+        shots[i]->light(color, key, priority);
     }
     quiet = false;
     check();
@@ -34,33 +34,32 @@ void ShotGroup::unlightAll() {
     check();
 }
 
-void ShotGroup::rove() {
-    if (shotCount < 2) {
-        return;
-    }
-    struct Look {
-        bool lit;
-        uint8_t color;
-        uint8_t key;
-    };
-    Look looks[SHOTS_MAX];
-    for (uint8_t i = 0; i < shotCount; ++i) {
-        looks[i] = Look{shots[i]->lit(), shots[i]->color(), shots[i]->key()};
-    }
+void ShotGroup::releaseAll(uint8_t key) {
     quiet = true;
     for (uint8_t i = 0; i < shotCount; ++i) {
-        const Look& from = looks[(i + shotCount - 1) % shotCount];
-        if (from.lit) {
-            shots[i]->light(from.color, from.key);
-        } else {
-            shots[i]->unlight();
-        }
+        shots[i]->release(key);
     }
     quiet = false;
     check();
 }
 
-void ShotGroup::lightRandom(uint8_t color, uint8_t key) {
+void ShotGroup::rove() {
+    if (shotCount < 2) {
+        return;
+    }
+    Shot::Marks looks[SHOTS_MAX];
+    for (uint8_t i = 0; i < shotCount; ++i) {
+        looks[i] = shots[i]->marks();
+    }
+    quiet = true;
+    for (uint8_t i = 0; i < shotCount; ++i) {
+        shots[i]->take(looks[(i + shotCount - 1) % shotCount]);
+    }
+    quiet = false;
+    check();
+}
+
+void ShotGroup::lightRandom(uint8_t color, uint8_t key, uint8_t priority) {
     const uint8_t out = static_cast<uint8_t>(shotCount - litCount());
     if (out == 0) {
         return;
@@ -68,7 +67,7 @@ void ShotGroup::lightRandom(uint8_t color, uint8_t key) {
     auto pick = static_cast<int32_t>(rules.variables.random(0, out - 1));
     for (uint8_t i = 0; i < shotCount; ++i) {
         if (!shots[i]->lit() && pick-- == 0) {
-            shots[i]->light(color, key);
+            shots[i]->light(color, key, priority);
             return;
         }
     }

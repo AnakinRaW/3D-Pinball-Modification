@@ -17,7 +17,12 @@
 //   actions      the commands of the action lines, and a line that runs later or never once its
 //                mode stops
 //   objects      the counters, accruals, sequences, shots, groups and hurry-ups raise their events
-//                and give their states, and a shot's lamp follows its state and its mode
+//                and give their states, a shot's lamp follows its state and its mode, and a
+//                counter's target and a hurry-up's start follow their expressions
+//   scopes       a raised event reaches the handlers with its value, the modes' objects of one
+//                name stay apart, a shot shows the light of the highest mode, and a start of a
+//                group picks its mode by the place of its name
+//   lamp-effects a mode's lamp blinks, alternates, pulses and hides the lamps of the modes below
 //   conditions   an event's condition decides its handler, a mode's start and its stop, a mode's
 //                start runs its handlers, its time limit takes more time under its name, a
 //                list's award narrows its event by its number, and a lamp follows its condition
@@ -278,7 +283,9 @@ static void testEventNames() {
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(EventType::BALL_LEFT_SCOOP));
     TEST_ASSERT_EQUAL_UINT16(12, uint16_t(EventType::TOP_LANE_PASSED));
     TEST_ASSERT_EQUAL_UINT16(13, uint16_t(EventType::RAMP_PASSED));
-    TEST_ASSERT_EQUAL_UINT16(14, PINBALL_EVENT_TYPES);
+    TEST_ASSERT_EQUAL_UINT16(14, uint16_t(EventType::BUMPER_HIT));
+    TEST_ASSERT_EQUAL_UINT16(18, uint16_t(EventType::ORBIT_PASSED));
+    TEST_ASSERT_EQUAL_UINT16(19, PINBALL_EVENT_TYPES);
     TEST_ASSERT_EQUAL_UINT16(0, uint16_t(DriverEventType::DEVICE_FAILED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(DriverEventType::SOLENOID_HIT));
     for (uint16_t i = 0; i < PINBALL_EVENT_TYPES; ++i) {
@@ -788,7 +795,10 @@ static void defineObjects(GameBuilder& g) {
         .variable("combos", 0, Scope::GAME)
         .variable("complete", 0, Scope::GAME)
         .variable("collects", 0, Scope::GAME)
-        .variable("lit", 0, Scope::GAME);
+        .variable("lit", 0, Scope::GAME)
+        .variable("need", 1, Scope::GAME)
+        .variable("climbed", 0, Scope::GAME)
+        .variable("prize", 0, Scope::GAME);
     g.shot(LEFT_SHOT, {EventType::SCREEN_TAPPED, 0}, "left")
         .shot(RIGHT_SHOT, {EventType::SCREEN_TAPPED, 1}, "right");
     g.group(LANES, {LEFT_SHOT, RIGHT_SHOT});
@@ -814,6 +824,14 @@ static void defineObjects(GameBuilder& g) {
         .startOn({{EventType::SCREEN_HELD, 2}})
         .hurry(JACKPOT_HURRY, 1000, 100, 900)
         .on(JACKPOT_HURRY.done(), {"stop"});
+    constexpr CounterName CLIMBS{"climbs"};
+    g.mode(ModeName{"climb"})
+        .priority(5)
+        .startOn({{EventType::SCREEN_HELD, 3}})
+        .counter(CLIMBS, {EventType::RAMP_PASSED}, "need + 1")
+        .hurry(HurryName{"prize"}, "need * 1000", 0, 1000)
+        .on({EventType::TOGGLE_SWITCHED, 5}, {"need = 0"})
+        .on(CLIMBS.done(), {"climbed = event.value"});
 }
 
 static void testObjects() {
@@ -863,6 +881,145 @@ static void testObjects() {
     later(game, 450);
     TEST_ASSERT_EQUAL_INT64(100, game.value("jackpot"));
     TEST_ASSERT_FALSE(game.running({"hurry"}));
+    // A hurry-up starts from the value of its expression, and a counter's target follows its
+    // expression up to each count.
+    hand(game, EventType::SCREEN_HELD, 3);
+    TEST_ASSERT_EQUAL_INT64(1000, game.value("prize"));
+    hand(game, EventType::RAMP_PASSED);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("climbed"));
+    hand(game, EventType::TOGGLE_SWITCHED, 5);
+    hand(game, EventType::RAMP_PASSED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("climbed"));
+    game.stop();
+}
+
+static void defineScopes(GameBuilder& g) {
+    constexpr ShotName LEFT_SHOT{"left"};
+    constexpr TimerName CHECK{"check"};
+    constexpr ModeName LOWER{"low"};
+    constexpr ModeName UPPER{"high"};
+    g.variable("raised", 0, Scope::GAME)
+        .variable("low", 0, Scope::GAME)
+        .variable("high", 0, Scope::GAME)
+        .variable("seen", 0, Scope::GAME)
+        .variable("collected", -1, Scope::GAME);
+    g.shot(LEFT_SHOT, {EventType::SCREEN_TAPPED, 0}, "left");
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on({EventType::SCREEN_HELD, 0}, {"raise lit_up 7"})
+        .on(GameEvent::named("lit_up"), {"raised = event.value"})
+        .on({EventType::SCREEN_HELD, 1}, {"start wave 1"})
+        .on({EventType::SCREEN_HELD, 2}, {"start wave 5"})
+        .on(GameEvent::named("timer.high.check.done"), {"seen += 1"})
+        .on(LEFT_SHOT.collected(), {"collected = event.value"});
+    g.mode(LOWER)
+        .priority(10)
+        .startOn({{EventType::TOGGLE_SWITCHED, 0}})
+        .stopOn({{EventType::TOGGLE_SWITCHED, 2}})
+        .timer(CHECK, 100)
+        .on(LOWER.started(), {"timer.start check", "light left red"})
+        .on(CHECK.done(), {"low += 1"});
+    g.mode(UPPER)
+        .priority(20)
+        .startOn({{EventType::TOGGLE_SWITCHED, 1}})
+        .stopOn({{EventType::TOGGLE_SWITCHED, 3}})
+        .timer(CHECK, 300)
+        .on(UPPER.started(), {"timer.start check", "light left blue"})
+        .on(CHECK.done(), {"high += 1"});
+    // Out of their order of names, so that a place counts by the name.
+    g.mode(ModeName{"wave_b"}).group("wave");
+    g.mode(ModeName{"wave_c"}).group("wave");
+    g.mode(ModeName{"wave_a"}).group("wave");
+}
+
+static void defineBrokenScopes(GameBuilder& g) {
+    g.variable("seen");
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(GameEvent::named("timer.check.done"), {"seen += 1", "raise screen_tapped"});
+    g.mode(ModeName{"one"}).timer(TimerName{"check"}, 100).timer(TimerName{"check"}, 200);
+    g.mode(ModeName{"two"}).timer(TimerName{"check"}, 100);
+}
+
+static void testScopes() {
+    static GameInterpreter broken("broken-scopes", "broken", defineBrokenScopes);
+    Mistakes report;
+    TEST_ASSERT_FALSE(broken.check(machine, report));
+    TEST_ASSERT_TRUE(report.holds("timer \"check\" declared twice in a mode"));
+    TEST_ASSERT_TRUE(report.holds("timer.check.done"));
+    TEST_ASSERT_TRUE(report.holds("raise \"screen_tapped\""));
+
+    static GameInterpreter game("scopes", "scopes", defineScopes);
+    begin(game);
+    game.play();
+    // A raised event reaches the handlers with its value.
+    hand(game, EventType::SCREEN_HELD, 0);
+    TEST_ASSERT_EQUAL_INT64(7, game.value("raised"));
+    // Each mode's timer of one name is its own, and a dotted name reaches the other mode's.
+    hand(game, EventType::TOGGLE_SWITCHED, 0);
+    hand(game, EventType::TOGGLE_SWITCHED, 1);
+    later(game, 150);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("low"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("high"));
+    later(game, 200);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("high"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("seen"));
+    // The shot shows the light of the higher mode, which a hit collects first. The light of the
+    // lower mode stays and goes out with its mode.
+    CRGB c = shown(game, LEFT);
+    TEST_ASSERT_TRUE(c.b > 0 && c.r == 0);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(3, game.value("collected"));
+    c = shown(game, LEFT);
+    TEST_ASSERT_TRUE(c.r > 0 && c.b == 0);
+    hand(game, EventType::TOGGLE_SWITCHED, 2);
+    TEST_ASSERT_TRUE(dark(shown(game, LEFT)));
+    // A start of a group picks its mode by the place of its name.
+    hand(game, EventType::SCREEN_HELD, 2);
+    TEST_ASSERT_FALSE(game.running({"wave_a"}) || game.running({"wave_b"}) ||
+                      game.running({"wave_c"}));
+    hand(game, EventType::SCREEN_HELD, 1);
+    TEST_ASSERT_TRUE(game.running({"wave_b"}));
+    TEST_ASSERT_FALSE(game.running({"wave_a"}) || game.running({"wave_c"}));
+    game.stop();
+}
+
+static void defineLampEffects(GameBuilder& g) {
+    g.mode(ModeName{"base"}).priority(0).lamp("jackpot", LampColor::WHITE);
+    g.mode(ModeName{"show"})
+        .priority(10)
+        .startOn({EventType::SCREEN_HELD})
+        .lamp("left", LampColor::RED, LampEffect::BLINK, 1000)
+        .lamp("right", LampColor::GREEN, LampEffect::BLINK, 1000, {LampColor::BLUE})
+        .lamp("kicker", LampColor::RED, LampEffect::PULSE, 1000, {LampColor::BLUE})
+        .lamp("jackpot", LampColor::OFF);
+}
+
+static void testLampEffects() {
+    static GameInterpreter game("lamp-effects", "effects", defineLampEffects);
+    begin(game);
+    game.play();
+    TEST_ASSERT_FALSE(dark(shown(game, JACKPOT)));
+    hand(game, EventType::SCREEN_HELD);
+    // The first half of each period shows the first color.
+    CRGB c = shown(game, LEFT);
+    TEST_ASSERT_TRUE(c.r > 0 && c.g == 0 && c.b == 0);
+    c = lighting.chain(0)[RIGHT];
+    TEST_ASSERT_TRUE(c.g > 0 && c.b == 0);
+    c = lighting.chain(0)[3];
+    TEST_ASSERT_TRUE(c.r > c.b);
+    // Off hides the base's lamp.
+    TEST_ASSERT_TRUE(dark(lighting.chain(0)[JACKPOT]));
+    // The second half shows the layer below, the second color, and the pulse at its other end.
+    later(game, 500);
+    TEST_ASSERT_TRUE(dark(shown(game, LEFT)));
+    c = lighting.chain(0)[RIGHT];
+    TEST_ASSERT_TRUE(c.b > 0 && c.g == 0);
+    c = lighting.chain(0)[3];
+    TEST_ASSERT_TRUE(c.b > c.r);
+    later(game, 500);
+    c = shown(game, LEFT);
+    TEST_ASSERT_TRUE(c.r > 0);
     game.stop();
 }
 
@@ -874,13 +1031,14 @@ static void defineCombo(GameBuilder& g) {
     g.variable("run", 0, Scope::GAME)
         .variable("broken", 0, Scope::GAME)
         .variable("count", -1, Scope::GAME)
-        .variable("lit", 0, Scope::GAME);
+        .variable("lit", 0, Scope::GAME)
+        .variable("which", 0, Scope::GAME);
     g.shot(LEFT_SHOT, {EventType::SCREEN_TAPPED, 0})
         .shot(RIGHT_SHOT, {EventType::SCREEN_TAPPED, 1});
     g.combo(ORBIT, {LEFT_SHOT, RIGHT_SHOT}, 1000).combo(LIT, {LEFT_SHOT, RIGHT_SHOT}, 1000, false);
     g.mode(ModeName{"base"})
         .priority(0)
-        .on(ORBIT.advanced(), {"run = event.value"})
+        .on(ORBIT.advanced(), {"run = event.value", "which = event.source"})
         .on(ORBIT.broken(), {"broken = event.value", "count = combo.orbit.count"})
         .on(LIT.advanced(), {"lit = combo.lit.count"})
         .on(EventType::SCREEN_HELD, {"light left", "light right"});
@@ -903,6 +1061,7 @@ static void testCombo() {
     TEST_ASSERT_EQUAL_INT64(1, game.value("run"));
     hand(game, EventType::SCREEN_TAPPED, 1);
     TEST_ASSERT_EQUAL_INT64(2, game.value("run"));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("which"));
     later(game, 900);
     hand(game, EventType::SCREEN_TAPPED, 0);
     TEST_ASSERT_EQUAL_INT64(3, game.value("run"));
@@ -1542,6 +1701,8 @@ int main() {
     RUN_TEST(testModes);
     RUN_TEST(testActions);
     RUN_TEST(testObjects);
+    RUN_TEST(testScopes);
+    RUN_TEST(testLampEffects);
     RUN_TEST(testConditions);
     RUN_TEST(testCombo);
     RUN_TEST(testChoice);

@@ -132,8 +132,12 @@ constexpr Key GAME_KEYS[] = {
 constexpr Key GAME_FILE = section("", GAME_KEYS, "A game's game.yml.");
 
 constexpr Key LAMP_KEYS[] = {
-    choice("color", LAMP_COLOR_NAMES, "The lamp's color."),
+    choice("color", MODE_LAMP_COLOR_NAMES, "The lamp's color, off for dark."),
     plain("when", Value::TEXT, "The condition that lights it, such as rank >= 2."),
+    choice("effect", LAMP_EFFECT_NAMES, "How the lamp shows its color, steady where none."),
+    choice("with", MODE_LAMP_COLOR_NAMES,
+           "The second color of a blink or a pulse, the lamps below or dark where none."),
+    plain("period", Value::DURATION, "The time of one blink or one pulse, 1s where none."),
 };
 /// A section whose short form is its color.
 constexpr Key LAMP = Key{"",
@@ -141,8 +145,8 @@ constexpr Key LAMP = Key{"",
                          "The lamp's color while the mode runs, or its color and condition.",
                          0,
                          0,
-                         LAMP_COLOR_NAMES,
-                         uint8_t(sizeof LAMP_COLOR_NAMES / sizeof LAMP_COLOR_NAMES[0]),
+                         MODE_LAMP_COLOR_NAMES,
+                         uint8_t(sizeof MODE_LAMP_COLOR_NAMES / sizeof MODE_LAMP_COLOR_NAMES[0]),
                          LAMP_KEYS,
                          uint8_t(sizeof LAMP_KEYS / sizeof LAMP_KEYS[0]),
                          Value::CHOICE,
@@ -154,7 +158,8 @@ constexpr Key TIMER_KEYS[] = {
 constexpr Key TIMER = section("", TIMER_KEYS, "A timer, or the time it runs.", Value::DURATION);
 constexpr Key COUNTER_KEYS[] = {
     plain("events", Value::TEXTS, "The events it counts.", true),
-    whole("target", Value::WHOLE, 1, COUNT_MAX, "The count that completes it.", true),
+    whole("target", Value::WHOLE_OR_LINE, 1, COUNT_MAX,
+          "The count that completes it, or an expression read at each count.", true),
     plain("repeat", Value::FLAG, "Whether it starts over once complete."),
 };
 constexpr Key COUNTER = section("", COUNTER_KEYS, "A counter.");
@@ -177,7 +182,8 @@ constexpr Key AWARD_KEYS[] = {
 };
 constexpr Key AWARDS = section("", AWARD_KEYS, "An award list.");
 constexpr Key HURRY_KEYS[] = {
-    whole("from", Value::WHOLE, -BIGGEST, BIGGEST, "The value at the mode's start.", true),
+    whole("from", Value::WHOLE_OR_LINE, -BIGGEST, BIGGEST,
+          "The value at the mode's start, or an expression read there.", true),
     whole("to", Value::WHOLE, -BIGGEST, BIGGEST, "The value it falls to.", true),
     plain("over", Value::DURATION, "The time it falls over.", true),
 };

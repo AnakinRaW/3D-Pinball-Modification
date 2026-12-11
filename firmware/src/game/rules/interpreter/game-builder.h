@@ -62,6 +62,13 @@ public:
     ///              nullptr for the whole of the mode.
     ModeBuilder& lamp(const char* name, LampColor color, const char* when = nullptr);
 
+    /// Lights a lamp as lamp() does, with an effect over a period.
+    ///
+    /// @param periodMs  One blink or one pulse, 0 for the default.
+    /// @param with      The second color of the blink or the pulse, which it lacks without one.
+    ModeBuilder& lamp(const char* name, LampColor color, LampEffect effect, uint32_t periodMs,
+                      std::initializer_list<LampColor> with = {});
+
     /// Holds a timer, which counts down from @p ms and raises timer.<name>.done. A tick raises
     /// timer.<name>.tick at its interval.
     ModeBuilder& timer(TimerName timer, uint32_t ms, uint32_t tickMs = 0);
@@ -69,6 +76,10 @@ public:
     /// Holds a counter, which counts the events toward @p target.
     ModeBuilder& counter(CounterName counter, std::initializer_list<GameEvent> events,
                          int32_t target, bool repeat = false);
+
+    /// Holds a counter whose target an expression gives, such as "need + 1", read at each count.
+    ModeBuilder& counter(CounterName counter, std::initializer_list<GameEvent> events,
+                         const char* target, bool repeat = false);
 
     /// Holds an accrual, which collects each of the events once in any order.
     ModeBuilder& accrual(AccrualName accrual, std::initializer_list<GameEvent> events,
@@ -90,6 +101,9 @@ public:
     /// Lets a variable fall from @p from to @p to over @p overMs from the mode's start, and
     /// raises hurry.<variable>.done at the end.
     ModeBuilder& hurry(HurryName hurry, int64_t from, int64_t to, uint32_t overMs);
+
+    /// Lets a variable fall as hurry() does, from the value of an expression at the mode's start.
+    ModeBuilder& hurry(HurryName hurry, const char* from, int64_t to, uint32_t overMs);
 
     /// Holds a choice among buttons of the mode's slide, which opens as the mode starts.
     ///

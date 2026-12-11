@@ -88,6 +88,7 @@
 #include "components/config-settings-lamps.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
+#include "components/bumpers.h"
 #include "components/rotating-sea-lion.h"
 #include "components/screen.h"
 #include "components/sounds.h"
@@ -1049,6 +1050,8 @@ static void testBuiltInGames() {
 }
 
 static void testStop() {
+    static Bumpers bumpers(lamps);
+    machine.bumpers = &bumpers;
     Game* const games[] = {&gameA};
     GameHost host(machine, LINKS);
     host.begin(games, 1, false);
@@ -1061,6 +1064,8 @@ static void testStop() {
     TEST_ASSERT_TRUE(seaLion.translate(driverEvent(DriverEventType::ROTOR_MOVED, 0, 1), out));
     TEST_ASSERT_TRUE(seaLion.translate(driverEvent(DriverEventType::ROTOR_STOPPED, 0, turn), out));
     TEST_ASSERT_EQUAL_INT32(1, seaLion.turns());
+    TEST_ASSERT_TRUE(bumpers.translate(driverEvent(DriverEventType::SOLENOID_HIT, 0), out));
+    TEST_ASSERT_EQUAL_UINT32(1, bumpers.hits(1));
     host.stop();
     for (int i = 0; i < 4; ++i) {
         pass(host);
@@ -1071,6 +1076,8 @@ static void testStop() {
     TEST_ASSERT_NULL(host.game());
     TEST_ASSERT_EQUAL_INT32(0, seaLion.turns());
     TEST_ASSERT_FALSE(seaLion.completedTurn());
+    TEST_ASSERT_EQUAL_UINT32(0, bumpers.hits(1));
+    machine.bumpers = nullptr;
 }
 
 // Counts the driver events the operator test would watch.

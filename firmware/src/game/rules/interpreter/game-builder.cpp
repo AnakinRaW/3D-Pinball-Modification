@@ -382,6 +382,20 @@ ModeBuilder& ModeBuilder::lamp(const char* name, LampColor color, const char* wh
     return *this;
 }
 
+ModeBuilder& ModeBuilder::lamp(const char* name, LampColor color, LampEffect effect,
+                               uint32_t periodMs, std::initializer_list<LampColor> with) {
+    GameDefinition& d = game->definition;
+    lamp(name, color);
+    if (d.lampCount > 0 && d.lamps[d.lampCount - 1].lamp == name) {
+        GameDefinition::ModeLamp& l = d.lamps[d.lampCount - 1];
+        l.effect = effect;
+        l.periodMs = periodMs;
+        l.paired = with.size() > 0;
+        l.with = l.paired ? *with.begin() : LampColor::OFF;
+    }
+    return *this;
+}
+
 ModeBuilder& ModeBuilder::timer(TimerName timer, uint32_t ms, uint32_t tickMs) {
     GameDefinition::Object* o = game->object(RuleKind::TIMER, timer.name, mode);
     if (o != nullptr) {
@@ -397,6 +411,17 @@ ModeBuilder& ModeBuilder::counter(CounterName counter, std::initializer_list<Gam
     if (o != nullptr) {
         o->texts = game->keep(events);
         o->target = target;
+        o->repeat = repeat;
+    }
+    return *this;
+}
+
+ModeBuilder& ModeBuilder::counter(CounterName counter, std::initializer_list<GameEvent> events,
+                                  const char* target, bool repeat) {
+    GameDefinition::Object* o = game->object(RuleKind::COUNTER, counter.name, mode);
+    if (o != nullptr) {
+        o->texts = game->keep(events);
+        o->line = target;
         o->repeat = repeat;
     }
     return *this;
@@ -462,6 +487,16 @@ ModeBuilder& ModeBuilder::hurry(HurryName hurry, int64_t from, int64_t to, uint3
     GameDefinition::Object* o = game->object(RuleKind::HURRY, hurry.variable, mode);
     if (o != nullptr) {
         o->from = from;
+        o->to = to;
+        o->ms = overMs;
+    }
+    return *this;
+}
+
+ModeBuilder& ModeBuilder::hurry(HurryName hurry, const char* from, int64_t to, uint32_t overMs) {
+    GameDefinition::Object* o = game->object(RuleKind::HURRY, hurry.variable, mode);
+    if (o != nullptr) {
+        o->line = from;
         o->to = to;
         o->ms = overMs;
     }

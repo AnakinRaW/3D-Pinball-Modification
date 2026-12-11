@@ -28,7 +28,7 @@ public:
     /// The largest file of a game.
     static constexpr size_t FILE_BYTES = 16384;   // a decision: as a slide file on the card
     /// What one game keeps of its files: its names, events, lines and the names of its files.
-    static constexpr size_t TEXT_BYTES = 16384;   // a decision: about 400 lines of 40 characters
+    static constexpr size_t TEXT_BYTES = 49152;   // a decision: about 1200 lines of 40 characters
     /// One page of the listing of a game's modes/.
     static constexpr size_t LISTING_BYTES = 1024;
     /// The file at the top of a game's folder.
@@ -194,6 +194,11 @@ private:
 
     /// Reads a whole number within a range.
     bool whole(YamlTree::Id at, int64_t low, int64_t high, int64_t& out);
+
+    /// Reads a whole number within a range, or keeps an expression in its place.
+    ///
+    /// @param line  Takes the expression, nullptr where a number stands.
+    bool wholeOrLine(YamlTree::Id at, int64_t low, int64_t high, int64_t& out, const char*& line);
 
     /// Reads a time such as 1500ms, 20s or 1500, which counts milliseconds.
     bool duration(YamlTree::Id at, uint32_t& ms);

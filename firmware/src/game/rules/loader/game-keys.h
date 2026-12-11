@@ -13,7 +13,8 @@ public:
     enum class Value : uint8_t {
         WHOLE,           // a whole number from min to max
         WHOLE_OR_NAME,   // a whole number from min to max, or a name such as a setting's
-        DURATION,        // a time such as 1500ms or 20s, or a whole number of milliseconds
+        WHOLE_OR_LINE,   // a whole number from min to max, or an expression such as a variable
+        DURATION,        // a time such as 1500ms, 20s or 2min, or a whole number of milliseconds
         TEXT,            // a text
         TEXTS,           // a text or a list of texts, such as events
         FLAG,            // true or false

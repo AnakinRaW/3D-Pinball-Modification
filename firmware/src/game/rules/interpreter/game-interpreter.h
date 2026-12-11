@@ -118,11 +118,15 @@ public:
     static constexpr uint8_t SHOTS = 32;
     static constexpr uint8_t GROUPS = 16;
     /// The bytes of the compiled conditions and action lines together.
-    static constexpr uint16_t CODE_BYTES = 16384;   // a decision: about 40 bytes a line
+    static constexpr uint16_t CODE_BYTES = 32768;   // a decision: about 40 bytes a line
     /// The states the expressions read, such as timer.save.remaining.
     static constexpr uint16_t STATES = 256;
     /// The words the action lines name, such as a sound's file or a lamp.
     static constexpr uint8_t WORDS = 128;
+    /// The events the game's lines raise with raise, each named once.
+    static constexpr uint8_t RAISED = 64;   // a decision: one for each mode
+    /// The longest name of an event a line raises, its end included.
+    static constexpr uint8_t RAISED_NAME_BYTES = 32;
     /// The handlers waiting to run their actions later at once.
     static constexpr uint8_t PENDING = 32;
     /// The balls the machine holds.
@@ -315,6 +319,13 @@ private:
         uint8_t length = 0;
     };
 
+    /// An event the game's lines raise with raise, such as frost_full.
+    struct Raised {
+        const char* name = nullptr;   // in the line that raises it, up to the length
+        uint8_t length = 0;
+        EventId id = NO_EVENT;
+    };
+
     /// An object of the rules with the events it raises.
     struct Object {
         RuleKind kind = RuleKind::TIMER;
@@ -322,12 +333,13 @@ private:
         uint8_t mode = GameDefinition::GAME;
         Rule* rule = nullptr;
         EventId firstEvent = NO_EVENT;
-        const char* lamp = nullptr;   // the lamp of a shot, nullptr for none
-        uint8_t lampTarget = 0;       // a lamp, a group or a strip, as findLamp() gives it
-        Layer lit = {};               // the layer the shot's lamp lights on
-        bool lampOn = false;
+        const char* lamp = nullptr;            // the lamp of a shot, nullptr for none
+        uint8_t lampTarget = 0;                // a lamp, a group or a strip, as findLamp() gives it
+        Layer painted[Shot::MARKS_MAX] = {};   // the layers the shot's lamp lights on
+        uint8_t paintedCount = 0;
         uint8_t firstOption = 0;   // a choice's first option among the options
         uint8_t optionCount = 0;
+        uint16_t line = UINT16_MAX;   // the code of a counter's target or a hurry-up's start
     };
 
     /// A named button of the game's slides, which a press hands to the game.
@@ -462,6 +474,15 @@ private:
     void declareButtons(Machine& machine, FileReport& report);
     void declareSettings(FileReport& report);
 
+    /// Names the events the action lines raise, each by the first line that raises it.
+    void declareRaised(FileReport& report);
+
+    /// Notes the event a line raises, where the line is a raise.
+    void noteRaised(const char* line, const EntryPlace& at, FileReport& report);
+
+    /// Finds an event the lines raise by its name, @p length characters long, UINT8_MAX for none.
+    uint8_t findRaised(const char* name, size_t length) const;
+
     /// Finds a setting by its name, @p length characters long, UINT8_MAX for none.
     uint8_t findSetting(const char* name, size_t length) const;
 
@@ -498,7 +519,9 @@ private:
         __attribute__((format(printf, 4, 5)));
 
     /// Resolves an event's name, such as "timer.save.done" or "screen_tapped:0".
-    bool resolveEvent(const char* text, EventMatch& out) const;
+    ///
+    /// @param mode  The mode whose objects come first, as findObject() takes them.
+    bool resolveEvent(const char* text, EventMatch& out, uint8_t mode = GameDefinition::GAME) const;
 
     /// Resolves a list of event names into matches, reporting each unknown one.
     ///
@@ -527,8 +550,16 @@ private:
 
     /// Finds an object of a kind by its name, @p length characters long.
     ///
-    /// @return  Its place among the objects, UINT8_MAX for none.
-    uint8_t findObject(RuleKind kind, const char* name, size_t length) const;
+    /// A name such as match.check names the object check of the mode match. A plain name names
+    /// the object of @p mode, or else the one object of that name in the game.
+    ///
+    /// @return  Its place among the objects, UINT8_MAX for none and for a plain name that several
+    ///          other modes hold.
+    uint8_t findObject(RuleKind kind, const char* name, size_t length,
+                       uint8_t mode = GameDefinition::GAME) const;
+
+    /// Finds an object of a kind by its name among the objects of one mode, UINT8_MAX for none.
+    uint8_t findIn(RuleKind kind, const char* name, size_t length, uint8_t mode) const;
 
     /// Finds a button by its name, @p length characters long, UINT8_MAX for none.
     uint8_t findButton(const char* name, size_t length) const;
@@ -577,6 +608,9 @@ private:
     /// Evaluates a compiled condition in the context of a mode.
     bool holds(uint16_t code, uint8_t mode);
 
+    /// Evaluates a compiled expression in the context of a mode, as a number.
+    int64_t evaluate(uint16_t code, uint8_t mode);
+
     /// Completes the modes whose condition holds and stops the modes that ended. Lights or darkens
     /// the lamps of the running modes whose condition changed.
     void settle();
@@ -590,6 +624,12 @@ private:
     /// Starts a mode of the game on the stack.
     void startMode(uint8_t mode);
 
+    /// Starts one mode of a group by its place among the group's modes in the order of their
+    /// names, counted from 0. A place outside the group starts none.
+    ///
+    /// @param member  A mode of the group.
+    void startInGroup(uint8_t member, int64_t place);
+
     /// Stops a running mode with an outcome.
     void stopMode(uint8_t mode, InterpretedMode::Outcome outcome);
 
@@ -602,6 +642,9 @@ private:
 
     /// Lights or darkens a lamp or a group on a layer.
     void paintLamp(const char* name, uint8_t target, Layer layer, int32_t color);
+
+    /// Lights a mode's lamp on a layer with its color and its effect.
+    void paintModeLamp(uint8_t lamp, Layer layer);
 
     /// Builds a running mode's slide on its layer of the screen, or on the stage.
     void buildSlide(ModeRun& run);
@@ -700,6 +743,8 @@ private:
     Word words[WORDS];
     uint8_t wordCount = 0;
     Later later[PENDING];
+    Raised raised[RAISED];
+    uint8_t raisedCount = 0;
     /// The event ball.ended, after play.started.
     static constexpr EventId BALL_ENDED_EVENT = FIRST_RAISED + 1;
     static constexpr EventId BALL_LAUNCHED_EVENT = FIRST_RAISED + 2;
@@ -716,9 +761,8 @@ private:
                            sizeof PlayersStrip::VALUES / sizeof PlayersStrip::VALUES[0]] = {};
     uint8_t valueCount = 0;
     uint8_t lampTarget[GameDefinition::MODE_LAMPS] = {};   // a lamp, a group or a strip
-    int8_t lampColor[GameDefinition::MODE_LAMPS] = {};
-    uint16_t lampWhen[GameDefinition::MODE_LAMPS] = {};   // the condition's code, or UINT16_MAX
-    bool lampLit[GameDefinition::MODE_LAMPS] = {};        // whether the lamp's condition holds
+    uint16_t lampWhen[GameDefinition::MODE_LAMPS] = {};    // the condition's code, or UINT16_MAX
+    bool lampLit[GameDefinition::MODE_LAMPS] = {};         // whether the lamp's condition holds
     uint16_t championSlot[Game::MAX_PLAYERS] = {};
     const char* championTitles[Game::MAX_PLAYERS] = {};
     uint8_t championCount = 0;

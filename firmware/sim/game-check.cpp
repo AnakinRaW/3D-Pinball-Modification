@@ -189,6 +189,7 @@ val object(const GameDefinition& d, const GameDefinition::Object& o) {
     out.set("from", double(o.from));
     out.set("to", double(o.to));
     out.set("target", o.target);
+    out.set("line", text(o.line));
     out.set("repeat", o.repeat);
     out.set("flag", o.flag);
     out.set("event", text(o.event));
@@ -281,8 +282,14 @@ val rulesOf(const GameDefinition& d) {
             if (d.lamps[i].mode == m) {
                 val l = val::object();
                 l.set("lamp", text(d.lamps[i].lamp));
-                l.set("color", std::string(LAMP_COLOR_NAMES[uint8_t(d.lamps[i].color)]));
+                l.set("color", std::string(MODE_LAMP_COLOR_NAMES[uint8_t(d.lamps[i].color)]));
                 l.set("when", text(d.lamps[i].when));
+                const GameDefinition::ModeLamp& lamp = d.lamps[i];
+                l.set("effect", std::string(LAMP_EFFECT_NAMES[uint8_t(lamp.effect)]));
+                l.set("with", lamp.paired
+                                  ? val(std::string(MODE_LAMP_COLOR_NAMES[uint8_t(lamp.with)]))
+                                  : val::null());
+                l.set("periodMs", lamp.periodMs);
                 lamps.call<void>("push", l);
             }
         }
