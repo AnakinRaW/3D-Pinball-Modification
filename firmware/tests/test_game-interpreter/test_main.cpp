@@ -6,8 +6,8 @@
 //   event-names  each pinball event keeps its number and is found by its name
 //   typed-names  the builder writes typed events as game.yml writes them, joins an equal name
 //                once and notes a name past its length or past the room
-//   check        every mistake of a game is reported with its place, and a game with one never
-//                starts
+//   check        every mistake of a game is reported with its place, a game with one never
+//                starts, and a sound game gives the definition it runs from
 //   phases       the intro's lines and condition, play.started, the end of Play and the post-game
 //                phase
 //   handlers     the modes get an event from the highest priority down, take stops it, and a
@@ -419,6 +419,11 @@ static void testCheck() {
     static GameInterpreter sound("sound", "sound", defineSound);
     TEST_ASSERT_TRUE(sound.check(machine));
     TEST_ASSERT_NULL(sound.mistake());
+    // Its rules are the definition it runs from.
+    const GameDefinition* rules = sound.rules();
+    TEST_ASSERT_NOT_NULL(rules);
+    TEST_ASSERT_EQUAL_UINT8(1, rules->modeCount);
+    TEST_ASSERT_EQUAL_STRING("base", rules->modes[0].name);
 }
 
 static void definePhases(GameBuilder& g) {

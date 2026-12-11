@@ -124,6 +124,7 @@ add_executable(simulator
     view-gallery.cpp
     layout-simulator.cpp
     game-schema.cpp
+    game-check.cpp
     ${HOST_FONTS}
     ${FIRMWARE}/src/components/config.cpp
     ${FIRMWARE}/src/components/config-settings-lamps.cpp

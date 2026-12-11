@@ -82,7 +82,7 @@ A game on the card reads the slides its modes name from `slides/` while the load
 
 ### Step 6: the Arcade
 
-The Arcade lists the games of the card, the firmware and the repository, and reads each file's title and top-level keys, in [`games.ts`](../../tools/arcade/src/model/games.ts). Showing the loader's errors and drawing a game's rules from the file remain. The loader also runs on the computer as a command in Node.js on the same WebAssembly module.
+The Arcade lists the games of the card, the firmware and the repository, in [`games.ts`](../../tools/arcade/src/model/games.ts). The firmware's loader and the interpreter's check read each game's files in the Arcade's WebAssembly module. The launch card lists every mistake with its file, its line and its column, and Rules draws the game's modes, objects and handlers from the definition. `npm run check-game` runs the same check in Node.js.
 
 ### Step 7: the bench
 

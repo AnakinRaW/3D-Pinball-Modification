@@ -8,8 +8,13 @@ import arcadeYml from "../config/config.yml?raw";
 import machineYml from "../config/machine.yml?raw";
 import cardResourcesJson from "../../../firmware/card-resources.json?raw";
 
-// every game of the repository, games/<id>/game.yml, by its path
-const repoGames = import.meta.glob<string>("../../../games/*/game.yml", { query: "?raw", import: "default", eager: true });
+// the text files of every game of the repository, games/<id>/game.yml with its modes, slides,
+// templates and light shows, by their paths
+const repoGames = import.meta.glob<string>(["../../../games/*/**/*.yml", "../../../games/*/**/*.lights"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 // their thumbnails, by path, as the URLs the page loads them from
 const repoThumbnails = import.meta.glob<string>("../../../games/*/thumbnail.{png,jpg,jpeg,webp}", {

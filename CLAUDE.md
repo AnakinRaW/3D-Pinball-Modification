@@ -90,6 +90,7 @@ Modification of the Robotime ROKR Pinball Machine (EG01) wooden 3D-puzzle kit wi
 | `npm run wasm` in `tools/arcade/` | Builds the firmware's lamps component, lighting driver, config component, YAML tree and slide reader from `firmware/sim` as a WebAssembly module for the Arcade's Studio and its config check. The Studio's lamps come from `firmware/src/resources/config.yml` through the config component. It needs Emscripten at the version `firmware/sim/emsdk-version` names, in `%LOCALAPPDATA%\emsdk`, and CMake and Ninja, here from Python's `cmake` and `ninja` packages |
 | `npm test` in `tools/arcade/` | Runs the Arcade's Vitest tests, which hold its machine config and its part map to the drawing and run the firmware's lamps in WebAssembly, skipped without `npm run wasm` |
 | `npm run build` in `tools/arcade/` | Checks the Arcade's types and writes the app to `tools/arcade/dist/` |
+| `npm run check-game -- <folder>` in `tools/arcade/` | Reads a game's folder with the firmware's loader in WebAssembly, as the machine reads it from the card, prints every mistake with its file, line and column, and exits with 1 where it finds one. It needs `npm run wasm` |
 
 The firmware builds with PlatformIO, installed with `python -m pip install platformio`. Its [`platformio.ini`](platformio.ini) stands in the repository's root, where the commands run. CI builds the release firmware, checks its code with clang-tidy, runs the `computer` tests and checks the tests against testing.md on each push touching `firmware/` or testing.md:
 

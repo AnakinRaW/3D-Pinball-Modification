@@ -168,6 +168,10 @@ public:
     bool check(Machine& machine) override;
 
     const FileProblem* mistake() const override;
+
+    /// Gets the definition the game runs from, also before its check.
+    const GameDefinition* rules() const override { return &definition; }
+
     void seed(uint32_t value) override;
     void start(Machine& machine) override;
     void play() override;

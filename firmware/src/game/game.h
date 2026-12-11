@@ -10,6 +10,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+struct GameDefinition;
+
 class Game {
 public:
     /// The most players a game takes.
@@ -117,6 +119,11 @@ public:
     ///
     /// @return  nullptr where the game holds none or was not checked.
     virtual const FileProblem* mistake() const { return nullptr; }
+
+    /// Gets the rules the game runs: its variables, its modes with their handlers and its objects.
+    ///
+    /// @return  nullptr for a game that keeps no definition, such as a game written as a class.
+    virtual const GameDefinition* rules() const { return nullptr; }
 
     /// Takes the seed the game's draws start from at its next start(), so a replay draws the same
     /// numbers.
