@@ -103,8 +103,8 @@ L.tin(h(9, 26), h(9, 27))
 L.limit("R33.2", "Q1.G", 10, fig="place_local")
 L.limit("R35.1", "Q1.G", 10, fig="place_local")
 
-# ---- the converters' supply: 3V3_ADC down column 19 to U1, C6 between the two VDD pins ---
-L.bare(h(9, 19), h(12, 19))
+# ---- the converters' supply: 3V3_ADC along column 19 to U1, C6 between the two VDD pins ---
+L.bare(h(6, 19), h(12, 19))
 L.tin(h(12, 19), h(13, 19))
 L.part("C1", "ceramic_k15", [h(10, 19), h(10, 18)])
 L.tin(h(10, 18), h(10, 17))
@@ -185,6 +185,7 @@ L.limit("R39.1", "J-D24V5F3.4", 10, fig="place_local")
 L.tin(h(28, 39), h(28, 40))
 L.wire(h(28, 39), h(25, 28), via=[h(28, 31), h(25, 31)])   # the right band's ground to the trunk
 L.tin(h(25, 28), h(25, 27))
-L.tin(h(9, 19), h(9, 20))
-L.wire(h(9, 20), h(14, 23), via=[h(13, 20)])            # 3V3_ADC on to U1
+L.tin(h(6, 19), h(6, 20))
+L.wire(h(6, 20), h(16, 26), via=[h(6, 26)])             # 3V3_ADC from U1 above J-IR-ISO/b to U2
+L.tin(h(16, 26), h(16, 25))
 LAYOUT = L

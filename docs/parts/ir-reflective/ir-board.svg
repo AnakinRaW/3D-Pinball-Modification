@@ -2797,7 +2797,7 @@
 <line x1="448.8" y1="410.7" x2="1241.3" y2="410.7" stroke="#1a1a1a" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <line x1="1307.3" y1="410.7" x2="1307.3" y2="476.8" stroke="#1f4fd1" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <line x1="1241.3" y1="410.7" x2="1241.3" y2="1236.2" stroke="#1a1a1a" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
-<line x1="977.1" y1="674.9" x2="977.1" y2="774.0" stroke="#f1c40f" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
+<line x1="977.1" y1="575.8" x2="977.1" y2="774.0" stroke="#f1c40f" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <line x1="911.1" y1="410.7" x2="911.1" y2="1005.1" stroke="#1a1a1a" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <line x1="911.1" y1="840.0" x2="977.1" y2="840.0" stroke="#1a1a1a" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <line x1="977.1" y1="972.1" x2="1010.1" y2="972.1" stroke="#1f4fd1" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
@@ -2934,9 +2934,10 @@
 <line x1="1142.2" y1="1269.3" x2="1142.2" y2="1302.3" stroke="#f1c40f" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <line x1="1637.5" y1="1302.3" x2="1670.5" y2="1302.3" stroke="#1a1a1a" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <line x1="1274.3" y1="1203.2" x2="1241.3" y2="1203.2" stroke="#1a1a1a" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
-<line x1="977.1" y1="674.9" x2="1010.1" y2="674.9" stroke="#f1c40f" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
+<line x1="977.1" y1="575.8" x2="1010.1" y2="575.8" stroke="#f1c40f" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
+<line x1="1208.2" y1="906.0" x2="1175.2" y2="906.0" stroke="#f1c40f" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <polyline points="1637.5,1302.3 1373.3,1302.3 1373.3,1203.2 1274.3,1203.2" fill="none" stroke="#1a1a1a" stroke-opacity="0.3" stroke-width="14.3" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="1010.1,674.9 1010.1,807.0 1109.2,840.0" fill="none" stroke="#f1c40f" stroke-opacity="0.3" stroke-width="14.3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1010.1,575.8 1208.2,575.8 1208.2,906.0" fill="none" stroke="#f1c40f" stroke-opacity="0.3" stroke-width="14.3" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="597.4" y="427.2" width="33.0" height="99.1" rx="2" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
 <rect x="609.7" y="505.6" width="8.3" height="8.3" fill="#d9b54a"/>
 <rect x="609.7" y="472.6" width="8.3" height="8.3" fill="#d9b54a"/>
@@ -7126,9 +7127,9 @@
 <line x1="1241.3" y1="2861.7" x2="1241.3" y2="2036.2" stroke="#1a1a1a" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
 <line x1="1241.3" y1="2861.7" x2="1241.3" y2="2036.2" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
 <line x1="1241.3" y1="2861.7" x2="1241.3" y2="2036.2" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
-<line x1="977.1" y1="2597.5" x2="977.1" y2="2498.5" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
-<line x1="977.1" y1="2597.5" x2="977.1" y2="2498.5" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
-<line x1="977.1" y1="2597.5" x2="977.1" y2="2498.5" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="977.1" y1="2696.6" x2="977.1" y2="2498.5" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="977.1" y1="2696.6" x2="977.1" y2="2498.5" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="977.1" y1="2696.6" x2="977.1" y2="2498.5" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
 <line x1="911.1" y1="2861.7" x2="911.1" y2="2267.3" stroke="#1a1a1a" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
 <line x1="911.1" y1="2861.7" x2="911.1" y2="2267.3" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
 <line x1="911.1" y1="2861.7" x2="911.1" y2="2267.3" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
@@ -7307,11 +7308,12 @@
 <rect x="1117.9" y="1977.6" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(-90.0 1142.2 1986.7)"/>
 <rect x="1629.7" y="1961.1" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(0.0 1654.0 1970.2)"/>
 <rect x="1233.5" y="2060.1" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(180.0 1257.8 2069.2)"/>
-<rect x="969.3" y="2588.4" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(0.0 993.6 2597.5)"/>
+<rect x="969.3" y="2687.5" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(0.0 993.6 2696.6)"/>
+<rect x="1167.4" y="2357.3" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(180.0 1191.7 2366.4)"/>
 <path d="M 1637.5 1970.2 L 1373.3 1970.2 L 1373.3 2069.2 L 1274.3 2069.2" fill="none" stroke="#333333" stroke-width="14.3" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 1637.5 1970.2 L 1373.3 1970.2 L 1373.3 2069.2 L 1274.3 2069.2" fill="none" stroke="#1a1a1a" stroke-width="9.1" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 1010.1 2597.5 L 1010.1 2465.5 L 1109.2 2432.4" fill="none" stroke="#333333" stroke-width="14.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 1010.1 2597.5 L 1010.1 2465.5 L 1109.2 2432.4" fill="none" stroke="#f1c40f" stroke-width="9.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1010.1 2696.6 L 1208.2 2696.6 L 1208.2 2366.4" fill="none" stroke="#333333" stroke-width="14.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1010.1 2696.6 L 1208.2 2696.6 L 1208.2 2366.4" fill="none" stroke="#f1c40f" stroke-width="9.1" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="613.9" cy="2762.6" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
 <circle cx="613.9" cy="2795.7" r="10.4" fill="#d5d9de" stroke="#3cbf4e" stroke-width="2.2"/>
 <circle cx="613.9" cy="2828.7" r="10.4" fill="#d5d9de" stroke="#808080" stroke-width="2.2"/>
@@ -7493,9 +7495,9 @@
 <circle cx="1142.2" cy="2003.2" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
 <circle cx="1142.2" cy="2135.3" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
 <circle cx="1637.5" cy="1970.2" r="10.4" fill="#d5d9de" stroke="#1a1a1a" stroke-width="2.2"/>
-<circle cx="1010.1" cy="2597.5" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
+<circle cx="1010.1" cy="2696.6" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
 <circle cx="1274.3" cy="2069.2" r="10.4" fill="#d5d9de" stroke="#1a1a1a" stroke-width="2.2"/>
-<circle cx="1109.2" cy="2432.4" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
+<circle cx="1208.2" cy="2366.4" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
 <text x="613.9" y="2766.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
 <text x="613.9" y="2799.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
 <text x="613.9" y="2832.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
