@@ -1,9 +1,11 @@
-// The JSON Schema of a game's files in the Arcade, written from the loader's tables of their keys,
+// The JSON Schema of a game's files in the Arcade, built from the loader's tables of their keys,
 // so the editor completes and checks game.yml and a mode's file with the keys the firmware reads.
+// The schema reaches the browser as an object, so no text of a key is written as JSON here.
 #include <emscripten/bind.h>
 #include <string>
 #include "game/rules/loader/game-keys.h"
-#include "json-text.h"
+
+using emscripten::val;
 
 namespace {
 
@@ -15,100 +17,164 @@ constexpr char TIME_PATTERN[] = "^[0-9]+(ms|s)$";
 /// The key of an item of a handler's list whose lines run later, such as "after 1500ms".
 constexpr char AFTER_PATTERN[] = "^after [0-9]+(ms|s)?$";
 
-std::string valueSchema(const Key& key);
+val valueSchema(const Key& key);
 
-/// Writes the range of a whole number.
-std::string range(const Key& key) {
-    return "\"type\": \"integer\", \"minimum\": " + std::to_string(key.min) +
-           ", \"maximum\": " + std::to_string(key.max);
+/// Gets a JavaScript string of a text in UTF-8.
+val text(const char* s) {
+    return val::u8string(s);
 }
 
-/// Writes the schema of a value without its description.
-std::string bare(Value value, const Key& key) {
+/// Gets an object whose one key holds a value.
+val with(const char* key, const val& value) {
+    val o = val::object();
+    o.set(key, value);
+    return o;
+}
+
+/// Gets the schema of a value of one JSON type, such as "string".
+val typed(const char* type) {
+    return with("type", text(type));
+}
+
+/// Gets an array of values.
+val list(std::initializer_list<val> items) {
+    val out = val::array();
+    for (const val& item : items) {
+        out.call<void>("push", item);
+    }
+    return out;
+}
+
+/// Gets a reference to a definition, such as "handlerLines".
+val ref(const char* name) {
+    return with("$ref", text((std::string("#/$defs/") + name).c_str()));
+}
+
+/// Gets the schema of a whole number inside a key's range. A JavaScript number holds the range's
+/// ends, as JSON.parse() gave them from the text.
+val range(const Key& key) {
+    val o = typed("integer");
+    o.set("minimum", double(key.min));
+    o.set("maximum", double(key.max));
+    return o;
+}
+
+/// Gets the schema of a string or a list of strings.
+val texts() {
+    return with("anyOf", list({typed("string"), [] {
+                                   val a = typed("array");
+                                   a.set("items", typed("string"));
+                                   return a;
+                               }()}));
+}
+
+/// Gets the schema of a string that matches a pattern.
+val matching(const char* pattern) {
+    val o = typed("string");
+    o.set("pattern", text(pattern));
+    return o;
+}
+
+/// Gets the schema of a value without its description.
+val bare(Value value, const Key& key) {
     switch (value) {
     case Value::WHOLE:
-        return "{" + range(key) + "}";
+        return range(key);
     case Value::WHOLE_OR_NAME:
-        return "{\"anyOf\": [{" + range(key) + "}, {\"type\": \"string\"}]}";
-    case Value::DURATION:
-        return "{\"anyOf\": [{\"type\": \"integer\", \"minimum\": 0, \"maximum\": " +
-               std::to_string(GameKeys::LONGEST_MS) +
-               "}, {\"type\": \"string\", \"pattern\": " + quoted(TIME_PATTERN) + "}]}";
+        return with("anyOf", list({range(key), typed("string")}));
+    case Value::DURATION: {
+        val number = typed("integer");
+        number.set("minimum", 0);
+        number.set("maximum", GameKeys::LONGEST_MS);
+        return with("anyOf", list({number, matching(TIME_PATTERN)}));
+    }
     case Value::TEXT:
-        return "{\"type\": \"string\"}";
+        return typed("string");
     case Value::TEXTS:
-        return "{\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"array\", \"items\": "
-               "{\"type\": \"string\"}}]}";
+        return texts();
     case Value::FLAG:
-        return "{\"type\": \"boolean\"}";
+        return typed("boolean");
     case Value::CHOICE: {
-        std::string out = "{\"enum\": [";
+        val choices = val::array();
         for (uint8_t i = 0; i < key.choiceCount; ++i) {
-            out += (i > 0 ? ", " : "") + quoted(key.choices[i]);
+            choices.call<void>("push", text(key.choices[i]));
         }
-        return out + "]}";
+        return with("enum", choices);
     }
     case Value::FILE:
-        return "{\"type\": \"string\", \"pattern\": \"\\\\.yml$\"}";
+        return matching("\\.yml$");
     case Value::LIGHTS:
-        return "{\"type\": \"string\", \"pattern\": \"\\\\.lights$\"}";
-    case Value::WHOLES:
-        return "{\"type\": \"array\", \"items\": {" + range(key) + "}}";
+        return matching("\\.lights$");
+    case Value::WHOLES: {
+        val o = typed("array");
+        o.set("items", range(key));
+        return o;
+    }
     case Value::LINES:
-        return "{\"$ref\": \"#/$defs/lines\"}";
+        return ref("lines");
     case Value::TIMED_LINES:
-        return "{\"$ref\": \"#/$defs/handlerLines\"}";
+        return ref("handlerLines");
     case Value::SECTION: {
-        std::string properties;
-        std::string required;
+        val properties = val::object();
+        val required = val::array();
         for (uint8_t i = 0; i < key.keyCount; ++i) {
             const Key& k = key.keys[i];
-            properties += (i > 0 ? ", " : "") + quoted(k.name) + ": " + valueSchema(k);
+            properties.set(k.name, valueSchema(k));
             if (k.required) {
-                required += (required.empty() ? "" : ", ") + quoted(k.name);
+                required.call<void>("push", text(k.name));
             }
         }
-        return "{\"type\": \"object\", \"additionalProperties\": false, \"required\": [" +
-               required + "], \"properties\": {" + properties + "}}";
+        val o = typed("object");
+        o.set("additionalProperties", false);
+        o.set("required", required);
+        o.set("properties", properties);
+        return o;
     }
-    case Value::NAMED:
-        return "{\"type\": \"object\", \"additionalProperties\": " + valueSchema(*key.keys) + "}";
-    case Value::HANDLERS:
-        return "{\"type\": \"object\", \"additionalProperties\": {\"anyOf\": [{\"$ref\": "
-               "\"#/$defs/handlerLines\"}, " +
-               valueSchema(GameKeys::handler()) + "]}}";
+    case Value::NAMED: {
+        val o = typed("object");
+        o.set("additionalProperties", valueSchema(*key.keys));
+        return o;
+    }
+    case Value::HANDLERS: {
+        val o = typed("object");
+        o.set("additionalProperties",
+              with("anyOf", list({ref("handlerLines"), valueSchema(GameKeys::handler())})));
+        return o;
+    }
     case Value::NEWER:
-        return "{\"not\": {}}";
+        return with("not", val::object());
     }
-    return "{}";
+    return val::object();
 }
 
-/// Writes the schema of a key's value with its description, and with its short form where a
+/// Gets the schema of a key's value with its description, and with its short form where a
 /// section takes one.
-std::string valueSchema(const Key& key) {
-    const std::string about = "\"description\": " + quoted(key.about);
-    std::string out = bare(key.value, key);
+val valueSchema(const Key& key) {
+    val out = bare(key.value, key);
     if (key.value == Value::SECTION && key.shortForm != Value::SECTION) {
-        out = "{\"anyOf\": [" + bare(key.shortForm, key) + ", " + out + "]}";
+        out = with("anyOf", list({bare(key.shortForm, key), out}));
     }
-    return out.substr(0, out.size() - 1) + ", " + about + "}";
+    out.set("description", text(key.about));
+    return out;
 }
 
 /// Gets the JSON Schema of game.yml, or of a mode's file where @p gameFile is false.
-std::string gameSchema(bool gameFile) {
+val gameSchema(bool gameFile) {
     const Key& file = gameFile ? GameKeys::gameFile() : GameKeys::modeFile();
-    const std::string lines = "{\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"array\", "
-                              "\"items\": {\"type\": \"string\"}}]}";
     // A handler's list holds lines and items whose lines run later.
-    const std::string handlerLines =
-        "{\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"array\", \"items\": {\"anyOf\": "
-        "[{\"type\": \"string\"}, {\"type\": \"object\", \"minProperties\": 1, "
-        "\"additionalProperties\": false, \"patternProperties\": {" +
-        quoted(AFTER_PATTERN) + ": {\"$ref\": \"#/$defs/handlerLines\"}}}]}}]}";
-    std::string body = valueSchema(file);
-    return "{\"$schema\": \"https://json-schema.org/draft/2020-12/schema\", \"$defs\": "
-           "{\"lines\": " +
-           lines + ", \"handlerLines\": " + handlerLines + "}, " + body.substr(1);
+    val later = typed("object");
+    later.set("minProperties", 1);
+    later.set("additionalProperties", false);
+    later.set("patternProperties", with(AFTER_PATTERN, ref("handlerLines")));
+    val items = typed("array");
+    items.set("items", with("anyOf", list({typed("string"), later})));
+    val defs = val::object();
+    defs.set("lines", texts());
+    defs.set("handlerLines", with("anyOf", list({typed("string"), items})));
+    val schema = valueSchema(file);
+    schema.set("$schema", text("https://json-schema.org/draft/2020-12/schema"));
+    schema.set("$defs", defs);
+    return schema;
 }
 
 }   // namespace

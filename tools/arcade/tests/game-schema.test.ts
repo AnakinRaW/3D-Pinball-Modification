@@ -9,7 +9,7 @@ import { lightsOptions, loadSimulator } from "../src/sim/lights";
 
 // the module's function, as firmware/sim/game-schema.cpp binds it
 interface GameSchemaModule {
-  gameSchema(gameFile: boolean): string; // game.yml, or a mode's file where gameFile is false
+  gameSchema(gameFile: boolean): object; // game.yml, or a mode's file where gameFile is false
 }
 
 const wasm = resolve("src/wasm/simulator.wasm");
@@ -33,8 +33,8 @@ describe.skipIf(!built)("game files' schema", () => {
 
   it("takes free play written as files and refuses what the loader refuses", () => {
     const ajv = new Ajv2020({ allErrors: true, strict: false });
-    const game = ajv.compile(JSON.parse(m.gameSchema(true)));
-    const mode = ajv.compile(JSON.parse(m.gameSchema(false)));
+    const game = ajv.compile(m.gameSchema(true));
+    const mode = ajv.compile(m.gameSchema(false));
     expect(game(fixture("game.yml")), JSON.stringify(game.errors)).toBe(true);
     expect(mode(fixture("modes/play.yml")), JSON.stringify(mode.errors)).toBe(true);
 
