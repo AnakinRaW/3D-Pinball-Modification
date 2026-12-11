@@ -1,0 +1,22 @@
+# Flipper button driver
+
+The driver watches the two flipper buttons and publishes an event whenever a button is pressed or let go. The game logic can also ask at any time whether a button is held. Each button is a microswitch that closes a pin of the [port expander](../io/port-expander.md)'s second MCP23008 to GND: the left button E-9, the right button E-10. A build without that chip leaves both buttons released.
+
+## Driver events
+
+| Field | Content |
+|---|---|
+| Type | `DriverEventType::FLIPPER_BUTTON` |
+| Source | The button, `0` for the left and `1` for the right |
+| Timestamp | The driver tick that saw the change, at most one tick after the press or the release |
+| Payload | `1` for a press, `0` for a release |
+
+The driver debounces each button with the Bounce2 library in its lock-out mode, as the [controls driver](controls.md#driver-events) does with the toggle switch and with the same window. On every driver tick, Bounce2 reads the button's pin from the port expander's last read. It reports a change at once and then ignores the button for the window, since the switch bounces. A button that rests in the other state once the window has passed is reported on the next tick. The two buttons have separate windows, so a press of one never waits for the other.
+
+## Device faults
+
+The driver notes no fault. A port expander that stops answering leaves `pressed()` at the last report.
+
+## Driver
+
+[`firmware/src/drivers/flipper-buttons.h`](../../../firmware/src/drivers/flipper-buttons.h) holds the interface.

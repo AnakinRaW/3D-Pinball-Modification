@@ -1,28 +1,32 @@
 # Port expander
 
-The port expander gives the drivers eight more input pins, E-1 to E-8. The MCP23008 that [`docs/parts/port-expander/design.md`](../../parts/port-expander/design.md) describes reads them on the [I²C bus](i2c-bus.md) `wireBus`. A driver attaches to the pins its hardware is wired to. The port expander calls the driver back whenever one of those pins changes its level. The driver decides what the change means.
+The port expander gives the drivers up to sixteen more input pins. The MCP23008 that [`docs/parts/port-expander/design.md`](../../parts/port-expander/design.md) describes reads E-1 to E-8 on the [I²C bus](i2c-bus.md) `wireBus`. A second MCP23008 on the same bus reads E-9 to E-16 where the build has one. The firmware runs either build unchanged. A driver attaches to the pins its hardware is wired to. The port expander calls the driver back whenever one of those pins changes its level. The driver decides what the change means.
 
 ## Reading the pins
 
-When a pin changes, the MCP23008 pulls its interrupt line INT low. At that moment it also takes a snapshot of all eight pins. INT stays low until the Teensy has read the chip.
+When a pin changes, its MCP23008 pulls the interrupt line INT low. At that moment the chip also takes a snapshot of its eight pins. INT stays low until the Teensy has read the chip. Both chips share INT and drive it open-drain, so the line is high only while neither chip pulls it low.
 
-The interrupt handler notes the time and requests one read from the I²C bus. The read returns the snapshot and the pins as they are now. A pin that changed back before the read still shows its change in the snapshot. The port expander reports the changes in the snapshot first and then those after it, each with the time of the interrupt.
+The interrupt handler notes the time and requests one read of each fitted chip from the I²C bus, since the fall does not tell which chip pulled INT low. The read returns the snapshot and the pins as they are now. A pin that changed back before the read still shows its change in the snapshot. The port expander reports the changes in the snapshot first and then those after it, each with the time of the interrupt. After a restart, INT can already be low before the Teensy watches it. No fall then marks the change. The port expander also reads the chip at a fixed interval. That read finds such a change and stamps it with the time of the read.
 
 The read takes 570 µs on the bus.
 
-A read that fails leaves INT low, so no new edge comes. Every 100 ms the [driver tick](../driver-design.md#driver-intervaltimer) therefore requests a read as well.
+A read that fails leaves INT low, so no new edge comes. Every 100 ms the [driver tick](../driver-design.md#driver-intervaltimer) therefore requests a read of each fitted chip as well.
+
+The Teensy notices a change only when INT falls. When one chip pulls INT low while the other still holds it low, the line does not fall again. That change would then wait for the regular read. After reading both chips, the port expander therefore looks at INT. A line that is still low means a chip has a new change. The port expander then reads both chips again, at most twice per fall.
 
 ## Set-up
 
-The first `attach()` sets the expander up. It writes GPPU and GPINTEN, which switch on the pull-up and the interrupt on change at every pin. Every other setting keeps its power-on value. Every pin is then an input. A change at any pin pulls INT low.
+The first `attach()` sets the chips up. At each chip it first writes IOCON, which makes INT open-drain, so no chip drives INT high while the other pulls it low. It then writes GPPU and GPINTEN, which switch on the pull-up and the interrupt on change at every pin. Every other setting keeps its power-on value. Every pin is then an input. A change at any pin pulls INT low.
 
-The set-up then reads the chip once to learn every pin's starting level. Later changes are found against these levels. Last, the set-up arms the pin interrupt, which reacts when INT falls.
+A second chip that does not answer counts as not fitted. Its pins stay high as open contacts leave them. No transfer addresses it again.
 
-`attach()` works before the main loop only, so the set-up needs no lock. It returns false when the MCP23008 does not answer or another driver holds one of the pins.
+The set-up then reads each fitted chip once to learn every pin's starting level. Later changes are found against these levels. Last, the set-up switches on the pin's pull-up, which holds the open-drain INT high, and arms the pin interrupt, which reacts when INT falls.
+
+`attach()` works before the main loop only, so the set-up needs no lock. It returns false when the first MCP23008 does not answer, when the driver tick has no slot left for the regular read, or when another driver holds one of the pins.
 
 ## Errors
 
-The port expander does not report faults itself. It remembers when a read last worked. It also keeps the error code of the last read that failed. A driver that uses the expander's pins checks both in its `failed()`. When no read has worked for longer than the driver allows, the driver counts as failed and reports that error code.
+The port expander does not report faults itself. It remembers for each chip when a read last worked. It also keeps each chip's error code of the last read that failed. A driver that uses the expander's pins checks both in its `failed()`. When no read has worked for longer than the driver allows, the driver counts as failed and reports that error code.
 
 ## Existing libraries
 
@@ -30,29 +34,4 @@ The port expander works the MCP23008 through the I²C bus, because the MCP23008 
 
 ## Interface
 
-```cpp
-namespace io {
-
-// the eight pins E-1 to E-8, which the MCP23008 on wireBus reads
-class PortExpander {
-public:
-    // what a driver gets for every change on its pins: the pins that changed, bit n for E-(n+1),
-    // every pin's level after the change, 1 for high, and the moment INT fell
-    using Change = teensy::inplace_function<void(uint8_t changed, uint8_t levels, uint32_t time), 16>;
-
-    static constexpr uint8_t kPins = 8;   // E-1 to E-8
-
-    // calls fn in the bus's interrupt for every change on the pins in mask, and sets the port
-    // expander up at the first call; before the main loop only. False when the MCP23008 does not
-    // answer or another driver holds a pin in mask
-    bool attach(uint8_t mask, Change fn);
-
-    uint8_t  levels() const;     // gets every pin's level as the last read found it, 1 for high
-    uint32_t lastRead() const;   // gets nowUs() at the end of the last read that worked
-    uint32_t errors() const;     // gets the controller's error flags of the last failed read
-};
-
-extern PortExpander expander;   // defined in the main file
-
-}
-```
+[`firmware/src/io/port-expander.h`](../../../firmware/src/io/port-expander.h) holds the interface.

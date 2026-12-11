@@ -27,6 +27,7 @@
 #include "core/event-queue.h"
 #include "drivers/audio.h"
 #include "drivers/break-beam.h"
+#include "drivers/contacts.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
 #include "drivers/magnetic-rotary.h"
@@ -34,8 +35,10 @@
 #include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
+#include "drivers/flipper-buttons.h"
 #include "drivers/touch.h"
 #include "drivers/ws2812-color-encoder.h"
+#include "io/port-expander.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
@@ -417,6 +420,63 @@ static bool touchBeginFails(Verdict& v) {
     return touchEmpty(touchStarved, v);
 }
 
+// ---- the port expander and the contact driver
+
+// A port expander whose set-up failed refuses every later attach(), so begin-fails runs the
+// contact driver on the port expander that the port expander's case left with the driver tick full.
+static io::PortExpander expanderFresh(io::wireBus, driverTick);     // before-begin: never attached
+static io::PortExpander expanderStarved(io::wireBus, driverTick);   // begin-fails
+static ContactDriver contactsFresh(expanderFresh, events);          // before-begin: never begun
+static ContactDriver contactsStarved(expanderStarved, events);      // begin-fails
+
+// Gets whether a port expander answers every call at once with empty data: every pin high, no
+// working read and no failed one.
+static bool expanderEmpty(io::PortExpander& expander, Verdict& v) {
+    uint16_t levels = 0;
+    const uint32_t us = timedUs([&] { levels = expander.levels(); });
+    if (levels != 0xFFFF || expander.lastReadUs() != 0 || expander.errors() != 0) {
+        return v.want("levels 0xffff, no read, no error flags")
+            .saw("levels 0x%04x, last read %lu us, error flags 0x%08lx", levels,
+                 expander.lastReadUs(), expander.errors());
+    }
+    return atOnce(us, "levels()", v);
+}
+
+static bool expanderBeforeBegin(Verdict& v) {
+    return expanderEmpty(expanderFresh, v);
+}
+
+// The set-up needs a slot of the driver tick for its regular read, or the MCP23008 is missing.
+// Either way attach() fails.
+static bool expanderBeginFails(Verdict& v) {
+    if (expanderStarved.attach(0xFFFF, [](uint16_t, uint16_t, uint32_t) {})) {
+        return v.want("false").saw("attach() true with the driver tick full");
+    }
+    return expanderEmpty(expanderStarved, v);
+}
+
+// Gets whether a contact driver answers every call at once with empty data.
+static bool contactsEmpty(ContactDriver& contacts, Verdict& v) {
+    uint8_t closed = 1;
+    const uint32_t us = timedUs([&] { closed = contacts.closed(); });
+    if (closed != 0 || contacts.failed().parts != 0) {
+        return v.want("nothing closed, no failed part")
+            .saw("closed 0x%02x, failed parts %u", closed, unsigned(contacts.failed().parts));
+    }
+    return atOnce(us, "closed()", v);
+}
+
+static bool contactsBeforeBegin(Verdict& v) {
+    return contactsEmpty(contactsFresh, v);
+}
+
+static bool contactsBeginFails(Verdict& v) {
+    if (contactsStarved.begin()) {
+        return v.want("false").saw("begin() true with the driver tick full");
+    }
+    return contactsEmpty(contactsStarved, v);
+}
+
 // ---- the audio driver
 
 static EventQueue audioQueue;
@@ -507,8 +567,9 @@ static bool beamBeginFails(Verdict& v) {
 
 // ---- the controls driver
 
-static ToggleSwitch toggleFresh(events, driverTick);     // before-begin: never begun
-static ToggleSwitch toggleStarved(events, driverTick);   // begin-fails: the driver tick full
+static ToggleSwitch toggleFresh(expanderFresh, events, driverTick);   // before-begin: never begun
+static ToggleSwitch toggleStarved(expanderStarved, events,
+                                  driverTick);   // begin-fails: the driver tick full
 
 // Gets whether a toggle switch driver answers at once with position 0.
 static bool toggleEmpty(ToggleSwitch& toggle, Verdict& v) {
@@ -529,6 +590,37 @@ static bool toggleBeginFails(Verdict& v) {
         return v.want("false").saw("begin() true with the driver tick full");
     }
     return toggleEmpty(toggleStarved, v);
+}
+
+// ---- the flipper button driver
+
+static FlipperButtons flippersFresh(expanderFresh, events, driverTick);   // before-begin
+static FlipperButtons flippersStarved(expanderStarved, events,
+                                      driverTick);   // begin-fails: the driver tick full
+
+// Gets whether a flipper button driver answers at once with both buttons released.
+static bool flippersEmpty(FlipperButtons& flippers, Verdict& v) {
+    bool left = true;
+    bool right = true;
+    const uint32_t us = timedUs([&] {
+        left = flippers.pressed(FlipperButtons::LEFT);
+        right = flippers.pressed(FlipperButtons::RIGHT);
+    });
+    if (left || right) {
+        return v.want("both released").saw("left %d, right %d", left, right);
+    }
+    return atOnce(us, "pressed()", v);
+}
+
+static bool flippersBeforeBegin(Verdict& v) {
+    return flippersEmpty(flippersFresh, v);
+}
+
+static bool flippersBeginFails(Verdict& v) {
+    if (flippersStarved.begin()) {
+        return v.want("false").saw("begin() true with the driver tick full");
+    }
+    return flippersEmpty(flippersStarved, v);
 }
 
 // ---- the solenoid driver
@@ -678,6 +770,10 @@ static const DriverCase DRIVERS[] = {
     {"display", displayBeforeBegin, nullptr, displayAtOnce, displayBeginFails},
     // the touch driver starts no long transfer
     {"touch", touchBeforeBegin, touchOutOfRange, nullptr, touchBeginFails},
+    // the port expander and the contact driver take no settings and start no long transfer. The
+    // port expander's set-up needs a slot of the driver tick
+    {"port-expander", expanderBeforeBegin, nullptr, nullptr, expanderBeginFails},
+    {"contacts", contactsBeforeBegin, nullptr, nullptr, contactsBeginFails},
     // the audio program checks the volume's range through its tap. begin() needs no slot of the
     // driver tick and fails when another audio driver holds the I²S2 port
     {"audio", audioBeforeBegin, nullptr, audioAtOnce, audioBeginFails},
@@ -686,6 +782,7 @@ static const DriverCase DRIVERS[] = {
     {"break-beam", beamBeforeBegin, nullptr, nullptr, beamBeginFails},
     // the controls driver takes no settings and starts no transfer
     {"controls", toggleBeforeBegin, nullptr, nullptr, toggleBeginFails},
+    {"flipper-buttons", flippersBeforeBegin, nullptr, nullptr, flippersBeginFails},
     // begin() pulls every trigger pin once. It fails when another solenoid driver holds the pins
     // or the driver tick is full
     {"solenoid", solenoidBeforeBegin, solenoidOutOfRange, solenoidAtOnce, solenoidBeginFails},

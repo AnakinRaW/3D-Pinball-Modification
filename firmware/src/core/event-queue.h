@@ -48,6 +48,12 @@ enum class DriverEventType : uint16_t {
     /// A ball has closed the contact of a sensed solenoid, which fired its coil. The source is the
     /// sensed solenoid, 0 to 2, and there is no payload.
     SOLENOID_HIT = 11,
+    /// A contact on the port expander has closed after it was open long enough. The source is the
+    /// pin, 0 for E-1 up to 6 for E-7, and there is no payload.
+    CONTACT_CLOSED = 12,
+    /// A flipper button has been pressed or let go. The source is the button, 0 for the left and 1
+    /// for the right, and the payload is 1 for a press and 0 for a release.
+    FLIPPER_BUTTON = 13,
 };
 
 struct DriverEvent {
@@ -116,6 +122,9 @@ template <> struct DriverPayloadOf<DriverEventType::TOUCH_HELD> {
 template <> struct DriverPayloadOf<DriverEventType::TOUCH_UP> {
     using type = TouchPoint;
 };
+template <> struct DriverPayloadOf<DriverEventType::CONTACT_CLOSED> {
+    using type = NoPayload;
+};
 template <> struct DriverPayloadOf<DriverEventType::SOUND_ENDED> {
     using type = SoundEnd;
 };
@@ -133,6 +142,9 @@ template <> struct DriverPayloadOf<DriverEventType::ROTOR_STOPPED> {
 };
 template <> struct DriverPayloadOf<DriverEventType::SOLENOID_HIT> {
     using type = NoPayload;
+};
+template <> struct DriverPayloadOf<DriverEventType::FLIPPER_BUTTON> {
+    using type = uint8_t;   // 1 for a press, 0 for a release
 };
 
 /// Gets the payload of an event of type TAG.

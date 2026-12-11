@@ -156,3 +156,4 @@ MODEL.net("INT",
           teensy="Interrupt from the port expander")
 
 MODEL.draws(pool="driver tick")      # a read requested every t_poll
+MODEL.in_code("t_poll", file="firmware/src/io/port-expander.h", name="POLL_US", unit="µs")

@@ -480,43 +480,81 @@ The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic
 
 ### Port expander
 
-The program `port-expander` checks the [port expander](io/port-expander.md). A test listener attached to all eight pins records every change it gets. A pin is pulled low on the bench with a wire to GND.
+The program `port-expander` checks the [port expander](io/port-expander.md). Its computer tests run it with both chips on a fake I²C bus and end each read with the bytes they want. On the Teensy, a test listener attached to every pin records every change it gets. A pin is pulled low on the bench with a wire to GND.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `changes` | bench | Pull each pin from E-1 to E-8 low in turn, then let it go | Each pull and each release gives one change with its pin and its new level. `levels()` shows the pin low while it is pulled |
-| `together` | bench | Pull two pins low at the same moment | The listener gets the change of both pins |
-| `failed-read` | bench | Pull a pin low while the test build fails the read that follows | The change still arrives with the time INT fell, after the driver tick's next [read](io/port-expander.md#reading-the-pins) |
-| `restart` | bench | Restart the Teensy with a pin pulled low. Let it go while the Teensy starts | INT is high once the first `attach()` has returned. The next change arrives |
-| `taken` | Teensy | Attach a second listener to a pin the first one holds | `attach()` returns false. The first listener keeps getting its changes |
+| `absent` | computer | Attach with the first MCP23008 not answering, then attach again | Both `attach()` return false, the set-up stops at its first write and is not tried again, and INT gets no interrupt. The log warns that the MCP23008 does not answer, with the error flags, and names the pins left unattached |
+| `no-tick` | computer | Attach with the MCP23008 answering and the driver tick finding no timer | `attach()` returns false, `levels()` and `lastReadUs()` give what they give before the set-up, INT gets no interrupt, and the log warns that the driver tick refused the reads |
+| `no-second-chip` | computer | Attach with only the first MCP23008 answering | The second chip gets one IOCON write and no further transfer, and counts as not fitted. The log holds an info line and no warning about it |
+| `set-up` | computer | Attach with INT left low by a pin of each chip that changed before the start | Each chip gets IOCON with INT open-drain first, then every pin in GPPU and GPINTEN, and one read of INTF, INTCAP and GPIO. `levels()` gives both GPIOs, no listener is called, and INT is an input with its pull-up and an interrupt on the falling edge |
+| `snapshot` | computer | Let INT fall and end the reads with a pin changed, with a pin that changed back before the read, and with a pin no listener holds | A fall reads both chips. The listener gets each change of its pins with the moment INT fell, the pin that changed back twice, and the other pin moves only `levels()` |
+| `second-chip` | computer | Change E-9 and E-10 on the second chip, then let E-10 go | The listener of E-9 and E-10 gets each change with the moment INT fell, and the first chip's listener gets none |
+| `poll` | computer | Step the driver tick, and end its read with a changed pin and without INTF | A read of each chip is requested every [100 ms](io/port-expander.md#reading-the-pins), and the change carries the moment of the read |
+| `read-fails` | computer | Let INT fall and fail the first chip's read, then end its next read with the change | That chip's `errors()` gives the flags and its `lastReadUs()` stays, while the other chip reads on. The change arrives with the next read, with the moment INT fell |
+| `unnoted-edge` | computer | End a read whose INTF shows a change no fall of INT announced | The change carries the moment of the read |
+| `int-held` | computer | End both reads after a fall with INT still low, three rounds in a row, then fall again | The first two rounds each request a read of both chips, the third none, and the next fall allows two rounds again |
+| `listeners` | computer | Attach to a held pin, to no pin and with no function, then to free pins, and change pins of both listeners | The first three `attach()` return false, and the log names the held pins and the call without pin or function. Each listener gets the changes of its pins only |
+| `second-expander` | computer | Attach a second port expander while the first holds INT | `attach()` returns false without a transfer and the log warns that another port expander holds INT. The first keeps its changes |
+| `registers` | Teensy | Attach to every pin with no pin pulled low, then wait three reads of the driver tick | IOCON reads back with INT open-drain, and GPPU and GPINTEN with every pin set, at each chip that answers. INT has its pull-up, is high and fires on its falling edge. `levels()` shows every pin high, a working read comes every 100 ms, and no change arrives |
+| `changes` | bench | Pull each pin of every chip that answers low in turn, then let it go | Each pull and each release gives one change with its pin and its new level. `levels()` shows the pin low while it is pulled |
+| `together` | bench | Pull E-1 and E-2 low at the same moment | The listener gets the change of both pins |
+| `failed-read` | bench | Hold SDA at GND, pull E-1 low, then let SDA go | The change of E-1 arrives once SDA is free, after a failed read, stamped with the moment the test saw INT fall |
+| `restart` | bench | Pull E-1 low, stop the bus's interrupt, let E-1 go and restart the Teensy. Then attach and pull E-1 low again | INT is low after the restart and high once the first `attach()` has returned, with E-1 high in `levels()`. The next change arrives |
+| `taken` | Teensy | Attach a second listener to a pin the first one holds | `attach()` returns false. The regular reads go on working |
 
 ### Contacts
 
-The program `contacts` checks the [contact driver](drivers/contacts.md). A contact on the bench is a wire from GND to its pin.
+The program `contacts` checks the [contact driver](drivers/contacts.md). Its computer tests run the port expander on a fake I²C bus. A contact on the bench is a wire from GND to its pin.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `inputs` | bench | Close the contact on each pin from E-1 to E-4 for a moment, one after the other | Each closure gives one `ContactClosed` with its pin as the source. `closed()` shows the pin while it is closed |
-| `bounce` | bench | Tap a contact many times, slowly and as fast as possible | Each tap gives one `ContactClosed` |
+| `at-start` | computer | Begin with E-2 closed, then close E-1 right after `begin()` | `closed()` shows E-2 without an event, and E-1 gives one `CONTACT_CLOSED` from source 0 with the moment INT fell |
+| `sources` | computer | Close and open each contact on E-1, E-2 and E-4 to E-7, then the pins E-3 and E-8 | Each contact gives one `CONTACT_CLOSED` with its pin as the source, and `closed()` shows it. E-3 and E-8 give nothing |
+| `quiet-time` | computer | Open a contact for just under the [quiet time](drivers/contacts.md#driver-events) before it closes, then for the quiet time, then close and open one before the read | Only the closure after the full quiet time and the closure the read finds already open again give `CONTACT_CLOSED` |
+| `wrap` | computer | Run the quiet time across the wrap of `nowUs()` | It gives the answers it gives away from the wrap |
+| `reads-fail` | computer | Fail every read for just under the [fault time](drivers/contacts.md#device-faults), then for the fault time, then let one work | Part 0 fails only past the fault time, with the flags of the last failed read, and works again with the working read |
+| `second-driver` | computer | Begin a second driver while the first holds the pins | Its `begin()` returns false and the log warns that the port expander refused the pins. `closed()` gives 0, no part fails, and the first driver keeps its events |
+| `queue-full` | computer | Begin a driver on an event queue that takes no further queue | `begin()` returns false without asking the port expander for the pins, and the log warns that the event queue took no queue |
+| `idle` | Teensy | Begin with every contact open and wait two seconds | No `CONTACT_CLOSED` comes, `closed()` gives 0 and no part fails |
+| `inputs` | bench | Close the contact on each pin of E-1, E-2 and E-4 to E-7 for a moment, one after the other | Each closure gives one `CONTACT_CLOSED` with its pin as the source. `closed()` shows the pin while it is closed |
+| `bounce` | bench | Tap a contact ten times, slowly and as fast as possible | The ten taps give ten `CONTACT_CLOSED` and no more |
 | `bus-lost` | bench | Hold SDA at GND with a wire for longer than the [fault time](drivers/contacts.md#device-faults), then let go | The contacts are reported failed with error flags as their code, and recovered once SDA is free |
 
 ### Controls
 
-The program `controls` checks the [controls driver](drivers/controls.md).
+The program `controls` checks the [controls driver](drivers/controls.md). Its computer tests run the port expander on a fake I²C bus.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `queue-full` | computer | Begin a driver twice while the event queue takes no further queue | `begin()` returns false both times, `position()` gives 0, no interrupt is attached, and the log holds one warning that names the queue |
-| `tick-full` | computer | Begin a driver twice while the driver tick has no free slot | `begin()` returns false both times, `position()` gives 0, no interrupt is attached, and the log holds one warning that names the driver tick |
-| `at-start` | computer | Begin with the switch in position 1, then let two [bounce windows](drivers/controls.md#driver-events) pass | The pin is an input with the pull-up and an interrupt on both edges, `position()` gives 1, and no `TOGGLE_SWITCHED` comes |
-| `flip` | computer | Flip the switch to 0, read the same position again after the window, then flip it back | Each flip gives one `TOGGLE_SWITCHED` from switch 0 with the time of its edge and the new position, and the edge that reads the reported position gives none |
+| `queue-full` | computer | Begin a driver twice while the event queue takes no further queue | `begin()` returns false both times, `position()` gives 0, the port expander is not asked for E-3, and the log holds one warning that names the queue |
+| `tick-full` | computer | Begin a driver twice while the driver tick has no free slot | `begin()` returns false both times, `position()` gives 0, the port expander is not asked for E-3, and the log holds one warning that names the driver tick |
+| `no-expander` | computer | Begin a driver twice while the port expander does not answer | `begin()` returns false both times, `position()` gives 0, INT gets no interrupt, and the log holds one warning that names the port expander |
+| `at-start` | computer | Begin with the switch in position 1, then let two [bounce windows](drivers/controls.md#driver-events) pass | The port expander is set up once, `position()` gives 1, and no `TOGGLE_SWITCHED` comes |
+| `flip` | computer | Flip the switch to 0, change another pin of the port expander after the window, then flip the switch back | Each flip gives one `TOGGLE_SWITCHED` from switch 0 on the next driver tick, with that tick's time and the new position, and the other pin's change gives none |
 | `bounce` | computer | Bounce the contact after a flip for just under the window, ending in the flipped position, then flip once the window has closed | The bounce gives no event during the window or after it, and the flip after it gives one |
-| `flip-back` | computer | Flip the switch and flip it back inside the window, with no edge after that | The tick that closes the window gives one `TOGGLE_SWITCHED` with the resting position and the time of the last edge, and the bounce after that report gives none |
-| `wrap` | computer | Run the window across the wrap of `nowUs()`, then flip again a whole wrap after a report | The window gives the answers it gives away from the wrap, and the flip a whole wrap later gives its event |
-| `second-driver` | computer | Begin a second driver twice while the first holds the pin | Its `begin()` returns false both times with one warning in the log that names the pin, its `position()` gives 0, and the first driver keeps its events |
-| `pad` | Teensy | Begin the driver | The pin's pad has the pull-up that `INPUT_PULLUP` selects and hysteresis, its interrupt is enabled on both edges, and `position()` gives 1 where the pin reads LOW and 0 otherwise |
+| `flip-back` | computer | Flip the switch and flip it back inside the window, with no edge after that | The tick that ends the window gives one `TOGGLE_SWITCHED` with the resting position, and the bounce after that report gives none |
+| `second-driver` | computer | Begin a second driver twice while the first holds E-3 | Its `begin()` returns false both times with one warning in the log that names the port expander, its `position()` gives 0, and the first driver keeps its events |
+| `at-rest` | Teensy | Begin the driver with the port expander connected, leave the switch alone for two seconds, then read the MCP23008's GPIO | No `TOGGLE_SWITCHED` comes, and `position()` gives 1 where E-3 reads low and 0 otherwise |
 | `position` | bench | Set the switch to 1, then to 0 | `position()` gives the position printed on the switch each time, and the move to 0 gives a `TOGGLE_SWITCHED` with position 0 |
 | `flips` | bench | Flip the switch five times with a second or more between flips, then ten times as fast as possible and leave it | The slow flips give five `TOGGLE_SWITCHED` with alternating positions, and the fast flips give events with alternating positions, the last carrying the position the switch rests in |
+
+### Flipper buttons
+
+The program `flipper-buttons` checks the [flipper button driver](drivers/flipper-buttons.md). Its computer tests run the port expander with both chips on a fake I²C bus.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `queue-full` | computer | Begin a driver twice while the event queue takes no further queue | `begin()` returns false both times, `pressed()` gives false, the port expander is not asked for the pins, and the log holds one warning that names the queue |
+| `tick-full` | computer | Begin a driver twice while the driver tick has no free slot | `begin()` returns false both times, `pressed()` gives false, the port expander is not asked for the pins, and the log holds one warning that names the driver tick |
+| `no-expander` | computer | Begin a driver twice while the port expander does not answer | `begin()` returns false both times, `pressed()` gives false, INT gets no interrupt, and the log holds one warning that names the port expander |
+| `at-start` | computer | Begin with the left button held, let two [bounce windows](drivers/flipper-buttons.md#driver-events) pass, then let it go | The port expander is set up once, `pressed()` gives the left button held and the right released, and only the release gives a `FLIPPER_BUTTON` |
+| `press` | computer | Press the right button, then the left inside the right's window, then let both go | Each press and each release gives one `FLIPPER_BUTTON` from its button on the next driver tick, with that tick's time and its state |
+| `bounce` | computer | Bounce a button after a press for just under the window, ending pressed, then let it go once the window has closed | The bounce gives no event during the window or after it, and the release after it gives one |
+| `quick-release` | computer | Press a button and let it go inside the window, with no edge after that | The tick that ends the window gives one `FLIPPER_BUTTON` with the release |
+| `second-driver` | computer | Begin a second driver twice while the first holds E-9 and E-10 | Its `begin()` returns false both times with one warning in the log that names the port expander, its `pressed()` gives false, and the first driver keeps its events |
+| `at-rest` | Teensy | Begin the driver with the port expander connected, leave the buttons alone for two seconds, then read the second MCP23008's GPIO | No `FLIPPER_BUTTON` comes. `pressed()` gives a button held where its pin reads low, and both released where the second MCP23008 does not answer |
+| `presses` | bench | Press each button five times with a second or more between presses, then ten times as fast as possible and leave it | The slow presses give a press and a release by turns, and the fast presses give events by turns, the last carrying the state the button rests in |
 
 ### Servo
 
@@ -750,6 +788,20 @@ The program `rotating-sea-lion` checks the [rotating sea lion component](compone
 | `other-events` | computer | Feed `ROTOR_MOVED` and events of other drivers | `ROTOR_MOVED` is taken without a pinball event, and every other event is left to the next component |
 | `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SEA_LION_SHOT` comes |
 | `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SEA_LION_SHOT` in the direction it turned |
+
+### Hit targets
+
+The program `hit-targets` checks the [hit targets component](components/hit-targets.md). Its computer tests run the contact driver and the port expander on a fake I²C bus, and a test runs the main loop's passes. A contact on the bench is a wire from GND to its pin.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `at-start` | computer | Begin the contact driver with E-6 closed, keep it closed for twice the [hold time](components/hit-targets.md#stuck-target) before the first pass, then open it | The bell fails only from the hold time after the first pass, and works again once the contact opens |
+| `hold` | computer | Close each contact on E-4 to E-7 for longer than the hold time and open it, then hold E-1 and E-2 closed far longer | Each target fails from the hold time after its closure, as its part with code 0, and works again once its contact opens. E-1 and E-2 fail nothing, and the component passes every event on without a pinball event |
+| `unnoted` | computer | Ring a bell and let it open, then close it again and ask before a pass notes the closure | The bell works until a pass notes the closure, which counts from the moment INT fell |
+| `contacts-failed` | computer | Hold a stand-up target closed past the hold time while every read of the port expander fails, then let one work | No target fails while the contacts have failed, and the target fails with the working read |
+| `wrap` | computer | Hold a stand-up target closed from just before the wrap of `nowUs()` for longer than its range | The target fails from the hold time on and stays failed at every pass |
+| `idle` | Teensy | Begin with every contact open and run the main loop's passes for two seconds | No target is reported failed |
+| `stuck` | bench | Hold E-6 at GND for longer than the hold time, then let go | Bell 1 is reported failed as part 2 with code 0, between the hold time and one check of the monitor after its closure, and recovered once the wire lets go |
 
 ### Sounds
 

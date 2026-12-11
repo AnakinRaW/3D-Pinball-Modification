@@ -32,6 +32,7 @@
 #include "drivers/solenoid-driver.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
+#include "drivers/flipper-buttons.h"
 #include "drivers/touch.h"
 #include "game/card-games.h"
 #include "game/game-lights.h"
@@ -48,6 +49,7 @@
 #include "host/views/view-files.h"
 #include "io/command-input.h"
 #include "io/i2c-bus.h"
+#include "io/port-expander.h"
 #include "io/usb-card-link.h"
 #include "io/usb-command-port.h"
 #include "logging/debug-log.h"
@@ -108,7 +110,9 @@ static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
 static RotatingSeaLion seaLion;
 static VideoPlayer videoPlayer(screen, files, sounds);
 static BreakBeamDriver breakBeam(events);
-static ToggleSwitch toggleSwitch(events, driverTick);
+static io::PortExpander expander(io::wireBus, driverTick);
+static ToggleSwitch toggleSwitch(expander, events, driverTick);
+static FlipperButtons flipperButtons(expander, events, driverTick);
 static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
@@ -293,6 +297,9 @@ static void runMainTask(void*) {
     }
     if (!deviceMonitor.watch(Device::TOGGLE_SWITCH, toggleSwitch)) {
         logWarning("main", "the device monitor does not watch the toggle switch");
+    }
+    if (!flipperButtons.begin()) {
+        logWarning("main", "the flipper buttons do not begin, so no game sees a press");
     }
     servo.configure(servoSettings(config));
     if (!servo.begin()) {

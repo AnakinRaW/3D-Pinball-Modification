@@ -3,7 +3,8 @@ and the stock machine's two bells, as inputs plus formulas."""
 from figcheck import *
 
 MODEL = Model.at(__file__, "contacts", drawings=["contacts-schematic.svg"],
-                 documents=["../../firmware/drivers/contacts.md"])
+                 documents=["../../firmware/drivers/contacts.md",
+                            "../../firmware/components/hit-targets.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 
 EXP = "MCP23008-MCP23S08-Microchip.pdf"
@@ -46,8 +47,20 @@ dec("t_fail_contacts", 1, "s", src="how long no read of the port expander may wo
     "contacts count as failed: long enough for several of the driver tick's reads, short enough "
     "for a game to react")
 MODEL.uses("t_poll", of="port-expander")
+for _key, _name, _unit in (("t_quiet", "QUIET_US", "µs"), ("t_fail_contacts", "FAIL_MS", "ms")):
+    MODEL.in_code(_key, file="firmware/src/drivers/contacts.h", name=_name, unit=_unit)
+
+# -- the hit targets, docs/firmware/components/hit-targets.md ------------------
+dec("t_hold_target", 3, "s", src="how long a hit target's contact may stay closed before the "
+    "target counts as failed, decided: a hit closes a contact for milliseconds and no ball rests "
+    "against a target on the tilted playfield, so the time lies far above any hit and still reports "
+    "a stuck ball while it sits")
+MODEL.in_code("t_hold_target", file="firmware/src/components/hit-targets.h", name="HOLD_MS",
+              unit="ms")
+MODEL.uses("t_monitor", of="firmware")
 MODEL.names("D031", "D070", why="the MCP23008 datasheet's parameter numbers for the low threshold and the weak pull-up current, which the Sources cite")
 MODEL.draws(pool="device monitor")   # the contact driver watched by the device monitor
+MODEL.draws(pool="device monitor")   # the hit targets watched by the device monitor
 
 # -- requirements -------------------------------------------------------------
 _I = MODEL.invariant
@@ -58,6 +71,8 @@ _I("a stored ball pulls its input under U1's low threshold", "v_store <= v_il_ex
 _I("a stored ball's two contacts stay under what an input tolerates", "r_store <= r_contact_max")
 _I("several of the driver tick's reads of the port expander fail before the contacts count as "
    "failed", "t_fail_contacts > 2 * t_poll")
+_I("a stuck target is reported by a check of the device monitor after the hold time",
+   "t_hold_target > t_monitor")
 
 # -- wiring -------------------------------------------------------------------
 for _n, _e in ((1, "E-6"), (2, "E-7")):
