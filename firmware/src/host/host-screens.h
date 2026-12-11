@@ -78,10 +78,8 @@ public:
     /// @param sounds  The sounds whose volumes the Sound page sets.
     /// @param touch   The touch driver, which the touch calibration reads and sets.
     HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
-                Config& config, Sounds& sounds, Touch& touch)
-        : host(host), screen(screen), files(files), card(card), sounds(sounds),
-          pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, menu),
-          postGame(host, files, card, leftScores, this) {}
+                Config& config, Sounds& sounds, Touch& touch);
+    ~HostScreens();
 
     HostScreens(const HostScreens&) = delete;
     HostScreens& operator=(const HostScreens&) = delete;

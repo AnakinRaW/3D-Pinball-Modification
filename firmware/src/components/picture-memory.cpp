@@ -1,5 +1,6 @@
 #include "picture-memory.h"
 #include "logging/debug-log.h"
+#include <Arduino.h>
 
 static uint32_t roundUp(size_t bytes) {
     const size_t rounded = (bytes + PictureMemory::ALIGN_BYTES - 1) / PictureMemory::ALIGN_BYTES *
@@ -7,7 +8,7 @@ static uint32_t roundUp(size_t bytes) {
     return uint32_t(rounded);
 }
 
-void PictureMemory::begin(uint8_t* memory, size_t bytes) {
+FLASHMEM void PictureMemory::begin(uint8_t* memory, size_t bytes) {
     table.count = 0;
     base = nullptr;
     total = 0;

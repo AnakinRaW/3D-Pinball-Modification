@@ -64,6 +64,7 @@ public:
 
     /// Creates the test over the host and the drivers. Nothing runs until a page opens.
     OperatorTest(GameHost& host, const TestBench& bench);
+    ~OperatorTest();
 
     OperatorTest(const OperatorTest&) = delete;
     OperatorTest& operator=(const OperatorTest&) = delete;

@@ -36,7 +36,7 @@ static uint16_t distance(TouchPoint a, TouchPoint b) {
     return dx > dy ? dx : dy;
 }
 
-void Screen::begin() {
+FLASHMEM void Screen::begin() {
     if (begun) {
         return;
     }

@@ -3,6 +3,7 @@
 #include "core/task-lock.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <FreeRTOS.h>
 #include <SdFat.h>
 #include <string.h>
@@ -275,7 +276,7 @@ static uint32_t exception() {
     return ipsr;
 }
 
-bool Storage::begin() {
+FLASHMEM bool Storage::begin() {
     if (storageTask != nullptr) {
         return mounted();
     }

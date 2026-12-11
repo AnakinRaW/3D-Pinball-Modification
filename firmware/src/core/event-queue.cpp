@@ -2,6 +2,7 @@
 #include "logging/logger.h"
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
+#include <Arduino.h>
 #include <inttypes.h>
 
 /// The note of an event read carries its type above its source, eight bits each.
@@ -9,7 +10,7 @@ constexpr uint32_t SOURCE_BITS = 8;
 
 EventQueue events;
 
-bool EventQueue::attach(DriverEvent* storage, uint32_t depth, Producer*& out) {
+FLASHMEM bool EventQueue::attach(DriverEvent* storage, uint32_t depth, Producer*& out) {
     out = &refused;
     if (count == PRODUCERS) {
         logWarning("events", "all %u queues taken", PRODUCERS);

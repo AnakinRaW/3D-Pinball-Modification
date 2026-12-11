@@ -1,6 +1,7 @@
 #include "servo-driver.h"
 #include "logging/logger.h"
 #include "logging/debug-log.h"
+#include <Arduino.h>
 #include <inttypes.h>
 
 constexpr uint8_t PIN = 0;                // pin-assignment.md: Servo signal
@@ -26,7 +27,7 @@ static uint32_t held(const char* name, uint32_t value, uint32_t lowest, uint32_t
     return value < lowest ? lowest : highest;
 }
 
-void ServoDriver::configure(const Settings& s) {
+FLASHMEM void ServoDriver::configure(const Settings& s) {
     settings.startDeg = uint8_t(held("start_deg", s.startDeg, 0, ANGLE_LIMIT_DEG));
     settings.endDeg = uint8_t(held("end_deg", s.endDeg, 0, ANGLE_LIMIT_DEG));
     settings.speedDegS = held("speed_deg_s", s.speedDegS, SPEED_MIN_DEG_S, SPEED_MAX_DEG_S);
@@ -40,7 +41,7 @@ void ServoDriver::configure(const Settings& s) {
     stepMdeg = settings.speedDegS * FRAME_MS;
 }
 
-bool ServoDriver::begin() {
+FLASHMEM bool ServoDriver::begin() {
     if (!driverTick.attach([this] { step(); }, FRAME_MS * US_PER_MS)) {
         logWarning("servo", "the driver tick refused its step");
         return false;

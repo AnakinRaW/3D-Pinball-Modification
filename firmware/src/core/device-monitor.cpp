@@ -1,6 +1,7 @@
 #include "device-monitor.h"
 #include "logging/logger.h"
 #include "logging/debug-log.h"
+#include <Arduino.h>
 #include <inttypes.h>
 
 /// The monitor's queue lies in RAM2. Its events are written before they are read, so it needs no
@@ -44,7 +45,7 @@ bool DeviceMonitor::watches(Device device) const {
     return false;
 }
 
-bool DeviceMonitor::watch(Device device, const FaultSource& source) {
+FLASHMEM bool DeviceMonitor::watch(Device device, const FaultSource& source) {
     if (count == SLOTS) {
         logWarning("monitor", "all %u slots taken", SLOTS);
         return false;

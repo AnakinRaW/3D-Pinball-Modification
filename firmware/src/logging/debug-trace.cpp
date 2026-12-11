@@ -1,6 +1,7 @@
 #include "debug-trace.h"
 #include "core/clock.h"
 #include "logging/log-line.h"
+#include <Arduino.h>
 #include <inttypes.h>
 #include <stdarg.h>
 
@@ -20,7 +21,7 @@ static uint32_t floorPow2(size_t n) {
     return n == 0 ? 0 : p;
 }
 
-DebugTrace::DebugTrace(TraceRecord* records, size_t count)
+FLASHMEM DebugTrace::DebugTrace(TraceRecord* records, size_t count)
     : records(records), mask(floorPow2(count) == 0 ? 0 : floorPow2(count) - 1),
       usable(records != nullptr && count != 0) {}
 
