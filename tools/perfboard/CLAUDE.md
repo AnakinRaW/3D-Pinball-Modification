@@ -7,6 +7,8 @@ python tools/perfboard/build.py <layout.py>              check only
 python tools/perfboard/build.py <layout.py> <out.svg>    check, then draw
 ```
 
+[`layouts.py`](layouts.py) checks every layout under `model/` and fails when one has an error or its drawing under `docs/` differs from what it draws. CI runs it, so a layout is drawn again after every change to it or to its netlist.
+
 A layout is drawn only once no error is left. Placement and routing are the design work. The checker states whether the result can be built and makes the netlist, and the house-style notes say where it could be tidier.
 
 | File | Holds |
