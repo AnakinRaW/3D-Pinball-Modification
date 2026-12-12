@@ -11,7 +11,7 @@
 
 class PictureMemory {
 public:
-    /// The rooms out at once, room for 48 full-screen pictures, a video's frames and small pictures
+    /// The rooms out at once, room for 43 full-screen pictures, a video's frames and small pictures
     static constexpr size_t ROOMS = 128;
     static constexpr size_t ALIGN_BYTES = 32;   // a cache line of the Cortex-M7
 

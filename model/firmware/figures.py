@@ -275,6 +275,13 @@ dec("replay_at_bits", 64, "bits", src="the width in which the recorder counts an
 fig("ram_replays", "KB", "replay_buffer + config_max", moves="+replay_buffer +config_max",
     stated=False)
 MODEL.draws("ram_replays", pool="PSRAM")
+# the rest of the firmware's static variables in the PSRAM: the game loader's buffers, the host's
+# views and light shows, the built-in game and the game's lights
+msr("ram_psram_rest", 805.2, "KB", src="the release build's static variables in the PSRAM, "
+    "_extram_end less _extram_start, 1709.2 KB, which firmware/tools/psram-floor.py prints after "
+    "every build, less the sounds' rings, the log's buffer and the replays' buffer and config",
+    stated=False)
+MODEL.draws("ram_psram_rest", pool="PSRAM")
 
 # -- RAM2 that the libraries take, beside the buffers the drivers declare -----
 ds("ram_usb_tx", 8, "KB", src=f"{CORE}/usb_serial.c: txbuffer, TX_SIZE 2048 times TX_NUM 4 bytes "

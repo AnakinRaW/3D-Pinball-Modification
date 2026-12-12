@@ -44,6 +44,7 @@ with MODEL.block("PSRAM", section=CHIP):
 
 MODEL.draws("i_psram", pool=TEENSY_RAIL)   # the PSRAM on the underside, fed from the Teensy's 3V3
 MODEL.supplies("psram_size", pool="PSRAM")
+MODEL.in_code("psram_size", file="firmware/tools/psram-floor.py", name="PSRAM_KB", unit="KB")
 MODEL.invariant("FlexSPI2 clocks the PSRAM inside the rate its datasheet gives at 3.3 V",
                 "f_psram <= f_psram_max")
 

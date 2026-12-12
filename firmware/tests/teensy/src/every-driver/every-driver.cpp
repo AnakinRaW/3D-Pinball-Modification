@@ -270,7 +270,9 @@ static bool servoBeginFails(Verdict& v) {
 
 constexpr size_t STORAGE_BYTES = 65536;   // a read long enough to run past its start
 constexpr char STORAGE_FILE[] = "/tests/every-driver.bin";
-EXTMEM static uint8_t storageBuffer[STORAGE_BYTES] __attribute__((aligned(32)));
+// in the PSRAM the programs share
+static_assert(STORAGE_BYTES <= test::SCRATCH_BYTES, "the buffer fits the scratch");
+static uint8_t* const storageBuffer = test::scratch();
 
 // Before begin() a request fails at once. No part is reported failed. No stack is in use.
 static bool storageBeforeBegin(Verdict& v) {
