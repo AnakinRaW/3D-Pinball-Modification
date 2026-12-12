@@ -1,4 +1,4 @@
-// Draws Extras with a switch for each choice the host saves.
+// Draws Settings with a switch for each choice the host saves.
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
@@ -6,7 +6,7 @@
 #include "components/slide.h"
 #include "host/views/view.h"
 
-/// Extras: a list of switches, one for each choice the host saves. The layout comes from
+/// Settings: a list of switches, one for each choice the host saves. The layout comes from
 /// extras-view.yml.
 class ExtrasView : public View {
 public:

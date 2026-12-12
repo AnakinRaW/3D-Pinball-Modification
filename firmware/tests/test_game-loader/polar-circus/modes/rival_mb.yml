@@ -1,0 +1,18 @@
+priority: 80
+title: Rival Multiball
+about: A two-ball multiball against the rival. Every other rule rests while it runs.
+start_on: ["mode.rival.completed{mode.rival.completed == 2}"]
+stop_on: [multiball.ended]
+lamps:
+  arrow_left_inner: red
+  arrow_center: red
+  arrow_right: red
+hurry:
+  rival_value: {from: 1000000, to: 400000, over: 20s}
+on:
+  mode.rival_mb.started: ball.add
+  shot.green.hit: {do: score += rival_value, take: true}
+  shot.blue.hit: {do: score += rival_value, take: true}
+  shot.red.hit: {do: score += rival_value, take: true}
+  shot.scoop.hit: {do: score += 5000000, take: true}
+  shot.whirlpool.hit: {do: score += 5000000, take: true}

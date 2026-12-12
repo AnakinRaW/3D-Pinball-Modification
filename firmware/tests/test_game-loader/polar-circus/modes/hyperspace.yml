@@ -1,0 +1,16 @@
+priority: 55
+title: "Hyperspace Loops"
+about: "Loop the blue ramp to build a jackpot. The red ramp collects it before the time runs out."
+timeout: 25s
+on:
+  "mode.hyperspace.started":
+    - "hs_jp = 2000000"
+    - "light blue white"
+  "shot.blue.hit":
+    - "score += 500000"
+    - "hs_jp += 1000000"
+    - "light red amber"
+  "shot.red.collected":
+    - "score += hs_jp"
+    - "supers += 1"
+    - "stop"

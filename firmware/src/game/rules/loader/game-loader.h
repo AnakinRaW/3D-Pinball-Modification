@@ -28,7 +28,7 @@ public:
     /// The largest file of a game.
     static constexpr size_t FILE_BYTES = 16384;   // a decision: as a slide file on the card
     /// What one game keeps of its files: its names, events, lines and the names of its files.
-    static constexpr size_t TEXT_BYTES = 16384;   // a decision: about 400 lines of 40 characters
+    static constexpr size_t TEXT_BYTES = 49152;   // a decision: about 1200 lines of 40 characters
     /// One page of the listing of a game's modes/.
     static constexpr size_t LISTING_BYTES = 1024;
     /// The file at the top of a game's folder.
@@ -122,6 +122,22 @@ private:
     void readGroups(YamlTree::Id at);
     void readCombos(YamlTree::Id at);
     void readSettings(YamlTree::Id at);
+    void readCard(YamlTree::Id at);
+    /// Checks the shots and the mode the rule card's lines name, once the modes are read.
+    void checkCard();
+    /// Checks a mode's steps against the shots and the objects, once every mode is read.
+    void checkSteps(YamlTree::Id at, uint8_t mode);
+    /// Reads the file of each mode with steps once more and checks its steps, once every mode
+    /// has its objects.
+    void checkModeSteps();
+    /// Checks the figures in braces of a step's or a card line's text, such as {hits.target}.
+    void checkFigures(const EntryPlace& at, const char* text, uint8_t mode);
+    /// Gets whether a name is a shot or a group of the game.
+    bool isShot(const char* name) const;
+    /// Gets an object of a mode or of the game by its name, nullptr where there is none.
+    const GameDefinition::Object* objectNamed(const char* name, size_t length, uint8_t mode) const;
+    /// Checks that an entry holds a value or a list of values, and keeps none of them.
+    void checkTexts(YamlTree::Id at);
     void readChoices(YamlTree::Id at, uint8_t mode);
 
     // The entries of a mode's file.
@@ -147,6 +163,9 @@ private:
 
     /// Reports a mistake at an entry of the file being read.
     void problem(YamlTree::Id at, const char* format, ...) __attribute__((format(printf, 3, 4)));
+    /// Reports a mistake at an entry's place.
+    void problemAt(const EntryPlace& at, const char* format, ...)
+        __attribute__((format(printf, 3, 4)));
 
     /// Reports a key the entry does not take.
     void unknown(YamlTree::Id at);
@@ -176,6 +195,11 @@ private:
     /// Reads a whole number within a range.
     bool whole(YamlTree::Id at, int64_t low, int64_t high, int64_t& out);
 
+    /// Reads a whole number within a range, or keeps an expression in its place.
+    ///
+    /// @param line  Takes the expression, nullptr where a number stands.
+    bool wholeOrLine(YamlTree::Id at, int64_t low, int64_t high, int64_t& out, const char*& line);
+
     /// Reads a time such as 1500ms, 20s or 1500, which counts milliseconds.
     bool duration(YamlTree::Id at, uint32_t& ms);
 
@@ -202,6 +226,7 @@ private:
     const char* gameTitle = "";
     size_t textUsed = 0;
     bool textFull = false;
-    bool sound = true;   // no mistake so far
+    bool sound = true;                          // no mistake so far
+    bool stepped[GameDefinition::MODES] = {};   // the modes whose file holds steps
     char listing[LISTING_BYTES] = {};
 };

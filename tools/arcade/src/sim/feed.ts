@@ -36,6 +36,8 @@ export interface FeedModule {
   dispatched(): { events: LoggedEvent[]; lost: number };
   contactsArmed(): boolean; // a ball on a bumper's contact fires its coil
   firmwareVersion(): string; // such as "0.1.0 release f1ac42a"
+  hostSeed(seed: number): void; // the seed the game started next draws from
+  hostGame(): string; // the id of the game the host started last, "" before the first
 }
 
 export const US_PER_MS = 1000;

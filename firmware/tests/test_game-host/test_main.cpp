@@ -48,7 +48,7 @@
 //                game behind the curtain and shows the game choice
 //   menu-tap     a swipe from the right edge opens the menu during a game, and a tap on the game
 //                closes it
-//   levels       Settings leads to Sound and Lights, whose levels reach the sounds and the lamps
+//   levels       Menu leads to Sound and Lights, whose levels reach the sounds and the lamps
 //                at once, stand in the config and outlast a game switch, and Back leads home, and
 //                the effects' level plays the machine's bumper sound
 //   choice-mute  the speaker beside the gear on the game choice mutes the sound and lets it
@@ -57,9 +57,14 @@
 //                launch ends it
 //   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
 //                silences every channel and gives the levels back
-//   extras       the switches on Extras stand in the config, Replays among them
-//   game-settings  Settings leads to the settings of the game the choice showed, and a tap moves
-//                a setting on and writes the game's file
+//   extras       the switches on Settings stand in the config, Replays among them
+//   game-settings  the menu leads to the games of Game settings and on to a game's page, and a
+//                tap moves a setting on and writes the game's file
+//   reset-stats  STATS shows a game's high scores and its kept values, and the reset asks first,
+//                then empties both and removes their files while the names stay
+//   rules        the info button on the game choice opens the game's rule card with its balls from
+//                the settings on the card, and the menu's opens the running game's over the game,
+//                each leading back where it came from
 //   touch-calibration  a finger that rests on each mark long enough takes it at its average
 //                reading, a short or a moving touch does not, and the four marks give the edges
 //   service      Service names the firmware and the config, saves the lights adapter, and its
@@ -71,7 +76,7 @@
 //   start-report a device failed at the start shows the start report, whose Details lead to the
 //                warning lights and on to the game choice
 //   status       the warning lights show the failed devices and the warnings, open a failed
-//                device's dialog and the warnings, and lead back to Settings and to the game
+//                device's dialog and the warnings, and lead back to Menu and to the game
 //   post-game    a game's end shows Game over, asks every player for a name, writes the high
 //                scores and the names, and leads to Play again or to the game choice, and a
 //                Game over or a name left alone goes on by itself
@@ -85,6 +90,7 @@
 #include "components/config-settings-lamps.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
+#include "components/bumpers.h"
 #include "components/rotating-sea-lion.h"
 #include "components/screen.h"
 #include "components/sounds.h"
@@ -173,6 +179,7 @@ struct FakeCard : CardFiles {
         return true;
     }
     bool commit(uint8_t) override { return true; }
+    bool remove(const char* path) override { return files.erase(path) == 1; }
     bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
         std::string dir = path;
         if (dir.back() != '/') {
@@ -308,6 +315,7 @@ public:
             picture.load(m.files.open("full.img"));
         }
     }
+    void seed(uint32_t value) override { note("seed " + std::to_string(value)); }
     void play() override { note("play"); }
     void end() override { note("end"); }
     void stop() override { note("stop"); }
@@ -791,10 +799,10 @@ static void testRecorder() {
     const std::string play = std::to_string(int(GameHost::Phase::PLAY));
     const std::string stopped = std::to_string(int(GameHost::Phase::STOPPED));
     const std::string drained = std::to_string(int(DriverEventType::BALL_DRAINED));
-    assertCalls({"record start a 1", "record phase " + intro, "a start settled",
+    assertCalls({"a seed 1", "record start a 1", "record phase " + intro, "a start settled",
                  "record event " + drained, "record score 0 50", "record phase " + play, "a play",
-                 "a stop", "record phase " + stopped, "record start b 2", "record phase " + intro,
-                 "b start settled"});
+                 "a stop", "record phase " + stopped, "b seed 2", "record start b 2",
+                 "record phase " + intro, "b start settled"});
 }
 
 static void testFilmFirst() {
@@ -1097,6 +1105,8 @@ static void testBuiltInGames() {
 }
 
 static void testStop() {
+    static Bumpers bumpers(lamps);
+    machine.bumpers = &bumpers;
     Game* const games[] = {&gameA};
     GameHost host(machine, LINKS);
     host.begin(games, 1, false);
@@ -1109,6 +1119,8 @@ static void testStop() {
     TEST_ASSERT_TRUE(seaLion.translate(driverEvent(DriverEventType::ROTOR_MOVED, 0, 1), out));
     TEST_ASSERT_TRUE(seaLion.translate(driverEvent(DriverEventType::ROTOR_STOPPED, 0, turn), out));
     TEST_ASSERT_EQUAL_INT32(1, seaLion.turns());
+    TEST_ASSERT_TRUE(bumpers.translate(driverEvent(DriverEventType::SOLENOID_HIT, 0), out));
+    TEST_ASSERT_EQUAL_UINT32(1, bumpers.hits(1));
     host.stop();
     for (int i = 0; i < 4; ++i) {
         pass(host);
@@ -1119,6 +1131,8 @@ static void testStop() {
     TEST_ASSERT_NULL(host.game());
     TEST_ASSERT_EQUAL_INT32(0, seaLion.turns());
     TEST_ASSERT_FALSE(seaLion.completedTurn());
+    TEST_ASSERT_EQUAL_UINT32(0, bumpers.hits(1));
+    machine.bumpers = nullptr;
 }
 
 // Counts the driver events the operator test would watch.
@@ -1796,8 +1810,11 @@ static void testGameSettings() {
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
     screens.openSettings();
-    screens.openGameSettings();
+    screens.openGameList();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_LIST);
+    screens.openGame(0);
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_SETTINGS);
+    TEST_ASSERT_EQUAL_PTR(&rated, screens.settingsPages().shownGame());
     // The page shows the values the file holds, and a tap past the largest leads to the smallest.
     TEST_ASSERT_EQUAL_INT32(5, rated.settingValue(0));
     screens.stepSetting(0);
@@ -1805,10 +1822,110 @@ static void testGameSettings() {
     TEST_ASSERT_EQUAL_STRING("rounds: 1\nlevel: hard\n",
                              card.files["/games/rated/settings.yml"].c_str());
     screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_LIST);
+    screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
     screens.back();
     card.files.erase("/games/rated/settings.yml");
     lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void defineCarded(GameBuilder& g) {
+    g.players(4).setting("rounds", "Balls", 3, 1, 5).ballsFrom("rounds");
+    g.card("TAP", "Every tap scores.").card("HOLD", "A held finger ends the ball.");
+    g.variable("score");
+    g.mode(ModeName{"base"}).priority(0);
+}
+
+static void testRules() {
+    static GameInterpreter carded("carded", "Carded", defineCarded);
+    Game* const games[] = {&carded, &gameA};
+    CardFault inserted;
+    card.files["/games/carded/settings.yml"] = "rounds: 5\n";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    // The card names the balls the setting on the card gives.
+    screens.openRules(0);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::RULES);
+    TEST_ASSERT_NOT_NULL(withText(layer, "CARDED \u00B7 5 BALLS \u00B7 1 TO 4 PLAYERS"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "A held finger ends the ball."));
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    // A game without a card shows its title and the empty line, over the running game.
+    screens.play(1);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    screens.openRules(0);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::PLAYING);
+    screens.openRules();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::RULES);
+    TEST_ASSERT_NOT_NULL(withText(layer, "A"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "This game has no rule card."));
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::PLAYING);
+    TEST_ASSERT_TRUE(host.game() == &gameA);
+    card.files.erase("/games/carded/settings.yml");
+    lv_obj_clean(layer);
+}
+
+static void defineKept(GameBuilder& g) {
+    g.variable("score");
+    g.variable("played", 0, Scope::MACHINE).title("Games played");
+    g.variable("hidden", 0, Scope::MACHINE);
+    g.mode(ModeName{"base"}).priority(0);
+}
+
+static void testResetStats() {
+    static GameInterpreter kept("kept", "Kept", defineKept);
+    Game* const games[] = {&kept, &gameA};
+    CardFault inserted;
+    card.files["/games/kept/highscores.yml"] = "scores:\n  - {name: ANNA, score: 1200}\n";
+    card.files["/games/kept/machine.yml"] = "played: 7\nhidden: 3\n";
+    card.files["/names.yml"] = "names: [ANNA]\n";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    screens.openGameList();
+    screens.openGame(0);
+    // A game without settings opens on STATS with its list and its titled machine variable.
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_SETTINGS);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    TEST_ASSERT_NOT_NULL(withText(layer, "ANNA"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "Games played"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "7"));
+    TEST_ASSERT_EQUAL_UINT8(1, kept.statCount());
+    // CANCEL leaves everything.
+    screens.askReset();
+    TEST_ASSERT_TRUE(screens.settingsPages().askingReset());
+    screens.answerReset(false);
+    TEST_ASSERT_FALSE(screens.settingsPages().askingReset());
+    TEST_ASSERT_EQUAL_UINT32(1, card.files.count("/games/kept/highscores.yml"));
+    // RESET empties the list and the variables and removes their files. The names stay.
+    screens.askReset();
+    screens.answerReset(true);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_SETTINGS);
+    TEST_ASSERT_EQUAL_UINT32(0, card.files.count("/games/kept/highscores.yml"));
+    TEST_ASSERT_EQUAL_UINT32(0, card.files.count("/games/kept/machine.yml"));
+    TEST_ASSERT_EQUAL_UINT32(1, card.files.count("/names.yml"));
+    TEST_ASSERT_EQUAL_INT64(0, kept.value("played"));
+    TEST_ASSERT_EQUAL_INT64(0, kept.value("hidden"));
+    TEST_ASSERT_NULL(withText(layer, "ANNA"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "No high scores yet"));
+    // A second reset finds no files and still succeeds.
+    screens.askReset();
+    screens.answerReset(true);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_SETTINGS);
+    screens.back();
+    screens.back();
+    screens.back();
+    card.files.erase("/names.yml");
+    lv_obj_clean(layer);
 }
 
 // Gets the controller's readings at a picture's pixel under the touch driver's default edges.
@@ -2373,6 +2490,8 @@ int main() {
     RUN_TEST(testMenuLevels);
     RUN_TEST(testExtras);
     RUN_TEST(testGameSettings);
+    RUN_TEST(testResetStats);
+    RUN_TEST(testRules);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
     RUN_TEST(testRestart);

@@ -100,31 +100,35 @@ private:
 class GameInterpreter : public Game {
 public:
     /// The timers of the rules, the modes' time limits included.
-    static constexpr uint8_t TIMERS = 32;
+    static constexpr uint8_t TIMERS = 64;
     /// The counters, the accruals, the sequences, the award lists and the hurry-ups each.
-    static constexpr uint8_t COUNTERS = 16;
-    static constexpr uint8_t ACCRUALS = 8;
-    static constexpr uint8_t SEQUENCES = 8;
-    static constexpr uint8_t AWARD_LISTS = 8;
-    static constexpr uint8_t HURRIES = 8;
-    static constexpr uint8_t COMBOS = 8;
-    static constexpr uint8_t CHOICES = 8;
+    static constexpr uint8_t COUNTERS = 32;
+    static constexpr uint8_t ACCRUALS = 16;
+    static constexpr uint8_t SEQUENCES = 16;
+    static constexpr uint8_t AWARD_LISTS = 16;
+    static constexpr uint8_t HURRIES = 16;
+    static constexpr uint8_t COMBOS = 16;
+    static constexpr uint8_t CHOICES = 16;
     /// The named buttons of the game's slides, and the options of its choices together.
-    static constexpr uint8_t BUTTONS = 16;
-    static constexpr uint8_t OPTIONS = 32;
+    static constexpr uint8_t BUTTONS = 32;
+    static constexpr uint8_t OPTIONS = 64;
     /// The longest name of a button, its end included.
     static constexpr uint8_t BUTTON_NAME_BYTES = 32;
     /// The shots and the groups of shots.
-    static constexpr uint8_t SHOTS = 16;
-    static constexpr uint8_t GROUPS = 8;
+    static constexpr uint8_t SHOTS = 32;
+    static constexpr uint8_t GROUPS = 16;
     /// The bytes of the compiled conditions and action lines together.
-    static constexpr uint16_t CODE_BYTES = 8192;   // a decision: about 40 bytes a line
+    static constexpr uint16_t CODE_BYTES = 32768;   // a decision: about 40 bytes a line
     /// The states the expressions read, such as timer.save.remaining.
-    static constexpr uint8_t STATES = 128;
+    static constexpr uint16_t STATES = 256;
     /// The words the action lines name, such as a sound's file or a lamp.
-    static constexpr uint8_t WORDS = 64;
+    static constexpr uint8_t WORDS = 128;
+    /// The events the game's lines raise with raise, each named once.
+    static constexpr uint8_t RAISED = 64;   // a decision: one for each mode
+    /// The longest name of an event a line raises, its end included.
+    static constexpr uint8_t RAISED_NAME_BYTES = 32;
     /// The handlers waiting to run their actions later at once.
-    static constexpr uint8_t PENDING = 16;
+    static constexpr uint8_t PENDING = 32;
     /// The balls the machine holds.
     static constexpr uint8_t MACHINE_BALLS = 2;   // game-files.md: the machine holds two balls
     /// How long a ball rests in the scoop before the game kicks it out, unless a choice is open.
@@ -136,7 +140,7 @@ public:
     /// The first number of an event the rules raise, above every pinball event type.
     static constexpr EventId FIRST_RAISED = 256;
     /// The events that start a mode, and those that stop it, each.
-    static constexpr uint8_t START_EVENTS = 4;
+    static constexpr uint8_t START_EVENTS = 8;
     /// The bytes of the first mistake's text, which the game choice shows.
     static constexpr size_t MISTAKE_BYTES = 96;
     /// The event the game raises as Play begins.
@@ -183,6 +187,11 @@ public:
 
     /// Gets the definition the game runs from, also before its check.
     const GameDefinition* rules() const override { return &definition; }
+    uint8_t ballsEach() const override { return balls(); }
+    /// Reads the settings, which may give the balls.
+    bool readRules(const FileSystem& files, CardWait* wait) override {
+        return readSettings(files, wait);
+    }
 
     void seed(uint32_t value) override;
     void start(Machine& machine) override;
@@ -250,6 +259,13 @@ public:
     bool changeSetting(uint8_t i, int32_t value) override;
     bool readSettings(const FileSystem& files, CardWait* wait) override;
     bool writeSettings(const FileSystem& files, CardWait* wait) override;
+    /// Counts the machine variables with a title.
+    uint8_t statCount() const override;
+    bool stat(uint8_t i, GameStat& out) const override;
+    /// Reads the file of the machine's variables, as the start of a game does.
+    bool readStats(const FileSystem& files, CardWait* wait) override;
+    /// Returns every machine variable to its start value and removes their file.
+    bool resetStats(const FileSystem& files, CardWait* wait) override;
 
     /// Presses a named button of the game's slides, as a touch on it does. The game raises
     /// button.<name>.pressed, and an open choice of a running mode with the button among its
@@ -303,19 +319,27 @@ private:
         uint8_t length = 0;
     };
 
+    /// An event the game's lines raise with raise, such as frost_full.
+    struct Raised {
+        const char* name = nullptr;   // in the line that raises it, up to the length
+        uint8_t length = 0;
+        EventId id = NO_EVENT;
+    };
+
     /// An object of the rules with the events it raises.
     struct Object {
         RuleKind kind = RuleKind::TIMER;
-        const char* name = nullptr;   // nullptr for a mode's time limit
+        const char* name = nullptr;   // the mode's name for a mode's time limit
         uint8_t mode = GameDefinition::GAME;
         Rule* rule = nullptr;
         EventId firstEvent = NO_EVENT;
-        const char* lamp = nullptr;   // the lamp of a shot, nullptr for none
-        uint8_t lampTarget = 0;       // a lamp, a group or a strip, as findLamp() gives it
-        Layer lit = {};               // the layer the shot's lamp lights on
-        bool lampOn = false;
+        const char* lamp = nullptr;            // the lamp of a shot, nullptr for none
+        uint8_t lampTarget = 0;                // a lamp, a group or a strip, as findLamp() gives it
+        Layer painted[Shot::MARKS_MAX] = {};   // the layers the shot's lamp lights on
+        uint8_t paintedCount = 0;
         uint8_t firstOption = 0;   // a choice's first option among the options
         uint8_t optionCount = 0;
+        uint16_t line = UINT16_MAX;   // the code of a counter's target or a hurry-up's start
     };
 
     /// A named button of the game's slides, which a press hands to the game.
@@ -346,8 +370,10 @@ private:
         uint16_t doneWhen = UINT16_MAX;   // the condition's code
         const char* slide = nullptr;
         EventMatch startOn[START_EVENTS] = {};
+        uint16_t startWhen[START_EVENTS] = {};   // each event's condition, UINT16_MAX for none
         uint8_t startCount = 0;
         EventMatch stopOn[START_EVENTS] = {};
+        uint16_t stopWhen[START_EVENTS] = {};
         uint8_t stopCount = 0;
         int32_t played[VariableStore::PLAYERS] = {};
         int32_t completed[VariableStore::PLAYERS] = {};
@@ -357,6 +383,7 @@ private:
     struct Handler {
         uint8_t mode = 0;
         EventMatch match;
+        uint16_t when = UINT16_MAX;   // the condition's code, UINT16_MAX for none
         bool take = false;
         uint32_t afterUs = 0;
         uint16_t first = 0;   // its first line among lines
@@ -366,7 +393,7 @@ private:
     /// A handler's lines waiting to run.
     struct Later {
         bool used = false;
-        uint8_t handler = 0;
+        uint16_t handler = 0;
         int32_t fields[FIELDS] = {};   // the fields of the event that set them off
     };
 
@@ -447,6 +474,15 @@ private:
     void declareButtons(Machine& machine, FileReport& report);
     void declareSettings(FileReport& report);
 
+    /// Names the events the action lines raise, each by the first line that raises it.
+    void declareRaised(FileReport& report);
+
+    /// Notes the event a line raises, where the line is a raise.
+    void noteRaised(const char* line, const EntryPlace& at, FileReport& report);
+
+    /// Finds an event the lines raise by its name, @p length characters long, UINT8_MAX for none.
+    uint8_t findRaised(const char* name, size_t length) const;
+
     /// Finds a setting by its name, @p length characters long, UINT8_MAX for none.
     uint8_t findSetting(const char* name, size_t length) const;
 
@@ -483,20 +519,47 @@ private:
         __attribute__((format(printf, 4, 5)));
 
     /// Resolves an event's name, such as "timer.save.done" or "screen_tapped:0".
-    bool resolveEvent(const char* text, EventMatch& out) const;
+    ///
+    /// @param mode  The mode whose objects come first, as findObject() takes them.
+    bool resolveEvent(const char* text, EventMatch& out, uint8_t mode = GameDefinition::GAME) const;
 
     /// Resolves a list of event names into matches, reporting each unknown one.
+    ///
+    /// @param when  Takes the code of each event's condition, such as "ball.ended{ball == 1}",
+    ///              UINT16_MAX for none. nullptr where the events take no condition.
+    /// @param mode  The mode whose names the conditions read.
     uint8_t resolveEvents(GameDefinition::Texts texts, EventMatch* out, uint8_t room,
-                          const EntryPlace& at, const char* what, FileReport& report);
+                          const EntryPlace& at, const char* what, FileReport& report,
+                          uint16_t* when = nullptr, uint8_t mode = GameDefinition::GAME);
+
+    /// Resolves an event's name with its condition in braces, which may stand after it.
+    ///
+    /// @param when  Takes the condition's code, UINT16_MAX for an event without one.
+    /// @return      False where the event is unknown, which the caller reports. A mistake in the
+    ///              condition is reported here.
+    bool resolveConditional(const char* text, EventMatch& out, uint16_t& when, uint8_t mode,
+                            const EntryPlace& at, FileReport& report);
 
     /// Compiles a line into the code and gives its place there.
     bool compile(const char* text, bool action, uint8_t mode, const EntryPlace& at,
                  FileReport& report, uint16_t& code);
 
+    /// Compiles @p length characters of a line, as compile() does.
+    bool compile(const char* text, size_t length, bool action, uint8_t mode, const EntryPlace& at,
+                 FileReport& report, uint16_t& code);
+
     /// Finds an object of a kind by its name, @p length characters long.
     ///
-    /// @return  Its place among the objects, UINT8_MAX for none.
-    uint8_t findObject(RuleKind kind, const char* name, size_t length) const;
+    /// A name such as match.check names the object check of the mode match. A plain name names
+    /// the object of @p mode, or else the one object of that name in the game.
+    ///
+    /// @return  Its place among the objects, UINT8_MAX for none and for a plain name that several
+    ///          other modes hold.
+    uint8_t findObject(RuleKind kind, const char* name, size_t length,
+                       uint8_t mode = GameDefinition::GAME) const;
+
+    /// Finds an object of a kind by its name among the objects of one mode, UINT8_MAX for none.
+    uint8_t findIn(RuleKind kind, const char* name, size_t length, uint8_t mode) const;
 
     /// Finds a button by its name, @p length characters long, UINT8_MAX for none.
     uint8_t findButton(const char* name, size_t length) const;
@@ -537,7 +600,7 @@ private:
     bool handleIn(ModeRun& run, const RuleEvent& e);
 
     /// Runs a handler's lines or sets them to run later.
-    void runHandler(uint8_t handler);
+    void runHandler(uint16_t handler);
 
     /// Runs compiled lines in the context of a mode.
     void runLines(uint16_t first, uint8_t count, uint8_t mode);
@@ -545,14 +608,27 @@ private:
     /// Evaluates a compiled condition in the context of a mode.
     bool holds(uint16_t code, uint8_t mode);
 
-    /// Completes the modes whose condition holds and stops the modes that ended.
+    /// Evaluates a compiled expression in the context of a mode, as a number.
+    int64_t evaluate(uint16_t code, uint8_t mode);
+
+    /// Completes the modes whose condition holds and stops the modes that ended. Lights or darkens
+    /// the lamps of the running modes whose condition changed.
     void settle();
+
+    /// Lights or darkens a running mode's lamp that follows a condition, as the condition holds.
+    void followLamp(uint8_t lamp);
 
     /// Fires the timers due by now and hands on the events raised outside an event or a timer.
     void flush();
 
     /// Starts a mode of the game on the stack.
     void startMode(uint8_t mode);
+
+    /// Starts one mode of a group by its place among the group's modes in the order of their
+    /// names, counted from 0. A place outside the group starts none.
+    ///
+    /// @param member  A mode of the group.
+    void startInGroup(uint8_t member, int64_t place);
 
     /// Stops a running mode with an outcome.
     void stopMode(uint8_t mode, InterpretedMode::Outcome outcome);
@@ -566,6 +642,9 @@ private:
 
     /// Lights or darkens a lamp or a group on a layer.
     void paintLamp(const char* name, uint8_t target, Layer layer, int32_t color);
+
+    /// Lights a mode's lamp on a layer with its color and its effect.
+    void paintModeLamp(uint8_t lamp, Layer layer);
 
     /// Builds a running mode's slide on its layer of the screen, or on the stage.
     void buildSlide(ModeRun& run);
@@ -657,16 +736,18 @@ private:
     uint8_t baseMode = 0;
     uint8_t bonusMode = UINT8_MAX;   // UINT8_MAX for a game without one
     Handler handlers[GameDefinition::HANDLERS];
-    uint8_t handlerCount = 0;
+    uint16_t handlerCount = 0;
     uint16_t lines[GameDefinition::TEXTS] = {};   // the code of each compiled line
     uint16_t lineCount = 0;
     uint8_t code[CODE_BYTES] = {};
     uint16_t codeUsed = 0;
     StateRef states[STATES];
-    uint8_t stateCount = 0;
+    uint16_t stateCount = 0;
     Word words[WORDS];
     uint8_t wordCount = 0;
     Later later[PENDING];
+    Raised raised[RAISED];
+    uint8_t raisedCount = 0;
     /// The event ball.ended, after play.started.
     static constexpr EventId BALL_ENDED_EVENT = FIRST_RAISED + 1;
     static constexpr EventId BALL_LAUNCHED_EVENT = FIRST_RAISED + 2;
@@ -683,7 +764,8 @@ private:
                            sizeof PlayersStrip::VALUES / sizeof PlayersStrip::VALUES[0]] = {};
     uint8_t valueCount = 0;
     uint8_t lampTarget[GameDefinition::MODE_LAMPS] = {};   // a lamp, a group or a strip
-    int8_t lampColor[GameDefinition::MODE_LAMPS] = {};
+    uint16_t lampWhen[GameDefinition::MODE_LAMPS] = {};    // the condition's code, or UINT16_MAX
+    bool lampLit[GameDefinition::MODE_LAMPS] = {};         // whether the lamp's condition holds
     uint16_t championSlot[Game::MAX_PLAYERS] = {};
     const char* championTitles[Game::MAX_PLAYERS] = {};
     uint8_t championCount = 0;

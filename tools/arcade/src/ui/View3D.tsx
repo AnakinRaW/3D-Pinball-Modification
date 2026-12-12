@@ -1,12 +1,16 @@
 // The machine in 3D, the model assets/cgi/machine.glb holds, shown with three.js. A drag orbits, the wheel
 // zooms and a right drag pans. A click on a part works as a click on the drawing does: it selects the
 // feature that shows the part or opens its card, and in the studio it picks the effect's target. The marked
-// parts glow. The lamps light in fixed colors, and in the studio in the colors the firmware sends.
+// parts glow. The lamps light in fixed colors, and in the studio in the colors the firmware sends. In the
+// rules explorer the rule card's badges stand above their shots in the light of the day, and the badges of
+// the line in focus stand out. A rule's steps lie on the playfield as bands of chevrons that climb the ramps their way
+// names and lay themselves down as the explorer's clock moves.
 import "@fontsource/bungee/latin-400.css";
 import { effect, type ReadonlySignal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -16,13 +20,14 @@ import { resolveItem } from "../model/part-card";
 import { shortName } from "../model/playfield";
 import { watchesMachine, type Model, type State } from "../state";
 import { SCREEN_HEIGHT, SCREEN_WIDTH, rgb565ToRgba, type ScreenModule } from "../sim/screen";
+import { makeCircus } from "../three/circus";
 import { loadMachine, type Machine } from "../three/model";
+import { HEAD_AIM_MM } from "../model/rule-steps";
+import type { RuleMarks } from "./Drawing";
 import { RampSwitch } from "./RampSwitch";
 import { targetOf } from "./studio/tabs/lights/Lights";
 
 const FRAME = "cabinet";
-const ROOM_GRAY = new THREE.Color("#a3abbb"); // the light gray the room behind the machine leans toward
-const FLOOR = "#7b746c"; // the floor under the machine, a warm gray
 const DRAG_PX = 4;
 // The callout of a marked part, in screen pixels: how high its label stands over the part, how far out it
 // leans and how much farther each label of a stack leans, the gap between stacked labels, the label's height,
@@ -35,6 +40,93 @@ const SAMPLES = 4; // the samples a pixel's edges are smoothed with while the gl
 // the band at the view's top that the ramp pills cover, which a label keeps out of by standing below its part
 const PILLS_PX = 60;
 const SVG = "http://www.w3.org/2000/svg";
+const BADGE_RISE = 34; // mm, how high a rule card's badge stands above its part, on a stem
+const BADGE_R = 13; // px, the badge's radius on screen
+// the ramps that hide a rule's arrows: the distance along a band between two rays from the camera, how
+// far in front of a point a ramp has to stand, both in mm, and how long the view waits after a camera move
+// before it looks again, in ms
+const OVER_STEP_MM = 30;
+const OVER_SPARE_MM = 6;
+const OVER_LOOK_MS = 120;
+// a step's count and time on a dark tag beside its badge, in px: the text's size, its width per character,
+// the tag's padding and its height
+const NOTE_3D = { font: 14, char: 9.5, pad: 8, height: 24 };
+// A step's band in mm: its width, its thickness and how high it floats over the surface under it, the arc it
+// flies in as the share of its length its peak rises and the most that is, the dark rim under it as its width
+// and thickness, the chevrons on its top, and the head at its front. The picked step's band is orange, a done
+// step's teal, each as see-through as its opacity says.
+const BAND = {
+  width: 8,
+  thick: 3,
+  rise: 0.5,
+  arc: { share: 0.18, most: 55 },
+  opacity: { picked: 0.8, done: 0.5, rim: 0.4, chevron: 0.9 },
+  rim: { width: 11, thick: 1.6, color: "#2a0d06" },
+  chevron: { half: 2.4, depth: 2, stroke: 1, thick: 0.5 },
+  head: { half: 7.5, length: 11 },
+  gold: "#ff7b00",
+  teal: "#13b9a3",
+  cream: "#fff4d6",
+};
+
+// a flat shape pointing along +x with its tip at the origin, extruded upward along +z
+function extruded(points: [number, number][], thick: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  points.forEach(([x, y], i) => (i === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)));
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false });
+}
+
+function chevronGeometry(): THREE.BufferGeometry {
+  const { half, depth, stroke, thick } = BAND.chevron;
+  return extruded([[-depth, -half], [0, 0], [-depth, half], [-depth - stroke, half], [-stroke, 0], [-depth - stroke, -half]], thick);
+}
+
+// The head continues the band as a wedge of the band's thickness, its tip at the origin. Its rim is the
+// same wedge grown by the band's rim on every side.
+function headGeometry(): THREE.BufferGeometry {
+  const { half, length } = BAND.head;
+  return extruded([[0, 0], [-length, half], [-length, -half]], BAND.thick);
+}
+
+function headRimGeometry(): THREE.BufferGeometry {
+  const { half, length } = BAND.head;
+  const grow = (BAND.rim.width - BAND.width) / 2;
+  return extruded([[grow, 0], [-length - grow, half + grow], [-length - grow, -half - grow]], BAND.rim.thick);
+}
+
+// The band's ribbon: a top and two sides for each stretch between two points, with the faces of one stretch
+// after another in the index, so a draw range lays the band down from its start.
+function ribbonGeometry(centers: THREE.Vector3[], up: THREE.Vector3, width: number, thick: number): THREE.BufferGeometry {
+  const half = width / 2;
+  const positions: number[] = [];
+  const index: number[] = [];
+  const side = (k: number) => {
+    const a = centers[Math.max(0, k - 1)]!;
+    const b = centers[Math.min(centers.length - 1, k + 1)]!;
+    return b.clone().sub(a).cross(up).normalize().multiplyScalar(half);
+  };
+  const lift = up.clone().multiplyScalar(thick);
+  for (let k = 0; k < centers.length; k++) {
+    const c = centers[k]!;
+    const s = side(k);
+    const lb = c.clone().sub(s);
+    const rb = c.clone().add(s);
+    const lt = lb.clone().add(lift);
+    const rt = rb.clone().add(lift);
+    // top, left side, right side: two points each
+    for (const v of [lt, rt, lb, lt, rt, rb]) positions.push(v.x, v.y, v.z);
+  }
+  for (let k = 0; k + 1 < centers.length; k++) {
+    const [a, b] = [k * 6, (k + 1) * 6];
+    for (const f of [0, 2, 4]) index.push(a + f, a + f + 1, b + f + 1, a + f, b + f + 1, b + f);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
 
 interface Mark {
   label: string;
@@ -68,6 +160,7 @@ export interface PartActions {
   turned?: Turn[];
   moving?: ReadonlySignal<Moving>;
   screen?: ReadonlySignal<ScreenModule | null>; // the machine whose screen the display shows, null while it is off
+  rules?: RuleMarks; // the rule card's badges in the rules explorer
 }
 
 // The ball's center in the drawing with its height over the board in mm, null while no ball shows,
@@ -84,7 +177,7 @@ export interface Turn {
   radians: number;
 }
 
-export function View3D({ model, state, onClose, onPart, pulled, flashed, turned, moving, screen }: { model: Model; state: State; onClose: () => void } & PartActions) {
+export function View3D({ model, state, onClose, onPart, pulled, flashed, turned, moving, screen, rules }: { model: Model; state: State; onClose: () => void } & PartActions) {
   // the newest click handler, which the listeners set up once reach
   const partClick = useRef(onPart);
   partClick.current = onPart;
@@ -95,11 +188,19 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     dim: (on: boolean) => void;
     invalidate: () => void;
     drawNow: () => void;
+    scene: THREE.Scene;
+    camera: THREE.Camera;
+    // calls back whenever the camera moves, until the returned function lets go
+    watch: (moved: () => void) => () => void;
   } | null>(null);
   const machine = useRef<Machine | null>(null);
   const overlay = useRef<SVGSVGElement>(null);
   const marks = useRef<Mark[]>([]);
+  const badgeLayer = useRef<SVGSVGElement>(null);
+  const badges = useRef<{ anchor: THREE.Vector3; base: THREE.Vector3; g: SVGGElement; stem: SVGLineElement; arrow?: number }[]>([]);
   const [ready, setReady] = useState(false);
+  // the parts between the camera and the rule's arrows, which turn faint so the arrows show
+  const [over, setOver] = useState<string[]>([]);
   const [failed, setFailed] = useState<string | null>(model.machineGlb ? null : "assets/cgi/machine.glb is not in this checkout.");
 
   useEffect(() => {
@@ -116,31 +217,9 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 
     const scene = new THREE.Scene();
-    // the stage's color of the theme, followed when the theme changes
-    // The room behind the machine: the theme's stage color, lifted toward a light gray, lightest at the top.
-    // A black void around the machine swallows its dark edges.
-    const bg = () => {
-      const stage = new THREE.Color(getComputedStyle(el).getPropertyValue("--stage").trim() || "#0d0f14");
-      const [top, bottom] = [stage.clone().lerp(ROOM_GRAY, 0.45), stage.clone().lerp(ROOM_GRAY, 0.2)];
-      const c = document.createElement("canvas");
-      [c.width, c.height] = [2, 256];
-      const g = c.getContext("2d")!;
-      const grad = g.createLinearGradient(0, 0, 0, 256);
-      grad.addColorStop(0, `#${top.getHexString()}`);
-      grad.addColorStop(1, `#${bottom.getHexString()}`);
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 2, 256);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      (scene.background as THREE.Texture | null)?.dispose?.();
-      scene.background = t;
-    };
-    bg();
-    const themeWatch = new MutationObserver(() => {
-      bg();
-      invalidate();
-    });
-    themeWatch.observe(document.documentElement, { attributes: true });
+    // The machine stands in a circus ring, and the tent with its audience stands around it, blurred and dim.
+    const circus = makeCircus();
+    scene.background = circus.background;
 
     // the depth buffer's precision rests on the near plane, so it stands as far out as the closest view allows
     const camera = new THREE.PerspectiveCamera(35, 1, 20, 4000);
@@ -172,6 +251,12 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     let dirty = true;
     const invalidate = () => (dirty = true);
     controls.addEventListener("change", invalidate);
+    const watchers = new Set<() => void>();
+    controls.addEventListener("change", () => watchers.forEach((w) => w()));
+    const watch = (moved: () => void) => {
+      watchers.add(moved);
+      return () => void watchers.delete(moved);
+    };
 
 
     // the studio dims the room's light, so the lamps stand out
@@ -246,7 +331,7 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
         mesh.material = v;
       }
     };
-    api.current = { go, mark, dim, invalidate, drawNow: () => draw() };
+    api.current = { go, mark, dim, invalidate, drawNow: () => draw(), scene, camera, watch };
 
     if (model.machineGlb)
       loadMachine(model.machineGlb, model.pf).then(
@@ -255,12 +340,13 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
           parts = m.parts;
           machine.current = m;
           scene.add(m.root);
-          // the floor the machine stands on
-          const base = new THREE.Box3().setFromObject(m.root).min.y;
-          const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: FLOOR }));
-          floor.rotateX(-Math.PI / 2);
-          floor.position.set(115, base - 0.5, 200);
-          scene.add(floor);
+          // The ring the machine stands in, centered under its footprint. The box takes the parts' points,
+          // since the boxes of the tilted parts reach below the machine and leave it floating.
+          const box = new THREE.Box3().setFromObject(m.root, true);
+          const center = box.getCenter(new THREE.Vector3());
+          scene.add(circus.ring(new THREE.Vector3(center.x, box.min.y - 0.5, center.z)));
+          const shadow = circus.shadow(renderer, m.root, box);
+          if (shadow) scene.add(shadow);
           dim(dimmed);
           setReady(true);
         },
@@ -323,11 +409,29 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
       return gliding;
     };
 
+    // each rule card's badge stands where its anchor lands on screen, hidden behind the camera
+    const drawBadges = () => {
+      const { clientWidth: w, clientHeight: h } = el;
+      const screen = (p: THREE.Vector3) => {
+        const v = p.clone().project(camera);
+        return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, on: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 };
+      };
+      for (const b of badges.current) {
+        const top = screen(b.anchor);
+        const base = screen(b.base);
+        b.g.style.display = top.on && !b.g.classList.contains("waiting") ? "" : "none";
+        b.g.setAttribute("transform", `translate(${top.x.toFixed(1)} ${top.y.toFixed(1)})`);
+        b.stem.setAttribute("x2", (base.x - top.x).toFixed(1));
+        b.stem.setAttribute("y2", (base.y - top.y).toFixed(1));
+      }
+    };
+
     const draw = () => {
       dirty = false;
       if (dimmed) composer.render();
       else renderer.render(scene, camera);
       if (drawMarks()) dirty = true;
+      drawBadges();
     };
     let frame = 0;
     const loop = () => {
@@ -351,8 +455,9 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
       const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
       const hit = ray.intersectObjects(parts, false).find((h) => shown(h.object));
       const item = resolveItem(model.pf, hit ? (hit.object.userData.ids as string[]) : []);
-      // a view that watches the machine takes no clicks on it, whose inputs come from the ball or the replay
-      if (watchesMachine(state.view.value)) return;
+      // a view that watches the machine takes no clicks on it, whose inputs come from the ball or the
+      // replay, and the rules explorer shows the machine as it stands
+      if (watchesMachine(state.view.value) || state.view.value === "games") return;
       if (state.view.value === "studio") {
         if (item && partClick.current?.(item.id)) return;
         if (hit && machine.current) state.pointed.value = machine.current.toDrawing(hit.point);
@@ -371,7 +476,7 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
-      themeWatch.disconnect();
+      circus.dispose();
       controls.dispose();
       composer.dispose();
       renderer.dispose();
@@ -474,17 +579,23 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
   // the parts it shows through turn faint, and the parts it shows only in a state, such as a ball at rest,
   // appear. The studio and the views that watch the machine take nothing apart, and those views mark
   // nothing. The ramps the switch bar hides go in every view but those, which show every ramp.
+  // The rules explorer takes nothing apart and marks no part. The ramps above the shots its arrows
+  // point at and the ramps in front of its arrows turn faint.
   const play = watchesMachine(state.view.value);
-  const studio = state.view.value === "studio" || play;
+  const plain = state.view.value === "games";
+  const studio = state.view.value === "studio" || play || plain;
   const hl = state.highlight.value;
   const gone = [...(play ? [] : state.hiddenRamps.value), ...(studio ? [] : hl.hidden)];
   const reveal = studio ? [] : hl.reveal;
-  const through = studio ? [] : hl.through;
-  // the marked parts: in the studio the picked target, elsewhere the feature's targets or the part whose card shows
+  const through = [...(studio ? [] : hl.through), ...(rules?.covers ?? []), ...over];
+  // the marked parts: in the studio the picked target, elsewhere the feature's targets or the part whose
+  // card shows
   const picked = state.picked.value?.id;
-  const marked = studio
-    ? picked && !play ? [picked] : []
-    : [...(state.feature.value?.targets ?? []), ...(state.inspected.value ? [state.inspected.value] : [])];
+  const marked = plain
+    ? []
+    : studio
+      ? picked && !play ? [picked] : []
+      : [...(state.feature.value?.targets ?? []), ...(state.inspected.value ? [state.inspected.value] : [])];
   const key = [gone, reveal, through, marked].map((l) => l.join(" ")).join("|");
   useEffect(() => {
     const m = machine.current;
@@ -542,10 +653,248 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     }
   }, [ready, key]);
 
+  // the rule card's badges, built anew when the card or the focus changes
+  const badgeKey = JSON.stringify(rules ? [rules.badges, rules.focus] : null);
+  useEffect(() => {
+    const m = machine.current;
+    const svg = badgeLayer.current;
+    if (!ready || !m || !svg) return;
+    svg.replaceChildren();
+    badges.current = [];
+    for (const b of rules?.badges ?? []) {
+      const anchor = m.anchor(b.id);
+      if (!anchor) continue;
+      const g = document.createElementNS(SVG, "g");
+      const focus = rules?.focus ?? null;
+      g.setAttribute("class", `rule-badge${focus === b.number ? " focus" : focus !== null ? " faded" : ""}`);
+      g.setAttribute("data-badge", String(b.number));
+      const stem = document.createElementNS(SVG, "line");
+      stem.setAttribute("class", "rule-stem");
+      g.append(stem);
+      const circle = document.createElementNS(SVG, "circle");
+      circle.setAttribute("r", String(BADGE_R));
+      g.append(circle);
+      // a card line's badge is a disc in its color, a step's carries its number
+      if (b.color) circle.style.fill = b.color;
+      else {
+        const label = document.createElementNS(SVG, "text");
+        label.setAttribute("text-anchor", "middle");
+        label.setAttribute("dominant-baseline", "central");
+        label.textContent = String(b.number);
+        g.append(label);
+      }
+      if (b.note) {
+        const tag = document.createElementNS(SVG, "g");
+        tag.setAttribute("class", "rule-note");
+        const plate = document.createElementNS(SVG, "rect");
+        plate.setAttribute("x", String(BADGE_R + 4));
+        plate.setAttribute("y", String(-NOTE_3D.height / 2));
+        plate.setAttribute("width", String(b.note.length * NOTE_3D.char + 2 * NOTE_3D.pad));
+        plate.setAttribute("height", String(NOTE_3D.height));
+        plate.setAttribute("rx", String(NOTE_3D.height / 2));
+        const note = document.createElementNS(SVG, "text");
+        note.setAttribute("x", String(BADGE_R + 4 + NOTE_3D.pad));
+        note.setAttribute("dominant-baseline", "central");
+        note.setAttribute("font-size", String(NOTE_3D.font));
+        note.textContent = b.note;
+        tag.append(plate, note);
+        g.append(tag);
+      }
+      svg.appendChild(g);
+      // the badge stands on a stem over the drawing's point of the shot, from the height of its part, since
+      // a part of several pieces has its middle between them
+      const base = m.onBoard(b.at, m.lift(anchor));
+      badges.current.push({ anchor: m.onBoard(b.at, m.lift(anchor) + BADGE_RISE), base, g, stem, arrow: b.arrow });
+    }
+    api.current?.invalidate();
+  }, [ready, badgeKey]);
+
+  // The steps' bands: a ribbon along the smoothed way with chevrons on its top and a head at its front,
+  // laid onto the board or onto the ramp its way climbs. The clock lays the band down from the flipper:
+  // the ribbon's draw range, the chevrons and the head follow how far along the way the trail has come.
+  const arrowKey = JSON.stringify(rules?.arrows ?? null);
+  useEffect(() => {
+    const m = machine.current;
+    const a = api.current;
+    const arrows = rules?.arrows;
+    if (!ready || !m || !a || !arrows) return;
+    const group = new THREE.Group();
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(m.tilt);
+    const chevronShape = chevronGeometry();
+    const headShape = headGeometry();
+    const headRimShape = headRimGeometry();
+    const lit = (color: string, opacity: number) =>
+      new THREE.MeshLambertMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.2,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+      });
+    const o = BAND.opacity;
+    const [gold, teal, cream, dark] = [
+      lit(BAND.gold, o.picked),
+      lit(BAND.teal, o.done),
+      lit(BAND.cream, o.chevron),
+      lit(BAND.rim.color, o.rim),
+    ];
+    const geometries: THREE.BufferGeometry[] = [];
+    // a shape's turn: x along the way, z up from the board
+    const facing = (dir: THREE.Vector3) => {
+      const x = dir.clone().normalize();
+      const y = up.clone().cross(x).normalize();
+      const z = x.clone().cross(y).normalize();
+      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    };
+    // the points of each band the camera has to see, every few along it, with the parts its way runs along
+    const looked: { at: THREE.Vector3; along: string[] }[] = [];
+    const bands = arrows.map((arrow) => {
+      // each corner on a ramp lifts the way to the ramp's top, and the way never sinks under the surface
+      const cornerH = arrow.ids.map((id, i) => {
+        const top = i > 0 && id.startsWith("ramp") ? m.anchor(id) : null;
+        return top ? Math.max(0, m.lift(top)) : 0;
+      });
+      const heightAt = (d: number, p: [number, number]) => {
+        let i = 1;
+        while (i < arrow.corners.length - 1 && arrow.corners[i]! < d) i++;
+        const [d0, d1] = [arrow.corners[i - 1]!, arrow.corners[i]!];
+        const u = d1 > d0 ? Math.min(1, Math.max(0, (d - d0) / (d1 - d0))) : 1;
+        const way = cornerH[i - 1]! + (cornerH[i]! - cornerH[i - 1]!) * u;
+        // a parabola over the way: it leaves the flipper, peaks halfway and comes down into the shot
+        const t = arrow.length > 0 ? d / arrow.length : 0;
+        const peak = Math.min(BAND.arc.most, BAND.arc.share * arrow.length);
+        return Math.max(way, m.ground(p)) + BAND.rise + 4 * peak * t * (1 - t);
+      };
+      const centers = arrow.points.map((p, k) => m.onBoard(p, heightAt(arrow.dists[k]!, p)));
+      let next = 0;
+      arrow.dists.forEach((d, k) => {
+        if (d < next) return;
+        looked.push({ at: centers[k]!, along: arrow.ids });
+        next = d + OVER_STEP_MM;
+      });
+      looked.push({ at: centers[centers.length - 1]!, along: arrow.ids });
+      const ribbon = ribbonGeometry(centers, up, BAND.width, BAND.thick);
+      const rimRibbon = ribbonGeometry(centers, up, BAND.rim.width, BAND.rim.thick);
+      geometries.push(ribbon, rimRibbon);
+      const material = arrow.faded ? teal : gold;
+      const band = new THREE.Mesh(ribbon, material);
+      band.renderOrder = 12;
+      const rim = new THREE.Mesh(rimRibbon, dark);
+      rim.renderOrder = 11;
+      const onTop = (d: number) => {
+        const k = Math.min(centers.length - 1, Math.max(1, arrow.dists.findIndex((x) => x >= d)));
+        const dir = centers[k]!.clone().sub(centers[k - 1]!);
+        const span = arrow.dists[k]! - arrow.dists[k - 1]!;
+        const u = span > 0 ? Math.min(1, Math.max(0, (d - arrow.dists[k - 1]!) / span)) : 1;
+        const at = centers[k - 1]!.clone().lerp(centers[k]!, u).add(up.clone().multiplyScalar(BAND.thick));
+        return { at, turn: facing(dir) };
+      };
+      const chevrons = arrow.chevrons.map((c) => {
+        const mesh = new THREE.Mesh(chevronShape, cream);
+        const { at, turn } = onTop(c.dist);
+        mesh.position.copy(at);
+        mesh.quaternion.copy(turn);
+        mesh.renderOrder = 13;
+        return mesh;
+      });
+      const head = new THREE.Mesh(headShape, material);
+      head.renderOrder = 12;
+      const headRim = new THREE.Mesh(headRimShape, dark);
+      headRim.renderOrder = 11;
+      group.add(rim, band, ...chevrons, headRim, head);
+      // shows the band up to d mm along the way, with the head's tip at its front, pointing along the last
+      // HEAD_AIM_MM of the way
+      const reveal = (d: number) => {
+        const k = arrow.dists.findIndex((x) => x > d - BAND.head.length);
+        // the band runs on under the head's back, so no gap opens between them
+        const stretches = k < 0 ? centers.length - 1 : k;
+        ribbon.setDrawRange(0, stretches * 18);
+        rimRibbon.setDrawRange(0, stretches * 18);
+        chevrons.forEach((c, j) => (c.visible = arrow.chevrons[j]!.dist < d - BAND.head.length));
+        head.visible = headRim.visible = d > 0;
+        const tip = Math.min(Math.max(d, HEAD_AIM_MM), arrow.length);
+        const front = onTop(tip).at;
+        const back = onTop(Math.max(0, tip - HEAD_AIM_MM)).at;
+        // the wedge stands on the band's underside, where the band it continues stands
+        head.position.copy(onTop(Math.min(d, arrow.length)).at).add(up.clone().multiplyScalar(-BAND.thick));
+        if (front.distanceToSquared(back) > 0) head.quaternion.copy(facing(front.clone().sub(back)));
+        headRim.position.copy(head.position);
+        headRim.quaternion.copy(head.quaternion);
+      };
+      return { arrow, reveal };
+    });
+    a.scene.add(group);
+    // The ramps between the camera and the bands turn faint: a ray from the camera to each point the
+    // band has to show meets them first. The rays test the ramps alone, and a ramp the way runs along
+    // stays, since it shows the way. Each ramp keeps a bounding volume tree, built once, so a ray tests
+    // only the triangles near it, and the first hit on a ramp is enough.
+    const rampIds = new Set(model.hw.map.ramps.map((r) => r.id));
+    const ramps = m.parts.filter((p) => (p.userData.ids as string[]).some((id) => rampIds.has(id)));
+    for (const r of ramps) {
+      r.geometry.boundsTree ??= new MeshBVH(r.geometry);
+      r.raycast = acceleratedRaycast;
+    }
+    const ray = new THREE.Raycaster();
+    ray.firstHitOnly = true;
+    const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+    const eye = new THREE.Vector3();
+    let last = "";
+    const look = () => {
+      const covering = new Set<string>();
+      a.camera.getWorldPosition(eye);
+      for (const { at, along } of looked) {
+        const toward = at.clone().sub(eye);
+        const far = toward.length() - OVER_SPARE_MM;
+        ray.set(eye, toward.normalize());
+        ray.far = far;
+        for (const h of ray.intersectObjects(ramps, false)) {
+          if (!shown(h.object)) continue;
+          for (const id of h.object.userData.ids as string[]) if (rampIds.has(id) && !along.includes(id)) covering.add(id);
+        }
+      }
+      const ids = [...covering].sort();
+      if (ids.join(" ") === last) return;
+      last = ids.join(" ");
+      setOver(ids);
+    };
+    look();
+    // the camera's moves look again, at most once in OVER_LOOK_MS
+    let waiting: ReturnType<typeof setTimeout> | null = null;
+    const unwatch = a.watch(() => {
+      if (waiting === null) waiting = setTimeout(() => ((waiting = null), look()), OVER_LOOK_MS);
+    });
+    // the clock: how far each trail has come, and a badge once its arrow arrived
+    const stop = effect(() => {
+      const shown = rules?.shown?.value ?? [];
+      bands.forEach(({ arrow, reveal }, i) => {
+        const n = arrow.chevrons.length;
+        reveal(n === 0 ? arrow.length : (arrow.length * (shown[i] ?? n)) / n);
+      });
+      for (const b of badges.current) {
+        const waiting = b.arrow !== undefined && (shown[b.arrow] ?? 0) < (arrows[b.arrow]?.chevrons.length ?? 0);
+        b.g.classList.toggle("waiting", waiting);
+      }
+      a.invalidate();
+    });
+    return () => {
+      stop();
+      unwatch();
+      if (waiting !== null) clearTimeout(waiting);
+      setOver([]);
+      a.scene.remove(group);
+      [chevronShape, headShape, headRimShape, ...geometries].forEach((x) => x.dispose());
+      [gold, teal, cream, dark].forEach((x) => x.dispose());
+      a.invalidate();
+    };
+  }, [ready, arrowKey, badgeKey]);
+
   return (
     <div class="stage stage-3d">
-      <div class="view3d-host" ref={host} />
+      <div class="view3d-host" ref={host} data-over={over.join(" ")} />
       <svg class="view3d-marks" ref={overlay} aria-hidden="true" />
+      <svg class="view3d-badges" ref={badgeLayer} aria-hidden="true" />
       {!play && <RampSwitch model={model} state={state} />}
       <div class="view3d-bar" role="toolbar" aria-label="Camera">
         {Object.keys(VIEWS).map((v) => (

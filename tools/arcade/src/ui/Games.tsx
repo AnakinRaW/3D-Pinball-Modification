@@ -4,16 +4,16 @@
 // game as the card the machine shows for it, in the look of the machine's screens, and installs a game
 // of the repository on the machine or brings it up to the repository's version. The firmware's loader
 // reads each game's files in WebAssembly, so the launch card lists the mistakes the machine would find and
-// opens the game's rules. The studio lists the games to pick the game it edits.
+// opens the rules explorer with the game's rule card. The studio lists the games to pick the game it edits.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { joinPath, upload } from "../link/card-link";
 import { installOf, readCardGames, readMachineGames, type DirectoryHandle, type GameEntry, type GameSource } from "../model/games";
 import { checkGame, loadGameCheck, problemLine, type GameCheck } from "../sim/game-check";
 import { sources } from "../sources";
-import type { State } from "../state";
-import { GameRulesView } from "./GameRules";
+import type { Model, State } from "../state";
 import { connection } from "./machine/connection";
+import { RulesExplorer } from "./rules/RulesExplorer";
 
 // what the firmware's loader made of each game, by the game's entry, which a new read of its files replaces
 export const gameChecks = signal<Map<GameEntry, GameCheck>>(new Map());
@@ -75,6 +75,7 @@ const SOURCES: { source: GameSource; label: string }[] = [
   { source: "card", label: "Memory card" },
   { source: "firmware", label: "Firmware" },
   { source: "repo", label: "Repository" },
+  { source: "test", label: "Tests" },
 ];
 
 // the browser's folder picker, which Chrome and Edge offer
@@ -169,12 +170,13 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "card", label: "Memory card" },
   { value: "firmware", label: "Firmware" },
   { value: "repo", label: "Repository" },
+  { value: "test", label: "Tests" },
 ];
 
 // The Games view over the whole screen: the sources to choose from on the header band, and the line-up of
 // every game of the chosen source as a card, the picked game opened in its place as the launch card. A
 // picked game the source leaves out opens ahead of the line-up.
-export function GamesView({ state }: { state: State }) {
+export function GamesView({ model, state }: { model: Model; state: State }) {
   const [filter, setFilter] = useState<Filter>("all");
   const c = connection.value;
   // the machine's games stand in for the card's while the pinball firmware is connected
@@ -187,6 +189,13 @@ export function GamesView({ state }: { state: State }) {
   }, [games]);
   const shown = filter === "all" ? games : games.filter((g) => g.source === filter);
   const game = state.game.value ?? shown[0] ?? null;
+  const rules = game && rulesOpen.value === game.key ? gameChecks.value.get(game)?.rules : null;
+  if (game && rules)
+    return (
+      <main class="games-view">
+        <RulesExplorer model={model} state={state} game={game} rules={rules} onClose={() => (rulesOpen.value = null)} />
+      </main>
+    );
   return (
     <main class="games-view">
       <div class="games-bar">
@@ -240,13 +249,12 @@ export function GamesView({ state }: { state: State }) {
             )}
           </div>
         )}
-        {game && rulesOpen.value === game.key && gameChecks.value.get(game)?.rules && <GameRulesView rules={gameChecks.value.get(game)!.rules!} />}
       </section>
     </main>
   );
 }
 
-const SOURCE_NAMES: Record<GameSource, string> = { card: "Memory card", firmware: "Firmware", repo: "Repository" };
+const SOURCE_NAMES: Record<GameSource, string> = { card: "Memory card", firmware: "Firmware", repo: "Repository", test: "Tests" };
 
 // The install of a game on the machine: for a game of the repository, or for a game on the machine
 // the repository holds a newer version of.
@@ -279,7 +287,17 @@ function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
   );
 }
 
-// Plays a game the firmware carries in the play view.
+// Gets why the play view cannot play a game, or null where it can: the simulated machine holds the
+// firmware's games, the repository's and the loader test's, which lie on its card, and starts none
+// with a mistake.
+function unplayable(state: State, game: GameEntry, problems: number): string | null {
+  if (game.source === "firmware") return null;
+  if (game.source === "test") return problems > 0 ? "The game holds mistakes" : null;
+  if (!state.games.value.some((g) => g.source === "repo" && g.id === game.id)) return "Not in the repository";
+  return problems > 0 ? "The game holds mistakes" : null;
+}
+
+// Plays a game the firmware carries or the repository holds in the play view.
 function play(state: State, game: GameEntry): void {
   state.selectedGame.value = game.key;
   state.view.value = "play";
@@ -350,18 +368,18 @@ function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; s
           <button
             class="hero-play plate gold"
             data-action="play"
-            disabled={game.source !== "firmware"}
-            title={game.source === "firmware" ? undefined : "Comes with the game loader"}
+            disabled={unplayable(state, game, problems.length) !== null}
+            title={unplayable(state, game, problems.length) ?? undefined}
             onClick={() => play(state, game)}
           >
             <span class="glyph" data-glyph="play" aria-hidden="true" />
             Play
           </button>
           <button
-            class={`hero-rules plate violet${rulesOpen.value === game.key ? " on" : ""}`}
+            class="hero-rules plate violet"
             data-action="rules"
             disabled={!check?.rules}
-            onClick={() => (rulesOpen.value = rulesOpen.value === game.key ? null : game.key)}
+            onClick={() => (rulesOpen.value = game.key)}
           >
             <span class="glyph" data-glyph="rules" aria-hidden="true" />
             Rules

@@ -1,7 +1,8 @@
 # The game choice of GamesView, the host's screen while no game runs: the ring of cards under the
 # PINBALL header, with the pager and Play below. The class builds five cards into the ring from
 # the file the ring names with content and centers the middle one. It skips the status button while no device has failed and sets
-# the pager's bulbs, the speaker and Play for the game in the middle.
+# the pager's bulbs, the speaker and Play for the game in the middle. The info button beside Play
+# opens the rule card of the game in the middle.
 widgets:
   - type: sunburst_background
     dim: true
@@ -21,3 +22,17 @@ widgets:
       - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0], on_press: mute}
   - {type: pager, name: pages, h_align: center, margin: [0, 184, 0, 0]}
   - {type: button, name: play, plaque: gold, text: PLAY, width: 140, h_align: center, margin: [0, 194, 0, 0], on_press: play}
+  - type: rect
+    name: rules
+    on_press: rules
+    clickable: true
+    x: 240
+    y: 194
+    width: 44
+    height: 44
+    radius: 22
+    color: gold
+    border_width: 2
+    border_color: gold_dark
+    widgets:
+      - {type: label, text: i, font: display, size: 20, color: on_gold, h_align: center, v_align: center}

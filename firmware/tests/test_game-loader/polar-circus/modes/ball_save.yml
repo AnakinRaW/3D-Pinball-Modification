@@ -1,0 +1,11 @@
+priority: 90
+title: "Ball Save"
+about: "A ball that drains within 10 seconds of its release comes back."
+start_on: [ball_released]
+timeout: 10s
+lamps:
+  drain: green
+on:
+  "ball_drained":
+    - "ball.add"
+    - "stop"

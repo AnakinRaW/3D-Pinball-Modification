@@ -171,7 +171,8 @@ export function PlayView({ model, state }: { model: Model; state: State }) {
         <div class="play-display sunburst">{m && on ? <PlayDisplay module={m} /> : <div class="play-screen dark" data-testid="play-dark" />}</div>
         <div class="play-body">
           <div class="play-actions" role="toolbar" aria-label="Game">
-            <button class="plate gold" data-action="play-start" disabled={starting || !game || game.source !== "firmware"} onClick={() => void start(model)}>
+            {/* the simulated card holds the repository's games beside the firmware's, and none of the memory card's */}
+            <button class="plate gold" data-action="play-start" disabled={starting || !game || game.source === "card"} onClick={() => void start(model)}>
               <span class="glyph" data-glyph={on ? "restart" : "play"} aria-hidden="true" />
               {on ? "Restart" : starting ? "Starting" : "Start"}
             </button>

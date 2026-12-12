@@ -1,0 +1,14 @@
+priority: 85
+title: "Haven"
+about: "Four whirlpool turns spell HAVEN. A drain then comes back once."
+lamps:
+  drain: blue
+on:
+  "ball_drained{balls.in_play == 0}":
+    do:
+      - "ball.add"
+      - "haven = 0"
+      - "score += 2000000"
+      - "start skill"
+      - "stop"
+    take: true

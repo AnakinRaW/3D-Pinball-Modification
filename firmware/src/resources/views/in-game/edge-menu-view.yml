@@ -1,6 +1,6 @@
 # The menu of EdgeMenuView that a swipe from the right edge pulls in over a running game: the
-# drawer with Sound, Lights, Status and End game under a header with the close and the mute
-# button, and the gold tab of the hint at the edge. The class places the drawer out of sight at the
+# drawer with Sound, Lights, Status and End game under a header with the close, the mute and the
+# rules button, and the gold tab of the hint at the edge. The class places the drawer out of sight at the
 # screen's right edge, hides the drawer and the tab until the hint or the swipe, and writes the
 # rows' lines of detail, the Status bulb and the speaker.
 widgets:
@@ -24,6 +24,7 @@ widgets:
         widgets:
           - {type: header_button, name: close, side: right, text: "\uF054\uF054", on_press: close}
           - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0], on_press: mute}
+          - {type: header_button, name: rules, side: right, text: i, font: display, size: 17, h_align: right, v_align: center, margin: [0, 0, 88, 0], on_press: rules}
       - {type: row, name: sound, title: Sound, symbol: volume, icon_color: ramp, width: 194, x: 6, y: 48, on_press: sound}
       - {type: row, name: lights, title: Lights, symbol: charge, icon_color: board, width: 194, x: 6, y: 96, on_press: lights}
       - type: row

@@ -13,9 +13,9 @@ using Key = GameKeys::Key;
 using Value = GameKeys::Value;
 
 /// A time pattern such as 1500ms or 20s.
-constexpr char TIME_PATTERN[] = "^[0-9]+(ms|s)$";
+constexpr char TIME_PATTERN[] = "^[0-9]+(ms|s|min)$";
 /// The key of an item of a handler's list whose lines run later, such as "after 1500ms".
-constexpr char AFTER_PATTERN[] = "^after [0-9]+(ms|s)?$";
+constexpr char AFTER_PATTERN[] = "^after [0-9]+(ms|s|min)?$";
 
 val valueSchema(const Key& key);
 
@@ -81,6 +81,7 @@ val bare(Value value, const Key& key) {
     case Value::WHOLE:
         return range(key);
     case Value::WHOLE_OR_NAME:
+    case Value::WHOLE_OR_LINE:
         return with("anyOf", list({range(key), typed("string")}));
     case Value::DURATION: {
         val number = typed("integer");
@@ -133,6 +134,11 @@ val bare(Value value, const Key& key) {
     case Value::NAMED: {
         val o = typed("object");
         o.set("additionalProperties", valueSchema(*key.keys));
+        return o;
+    }
+    case Value::LIST: {
+        val o = typed("array");
+        o.set("items", valueSchema(*key.keys));
         return o;
     }
     case Value::HANDLERS: {

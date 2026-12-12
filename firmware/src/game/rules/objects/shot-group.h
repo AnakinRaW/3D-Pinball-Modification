@@ -27,18 +27,22 @@ public:
     ///               the pointers, so the shots stay in place as long as the group.
     ShotGroup(RuleContext& context, Shot* const* shots, uint8_t count, Events events);
 
-    /// Lights every shot of the player up.
-    void lightAll(uint8_t color, uint8_t key);
+    /// Lights every shot of the player up for a layer, as Shot::light() does.
+    void lightAll(uint8_t color, uint8_t key, uint8_t priority = 0);
 
-    /// Puts every shot of the player up out.
+    /// Puts every shot of the player up out for every layer.
     void unlightAll();
 
-    /// Moves the state of each shot of the player up to the next shot, the last to the first.
+    /// Puts out what the layer with @p key lit on every shot of the player up.
+    void releaseAll(uint8_t key);
+
+    /// Moves the lights of each shot of the player up to the next shot, the last to the first,
+    /// every layer's together.
     void rove();
 
     /// Lights one of the shots of the player up that are out, drawn from the variables'
     /// generator. Where every shot is lit, nothing changes.
-    void lightRandom(uint8_t color, uint8_t key);
+    void lightRandom(uint8_t color, uint8_t key, uint8_t priority = 0);
 
     /// Roves the shots of the player up at an interval, or stops roving.
     ///

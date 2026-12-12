@@ -10,9 +10,11 @@ constexpr char MODES_DIRECTORY[] = "modes";    // game-files.md: a mode's file
 constexpr char YAML_SUFFIX[] = ".yml";
 constexpr char LIGHTS_DIRECTORY[] = "lights";   // game-files.md: a game's light shows
 constexpr char LIGHTS_SUFFIX[] = ".lights";
-constexpr char MS_UNIT[] = "ms";      // game-files.md: a time in milliseconds
-constexpr char S_UNIT[] = "s";        // game-files.md: a time in seconds
-constexpr uint32_t MS_PER_S = 1000;   // the milliseconds of a second
+constexpr char MS_UNIT[] = "ms";         // game-files.md: a time in milliseconds
+constexpr char S_UNIT[] = "s";           // game-files.md: a time in seconds
+constexpr char MIN_UNIT[] = "min";       // game-files.md: a time in minutes
+constexpr uint32_t MS_PER_S = 1000;      // the milliseconds of a second
+constexpr uint32_t MS_PER_MIN = 60000;   // the milliseconds of a minute
 constexpr int64_t BIGGEST = INT64_MAX;
 constexpr uint8_t DECIMAL = 10;
 /// A listing's line: "F <size> <name>" for a file, "D 0 <name>" for a directory.
@@ -61,13 +63,17 @@ bool endsWith(const char* text, const char* suffix) {
     return n >= s && strcmp(text + n - s, suffix) == 0;
 }
 
-/// Reads a time such as 1500ms, 20s or 1500, which counts milliseconds, up to the longest time a
-/// key takes.
+/// Reads a time such as 1500ms, 20s, 2min or 1500, which counts milliseconds, up to the longest
+/// time a key takes.
 bool readTime(const char* text, uint32_t& ms) {
     const size_t length = strlen(text);
     int64_t number = 0;
     bool read = false;
-    if (endsWith(text, MS_UNIT)) {
+    if (endsWith(text, MIN_UNIT)) {
+        read = readWhole(text, length - strlen(MIN_UNIT), number) &&
+               number <= int64_t(GameKeys::LONGEST_MS / MS_PER_MIN);
+        number = number * MS_PER_MIN;
+    } else if (endsWith(text, MS_UNIT)) {
         read = readWhole(text, length - strlen(MS_UNIT), number);
     } else if (endsWith(text, S_UNIT)) {
         read = readWhole(text, length - strlen(S_UNIT), number) &&
@@ -116,6 +122,8 @@ bool GameLoader::load(const char* id, GameDefinition& into, FileReport& to) {
     }
     readGame();
     readModes();
+    checkModeSteps();
+    checkCard();
     readSlides();
     readLights();
     DEBUG_LOG("GameLoader: %s read with %u modes, %u bytes kept\n", id, unsigned(into.modeCount),
@@ -207,6 +215,8 @@ void GameLoader::readGame() {
             readCombos(e);
         } else if (strcmp(key, "settings") == 0) {
             readSettings(e);
+        } else if (strcmp(key, "card") == 0) {
+            readCard(e);
         } else {
             unknown(e);
         }
@@ -264,10 +274,18 @@ void GameLoader::readVariables(YamlTree::Id at) {
                 } else if (strcmp(key, "times") == 0) {
                     const char* text = valueOf(k);
                     v.times = text != nullptr ? keep(text) : nullptr;
+                } else if (strcmp(key, "title") == 0) {
+                    const char* text = valueOf(k);
+                    v.title = text != nullptr ? keep(text) : nullptr;
                 } else {
                     unknown(k);
                 }
             }
+        }
+        // The page of the statistics shows what lasts across games, so only a machine variable
+        // takes a title.
+        if (v.title != nullptr && v.scope != Scope::MACHINE) {
+            problem(e, "title on \"%s\", which is no machine variable", v.name);
         }
         d.variables[d.variableCount++] = v;
     }
@@ -345,6 +363,17 @@ void GameLoader::readShots(YamlTree::Id at) {
                 o->lamp = text != nullptr ? keep(text) : nullptr;
             } else if (strcmp(key, "stay") == 0) {
                 flag(k, o->flag);
+            } else if (strcmp(key, "title") == 0 || strcmp(key, "place") == 0) {
+                // The Arcade reads the shot's words and its place from the file.
+                valueOf(k);
+            } else if (strcmp(key, "from") == 0) {
+                text = valueOf(k);
+                uint8_t flipper = 0;
+                if (text != nullptr && !lookUp(text, GameKeys::FLIPPER_NAMES, flipper)) {
+                    problem(k, "from \"%s\" unknown, left or right expected", text);
+                }
+            } else if (strcmp(key, "path") == 0) {
+                checkTexts(k);
             } else {
                 unknown(k);
             }
@@ -596,6 +625,7 @@ void GameLoader::readMode(const char* fileName) {
     name[length] = '\0';
     m.name = keep(name);
     m.at = EntryPlace{file, 0, 0};
+    YamlTree::Id steps = YamlTree::NONE;
     for (YamlTree::Id e = tree.first(tree.root()); e != YamlTree::NONE; e = tree.next(e)) {
         const GameKeys::Key* is = keyOf(e, GameKeys::modeFile());
         if (is == nullptr) {
@@ -676,9 +706,270 @@ void GameLoader::readMode(const char* fileName) {
             readChoices(e, mode);
         } else if (strcmp(key, "on") == 0) {
             readHandlers(e, mode);
+        } else if (strcmp(key, "title") == 0 || strcmp(key, "about") == 0) {
+            // The Arcade reads the mode's words from the file.
+            valueOf(e);
+        } else if (strcmp(key, "steps") == 0) {
+            steps = e;
         } else {
             unknown(e);
         }
+    }
+    // The steps may name the objects of modes read later, so they are checked once all are read.
+    stepped[mode] = steps != YamlTree::NONE;
+}
+
+void GameLoader::checkModeSteps() {
+    const GameDefinition& d = *definition;
+    for (uint8_t m = 0; m < d.modeCount; ++m) {
+        if (!stepped[m]) {
+            continue;
+        }
+        file = d.modes[m].at.file;
+        bool missing = false;
+        if (!readFile(file, YamlTree::Names::EVENTS, missing)) {
+            continue;
+        }
+        for (YamlTree::Id e = tree.first(tree.root()); e != YamlTree::NONE; e = tree.next(e)) {
+            if (strcmp(tree.name(e), "steps") == 0) {
+                checkSteps(e, m);
+            }
+        }
+    }
+    file = "";
+}
+
+void GameLoader::readCard(YamlTree::Id at) {
+    if (tree.kind(at) != YamlTree::Kind::LIST) {
+        problem(at, "\"%s\": a list expected", tree.name(at));
+        return;
+    }
+    GameDefinition& d = *definition;
+    const GameKeys::Key& entry = *GameKeys::entry(GameKeys::gameFile(), "card");
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        if (tree.kind(e) != YamlTree::Kind::SECTION) {
+            problem(e, "a line of the card expected");
+            continue;
+        }
+        if (d.cardCount >= GameDefinition::CARD_LINES) {
+            problem(e, "card: more than %u lines", unsigned(GameDefinition::CARD_LINES));
+            return;
+        }
+        GameDefinition::CardLine& line = d.card[d.cardCount++];
+        line = GameDefinition::CardLine{};
+        line.at = place(e);
+        for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
+            const GameKeys::Key* is = keyOf(k, entry);
+            if (is == nullptr) {
+                continue;
+            }
+            const char* text = nullptr;
+            if (strcmp(is->name, "title") == 0) {
+                text = valueOf(k);
+                line.title = text != nullptr ? keep(text) : nullptr;
+            } else if (strcmp(is->name, "text") == 0) {
+                text = valueOf(k);
+                line.text = text != nullptr ? keep(text) : nullptr;
+            } else if (strcmp(is->name, "shots") == 0) {
+                line.shots = keepList(k);
+            } else if (strcmp(is->name, "explore") == 0) {
+                text = valueOf(k);
+                line.explore = text != nullptr ? keep(text) : nullptr;
+            } else {
+                unknown(k);
+            }
+        }
+        if (line.title == nullptr) {
+            problem(e, "card line: title missing");
+        }
+        if (line.text == nullptr) {
+            problem(e, "card line: text missing");
+        }
+    }
+}
+
+void GameLoader::checkCard() {
+    const GameDefinition& d = *definition;
+    for (uint8_t i = 0; i < d.cardCount; ++i) {
+        const GameDefinition::CardLine& line = d.card[i];
+        const char* title = line.title != nullptr ? line.title : "";
+        for (uint16_t k = 0; k < line.shots.count; ++k) {
+            const char* shot = d.texts[line.shots.first + k];
+            if (!isShot(shot)) {
+                problemAt(line.at, "card line \"%s\": shot \"%s\" unknown", title, shot);
+            }
+        }
+        // The figures of the text find the objects of the mode the line explores first.
+        uint8_t explored = GameDefinition::GAME;
+        for (uint8_t m = 0; m < d.modeCount && line.explore != nullptr; ++m) {
+            if (strcmp(d.modes[m].name, line.explore) == 0) {
+                explored = m;
+                break;
+            }
+        }
+        if (line.text != nullptr) {
+            checkFigures(line.at, line.text, explored);
+        }
+        if (line.explore != nullptr && explored == GameDefinition::GAME) {
+            problemAt(line.at, "card line \"%s\": mode \"%s\" unknown", title, line.explore);
+        }
+    }
+}
+
+void GameLoader::checkSteps(YamlTree::Id at, uint8_t mode) {
+    if (tree.kind(at) != YamlTree::Kind::LIST) {
+        problem(at, "\"%s\": a list expected", tree.name(at));
+        return;
+    }
+    const GameKeys::Key& entry = *GameKeys::entry(GameKeys::modeFile(), "steps");
+    unsigned number = 0;
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        ++number;
+        if (tree.kind(e) != YamlTree::Kind::SECTION) {
+            problem(e, "a step expected");
+            continue;
+        }
+        bool hasText = false;
+        for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
+            const GameKeys::Key* is = keyOf(k, entry);
+            if (is == nullptr) {
+                continue;
+            }
+            const char* text = nullptr;
+            if (strcmp(is->name, "text") == 0) {
+                text = valueOf(k);
+                hasText = text != nullptr;
+                if (text != nullptr) {
+                    checkFigures(place(k), text, mode);
+                }
+            } else if (strcmp(is->name, "shots") == 0) {
+                if (tree.kind(k) == YamlTree::Kind::SECTION) {
+                    problem(k, "\"%s\": a value or a list expected", tree.name(k));
+                    continue;
+                }
+                const bool single = tree.kind(k) == YamlTree::Kind::VALUE;
+                for (YamlTree::Id s = single ? k : tree.first(k); s != YamlTree::NONE;
+                     s = single ? YamlTree::NONE : tree.next(s)) {
+                    text = valueOf(s);
+                    if (text != nullptr && !isShot(text)) {
+                        problem(s, "step %u: shot \"%s\" unknown", number, text);
+                    }
+                }
+            } else if (strcmp(is->name, "object") == 0) {
+                text = valueOf(k);
+                if (text != nullptr && objectNamed(text, strlen(text), mode) == nullptr) {
+                    problem(k, "step %u: object \"%s\" unknown", number, text);
+                }
+            } else {
+                unknown(k);
+            }
+        }
+        if (!hasText) {
+            problem(e, "step %u: text missing", number);
+        }
+    }
+}
+
+void GameLoader::checkFigures(const EntryPlace& at, const char* text, uint8_t mode) {
+    const GameDefinition& d = *definition;
+    // What each kind of object shows of its figures, in the order of RuleKind.
+    static constexpr const char* FIGURES[RULE_KINDS][3] = {
+        {"time", "tick", nullptr},      // timer
+        {"target", nullptr, nullptr},   // counter
+        {nullptr, nullptr, nullptr},    // accrual
+        {"time", nullptr, nullptr},     // sequence: its window
+        {nullptr, nullptr, nullptr},    // shot
+        {nullptr, nullptr, nullptr},    // group
+        {"count", nullptr, nullptr},    // awards
+        {"from", "to", "time"},         // hurry
+        {"time", nullptr, nullptr},     // combo: its window
+        {"time", nullptr, nullptr},     // choice
+    };
+    for (const char* open = strchr(text, '{'); open != nullptr; open = strchr(open + 1, '{')) {
+        const char* close = strchr(open, '}');
+        if (close == nullptr) {
+            problemAt(at, "\"%s\": a figure without its }", text);
+            return;
+        }
+        const char* name = open + 1;
+        const size_t length = size_t(close - name);
+        const char* dot = static_cast<const char*>(memchr(name, '.', length));
+        bool known = false;
+        if (dot == nullptr) {
+            // A variable or a setting by its name.
+            for (uint8_t i = 0; i < d.variableCount && !known; ++i) {
+                known = strlen(d.variables[i].name) == length &&
+                        strncmp(d.variables[i].name, name, length) == 0;
+            }
+            for (uint8_t i = 0; i < d.settingCount && !known; ++i) {
+                known = strlen(d.settings[i].name) == length &&
+                        strncmp(d.settings[i].name, name, length) == 0;
+            }
+        } else {
+            const char* field = dot + 1;
+            const size_t fieldLength = size_t(close - field);
+            const auto is = [&](const char* word) {
+                return word != nullptr && strlen(word) == fieldLength &&
+                       strncmp(word, field, fieldLength) == 0;
+            };
+            const GameDefinition::Object* o = objectNamed(name, size_t(dot - name), mode);
+            if (o != nullptr) {
+                for (const char* word : FIGURES[uint8_t(o->kind)]) {
+                    known = known || is(word);
+                }
+            }
+            // The mode's time: {rescue.timeout}.
+            for (uint8_t m = 0; m < d.modeCount && !known; ++m) {
+                known = strlen(d.modes[m].name) == size_t(dot - name) &&
+                        strncmp(d.modes[m].name, name, size_t(dot - name)) == 0 && is("timeout");
+            }
+        }
+        if (!known) {
+            problemAt(at, "figure \"%.*s\" unknown", int(length), name);
+        }
+        open = close;
+    }
+}
+
+bool GameLoader::isShot(const char* name) const {
+    const GameDefinition& d = *definition;
+    for (uint8_t i = 0; i < d.objectCount; ++i) {
+        const GameDefinition::Object& o = d.objects[i];
+        if ((o.kind == RuleKind::SHOT || o.kind == RuleKind::GROUP) && o.name != nullptr &&
+            strcmp(o.name, name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+const GameDefinition::Object* GameLoader::objectNamed(const char* name, size_t length,
+                                                      uint8_t mode) const {
+    const GameDefinition& d = *definition;
+    // The mode's objects and those of the game come first, then those of every other mode.
+    for (uint8_t pass = 0; pass < 2; ++pass) {
+        for (uint8_t i = 0; i < d.objectCount; ++i) {
+            const GameDefinition::Object& o = d.objects[i];
+            const bool near = o.mode == mode || o.mode == GameDefinition::GAME;
+            if (near == (pass == 0) && o.name != nullptr && strlen(o.name) == length &&
+                strncmp(o.name, name, length) == 0) {
+                return &o;
+            }
+        }
+    }
+    return nullptr;
+}
+
+void GameLoader::checkTexts(YamlTree::Id at) {
+    if (tree.kind(at) == YamlTree::Kind::SECTION) {
+        problem(at, "\"%s\": a value or a list expected", tree.name(at));
+        return;
+    }
+    if (tree.kind(at) == YamlTree::Kind::VALUE) {
+        return;
+    }
+    for (YamlTree::Id item = tree.first(at); item != YamlTree::NONE; item = tree.next(item)) {
+        valueOf(item);
     }
 }
 
@@ -688,21 +979,67 @@ void GameLoader::readLamps(YamlTree::Id at, uint8_t mode) {
     }
     GameDefinition& d = *definition;
     for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
-        const char* color = valueOf(e);
+        // A lamp names its color, or its color with a condition and an effect.
+        GameDefinition::ModeLamp lamp{mode, nullptr, LampColor::WHITE, place(e), nullptr};
+        const char* color = nullptr;
+        YamlTree::Id colorAt = e;
+        bool read = true;
+        if (tree.kind(e) == YamlTree::Kind::SECTION) {
+            for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
+                const GameKeys::Key* is = keyOf(k, *GameKeys::entry(GameKeys::modeFile(), "lamps"));
+                if (is == nullptr) {
+                    continue;
+                }
+                const char* text = valueOf(k);
+                uint8_t c = 0;
+                if (strcmp(is->name, "color") == 0) {
+                    color = text;
+                    colorAt = k;
+                } else if (strcmp(is->name, "when") == 0) {
+                    lamp.when = text == nullptr ? nullptr : keep(text);
+                } else if (strcmp(is->name, "effect") == 0) {
+                    if (text != nullptr && lookUp(text, LAMP_EFFECT_NAMES, c)) {
+                        lamp.effect = LampEffect(c);
+                    } else {
+                        problem(k, "effect \"%s\" unknown", text == nullptr ? "" : text);
+                        read = false;
+                    }
+                } else if (strcmp(is->name, "with") == 0) {
+                    if (text != nullptr && lookUp(text, MODE_LAMP_COLOR_NAMES, c)) {
+                        lamp.with = LampColor(c);
+                        lamp.paired = true;
+                    } else {
+                        problem(k, "color \"%s\" unknown", text == nullptr ? "" : text);
+                        read = false;
+                    }
+                } else if (strcmp(is->name, "period") == 0) {
+                    read = duration(k, lamp.periodMs) && read;
+                } else {
+                    unknown(k);
+                }
+            }
+            if (color == nullptr) {
+                problem(e, "lamp \"%s\": color missing", tree.name(e));
+                continue;
+            }
+        } else {
+            color = valueOf(e);
+        }
         uint8_t c = 0;
-        if (color == nullptr) {
+        if (color == nullptr || !read) {
             continue;
         }
-        if (!lookUp(color, LAMP_COLOR_NAMES, c)) {
-            problem(e, "color \"%s\" unknown", color);
+        if (!lookUp(color, MODE_LAMP_COLOR_NAMES, c)) {
+            problem(colorAt, "color \"%s\" unknown", color);
             continue;
         }
         if (d.lampCount >= GameDefinition::MODE_LAMPS) {
             full("mode lamps");
             return;
         }
-        d.lamps[d.lampCount++] =
-            GameDefinition::ModeLamp{mode, keep(tree.name(e)), LampColor(c), place(e)};
+        lamp.lamp = keep(tree.name(e));
+        lamp.color = LampColor(c);
+        d.lamps[d.lampCount++] = lamp;
     }
 }
 
@@ -770,7 +1107,7 @@ void GameLoader::readCounters(YamlTree::Id at, RuleKind kind, uint8_t mode) {
                 o->texts = keepList(k);
                 eventsSeen = true;
             } else if (strcmp(key, "target") == 0) {
-                if (whole(k, is->min, is->max, number)) {
+                if (wholeOrLine(k, is->min, is->max, number, o->line) && o->line == nullptr) {
                     o->target = int32_t(number);
                 }
                 targetSeen = true;
@@ -988,7 +1325,7 @@ void GameLoader::readHurries(YamlTree::Id at, uint8_t mode) {
             }
             const char* key = is->name;
             if (strcmp(key, "from") == 0) {
-                seen = uint8_t(seen + (whole(k, is->min, is->max, o->from) ? 1 : 0));
+                seen = uint8_t(seen + (wholeOrLine(k, is->min, is->max, o->from, o->line) ? 1 : 0));
             } else if (strcmp(key, "to") == 0) {
                 seen = uint8_t(seen + (whole(k, is->min, is->max, o->to) ? 1 : 0));
             } else if (strcmp(key, "over") == 0) {
@@ -1130,6 +1467,16 @@ void GameLoader::problem(YamlTree::Id at, const char* format, ...) {
     report->found(FileProblem{p.file, p.line, p.column, text});
 }
 
+void GameLoader::problemAt(const EntryPlace& at, const char* format, ...) {
+    char text[MESSAGE_BYTES];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof text, format, args);
+    va_end(args);
+    sound = false;
+    report->found(FileProblem{at.file, at.line, at.column, text});
+}
+
 const GameKeys::Key* GameLoader::keyOf(YamlTree::Id at, const GameKeys::Key& section) {
     const char* name = tree.name(at);
     const GameKeys::Key* key = GameKeys::find(section, name);
@@ -1222,13 +1569,29 @@ bool GameLoader::whole(YamlTree::Id at, int64_t low, int64_t high, int64_t& out)
     return true;
 }
 
+bool GameLoader::wholeOrLine(YamlTree::Id at, int64_t low, int64_t high, int64_t& out,
+                             const char*& line) {
+    line = nullptr;
+    const char* text = valueOf(at);
+    if (text == nullptr) {
+        return false;
+    }
+    int64_t v = 0;
+    if (!readWhole(text, strlen(text), v)) {
+        // The interpreter compiles the expression and reports its mistakes.
+        line = keep(text);
+        return line != nullptr;
+    }
+    return whole(at, low, high, out);
+}
+
 bool GameLoader::duration(YamlTree::Id at, uint32_t& ms) {
     const char* text = valueOf(at);
     if (text == nullptr) {
         return false;
     }
     if (!readTime(text, ms)) {
-        problem(at, "\"%s\": a time such as 1500ms or 20s expected", text);
+        problem(at, "\"%s\": a time such as 1500ms, 20s or 2min expected", text);
         return false;
     }
     return true;

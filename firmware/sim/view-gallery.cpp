@@ -23,9 +23,11 @@
 #include "host/views/post-game/high-scores-view.h"
 #include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
+#include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/extras-view.h"
+#include "host/views/settings/game-list-view.h"
 #include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
@@ -131,6 +133,8 @@ GameInterpreter freePlayFour(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
 bool freePlayStarted = false;
 bool freePlayFourStarted = false;
 SettingsView settings;
+GameListView gameList;
+RuleCardView ruleCard;
 GameSettingsView gameSettings;
 ExtrasView extras;
 LevelsView levels;
@@ -292,9 +296,10 @@ const GamesView::Game GAMES[] = {
 const char* const GAME_IDS[] = {"classic", "croc-ride", "space-run"};
 static_assert(sizeof(GAME_IDS) / sizeof(GAME_IDS[0]) == sizeof(GAMES) / sizeof(GAMES[0]),
               "every game has its directory");
-const Step GAMES_STEPS[] = {{"PLAY", TO_LAUNCH},          {"SETTINGS", "settings"},
-                            {"STATUS", "warning-lights"}, {"SHOWN", nullptr},
-                            {"PREVIEW", PLAY_PREVIEW},    {"MUTE", nullptr}};
+const Step GAMES_STEPS[] = {
+    {"PLAY", TO_LAUNCH}, {"SETTINGS", "settings"},  {"STATUS", "warning-lights"},
+    {"SHOWN", nullptr},  {"PREVIEW", PLAY_PREVIEW}, {"MUTE", nullptr},
+    {"RULES", "rules"}};
 
 void playPreview(int32_t index) {
     lv_obj_t* viewport = games.preview();
@@ -418,9 +423,34 @@ void curtainClosed(lv_obj_t* parent) {
 
 const Step SETTINGS_STEPS[] = {{"BACK", BACK},         {"SOUND", "sound"},
                                {"LIGHTS", "lights"},   {"STATUS", "warning-lights"},
-                               {"SERVICE", "service"}, {"EXTRAS", "extras"},
-                               {"GAME", "game-settings"}};
-const Step GAME_SETTINGS_STEPS[] = {{"BACK", BACK}, {"SETTING", nullptr}};
+                               {"SERVICE", "service"}, {"SETTINGS", "extras"},
+                               {"GAMES", "game-list"}};
+const Step GAME_LIST_STEPS[] = {{"BACK", BACK}, {"GAME", "game-settings"}};
+const Step GAME_SETTINGS_STEPS[] = {{"BACK", BACK},
+                                    {"SETTING", nullptr},
+                                    {"SETTINGS", nullptr},
+                                    {"STATS", nullptr},
+                                    {"RESET STATS", "reset-stats"}};
+const Step RESET_STEPS[] = {{"RESET", "game-stats-reset"}, {"CANCEL", BACK}};
+
+// Made-up games of Game settings, each with what its page holds.
+const GameListView::Game GALLERY_GAMES[] = {{"Free Play", "No settings, stats only"},
+                                            {"Star Hunt", "3 settings"},
+                                            {"Circus Night", "2 settings"},
+                                            {"Ball Buster", "1 setting"}};
+
+void gameListPage(lv_obj_t* parent) {
+    gameList.build(parent, GALLERY_GAMES, sizeof GALLERY_GAMES / sizeof GALLERY_GAMES[0], pressed,
+                   const_cast<Step*>(GAME_LIST_STEPS));
+    noteBuilt("game-list-view", gameList.built());
+}
+
+// A made-up game's statistics, as its tab STATS shows them.
+const GameSettingsView::Entry GALLERY_ENTRIES[] = {
+    {"ANNA", 1204500}, {"BEN", 987250}, {"CLARA", 640100}, {"BEN", 512800}, {"DAVID", 233450}};
+const GameSettingsView::Record GALLERY_RECORDS[] = {{"Sea Lion Spinner", "BEN", 42}};
+const GameSettingsView::Stat GALLERY_STATS[] = {{"Games played", 37}};
+const GameSettingsView::Stat GALLERY_NO_STATS[] = {{"Games played", 0}};
 
 // A made-up game's settings, each with its values, which a tap moves on.
 struct GallerySetting {
@@ -453,9 +483,51 @@ void gameSettingsPage(lv_obj_t* parent) {
         settingRows[i] = {gallerySettings[i].label,
                           gallerySettings[i].values[gallerySettings[i].value]};
     }
-    gameSettings.build(parent, "STAR HUNT", settingRows, 3, gameSettingsPressed,
+    GameSettingsView::Stats stats;
+    stats.entries = GALLERY_ENTRIES;
+    stats.entryCount = 5;
+    stats.records = GALLERY_RECORDS;
+    stats.recordCount = 1;
+    stats.values = GALLERY_STATS;
+    stats.valueCount = 1;
+    gameSettings.build(parent, "STAR HUNT", settingRows, 3, stats, false, gameSettingsPressed,
                        const_cast<Step*>(GAME_SETTINGS_STEPS));
     noteBuilt("game-settings-view", gameSettings.built());
+}
+
+/// Shows a game's page on STATS, with its statistics or after their reset.
+void gameStats(lv_obj_t* parent, bool reset) {
+    GameSettingsView::Stats stats;
+    if (!reset) {
+        stats.entries = GALLERY_ENTRIES;
+        stats.entryCount = 5;
+        stats.records = GALLERY_RECORDS;
+        stats.recordCount = 1;
+        stats.values = GALLERY_STATS;
+    } else {
+        stats.values = GALLERY_NO_STATS;
+    }
+    stats.valueCount = 1;
+    gameSettings.build(parent, "STAR HUNT", settingRows, 3, stats, true, gameSettingsPressed,
+                       const_cast<Step*>(GAME_SETTINGS_STEPS));
+    noteBuilt("game-settings-view", gameSettings.built());
+}
+
+void resetStats(lv_obj_t* parent) {
+    gameStats(parent, false);
+    NoticeView::Notice n;
+    n.tone = Tone::FAULT;
+    n.title = "RESET STATS?";
+    n.lines[0] = {Light::WORKS, false,
+                  "Deletes the high scores, the champions and the counts of STAR HUNT for good.",
+                  ""};
+    n.count = 1;
+    n.primary = "RESET";
+    n.primaryPlaque = controls::Plaque::RED;
+    n.secondary = "CANCEL";
+    n.modal = true;
+    n.width = NoticeView::DIALOG_PX;
+    buildNotice(overNotice, parent, n, RESET_STEPS);
 }
 const Step EXTRAS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
 bool bootFilm = true;   // the boot film's switch, which the host saves for the next start
@@ -479,7 +551,8 @@ void settingsPage(lv_obj_t* parent) {
     s.lights = lights;
     s.status = "1 fault \xC2\xB7 3 warnings";
     s.fault = true;
-    s.game = "Star Hunt";
+    s.extras = "Background turns";
+    s.games = "4 games";
     settings.build(parent, s, pressed, const_cast<Step*>(SETTINGS_STEPS));
     noteBuilt("settings-view", settings.built());
 }
@@ -532,6 +605,24 @@ void endGame(lv_obj_t* parent) {
 }
 
 /// Opens the host's menu over the running game.
+// A made-up game's rule card, as the info button beside Play and the menu's open it.
+const RuleCardView::Line GALLERY_RULES[] = {
+    {"TOP LANES", "Roll over all three lanes to light the next star."},
+    {"SEA LION", "Every spin scores 1,000. Five spins light the scoop."},
+    {"SCOOP", "Starts the lit mission."},
+    {"MISSIONS", "Finish three missions to light STAR HUNT."}};
+const Step RULES_STEPS[] = {{"BACK", BACK}};
+
+void rulesPage(lv_obj_t* parent, bool inGame) {
+    RuleCardView::Card c;
+    c.heading = "STAR HUNT \u00B7 3 BALLS \u00B7 1 TO 4 PLAYERS";
+    c.lines = GALLERY_RULES;
+    c.count = sizeof GALLERY_RULES / sizeof GALLERY_RULES[0];
+    c.inGame = inGame;
+    ruleCard.build(parent, c, pressed, const_cast<Step*>(RULES_STEPS));
+    noteBuilt("rule-card-view", ruleCard.built());
+}
+
 void menuScene(lv_obj_t* parent) {
     gameRuns(parent);
     const Slide* menu = menuFn != nullptr ? menuFn() : nullptr;
@@ -1061,14 +1152,24 @@ const Entry SCENES[] = {
     {{"broken-game", "A game that cannot start", "games"},
      [](lv_obj_t* p) { gameChoice(p, 1); },
      false},
+    {{"rules", "Rule card", "games"}, [](lv_obj_t* p) { rulesPage(p, false); }, false},
     {{"curtain", "Curtain", "games"}, curtainScene, false},
     {{"curtain-closed", "Curtain, closed", "games"}, curtainClosed, false},
-    {{"settings", "Settings", "settings"}, settingsPage, false},
-    {{"extras", "Extras", "settings"}, extrasPage, false},
+    {{"settings", "Menu", "settings"}, settingsPage, false},
+    {{"extras", "Settings", "settings"}, extrasPage, false},
+    {{"game-list", "Game settings", "settings"}, gameListPage, false},
     {{"game-settings", "A game's settings", "settings"}, gameSettingsPage, false},
+    {{"game-stats", "A game's stats", "settings"}, [](lv_obj_t* p) { gameStats(p, false); }, false},
+    {{"reset-stats", "Reset a game's stats", "settings"}, resetStats, false},
+    {{"game-stats-reset", "A game's stats, reset", "settings"},
+     [](lv_obj_t* p) { gameStats(p, true); },
+     false},
     {{"game-runs", "Game runs", "in-game"}, gameRuns, true},
     {{"menu", "Menu", "in-game"}, menuScene, true},
     {{"end-game", "End the game", "in-game"}, endGame, true},
+    {{"rules-in-game", "Rule card in a game", "in-game"},
+     [](lv_obj_t* p) { rulesPage(p, true); },
+     false},
     {{"device-fails", "A device fails", "in-game"}, deviceFails, true},
     {{"device-works", "A device works again", "in-game"}, deviceWorks, true},
     {{"game-over", "Game over", "post-game"}, gameOverPage, false},

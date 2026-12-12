@@ -36,3 +36,7 @@ Sounds& videoSounds();
 ///
 /// @return  Null before videoBegin().
 VideoPlayer* videoPlayer();
+
+/// Gets whether the browser has put a file of that path on the card, such as
+/// "/games/star-hunt/game.yml".
+bool videoCardHolds(const char* path);

@@ -15,15 +15,15 @@ enum class HostStage : uint8_t {
     PLAYING,         // a game runs
     ENDING,          // the question before the game ends
     RETURNING,       // the curtain closes before the game choice
-    SETTINGS,        // Settings, reached from the game choice
-    LEVELS,          // Sound or Lights, reached from Settings or from the menu during a game
-    EXTRAS,          // Extras, reached from Settings
-    SERVICE,         // Service, reached from Settings
+    SETTINGS,        // Menu, reached from the game choice's gear
+    LEVELS,          // Sound or Lights, reached from Menu or from the menu during a game
+    EXTRAS,          // Settings, reached from Menu
+    SERVICE,         // Service, reached from Menu
     CALIBRATING,     // the touch calibration, reached from Service
     RESTARTED,       // the notice that the machine restarted itself after a fault
     OUT_OF_MEMORY,   // the notice that a screen lacked memory and closed
     REPORT,          // the start report of the devices that failed at the start
-    STATUS,          // the warning lights, reached from Settings, the menu or the start report
+    STATUS,          // the warning lights, reached from Menu, the menu or the start report
     WARNINGS,        // the warnings since the start, reached from the warning lights
     GAME_OVER,       // the players' scores once a game has ended
     CHOOSING,        // the known names for a player
@@ -32,5 +32,7 @@ enum class HostStage : uint8_t {
     HIGH_SCORES,     // the game's high scores with the countdown to Play again
     TEST_MENU,       // the operator test's menu, reached from Service
     TEST_STATION,    // a device's station of the operator test, reached from its menu or a tile
-    GAME_SETTINGS,   // the settings of the game the choice showed, reached from Settings
+    GAME_LIST,       // the games of Game settings, reached from the menu
+    GAME_SETTINGS,   // a game's settings and stats, reached from the games of Game settings
+    RULES,           // a game's rule card, reached from the game choice or the menu
 };

@@ -53,6 +53,18 @@ describe("a game.yml", () => {
     expect(arena.files).toEqual({ "game.yml": "name: Arena", "modes/base.yml": "priority: 0", "lights/attract.lights": "steps: []" });
   });
 
+  it("takes the loader test's games from their folders and none of the repository's", () => {
+    const games = gamesFromFiles("test", {
+      "../../../firmware/tests/test_game-loader/polar-circus/game.yml": "title: Polar Circus\n",
+      "../../../firmware/tests/test_game-loader/polar-circus/modes/base.yml": "priority: 0\n",
+      "../../../games/ocean/game.yml": "title: Ocean\n",
+    });
+    expect(games.map((g) => [g.key, g.title, g.path])).toEqual([
+      ["test:polar-circus", "Polar Circus", "firmware/tests/test_game-loader/polar-circus/game.yml"],
+    ]);
+    expect(Object.keys(games[0]!.files!).sort()).toEqual(["game.yml", "modes/base.yml"]);
+  });
+
   it("gives a game the thumbnail of its folder", () => {
     const games = gamesFromFiles(
       "repo",

@@ -42,6 +42,7 @@ void HostScreens::begin() {
     curtain.build(layer);
     pages.begin(layer, curtain.root());
     postGame.begin(layer, curtain.root());
+    settings.useScores(postGame);
     stageMs = millis();
     settings.begin();
     // A game that has ended waits in its post-game phase until every player has a name.
@@ -437,7 +438,7 @@ void HostScreens::openSettings() {
         return;
     }
     games.close();
-    settings.openSettings(shownCard < cardCount ? cardGame[shownCard] : nullptr);
+    settings.openSettings(cardGame, cardCount);
 }
 
 void HostScreens::openLevels(bool sound) {
@@ -454,9 +455,27 @@ void HostScreens::openExtras() {
     }
 }
 
-void HostScreens::openGameSettings() {
+void HostScreens::openGameList() {
     if (stage() == Stage::SETTINGS) {
-        settings.openGameSettings();
+        settings.openGameList();
+    }
+}
+
+void HostScreens::openGame(uint8_t i) {
+    if (stage() == Stage::GAME_LIST) {
+        settings.openGame(i);
+    }
+}
+
+void HostScreens::askReset() {
+    if (stage() == Stage::GAME_SETTINGS) {
+        settings.askReset();
+    }
+}
+
+void HostScreens::answerReset(bool reset) {
+    if (stage() == Stage::GAME_SETTINGS) {
+        settings.answerReset(reset);
     }
 }
 
@@ -469,6 +488,16 @@ void HostScreens::stepSetting(uint8_t i) {
 void HostScreens::openService() {
     if (stage() == Stage::SETTINGS) {
         settings.openService();
+    }
+}
+
+void HostScreens::openRules(uint8_t card) {
+    if (stage() == Stage::CHOICE && card < cardCount && cardGame[card] != nullptr) {
+        games.close();
+        settings.openRules(cardGame[card]);
+    } else if (stage() == Stage::PLAYING && card == UINT8_MAX) {
+        menu.close();
+        settings.openRules(nullptr);
     }
 }
 
@@ -664,6 +693,8 @@ void HostScreens::gamesPressed(uint8_t action, int32_t value, void* context) {
         self->turned(uint8_t(value));
     } else if (action == GamesView::SETTINGS) {
         self->openSettings();
+    } else if (action == GamesView::RULES && value >= 0) {
+        self->openRules(uint8_t(value));
     } else if (action == GamesView::MUTE) {
         self->toggleMute();
     }
@@ -712,6 +743,9 @@ void HostScreens::menuChosen(EdgeMenuView::Item item, void* context) {
         return;
     case EdgeMenuView::Item::STATUS:
         self->openStatus();
+        return;
+    case EdgeMenuView::Item::RULES:
+        self->openRules();
         return;
     default:
         return;

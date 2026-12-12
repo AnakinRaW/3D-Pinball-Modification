@@ -1,12 +1,10 @@
 // A game's rules as the firmware reads them from its files: the players and the balls, the variables,
 // the intro and Post-game, the modes as a stack from the highest priority down with what starts and
 // stops each, its lamps, its objects and its handlers, and the shots and groups no mode holds.
+import { duration } from "../model/rule-steps";
 import type { GameRules, RuleHandler, RuleMode, RuleObject, RulePhase } from "../sim/game-check";
 
-// A time in milliseconds as the game files write it: 1500ms, 20s.
-export function duration(ms: number): string {
-  return ms >= 1000 && ms % 1000 === 0 ? `${ms / 1000}s` : `${ms}ms`;
-}
+export { duration };
 
 // What an object does, in the words of its keys.
 export function objectSummary(o: RuleObject): string {
@@ -15,7 +13,7 @@ export function objectSummary(o: RuleObject): string {
     case "timer":
       return o.tickMs > 0 ? `${duration(o.ms)}, tick ${duration(o.tickMs)}` : duration(o.ms);
     case "counter":
-      return `${events} × ${o.target}${o.repeat ? ", repeats" : ""}`;
+      return `${events} × ${o.line ?? o.target}${o.repeat ? ", repeats" : ""}`;
     case "accrual":
       return `${events}${o.repeat ? ", repeats" : ""}`;
     case "sequence":
@@ -27,7 +25,7 @@ export function objectSummary(o: RuleObject): string {
     case "awards":
       return `${o.target} awards, ${o.order}${o.weights.length > 0 ? ` ${o.weights.join(":")}` : ""}`;
     case "hurry":
-      return `${o.from} → ${o.to} over ${duration(o.ms)}`;
+      return `${o.line ?? o.from} → ${o.to} over ${duration(o.ms)}`;
     case "combo":
       return `${o.texts.join(o.flag ? " → " : " + ")} within ${duration(o.ms)}`;
     case "choice":
@@ -173,6 +171,7 @@ function Mode({ mode }: { mode: RuleMode }) {
             {mode.lamps.map((l) => (
               <span key={l.lamp} class="rule-lamp" data-color={l.color}>
                 {l.lamp} {l.color}
+                {l.effect !== "steady" && ` ${l.effect}${l.with ? ` with ${l.with}` : ""}`}
               </span>
             ))}
           </span>

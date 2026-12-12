@@ -1,8 +1,9 @@
 // A shot of a game file's rules: a place on the playfield the player aims at, such as a lane or
-// the scoop. A shot is off or lit in a color, separately for each player. It remembers which
-// mode's layer lit it. Every hit raises an event. A hit on a lit shot raises a second one and puts
-// the shot out, unless the shot stays lit. Watchers, such as its group and its lamp, learn
-// every change of the state the player up sees.
+// the scoop. A shot is off or lit in a color, separately for each player and for each mode's
+// layer, so two modes can light one shot in two colors. The layer of the highest priority shows
+// and collects. Every hit raises an event. A hit on a lit shot raises a second one and puts out
+// what the top layer lit, unless the shot stays lit. Watchers, such as its group and its lamp,
+// learn every change of the state the player up sees.
 //
 // Design: docs/firmware/game-files.md, Shots.
 #pragma once
@@ -26,6 +27,21 @@ public:
     static constexpr uint8_t WATCHERS_MAX = 3;
     /// The color of a shot lit in the color its lamp shows by default.
     static constexpr uint8_t DEFAULT_COLOR = 0;
+    /// The most layers that light one shot at once.
+    static constexpr uint8_t MARKS_MAX = 4;   // a decision: the base, a mode and two above it
+
+    /// What one layer lit: its color and the layer.
+    struct Mark {
+        uint8_t color = DEFAULT_COLOR;
+        uint8_t key = 0;
+        uint8_t priority = 0;
+    };
+
+    /// Every layer's light on the shot, in the order they were lit.
+    struct Marks {
+        Mark marks[MARKS_MAX];
+        uint8_t count = 0;
+    };
 
     /// The events the shot raises.
     struct Events {
@@ -48,24 +64,35 @@ public:
 
     /// Lights the shot of the player up in a color, for a mode's layer.
     ///
-    /// @param color  The color's number, DEFAULT_COLOR for the lamp's.
-    /// @param key    The key of the mode's layer.
-    void light(uint8_t color, uint8_t key);
+    /// A layer that lit the shot before takes the new color. Past MARKS_MAX layers, the light of
+    /// the lowest priority goes out.
+    ///
+    /// @param color     The color's number, DEFAULT_COLOR for the lamp's.
+    /// @param key       The key of the mode's layer.
+    /// @param priority  The layer's priority. Of equal priorities, the layer lit last shows.
+    void light(uint8_t color, uint8_t key, uint8_t priority = 0);
 
-    /// Puts the shot of the player up out.
+    /// Puts the shot of the player up out for every layer.
     void unlight();
 
-    /// Puts the shot of the player up out where the mode of a layer lit it, as when the mode ends.
+    /// Puts out what the layer with @p key lit on the shot of the player up, as the mode's unlight
+    /// and its end do.
     void release(uint8_t key);
 
-    /// Gets whether the shot of the player up is lit.
-    bool lit() const { return states[player()].lit; }
+    /// Gets whether any layer lit the shot of the player up.
+    bool lit() const { return states[player()].marks.count > 0; }
 
-    /// Gets the color the shot of the player up is lit in.
-    uint8_t color() const { return states[player()].color; }
+    /// Gets the color the top layer lit the shot of the player up in.
+    uint8_t color() const { return lit() ? top().color : DEFAULT_COLOR; }
 
-    /// Gets the key of the layer whose mode lit the shot of the player up.
-    uint8_t key() const { return states[player()].key; }
+    /// Gets the key of the top layer that lit the shot of the player up.
+    uint8_t key() const { return lit() ? top().key : 0; }
+
+    /// Gets every layer's light on the shot of the player up.
+    const Marks& marks() const { return states[player()].marks; }
+
+    /// Gives the shot of the player up the lights of @p marks, as a group's roving moves them.
+    void take(const Marks& marks);
 
     /// Gets the milliseconds since the last hit of the player up.
     ///
@@ -80,12 +107,19 @@ protected:
 
 private:
     struct State {
-        bool lit = false;
-        uint8_t color = DEFAULT_COLOR;
-        uint8_t key = 0;
+        Marks marks;
         bool hitOnce = false;
         uint32_t hitUs = 0;   // the time of the last hit
     };
+
+    /// Gets the place of the top layer's light among the marks of the player up.
+    uint8_t topAt() const;
+
+    /// Gets the top layer's light of the player up, which lit() has to hold.
+    const Mark& top() const { return states[player()].marks.marks[topAt()]; }
+
+    /// Removes a light of the player up by its place.
+    void remove(uint8_t at);
 
     /// Tells every watcher of a change.
     void tell();

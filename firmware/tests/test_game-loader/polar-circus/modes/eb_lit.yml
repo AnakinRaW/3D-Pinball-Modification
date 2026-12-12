@@ -1,0 +1,13 @@
+priority: 50
+title: "Extra Ball Lit"
+about: "The extra ball roves between the left lane and the red ramp."
+on:
+  "mode.eb_lit.started":
+    - "light lane_1 green"
+    - "rove eb 4s"
+  "shot.lane_1.collected":
+    - "extra_ball"
+    - "stop"
+  "shot.red.collected":
+    - "extra_ball"
+    - "stop"

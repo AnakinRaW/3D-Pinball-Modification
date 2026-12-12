@@ -1,0 +1,17 @@
+priority: 33
+title: "Queen Lit"
+about: "The scoop lights the shots for the frost queen's tasks, each one once."
+lamps:
+  target_left: red
+on:
+  "ball_in_scoop{cold_ready == 1}":
+    do:
+      - "cold_ready = 0"
+      - "start cold_mb"
+      - "stop"
+    take: true
+  "ball_in_scoop{cold_ready == 0}":
+    do:
+      - "start queen_pick"
+      - "stop"
+    take: true

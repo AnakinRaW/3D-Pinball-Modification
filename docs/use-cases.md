@@ -18,7 +18,7 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 | A top bumper kicks a ball that touches it. A ball can bounce back and forth between the bumpers. | [Solenoids](parts/solenoid/design.md#requirements), [solenoid driver](firmware/drivers/solenoid.md#sensing-and-firing) |
 | The bumpers kick only while a game is in play. | [Host](firmware/game-abstraction.md#host), [solenoid tests](firmware/testing.md#solenoids) |
 | A ball resting against a bumper makes it kick once. | [Solenoid protection](firmware/drivers/solenoid.md#solenoid-protection) |
-| The game sees each bumper hit. | **Not covered.** No component turns the driver's bumper hit into an event for the game, so the host drops it. |
+| The game sees each bumper hit and which bumper it was. | [Bumpers](firmware/components/bumpers.md#pinball-event) |
 | The game sees each hit on a bell once, however the contact bounces. | **Not covered.** The contact driver reports each hit once. No component passes it on to the game, so the host drops it. |
 | The game sees a hit on each stand-up target. | **Not covered.** The stand-up targets have no design yet. |
 | A shot that turns the rotating sea lion counts with its direction and its full turns. The game sets how far the sea lion has to turn for a shot. | [Rotating sea lion](firmware/components/rotating-sea-lion.md) |

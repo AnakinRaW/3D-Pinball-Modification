@@ -12,8 +12,9 @@ namespace {
 
 using Op = ExpressionOp;
 
-constexpr int64_t MS_PER_S = 1000;   // the unit s gives milliseconds
-constexpr int64_t DECIMAL = 10;      // the base of a number's digits
+constexpr int64_t MS_PER_S = 1000;      // the unit s gives milliseconds
+constexpr int64_t MS_PER_MIN = 60000;   // the unit min gives milliseconds
+constexpr int64_t DECIMAL = 10;         // the base of a number's digits
 constexpr size_t U16_BYTES = EXPRESSION_U16_BYTES;
 constexpr size_t I64_BYTES = EXPRESSION_I64_BYTES;
 constexpr unsigned BYTE_BITS = 8;
@@ -277,7 +278,14 @@ int ExpressionParser::scanNumber(ExpressionValue& v, size_t end) {
         }
         n = n * DECIMAL + digit;
     }
-    if (at + 1 < end && text[at] == 'm' && text[at + 1] == 's') {
+    if (at + 2 < end && text[at] == 'm' && text[at + 1] == 'i' && text[at + 2] == 'n') {
+        at += 3;
+        if (n > INT64_MAX / MS_PER_MIN) {
+            fail(v.start, "number too large");
+            return TOKEN_EXPRerror;
+        }
+        n *= MS_PER_MIN;
+    } else if (at + 1 < end && text[at] == 'm' && text[at + 1] == 's') {
         at += 2;
     } else if (at < end && text[at] == 's') {
         ++at;
@@ -288,7 +296,7 @@ int ExpressionParser::scanNumber(ExpressionValue& v, size_t end) {
         n *= MS_PER_S;
     }
     if (at < end && (isLetter(text[at]) || isDigit(text[at]))) {
-        fail(v.start, "unit unknown, s or ms");
+        fail(v.start, "unit unknown, ms, s or min");
         return TOKEN_EXPRerror;
     }
     v.number = n;

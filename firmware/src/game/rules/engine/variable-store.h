@@ -30,14 +30,14 @@ public:
     static constexpr uint8_t PLAYERS = 4;   // game-abstraction.md: at most four players
     /// The most variables a game declares.
     ///
-    /// The heaviest game file the format foresees declares about 30 variables: a score, the
-    /// counts of its modes and shots, a bonus and its multiplier. Twice that leaves room.
-    static constexpr uint8_t VARIABLES = 64;
+    /// A game with the rules of a modern machine declares about 100 variables: a score, a bonus
+    /// and its multiplier, the progress of each mode and the states of its multiballs.
+    static constexpr uint8_t VARIABLES = 128;
     /// The most numbers all variables hold together, a list's entries counted each.
     ///
-    /// 64 single variables and four lists of 16 entries fill it. Each slot costs 32 bytes, one
+    /// 128 single variables and eight lists of 16 entries fill it. Each slot costs 32 bytes, one
     /// value for each player.
-    static constexpr uint16_t SLOTS = 128;
+    static constexpr uint16_t SLOTS = 256;
     /// The most numbers that slides show at once.
     ///
     /// A slide shows a few numbers, such as the score, the ball and a jackpot. 32 serve the

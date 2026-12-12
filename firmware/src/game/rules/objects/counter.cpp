@@ -30,6 +30,10 @@ void Counter::event(const RuleEvent& e) {
     }
 }
 
+void Counter::setTarget(int32_t value) {
+    target = value < 1 ? 1 : value;
+}
+
 void Counter::resetPlayer(uint8_t p) {
     states[p] = State{};
 }

@@ -665,7 +665,7 @@ describe.runIf(built)("the firmware's screen in the browser", () => {
     m.screenScene("games");
     m.step(2 * REFRESH_MS);
     expect(scene(m.screenEvents())).toEqual(["games"]);
-    // the gear opens Settings, and the studio drawing Settings again notes nothing further
+    // the gear opens Menu, and the studio drawing Menu again notes nothing further
     expect(scene(press(300, 17, 100))).toEqual(["settings"]);
     m.screenScene("settings");
     m.step(2 * REFRESH_MS);
@@ -678,7 +678,7 @@ describe.runIf(built)("the firmware's screen in the browser", () => {
     m.screenScene("games");
     m.step(2 * REFRESH_MS);
     m.screenEvents();
-    // the gear at the header's right end opens Settings, whose back leads to the games
+    // the gear at the header's right end opens Menu, whose back leads to the games
     let events = press(300, 17, 100);
     expect(control(events)).toEqual(["SETTINGS"]);
     expect(scene(events)).toEqual(["settings"]);

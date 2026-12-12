@@ -1,0 +1,15 @@
+priority: 25
+title: Grand Show
+about: The final exam of a season.
+start_on: [mode.act_5.completed, mode.act_5.failed]
+stop_on: [multiball.started]
+lamps:
+  arrow_left_inner: red
+  arrow_center: red
+  arrow_right: red
+accruals:
+  exam: {events: [shot.green.hit, shot.blue.hit, shot.red.hit]}
+on:
+  shot.green.hit: score += 100000 * (1 + acts_done)
+  shot.blue.hit: score += 100000 * (1 + acts_done)
+  shot.red.hit: score += 100000 * (1 + acts_done)

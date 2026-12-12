@@ -57,7 +57,17 @@ public:
     ModeBuilder& slide(const char* name);
 
     /// Lights a lamp, a named group or a strip of the cabinet in a color while the mode runs.
-    ModeBuilder& lamp(const char* name, LampColor color);
+    ///
+    /// @param when  A condition, such as "rank >= 2", which lights it only while it holds,
+    ///              nullptr for the whole of the mode.
+    ModeBuilder& lamp(const char* name, LampColor color, const char* when = nullptr);
+
+    /// Lights a lamp as lamp() does, with an effect over a period.
+    ///
+    /// @param periodMs  One blink or one pulse, 0 for the default.
+    /// @param with      The second color of the blink or the pulse, which it lacks without one.
+    ModeBuilder& lamp(const char* name, LampColor color, LampEffect effect, uint32_t periodMs,
+                      std::initializer_list<LampColor> with = {});
 
     /// Holds a timer, which counts down from @p ms and raises timer.<name>.done. A tick raises
     /// timer.<name>.tick at its interval.
@@ -66,6 +76,10 @@ public:
     /// Holds a counter, which counts the events toward @p target.
     ModeBuilder& counter(CounterName counter, std::initializer_list<GameEvent> events,
                          int32_t target, bool repeat = false);
+
+    /// Holds a counter whose target an expression gives, such as "need + 1", read at each count.
+    ModeBuilder& counter(CounterName counter, std::initializer_list<GameEvent> events,
+                         const char* target, bool repeat = false);
 
     /// Holds an accrual, which collects each of the events once in any order.
     ModeBuilder& accrual(AccrualName accrual, std::initializer_list<GameEvent> events,
@@ -87,6 +101,9 @@ public:
     /// Lets a variable fall from @p from to @p to over @p overMs from the mode's start, and
     /// raises hurry.<variable>.done at the end.
     ModeBuilder& hurry(HurryName hurry, int64_t from, int64_t to, uint32_t overMs);
+
+    /// Lets a variable fall as hurry() does, from the value of an expression at the mode's start.
+    ModeBuilder& hurry(HurryName hurry, const char* from, int64_t to, uint32_t overMs);
 
     /// Holds a choice among buttons of the mode's slide, which opens as the mode starts.
     ///
@@ -140,6 +157,17 @@ public:
 
     /// Makes the variable declared last a champion category with a title.
     GameBuilder& champion(const char* title);
+
+    /// Gives the machine variable declared last the title the page of the game's statistics
+    /// shows it under.
+    GameBuilder& title(const char* text);
+
+    /// Adds a line to the game's rule card, after the lines before. A line past CARD_LINES is
+    /// left out.
+    ///
+    /// @param title  The feature in capitals, such as "TAP".
+    /// @param text   One sentence on it.
+    GameBuilder& card(const char* title, const char* text);
 
     /// Runs action lines when the intro begins, and ends the intro once a condition holds.
     ///

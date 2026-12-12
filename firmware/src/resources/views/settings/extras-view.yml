@@ -1,10 +1,10 @@
-# Extras of ExtrasView: a switch for each choice the host saves, in a list that scrolls. The class
+# Settings of ExtrasView: a switch for each choice the host saves, in a list that scrolls. The class
 # sets each switch to the saved choice and reports each change.
 widgets:
   - type: sunburst_background
     dim: true
   - type: header
-    title: EXTRAS
+    title: SETTINGS
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
   - type: scroll_list

@@ -46,7 +46,7 @@ protected:
 class SlideFiles {
 public:
     static constexpr uint16_t WIDGETS = 96;          // a decision: one layout's widgets
-    static constexpr uint16_t ALL_WIDGETS = 512;     // a decision: the widgets of every layout
+    static constexpr uint16_t ALL_WIDGETS = 768;     // a decision: the widgets of every layout
     static constexpr size_t TEXT_BYTES = 2048;       // a decision: one layout's names and texts
     static constexpr uint8_t TRANSITIONS = 12;       // a decision: one layout's transitions
     static constexpr uint16_t TREE_ENTRIES = 1024;   // a decision: the entries of one file

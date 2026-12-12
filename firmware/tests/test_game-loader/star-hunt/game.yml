@@ -1,0 +1,41 @@
+format: 1
+version: 1.0.0
+title: Star Hunt
+players: 4
+balls: rounds
+
+settings:
+  rounds: {label: Balls, default: 3, min: 1, max: 5}
+
+variables:
+  score: 0
+  stars: 0
+  spins: 0
+  bonus: 0
+  spin_points: 1000
+  ramp_points: 2500
+  played: {scope: machine, title: Games played}
+  rescues: {scope: machine, title: Sea lions rescued}
+
+champions:
+  spins: Sea Lion Spinner
+
+intro:
+  do: played += 1
+
+shots:
+  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane}
+  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane}
+  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane}
+  scoop: {event: ball_in_scoop, lamp: scoop, place: ball-scoop, title: Scoop, from: right}
+  sea_lion: {event: sea_lion_shot, place: sea-lion, title: Sea lion, from: right}
+  blue_ramp: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp}
+
+groups:
+  top_lanes: [lane_1, lane_2, lane_3]
+
+card:
+  - {title: TOP LANES, text: "Roll over all three lanes to light the next star.", shots: [top_lanes]}
+  - {title: SEA LION, text: "Every spin scores {spin_points}. {spin_count.target} spins light the scoop.", shots: [sea_lion]}
+  - {title: SCOOP, text: "Starts the lit mission.", shots: [scoop], explore: rescue}
+  - {title: BLUE RAMP, text: "Scores {ramp_points}, and the bonus while the rescue runs.", shots: [blue_ramp]}

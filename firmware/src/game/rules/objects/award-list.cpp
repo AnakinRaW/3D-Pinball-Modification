@@ -35,7 +35,7 @@ uint8_t AwardList::next() {
             deal(s);
         }
     }
-    rules.scheduler.raise(given, award);
+    rules.scheduler.raise(given, award, award);
     return award;
 }
 

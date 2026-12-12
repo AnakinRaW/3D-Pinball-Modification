@@ -120,14 +120,15 @@ describe("the game picked at the top left", () => {
     expect(m.screenPlay).toHaveBeenCalledTimes(2);
   });
 
-  it("waits for the game choice, and starts no game the firmware does not carry", () => {
+  it("waits for the game choice, and starts a game of the repository as one of the firmware", () => {
     const m = fakeHost();
     stage.value = "waiting";
     launchPicked(asSimulate(m), picked("firmware:free-play"));
-    stage.value = "choice";
-    launchPicked(asSimulate(m), picked("repo:classic", "repo"));
     launchPicked(asSimulate(m), picked(null));
     expect(m.screenPlay).not.toHaveBeenCalled();
+    stage.value = "choice";
+    launchPicked(asSimulate(m), picked("repo:classic", "repo"));
+    expect(m.screenPlay.mock.calls).toEqual([["classic"]]);
   });
 });
 
@@ -285,6 +286,24 @@ describe.runIf(built)("a run of the Simulate tab", () => {
   });
 });
 
+// a game of the card: each bumper hit scores and lights one of the three top lanes, drawn at random
+const LANES: Record<string, string> = {
+  "game.yml": [
+    "format: 1",
+    "title: Lanes",
+    "variables: {score: 0}",
+    "shots:",
+    '  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1}',
+    '  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2}',
+    '  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3}',
+    "groups: {lanes: [lane_1, lane_2, lane_3]}",
+  ].join("\n"),
+  "modes/base.yml": ["priority: 0", "runs: play", "on:", "  bumper_hit: [score += 10, light_random lanes]"].join("\n"),
+};
+const putLanes = (m: { cardFile(path: string, bytes: Uint8Array): void }) => {
+  for (const [path, text] of Object.entries(LANES)) m.cardFile(`/games/lanes/${path}`, new TextEncoder().encode(text));
+};
+
 describe.runIf(built)("the firmware's host in the browser", () => {
   // Starts the host on a fresh instance with the config's host.boot_film, and a film of
   // FILM_FRAMES black frames on the card.
@@ -324,6 +343,23 @@ describe.runIf(built)("the firmware's host in the browser", () => {
     expect(m.hostStage()).not.toBe("waiting");
     expect(runUntil(m, "playing", 10000)).toEqual([]);
     expect(m.hostStage()).toBe("playing");
+  });
+
+  it("lists the games in /games on the card beside the built-in one and plays one of them", async () => {
+    const m = await start(false);
+    putLanes(m);
+    expect(m.screenPlay("nothing")).toBe(false);
+    expect(m.screenPlay("lanes")).toBe(true);
+    // two games make the host wait in the game choice, where a pick starts Lanes
+    runUntil(m, "choice", 10000);
+    m.step(100);
+    expect(m.hostStage()).toBe("choice");
+    expect(m.screenPlay("lanes")).toBe(true);
+    runUntil(m, "playing", 10000);
+    expect(m.hostStage()).toBe("playing");
+    expect(m.hostGame()).toBe("lanes");
+    // the host arms the bumpers' contacts for the game of the card as for the built-in one
+    expect(m.contactClosed(0)).toBe(true);
   });
 
   it("pulls a bumper whose contact a ball closes while a game plays, and takes the drivers' events", async () => {

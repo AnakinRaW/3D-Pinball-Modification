@@ -2,18 +2,23 @@
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <algorithm>
+#include <stdio.h>
 #include <string.h>
 #include <string>
 #include <vector>
 #include "components/config.h"
 #include "components/lamps.h"
+#include "components/bumpers.h"
 #include "components/rotating-sea-lion.h"
 #include "core/clock.h"
 #include "core/event-names.h"
 #include "core/firmware-commit.h"
 #include "core/version.h"
 #include "drivers/solenoid-driver.h"
+#include "game/card-games.h"
+#include "game/game-lights.h"
 #include "game/game.h"
+#include "game/rules/loader/game-loader.h"
 #include "host/boot-film-coils.h"
 #include "host/film-coils.h"
 #include "host/views/view-files.h"
@@ -31,7 +36,8 @@ namespace {
 constexpr uint32_t PULLS_KEPT = 16;    // the pulls kept between two reads of the browser
 constexpr uint32_t EVENT_DEPTH = 16;   // the stand-ins' queue, a power of two
 constexpr uint32_t US_PER_MS = 1000;
-constexpr uint32_t LOG_KEPT = 4096;    // the dispatched events kept between two reads of the browser
+constexpr uint32_t LOG_KEPT = 4096;   // the dispatched events kept between two reads of the browser
+constexpr size_t PATH_BYTES = 64;     // a game's game.yml on the card, /games/<id>/game.yml
 
 /// The browser's card, which is always in.
 struct CardIn : FaultSource {
@@ -46,13 +52,19 @@ struct Pull {
 
 RotatingSeaLion seaLion;
 CardIn cardIn;
+// The rooms of the loader that reads the games of the card, as main.cpp keeps them in the PSRAM.
+YamlTree::Entry gameEntries[GameLoader::TREE_ENTRIES];
+char gameTreeText[GameLoader::TREE_TEXT_BYTES];
+char gameFile[GameLoader::FILE_BYTES];
+char gameText[GameLoader::TEXT_BYTES];
+CardGames::Engine cardEngine;
 GameHost* host = nullptr;
 HostScreens* screens = nullptr;
 // The queue of the stand-ins for the playfield's drivers, which the browser's clicks fill.
 EventQueue::Producer* drivers = nullptr;
 DriverEvent driverStorage[EVENT_DEPTH];
-bool armed = false;                     // the host has armed the bumpers' contacts
-std::vector<Pull> pulls;                // the pulls since the browser last read them
+bool armed = false;                            // the host has armed the bumpers' contacts
+std::vector<Pull> pulls;                       // the pulls since the browser last read them
 const SolenoidDriver::Settings PULL_TIMES{};   // the pull times the coils take by default
 
 /// A driver event the browser fed, which a pass publishes once its time has come.
@@ -60,10 +72,18 @@ struct Fed {
     DriverEvent event;
     uint32_t order;   // the feed's count, which keeps events of one time in the order fed
 };
-std::vector<Fed> fed;               // the fed events still to publish, by time and order
+std::vector<Fed> fed;   // the fed events still to publish, by time and order
 uint32_t fedCount = 0;
-std::vector<DriverEvent> logged;    // the events the host took since the browser last read them
-uint32_t loggedLost = 0;            // the events the log dropped since then, while it was full
+std::vector<DriverEvent> logged;   // the events the host took since the browser last read them
+uint32_t nextSeed = 0;             // the seed the next game starts from
+bool seedSet = false;              // the browser has given a seed
+uint32_t loggedLost = 0;           // the events the log dropped since then, while it was full
+
+/// Draws the seed of a game the host starts: the browser's once it has given one, as a replay
+/// needs the recorded run's, otherwise the clock's.
+uint32_t drawSeed() {
+    return seedSet ? nextSeed : nowUs();
+}
 
 /// Gets the type of a name the browser gives, false for a name no type has.
 bool typeOf(const std::string& name, DriverEventType& type) {
@@ -96,33 +116,64 @@ FilmCoils filmCoils(BOOT_FILM_COILS, BOOT_FILM_COIL_COUNT, pull);
 /// Gets the name of a stage of the host's screens, as the browser reads it.
 const char* stageName(HostStage s) {
     switch (s) {
-        case HostStage::WAITING: return "waiting";
-        case HostStage::LISTING: return "listing";
-        case HostStage::NO_CARD: return "no-card";
-        case HostStage::CHOICE: return "choice";
-        case HostStage::CLOSING: return "closing";
-        case HostStage::LAUNCHING: return "launching";
-        case HostStage::PLAYING: return "playing";
-        case HostStage::ENDING: return "ending";
-        case HostStage::RETURNING: return "returning";
-        case HostStage::SETTINGS: return "settings";
-        case HostStage::LEVELS: return "levels";
-        case HostStage::EXTRAS: return "extras";
-        case HostStage::SERVICE: return "service";
-        case HostStage::CALIBRATING: return "calibrating";
-        case HostStage::RESTARTED: return "restarted";
-        case HostStage::OUT_OF_MEMORY: return "out-of-memory";
-        case HostStage::REPORT: return "report";
-        case HostStage::STATUS: return "status";
-        case HostStage::WARNINGS: return "warnings";
-        case HostStage::GAME_OVER: return "game-over";
-        case HostStage::CHOOSING: return "choosing";
-        case HostStage::NAMING: return "naming";
-        case HostStage::SAVING: return "saving";
-        case HostStage::HIGH_SCORES: return "high-scores";
-        case HostStage::TEST_MENU: return "test-menu";
-        case HostStage::TEST_STATION: return "test-station";
-        case HostStage::GAME_SETTINGS: return "game-settings";
+    case HostStage::WAITING:
+        return "waiting";
+    case HostStage::LISTING:
+        return "listing";
+    case HostStage::NO_CARD:
+        return "no-card";
+    case HostStage::CHOICE:
+        return "choice";
+    case HostStage::CLOSING:
+        return "closing";
+    case HostStage::LAUNCHING:
+        return "launching";
+    case HostStage::PLAYING:
+        return "playing";
+    case HostStage::ENDING:
+        return "ending";
+    case HostStage::RETURNING:
+        return "returning";
+    case HostStage::SETTINGS:
+        return "settings";
+    case HostStage::LEVELS:
+        return "levels";
+    case HostStage::EXTRAS:
+        return "extras";
+    case HostStage::SERVICE:
+        return "service";
+    case HostStage::CALIBRATING:
+        return "calibrating";
+    case HostStage::RESTARTED:
+        return "restarted";
+    case HostStage::OUT_OF_MEMORY:
+        return "out-of-memory";
+    case HostStage::REPORT:
+        return "report";
+    case HostStage::STATUS:
+        return "status";
+    case HostStage::WARNINGS:
+        return "warnings";
+    case HostStage::GAME_OVER:
+        return "game-over";
+    case HostStage::CHOOSING:
+        return "choosing";
+    case HostStage::NAMING:
+        return "naming";
+    case HostStage::SAVING:
+        return "saving";
+    case HostStage::HIGH_SCORES:
+        return "high-scores";
+    case HostStage::TEST_MENU:
+        return "test-menu";
+    case HostStage::TEST_STATION:
+        return "test-station";
+    case HostStage::GAME_LIST:
+        return "game-list";
+    case HostStage::GAME_SETTINGS:
+        return "game-settings";
+    case HostStage::RULES:
+        return "rules";
     }
     return "";
 }
@@ -137,10 +188,15 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
         DEBUG_LOG("simulator: the stand-ins for the playfield's drivers get no queue\n");
     }
     Config& config = simulatorConfig();
+    static GameLights gameLights(simulatorLamps());
     static Machine machine{screen,       videoSounds(), simulatorLamps(), *videoPlayer(),
-                           videoFiles(), seaLion,       viewFiles()};
+                           videoFiles(), seaLion,       viewFiles(),      &gameLights};
     static HostLights lights(simulatorLamps());
-    static GameHost made(machine, {arm, nullptr, &lights, &filmCoils});
+    // The games the browser put into /games on the card share one interpreter, as on the machine.
+    static GameLoader loader(videoFiles(), {gameEntries, gameTreeText, gameFile, gameText}, nullptr,
+                             &viewFiles(), &gameLights);
+    static CardGames cards(machine, loader, cardEngine);
+    static GameHost made(machine, {arm, nullptr, &lights, &filmCoils, nullptr, drawSeed, &cards});
     static HostScreens shown(made, screen, videoFiles(), cardIn, config, videoSounds(), touch);
     // The heap still has room for libyaml's buffers, as at the machine's start.
     shown.loadSaved(GAMES, GAME_COUNT);
@@ -152,6 +208,9 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
     made.add(videoSounds());
     made.add(*videoPlayer());
     made.add(seaLion);
+    static Bumpers bumpers(simulatorLamps());
+    machine.bumpers = &bumpers;
+    made.add(bumpers);
     made.begin(GAMES, GAME_COUNT, shown.bootFilm(), false);
     shown.begin();
     host = &made;
@@ -190,17 +249,40 @@ void hostFeed() {
     fed.erase(fed.begin(), fed.begin() + long(due));
 }
 
-bool hostPlay(const char* id) {
-    const Game* game = nullptr;
+namespace {
+
+/// Gets the game of an id among the firmware's games and the games of the card the host has read,
+/// nullptr for an id neither holds.
+const Game* gameOf(const char* id) {
     for (size_t i = 0; i < GAME_COUNT; ++i) {
         if (strcmp(GAMES[i]->id(), id) == 0) {
-            game = GAMES[i];
+            return GAMES[i];
         }
     }
-    if (game == nullptr) {
+    CardGames* cards = host != nullptr ? host->cardGames() : nullptr;
+    for (uint8_t i = 0; cards != nullptr && i < cards->count(); ++i) {
+        if (strcmp(cards->game(i)->id(), id) == 0) {
+            return cards->game(i);
+        }
+    }
+    return nullptr;
+}
+
+/// Gets whether the card holds a game of the id, whose game.yml the host reads for its choice.
+bool onCard(const char* id) {
+    char path[PATH_BYTES];
+    const int length = snprintf(path, sizeof path, "/games/%s/game.yml", id);
+    return length > 0 && size_t(length) < sizeof path && videoCardHolds(path);
+}
+
+}   // namespace
+
+bool hostPlay(const char* id) {
+    const Game* game = gameOf(id);
+    if (game == nullptr && !onCard(id)) {
         return false;
     }
-    if (screens == nullptr || screens->stage() != HostScreens::Stage::CHOICE) {
+    if (game == nullptr || screens == nullptr || screens->stage() != HostScreens::Stage::CHOICE) {
         return true;
     }
     for (uint8_t c = 0; c < screens->gameCount(); ++c) {
@@ -320,6 +402,18 @@ val dispatched() {
     return out;
 }
 
+// Sets the seed the game started next draws from, as a replay needs the recorded run's.
+void hostSeed(uint32_t seed) {
+    nextSeed = seed;
+    seedSet = true;
+}
+
+// Gets the id of the game the host started last, such as "free-play" or "star-hunt", and "" before
+// the first.
+std::string hostGame() {
+    return host == nullptr || host->game() == nullptr ? "" : host->game()->id();
+}
+
 // Gets the firmware's version, build and commit the module was compiled from, such as
 // "0.1.0 release f1ac42a".
 std::string firmwareVersion() {
@@ -359,4 +453,6 @@ EMSCRIPTEN_BINDINGS(host) {
     emscripten::function("dispatched", &dispatched);
     emscripten::function("contactsArmed", &contactsArmed);
     emscripten::function("firmwareVersion", &firmwareVersion);
+    emscripten::function("hostSeed", &hostSeed);
+    emscripten::function("hostGame", &hostGame);
 }

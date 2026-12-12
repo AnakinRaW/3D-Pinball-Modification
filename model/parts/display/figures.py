@@ -174,17 +174,20 @@ with MODEL.block("LVGL", section=FRAME):
         "display refresh, LVGL's default kept")
 
     # the screen's picture memory takes the PSRAM the log's, the debug output's, the sounds' and
-    # the replays' buffers leave; every frame and picture lies in it
+    # the replays' buffers and the firmware's other static variables leave; every frame and
+    # picture lies in it
     MODEL.uses("psram_size", of="psram", stated=False)
     MODEL.uses("log_buffer", of="firmware", stated=False)
     MODEL.uses("debug_buffer", of="firmware", stated=False)
     MODEL.uses("ram_streams", of="audio", stated=False)
     MODEL.uses("ram_replays", of="firmware", stated=False)
-    fig("b_pictures", "MB", "psram_size - log_buffer - debug_buffer - ram_streams - ram_replays",
-        moves="+psram_size -log_buffer -debug_buffer -ram_streams -ram_replays")
+    MODEL.uses("ram_psram_rest", of="firmware", stated=False)
+    fig("b_pictures", "MB",
+        "psram_size - log_buffer - debug_buffer - ram_streams - ram_replays - ram_psram_rest",
+        moves="+psram_size -log_buffer -debug_buffer -ram_streams -ram_replays -ram_psram_rest")
     fig("n_full_pictures", "", "b_pictures / b_frame", "down",
-        moves="+psram_size -log_buffer -debug_buffer -ram_streams -ram_replays -n_cols -n_rows "
-        "-b_pixel")
+        moves="+psram_size -log_buffer -debug_buffer -ram_streams -ram_replays -ram_psram_rest "
+        "-n_cols -n_rows -b_pixel")
 
 # -- the movie: RGB565 frames from the card, each read whole into its room in the picture memory
 with MODEL.block("MOVIE", section=MOVIE):
@@ -195,6 +198,16 @@ with MODEL.block("MOVIE", section=MOVIE):
         "second of movie, more than the longest stall of the card measured", stated=False)
     fig("t_video_ahead", "ms", "n_video_ahead * t_movie", "down", moves="+n_video_ahead -f_movie")
     fig("b_video", "MB", "n_video_ahead * b_frame", "up", moves="+n_video_ahead +n_cols +n_rows +b_pixel")
+    # The least picture memory a build may leave: a video's frames, the rooms a stopped video's
+    # reads still fill until they land, and a full-screen picture behind the video.
+    # firmware/tools/psram-floor.py fails a build of the firmware or of the test image below it.
+    dec("n_video_reads", 2, "", src="READS_AT_ONCE in firmware/src/components/video-player.h, the "
+        "reads of a video on their way at once", stated=False)
+    dec("n_beside_video", 1, "", src="a decision: a full-screen picture behind the video, as a "
+        "slide shows a background around its viewport", stated=False)
+    fig("b_pictures_floor", "KB", "(n_video_ahead + n_video_reads + n_beside_video) * b_frame", "up",
+        moves="+n_video_ahead +n_video_reads +n_beside_video +n_cols +n_rows +b_pixel",
+        stated=False)
 
 # ---------------------------------------------------------------------------
 # the card: measured on the bench. SdFat's file layer cuts a read at every cluster, and its DMA
@@ -506,6 +519,8 @@ MODEL.uses("t_card_stall", of="audio", stated=False)
 _I("the frames read ahead carry the movie through the longest stall of the card measured",
    "t_video_ahead > t_card_stall")
 _I("the frames read ahead fit the picture memory", "b_video < b_pictures")
+_I("the picture memory holds a video's frames, the rooms of a stopped video's reads and a picture "
+   "behind the video", "b_pictures_floor <= b_pictures")
 _I("a single failed touch read does not count as a failure", "t_fail > 2 * t_ttick")
 _I("the shortest supervisor reset silences the touch controller longer than its failure time",
    "t_fail < t_sup_min")
@@ -644,6 +659,8 @@ DISPLAY_H = "firmware/src/drivers/display.h"
 DISPLAY_CPP = "firmware/src/drivers/display.cpp"
 TOUCH_H = "firmware/src/drivers/touch.h"
 SCREEN_H = "firmware/src/components/screen.h"
+VIDEO_PLAYER_H = "firmware/src/components/video-player.h"
+PSRAM_FLOOR = "firmware/tools/psram-floor.py"
 for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"),
                                   ("n_isr_budget", DISPLAY_H, "BURST_CLOCKS", "clocks"),
                                   ("t_frame_bus", DISPLAY_H, "FRAME_BUS_US", "µs"),
@@ -665,7 +682,10 @@ for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"
                                   ("touch_raw_max", TOUCH_H, "RAW_MAX", ""),
                                   ("touch_span_min", TOUCH_H, "SPAN_MIN", ""),
                                   ("t_tap", SCREEN_H, "TAP_MS", "ms"),
-                                  ("n_edge", SCREEN_H, "EDGE_PX", "")):
+                                  ("n_edge", SCREEN_H, "EDGE_PX", ""),
+                                  ("n_video_ahead", VIDEO_PLAYER_H, "FRAMES_AHEAD", ""),
+                                  ("n_video_reads", VIDEO_PLAYER_H, "READS_AT_ONCE", ""),
+                                  ("b_pictures_floor", PSRAM_FLOOR, "PICTURES_MIN_KB", "KB")):
     MODEL.in_code(_key, file=_file, name=_name, unit=_unit)
 
 # -- what the screen costs the processor, which the Arcade weighs its frames against ---------------

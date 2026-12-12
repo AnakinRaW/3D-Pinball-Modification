@@ -1,0 +1,35 @@
+priority: 62
+title: "Cold Side Multiball"
+about: "Every shot scores the cold side value once. The scoop lights them all again."
+stop_on: [multiball.ended]
+on:
+  "mode.cold_mb.started":
+    - "ball.add"
+    - "cold_points = 0"
+    - "cold_awards = 0"
+    - "light main amber"
+  "shot.lane_1.collected":
+    - "score += queen_total / 20"
+    - "cold_points += queen_total / 20"
+  "shot.lane_2.collected":
+    - "score += queen_total / 20"
+    - "cold_points += queen_total / 20"
+  "shot.lane_3.collected":
+    - "score += queen_total / 20"
+    - "cold_points += queen_total / 20"
+  "shot.green.collected":
+    - "score += queen_total / 20"
+    - "cold_points += queen_total / 20"
+  "shot.blue.collected":
+    - "score += queen_total / 20"
+    - "cold_points += queen_total / 20"
+  "shot.red.collected":
+    - "score += queen_total / 20"
+    - "cold_points += queen_total / 20"
+  "shot.whirlpool.collected":
+    - "score += queen_total / 20"
+    - "cold_points += queen_total / 20"
+  "shot.scoop.hit":
+    - "light main amber"
+  "group.main.cleared":
+    - "light main amber"

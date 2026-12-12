@@ -1,0 +1,313 @@
+priority: 0
+title: "Polar Fleet"
+about: "Lead the fleet through the ice, free the crew and break the frost queen's hold."
+runs: play
+timers:
+  window: 3s
+counters:
+  charge: {events: sea_lion_shot, target: 10, repeat: true}
+  den: {events: "target_hit:2", target: den_need, repeat: true}
+accruals:
+  lanes: {events: [shot.lane_1.hit, shot.lane_2.hit, shot.lane_3.hit], repeat: true}
+  ramps: {events: [shot.green.hit, shot.blue.hit, shot.red.hit], repeat: true}
+lamps:
+  star_100: {color: amber, when: "crew_tried[0] == 1"}
+  star_200: {color: amber, when: "crew_tried[1] == 1"}
+  star_300: {color: amber, when: "crew_tried[2] == 1"}
+  star_400: {color: amber, when: "crew_tried[3] == 1"}
+  star_500: {color: amber, when: "crew_tried[4] == 1"}
+  star_600: {color: amber, when: "crew_tried[5] == 1"}
+  star_700: {color: amber, when: "crew_tried[6] == 1"}
+  star_800: {color: amber, when: "crew_tried[7] == 1"}
+  shooter_1: {color: blue, when: frost >= 1}
+  shooter_2: {color: blue, when: frost >= 2}
+  shooter_3: {color: blue, when: frost >= 3}
+  shooter_4: {color: blue, when: frost >= 4}
+  shooter_5: {color: blue, when: frost >= 5}
+  inlane_left_outer: {color: green, when: haven >= 1}
+  inlane_left_inner: {color: green, when: haven >= 2}
+  inlane_right_inner: {color: green, when: haven >= 3}
+  inlane_right_outer: {color: green, when: haven >= 4}
+  insert_1: {color: red, when: locks >= 1}
+  insert_2: {color: red, when: locks >= 2}
+on:
+  "shot.lane_1.hit{timer.window.running and balls.in_play == 1 and combo_ball[0] == 1 and not mode.super.running}":
+    - "super_hero = 0"
+    - "start super"
+  "shot.lane_1.hit{timer.window.running and balls.in_play == 1}":
+    - "crew_combo[0] = min(2, crew_combo[0] + 1)"
+    - "combo_ball[0] += 1"
+    - "combos_ball += 1"
+    - "score += 500000 * count(crew_combo)"
+    - "bonus += 150000"
+  "shot.lane_1.hit":
+    - "score += 50000 * (1 + harpoon_x2[0])"
+    - "bonus += 5000"
+    - "timer.restart window"
+  "shot.lane_2.hit{timer.window.running and balls.in_play == 1 and combo_ball[1] == 1 and not mode.super.running}":
+    - "super_hero = 1"
+    - "start super"
+  "shot.lane_2.hit{timer.window.running and balls.in_play == 1}":
+    - "crew_combo[1] = min(2, crew_combo[1] + 1)"
+    - "combo_ball[1] += 1"
+    - "combos_ball += 1"
+    - "score += 500000 * count(crew_combo)"
+    - "bonus += 150000"
+  "shot.lane_2.hit":
+    - "score += 50000 * (1 + harpoon_x2[1])"
+    - "bonus += 5000"
+    - "timer.restart window"
+  "shot.lane_3.hit{timer.window.running and balls.in_play == 1 and combo_ball[2] == 1 and not mode.super.running}":
+    - "super_hero = 2"
+    - "start super"
+  "shot.lane_3.hit{timer.window.running and balls.in_play == 1}":
+    - "crew_combo[2] = min(2, crew_combo[2] + 1)"
+    - "combo_ball[2] += 1"
+    - "combos_ball += 1"
+    - "score += 500000 * count(crew_combo)"
+    - "bonus += 150000"
+  "shot.lane_3.hit":
+    - "score += 50000 * (1 + harpoon_x2[2])"
+    - "bonus += 5000"
+    - "timer.restart window"
+  "shot.green.hit{timer.window.running and balls.in_play == 1 and combo_ball[3] == 1 and not mode.super.running}":
+    - "super_hero = 3"
+    - "start super"
+  "shot.green.hit{timer.window.running and balls.in_play == 1}":
+    - "crew_combo[3] = min(2, crew_combo[3] + 1)"
+    - "combo_ball[3] += 1"
+    - "combos_ball += 1"
+    - "score += 500000 * count(crew_combo)"
+    - "bonus += 150000"
+  "shot.green.hit":
+    - "score += 50000 * (1 + harpoon_x2[3])"
+    - "bonus += 5000"
+    - "timer.restart window"
+  "shot.blue.hit{timer.window.running and balls.in_play == 1 and combo_ball[4] == 1 and not mode.super.running}":
+    - "super_hero = 4"
+    - "start super"
+  "shot.blue.hit{timer.window.running and balls.in_play == 1}":
+    - "crew_combo[4] = min(2, crew_combo[4] + 1)"
+    - "combo_ball[4] += 1"
+    - "combos_ball += 1"
+    - "score += 500000 * count(crew_combo)"
+    - "bonus += 150000"
+  "shot.blue.hit":
+    - "score += 50000 * (1 + harpoon_x2[4])"
+    - "bonus += 5000"
+    - "timer.restart window"
+  "shot.red.hit{timer.window.running and balls.in_play == 1 and combo_ball[5] == 1 and not mode.super.running}":
+    - "super_hero = 5"
+    - "start super"
+  "shot.red.hit{timer.window.running and balls.in_play == 1}":
+    - "crew_combo[5] = min(2, crew_combo[5] + 1)"
+    - "combo_ball[5] += 1"
+    - "combos_ball += 1"
+    - "score += 500000 * count(crew_combo)"
+    - "bonus += 150000"
+  "shot.red.hit":
+    - "score += 50000 * (1 + harpoon_x2[5])"
+    - "bonus += 5000"
+    - "timer.restart window"
+  "shot.scoop.hit{timer.window.running and balls.in_play == 1 and combo_ball[6] == 1 and not mode.super.running}":
+    - "super_hero = 6"
+    - "start super"
+  "shot.scoop.hit{timer.window.running and balls.in_play == 1}":
+    - "crew_combo[6] = min(2, crew_combo[6] + 1)"
+    - "combo_ball[6] += 1"
+    - "combos_ball += 1"
+    - "score += 500000 * count(crew_combo)"
+    - "bonus += 150000"
+  "shot.scoop.hit":
+    - "score += 50000 * (1 + harpoon_x2[6])"
+    - "bonus += 5000"
+    - "timer.restart window"
+  "shot.whirlpool.hit{timer.window.running and balls.in_play == 1 and combo_ball[7] == 1 and not mode.super.running}":
+    - "super_hero = 7"
+    - "start super"
+  "shot.whirlpool.hit{timer.window.running and balls.in_play == 1}":
+    - "crew_combo[7] = min(2, crew_combo[7] + 1)"
+    - "combo_ball[7] += 1"
+    - "combos_ball += 1"
+    - "score += 500000 * count(crew_combo)"
+    - "bonus += 150000"
+  "shot.whirlpool.hit":
+    - "score += 50000 * (1 + harpoon_x2[7])"
+    - "bonus += 5000"
+    - "timer.restart window"
+  "top_lane_passed{frost_level == 1}":
+    - "frost = min(5, frost + 2)"
+    - "raise check"
+  "top_lane_passed{frost_level == 2}":
+    - "frost = min(5, frost + 1)"
+    - "raise check"
+  "top_lane_passed{frost_level >= 3 and frost_level <= 6 and event.source == 1 + frost % 3}":
+    - "frost = min(5, frost + 1)"
+    - "raise check"
+  "top_lane_passed{frost_level >= 7 and event.source == 1 + frost % 3 and (frost_level == 7 or frost_half == 1)}":
+    - "frost = min(5, frost + 1)"
+    - "frost_half = 0"
+    - "raise check"
+  "top_lane_passed{frost_level == 8 and event.source == 1 + frost % 3 and frost_half == 0}":
+    - "frost_half = 1"
+  "check{frost >= 5 and not mode.crew_ready.running and not mode.mission.running}":
+    - "frost = 0"
+    - "start crew_ready"
+  "shot.green.hit{sentries + 1 >= sentry_need and not mode.sentry.running}":
+    - "sentries = 0"
+    - "sentry_need += 1"
+    - "start sentry"
+  "shot.green.hit{sentries + 1 < sentry_need}":
+    - "sentries += 1"
+  "counter.den.done{not mode.den_lit.running}":
+    - "den_need += 1"
+    - "start den_lit"
+  "bumper_hit":
+    - "score += 25000"
+    - "bonus += 2500"
+  "inlane_passed":
+    - "timer.restart window"
+  "orbit_passed":
+    - "score += 100000"
+    - "frost = min(5, frost + 1)"
+    - "raise check"
+  "target_hit:1":
+    - "score += 50000"
+    - "bonus += 5000"
+  "shot.red.hit{shot.blue.ago < 2s}":
+    - "drones += 2"
+    - "raise check"
+  "shot.red.hit{shot.blue.ago >= 2s}":
+    - "drones += 1"
+    - "raise check"
+  "check{(drones >= 5 and hs_done == 0) or (drones >= 15 and hs_done == 1) or (drones >= 45 and hs_done == 2)}":
+    - "hs_done += 1"
+    - "start hyperspace"
+  "check{(drones >= 10 and eb_done == 0) or (drones >= 30 and eb_done == 1) or (drones >= 60 and eb_done == 2)}":
+    - "eb_done += 1"
+    - "start eb_lit"
+  "shot.red.hit{ice_q < 2}":
+    - "ice_q += 1"
+  "shot.blue.hit{ice_q >= 2 and ice_jumps + 1 >= 2 and not mode.ice_lit.running and not mode.steam.running and not mode.moon.running and not mode.dogfight.running and not mode.cloud.running}":
+    - "ice_jumps = 0"
+    - "ice_q = 0"
+    - "start ice_lit"
+  "shot.blue.hit{ice_q >= 2 and ice_jumps + 1 < 2}":
+    - "ice_jumps += 1"
+  "counter.charge.done{balls.in_play == 1 and not mode.harpoon.running}":
+    - "start harpoon"
+  "sea_lion_shot{abs(event.value) >= 360}":
+    - "haven = min(4, haven + 1)"
+    - "glacier_turns += 1"
+    - "raise check"
+  "check{haven >= 4 and not mode.haven.running}":
+    - "start haven"
+  "check{glacier_turns >= 5 and not mode.glacier_lit.running and not mode.glacier.running}":
+    - "glacier_turns = 0"
+    - "start glacier_lit"
+  "accrual.ramps.done{not mode.lock_lit.running and not mode.fortress.running}":
+    - "start lock_lit"
+  "accrual.lanes.done{lanes_n % 2 == 0}":
+    - "start mystery_lit"
+  "accrual.lanes.done{lanes_n % 2 == 1}":
+    - "start queen_lit"
+  "accrual.lanes.done":
+    - "lanes_n += 1"
+    - "sentry_base += 250000"
+  "mode.mission.completed{missions_done == 2}":
+    - "extra_ball"
+  "mode.gift.completed{mode.gift.completed + mode.palace.completed + mode.rancor.completed == 1}":
+    - "extra_ball"
+  "mode.palace.completed{mode.gift.completed + mode.palace.completed + mode.rancor.completed == 1}":
+    - "extra_ball"
+  "mode.rancor.completed{mode.gift.completed + mode.palace.completed + mode.rancor.completed == 1}":
+    - "extra_ball"
+  "mode.moon.completed{mode.moon.completed + mode.dogfight.completed + mode.cloud.completed == 1}":
+    - "extra_ball"
+  "mode.dogfight.completed{mode.moon.completed + mode.dogfight.completed + mode.cloud.completed == 1}":
+    - "extra_ball"
+  "mode.cloud.completed{mode.moon.completed + mode.dogfight.completed + mode.cloud.completed == 1}":
+    - "extra_ball"
+  "mode.mission.started":
+    - "missions_tried += 1"
+  "mode.mission.completed":
+    - "missions_done += 1"
+  "mode.mission.started{count(crew_tried) >= 4 and mode.sage_trial.played == 0}":
+    - "start trial_lit"
+  "mode.super.completed":
+    - "super_points += super_value"
+    - "super_value += 2500000"
+  "mode.gift.started":
+    - "den_started += 1"
+  "mode.gift.completed":
+    - "den_done += 1"
+  "mode.palace.started":
+    - "den_started += 1"
+  "mode.palace.completed":
+    - "den_done += 1"
+  "mode.rancor.started":
+    - "den_started += 1"
+  "mode.rancor.completed":
+    - "den_done += 1"
+  "mode.escape.started":
+    - "den_started += 1"
+  "mode.escape.completed":
+    - "den_done += 1"
+  "mode.steam.started":
+    - "ice_tried += 1"
+    - "ice_next += 1"
+  "mode.steam.completed":
+    - "ice_done += 1"
+  "mode.moon.started":
+    - "ice_tried += 1"
+    - "ice_next += 1"
+  "mode.moon.completed":
+    - "ice_done += 1"
+  "mode.dogfight.started":
+    - "ice_tried += 1"
+    - "ice_next += 1"
+  "mode.dogfight.completed":
+    - "ice_done += 1"
+  "mode.cloud.started":
+    - "ice_tried += 1"
+    - "ice_next += 1"
+  "mode.cloud.completed":
+    - "ice_done += 1"
+  "multiball.ended{mode.glacier.running}":
+    - "start glacier_last"
+  "awards.mystery.given:0":
+    - "frost = 5"
+    - "raise check"
+  "awards.mystery.given:1":
+    - "score += 5000000"
+  "awards.mystery.given:2":
+    - "start harpoon"
+  "awards.mystery.given:3":
+    - "ice_q = 2"
+  "awards.mystery.given:4":
+    - "glacier_turns += 3"
+    - "raise check"
+  "awards.mystery.given:5":
+    - "fort_jp += 3"
+  "awards.mystery.given:6{mysteries >= 2 and balls.in_play == 1}":
+    - "start gulls"
+  "awards.mystery.given:6{mysteries < 2 or balls.in_play > 1}":
+    - "score += 5000000"
+  "awards.mystery.given:7":
+    - "haven = min(4, haven + 2)"
+    - "raise check"
+  "awards.mystery.given:8{mystery_eb == 0}":
+    - "extra_ball"
+    - "mystery_eb = 1"
+  "awards.mystery.given:8{mystery_eb == 1}":
+    - "score += 5000000"
+  "awards.mystery.given":
+    - "mysteries += 1"
+  "mode.queen.started":
+    - "queen_started += 1"
+  "mode.queen.completed":
+    - "queen_done += 1"
+    - "queen_total += queen_points"
+    - "start cold_side"
+  "multiball.ended{mode.cold_mb.running}":
+    - "start cold_hurry"

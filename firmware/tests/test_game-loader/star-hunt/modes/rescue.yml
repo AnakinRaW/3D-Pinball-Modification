@@ -1,0 +1,17 @@
+priority: 20
+title: Sea Lion Rescue
+about: Free the sea lion before the clock runs out.
+timeout: 30s
+done_when: counter.hits.count >= 3
+steps:
+  - {text: "Shoot the scoop to start the mission.", shots: [scoop]}
+  - {text: "Hit the sea lion {hits.target} times within {rescue.timeout}.", shots: [sea_lion], object: hits}
+  - {text: "Shoot the blue ramp for {bonus.from}, falling to {bonus.to}.", shots: [blue_ramp], object: bonus}
+  - {text: "Each rescue counts toward the sea lions rescued.", shots: []}
+counters:
+  hits: {events: shot.sea_lion.hit, target: 3}
+hurry:
+  bonus: {from: 50000, to: 10000, over: 30s}
+on:
+  shot.blue_ramp.hit: score += bonus
+  counter.hits.done: [score += 25000, rescues += 1]

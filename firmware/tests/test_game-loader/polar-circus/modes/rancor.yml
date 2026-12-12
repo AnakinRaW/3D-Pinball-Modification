@@ -1,0 +1,13 @@
+priority: 50
+title: "The Beast"
+about: "A series of lit shots, untimed. Only a drain ends it."
+done_when: counter.blows.count >= 6
+group: den_events
+counters:
+  blows: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.scoop.collected, shot.whirlpool.collected], target: 6}
+on:
+  "mode.rancor.started":
+    - "light_random main red"
+  "counter.blows.counted":
+    - "score += 1500000 * event.value"
+    - "light_random main red"

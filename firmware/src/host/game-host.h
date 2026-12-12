@@ -62,8 +62,8 @@ public:
         FilmCoils* coils = nullptr;
         /// Takes every game the host runs, from its start to its stop, nullptr for none.
         GameRecorder* recorder = nullptr;
-        /// Draws the seed of a game's random generator at the game's start, nullptr for a seed
-        /// of 0.
+        /// Draws the seed of a game's random generator at the game's start, which the game then
+        /// draws from. nullptr leaves each game to draw a seed, and seed() then reads 0.
         uint32_t (*seed)() = nullptr;
         /// The games on the card, nullptr where the host lists the firmware's games alone.
         CardGames* cards = nullptr;

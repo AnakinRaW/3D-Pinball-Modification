@@ -63,7 +63,9 @@ constexpr char PATTERN[] = "/tests/storage/pattern.bin";
 constexpr char MISSING_FIRST[] = "/tests/storage/missing-a.txt";   // no-card: the log's files
 constexpr char MISSING_SECOND[] = "/tests/storage/missing-b.txt";
 constexpr uint32_t LOST_LINE_US = 50;   // no-card: a write without the card returns at once
-EXTMEM static uint8_t missingBuffer[Logger::BUFFER_BYTES];
+// the log's buffer of no-card and the chunk, one after the other in the PSRAM the programs share
+constexpr size_t CHUNK_AT = test::scratchRoom(Logger::BUFFER_BYTES);
+static uint8_t* const missingBuffer = test::scratch();
 constexpr char BIG[] = "/tests/storage/big.bin";
 constexpr char LISTED[] = "/tests/storage/listed";   // a directory of two files
 constexpr char LISTED_A[] = "/tests/storage/listed/a.bin";
@@ -74,7 +76,8 @@ constexpr char GONE_FILE[] = "/tests/storage/gone/file.bin";
 constexpr size_t PAGE_BYTES = 512;   // room for every entry of the listed directory
 
 EXTMEM static uint8_t pattern[PATTERN_BYTES] __attribute__((aligned(32)));
-EXTMEM static uint8_t chunk[CHUNK_BYTES] __attribute__((aligned(32)));
+static_assert(CHUNK_AT + CHUNK_BYTES <= test::SCRATCH_BYTES, "the buffers fit the scratch");
+static uint8_t* const chunk = test::scratch() + CHUNK_AT;
 DMAMEM static uint8_t ram2[PATTERN_BYTES + 64] __attribute__((aligned(32)));
 EXTMEM static uint8_t psram[PATTERN_BYTES + 64] __attribute__((aligned(32)));
 static char seen[TEXT];
@@ -523,7 +526,7 @@ static void resumeNoCard() {
     // The main task begins the log only once the card is mounted, so a line has nowhere to go.
     static CardFile first(storage.openWriter(MISSING_FIRST));
     static CardFile second(storage.openWriter(MISSING_SECOND));
-    static Logger log(first, second, missingBuffer, sizeof missingBuffer);
+    static Logger log(first, second, missingBuffer, Logger::BUFFER_BYTES);
     const uint32_t t1 = micros();
     const bool written = log.write(LogLevel::INFO, "missing", "a line without a card");
     const uint32_t writeUs = micros() - t1;

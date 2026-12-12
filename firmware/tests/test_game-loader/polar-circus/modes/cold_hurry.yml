@@ -1,0 +1,14 @@
+priority: 55
+title: "Cold Side Hurry-Up"
+about: "At one ball, the scoop collects what the multiball earned, falling over 15 seconds."
+timeout: 15s
+hurry:
+  cold_pct: {from: 100, to: 10, over: 15s}
+lamps:
+  scoop: amber
+on:
+  "ball_in_scoop":
+    do:
+      - "score += cold_points * cold_pct / 100"
+      - "stop"
+    take: true

@@ -41,7 +41,7 @@ The [card service](components/card-service.md) lists, fetches and deletes replay
 
 ## Setting
 
-`host.replays` turns the recorder off, from the Extras page of the host's settings. The replays on the card stay.
+`host.replays` turns the recorder off, from the host's Settings page. The replays on the card stay.
 
 ## Known limitations
 

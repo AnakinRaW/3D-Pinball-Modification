@@ -9,9 +9,11 @@
 #include "host/views/post-game/high-scores-view.h"
 #include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
+#include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/extras-view.h"
+#include "host/views/settings/game-list-view.h"
 #include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
@@ -67,18 +69,20 @@ const SlideReader::Content GAMES_CONTENTS[] = {{GamesView::RING, fitsCard}};
 const SlideReader::Content SERVICE_CONTENTS[] = {{ServiceView::DIALOG_PLACE, fitsAdapterDialog}};
 
 // The names stand in the order of the actions, so each view's last action closes its names.
-static_assert(countOf(EdgeMenuView::ACTIONS) == uint8_t(EdgeMenuView::Item::MUTE) + 1, "names");
+static_assert(countOf(EdgeMenuView::ACTIONS) == uint8_t(EdgeMenuView::Item::RULES) + 1, "names");
 static_assert(countOf(StatusView::ACTIONS) == StatusView::STATUS + 1, "names");
 static_assert(countOf(ToastView::ACTIONS) == ToastView::OPEN + 1, "names");
-static_assert(countOf(GamesView::ACTIONS) == GamesView::MUTE + 1, "names");
+static_assert(countOf(GamesView::ACTIONS) == GamesView::RULES + 1, "names");
 static_assert(countOf(WarningLightsView::ACTIONS) == WarningLightsView::WARNINGS + 1, "names");
 static_assert(countOf(WarningsView::ACTIONS) == WarningsView::BACK + 1, "names");
 static_assert(countOf(ChooseNameView::ACTIONS) == ChooseNameView::OTHER + 1, "names");
 static_assert(countOf(NameView::ACTIONS) == NameView::ERASE + 1, "names");
 static_assert(countOf(HighScoresView::ACTIONS) == HighScoresView::CHAMPIONS + 1, "names");
 static_assert(countOf(NoticeView::ACTIONS) == NoticeView::SECONDARY + 1, "names");
-static_assert(countOf(SettingsView::ACTIONS) == SettingsView::GAME + 1, "names");
-static_assert(countOf(GameSettingsView::ACTIONS) == GameSettingsView::SETTING + 1, "names");
+static_assert(countOf(SettingsView::ACTIONS) == SettingsView::GAMES + 1, "names");
+static_assert(countOf(GameListView::ACTIONS) == GameListView::GAME + 1, "names");
+static_assert(countOf(RuleCardView::ACTIONS) == RuleCardView::BACK + 1, "names");
+static_assert(countOf(GameSettingsView::ACTIONS) == GameSettingsView::RESET + 1, "names");
 static_assert(countOf(ExtrasView::ACTIONS) == ExtrasView::REPLAYS + 1, "names");
 static_assert(countOf(LevelsView::ACTIONS) == LevelsView::SECOND + 1, "names");
 static_assert(countOf(ServiceView::ACTIONS) == ServiceView::ANSWER + 1, "names");
@@ -125,8 +129,10 @@ const Row ROWS[] = {
     {"name-view", needs(NameView::WIDGETS, NameView::ACTIONS)},
     {"notice-view", needs(NoticeView::WIDGETS, NoticeView::ACTIONS)},
     {"extras-view", needs(ExtrasView::WIDGETS, ExtrasView::ACTIONS)},
+    {"game-list-view", needs(GameListView::WIDGETS, GameListView::ACTIONS)},
     {"game-settings-view", needs(GameSettingsView::WIDGETS, GameSettingsView::ACTIONS)},
     {"record-sensor-view", needs(RecordSensorView::WIDGETS, RecordSensorView::ACTIONS)},
+    {"rule-card-view", needs(RuleCardView::WIDGETS, RuleCardView::ACTIONS)},
     {"sensors-view", needs(SensorsView::WIDGETS, SensorsView::ACTIONS)},
     {"service-view", needs(ServiceView::WIDGETS, ServiceView::ACTIONS, SERVICE_CONTENTS)},
     {"settings-view", needs(SettingsView::WIDGETS, SettingsView::ACTIONS)},
