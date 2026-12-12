@@ -1,0 +1,12 @@
+priority: 55
+title: Frenzy
+about: For 40 seconds every shot scores 100,000.
+start_on: [counter.frenzy_call.done]
+timeout: 40s
+lamps:
+  stars: rainbow
+on:
+  top_lane_passed: score += 100000
+  ramp_passed: score += 100000
+  sea_lion_shot: score += 100000
+  ball_in_scoop: score += 100000

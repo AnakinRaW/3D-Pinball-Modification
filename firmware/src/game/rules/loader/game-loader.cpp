@@ -799,14 +799,18 @@ void GameLoader::checkCard() {
                 problemAt(line.at, "card line \"%s\": shot \"%s\" unknown", title, shot);
             }
         }
-        if (line.explore == nullptr) {
-            continue;
+        // The figures of the text find the objects of the mode the line explores first.
+        uint8_t explored = GameDefinition::GAME;
+        for (uint8_t m = 0; m < d.modeCount && line.explore != nullptr; ++m) {
+            if (strcmp(d.modes[m].name, line.explore) == 0) {
+                explored = m;
+                break;
+            }
         }
-        bool found = false;
-        for (uint8_t m = 0; m < d.modeCount && !found; ++m) {
-            found = strcmp(d.modes[m].name, line.explore) == 0;
+        if (line.text != nullptr) {
+            checkFigures(line.at, line.text, explored);
         }
-        if (!found) {
+        if (line.explore != nullptr && explored == GameDefinition::GAME) {
             problemAt(line.at, "card line \"%s\": mode \"%s\" unknown", title, line.explore);
         }
     }
@@ -836,7 +840,7 @@ void GameLoader::checkSteps(YamlTree::Id at, uint8_t mode) {
                 text = valueOf(k);
                 hasText = text != nullptr;
                 if (text != nullptr) {
-                    checkFigures(k, text, mode);
+                    checkFigures(place(k), text, mode);
                 }
             } else if (strcmp(is->name, "shots") == 0) {
                 if (tree.kind(k) == YamlTree::Kind::SECTION) {
@@ -866,7 +870,7 @@ void GameLoader::checkSteps(YamlTree::Id at, uint8_t mode) {
     }
 }
 
-void GameLoader::checkFigures(YamlTree::Id at, const char* text, uint8_t mode) {
+void GameLoader::checkFigures(const EntryPlace& at, const char* text, uint8_t mode) {
     const GameDefinition& d = *definition;
     // What each kind of object shows of its figures, in the order of RuleKind.
     static constexpr const char* FIGURES[RULE_KINDS][3] = {
@@ -884,7 +888,7 @@ void GameLoader::checkFigures(YamlTree::Id at, const char* text, uint8_t mode) {
     for (const char* open = strchr(text, '{'); open != nullptr; open = strchr(open + 1, '{')) {
         const char* close = strchr(open, '}');
         if (close == nullptr) {
-            problem(at, "\"%s\": a figure without its }", text);
+            problemAt(at, "\"%s\": a figure without its }", text);
             return;
         }
         const char* name = open + 1;
@@ -921,7 +925,7 @@ void GameLoader::checkFigures(YamlTree::Id at, const char* text, uint8_t mode) {
             }
         }
         if (!known) {
-            problem(at, "figure \"%.*s\" unknown", int(length), name);
+            problemAt(at, "figure \"%.*s\" unknown", int(length), name);
         }
         open = close;
     }

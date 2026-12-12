@@ -39,14 +39,14 @@ constexpr uint8_t RULE_KINDS = uint8_t(RuleKind::CHOICE) + 1;
 
 struct GameDefinition {
     /// The most modes a game declares, the base mode included.
-    static constexpr uint8_t MODES =
-        48;   // a decision: a mode for each mission, multiball and bonus
+    static constexpr uint8_t MODES = 64;   // a decision: the modes of two games of 30 modes
     /// The most objects of rules a game declares.
     static constexpr uint8_t OBJECTS = 128;   // a decision: a few timers, counters and shots a mode
     /// The most handlers of the modes together, the delayed ones included.
-    static constexpr uint16_t HANDLERS = 512;   // a decision: ten events a mode
-    /// The most lamps the modes light while they run.
-    static constexpr uint8_t MODE_LAMPS = 64;
+    static constexpr uint16_t HANDLERS = 640;   // a decision: ten events a mode
+    /// The most entries of the modes' lamps together. A lamp that several modes light counts once
+    /// for each of them.
+    static constexpr uint8_t MODE_LAMPS = 96;
     /// The most texts the lists of the entries hold together: the events of a handler, a counter
     /// or a mode's start, the shots of a group, and the action lines.
     static constexpr uint16_t TEXTS = 2048;   // a decision: four lines for each handler

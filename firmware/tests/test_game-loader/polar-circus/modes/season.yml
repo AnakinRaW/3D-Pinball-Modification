@@ -1,0 +1,20 @@
+priority: 50
+title: Season
+about: Pick one of three seasons. Its five acts follow one after another.
+slide: season.yml
+timeout: 10s
+choices:
+  pick: {options: [spring, summer, winter], default: spring, time: 10s}
+steps:
+  - {text: "Spin the sea lion three times to light the scoop.", shots: [whirlpool]}
+  - {text: "The scoop holds the ball while you pick a season within {pick.time}. A later season pays more for each act.", shots: [scoop]}
+  - {text: "Act 1: two green ramps.", shots: [green]}
+  - {text: "Act 2: all three top lanes.", shots: [top_lanes]}
+  - {text: "Act 3: five sea lion spins.", shots: [whirlpool]}
+  - {text: "Act 4: the blue ramp, then the red ramp.", shots: [blue, red]}
+  - {text: "Act 5: all three ramps.", shots: [ramps]}
+  - {text: "Each act lasts {act_1.timeout}. A full turn of the sea lion adds 5 seconds.", shots: [whirlpool]}
+  - {text: "The act pays what is left of its falling value, plus 250,000 for each act in a row.", shots: []}
+  - {text: "After the fifth act the scoop opens the grand show.", shots: [scoop]}
+on:
+  choice.pick.picked: [season = event.value + 1, streak = 0, scoop.eject, stop]

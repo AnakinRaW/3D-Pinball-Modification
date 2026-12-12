@@ -17,9 +17,15 @@
 //   card-games    the games of the card are read and checked once, a broken one keeps its first
 //                 mistake, and each game runs on the shared interpreter, read anew after another
 //   replay        free play written as game files plays as free play built in C++
+//   card-figures  a card line's figures in braces are checked like a step's and filled with the
+//                 values the game plays with, the settings' values given or their defaults
+//   large-game    Polar Circus, the rules of two games in one, passes its check against the
+//                 machine config the firmware carries, runs both of its base modes and scores
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "components/config-settings-lamps.h"
+#include "components/config.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/rotating-sea-lion.h"
@@ -31,6 +37,7 @@
 #include "game/game-lights.h"
 #include "game/machine.h"
 #include "game/rules/interpreter/game-interpreter.h"
+#include "game/rules/interpreter/rule-figures.h"
 #include "game/rules/loader/game-loader.h"
 #include "host/file-system-access.h"
 #include "host/screen-access.h"
@@ -39,6 +46,7 @@
 #include "host/views/view-files.h"
 #include "logging/logger.h"
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -916,6 +924,163 @@ static void testReplay() {
     TEST_ASSERT_EQUAL_INT64_ARRAY(scores[0], scores[1], Game::MAX_PLAYERS);
 }
 
+// Fills a card line's text of the definition read last.
+static std::string filled(uint8_t line, const int32_t* settings) {
+    char out[160];
+    uint8_t mode = GameDefinition::GAME;
+    for (uint8_t m = 0; m < definition.modeCount; ++m) {
+        if (definition.card[line].explore != nullptr &&
+            strcmp(definition.modes[m].name, definition.card[line].explore) == 0) {
+            mode = m;
+        }
+    }
+    fillFigures(definition, settings, mode, definition.card[line].text, out, sizeof out);
+    return out;
+}
+
+static void testCardFigures() {
+    put("figures",
+        {
+            {"game.yml", "format: 1\n"
+                         "title: Figures\n"
+                         "balls: rounds\n"
+                         "settings:\n"
+                         "  rounds: {label: Balls, default: 3, min: 1, max: 5}\n"
+                         "  level: {label: Difficulty, default: hard, options: [easy, hard]}\n"
+                         "variables:\n"
+                         "  score: 0\n"
+                         "  ramp_points: 1234567\n"
+                         "  penalty: -2500\n"
+                         "shots:\n"
+                         "  lane: {event: \"screen_tapped:0\", lamp: left}\n"
+                         "card:\n"
+                         "  - {title: RAMP, text: \"Scores {ramp_points}, loses {penalty}.\","
+                         " shots: [lane]}\n"
+                         "  - {title: HUNT, text: \"{hits.target} hits in {hunt.timeout} or "
+                         "{clock.time}, {rounds} balls, {level}.\", shots: [lane], explore: hunt}\n"
+                         "  - {title: OPEN, text: \"Stays {open\", shots: [lane]}\n"},
+            {"modes/base.yml", "priority: 0\n"
+                               "runs: play\n"
+                               "on:\n"
+                               "  shot.lane.hit: score += ramp_points\n"},
+            {"modes/hunt.yml", "priority: 10\n"
+                               "start_on: [shot.lane.hit]\n"
+                               "timeout: 1500ms\n"
+                               "steps:\n"
+                               "  - {text: \"Hit it.\", shots: [lane]}\n"
+                               "timers:\n"
+                               "  clock: {time: 20s}\n"
+                               "counters:\n"
+                               "  hits: {events: shot.lane.hit, target: 3}\n"},
+        });
+    // The unclosed brace is the one mistake.
+    const std::vector<std::string> seen = load("figures", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:16:5: \"Stays {open\": a figure without its }",
+                             seen[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("Scores 1,234,567, loses -2,500.", filled(0, nullptr).c_str());
+    TEST_ASSERT_EQUAL_STRING("3 hits in 1500ms or 20s, 3 balls, hard.", filled(1, nullptr).c_str());
+    const int32_t settings[] = {5, 0};
+    TEST_ASSERT_EQUAL_STRING("3 hits in 1500ms or 20s, 5 balls, easy.",
+                             filled(1, settings).c_str());
+    TEST_ASSERT_EQUAL_STRING("Stays {open", filled(2, nullptr).c_str());
+    // A name the game lacks is reported and stays as written.
+    put("figures", {{"game.yml", "format: 1\n"
+                                 "title: Figures\n"
+                                 "variables: {score: 0}\n"
+                                 "card:\n"
+                                 "  - {title: RAMP, text: \"Scores {nothing}.\"}\n"},
+                    {"modes/base.yml", "priority: 0\nruns: play\n"},
+                    {"modes/hunt.yml", "priority: 10\n"}});
+    const std::vector<std::string> unknown = load("figures", false);
+    TEST_ASSERT_EQUAL_size_t(1, unknown.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:5:5: figure \"nothing\" unknown", unknown[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("Scores {nothing}.", filled(0, nullptr).c_str());
+}
+
+// Polar Circus, a game of the test's folder
+constexpr char LARGE_ID[] = "polar-circus";
+constexpr char LARGE_TITLE[] = "Polar Circus";
+constexpr ModeName LARGE_BASE{"base"};
+constexpr ModeName LARGE_ACADEMY{"academy"};
+constexpr ModeName LARGE_TRYOUTS{"tryouts"};   // the first green ramp of a game starts it
+constexpr uint8_t GREEN_RAMP = 1;              // the ramp_passed source of the green ramp
+
+// Reads a game's folder beside this file onto the card under /games/<id>/, every file of it.
+static void putFolder(const char* id) {
+    const std::string here = __FILE__;
+    const std::filesystem::path folder =
+        std::filesystem::path(here.substr(0, here.find_last_of("/\\") + 1)) / id;
+    TEST_ASSERT_TRUE_MESSAGE(std::filesystem::is_directory(folder), id);
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
+        if (!entry.is_regular_file()) {
+            continue;
+        }
+        std::ifstream in(entry.path(), std::ios::binary);
+        const std::string path = entry.path().lexically_relative(folder).generic_string();
+        card.files["/games/" + std::string(id) + "/" + path] =
+            std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }
+}
+
+// Fills a definition from Polar Circus's files.
+struct LargeFiles : GameSource {
+    void fill(GameDefinition& d) override {
+        Mistakes report;
+        TEST_ASSERT_TRUE_MESSAGE(loader.load(LARGE_ID, d, report),
+                                 report.seen.empty() ? "" : report.seen[0].c_str());
+    }
+};
+
+static void testLargeGame() {
+    // The machine config the firmware carries, as it lands on a card, and lamps from it.
+    const std::string here = __FILE__;
+    const std::string path =
+        here.substr(0, here.find_last_of("/\\") + 1) + "../../src/resources/config.yml";
+    std::ifstream in(path, std::ios::binary);
+    TEST_ASSERT_TRUE_MESSAGE(in.good(), path.c_str());
+    card.files[Config::PATH] =
+        std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    static Config machineConfig(files);
+    machineConfig.begin();
+    static LampConfig lampConfig;
+    lampSettings(machineConfig, lampConfig);
+    static Lighting configLighting;
+    static Lamps configLamps(configLighting);
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(lampConfig.settings, chains.leds));
+    configLighting.configure(chains);
+    configLamps.configure(lampConfig.settings);
+    TEST_ASSERT_TRUE(configLighting.begin());
+    TEST_ASSERT_TRUE(configLamps.begin());
+    static Machine onConfig{screen, sounds, configLamps, player, files, seaLion, viewFiles()};
+    // The game passes its check against those lamps.
+    putFolder(LARGE_ID);
+    static LargeFiles source;
+    static GameInterpreter game(LARGE_ID, LARGE_TITLE, source);
+    Mistakes report;
+    TEST_ASSERT_TRUE_MESSAGE(game.check(onConfig, report),
+                             report.seen.empty() ? "" : report.seen[0].c_str());
+    TEST_ASSERT_TRUE(report.seen.empty());
+    // Both base modes run, and the green ramp scores and starts the tryouts.
+    FileSystemAccess::use(files, game.id());
+    game.seed(1);
+    game.start(onConfig);
+    service.serveAll();
+    later(game, 1);
+    game.play();
+    later(game, 1);
+    TEST_ASSERT_TRUE(game.running(LARGE_BASE));
+    TEST_ASSERT_TRUE(game.running(LARGE_ACADEMY));
+    TEST_ASSERT_FALSE(game.running(LARGE_TRYOUTS));
+    hand(game, EventType::RAMP_PASSED, GREEN_RAMP);
+    later(game, 1);
+    TEST_ASSERT_TRUE(game.running(LARGE_TRYOUTS));
+    TEST_ASSERT_TRUE(game.score(0) > 0);
+    game.stop();
+    card.files.erase(Config::PATH);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testRead);
@@ -926,5 +1091,7 @@ int main() {
     RUN_TEST(testLights);
     RUN_TEST(testCardGames);
     RUN_TEST(testReplay);
+    RUN_TEST(testCardFigures);
+    RUN_TEST(testLargeGame);
     return UNITY_END();
 }

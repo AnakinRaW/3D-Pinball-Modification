@@ -37,11 +37,11 @@ function objectFigure(o: RuleObject, field: string): string | null {
   return null;
 }
 
-// the objects a mode's step may name: the mode's, then those no mode holds, then another mode's
-function objectNamed(rules: GameRules, mode: RuleMode, name: string): RuleObject | undefined {
+// the objects a text may name: its mode's, then those no mode holds, then another mode's
+function objectNamed(rules: GameRules, mode: RuleMode | null, name: string): RuleObject | undefined {
   const named = (o: RuleObject) => o.name === name;
   return (
-    mode.objects.find(named) ??
+    mode?.objects.find(named) ??
     rules.objects.find(named) ??
     rules.modes.flatMap((m) => m.objects).find(named)
   );
@@ -49,7 +49,7 @@ function objectNamed(rules: GameRules, mode: RuleMode, name: string): RuleObject
 
 // The figure a brace names: an object's figure, a mode's timeout, a setting's default or a variable's
 // start. A name the definition lacks stays as written, which the firmware's loader reports.
-export function figureOf(rules: GameRules, mode: RuleMode, name: string): string {
+export function figureOf(rules: GameRules, mode: RuleMode | null, name: string): string {
   const [head, field] = name.split(".") as [string, string | undefined];
   if (field) {
     if (field === "timeout") {
@@ -66,7 +66,8 @@ export function figureOf(rules: GameRules, mode: RuleMode, name: string): string
   return variable ? amount(variable.start) : `{${name}}`;
 }
 
-export const fillBraces = (rules: GameRules, mode: RuleMode, text: string) =>
+// A step's text, or a card line's with the mode it explores or none, with its braces filled.
+export const fillBraces = (rules: GameRules, mode: RuleMode | null, text: string) =>
   text.replace(/\{([a-z0-9_.]+)\}/g, (_, name: string) => figureOf(rules, mode, name));
 
 export interface RuleStep {

@@ -1,0 +1,52 @@
+priority: 30
+title: "Crew Ready"
+about: "FROST is spelled. A lit shot starts its crew member's mission."
+on:
+  "mode.crew_ready.started{crew_done[0] == 0}":
+    - "light lane_1 green"
+  "shot.lane_1.collected":
+    - "hero = 0"
+    - "start mission"
+    - "stop"
+  "mode.crew_ready.started{crew_done[1] == 0}":
+    - "light lane_2 green"
+  "shot.lane_2.collected":
+    - "hero = 1"
+    - "start mission"
+    - "stop"
+  "mode.crew_ready.started{crew_done[2] == 0}":
+    - "light lane_3 green"
+  "shot.lane_3.collected":
+    - "hero = 2"
+    - "start mission"
+    - "stop"
+  "mode.crew_ready.started{crew_done[3] == 0}":
+    - "light green green"
+  "shot.green.collected":
+    - "hero = 3"
+    - "start mission"
+    - "stop"
+  "mode.crew_ready.started{crew_done[4] == 0}":
+    - "light blue green"
+  "shot.blue.collected":
+    - "hero = 4"
+    - "start mission"
+    - "stop"
+  "mode.crew_ready.started{crew_done[5] == 0}":
+    - "light red green"
+  "shot.red.collected":
+    - "hero = 5"
+    - "start mission"
+    - "stop"
+  "mode.crew_ready.started{crew_done[6] == 0}":
+    - "light scoop green"
+  "shot.scoop.collected":
+    - "hero = 6"
+    - "start mission"
+    - "stop"
+  "mode.crew_ready.started{crew_done[7] == 0}":
+    - "light whirlpool green"
+  "shot.whirlpool.collected":
+    - "hero = 7"
+    - "start mission"
+    - "stop"

@@ -1,0 +1,18 @@
+priority: 30
+title: "Lock Lit"
+about: "The scoop locks a ball. The second lock starts the fortress multiball."
+lamps:
+  scoop: red
+on:
+  "ball_in_scoop{locks >= 1}":
+    do:
+      - "locks = 0"
+      - "start fortress"
+      - "stop"
+    take: true
+  "ball_in_scoop{locks == 0}":
+    do:
+      - "locks += 1"
+      - "start skill"
+      - "stop"
+    take: true

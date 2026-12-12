@@ -1,0 +1,9 @@
+priority: 30
+title: Season Lit
+about: The scoop picks the next season.
+start_on: [counter.spins.done]
+stop_on: [mode.season.completed, mode.season.failed]
+lamps:
+  scoop: blue
+on:
+  ball_in_scoop: {do: [start season, stop], take: true}

@@ -1,0 +1,9 @@
+priority: 30
+title: Parade Lit
+about: The red ramp starts the parade.
+start_on: [counter.flags.done]
+stop_on: [mode.parade.completed, mode.parade.failed]
+lamps:
+  arrow_right: green
+on:
+  shot.red.hit: [start parade, stop]

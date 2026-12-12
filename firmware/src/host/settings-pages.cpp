@@ -2,6 +2,7 @@
 #include "components/config-keys.h"
 #include "core/version.h"
 #include "game/rules/interpreter/game-definition.h"
+#include "game/rules/interpreter/rule-figures.h"
 #include "host/device-tiles.h"
 #include "host/post-game-pages.h"
 #include "host/sounds-access.h"
@@ -534,8 +535,23 @@ void SettingsPages::RulesPage::open(lv_obj_t* layer) {
     }
     c.heading = heading;
     const uint8_t count = d == nullptr ? 0 : d->cardCount;
+    // The texts give the figures in braces with the values the game plays with.
+    int32_t settings[GameDefinition::SETTINGS] = {};
+    for (uint8_t i = 0; d != nullptr && i < d->settingCount; ++i) {
+        settings[i] = game->settingValue(i);
+    }
     for (uint8_t i = 0; i < count && i < RuleCardView::LINES; ++i) {
-        lines[i] = {d->card[i].title, d->card[i].text};
+        const GameDefinition::CardLine& line = d->card[i];
+        uint8_t explored = GameDefinition::GAME;
+        for (uint8_t m = 0; m < d->modeCount && line.explore != nullptr; ++m) {
+            if (strcmp(d->modes[m].name, line.explore) == 0) {
+                explored = m;
+                break;
+            }
+        }
+        fillFigures(*d, settings, explored, line.text != nullptr ? line.text : "", texts[i],
+                    sizeof texts[i]);
+        lines[i] = {line.title, texts[i]};
         c.count = uint8_t(i + 1);
     }
     c.lines = lines;

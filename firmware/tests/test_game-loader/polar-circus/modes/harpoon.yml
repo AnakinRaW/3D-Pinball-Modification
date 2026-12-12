@@ -1,0 +1,44 @@
+priority: 45
+title: "Harpoon"
+about: "Ten whirlpool spins charge it. The next lit shot scores double for the ball."
+on:
+  "mode.harpoon.started{harpoon_x2[0] == 0}":
+    - "light lane_1 white"
+  "shot.lane_1.collected":
+    - "harpoon_x2[0] = 1"
+    - "stop"
+  "mode.harpoon.started{harpoon_x2[1] == 0}":
+    - "light lane_2 white"
+  "shot.lane_2.collected":
+    - "harpoon_x2[1] = 1"
+    - "stop"
+  "mode.harpoon.started{harpoon_x2[2] == 0}":
+    - "light lane_3 white"
+  "shot.lane_3.collected":
+    - "harpoon_x2[2] = 1"
+    - "stop"
+  "mode.harpoon.started{harpoon_x2[3] == 0}":
+    - "light green white"
+  "shot.green.collected":
+    - "harpoon_x2[3] = 1"
+    - "stop"
+  "mode.harpoon.started{harpoon_x2[4] == 0}":
+    - "light blue white"
+  "shot.blue.collected":
+    - "harpoon_x2[4] = 1"
+    - "stop"
+  "mode.harpoon.started{harpoon_x2[5] == 0}":
+    - "light red white"
+  "shot.red.collected":
+    - "harpoon_x2[5] = 1"
+    - "stop"
+  "mode.harpoon.started{harpoon_x2[6] == 0}":
+    - "light scoop white"
+  "shot.scoop.collected":
+    - "harpoon_x2[6] = 1"
+    - "stop"
+  "mode.harpoon.started{harpoon_x2[7] == 0}":
+    - "light whirlpool white"
+  "shot.whirlpool.collected":
+    - "harpoon_x2[7] = 1"
+    - "stop"

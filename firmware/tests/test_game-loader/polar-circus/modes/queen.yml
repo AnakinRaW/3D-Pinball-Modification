@@ -1,0 +1,81 @@
+priority: 52
+title: "Frost Queen Task"
+about: "Every main shot collects the task's value. The starting shot raises the multiplier. The scoop collects the end."
+done_when: queen_stage == 1
+counters:
+  tasks: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.whirlpool.collected], target: 6}
+steps:
+  - {text: "The top lanes alternate a mystery and the queen at the scoop.", shots: [top_lanes, scoop]}
+  - {text: "The scoop lights eight shots, one for each of the queen's tasks.", shots: [main]}
+  - {text: "Every shot collects the task's value and goes dark until another shot is made. The starting shot raises the multiplier.", shots: [main], object: tasks}
+  - {text: "Then the scoop collects the end, and the cold side scores until the ball ends.", shots: [scoop]}
+on:
+  "mode.queen.started":
+    - "queen_stage = 0"
+    - "queen_x = 1"
+    - "queen_points = 0"
+    - "light main red"
+    - "unlight scoop"
+  "shot.lane_1.collected{queen_from == 0}":
+    - "queen_x += 1"
+  "shot.lane_1.collected":
+    - "score += 1500000 * queen_x"
+    - "queen_points += 1500000 * queen_x"
+    - "light main red"
+    - "unlight lane_1"
+    - "unlight scoop"
+  "shot.lane_2.collected{queen_from == 1}":
+    - "queen_x += 1"
+  "shot.lane_2.collected":
+    - "score += 1500000 * queen_x"
+    - "queen_points += 1500000 * queen_x"
+    - "light main red"
+    - "unlight lane_2"
+    - "unlight scoop"
+  "shot.lane_3.collected{queen_from == 2}":
+    - "queen_x += 1"
+  "shot.lane_3.collected":
+    - "score += 1500000 * queen_x"
+    - "queen_points += 1500000 * queen_x"
+    - "light main red"
+    - "unlight lane_3"
+    - "unlight scoop"
+  "shot.green.collected{queen_from == 3}":
+    - "queen_x += 1"
+  "shot.green.collected":
+    - "score += 1500000 * queen_x"
+    - "queen_points += 1500000 * queen_x"
+    - "light main red"
+    - "unlight green"
+    - "unlight scoop"
+  "shot.blue.collected{queen_from == 4}":
+    - "queen_x += 1"
+  "shot.blue.collected":
+    - "score += 1500000 * queen_x"
+    - "queen_points += 1500000 * queen_x"
+    - "light main red"
+    - "unlight blue"
+    - "unlight scoop"
+  "shot.red.collected{queen_from == 5}":
+    - "queen_x += 1"
+  "shot.red.collected":
+    - "score += 1500000 * queen_x"
+    - "queen_points += 1500000 * queen_x"
+    - "light main red"
+    - "unlight red"
+    - "unlight scoop"
+  "shot.whirlpool.collected{queen_from == 7}":
+    - "queen_x += 1"
+  "shot.whirlpool.collected":
+    - "score += 1500000 * queen_x"
+    - "queen_points += 1500000 * queen_x"
+    - "light main red"
+    - "unlight whirlpool"
+    - "unlight scoop"
+  "counter.tasks.done":
+    - "unlight main"
+    - "light scoop red"
+  "shot.scoop.collected":
+    - "score += 5000000 * queen_x"
+    - "queen_points += 5000000 * queen_x"
+    - "queen_stage = 1"

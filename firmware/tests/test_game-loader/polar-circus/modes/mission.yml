@@ -1,0 +1,129 @@
+priority: 30
+title: "Crew Mission"
+about: "Four blue shots, then the scoop. Each crew member plays by different rules."
+hurry:
+  han_pct: {from: 130, to: 30, over: 40s}
+timers:
+  roam: {time: 1800s, tick: 5s}
+counters:
+  build: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.scoop.collected, shot.whirlpool.collected], target: 4}
+  turns: {events: sea_lion_shot, target: 10}
+done_when: crew_stage == 2
+steps:
+  - {text: "The top lanes spell FROST. A lit shot then starts its crew member's mission.", shots: [top_lanes]}
+  - {text: "Blue shots advance the mission. Each one is worth 3,000,000 at the first tier, more at higher tiers.", shots: [main], object: build}
+  - {text: "After {build.target} blue shots, the scoop completes it.", shots: [scoop]}
+  - {text: "The sentry at the green ramp cycles the tier.", shots: [green]}
+on:
+  "mode.mission.started":
+    - "crew_tried[hero] = 1"
+    - "crew_stage = 0"
+    - "crew_value = (2 + tier) * 1000000 * (1 + crew_done[hero])"
+    - "dbl[0] = 0"
+    - "dbl[1] = 0"
+    - "dbl[2] = 0"
+    - "dbl[3] = 0"
+    - "dbl[4] = 0"
+    - "dbl[5] = 0"
+    - "dbl[6] = 0"
+    - "dbl[7] = 0"
+    - "light_random main blue"
+    - "light_random main blue"
+    - "timer.start roam"
+  "mode.mission.started{tier <= 2}":
+    - "light_random main blue"
+  "mode.mission.started{tier == 1}":
+    - "light_random main blue"
+  "mode.mission.started{hero == 0}":
+    - "dbl[5] = 1"
+  "mode.mission.started{hero == 2}":
+    - "dbl[0] = 1"
+    - "dbl[1] = 1"
+    - "dbl[2] = 1"
+    - "dbl[3] = 1"
+    - "dbl[4] = 1"
+    - "dbl[5] = 1"
+    - "dbl[6] = 1"
+    - "dbl[7] = 1"
+  "mode.mission.started{hero == 4}":
+    - "dbl[3] = 1"
+  "mode.mission.started{hero == 5}":
+    - "dbl[5] = 1"
+    - "light lane_1 blue"
+    - "light green blue"
+  "mode.mission.started{hero == 6}":
+    - "dbl[0] = 1"
+    - "dbl[6] = 1"
+  "timer.roam.tick{hero == 1}":
+    - "dbl[0] = 0"
+    - "dbl[1] = 0"
+    - "dbl[2] = 0"
+    - "dbl[3] = 0"
+    - "dbl[4] = 0"
+    - "dbl[5] = 0"
+    - "dbl[6] = 0"
+    - "dbl[7] = 0"
+    - "dbl[random(0, 7)] = 1"
+  "counter.turns.done{hero == 2}":
+    - "dbl[0] = 0"
+    - "dbl[1] = 0"
+    - "dbl[2] = 0"
+    - "dbl[3] = 0"
+    - "dbl[4] = 0"
+    - "dbl[5] = 0"
+    - "dbl[6] = 0"
+    - "dbl[7] = 0"
+  "sea_lion_shot{hero == 4 or hero == 7}":
+    - "crew_value += 2000 * abs(event.value) / 36"
+  "shot.lane_1.collected{crew_stage == 0}":
+    - "score += crew_value * (1 + dbl[0]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
+    - "light_random main blue"
+  "shot.lane_1.hit{not shot.lane_1.lit and crew_stage == 0}":
+    - "crew_value += 250000"
+  "shot.lane_2.collected{crew_stage == 0}":
+    - "score += crew_value * (1 + dbl[1]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
+    - "light_random main blue"
+  "shot.lane_2.hit{not shot.lane_2.lit and crew_stage == 0}":
+    - "crew_value += 250000"
+  "shot.lane_3.collected{crew_stage == 0}":
+    - "score += crew_value * (1 + dbl[2]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
+    - "light_random main blue"
+  "shot.lane_3.hit{not shot.lane_3.lit and crew_stage == 0}":
+    - "crew_value += 250000"
+  "shot.green.collected{crew_stage == 0}":
+    - "score += crew_value * (1 + dbl[3]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
+    - "light_random main blue"
+  "shot.green.hit{not shot.green.lit and crew_stage == 0}":
+    - "crew_value += 250000"
+  "shot.blue.collected{crew_stage == 0}":
+    - "score += crew_value * (1 + dbl[4]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
+    - "light_random main blue"
+  "shot.blue.hit{not shot.blue.lit and crew_stage == 0}":
+    - "crew_value += 250000"
+  "shot.red.collected{crew_stage == 0}":
+    - "score += crew_value * (1 + dbl[5]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
+    - "light_random main blue"
+  "shot.red.hit{not shot.red.lit and crew_stage == 0}":
+    - "crew_value += 250000"
+  "shot.scoop.collected{crew_stage == 0}":
+    - "score += crew_value * (1 + dbl[6]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
+    - "light_random main blue"
+  "shot.scoop.hit{not shot.scoop.lit and crew_stage == 0}":
+    - "crew_value += 250000"
+  "shot.whirlpool.collected{crew_stage == 0}":
+    - "score += crew_value * (1 + dbl[7]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
+    - "light_random main blue"
+  "shot.whirlpool.hit{not shot.whirlpool.lit and crew_stage == 0}":
+    - "crew_value += 250000"
+  "shot.green.hit":
+    - "tier = 1 + tier % 3"
+  "counter.build.done":
+    - "crew_stage = 1"
+    - "unlight main"
+    - "light scoop white"
+  "shot.scoop.collected{crew_stage == 1}":
+    - "score += crew_value * 2"
+    - "crew_done[hero] = 1"
+    - "crew_stage = 2"
+  "mode.mission.started{count(crew_tried) + 1 > frost_level}":
+    - "frost_level = min(8, count(crew_tried) + 1)"

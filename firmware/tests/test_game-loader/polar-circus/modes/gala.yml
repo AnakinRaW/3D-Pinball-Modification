@@ -1,0 +1,20 @@
+priority: 60
+title: Gala
+about: A two-ball multiball whose jackpots grow with the acts completed.
+start_on: [accrual.exam.done]
+stop_on: [multiball.ended]
+lamps:
+  arrow_left_inner: red
+  arrow_center: red
+  arrow_right: red
+  scoop: white
+counters:
+  gala_j: {events: [shot.green.hit, shot.blue.hit, shot.red.hit], target: 5}
+sequences:
+  gala_super: {events: [counter.gala_j.done, shot.scoop.hit], within: 30s}
+on:
+  mode.gala.started: ball.add
+  shot.green.hit: score += 1000000 * (1 + acts_done)
+  shot.blue.hit: score += 1000000 * (1 + acts_done)
+  shot.red.hit: score += 1000000 * (1 + acts_done)
+  sequence.gala_super.done: score += 10000000

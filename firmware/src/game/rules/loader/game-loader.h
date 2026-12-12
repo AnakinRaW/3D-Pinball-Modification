@@ -130,8 +130,8 @@ private:
     /// Reads the file of each mode with steps once more and checks its steps, once every mode
     /// has its objects.
     void checkModeSteps();
-    /// Checks the figures in braces of a step's text, such as {hits.target}.
-    void checkFigures(YamlTree::Id at, const char* text, uint8_t mode);
+    /// Checks the figures in braces of a step's or a card line's text, such as {hits.target}.
+    void checkFigures(const EntryPlace& at, const char* text, uint8_t mode);
     /// Gets whether a name is a shot or a group of the game.
     bool isShot(const char* name) const;
     /// Gets an object of a mode or of the game by its name, nullptr where there is none.

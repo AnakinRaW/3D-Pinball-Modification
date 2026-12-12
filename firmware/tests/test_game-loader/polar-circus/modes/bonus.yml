@@ -1,0 +1,8 @@
+priority: 100
+title: "Bonus"
+about: "The ball's progress times its multiplier."
+kind: bonus
+timeout: 3s
+on:
+  "ball.ended":
+    - "score += bonus_x * (200000 * missions_tried + 1000000 * missions_done + 300000 * den_started + 1000000 * den_done + 300000 * ice_tried + 1000000 * ice_done + 300000 * queen_started + 1000000 * queen_done + 1500000 * supers + 150000 * combos_ball + super_points)"

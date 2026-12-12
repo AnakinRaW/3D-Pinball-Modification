@@ -55,6 +55,17 @@ describe.skipIf(!built)("the rule card", () => {
     ]);
   });
 
+  it("fills the figures in braces of a line's text with the game's values", () => {
+    const card = ruleCard(game.title, rules(), wordsOf(files), model.pf);
+    expect(files["game.yml"]).toContain("{ramp_points}");
+    expect(card.lines.map((l) => l.text)).toEqual([
+      "Roll over all three lanes to light the next star.",
+      "Every spin scores 1,000. 5 spins light the scoop.",
+      "Starts the lit mission.",
+      "Scores 2,500, and the bonus while the rescue runs.",
+    ]);
+  });
+
   it("takes the flipper a shot names, and the far one otherwise", () => {
     const card = ruleCard(game.title, rules(), wordsOf(files), model.pf);
     const shots = new Map(card.lines.flatMap((l) => l.shots).map((s) => [s.name, s]));

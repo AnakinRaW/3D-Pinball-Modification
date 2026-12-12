@@ -38,7 +38,8 @@ public:
     /// The levels the player sets, in the order of the Sound and the Lights page.
     enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, LEVELS_COUNT };
 
-    static constexpr size_t LINE_BYTES = 64;     // a decision: a line of text a page shows
+    static constexpr size_t LINE_BYTES = 64;         // a decision: a line of text a page shows
+    static constexpr size_t CARD_TEXT_BYTES = 192;   // a decision: a card line's sentence, filled
     static constexpr size_t SOURCE_BYTES = 32;   // a decision: a warning's writer, such as "Config"
     static constexpr size_t VALUE_BYTES = 16;    // a decision: a setting's value, such as "hard"
 
@@ -356,6 +357,8 @@ private:
         SettingsPages& owner;
         RuleCardView view;
         RuleCardView::Line lines[RuleCardView::LINES];
+        // each line's text with its figures filled
+        char texts[RuleCardView::LINES][CARD_TEXT_BYTES] = {};
         char heading[LINE_BYTES] = {};
     };
     /// The warnings since the start, the newest first.

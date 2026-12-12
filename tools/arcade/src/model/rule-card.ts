@@ -5,6 +5,7 @@
 import { parse } from "yaml";
 import type { GameRules, RuleMode, RuleObject } from "../sim/game-check";
 import { drawingLampId } from "./config";
+import { fillBraces } from "./rule-steps";
 import type { Playfield, Point } from "./playfield";
 
 // the playfield's inner walls are 230 mm apart, so its middle lies at 115 mm
@@ -155,7 +156,7 @@ export function ruleCard(title: string, rules: GameRules, words: GameWords, pf: 
           number: i + 1,
           color: lineColor(i),
           title: l.title ?? "",
-          text: l.text ?? "",
+          text: fillBraces(rules, rules.modes.find((m) => m.name === l.explore) ?? null, l.text ?? ""),
           shots: shotsOf(rules, words, pf, l.shots),
           explore: explorable(l.explore),
         }))

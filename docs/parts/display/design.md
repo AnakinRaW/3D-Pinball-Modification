@@ -162,7 +162,7 @@ LVGL      its two buffers of the whole screen in
           the picture memory, the PSRAM the
           firmware's static variables leave      = 6 MB
           the opaque full-screen pictures it
-          holds                                  = 43
+          holds                                  = 42
 MOVIE     the frame rate of every movie            25 Hz
           one frame                              = 40 ms
           the movie the frames read ahead hold   = 1000 ms
