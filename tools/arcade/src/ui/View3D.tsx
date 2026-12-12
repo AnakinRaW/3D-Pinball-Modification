@@ -20,6 +20,7 @@ import { resolveItem } from "../model/part-card";
 import { shortName } from "../model/playfield";
 import { watchesMachine, type Model, type State } from "../state";
 import { SCREEN_HEIGHT, SCREEN_WIDTH, rgb565ToRgba, type ScreenModule } from "../sim/screen";
+import { makeCircus } from "../three/circus";
 import { loadMachine, type Machine } from "../three/model";
 import { HEAD_AIM_MM } from "../model/rule-steps";
 import type { RuleMarks } from "./Drawing";
@@ -27,8 +28,6 @@ import { RampSwitch } from "./RampSwitch";
 import { targetOf } from "./studio/tabs/lights/Lights";
 
 const FRAME = "cabinet";
-const ROOM_GRAY = new THREE.Color("#a3abbb"); // the light gray the room behind the machine leans toward
-const FLOOR = "#7b746c"; // the floor under the machine, a warm gray
 const DRAG_PX = 4;
 // The callout of a marked part, in screen pixels: how high its label stands over the part, how far out it
 // leans and how much farther each label of a stack leans, the gap between stacked labels, the label's height,
@@ -218,31 +217,9 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
     const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 
     const scene = new THREE.Scene();
-    // the stage's color of the theme, followed when the theme changes
-    // The room behind the machine: the theme's stage color, lifted toward a light gray, lightest at the top.
-    // A black void around the machine swallows its dark edges.
-    const bg = () => {
-      const stage = new THREE.Color(getComputedStyle(el).getPropertyValue("--stage").trim() || "#0d0f14");
-      const [top, bottom] = [stage.clone().lerp(ROOM_GRAY, 0.45), stage.clone().lerp(ROOM_GRAY, 0.2)];
-      const c = document.createElement("canvas");
-      [c.width, c.height] = [2, 256];
-      const g = c.getContext("2d")!;
-      const grad = g.createLinearGradient(0, 0, 0, 256);
-      grad.addColorStop(0, `#${top.getHexString()}`);
-      grad.addColorStop(1, `#${bottom.getHexString()}`);
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 2, 256);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      (scene.background as THREE.Texture | null)?.dispose?.();
-      scene.background = t;
-    };
-    bg();
-    const themeWatch = new MutationObserver(() => {
-      bg();
-      invalidate();
-    });
-    themeWatch.observe(document.documentElement, { attributes: true });
+    // The machine stands in a circus ring, and the tent with its audience stands around it, blurred and dim.
+    const circus = makeCircus();
+    scene.background = circus.background;
 
     // the depth buffer's precision rests on the near plane, so it stands as far out as the closest view allows
     const camera = new THREE.PerspectiveCamera(35, 1, 20, 4000);
@@ -363,12 +340,13 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
           parts = m.parts;
           machine.current = m;
           scene.add(m.root);
-          // the floor the machine stands on
-          const base = new THREE.Box3().setFromObject(m.root).min.y;
-          const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: FLOOR }));
-          floor.rotateX(-Math.PI / 2);
-          floor.position.set(115, base - 0.5, 200);
-          scene.add(floor);
+          // The ring the machine stands in, centered under its footprint. The box takes the parts' points,
+          // since the boxes of the tilted parts reach below the machine and leave it floating.
+          const box = new THREE.Box3().setFromObject(m.root, true);
+          const center = box.getCenter(new THREE.Vector3());
+          scene.add(circus.ring(new THREE.Vector3(center.x, box.min.y - 0.5, center.z)));
+          const shadow = circus.shadow(renderer, m.root, box);
+          if (shadow) scene.add(shadow);
           dim(dimmed);
           setReady(true);
         },
@@ -498,7 +476,7 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
-      themeWatch.disconnect();
+      circus.dispose();
       controls.dispose();
       composer.dispose();
       renderer.dispose();
