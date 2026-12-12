@@ -1,0 +1,162 @@
+format: 1
+version: 1.0.0
+title: Polar Circus
+players: 4
+balls: rounds
+
+settings:
+  rounds: {label: Balls, default: 3, min: 1, max: 5}
+
+variables:
+  score: 0
+  bonus: {value: 0, scope: ball, times: bonus_x}
+  bonus_x: {value: 1, scope: ball}
+  add_lit: 0
+  add_spins: 0
+  addball_need: {value: 10}
+  cloud_bank: 0
+  cloud_side: 0
+  cloud_stage: 0
+  cloud_x: 0
+  cold_awards: 0
+  cold_eb: 0
+  cold_pct: {scope: ball}
+  cold_points: 0
+  cold_ready: 0
+  combo_ball: {size: 8, scope: ball}
+  combos_ball: {scope: ball}
+  crew_combo: {size: 8}
+  crew_done: {size: 8}
+  crew_stage: {scope: ball}
+  crew_tried: {size: 8}
+  crew_value: {scope: ball}
+  dbl: {size: 8, scope: ball}
+  den_done: 0
+  den_need: {value: 2}
+  den_played: {size: 3}
+  den_started: 0
+  dog_n: 0
+  drones: 0
+  eb_done: 0
+  escape_jp: 0
+  escape_n: 0
+  escape_stage: 0
+  escape_x: 0
+  fort_hits: 0
+  fort_jp: 0
+  fort_open: 0
+  fort_stage: 0
+  fort_super: 0
+  frost: 0
+  frost_half: 0
+  frost_level: {value: 1}
+  gift_stage: 0
+  glacier_jp: 0
+  glacier_letters: 0
+  glacier_n: 0
+  glacier_need: 0
+  glacier_sum: 0
+  glacier_turns: 0
+  han_pct: {scope: ball}
+  harpoon_x2: {size: 8, scope: ball}
+  haven: 0
+  hero: 0
+  hs_done: 0
+  hs_jp: {scope: ball}
+  ice_done: 0
+  ice_jumps: 0
+  ice_next: 0
+  ice_q: 0
+  ice_tried: 0
+  lanes_n: 0
+  locks: 0
+  missions_done: 0
+  missions_tried: 0
+  moon_at: 0
+  moon_stage: 0
+  mysteries: 0
+  mystery_eb: 0
+  palace_hits: 0
+  queen_done: 0
+  queen_from: 0
+  queen_points: 0
+  queen_stage: 0
+  queen_started: 0
+  queen_total: 0
+  queen_used: {size: 8}
+  queen_x: 0
+  sentries: 0
+  sentry_base: {value: 10000000, scope: ball}
+  sentry_made: 0
+  sentry_need: {value: 2}
+  sentry_pct: {scope: ball}
+  skill_used: {size: 8}
+  skill_x: {value: 1}
+  steam_jp: 0
+  steam_stage: 0
+  super_hero: 0
+  super_left: {scope: ball}
+  super_n: {scope: ball}
+  super_points: {scope: ball}
+  super_value: {value: 10000000}
+  supers: 0
+  tier: {value: 1}
+  trial_base: 0
+  trial_phase: 0
+  trial_x: {size: 8}
+  played: {scope: machine, title: Games played}
+  season: 0
+  acts_done: 0
+  streak: 0
+  tokens: {size: 5}
+  rank: 0
+  matches_won: 0
+  rivals: 0
+  league_x: {value: 1, scope: ball}
+  value_1: {value: 0, scope: ball}
+  value_2: {value: 0, scope: ball}
+  value_3: {value: 0, scope: ball}
+  value_4: {value: 0, scope: ball}
+  value_5: {value: 0, scope: ball}
+  rival_value: {value: 0, scope: ball}
+  act_done: {value: 0, scope: ball}
+  finales: {scope: machine, title: Grand finales}
+
+champions:
+  supers: Super Jackpots
+  missions_done: Crew Hero
+  acts_done: Star Pupil
+  matches_won: League Champion
+
+intro:
+  do: played += 1
+
+shots:
+  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane}
+  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane}
+  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane}
+  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, from: right}
+  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, from: left}
+  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, from: left}
+  scoop: {event: ball_in_scoop, lamp: scoop, place: ball-scoop, title: Scoop, from: right}
+  whirlpool: {event: sea_lion_shot, lamp: arrow_left_outer, place: sea-lion, title: Whirlpool, from: right}
+
+groups:
+  main: [lane_1, lane_2, lane_3, green, blue, red, scoop, whirlpool]
+  top_lanes: [lane_1, lane_2, lane_3]
+  ramps: [green, blue, red]
+  eb: [lane_1, red]
+  jackpots: [green, blue, red, scoop]
+
+combos:
+  ramp_run: {shots: [green, blue, red], within: 4s}
+
+card:
+  - {title: CREW, text: "Spell FROST at the top lanes and the orbit. A lit shot starts a crew member's mission.", shots: [top_lanes], explore: mission}
+  - {title: FORTRESS, text: "Each ramp lights a lock. Two locks start the fortress multiball.", shots: [ramps, scoop], explore: fortress}
+  - {title: GLACIER, text: "Five whirlpool turns light the glacier battle at the green ramp.", shots: [whirlpool, green], explore: glacier}
+  - {title: FROST QUEEN, text: "The top lanes alternate a mystery and the queen's tasks at the scoop.", shots: [top_lanes, scoop], explore: queen}
+  - {title: SEASONS, text: "Three sea lion spins light the scoop. Pick a season and play its five acts.", shots: [whirlpool, scoop], explore: season}
+  - {title: PARADE, text: "Four blue or red ramps raise the flags. The red ramp then starts the parade.", shots: [blue, red], explore: parade}
+  - {title: LEAGUE, text: "The green ramp starts tryouts. Win three matches for the league multiball.", shots: [green], explore: league}
+  - {title: GRAND FINALE, text: "Collect all five tokens to light the grand finale at the scoop.", shots: [scoop], explore: finale}

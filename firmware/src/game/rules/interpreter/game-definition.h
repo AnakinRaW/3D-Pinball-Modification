@@ -39,26 +39,28 @@ constexpr uint8_t RULE_KINDS = uint8_t(RuleKind::CHOICE) + 1;
 
 struct GameDefinition {
     /// The most modes a game declares, the base mode included.
-    static constexpr uint8_t MODES =
-        24;   // a decision: a mode for each mission, multiball and bonus
+    static constexpr uint8_t MODES = 64;   // a decision: the modes of two games of 30 modes
     /// The most objects of rules a game declares.
-    static constexpr uint8_t OBJECTS = 64;   // a decision: a few timers, counters and shots a mode
+    static constexpr uint8_t OBJECTS = 128;   // a decision: a few timers, counters and shots a mode
     /// The most handlers of the modes together, the delayed ones included.
-    static constexpr uint8_t HANDLERS = 128;   // a decision: five events a mode
-    /// The most lamps the modes light while they run.
-    static constexpr uint8_t MODE_LAMPS = 32;
+    static constexpr uint16_t HANDLERS = 640;   // a decision: ten events a mode
+    /// The most entries of the modes' lamps together. A lamp that several modes light counts once
+    /// for each of them.
+    static constexpr uint8_t MODE_LAMPS = 96;
     /// The most texts the lists of the entries hold together: the events of a handler, a counter
     /// or a mode's start, the shots of a group, and the action lines.
-    static constexpr uint16_t TEXTS = 512;   // a decision: four lines for each handler
+    static constexpr uint16_t TEXTS = 2048;   // a decision: four lines for each handler
     /// The most weights of the award lists together.
-    static constexpr uint8_t WEIGHTS = 64;
+    static constexpr uint8_t WEIGHTS = 128;
     /// The room for the names of events the builder joins from their parts, such as
     /// timer.clock.done, each with its end.
-    static constexpr uint16_t JOINED_BYTES = 2048;   // a decision: 128 names of 16 characters
-    /// The longest name of an event, its end included.
-    static constexpr uint8_t JOINED_NAME_BYTES = 64;
+    static constexpr uint16_t JOINED_BYTES = 4096;   // a decision: 256 names of 16 characters
+    /// The longest name of an event with its condition, its end included.
+    static constexpr uint8_t JOINED_NAME_BYTES = 128;
     /// The settings of a game, which fill a page of the host's settings.
     static constexpr uint8_t SETTINGS = 8;   // a decision: one page of the host
+    /// The lines of a game's rule card.
+    static constexpr uint8_t CARD_LINES = 8;   // a decision: an apron card's lines
     /// The balls each player plays unless the game sets them.
     static constexpr uint8_t BALLS = 3;   // a decision: as most pinball machines
     /// The mode that stands for the game, for an object no mode holds.
@@ -71,6 +73,8 @@ struct GameDefinition {
         uint8_t size = 1;
         const char* times = nullptr;      // the multiplier's name, nullptr for none
         const char* champion = nullptr;   // the title of its champion category, nullptr for none
+        const char* title = nullptr;      // a machine variable's title on the page of the game's
+                                          // statistics, nullptr where the page leaves it out
         EntryPlace at;
     };
 
@@ -112,6 +116,7 @@ struct GameDefinition {
         int64_t from = 0;              // a hurry-up's start value
         int64_t to = 0;                // a hurry-up's end value
         int32_t target = 0;            // a counter's target, the awards of a list
+        const char* line = nullptr;    // a counter's target or a hurry-up's start as an expression
         bool repeat = false;           // a counter, an accrual and a sequence
         bool flag = false;             // a sequence's or a combo's order, a shot that stays lit
         const char* event = nullptr;   // the event that hits a shot, a choice's default option
@@ -133,12 +138,17 @@ struct GameDefinition {
         EntryPlace at;
     };
 
-    /// A lamp or a group a mode lights while it runs.
+    /// A lamp or a group a mode lights while it runs, or while a condition holds.
     struct ModeLamp {
         uint8_t mode = 0;
         const char* lamp = nullptr;
         LampColor color = LampColor::WHITE;
         EntryPlace at;
+        const char* when = nullptr;   // the condition, nullptr for the whole of the mode
+        LampEffect effect = LampEffect::STEADY;
+        bool paired = false;               // a blink or a pulse names its second color
+        LampColor with = LampColor::OFF;   // the second color, where paired
+        uint32_t periodMs = 0;             // one blink or pulse, 0 for the default
     };
 
     /// A setting, which the operator sets on the game's page of the host's settings.
@@ -149,6 +159,16 @@ struct GameDefinition {
         int32_t min = 0;               // a number's range, the options' numbers for options
         int32_t max = 0;
         Texts options;   // the options' names, none for a number
+        EntryPlace at;
+    };
+
+    /// A line of the rule card: a feature in capitals, a sentence on it, the shots or groups whose
+    /// badges it places and the mode whose steps explain it.
+    struct CardLine {
+        const char* title = nullptr;
+        const char* text = nullptr;
+        Texts shots;
+        const char* explore = nullptr;   // nullptr for none
         EntryPlace at;
     };
 
@@ -172,13 +192,15 @@ struct GameDefinition {
     Object objects[OBJECTS];
     uint8_t objectCount = 0;
     Handler handlers[HANDLERS];
-    uint8_t handlerCount = 0;
+    uint16_t handlerCount = 0;
     ModeLamp lamps[MODE_LAMPS];
     uint8_t lampCount = 0;
     const char* texts[TEXTS] = {};
     uint16_t textCount = 0;
     uint8_t weights[WEIGHTS] = {};
     uint8_t weightCount = 0;
+    CardLine card[CARD_LINES];
+    uint8_t cardCount = 0;
     char names[JOINED_BYTES] = {};   // the joined names, one after the other, each with its end
     uint16_t nameBytes = 0;
     /// The first table an entry found full, nullptr while every entry found room.

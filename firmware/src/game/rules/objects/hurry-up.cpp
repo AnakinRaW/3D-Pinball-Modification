@@ -17,10 +17,15 @@ HurryUp::HurryUp(RuleContext& context, uint16_t slot, int64_t from, int64_t to, 
       done(done) {}
 
 void HurryUp::start() {
+    start(from);
+}
+
+void HurryUp::start(int64_t value) {
     State& s = states[player()];
     s.active = true;
+    s.from = value;
     s.step = 0;
-    rules.variables.set(slot, from);
+    rules.variables.set(slot, value);
     nextUs = now() + STEP_MS * US_PER_MS;
     rules.scheduler.start(*this, STEP, nextUs);
 }
@@ -40,9 +45,9 @@ void HurryUp::fired(uint8_t, uint32_t time) {
     // Each step lands on the line from the start to the end value, so rounding never adds up and
     // the last step lands on the end value. The fall splits into whole steps and a rest, so the
     // product with the steps taken stays inside 64 bits for every pair of values.
-    const int64_t fall = saturatingSubtract(from, to);
+    const int64_t fall = saturatingSubtract(s.from, to);
     const int64_t fallen = fall / steps * s.step + fall % steps * s.step / steps;
-    rules.variables.set(slot, saturatingSubtract(from, fallen));
+    rules.variables.set(slot, saturatingSubtract(s.from, fallen));
     if (s.step >= steps) {
         s.active = false;
         rules.scheduler.raise(done);

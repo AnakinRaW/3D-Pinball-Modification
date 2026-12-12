@@ -13,7 +13,8 @@ public:
     enum class Value : uint8_t {
         WHOLE,           // a whole number from min to max
         WHOLE_OR_NAME,   // a whole number from min to max, or a name such as a setting's
-        DURATION,        // a time such as 1500ms or 20s, or a whole number of milliseconds
+        WHOLE_OR_LINE,   // a whole number from min to max, or an expression such as a variable
+        DURATION,        // a time such as 1500ms, 20s or 2min, or a whole number of milliseconds
         TEXT,            // a text
         TEXTS,           // a text or a list of texts, such as events
         FLAG,            // true or false
@@ -25,6 +26,7 @@ public:
         TIMED_LINES,     // LINES, whose list may hold items such as "after 1500ms" with later lines
         SECTION,         // the keys of keys
         NAMED,           // names the game chooses, each holding what keys[0] describes
+        LIST,            // a list whose items each hold what keys[0] describes
         HANDLERS,        // events, each holding lines, a list with lines for later, or a section
         NEWER,           // a key of the format that a newer firmware reads
     };
@@ -54,6 +56,8 @@ public:
     static constexpr const char* AFTER = "after ";
     /// The names of a variable's scopes, in the order of Scope.
     static constexpr const char* SCOPE_NAMES[] = {"player", "ball", "game", "machine"};
+    /// The flippers a shot's arrow starts at.
+    static constexpr const char* FLIPPER_NAMES[] = {"left", "right"};
     /// The names of an award list's orders, in the order of AwardList::Order.
     static constexpr const char* ORDER_NAMES[] = {"listed", "shuffled", "weighted"};
 
@@ -71,8 +75,9 @@ public:
     /// @return  nullptr where the section has no such key, or where @p section is no SECTION.
     static const Key* find(const Key& section, const char* name);
 
-    /// Gets the entry of a NAMED key of a SECTION, such as a timer of a mode's timers.
+    /// Gets the entry of a NAMED or a LIST key of a SECTION, such as a timer of a mode's timers
+    /// or a line of the rule card.
     ///
-    /// @return  nullptr where the section has no such NAMED key.
+    /// @return  nullptr where the section has no such NAMED or LIST key.
     static const Key* entry(const Key& section, const char* name);
 };

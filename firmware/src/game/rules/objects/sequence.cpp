@@ -23,26 +23,29 @@ void Sequence::event(const RuleEvent& e) {
     if (s.stopped || stepCount == 0) {
         return;
     }
-    bool next = false;
+    // The step the event took, which the events carry as their source from 1.
+    uint8_t step = UINT8_MAX;
     if (ordered) {
-        next = steps[s.run % stepCount].matches(e);
+        const uint8_t at = uint8_t(s.run % stepCount);
+        step = steps[at].matches(e) ? at : UINT8_MAX;
     } else {
-        for (uint8_t i = 0; i < stepCount && !next; ++i) {
-            next = steps[i].matches(e);
+        for (uint8_t i = 0; i < stepCount && step == UINT8_MAX; ++i) {
+            step = steps[i].matches(e) ? i : UINT8_MAX;
         }
     }
-    if (!next) {
+    if (step == UINT8_MAX) {
         return;
     }
+    const uint8_t source = uint8_t(step + 1);
     if (s.run < UINT16_MAX) {
         ++s.run;
     }
-    rules.scheduler.raise(events.advanced, s.run);
+    rules.scheduler.raise(events.advanced, s.run, source);
     if (ordered && events.done != NO_EVENT && s.run >= stepCount) {
         s.run = 0;
         s.stopped = !repeat;
         rules.scheduler.cancelAll(*this);
-        rules.scheduler.raise(events.done, stepCount);
+        rules.scheduler.raise(events.done, stepCount, source);
         return;
     }
     if (windowUs > 0) {

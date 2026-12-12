@@ -9,7 +9,7 @@
 class Counter : public Rule {
 public:
     /// The most events a counter counts.
-    static constexpr uint8_t EVENTS_MAX = 4;   // a decision: a group of targets or of lanes
+    static constexpr uint8_t EVENTS_MAX = 16;   // a decision: every switch kind of the playfield
 
     /// The events the counter raises.
     struct Events {
@@ -26,6 +26,14 @@ public:
             bool repeat, Events events);
 
     void event(const RuleEvent& e) override;
+
+    /// Sets the count that completes the counter, as an expression of the game gives it.
+    ///
+    /// @param target  Below 1 counts as 1. A count already at it completes at the next event.
+    void setTarget(int32_t target);
+
+    /// Gets the count that completes the counter.
+    int32_t goal() const { return target; }
 
     /// Gets the count of the player up.
     int32_t value() const { return states[player()].count; }
@@ -44,7 +52,7 @@ private:
 
     EventMatch counts[EVENTS_MAX];
     const uint8_t countCount;
-    const int32_t target;
+    int32_t target;
     const bool repeat;
     const Events events;
     State states[PLAYERS];

@@ -159,11 +159,10 @@ FRAME     the panel in landscape, pixels across  = 320
 LVGL      its two buffers of the whole screen in
           RAM2                                   = 300 KB
           its refresh period                       33 ms
-          the picture memory, the PSRAM the log's
-          and the debug buffers and the sound's
-          rings leave                            = 7 MB
+          the picture memory, the PSRAM the
+          firmware's static variables leave      = 6 MB
           the opaque full-screen pictures it
-          holds                                  = 48
+          holds                                  = 42
 MOVIE     the frame rate of every movie            25 Hz
           one frame                              = 40 ms
           the movie the frames read ahead hold   = 1000 ms

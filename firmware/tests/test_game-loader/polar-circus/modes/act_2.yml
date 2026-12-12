@@ -1,0 +1,19 @@
+priority: 20
+title: Juggling
+about: An act of the season, timed and worth what is left of its value.
+group: acts
+start_on: [mode.act_1.completed, mode.act_1.failed]
+timeout: 30s
+done_when: act_done == 1
+lamps:
+  top_lane_2: amber
+accruals:
+  balls: {events: [shot.lane_1.hit, shot.lane_2.hit, shot.lane_3.hit]}
+hurry:
+  value_2: {from: 750000, to: 0, over: 30s}
+on:
+  mode.act_2.started: act_done = 0
+  accrual.balls.done: act_done = 1
+  sea_lion_shot{abs(event.value) >= 360}: timer.add act_2 5s
+  mode.act_2.completed: [score += value_2 * season + 250000 * streak, streak += 1, acts_done += 1]
+  mode.act_2.failed: streak = 0

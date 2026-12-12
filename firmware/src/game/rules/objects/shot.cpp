@@ -26,35 +26,79 @@ void Shot::event(const RuleEvent& e) {
     s.hitOnce = true;
     s.hitUs = e.time;
     rules.scheduler.raise(events.hit);
-    if (s.lit) {
-        rules.scheduler.raise(events.collected, s.color);
+    if (lit()) {
+        const uint8_t at = topAt();
+        rules.scheduler.raise(events.collected, s.marks.marks[at].color);
         if (!stay) {
-            unlight();
+            remove(at);
+            tell();
         }
     }
 }
 
-void Shot::light(uint8_t color, uint8_t key) {
-    State& s = states[player()];
-    s.lit = true;
-    s.color = color;
-    s.key = key;
+void Shot::light(uint8_t color, uint8_t key, uint8_t priority) {
+    Marks& m = states[player()].marks;
+    for (uint8_t i = 0; i < m.count; ++i) {
+        if (m.marks[i].key == key) {
+            remove(i);
+            break;
+        }
+    }
+    if (m.count >= MARKS_MAX) {
+        uint8_t lowest = 0;
+        for (uint8_t i = 1; i < m.count; ++i) {
+            if (m.marks[i].priority < m.marks[lowest].priority) {
+                lowest = i;
+            }
+        }
+        remove(lowest);
+    }
+    m.marks[m.count++] = Mark{color, key, priority};
     tell();
 }
 
 void Shot::unlight() {
-    State& s = states[player()];
-    if (s.lit) {
-        s.lit = false;
-        s.color = DEFAULT_COLOR;
+    Marks& m = states[player()].marks;
+    if (m.count > 0) {
+        m.count = 0;
         tell();
     }
 }
 
 void Shot::release(uint8_t key) {
-    if (states[player()].key == key) {
-        unlight();
+    Marks& m = states[player()].marks;
+    for (uint8_t i = 0; i < m.count; ++i) {
+        if (m.marks[i].key == key) {
+            remove(i);
+            tell();
+            return;
+        }
     }
+}
+
+void Shot::take(const Marks& marks) {
+    states[player()].marks = marks;
+    tell();
+}
+
+uint8_t Shot::topAt() const {
+    const Marks& m = states[player()].marks;
+    uint8_t best = 0;
+    // The later of two equal priorities wins, so the scan keeps the last.
+    for (uint8_t i = 1; i < m.count; ++i) {
+        if (m.marks[i].priority >= m.marks[best].priority) {
+            best = i;
+        }
+    }
+    return best;
+}
+
+void Shot::remove(uint8_t at) {
+    Marks& m = states[player()].marks;
+    for (uint8_t i = at; i + 1 < m.count; ++i) {
+        m.marks[i] = m.marks[i + 1];
+    }
+    m.count = uint8_t(m.count - 1);
 }
 
 int32_t Shot::agoMs() const {
@@ -70,7 +114,7 @@ void Shot::enter() {
 }
 
 void Shot::resetPlayer(uint8_t p) {
-    const bool shown = p == player() && states[p].lit;
+    const bool shown = p == player() && states[p].marks.count > 0;
     states[p] = State{};
     if (shown) {
         tell();

@@ -100,9 +100,10 @@ export function runFast(m: RunModule, ms: number, read?: (events: LoggedEvent[])
 export const GAME_STAGES = new Set(["launching", "playing"]);
 
 // Runs a fresh instance pass by pass until its host starts a game, starting the game given where
-// the game choice shows. Gets the module's time in µs of the pass that started it, or null where no
-// game started within GAME_WITHIN_MS.
-export function runToGame(m: RunModule, game: string): number | null {
+// the game choice shows, with its draws from the seed given. Gets the module's time in µs of the
+// pass that started it, or null where no game started within GAME_WITHIN_MS.
+export function runToGame(m: RunModule, game: string, seed: number): number | null {
+  m.hostSeed(seed);
   for (let t = 0; t < GAME_WITHIN_MS; ++t) {
     if (m.hostStage() === "choice") m.screenPlay(game);
     m.step(1);
@@ -112,10 +113,9 @@ export function runToGame(m: RunModule, game: string): number | null {
 }
 
 // Feeds a run's events into a module whose host started the run's game in the pass at the module's
-// time startUs, each at its time after that start. Gets false for a run of a game the module's
-// firmware does not carry.
+// time startUs, each at its time after that start. Gets false where the host started another game.
 export function startPlayback(m: RunModule, run: Recording, startUs: number): boolean {
-  if (!m.firmwareGames().some((g) => g.id === run.game)) return false;
+  if (m.hostGame() !== run.game) return false;
   // the feed publishes by time, so an event stamped before the one the host took ahead of it goes in at
   // that one's time and keeps the host's order
   let at = 0;

@@ -141,6 +141,52 @@ bool CardGame::writeSettings(const FileSystem& files, CardWait* wait) {
     return e != nullptr && e->writeSettings(files, wait);
 }
 
+uint8_t CardGame::statCount() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->statCount() : 0;
+}
+
+bool CardGame::stat(uint8_t i, GameStat& out) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr && e->stat(i, out);
+}
+
+bool CardGame::readStats(const FileSystem& files, CardWait* wait) {
+    Quiet quiet;
+    bool read = false;
+    GameInterpreter& e = games->bind(*this, quiet, read);
+    return read && e.check(games->machine) && e.readStats(files, wait);
+}
+
+bool CardGame::resetStats(const FileSystem& files, CardWait* wait) {
+    Quiet quiet;
+    bool read = false;
+    GameInterpreter& e = games->bind(*this, quiet, read);
+    return read && e.check(games->machine) && e.resetStats(files, wait);
+}
+
+const GameDefinition* CardGame::rules() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->rules() : nullptr;
+}
+
+uint8_t CardGame::ballsEach() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->ballsEach() : 0;
+}
+
+bool CardGame::readRules(const FileSystem& files, CardWait* wait) {
+    Quiet quiet;
+    bool read = false;
+    GameInterpreter& e = games->bind(*this, quiet, read);
+    // A card that cannot read the settings leaves their defaults, which the card shows.
+    const bool sound = read && e.check(games->machine);
+    if (sound) {
+        e.readRules(files, wait);
+    }
+    return sound;
+}
+
 void CardGame::seed(uint32_t value) {
     nextSeed = value;
     seeded = true;

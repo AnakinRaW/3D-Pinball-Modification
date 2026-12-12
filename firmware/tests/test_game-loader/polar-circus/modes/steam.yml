@@ -1,0 +1,35 @@
+priority: 50
+title: "Full Steam"
+about: "Every shot but the blue ramp builds the jackpot. The blue ramp starts a multiball."
+done_when: steam_stage == 1
+on:
+  "mode.steam.started":
+    - "steam_jp = 1000000"
+    - "steam_stage = 0"
+    - "light main white"
+    - "unlight blue"
+    - "light blue green"
+  "shot.lane_1.collected":
+    - "steam_jp += 500000"
+    - "light lane_1 white"
+  "shot.lane_2.collected":
+    - "steam_jp += 500000"
+    - "light lane_2 white"
+  "shot.lane_3.collected":
+    - "steam_jp += 500000"
+    - "light lane_3 white"
+  "shot.green.collected":
+    - "steam_jp += 500000"
+    - "light green white"
+  "shot.red.collected":
+    - "steam_jp += 500000"
+    - "light red white"
+  "shot.scoop.collected":
+    - "steam_jp += 500000"
+    - "light scoop white"
+  "shot.whirlpool.collected":
+    - "steam_jp += 500000"
+    - "light whirlpool white"
+  "shot.blue.collected":
+    - "steam_stage = 1"
+    - "start steam_mb"

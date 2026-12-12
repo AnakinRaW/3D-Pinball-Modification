@@ -52,7 +52,9 @@ constexpr Mark MARKS[] = {{"top left", 16, 16},
 using test::display;
 using test::touch;
 static bool begun = false;
-EXTMEM static uint8_t frame[W * H * BYTES_PER_PIXEL] __attribute__((aligned(32)));
+// in the PSRAM the programs share
+static_assert(W * H * BYTES_PER_PIXEL <= test::SCRATCH_BYTES, "the frame fits the scratch");
+static uint8_t* const frame = test::scratch();
 static volatile bool frameOut = false;
 static DriverEvent taken[EVENTS];
 

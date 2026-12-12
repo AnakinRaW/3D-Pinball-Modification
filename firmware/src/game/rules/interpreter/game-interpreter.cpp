@@ -11,6 +11,7 @@
 #include "game/machine.h"
 #include "game/game-drain.h"
 #include "game/game-scoop.h"
+#include "game/rules/loader/game-directory.h"
 #include "game/rules/loader/settings-file.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
@@ -34,11 +35,13 @@ constexpr const char* KIND_EVENTS[RULE_KINDS][EVENTS_MAX] = {
     {"picked", nullptr, nullptr},
 };
 
-/// The events a mode raises, then the hidden end of its time limit.
+/// The events a mode raises. Its time limit is a timer named after the mode, whose events follow:
+/// its end, then the tick it never raises.
 constexpr uint8_t MODE_COMPLETED = 0;
 constexpr uint8_t MODE_FAILED = 1;
 constexpr uint8_t MODE_TIMED_OUT = 2;
-constexpr uint8_t MODE_EVENTS = 3;
+constexpr uint8_t MODE_STARTED = 4;
+constexpr uint8_t MODE_EVENTS = 5;
 
 /// The fields of the event in hand, as event.<field> names them.
 constexpr const char* FIELD_NAMES[] = {"source", "value", "x", "y"};
@@ -51,6 +54,14 @@ const Paint PAINTS[] = {Color::WHITE, Color::RED,   Color::GREEN,
                         Color::BLUE,  Color::AMBER, Paint(RainbowColors_p, By::POSITION)};
 constexpr int32_t COLOR_COUNT = sizeof LAMP_COLOR_NAMES / sizeof LAMP_COLOR_NAMES[0];
 static_assert(sizeof PAINTS / sizeof PAINTS[0] == COLOR_COUNT, "every lamp color has a paint");
+/// The paint of a mode lamp's color, which lights dark for off.
+Paint paintOf(LampColor color) {
+    return color == LampColor::OFF ? Paint(Color::BLACK) : PAINTS[uint8_t(color)];
+}
+
+/// The time of one blink or one pulse of a mode's lamp that names none.
+constexpr uint32_t LAMP_PERIOD_MS = 1000;   // a decision: a blink a second
+
 /// The color word that darkens a lamp, which a lamp action takes.
 constexpr const char* OFF = "off";
 constexpr int32_t OFF_COLOR = -1;
@@ -78,6 +89,7 @@ enum Command : uint8_t {
     EXTRA_BALL,
     BALL_ADD,
     SCOOP_EJECT,
+    RAISE,
 };
 
 struct CommandName {
@@ -87,7 +99,7 @@ struct CommandName {
 };
 
 constexpr CommandName COMMANDS[] = {
-    {"start", START, "w"},
+    {"start", START, "wV"},
     {"stop", STOP, "W"},
     {"sound", SOUND, "w"},
     {"music", MUSIC, "wV"},
@@ -108,7 +120,15 @@ constexpr CommandName COMMANDS[] = {
     {"extra_ball", EXTRA_BALL, ""},
     {"ball.add", BALL_ADD, ""},
     {"scoop.eject", SCOOP_EJECT, ""},
+    {"raise", RAISE, "wV"},
 };
+
+/// The word that opens a line raising an event of the game, with the space after it.
+constexpr char RAISE_LINE[] = "raise ";
+
+/// A start's word that names a group of modes is the place of a member plus this offset, which lies
+/// past every mode's place.
+constexpr int32_t GROUP_WORD = 0x100;
 
 /// What a lamp's name names, as findLamp() gives it: a lamp, a group of the lamps, or a strip from
 /// STRIP_TARGET on, in the order of STRIP_NAMES.
@@ -286,7 +306,7 @@ void GameInterpreter::start(Machine& on) {
     }
     for (uint8_t i = 0; i < objectCount; ++i) {
         objects[i].rule->resetAll();
-        objects[i].lampOn = false;
+        objects[i].paintedCount = 0;
     }
     for (uint8_t i = 0; i < modeCount; ++i) {
         for (uint8_t p = 0; p < VariableStore::PLAYERS; ++p) {
@@ -787,6 +807,7 @@ bool GameInterpreter::build(Machine& on, FileReport& report) {
     declareObjects(report);
     declareButtons(on, report);
     declareSettings(report);
+    declareRaised(report);
     makeObjects(on, report);
     resolveModes(on, report);
     compileHandlers(report);
@@ -905,8 +926,9 @@ void GameInterpreter::declareObjects(FileReport& report) {
             problem(report, d.at, "%s \"%s\" belongs to no mode", KIND_NAMES[uint8_t(d.kind)],
                     d.name);
         }
-        if (findObject(d.kind, d.name, strlen(d.name)) != UINT8_MAX) {
-            problem(report, d.at, "%s \"%s\" declared twice", KIND_NAMES[uint8_t(d.kind)], d.name);
+        if (findIn(d.kind, d.name, strlen(d.name), d.mode) != UINT8_MAX) {
+            problem(report, d.at, "%s \"%s\" declared twice in a mode", KIND_NAMES[uint8_t(d.kind)],
+                    d.name);
         }
         Object& o = objects[objectCount++];
         o.kind = d.kind;
@@ -996,6 +1018,64 @@ bool GameInterpreter::writeSettings(const FileSystem& files, CardWait* wait) {
            SettingsFile::write(files, id(), definition, settings, wait);
 }
 
+uint8_t GameInterpreter::statCount() const {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < definition.variableCount; ++i) {
+        const GameDefinition::Variable& v = definition.variables[i];
+        n = uint8_t(n + (v.scope == Scope::MACHINE && v.title != nullptr ? 1 : 0));
+    }
+    return n;
+}
+
+bool GameInterpreter::stat(uint8_t i, GameStat& out) const {
+    uint8_t n = 0;
+    for (uint8_t k = 0; k < definition.variableCount; ++k) {
+        const GameDefinition::Variable& v = definition.variables[k];
+        if (v.scope != Scope::MACHINE || v.title == nullptr) {
+            continue;
+        }
+        if (n == i) {
+            const uint8_t id = store.find(v.name, strlen(v.name));
+            out.title = v.title;
+            out.value = id == VariableStore::NONE ? v.start : store.get(store.slot(id), 0);
+            return true;
+        }
+        n = uint8_t(n + 1);
+    }
+    return false;
+}
+
+bool GameInterpreter::readStats(const FileSystem& files, CardWait* wait) {
+    if (!machineVariables) {
+        return true;
+    }
+    size_t bytes = 0;
+    if (!GameDirectory::read(files, id(), MACHINE_FILE, machineText, sizeof machineText, bytes,
+                             wait)) {
+        return false;
+    }
+    // A game that never ended has no file, which leaves the start values.
+    if (bytes > 0 && store.readMachine(machineText, bytes) != MachineRead::READ) {
+        logWarning("game", "%s: %s cannot be read for the statistics", id(), MACHINE_FILE);
+        return false;
+    }
+    return true;
+}
+
+bool GameInterpreter::resetStats(const FileSystem& files, CardWait* wait) {
+    for (uint8_t i = 0; i < definition.variableCount; ++i) {
+        const GameDefinition::Variable& v = definition.variables[i];
+        const uint8_t variable = store.find(v.name, strlen(v.name));
+        if (v.scope != Scope::MACHINE || variable == VariableStore::NONE) {
+            continue;
+        }
+        for (uint8_t e = 0; e < store.size(variable); ++e) {
+            store.set(uint16_t(store.slot(variable) + e), v.start);
+        }
+    }
+    return !machineVariables || GameDirectory::remove(files, id(), MACHINE_FILE, wait);
+}
+
 void GameInterpreter::declareButtons(Machine& on, FileReport& report) {
     for (uint8_t m = 0; m < definition.modeCount; ++m) {
         const GameDefinition::Mode& d = definition.modes[m];
@@ -1026,8 +1106,73 @@ void GameInterpreter::declareButtons(Machine& on, FileReport& report) {
     }
 }
 
+void GameInterpreter::declareRaised(FileReport& report) {
+    raisedCount = 0;
+    for (uint16_t i = 0; i < definition.handlerCount; ++i) {
+        const GameDefinition::Handler& d = definition.handlers[i];
+        for (uint16_t k = 0; k < d.actions.count; ++k) {
+            noteRaised(definition.texts[d.actions.first + k], d.at, report);
+        }
+    }
+    const GameDefinition::Phase* phases[] = {&definition.intro, &definition.postGame};
+    for (const GameDefinition::Phase* p : phases) {
+        for (uint16_t k = 0; k < p->actions.count; ++k) {
+            noteRaised(definition.texts[p->actions.first + k], p->at, report);
+        }
+    }
+}
+
+void GameInterpreter::noteRaised(const char* line, const EntryPlace& at, FileReport& report) {
+    constexpr size_t OPEN = sizeof RAISE_LINE - 1;
+    if (strncmp(line, RAISE_LINE, OPEN) != 0) {
+        return;
+    }
+    const char* name = line + OPEN;
+    while (*name == ' ') {
+        ++name;
+    }
+    size_t length = 0;
+    while (name[length] != '\0' && name[length] != ' ') {
+        ++length;
+    }
+    if (length == 0 || findRaised(name, length) != UINT8_MAX) {
+        return;
+    }
+    // A name of its own kind keeps apart from every other event, which all differ in a dot or
+    // name a pinball event.
+    bool plain = length < RAISED_NAME_BYTES;
+    for (size_t i = 0; i < length && plain; ++i) {
+        const char c = name[i];
+        plain = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+    }
+    EventType type{};
+    if (!plain || pinballEventType(name, length, type)) {
+        problem(report, at,
+                "raise \"%.*s\": a name of letters, digits and _ that names no "
+                "pinball event",
+                int(length), name);
+        return;
+    }
+    if (raisedCount >= RAISED) {
+        problem(report, at, "raise \"%.*s\": past the %u events kept", int(length), name,
+                unsigned(RAISED));
+        return;
+    }
+    raised[raisedCount++] = Raised{name, uint8_t(length), nextEvent++};
+}
+
+uint8_t GameInterpreter::findRaised(const char* name, size_t length) const {
+    for (uint8_t i = 0; i < raisedCount; ++i) {
+        if (raised[i].length == length && strncmp(raised[i].name, name, length) == 0) {
+            return i;
+        }
+    }
+    return UINT8_MAX;
+}
+
 uint8_t GameInterpreter::resolveEvents(GameDefinition::Texts texts, EventMatch* out, uint8_t room,
-                                       const EntryPlace& at, const char* what, FileReport& report) {
+                                       const EntryPlace& at, const char* what, FileReport& report,
+                                       uint16_t* when, uint8_t mode) {
     if (texts.count > room) {
         problem(report, at, "%s names %u events, more than %u", what, unsigned(texts.count),
                 unsigned(room));
@@ -1035,18 +1180,51 @@ uint8_t GameInterpreter::resolveEvents(GameDefinition::Texts texts, EventMatch* 
     uint8_t n = 0;
     for (uint16_t i = 0; i < texts.count && n < room; ++i) {
         const char* text = definition.texts[texts.first + i];
-        if (resolveEvent(text, out[n])) {
-            ++n;
-        } else {
+        uint16_t condition = UINT16_MAX;
+        const bool known = when != nullptr
+                               ? resolveConditional(text, out[n], condition, mode, at, report)
+                               : resolveEvent(text, out[n], mode);
+        if (!known) {
             problem(report, at, "%s: event \"%s\" unknown", what, text);
+            continue;
         }
+        if (when != nullptr) {
+            when[n] = condition;
+        }
+        ++n;
     }
     return n;
 }
 
+bool GameInterpreter::resolveConditional(const char* text, EventMatch& out, uint16_t& when,
+                                         uint8_t mode, const EntryPlace& at, FileReport& report) {
+    when = UINT16_MAX;
+    const char* open = strchr(text, '{');
+    if (open == nullptr) {
+        return resolveEvent(text, out, mode);
+    }
+    const size_t length = strlen(text);
+    const size_t eventLength = size_t(open - text);
+    char event[GameDefinition::JOINED_NAME_BYTES];
+    if (text[length - 1] != '}' || eventLength >= sizeof event) {
+        return false;
+    }
+    memcpy(event, text, eventLength);
+    event[eventLength] = '\0';
+    if (!resolveEvent(event, out, mode)) {
+        return false;
+    }
+    // The condition runs from after the brace to before the closing one.
+    compile(open + 1, length - eventLength - 2, false, mode, at, report, when);
+    return true;
+}
+
 void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
     (void)on;
-    EventMatch matches[Sequence::STEPS_MAX] = {};
+    // The events of a counter, an accrual or a sequence, as many as the largest takes.
+    constexpr uint8_t MATCHES =
+        Counter::EVENTS_MAX > Sequence::STEPS_MAX ? Counter::EVENTS_MAX : Sequence::STEPS_MAX;
+    EventMatch matches[MATCHES] = {};
     // The groups take their shots, so every other object comes first.
     for (uint8_t pass = 0; pass < 2; ++pass) {
         for (uint8_t i = 0; i < definition.objectCount; ++i) {
@@ -1065,9 +1243,11 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
                 o.rule = timers.make(context, d.ms, d.tickMs, GameTimer::Events{e, EventId(e + 1)});
                 break;
             case RuleKind::COUNTER: {
-                const uint8_t n =
-                    resolveEvents(d.texts, matches, Counter::EVENTS_MAX, d.at, d.name, report);
-                if (d.target < 1) {
+                const uint8_t n = resolveEvents(d.texts, matches, Counter::EVENTS_MAX, d.at, d.name,
+                                                report, nullptr, d.mode);
+                if (d.line != nullptr) {
+                    compile(d.line, false, d.mode, d.at, report, o.line);
+                } else if (d.target < 1) {
                     problem(report, d.at, "counter \"%s\": target below 1", d.name);
                 }
                 o.rule = counters.make(context, matches, n, d.target, d.repeat,
@@ -1075,15 +1255,15 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
                 break;
             }
             case RuleKind::ACCRUAL: {
-                const uint8_t n =
-                    resolveEvents(d.texts, matches, Accrual::STEPS_MAX, d.at, d.name, report);
+                const uint8_t n = resolveEvents(d.texts, matches, Accrual::STEPS_MAX, d.at, d.name,
+                                                report, nullptr, d.mode);
                 o.rule = accruals.make(context, matches, n, d.repeat,
                                        Accrual::Events{e, EventId(e + 1)});
                 break;
             }
             case RuleKind::SEQUENCE: {
-                const uint8_t n =
-                    resolveEvents(d.texts, matches, Sequence::STEPS_MAX, d.at, d.name, report);
+                const uint8_t n = resolveEvents(d.texts, matches, Sequence::STEPS_MAX, d.at, d.name,
+                                                report, nullptr, d.mode);
                 if (d.ms > Sequence::WINDOW_MAX_MS) {
                     problem(report, d.at, "sequence \"%s\": window out of range", d.name);
                 }
@@ -1206,6 +1386,9 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
                     problem(report, d.at, "hurry \"%s\": variable unknown or span out of range",
                             d.name);
                 }
+                if (d.line != nullptr) {
+                    compile(d.line, false, d.mode, d.at, report, o.line);
+                }
                 o.rule = hurries.make(context, v == VariableStore::NONE ? 0 : store.slot(v), d.from,
                                       d.to, d.ms, e);
                 break;
@@ -1218,11 +1401,16 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
             }
         }
     }
-    // A mode's time limit is a timer of the mode, which no name reaches.
+    // A mode's time limit is a timer of the mode under the mode's name, which the actions can
+    // give more time.
     for (uint8_t m = 0; m < definition.modeCount; ++m) {
         const GameDefinition::Mode& d = definition.modes[m];
         if (d.timeoutMs == 0) {
             continue;
+        }
+        if (findIn(RuleKind::TIMER, d.name, strlen(d.name), m) != UINT8_MAX) {
+            problem(report, d.at, "mode \"%s\": a timer of the same name stands for its timeout",
+                    d.name);
         }
         GameTimer* t =
             timers.make(context, d.timeoutMs, 0,
@@ -1234,8 +1422,10 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
         }
         Object& o = objects[objectCount];
         o.kind = RuleKind::TIMER;
+        o.name = d.name;
         o.mode = m;
         o.rule = t;
+        o.firstEvent = EventId(modes[m].firstEvent + MODE_TIMED_OUT);
         modes[m].timeout = objectCount++;
     }
 }
@@ -1244,8 +1434,10 @@ void GameInterpreter::resolveModes(Machine& on, FileReport& report) {
     for (uint8_t i = 0; i < definition.modeCount; ++i) {
         const GameDefinition::Mode& d = definition.modes[i];
         ModeRun& run = modes[i];
-        run.startCount = resolveEvents(d.startOn, run.startOn, START_EVENTS, d.at, d.name, report);
-        run.stopCount = resolveEvents(d.stopOn, run.stopOn, START_EVENTS, d.at, d.name, report);
+        run.startCount = resolveEvents(d.startOn, run.startOn, START_EVENTS, d.at, d.name, report,
+                                       run.startWhen, i);
+        run.stopCount = resolveEvents(d.stopOn, run.stopOn, START_EVENTS, d.at, d.name, report,
+                                      run.stopWhen, i);
         if (d.doneWhen != nullptr) {
             compile(d.doneWhen, false, i, d.at, report, run.doneWhen);
         }
@@ -1270,12 +1462,15 @@ void GameInterpreter::resolveModes(Machine& on, FileReport& report) {
             problem(report, l.at, "mode \"%s\": lamp \"%s\" unknown", definition.modes[l.mode].name,
                     l.lamp);
         }
-        lampColor[i] = int8_t(l.color);
+        lampWhen[i] = UINT16_MAX;
+        if (l.when != nullptr) {
+            compile(l.when, false, l.mode, l.at, report, lampWhen[i]);
+        }
     }
 }
 
 void GameInterpreter::compileHandlers(FileReport& report) {
-    for (uint8_t i = 0; i < definition.handlerCount; ++i) {
+    for (uint16_t i = 0; i < definition.handlerCount; ++i) {
         const GameDefinition::Handler& d = definition.handlers[i];
         if (d.mode >= definition.modeCount) {
             continue;
@@ -1284,7 +1479,8 @@ void GameInterpreter::compileHandlers(FileReport& report) {
         h.mode = d.mode;
         h.take = d.take;
         h.afterUs = d.afterMs * US_PER_MS;
-        if (d.event == nullptr || !resolveEvent(d.event, h.match)) {
+        if (d.event == nullptr ||
+            !resolveConditional(d.event, h.match, h.when, d.mode, d.at, report)) {
             problem(report, d.at, "mode \"%s\": event \"%s\" unknown",
                     definition.modes[d.mode].name, d.event == nullptr ? "" : d.event);
         }
@@ -1324,15 +1520,19 @@ void GameInterpreter::compilePhases(FileReport& report) {
 
 bool GameInterpreter::compile(const char* text, bool action, uint8_t mode, const EntryPlace& at,
                               FileReport& report, uint16_t& out) {
+    return compile(text, strlen(text), action, mode, at, report, out);
+}
+
+bool GameInterpreter::compile(const char* text, size_t length, bool action, uint8_t mode,
+                              const EntryPlace& at, FileReport& report, uint16_t& out) {
     const Names names{*this, mode};
-    const size_t length = strlen(text);
     const CompileResult r =
         action ? compileAction(text, length, names, code + codeUsed, CODE_BYTES - codeUsed)
                : compileExpression(text, length, names, code + codeUsed, CODE_BYTES - codeUsed);
     out = codeUsed;
     if (!r.ok) {
         problem(report, EntryPlace{at.file, at.line, uint16_t(at.column + r.column)},
-                "\"%s\": %s at column %u", text, r.error, unsigned(r.column));
+                "\"%.*s\": %s at column %u", int(length), text, r.error, unsigned(r.column));
         // A game with a mistake never starts, so the line never runs.
         return false;
     }
@@ -1342,9 +1542,35 @@ bool GameInterpreter::compile(const char* text, bool action, uint8_t mode, const
 
 // --- Names --------------------------------------------------------------------------------
 
-uint8_t GameInterpreter::findObject(RuleKind kind, const char* name, size_t length) const {
+uint8_t GameInterpreter::findObject(RuleKind kind, const char* name, size_t length,
+                                    uint8_t mode) const {
+    const char* dot = firstDotOf(name, length);
+    if (dot != nullptr) {
+        const uint8_t m = findMode(name, size_t(dot - name));
+        const char* rest = dot + 1;
+        return m == UINT8_MAX ? UINT8_MAX : findIn(kind, rest, length - size_t(rest - name), m);
+    }
+    const uint8_t own = mode == GameDefinition::GAME ? UINT8_MAX : findIn(kind, name, length, mode);
+    if (own != UINT8_MAX) {
+        return own;
+    }
+    uint8_t found = UINT8_MAX;
     for (uint8_t i = 0; i < objectCount; ++i) {
         if (objects[i].kind == kind && same(name, length, objects[i].name)) {
+            if (found != UINT8_MAX) {
+                return UINT8_MAX;
+            }
+            found = i;
+        }
+    }
+    return found;
+}
+
+uint8_t GameInterpreter::findIn(RuleKind kind, const char* name, size_t length,
+                                uint8_t mode) const {
+    for (uint8_t i = 0; i < objectCount; ++i) {
+        if (objects[i].kind == kind && objects[i].mode == mode &&
+            same(name, length, objects[i].name)) {
             return i;
         }
     }
@@ -1392,7 +1618,7 @@ bool GameInterpreter::findLamp(const char* name, uint8_t& target) const {
     return false;
 }
 
-bool GameInterpreter::resolveEvent(const char* text, EventMatch& out) const {
+bool GameInterpreter::resolveEvent(const char* text, EventMatch& out, uint8_t mode) const {
     const char* colon = strchr(text, ':');
     const size_t length = colon == nullptr ? strlen(text) : size_t(colon - text);
     out.source = EventMatch::ANY;
@@ -1411,6 +1637,11 @@ bool GameInterpreter::resolveEvent(const char* text, EventMatch& out) const {
     }
     if (same(text, length, PLAY_STARTED)) {
         out.id = FIRST_RAISED;
+        return true;
+    }
+    const uint8_t r = findRaised(text, length);
+    if (r != UINT8_MAX) {
+        out.id = raised[r].id;
         return true;
     }
     if (same(text, length, BALL_ENDED)) {
@@ -1456,10 +1687,16 @@ bool GameInterpreter::resolveEvent(const char* text, EventMatch& out) const {
         if (m == UINT8_MAX) {
             return false;
         }
-        if (same(what, whatLength, "completed") || same(what, whatLength, "failed")) {
-            out.id = EventId(modes[m].firstEvent +
-                             (same(what, whatLength, "completed") ? MODE_COMPLETED : MODE_FAILED));
-            return true;
+        const struct {
+            const char* what;
+            uint8_t offset;
+        } MODE_EVENT_NAMES[] = {
+            {"completed", MODE_COMPLETED}, {"failed", MODE_FAILED}, {"started", MODE_STARTED}};
+        for (const auto& n : MODE_EVENT_NAMES) {
+            if (same(what, whatLength, n.what)) {
+                out.id = EventId(modes[m].firstEvent + n.offset);
+                return true;
+            }
         }
         return false;
     }
@@ -1467,7 +1704,7 @@ bool GameInterpreter::resolveEvent(const char* text, EventMatch& out) const {
         if (!same(text, kindLength, KIND_NAMES[k])) {
             continue;
         }
-        const uint8_t o = findObject(RuleKind(k), name, nameLength);
+        const uint8_t o = findObject(RuleKind(k), name, nameLength, mode);
         if (o == UINT8_MAX) {
             return false;
         }
@@ -1482,7 +1719,7 @@ bool GameInterpreter::resolveEvent(const char* text, EventMatch& out) const {
 }
 
 bool GameInterpreter::addState(StateKind kind, uint8_t of, uint16_t& index) {
-    for (uint8_t i = 0; i < stateCount; ++i) {
+    for (uint16_t i = 0; i < stateCount; ++i) {
         if (states[i].kind == kind && states[i].of == of) {
             index = i;
             return true;
@@ -1613,7 +1850,7 @@ bool GameInterpreter::Names::name(const char* text, size_t length, NameRef& out)
         } else {
             for (uint8_t k = 0; k < RULE_KINDS; ++k) {
                 if (strcmp(s.kind, KIND_NAMES[k]) == 0) {
-                    of = game.findObject(RuleKind(k), objectName, nameLength);
+                    of = game.findObject(RuleKind(k), objectName, nameLength, mode);
                 }
             }
         }
@@ -1653,7 +1890,7 @@ bool GameInterpreter::Names::word(uint8_t command, uint8_t position, const char*
                                   size_t length, int32_t& out) const {
     // The object a command names, as the place of a timer, a shot, a group or a list.
     auto object = [&](RuleKind kind) {
-        const uint8_t o = game.findObject(kind, text, length);
+        const uint8_t o = game.findObject(kind, text, length, mode);
         out = o;
         return o != UINT8_MAX;
     };
@@ -1665,7 +1902,17 @@ bool GameInterpreter::Names::word(uint8_t command, uint8_t position, const char*
     case STOP: {
         const uint8_t m = game.findMode(text, length);
         out = m;
-        return m != UINT8_MAX && !game.modes[m].base;
+        if (m != UINT8_MAX) {
+            return !game.modes[m].base;
+        }
+        // start also takes a group of modes, of which the value after it picks one.
+        for (uint8_t g = 0; command == START && g < game.modeCount; ++g) {
+            if (game.modes[g].group != nullptr && same(text, length, game.modes[g].group)) {
+                out = GROUP_WORD + g;
+                return true;
+            }
+        }
+        return false;
     }
     case SOUND:
     case MUSIC:
@@ -1699,6 +1946,11 @@ bool GameInterpreter::Names::word(uint8_t command, uint8_t position, const char*
         return object(RuleKind::TIMER);
     case AWARD:
         return object(RuleKind::AWARDS);
+    case RAISE: {
+        const uint8_t r = game.findRaised(text, length);
+        out = r;
+        return r != UINT8_MAX;
+    }
     default:
         return false;
     }
@@ -1732,7 +1984,8 @@ void GameInterpreter::handle(const RuleEvent& e) {
     stack.walk([&](Mode& m) { return handleIn(modes[static_cast<InterpretedMode&>(m).index], e); });
     for (uint8_t m = 0; m < modeCount; ++m) {
         for (uint8_t k = 0; k < modes[m].stopCount; ++k) {
-            if (modes[m].stopOn[k].matches(e)) {
+            if (modes[m].stopOn[k].matches(e) &&
+                (modes[m].stopWhen[k] == UINT16_MAX || holds(modes[m].stopWhen[k], m))) {
                 stopMode(m, InterpretedMode::Outcome::FAILED);
             }
         }
@@ -1746,7 +1999,8 @@ void GameInterpreter::handle(const RuleEvent& e) {
                 continue;
             }
             for (uint8_t k = 0; k < run.startCount; ++k) {
-                if (run.startOn[k].matches(e)) {
+                if (run.startOn[k].matches(e) &&
+                    (run.startWhen[k] == UINT16_MAX || holds(run.startWhen[k], m))) {
                     startMode(m);
                     break;
                 }
@@ -1759,13 +2013,21 @@ void GameInterpreter::handle(const RuleEvent& e) {
 bool GameInterpreter::handleIn(ModeRun& run, const RuleEvent& e) {
     const uint8_t m = run.mode.index;
     for (uint8_t i = 0; i < objectCount; ++i) {
-        if (objects[i].mode == m) {
-            objects[i].rule->event(e);
+        if (objects[i].mode != m) {
+            continue;
         }
+        // A target from an expression follows the variables it reads up to each count.
+        if (objects[i].kind == RuleKind::COUNTER && objects[i].line != UINT16_MAX) {
+            const int64_t target = evaluate(objects[i].line, m);
+            static_cast<Counter*>(objects[i].rule)
+                ->setTarget(target > INT32_MAX ? INT32_MAX : int32_t(target));
+        }
+        objects[i].rule->event(e);
     }
     bool took = false;
-    for (uint8_t h = 0; h < handlerCount; ++h) {
-        if (handlers[h].mode == m && handlers[h].match.matches(e)) {
+    for (uint16_t h = 0; h < handlerCount; ++h) {
+        if (handlers[h].mode == m && handlers[h].match.matches(e) &&
+            (handlers[h].when == UINT16_MAX || holds(handlers[h].when, m))) {
             runHandler(h);
             took = took || handlers[h].take;
         }
@@ -1773,7 +2035,7 @@ bool GameInterpreter::handleIn(ModeRun& run, const RuleEvent& e) {
     return took;
 }
 
-void GameInterpreter::runHandler(uint8_t handler) {
+void GameInterpreter::runHandler(uint16_t handler) {
     const Handler& h = handlers[handler];
     if (h.afterUs == 0) {
         runLines(h.first, h.count, h.mode);
@@ -1818,10 +2080,14 @@ void GameInterpreter::runLines(uint16_t firstLine, uint8_t count, uint8_t mode) 
 }
 
 bool GameInterpreter::holds(uint16_t at, uint8_t mode) {
+    return evaluate(at, mode) != 0;
+}
+
+int64_t GameInterpreter::evaluate(uint16_t at, uint8_t mode) {
     const uint8_t before = lineMode;
     lineMode = mode;
     ExpressionContext ctx{store, fields, FIELDS, &runner, &runner};
-    const bool result = runExpression(code + at, ctx) != 0;
+    const int64_t result = runExpression(code + at, ctx);
     lineMode = before;
     return result;
 }
@@ -1835,6 +2101,26 @@ void GameInterpreter::settle() {
         }
     }
     stack.sweep();
+    for (uint8_t i = 0; i < definition.lampCount; ++i) {
+        followLamp(i);
+    }
+}
+
+void GameInterpreter::followLamp(uint8_t lamp) {
+    const uint8_t m = definition.lamps[lamp].mode;
+    if (lampWhen[lamp] == UINT16_MAX || m >= modeCount || !stack.running(modes[m].mode)) {
+        return;
+    }
+    const bool lit = holds(lampWhen[lamp], m);
+    if (lit == lampLit[lamp]) {
+        return;
+    }
+    lampLit[lamp] = lit;
+    if (lit) {
+        paintModeLamp(lamp, modes[m].mode.layer());
+    } else {
+        paintLamp(definition.lamps[lamp].lamp, lampTarget[lamp], modes[m].mode.layer(), OFF_COLOR);
+    }
 }
 
 void GameInterpreter::journalBall() {
@@ -1852,6 +2138,27 @@ void GameInterpreter::startMode(uint8_t mode) {
         return;
     }
     stack.start(modes[mode].mode, *machine);
+}
+
+void GameInterpreter::startInGroup(uint8_t member, int64_t place) {
+    const char* group = modes[member].group;
+    // The member at the place is the one with that many names of the group before its own.
+    for (uint8_t m = 0; m < modeCount && place >= 0; ++m) {
+        if (modes[m].group == nullptr || strcmp(modes[m].group, group) != 0) {
+            continue;
+        }
+        int64_t before = 0;
+        for (uint8_t k = 0; k < modeCount; ++k) {
+            if (modes[k].group != nullptr && strcmp(modes[k].group, group) == 0 &&
+                strcmp(modes[k].name, modes[m].name) < 0) {
+                ++before;
+            }
+        }
+        if (before == place) {
+            startMode(m);
+            return;
+        }
+    }
 }
 
 void GameInterpreter::stopMode(uint8_t mode, InterpretedMode::Outcome outcome) {
@@ -1878,7 +2185,12 @@ void GameInterpreter::modeStarted(InterpretedMode& mode) {
         }
         objects[i].rule->reset();
         if (objects[i].kind == RuleKind::HURRY) {
-            static_cast<HurryUp*>(objects[i].rule)->start();
+            HurryUp* hurry = static_cast<HurryUp*>(objects[i].rule);
+            if (objects[i].line == UINT16_MAX) {
+                hurry->start();
+            } else {
+                hurry->start(evaluate(objects[i].line, mode.index));
+            }
         }
         if (objects[i].kind == RuleKind::CHOICE) {
             static_cast<Choice*>(objects[i].rule)->open();
@@ -1888,8 +2200,14 @@ void GameInterpreter::modeStarted(InterpretedMode& mode) {
         static_cast<GameTimer*>(objects[run.timeout].rule)->start();
     }
     for (uint8_t i = 0; i < definition.lampCount; ++i) {
-        if (definition.lamps[i].mode == mode.index) {
-            paintLamp(definition.lamps[i].lamp, lampTarget[i], mode.layer(), lampColor[i]);
+        if (definition.lamps[i].mode != mode.index) {
+            continue;
+        }
+        lampLit[i] = false;
+        if (lampWhen[i] == UINT16_MAX) {
+            paintModeLamp(i, mode.layer());
+        } else {
+            followLamp(i);
         }
     }
     if (run.slide != nullptr) {
@@ -1900,6 +2218,7 @@ void GameInterpreter::modeStarted(InterpretedMode& mode) {
     if (show != nullptr) {
         show->start(mode.layer(), millis());
     }
+    scheduler.raise(EventId(run.firstEvent + MODE_STARTED));
 }
 
 ShowPlayer* GameInterpreter::lightsOf(uint8_t mode) const {
@@ -2063,21 +2382,59 @@ void GameInterpreter::paintLamp(const char* name, uint8_t target, Layer layer, i
     }
 }
 
+void GameInterpreter::paintModeLamp(uint8_t lamp, Layer layer) {
+    const GameDefinition::ModeLamp& l = definition.lamps[lamp];
+    const uint32_t periodMs =
+        l.periodMs == 0 ? LAMP_PERIOD_MS : (l.periodMs > UINT16_MAX ? UINT16_MAX : l.periodMs);
+    const uint16_t halfMs = uint16_t(periodMs / 2);
+    const Paint first = paintOf(l.color);
+    const Paint second = paintOf(l.with);
+    auto show = [&](auto& lamps) {
+        switch (l.effect) {
+        case LampEffect::BLINK:
+            if (!l.paired || l.with == LampColor::OFF) {
+                lamps.blink(first, halfMs, halfMs, l.paired ? Off::DARK : Off::THROUGH);
+            } else {
+                lamps.alternate(first, second, halfMs, halfMs);
+            }
+            break;
+        case LampEffect::PULSE:
+            lamps.pulse(first, second, uint16_t(periodMs));
+            break;
+        default:
+            lamps.set(first);
+            break;
+        }
+    };
+    ::Lamps& all = machine->lamps;
+    if (lampTarget[lamp] >= STRIP_TARGET) {
+        LampGroups groups = all.groups(layer);
+        show(stripOf(groups, uint8_t(lampTarget[lamp] - STRIP_TARGET)));
+    } else if (lampTarget[lamp] == GROUP_TARGET) {
+        LampRange range = all.range(l.lamp, layer);
+        show(range);
+    } else {
+        Lamp one = all.lamp(l.lamp, layer);
+        show(one);
+    }
+}
+
 void GameInterpreter::ShotLamps::changed(const Shot& shot) {
     for (uint8_t i = 0; i < game.objectCount; ++i) {
         Object& o = game.objects[i];
         if (o.rule != &shot || o.lamp == nullptr) {
             continue;
         }
-        if (o.lampOn) {
-            game.paintLamp(o.lamp, o.lampTarget, o.lit, OFF_COLOR);
-            o.lampOn = false;
+        for (uint8_t k = 0; k < o.paintedCount; ++k) {
+            game.paintLamp(o.lamp, o.lampTarget, o.painted[k], OFF_COLOR);
         }
-        if (shot.lit()) {
-            o.lit = game.layerOfKey(shot.key());
-            game.paintLamp(o.lamp, o.lampTarget, o.lit,
-                           shot.color() < COLOR_COUNT ? shot.color() : 0);
-            o.lampOn = true;
+        // Each layer lights the lamp on its layer, so the lamps show the top one.
+        const Shot::Marks& marks = shot.marks();
+        o.paintedCount = marks.count;
+        for (uint8_t k = 0; k < marks.count; ++k) {
+            const Shot::Mark& m = marks.marks[k];
+            o.painted[k] = Layer{m.key, m.priority};
+            game.paintLamp(o.lamp, o.lampTarget, o.painted[k], m.color < COLOR_COUNT ? m.color : 0);
         }
         return;
     }
@@ -2161,7 +2518,11 @@ void GameInterpreter::Runner::run(uint8_t command, const int64_t* arguments, uin
     char name[NAME_BYTES];
     switch (Command(command)) {
     case START:
-        g.startMode(uint8_t(a));
+        if (a >= GROUP_WORD) {
+            g.startInGroup(uint8_t(a - GROUP_WORD), count > 1 ? arguments[1] : -1);
+        } else {
+            g.startMode(uint8_t(a));
+        }
         return;
     case STOP:
         g.stopMode(count > 0 ? uint8_t(a) : mode, InterpretedMode::Outcome::FAILED);
@@ -2199,6 +2560,11 @@ void GameInterpreter::Runner::run(uint8_t command, const int64_t* arguments, uin
         g.ejectDue = true;
         g.driveBalls();
         return;
+    case RAISE:
+        if (a >= 0 && a < g.raisedCount) {
+            g.scheduler.raise(g.raised[a].id, count > 1 ? int32_t(arguments[1]) : 0);
+        }
+        return;
     default:
         break;
     }
@@ -2212,20 +2578,21 @@ void GameInterpreter::Runner::run(uint8_t command, const int64_t* arguments, uin
     switch (Command(command)) {
     case LIGHT:
         if (shot) {
-            static_cast<Shot*>(rule)->light(uint8_t(color), layer.key);
+            static_cast<Shot*>(rule)->light(uint8_t(color), layer.key, layer.priority);
         } else {
-            static_cast<ShotGroup*>(rule)->lightAll(uint8_t(color), layer.key);
+            static_cast<ShotGroup*>(rule)->lightAll(uint8_t(color), layer.key, layer.priority);
         }
         break;
     case UNLIGHT:
+        // A mode puts out what it lit, and the lights of the other modes stay.
         if (shot) {
-            static_cast<Shot*>(rule)->unlight();
+            static_cast<Shot*>(rule)->release(layer.key);
         } else {
-            static_cast<ShotGroup*>(rule)->unlightAll();
+            static_cast<ShotGroup*>(rule)->releaseAll(layer.key);
         }
         break;
     case LIGHT_RANDOM:
-        static_cast<ShotGroup*>(rule)->lightRandom(uint8_t(color), layer.key);
+        static_cast<ShotGroup*>(rule)->lightRandom(uint8_t(color), layer.key, layer.priority);
         break;
     case ROVE:
         if (count > 1) {

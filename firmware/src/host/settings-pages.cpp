@@ -2,7 +2,9 @@
 #include "components/config-keys.h"
 #include "core/version.h"
 #include "game/rules/interpreter/game-definition.h"
+#include "game/rules/interpreter/rule-figures.h"
 #include "host/device-tiles.h"
+#include "host/post-game-pages.h"
 #include "host/sounds-access.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
@@ -10,6 +12,7 @@
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 constexpr double PERCENT = 100;       // a level's full range on its slider
 constexpr bool ANIMATED_ON = true;    // host.animated's default
@@ -27,6 +30,11 @@ constexpr char SAMPLE[] = "bumper.wav";    // the effect the effects' level play
 constexpr uint32_t SAMPLE_REST_MS = 250;   // the effects' level rests this long before its sample
 constexpr size_t PARTS_BYTES = 48;         // a failed device's parts, such as "0, 3, 7"
 constexpr size_t FAULT_LINE_BYTES = 128;   // a line of a failed device's dialog
+static_assert(GameListView::ROWS >= PostGamePages::MAX_GAMES, "the list holds every game");
+static_assert(GameSettingsView::PLACES == HighScoreList::PLACES, "STATS shows the whole list");
+static_assert(GameSettingsView::RECORDS == HighScoreList::CATEGORIES, "STATS shows every record");
+static_assert(RuleCardView::LINES == GameDefinition::CARD_LINES, "the card shows every line");
+constexpr char DOT[] = " \u00B7 ";   // the middle dot between the parts of the card's heading
 static_assert(deviceTiles::COUNT + 1 <= WarningLightsView::TILES_MAX,
               "the warning lights hold every device's tile and the warnings");
 
@@ -42,8 +50,9 @@ static void capitals(const char* from, char* to, size_t room) {
 SettingsPages::SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds,
                              Touch& touch, EdgeMenuView& menu)
     : stack(stack), host(host), config(config), sounds(sounds), touch(touch), menu(menu),
-      settingsPage(*this), levelsPage(*this), extrasPage(*this), gamePage(*this),
-      servicePage(*this), calibratePage(*this), statusPage(*this), warningsPage(*this) {}
+      settingsPage(*this), levelsPage(*this), extrasPage(*this), listPage(*this), gamePage(*this),
+      servicePage(*this), calibratePage(*this), statusPage(*this), warningsPage(*this),
+      rulesPage(*this) {}
 
 void SettingsPages::begin() {
     for (uint8_t i = 0; i < LEVELS_COUNT; ++i) {
@@ -68,19 +77,59 @@ void SettingsPages::update() {
     }
 }
 
-void SettingsPages::openSettings(Game* shown) {
-    settingsGame = shown;
+void SettingsPages::openSettings(Game* const* games, uint8_t count) {
+    rowCount = 0;
+    for (uint8_t i = 0; games != nullptr && i < count && rowCount < GameListView::ROWS; ++i) {
+        if (games[i] != nullptr) {
+            rowGame[rowCount++] = games[i];
+        }
+    }
+    snprintf(gamesText, sizeof gamesText, rowCount == 1 ? "%u game" : "%u games",
+             unsigned(rowCount));
+    settingsGame = nullptr;
     stack.push(settingsPage);
 }
 
-void SettingsPages::openGameSettings() {
-    if (settingsGame == nullptr || settingsGame->settingCount() == 0) {
+void SettingsPages::openGameList() {
+    stack.push(listPage);
+}
+
+void SettingsPages::openGame(uint8_t i) {
+    if (i >= rowCount) {
+        DEBUG_LOG("SettingsPages::openGame: no game in row %u\n", unsigned(i));
         return;
     }
-    if (!settingsGame->readSettings(host.files(), nullptr)) {
+    settingsGame = rowGame[i];
+    if (settingsGame->settingCount() > 0 && !settingsGame->readSettings(host.files(), nullptr)) {
         logWarning("host", "%s: the settings could not be read", settingsGame->id());
     }
+    if (!settingsGame->readStats(host.files(), nullptr)) {
+        logWarning("host", "%s: the statistics could not be read", settingsGame->id());
+    }
+    gamePage.onStats = settingsGame->settingCount() == 0;
     stack.push(gamePage);
+}
+
+void SettingsPages::askReset() {
+    if (settingsGame != nullptr && stack.top() == &gamePage) {
+        gamePage.ask();
+    }
+}
+
+void SettingsPages::answerReset(bool reset) {
+    if (!gamePage.asking() || settingsGame == nullptr) {
+        return;
+    }
+    if (reset) {
+        const bool scoresGone = scores == nullptr || scores->resetScores(*settingsGame);
+        const bool valuesGone = settingsGame->resetStats(host.files(), nullptr);
+        if (scoresGone && valuesGone) {
+            logInfo("host", "%s: the statistics are reset", settingsGame->id());
+        } else {
+            logWarning("host", "%s: the card keeps part of the statistics", settingsGame->id());
+        }
+    }
+    gamePage.answered(reset);
 }
 
 void SettingsPages::stepSetting(uint8_t i) {
@@ -95,6 +144,23 @@ void SettingsPages::stepSetting(uint8_t i) {
         logWarning("host", "%s: the settings could not be written", settingsGame->id());
     }
     gamePage.show(i);
+}
+
+void SettingsPages::openRules(Game* game) {
+    // A running game keeps its rules bound, so its card shows without a read that would bind
+    // another game of the card.
+    const Game* running = host.game();
+    if (running != nullptr) {
+        rulesPage.game = running;
+    } else if (game != nullptr) {
+        if (!game->readRules(host.files(), nullptr)) {
+            DEBUG_LOG("SettingsPages::openRules: %s no longer reads\n", game->id());
+        }
+        rulesPage.game = game;
+    } else {
+        return;
+    }
+    stack.push(rulesPage);
 }
 
 void SettingsPages::openLevels(bool sound) {
@@ -260,7 +326,7 @@ void SettingsPages::showLevels() {
     menu.show(s);
 }
 
-// ---- Settings
+// ---- Menu
 
 void SettingsPages::SettingsPage::open(lv_obj_t* layer) {
     SettingsView::State s;
@@ -268,8 +334,8 @@ void SettingsPages::SettingsPage::open(lv_obj_t* layer) {
     s.lights = owner.lightsText;
     s.status = owner.statusText;
     s.fault = deviceTiles::anyFailed(owner.host.failedDevices());
-    Game* game = owner.settingsGame;
-    s.game = game != nullptr && game->settingCount() > 0 ? game->title() : nullptr;
+    s.extras = controls::isAnimated() ? "Background turns" : "Background stands";
+    s.games = owner.gamesText;
     view.build(layer, s, pressed, this);
 }
 
@@ -295,19 +361,47 @@ void SettingsPages::SettingsPage::pressed(uint8_t action, int32_t value, void* c
     case SettingsView::STATUS:
         owner.openStatus();
         return;
-    case SettingsView::GAME:
-        owner.openGameSettings();
+    case SettingsView::GAMES:
+        owner.openGameList();
         return;
     default:
         return;
     }
 }
 
-// ---- A game's settings
+// ---- The games of Game settings
+
+void SettingsPages::GameListPage::open(lv_obj_t* layer) {
+    for (uint8_t i = 0; i < owner.rowCount; ++i) {
+        const Game& game = *owner.rowGame[i];
+        const uint8_t n = game.settingCount();
+        if (n == 0) {
+            snprintf(details[i], sizeof details[i], "No settings, stats only");
+        } else {
+            snprintf(details[i], sizeof details[i], n == 1 ? "%u setting" : "%u settings",
+                     unsigned(n));
+        }
+        rows[i].title = game.title();
+        rows[i].detail = details[i];
+    }
+    view.build(layer, rows, owner.rowCount, pressed, this);
+}
+
+void SettingsPages::GameListPage::pressed(uint8_t action, int32_t value, void* context) {
+    SettingsPages& owner = static_cast<GameListPage*>(context)->owner;
+    if (action == GameListView::BACK) {
+        owner.stack.pop();
+    } else if (action == GameListView::GAME && value >= 0) {
+        owner.openGame(uint8_t(value));
+    }
+}
+
+// ---- A game's settings and statistics
 
 static_assert(GameSettingsView::ROWS == GameDefinition::SETTINGS, "a row for each setting");
 
-void SettingsPages::GameSettingsPage::open(lv_obj_t* layer) {
+void SettingsPages::GameSettingsPage::open(lv_obj_t* layerIn) {
+    layer = layerIn;
     Game& game = *owner.settingsGame;
     // The header shows the game's name in capitals, as the game choice does.
     size_t n = 0;
@@ -324,7 +418,78 @@ void SettingsPages::GameSettingsPage::open(lv_obj_t* layer) {
         rows[i].value = values[i];
         show(i);
     }
-    view.build(layer, title, rows, count, pressed, this);
+    takeStats();
+    view.build(layer, title, rows, count, stats, onStats, pressed, this);
+}
+
+void SettingsPages::GameSettingsPage::close() {
+    dialog.close();
+    view.close();
+}
+
+void SettingsPages::GameSettingsPage::takeStats() {
+    Game& game = *owner.settingsGame;
+    if (owner.scores == nullptr || !owner.scores->scoresOf(game, list)) {
+        list.clear();
+    }
+    stats = GameSettingsView::Stats{};
+    for (uint8_t i = 0; i < list.count() && i < GameSettingsView::PLACES; ++i) {
+        entries[i] = {list.entry(i).name, list.entry(i).score};
+        stats.entryCount = uint8_t(i + 1);
+    }
+    for (uint8_t i = 0; i < list.champions() && i < GameSettingsView::RECORDS; ++i) {
+        const HighScoreList::Champion& c = list.champion(i);
+        records[i] = {c.title, c.name, c.value};
+        stats.recordCount = uint8_t(i + 1);
+    }
+    for (uint8_t i = 0; i < game.statCount() && i < GameSettingsView::STATS; ++i) {
+        GameStat s;
+        if (!game.stat(i, s)) {
+            break;
+        }
+        kept[i] = {s.title, s.value};
+        stats.valueCount = uint8_t(i + 1);
+    }
+    stats.entries = entries;
+    stats.records = records;
+    stats.values = kept;
+}
+
+void SettingsPages::GameSettingsPage::ask() {
+    if (!view.isOpen() || dialog.isOpen()) {
+        return;
+    }
+    snprintf(question, sizeof question,
+             "Deletes the high scores, the champions and the counts of %s for good.", title);
+    NoticeView::Notice n;
+    n.tone = controls::Tone::FAULT;
+    n.title = "RESET STATS?";
+    n.lines[0] = {controls::Light::WORKS, false, question, ""};
+    n.count = 1;
+    n.primary = "RESET";
+    n.primaryPlaque = controls::Plaque::RED;
+    n.secondary = "CANCEL";
+    n.modal = true;
+    n.width = NoticeView::DIALOG_PX;
+    dialog.build(layer, n, dialogPressed, this);
+    owner.stack.raise();
+}
+
+void SettingsPages::GameSettingsPage::answered(bool reset) {
+    dialog.close();
+    if (!reset) {
+        return;
+    }
+    // The page is built anew, so STATS shows the empty list.
+    view.close();
+    onStats = true;
+    open(layer);
+    owner.stack.raise();
+}
+
+void SettingsPages::GameSettingsPage::dialogPressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    static_cast<GameSettingsPage*>(context)->owner.answerReset(action == NoticeView::PRIMARY);
 }
 
 void SettingsPages::GameSettingsPage::show(uint8_t i) {
@@ -348,6 +513,57 @@ void SettingsPages::GameSettingsPage::pressed(uint8_t action, int32_t value, voi
         owner.stack.pop();
     } else if (action == GameSettingsView::SETTING && value >= 0) {
         owner.stepSetting(uint8_t(value));
+    } else if (action == GameSettingsView::RESET) {
+        owner.askReset();
+    }
+}
+
+// ---- A game's rule card
+
+void SettingsPages::RulesPage::open(lv_obj_t* layer) {
+    RuleCardView::Card c;
+    // The heading names the game in capitals, its balls and its players, as an apron card does.
+    capitals(game->title(), heading, sizeof heading);
+    const size_t n = strlen(heading);
+    const GameDefinition* d = game->rules();
+    const uint8_t balls = game->ballsEach();
+    if (d != nullptr && balls > 0 && n < sizeof heading) {
+        const unsigned players = d->players;
+        snprintf(heading + n, sizeof heading - n, "%s%u BALL%s%s%s%u PLAYER%s", DOT,
+                 unsigned(balls), balls == 1 ? "" : "S", DOT, players > 1 ? "1 TO " : "", players,
+                 players == 1 ? "" : "S");
+    }
+    c.heading = heading;
+    const uint8_t count = d == nullptr ? 0 : d->cardCount;
+    // The texts give the figures in braces with the values the game plays with.
+    int32_t settings[GameDefinition::SETTINGS] = {};
+    for (uint8_t i = 0; d != nullptr && i < d->settingCount; ++i) {
+        settings[i] = game->settingValue(i);
+    }
+    for (uint8_t i = 0; i < count && i < RuleCardView::LINES; ++i) {
+        const GameDefinition::CardLine& line = d->card[i];
+        uint8_t explored = GameDefinition::GAME;
+        for (uint8_t m = 0; m < d->modeCount && line.explore != nullptr; ++m) {
+            if (strcmp(d->modes[m].name, line.explore) == 0) {
+                explored = m;
+                break;
+            }
+        }
+        fillFigures(*d, settings, explored, line.text != nullptr ? line.text : "", texts[i],
+                    sizeof texts[i]);
+        lines[i] = {line.title, texts[i]};
+        c.count = uint8_t(i + 1);
+    }
+    c.lines = lines;
+    c.inGame = owner.host.game() != nullptr;
+    view.build(layer, c, pressed, this);
+}
+
+void SettingsPages::RulesPage::pressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    RulesPage* self = static_cast<RulesPage*>(context);
+    if (action == RuleCardView::BACK) {
+        self->owner.stack.pop();
     }
 }
 
@@ -378,7 +594,7 @@ void SettingsPages::LevelsPage::pressed(uint8_t action, int32_t value, void* con
     }
 }
 
-// ---- Extras
+// ---- Settings
 
 void SettingsPages::ExtrasPage::open(lv_obj_t* layer) {
     ExtrasView::State s;

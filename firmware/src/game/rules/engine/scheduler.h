@@ -37,15 +37,15 @@ public:
     /// The events raised and waiting at once.
     ///
     /// One pinball event sets off a chain of a few raised events, such as a shot's hit, its
-    /// collection, its group's completion and a counter's step. 32 hold several such chains.
+    /// collection, its group's completion and a counter's step. 64 hold several such chains.
     /// An entry takes 12 bytes.
-    static constexpr uint8_t QUEUE = 32;
+    static constexpr uint8_t QUEUE = 64;
     /// The timers waiting at once.
     ///
     /// A rule holds at most one timer for the player up. A game file runs a few timers, a
     /// hurry-up, a sequence's window and a group's roving at once, besides the actions a mode runs
     /// later. An entry takes 12 bytes.
-    static constexpr uint8_t TIMERS = 32;
+    static constexpr uint8_t TIMERS = 64;
     /// The events one cause hands on, a pinball event or a timer together with every event the
     /// chain it sets off raises.
     ///
@@ -68,9 +68,11 @@ public:
     /// done.
     ///
     /// @param id     The event's id. NO_EVENT raises nothing and succeeds.
-    /// @param value  What the event carries, such as a count.
-    /// @return       False where the queue holds QUEUE events, which drops the event.
-    bool raise(EventId id, int32_t value = 0);
+    /// @param value   What the event carries, such as a count.
+    /// @param source  The event's source, such as the number of an award, which a game file's
+    ///                event narrows with a colon.
+    /// @return        False where the queue holds QUEUE events, which drops the event.
+    bool raise(EventId id, int32_t value = 0, uint8_t source = 0);
 
     /// Starts a timer, or moves it where the client has one of the tag.
     ///

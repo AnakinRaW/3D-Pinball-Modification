@@ -1,0 +1,18 @@
+priority: 85
+title: Grand Finale
+about: The wizard mode. Every ramp, lane and spin scores, and every jackpot destroys a token.
+timeout: 90s
+done_when: counter.destroyed.count >= 5
+lamps:
+  ambient: rainbow
+counters:
+  destroyed: {events: [shot.green.hit, shot.blue.hit, shot.red.hit, shot.whirlpool.hit], target: 5}
+steps:
+  - {text: "Each season's show, the parade, the rival multiball, the league and the gala give a token.", shots: []}
+  - {text: "All five tokens light the scoop. It starts the finale with a second ball.", shots: [scoop]}
+  - {text: "Destroy the tokens: each ramp and each sea lion spin destroys one, {destroyed.target} in all.", shots: [ramps, whirlpool], object: destroyed}
+  - {text: "Every destroyed token pays 25,000,000 for the rest of the finale's {finale.timeout}.", shots: []}
+on:
+  mode.finale.started: ball.add
+  counter.destroyed.counted: {do: score += 25000000 * event.value, take: true}
+  mode.finale.completed: finales += 1

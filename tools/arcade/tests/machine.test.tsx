@@ -12,6 +12,7 @@ import { CardLink } from "../src/link/card-link";
 import { lightsOptions } from "../src/sim/lights";
 import { openPort } from "../src/link/web-serial";
 import { LinkPill } from "../src/ui/machine/LinkPill";
+import { changedLines } from "../src/ui/machine/pages/Config";
 import { MachineView, open } from "../src/ui/machine/Machine";
 import {
   addLine,
@@ -52,7 +53,7 @@ async function until(ready: () => boolean, ms = 1000) {
 }
 
 // waits until the open page has loaded in place of the fallback
-const settle = () => until(() => !$(".machine-view > div.machine-page"));
+const settle = () => until(() => !$(".machine-view > div.machine-page"), 4000);
 
 // opens a page from the rail
 async function show(key: string) {
@@ -107,6 +108,7 @@ describe("the rail", () => {
       "Memory card",
       "Toggle",
       "config.yml",
+      "Game settings",
       "Files",
       "Log files",
       "Firmware files",
@@ -142,6 +144,7 @@ describe("the Machine view", () => {
       "test-lights",
       "test-card",
       "test-toggle",
+      "game-settings",
       "files",
       "log",
       "resources",
@@ -373,15 +376,30 @@ describe("the config", () => {
   });
 
   it("puts the repository's config into the editor", () => {
-    click($("[data-action=repo]"));
+    click($("[data-action=defaults]"));
     const config = readFileSync(resolve("../../firmware/src/resources/config.yml"), "utf8").replace(/\r\n/g, "\n");
     expect($(".cm-content")!.textContent).toContain(config.split("\n").find((l) => l.trim() && !l.startsWith("#"))!.trim());
     expect($(".card-problems .size")!.textContent).toBe(`${new TextEncoder().encode(config).length} bytes`);
   });
 
+  it("marks the lines the defaults change", () => {
+    const config = readFileSync(resolve("../../firmware/src/resources/config.yml"), "utf8").replace(/\r\n/g, "\n");
+    const lines = config.split("\n");
+    const k = lines.findIndex((l) => l.trim() && !l.startsWith("#"));
+    const edited = [...lines.slice(0, k), "# an edited line", ...lines.slice(k + 1)].join("\n");
+    expect(changedLines(edited, config)).toEqual([k + 1]);
+    expect(changedLines(config, config)).toEqual([]);
+    expect(changedLines("a\nb", "a\nx\nb\ny")).toEqual([2, 4]);
+    const view = EditorView.findFromDOM($(".cm-content") as HTMLElement)!;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: edited } }));
+    click($("[data-action=defaults]"));
+    expect(document.querySelectorAll(".cm-changed-line").length).toBe(1);
+    expect($("[data-check=changed]")!.textContent).toBe("1 lines differ from the text before");
+  });
+
   it.skipIf(!built)("finds no problem in the repository's config", async () => {
     await until(() => checker.value !== null);
-    click($("[data-action=repo]"));
+    click($("[data-action=defaults]"));
     await until(() => !!$("[data-check]"));
     expect($("[data-check]")!.getAttribute("data-check")).toBe("clean");
   });

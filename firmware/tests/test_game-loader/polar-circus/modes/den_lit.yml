@@ -1,0 +1,18 @@
+priority: 30
+title: "Den Lit"
+about: "The whirlpool's spins pick the den's event, the next one played once all three are done."
+lamps:
+  target_right: {color: amber, effect: blink, period: 500ms}
+on:
+  "mode.den_lit.started":
+    - "light whirlpool amber"
+  "sea_lion_shot{count(den_played) < 3}":
+    - "den_played[(abs(event.value) / 360) % 3] = 1"
+    - "start den_events ((abs(event.value) / 360) % 3)"
+    - "stop"
+  "sea_lion_shot{count(den_played) >= 3}":
+    - "den_played[0] = 0"
+    - "den_played[1] = 0"
+    - "den_played[2] = 0"
+    - "start escape"
+    - "stop"

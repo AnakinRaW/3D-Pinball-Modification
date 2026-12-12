@@ -45,8 +45,10 @@ constexpr uint32_t LINE_BYTES = 32;
 // one byte past a line's start, so the read takes the storage driver's copy
 constexpr uint32_t OFF_LINE = 1;
 
-// room for the picture on a line's start and one byte past it
-EXTMEM alignas(LINE_BYTES) static uint8_t picture[PICTURE_BYTES + LINE_BYTES];
+// room for the picture on a line's start and one byte past it, in the PSRAM the programs share,
+// which starts on a line
+static_assert(PICTURE_BYTES + LINE_BYTES <= test::SCRATCH_BYTES, "the picture fits the scratch");
+static uint8_t* const picture = test::scratch();
 
 // Gets byte i of background.img as media::writePictures() writes it.
 static uint8_t backgroundByte(uint32_t i) {

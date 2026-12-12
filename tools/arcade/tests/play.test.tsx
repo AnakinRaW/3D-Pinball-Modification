@@ -10,6 +10,7 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lightsOptions, loadLights } from "../src/sim/lights";
+import { gamesFromFiles } from "../src/model/games";
 import { sources } from "../src/sources";
 import { createState, loadModel, type State } from "../src/state";
 import { PlayView } from "../src/ui/play/Play";
@@ -60,6 +61,22 @@ describe.runIf(built)("the play view", () => {
     for (const tool of ["power", "toggle", "ball", "step", "speed", "open-run"]) expect($(`[data-action=${tool}]`)).toBeNull();
     expect($("[data-hand]")).toBeNull();
     expect($("[data-testid=play-dark]")).not.toBeNull();
+  });
+
+  it("starts a game of the repository and none of the memory card, which the simulated card lacks", () => {
+    const repo = gamesFromFiles("repo", { "games/lanes/game.yml": "title: Lanes\n" });
+    const card = gamesFromFiles("card", { "games/sky/game.yml": "title: Sky\n" });
+    act(() => render(null, root));
+    state = createState({ ...model, repoGames: repo });
+    state.view.value = "play";
+    state.threeD.value = false;
+    state.cardGames.value = card;
+    for (const [key, enabled] of [["repo:lanes", true], ["card:sky", false]] as const) {
+      state.selectedGame.value = key;
+      expect(state.game.value?.key).toBe(key);
+      act(() => render(<PlayView model={model} state={state} />, root));
+      expect(($("[data-action=play-start]") as HTMLButtonElement).disabled).toBe(!enabled);
+    }
   });
 
   it("starts the game at real time, puts a ball on the plunger, launches it on the keys, pauses, and records the game with its ball track", async () => {

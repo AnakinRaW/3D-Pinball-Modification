@@ -61,14 +61,24 @@ public:
     AppendStatus state = AppendStatus::IDLE;
 };
 
-// The log's buffer and the first file lie in the PSRAM, as the firmware's log buffer does. RAM2
-// holds LVGL's buffers.
-EXTMEM static char firstBytes[FILE_BYTES];
+// The log's buffers and the first file lie in the PSRAM the programs share, one after the other,
+// as the firmware's log buffer lies in the PSRAM. RAM2 holds LVGL's buffers.
+constexpr size_t READ_BYTES = 16384;   // more than the order test's file holds
+constexpr size_t FILL_BYTES = 65536;
+constexpr size_t BUFFER_ROOM = test::scratchRoom(Logger::BUFFER_BYTES);
+constexpr size_t FIRST_AT = 0;
+constexpr size_t BUFFER_AT = FIRST_AT + test::scratchRoom(FILE_BYTES);
+constexpr size_t ORDER_AT = BUFFER_AT + BUFFER_ROOM;
+constexpr size_t FULL_AT = ORDER_AT + BUFFER_ROOM;
+constexpr size_t READ_BACK_AT = FULL_AT + BUFFER_ROOM;
+constexpr size_t FILL_AT = READ_BACK_AT + test::scratchRoom(READ_BYTES + 1);
+static_assert(FILL_AT + FILL_BYTES <= test::SCRATCH_BYTES, "the logger's buffers fit the scratch");
+static char* const firstBytes = reinterpret_cast<char*>(test::scratch() + FIRST_AT);
 DMAMEM static char secondBytes[8];
-EXTMEM static uint8_t buffer[Logger::BUFFER_BYTES];
+static uint8_t* const buffer = test::scratch() + BUFFER_AT;
 static RamFile first(firstBytes);
 static RamFile second(secondBytes);
-static Logger logger(first, second, buffer, sizeof buffer);
+static Logger logger(first, second, buffer, Logger::BUFFER_BYTES);
 static volatile bool urgentDone = false;
 
 static void writeUrgent(void*) {
@@ -296,16 +306,14 @@ constexpr char FULL_SECOND[] = "/tests/logger/full-b.txt";
 constexpr uint32_t ORDER_LINES = 10;   // lines each start writes
 constexpr uint32_t ORDER_STARTS = 3;   // the first start and two restarts
 constexpr uint32_t SETTLE_MS = 2000;   // more than the card took for any write on the bench
-constexpr size_t READ_BYTES = 16384;   // more than the order test's file holds
-constexpr size_t FILL_BYTES = 65536;
 constexpr uint32_t FULL_NUMBER = 7;    // the head number of the full file
 constexpr uint32_t OLDER_NUMBER = 6;   // the head number of the other file
 constexpr size_t TAIL_BYTES = 64;      // the end of the full file that has to stay
 
-EXTMEM static uint8_t orderBuffer[Logger::BUFFER_BYTES];
-EXTMEM static uint8_t fullBuffer[Logger::BUFFER_BYTES];
-EXTMEM static char readBack[READ_BYTES + 1] __attribute__((aligned(32)));
-EXTMEM static uint8_t fill[FILL_BYTES] __attribute__((aligned(32)));
+static uint8_t* const orderBuffer = test::scratch() + ORDER_AT;
+static uint8_t* const fullBuffer = test::scratch() + FULL_AT;
+static char* const readBack = reinterpret_cast<char*>(test::scratch() + READ_BACK_AT);
+static uint8_t* const fill = test::scratch() + FILL_AT;
 static uint8_t firstHead[Logger::HEAD_BYTES];
 static uint8_t secondHead[Logger::HEAD_BYTES];
 static char seenText[96];
@@ -361,7 +369,7 @@ static bool put(const char* path, const void* data, size_t n) {
 static Logger& orderLog() {
     static CardFile first(storage.openWriter(ORDER_FIRST));
     static CardFile second(storage.openWriter(ORDER_SECOND));
-    static Logger log(first, second, orderBuffer, sizeof orderBuffer);
+    static Logger log(first, second, orderBuffer, Logger::BUFFER_BYTES);
     return log;
 }
 
@@ -424,7 +432,7 @@ static void resumeOrder() {
 static Logger& fullLog() {
     static CardFile first(storage.openWriter(FULL_FIRST));
     static CardFile second(storage.openWriter(FULL_SECOND));
-    static Logger log(first, second, fullBuffer, sizeof fullBuffer);
+    static Logger log(first, second, fullBuffer, Logger::BUFFER_BYTES);
     return log;
 }
 

@@ -23,6 +23,12 @@ struct GameSetting {
     const char* const* options = nullptr;   // the options' names, nullptr for a number
 };
 
+/// A value a game keeps across its games, as the host's page of its statistics shows it.
+struct GameStat {
+    const char* title = "";   // such as "Games played"
+    int64_t value = 0;
+};
+
 class Game {
 public:
     /// The most players a game takes.
@@ -180,10 +186,65 @@ public:
         return true;
     }
 
-    /// Gets the rules the game runs: its variables, its modes with their handlers and its objects.
+    /// Gets how many values the page of the game's statistics shows, after readStats().
+    virtual uint8_t statCount() const { return 0; }
+
+    /// Gets a value the page of the game's statistics shows.
     ///
-    /// @return  nullptr for a game that keeps no definition, such as a game written as a class.
+    /// @param i  Counted from 0, below statCount().
+    /// @return   False where @p i is past the values.
+    virtual bool stat(uint8_t i, GameStat& out) const {
+        (void)i;
+        (void)out;
+        return false;
+    }
+
+    /// Reads the values the game keeps across its games from its directory on the card.
+    ///
+    /// @param wait  Runs while the file waits for the card.
+    /// @return      False where the card cannot read them, which leaves the start values.
+    /// @note        The main loop, while no game runs, since it waits for the card.
+    virtual bool readStats(const FileSystem& files, CardWait* wait) {
+        (void)files;
+        (void)wait;
+        return true;
+    }
+
+    /// Returns the values the game keeps across its games to their start values and removes
+    /// their file from the game's directory on the card.
+    ///
+    /// @param wait  Runs while the file waits for the card.
+    /// @return      False where the card keeps the file.
+    /// @note        The main loop, while no game runs, since it waits for the card.
+    virtual bool resetStats(const FileSystem& files, CardWait* wait) {
+        (void)files;
+        (void)wait;
+        return true;
+    }
+
+    /// Gets the rules the game runs: its variables, its modes with their handlers and its objects,
+    /// and the lines of its rule card.
+    ///
+    /// @return  nullptr for a game that keeps no definition, such as a game written as a class, and
+    ///          for a game of the card while another game of the card is bound.
     virtual const GameDefinition* rules() const { return nullptr; }
+
+    /// Gets how many balls each player plays, as the rule card names them.
+    ///
+    /// @return  0 where rules() gives nothing.
+    virtual uint8_t ballsEach() const { return 0; }
+
+    /// Makes rules() and ballsEach() give the game's rules, with the balls its settings on the card
+    /// give.
+    ///
+    /// @param wait  Runs while the files wait for the card.
+    /// @return      False where the game's files no longer read, which leaves rules() empty.
+    /// @note        The main loop, while no game runs, since it waits for the card.
+    virtual bool readRules(const FileSystem& files, CardWait* wait) {
+        (void)files;
+        (void)wait;
+        return true;
+    }
 
     /// Takes the seed the game's draws start from at its next start(), so a replay draws the same
     /// numbers.

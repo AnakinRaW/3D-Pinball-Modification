@@ -1,0 +1,14 @@
+priority: 40
+title: Spotlight
+about: The skill shot of every ball.
+start_on: [ball_released]
+timeout: 8s
+lamps:
+  top_lane_2: amber
+steps:
+  - {text: "Launch the ball. The middle top lane lights for {spotlight.timeout}.", shots: [lane_2]}
+  - {text: "Roll through it for 500,000.", shots: [lane_2]}
+on:
+  shot.lane_2.hit: [score += 500000, stop]
+  shot.lane_1.hit: stop
+  shot.lane_3.hit: stop

@@ -1,0 +1,36 @@
+priority: 50
+title: "Cloud City"
+about: "Loop the green or the red ramp in a session, the other one starts a new session. The blue ramp collects."
+timeout: 60s
+done_when: cloud_stage == 2
+timers:
+  session: 4s
+on:
+  "mode.cloud.started":
+    - "cloud_stage = 0"
+    - "cloud_side = 0"
+    - "cloud_bank = 0"
+    - "cloud_x = 1"
+    - "light green white"
+    - "light red white"
+  "shot.green.hit{timer.session.running and cloud_side == 1}":
+    - "cloud_x += 1"
+    - "cloud_bank += 1000000 * cloud_x"
+    - "timer.restart session"
+  "shot.green.hit{not timer.session.running or cloud_side != 1}":
+    - "cloud_side = 1"
+    - "cloud_x = 1"
+    - "cloud_bank += 1000000"
+    - "timer.restart session"
+  "shot.red.hit{timer.session.running and cloud_side == 2}":
+    - "cloud_x += 1"
+    - "cloud_bank += 1000000 * cloud_x"
+    - "timer.restart session"
+  "shot.red.hit{not timer.session.running or cloud_side != 2}":
+    - "cloud_side = 2"
+    - "cloud_x = 1"
+    - "cloud_bank += 1000000"
+    - "timer.restart session"
+  "shot.blue.hit{cloud_bank >= 5000000}":
+    - "score += cloud_bank * 2"
+    - "cloud_stage = 2"

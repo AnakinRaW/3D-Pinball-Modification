@@ -19,6 +19,7 @@ export interface Model {
   machineGlb: string | undefined; // the URL of the machine in 3D
   places: Places; // where the perimeter strips' LEDs lie on the machine in 3D, as the file holds them
   repoGames: GameEntry[];
+  testGames: GameEntry[]; // the loader test's games, but none that a game of the firmware shares its id with
 }
 
 export function loadModel(s: Sources): Model {
@@ -35,6 +36,7 @@ export function loadModel(s: Sources): Model {
     machineGlb: s.machineGlb,
     places: loadPlaces(s.ledPlacesJson, pf.strips),
     repoGames: gamesFromFiles("repo", s.repoGames, s.repoThumbnails),
+    testGames: gamesFromFiles("test", s.testGames).filter((g) => !FIRMWARE_GAMES.some((f) => f.id === g.id)),
   };
 }
 
@@ -69,7 +71,7 @@ export function createState(model: Model) {
   const pointed = signal<Point | null>(null);
   // the games of a memory card the browser opened, and every game of the three sources
   const cardGames = signal<GameEntry[]>([]);
-  const games = computed(() => [...model.repoGames, ...FIRMWARE_GAMES, ...cardGames.value]);
+  const games = computed(() => [...model.repoGames, ...model.testGames, ...FIRMWARE_GAMES, ...cardGames.value]);
   // the game the explorer and the studio show, by its key
   const selectedGame = signal<string | null>(null);
   const game = computed(() => games.value.find((g) => g.key === selectedGame.value) ?? null);

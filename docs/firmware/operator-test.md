@@ -63,6 +63,6 @@ The Arcade's Devices page shows every device at once without the test. `STATUS W
 
 ## Known limitations
 
-- The service area has no PIN. A player who opens Settings can reach the test and fire the coils.
+- The service area has no PIN. A player who opens Menu can reach the test and fire the coils.
 - The sea lion's zero is its position at power-up, since the rotary sensor reports angles relative to where it started. ZERO changes only the shown angle.
 - The servo and the coils stay apart only within the test. During a game the power budget for the two stays open in [use-cases](../use-cases.md).

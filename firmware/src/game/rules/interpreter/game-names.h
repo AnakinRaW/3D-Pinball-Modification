@@ -52,6 +52,17 @@ public:
     /// Gets the source the event has to come from, ANY_SOURCE for any.
     int16_t source() const { return from; }
 
+    /// Gets the event taken only while a condition holds, such as "ball == 1", as game.yml writes
+    /// it in braces after the event.
+    constexpr GameEvent when(const char* condition) const {
+        GameEvent e = *this;
+        e.test = condition;
+        return e;
+    }
+
+    /// Gets the condition, nullptr for an event taken always.
+    const char* condition() const { return test; }
+
 private:
     friend struct ModeName;
     friend struct TimerName;
@@ -72,6 +83,7 @@ private:
 
     const char* parts[3];
     int16_t from;
+    const char* test = nullptr;
 };
 
 /// A mode's name.
@@ -82,6 +94,8 @@ struct ModeName {
     constexpr GameEvent completed() const { return GameEvent("mode", name, "completed"); }
     /// The mode's failure, by its stop, its time limit or the end of its ball.
     constexpr GameEvent failed() const { return GameEvent("mode", name, "failed"); }
+    /// The mode's start, which its handlers already take.
+    constexpr GameEvent started() const { return GameEvent("mode", name, "started"); }
 };
 
 /// A timer's name.
@@ -195,6 +209,7 @@ enum class LampColor : uint8_t {
     BLUE,
     AMBER,
     RAINBOW,   // spreads its colors along the lamps it lights
+    OFF,       // a mode's lamp lit dark, which hides the modes below
 };
 
 /// The name of each color in an action line, in the order of LampColor.
@@ -203,3 +218,23 @@ inline constexpr const char* LAMP_COLOR_NAMES[] = {"white", "red",   "green",
 static_assert(sizeof LAMP_COLOR_NAMES / sizeof LAMP_COLOR_NAMES[0] ==
                   uint8_t(LampColor::RAINBOW) + 1,
               "every lamp color has a name");
+
+/// The name of each color of a mode's lamp, in the order of LampColor, off included.
+inline constexpr const char* MODE_LAMP_COLOR_NAMES[] = {"white", "red",     "green", "blue",
+                                                        "amber", "rainbow", "off"};
+static_assert(sizeof MODE_LAMP_COLOR_NAMES / sizeof MODE_LAMP_COLOR_NAMES[0] ==
+                  uint8_t(LampColor::OFF) + 1,
+              "every color of a mode's lamp has a name");
+
+/// How a mode's lamp shows its color.
+enum class LampEffect : uint8_t {
+    STEADY,
+    BLINK,   // on and off, or between its two colors, over its period
+    PULSE,   // fades to its second color and back, or to dark, over its period
+};
+
+/// The name of each effect of a mode's lamp, in the order of LampEffect.
+inline constexpr const char* LAMP_EFFECT_NAMES[] = {"steady", "blink", "pulse"};
+static_assert(sizeof LAMP_EFFECT_NAMES / sizeof LAMP_EFFECT_NAMES[0] ==
+                  uint8_t(LampEffect::PULSE) + 1,
+              "every lamp effect has a name");

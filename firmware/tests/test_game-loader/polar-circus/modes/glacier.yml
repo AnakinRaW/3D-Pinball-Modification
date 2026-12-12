@@ -1,0 +1,83 @@
+priority: 60
+title: "Glacier Battle"
+about: "Every shot but the whirlpool is a jackpot. Jackpots light a letter jackpot at the whirlpool."
+stop_on: [multiball.ended]
+steps:
+  - {text: "Five whirlpool turns light the glacier battle at the green ramp.", shots: [whirlpool, green]}
+  - {text: "Jackpots score 500,000 and grow by 250,000.", shots: [main]}
+  - {text: "Jackpots light the letter jackpot at the whirlpool: one for the first letter, then two, three and four.", shots: [whirlpool]}
+  - {text: "Four letters light the super jackpot at the left lane, the sum of all jackpots.", shots: [lane_1]}
+on:
+  "mode.glacier.started":
+    - "ball.add"
+    - "glacier_jp = 500000"
+    - "glacier_sum = 0"
+    - "glacier_letters = 0"
+    - "glacier_need = 1"
+    - "glacier_n = 0"
+    - "light main blue"
+    - "unlight whirlpool"
+  "shot.lane_1.collected{glacier_letters < 4}":
+    - "score += glacier_jp * (1 + crew_tried[0] + crew_done[0])"
+    - "glacier_sum += glacier_jp * (1 + crew_tried[0] + crew_done[0])"
+    - "glacier_jp += 250000 + 250000 * crew_combo[0]"
+    - "glacier_n += 1 + crew_combo[0]"
+    - "raise glacier_check"
+  "shot.lane_2.collected{glacier_letters < 4}":
+    - "score += glacier_jp * (1 + crew_tried[1] + crew_done[1])"
+    - "glacier_sum += glacier_jp * (1 + crew_tried[1] + crew_done[1])"
+    - "glacier_jp += 250000 + 250000 * crew_combo[1]"
+    - "glacier_n += 1 + crew_combo[1]"
+    - "raise glacier_check"
+  "shot.lane_3.collected{glacier_letters < 4}":
+    - "score += glacier_jp * (1 + crew_tried[2] + crew_done[2])"
+    - "glacier_sum += glacier_jp * (1 + crew_tried[2] + crew_done[2])"
+    - "glacier_jp += 250000 + 250000 * crew_combo[2]"
+    - "glacier_n += 1 + crew_combo[2]"
+    - "raise glacier_check"
+  "shot.green.collected{glacier_letters < 4}":
+    - "score += glacier_jp * (1 + crew_tried[3] + crew_done[3])"
+    - "glacier_sum += glacier_jp * (1 + crew_tried[3] + crew_done[3])"
+    - "glacier_jp += 250000 + 250000 * crew_combo[3]"
+    - "glacier_n += 1 + crew_combo[3]"
+    - "raise glacier_check"
+  "shot.blue.collected{glacier_letters < 4}":
+    - "score += glacier_jp * (1 + crew_tried[4] + crew_done[4])"
+    - "glacier_sum += glacier_jp * (1 + crew_tried[4] + crew_done[4])"
+    - "glacier_jp += 250000 + 250000 * crew_combo[4]"
+    - "glacier_n += 1 + crew_combo[4]"
+    - "raise glacier_check"
+  "shot.red.collected{glacier_letters < 4}":
+    - "score += glacier_jp * (1 + crew_tried[5] + crew_done[5])"
+    - "glacier_sum += glacier_jp * (1 + crew_tried[5] + crew_done[5])"
+    - "glacier_jp += 250000 + 250000 * crew_combo[5]"
+    - "glacier_n += 1 + crew_combo[5]"
+    - "raise glacier_check"
+  "shot.scoop.collected{glacier_letters < 4}":
+    - "score += glacier_jp * (1 + crew_tried[6] + crew_done[6])"
+    - "glacier_sum += glacier_jp * (1 + crew_tried[6] + crew_done[6])"
+    - "glacier_jp += 250000 + 250000 * crew_combo[6]"
+    - "glacier_n += 1 + crew_combo[6]"
+    - "raise glacier_check"
+  "shot.lane_1.collected{glacier_letters >= 4}":
+    - "score += glacier_sum"
+    - "supers += 1"
+    - "glacier_letters = 0"
+    - "glacier_need = 1"
+    - "glacier_jp += 500000"
+    - "light main blue"
+    - "unlight whirlpool"
+  "glacier_check{glacier_n >= glacier_need and glacier_letters < 4}":
+    - "light whirlpool amber"
+  "shot.whirlpool.collected{glacier_letters < 4}":
+    - "score += glacier_sum"
+    - "glacier_letters += 1"
+    - "glacier_need += 1"
+    - "glacier_n = 0"
+    - "glacier_jp = 500000"
+    - "light main blue"
+    - "unlight whirlpool"
+    - "raise glacier_check"
+  "glacier_check{glacier_letters >= 4}":
+    - "unlight main"
+    - "light lane_1 white"

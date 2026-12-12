@@ -1,6 +1,9 @@
-# A game's settings of GameSettingsView in a list that scrolls, under the game's name. The class
-# builds the row once for each setting of the list settings with its label and its value, and a tap
-# on a row moves the setting to its next value.
+# A game's page of GameSettingsView under the game's name, with the tabs SETTINGS and STATS in a
+# band below the header. SETTINGS lists the game's settings in a list that scrolls, and a tap on a
+# row moves the setting to its next value. STATS lists the places of the game's high scores, its
+# champions and the values it keeps across its games, with Reset stats below. The class builds each
+# repeated row once for each item of its list, shows one of the two lists, lights the tab that
+# shows, and skips the tabs for a game without settings, which shows STATS alone.
 widgets:
   - type: sunburst_background
     dim: true
@@ -8,8 +11,79 @@ widgets:
     name: header
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
+  - type: rect
+    name: tab_settings
+    on_press: settings_tab
+    clickable: true
+    x: 8
+    y: 42
+    width: 150
+    height: 36
+    opacity: 0
+    widgets:
+      - type: rect
+        name: face_settings
+        width: 146
+        height: 26
+        h_align: center
+        v_align: center
+        radius: 13
+        color: gold
+        border_width: 1
+        border_color: gold_dark
+        widgets:
+          - {type: label, name: text_settings, text: SETTINGS, font: display, size: 9, color: on_gold, h_align: center, v_align: center}
+  - type: rect
+    name: tab_stats
+    on_press: stats_tab
+    clickable: true
+    x: 162
+    y: 42
+    width: 150
+    height: 36
+    opacity: 0
+    widgets:
+      - type: rect
+        name: face_stats
+        width: 146
+        height: 26
+        h_align: center
+        v_align: center
+        radius: 13
+        color: coal
+        opacity: 230
+        border_width: 1
+        border_color: gold_dark
+        widgets:
+          - {type: label, name: text_stats, text: STATS, font: display, size: 9, color: cream, h_align: center, v_align: center}
   - type: scroll_list
-    y: 46
-    height: 194
+    name: settings
+    y: 80
+    height: 160
     widgets:
       - {type: row, name: setting, repeat: settings, width: 100%, height: 44, on_press: setting}
+  - type: scroll_list
+    name: stats
+    hidden: true
+    y: 80
+    height: 108
+    widgets:
+      - {type: label, name: empty, text: No high scores yet, font: text_bold, color: muted, width: 100%, text_align: center}
+      - type: score_line
+        name: entry
+        repeat: entries
+        width: 100%
+        widgets:
+          - {type: label, name: place, font: display, size: 12, color: gold, v_align: center, margin: [7, 0, 0, 0]}
+          - {type: label, name: holder, v_align: center, margin: [36, 0, 0, 0]}
+          - {type: label, name: score, font: mono, color: cyan, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
+      - type: score_line
+        name: record
+        repeat: records
+        width: 100%
+        widgets:
+          - {type: label, name: record_title, font: text, color: gold, width: 150, dots: true, v_align: center, margin: [7, 0, 0, 0]}
+          - {type: label, name: record_holder, v_align: center, margin: [164, 0, 0, 0]}
+          - {type: label, name: record_value, font: mono, color: cyan, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
+      - {type: row, name: stat, repeat: stats, width: 100%, height: 44}
+  - {type: button, name: reset, plaque: red, text: RESET STATS, width: 200, hidden: true, h_align: center, margin: [0, 192, 0, 0], on_press: reset}

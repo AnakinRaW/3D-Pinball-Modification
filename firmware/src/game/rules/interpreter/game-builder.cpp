@@ -21,6 +21,7 @@ void GameDefinition::clear() {
     lampCount = 0;
     textCount = 0;
     weightCount = 0;
+    cardCount = 0;
     nameBytes = 0;
     full = nullptr;
     file = "";
@@ -56,7 +57,8 @@ bool append(char* out, size_t& length, const char* text) {
 
 const char* GameBuilder::name(const GameEvent& event) {
     // A pinball event from any source keeps its name as it stands.
-    if (event.part(1) == nullptr && event.source() == GameEvent::ANY_SOURCE) {
+    if (event.part(1) == nullptr && event.source() == GameEvent::ANY_SOURCE &&
+        event.condition() == nullptr) {
         return event.part(0);
     }
     char text[GameDefinition::JOINED_NAME_BYTES] = {};
@@ -69,6 +71,10 @@ const char* GameBuilder::name(const GameEvent& event) {
         char source[SOURCE_BYTES];
         snprintf(source, sizeof source, ":%d", int(event.source()));
         fits = fits && append(text, length, source);
+    }
+    if (event.condition() != nullptr) {
+        fits = fits && append(text, length, "{") && append(text, length, event.condition()) &&
+               append(text, length, "}");
     }
     if (!fits) {
         full("name length");
@@ -170,6 +176,25 @@ GameBuilder& GameBuilder::times(const char* by) {
 GameBuilder& GameBuilder::champion(const char* title) {
     if (definition.variableCount > 0) {
         definition.variables[definition.variableCount - 1].champion = title;
+    }
+    return *this;
+}
+
+GameBuilder& GameBuilder::title(const char* text) {
+    if (definition.variableCount > 0) {
+        definition.variables[definition.variableCount - 1].title = text;
+    }
+    return *this;
+}
+
+GameBuilder& GameBuilder::card(const char* title, const char* text) {
+    if (definition.cardCount < GameDefinition::CARD_LINES) {
+        GameDefinition::CardLine& line = definition.card[definition.cardCount];
+        line = GameDefinition::CardLine{};
+        line.title = title;
+        line.text = text;
+        line.at = place();
+        definition.cardCount = uint8_t(definition.cardCount + 1);
     }
     return *this;
 }
@@ -347,13 +372,27 @@ ModeBuilder& ModeBuilder::slide(const char* name) {
     return *this;
 }
 
-ModeBuilder& ModeBuilder::lamp(const char* name, LampColor color) {
+ModeBuilder& ModeBuilder::lamp(const char* name, LampColor color, const char* when) {
     GameDefinition& d = game->definition;
     if (d.lampCount >= GameDefinition::MODE_LAMPS) {
         game->full("mode lamps");
         return *this;
     }
-    d.lamps[d.lampCount++] = GameDefinition::ModeLamp{mode, name, color, game->place()};
+    d.lamps[d.lampCount++] = GameDefinition::ModeLamp{mode, name, color, game->place(), when};
+    return *this;
+}
+
+ModeBuilder& ModeBuilder::lamp(const char* name, LampColor color, LampEffect effect,
+                               uint32_t periodMs, std::initializer_list<LampColor> with) {
+    GameDefinition& d = game->definition;
+    lamp(name, color);
+    if (d.lampCount > 0 && d.lamps[d.lampCount - 1].lamp == name) {
+        GameDefinition::ModeLamp& l = d.lamps[d.lampCount - 1];
+        l.effect = effect;
+        l.periodMs = periodMs;
+        l.paired = with.size() > 0;
+        l.with = l.paired ? *with.begin() : LampColor::OFF;
+    }
     return *this;
 }
 
@@ -372,6 +411,17 @@ ModeBuilder& ModeBuilder::counter(CounterName counter, std::initializer_list<Gam
     if (o != nullptr) {
         o->texts = game->keep(events);
         o->target = target;
+        o->repeat = repeat;
+    }
+    return *this;
+}
+
+ModeBuilder& ModeBuilder::counter(CounterName counter, std::initializer_list<GameEvent> events,
+                                  const char* target, bool repeat) {
+    GameDefinition::Object* o = game->object(RuleKind::COUNTER, counter.name, mode);
+    if (o != nullptr) {
+        o->texts = game->keep(events);
+        o->line = target;
         o->repeat = repeat;
     }
     return *this;
@@ -443,6 +493,16 @@ ModeBuilder& ModeBuilder::hurry(HurryName hurry, int64_t from, int64_t to, uint3
     return *this;
 }
 
+ModeBuilder& ModeBuilder::hurry(HurryName hurry, const char* from, int64_t to, uint32_t overMs) {
+    GameDefinition::Object* o = game->object(RuleKind::HURRY, hurry.variable, mode);
+    if (o != nullptr) {
+        o->line = from;
+        o->to = to;
+        o->ms = overMs;
+    }
+    return *this;
+}
+
 ModeBuilder& ModeBuilder::on(GameEvent event, std::initializer_list<const char*> actions,
                              bool take) {
     GameDefinition& d = game->definition;
@@ -464,7 +524,7 @@ ModeBuilder& ModeBuilder::after(uint32_t ms, std::initializer_list<const char*> 
     GameDefinition& d = game->definition;
     // The delayed lines follow the event of this mode's handler before.
     const char* event = nullptr;
-    for (uint8_t i = d.handlerCount; i-- > 0;) {
+    for (uint16_t i = d.handlerCount; i-- > 0;) {
         if (d.handlers[i].mode == mode && d.handlers[i].afterMs == 0) {
             event = d.handlers[i].event;
             break;

@@ -1,0 +1,83 @@
+priority: 60
+title: "Fortress Multiball"
+about: "Every shot is a jackpot. Fourteen open the fortress for a timed super jackpot."
+stop_on: [multiball.ended]
+steps:
+  - {text: "Each ramp once lights a lock at the scoop. The second lock starts the multiball.", shots: [ramps, scoop]}
+  - {text: "Every shot is a jackpot, doubled or tripled by its crew member's mission.", shots: [main]}
+  - {text: "Fourteen jackpots light the scoop. It opens a super jackpot for {fortress_super.timeout} and adds a ball.", shots: [scoop]}
+  - {text: "Progress without a super jackpot stays for the next multiball.", shots: []}
+on:
+  "mode.fortress.started":
+    - "ball.add"
+    - "light main red"
+    - "unlight scoop"
+  "shot.lane_1.collected{fort_open == 0}":
+    - "score += 750000 * (1 + crew_tried[0] + crew_done[0])"
+    - "fort_jp += 1 + crew_combo[0]"
+    - "light main red"
+    - "unlight lane_1"
+    - "unlight scoop"
+    - "raise fortress_check"
+  "shot.lane_2.collected{fort_open == 0}":
+    - "score += 750000 * (1 + crew_tried[1] + crew_done[1])"
+    - "fort_jp += 1 + crew_combo[1]"
+    - "light main red"
+    - "unlight lane_2"
+    - "unlight scoop"
+    - "raise fortress_check"
+  "shot.lane_3.collected{fort_open == 0}":
+    - "score += 750000 * (1 + crew_tried[2] + crew_done[2])"
+    - "fort_jp += 1 + crew_combo[2]"
+    - "light main red"
+    - "unlight lane_3"
+    - "unlight scoop"
+    - "raise fortress_check"
+  "shot.green.collected{fort_open == 0}":
+    - "score += 750000 * (1 + crew_tried[3] + crew_done[3])"
+    - "fort_jp += 1 + crew_combo[3]"
+    - "light main red"
+    - "unlight green"
+    - "unlight scoop"
+    - "raise fortress_check"
+  "shot.blue.collected{fort_open == 0}":
+    - "score += 750000 * (1 + crew_tried[4] + crew_done[4])"
+    - "fort_jp += 1 + crew_combo[4]"
+    - "light main red"
+    - "unlight blue"
+    - "unlight scoop"
+    - "raise fortress_check"
+  "shot.red.collected{fort_open == 0}":
+    - "score += 750000 * (1 + crew_tried[5] + crew_done[5])"
+    - "fort_jp += 1 + crew_combo[5]"
+    - "light main red"
+    - "unlight red"
+    - "unlight scoop"
+    - "raise fortress_check"
+  "shot.scoop.collected{fort_open == 0}":
+    - "score += 750000 * (1 + crew_tried[6] + crew_done[6])"
+    - "fort_jp += 1 + crew_combo[6]"
+    - "light main red"
+    - "unlight scoop"
+    - "unlight scoop"
+    - "raise fortress_check"
+  "shot.whirlpool.collected{fort_open == 0}":
+    - "score += 750000 * (1 + crew_tried[7] + crew_done[7])"
+    - "fort_jp += 1 + crew_combo[7]"
+    - "light main red"
+    - "unlight whirlpool"
+    - "unlight scoop"
+    - "raise fortress_check"
+  "fortress_check{fort_jp >= 14 and fort_open == 0}":
+    - "fort_open = 1"
+    - "unlight main"
+    - "light scoop white"
+  "shot.scoop.collected{fort_open == 1}":
+    - "start fortress_super"
+  "mode.fortress_super.failed":
+    - "light scoop white"
+  "mode.fortress_super.completed":
+    - "fort_jp = 0"
+    - "fort_open = 0"
+    - "light main red"
+    - "unlight scoop"

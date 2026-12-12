@@ -12,6 +12,7 @@
 #include "components/config-settings-lamps.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
+#include "components/bumpers.h"
 #include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
 #include "components/controls.h"
@@ -114,6 +115,7 @@ static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
 static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
 static RotatingSeaLion seaLion;
+static Bumpers bumpers(lamps);
 static VideoPlayer videoPlayer(screen, files, sounds);
 static BreakBeamDriver breakBeam(events);
 static ToggleSwitch toggleSwitch(events, driverTick);
@@ -367,9 +369,11 @@ static void runMainTask(void*) {
     sounds.begin();
     // The sea lion counts from the sensor's first position.
     seaLion.begin(rotary.position());
+    machine.bumpers = &bumpers;
     // The components take a driver event in this order, and the first that takes it ends the
     // offer.
-    if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion)) {
+    if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion) ||
+        !host.add(bumpers)) {
         logWarning("main", "the game host does not take every component");
     }
     snprintf(firmwareName, sizeof firmwareName, "%s %s %s", FIRMWARE_VERSION, FIRMWARE_BUILD,

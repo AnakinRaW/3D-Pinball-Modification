@@ -1,4 +1,5 @@
 #include "host/game-host.h"
+#include "components/bumpers.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/rotating-sea-lion.h"
@@ -289,6 +290,9 @@ void GameHost::clearMachine() {
     ScreenAccess::reset(machine.screen);
     SoundsAccess::reset(machine.sounds);
     machine.seaLion.reset();
+    if (machine.bumpers != nullptr) {
+        machine.bumpers->reset();
+    }
 }
 
 void GameHost::startLaunched() {
@@ -301,6 +305,10 @@ void GameHost::startLaunched() {
     FileSystemAccess::use(machine.files, running->id());
     logInfo("host", "%s starts", running->id());
     gameSeed = links.seed != nullptr ? links.seed() : 0;
+    // The game draws from the seed its replay records, so the replay draws the same.
+    if (links.seed != nullptr) {
+        running->seed(gameSeed);
+    }
     for (int64_t& s : recordedScores) {
         s = 0;
     }

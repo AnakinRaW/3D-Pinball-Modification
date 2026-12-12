@@ -41,7 +41,7 @@ private:
 /// The pages that stand over one another, the top one showing.
 class PageStack {
 public:
-    /// A decision: Settings, Service, the test's menu, a station or the calibration, and one spare
+    /// A decision: Menu, Service, the test's menu, a station or the calibration, and one spare
     static constexpr uint8_t DEPTH = 5;
 
     /// Runs when a pop leaves the stack empty, so the screen beneath the pages shows again.

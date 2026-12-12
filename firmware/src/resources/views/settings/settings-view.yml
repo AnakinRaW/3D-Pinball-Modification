@@ -1,13 +1,12 @@
-# Settings of SettingsView: tiles for Sound, Lights, Status and Extras, two across and two down,
-# each with its icon, its name and its state in one line, and the row that leads to Service below
-# them. The class fills the four lines. A failed device rims the Status tile in red and writes its
-# line in the fault's color. Where the game the choice showed has settings, the class narrows the
-# Service row and builds the game's row beside it with the game's name.
+# Menu of SettingsView: tiles for Sound, Lights, Status and Settings, two across and two down,
+# each with its icon, its name and its state in one line, and the rows that lead to Game settings
+# and to Service below them. The class fills the four lines and the count of the games. A failed
+# device rims the Status tile in red and writes its line in the fault's color.
 widgets:
   - type: sunburst_background
     dim: true
   - type: header
-    title: SETTINGS
+    title: MENU
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
   # the four tiles fill a grid of two columns, whose padding holds the Status tile's glow
@@ -56,23 +55,22 @@ widgets:
         h_align: stretch
         height: 68
         widgets:
-          - {type: label, text: EXTRAS, font: display, x: 46, y: 12}
+          - {type: label, text: SETTINGS, font: display, x: 46, y: 12}
           - {type: label, symbol: settings, color: silver, scale: 200, x: 10, y: 10}
           - {type: label, name: extras_line, font: text, color: muted, x: 10, y: 46}
+  - type: row
+    name: games
+    on_press: games
+    title: Game settings
+    x: 8
+    y: 192
+    width: 148
+    height: 44
   - type: row
     name: service
     on_press: service
     title: Service
     detail: Machine setup
-    x: 8
-    y: 192
-    width: 304
-    height: 44
-  - type: row
-    name: game
-    on_press: game
-    title: GAME
-    detail: Game settings
     x: 164
     y: 192
     width: 148

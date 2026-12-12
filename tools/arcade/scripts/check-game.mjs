@@ -4,7 +4,7 @@
 //
 //   npm run check-game -- <folder> [--config <config.yml>]
 //
-// The folder is the game's, such as games/star-hunt, and its name is the game's id. The lamps a game
+// The folder is the game's, such as firmware/tests/test_game-loader/star-hunt, and its name is the game's id. The lamps a game
 // names are those of the machine config, firmware/src/resources/config.yml unless --config names
 // another.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -22,7 +22,7 @@ function fail(message) {
 const args = process.argv.slice(2);
 const at = args.indexOf("--config");
 const config = at >= 0 ? args.splice(at, 2)[1] : join(here, "..", "..", "..", "firmware", "src", "resources", "config.yml");
-if (args.length !== 1) fail("name one game folder, such as games/star-hunt");
+if (args.length !== 1) fail("name one game folder, such as firmware/tests/test_game-loader/star-hunt");
 const folder = resolve(args[0]);
 if (!existsSync(join(folder, "game.yml"))) fail(`${folder} holds no game.yml`);
 if (!config || !existsSync(config)) fail(`no machine config at ${config}`);
