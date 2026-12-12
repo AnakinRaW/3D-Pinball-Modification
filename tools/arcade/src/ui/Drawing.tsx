@@ -45,7 +45,7 @@ export interface RuleMarks {
   focus: number | null;
   arrows?: Arrow[];
   shown?: ReadonlySignal<number[]>;
-  covers?: string[]; // the parts above the arrows' shots, which show see-through
+  covers?: string[]; // the ramps above the arrows' shots, which show see-through
 }
 
 // a chevron and the head, each pointing along +x with its tip at the origin
@@ -328,7 +328,7 @@ export function Drawing({
       state.hiddenRamps.value.forEach((id) =>
         byId(root, id)?.classList.add("sim-hidden"),
       );
-    // the parts above the shots the rule's arrows point at
+    // the ramps above the shots the rule's arrows point at
     rules?.covers?.forEach((id) => byId(root, id)?.classList.add("sim-through"));
     if (plain) {
       setRings([]);

@@ -98,7 +98,7 @@ export function RulesExplorer({
   };
   const firstExplore = card.lines.find((l) => l.explore)?.explore ?? null;
   const marks: RuleMarks = steps
-    ? { badges: steps.badges, focus: null, arrows: steps.arrows, shown, covers: coversOf(steps.arrows, model.pf) }
+    ? { badges: steps.badges, focus: null, arrows: steps.arrows, shown, covers: coversOf(steps.arrows, model.pf, new Set(model.hw.map.ramps.map((r) => r.id))) }
     : { badges: badgesOf(card), focus };
 
   return (

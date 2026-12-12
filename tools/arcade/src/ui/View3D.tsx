@@ -10,6 +10,7 @@ import { effect, type ReadonlySignal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -42,10 +43,10 @@ const PILLS_PX = 60;
 const SVG = "http://www.w3.org/2000/svg";
 const BADGE_RISE = 34; // mm, how high a rule card's badge stands above its part, on a stem
 const BADGE_R = 13; // px, the badge's radius on screen
-// the parts that hide a rule's arrows: the band's points between two rays from the camera, how far in
-// front of a point a part has to stand, in mm, and how long the view waits after a camera move before it
-// looks again, in ms
-const OVER_EVERY = 3;
+// the ramps that hide a rule's arrows: the distance along a band between two rays from the camera, how
+// far in front of a point a ramp has to stand, both in mm, and how long the view waits after a camera move
+// before it looks again, in ms
+const OVER_STEP_MM = 30;
 const OVER_SPARE_MM = 6;
 const OVER_LOOK_MS = 120;
 // a step's count and time on a dark tag beside its badge, in px: the text's size, its width per character,
@@ -600,8 +601,8 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
   // the parts it shows through turn faint, and the parts it shows only in a state, such as a ball at rest,
   // appear. The studio and the views that watch the machine take nothing apart, and those views mark
   // nothing. The ramps the switch bar hides go in every view but those, which show every ramp.
-  // The rules explorer takes nothing apart and marks no part. The parts above the shots its arrows
-  // point at and the parts in front of its arrows turn faint.
+  // The rules explorer takes nothing apart and marks no part. The ramps above the shots its arrows
+  // point at and the ramps in front of its arrows turn faint.
   const play = watchesMachine(state.view.value);
   const plain = state.view.value === "games";
   const studio = state.view.value === "studio" || play || plain;
@@ -789,7 +790,12 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
         return Math.max(way, m.ground(p)) + BAND.rise + 4 * peak * t * (1 - t);
       };
       const centers = arrow.points.map((p, k) => m.onBoard(p, heightAt(arrow.dists[k]!, p)));
-      for (let k = 0; k < centers.length; k += OVER_EVERY) looked.push({ at: centers[k]!, along: arrow.ids });
+      let next = 0;
+      arrow.dists.forEach((d, k) => {
+        if (d < next) return;
+        looked.push({ at: centers[k]!, along: arrow.ids });
+        next = d + OVER_STEP_MM;
+      });
       looked.push({ at: centers[centers.length - 1]!, along: arrow.ids });
       const ribbon = ribbonGeometry(centers, up, BAND.width, BAND.thick);
       const rimRibbon = ribbonGeometry(centers, up, BAND.rim.width, BAND.rim.thick);
@@ -842,9 +848,18 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
       return { arrow, reveal };
     });
     a.scene.add(group);
-    // The parts between the camera and the bands turn faint: a ray from the camera to each point the
-    // band has to show meets them first. The parts the way runs along stay, since they show the way.
+    // The ramps between the camera and the bands turn faint: a ray from the camera to each point the
+    // band has to show meets them first. The rays test the ramps alone, and a ramp the way runs along
+    // stays, since it shows the way. Each ramp keeps a bounding volume tree, built once, so a ray tests
+    // only the triangles near it, and the first hit on a ramp is enough.
+    const rampIds = new Set(model.hw.map.ramps.map((r) => r.id));
+    const ramps = m.parts.filter((p) => (p.userData.ids as string[]).some((id) => rampIds.has(id)));
+    for (const r of ramps) {
+      r.geometry.boundsTree ??= new MeshBVH(r.geometry);
+      r.raycast = acceleratedRaycast;
+    }
     const ray = new THREE.Raycaster();
+    ray.firstHitOnly = true;
     const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
     const eye = new THREE.Vector3();
     let last = "";
@@ -856,9 +871,9 @@ export function View3D({ model, state, onClose, onPart, pulled, flashed, turned,
         const far = toward.length() - OVER_SPARE_MM;
         ray.set(eye, toward.normalize());
         ray.far = far;
-        for (const h of ray.intersectObjects(m.parts, false)) {
+        for (const h of ray.intersectObjects(ramps, false)) {
           if (!shown(h.object)) continue;
-          for (const id of h.object.userData.ids as string[]) if (!along.includes(id)) covering.add(id);
+          for (const id of h.object.userData.ids as string[]) if (rampIds.has(id) && !along.includes(id)) covering.add(id);
         }
       }
       const ids = [...covering].sort();

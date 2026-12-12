@@ -253,16 +253,16 @@ export function arrowsOf(rule: ExploredRule, pf: Playfield, done: number): Arrow
   );
 }
 
-// The parts above the shots the arrows point at, which the views show see-through, as the feature
-// windows name them. A lamp's shot looks under the placement the lamp sits on. A part an arrow runs
+// The ramps above the shots the arrows point at, which the views show see-through, as the feature
+// windows name them. A lamp's shot looks under the placement the lamp sits on. A ramp an arrow runs
 // along stays as it is, since it shows the way.
-export function coversOf(arrows: Arrow[], pf: Playfield): string[] {
+export function coversOf(arrows: Arrow[], pf: Playfield, ramps: ReadonlySet<string>): string[] {
   const out = new Set<string>();
   for (const a of arrows) {
     const shot = a.ids[a.ids.length - 1];
     if (!shot) continue;
     const on = pf.lamps.find((l) => l.id === shot)?.on;
-    for (const id of seeThrough(pf, on ? [shot, on] : [shot])) if (!a.ids.includes(id)) out.add(id);
+    for (const id of seeThrough(pf, on ? [shot, on] : [shot])) if (ramps.has(id) && !a.ids.includes(id)) out.add(id);
   }
   return [...out].sort();
 }

@@ -140,15 +140,16 @@ describe.skipIf(!built)("the rule card", () => {
     expect(trailAt(100, [3, 2], clock)).toEqual([0, 0]);
   });
 
-  it("names the parts above the shot an arrow points at, and none it runs along", () => {
+  it("names the ramps above the shot an arrow points at, and none it runs along", () => {
     const arrow = (ids: string[]) => ({ step: 1, ids, corners: [], points: [], dists: [], length: 0, chevrons: [], faded: false });
-    // the scoop lies under the left orbit's ramp and its cover
-    expect(coversOf([arrow(["flipper-right-bat", "ball-scoop"])], model.pf)).toEqual(["cover-left", "ramp-orbit-left"]);
+    const ramps = new Set(model.hw.map.ramps.map((r) => r.id));
+    // the scoop lies under the left orbit's ramp, and its cover stays, since it is no ramp
+    expect(coversOf([arrow(["flipper-right-bat", "ball-scoop"])], model.pf, ramps)).toEqual(["ramp-orbit-left"]);
     // the left top lane's lamp sits on its diffuser, which lies under three ramps
-    expect(coversOf([arrow(["flipper-left-bat", "lamp-top-lane-1"])], model.pf)).toEqual(["ramp-blue", "ramp-orbit-left", "ramp-orbit-right"]);
-    // a way along the left orbit's ramp keeps the ramp, and the middle top lane lies under nothing
-    expect(coversOf([arrow(["flipper-right-bat", "ramp-orbit-left", "ball-scoop"])], model.pf)).toEqual(["cover-left"]);
-    expect(coversOf([arrow(["flipper-left-bat", "lamp-top-lane-2"])], model.pf)).toEqual([]);
+    expect(coversOf([arrow(["flipper-left-bat", "lamp-top-lane-1"])], model.pf, ramps)).toEqual(["ramp-blue", "ramp-orbit-left", "ramp-orbit-right"]);
+    // a way along the left orbit's ramp keeps the ramp, and the middle top lane lies under no ramp
+    expect(coversOf([arrow(["flipper-right-bat", "ramp-orbit-left", "ball-scoop"])], model.pf, ramps)).toEqual([]);
+    expect(coversOf([arrow(["flipper-left-bat", "lamp-top-lane-2"])], model.pf, ramps)).toEqual([]);
   });
 
   describe("in the explorer", () => {
@@ -195,7 +196,7 @@ describe.skipIf(!built)("the rule card", () => {
         await click('[data-explore="rescue"]');
         expect(root.querySelector("[data-rule-steps] h2")!.textContent).toBe("SEA LION RESCUE");
         // the first step points at the scoop, whose ramp and cover above it show see-through
-        expect([...root.querySelectorAll(".sim-through")].map((e) => e.id).sort()).toEqual(["cover-left", "ramp-orbit-left"]);
+        expect([...root.querySelectorAll(".sim-through")].map((e) => e.id).sort()).toEqual(["ramp-orbit-left"]);
         // the first step's arrow starts empty and its badge waits for it
         const arrow = () => root.querySelector('[data-arrow="1"]:not(.faded)')!;
         expect(arrow().getAttribute("data-shown")).toBe("0");
