@@ -39,7 +39,7 @@
 //   rule-card        the rule card shows its heading and its lines without numbers, reports back
 //                    from the left edge, over a game from the right edge, and a game without a
 //                    card shows the empty line
-//   machine-settings the switches of Machine settings report and show their state
+//   extras           the switches of Settings report and show their state
 //   levels           the levels show and report their values, each from 0 to 100 %
 //   service          the steps report their pages, the firmware and the config show, and a change
 //                    of the lights' adapter asks first and warns before the larger one
@@ -93,7 +93,7 @@
 #include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/machine-settings-view.h"
+#include "host/views/settings/extras-view.h"
 #include "host/views/settings/game-list-view.h"
 #include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
@@ -1347,7 +1347,7 @@ void testSettings() {
     s.lights = "80 %";
     s.status = "1 fault";
     s.fault = true;
-    s.machine = "Background turns";
+    s.extras = "Background turns";
     s.games = "3 games";
     v.build(rig.parent, s, pressed, nullptr);
     run();
@@ -1358,7 +1358,7 @@ void testSettings() {
         const char* name;
         SettingsView::Action action;
     } tiles[] = {{"SOUND", SettingsView::SOUND},         {"LIGHTS", SettingsView::LIGHTS},
-                 {"STATUS", SettingsView::STATUS},       {"MACHINE", SettingsView::MACHINE},
+                 {"STATUS", SettingsView::STATUS},       {"SETTINGS", SettingsView::EXTRAS},
                  {"Game settings", SettingsView::GAMES}, {"Service", SettingsView::SERVICE}};
     for (const auto& t : tiles) {
         tapText(v.root(), t.name);
@@ -1511,19 +1511,20 @@ void testGameStats() {
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.built().object("reset")));
 }
 
-// machine settings: Machine settings lists a switch for the animated background and one for the
-// boot film, each reports off and then on, and a switch built off shows off.
-void testMachineSettings() {
+// extras: Settings lists a switch for the animated background, one for the boot film and one for
+// replays, each reports off and then on, and a switch built off shows off.
+void testExtras() {
     Rig rig;
-    MachineSettingsView v;
-    MachineSettingsView::State s;
+    ExtrasView v;
+    ExtrasView::State s;
     v.build(rig.parent, s, pressed, nullptr);
     run();
     const struct {
         const char* title;
-        MachineSettingsView::Action action;
-    } switches[] = {{"Animated background", MachineSettingsView::ANIMATED},
-                    {"Boot film", MachineSettingsView::BOOT_FILM}};
+        ExtrasView::Action action;
+    } switches[] = {{"Animated background", ExtrasView::ANIMATED},
+                    {"Boot film", ExtrasView::BOOT_FILM},
+                    {"Replays", ExtrasView::REPLAYS}};
     for (const auto& sw : switches) {
         presses = 0;
         tapText(v.root(), sw.title);
@@ -1534,13 +1535,15 @@ void testMachineSettings() {
         TEST_ASSERT_EQUAL_UINT32(2, presses);
     }
     tapText(v.root(), LV_SYMBOL_LEFT);
-    TEST_ASSERT_EQUAL_INT32(MachineSettingsView::BACK, last.action);
+    TEST_ASSERT_EQUAL_INT32(ExtrasView::BACK, last.action);
     s.bootFilm = false;
+    s.replays = false;
     v.build(rig.parent, s, pressed, nullptr);
     run();
     TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Boot film"))));
+    TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Replays"))));
     TEST_ASSERT_TRUE(controls::isOn(lv_obj_get_parent(find(v.root(), "Animated background"))));
-    // the switches come from machine-settings-view.yml
+    // the switches come from extras-view.yml
     TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Boot film")),
                           v.built().object("boot_film"));
 }
@@ -2134,7 +2137,7 @@ int main() {
     RUN_TEST(testGameSettings);
     RUN_TEST(testGameStats);
     RUN_TEST(testRuleCard);
-    RUN_TEST(testMachineSettings);
+    RUN_TEST(testExtras);
     RUN_TEST(testLevels);
     RUN_TEST(testService);
     RUN_TEST(testSensors);

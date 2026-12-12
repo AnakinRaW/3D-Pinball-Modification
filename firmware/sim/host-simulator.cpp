@@ -11,6 +11,8 @@
 #include "components/bumpers.h"
 #include "components/rotating-sea-lion.h"
 #include "core/clock.h"
+#include "core/event-names.h"
+#include "core/firmware-commit.h"
 #include "core/version.h"
 #include "drivers/solenoid-driver.h"
 #include "game/card-games.h"
@@ -31,7 +33,6 @@ using emscripten::val;
 
 namespace {
 
-constexpr bool BOOT_FILM_ON = true;    // host.boot_film's default
 constexpr uint32_t PULLS_KEPT = 16;    // the pulls kept between two reads of the browser
 constexpr uint32_t EVENT_DEPTH = 16;   // the stand-ins' queue, a power of two
 constexpr uint32_t US_PER_MS = 1000;
@@ -78,20 +79,16 @@ uint32_t nextSeed = 0;             // the seed the next game starts from
 bool seedSet = false;              // the browser has given a seed
 uint32_t loggedLost = 0;           // the events the log dropped since then, while it was full
 
-/// The names the browser gives the driver event types, in the order of DriverEventType.
-constexpr const char* TYPE_NAMES[] = {
-    "deviceFailed",   "deviceRecovered", "touchDown",    "touchMoved",
-    "touchHeld",      "touchUp",         "soundEnded",   "ballDrained",
-    "toggleSwitched", "rotorMoved",      "rotorStopped", "solenoidHit",
-};
-constexpr size_t TYPE_COUNT = sizeof TYPE_NAMES / sizeof TYPE_NAMES[0];
-static_assert(TYPE_COUNT == size_t(DriverEventType::SOLENOID_HIT) + 1,
-              "every driver event type has a name");
+/// Draws the seed of a game the host starts: the browser's once it has given one, as a replay
+/// needs the recorded run's, otherwise the clock's.
+uint32_t drawSeed() {
+    return seedSet ? nextSeed : nowUs();
+}
 
 /// Gets the type of a name the browser gives, false for a name no type has.
 bool typeOf(const std::string& name, DriverEventType& type) {
-    for (size_t i = 0; i < TYPE_COUNT; ++i) {
-        if (name == TYPE_NAMES[i]) {
+    for (size_t i = 0; i < DRIVER_EVENT_NAME_COUNT; ++i) {
+        if (name == DRIVER_EVENT_NAMES[i]) {
             type = DriverEventType(i);
             return true;
         }
@@ -141,8 +138,8 @@ const char* stageName(HostStage s) {
         return "settings";
     case HostStage::LEVELS:
         return "levels";
-    case HostStage::MACHINE_SETTINGS:
-        return "machine-settings";
+    case HostStage::EXTRAS:
+        return "extras";
     case HostStage::SERVICE:
         return "service";
     case HostStage::CALIBRATING:
@@ -199,7 +196,7 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
     static GameLoader loader(videoFiles(), {gameEntries, gameTreeText, gameFile, gameText}, nullptr,
                              &viewFiles(), &gameLights);
     static CardGames cards(machine, loader, cardEngine);
-    static GameHost made(machine, {arm, nullptr, &lights, &filmCoils, &cards});
+    static GameHost made(machine, {arm, nullptr, &lights, &filmCoils, nullptr, drawSeed, &cards});
     static HostScreens shown(made, screen, videoFiles(), cardIn, config, videoSounds(), touch);
     // The heap still has room for libyaml's buffers, as at the machine's start.
     shown.loadSaved(GAMES, GAME_COUNT);
@@ -214,7 +211,7 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
     static Bumpers bumpers(simulatorLamps());
     machine.bumpers = &bumpers;
     made.add(bumpers);
-    made.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
+    made.begin(GAMES, GAME_COUNT, shown.bootFilm(), false);
     shown.begin();
     host = &made;
     screens = &shown;
@@ -299,18 +296,6 @@ bool hostPlay(const char* id) {
 void hostPass() {
     if (host == nullptr) {
         return;
-    }
-    // Every game the host lists takes the seed while no game runs, so the game the player starts
-    // next draws from it. The card's games join the list once the host has read them.
-    const GameHost::Phase phase = host->phase();
-    if (seedSet && phase != GameHost::Phase::INTRO && phase != GameHost::Phase::PLAY) {
-        for (size_t i = 0; i < GAME_COUNT; ++i) {
-            GAMES[i]->seed(nextSeed);
-        }
-        CardGames* cards = host->cardGames();
-        for (uint8_t i = 0; cards != nullptr && i < cards->count(); ++i) {
-            cards->game(i)->seed(nextSeed);
-        }
     }
     host->update(nowUs());
     screens->update();
@@ -405,7 +390,7 @@ val dispatched() {
     for (const DriverEvent& e : logged) {
         val r = val::object();
         r.set("time", e.time);
-        r.set("type", size_t(e.type) < TYPE_COUNT ? TYPE_NAMES[size_t(e.type)] : "");
+        r.set("type", driverEventName(e.type));
         r.set("source", e.source);
         r.set("payload", e.payload);
         events.call<void>("push", r);
@@ -429,9 +414,10 @@ std::string hostGame() {
     return host == nullptr || host->game() == nullptr ? "" : host->game()->id();
 }
 
-// Gets the firmware's version and build the module was compiled from, such as "0.1.0 release".
+// Gets the firmware's version, build and commit the module was compiled from, such as
+// "0.1.0 release f1ac42a".
 std::string firmwareVersion() {
-    return std::string(FIRMWARE_VERSION) + " " + FIRMWARE_BUILD;
+    return std::string(FIRMWARE_VERSION) + " " + FIRMWARE_BUILD + " " + FIRMWARE_COMMIT;
 }
 
 // Gets whether the host holds the bumpers' contacts armed, so a ball on a contact fires the coil.

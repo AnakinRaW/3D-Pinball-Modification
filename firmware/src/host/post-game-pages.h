@@ -43,8 +43,7 @@ public:
     /// @param card   The card's storage driver, whose fault tells that no card is in.
     /// @param leave  Runs when the players leave the high scores.
     PostGamePages(GameHost& host, FileSystem& files, const FaultSource& card, Leave leave,
-                  void* context)
-        : host(host), files(files), card(card), leave(leave), context(context) {}
+                  void* context);
 
     PostGamePages(const PostGamePages&) = delete;
     PostGamePages& operator=(const PostGamePages&) = delete;

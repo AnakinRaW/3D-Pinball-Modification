@@ -10,7 +10,7 @@
 #include "components/slide.h"
 #include "view.h"
 
-/// The game choice under the PINBALL header, with the gear for Settings, the speaker that mutes
+/// The game choice under the PINBALL header, with the gear for Menu, the speaker that mutes
 /// the sound beside it, and the status bulb while a device is failed. The layout comes from
 /// games-view.yml, each card of the ring from the file the ring names with content.
 class GamesView : public View {

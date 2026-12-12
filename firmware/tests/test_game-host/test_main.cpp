@@ -15,6 +15,8 @@
 //   arming       the solenoids' contacts are armed exactly in Play
 //   launch       game b starts only once the screen has cleared a picture game a still loads
 //   guard        the running game's directory is guarded from its start until it stops
+//   recorder     the recorder takes each game's start with a fresh seed, every driver event
+//                and phase while the game runs, and each score that changed after a pass
 //   film-first   the first game starts after the boot film's end, the film's slide is gone, and
 //                the boot show plays while the film does
 //   film-coils   the boot film's coils fire in order as the film shows their frames, and a cue
@@ -46,7 +48,7 @@
 //                game behind the curtain and shows the game choice
 //   menu-tap     a swipe from the right edge opens the menu during a game, and a tap on the game
 //                closes it
-//   levels       Settings leads to Sound and Lights, whose levels reach the sounds and the lamps
+//   levels       Menu leads to Sound and Lights, whose levels reach the sounds and the lamps
 //                at once, stand in the config and outlast a game switch, and Back leads home, and
 //                the effects' level plays the machine's bumper sound
 //   choice-mute  the speaker beside the gear on the game choice mutes the sound and lets it
@@ -55,7 +57,7 @@
 //                launch ends it
 //   menu-levels  the menu's Sound stands over the running game and Back returns to it, and mute
 //                silences every channel and gives the levels back
-//   machine-settings  the switches on Machine settings stand in the config
+//   extras       the switches on Settings stand in the config, Replays among them
 //   game-settings  the menu leads to the games of Game settings and on to a game's page, and a
 //                tap moves a setting on and writes the game's file
 //   reset-stats  STATS shows a game's high scores and its kept values, and the reset asks first,
@@ -74,7 +76,7 @@
 //   start-report a device failed at the start shows the start report, whose Details lead to the
 //                warning lights and on to the game choice
 //   status       the warning lights show the failed devices and the warnings, open a failed
-//                device's dialog and the warnings, and lead back to Settings and to the game
+//                device's dialog and the warnings, and lead back to Menu and to the game
 //   post-game    a game's end shows Game over, asks every player for a name, writes the high
 //                scores and the names, and leads to Play again or to the game choice, and a
 //                Game over or a name left alone goes on by itself
@@ -313,6 +315,7 @@ public:
             picture.load(m.files.open("full.img"));
         }
     }
+    void seed(uint32_t value) override { note("seed " + std::to_string(value)); }
     void play() override { note("play"); }
     void end() override { note("end"); }
     void stop() override { note("stop"); }
@@ -395,6 +398,30 @@ static void guard(const char* directory) {
 }
 
 static const GameHost::Links LINKS = {arm, guard};
+
+// A recorder that notes every call.
+struct FakeRecorder : GameRecorder {
+    void started(const Game& game, uint32_t seed, uint32_t) override {
+        calls.push_back(std::string("record start ") + game.id() + " " + std::to_string(seed));
+    }
+    void dispatched(const DriverEvent& e) override {
+        calls.push_back("record event " + std::to_string(int(e.type)));
+    }
+    void entered(GameHost::Phase phase, uint32_t) override {
+        calls.push_back("record phase " + std::to_string(int(phase)));
+    }
+    void scored(uint8_t player, int64_t score, uint32_t) override {
+        calls.push_back("record score " + std::to_string(player) + " " + std::to_string(score));
+    }
+};
+
+static uint32_t nextSeed = 0;
+
+// Gets a seed one above the last.
+static uint32_t drawSeed() {
+    nextSeed = nextSeed + 1;
+    return nextSeed;
+}
 
 static bool fireCoil(uint8_t coil) {
     calls.push_back("fire " + std::to_string(coil));
@@ -748,6 +775,34 @@ static void testGuard() {
     host.launch(gameB);
     assertCalls({"guard /games/a", "a start settled", "a stop", "guard none", "guard /games/b",
                  "b start settled"});
+}
+
+static void testRecorder() {
+    Game* const games[] = {&gameA, &gameB};
+    FakeRecorder recorder;
+    nextSeed = 0;
+    GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, &recorder, drawSeed});
+    TEST_ASSERT_EQUAL_UINT32(0, host.seed());
+    host.begin(games, 2, false);
+    host.dispatch(driverEvent(DriverEventType::BALL_DRAINED));
+    pass(host);
+    TEST_ASSERT_EQUAL_UINT32(1, host.seed());
+    host.dispatch(driverEvent(DriverEventType::BALL_DRAINED));
+    gameA.points[0] = 50;
+    pass(host);
+    pass(host);
+    gameA.finished = true;
+    pass(host);
+    host.launch(gameB);
+    TEST_ASSERT_EQUAL_UINT32(2, host.seed());
+    const std::string intro = std::to_string(int(GameHost::Phase::INTRO));
+    const std::string play = std::to_string(int(GameHost::Phase::PLAY));
+    const std::string stopped = std::to_string(int(GameHost::Phase::STOPPED));
+    const std::string drained = std::to_string(int(DriverEventType::BALL_DRAINED));
+    assertCalls({"a seed 1", "record start a 1", "record phase " + intro, "a start settled",
+                 "record event " + drained, "record score 0 50", "record phase " + play, "a play",
+                 "a stop", "record phase " + stopped, "b seed 2", "record start b 2",
+                 "record phase " + intro, "b start settled"});
 }
 
 static void testFilmFirst() {
@@ -1346,7 +1401,7 @@ static void testCardGames() {
     card.files["/games/y/game.yml"] = "title: Y\n";
     Game* const games[] = {&gameA};
     CardFault inserted;
-    GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, &cardGames});
+    GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &cardGames});
     HostScreens screens(host, screen, files, inserted, config, sounds, touch);
     host.begin(games, 1, false, false);
     screens.begin();
@@ -1705,7 +1760,7 @@ static void testMenuLevels() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
-static void testMachineSettings() {
+static void testExtras() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
@@ -1715,14 +1770,23 @@ static void testMachineSettings() {
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
     screens.openSettings();
-    screens.openMachineSettings();
-    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::MACHINE_SETTINGS);
-    screens.setEffect(MachineSettingsView::ANIMATED, false);
-    screens.setEffect(MachineSettingsView::BOOT_FILM, false);
+    screens.openExtras();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::EXTRAS);
+    TEST_ASSERT_TRUE(screens.bootFilm());
+    TEST_ASSERT_TRUE(screens.replays());
+    screens.setExtra(ExtrasView::ANIMATED, false);
+    screens.setExtra(ExtrasView::BOOT_FILM, false);
+    screens.setExtra(ExtrasView::REPLAYS, false);
     TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_ANIMATED, true));
     TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_BOOT_FILM, true));
+    TEST_ASSERT_FALSE(config.get(ConfigKey::HOST_REPLAYS, true));
+    TEST_ASSERT_FALSE(screens.bootFilm());
+    TEST_ASSERT_FALSE(screens.replays());
+    screens.setExtra(ExtrasView::REPLAYS, true);
+    TEST_ASSERT_TRUE(config.get(ConfigKey::HOST_REPLAYS, false));
+    TEST_ASSERT_TRUE(screens.replays());
     TEST_ASSERT_FALSE(controls::isAnimated());
-    screens.setEffect(MachineSettingsView::ANIMATED, true);
+    screens.setExtra(ExtrasView::ANIMATED, true);
     screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETTINGS);
     card.files.erase("/games/x/game.yml");
@@ -2402,6 +2466,7 @@ int main() {
     RUN_TEST(testArming);
     RUN_TEST(testLaunch);
     RUN_TEST(testGuard);
+    RUN_TEST(testRecorder);
     RUN_TEST(testFilmFirst);
     RUN_TEST(testFilmCoils);
     RUN_TEST(testHostLights);
@@ -2423,7 +2488,7 @@ int main() {
     RUN_TEST(testChoiceMute);
     RUN_TEST(testSavedMute);
     RUN_TEST(testMenuLevels);
-    RUN_TEST(testMachineSettings);
+    RUN_TEST(testExtras);
     RUN_TEST(testGameSettings);
     RUN_TEST(testResetStats);
     RUN_TEST(testRules);

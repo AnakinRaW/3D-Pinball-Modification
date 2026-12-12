@@ -52,7 +52,7 @@ public:
     /// Gets how many players play.
     ///
     /// @return  From 1 to MAX_PLAYERS.
-    /// @note    The host reads it once Play ends.
+    /// @note    The host reads it after every pass of the main loop while the game runs.
     virtual uint8_t players() const = 0;
 
     /// Gets the player whose turn it is.
@@ -91,7 +91,7 @@ public:
     /// Gets a player's score.
     ///
     /// @param player  The player, counted from 0, below players().
-    /// @note          The host reads it once Play ends.
+    /// @note          The host reads it after every pass of the main loop while the game runs.
     virtual int64_t score(uint8_t player) const = 0;
 
     /// Gets how many champion categories the game keeps, such as the most sea lion shots of one

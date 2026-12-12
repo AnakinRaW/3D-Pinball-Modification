@@ -63,6 +63,8 @@ OperatorTest::OperatorTest(GameHost& host, const TestBench& bench)
     }
 }
 
+OperatorTest::~OperatorTest() = default;
+
 Station* OperatorTest::station(uint8_t tile) const {
     return tile < deviceTiles::COUNT ? stationOf[tile] : nullptr;
 }

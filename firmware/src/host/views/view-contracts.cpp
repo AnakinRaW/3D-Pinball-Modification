@@ -12,7 +12,7 @@
 #include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/machine-settings-view.h"
+#include "host/views/settings/extras-view.h"
 #include "host/views/settings/game-list-view.h"
 #include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
@@ -83,7 +83,7 @@ static_assert(countOf(SettingsView::ACTIONS) == SettingsView::GAMES + 1, "names"
 static_assert(countOf(GameListView::ACTIONS) == GameListView::GAME + 1, "names");
 static_assert(countOf(RuleCardView::ACTIONS) == RuleCardView::BACK + 1, "names");
 static_assert(countOf(GameSettingsView::ACTIONS) == GameSettingsView::RESET + 1, "names");
-static_assert(countOf(MachineSettingsView::ACTIONS) == MachineSettingsView::BOOT_FILM + 1, "names");
+static_assert(countOf(ExtrasView::ACTIONS) == ExtrasView::REPLAYS + 1, "names");
 static_assert(countOf(LevelsView::ACTIONS) == LevelsView::SECOND + 1, "names");
 static_assert(countOf(ServiceView::ACTIONS) == ServiceView::ANSWER + 1, "names");
 static_assert(countOf(SensorsView::ACTIONS) == SensorsView::SENSOR + 1, "names");
@@ -128,7 +128,7 @@ const Row ROWS[] = {
     {"levels-view", needs(LevelsView::WIDGETS, LevelsView::ACTIONS)},
     {"name-view", needs(NameView::WIDGETS, NameView::ACTIONS)},
     {"notice-view", needs(NoticeView::WIDGETS, NoticeView::ACTIONS)},
-    {"machine-settings-view", needs(MachineSettingsView::WIDGETS, MachineSettingsView::ACTIONS)},
+    {"extras-view", needs(ExtrasView::WIDGETS, ExtrasView::ACTIONS)},
     {"game-list-view", needs(GameListView::WIDGETS, GameListView::ACTIONS)},
     {"game-settings-view", needs(GameSettingsView::WIDGETS, GameSettingsView::ACTIONS)},
     {"record-sensor-view", needs(RecordSensorView::WIDGETS, RecordSensorView::ACTIONS)},

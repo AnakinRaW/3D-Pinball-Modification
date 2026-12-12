@@ -26,7 +26,7 @@
 #include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/machine-settings-view.h"
+#include "host/views/settings/extras-view.h"
 #include "host/views/settings/game-list-view.h"
 #include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
@@ -136,7 +136,7 @@ SettingsView settings;
 GameListView gameList;
 RuleCardView ruleCard;
 GameSettingsView gameSettings;
-MachineSettingsView machineSettings;
+ExtrasView extras;
 LevelsView levels;
 ServiceView service;
 SensorsView sensors;
@@ -423,7 +423,7 @@ void curtainClosed(lv_obj_t* parent) {
 
 const Step SETTINGS_STEPS[] = {{"BACK", BACK},         {"SOUND", "sound"},
                                {"LIGHTS", "lights"},   {"STATUS", "warning-lights"},
-                               {"SERVICE", "service"}, {"MACHINE", "machine-settings"},
+                               {"SERVICE", "service"}, {"SETTINGS", "extras"},
                                {"GAMES", "game-list"}};
 const Step GAME_LIST_STEPS[] = {{"BACK", BACK}, {"GAME", "game-settings"}};
 const Step GAME_SETTINGS_STEPS[] = {{"BACK", BACK},
@@ -529,15 +529,15 @@ void resetStats(lv_obj_t* parent) {
     n.width = NoticeView::DIALOG_PX;
     buildNotice(overNotice, parent, n, RESET_STEPS);
 }
-const Step MACHINE_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
+const Step EXTRAS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
 bool bootFilm = true;   // the boot film's switch, which the host saves for the next start
 
-void machinePressed(uint8_t action, int32_t value, void* context) {
+void extrasPressed(uint8_t action, int32_t value, void* context) {
     // The host keeps both choices in the saved settings. Every sunburst follows the first at once,
     // the boot film the second at the next start.
-    if (action == MachineSettingsView::ANIMATED) {
+    if (action == ExtrasView::ANIMATED) {
         controls::setAnimated(value != 0);
-    } else if (action == MachineSettingsView::BOOT_FILM) {
+    } else if (action == ExtrasView::BOOT_FILM) {
         bootFilm = value != 0;
     }
     pressed(action, value, context);
@@ -551,18 +551,18 @@ void settingsPage(lv_obj_t* parent) {
     s.lights = lights;
     s.status = "1 fault \xC2\xB7 3 warnings";
     s.fault = true;
-    s.machine = "Background turns";
+    s.extras = "Background turns";
     s.games = "4 games";
     settings.build(parent, s, pressed, const_cast<Step*>(SETTINGS_STEPS));
     noteBuilt("settings-view", settings.built());
 }
 
-void machineSettingsPage(lv_obj_t* parent) {
-    MachineSettingsView::State s;
+void extrasPage(lv_obj_t* parent) {
+    ExtrasView::State s;
     s.animated = controls::isAnimated();
     s.bootFilm = bootFilm;
-    machineSettings.build(parent, s, machinePressed, const_cast<Step*>(MACHINE_STEPS));
-    noteBuilt("machine-settings-view", machineSettings.built());
+    extras.build(parent, s, extrasPressed, const_cast<Step*>(EXTRAS_STEPS));
+    noteBuilt("extras-view", extras.built());
 }
 
 // -- in a game
@@ -1156,7 +1156,7 @@ const Entry SCENES[] = {
     {{"curtain", "Curtain", "games"}, curtainScene, false},
     {{"curtain-closed", "Curtain, closed", "games"}, curtainClosed, false},
     {{"settings", "Menu", "settings"}, settingsPage, false},
-    {{"machine-settings", "Machine settings", "settings"}, machineSettingsPage, false},
+    {{"extras", "Settings", "settings"}, extrasPage, false},
     {{"game-list", "Game settings", "settings"}, gameListPage, false},
     {{"game-settings", "A game's settings", "settings"}, gameSettingsPage, false},
     {{"game-stats", "A game's stats", "settings"}, [](lv_obj_t* p) { gameStats(p, false); }, false},

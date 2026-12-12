@@ -27,6 +27,14 @@ static void capitals(const char* from, char* to, size_t room) {
     to[i] = '\0';
 }
 
+HostScreens::HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
+                         Config& config, Sounds& sounds, Touch& touch)
+    : host(host), screen(screen), files(files), card(card), sounds(sounds),
+      pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, menu),
+      postGame(host, files, card, leftScores, this) {}
+
+HostScreens::~HostScreens() = default;
+
 void HostScreens::begin() {
     lv_obj_t* layer = ScreenAccess::hostLayer(screen);
     ScreenAccess::showHost(screen, true);
@@ -441,9 +449,9 @@ void HostScreens::openLevels(bool sound) {
     settings.openLevels(sound);
 }
 
-void HostScreens::openMachineSettings() {
+void HostScreens::openExtras() {
     if (stage() == Stage::SETTINGS) {
-        settings.openMachineSettings();
+        settings.openExtras();
     }
 }
 

@@ -68,6 +68,13 @@ try {
 } catch {
   fail("firmware/tools/view-layouts.py could not embed the host's layouts, see above");
 }
+// The firmware's version names the commit from firmware-commit.h, which firmware/tools/firmware-commit.py
+// writes, as the firmware's build does before it compiles.
+try {
+  execFileSync("python", [join(sim, "..", "tools", "firmware-commit.py")], { stdio: "inherit" });
+} catch {
+  fail("firmware/tools/firmware-commit.py could not write firmware-commit.h, see above");
+}
 if (!existsSync(join(build, "build.ninja"))) {
   run(join(emscripten, `emcmake${exe}`), ["cmake", "-G", "Ninja", "-S", ".", "-B", "build"]);
 }

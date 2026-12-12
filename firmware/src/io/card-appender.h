@@ -74,6 +74,12 @@ public:
     /// @note        Never waits.
     bool start(AppendFile& file);
 
+    /// Gets whether an earlier start() still waits for the records of the file before it to
+    /// reach the card.
+    ///
+    /// While it does, the file before stays in use, and a further start() returns false.
+    bool turning() const { return nextFile.load(std::memory_order_acquire) != nullptr; }
+
     /// Copies a record in, whole or not at all.
     ///
     /// @param n     The record's size in bytes.

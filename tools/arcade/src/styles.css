@@ -405,6 +405,11 @@ svg.sim-features .lamp-strip.sim-lit {
   display: none;
 }
 
+/* a part a coil pulls or whose sensor fired */
+svg.drawing .sim-fired {
+  filter: brightness(1.8) drop-shadow(0 0 2px #fff6c0);
+}
+
 .overlay .virtual-ball {
   fill: #d9dde2;
   stroke: #3a3f4b;
@@ -1047,7 +1052,8 @@ body.dragging {
 }
 .features-page,
 .games-view,
-.play-view {
+.play-view,
+.replays-view {
   --night: #0e061a;
   --velvet: #2c0a46;
   --ray: #781228;

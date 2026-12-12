@@ -1,7 +1,7 @@
-# The menu of SettingsView: tiles for Sound, Lights, Status and Machine settings, two across and two
-# down, each with its icon, its name and its state in one line, and the rows that lead to Game
-# settings and to Service below them. The class fills the four lines and the count of the games. A
-# failed device rims the Status tile in red and writes its line in the fault's color.
+# Menu of SettingsView: tiles for Sound, Lights, Status and Settings, two across and two down,
+# each with its icon, its name and its state in one line, and the rows that lead to Game settings
+# and to Service below them. The class fills the four lines and the count of the games. A failed
+# device rims the Status tile in red and writes its line in the fault's color.
 widgets:
   - type: sunburst_background
     dim: true
@@ -50,14 +50,14 @@ widgets:
           - {type: bulb, light: works, x: 26, y: 20}
           - {type: label, name: status_line, font: text, color: muted, x: 10, y: 46}
       - type: tile
-        name: machine
-        on_press: machine
+        name: extras
+        on_press: extras
         h_align: stretch
         height: 68
         widgets:
-          - {type: label, text: MACHINE, font: display, x: 46, y: 12}
+          - {type: label, text: SETTINGS, font: display, x: 46, y: 12}
           - {type: label, symbol: settings, color: silver, scale: 200, x: 10, y: 10}
-          - {type: label, name: machine_line, font: text, color: muted, x: 10, y: 46}
+          - {type: label, name: extras_line, font: text, color: muted, x: 10, y: 46}
   - type: row
     name: games
     on_press: games

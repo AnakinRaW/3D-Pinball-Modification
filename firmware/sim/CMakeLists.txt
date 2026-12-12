@@ -40,6 +40,16 @@ target_include_directories(lvgl PUBLIC ${lvgl_SOURCE_DIR} ${FIRMWARE}/include)
 target_compile_definitions(lvgl PUBLIC LV_CONF_INCLUDE_SIMPLE)
 target_compile_options(lvgl PRIVATE -w -O2)
 
+# ArduinoJson at the version platformio.ini pins, which writes the replays' JSON. It is headers only
+FetchContent_Declare(arduinojson
+    GIT_REPOSITORY https://github.com/bblanchon/ArduinoJson.git
+    GIT_TAG v7.4.3
+    GIT_SHALLOW TRUE
+    SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(arduinojson)
+add_library(arduinojson INTERFACE)
+target_include_directories(arduinojson INTERFACE ${arduinojson_SOURCE_DIR}/src)
+
 # libyaml at the commit platformio.ini pins, with the version defines it takes there
 FetchContent_Declare(libyaml
     GIT_REPOSITORY https://github.com/yaml/libyaml.git
@@ -152,7 +162,7 @@ target_compile_options(simulator PRIVATE
     -O2)
 target_include_directories(simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fakes ${FIRMWARE}/src)
 target_compile_definitions(simulator PRIVATE DEBUG)
-target_link_libraries(simulator PRIVATE fastled lvgl yaml)
+target_link_libraries(simulator PRIVATE fastled lvgl yaml arduinojson)
 target_link_options(simulator PRIVATE
     -lembind
     -sMODULARIZE=1

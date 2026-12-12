@@ -14,8 +14,8 @@ import type { Point } from "../model/playfield";
 import { placeLabels, LABEL_FONT, type Ring } from "../model/highlight";
 import type { Badge } from "../model/rule-card";
 import { headAt, type Arrow } from "../model/rule-steps";
-import type { Model, State } from "../state";
-import type { Moving } from "./View3D";
+import { watchesMachine, type Model, type State } from "../state";
+import type { Moving, Turn } from "./View3D";
 
 // the playfield's inner walls are 230 mm apart, so its middle lies at 115 mm
 const MIDDLE = 115;
@@ -265,8 +265,26 @@ function RuleBadges({ marks, viewBox }: { marks: RuleMarks; viewBox: number[] })
 }
 
 // onPart takes a click on a part that sets something off in place of the pick, where it returns true.
-// moving holds the ball of virtual play. rules holds the rule card's badges in the rules explorer.
-export function Drawing({ model, state, onPart, moving, rules }: { model: Model; state: State; onPart?: (id: string) => boolean; moving?: ReadonlySignal<Moving>; rules?: RuleMarks }) {
+// moving holds the ball of virtual play, fired the parts a coil pulls or whose sensor fired, which
+// light up, and turned the parts that stand turned about a pivot, clockwise as the drawing shows them.
+// rules holds the rule card's badges in the rules explorer.
+export function Drawing({
+  model,
+  state,
+  onPart,
+  moving,
+  fired,
+  turned,
+  rules,
+}: {
+  model: Model;
+  state: State;
+  onPart?: (id: string) => boolean;
+  moving?: ReadonlySignal<Moving>;
+  fired?: Set<string>;
+  turned?: Turn[];
+  rules?: RuleMarks;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const markup = useMemo(
     () => ({ __html: prepareSvg(model.svg) }),
@@ -275,8 +293,8 @@ export function Drawing({ model, state, onPart, moving, rules }: { model: Model;
   const [rings, setRings] = useState<Ring[]>([]);
   const [inspectRing, setInspectRing] = useState<Ring | null>(null);
   const hl = state.highlight.value;
-  // the play view shows the lamps as the studio does, and marks nothing
-  const play = state.view.value === "play";
+  // the views that watch the machine show the lamps as the studio does, and mark nothing
+  const play = watchesMachine(state.view.value);
   const studio = state.view.value === "studio" || play;
   // the Games view shows the machine as it stands, with no feature marked
   const plain = state.view.value === "games";
@@ -305,7 +323,7 @@ export function Drawing({ model, state, onPart, moving, rules }: { model: Model;
       const it = pf.items.get(id);
       return it && "point" in it ? it.point : [MIDDLE, 0];
     };
-    // the ramps the switch bar hides, in every view but the play view, which plays with every ramp
+    // the ramps the switch bar hides, in every view but those that watch the machine, which show every ramp
     if (!play)
       state.hiddenRamps.value.forEach((id) =>
         byId(root, id)?.classList.add("sim-hidden"),
@@ -427,8 +445,8 @@ export function Drawing({ model, state, onPart, moving, rules }: { model: Model;
       dragged.current = false;
       return;
     }
-    // the play view takes no clicks on the machine, whose inputs come from the ball
-    if (state.view.value === "play") return;
+    // a view that watches the machine takes no clicks on it, whose inputs come from the ball or the replay
+    if (watchesMachine(state.view.value)) return;
     const item = resolveItem(pf, idsUp(e.target, host.current));
     if (state.view.value === "studio") {
       if (item && onPart?.(item.id)) return;
@@ -443,6 +461,29 @@ export function Drawing({ model, state, onPart, moving, rules }: { model: Model;
     state.selected.value = f?.key ?? "";
     state.inspected.value = f || !item || item.id === FRAME ? null : item.id;
   };
+
+  // the parts that fired light up
+  const firedKey = [...(fired ?? [])].sort().join(" ");
+  useEffect(() => {
+    const root = host.current?.querySelector("svg.drawing");
+    if (!root) return;
+    root.querySelectorAll(".sim-fired").forEach((e) => e.classList.remove("sim-fired"));
+    for (const id of firedKey ? firedKey.split(" ") : []) byId(root, id)?.classList.add("sim-fired");
+  }, [firedKey, markup]);
+  // a turned part stands turned about its pivot, from where the drawing has it at rest
+  const turnKey = (turned ?? []).map((t) => `${t.id} ${t.pivot.join(" ")} ${t.radians}`).join("|");
+  useEffect(() => {
+    const root = host.current?.querySelector("svg.drawing");
+    if (!root) return;
+    for (const t of turned ?? []) {
+      const e = byId(root, t.id);
+      if (!e) continue;
+      const rest = e.getAttribute("data-rest") ?? e.getAttribute("transform") ?? "";
+      e.setAttribute("data-rest", rest);
+      const degrees = (t.radians * 180) / Math.PI;
+      e.setAttribute("transform", `rotate(${degrees.toFixed(2)} ${t.pivot[0]} ${t.pivot[1]}) ${rest}`.trim());
+    }
+  }, [turnKey, markup]);
 
   // paints the glow of every lamp and LED in the color the firmware gives it
   const paint = () => {

@@ -47,6 +47,7 @@
 //                ball unless a rule releases a further one, a second ball starts a multiball,
 //                and the scoop kicks its ball out after a rest unless a choice is open
 //   seed         a seed repeats the draws of a game
+//   journal      the journal takes each ball and each mode but the base with its outcome
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -57,6 +58,7 @@
 #include "components/sounds.h"
 #include "components/video-player.h"
 #include "game/game-drain.h"
+#include "game/game-journal.h"
 #include "game/game-scoop.h"
 #include "game/machine.h"
 #include "game/rules/interpreter/game-interpreter.h"
@@ -1691,6 +1693,71 @@ static void testSeed() {
     game.stop();
 }
 
+// Keeps every ball and mode a game hands its journal as a line, such as "ball 0 1".
+struct Journal : GameJournal {
+    std::vector<std::string> lines;
+
+    void ballStarted(uint8_t player, uint8_t ball) override {
+        lines.push_back("ball " + std::to_string(player) + " " + std::to_string(ball));
+    }
+
+    void modeChanged(const char* mode, ModeOutcome outcome) override {
+        static const char* const OUTCOMES[] = {"started", "completed", "failed"};
+        lines.push_back(std::string(mode) + " " + OUTCOMES[size_t(outcome)]);
+    }
+};
+
+static void defineJournal(GameBuilder& g) {
+    constexpr ModeName LANES{"lanes"};
+    g.players(2).balls(2);
+    g.variable("lanes", 0, Scope::BALL);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(LANES.completed(), {"lanes = 0"})
+        .on(EventType::TOGGLE_SWITCHED, {"player.add"})
+        .on({EventType::SCREEN_TAPPED, 1}, {"extra_ball"})
+        .on(EventType::SCREEN_HELD, {"ball.end"});
+    g.mode(LANES)
+        .startOn({{EventType::SCREEN_TAPPED, 0}})
+        .doneWhen("lanes >= 1")
+        .on(EventType::SEA_LION_SHOT, {"lanes += 1"});
+    g.mode(ModeName{"keeps"}).runsPlay().startOn({{EventType::SCREEN_TAPPED, 2}});
+}
+
+static void testJournal() {
+    static GameInterpreter game("journal", "journal", defineJournal);
+    Journal journal;
+    machine.journal = &journal;
+    begin(game);
+    TEST_ASSERT_TRUE(journal.lines.empty());
+    game.play();
+    hand(game, EventType::TOGGLE_SWITCHED);
+    // A mode completed, then one failed by the ball's end beside one that runs through Play.
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    hand(game, EventType::SEA_LION_SHOT);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    hand(game, EventType::SCREEN_TAPPED, 2);
+    hand(game, EventType::SCREEN_HELD);
+    // The second player's extra ball repeats the ball.
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    hand(game, EventType::SCREEN_HELD);
+    hand(game, EventType::SCREEN_HELD);
+    hand(game, EventType::SCREEN_HELD);
+    // The last ball's end starts no ball.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    machine.journal = nullptr;
+    const std::vector<std::string> wanted = {"ball 0 1",      "lanes started", "lanes completed",
+                                             "lanes started", "keeps started", "lanes failed",
+                                             "ball 1 1",      "ball 1 1",      "ball 0 2",
+                                             "ball 1 2",      "keeps failed"};
+    TEST_ASSERT_EQUAL_size_t(wanted.size(), journal.lines.size());
+    for (size_t i = 0; i < wanted.size(); ++i) {
+        TEST_ASSERT_EQUAL_STRING(wanted[i].c_str(), journal.lines[i].c_str());
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testEventNames);
@@ -1714,6 +1781,7 @@ int main() {
     RUN_TEST(testSettings);
     RUN_TEST(testBalls);
     RUN_TEST(testSeed);
+    RUN_TEST(testJournal);
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);
     SoundsAccess::reset(sounds);

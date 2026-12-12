@@ -16,8 +16,17 @@ The switch closes its contact in position 1 and opens it in position 0.
 
 Each game decides what the switch does. The firmware reports only its position.
 
+## Flipper buttons
+
+The left and the right flipper button each press a microswitch with a long lever. Each switch has a changeover contact.
+
+![Flipper buttons schematic](flipper-buttons-schematic.svg)
+
+A lead from each switch takes its common and its normally open terminal to J-PE2-FLIPPER on the [second port expander board](../port-expander/design.md). The left switch closes E-9 to GND, the right switch E-10. U2's internal pull-up holds an input high while its button is up. The normally closed terminal stays free.
+
 ## Part list
 
 | Qty | Part | Where |
 |---|---|---|
 | 1 | stock toggle switch (P26) | its two wires on J-PE-SWITCH of the port expander board, E-3 and GND |
+| 2 | microswitch, changeover, long lever, [Amazon B0D4K8N7BN](https://www.amazon.de/dp/B0D4K8N7BN) | the left and the right flipper button, common and normally open on J-PE2-FLIPPER, E-9 or E-10 and GND |

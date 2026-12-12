@@ -61,6 +61,20 @@ describe("get", () => {
     expect(await new CardLink(program).get("/log-a.txt")).toEqual(file);
   });
 
+  it("tells the bytes received after each chunk", async () => {
+    const program = new FakeProgram();
+    const file = large(SEND_BYTES * 2 + 17);
+    program.files.set("/replays/a-000001.run.json", file);
+    const link = new CardLink(program);
+    const steps: [number, number][] = [];
+    expect(await link.get("/replays/a-000001.run.json", { progress: (b, t) => steps.push([b, t]) })).toEqual(file);
+    expect(steps).toEqual([
+      [SEND_BYTES, file.length],
+      [SEND_BYTES * 2, file.length],
+      [file.length, file.length],
+    ]);
+  });
+
   it("gets an empty file for a file the card does not hold", async () => {
     expect(await new CardLink(new FakeProgram()).get("/config.yml")).toEqual(new Uint8Array(0));
   });

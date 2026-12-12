@@ -79,9 +79,9 @@ static void testPushPop() {
 static void testFull() {
     PageStack stack;
     CountingPage pages[PageStack::DEPTH + 1] = {
-        CountingPage(HostStage::SETTINGS),         CountingPage(HostStage::LEVELS),
-        CountingPage(HostStage::MACHINE_SETTINGS), CountingPage(HostStage::SERVICE),
-        CountingPage(HostStage::TEST_MENU),        CountingPage(HostStage::TEST_STATION)};
+        CountingPage(HostStage::SETTINGS),  CountingPage(HostStage::LEVELS),
+        CountingPage(HostStage::EXTRAS),    CountingPage(HostStage::SERVICE),
+        CountingPage(HostStage::TEST_MENU), CountingPage(HostStage::TEST_STATION)};
     for (uint8_t i = 0; i < PageStack::DEPTH; ++i) {
         TEST_ASSERT_TRUE(stack.push(pages[i]));
     }

@@ -2,6 +2,7 @@
 #include "core/clock.h"
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
+#include <Arduino.h>
 
 namespace io {
 
@@ -32,7 +33,7 @@ constexpr uint8_t WIRE_SCL = 19;              // pin-assignment.md: SCL on Wire
 constexpr uint8_t WIRE2_SDA = 25;             // pin-assignment.md: SDA to the touch controller
 constexpr uint8_t WIRE2_SCL = 24;             // pin-assignment.md: SCL to the touch controller
 
-void I2cBus::attach(I2cTransfer& t) {
+FLASHMEM void I2cBus::attach(I2cTransfer& t) {
     if (t.attached) {
         return;
     }

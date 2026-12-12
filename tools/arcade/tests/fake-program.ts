@@ -24,6 +24,8 @@ export class FakeProgram implements Channel {
   // the directories above every file the card held, which stay once their files are gone
   dirs = new Set<string>();
   restarts = 0;
+  // the paths a running game uses, which refuse changes as the firmware's guard does
+  guarded = new Set<string>();
   private input = new Uint8Array(0);
   private writing: { path: string; size: number; data: Uint8Array; done: number } | null = null;
   private damaged = 0;
@@ -133,6 +135,7 @@ export class FakeProgram implements Channel {
     if (del) {
       const path = del[1];
       if (path === "/") return this.say("CARD FAIL the root stays");
+      if (this.guarded.has(path)) return this.say("CARD FAIL the running game uses the path");
       if (this.files.delete(path)) return this.say("CARD DELETED");
       const below = [...this.files.keys()].some((p) => p.startsWith(`${path}/`));
       if (below || !this.dirs.delete(path)) return this.say("CARD FAIL the path does not go");

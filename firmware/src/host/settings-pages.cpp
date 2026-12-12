@@ -17,6 +17,7 @@ constexpr double PERCENT = 100;       // a level's full range on its slider
 constexpr bool ANIMATED_ON = true;    // host.animated's default
 constexpr bool MUTED_OFF = false;     // host.muted's default
 constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
+constexpr bool REPLAYS_ON = true;     // host.replays' default
 /// The config's key of each level, in the order of SettingsPages::Level
 const char* const LEVEL_KEYS[] = {ConfigKey::AUDIO_MUSIC_VOLUME, ConfigKey::AUDIO_EFFECTS_VOLUME,
                                   ConfigKey::LAMPS_PLAYFIELD_BRIGHTNESS,
@@ -44,6 +45,13 @@ static void capitals(const char* from, char* to, size_t room) {
     }
     to[i] = '\0';
 }
+
+SettingsPages::SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds,
+                             Touch& touch, EdgeMenuView& menu)
+    : stack(stack), host(host), config(config), sounds(sounds), touch(touch), menu(menu),
+      settingsPage(*this), levelsPage(*this), extrasPage(*this), listPage(*this), gamePage(*this),
+      servicePage(*this), calibratePage(*this), statusPage(*this), warningsPage(*this),
+      rulesPage(*this) {}
 
 void SettingsPages::begin() {
     for (uint8_t i = 0; i < LEVELS_COUNT; ++i) {
@@ -159,8 +167,8 @@ void SettingsPages::openLevels(bool sound) {
     stack.push(levelsPage);
 }
 
-void SettingsPages::openMachineSettings() {
-    stack.push(machineSettingsPage);
+void SettingsPages::openExtras() {
+    stack.push(extrasPage);
 }
 
 void SettingsPages::openService() {
@@ -240,16 +248,26 @@ void SettingsPages::setLevel(Level which, int32_t percent) {
     showLevels();
 }
 
-void SettingsPages::setEffect(uint8_t effect, bool on) {
-    if (effect == MachineSettingsView::ANIMATED) {
+void SettingsPages::setExtra(uint8_t extra, bool on) {
+    if (extra == ExtrasView::ANIMATED) {
         controls::setAnimated(on);
         config.setSwitch(ConfigKey::HOST_ANIMATED, on);
-    } else if (effect == MachineSettingsView::BOOT_FILM) {
+    } else if (extra == ExtrasView::BOOT_FILM) {
         config.setSwitch(ConfigKey::HOST_BOOT_FILM, on);
+    } else if (extra == ExtrasView::REPLAYS) {
+        config.setSwitch(ConfigKey::HOST_REPLAYS, on);
     } else {
         return;
     }
     save();
+}
+
+bool SettingsPages::bootFilm() const {
+    return config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON);
+}
+
+bool SettingsPages::replays() const {
+    return config.get(ConfigKey::HOST_REPLAYS, REPLAYS_ON);
 }
 
 void SettingsPages::toggleMute() {
@@ -307,7 +325,7 @@ void SettingsPages::showLevels() {
     menu.show(s);
 }
 
-// ---- Settings
+// ---- Menu
 
 void SettingsPages::SettingsPage::open(lv_obj_t* layer) {
     SettingsView::State s;
@@ -315,7 +333,7 @@ void SettingsPages::SettingsPage::open(lv_obj_t* layer) {
     s.lights = owner.lightsText;
     s.status = owner.statusText;
     s.fault = deviceTiles::anyFailed(owner.host.failedDevices());
-    s.machine = controls::isAnimated() ? "Background turns" : "Background stands";
+    s.extras = controls::isAnimated() ? "Background turns" : "Background stands";
     s.games = owner.gamesText;
     view.build(layer, s, pressed, this);
 }
@@ -333,8 +351,8 @@ void SettingsPages::SettingsPage::pressed(uint8_t action, int32_t value, void* c
     case SettingsView::LIGHTS:
         owner.openLevels(false);
         return;
-    case SettingsView::MACHINE:
-        owner.openMachineSettings();
+    case SettingsView::EXTRAS:
+        owner.openExtras();
         return;
     case SettingsView::SERVICE:
         owner.openService();
@@ -560,22 +578,23 @@ void SettingsPages::LevelsPage::pressed(uint8_t action, int32_t value, void* con
     }
 }
 
-// ---- Machine settings
+// ---- Settings
 
-void SettingsPages::MachineSettingsPage::open(lv_obj_t* layer) {
-    MachineSettingsView::State s;
+void SettingsPages::ExtrasPage::open(lv_obj_t* layer) {
+    ExtrasView::State s;
     s.animated = controls::isAnimated();
-    s.bootFilm = owner.config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON);
+    s.bootFilm = owner.bootFilm();
+    s.replays = owner.replays();
     view.build(layer, s, pressed, this);
 }
 
-void SettingsPages::MachineSettingsPage::pressed(uint8_t action, int32_t value, void* context) {
-    SettingsPages& owner = static_cast<MachineSettingsPage*>(context)->owner;
-    if (action == MachineSettingsView::BACK) {
+void SettingsPages::ExtrasPage::pressed(uint8_t action, int32_t value, void* context) {
+    SettingsPages& owner = static_cast<ExtrasPage*>(context)->owner;
+    if (action == ExtrasView::BACK) {
         owner.stack.pop();
         return;
     }
-    owner.setEffect(action, value != 0);
+    owner.setExtra(action, value != 0);
 }
 
 // ---- Service

@@ -1,10 +1,10 @@
-# Machine settings of MachineSettingsView: a switch for each choice the host saves, in a list that scrolls. The class
+# Settings of ExtrasView: a switch for each choice the host saves, in a list that scrolls. The class
 # sets each switch to the saved choice and reports each change.
 widgets:
   - type: sunburst_background
     dim: true
   - type: header
-    title: MACHINE SETTINGS
+    title: SETTINGS
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
   - type: scroll_list
@@ -13,3 +13,4 @@ widgets:
     widgets:
       - {type: toggle, name: animated, text: Animated background, width: 100%, on_press: animated}
       - {type: toggle, name: boot_film, text: Boot film, width: 100%, on_press: boot_film}
+      - {type: toggle, name: replays, text: Replays, width: 100%, on_press: replays}

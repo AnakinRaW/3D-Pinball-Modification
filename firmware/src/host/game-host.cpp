@@ -6,6 +6,7 @@
 #include "components/screen.h"
 #include "components/sounds.h"
 #include "components/video-player.h"
+#include "core/clock.h"
 #include "drivers/display.h"
 #include "host/file-system-access.h"
 #include "host/film-coils.h"
@@ -95,6 +96,9 @@ bool GameHost::fromService(const DriverEvent& in, PinballEvent& out) {
 }
 
 void GameHost::dispatch(const DriverEvent& e) {
+    if (links.recorder != nullptr && current != Phase::STOPPED) {
+        links.recorder->dispatched(e);
+    }
     if (watcher != nullptr) {
         watcher->watch(e);
     }
@@ -179,16 +183,17 @@ void GameHost::update(uint32_t now) {
         return;
     }
     running->update(now);
+    recordScores(now);
     if (!running->done()) {
         return;
     }
     switch (current) {
     case Phase::INTRO:
-        enter(Phase::PLAY);
+        enter(Phase::PLAY, now);
         running->play();
         break;
     case Phase::PLAY:
-        enter(Phase::POST_GAME);
+        enter(Phase::POST_GAME, now);
         running->end();
         break;
     case Phase::POST_GAME:
@@ -216,7 +221,7 @@ void GameHost::launch(Game& next) {
     }
     if (current != Phase::STOPPED) {
         running->stop();
-        enter(Phase::STOPPED);
+        enter(Phase::STOPPED, nowUs());
     }
     clearMachine();
     running = &next;
@@ -227,7 +232,7 @@ void GameHost::launch(Game& next) {
 void GameHost::stop() {
     if (current != Phase::STOPPED) {
         running->stop();
-        enter(Phase::STOPPED);
+        enter(Phase::STOPPED, nowUs());
     }
     starting = false;
     clearMachine();
@@ -299,8 +304,20 @@ void GameHost::startLaunched() {
     // The new game's directory is named once the stopped game's pictures have landed.
     FileSystemAccess::use(machine.files, running->id());
     logInfo("host", "%s starts", running->id());
+    gameSeed = links.seed != nullptr ? links.seed() : 0;
+    // The game draws from the seed its replay records, so the replay draws the same.
+    if (links.seed != nullptr) {
+        running->seed(gameSeed);
+    }
+    for (int64_t& s : recordedScores) {
+        s = 0;
+    }
+    const uint32_t now = nowUs();
+    if (links.recorder != nullptr) {
+        links.recorder->started(*running, gameSeed, now);
+    }
     // The game's directory is guarded before the game reads its first file.
-    enter(Phase::INTRO);
+    enter(Phase::INTRO, now);
     // The settings take the values the operator saved for the game.
     if (!running->readSettings(machine.files, nullptr)) {
         logWarning("host", "%s: the settings could not be read", running->id());
@@ -308,10 +325,30 @@ void GameHost::startLaunched() {
     running->start(machine);
 }
 
-void GameHost::enter(Phase next) {
+void GameHost::recordScores(uint32_t now) {
+    if (links.recorder == nullptr) {
+        return;
+    }
+    uint8_t players = running->players();
+    if (players > Game::MAX_PLAYERS) {
+        players = Game::MAX_PLAYERS;
+    }
+    for (uint8_t p = 0; p < players; ++p) {
+        const int64_t score = running->score(p);
+        if (score != recordedScores[p]) {
+            recordedScores[p] = score;
+            links.recorder->scored(p, score, now);
+        }
+    }
+}
+
+void GameHost::enter(Phase next, uint32_t now) {
     const bool wasPlay = current == Phase::PLAY;
     const bool wasRunning = current != Phase::STOPPED;
     current = next;
+    if (links.recorder != nullptr) {
+        links.recorder->entered(next, now);
+    }
     if (links.arm != nullptr && wasPlay != (next == Phase::PLAY)) {
         links.arm(next == Phase::PLAY);
     }

@@ -7,6 +7,7 @@
 class Bumpers;
 class FileSystem;
 class GameDrain;
+class GameJournal;
 class GameLights;
 class GameScoop;
 class Lamps;
@@ -27,5 +28,6 @@ struct Machine {
     GameLights* lights = nullptr;   // the light shows of the modes, nullptr where none plays
     GameDrain* drain = nullptr;     // the drain and its store of balls, nullptr where none is built
     GameScoop* scoop = nullptr;     // the scoop, nullptr where none is built
-    Bumpers* bumpers = nullptr;     // the top bumpers and their lamps, nullptr where none is built
+    GameJournal* journal = nullptr;   // takes the balls and the modes, nullptr for none
+    Bumpers* bumpers = nullptr;   // the top bumpers and their lamps, nullptr where none is built
 };

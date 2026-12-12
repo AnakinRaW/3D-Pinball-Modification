@@ -6,6 +6,7 @@
 #include "components/slide-files.h"
 #include "components/sounds.h"
 #include "core/clock.h"
+#include "game/game-journal.h"
 #include "game/game-lights.h"
 #include "game/machine.h"
 #include "game/game-drain.h"
@@ -352,6 +353,7 @@ void GameInterpreter::play() {
     if (!sound) {
         return;
     }
+    journalBall();
     scheduler.raise(FIRST_RAISED);
     flush();
     // A player may join from now on.
@@ -594,6 +596,9 @@ void GameInterpreter::handOn() {
         store.startBall();
     } else {
         endPlay();
+    }
+    if (!playOver) {
+        journalBall();
     }
     followPlayers();
     // The next ball comes from the store.
@@ -2118,6 +2123,12 @@ void GameInterpreter::followLamp(uint8_t lamp) {
     }
 }
 
+void GameInterpreter::journalBall() {
+    if (machine->journal != nullptr) {
+        machine->journal->ballStarted(store.player(), ball);
+    }
+}
+
 void GameInterpreter::flush() {
     scheduler.deliver(RuleEvent{nowUs(), NO_EVENT, 0, 0});
 }
@@ -2165,6 +2176,9 @@ void GameInterpreter::modeStarted(InterpretedMode& mode) {
     ModeRun& run = modes[mode.index];
     mode.outcome = InterpretedMode::Outcome::NONE;
     ++run.played[store.player()];
+    if (machine->journal != nullptr && !run.base) {
+        machine->journal->modeChanged(run.name, GameJournal::ModeOutcome::STARTED);
+    }
     for (uint8_t i = 0; i < objectCount; ++i) {
         if (objects[i].mode != mode.index) {
             continue;
@@ -2320,6 +2334,10 @@ void GameInterpreter::modeStopped(InterpretedMode& mode) {
     mode.slide.forget();
     const bool completed = mode.outcome == InterpretedMode::Outcome::COMPLETED;
     mode.outcome = InterpretedMode::Outcome::NONE;
+    if (machine->journal != nullptr && !run.base) {
+        machine->journal->modeChanged(run.name, completed ? GameJournal::ModeOutcome::COMPLETED
+                                                          : GameJournal::ModeOutcome::FAILED);
+    }
     if (completed) {
         ++run.completed[store.player()];
     }
