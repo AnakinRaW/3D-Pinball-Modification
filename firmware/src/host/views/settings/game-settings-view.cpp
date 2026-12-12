@@ -90,10 +90,8 @@ uint16_t GameSettingsView::items(const char* list) {
 void GameSettingsView::adjust(SlideWidget& w, uint16_t item) {
     if (w.is("header")) {
         w.text = title;
-    } else if (w.is("tab_settings")) {
+    } else if (w.is("tab_settings") || w.is("tab_stats")) {
         // A game without settings shows STATS alone, without tabs.
-        w.skip = count == 0;
-    } else if (w.is("tab_stats")) {
         w.skip = count == 0;
     } else if (w.is("setting") && item < count) {
         w.text = settings[item].label;
