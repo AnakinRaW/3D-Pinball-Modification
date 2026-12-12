@@ -348,12 +348,18 @@ def check(L):
             else:
                 E.append(f"insulated wire {nm(pts[0])}-{nm(pts[-1])} is {length:.1f} mm, under "
                          f"the {INSULATED_MIN:.0f} mm it needs")
-        for x, y in zip(pts, pts[1:]):
-            # a wire lies over no lead's solder joint, which it would only press against
-            for h in (run_holes(x, y) or [])[1:-1]:
+        for i, (x, y) in enumerate(zip(pts, pts[1:])):
+            # a wire lies over no lead's solder joint, which it would only press against, and
+            # over no other wire's end, whose joint the iron reaches through the wire's insulation
+            hs = run_holes(x, y) or []
+            for h in hs[1:-1]:
                 if h in lead_of:
                     E.append(f"insulated wire {nm(pts[0])}-{nm(pts[-1])} runs over {lead_of[h]} "
                              f"at {nm(h)}")
+            for h in hs[1:] if i < len(pts) - 2 else hs[1:-1]:
+                if h in wire_ends and h not in (pts[0], pts[-1]):
+                    E.append(f"insulated wire {nm(pts[0])}-{nm(pts[-1])} runs over the end of "
+                             f"{wire_ends[h]} at {nm(h)}")
             for p in L.parts:
                 r = fps[p.ref]
                 if r and side == "top" and p.kind != "module" and _seg_hits_rect(B.xy(x), B.xy(y), r, -0.2):
