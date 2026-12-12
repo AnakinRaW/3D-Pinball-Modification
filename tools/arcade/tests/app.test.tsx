@@ -100,12 +100,13 @@ describe("the Games view", () => {
     thumbnail: "blob:zoo",
   };
 
-  // One game of the repository, so the counts do not follow what games/ holds. The firmware's games,
-  // which "npm run wasm" lists, are there before any card.
+  // One game of the repository and one of the loader test, so the counts do not follow what the
+  // folders hold. The firmware's games, which "npm run wasm" lists, are there before any card.
   const ocean = gamesFromFiles("repo", { "games/ocean/game.yml": "format: 1\ntitle: Ocean\n" });
+  const reef = gamesFromFiles("test", { "test_game-loader/reef/game.yml": "format: 1\ntitle: Reef\n" });
   const firmware = FIRMWARE_GAMES.length;
   beforeEach(() => {
-    const games = { ...model, repoGames: ocean };
+    const games = { ...model, repoGames: ocean, testGames: reef };
     state = createState(games);
     act(() => render(<App model={games} state={state} />, root));
   });
@@ -118,14 +119,16 @@ describe("the Games view", () => {
       "card",
       "firmware",
       "repo",
+      "test",
     ]);
     expect(chips.map((c) => c.querySelector(".count")!.textContent)).toEqual([
-      String(firmware + 1),
+      String(firmware + 2),
       "0",
       String(firmware),
       "1",
+      "1",
     ]);
-    expect(root.querySelectorAll(".cover").length).toBe(firmware + 1);
+    expect(root.querySelectorAll(".cover").length).toBe(firmware + 2);
     // the card holds no game yet, so its filter shows the way to one
     click($('[data-filter="card"]'));
     expect(root.querySelectorAll(".cover").length).toBe(0);
@@ -138,7 +141,7 @@ describe("the Games view", () => {
       state.cardGames.value = [circus, zoo];
     });
     click($('[data-view="games"]'));
-    expect(root.querySelectorAll(".cover").length).toBe(2 + firmware + 1);
+    expect(root.querySelectorAll(".cover").length).toBe(2 + firmware + 2);
     click($('[data-game="card:circus"]'));
     const hero = $(".game-hero")!;
     expect(hero.querySelector("h1")!.textContent).toBe("Big Top Circus");

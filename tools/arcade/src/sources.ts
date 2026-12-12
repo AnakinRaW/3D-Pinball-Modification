@@ -26,6 +26,18 @@ const repoThumbnails = import.meta.glob<string>("../../../games/*/thumbnail.{png
 // every file of the repository's games, as the URLs the page fetches them from, by their paths
 const repoGameFiles = import.meta.glob<string>("../../../games/*/**", { query: "?url", import: "default", eager: true });
 
+// the games the firmware's loader test reads, firmware/tests/test_game-loader/<id>/game.yml with
+// its modes and slides, by their paths, and every file of them as the URLs the page fetches them from
+const testGames = import.meta.glob<string>(
+  ["../../../firmware/tests/test_game-loader/*/**/*.yml", "../../../firmware/tests/test_game-loader/*/**/*.lights"],
+  { query: "?raw", import: "default", eager: true },
+);
+const testGameFiles = import.meta.glob<string>("../../../firmware/tests/test_game-loader/*/**", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+
 // the layout files of the host's views, firmware/src/resources/views/<group>/<name>.yml, the
 // slides of the built-in games, firmware/src/resources/games/<id>/slides/<name>.yml, and the
 // templates of the games' controls, firmware/src/resources/templates/<name>.yml and
@@ -79,5 +91,5 @@ const kitSounds = Object.fromEntries(
   ),
 ) as Partial<Record<"roll" | "flipper" | "clack" | "coil" | "bell", string>>;
 
-export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, arcadeYml, machineYml, repoGames, repoThumbnails, repoGameFiles, hostLayouts, ledPlacesJson, machineGlb, introRgb, machineSounds, physicsSurfaces, kitSounds };
+export const sources = { playfieldSvg, playfieldJson, featuresMd, readmeMd, configYml, arcadeYml, machineYml, repoGames, repoThumbnails, repoGameFiles, testGames, testGameFiles, hostLayouts, ledPlacesJson, machineGlb, introRgb, machineSounds, physicsSurfaces, kitSounds };
 export type Sources = typeof sources;

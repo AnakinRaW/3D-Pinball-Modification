@@ -24,10 +24,10 @@ const config = readFileSync(resolve("../../firmware/src/resources/config.yml"), 
 const module = existsSync(wasm) ? await loadGameCheck(config) : null;
 const built = module !== null && typeof module.checkGame === "function";
 
-const folder = resolve("../../games/star-hunt");
+const folder = resolve("../../firmware/tests/test_game-loader/star-hunt");
 const files: Record<string, string> = { "game.yml": readFileSync(join(folder, "game.yml"), "utf8") };
 for (const f of readdirSync(join(folder, "modes"))) files[`modes/${f}`] = readFileSync(join(folder, "modes", f), "utf8");
-const game = { ...readGame("repo", "star-hunt", "games/star-hunt/game.yml", files["game.yml"]!), files };
+const game = { ...readGame("test", "star-hunt", "firmware/tests/test_game-loader/star-hunt/game.yml", files["game.yml"]!), files };
 
 describe.skipIf(!built)("the rule card", () => {
   const model = loadModel(sources);

@@ -97,6 +97,7 @@ The app reads these files when it builds and holds no copy of them:
 | `firmware/src/resources/config.yml` | The repository's machine config, whose lamps, named groups and chains the drawing and the Studio show, and which the Machine view offers |
 | `firmware/card-resources.json` | The files the firmware takes from the card, with their sources, which Firmware files copies |
 | `games/*/**` | The repository's games, their `.yml` and `.lights` files |
+| `firmware/tests/test_game-loader/*/**` | The loader test's games, which the Games view lists under Tests and the simulated card holds |
 | [`config/config.yml`](config/config.yml) | The IR calibration and the pull times the machine config does not hold yet, invented, in the memory card's format |
 | `firmware/src/components/config.schema.json` | The shared schema; the Arcade reports config entries it does not yet support |
 | [`config/machine.yml`](config/machine.yml) | The drawing's strips with their lamp groups, its parts with their drivers and channels, and the ramps. A lamp of the drawing, such as `lamp-star-100`, is the config's lamp `star_100` |

@@ -113,10 +113,10 @@ export function SimulateStage({ model, state }: { model: Model; state: State }) 
   );
 }
 
-// Gets whether the simulated machine holds a game: the firmware's games and the repository's,
-// which lie on its card.
+// Gets whether the simulated machine holds a game: the firmware's games, the repository's and the
+// loader test's, which lie on its card.
 const simulated = (model: Model, game: GameEntry) =>
-  game.source === "firmware" || model.repoGames.some((g) => g.id === game.id);
+  game.source === "firmware" || [...model.repoGames, ...model.testGames].some((g) => g.id === game.id);
 
 export function SimulateSide({ model, state }: { model: Model; state: State }) {
   const p = power.value;

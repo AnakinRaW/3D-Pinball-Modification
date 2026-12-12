@@ -75,6 +75,7 @@ const SOURCES: { source: GameSource; label: string }[] = [
   { source: "card", label: "Memory card" },
   { source: "firmware", label: "Firmware" },
   { source: "repo", label: "Repository" },
+  { source: "test", label: "Tests" },
 ];
 
 // the browser's folder picker, which Chrome and Edge offer
@@ -169,6 +170,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "card", label: "Memory card" },
   { value: "firmware", label: "Firmware" },
   { value: "repo", label: "Repository" },
+  { value: "test", label: "Tests" },
 ];
 
 // The Games view over the whole screen: the sources to choose from on the header band, and the line-up of
@@ -252,7 +254,7 @@ export function GamesView({ model, state }: { model: Model; state: State }) {
   );
 }
 
-const SOURCE_NAMES: Record<GameSource, string> = { card: "Memory card", firmware: "Firmware", repo: "Repository" };
+const SOURCE_NAMES: Record<GameSource, string> = { card: "Memory card", firmware: "Firmware", repo: "Repository", test: "Tests" };
 
 // The install of a game on the machine: for a game of the repository, or for a game on the machine
 // the repository holds a newer version of.
@@ -286,9 +288,11 @@ function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
 }
 
 // Gets why the play view cannot play a game, or null where it can: the simulated machine holds the
-// firmware's games and the repository's, which lie on its card, and starts none with a mistake.
+// firmware's games, the repository's and the loader test's, which lie on its card, and starts none
+// with a mistake.
 function unplayable(state: State, game: GameEntry, problems: number): string | null {
   if (game.source === "firmware") return null;
+  if (game.source === "test") return problems > 0 ? "The game holds mistakes" : null;
   if (!state.games.value.some((g) => g.source === "repo" && g.id === game.id)) return "Not in the repository";
   return problems > 0 ? "The game holds mistakes" : null;
 }

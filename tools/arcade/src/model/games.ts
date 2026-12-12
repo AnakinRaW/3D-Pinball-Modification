@@ -1,12 +1,13 @@
 // The games the Arcade lists: each is a folder with a game.yml, on the memory card as /games/<id>/,
-// in the repository as games/<id>/, or built into the firmware. This file reads the folders' text
+// in the repository as games/<id>/, among the loader test's games as
+// firmware/tests/test_game-loader/<id>/, or built into the firmware. This file reads the folders' text
 // files, and each game.yml far enough to name the game, its version and its top-level sections. The
 // firmware's loader reads the rules from the text files in game-check.ts. A picture named
 // thumbnail.png, .jpg or .webp beside the game.yml is the game's thumbnail.
 import { parse } from "yaml";
 import { joinPath, listTree, type CardLink } from "../link/card-link";
 
-export type GameSource = "card" | "repo" | "firmware";
+export type GameSource = "card" | "repo" | "test" | "firmware";
 
 export interface GameEntry {
   key: string; // source and id, unique across the sources
@@ -38,9 +39,10 @@ export const FIRMWARE_GAMES: GameEntry[] = (firmwareList ?? []).map(({ id, title
   files: {},
 }));
 
-// a game's text file, with the game's id and the path inside its folder as the groups, and a
-// thumbnail's path, with the game's id as the first group
+// a game's text file, with the game's id and the path inside its folder as the groups, below the
+// folder of the source's games, and a thumbnail's path, with the game's id as the first group
 const GAME_TEXT = /(?:^|\/)games\/([^/]+)\/(.+\.(?:yml|lights))$/;
+const TEST_TEXT = /(?:^|\/)test_game-loader\/([^/]+)\/(.+\.(?:yml|lights))$/;
 const TEXT_FILE = /\.(?:yml|lights)$/;
 const THUMBNAIL = /(?:^|\/)games\/([^/]+)\/thumbnail\.(?:png|jpe?g|webp)$/i;
 const slashes = (path: string) => path.split("\\").join("/");
@@ -70,6 +72,7 @@ export function readGame(source: GameSource, id: string, path: string, text: str
 
 // The games of a set of files, by their paths such as "games/demo/game.yml": every folder
 // games/<id>/ with a game.yml is a game, sorted by id, and takes the folder's .yml and .lights files.
+// The loader test's games lie in test_game-loader/<id>/ instead.
 // thumbnails holds the URLs of the thumbnails by their paths, such as "games/demo/thumbnail.png".
 export function gamesFromFiles(
   source: GameSource,
@@ -83,7 +86,7 @@ export function gamesFromFiles(
   }
   const folders = new Map<string, Record<string, string>>();
   for (const [path, text] of Object.entries(files)) {
-    const m = GAME_TEXT.exec(slashes(path));
+    const m = (source === "test" ? TEST_TEXT : GAME_TEXT).exec(slashes(path));
     if (!m) continue;
     if (!folders.has(m[1])) folders.set(m[1], {});
     folders.get(m[1])![m[2]] = text;
@@ -91,7 +94,8 @@ export function gamesFromFiles(
   const out: GameEntry[] = [];
   for (const [id, texts] of folders) {
     if (texts["game.yml"] === undefined) continue;
-    const game = readGame(source, id, `games/${id}/game.yml`, texts["game.yml"], texts);
+    const folder = source === "test" ? "firmware/tests/test_game-loader" : "games";
+    const game = readGame(source, id, `${folder}/${id}/game.yml`, texts["game.yml"], texts);
     out.push(pictures.has(id) ? { ...game, thumbnail: pictures.get(id) } : game);
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));

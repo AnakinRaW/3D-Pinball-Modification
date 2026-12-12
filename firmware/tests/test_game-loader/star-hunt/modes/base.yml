@@ -1,0 +1,13 @@
+priority: 0
+runs: play
+title: Star Hunt
+about: Light the ten stars from 100 to 1,000.
+counters:
+  spin_count: {events: shot.sea_lion.hit, target: 5, repeat: true}
+on:
+  play.started: light top_lanes
+  shot.sea_lion.hit: [score += spin_points, spins += 1]
+  counter.spin_count.done: light scoop
+  group.top_lanes.complete: [score += 5000, stars += 1, unlight top_lanes, light top_lanes]
+  shot.blue_ramp.hit: score += ramp_points
+  shot.scoop.collected: start rescue

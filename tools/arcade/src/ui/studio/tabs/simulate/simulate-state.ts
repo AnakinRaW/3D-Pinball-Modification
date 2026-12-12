@@ -10,6 +10,7 @@
 // host took, with what the virtual mode scored and the ball track of virtual play. A run plays back on a fresh instance: the machine starts with the run's config, the
 // host starts the run's game, and the event feed publishes every recorded event at its time.
 import { computed, signal } from "@preact/signals";
+import { FIRMWARE_GAMES } from "../../../../model/games";
 import { sources } from "../../../../sources";
 import { nowUs, spanUs, type LoggedEvent } from "../../../../sim/feed";
 import { COIL_PARTS, ROTOR_STEPS, partEvent } from "../../../../sim/host";
@@ -31,11 +32,18 @@ const HOST_SCENE = "host";
 const BOOT_FILM: CardFile = { path: "/video/intro.rgb", url: sources.introRgb };
 // the machine's sounds on the card: the boot film's, the game choice's music and the effects' sample
 const MACHINE_SOUNDS: CardFile[] = sources.machineSounds;
-// every file of the repository's games, which the host reads from /games/<id>/ on the card
-const GAME_FILES: CardFile[] = Object.entries(sources.repoGameFiles).flatMap(([path, url]) => {
-  const inGames = /(?:^|\/)games\/(.+)$/.exec(path.split("\\").join("/"));
-  return inGames ? [{ path: `/games/${inGames[1]}`, url }] : [];
-});
+// every file of the repository's games and of the loader test's, which the host reads from
+// /games/<id>/ on the card. A test game that a game of the firmware shares its id with stays off.
+const GAME_FILES: CardFile[] = [
+  ...Object.entries(sources.repoGameFiles).flatMap(([path, url]) => {
+    const inGames = /(?:^|\/)games\/(.+)$/.exec(path.split("\\").join("/"));
+    return inGames ? [{ path: `/games/${inGames[1]}`, url }] : [];
+  }),
+  ...Object.entries(sources.testGameFiles).flatMap(([path, url]) => {
+    const inTests = /(?:^|\/)test_game-loader\/(([^/]+)\/.+)$/.exec(path.split("\\").join("/"));
+    return inTests && !FIRMWARE_GAMES.some((f) => f.id === inTests[2]) ? [{ path: `/games/${inTests[1]}`, url }] : [];
+  }),
+];
 
 // how long a part whose sensor fired stays lit in the views, in ms of simulated time
 export const FLASH_MS = 150;
