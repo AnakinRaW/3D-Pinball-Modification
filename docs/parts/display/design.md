@@ -37,6 +37,27 @@ The display only receives, so the display board holds RD at 5 V. RD reaches it o
 
 IM0 to IM3, MISO and CD stay unconnected as well. The module's jumpers set the 8-bit mode. Pins named alike on both headers are one line on the module. On the SPI header, CLK carries C/D and D/C carries WR. These two and that header's CS stay open.
 
+### Cable
+
+The bus cable has three housings at each end and joins its ends by signal. At the Teensy each housing holds one group of the bus's pins. At the display board each housing holds lines of one row of A3, so no line crosses another on the board. The bus lines are blue and the two GND wires black.
+
+| Signal | Teensy end | Display end |
+|---|---|---|
+| GND | J-MB-DISP-A pin 1 | J-DISP-2 pin 1 |
+| D1 | J-MB-DISP-A pin 2 | J-DISP-1 pin 2 |
+| D0 | J-MB-DISP-A pin 3 | J-DISP-3 pin 3 |
+| D3 | J-MB-DISP-A pin 4 | J-DISP-1 pin 3 |
+| D2 | J-MB-DISP-A pin 5 | J-DISP-3 pin 4 |
+| WR | J-MB-DISP-A pin 6 | J-DISP-2 pin 3 |
+| Backlight | J-MB-DISP-B pin 1 | J-DISP-3 pin 2 |
+| D/C | J-MB-DISP-B pin 2 | J-DISP-3 pin 1 |
+| CS | J-MB-DISP-B pin 3 | J-DISP-2 pin 2 |
+| D7 | J-MB-DISP-B pin 4 | J-DISP-1 pin 5 |
+| D6 | J-MB-DISP-B pin 5 | J-DISP-3 pin 6 |
+| GND | J-MB-DISP-C pin 1 | J-DISP-1 pin 1 |
+| D4 | J-MB-DISP-C pin 2 | J-DISP-3 pin 5 |
+| D5 | J-MB-DISP-C pin 3 | J-DISP-1 pin 4 |
+
 ### Touch
 
 The touch controller sits on `Wire2`, with SDA on pin [25](../../pin-assignment.md "SDA to the touch controller") and SCL on pin [24](../../pin-assignment.md "SCL to the touch controller"). The bus runs at the Standard-mode rate of 100 kHz.
