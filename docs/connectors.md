@@ -7,7 +7,7 @@ The kind of a connector tells what it carries, so a plug fits only where it belo
 | Kind | Carries | Pin order |
 |---|---|---|
 | XH header, 2 pins | a 5 V supply pair, and nothing else | pin 1 GND, pin 2 5 V |
-| XH header, 3 to 5 pins | a signal cable to the Teensy that carries the Teensy's 3V3 or GND. A plug turned round would reverse a chip's supply | as each board's table gives, the same at both ends of a cable |
+| XH header, 3 to 6 pins | a signal cable to the Teensy. Where it carries the Teensy's 3V3 or GND, a plug turned round would reverse a chip's supply | as each board's table gives, the same at both ends of a cable |
 | Pin header, 3 pins, at J-LA to J-LF | an LED chain | pin 1 5 V, pin 2 data, pin 3 GND on both boards, with a mark on the 5 V side of header and plug |
 | Screw terminal | J-IN, the scoop's coil and the lighting's power at both ends of its pairs | pin 1 5 V, pin 2 GND or the drain |
 | Pin header | the other signals and the plugs of stock parts | as each board's table gives |
@@ -53,7 +53,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Magnetic rotary sensor | J-MB-ROTARY at the Teensy motherboard | 4 | XH header | 3.3 V and I²C. The module end keeps its Grove plug |
 | Display | J-DISP-PWR, the cable from J-DISP | 2 | XH header | The display board comes off |
 | | J-TOUCH, both ends | 3 | XH header | 3V3, SCL and SDA of the Teensy |
-| | J-DISP-BUS, both ends | 13 | pin header | The Teensy end is one housing and the display board end two, so the cable joins its ends by signal |
+| | J-MB-DISP-A to J-MB-DISP-C at the Teensy, J-DISP-1 to J-DISP-3 at the display board | 6, 5 and 3 at the Teensy, 5, 3 and 6 at the display board | XH header | A Teensy housing holds one group of pins, a display housing one row of A3, so the cable joins its ends by signal. as the [display design](parts/display/design.md#cable) gives |
 | | the Adafruit 757 on the display board | 2 × 6 | socket headers | The 757 comes with two 6-pin headers |
 | | A3 on the display board | 2 × 10 | socket header | A3 stays pluggable |
 | | the flat flex cable, A3 to A4 | 20 | the FPC boards' sockets | The display comes off at A3's socket |
@@ -71,13 +71,11 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
 | 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 4 (J-PE-SWITCH, J-C1 to J-C3) | the toggle switch |
-| 3 | | 5 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY) | J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
+| 3 | | 7 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
 | 4 | | 1 (J-MB-ROTARY) | 4 (J-PE-STANDUP, J-PE-BELLS, J-PE2-FLIPPER, the D24V5F3's socket) | the rotary sensor's Grove plug |
-| 5 | | 7 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-IR-TEENSY's first housing) | | |
-| 6 | | | 4 socket headers, two for the Adafruit 757 and two for the DFR0954, and the display bus's housing for D0, D2, D4, D6, D/C and the backlight at the display board | |
-| 7 | | | 1 (the display bus's housing for GND, D1, D3, D5, D7, CS and WR at the display board) | |
+| 5 | | 9 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-IR-TEENSY's first housing, J-MB-DISP-B, J-DISP-1) | | |
+| 6 | | 2 (J-MB-DISP-A, J-DISP-3) | 4 socket headers, two for the Adafruit 757 and two for the DFR0954 | |
 | 8 | | | 1 (J-IR-TEENSY at the isolator board) | |
-| 13 | | | 1 (the display bus at the Teensy) | |
 | 20 | | | 1 socket header, 2 × 10, for A3 | the sockets of A3 and A4 for the flat flex cable |
 | 24 | | | 2 socket headers for the Teensy | |
 

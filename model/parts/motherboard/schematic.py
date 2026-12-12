@@ -9,9 +9,12 @@ Its isolator board end orders them differently, as design.md's J-IR-TEENSY table
 carries trigger 3 to 1 on pins 1 to 3, as the coil board's end does. J-SCOOP-TRIG and J-SENSE-TEENSY mate pin for pin with the headers of the same name
 on the solenoid boards, J-SENSE-TEENSY with GND, 3V3 and sense 3 to 1 on pins 1 to 5.
 J-MB-AMBIENT carries chains A to C and J-MB-PLAYFIELD chains D to F on pins 1 to 3. J-MB-TOUCH
-carries SDA, SCL and 3V3 on pins 1 to 3. J-MB-DISPLAY carries the backlight line, D4, D/C, CS, D7,
-GND, D6, D1, D0, D3, D2, D5 and WR on pins 1 to 13. J-PE-TEENSY joins the motherboard to the port
-expander board and carries GND, 3V3, SCL, SDA and INT on pins 1 to 5, pin for pin at both ends.
+carries SDA, SCL and 3V3 on pins 1 to 3. The display's bus takes three housings, each beside the
+Teensy pins it serves. J-MB-DISP-A carries GND, D1, D0, D3, D2 and WR on pins 1 to 6, J-MB-DISP-B
+the backlight line, D/C, CS, D7 and D6 on pins 1 to 5, and J-MB-DISP-C GND, D4 and D5 on pins 1
+to 3.
+J-PE-TEENSY joins the motherboard to the port expander board and carries GND, 3V3, SCL, SDA and
+INT on pins 1 to 5, pin for pin at both ends.
 J-PE2-TEENSY carries them the same way to the second port expander board. J-PE2-FLIPPER carries
 E-9, GND, E-10 and GND on pins 1 to 4, a GND beside each flipper button's input. J-MB-ROTARY
 carries GND, 3V3, SCL and SDA on pins 1 to 4. J-PE-STORE carries the wall foil's GND, E-1 and E-2 on pins 1 to 3.
@@ -42,7 +45,9 @@ MB.part("J-MB-SERVO", "header_male", pins=1)
 MB.part("J-MB-AMBIENT", "header_male", pins=3)
 MB.part("J-MB-PLAYFIELD", "header_male", pins=3)
 MB.part("J-MB-TOUCH", "jst_xh", pins=3)
-MB.part("J-MB-DISPLAY", "header_male", pins=13)
+MB.part("J-MB-DISP-A", "jst_xh", pins=6)
+MB.part("J-MB-DISP-B", "jst_xh", pins=5)
+MB.part("J-MB-DISP-C", "jst_xh", pins=3)
 MB.part("J-IR-TEENSY", "jst_xh", pins=8)
 MB.part("J-COIL-TEENSY", "jst_xh", pins=3)
 MB.part("J-SCOOP-TRIG", "header_male", pins=1)
@@ -56,8 +61,9 @@ MB.part("J-MB-RECEIVER", "jst_xh", pins=2)
 # -- supply -------------------------------------------------------------------------------------
 MB.net("5V", "J-MB-PWR.2", "D1.A", "A2.VCC#2", "R4.1", color="red", label="5 V", rail="5V")
 MB.net("VIN", "D1.K", "D2.K", "A1.Vin", "R2.1", color="red", label="VIN", rail="VIN")
-MB.net("GND", "J-MB-PWR.1", "A1.GND", "A1.GND#2", "A1.GND#3", "A2.GND", "J-MB-DISPLAY.6",
-       "J-IR-TEENSY.1", "J-SENSE-TEENSY.1", "J-PE-TEENSY.1", "J-PE2-TEENSY.1", "J-MB-ROTARY.1",
+MB.net("GND", "J-MB-PWR.1", "A1.GND", "A1.GND#2", "A1.GND#3", "A2.GND", "J-MB-DISP-A.1",
+       "J-MB-DISP-C.1", "J-IR-TEENSY.1", "J-SENSE-TEENSY.1", "J-PE-TEENSY.1", "J-PE2-TEENSY.1",
+       "J-MB-ROTARY.1",
        "J-MB-EMITTER.1", "J-MB-RECEIVER.1", "R8.1", color="black", label="GND", rail="gnd")
 MB.net("3V3", "R3.2", "J-MB-TOUCH.3", "J-IR-TEENSY.8", "J-SENSE-TEENSY.2", "J-PE-TEENSY.2",
        "J-PE2-TEENSY.2", "J-MB-ROTARY.2", "R7.2",
@@ -96,14 +102,14 @@ for pin, sig, n, color in ((13, "SCK", 2, "blue"), (11, "MOSI", 6, "blue"),
     MB.net(sig, f"A1.{pin}", f"J-IR-TEENSY.{n}", color=color, label=sig, teensy=sig)
 
 # -- display ------------------------------------------------------------------------------------
-for pin, sig, n in ((23, "D1", 8), (22, "D0", 9), (21, "D3", 10), (20, "D2", 11), (17, "WR", 13),
-                    (39, "D5", 12), (38, "D4", 2), (29, "D/C", 3), (28, "CS", 4), (27, "D7", 5),
-                    (26, "D6", 7)):
-    MB.net(f"DISP-{sig.replace('/', '')}", f"A1.{pin}", f"J-MB-DISPLAY.{n}", color="blue",
+for pin, sig, n in ((23, "D1", "A.2"), (22, "D0", "A.3"), (21, "D3", "A.4"), (20, "D2", "A.5"),
+                    (17, "WR", "A.6"), (29, "D/C", "B.2"), (28, "CS", "B.3"), (27, "D7", "B.4"),
+                    (26, "D6", "B.5"), (38, "D4", "C.2"), (39, "D5", "C.3")):
+    MB.net(f"DISP-{sig.replace('/', '')}", f"A1.{pin}", f"J-MB-DISP-{n}", color="blue",
            label=sig, teensy=f"{sig} to the display" if sig != "CS" else
            "CS to the display controller")
 MB.net("BACKLIGHT", "A1.5", "R1.1", color="blue", label="backlight", teensy="Backlight")
-MB.net("BACKLIGHT-R1", "R1.2", "R8.2", "J-MB-DISPLAY.1", color="blue", label="backlight")
+MB.net("BACKLIGHT-R1", "R1.2", "R8.2", "J-MB-DISP-B.1", color="blue", label="backlight")
 MB.net("TOUCH-SCL", "A1.24", "J-MB-TOUCH.2", color="white", label="SCL",
        teensy="SCL to the touch controller")
 MB.net("TOUCH-SDA", "A1.25", "J-MB-TOUCH.1", color="white", label="SDA",

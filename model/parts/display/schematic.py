@@ -11,10 +11,10 @@ module. The flat flex cable joins pin n of A3 to pin n of A4, and a wire joins p
 down to the header and would otherwise cross.
 
 Connector pin orders: J-DISP-PWR carries GND on pin 1 and 5 V on pin 2. J-TOUCH carries the
-Teensy's SDA, SCL and 3V3 on pins 1 to 3, as J-MB-TOUCH does. J-DISP-BUS carries CS, WR, GND, D1,
-D3, D5 and D7 on pins 1 to 7 in one housing, and D6, D4, D2, D0, D/C and the backlight line on
-pins 8 to 13 in the other. Each housing counts along its row, so the cable joins the two ends by
-signal.
+Teensy's SDA, SCL and 3V3 on pins 1 to 3, as J-MB-TOUCH does. The bus's housings follow the rows
+of A3: J-DISP-1 carries GND, D1, D3, D5 and D7 on pins 1 to 5, J-DISP-2 GND, CS and WR on pins 1
+to 3, and J-DISP-3 D/C, the backlight line, D0, D2, D4 and D6 on pins 1 to 6. The cable
+from the motherboard's J-MB-DISP-A to J-MB-DISP-C sorts its wires over to them by signal.
 """
 from figcheck import TEENSY_RAIL, Schematic
 
@@ -43,22 +43,24 @@ DISPLAY.part("A3", "quarkzman_fpc20", type="QUARKZMAN FPC board")
 DISPLAY.part("A4", "quarkzman_fpc20", type="QUARKZMAN FPC board")
 DISPLAY.part("J-DISP-PWR", "jst_xh", pins=2)
 DISPLAY.part("J-TOUCH", "jst_xh", pins=3)
-DISPLAY.part("J-DISP-BUS", "header_male", pins=13)
+DISPLAY.part("J-DISP-1", "jst_xh", pins=5)
+DISPLAY.part("J-DISP-2", "jst_xh", pins=3)
+DISPLAY.part("J-DISP-3", "jst_xh", pins=6)
 DISPLAY.part("Q1", "to92_bc550c", type="BC550C")
 
-# the bus: from the Teensy over J-DISP-BUS, the flat flex cable and A4 to the 8-bit header; the
-# FPC boards' pin n is the header's pin 21 - n, since A4 lies beside the header with its pin 1
-# level with the header's pin 20
-BUS = (("D0", 11, 8), ("D1", 4, 7), ("D2", 10, 6), ("D3", 5, 5), ("D4", 9, 4),
-       ("D5", 6, 3), ("D6", 8, 2), ("D7", 7, 1))
+# the bus: from the Teensy over J-DISP-1 to J-DISP-3, the flat flex cable and A4 to the 8-bit
+# header; the FPC boards' pin n is the header's pin 21 - n, since A4 lies beside the header with
+# its pin 1 level with the header's pin 20
+BUS = (("D0", "3.3", 8), ("D1", "1.2", 7), ("D2", "3.4", 6), ("D3", "1.3", 5), ("D4", "3.5", 4),
+       ("D5", "1.4", 3), ("D6", "3.6", 2), ("D7", "1.5", 1))
 for sig, bus, fpc in BUS:
-    DISPLAY.net(sig, f"J-DISP-BUS.{bus}", f"A3.{fpc}", f"A4.{fpc}", f"A1.{sig}", color="blue",
+    DISPLAY.net(sig, f"J-DISP-{bus}", f"A3.{fpc}", f"A4.{fpc}", f"A1.{sig}", color="blue",
                 label=sig, teensy=f"{sig} to the display")
-DISPLAY.net("WR", "J-DISP-BUS.2", "A3.15", "A4.15", "A1.WR", color="blue", label="WR",
+DISPLAY.net("WR", "J-DISP-2.3", "A3.15", "A4.15", "A1.WR", color="blue", label="WR",
             teensy="WR to the display")
-DISPLAY.net("D/C", "J-DISP-BUS.12", "A3.18", "A4.18", "A1.C/D", color="blue", label="D/C",
+DISPLAY.net("D/C", "J-DISP-3.1", "A3.18", "A4.18", "A1.C/D", color="blue", label="D/C",
             teensy="D/C to the display")
-DISPLAY.net("CS", "J-DISP-BUS.1", "A3.17", "A4.17", "A1.CS", color="blue", label="CS",
+DISPLAY.net("CS", "J-DISP-2.2", "A3.17", "A4.17", "A1.CS", color="blue", label="CS",
             teensy="CS to the display controller")
 
 # the touch bus through the converter
@@ -74,8 +76,9 @@ DISPLAY.net("SDA-MOD", "A2.B2", "A3.10", "A4.10", "A1.SDA", color="white", label
 # header's pins 1 and 12
 DISPLAY.net("5V", "J-DISP-PWR.2", "A2.HV", "A3.20", "A4.20", "A1.Vin", "A3.16", "A4.16", "A1.RD",
             color="red", label="5 V", rail="5V")
-DISPLAY.net("GND", "J-DISP-PWR.1", "J-DISP-BUS.3", "A2.GND#2", "A3.19", "A3.9", "A4.19", "A4.9",
-            "A1.GND", "A1.GND#2", "Q1.E", color="black", label="GND", rail="gnd")
+DISPLAY.net("GND", "J-DISP-PWR.1", "J-DISP-1.1", "J-DISP-2.1", "A2.GND", "A2.GND#2",
+            "A3.19", "A3.9", "A4.19", "A4.9", "A1.GND", "A1.GND#2", "Q1.E",
+            color="black", label="GND", rail="gnd")
 
 # the SPI header's ties: CCS to 3.3Vout, MOSI to GND at pin 1
 DISPLAY.net("3VO", "A1.3Vo", "A1.CCS", color="yellow", label="3Vo", rail="module 3.3Vout")
@@ -83,7 +86,7 @@ DISPLAY.net("MOSI-GND", "A1.MOSI", "A1.GND#3", color="black", label="GND", rail=
 
 # the backlight: Q1 pulls Lite to GND while the Teensy's pin drives its base high through R1 on
 # the motherboard, where R8 holds the line at GND while the pin floats
-DISPLAY.net("BASE", "J-DISP-BUS.13", "Q1.B", color="blue", label="backlight", teensy="Backlight")
+DISPLAY.net("BASE", "J-DISP-3.2", "Q1.B", color="blue", label="backlight", teensy="Backlight")
 DISPLAY.net("LITE", "Q1.C", "A3.14", "A4.14", "A1.Lite", color="white", label="Lite")
 
 # RST and the touch controller's IRQ reach the display board over the cable and end there
@@ -98,5 +101,3 @@ DISPLAY.unconnected("A1.Vin#2", "A1.GND#4", "A1.RST#2", "A1.Lite#2", "A1.IRQ#2",
                     "A1.SCL#2", why="the same lines as the 8-bit header's pins of that name")
 DISPLAY.unconnected("A2.A3", "A2.A4", "A2.B3", "A2.B4",
                     why="channels 3 and 4 of the converter stay unused")
-DISPLAY.unconnected("A2.GND", why="the converter joins it to its HV row's GND, which takes the "
-                                  "board's ground")
