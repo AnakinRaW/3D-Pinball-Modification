@@ -152,6 +152,16 @@ function takeOn(m: SimulateModule, config: string): void {
   power.value = "on";
 }
 
+// Drops the machine after a start that threw, as a module older than the Arcade's calls into it
+// does, and names the error on the console.
+function failed(error: unknown): void {
+  console.error("The simulated machine did not start:", error);
+  machine.value = null;
+  stage.value = "";
+  replay.value = null;
+  power.value = "failed";
+}
+
 // Switches the machine on: a fresh instance of the module, the machine config, the card's files,
 // the screen and the host. The boot film plays first where the config says so.
 export async function powerOn(model: Model): Promise<void> {
@@ -159,13 +169,17 @@ export async function powerOn(model: Model): Promise<void> {
   const start = ++starting;
   power.value = "starting";
   replay.value = null;
-  const m = await boot(model.hw.configText);
-  if (start !== starting) return;
-  if (typeof m === "string") {
-    power.value = m;
-    return;
+  try {
+    const m = await boot(model.hw.configText);
+    if (start !== starting) return;
+    if (typeof m === "string") {
+      power.value = m;
+      return;
+    }
+    takeOn(m, model.hw.configText);
+  } catch (error) {
+    if (start === starting) failed(error);
   }
-  takeOn(m, model.hw.configText);
 }
 
 // Switches the machine off. The instance goes with everything it held, and a run it recorded is
@@ -210,6 +224,10 @@ export async function playRun(run: Recording, atUs = 0): Promise<string | null> 
     stage.value = m.hostStage();
     if (atUs > 0) advanceFast(m, Math.round(atUs / 1000));
     return null;
+  } catch (error) {
+    if (start !== starting) return "cut short";
+    failed(error);
+    return "the machine did not start";
   } finally {
     busy.value = false;
   }

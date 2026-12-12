@@ -296,7 +296,7 @@ describe("the relay over HTTP", () => {
 
 describe("the README's Relay section", () => {
   const readme = readFileSync("README.md", "utf8");
-  const section = readme.slice(readme.indexOf("## Relay"), readme.indexOf("## Sources"));
+  const section = readme.slice(readme.indexOf("## Relay"), readme.indexOf("## Layout"));
   const grouped = (n: number) => n.toLocaleString("en-US").replace(/,/g, " ");
 
   it("states the relay's figures as the code holds them", () => {
