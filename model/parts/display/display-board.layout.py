@@ -3,16 +3,18 @@
     python tools/perfboard/build.py model/parts/display/display-board.layout.py
 
 The flat flex cable from the display ends in the socket of the FPC board A3, which stands on a 2 x
-10 socket header at the board's right end, its socket at the top. The data sit at the left end of
-A3's header, the control lines and the supply at the right end. The odd pins sit on A3's inner row,
-and their lines step up under A3 in bare wire: ground and the odd data lines turn left to J-DISP-1
-in column 8 and ground runs on past it to the level converter A2, while WR, CS and pin 19's ground
-run straight up to J-DISP-2 on the top edge. The even data lines run straight down to J-DISP-3 on
-the bottom edge, and D/C comes round along row Q to the same housing. Pin 20's 5 V runs up column
-23 to the supply header on the right edge, and pin 19's ground along row E beside it. Insulated
-wires join RD to 5 V across D/C's line, carry 5 V along row I to the converter's HV, join the two
-grounds along row D, and take SCL and SDA to the converter's channels 1 and 2. A2 passes the touch
-lines up to the XH header on the left edge above it.
+10 socket header at the board's right end, its socket at the top. With the type B cable, A3's header
+is soldered to the face that puts pin 1 at the left. The data sit at the left end of A3's header,
+the control lines and the supply at the right end. The odd pins sit on A3's inner row, and their
+lines step up under A3 in bare wire. Ground and the odd data lines turn left to J-DISP-1 in column
+8, and ground runs on past it to the level converter A2 and on along row C to J-DISP-2 on the left
+edge. CS and WR run up and along the top two rows to J-DISP-2, which keeps the top edge above A3's
+socket clear for the flat flex cable. The even data lines run straight down to J-DISP-3 on the
+bottom edge, and D/C comes round along row Q to the same housing. Pin 20's 5 V runs up column 23 to
+the supply header on the right edge, and pin 19's ground along row E beside it. Insulated wires join
+RD to 5 V across D/C's line, carry 5 V along row I to the converter's HV, join the two grounds along
+row D, and take SCL and SDA to the converter's channels 1 and 2. A2 passes the touch lines up to the
+XH header on the left edge above it.
 
 The backlight's switch Q1 stands below A3 between the data lines and D/C. The backlight line
 comes up from J-DISP-3 to its base, Lite comes straight down from A3's pin 14 to its collector,
@@ -35,7 +37,7 @@ L.part("J-TOUCH", "jst_xh", ["G1", "F1", "E1"], front=(1, 0), title="J-TOUCH",
        sub="to the Teensy")
 L.part("J-DISP-1", "jst_xh", ["C8", "D8", "E8", "F8", "G8"], front=(-1, 0), title="J-DISP-1",
        sub="to the Teensy")
-L.part("J-DISP-2", "jst_xh", ["A21", "A20", "A19"], front=(0, -1), title="J-DISP-2",
+L.part("J-DISP-2", "jst_xh", ["C1", "B1", "A1"], front=(1, 0), title="J-DISP-2",
        sub="to the Teensy")
 L.part("J-DISP-3", "jst_xh", ["R17", "R16", "R15", "R14", "R13", "R12"], front=(0, -1),
        title="J-DISP-3", sub="to the Teensy")
@@ -51,9 +53,14 @@ L.bare("C4", "O4")
 L.bare("O4", "O6")
 L.tin("O3", "O4")
 L.tin("O6", "O7")
-# WR, CS and pin 19's ground straight up to J-DISP-2; ground on along row E to the supply header
-for c in (19, 20, 21):
-    L.bare(f"K{c}", f"A{c}")
+# CS and WR up under A3 and along the top two rows to J-DISP-2 on the left edge, its ground from
+# the end of row C; pin 19's ground up column 21 and along row E to the supply header
+L.bare("K20", "A20")
+L.bare("A20", "A1")
+L.bare("K19", "B19")
+L.bare("B19", "B1")
+L.bare("C4", "C1")
+L.bare("K21", "E21")
 L.bare("E21", "E24")
 # the two grounds joined in a wire along row D
 L.tin("D22", "E22")
@@ -108,3 +115,4 @@ L.wire("N16", "P7", via=["N9", "P9"])
 L.tin("P7", "O7")
 
 LAYOUT = L
+VARIANT = ("Display board", ["A3 as drawn"])

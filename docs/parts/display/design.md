@@ -23,6 +23,8 @@ The module measures 81.3 mm by 62.5 mm. A printed frame holds the module by its 
 
 A display board carries the Adafruit 757 and the FPC board A3. A flat flex cable runs from A3 to a second FPC board, A4, which lies flat beside the module. A4 is wired to the module's 8-bit header in reverse order, its pin 1 to the header's pin 20. Pins 13 to 20 also swap within their pairs, so the wires that run down to the header do not cross. Pin 13 swaps with 14, and so on up to 19 with 20.
 
+With the type B cable, the [display board](display-board.svg) holds only with A3's header soldered to the face that puts pin 1 at the left, seen from above with the socket at the top. With the header on the other face, pin 1 sits at the right. The board then takes the [layout for the mirrored pins](display-board-mirrored.svg).
+
 ![Display schematic](display-schematic.svg)
 
 ### Bus
@@ -48,10 +50,10 @@ The bus cable has three housings at each end and joins its ends by signal. At th
 | D0 | J-MB-DISP-A pin 3 | J-DISP-3 pin 3 |
 | D3 | J-MB-DISP-A pin 4 | J-DISP-1 pin 3 |
 | D2 | J-MB-DISP-A pin 5 | J-DISP-3 pin 4 |
-| WR | J-MB-DISP-A pin 6 | J-DISP-2 pin 3 |
+| WR | J-MB-DISP-A pin 6 | J-DISP-2 pin 2 |
 | Backlight | J-MB-DISP-B pin 1 | J-DISP-3 pin 2 |
 | D/C | J-MB-DISP-B pin 2 | J-DISP-3 pin 1 |
-| CS | J-MB-DISP-B pin 3 | J-DISP-2 pin 2 |
+| CS | J-MB-DISP-B pin 3 | J-DISP-2 pin 3 |
 | D7 | J-MB-DISP-B pin 4 | J-DISP-1 pin 5 |
 | D6 | J-MB-DISP-B pin 5 | J-DISP-3 pin 6 |
 | GND | J-MB-DISP-C pin 1 | J-DISP-1 pin 1 |

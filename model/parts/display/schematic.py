@@ -12,7 +12,7 @@ down to the header and would otherwise cross.
 
 Connector pin orders: J-DISP-PWR carries GND on pin 1 and 5 V on pin 2. J-TOUCH carries the
 Teensy's SDA, SCL and 3V3 on pins 1 to 3, as J-MB-TOUCH does. The bus's housings follow the rows
-of A3: J-DISP-1 carries GND, D1, D3, D5 and D7 on pins 1 to 5, J-DISP-2 GND, CS and WR on pins 1
+of A3: J-DISP-1 carries GND, D1, D3, D5 and D7 on pins 1 to 5, J-DISP-2 GND, WR and CS on pins 1
 to 3, and J-DISP-3 D/C, the backlight line, D0, D2, D4 and D6 on pins 1 to 6. The cable
 from the motherboard's J-MB-DISP-A to J-MB-DISP-C sorts its wires over to them by signal.
 """
@@ -56,11 +56,11 @@ BUS = (("D0", "3.3", 8), ("D1", "1.2", 7), ("D2", "3.4", 6), ("D3", "1.3", 5), (
 for sig, bus, fpc in BUS:
     DISPLAY.net(sig, f"J-DISP-{bus}", f"A3.{fpc}", f"A4.{fpc}", f"A1.{sig}", color="blue",
                 label=sig, teensy=f"{sig} to the display")
-DISPLAY.net("WR", "J-DISP-2.3", "A3.15", "A4.15", "A1.WR", color="blue", label="WR",
+DISPLAY.net("WR", "J-DISP-2.2", "A3.15", "A4.15", "A1.WR", color="blue", label="WR",
             teensy="WR to the display")
 DISPLAY.net("D/C", "J-DISP-3.1", "A3.18", "A4.18", "A1.C/D", color="blue", label="D/C",
             teensy="D/C to the display")
-DISPLAY.net("CS", "J-DISP-2.2", "A3.17", "A4.17", "A1.CS", color="blue", label="CS",
+DISPLAY.net("CS", "J-DISP-2.3", "A3.17", "A4.17", "A1.CS", color="blue", label="CS",
             teensy="CS to the display controller")
 
 # the touch bus through the converter
