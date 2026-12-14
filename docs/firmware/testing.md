@@ -585,7 +585,7 @@ The program `backlight` checks the [backlight driver](drivers/display.md#backlig
 | `range` | computer | Set a brightness above full | The pin and `brightness()` show what full brightness gives |
 | `screen-level` | computer | Set the screen's level at both ends of its range, in the middle, past both ends and as no number | The lowest level gives the [floor](host-screens.md#decisions) and never turns the backlight off, the highest gives full brightness, the levels between spread evenly, and a level outside the range gives its nearer end |
 | `registers` | Teensy | Begin the driver, set a quarter of full brightness, then full brightness and none | FlexPWM2.1 runs at the PWM frequency and holds channel A high for three quarters of its period, with the pin on the timer. Full brightness and none leave the pin a plain output, low and high |
-| `dim` | bench | Step the backlight from full brightness down to dark in five steps | The screen dims at each step without flicker and is dark at the end |
+| `dim` | bench | Fill the screen white while the pin is left alone, then step the backlight from full brightness down to dark in five steps | The screen dims at each step without flicker and is dark at the end |
 
 ### Touch
 

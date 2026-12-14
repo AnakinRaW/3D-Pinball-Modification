@@ -4,14 +4,16 @@
 //   registers  begin() sets FlexPWM2.1's period to PWM_HZ, set(25) holds channel A high for 75 %
 //              of it with the pin on the timer, and 100 % and 0 % drive the pin low and high as a
 //              plain output
-//   dim        the screen steps from full brightness down to dark (asks at the bench)
+//   dim        a white screen steps from full brightness down to dark (asks at the bench)
 //
 // Wiring: registers needs none. dim needs the display board with Q1, R1 and R8 on the
-// motherboard, and the display. The program begins no display driver, so the panel shows white,
-// which makes the brightness plain to see.
+// motherboard, and the display, which the test fills white so the brightness is plain to see.
 
 #include <Arduino.h>
+#include <string.h>
 #include "drivers/backlight.h"
+#include "drivers/display.h"
+#include "drivers/touch.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
@@ -26,11 +28,52 @@ constexpr uint8_t DIM_STEPS[] = {100, 50, 20, 5, 0};   // dim: the brightness of
 constexpr uint32_t DIM_STEP_MS = 2000;
 constexpr uint32_t US_PER_S = 1000000;
 constexpr uint32_t ASK_TIMEOUT_MS = 60000;
+constexpr uint32_t FRAME_BYTES = Display::WIDTH * Display::HEIGHT * 2;   // RGB565, 2 bytes a pixel
+constexpr uint8_t WHITE_BYTE = 0xFF;        // RGB565 white is 0xFFFF in both bytes
+constexpr uint32_t SHOW_TIMEOUT_MS = 500;   // a screen from the PSRAM, slower than its bus time
 constexpr uint32_t REGISTERS_LIMIT_S = 5;
 constexpr uint32_t BENCH_LIMIT_S = 120;
 constexpr size_t TEXT = 96;
 
 using test::backlight;
+using test::display;
+using test::touch;
+
+static volatile bool shown = false;   // the white screen has left the bus
+
+static void onShown() {
+    shown = true;
+}
+
+// Begins the display as the display program does and fills it white, and gets whether the screen
+// went out. Skips the test where no display module answers.
+static bool showWhite() {
+    if (!display.begin()) {
+        test::fail("display.begin() false", "true");
+        return false;
+    }
+    // The panel cannot be read back. The touch controller sits on the same module, so a controller
+    // that answers shows that the module is there.
+    if (!touch.begin() || !touch.present()) {
+        test::skip("no display module answers: its touch controller is silent");
+        return false;
+    }
+    uint8_t* const frame = test::scratch();
+    memset(frame, WHITE_BYTE, FRAME_BYTES);
+    shown = false;
+    if (!display.send(0, 0, Display::WIDTH, Display::HEIGHT, frame, onShown)) {
+        test::fail("send() false", "the white screen sent");
+        return false;
+    }
+    const uint32_t t0 = millis();
+    while (!shown) {
+        if (millis() - t0 > SHOW_TIMEOUT_MS) {
+            test::fail("the white screen did not leave the bus", "sent");
+            return false;
+        }
+    }
+    return true;
+}
 
 // Gets the pin's MUX_MODE.
 static uint32_t mux() {
@@ -90,6 +133,13 @@ static void testRegisters() {
 }
 
 static void testDim() {
+    // The screen turns white while R8 still holds the backlight on, so a person sees the panel
+    // work before the driver takes the pin.
+    if (!showWhite()) {
+        return;
+    }
+    test::step("watch the screen: white with the pin left alone, then the driver takes it");
+    delay(DIM_STEP_MS);
     if (!backlight.begin()) {
         test::fail("begin() false", "true");
         return;
