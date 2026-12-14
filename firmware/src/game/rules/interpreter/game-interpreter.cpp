@@ -5,6 +5,7 @@
 #include "components/screen.h"
 #include "components/slide-files.h"
 #include "components/sounds.h"
+#include "components/video-player.h"
 #include "core/clock.h"
 #include "game/game-journal.h"
 #include "game/game-lights.h"
@@ -826,6 +827,7 @@ void GameInterpreter::cancelSlide() {
     steppingHidden = false;
     steppingParent = nullptr;
     steppingLayout = nullptr;
+    filmViewport = nullptr;
 }
 
 void GameInterpreter::clearSlides() {
@@ -940,6 +942,17 @@ void GameInterpreter::Values::adjust(SlideWidget& w, uint16_t item) {
             }
         }
     }
+}
+
+void GameInterpreter::Values::video(lv_obj_t* viewport, const char* name, bool loop) {
+    if (strlen(name) >= sizeof game.filmName) {
+        DEBUG_LOG("GameInterpreter: the video %s has too long a name\n", name);
+        return;
+    }
+    // A slide's last video widget plays, since the player plays one video at a time.
+    game.filmViewport = viewport;
+    snprintf(game.filmName, sizeof game.filmName, "%s", name);
+    game.filmLoop = loop;
 }
 
 bool GameInterpreter::Values::inState(const SlideWidget& w, const char* state, uint16_t item) {
@@ -2909,8 +2922,14 @@ bool GameInterpreter::startSlide(ModeRun& run, bool hidden) {
 
 void GameInterpreter::finishSlide(ModeRun& run) {
     const SlideLayout* layout = steppingLayout;
+    lv_obj_t* film = filmViewport;
     cancelSlide();
     strip.attach(run.mode.slide, *this);
+    // The video player plays only on the slide that shows, which a held slide does from here on.
+    if (film != nullptr && !machine->videoPlayer.play(film, filmName, filmLoop, false)) {
+        DEBUG_LOG("GameInterpreter: the video %s of mode %s does not play\n", filmName,
+                  definition.modes[run.mode.index].name);
+    }
     for (uint16_t i = 0; layout != nullptr && i < layout->size(); ++i) {
         const SlideWidget& w = (*layout)[i];
         const uint8_t b =

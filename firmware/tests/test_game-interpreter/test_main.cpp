@@ -34,6 +34,7 @@
 //   slide        a mode's slide shows the variables while the mode runs
 //   slide-steps  the slide of a mode an event started builds over the passes and shows once
 //                complete, while the slide below shows, and a stop ends its build
+//   slide-video  a slide's video plays once its slide shows, built at once or over the passes
 //   strip        a slide's strip of players follows the players and their scores, and a stage
 //                takes the slides in place of the screen
 //   machine-file the machine's variables come from the game's file before the intro's lines and
@@ -1290,6 +1291,44 @@ static void testSlideSteps() {
     game.stop();
 }
 
+static void defineSlideVideo(GameBuilder& g) {
+    g.mode(ModeName{"base"}).priority(0).slide("clip");
+    g.mode(ModeName{"show"})
+        .priority(10)
+        .slide("clip")
+        .startOn({EventType::TOGGLE_SWITCHED})
+        .stopOn({EventType::SCREEN_HELD});
+}
+
+static void testSlideVideo() {
+    card.files["/games/clip/slides/clip.yml"] = "widgets:\n  - {type: video, name: film, file: "
+                                                "clip, loop: true, width: 160, height: 120}\n";
+    const char* const names[] = {"clip"};
+    Mistakes report;
+    TEST_ASSERT_TRUE(machine.slides.readGame(files, "clip", names, 1, report));
+    static GameInterpreter game("clip", "clip", defineSlideVideo);
+    begin(game);
+    // Play builds the base mode's slide at once, and its video plays.
+    game.play();
+    lv_obj_t* baseFilm = game.slideOf({"base"})->object("film");
+    TEST_ASSERT_NOT_NULL(baseFilm);
+    TEST_ASSERT_TRUE(player.playing(baseFilm));
+    // The video of a slide that builds over the passes plays once the slide shows, in place of
+    // the base mode's.
+    hand(game, EventType::TOGGLE_SWITCHED);
+    later(game, 0);
+    TEST_ASSERT_TRUE(player.playing(baseFilm));
+    later(game, 0);
+    lv_obj_t* showFilm = game.slideOf({"show"})->object("film");
+    TEST_ASSERT_NOT_NULL(showFilm);
+    TEST_ASSERT_TRUE(player.playing(showFilm));
+    TEST_ASSERT_FALSE(player.playing(baseFilm));
+    // The stop of the mode ends its video with its slide.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(player.playing(showFilm));
+    game.stop();
+}
+
 static void defineStrip(GameBuilder& g) {
     g.players(2);
     g.variable("score");
@@ -2207,6 +2246,7 @@ int main() {
     RUN_TEST(testChoice);
     RUN_TEST(testSlide);
     RUN_TEST(testSlideSteps);
+    RUN_TEST(testSlideVideo);
     RUN_TEST(testStrip);
     RUN_TEST(testMachineFile);
     RUN_TEST(testPlayers);

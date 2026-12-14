@@ -149,6 +149,7 @@ public:
     static constexpr const char* BALL_ENDED = "ball.ended";
     /// The time a pass spends building a mode's slide, after which no further widget starts.
     static constexpr uint32_t SLIDE_STEP_US = 500;   // a decision: half of a pass's 1 ms
+    static constexpr size_t FILM_NAME_BYTES = 64;    // a video widget's file, with its end
 
     /// Fills a game's definition through the builder.
     using Define = void (*)(GameBuilder& game);
@@ -491,6 +492,9 @@ private:
         lv_subject_t* value(const char* name) override;
         void adjust(SlideWidget& w, uint16_t item) override;
         bool inState(const SlideWidget& w, const char* state, uint16_t item) override;
+
+        /// Keeps the video of the slide that builds, which finishSlide() starts.
+        void video(lv_obj_t* viewport, const char* name, bool loop) override;
 
     private:
         GameInterpreter& game;
@@ -838,6 +842,10 @@ private:
     bool steppingHidden = false;               // slideBuild's object waits invisible
     lv_obj_t* steppingParent = nullptr;        // the object slideBuild builds into
     const SlideLayout* steppingLayout = nullptr;
+    // The video widget of the slide that builds, which plays once the slide shows
+    lv_obj_t* filmViewport = nullptr;
+    char filmName[FILM_NAME_BYTES] = {};
+    bool filmLoop = false;
     bool slidesDue = false;   // a mode's slide may wait to build
     int32_t settings[GameDefinition::SETTINGS] = {};
     uint8_t inPlay = 0;   // the balls the store lacks, the plunger lane's and the scoop's included
