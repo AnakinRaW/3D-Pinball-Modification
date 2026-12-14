@@ -5,6 +5,7 @@
 // the same check as a command.
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
+#include <cstdlib>
 #include <map>
 #include <new>
 #include <string>
@@ -26,6 +27,8 @@
 using emscripten::val;
 
 namespace {
+
+constexpr int DECIMAL = 10;   // the base of a start value's digits
 
 /// The names of the kinds of rule objects, in the order of RuleKind, as game.yml names them.
 constexpr const char* KINDS[] = {"timer", "counter", "accrual", "sequence", "shot",
@@ -190,6 +193,8 @@ val object(const GameDefinition& d, const GameDefinition::Object& o) {
     out.set("to", double(o.to));
     out.set("target", o.target);
     out.set("line", text(o.line));
+    out.set("msLine", text(o.msLine));
+    out.set("toLine", text(o.toLine));
     out.set("repeat", o.repeat);
     out.set("flag", o.flag);
     out.set("event", text(o.event));
@@ -202,6 +207,7 @@ val object(const GameDefinition& d, const GameDefinition::Object& o) {
     out.set("weights", weights);
     out.set("texts", texts(d, o.texts));
     out.set("conditions", texts(d, o.conditions));
+    out.set("breaks", texts(d, o.breaks));
     out.set("at", place(o.at));
     return out;
 }
@@ -218,9 +224,16 @@ val rulesOf(const GameDefinition& d) {
         val e = val::object();
         e.set("name", text(v.name));
         e.set("start", double(v.start));
+        val starts = val::array();
+        for (uint16_t k = 0; k < v.starts.count; ++k) {
+            starts.call<void>("push",
+                              double(strtoll(d.texts[v.starts.first + k], nullptr, DECIMAL)));
+        }
+        e.set("starts", starts);
         e.set("scope", std::string(GameKeys::SCOPE_NAMES[uint8_t(v.scope)]));
         e.set("size", v.size);
         e.set("times", text(v.times));
+        e.set("per", double(v.per));
         e.set("champion", text(v.champion));
         e.set("title", text(v.title));
         variables.call<void>("push", e);
@@ -271,6 +284,7 @@ val rulesOf(const GameDefinition& d) {
         e.set("bonus", mode.bonus);
         e.set("group", text(mode.group));
         e.set("timeoutMs", mode.timeoutMs);
+        e.set("timeoutLine", text(mode.timeoutLine));
         e.set("doneWhen", text(mode.doneWhen));
         e.set("slide", text(mode.slide));
         e.set("lights", text(mode.lights));

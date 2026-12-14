@@ -9,7 +9,7 @@
 class Accrual : public Rule {
 public:
     /// The most events an accrual collects.
-    static constexpr uint8_t STEPS_MAX = 8;   // a decision: the bits of a byte
+    static constexpr uint8_t STEPS_MAX = 16;   // a decision: the bits of a 16-bit word
 
     /// The events the accrual raises.
     struct Events {
@@ -26,6 +26,13 @@ public:
 
     void event(const RuleEvent& e) override;
 
+    /// Collects a step's event as though it came, such as a lane a game spots.
+    ///
+    /// @param step  The step, counted from 0. A step past the last collects the first step not
+    ///              yet collected. A step already collected and an accrual that has stopped
+    ///              change nothing.
+    void collect(uint8_t step);
+
     /// Gets how many of its events the player up has collected.
     uint8_t collected() const;
 
@@ -40,9 +47,12 @@ protected:
 
 private:
     struct State {
-        uint8_t seen = 0;   // a bit for each step collected
+        uint16_t seen = 0;   // a bit for each step collected
         bool stopped = false;
     };
+
+    /// Collects the steps of @p added, a bit for each, that the player up lacks.
+    void add(uint16_t added);
 
     EventMatch steps[STEPS_MAX];
     const uint8_t stepCount;

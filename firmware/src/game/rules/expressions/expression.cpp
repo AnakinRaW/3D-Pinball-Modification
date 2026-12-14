@@ -37,7 +37,16 @@ constexpr Keyword KEYWORDS[] = {
     {"sum", TOKEN_LIST_FUNCTION, Op::SUM},
     {"count", TOKEN_LIST_FUNCTION, Op::COUNT},
     {"find", TOKEN_LIST_SEARCH, Op::FIND},
+    {"highest", TOKEN_LIST_FUNCTION, Op::HIGHEST},
+    {"lowest", TOKEN_LIST_FUNCTION, Op::LOWEST},
+    {"of", TOKEN_PLAYER_OF, Op::PLAYER_VARIABLE},
 };
+
+/// The word that opens an assignment to another player's variable.
+constexpr char PLAYER_WORD[] = "of";
+
+/// The name of the entry's place in an action on a whole list.
+constexpr char ENTRY_WORD[] = "entry";
 
 /// The symbols, those of two characters first, so == wins over =.
 constexpr Keyword SYMBOLS[] = {
@@ -81,6 +90,11 @@ bool same(const char* text, size_t length, const char* word) {
 /// Gets whether an argument of a command's list is a word, such as 'w' or the optional 'W'.
 bool isWord(char kind) {
     return kind == 'w' || kind == 'W';
+}
+
+/// Gets whether an argument of a command's list is a word or a value, 'c' or the optional 'C'.
+bool isWordOrValue(char kind) {
+    return kind == 'c' || kind == 'C';
 }
 
 /// Reads a constant of the bytecode, low byte first.
@@ -198,6 +212,11 @@ int ExpressionParser::lex(ExpressionValue& v) {
                 mode = Mode::ASSIGNMENT;
                 v.length = static_cast<uint16_t>(at - v.start);
                 return TOKEN_NAME;
+            }
+            if (opensPlayer(v.start, at)) {
+                mode = Mode::ASSIGNMENT;
+                v.length = static_cast<uint16_t>(at - v.start);
+                return TOKEN_PLAYER_OF;
             }
             at = v.start;
         }
@@ -330,6 +349,16 @@ bool ExpressionParser::isAssignment(size_t from) const {
     return c == '[' || (c == '=' && d != '=') || ((c == '+' || c == '-') && d == '=');
 }
 
+bool ExpressionParser::opensPlayer(size_t from, size_t wordEnd) const {
+    if (!same(text + from, wordEnd - from, PLAYER_WORD)) {
+        return false;
+    }
+    while (wordEnd < length && isSpace(text[wordEnd])) {
+        ++wordEnd;
+    }
+    return wordEnd < length && text[wordEnd] == '(';
+}
+
 void ExpressionParser::syntaxError(const ExpressionExpected& expected) {
     if (expected.value) {
         fail(lastStart, "value expected");
@@ -373,13 +402,26 @@ void ExpressionParser::constant(const ExpressionValue& number) {
 }
 
 bool ExpressionParser::name(const ExpressionValue& name) {
+    // An action on a whole list reads the place of the entry in hand as entry.
+    if (eachSize > 0 && name.length == strlen(ENTRY_WORD) &&
+        strncmp(text + name.start, ENTRY_WORD, name.length) == 0) {
+        out.op(Op::ENTRY, 1);
+        return true;
+    }
     NameRef ref;
     if (!names.name(text + name.start, name.length, ref)) {
         return fail(name.start, "name unknown");
     }
     if (ref.kind == NameRef::Kind::VARIABLE) {
+        // There a list of the same size without an index reads the entry at the same place.
+        if (ref.size != 1 && ref.size == eachSize) {
+            out.op(Op::EACH_ITEM, 1);
+            out.u16(ref.index);
+            return true;
+        }
         if (ref.size != 1) {
-            return fail(name.start, "a list needs an index");
+            return fail(name.start, eachSize > 0 ? "a list of another size needs an index"
+                                                 : "a list needs an index");
         }
         out.op(Op::VARIABLE, 1);
     } else {
@@ -432,12 +474,45 @@ bool ExpressionParser::list(const ExpressionValue& function, const ExpressionVal
         ref.kind != NameRef::Kind::VARIABLE) {
         return fail(argument.start, "variable unknown");
     }
+    if (ref.size < 2 && (static_cast<Op>(function.number) == Op::HIGHEST ||
+                         static_cast<Op>(function.number) == Op::LOWEST)) {
+        return fail(argument.start, "no list");
+    }
     // find takes the value it searches for from the stack and leaves the index in its place.
     const Op op = static_cast<Op>(function.number);
     out.op(op, op == Op::FIND ? 0 : 1);
     out.u16(ref.index);
     out.byte(ref.size);
     return true;
+}
+
+bool ExpressionParser::playerOpens(const ExpressionValue& name) {
+    NameRef ref;
+    if (!names.name(text + name.start, name.length, ref) || ref.kind != NameRef::Kind::VARIABLE) {
+        return fail(name.start, "variable unknown");
+    }
+    if (ref.size != 1) {
+        return fail(name.start, "of takes a number, no list");
+    }
+    return true;
+}
+
+void ExpressionParser::playerItem(const ExpressionValue& name) {
+    NameRef ref;
+    names.name(text + name.start, name.length, ref);
+    out.op(Op::PLAYER_VARIABLE, 0);
+    out.u16(ref.index);
+}
+
+void ExpressionParser::storePlayer(const ExpressionValue& target, const ExpressionValue& assign) {
+    NameRef ref;
+    names.name(text + target.start, target.length, ref);
+    const Op op = static_cast<Op>(assign.number);
+    out.op(op == Op::SET        ? Op::SET_PLAYER
+           : op == Op::INCREASE ? Op::INCREASE_PLAYER
+                                : Op::DECREASE_PLAYER,
+           -2);
+    out.u16(ref.index);
 }
 
 void ExpressionParser::call(const ExpressionValue& function, int arguments) {
@@ -460,8 +535,10 @@ bool ExpressionParser::target(const ExpressionValue& name) {
     if (ref.kind != NameRef::Kind::VARIABLE) {
         return fail(name.start, "only a variable takes a value");
     }
-    if (ref.size != 1) {
-        return fail(name.start, "a list needs an index");
+    // A list without an index runs the action once for each entry.
+    if (ref.size > 1) {
+        eachSize = ref.size;
+        out.op(Op::EACH, 0);
     }
     return true;
 }
@@ -504,6 +581,13 @@ void ExpressionParser::store(const ExpressionValue& target, const ExpressionValu
         out.op(itemOp, -2);
         out.u16(ref.index);
         out.byte(ref.size);
+    } else if (ref.size > 1) {
+        const Op allOp = op == Op::SET        ? Op::SET_ALL
+                         : op == Op::INCREASE ? Op::INCREASE_ALL
+                                              : Op::DECREASE_ALL;
+        out.op(allOp, -1);
+        out.u16(ref.index);
+        out.byte(ref.size);
     } else {
         out.op(op, -1);
         out.u16(ref.index);
@@ -532,7 +616,12 @@ bool ExpressionParser::bareArgument(const ExpressionValue& argument) {
     if (!nextArgument(argument.start, kind)) {
         return false;
     }
-    if (isWord(kind)) {
+    // A word-or-value argument of digits alone is a number. A word such as 250ms starts with one.
+    bool digits = true;
+    for (uint16_t i = 0; i < argument.length; ++i) {
+        digits = digits && isDigit(text[argument.start + i]);
+    }
+    if (isWord(kind) || (isWordOrValue(kind) && !digits)) {
         int32_t word = 0;
         if (!names.word(spec.id, argumentCount, text + argument.start, argument.length, word)) {
             return fail(argument.start, "word unknown to the command");
@@ -698,6 +787,11 @@ int64_t runExpression(const uint8_t* code, ExpressionContext& context) {
     Stack stack;
     VariableStore& v = context.variables;
     size_t at = 0;
+    // An action on a whole list runs from after EACH once for each entry.
+    size_t eachAt = 0;
+    bool each = false;
+    // Wider than a list's size, so no run of SET_ALL wraps it back into the list.
+    uint16_t place = 0;
     for (;;) {
         const Op op = static_cast<Op>(code[at++]);
         switch (op) {
@@ -804,6 +898,81 @@ int64_t runExpression(const uint8_t* code, ExpressionContext& context) {
             } else {
                 v.set(e, saturatingSubtract(v.get(e), value));
             }
+            break;
+        }
+        case Op::SET_ALL:
+        case Op::INCREASE_ALL:
+        case Op::DECREASE_ALL: {
+            const uint16_t slot = readU16(code + at);
+            const uint8_t size = code[at + U16_BYTES];
+            at += U16_BYTES + 1;
+            const int64_t value = stack.pop();
+            if (place < size) {
+                const auto e = static_cast<uint16_t>(slot + place);
+                if (op == Op::SET_ALL) {
+                    v.set(e, value);
+                } else if (op == Op::INCREASE_ALL) {
+                    v.add(e, value);
+                } else {
+                    v.set(e, saturatingSubtract(v.get(e), value));
+                }
+            }
+            ++place;
+            if (each && place < size) {
+                at = eachAt;
+            }
+            break;
+        }
+        case Op::EACH:
+            each = true;
+            eachAt = at;
+            place = 0;
+            break;
+        case Op::EACH_ITEM:
+            stack.push(v.get(static_cast<uint16_t>(readU16(code + at) + place)));
+            at += U16_BYTES;
+            break;
+        case Op::ENTRY:
+            stack.push(place);
+            break;
+        case Op::HIGHEST:
+        case Op::LOWEST: {
+            const uint16_t slot = readU16(code + at);
+            const uint8_t size = code[at + U16_BYTES];
+            at += U16_BYTES + 1;
+            int64_t result = size > 0 ? v.get(slot) : 0;
+            for (uint8_t i = 1; i < size; ++i) {
+                const int64_t e = v.get(static_cast<uint16_t>(slot + i));
+                result = (op == Op::HIGHEST) == (e > result) ? e : result;
+            }
+            stack.push(result);
+            break;
+        }
+        case Op::PLAYER_VARIABLE: {
+            const uint16_t slot = readU16(code + at);
+            at += U16_BYTES;
+            const int64_t player = stack.pop();
+            stack.push(player >= 1 && player <= VariableStore::PLAYERS
+                           ? v.get(slot, static_cast<uint8_t>(player - 1))
+                           : 0);
+            break;
+        }
+        case Op::SET_PLAYER:
+        case Op::INCREASE_PLAYER:
+        case Op::DECREASE_PLAYER: {
+            const uint16_t slot = readU16(code + at);
+            at += U16_BYTES;
+            const int64_t value = stack.pop();
+            const int64_t player = stack.pop();
+            if (player < 1 || player > VariableStore::PLAYERS) {
+                break;
+            }
+            const auto p = static_cast<uint8_t>(player - 1);
+            const int64_t was = v.get(slot, p);
+            v.set(slot, p,
+                  op == Op::SET_PLAYER        ? value
+                  : op == Op::INCREASE_PLAYER ? saturatingAdd(was, value)
+                                              : saturatingSubtract(was, value));
             break;
         }
         case Op::COMMAND: {

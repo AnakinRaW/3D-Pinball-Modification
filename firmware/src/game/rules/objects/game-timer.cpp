@@ -18,13 +18,17 @@ GameTimer::GameTimer(RuleContext& context, uint32_t durationMs, uint32_t tickMs,
       events(events) {}
 
 void GameTimer::start() {
+    start(durationUs / US_PER_MS);
+}
+
+void GameTimer::start(uint32_t ms) {
     State& s = states[player()];
     if (s.active) {
         return;
     }
     s.active = true;
     s.held = false;
-    s.leftUs = durationUs;
+    s.leftUs = (ms < SPAN_MAX_MS ? ms : SPAN_MAX_MS) * US_PER_MS;
     s.tickInUs = tickUs;
     schedule();
 }
@@ -32,6 +36,11 @@ void GameTimer::start() {
 void GameTimer::restart() {
     stop();
     start();
+}
+
+void GameTimer::restart(uint32_t ms) {
+    stop();
+    start(ms);
 }
 
 void GameTimer::stop() {

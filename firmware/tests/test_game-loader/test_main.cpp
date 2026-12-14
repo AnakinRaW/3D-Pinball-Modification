@@ -3,6 +3,9 @@
 //
 //   read          every key of game.yml and of a mode's file lands in the definition with its
 //                 place, and a file in modes/ that is no .yml is passed over
+//   new-keys      a multiplier's per, times given by expressions, a hurry-up's end and span by
+//                 expressions, a sequence without a window and with break events, an award's
+//                 condition and a lamp's list of entries land in the definition
 //   mistakes      each mistake of the files is reported with the file, the line and the column,
 //                 and a game without game.yml reports it
 //   keys          the tables of the files' keys find each key with what it holds and its range,
@@ -286,7 +289,7 @@ static void testRead() {
                          "variables:\n"
                          "  score: 0\n"
                          "  bonus: {value: 5, scope: ball, times: multiplier}\n"
-                         "  heroes: {size: 4, scope: game}\n"
+                         "  heroes: {value: [1, 2, 3, 4], scope: game}\n"
                          "  multiplier: 1\n"
                          "champions:\n"
                          "  bonus: Bonus Hunter\n"
@@ -297,7 +300,7 @@ static void testRead() {
                          "  do: music outro.wav\n"
                          "shots:\n"
                          "  lane: {event: \"screen_tapped:0\", lamp: left, stay: true, title: Lane,"
-                         " place: lane-1, from: left, path: [spinner, orbit]}\n"
+                         " period: 400ms, place: lane-1, from: left, path: [spinner, orbit]}\n"
                          "groups:\n"
                          "  lanes: [lane]\n"
                          "combos:\n"
@@ -380,7 +383,10 @@ static void testRead() {
     TEST_ASSERT_EQUAL_STRING("game.yml", d.variables[1].at.file);
     TEST_ASSERT_EQUAL_UINT16(11, d.variables[1].at.line);
     TEST_ASSERT_EQUAL_UINT16(3, d.variables[1].at.column);
+    // A list of start values gives the list its size.
     TEST_ASSERT_EQUAL_UINT8(4, d.variables[2].size);
+    TEST_ASSERT_EQUAL_UINT16(4, d.variables[2].starts.count);
+    TEST_ASSERT_EQUAL_STRING("3", d.texts[d.variables[2].starts.first + 2]);
     TEST_ASSERT_TRUE(d.variables[2].scope == Scope::GAME);
     // The phases.
     TEST_ASSERT_EQUAL_UINT16(2, d.intro.actions.count);
@@ -430,6 +436,7 @@ static void testRead() {
     TEST_ASSERT_EQUAL_STRING("screen_tapped:0", o[0].event);
     TEST_ASSERT_EQUAL_STRING("left", o[0].lamp);
     TEST_ASSERT_TRUE(o[0].flag);
+    TEST_ASSERT_EQUAL_UINT32(400, o[0].ms);
     TEST_ASSERT_TRUE(o[1].kind == RuleKind::GROUP);
     TEST_ASSERT_EQUAL_STRING("lane", d.texts[o[1].texts.first]);
     TEST_ASSERT_TRUE(o[2].kind == RuleKind::COMBO);
@@ -497,6 +504,63 @@ static void testRead() {
     TEST_ASSERT_NULL(d.full);
 }
 
+static void testNewKeys() {
+    put("keys",
+        {
+            {"game.yml", "format: 1\n"
+                         "title: Keys\n"
+                         "variables:\n"
+                         "  tenths: 10\n"
+                         "  score: {times: tenths, per: 10}\n"
+                         "  limit: 30\n"},
+            {"modes/base.yml", "priority: 0\n"
+                               "timeout: limit * 1s\n"
+                               "lamps:\n"
+                               "  left:\n"
+                               "    - {color: red, when: score > 100}\n"
+                               "    - blue\n"
+                               "timers:\n"
+                               "  clock: limit * 2s\n"
+                               "  save: {time: 1500ms + limit}\n"
+                               "sequences:\n"
+                               "  any: {events: [toggle_switched, sea_lion_shot], ordered: false,"
+                               " break_on: [screen_held, \"screen_tapped{score > 5}\"]}\n"
+                               "awards:\n"
+                               "  prizes: {count: 3, when: {2: score > 10}}\n"
+                               "hurry:\n"
+                               "  score: {from: 1000, to: limit * 10, over: limit * 1s}\n"},
+        });
+    load("keys", true);
+    const GameDefinition& d = definition;
+    TEST_ASSERT_EQUAL_STRING("tenths", d.variables[1].times);
+    TEST_ASSERT_EQUAL_INT64(10, d.variables[1].per);
+    TEST_ASSERT_EQUAL_STRING("limit * 1s", d.modes[0].timeoutLine);
+    TEST_ASSERT_EQUAL_UINT32(0, d.modes[0].timeoutMs);
+    // A lamp's list keeps its entries in their order.
+    TEST_ASSERT_EQUAL_UINT8(2, d.lampCount);
+    TEST_ASSERT_TRUE(d.lamps[0].color == LampColor::RED);
+    TEST_ASSERT_EQUAL_STRING("score > 100", d.lamps[0].when);
+    TEST_ASSERT_EQUAL_STRING("left", d.lamps[1].lamp);
+    TEST_ASSERT_TRUE(d.lamps[1].color == LampColor::BLUE);
+    TEST_ASSERT_NULL(d.lamps[1].when);
+    const GameDefinition::Object* o = d.objects;
+    TEST_ASSERT_EQUAL_STRING("limit * 2s", o[0].msLine);
+    TEST_ASSERT_EQUAL_STRING("1500ms + limit", o[1].msLine);
+    TEST_ASSERT_TRUE(o[2].kind == RuleKind::SEQUENCE);
+    TEST_ASSERT_EQUAL_UINT32(0, o[2].ms);
+    TEST_ASSERT_EQUAL_UINT16(2, o[2].breaks.count);
+    TEST_ASSERT_EQUAL_STRING("screen_tapped{score > 5}", d.texts[o[2].breaks.first + 1]);
+    TEST_ASSERT_TRUE(o[3].kind == RuleKind::AWARDS);
+    TEST_ASSERT_EQUAL_UINT16(3, o[3].conditions.count);
+    // An award's number counts from 0, as the source of its event does.
+    TEST_ASSERT_NULL(d.texts[o[3].conditions.first + 1]);
+    TEST_ASSERT_EQUAL_STRING("score > 10", d.texts[o[3].conditions.first + 2]);
+    TEST_ASSERT_TRUE(o[4].kind == RuleKind::HURRY);
+    TEST_ASSERT_EQUAL_INT64(1000, o[4].from);
+    TEST_ASSERT_EQUAL_STRING("limit * 10", o[4].toLine);
+    TEST_ASSERT_EQUAL_STRING("limit * 1s", o[4].msLine);
+}
+
 static void testMistakes() {
     // A game without game.yml.
     std::vector<std::string> seen = load("nowhere", false);
@@ -509,14 +573,14 @@ static void testMistakes() {
                          "settings: {level: {label: Level}}\n"
                          "colors: 3\n"
                          "variables:\n"
-                         "  score: {scope: team}\n"
+                         "  score: {scope: team, value: [1, 2], size: 3}\n"
                          "intro: [score = 1]\n"
                          "combos: {spin: {within: 1s}}\n"
                          "shots: {lane: {event: screen_tapped, from: middle}}\n"
                          "card:\n"
                          "  - {title: A, shots: [nowhere], explore: nomode}\n"},
             {"modes/a.yml", "priority: 300\n"
-                            "timeout: soon\n"
+                            "awards: {p: {count: 2, when: {3: score > 1}}}\n"
                             "runs: ball\n"
                             "slide: play\n"
                             "lights: a\n"
@@ -543,6 +607,7 @@ static void testMistakes() {
         "game.yml:3:12: setting \"level\": default missing",
         "game.yml:4:1: key \"colors\" unknown",
         "game.yml:6:11: scope \"team\" unknown",
+        "game.yml:6:3: \"score\": 2 start values for 3 entries",
         "game.yml:7:1: \"intro\": a section expected",
         "game.yml:8:10: combo \"spin\": shots missing",
         "game.yml:9:38: from \"middle\" unknown, left or right expected",
@@ -551,7 +616,7 @@ static void testMistakes() {
         "game.yml:11:5: card line \"A\": mode \"nomode\" unknown",
         "game.yml:0:0: title missing",
         "modes/a.yml:1:1: \"300\": a whole number from 0 to 255 expected",
-        "modes/a.yml:2:1: \"soon\": a time such as 1500ms, 20s or 2min expected",
+        "modes/a.yml:2:31: awards \"p\": \"3\" is no award's number",
         "modes/a.yml:3:1: runs \"ball\" unknown, play expected",
         "modes/a.yml:4:1: slide \"play\" names no .yml file",
         "modes/a.yml:5:1: lights \"a\" names no .lights file",
@@ -622,7 +687,7 @@ static void testKeys() {
     TEST_ASSERT_NULL(GameKeys::find(*players, "min"));
     const GameKeys::Key& mode = GameKeys::modeFile();
     const GameKeys::Key* timer = GameKeys::entry(mode, "timers");
-    TEST_ASSERT_EQUAL(Value::DURATION, timer->shortForm);
+    TEST_ASSERT_EQUAL(Value::DURATION_OR_LINE, timer->shortForm);
     TEST_ASSERT_TRUE(GameKeys::find(*timer, "time")->required);
     TEST_ASSERT_NULL(GameKeys::find(*GameKeys::entry(mode, "accruals"), "target"));
     TEST_ASSERT_EQUAL(Value::HANDLERS, GameKeys::find(mode, "on")->value);
@@ -1084,6 +1149,7 @@ static void testLargeGame() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testRead);
+    RUN_TEST(testNewKeys);
     RUN_TEST(testMistakes);
     RUN_TEST(testKeys);
     RUN_TEST(testRoom);

@@ -10,7 +10,7 @@ void Scheduler::clear() {
     lost = 0;
 }
 
-bool Scheduler::raise(EventId id, int32_t value, uint8_t source) {
+bool Scheduler::raise(EventId id, int32_t value, uint8_t source, uint8_t layer) {
     if (id == NO_EVENT) {
         return true;
     }
@@ -19,7 +19,7 @@ bool Scheduler::raise(EventId id, int32_t value, uint8_t source) {
         DEBUG_LOG("Scheduler::raise: queue full, event %u dropped\n", unsigned(id));
         return false;
     }
-    queue[(head + queued) % QUEUE] = RuleEvent{current, id, source, value};
+    queue[(head + queued) % QUEUE] = RuleEvent{current, id, source, value, layer};
     ++queued;
     return true;
 }

@@ -10,10 +10,26 @@
 #include "game/rules/engine/variable-store.h"
 #include <stdint.h>
 
-/// What every rule of a game reaches: the scheduler and the variables with the player up.
+/// Evaluates the conditions of a game that the rules carry, such as the condition of a counter's
+/// event.
+class RuleConditions {
+public:
+    /// Gets whether a condition holds now.
+    ///
+    /// @param condition  The condition's number as the game gave it, never EventMatch::ALWAYS.
+    virtual bool holds(uint16_t condition) = 0;
+
+protected:
+    ~RuleConditions() = default;
+};
+
+/// What every rule of a game reaches: the scheduler, the variables with the player up and the
+/// conditions of the game.
 struct RuleContext {
     Scheduler& scheduler;
     VariableStore& variables;
+    /// nullptr where no rule carries a condition.
+    RuleConditions* conditions = nullptr;
 };
 
 class Rule : public TimerClient {
@@ -62,6 +78,17 @@ protected:
 
     /// Gets the player up, counted from 0.
     uint8_t player() const { return rules.variables.player(); }
+
+    /// Gets whether an event is the one @p match names and the condition of @p match holds.
+    bool takes(const EventMatch& match, const RuleEvent& e) const {
+        return match.matches(e) && conditionHolds(match.when);
+    }
+
+    /// Gets whether a condition holds, true for EventMatch::ALWAYS.
+    bool conditionHolds(uint16_t condition) const {
+        return condition == EventMatch::ALWAYS || rules.conditions == nullptr ||
+               rules.conditions->holds(condition);
+    }
 
     /// Gets the time of the event or the timer in hand.
     uint32_t now() const { return rules.scheduler.time(); }

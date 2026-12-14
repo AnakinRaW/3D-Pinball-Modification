@@ -8,6 +8,9 @@
 //                 refused. The ids, slots and sizes follow the declarations
 //   times         an addition to a variable is multiplied by its multiplier, a set and a
 //                 subtraction are not, and an addition saturates at the range of 64 bits
+//   starts        each entry of a list starts at the value set for it, for every player, again at
+//                 a new ball for a ball list, at a new game and at a restart, which changes the
+//                 player up alone. An entry outside the list is refused
 //   random        draws stay inside their range, swapped ends included, and repeat from the same
 //                 seed, while another seed draws others. A range wider than 32 bits reaches its
 //                 whole width
@@ -118,10 +121,20 @@ static void testDeclare() {
     TEST_ASSERT_EQUAL_UINT8(VariableStore::NONE, store.find("lis", 3));
     TEST_ASSERT_EQUAL_UINT8(3, store.count());
 
-    // The machine's variables have a separate limit on slots.
-    TEST_ASSERT_NOT_EQUAL(VariableStore::NONE,
-                          store.declare("m1", Scope::MACHINE, 0, VariableStore::LIST_MAX));
-    TEST_ASSERT_EQUAL_UINT8(VariableStore::NONE, store.declare("m2", Scope::MACHINE, 0));
+    // Each refusal names its reason.
+    TEST_ASSERT_EQUAL_STRING("declared twice", store.refusal("a", Scope::GAME, 1));
+    TEST_ASSERT_EQUAL_STRING("a size from 1 to 16 expected", store.refusal("c", Scope::GAME, 0));
+    TEST_ASSERT_NULL(store.refusal("c", Scope::GAME, 1));
+
+    // The machine's variables have a separate limit on slots, four lists of 16.
+    static const char* const MACHINE_LISTS[] = {"m1", "m2", "m3", "m4"};
+    for (const char* name : MACHINE_LISTS) {
+        TEST_ASSERT_NOT_EQUAL(VariableStore::NONE,
+                              store.declare(name, Scope::MACHINE, 0, VariableStore::LIST_MAX));
+    }
+    TEST_ASSERT_EQUAL_STRING("past the 64 numbers the machine variables keep",
+                             store.refusal("m5", Scope::MACHINE, 1));
+    TEST_ASSERT_EQUAL_UINT8(VariableStore::NONE, store.declare("m5", Scope::MACHINE, 0));
 
     // Lists fill the slots, then the table refuses.
     static char names[VariableStore::VARIABLES][8];
@@ -172,6 +185,70 @@ static void testTimes() {
     TEST_ASSERT_EQUAL_INT64(INT64_MIN, store.get(s));
     store.add(store.slot(times), 4);
     TEST_ASSERT_EQUAL_INT64(5, store.get(store.slot(times)));
+
+    // A multiplier in tenths multiplies by 1.5 at 15, and the product rounds toward 0.
+    const uint8_t bonus = store.declare("bonus", Scope::PLAYER, 0);
+    const uint8_t tenths = store.declare("tenths", Scope::PLAYER, 15);
+    TEST_ASSERT_FALSE(store.multiply(bonus, tenths, 0));
+    TEST_ASSERT_TRUE(store.multiply(bonus, tenths, 10));
+    store.startGame(1);
+    const uint16_t b = store.slot(bonus);
+    store.add(b, 101);
+    TEST_ASSERT_EQUAL_INT64(151, store.get(b));
+    // With the multipliers off, an addition counts as it is.
+    store.multiplying(false);
+    store.add(b, 100);
+    TEST_ASSERT_EQUAL_INT64(251, store.get(b));
+    store.multiplying(true);
+    store.add(b, 10);
+    TEST_ASSERT_EQUAL_INT64(266, store.get(b));
+}
+
+static void testOtherPlayer() {
+    const uint8_t score = store.declare("score", Scope::PLAYER, 0);
+    const uint8_t total = store.declare("total", Scope::GAME, 0);
+    store.startGame(2);
+    const uint16_t s = store.slot(score);
+    // A player's variable changes for that player alone.
+    store.set(s, 1, 700);
+    TEST_ASSERT_EQUAL_INT64(0, store.get(s));
+    TEST_ASSERT_EQUAL_INT64(700, store.get(s, 1));
+    // A game variable takes the value for every player.
+    store.set(store.slot(total), 1, 9);
+    TEST_ASSERT_EQUAL_INT64(9, store.get(store.slot(total)));
+    // A player past the four changes nothing.
+    store.set(s, VariableStore::PLAYERS, 5);
+    TEST_ASSERT_EQUAL_INT64(0, store.get(s));
+}
+
+static void testStarts() {
+    const uint8_t prices = store.declare("prices", Scope::PLAYER, 0, 3);
+    const uint8_t lanes = store.declare("lanes", Scope::BALL, 1, 2);
+    TEST_ASSERT_TRUE(store.setStart(prices, 1, 250));
+    TEST_ASSERT_TRUE(store.setStart(lanes, 1, 7));
+    TEST_ASSERT_FALSE(store.setStart(prices, 3, 1));
+    TEST_ASSERT_FALSE(store.setStart(VariableStore::NONE, 0, 1));
+    const uint16_t p = store.slot(prices);
+    const uint16_t l = store.slot(lanes);
+    // Each entry starts at its value, for every player.
+    TEST_ASSERT_EQUAL_INT64(250, store.get(p + 1, 3));
+    TEST_ASSERT_EQUAL_INT64(0, store.get(p + 2));
+    store.set(p + 1, 9);
+    store.set(l + 1, 9);
+    store.startBall();
+    TEST_ASSERT_EQUAL_INT64(7, store.get(l + 1));
+    TEST_ASSERT_EQUAL_INT64(1, store.get(l));
+    store.startGame(3);
+    TEST_ASSERT_EQUAL_INT64(250, store.get(p + 1));
+    // A restart returns every entry to its start value for the player up.
+    store.set(p + 1, 9);
+    store.set(p + 2, 9);
+    store.set(p + 1, 1, 9);
+    TEST_ASSERT_TRUE(store.restart(prices));
+    TEST_ASSERT_EQUAL_INT64(250, store.get(p + 1));
+    TEST_ASSERT_EQUAL_INT64(0, store.get(p + 2));
+    TEST_ASSERT_EQUAL_INT64(9, store.get(p + 1, 1));
+    TEST_ASSERT_FALSE(store.restart(VariableStore::NONE));
 }
 
 static void testRandom() {
@@ -326,6 +403,8 @@ int main() {
     RUN_TEST(testScopes);
     RUN_TEST(testDeclare);
     RUN_TEST(testTimes);
+    RUN_TEST(testOtherPlayer);
+    RUN_TEST(testStarts);
     RUN_TEST(testRandom);
     RUN_TEST(testSubjects);
     RUN_TEST(testMachineFile);

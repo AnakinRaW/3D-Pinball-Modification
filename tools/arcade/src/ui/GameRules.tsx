@@ -11,21 +11,32 @@ export function objectSummary(o: RuleObject): string {
   const events = o.texts.join(", ");
   switch (o.kind) {
     case "timer":
-      return o.tickMs > 0 ? `${duration(o.ms)}, tick ${duration(o.tickMs)}` : duration(o.ms);
+      return o.tickMs > 0 ? `${o.msLine ?? duration(o.ms)}, tick ${duration(o.tickMs)}` : (o.msLine ?? duration(o.ms));
     case "counter":
       return `${events} × ${o.line ?? o.target}${o.repeat ? ", repeats" : ""}`;
     case "accrual":
       return `${events}${o.repeat ? ", repeats" : ""}`;
     case "sequence":
-      return `${o.texts.join(o.flag ? " → " : " + ")} within ${duration(o.ms)}${o.repeat ? ", repeats" : ""}`;
+      return [
+        `${o.texts.join(o.flag ? " → " : " + ")}${o.ms > 0 ? ` within ${duration(o.ms)}` : ""}`,
+        o.breaks.length > 0 && `broken by ${o.breaks.join(", ")}`,
+        o.repeat && "repeats",
+      ]
+        .filter(Boolean)
+        .join(", ");
     case "shot":
       return [o.event, o.lamp && `lamp ${o.lamp}`, o.flag && "stays lit"].filter(Boolean).join(", ");
     case "group":
       return events;
     case "awards":
-      return `${o.target} awards, ${o.order}${o.weights.length > 0 ? ` ${o.weights.join(":")}` : ""}`;
+      return [
+        `${o.target} awards, ${o.order}${o.weights.length > 0 ? ` ${o.weights.join(":")}` : ""}`,
+        ...o.conditions.map((c, i) => c && `${i} if ${c}`),
+      ]
+        .filter(Boolean)
+        .join(", ");
     case "hurry":
-      return `${o.line ?? o.from} → ${o.to} over ${duration(o.ms)}`;
+      return `${o.line ?? o.from} → ${o.toLine ?? o.to} over ${o.msLine ?? duration(o.ms)}`;
     case "combo":
       return `${o.texts.join(o.flag ? " → " : " + ")} within ${duration(o.ms)}`;
     case "choice":
@@ -137,10 +148,10 @@ function Mode({ mode }: { mode: RuleMode }) {
             <Events list={mode.stopOn} />
           </span>
         )}
-        {mode.timeoutMs > 0 && (
+        {(mode.timeoutMs > 0 || mode.timeoutLine) && (
           <span class="rule-row">
             <span class="rule-label">timeout</span>
-            {duration(mode.timeoutMs)}
+            {mode.timeoutLine ?? duration(mode.timeoutMs)}
           </span>
         )}
         {mode.doneWhen && (
@@ -215,7 +226,7 @@ export function GameRulesView({ rules }: { rules: GameRules }) {
                   {v.size > 1 && `[${v.size}]`}
                 </td>
                 <td>{v.scope}</td>
-                <td>{v.start}</td>
+                <td>{v.starts.length > 0 ? v.starts.join(", ") : v.start}</td>
                 <td>{[v.times && `× ${v.times}`, v.champion && `champion: ${v.champion}`].filter(Boolean).join(", ")}</td>
               </tr>
             ))}

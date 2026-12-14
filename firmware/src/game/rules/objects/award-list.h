@@ -2,7 +2,9 @@
 // 2x Scoring and Light Lock behind the scoop. It hands them out in their order, shuffled or drawn
 // by weight. A shuffled list gives no award twice before it has given every one. After the last
 // award it starts over and shuffles again. A weighted list draws each award by its weight, as a
-// mystery award does, and never gives the same award twice in a row.
+// mystery award does, and never gives the same award twice in a row. An award with a condition
+// goes out only while its condition holds. A list or a shuffled round passes over it and keeps it
+// for the next award, and a draw leaves it out.
 //
 // Design: docs/firmware/game-files.md, Award lists.
 #pragma once
@@ -12,6 +14,8 @@ class AwardList : public Rule {
 public:
     /// The most awards of a list.
     static constexpr uint8_t AWARDS_MAX = 16;   // a decision: a mystery award's list
+    /// The number next() gives where no award's condition holds.
+    static constexpr uint8_t NONE = AWARDS_MAX;
 
     /// The order the awards go out in.
     enum class Order : uint8_t {
@@ -28,23 +32,36 @@ public:
     /// @param weights  An award's share of the draws of a WEIGHTED list, one for each award. The
     ///                 list copies them. An award of weight 0 never goes out. Weights that are all
     ///                 0, or none, give every award the weight 1.
+    /// @param when     An award's condition, one for each award, EventMatch::ALWAYS for none.
+    ///                 nullptr gives no award a condition. The list copies them.
     AwardList(RuleContext& context, uint8_t count, Order order, EventId given,
-              const uint8_t* weights = nullptr);
+              const uint8_t* weights = nullptr, const uint16_t* when = nullptr);
 
-    /// Hands out the next award of the player up.
+    /// Hands out the next award of the player up whose condition holds, and raises its event.
     ///
-    /// @return  The award's number, counted from 0.
+    /// @return  The award's number, counted from 0, NONE where no award's condition holds,
+    ///          which raises nothing.
     uint8_t next();
+
+    /// Passes over the award next() would hand out, as next() does, but gives nothing and raises
+    /// nothing.
+    void skip();
 
     /// Gets the award next() hands out next, such as for a slide that shows it.
     ///
-    /// @return  0 for a drawn list before its first reset, which draws its order.
+    /// @return  0 for a drawn list before its first reset, which draws its order. A list whose
+    ///          awards' conditions all fail gives the award next in its order.
     uint8_t upcoming() const;
 
 protected:
     void resetPlayer(uint8_t p) override;
 
 private:
+    /// Moves past the next award whose condition holds, and raises its event where @p give.
+    ///
+    /// @return  The award's number, NONE where no award's condition holds.
+    uint8_t pass(bool give);
+
     struct State {
         uint8_t order[AWARDS_MAX] = {};   // the awards in the order they go out
         uint8_t position = 0;             // the next award's place in the order
@@ -57,11 +74,20 @@ private:
     /// Draws a weighted list's next award into the first place of its order.
     ///
     /// @param last  The award given last, which the draw passes over while another can go out.
-    void draw(State& s, uint8_t last);
+    /// @param open  True leaves out the awards whose condition fails.
+    void draw(State& s, uint8_t last, bool open = false);
+
+    /// Gets the place in the order, from the next award on, of the first award whose condition
+    /// holds, NONE for none.
+    uint8_t firstOpen(const State& s) const;
+
+    /// Gets whether an award's condition holds.
+    bool opens(uint8_t award) const { return conditionHolds(when[award]); }
 
     const uint8_t awards;
     const Order order;
     const EventId given;
     uint8_t weights[AWARDS_MAX] = {};
+    uint16_t when[AWARDS_MAX] = {};
     State states[PLAYERS];
 };

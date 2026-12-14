@@ -66,22 +66,24 @@ struct GameDefinition {
     /// The mode that stands for the game, for an object no mode holds.
     static constexpr uint8_t GAME = UINT8_MAX;
 
+    /// A list of texts: where it starts in texts and how many it holds.
+    struct Texts {
+        uint16_t first = 0;
+        uint16_t count = 0;
+    };
+
     struct Variable {
         const char* name = nullptr;
         int64_t start = 0;
         Scope scope = Scope::PLAYER;
         uint8_t size = 1;
+        Texts starts;                     // a list's start values, one to an entry, none for one
         const char* times = nullptr;      // the multiplier's name, nullptr for none
+        int64_t per = 1;                  // the multiplier's value that multiplies by 1
         const char* champion = nullptr;   // the title of its champion category, nullptr for none
         const char* title = nullptr;      // a machine variable's title on the page of the game's
                                           // statistics, nullptr where the page leaves it out
         EntryPlace at;
-    };
-
-    /// A list of texts: where it starts in texts and how many it holds.
-    struct Texts {
-        uint16_t first = 0;
-        uint16_t count = 0;
     };
 
     /// Intro or Post-game: the actions at its beginning and the condition that ends it.
@@ -94,14 +96,15 @@ struct GameDefinition {
     struct Mode {
         const char* name = nullptr;
         uint8_t priority = 1;
-        bool runsPlay = false;            // runs: play, kept through a ball's end
-        bool once = false;                // once: game, started at most once for each player
-        bool bonus = false;               // kind: bonus, started by each ball's end
-        const char* group = nullptr;      // such as missions, nullptr for none
-        uint32_t timeoutMs = 0;           // 0 for none
-        const char* doneWhen = nullptr;   // nullptr for none
-        const char* slide = nullptr;      // the slide's name, nullptr for none
-        const char* lights = nullptr;     // the light show's name, nullptr for none
+        bool runsPlay = false;               // runs: play, kept through a ball's end
+        bool once = false;                   // once: game, started at most once for each player
+        bool bonus = false;                  // kind: bonus, started by each ball's end
+        const char* group = nullptr;         // such as missions, nullptr for none
+        uint32_t timeoutMs = 0;              // 0 for none
+        const char* timeoutLine = nullptr;   // the timeout as an expression, nullptr for none
+        const char* doneWhen = nullptr;      // nullptr for none
+        const char* slide = nullptr;         // the slide's name, nullptr for none
+        const char* lights = nullptr;        // the light show's name, nullptr for none
         Texts startOn;
         Texts stopOn;
         EntryPlace at;
@@ -111,21 +114,27 @@ struct GameDefinition {
         RuleKind kind = RuleKind::TIMER;
         const char* name = nullptr;   // a hurry-up's variable
         uint8_t mode = GAME;
-        uint32_t ms = 0;   // a timer's or a choice's time, a sequence's or a combo's window, a span
-        uint32_t tickMs = 0;           // a timer's tick
-        int64_t from = 0;              // a hurry-up's start value
-        int64_t to = 0;                // a hurry-up's end value
-        int32_t target = 0;            // a counter's target, the awards of a list
-        const char* line = nullptr;    // a counter's target or a hurry-up's start as an expression
-        bool repeat = false;           // a counter, an accrual and a sequence
-        bool flag = false;             // a sequence's or a combo's order, a shot that stays lit
-        const char* event = nullptr;   // the event that hits a shot, a choice's default option
-        const char* lamp = nullptr;    // the lamp or group that marks a shot, nullptr for none
+        // A timer's or a choice's time, a sequence's or a combo's window, a hurry-up's span, a
+        // shot's period of one blink.
+        uint32_t ms = 0;
+        uint32_t tickMs = 0;            // a timer's tick
+        int64_t from = 0;               // a hurry-up's start value
+        int64_t to = 0;                 // a hurry-up's end value
+        int32_t target = 0;             // a counter's target, the awards of a list
+        const char* line = nullptr;     // a counter's target or a hurry-up's start as an expression
+        const char* msLine = nullptr;   // a timer's time or a hurry-up's span as an expression
+        const char* toLine = nullptr;   // a hurry-up's end value as an expression
+        bool repeat = false;            // a counter, an accrual and a sequence
+        bool flag = false;              // a sequence's or a combo's order, a shot that stays lit
+        const char* event = nullptr;    // the event that hits a shot, a choice's default option
+        const char* lamp = nullptr;     // the lamp or group that marks a shot, nullptr for none
         AwardList::Order order = AwardList::Order::LISTED;
         uint8_t firstWeight = 0;
         uint8_t weightCount = 0;
         Texts texts;        // the events counted, collected or followed, shots, a choice's buttons
-        Texts conditions;   // a choice's: the condition of each option, nullptr for none
+        Texts conditions;   // the condition of each option of a choice or each award of a list,
+                            // nullptr for none
+        Texts breaks;       // the events that break a sequence's run
         EntryPlace at;
     };
 
@@ -138,7 +147,8 @@ struct GameDefinition {
         EntryPlace at;
     };
 
-    /// A lamp or a group a mode lights while it runs, or while a condition holds.
+    /// A lamp or a group a mode lights while it runs, or while a condition holds. Of the entries
+    /// of one lamp in one mode, the first whose condition holds lights it.
     struct ModeLamp {
         uint8_t mode = 0;
         const char* lamp = nullptr;

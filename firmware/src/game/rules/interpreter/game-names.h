@@ -96,6 +96,8 @@ struct ModeName {
     constexpr GameEvent failed() const { return GameEvent("mode", name, "failed"); }
     /// The mode's start, which its handlers already take.
     constexpr GameEvent started() const { return GameEvent("mode", name, "started"); }
+    /// The mode's end, after its completion or its failure, carrying 1 for a completion.
+    constexpr GameEvent ended() const { return GameEvent("mode", name, "ended"); }
 };
 
 /// A timer's name.
@@ -156,6 +158,10 @@ struct GroupName {
     constexpr GameEvent complete() const { return GameEvent("group", name, "complete"); }
     /// The group's last lit shot went out.
     constexpr GameEvent cleared() const { return GameEvent("group", name, "cleared"); }
+    /// A shot of the group was hit, its place in the group the source.
+    constexpr GameEvent hit() const { return GameEvent("group", name, "hit"); }
+    /// A lit shot of the group was hit, its place in the group the source.
+    constexpr GameEvent collected() const { return GameEvent("group", name, "collected"); }
 };
 
 /// A combo's name.

@@ -72,7 +72,12 @@ bool objectFigure(const GameDefinition::Object& o, const char* field, size_t len
                        o.kind == RuleKind::SEQUENCE || o.kind == RuleKind::COMBO ||
                        o.kind == RuleKind::CHOICE;
     if (named("time", field, length) && timed) {
-        duration(o.ms, to, size);
+        // A time from an expression shows the expression, whose value the game reads later.
+        if (o.msLine != nullptr) {
+            snprintf(to, size, "%s", o.msLine);
+        } else {
+            duration(o.ms, to, size);
+        }
     } else if (named("tick", field, length) && o.kind == RuleKind::TIMER) {
         duration(o.tickMs, to, size);
     } else if (named("target", field, length) && o.kind == RuleKind::COUNTER) {
@@ -90,7 +95,11 @@ bool objectFigure(const GameDefinition::Object& o, const char* field, size_t len
             amount(o.from, to, size);
         }
     } else if (named("to", field, length) && o.kind == RuleKind::HURRY) {
-        amount(o.to, to, size);
+        if (o.toLine != nullptr) {
+            snprintf(to, size, "%s", o.toLine);
+        } else {
+            amount(o.to, to, size);
+        }
     } else {
         return false;
     }
@@ -132,7 +141,11 @@ bool figure(const GameDefinition& d, const int32_t* settings, uint8_t mode, cons
     }
     for (uint8_t m = 0; m < d.modeCount; ++m) {
         if (named(d.modes[m].name, name, head) && named("timeout", field, fieldLength)) {
-            duration(d.modes[m].timeoutMs, to, size);
+            if (d.modes[m].timeoutLine != nullptr) {
+                snprintf(to, size, "%s", d.modes[m].timeoutLine);
+            } else {
+                duration(d.modes[m].timeoutMs, to, size);
+            }
             return true;
         }
     }

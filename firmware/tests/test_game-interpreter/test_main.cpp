@@ -46,6 +46,21 @@
 //   balls        the store releases each ball, the first top lane launches it, a drain ends the
 //                ball unless a rule releases a further one, a second ball starts a multiball,
 //                and the scoop kicks its ball out after a rest unless a choice is open
+//   rulesheet    a counter's event with a condition, advance and reset, a group's hit and
+//                collection, ended and complete, once and a group of modes that runs one mode,
+//                time limits, timers and hurry-ups from expressions, timer commands on a group,
+//                hurry.start and hurry.stop, ball, players, player and of(), a multiplier per
+//                tenths, colors from values, a lamp's chain of entries, an award's condition and
+//                roving one mode's lights. A handler of a mode that takes the end of that mode is a
+//                mistake
+//   layers       a group of modes raises its start and its end with the member's place,
+//                running() sees a member, a mode counts and collects only the lights it lit, light
+//                and unlight take a place in the group, a handler takes several events with a
+//                condition each or one they share, award.skip passes an award over, a list starts
+//                each entry at its value and reset returns it there, a counter at its target reads
+//                finished, a light that stays is collected at every hit and blinks over its period,
+//                and a counter's events share a condition. A member that takes the end of its group
+//                and a mode named like a group are mistakes
 //   seed         a seed repeats the draws of a game
 //   journal      the journal takes each ball and each mode but the base with its outcome
 //
@@ -400,7 +415,7 @@ static void testCheck() {
     Mistakes report;
     TEST_ASSERT_FALSE(broken.check(machine, report));
     const char* const expected[] = {
-        "variable \"score\" declared twice",
+        "variable \"score\": declared twice",
         "base mode \"base\" runs from the game's start",
         "mode \"base2\" is a second base mode",
         "mode \"a\" declared twice",
@@ -425,10 +440,8 @@ static void testCheck() {
     }
     TEST_ASSERT_EQUAL_size_t(sizeof expected / sizeof expected[0], report.seen.size());
     // Each mistake names the game, and the first one stays for the game choice.
-    TEST_ASSERT_EQUAL_STRING(
-        "broken:0:0: variable \"score\" declared twice, of a wrong size or past "
-        "room",
-        report.seen[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("broken:0:0: variable \"score\": declared twice",
+                             report.seen[0].c_str());
     const FileProblem* first = broken.mistake();
     TEST_ASSERT_NOT_NULL(first);
     TEST_ASSERT_EQUAL_STRING("broken", first->file);
@@ -913,7 +926,7 @@ static void defineScopes(GameBuilder& g) {
         .on({EventType::SCREEN_HELD, 1}, {"start wave 1"})
         .on({EventType::SCREEN_HELD, 2}, {"start wave 5"})
         .on(GameEvent::named("timer.high.check.done"), {"seen += 1"})
-        .on(LEFT_SHOT.collected(), {"collected = event.value"});
+        .on(LEFT_SHOT.collected(), {"collected = 99"});
     g.mode(LOWER)
         .priority(10)
         .startOn({{EventType::TOGGLE_SWITCHED, 0}})
@@ -927,7 +940,8 @@ static void defineScopes(GameBuilder& g) {
         .stopOn({{EventType::TOGGLE_SWITCHED, 3}})
         .timer(CHECK, 300)
         .on(UPPER.started(), {"timer.start check", "light left blue"})
-        .on(CHECK.done(), {"high += 1"});
+        .on(CHECK.done(), {"high += 1"})
+        .on(LEFT_SHOT.collected(), {"collected = event.value"});
     // Out of their order of names, so that a place counts by the name.
     g.mode(ModeName{"wave_b"}).group("wave");
     g.mode(ModeName{"wave_c"}).group("wave");
@@ -966,8 +980,8 @@ static void testScopes() {
     later(game, 200);
     TEST_ASSERT_EQUAL_INT64(1, game.value("high"));
     TEST_ASSERT_EQUAL_INT64(1, game.value("seen"));
-    // The shot shows the light of the higher mode, which a hit collects first. The light of the
-    // lower mode stays and goes out with its mode.
+    // The shot shows the light of the higher mode, which a hit collects first. The collection
+    // reaches that mode alone. The light of the lower mode stays and goes out with its mode.
     CRGB c = shown(game, LEFT);
     TEST_ASSERT_TRUE(c.b > 0 && c.r == 0);
     hand(game, EventType::SCREEN_TAPPED, 0);
@@ -1585,7 +1599,11 @@ static void testBalls() {
 
 static void defineBonus(GameBuilder& g) {
     g.players(2).balls(2);
-    g.variable("score").variable("bonus", 0, Scope::BALL).variable("counted", 0, Scope::GAME);
+    g.variable("mult", 2)
+        .variable("score")
+        .times("mult")
+        .variable("bonus", 0, Scope::BALL)
+        .variable("counted", 0, Scope::GAME);
     g.mode(ModeName{"base"})
         .priority(0)
         .on({EventType::SCREEN_TAPPED, 0}, {"score += 10", "bonus += 1"})
@@ -1622,7 +1640,8 @@ static void testBonus() {
     TEST_ASSERT_FALSE(game.running({"ball"}));
     TEST_ASSERT_TRUE(game.running({"count"}));
     TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
-    TEST_ASSERT_EQUAL_INT64(220, game.value("score"));
+    // The bonus counts what the ball collected without the multiplier, which doubled each tap.
+    TEST_ASSERT_EQUAL_INT64(240, game.value("score"));
     TEST_ASSERT_EQUAL_INT64(1, game.value("counted"));
     // While it runs, a further ball's end changes nothing and no mode starts.
     hand(game, EventType::SCREEN_HELD);
@@ -1647,11 +1666,11 @@ static void testBonus() {
     later(game, 3000);
     TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
     TEST_ASSERT_EQUAL_INT64(0, game.value("bonus"));
-    TEST_ASSERT_EQUAL_INT64(110, game.score(1));
+    TEST_ASSERT_EQUAL_INT64(120, game.score(1));
     // The first player's ball variables start again at the second ball as well.
     hand(game, EventType::SCREEN_TAPPED, 0);
     TEST_ASSERT_EQUAL_INT64(1, game.value("bonus"));
-    TEST_ASSERT_EQUAL_INT64(230, game.score(0));
+    TEST_ASSERT_EQUAL_INT64(260, game.score(0));
     // Play ends after the last ball's bonus.
     hand(game, EventType::SCREEN_HELD);
     TEST_ASSERT_FALSE(game.done());
@@ -1675,6 +1694,351 @@ static void testBonus() {
 static void defineSeed(GameBuilder& g) {
     g.variable("draw", 0, Scope::GAME);
     g.intro({"draw = random(1, 1000000)"});
+}
+
+static void defineRulesheet(GameBuilder& g) {
+    constexpr ShotName LEFT_SHOT{"left"};
+    constexpr ShotName RIGHT_SHOT{"right"};
+    constexpr GroupName LANES{"lanes"};
+    constexpr CounterName HITS{"hits"};
+    constexpr ModeName QUEST{"quest"};
+    constexpr AwardsName PRIZES{"prizes"};
+    constexpr TimerName CLOCK{"clock"};
+    constexpr HurryName JACKPOT_HURRY{"jackpot"};
+    constexpr ModeName GLOW{"glow"};
+    g.players(2);
+    g.variable("armed", 0, Scope::GAME)
+        .variable("hits_done", 0, Scope::GAME)
+        .variable("group_hit", 0, Scope::GAME)
+        .variable("group_collected", 0, Scope::GAME)
+        .variable("ended", 0, Scope::GAME)
+        .variable("outcome", -1, Scope::GAME)
+        .variable("limit", 2, Scope::GAME)
+        .variable("left_ms", 0, Scope::GAME)
+        .variable("seen", 0, Scope::GAME)
+        .variable("other", 0, Scope::GAME)
+        .variable("mult", 15)
+        .variable("score")
+        .times("mult", 10)
+        .variable("prize", 0, Scope::GAME)
+        .variable("base_value", 1000, Scope::GAME)
+        .variable("span", 1000, Scope::GAME)
+        .variable("jackpot", 0, Scope::GAME)
+        .variable("clock_done", 0, Scope::GAME)
+        .variable("stage", 0, Scope::GAME);
+    g.shot(LEFT_SHOT, {EventType::SCREEN_TAPPED, 0}, "left")
+        .shot(RIGHT_SHOT, {EventType::SCREEN_TAPPED, 1}, "right");
+    g.group(LANES, {LEFT_SHOT, RIGHT_SHOT});
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .counter(HITS, {GameEvent(EventType::RAMP_PASSED).when("armed == 1")}, 3)
+        .awards(PRIZES, 2, AwardList::Order::LISTED, {}, {"armed == 0", nullptr})
+        .hurry(JACKPOT_HURRY, "base_value", "base_value / 10", "span")
+        .timerFrom(CLOCK, "span * 2")
+        .lamp("kicker", LampColor::RED, "stage == 1")
+        .lamp("kicker", LampColor::BLUE, "stage >= 1")
+        .on({EventType::TOGGLE_SWITCHED, 0}, {"armed = 1"})
+        .on({EventType::TOGGLE_SWITCHED, 1}, {"advance hits"})
+        .on({EventType::TOGGLE_SWITCHED, 2}, {"reset hits"})
+        .on(HITS.done(), {"hits_done += 1"})
+        .on(LANES.hit(), {"group_hit = event.source + 1"})
+        .on(LANES.collected(), {"group_collected += 1"})
+        .on({EventType::SCREEN_HELD, 0}, {"start quest"})
+        .on(QUEST.ended(), {"ended += 1", "outcome = event.value"})
+        .on({EventType::SCREEN_HELD, 1}, {"start m_a"})
+        .on({EventType::SCREEN_HELD, 2}, {"start m_b"})
+        .on({EventType::SCREEN_HELD, 3}, {"stop m_a"})
+        .on(EventType::SEA_LION_SHOT, {"timer.add missions 1000", "left_ms = timer.m_b.remaining"})
+        .on({EventType::TOGGLE_SWITCHED, 4}, {"seen = ball * 100 + players * 10 + player",
+                                              "of(score, 2) += 5", "other = of(score, 2)"})
+        .on({EventType::TOGGLE_SWITCHED, 5}, {"score += 100"})
+        .on({EventType::TOGGLE_SWITCHED, 6}, {"light left (2)", "lamp jackpot (1)"})
+        .on({EventType::TOGGLE_SWITCHED, 7}, {"lamp jackpot (-1)", "unlight left"})
+        .on({EventType::TOGGLE_SWITCHED, 8}, {"stage += 1"})
+        .on({EventType::SCREEN_HELD, 4}, {"award prizes"})
+        .on(PRIZES.given(), {"prize = event.value + 1"})
+        .on({EventType::SCREEN_HELD, 5}, {"hurry.start jackpot (5000)"})
+        .on({EventType::SCREEN_HELD, 6}, {"hurry.stop jackpot"})
+        .on({EventType::SCREEN_HELD, 7}, {"timer.start clock"})
+        .on(CLOCK.done(), {"clock_done += 1"})
+        .on({EventType::SCREEN_HELD, 8}, {"light left red"});
+    g.mode(QUEST).priority(10).on({EventType::TOGGLE_SWITCHED, 3}, {"complete"});
+    g.mode(ModeName{"m_a"}).priority(10).group("missions").once();
+    g.mode(ModeName{"m_b"}).priority(10).group("missions").timeoutFrom("limit * 1s");
+    g.mode(GLOW)
+        .priority(5)
+        .startOn({{EventType::SCREEN_HELD, 9}})
+        .stopOn({{EventType::SCREEN_HELD, 10}})
+        .on(GLOW.started(), {"light right blue", "rove lanes"});
+}
+
+static void defineOwnEnd(GameBuilder& g) {
+    constexpr ModeName QUEST{"quest"};
+    g.mode(ModeName{"base"}).priority(0).on(QUEST.ended(), {"stop quest"});
+    g.mode(QUEST).priority(10).timeout(1000).on(QUEST.completed(), {"stop"});
+}
+
+static void defineBrokenGroups(GameBuilder& g) {
+    g.mode(ModeName{"base"}).priority(0);
+    g.mode(ModeName{"m_a"})
+        .priority(10)
+        .group("missions")
+        .on(GameEvent::named("mode.missions.ended"), {"stop"});
+    g.mode(ModeName{"m_b"}).priority(10).group("solo");
+    g.mode(ModeName{"solo"}).priority(10);
+}
+
+static void defineLayers(GameBuilder& g) {
+    constexpr ShotName LEFT_SHOT{"left"};
+    constexpr ShotName RIGHT_SHOT{"right"};
+    constexpr GroupName LANES{"lanes"};
+    constexpr AwardsName PRIZES{"prizes"};
+    constexpr ShotName KICK_SHOT{"kick"};
+    constexpr CounterName BELLS{"bells"};
+    constexpr CounterName SHOTS{"shots"};
+    g.variable("hits", 0, Scope::GAME)
+        .variable("low_collected", 0, Scope::GAME)
+        .variable("seen_lit", 0, Scope::GAME)
+        .variable("after_unlight", 0, Scope::GAME)
+        .variable("place_started", 0, Scope::GAME)
+        .variable("place_ended", 0, Scope::GAME)
+        .variable("ended_value", 0, Scope::GAME)
+        .variable("any_running", -1, Scope::GAME)
+        .variable("multi", 0, Scope::GAME)
+        .variable("prize", 0, Scope::GAME)
+        .variable("seen_price", 0, Scope::GAME)
+        .variable("prices", 0, Scope::GAME, 3)
+        .starts({"5", "10", "15"})
+        .variable("shared", 0, Scope::GAME)
+        .variable("done_seen", 0, Scope::GAME)
+        .variable("kicks", 0, Scope::GAME)
+        .variable("kick_lit", 0, Scope::GAME)
+        .variable("shots_seen", 0, Scope::GAME);
+    g.shot(LEFT_SHOT, {EventType::SCREEN_TAPPED, 0}, "left")
+        .shot(RIGHT_SHOT, {EventType::SCREEN_TAPPED, 1}, "right")
+        .shot(KICK_SHOT, {EventType::SCREEN_TAPPED, 2}, "kicker");
+    g.group(LANES, {LEFT_SHOT, RIGHT_SHOT});
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .awards(PRIZES, 3, AwardList::Order::LISTED)
+        .on({EventType::TOGGLE_SWITCHED, 0}, {"light lanes red"})
+        .on(LANES.collected(), {"low_collected += 1"})
+        .on({EventType::SCREEN_HELD, 0}, {"start missions 1"})
+        .on(GameEvent::named("mode.missions.started"), {"place_started = event.source + 1"})
+        .on(GameEvent::named("mode.missions.ended"),
+            {"place_ended = event.source + 1", "ended_value = event.value + 1"})
+        .on({EventType::SCREEN_HELD, 1}, {"any_running = running(missions)"})
+        .on(GameEvent::named("ramp_passed | bumper_hit{multi < 5}"), {"multi += 1"})
+        .on({EventType::SCREEN_HELD, 2}, {"award.skip prizes", "award prizes"})
+        .on(PRIZES.given(), {"prize = event.value + 1"})
+        .on({EventType::SCREEN_HELD, 3}, {"seen_price = prices[1] + prices[2]"})
+        .counter(BELLS, {GameEvent(EventType::BELL_HIT)}, 1)
+        .on(GameEvent::named("(orbit_passed | inlane_passed){shared < 1}"), {"shared += 1"})
+        .on({EventType::SCREEN_HELD, 4},
+            {"prices = 0", "reset prices", "done_seen = counter.bells.finished"})
+        .on({EventType::SCREEN_HELD, 5}, {"light kick green blink stay 250ms"})
+        .on(KICK_SHOT.collected(), {"kicks += 1", "kick_lit = shot.kick.lit"})
+        .counter(SHOTS, {GameEvent::named("(sea_lion_shot | ramp_passed{kicks < 9}){kicks < 3}")},
+                 9)
+        .on({EventType::SCREEN_HELD, 6}, {"shots_seen = counter.shots.count"});
+    g.mode(ModeName{"m_a"}).priority(10).group("missions");
+    g.mode(ModeName{"m_b"})
+        .priority(10)
+        .group("missions")
+        .on(ModeName{"m_b"}.started(), {"light lanes blue (1)"})
+        .on({EventType::TOGGLE_SWITCHED, 1}, {"complete"})
+        .on({EventType::TOGGLE_SWITCHED, 2}, {"seen_lit = group.lanes.lit * 10 + shot.left.lit"})
+        .on({EventType::TOGGLE_SWITCHED, 3},
+            {"light lanes green", "unlight lanes (0)",
+             "after_unlight = group.lanes.lit * 10 + shot.right.lit"})
+        .on(LANES.collected(), {"hits += 1"})
+        .on(LANES.cleared(), {"hits += 10"});
+}
+
+static void testLayers() {
+    // A member that takes the end of its group and a mode that takes a group's name are mistakes.
+    {
+        static GameInterpreter broken("broken-groups", "broken", defineBrokenGroups);
+        Mistakes report;
+        TEST_ASSERT_FALSE(broken.check(machine, report));
+        TEST_ASSERT_TRUE(report.holds("comes after its end and reaches no handler"));
+        TEST_ASSERT_TRUE(report.holds("mode \"solo\" takes the name of a group"));
+    }
+    static GameInterpreter game("layers", "layers", defineLayers);
+    begin(game);
+    game.play();
+    // A group's start carries the member's place, and running() sees the member.
+    hand(game, EventType::TOGGLE_SWITCHED, 0);
+    hand(game, EventType::SCREEN_HELD, 0);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("place_started"));
+    hand(game, EventType::SCREEN_HELD, 1);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("any_running"));
+    // The mode counts the lights it lit, the one at the place it named.
+    hand(game, EventType::TOGGLE_SWITCHED, 2);
+    TEST_ASSERT_EQUAL_INT64(10, game.value("seen_lit"));
+    // A hit collects the top light for its mode alone, which clears the group for that mode.
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_EQUAL_INT64(11, game.value("hits"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("low_collected"));
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("low_collected"));
+    TEST_ASSERT_EQUAL_INT64(11, game.value("hits"));
+    // An unlight at a place puts out that shot alone.
+    hand(game, EventType::TOGGLE_SWITCHED, 3);
+    TEST_ASSERT_EQUAL_INT64(11, game.value("after_unlight"));
+    // The group's end carries the member's place and the outcome.
+    hand(game, EventType::TOGGLE_SWITCHED, 1);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("place_ended"));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("ended_value"));
+    hand(game, EventType::SCREEN_HELD, 1);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("any_running"));
+    // A handler takes each of its events, each with its condition.
+    hand(game, EventType::RAMP_PASSED, 1);
+    hand(game, EventType::BUMPER_HIT, 1);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("multi"));
+    // A skip passes over the first award.
+    hand(game, EventType::SCREEN_HELD, 2);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("prize"));
+    // Each entry of a list starts at its value.
+    hand(game, EventType::SCREEN_HELD, 3);
+    TEST_ASSERT_EQUAL_INT64(25, game.value("seen_price"));
+    // Events in parentheses share their condition.
+    hand(game, EventType::ORBIT_PASSED, 1);
+    hand(game, EventType::INLANE_PASSED, 1);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("shared"));
+    // A reset returns a list to its start values, and a counter at its target reads finished.
+    hand(game, EventType::BELL_HIT, 1);
+    hand(game, EventType::SCREEN_HELD, 4);
+    hand(game, EventType::SCREEN_HELD, 3);
+    TEST_ASSERT_EQUAL_INT64(25, game.value("seen_price"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("done_seen"));
+    // A light that stays is collected at every hit. It blinks over its period.
+    hand(game, EventType::SCREEN_HELD, 5);
+    TEST_ASSERT_FALSE(dark(shown(game, LED_KICKER[0])));
+    later(game, 125);
+    TEST_ASSERT_TRUE(dark(shown(game, LED_KICKER[0])));
+    hand(game, EventType::SCREEN_TAPPED, 2);
+    hand(game, EventType::SCREEN_TAPPED, 2);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("kicks"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("kick_lit"));
+    // A counter's events in parentheses share their condition. The ramp counted once before.
+    hand(game, EventType::SEA_LION_SHOT);
+    hand(game, EventType::RAMP_PASSED, 1);
+    hand(game, EventType::SCREEN_TAPPED, 2);
+    hand(game, EventType::SEA_LION_SHOT);
+    hand(game, EventType::SCREEN_HELD, 6);
+    TEST_ASSERT_EQUAL_INT64(3, game.value("shots_seen"));
+}
+
+static void testRulesheet() {
+    // A handler of a mode that takes the end of that mode never runs. The check says so.
+    {
+        static GameInterpreter ownEnd("own-end", "own-end", defineOwnEnd);
+        Mistakes report;
+        TEST_ASSERT_FALSE(ownEnd.check(machine, report));
+        TEST_ASSERT_EQUAL_size_t(1, report.seen.size());
+        TEST_ASSERT_TRUE(report.holds(
+            "mode \"quest\": \"mode.quest.completed\" comes after its end and reaches no handler"));
+    }
+    static GameInterpreter game("rulesheet", "rulesheet", defineRulesheet);
+    begin(game);
+    game.play();
+    game.addPlayer();
+    // A counter's event counts only while its condition holds. advance counts, reset starts over.
+    hand(game, EventType::RAMP_PASSED);
+    hand(game, EventType::TOGGLE_SWITCHED, 0);
+    hand(game, EventType::RAMP_PASSED);
+    hand(game, EventType::TOGGLE_SWITCHED, 2);
+    hand(game, EventType::RAMP_PASSED);
+    hand(game, EventType::TOGGLE_SWITCHED, 1);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("hits_done"));
+    hand(game, EventType::TOGGLE_SWITCHED, 1);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("hits_done"));
+    // A group raises a member's hit and collection with the member's place.
+    hand(game, EventType::SCREEN_TAPPED, 1);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("group_hit"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("group_collected"));
+    // A color from a value lights a shot and a lamp, and a value below 0 darkens the lamp.
+    hand(game, EventType::TOGGLE_SWITCHED, 6);
+    CRGB c = shown(game, LEFT);
+    TEST_ASSERT_TRUE(c.g > 0 && c.r == 0 && c.b == 0);
+    c = lighting.chain(0)[JACKPOT];
+    TEST_ASSERT_TRUE(c.r > 0 && c.g == 0 && c.b == 0);
+    hand(game, EventType::SCREEN_TAPPED, 0);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("group_collected"));
+    hand(game, EventType::TOGGLE_SWITCHED, 7);
+    TEST_ASSERT_TRUE(dark(shown(game, JACKPOT)));
+    // complete ends a mode as completed, and ended follows with 1.
+    hand(game, EventType::SCREEN_HELD, 0);
+    hand(game, EventType::TOGGLE_SWITCHED, 3);
+    TEST_ASSERT_FALSE(game.running({"quest"}));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ended"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("outcome"));
+    // One mode of a group runs at a time, and a mode that runs once starts no more.
+    hand(game, EventType::SCREEN_HELD, 1);
+    hand(game, EventType::SCREEN_HELD, 2);
+    TEST_ASSERT_TRUE(game.running({"m_a"}));
+    TEST_ASSERT_FALSE(game.running({"m_b"}));
+    hand(game, EventType::SCREEN_HELD, 3);
+    hand(game, EventType::SCREEN_HELD, 1);
+    TEST_ASSERT_FALSE(game.running({"m_a"}));
+    // A time limit comes from its expression, and a timer command on the group reaches it.
+    hand(game, EventType::SCREEN_HELD, 2);
+    TEST_ASSERT_TRUE(game.running({"m_b"}));
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(3000, game.value("left_ms"));
+    later(game, 2999);
+    TEST_ASSERT_TRUE(game.running({"m_b"}));
+    later(game, 1);
+    TEST_ASSERT_FALSE(game.running({"m_b"}));
+    // ball, players and player read the game, and of() reaches another player's variable.
+    hand(game, EventType::TOGGLE_SWITCHED, 4);
+    TEST_ASSERT_EQUAL_INT64(121, game.value("seen"));
+    TEST_ASSERT_EQUAL_INT64(5, game.value("other"));
+    TEST_ASSERT_EQUAL_INT64(0, game.score(0));
+    TEST_ASSERT_EQUAL_INT64(5, game.score(1));
+    // A multiplier per 10 multiplies by 1.5 at 15.
+    hand(game, EventType::TOGGLE_SWITCHED, 5);
+    TEST_ASSERT_EQUAL_INT64(150, game.score(0));
+    // An award whose condition fails is passed over.
+    hand(game, EventType::SCREEN_HELD, 4);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("prize"));
+    // A hurry-up starts from its expressions, from a value hurry.start gives, and holds on stop.
+    TEST_ASSERT_TRUE(game.value("jackpot") <= 1000);
+    later(game, 1000);
+    TEST_ASSERT_EQUAL_INT64(100, game.value("jackpot"));
+    hand(game, EventType::SCREEN_HELD, 5);
+    TEST_ASSERT_EQUAL_INT64(5000, game.value("jackpot"));
+    later(game, 500);
+    hand(game, EventType::SCREEN_HELD, 6);
+    const int64_t held = game.value("jackpot");
+    TEST_ASSERT_TRUE(held < 5000 && held > 100);
+    later(game, 1000);
+    TEST_ASSERT_EQUAL_INT64(held, game.value("jackpot"));
+    // A timer runs the time its expression gives at its start.
+    hand(game, EventType::SCREEN_HELD, 7);
+    later(game, 1999);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("clock_done"));
+    later(game, 1);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("clock_done"));
+    // The first entry of a lamp whose condition holds lights it.
+    TEST_ASSERT_TRUE(dark(shown(game, 3)));
+    hand(game, EventType::TOGGLE_SWITCHED, 8);
+    c = shown(game, 3);
+    TEST_ASSERT_TRUE(c.r > 0 && c.b == 0);
+    hand(game, EventType::TOGGLE_SWITCHED, 8);
+    c = shown(game, 3);
+    TEST_ASSERT_TRUE(c.b > 0 && c.r == 0);
+    // Roving moves what the mode lit and leaves the light of the mode below.
+    hand(game, EventType::SCREEN_HELD, 8);
+    hand(game, EventType::SCREEN_HELD, 9);
+    c = shown(game, LEFT);
+    TEST_ASSERT_TRUE(c.b > 0 && c.r == 0);
+    TEST_ASSERT_TRUE(dark(lighting.chain(0)[RIGHT]));
+    hand(game, EventType::SCREEN_HELD, 10);
+    c = shown(game, LEFT);
+    TEST_ASSERT_TRUE(c.r > 0 && c.b == 0);
+    game.stop();
 }
 
 static void testSeed() {
@@ -1780,6 +2144,8 @@ int main() {
     RUN_TEST(testBonus);
     RUN_TEST(testSettings);
     RUN_TEST(testBalls);
+    RUN_TEST(testRulesheet);
+    RUN_TEST(testLayers);
     RUN_TEST(testSeed);
     RUN_TEST(testJournal);
     VideoPlayerAccess::reset(player);

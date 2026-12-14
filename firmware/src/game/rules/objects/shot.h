@@ -1,9 +1,9 @@
 // A shot of a game file's rules: a place on the playfield the player aims at, such as a lane or
 // the scoop. A shot is off or lit in a color, separately for each player and for each mode's
 // layer, so two modes can light one shot in two colors. The layer of the highest priority shows
-// and collects. Every hit raises an event. A hit on a lit shot raises a second one and puts out
-// what the top layer lit, unless the shot stays lit. Watchers, such as its group and its lamp,
-// learn every change of the state the player up sees.
+// and collects. Every hit raises an event. A hit on a lit shot raises a second one for the top
+// layer and puts out what that layer lit, unless the shot stays lit. Watchers, such as its group
+// and its lamp, learn every change of the state the player up sees.
 //
 // Design: docs/firmware/game-files.md, Shots.
 #pragma once
@@ -28,13 +28,26 @@ public:
     /// The color of a shot lit in the color its lamp shows by default.
     static constexpr uint8_t DEFAULT_COLOR = 0;
     /// The most layers that light one shot at once.
-    static constexpr uint8_t MARKS_MAX = 4;   // a decision: the base, a mode and two above it
+    // A decision: the base, a mode qualifying, a mode running, a jackpot, a hurry-up, an extra ball
+    // and two to spare.
+    static constexpr uint8_t MARKS_MAX = 8;
 
-    /// What one layer lit: its color and the layer.
+    /// How a light shows: steady, blinking or pulsing, and whether a hit leaves it lit.
+    enum Style : uint8_t {
+        STEADY = 0,
+        BLINK = 1,
+        PULSE = 2,
+        EFFECTS = 3,   // the bits of the effect
+        STAY = 4,      // a hit collects the light and leaves it lit
+    };
+
+    /// What one layer lit: its color, its style, the time of one blink and the layer.
     struct Mark {
         uint8_t color = DEFAULT_COLOR;
         uint8_t key = 0;
         uint8_t priority = 0;
+        uint8_t style = STEADY;
+        uint16_t periodMs = 0;   // one blink or one pulse, 0 for the shot's
     };
 
     /// Every layer's light on the shot, in the order they were lit.
@@ -45,8 +58,9 @@ public:
 
     /// The events the shot raises.
     struct Events {
-        EventId hit = NO_EVENT;         // shot.<name>.hit
-        EventId collected = NO_EVENT;   // shot.<name>.collected, a hit while lit
+        EventId hit = NO_EVENT;   // shot.<name>.hit
+        // shot.<name>.collected, a hit while lit, for the layer whose light it collected
+        EventId collected = NO_EVENT;
     };
 
     /// Creates a shot that is off for every player.
@@ -70,7 +84,10 @@ public:
     /// @param color     The color's number, DEFAULT_COLOR for the lamp's.
     /// @param key       The key of the mode's layer.
     /// @param priority  The layer's priority. Of equal priorities, the layer lit last shows.
-    void light(uint8_t color, uint8_t key, uint8_t priority = 0);
+    /// @param style     An effect of Style, with STAY where a hit leaves the light lit.
+    /// @param periodMs  The time of one blink or one pulse, 0 for the shot's.
+    void light(uint8_t color, uint8_t key, uint8_t priority = 0, uint8_t style = STEADY,
+               uint16_t periodMs = 0);
 
     /// Puts the shot of the player up out for every layer.
     void unlight();
@@ -82,6 +99,9 @@ public:
     /// Gets whether any layer lit the shot of the player up.
     bool lit() const { return states[player()].marks.count > 0; }
 
+    /// Gets whether the layer with @p key lit the shot of the player up.
+    bool litBy(uint8_t key) const;
+
     /// Gets the color the top layer lit the shot of the player up in.
     uint8_t color() const { return lit() ? top().color : DEFAULT_COLOR; }
 
@@ -90,6 +110,9 @@ public:
 
     /// Gets every layer's light on the shot of the player up.
     const Marks& marks() const { return states[player()].marks; }
+
+    /// Gets the events the shot raises.
+    const Events& raises() const { return events; }
 
     /// Gives the shot of the player up the lights of @p marks, as a group's roving moves them.
     void take(const Marks& marks);

@@ -166,9 +166,17 @@ GameBuilder& GameBuilder::variable(const char* name, int64_t start, Scope scope,
     return *this;
 }
 
-GameBuilder& GameBuilder::times(const char* by) {
+GameBuilder& GameBuilder::times(const char* by, int64_t per) {
     if (definition.variableCount > 0) {
         definition.variables[definition.variableCount - 1].times = by;
+        definition.variables[definition.variableCount - 1].per = per;
+    }
+    return *this;
+}
+
+GameBuilder& GameBuilder::starts(std::initializer_list<const char*> values) {
+    if (definition.variableCount > 0) {
+        definition.variables[definition.variableCount - 1].starts = keep(values);
     }
     return *this;
 }
@@ -330,6 +338,13 @@ ModeBuilder& ModeBuilder::timeout(uint32_t ms) {
     return *this;
 }
 
+ModeBuilder& ModeBuilder::timeoutFrom(const char* line) {
+    if (mode < GameDefinition::MODES) {
+        game->definition.modes[mode].timeoutLine = line;
+    }
+    return *this;
+}
+
 ModeBuilder& ModeBuilder::runsPlay() {
     if (mode < GameDefinition::MODES) {
         game->definition.modes[mode].runsPlay = true;
@@ -405,6 +420,15 @@ ModeBuilder& ModeBuilder::timer(TimerName timer, uint32_t ms, uint32_t tickMs) {
     return *this;
 }
 
+ModeBuilder& ModeBuilder::timerFrom(TimerName timer, const char* time, uint32_t tickMs) {
+    GameDefinition::Object* o = game->object(RuleKind::TIMER, timer.name, mode);
+    if (o != nullptr) {
+        o->msLine = time;
+        o->tickMs = tickMs;
+    }
+    return *this;
+}
+
 ModeBuilder& ModeBuilder::counter(CounterName counter, std::initializer_list<GameEvent> events,
                                   int32_t target, bool repeat) {
     GameDefinition::Object* o = game->object(RuleKind::COUNTER, counter.name, mode);
@@ -438,10 +462,12 @@ ModeBuilder& ModeBuilder::accrual(AccrualName accrual, std::initializer_list<Gam
 }
 
 ModeBuilder& ModeBuilder::sequence(SequenceName sequence, std::initializer_list<GameEvent> events,
-                                   uint32_t windowMs, bool ordered, bool repeat) {
+                                   uint32_t windowMs, bool ordered, bool repeat,
+                                   std::initializer_list<GameEvent> breaks) {
     GameDefinition::Object* o = game->object(RuleKind::SEQUENCE, sequence.name, mode);
     if (o != nullptr) {
         o->texts = game->keep(events);
+        o->breaks = game->keep(breaks);
         o->ms = windowMs;
         o->flag = ordered;
         o->repeat = repeat;
@@ -463,12 +489,14 @@ ModeBuilder& ModeBuilder::choice(ChoiceName choice, std::initializer_list<const 
 }
 
 ModeBuilder& ModeBuilder::awards(AwardsName awards, uint8_t count, AwardList::Order order,
-                                 std::initializer_list<uint8_t> weights) {
+                                 std::initializer_list<uint8_t> weights,
+                                 std::initializer_list<const char*> when) {
     GameDefinition::Object* o = game->object(RuleKind::AWARDS, awards.name, mode);
     if (o == nullptr) {
         return *this;
     }
     GameDefinition& d = game->definition;
+    o->conditions = game->keep(when);
     o->target = count;
     o->order = order;
     o->firstWeight = d.weightCount;
@@ -499,6 +527,17 @@ ModeBuilder& ModeBuilder::hurry(HurryName hurry, const char* from, int64_t to, u
         o->line = from;
         o->to = to;
         o->ms = overMs;
+    }
+    return *this;
+}
+
+ModeBuilder& ModeBuilder::hurry(HurryName hurry, const char* from, const char* to,
+                                const char* over) {
+    GameDefinition::Object* o = game->object(RuleKind::HURRY, hurry.variable, mode);
+    if (o != nullptr) {
+        o->line = from;
+        o->toLine = to;
+        o->msLine = over;
     }
     return *this;
 }
