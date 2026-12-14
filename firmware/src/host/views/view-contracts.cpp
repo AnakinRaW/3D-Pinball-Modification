@@ -84,7 +84,7 @@ static_assert(countOf(GameListView::ACTIONS) == GameListView::GAME + 1, "names")
 static_assert(countOf(RuleCardView::ACTIONS) == RuleCardView::BACK + 1, "names");
 static_assert(countOf(GameSettingsView::ACTIONS) == GameSettingsView::RESET + 1, "names");
 static_assert(countOf(ExtrasView::ACTIONS) == ExtrasView::REPLAYS + 1, "names");
-static_assert(countOf(LevelsView::ACTIONS) == LevelsView::SECOND + 1, "names");
+static_assert(countOf(LevelsView::ACTIONS) == LevelsView::THIRD + 1, "names");
 static_assert(countOf(ServiceView::ACTIONS) == ServiceView::ANSWER + 1, "names");
 static_assert(countOf(SensorsView::ACTIONS) == SensorsView::SENSOR + 1, "names");
 static_assert(countOf(RecordSensorView::ACTIONS) == RecordSensorView::DONE + 1, "names");

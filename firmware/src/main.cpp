@@ -26,6 +26,7 @@
 #include "core/version.h"
 #include "core/watchdog.h"
 #include "drivers/audio.h"
+#include "drivers/backlight.h"
 #include "drivers/break-beam.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
@@ -108,6 +109,7 @@ static AudioDriver audio(events);
 static FileSystem files(storage);
 DMAMEM static Config config(files);
 static Sounds sounds(audio, files);
+static Backlight backlight;
 static Display display;
 static Lighting lighting;
 static Lamps lamps(lighting);
@@ -123,6 +125,13 @@ static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
+
+/// Turns the backlight off, which the display board holds on while its pin floats. The Teensy
+/// core's start-up runs the hook after it has set its timers up and before it waits for USB, so the
+/// screen is white only until then.
+extern "C" void firmware_startup_hook() {
+    Backlight::switchOff();
+}
 
 /// Restarts the Teensy, as the card service does once the computer asks for it.
 static void restartTeensy() {
@@ -196,7 +205,7 @@ DMAMEM static GameLoader gameLoader(files, {gameEntries, gameTreeText, gameFile,
 DMAMEM static CardGames cardGames(machine, gameLoader, cardEngine);
 static GameHost host(machine, {armBumpers, guardCard, &hostLights, &filmCoils, &replays, drawSeed,
                                &cardGames});
-static HostScreens screens(host, screen, files, storage, config, sounds, touch);
+static HostScreens screens(host, screen, files, storage, config, sounds, touch, backlight);
 
 static bool replaysOn() {
     return screens.replays();
@@ -249,8 +258,16 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::SD_CARD, storage)) {
         logWarning("main", "the device monitor does not watch the card");
     }
-    // The screen shows the loading sign while the layouts wait for the card.
-    if (!display.begin()) {
+    if (!backlight.begin()) {
+        logWarning("main", "the backlight driver does not begin, so the backlight stays off");
+    }
+    // The screen shows the loading sign while the layouts wait for the card. The backlight comes on
+    // at full brightness once the panel shows black, and takes the config's level once the config
+    // is read. A display that does not begin leaves it off.
+    const bool shown = display.begin();
+    if (shown) {
+        backlight.set(Backlight::FULL_PERCENT);
+    } else {
         logWarning("main", "the display does not begin, so the screen stays dark");
     }
     screen.begin();
@@ -284,6 +301,9 @@ static void runMainTask(void*) {
     }
     // Without a card every setting takes its default.
     config.begin();
+    if (shown) {
+        backlight.setLevel(screenLevel(config));
+    }
     solenoids.configure(solenoidSettings(config));
     // The heap still has room for libyaml's buffers, which the lamps' and the lighting's memory
     // splits up next.
@@ -328,9 +348,7 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::BREAK_BEAM, breakBeam)) {
         logWarning("main", "the device monitor does not watch the break beam");
     }
-    if (!toggleSwitch.begin()) {
-        logWarning("main", "the toggle switch does not begin, so no game sees it flipped");
-    }
+    // The toggle switch stays unbegun: its driver still reads pin 5, which drives the backlight.
     if (!deviceMonitor.watch(Device::TOGGLE_SWITCH, toggleSwitch)) {
         logWarning("main", "the device monitor does not watch the toggle switch");
     }

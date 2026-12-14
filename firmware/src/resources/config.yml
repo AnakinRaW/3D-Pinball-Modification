@@ -5,6 +5,8 @@
 
 lighting:
   adapter_a: 3
+backlight:
+  brightness: 1
 
 # A provisional layout from the light layout of docs/parts/lighting/design.md: the places of the
 # LEDs on their chains follow once the layout is final, and the action lights once they are placed.

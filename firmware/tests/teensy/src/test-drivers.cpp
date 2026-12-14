@@ -8,6 +8,7 @@
 #include "components/video-player.h"
 #include "core/event-queue.h"
 #include "drivers/audio.h"
+#include "drivers/backlight.h"
 #include "drivers/break-beam.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
@@ -23,6 +24,7 @@ namespace test {
 AudioDriver audio(events);
 FileSystem files(storage);
 Sounds sounds(audio, files);
+Backlight backlight;
 Display display;
 Touch touch(io::wire2Bus, events, driverTick);
 Screen screen(display);

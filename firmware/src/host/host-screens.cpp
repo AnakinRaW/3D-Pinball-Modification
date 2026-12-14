@@ -28,9 +28,9 @@ static void capitals(const char* from, char* to, size_t room) {
 }
 
 HostScreens::HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
-                         Config& config, Sounds& sounds, Touch& touch)
+                         Config& config, Sounds& sounds, Touch& touch, Backlight& backlight)
     : host(host), screen(screen), files(files), card(card), sounds(sounds),
-      pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, menu),
+      pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, backlight, menu),
       postGame(host, files, card, leftScores, this) {}
 
 HostScreens::~HostScreens() = default;

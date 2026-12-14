@@ -197,7 +197,10 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
                              &viewFiles(), &gameLights);
     static CardGames cards(machine, loader, cardEngine);
     static GameHost made(machine, {arm, nullptr, &lights, &filmCoils, nullptr, drawSeed, &cards});
-    static HostScreens shown(made, screen, videoFiles(), cardIn, config, videoSounds(), touch);
+    static Backlight backlight;
+    backlight.begin();
+    static HostScreens shown(made, screen, videoFiles(), cardIn, config, videoSounds(), touch,
+                             backlight);
     // The heap still has room for libyaml's buffers, as at the machine's start.
     shown.loadSaved(GAMES, GAME_COUNT);
     // The sea lion counts from the position the browser's turns start from.

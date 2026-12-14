@@ -260,6 +260,7 @@ static io::I2cBus touchBus;
 static EventQueue touchEvents;
 static DriverTick touchTick;
 static Touch touch(touchBus, touchEvents, touchTick);
+static Backlight backlight;
 static bool cardHeld = false;            // the storage task serves no request while it is set
 static std::vector<std::string> calls;   // every call to a test game, a fake component and a link
 
@@ -1359,7 +1360,7 @@ static void testChoice() {
     CardFault inserted;
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
         host.begin(games, 2, false, false);
         screens.begin();
         passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1383,7 +1384,7 @@ static void testChoice() {
     CardFault missing;
     missing.fault = {1, FAULT_CODE};
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, missing, config, sounds, touch);
+    HostScreens screens(host, screen, files, missing, config, sounds, touch, backlight);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::NO_CARD);
@@ -1402,7 +1403,7 @@ static void testCardGames() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &cardGames});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1446,7 +1447,7 @@ static void testBrokenGame() {
     Game* const games[] = {&gameA, &gameB};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1473,7 +1474,7 @@ static void testEnd() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     // The card holds only the firmware's game, so it starts without the choice.
@@ -1506,7 +1507,7 @@ static void testChoiceLights() {
     HostLights lights(stripLamps);
     GameHost host(stripMachine, {nullptr, nullptr, &lights});
     TEST_ASSERT_TRUE(host.add(screen));
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1542,7 +1543,7 @@ static void testMenuTap() {
     CardFault inserted;
     GameHost host(machine, {});
     TEST_ASSERT_TRUE(host.add(screen));
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
@@ -1574,7 +1575,7 @@ static void testLevels() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1612,9 +1613,17 @@ static void testLevels() {
     screens.openLevels(false);
     screens.setLevel(HostScreens::PLAYFIELD, 30);
     screens.setLevel(HostScreens::AMBIENT, 60);
+    TEST_ASSERT_TRUE(backlight.begin());
+    screens.setLevel(HostScreens::SCREEN, -10);
+    TEST_ASSERT_EQUAL_INT32(0, screens.level(HostScreens::SCREEN));
+    TEST_ASSERT_EQUAL_UINT8(Backlight::FLOOR_PERCENT, backlight.brightness());
+    screens.setLevel(HostScreens::SCREEN, 50);
+    TEST_ASSERT_EQUAL_UINT8((Backlight::FLOOR_PERCENT + Backlight::FULL_PERCENT) / 2,
+                            backlight.brightness());
     TEST_ASSERT_EQUAL_FLOAT(0.3f, lamps.playfieldBrightness());
     TEST_ASSERT_EQUAL_FLOAT(0.6f, lamps.ambientBrightness());
     TEST_ASSERT_EQUAL_DOUBLE(0.3, *config.get(ConfigKey::LAMPS_PLAYFIELD_BRIGHTNESS, 0, 1));
+    TEST_ASSERT_EQUAL_DOUBLE(0.5, *config.get(ConfigKey::BACKLIGHT_BRIGHTNESS, 0, 1));
     screens.back();
     screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
@@ -1632,7 +1641,7 @@ static void testTheme() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1666,7 +1675,7 @@ static void testChoiceMute() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1710,7 +1719,7 @@ static void testSavedMute() {
     card.files["/games/x/game.yml"] = "title: X";
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
         host.begin(games, 1, false, false);
         screens.begin();
         passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1720,7 +1729,7 @@ static void testSavedMute() {
     }
     // The next start finds the mute in the config.
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1740,7 +1749,7 @@ static void testMenuLevels() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
@@ -1765,7 +1774,7 @@ static void testExtras() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1805,7 +1814,7 @@ static void testGameSettings() {
     CardFault inserted;
     card.files["/games/rated/settings.yml"] = "rounds: 5\n";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1843,7 +1852,7 @@ static void testRules() {
     CardFault inserted;
     card.files["/games/carded/settings.yml"] = "rounds: 5\n";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -1886,7 +1895,7 @@ static void testResetStats() {
     card.files["/games/kept/machine.yml"] = "played: 7\nhidden: 3\n";
     card.files["/names.yml"] = "names: [ANNA]\n";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -2016,7 +2025,7 @@ static void testService() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -2072,7 +2081,7 @@ static void testRestart() {
     card.files["/games/x/game.yml"] = "title: X";
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
         screens.restarted(HostScreens::Restart::COIL);
         host.begin(games, 1, false, false);
         screens.begin();
@@ -2083,7 +2092,7 @@ static void testRestart() {
     }
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
         host.begin(games, 1, false, false);
         screens.begin();
         bool noticed = false;
@@ -2107,7 +2116,7 @@ static void testOutOfMemory() {
     CardFault inserted;
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
         host.begin(games, 2, false, false);
         screens.begin();
         passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -2133,7 +2142,7 @@ static void testStartReport() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     host.dispatch(
         driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::SERVO, 0), FAULT_CODE));
@@ -2153,7 +2162,7 @@ static void testStatus() {
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
@@ -2218,7 +2227,7 @@ static void testPostGame() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     screens.loadSaved(games, 1);
     host.begin(games, 1, false, false);
     screens.begin();
@@ -2315,7 +2324,7 @@ static void testChampions() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     screens.loadSaved(games, 1);
     host.begin(games, 1, false, false);
     screens.begin();
@@ -2380,7 +2389,7 @@ static void testScoresFiles() {
     CardFault inserted;
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
         screens.loadSaved(games, 1);
         host.begin(games, 1, false, false);
         screens.begin();
@@ -2403,7 +2412,7 @@ static void testScoresFiles() {
     gameA.reset();
     {
         GameHost host(machine, {});
-        HostScreens screens(host, screen, files, inserted, config, sounds, touch);
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
         screens.loadSaved(games, 1);
         host.begin(games, 1, false, false);
         screens.begin();
@@ -2426,7 +2435,7 @@ static void testScoresFiles() {
     CardFault missing;
     missing.fault = {1, FAULT_CODE};
     GameHost host(machine, {});
-    HostScreens screens(host, screen, files, missing, config, sounds, touch);
+    HostScreens screens(host, screen, files, missing, config, sounds, touch, backlight);
     screens.loadSaved(games, 1);
     host.begin(games, 1, false, false);
     screens.begin();

@@ -9,6 +9,7 @@
 #pragma once
 #include "components/config.h"
 #include "components/sounds.h"
+#include "drivers/backlight.h"
 #include "drivers/touch.h"
 #include "host/game-host.h"
 #include "host/high-scores.h"
@@ -36,7 +37,7 @@ class PostGamePages;
 class SettingsPages {
 public:
     /// The levels the player sets, in the order of the Sound and the Lights page.
-    enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, LEVELS_COUNT };
+    enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, SCREEN, LEVELS_COUNT };
 
     static constexpr size_t LINE_BYTES = 64;         // a decision: a line of text a page shows
     static constexpr size_t CARD_TEXT_BYTES = 192;   // a decision: a card line's sentence, filled
@@ -49,10 +50,11 @@ public:
     ///                lights show.
     /// @param config  The machine config, which holds the levels and the extras.
     /// @param sounds  The sounds whose volumes the Sound page sets.
-    /// @param touch   The touch driver, which the touch calibration reads and sets.
-    /// @param menu    The menu at the right edge, which shows the levels and the devices.
+    /// @param touch      The touch driver, which the touch calibration reads and sets.
+    /// @param backlight  The backlight, whose brightness the Lights page sets.
+    /// @param menu       The menu at the right edge, which shows the levels and the devices.
     SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds, Touch& touch,
-                  EdgeMenuView& menu);
+                  Backlight& backlight, EdgeMenuView& menu);
 
     SettingsPages(const SettingsPages&) = delete;
     SettingsPages& operator=(const SettingsPages&) = delete;
@@ -209,7 +211,7 @@ private:
         SettingsView view;
     };
 
-    /// Sound or Lights, with a slider for each of its two levels.
+    /// Sound with a slider for each of its two levels, or Lights with three.
     class LevelsPage final : public Page {
     public:
         explicit LevelsPage(SettingsPages& owner) : Page(HostStage::LEVELS), owner(owner) {}
@@ -394,6 +396,7 @@ private:
     Config& config;
     Sounds& sounds;
     Touch& touch;
+    Backlight& backlight;
     EdgeMenuView& menu;
     int32_t levels[LEVELS_COUNT] = {};   // from 0 to 100
     bool mute = false;

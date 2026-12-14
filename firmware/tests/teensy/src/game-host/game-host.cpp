@@ -223,6 +223,7 @@ constexpr uint32_t TOGGLE_EVERY = 5;      // every fifth event moves the toggle 
 constexpr uint32_t US_PER_MS = 1000;
 constexpr size_t TIMES_CHARS = 160;
 
+using test::backlight;
 using test::display;
 using test::files;
 using test::lighting;
@@ -344,7 +345,7 @@ EXTMEM GameHost filmHost(machine, {});
 EXTMEM Config hostConfig(files, CONFIG_PATH);
 // The test's config read anew, as the next start reads it
 EXTMEM Config configAgain(files, CONFIG_PATH);
-EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds, touch);
+EXTMEM HostScreens screens(host, screen, files, storage, hostConfig, sounds, touch, backlight);
 bool screensBegun = false;
 // The loader's rooms and the games of the card, which share one interpreter
 EXTMEM YamlTree::Entry loaderEntries[GameLoader::TREE_ENTRIES];
