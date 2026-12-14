@@ -696,6 +696,43 @@ static void testGestures() {
     TEST_ASSERT_EQUAL_UINT32(3, taps);
 }
 
+// hold: a held slide on top stays hidden and takes no touch while the slide below shows, letting it
+// go shows it again, and holding a mode without a slide changes nothing.
+static void testHold() {
+    const Layer low = {1, 10};
+    const Layer high = {2, 50};
+    lv_obj_t* under = screen.slide(low);
+    lv_obj_t* over = screen.slide(high);
+    lv_obj_t* buttons[2] = {lv_button_create(under), lv_button_create(over)};
+    for (lv_obj_t* b : buttons) {
+        lv_obj_set_pos(b, 100, 100);
+        lv_obj_set_size(b, 50, 30);
+    }
+    screen.hold(high, true);
+    lv_obj_update_layout(lv_screen_active());
+    lv_point_t p = {120, 110};
+    TEST_ASSERT_EQUAL_PTR(under, ScreenAccess::top(screen));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(over));
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(under));
+    TEST_ASSERT_EQUAL_PTR(buttons[0], lv_indev_search_obj(lv_screen_active(), &p));
+    // A slide taken by a mode below the held one shows in its place as well.
+    screen.hold(Layer{3, 20}, true);
+    TEST_ASSERT_EQUAL_PTR(under, ScreenAccess::top(screen));
+    screen.hold(high, false);
+    lv_obj_update_layout(lv_screen_active());
+    TEST_ASSERT_EQUAL_PTR(over, ScreenAccess::top(screen));
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(over));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(under));
+    TEST_ASSERT_EQUAL_PTR(buttons[1], lv_indev_search_obj(lv_screen_active(), &p));
+    screen.hold(low, true);
+    screen.hold(high, true);
+    TEST_ASSERT_NULL(ScreenAccess::top(screen));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(under));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(over));
+    screen.remove(high);
+    screen.remove(low);
+}
+
 static void testHideOverlay() {
     // The overlay lies in front of a slide that covers the screen.
     lv_obj_t* cover = box(screen.slide({1, 10}), 0, 0, W, H);
@@ -991,6 +1028,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testWiden);
     RUN_TEST(testSlides);
+    RUN_TEST(testHold);
     RUN_TEST(testMemory);
     RUN_TEST(testReset);
     RUN_TEST(testRestart);

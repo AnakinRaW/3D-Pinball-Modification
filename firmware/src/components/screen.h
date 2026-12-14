@@ -175,6 +175,15 @@ public:
     /// @return       The slide, nullptr when SLIDES modes hold one already.
     lv_obj_t* slide(Layer layer);
 
+    /// Keeps the slide of a mode hidden while its objects are being built, or lets it show.
+    ///
+    /// A held slide neither shows nor takes a touch, and the slide below it shows in its place.
+    /// Letting it go shows it where it lies on top.
+    ///
+    /// @param layer  The mode's key and priority. A mode without a slide is left alone.
+    /// @param held   True to keep the slide hidden, false to let it show.
+    void hold(Layer layer, bool held);
+
     /// Deletes the slide of a mode with its objects, so the slide below shows.
     ///
     /// @param layer  The mode's key and priority. A mode without a slide is left alone.
@@ -202,6 +211,7 @@ private:
         uint8_t key = 0;
         uint8_t priority = 0;
         lv_obj_t* box = nullptr;
+        bool held = false;   // hold() keeps the slide hidden while it is built
         friend uint8_t priorityOf(const Slide& s) { return s.priority; }
     };
 
@@ -262,12 +272,12 @@ private:
     bool hostShown() const { return host != nullptr && !lv_obj_is_hidden(host); }
 
     /// Gets the slide that shows, nullptr when there is none.
-    lv_obj_t* top() const { return slides.size() != 0 ? slides[0].box : nullptr; }
+    lv_obj_t* top() const;
 
     /// Gets the key of the mode that holds a slide, 0 for no slide.
     uint8_t keyOf(const lv_obj_t* slide) const;
 
-    /// Shows the slide on top and hides every other.
+    /// Shows the slide on top that is not held and hides every other.
     void restack();
 
     /// Hands a part of the rendered screen to the display driver.

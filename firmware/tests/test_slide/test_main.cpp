@@ -1336,6 +1336,64 @@ void testWatch() {
     TEST_ASSERT_EQUAL_UINT8(sizeof places / sizeof places[0], watchedCount);
 }
 
+// Moves the clock on by a widget's time with every object a stepped build creates.
+constexpr uint32_t WIDGET_US = 300;
+uint32_t widgetUs = WIDGET_US;
+
+void slowNote(const Slide& s, uint16_t i, lv_obj_t* object) {
+    note(s, i, object);
+    GPT2_CNT = GPT2_CNT + widgetUs;
+}
+
+// steps: a stepped build of the layout of repeat starts a widget only where the slowest widget so
+// far would end inside the budget, builds one widget when that one is slower than the budget, and
+// ends with the objects and the order of a whole build. A build cancelled, or whose slide forgot
+// its objects, ends without a further widget.
+void testSteps() {
+    Items items;
+    Rig rig;
+    TEST_ASSERT_TRUE(read(REPEAT));
+    watchedCount = 0;
+    widgetUs = WIDGET_US;
+    Slide::watch(slowNote);
+    SlideBuild build;
+    build.start(slide, rig.parent, layout, items);
+    TEST_ASSERT_EQUAL_PTR(&slide, build.slide());
+    // Three widgets of 300 us fit a budget of 1000 us, since a fourth would end past it.
+    const uint8_t after[] = {4, 7, 10};
+    for (uint8_t step = 0; step < sizeof after; ++step) {
+        TEST_ASSERT_FALSE(build.step(1000));
+        TEST_ASSERT_EQUAL_UINT8(after[step], watchedCount);
+    }
+    TEST_ASSERT_TRUE(build.step(1000));
+    TEST_ASSERT_EQUAL_UINT16(10, build.count());
+    const uint16_t places[] = {SlideLayout::NONE, 0, 1, 2, 3, 1, 2, 1, 2, 3, 4};
+    TEST_ASSERT_EQUAL_UINT8(sizeof places / sizeof places[0], watchedCount);
+    TEST_ASSERT_EQUAL_UINT16_ARRAY(places, watched, watchedCount);
+    TEST_ASSERT_EQUAL_UINT32(3, lv_obj_get_child_count(slide.object("column")));
+    TEST_ASSERT_EQUAL_PTR(rig.parent, lv_obj_get_parent(slide.object("after")));
+    // A widget slower than the budget builds alone.
+    watchedCount = 0;
+    widgetUs = 2000;
+    build.start(slide, rig.parent, layout, items);
+    TEST_ASSERT_FALSE(build.step(1000));
+    TEST_ASSERT_EQUAL_UINT8(2, watchedCount);
+    TEST_ASSERT_FALSE(build.step(1000));
+    TEST_ASSERT_EQUAL_UINT8(3, watchedCount);
+    build.cancel();
+    TEST_ASSERT_NULL(build.slide());
+    TEST_ASSERT_TRUE(build.step(1000));
+    TEST_ASSERT_EQUAL_UINT8(3, watchedCount);
+    // A slide that forgets its objects ends the build.
+    build.start(slide, rig.parent, layout, items);
+    TEST_ASSERT_FALSE(build.step(1000));
+    const uint8_t built = watchedCount;
+    slide.forget();
+    TEST_ASSERT_TRUE(build.step(1000));
+    TEST_ASSERT_EQUAL_UINT8(built, watchedCount);
+    Slide::watch(nullptr);
+}
+
 // page: a header holds its widgets in its band, a header button shows its symbol and its text in
 // its color, a tile is rimmed in its tone, a floating widget keeps its place outside a plaque's
 // order, a scroll list stands at its y with its height, and a header button outside a header is
@@ -1919,6 +1977,7 @@ int main() {
     RUN_TEST(testControls);
     RUN_TEST(testRepeat);
     RUN_TEST(testWatch);
+    RUN_TEST(testSteps);
     RUN_TEST(testPage);
     RUN_TEST(testInputs);
     RUN_TEST(testKeys);

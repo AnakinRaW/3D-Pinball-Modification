@@ -9,6 +9,7 @@
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
 #include "components/controls.h"
+#include "components/yaml-tree.h"
 #include <lvgl.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -468,6 +469,8 @@ public:
     static void watch(Watch w) { watcher = w; }
 
 private:
+    friend class SlideBuild;
+
     lv_obj_t* buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint16_t end,
                           const SlideWidget& w, const SlideLayout& layout, SlideContext& context);
     lv_obj_t* create(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
@@ -487,4 +490,83 @@ private:
     void* doneUser = nullptr;
     lv_obj_t* waiting = nullptr;   // the object of the animation done waits for
     lv_anim_exec_xcb_t waitingExec = nullptr;
+};
+
+/// Builds the widgets of a layout into a slide in steps, so a layout with many widgets spreads
+/// over several passes of the main loop. One object serves any slide, one build at a time.
+class SlideBuild {
+public:
+    /// The deepest place of a widget in a layout, as the slide reader follows it.
+    static constexpr uint8_t DEPTH = (YamlTree::LEVELS - 1) / 2;
+    /// The budget of a step that builds every widget left.
+    static constexpr uint32_t WHOLE = UINT32_MAX;
+
+    SlideBuild() = default;
+    SlideBuild(const SlideBuild&) = delete;
+    SlideBuild& operator=(const SlideBuild&) = delete;
+
+    /// Starts building the widgets of @p layout into @p parent for @p slide, as Slide::build()
+    /// builds them, and builds no widget yet.
+    ///
+    /// The slide forgets the objects of its last build and takes a place for each widget of
+    /// @p layout from LVGL's heap. Without @p parent or without that room the build has ended at
+    /// once, with every widget missed. A build that has not ended is given up first.
+    ///
+    /// @param slide    Takes the objects. It stays in place until the build has ended.
+    /// @param layout   The widgets. It stays in place and unchanged until the build has ended.
+    /// @param context  Stays in place until the build has ended.
+    /// @param presses  Stays in place until the build has ended, nullptr for none.
+    void start(Slide& slide, lv_obj_t* parent, const SlideLayout& layout, SlideContext& context,
+               SlidePresses* presses = nullptr);
+
+    /// Builds widgets one after another within @p budgetUs, at least one.
+    ///
+    /// A further widget starts only where the slowest widget of the build so far would end inside
+    /// the budget. A build whose slide forgot its objects meanwhile ends without a further widget.
+    ///
+    /// @param budgetUs  The time the call may take. WHOLE builds every widget left.
+    /// @return          True once every widget is built and the build has ended, also for a build
+    ///                  that was never started.
+    bool step(uint32_t budgetUs);
+
+    /// Gets the slide of a build that has not ended, nullptr for none.
+    Slide* slide() const { return depth > 0 ? target : nullptr; }
+
+    /// Ends a build that has not ended where it stands. The objects built so far stay with their
+    /// slide and its parent.
+    void cancel() { depth = 0; }
+
+    /// Gets how many widgets the build has built so far.
+    uint16_t count() const { return built; }
+
+private:
+    /// A frame of a list builds the widgets from next up to to into parent. A frame of a repeated
+    /// widget builds the widget at next once for each of its items, and a frame of its widgets
+    /// lies on it while one item builds.
+    struct Frame {
+        lv_obj_t* parent;
+        uint16_t owner;   // the widget whose widgets the frame builds, NONE for the top
+        uint16_t next;
+        uint16_t to;
+        bool repeated;
+        uint16_t item;    // a repeated widget's next item
+        uint16_t items;   // a repeated widget's items, as its context counts them
+    };
+    /// A list and a repeated widget at each depth, and the top.
+    static constexpr uint8_t FRAMES = 2 * DEPTH + 1;
+
+    /// Gets the item of the nearest repeated widget below frame @p d, which counted it on already.
+    uint16_t itemOf(uint8_t d) const;
+
+    Slide* target = nullptr;
+    lv_obj_t** objects = nullptr;   // the slide's places this build fills
+    const SlideLayout* layout = nullptr;
+    SlideContext* context = nullptr;
+    SlidePresses* presses = nullptr;
+    Frame frames[FRAMES] = {};
+    uint8_t depth = 0;
+    uint16_t built = 0;
+    uint32_t slowestUs = 0;   // the longest a widget of this build took
+    // The copy of the widget being built, which the context changes for this build.
+    SlideWidget w;
 };
