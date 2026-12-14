@@ -64,6 +64,13 @@ export const SECTIONS: Section[] = [
     page: page(() => import("./pages/Config").then((m) => ({ default: m.ConfigPage }))),
   },
   {
+    key: "game-settings",
+    label: "Game settings",
+    group: "SETTINGS",
+    works: firmwareOnly,
+    page: page(() => import("./pages/GameSettings")),
+  },
+  {
     key: "files",
     label: "Files",
     group: "TOOLS",

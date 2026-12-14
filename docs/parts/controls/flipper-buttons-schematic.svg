@@ -1,0 +1,99 @@
+<svg data-boards="motherboard:expander2" viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="560" fill="#ffffff"/>
+  <text x="30" y="34" font-size="20" font-weight="700" fill="#1a1a1a">Flipper buttons</text>
+  <text x="30" y="56" font-size="13" fill="#666">Each flipper button closes a microswitch from E-9 or E-10 of the second port expander to ground</text>
+
+  <!-- ===== board outline ===== -->
+  <rect x="30" y="72" width="440" height="360" rx="12" fill="none" stroke="#8a6d0b" stroke-width="1.5"/>
+  <text x="46" y="92" font-size="15" font-weight="700" fill="#5c4a00">Second port expander board</text>
+  <text x="46" y="128" font-size="13" fill="#444">U2's internal pull-ups hold E-9 and E-10 high</text>
+
+  <!-- J-PE2-FLIPPER, the flipper buttons' header -->
+  <rect x="320" y="150" width="90" height="260" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-PE2-FLIPPER"/>
+  <text x="365" y="170" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-PE2-FLIPPER</text>
+  <text x="365" y="194" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f7a33">E-9</text>
+  <text x="365" y="208" text-anchor="middle" font-size="11.5" fill="#777">pin 1</text>
+  <text x="60" y="194" font-size="13" font-weight="700" fill="#1f7a33">U2 GP0, E-9</text>
+  <text x="365" y="254" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1a1a1a">GND</text>
+  <text x="365" y="268" text-anchor="middle" font-size="11.5" fill="#777">pin 2</text>
+  <text x="60" y="254" font-size="13" font-weight="700" fill="#1a1a1a">GND</text>
+  <text x="365" y="324" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f7a33">E-10</text>
+  <text x="365" y="338" text-anchor="middle" font-size="11.5" fill="#777">pin 3</text>
+  <text x="60" y="324" font-size="13" font-weight="700" fill="#1f7a33">U2 GP1, E-10</text>
+  <text x="365" y="384" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1a1a1a">GND</text>
+  <text x="365" y="398" text-anchor="middle" font-size="11.5" fill="#777">pin 4</text>
+  <text x="60" y="384" font-size="13" font-weight="700" fill="#1a1a1a">GND</text>
+
+  <!-- the wires on the board and the leads to the switches -->
+  <line x1="170" y1="190" x2="314" y2="190" stroke="#23862f" stroke-width="5" data-net="E-9"/>
+  <line x1="170" y1="190" x2="314" y2="190" stroke="#3cbf4e" stroke-width="2.5" data-net="E-9" data-ends="J-PE2-FLIPPER.1"/>
+  <line x1="416" y1="190" x2="540" y2="190" stroke="#23862f" stroke-width="5" data-net="E-9"/>
+  <line x1="416" y1="190" x2="540" y2="190" stroke="#3cbf4e" stroke-width="2.5" data-net="E-9" data-ends="J-PE2-FLIPPER.1"/>
+  <line x1="100" y1="250" x2="314" y2="250" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-PE2-FLIPPER.2"/>
+  <line x1="416" y1="250" x2="540" y2="250" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-PE2-FLIPPER.2"/>
+  <line x1="170" y1="320" x2="314" y2="320" stroke="#23862f" stroke-width="5" data-net="E-10"/>
+  <line x1="170" y1="320" x2="314" y2="320" stroke="#3cbf4e" stroke-width="2.5" data-net="E-10" data-ends="J-PE2-FLIPPER.3"/>
+  <line x1="416" y1="320" x2="540" y2="320" stroke="#23862f" stroke-width="5" data-net="E-10"/>
+  <line x1="416" y1="320" x2="540" y2="320" stroke="#3cbf4e" stroke-width="2.5" data-net="E-10" data-ends="J-PE2-FLIPPER.3"/>
+  <line x1="100" y1="380" x2="314" y2="380" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-PE2-FLIPPER.4"/>
+  <line x1="416" y1="380" x2="540" y2="380" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-PE2-FLIPPER.4"/>
+
+  <!-- the left flipper button's microswitch -->
+  <rect x="540" y="150" width="340" height="120" rx="8" fill="#fbeef5" stroke="#a8437a" stroke-width="2" data-part="left flipper button"/>
+  <text x="720" y="174" font-size="15" font-weight="700" fill="#7a2556">Left flipper button</text>
+  <text x="720" y="191" font-size="11.5" fill="#666">microswitch, long lever</text>
+  <line x1="537.5" y1="190" x2="596" y2="190" stroke="#23862f" stroke-width="5" data-part="left flipper button"/>
+  <line x1="540" y1="190" x2="596" y2="190" stroke="#3cbf4e" stroke-width="2.5" data-part="left flipper button"/>
+  <circle cx="600" cy="190" r="4" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <circle cx="650" cy="190" r="4" fill="#ffffff" stroke="#9a9a9a" stroke-width="2"/>
+  <circle cx="600" cy="232" r="4" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <line x1="603" y1="229" x2="646" y2="193" stroke="#1a1a1a" stroke-width="2.5" data-part="left flipper button"/>
+  <line x1="600" y1="236" x2="600" y2="250" stroke="#1a1a1a" stroke-width="2.5" data-part="left flipper button"/>
+  <line x1="540" y1="250" x2="600" y2="250" stroke="#1a1a1a" stroke-width="2.5" data-part="left flipper button"/>
+  <text x="592" y="182" text-anchor="end" font-size="10.5" fill="#777">NO</text>
+  <text x="660" y="194" font-size="10.5" fill="#777">NC, free</text>
+  <text x="610" y="246" font-size="10.5" fill="#777">COM</text>
+  <text x="720" y="224" font-size="11.5" fill="#666">up: E-9 reads high</text>
+  <text x="720" y="240" font-size="11.5" fill="#666">down: E-9 reads low</text>
+
+  <!-- the right flipper button's microswitch -->
+  <rect x="540" y="280" width="340" height="120" rx="8" fill="#fbeef5" stroke="#a8437a" stroke-width="2" data-part="right flipper button"/>
+  <text x="720" y="304" font-size="15" font-weight="700" fill="#7a2556">Right flipper button</text>
+  <text x="720" y="321" font-size="11.5" fill="#666">microswitch, long lever</text>
+  <line x1="537.5" y1="320" x2="596" y2="320" stroke="#23862f" stroke-width="5" data-part="right flipper button"/>
+  <line x1="540" y1="320" x2="596" y2="320" stroke="#3cbf4e" stroke-width="2.5" data-part="right flipper button"/>
+  <circle cx="600" cy="320" r="4" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <circle cx="650" cy="320" r="4" fill="#ffffff" stroke="#9a9a9a" stroke-width="2"/>
+  <circle cx="600" cy="362" r="4" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <line x1="603" y1="359" x2="646" y2="323" stroke="#1a1a1a" stroke-width="2.5" data-part="right flipper button"/>
+  <line x1="600" y1="366" x2="600" y2="380" stroke="#1a1a1a" stroke-width="2.5" data-part="right flipper button"/>
+  <line x1="540" y1="380" x2="600" y2="380" stroke="#1a1a1a" stroke-width="2.5" data-part="right flipper button"/>
+  <text x="592" y="312" text-anchor="end" font-size="10.5" fill="#777">NO</text>
+  <text x="660" y="324" font-size="10.5" fill="#777">NC, free</text>
+  <text x="610" y="376" font-size="10.5" fill="#777">COM</text>
+  <text x="720" y="354" font-size="11.5" fill="#666">up: E-10 reads high</text>
+  <text x="720" y="370" font-size="11.5" fill="#666">down: E-10 reads low</text>
+
+  <!-- pins on top -->
+  <circle cx="320" cy="190" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="410" cy="190" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="540" cy="190" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="320" cy="250" r="6" fill="#1a1a1a"/>
+  <circle cx="410" cy="250" r="6" fill="#1a1a1a"/>
+  <circle cx="540" cy="250" r="6" fill="#1a1a1a"/>
+  <circle cx="320" cy="320" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="410" cy="320" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="540" cy="320" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
+  <circle cx="320" cy="380" r="6" fill="#1a1a1a"/>
+  <circle cx="410" cy="380" r="6" fill="#1a1a1a"/>
+  <circle cx="540" cy="380" r="6" fill="#1a1a1a"/>
+
+  <!-- ===== Parts ===== -->
+  <text x="30" y="470" font-size="13" font-weight="700" fill="#1a1a1a">Parts</text>
+  <text x="30" y="494" font-size="11.5" fill="#444">Toggle switch</text>
+  <text x="170" y="494" font-size="11.5" fill="#444">Stock toggle switch (P26)</text>
+  <text x="620" y="494" font-size="11.5" fill="#444">1</text>
+  <text x="30" y="516" font-size="11.5" fill="#444">Flipper buttons</text>
+  <text x="170" y="516" font-size="11.5" fill="#444">Microswitch, changeover, long lever</text>
+  <text x="620" y="516" font-size="11.5" fill="#444">2</text>
+</svg>

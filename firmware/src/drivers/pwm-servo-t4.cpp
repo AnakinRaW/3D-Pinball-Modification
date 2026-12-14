@@ -1,5 +1,6 @@
 #include "pwm-servo-t4.h"
 #include "logging/debug-log.h"
+#include <Arduino.h>
 
 namespace {
 
@@ -21,7 +22,7 @@ constexpr uint32_t DUTY_STEPS = 1u << DUTY_BITS;
 
 }   // namespace
 
-bool PWMServoT4::attach(uint8_t pinNumber, uint16_t minUs, uint16_t maxUs) {
+FLASHMEM bool PWMServoT4::attach(uint8_t pinNumber, uint16_t minUs, uint16_t maxUs) {
     if (minUs >= maxUs || maxUs > FRAME_US) {
         DEBUG_LOG("PWMServoT4::attach: a pulse of %u to %u us does not fit the frame\n", minUs,
                   maxUs);

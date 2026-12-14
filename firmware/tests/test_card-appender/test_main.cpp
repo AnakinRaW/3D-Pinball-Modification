@@ -9,7 +9,7 @@
 //   retry         a failed write keeps its records. They go to the same place a second later,
 //                 not sooner however full the buffer is
 //   start         records before start() go to the old file, those after it start the new one
-//                 anew. A second start() waits for the first
+//                 anew. A second start() waits for the first, and turning() holds until then
 //   lost          a record that does not fit is refused and counted until takeLost()
 //   no-file       a record before begin() or start() is refused and counted
 //   wrap          records that run past the end of the buffer reach the card in two writes, the
@@ -168,7 +168,9 @@ static void testStart() {
     second.content = "a whole old game\n";
     appender.begin(first, 0);
     TEST_ASSERT_TRUE(appender.append("old\n", 4));
+    TEST_ASSERT_FALSE(appender.turning());
     TEST_ASSERT_TRUE(appender.start(second));
+    TEST_ASSERT_TRUE(appender.turning());
     TEST_ASSERT_EQUAL_UINT32(0, appender.fileBytes());
     TEST_ASSERT_TRUE(appender.append("new\n", 4));
     TEST_ASSERT_EQUAL_UINT32(4, appender.fileBytes());
@@ -181,6 +183,7 @@ static void testStart() {
     appender.update();
     TEST_ASSERT_EQUAL_UINT32(1, second.writes);
     TEST_ASSERT_TRUE(second.lastRewrite);
+    TEST_ASSERT_FALSE(appender.turning());
     second.end(true);
     appender.update();
     TEST_ASSERT_EQUAL_STRING("old\n", first.content.c_str());

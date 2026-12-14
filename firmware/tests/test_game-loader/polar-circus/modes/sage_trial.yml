@@ -1,0 +1,88 @@
+priority: 80
+title: "Not a Sage Yet"
+about: "The mini-wizard mode in three phases. A shot raises its multiplier for the next phase. Red shots tempt."
+done_when: trial_phase >= 3
+timers:
+  phase: 20s
+lamps:
+  ceiling: white
+steps:
+  - {text: "Try missions of four crew members, then shoot the scoop.", shots: [scoop]}
+  - {text: "Three phases of {phase.time}. A shot made raises its multiplier in the next phase.", shots: [main]}
+  - {text: "A red shot scores triple, then stays dark for the rest of the trial.", shots: [main]}
+  - {text: "Each phase ends with a collect of the shots still lit.", shots: []}
+on:
+  "mode.sage_trial.started":
+    - "trial_phase = 0"
+    - "trial_base = 500000 * (missions_tried + missions_done)"
+    - "trial_x[0] = 1"
+    - "trial_x[1] = 1"
+    - "trial_x[2] = 1"
+    - "trial_x[3] = 1"
+    - "trial_x[4] = 1"
+    - "trial_x[5] = 1"
+    - "trial_x[6] = 1"
+    - "trial_x[7] = 1"
+    - "light main white"
+    - "light_random main red"
+    - "timer.start phase"
+  "shot.lane_1.collected{event.value == 1}":
+    - "score += trial_base * trial_x[0] * 3"
+    - "trial_x[0] = 0"
+  "shot.lane_1.collected{event.value != 1 and trial_x[0] > 0}":
+    - "score += trial_base * trial_x[0]"
+    - "trial_x[0] += 1"
+  "shot.lane_2.collected{event.value == 1}":
+    - "score += trial_base * trial_x[1] * 3"
+    - "trial_x[1] = 0"
+  "shot.lane_2.collected{event.value != 1 and trial_x[1] > 0}":
+    - "score += trial_base * trial_x[1]"
+    - "trial_x[1] += 1"
+  "shot.lane_3.collected{event.value == 1}":
+    - "score += trial_base * trial_x[2] * 3"
+    - "trial_x[2] = 0"
+  "shot.lane_3.collected{event.value != 1 and trial_x[2] > 0}":
+    - "score += trial_base * trial_x[2]"
+    - "trial_x[2] += 1"
+  "shot.green.collected{event.value == 1}":
+    - "score += trial_base * trial_x[3] * 3"
+    - "trial_x[3] = 0"
+  "shot.green.collected{event.value != 1 and trial_x[3] > 0}":
+    - "score += trial_base * trial_x[3]"
+    - "trial_x[3] += 1"
+  "shot.blue.collected{event.value == 1}":
+    - "score += trial_base * trial_x[4] * 3"
+    - "trial_x[4] = 0"
+  "shot.blue.collected{event.value != 1 and trial_x[4] > 0}":
+    - "score += trial_base * trial_x[4]"
+    - "trial_x[4] += 1"
+  "shot.red.collected{event.value == 1}":
+    - "score += trial_base * trial_x[5] * 3"
+    - "trial_x[5] = 0"
+  "shot.red.collected{event.value != 1 and trial_x[5] > 0}":
+    - "score += trial_base * trial_x[5]"
+    - "trial_x[5] += 1"
+  "shot.scoop.collected{event.value == 1}":
+    - "score += trial_base * trial_x[6] * 3"
+    - "trial_x[6] = 0"
+  "shot.scoop.collected{event.value != 1 and trial_x[6] > 0}":
+    - "score += trial_base * trial_x[6]"
+    - "trial_x[6] += 1"
+  "shot.whirlpool.collected{event.value == 1}":
+    - "score += trial_base * trial_x[7] * 3"
+    - "trial_x[7] = 0"
+  "shot.whirlpool.collected{event.value != 1 and trial_x[7] > 0}":
+    - "score += trial_base * trial_x[7]"
+    - "trial_x[7] += 1"
+  "timer.phase.done":
+    - "score += trial_base * group.main.lit"
+    - "trial_phase += 1"
+    - "light lane_1 white"
+    - "light lane_2 white"
+    - "light lane_3 white"
+    - "light green white"
+    - "light blue white"
+    - "light red white"
+    - "light scoop white"
+    - "light whirlpool white"
+    - "timer.start phase"

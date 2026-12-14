@@ -1,0 +1,47 @@
+# The rule card of RuleCardView under the header RULES: a cream card in a list that scrolls, with the
+# game's title, its balls and its players on top and a line behind a gold dot for each feature below,
+# without numbers, since the features have no order. The class builds the line once for each line of
+# the card, shows the empty
+# line for a game without a card, and skips the back button over a running game, where the close
+# button at the right edge leads back into the game.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: RULES
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+      - {type: header_button, name: close, side: right, text: "", on_press: back}
+  - type: scroll_list
+    y: 46
+    height: 194
+    widgets:
+      - type: rect
+        name: card
+        color: cream
+        radius: 10
+        border_width: 2
+        border_color: frame
+        width: 100%
+        padding: [10, 8, 10, 10]
+        widgets:
+          - type: stack
+            width: 100%
+            gap: 8
+            widgets:
+              - {type: label, name: heading, font: display, size: 9, color: shadow, width: 100%, text_align: center}
+              - {type: label, name: empty, text: This game has no rule card., font: text, size: 14, color: shadow, width: 100%, text_align: center}
+              - type: stack
+                name: line
+                repeat: lines
+                flow: row
+                width: 100%
+                gap: 8
+                widgets:
+                  - {type: rect, width: 12, height: 12, radius: 6, color: gold, border_width: 2, border_color: shadow, margin: [5, 4, 5, 0]}
+                  - type: stack
+                    width: 100%
+                    grow: 1
+                    widgets:
+                      - {type: label, name: title, font: text_bold, size: 16, color: frame, width: 100%}
+                      - {type: label, name: text, font: text, size: 14, color: on_gold, width: 100%, wrap: true}

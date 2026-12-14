@@ -38,7 +38,7 @@ emscripten::val checkConfig(const std::string& yaml) {
         return problems.list;
     }
     YamlTree tree(entries, Config::ENTRIES, text, sizeof text);
-    tree.parse(yaml.data(), yaml.size(), problems);
+    tree.parse(yaml.data(), yaml.size(), problems, YamlTree::Names::WORDS);
     return problems.list;
 }
 

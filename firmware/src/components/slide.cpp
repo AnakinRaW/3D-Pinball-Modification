@@ -319,6 +319,29 @@ void SlideContext::adjust(SlideWidget&, uint16_t) {}
 
 void SlideContext::itemBuilt(const char*, uint16_t) {}
 
+bool SlideContext::inState(const SlideWidget&, const char*, uint16_t) {
+    return false;
+}
+
+namespace {
+/// Gets the look a widget builds with: its own, or that of the first state it is in.
+///
+/// @param i  The widget's place in the layout. Its states follow it there.
+SlideWidget lookOf(const SlideLayout& layout, uint16_t i, SlideContext& context, uint16_t item) {
+    const SlideWidget& original = layout[i];
+    for (uint16_t s = uint16_t(i + 1); s < layout.size() && layout[s].state[0] != '\0'; ++s) {
+        if (context.inState(original, layout[s].state, item)) {
+            SlideWidget w = layout[s];
+            w.state = "";
+            w.depth = original.depth;
+            w.end = original.end;
+            return w;
+        }
+    }
+    return original;
+}
+}   // namespace
+
 Slide::Watch Slide::watcher = nullptr;
 
 Slide::~Slide() {
@@ -586,6 +609,9 @@ lv_obj_t* createLabel(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w
     if (w.dots) {
         lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
     }
+    if (w.scroll) {
+        lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_SCROLL);
+    }
     if (w.letterSpace != 0) {
         lv_obj_set_style_text_letter_space(o, w.letterSpace, 0);
     }
@@ -831,6 +857,7 @@ constexpr Build BUILDS[] = {
     {createLettering, WidgetKind::LETTERING, true},
     {createTag, WidgetKind::TAG, false},
     {createCompass, WidgetKind::COMPASS, true},
+    {createStack, WidgetKind::PLAYERS, false},
 };
 
 /// Gets whether BUILDS holds a row for every kind of widget, at the kind's place.
@@ -1003,7 +1030,7 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
                 continue;
             }
             ++f.item;
-            w = original;
+            w = lookOf(layout, i, context, uint16_t(f.item - 1));
             context.adjust(w, uint16_t(f.item - 1));
             made = buildWidget(f.parent, f.owner, i, f.to, w, layout, context);
         } else {
@@ -1015,7 +1042,8 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
             uint16_t end = original.end > i ? original.end : uint16_t(i + 1);
             end = end < f.to ? end : f.to;
             f.next = end;
-            if (original.depth >= DEPTH_MAX) {
+            // A state's look builds in place of its widget alone.
+            if (original.depth >= DEPTH_MAX || original.state[0] != '\0') {
                 continue;
             }
             if (original.repeat[0] != '\0') {
@@ -1023,7 +1051,7 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
                     f.parent, f.owner, i, end, true, 0, context.items(original.repeat)};
                 continue;
             }
-            w = original;
+            w = lookOf(layout, i, context, itemOf(depth));
             context.adjust(w, itemOf(depth));
             made = buildWidget(f.parent, f.owner, i, end, w, layout, context);
         }

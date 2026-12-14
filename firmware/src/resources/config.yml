@@ -91,3 +91,4 @@ touch:
   bottom_edge: 254
 host:
   boot_film: true
+  replays: true

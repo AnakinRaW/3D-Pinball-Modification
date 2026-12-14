@@ -12,13 +12,11 @@ The caller hands `send()` a function. The driver calls it from its interrupt onc
 
 The driver sends a rectangle column by column, as the panel builds its picture. A whole screen then [tears](../../parts/display/design.md#limitations) in only 1.2 % of the screens sent. The pixels have to lie in RAM1 or RAM2, since the PSRAM serves reads down the columns too slowly.
 
-## The pixel the panel keeps
+## Pixel order
 
-The panel writes a pixel only once the next one arrives. It keeps a rectangle's last pixel and writes it at the start of the next rectangle. Every pixel there then lands one place further on. The ILI9341's datasheet does not describe this.
+The driver sends a rectangle from its first pixel on, and the panel writes each pixel where ILI9341_DS_V1.11 puts it.
 
-The driver therefore sends a rectangle from its second pixel on and adds one burst. That burst wraps to the rectangle's start and ends with the first pixel.
-
-While a rectangle goes out, its top left pixel shows that of the rectangle sent before.
+In one series of bench runs the panel wrote each pixel one place late, and a rectangle's last pixel landed at the start of the next rectangle. Its cause was not found, and no later start or build showed it again. The bench test `edges` shows a rectangle that lands one place off in either direction.
 
 ## Start-up
 
@@ -50,7 +48,7 @@ The panel shares the module's supervisor with the touch controller. If the modul
 
 ## Backlight
 
-The [backlight driver](../../../firmware/src/drivers/backlight.h) holds the backlight's pin high for the dark share of each PWM period, since a high pin turns the backlight off. For a backlight that is off or at full brightness, it drives the pin as a plain output, since the timer would otherwise leave a short pulse of light in every period. `switchOff()` runs in `startup_middle_hook()` before the Teensy waits for USB, so the screen is white only briefly after power-up.
+The [backlight driver](../../../firmware/src/drivers/backlight.h) holds the backlight's pin high for the dark share of each PWM period, since a high pin turns the backlight off. For a backlight that is off or at full brightness, it drives the pin as a plain output, since the timer would otherwise leave a short pulse of light in every period. `switchOff()` runs in the Teensy core's start-up hook before the Teensy waits for USB, so the screen is white only briefly after power-up.
 
 ## Existing libraries
 

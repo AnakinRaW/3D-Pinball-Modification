@@ -1,0 +1,19 @@
+priority: 20
+title: Cannon
+about: An act of the season, timed and worth what is left of its value.
+group: acts
+start_on: [mode.act_3.completed, mode.act_3.failed]
+timeout: 30s
+done_when: act_done == 1
+lamps:
+  arrow_right: amber
+sequences:
+  fire: {events: [shot.blue.hit, shot.red.hit], within: 15s}
+hurry:
+  value_4: {from: 750000, to: 0, over: 30s}
+on:
+  mode.act_4.started: act_done = 0
+  sequence.fire.done: act_done = 1
+  sea_lion_shot{abs(event.value) >= 360}: timer.add act_4 5s
+  mode.act_4.completed: [score += value_4 * season + 250000 * streak, streak += 1, acts_done += 1]
+  mode.act_4.failed: streak = 0

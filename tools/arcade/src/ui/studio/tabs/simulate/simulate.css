@@ -53,3 +53,38 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+.simulate-transport,
+.simulate-files {
+  display: flex;
+  gap: 8px;
+}
+.simulate-transport > button,
+.simulate-files > button {
+  flex: 1;
+}
+.simulate-seek {
+  width: 100%;
+  margin: 10px 0 0;
+}
+.simulate-problem {
+  margin: 10px 0 0;
+  color: var(--editor-error);
+}
+.simulate-files {
+  margin-top: 12px;
+}
+
+.simulate-hands {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+.simulate-hands [data-hand="nudge"] {
+  grid-column: 1 / -1;
+}
+.simulate-virtual {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

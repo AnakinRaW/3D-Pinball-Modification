@@ -1,0 +1,183 @@
+/* The Replays view: the list on the left, the machine in the middle and the side column of the play view
+   on the right. The colors, fonts and plates come from the machine's look in styles.css, the marquee,
+   the display, the groups and the segments from play.css. */
+.replays-view {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 372px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.replays-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 2px solid var(--gold);
+  background: var(--night);
+}
+.replays-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 14px 60px;
+}
+.replays-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.replays-head h3 {
+  margin: 0 0 8px;
+}
+.replays-refresh {
+  padding: 2px 6px;
+  border: 1px solid rgb(232 192 74 / 0.45);
+  border-radius: 6px;
+  background: none;
+  color: var(--gold);
+}
+.replays-refresh:disabled {
+  color: var(--faint);
+  border-color: #4d4258;
+}
+.replays-muted {
+  margin: 0;
+  color: var(--faint);
+  font-size: 13px;
+}
+.replays-error {
+  color: var(--neon);
+  font-size: 12px;
+}
+p.replays-error {
+  margin: 0;
+}
+.replays-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.replays-open + .replays-items {
+  margin-top: 10px;
+}
+/* a replay's row: the replay, and for one on the card the button that deletes it */
+.replays-row {
+  display: flex;
+  gap: 4px;
+}
+.replays-delete {
+  flex: none;
+  width: 26px;
+  border: 1.5px solid rgb(232 192 74 / 0.2);
+  border-radius: 8px;
+  background: rgb(14 6 26 / 0.6);
+  color: var(--faint);
+  font-size: 16px;
+}
+.replays-delete:hover:not(:disabled) {
+  border-color: var(--neon);
+  color: var(--neon);
+}
+/* a replay as a strip of the night with a gold edge once it is picked */
+.replays-item {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1.5px solid rgb(232 192 74 / 0.2);
+  border-radius: 8px;
+  background: rgb(14 6 26 / 0.6);
+  color: var(--cream);
+  font-family: var(--text-font);
+  font-weight: 600;
+  text-align: left;
+}
+.replays-item:hover:not(:disabled) {
+  border-color: rgb(232 192 74 / 0.6);
+}
+.replays-item.picked {
+  border-color: var(--gold);
+  background: rgb(120 18 40 / 0.55);
+}
+.replays-item:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+.replays-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.replays-number {
+  color: var(--gold);
+  font-family: var(--digit-font);
+  font-size: 12px;
+}
+.replays-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-family: var(--digit-font);
+  font-size: 11px;
+}
+.replays-score {
+  color: var(--cyan);
+}
+.replays-file {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.replays-open {
+  width: 100%;
+}
+.replays-actions {
+  grid-template-columns: 1fr 1fr;
+}
+.replays-seek {
+  width: 100%;
+  accent-color: var(--gold);
+}
+.replays-time {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -8px;
+  color: var(--muted);
+  font-family: var(--digit-font);
+  font-size: 12px;
+}
+.replays-time output {
+  color: var(--cyan);
+}
+.replays-facts-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+.replays-facts-list dt {
+  color: rgb(255 244 214 / 0.7);
+}
+.replays-facts-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.replays-points {
+  color: var(--cyan);
+  font-family: var(--digit-font);
+  text-shadow: 0 0 10px rgb(120 255 230 / 0.45);
+}
+.replays-differs {
+  color: var(--neon);
+}

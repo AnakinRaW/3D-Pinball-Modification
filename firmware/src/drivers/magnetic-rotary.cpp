@@ -2,6 +2,7 @@
 #include "core/clock.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 
 constexpr uint8_t ADDRESS = 0x36;   // AS5600 datasheet: the slave address
 /// AS5600 datasheet, Figure 21: the registers the driver reads
@@ -24,7 +25,8 @@ static uint16_t angleOf(const uint8_t* bytes) {
     return uint16_t((uint32_t(bytes[0]) & ANGLE_HIGH_MASK) << BYTE_BITS | uint32_t(bytes[1]));
 }
 
-MagneticRotaryDriver::MagneticRotaryDriver(io::I2cBus& bus, EventQueue& queue, DriverTick& ticker)
+FLASHMEM MagneticRotaryDriver::MagneticRotaryDriver(io::I2cBus& bus, EventQueue& queue,
+                                                    DriverTick& ticker)
     : bus(bus), queue(queue), ticker(ticker), readStatus(ADDRESS, &STATUS, 1, &statusByte, 1, {}),
       readAgc(ADDRESS, &AGC, 1, &agcByte, 1, {}),
       pointAtAngle(ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES, {}),
@@ -41,7 +43,7 @@ static uint16_t magnetWord(uint8_t status, uint8_t agc) {
     return uint16_t(uint32_t(status) << BYTE_BITS | agc);
 }
 
-bool MagneticRotaryDriver::begin() {
+FLASHMEM bool MagneticRotaryDriver::begin() {
     if (begun) {
         return begunOk;
     }

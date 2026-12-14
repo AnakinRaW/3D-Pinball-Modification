@@ -20,9 +20,9 @@
 //   no-room     an answer without room waits, then leaves once and whole, in order
 //   delete      a file and an empty directory go, while a directory that holds a file, a missing
 //               path and the root stay
-//   guarded     PUT, DATA, MOVE and DELETE in the running game's directory, onto it and onto a
-//               directory that holds it answer that the game uses the path, while every other
-//               path, CHECK and GET go on
+//   guarded     PUT, DATA, MOVE and DELETE in the running game's directory or its replay, onto
+//               them and onto a directory that holds them answer that the game uses the path,
+//               while every other path, CHECK and GET go on
 //   check       CHECK reads each resource whole, CHUNK_BYTES at a time, and answers OK for a
 //               matching checksum, MISSING for an absent file, OUTDATED for another size or
 //               checksum, and OK for any seed on the card
@@ -588,6 +588,27 @@ static void testGuarded() {
     rig.service.guard(nullptr);
     rig.send("CARD MOVE /d\t/games/a/d\n");
     TEST_ASSERT_EQUAL_STRING("CARD MOVED", rig.answers().c_str());
+
+    // The replay being written is guarded as the game's directory is.
+    const std::string replay = "/replays/a-000002.run.json";
+    rig.card.files[replay] = "{";
+    rig.card.files["/replays/a-000001.run.json"] = "{}";
+    rig.service.guardReplay(replay.c_str());
+    rig.send("CARD PUT " + replay + " 1\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD DELETE " + replay + "\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD DELETE /replays\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD MOVE /games/a/d\t" + replay + "\n");
+    TEST_ASSERT_EQUAL_STRING(refused.c_str(), rig.answers().c_str());
+    rig.send("CARD GET " + replay + "\n");
+    TEST_ASSERT_TRUE(rig.raw() == getAnswer("{"));
+    rig.send("CARD DELETE /replays/a-000001.run.json\n");
+    TEST_ASSERT_EQUAL_STRING("CARD DELETED", rig.answers().c_str());
+    rig.service.guardReplay(nullptr);
+    rig.send("CARD DELETE " + replay + "\n");
+    TEST_ASSERT_EQUAL_STRING("CARD DELETED", rig.answers().c_str());
 }
 
 // The resources of the check: a film of three reads, a sound, a file the card holds with other

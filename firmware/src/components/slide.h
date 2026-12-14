@@ -45,10 +45,11 @@ enum class WidgetKind : uint8_t {
     LETTERING,             // gold text with a red outline and a shadow
     TAG,                   // a gold tag with its text
     COMPASS,               // a gold ring with a needle that a view turns
+    PLAYERS,               // the players of a running game, built from a template file
 };
 
-/// How many kinds of widget there are, COMPASS being the last.
-constexpr uint8_t WIDGET_KINDS = uint8_t(WidgetKind::COMPASS) + 1;
+/// How many kinds of widget there are, PLAYERS being the last.
+constexpr uint8_t WIDGET_KINDS = uint8_t(WidgetKind::PLAYERS) + 1;
 
 /// Where a widget stands along one axis of its parent: at the start, which is the left or the top
 /// edge, in the middle, at the end, which is the right or the bottom edge, or across the whole
@@ -102,6 +103,9 @@ struct SlideWidget {
     const char* onPress = "";   // a host's file: the view's action a press reports, "" for none
     const char* repeat = "";    // a host's file: the view's list, one build for each item
     const char* content = "";   // a host's file: the file the view builds inside it, "" for none
+    // The state whose look this entry holds for the widget before it, "" for a widget. A build
+    // takes it in place of that widget while the widget is in the state, and builds it never else.
+    const char* state = "";
     uint16_t end = 0;    // one past the widget's last widget inside it, in the layout's order
     uint8_t depth = 0;   // 0 for a widget of the layout's top
     int32_t x = 0;
@@ -134,6 +138,7 @@ struct SlideWidget {
     lv_text_align_t textAlign = LV_TEXT_ALIGN_AUTO;
     int32_t letterSpace = 0;   // a label's room between two letters
     bool dots = false;         // a label cuts its text at its width with dots
+    bool scroll = false;       // a label moves a text wider than itself to and fro on one line
     int32_t radius = 0;
     uint32_t borderColor = controls::color::GOLD;
     int32_t borderWidth = 0;
@@ -153,7 +158,7 @@ struct SlideWidget {
     const char* detail = "";                       // a row's second line
     bool on = false;                               // a switch stands on
     controls::Fill fill = controls::Fill::SOUND;   // a level's fill
-    int32_t value = 0;      // a level's or a progress bar's value, the lit bulb of a pager
+    int32_t value = 0;      // a level's or a bar's value, a pager's lit bulb, a strip's show
     uint8_t pages = 1;      // a pager's bulbs
     uint16_t scale = 100;   // a label's size in percent, grown from its top left corner
     bool lit = false;       // a key of a choice made before, a score line of a new score
@@ -343,6 +348,16 @@ public:
 
     /// Runs once the widgets of an item are built, while Slide::object() gives that item's objects.
     virtual void itemBuilt(const char* list, uint16_t item);
+
+    /// Gets whether a widget is in a state for one build, so it builds with the state's look.
+    ///
+    /// The slide asks for each state the widget's file gives it, in the file's order, and takes
+    /// the first the widget is in. adjust() then changes that look.
+    ///
+    /// @param w      The widget as its file gives it.
+    /// @param state  The state's name, such as "turn".
+    /// @param item   The item of the nearest list the widget is built for, 0 outside a list.
+    virtual bool inState(const SlideWidget& w, const char* state, uint16_t item);
 
 protected:
     ~SlideContext() = default;

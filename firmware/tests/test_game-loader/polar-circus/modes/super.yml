@@ -1,0 +1,26 @@
+priority: 35
+title: "Super Mode"
+about: "A crew member's second combo in one ball makes one kind of shot score its share of the super value."
+done_when: super_left <= 0
+on:
+  "mode.super.started":
+    - "super_left = 10 + 10 * (super_hero == 2 or super_hero == 6) + 30 * (super_hero == 4) + 190 * (super_hero == 7)"
+    - "super_n = super_left"
+  "top_lane_passed{super_hero == 0 or super_hero == 3}":
+    - "score += super_value / super_n"
+    - "super_left -= 1"
+  "shot.green.hit{super_hero == 1}":
+    - "score += super_value / super_n"
+    - "super_left -= 1"
+  "ramp_passed{super_hero == 2 or super_hero == 5}":
+    - "score += super_value / super_n"
+    - "super_left -= 1"
+  "sea_lion_shot{super_hero == 4 and abs(event.value) >= 360}":
+    - "score += super_value / super_n"
+    - "super_left -= 1"
+  "sea_lion_shot{super_hero == 6}":
+    - "score += super_value / super_n"
+    - "super_left -= 1"
+  "sea_lion_shot{super_hero == 7}":
+    - "score += super_value / super_n * abs(event.value) / 36"
+    - "super_left -= abs(event.value) / 36"

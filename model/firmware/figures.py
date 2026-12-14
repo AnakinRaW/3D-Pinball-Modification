@@ -9,7 +9,7 @@ MODEL = Model.at(__file__, "firmware", "general-design.md",
                             "components/file-system.md", "game-abstraction.md",
                             "input-handling.md", "components/config.md", "host-screens.md",
                             "components/card-service.md", "io/command-input.md",
-                            "operator-test.md"])
+                            "operator-test.md", "replays.md", "components/bumpers.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("README.md", "the index of the firmware documents for a visitor, which states no figure")
 MODEL.ignores("game-files.md", "the format of a game file, whose numbers are the values of its example game")
@@ -256,6 +256,33 @@ MODEL.invariant("a chunk GET sends fits the answers waiting for USB", "card_send
 MODEL.invariant("GET reads into the buffer of a chunk", "card_send <= card_chunk")
 MODEL.draws("ram_card_service", pool="RAM2")
 
+# -- the replays, replays.md ----------------------------------------------------
+dec("replay_buffer", 64, "KB", src="the entries the replay recorder holds in the PSRAM until they are "
+    "on the card, a decision: the log's size, which holds the header with the longest config and "
+    "several seconds of the busiest play")
+dec("replay_file_max", 32, "MB", src="the size at which a replay stops growing, a decision: many "
+    "times a long game with the sea lion turning")
+dec("n_replays", 100, "", src="the replays /replays keeps, the newest by their number, a decision")
+dec("replay_name_max", 32, "", src="the most characters of a replay's name before its "
+    "number, a decision that keeps /replays/<name>-<number>.run.json inside the storage driver's "
+    "63 characters")
+dec("seed_bits", 32, "bits", src="the width of a game's seed, the run format's seed in "
+    "tools/arcade/src/sim/recording.ts")
+dec("clock_bits", 32, "bits", src="the width of the driver's stamp, nowUs() in firmware/src/core/clock.h")
+dec("replay_at_bits", 64, "bits", src="the width in which the recorder counts an entry's time since "
+    "the game's start, a decision that outlasts the driver's clock")
+# the buffer and the config's text, which the recorder copies into the header at a game's start
+fig("ram_replays", "KB", "replay_buffer + config_max", moves="+replay_buffer +config_max",
+    stated=False)
+MODEL.draws("ram_replays", pool="PSRAM")
+# the rest of the firmware's static variables in the PSRAM: the game loader's buffers, the host's
+# views and light shows, the built-in game and the game's lights
+msr("ram_psram_rest", 828.3, "KB", src="the release build's static variables in the PSRAM, "
+    "_extram_end less _extram_start, 1732.3 KB, which firmware/tools/psram-floor.py prints after "
+    "every build, less the sounds' rings, the log's buffer and the replays' buffer and config",
+    stated=False)
+MODEL.draws("ram_psram_rest", pool="PSRAM")
+
 # -- RAM2 that the libraries take, beside the buffers the drivers declare -----
 ds("ram_usb_tx", 8, "KB", src=f"{CORE}/usb_serial.c: txbuffer, TX_SIZE 2048 times TX_NUM 4 bytes "
    "in DMAMEM, with the USB type Serial")
@@ -301,6 +328,13 @@ for _key, _name, _unit in (("t_game_over", "GAME_OVER_MS", "ms"),
                            ("t_play_again", "PLAY_AGAIN_S", "s")):
     MODEL.in_code(_key, file="firmware/src/host/post-game-pages.h", name=_name, unit=_unit)
 MODEL.in_code("step_slider", file="firmware/src/components/controls.h", name="STEP_PERCENT", unit="%")
+dec("t_layouts_budget", 200, "ms", src="the start's budget for reading every layout of the host, "
+    "decided as a share of the start that the boot film covers")
+MODEL.in_code("t_layouts_budget", file="firmware/tests/teensy/src/start-up/start-up.cpp",
+              name="LAYOUTS_US", unit="µs")
+msr("t_parse_itcm_saving", 23.5, "ms", src="start-up.layouts of the Teensy test image on the "
+    "Teensy 4.1: the parsing of every layout with the code of libyaml and of the tree in ITCM, "
+    "against the same parsing with that code in the flash")
 
 # -- the operator test, operator-test.md ----------------------------------------
 dec("t_test_refresh", 50, "ms", src="how often a station of the operator test refreshes its values, "

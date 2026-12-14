@@ -1,5 +1,6 @@
 #include "lamps.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <new>
 #include <string.h>
 
@@ -165,7 +166,7 @@ bool Lamps::Entry::above(const Entry& other) const {
     return int32_t(seq - other.seq) > 0;
 }
 
-bool Lamps::begin() {
+FLASHMEM bool Lamps::begin() {
     if (playfieldEffects != nullptr || ambientFrame != nullptr) {
         DEBUG_LOG("Lamps::begin: keeps the room of the first begin()\n");
         return true;
@@ -253,7 +254,7 @@ bool unnamed(const char* name) {
 /// leaves its room unused.
 ///
 /// @return  False when the heap has no room.
-bool Lamps::placeLamps() {
+FLASHMEM bool Lamps::placeLamps() {
     size_t nameBytes = 0;
     uint32_t ledTotal = 0;
     for (uint16_t i = 0; i < settings.lampCount; ++i) {
@@ -362,7 +363,7 @@ bool Lamps::placeLamps() {
 /// Takes the named groups of the settings in their order, each with its lamps in their order.
 ///
 /// @return  False when the heap has no room.
-bool Lamps::placeGroups() {
+FLASHMEM bool Lamps::placeGroups() {
     uint32_t memberTotal = 0;
     for (uint16_t g = 0; g < settings.lampGroupCount; ++g) {
         memberTotal += settings.lampGroups[g].lampCount;
@@ -600,7 +601,7 @@ bool Lamps::hidden(uint8_t group, uint16_t led) const {
 /// backward.
 ///
 /// @param group  The perimeter group.
-void Lamps::placeHeights(uint8_t group) {
+FLASHMEM void Lamps::placeHeights(uint8_t group) {
     const GroupSettings& g = settings.groups[group];
     uint32_t* h = heightQ[group];
     bool placed = false;   // whether a point has been placed

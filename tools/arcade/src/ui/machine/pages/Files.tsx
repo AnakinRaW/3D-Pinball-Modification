@@ -2,7 +2,7 @@
 // the download saves the picked ones on the computer.
 import { signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
-import { CONFIG_PATH, deleteEntries, joinPath, type CardEntry } from "../../../link/card-link";
+import { CONFIG_PATH, deleteEntries, formatBytes, joinPath, type CardEntry } from "../../../link/card-link";
 import { copyFromCard, copyToCard, type LocalDir, type LocalFile, type LocalHandle } from "../../../link/transfer";
 import { busy, cardChanged, configBroken, connection, noCard, progress, run } from "../connection";
 
@@ -15,12 +15,6 @@ type DirPicker = (options: { mode: "readwrite" }) => Promise<LocalDir>;
 type SavePicker = (options: { suggestedName: string }) => Promise<LocalFile>;
 const dirPicker = (): DirPicker | undefined => (globalThis as { showDirectoryPicker?: DirPicker }).showDirectoryPicker;
 const savePicker = (): SavePicker | undefined => (globalThis as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
-
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
 
 const files = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 

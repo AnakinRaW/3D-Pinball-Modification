@@ -1,0 +1,20 @@
+priority: 70
+title: "Add a Ball"
+about: "In a multiball, whirlpool turns light a tap on the screen that adds a ball, once a multiball."
+start_on: [multiball.started]
+stop_on: [multiball.ended]
+lamps:
+  drain: {color: green, when: add_lit == 1}
+on:
+  "mode.addball.started":
+    - "add_spins = 0"
+    - "add_lit = 0"
+  "sea_lion_shot{abs(event.value) >= 360 and add_lit == 0}":
+    - "add_spins += abs(event.value) / 360"
+    - "raise addball_check"
+  "addball_check{add_spins >= addball_need and add_lit == 0}":
+    - "add_lit = 1"
+  "screen_tapped{add_lit == 1}":
+    - "ball.add"
+    - "add_lit = 2"
+    - "addball_need += 5"

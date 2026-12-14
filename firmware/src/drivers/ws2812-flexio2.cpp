@@ -1,5 +1,6 @@
 #include "ws2812-flexio2.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <DMAChannel.h>
 #include <new>
 #include "drivers/ws2812-color-encoder.h"
@@ -327,7 +328,7 @@ bool anyBusy() {
 
 }   // namespace
 
-bool Ws2812Flexio2::begin(const Lane* lanes, uint8_t count) {
+FLASHMEM bool Ws2812Flexio2::begin(const Lane* lanes, uint8_t count) {
     // The lanes and their words come from the heap, once, during the start, so a later begin()
     // keeps the lanes of the first.
     if (!allocated) {

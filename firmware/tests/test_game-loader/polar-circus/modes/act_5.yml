@@ -1,0 +1,19 @@
+priority: 20
+title: Trapeze
+about: An act of the season, timed and worth what is left of its value.
+group: acts
+start_on: [mode.act_4.completed, mode.act_4.failed]
+timeout: 30s
+done_when: act_done == 1
+lamps:
+  arrow_center: amber
+accruals:
+  swing: {events: [shot.green.hit, shot.blue.hit, shot.red.hit]}
+hurry:
+  value_5: {from: 750000, to: 0, over: 30s}
+on:
+  mode.act_5.started: act_done = 0
+  accrual.swing.done: act_done = 1
+  sea_lion_shot{abs(event.value) >= 360}: timer.add act_5 5s
+  mode.act_5.completed: [score += value_5 * season + 250000 * streak, streak += 1, acts_done += 1]
+  mode.act_5.failed: streak = 0

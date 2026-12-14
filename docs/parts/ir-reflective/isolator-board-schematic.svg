@@ -205,62 +205,62 @@
   <text x="30" y="520" font-size="14" font-weight="700" fill="#0a6ea8">To the IR board</text>
   <rect x="40" y="540" width="170" height="290" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-IR-ISO"/>
   <text x="54" y="564" font-size="13" font-weight="700" fill="#333333">J-IR-ISO</text>
-  <text x="54" y="580" font-size="11" fill="#777">11-pin, to the IR board</text>
-  <circle cx="210" cy="600" r="5" fill="#1f4fd1"/>
-  <text x="198" y="604" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">2: SCK</text>
-  <line x1="210" y1="600" x2="236" y2="600" stroke="#1f4fd1" stroke-width="2.5" data-net="SCK-2" data-ends="J-IR-ISO.2"/>
-  <rect x="236" y="591" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="SCK-2"/>
-  <text x="286" y="604" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">SCK (board)</text>
+  <text x="54" y="580" font-size="11" fill="#777">6 and 5 pins, to the IR board</text>
+  <circle cx="210" cy="600" r="5" fill="#f1c40f"/>
+  <text x="198" y="604" text-anchor="end" font-size="12" font-weight="700" fill="#8a6d0b">1: 3V3</text>
+  <line x1="210" y1="600" x2="236" y2="600" stroke="#f1c40f" stroke-width="2.5" data-net="3V3" data-ends="J-IR-ISO.1"/>
+  <rect x="236" y="591" width="100" height="18" rx="3" fill="#fdf5d3" stroke="#9a7d0a" stroke-width="1.5" data-rail="3V3"/>
+  <text x="286" y="604" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8a6d0b">3V3</text>
   <circle cx="210" cy="621" r="5" fill="#1f4fd1"/>
-  <text x="198" y="625" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">4: MOSI</text>
-  <line x1="210" y1="621" x2="236" y2="621" stroke="#1f4fd1" stroke-width="2.5" data-net="MOSI-2" data-ends="J-IR-ISO.4"/>
-  <rect x="236" y="612" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="MOSI-2"/>
-  <text x="286" y="625" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">MOSI (board)</text>
+  <text x="198" y="625" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">2: SCK</text>
+  <line x1="210" y1="621" x2="236" y2="621" stroke="#1f4fd1" stroke-width="2.5" data-net="SCK-2" data-ends="J-IR-ISO.2"/>
+  <rect x="236" y="612" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="SCK-2"/>
+  <text x="286" y="625" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">SCK (board)</text>
   <circle cx="210" cy="642" r="5" fill="#1f4fd1"/>
-  <text x="198" y="646" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">6: CS-A</text>
-  <line x1="210" y1="642" x2="236" y2="642" stroke="#1f4fd1" stroke-width="2.5" data-net="CS-A-2" data-ends="J-IR-ISO.6"/>
-  <rect x="236" y="633" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="CS-A-2"/>
-  <text x="286" y="646" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">CS-A (board)</text>
-  <circle cx="210" cy="663" r="5" fill="#3cbf4e"/>
-  <text x="198" y="667" text-anchor="end" font-size="12" font-weight="700" fill="#1f7a33">9: DOUT</text>
-  <line x1="210" y1="663" x2="236" y2="663" stroke="#3cbf4e" stroke-width="2.5" data-net="ADC-DOUT" data-ends="J-IR-ISO.9"/>
-  <rect x="236" y="654" width="100" height="18" rx="3" fill="#e6f4e6" stroke="#23862f" stroke-width="1.5" data-rail="ADC-DOUT"/>
-  <text x="286" y="667" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f7a33">ADC-DOUT</text>
-  <circle cx="210" cy="684" r="5" fill="#1f4fd1"/>
-  <text x="198" y="688" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">3: SCK</text>
-  <line x1="210" y1="684" x2="236" y2="684" stroke="#1f4fd1" stroke-width="2.5" data-net="SCK-2" data-ends="J-IR-ISO.3"/>
-  <rect x="236" y="675" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="SCK-2"/>
-  <text x="286" y="688" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">SCK (board)</text>
-  <circle cx="210" cy="705" r="5" fill="#1f4fd1"/>
-  <text x="198" y="709" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">5: MOSI</text>
-  <line x1="210" y1="705" x2="236" y2="705" stroke="#1f4fd1" stroke-width="2.5" data-net="MOSI-2" data-ends="J-IR-ISO.5"/>
-  <rect x="236" y="696" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="MOSI-2"/>
-  <text x="286" y="709" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">MOSI (board)</text>
+  <text x="198" y="646" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">3: MOSI</text>
+  <line x1="210" y1="642" x2="236" y2="642" stroke="#1f4fd1" stroke-width="2.5" data-net="MOSI-2" data-ends="J-IR-ISO.3"/>
+  <rect x="236" y="633" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="MOSI-2"/>
+  <text x="286" y="646" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">MOSI (board)</text>
+  <circle cx="210" cy="663" r="5" fill="#1f4fd1"/>
+  <text x="198" y="667" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">4: CS-A</text>
+  <line x1="210" y1="663" x2="236" y2="663" stroke="#1f4fd1" stroke-width="2.5" data-net="CS-A-2" data-ends="J-IR-ISO.4"/>
+  <rect x="236" y="654" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="CS-A-2"/>
+  <text x="286" y="667" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">CS-A (board)</text>
+  <circle cx="210" cy="684" r="5" fill="#3cbf4e"/>
+  <text x="198" y="688" text-anchor="end" font-size="12" font-weight="700" fill="#1f7a33">5: DOUT</text>
+  <line x1="210" y1="684" x2="236" y2="684" stroke="#3cbf4e" stroke-width="2.5" data-net="ADC-DOUT" data-ends="J-IR-ISO.5"/>
+  <rect x="236" y="675" width="100" height="18" rx="3" fill="#e6f4e6" stroke="#23862f" stroke-width="1.5" data-rail="ADC-DOUT"/>
+  <text x="286" y="688" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f7a33">ADC-DOUT</text>
+  <circle cx="210" cy="705" r="5" fill="#1a1a1a"/>
+  <text x="198" y="709" text-anchor="end" font-size="12" font-weight="700" fill="#1a1a1a">6: GND</text>
+  <line x1="210" y1="705" x2="236" y2="705" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-IR-ISO.6"/>
+  <rect x="236" y="696" width="100" height="18" rx="3" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="1.5" data-rail="GND"/>
+  <text x="286" y="709" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">GND</text>
   <circle cx="210" cy="726" r="5" fill="#1f4fd1"/>
-  <text x="198" y="730" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">7: CS-B</text>
-  <line x1="210" y1="726" x2="236" y2="726" stroke="#1f4fd1" stroke-width="2.5" data-net="CS-B-2" data-ends="J-IR-ISO.7"/>
-  <rect x="236" y="717" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="CS-B-2"/>
-  <text x="286" y="730" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">CS-B (board)</text>
-  <circle cx="210" cy="747" r="5" fill="#3cbf4e"/>
-  <text x="198" y="751" text-anchor="end" font-size="12" font-weight="700" fill="#1f7a33">10: DOUT</text>
-  <line x1="210" y1="747" x2="236" y2="747" stroke="#3cbf4e" stroke-width="2.5" data-net="ADC-DOUT" data-ends="J-IR-ISO.10"/>
-  <rect x="236" y="738" width="100" height="18" rx="3" fill="#e6f4e6" stroke="#23862f" stroke-width="1.5" data-rail="ADC-DOUT"/>
-  <text x="286" y="751" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f7a33">ADC-DOUT</text>
+  <text x="198" y="730" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">7: SCK</text>
+  <line x1="210" y1="726" x2="236" y2="726" stroke="#1f4fd1" stroke-width="2.5" data-net="SCK-2" data-ends="J-IR-ISO.7"/>
+  <rect x="236" y="717" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="SCK-2"/>
+  <text x="286" y="730" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">SCK (board)</text>
+  <circle cx="210" cy="747" r="5" fill="#1f4fd1"/>
+  <text x="198" y="751" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">8: MOSI</text>
+  <line x1="210" y1="747" x2="236" y2="747" stroke="#1f4fd1" stroke-width="2.5" data-net="MOSI-2" data-ends="J-IR-ISO.8"/>
+  <rect x="236" y="738" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="MOSI-2"/>
+  <text x="286" y="751" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">MOSI (board)</text>
   <circle cx="210" cy="768" r="5" fill="#1f4fd1"/>
-  <text x="198" y="772" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">8: CLOCK</text>
-  <line x1="210" y1="768" x2="236" y2="768" stroke="#1f4fd1" stroke-width="2.5" data-net="CLOCK-2" data-ends="J-IR-ISO.8"/>
-  <rect x="236" y="759" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="CLOCK-2"/>
-  <text x="286" y="772" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">CLOCK (board)</text>
-  <circle cx="210" cy="789" r="5" fill="#f1c40f"/>
-  <text x="198" y="793" text-anchor="end" font-size="12" font-weight="700" fill="#8a6d0b">1: 3V3</text>
-  <line x1="210" y1="789" x2="236" y2="789" stroke="#f1c40f" stroke-width="2.5" data-net="3V3" data-ends="J-IR-ISO.1"/>
-  <rect x="236" y="780" width="100" height="18" rx="3" fill="#fdf5d3" stroke="#9a7d0a" stroke-width="1.5" data-rail="3V3"/>
-  <text x="286" y="793" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8a6d0b">3V3</text>
-  <circle cx="210" cy="810" r="5" fill="#1a1a1a"/>
-  <text x="198" y="814" text-anchor="end" font-size="12" font-weight="700" fill="#1a1a1a">11: GND</text>
-  <line x1="210" y1="810" x2="236" y2="810" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-IR-ISO.11"/>
-  <rect x="236" y="801" width="100" height="18" rx="3" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="1.5" data-rail="GND"/>
-  <text x="286" y="814" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">GND</text>
+  <text x="198" y="772" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">9: CS-B</text>
+  <line x1="210" y1="768" x2="236" y2="768" stroke="#1f4fd1" stroke-width="2.5" data-net="CS-B-2" data-ends="J-IR-ISO.9"/>
+  <rect x="236" y="759" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="CS-B-2"/>
+  <text x="286" y="772" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">CS-B (board)</text>
+  <circle cx="210" cy="789" r="5" fill="#1f4fd1"/>
+  <text x="198" y="793" text-anchor="end" font-size="12" font-weight="700" fill="#1f4fd1">10: CLOCK</text>
+  <line x1="210" y1="789" x2="236" y2="789" stroke="#1f4fd1" stroke-width="2.5" data-net="CLOCK-2" data-ends="J-IR-ISO.10"/>
+  <rect x="236" y="780" width="100" height="18" rx="3" fill="#e8eefb" stroke="#1f4fd1" stroke-width="1.5" data-rail="CLOCK-2"/>
+  <text x="286" y="793" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4fd1">CLOCK (board)</text>
+  <circle cx="210" cy="810" r="5" fill="#3cbf4e"/>
+  <text x="198" y="814" text-anchor="end" font-size="12" font-weight="700" fill="#1f7a33">11: DOUT</text>
+  <line x1="210" y1="810" x2="236" y2="810" stroke="#3cbf4e" stroke-width="2.5" data-net="ADC-DOUT" data-ends="J-IR-ISO.11"/>
+  <rect x="236" y="801" width="100" height="18" rx="3" fill="#e6f4e6" stroke="#23862f" stroke-width="1.5" data-rail="ADC-DOUT"/>
+  <text x="286" y="814" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f7a33">ADC-DOUT</text>
   <text x="370" y="604" font-size="11.5" fill="#444">SCK, MOSI and ADC-DOUT each run in two leads, one per converter.</text>
   <text x="370" y="622" font-size="11.5" fill="#444">This board joins each pair; the IR board keeps them apart.</text>
 

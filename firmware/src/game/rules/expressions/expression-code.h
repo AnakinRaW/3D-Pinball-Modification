@@ -13,7 +13,7 @@ constexpr size_t EXPRESSION_I64_BYTES = 8;
 /// The operations of the bytecode.
 enum class ExpressionOp : uint8_t {
     END,
-    CONSTANT,   // 4-byte value; pushes it
+    CONSTANT,   // 8-byte value; pushes it
     VARIABLE,   // slot; pushes the variable
     ITEM,       // slot, size; pops an index, pushes the list's entry
     FIELD,      // field; pushes the event's field

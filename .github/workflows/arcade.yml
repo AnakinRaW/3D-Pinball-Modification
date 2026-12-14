@@ -1,0 +1,106 @@
+name: arcade
+
+# The Arcade runs the firmware in WebAssembly and reads the drawing, the games, the 3D model and the
+# sounds, so a change to any of them runs its tests as well.
+on:
+  push:
+    paths:
+      - "tools/arcade/**"
+      - "tools/fonts.py"
+      - "firmware/**"
+      - "games/**"
+      - "assets/**"
+      - "README.md"
+      - "docs/features.md"
+      - ".github/workflows/arcade.yml"
+  pull_request:
+    paths:
+      - "tools/arcade/**"
+      - "tools/fonts.py"
+      - "firmware/**"
+      - "games/**"
+      - "assets/**"
+      - "README.md"
+      - "docs/features.md"
+      - ".github/workflows/arcade.yml"
+
+jobs:
+  arcade:
+    name: Build the Arcade's module and run its tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/arcade
+    steps:
+      - uses: actions/checkout@v7
+
+      # The tests read the 3D model, the intro film and the sounds, which Git LFS carries. The cache
+      # holds them until an LFS file changes, so a run downloads them only then.
+      - name: List the LFS files
+        working-directory: .
+        run: git lfs ls-files --long > .lfs-files
+
+      - uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-files') }}
+
+      - name: Check out the LFS files
+        working-directory: .
+        run: git lfs pull
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      # Emscripten at the version firmware/sim/emsdk-version names, in ~/emsdk, where
+      # scripts/build-wasm.mjs looks for it
+      - uses: actions/cache@v6
+        id: emsdk
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ hashFiles('firmware/sim/emsdk-version') }}
+
+      - name: Install Emscripten
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        working-directory: .
+        run: |
+          version="$(cat firmware/sim/emsdk-version)"
+          git clone --depth 1 https://github.com/emscripten-core/emsdk ~/emsdk
+          ~/emsdk/emsdk install "$version"
+          ~/emsdk/emsdk activate "$version"
+
+      - name: Install CMake and Ninja
+        run: python -m pip install cmake ninja
+
+      # tools/fonts.py converts the host screens' fonts with lv_font_conv from npm. The cache holds
+      # them with the stamp the script checks, so a job converts only after a font or the script
+      # changed.
+      - uses: actions/cache@v6
+        with:
+          path: firmware/src/components/fonts
+          key: fonts-${{ hashFiles('firmware/fonts/**', 'tools/fonts.py') }}
+
+      # The build folder holds LVGL, FastLED and the other libraries the module fetches, compiled.
+      # A run then compiles the firmware's files again and the libraries only after
+      # firmware/sim/CMakeLists.txt changed.
+      - uses: actions/cache@v6
+        with:
+          path: firmware/sim/build
+          key: wasm-build-${{ hashFiles('firmware/sim/CMakeLists.txt', 'firmware/sim/emsdk-version') }}
+
+      - name: Install the dependencies
+        run: npm ci
+
+      - name: Build the module
+        run: npm run wasm
+
+      - name: Test
+        run: npm test
+
+      - name: Check the types and build the app
+        run: npm run build

@@ -217,7 +217,7 @@ void Config::begin() {
         return;
     }
     LogReport report(path);
-    const bool parsed = tree.parse(buffer, r.bytes(), report);
+    const bool parsed = tree.parse(buffer, r.bytes(), report, YamlTree::Names::WORDS);
     if (!parsed || report.problems() != 0 || !checkSchema()) {
         tree.clear();
         logWarning(WHO, "%s does not match the schema, every setting at its default", path);
@@ -536,6 +536,17 @@ bool Config::save() {
         return false;
     }
     files.openFull(path).rewrite(buffer, bytes, saving);
+    return true;
+}
+
+bool Config::write(char* out, size_t room, size_t& bytes) const {
+    const std::lock_guard<std::mutex> hold(mutex);
+    bytes = 0;
+    if (!tree.write(out, room, bytes)) {
+        DEBUG_LOG("Config::write: the text takes more than %u bytes\n", unsigned(room));
+        bytes = 0;
+        return false;
+    }
     return true;
 }
 

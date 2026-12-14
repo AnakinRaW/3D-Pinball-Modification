@@ -1,0 +1,10 @@
+priority: 40
+title: Match
+about: Score a goal through the blue ramp before the match clock runs out.
+start_on: [mode.tryouts.completed, counter.spins.done]
+timeout: 30s
+done_when: counter.caught.count >= 1
+counters:
+  caught: {events: shot.blue.hit, target: 1}
+on:
+  counter.caught.done: ["score += 1500000 * max(1, rank)", matches_won += 1]

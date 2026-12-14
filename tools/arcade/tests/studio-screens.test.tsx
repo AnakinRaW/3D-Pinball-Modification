@@ -290,7 +290,7 @@ function fakeModule(problems: (text: string) => LayoutProblem[] = () => []) {
       const found = problems(text);
       return { ok: !found.length, problems: found };
     },
-    layoutSchema: () => JSON.stringify(SCHEMA),
+    layoutSchema: () => SCHEMA,
     layoutColors: () => ({ cream: "#fff3d6", gold: "#ffc94a" }),
     layoutBoxes: () => m.boxes,
     layoutTransitions: (name: string) => (name === "curtain-view" ? ["close", "open"] : []),
@@ -555,6 +555,7 @@ describe("the layout editor", () => {
       "no-card",
       "end-game",
       "failed-device",
+      "reset-stats",
     ]);
     expect($("[data-preview=no-card]")!.textContent).toBe("No card");
     expect($(".screen-preview-row > span")!.textContent).toBe("Sample content");

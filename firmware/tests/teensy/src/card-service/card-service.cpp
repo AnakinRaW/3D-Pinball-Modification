@@ -34,9 +34,14 @@ constexpr size_t ANSWER_BYTES =
 constexpr char PATH[] = "/tests/card-service/file.bin";
 constexpr char MOVED[] = "/tests/card-service/moved.bin";
 
-/// The bytes the computer sends and the answers it gets, in the PSRAM.
-EXTMEM static uint8_t answers[ANSWER_BYTES];
-EXTMEM static uint8_t commands[FILE_BYTES + 8 * HEADER_BYTES];
+/// The bytes the computer sends and the answers it gets, then the file's bytes, one after the
+/// other in the PSRAM the programs share.
+constexpr size_t COMMAND_BYTES = FILE_BYTES + 8 * HEADER_BYTES;
+constexpr size_t COMMANDS_AT = test::scratchRoom(ANSWER_BYTES);
+constexpr size_t FILE_AT = COMMANDS_AT + test::scratchRoom(COMMAND_BYTES);
+static_assert(FILE_AT + FILE_BYTES <= test::SCRATCH_BYTES, "the buffers fit the scratch");
+static uint8_t* const answers = test::scratch();
+static uint8_t* const commands = test::scratch() + COMMANDS_AT;
 
 /// The computer's side: the bytes it has sent and the answers it got. The object stays in RAM1,
 /// whose start-up copies its virtual table pointer in, which RAM2 and the PSRAM do not.
@@ -51,7 +56,7 @@ public:
 
     bool answer(const uint8_t* head, size_t headBytes, const uint8_t* body,
                 size_t bodyBytes) override {
-        if (got + headBytes + bodyBytes > sizeof answers) {
+        if (got + headBytes + bodyBytes > ANSWER_BYTES) {
             return false;
         }
         memcpy(received + got, head, headBytes);
@@ -103,7 +108,7 @@ static void noRestart() {}
 static MemoryLink link;
 static io::CommandInput input(link);
 DMAMEM static CardService service(link, storage, noRestart);
-EXTMEM static uint8_t file[FILE_BYTES];
+static uint8_t* const file = test::scratch() + FILE_AT;
 static char seen[TEXT];
 static uint32_t longestUs = 0;
 

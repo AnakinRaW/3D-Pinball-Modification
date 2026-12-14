@@ -1,5 +1,6 @@
 #include "interrupt-priorities.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 
 namespace {
 
@@ -29,7 +30,7 @@ constexpr uint32_t PRIORITY_MASK = 0xFF;
 
 }   // namespace
 
-uint32_t checkInterruptPriorities() {
+FLASHMEM uint32_t checkInterruptPriorities() {
     uint32_t differ = 0;
     const char* first = nullptr;
     uint8_t firstSeen = 0;

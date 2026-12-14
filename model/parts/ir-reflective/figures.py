@@ -3,7 +3,7 @@ from figcheck import *
 
 MODEL = Model.at(__file__, "ir-reflective",
                  drawings=["ir-board-schematic.svg", "isolator-board-schematic.svg", "pulsed-schematic.svg",
-                           "continuous-schematic.svg", "variants/ir-board.svg", "ir-board-11.svg", "variants/ir-board-11-30x42.svg",
+                           "continuous-schematic.svg", "ir-board.svg",
                            "isolator-board.svg"],
                  documents=["../../firmware/drivers/ir-sensing.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()

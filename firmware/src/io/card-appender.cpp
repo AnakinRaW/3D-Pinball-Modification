@@ -1,8 +1,9 @@
 #include "card-appender.h"
 #include "core/clock.h"
 #include "logging/debug-log.h"
+#include <Arduino.h>
 
-void CardAppender::begin(AppendFile& f, uint32_t sizeBytes) {
+FLASHMEM void CardAppender::begin(AppendFile& f, uint32_t sizeBytes) {
     file = &f;
     position = sizeBytes;
     fresh = false;

@@ -27,6 +27,9 @@ public:
     /// Sets the variable to its start value and lets it fall from there, also where it falls.
     void start();
 
+    /// Starts as start() does, from @p value in place of the start value given at its creation.
+    void start(int64_t value);
+
     /// Holds the value where it stands, such as once a shot collected it.
     void stop();
 
@@ -43,6 +46,7 @@ protected:
 private:
     struct State {
         bool active = false;
+        int64_t from = 0;        // the value this start began at
         uint16_t step = 0;       // the steps taken
         uint32_t nextInUs = 0;   // the time to the next step while the player is not up
     };

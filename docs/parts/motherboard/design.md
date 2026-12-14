@@ -38,7 +38,7 @@ The GND rail joins the Teensy's three GND pins, the DFR0954's GND and the incomi
 
 ### Display
 
-The display bus leaves the board in one housing. Pin [5](../../pin-assignment.md "Backlight") reaches its backlight line through R1. R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
+The display bus leaves the board in three housings, one for each group of the Teensy's pins it uses. Pin [5](../../pin-assignment.md "Backlight") reaches its backlight line through R1. R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
 
 ### Break beam
 
@@ -71,6 +71,7 @@ Each part on the board is listed and counted by the subsystem it serves.
 | 1 | Teensy 4.1 | in socket headers in the middle of the board | [`research/teensy-4.1.md`](../../research/teensy-4.1.md) |
 | 1 | DFRobot DFR0954, MAX98357A amplifier module | in socket headers beside the Teensy | [audio](../audio/design.md#part-list) |
 | 1 | Microchip MCP23008-E/P, PDIP-18 | U1, on the port expander board | [port expander](../port-expander/design.md#part-list) |
+| 1 | Microchip MCP23008-E/P, PDIP-18 | U2, on the second port expander board | [port expander](../port-expander/design.md#part-list) |
 | 2 | 1N5819 Schottky diode, DO-41 | D1, D2 | [power](../power/design.md) |
 | 1 | 1.2 kΩ resistor | R1 | [display](../display/design.md#part-list) |
 | 1 | 220 Ω resistor | R2 | [break beam](../break-beam/design.md#part-list) |
@@ -78,4 +79,6 @@ Each part on the board is listed and counted by the subsystem it serves.
 | 1 | 100 kΩ resistor | R4 | [audio](../audio/design.md#part-list) |
 | 1 | 100 kΩ resistor | R8 | [display](../display/design.md#part-list) |
 | 2 | 4.7 kΩ resistor | R5, R6, on the port expander board | [port expander](../port-expander/design.md#part-list) |
+| 1 | 4.7 kΩ resistor | R7 | [port expander](../port-expander/design.md#part-list) |
 | 1 | 100 nF ceramic capacitor | C1, on the port expander board | [port expander](../port-expander/design.md#part-list) |
+| 1 | 100 nF ceramic capacitor | C2, on the second port expander board | [port expander](../port-expander/design.md#part-list) |

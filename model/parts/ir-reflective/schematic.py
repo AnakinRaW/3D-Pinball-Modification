@@ -103,14 +103,15 @@ ISO.net("3V3-TEENSY", "J-IR-TEENSY.1", "U3.VCC1", "C3.1", color="yellow", label=
         rail=TEENSY_RAIL)
 ISO.net("GND1", "J-IR-TEENSY.8", "U3.GND1", "C3.2", color="black", label="GND", rail="gnd")
 
-# the board's side, U3's side 2 to J-IR-ISO, SCK, MOSI and ADC-DOUT joined from their two leads
-ISO.net("SCK-2", "U3.OUTA", "J-IR-ISO.2", "J-IR-ISO.3", color="blue", label="SCK (board)")
-ISO.net("MOSI-2", "U3.OUTB", "J-IR-ISO.4", "J-IR-ISO.5", color="blue", label="MOSI (board)")
-ISO.net("CS-A-2", "U3.OUTC", "J-IR-ISO.6", color="blue", label="CS-A (board)")
-ISO.net("CS-B-2", "U3.OUTD", "J-IR-ISO.7", color="blue", label="CS-B (board)")
-ISO.net("CLOCK-2", "U3.OUTE", "J-IR-ISO.8", color="blue", label="CLOCK (board)")
-ISO.net("ADC-DOUT", "U3.INF", "R36.2", "J-IR-ISO.9", "J-IR-ISO.10", color="green",
+# the board's side, U3's side 2 to J-IR-ISO in two housings: pins 1 to 6 for U1's lines and the
+# supply, pins 7 to 11 for U2's lines and CLOCK; SCK, MOSI and ADC-DOUT reach one pin in each
+ISO.net("SCK-2", "U3.OUTA", "J-IR-ISO.2", "J-IR-ISO.7", color="blue", label="SCK (board)")
+ISO.net("MOSI-2", "U3.OUTB", "J-IR-ISO.3", "J-IR-ISO.8", color="blue", label="MOSI (board)")
+ISO.net("CS-A-2", "U3.OUTC", "J-IR-ISO.4", color="blue", label="CS-A (board)")
+ISO.net("CS-B-2", "U3.OUTD", "J-IR-ISO.9", color="blue", label="CS-B (board)")
+ISO.net("CLOCK-2", "U3.OUTE", "J-IR-ISO.10", color="blue", label="CLOCK (board)")
+ISO.net("ADC-DOUT", "U3.INF", "R36.2", "J-IR-ISO.5", "J-IR-ISO.11", color="green",
         label="ADC-DOUT")
 ISO.net("3V3", "J-IR-ISO.1", "U3.VCC2", "C4.1", "R36.1", color="yellow", label="3V3",
         rail="3V3")
-ISO.net("GND", "J-IR-ISO.11", "U3.GND2", "C4.2", color="black", label="GND", rail="gnd")
+ISO.net("GND", "J-IR-ISO.6", "U3.GND2", "C4.2", color="black", label="GND", rail="gnd")

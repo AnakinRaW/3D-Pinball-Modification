@@ -214,6 +214,7 @@ static void testArithmetic() {
     TEST_ASSERT_EQUAL_INT64(2000, eval("2s"));
     TEST_ASSERT_EQUAL_INT64(1500, eval("1500ms"));
     TEST_ASSERT_EQUAL_INT64(2500, eval("2s + 500ms"));
+    TEST_ASSERT_EQUAL_INT64(120000, eval("2min"));
 }
 
 static void testLogic() {
@@ -327,7 +328,7 @@ static void testMistakes() {
     refusedAt("lanes + 1)", 10, "nothing open here");
     refusedAt("lanes 3", 7, "operator expected");
     refusedAt("3 lanes", 3, "operator expected");
-    refusedAt("2h", 1, "unit unknown, s or ms");
+    refusedAt("2h", 1, "unit unknown, ms, s or min");
     refusedAt("9223372036854775808", 1, "number too large");
     refusedAt("9223372036854776s", 1, "number too large");
     refusedAt("heroes", 1, "a list needs an index");

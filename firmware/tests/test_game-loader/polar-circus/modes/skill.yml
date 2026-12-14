@@ -1,0 +1,74 @@
+priority: 40
+title: "Skill Shot"
+about: "Any lit shot at the start of a ball. Each one made multiplies the next and goes dark."
+start_on: [ball_released]
+timeout: 10s
+timers:
+  quick: 3s
+counters:
+  switches: {events: [top_lane_passed, ramp_passed, ball_in_scoop, sea_lion_shot], target: 4}
+steps:
+  - {text: "Launch the ball. Every shot not yet made as a skill shot is lit.", shots: [main]}
+  - {text: "A lit shot within {quick.time} is a super skill shot worth double.", shots: [main]}
+  - {text: "Four switches end the chance.", shots: []}
+on:
+  "mode.skill.started":
+    - "timer.start quick"
+  "mode.skill.started{skill_used[0] == 0}":
+    - "light lane_1"
+  "shot.lane_1.collected":
+    - "skill_used[0] = 1"
+    - "score += 1000000 * skill_x * (1 + timer.quick.running)"
+    - "skill_x += 1"
+    - "stop"
+  "mode.skill.started{skill_used[1] == 0}":
+    - "light lane_2"
+  "shot.lane_2.collected":
+    - "skill_used[1] = 1"
+    - "score += 1000000 * skill_x * (1 + timer.quick.running)"
+    - "skill_x += 1"
+    - "stop"
+  "mode.skill.started{skill_used[2] == 0}":
+    - "light lane_3"
+  "shot.lane_3.collected":
+    - "skill_used[2] = 1"
+    - "score += 1000000 * skill_x * (1 + timer.quick.running)"
+    - "skill_x += 1"
+    - "stop"
+  "mode.skill.started{skill_used[3] == 0}":
+    - "light green"
+  "shot.green.collected":
+    - "skill_used[3] = 1"
+    - "score += 1000000 * skill_x * (1 + timer.quick.running)"
+    - "skill_x += 1"
+    - "stop"
+  "mode.skill.started{skill_used[4] == 0}":
+    - "light blue"
+  "shot.blue.collected":
+    - "skill_used[4] = 1"
+    - "score += 1000000 * skill_x * (1 + timer.quick.running)"
+    - "skill_x += 1"
+    - "stop"
+  "mode.skill.started{skill_used[5] == 0}":
+    - "light red"
+  "shot.red.collected":
+    - "skill_used[5] = 1"
+    - "score += 1000000 * skill_x * (1 + timer.quick.running)"
+    - "skill_x += 1"
+    - "stop"
+  "mode.skill.started{skill_used[6] == 0}":
+    - "light scoop"
+  "shot.scoop.collected":
+    - "skill_used[6] = 1"
+    - "score += 1000000 * skill_x * (1 + timer.quick.running)"
+    - "skill_x += 1"
+    - "stop"
+  "mode.skill.started{skill_used[7] == 0}":
+    - "light whirlpool"
+  "shot.whirlpool.collected":
+    - "skill_used[7] = 1"
+    - "score += 1000000 * skill_x * (1 + timer.quick.running)"
+    - "skill_x += 1"
+    - "stop"
+  "counter.switches.done":
+    - "stop"

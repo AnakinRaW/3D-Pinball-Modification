@@ -8,7 +8,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <vector>
+#include "components/lamps.h"
+#include "components/rotating-sea-lion.h"
 #include "game/free-play.h"
+#include "game/machine.h"
+#include "game/rules/interpreter/game-interpreter.h"
 #include "host/host-screens.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
@@ -19,9 +23,12 @@
 #include "host/views/post-game/high-scores-view.h"
 #include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
+#include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/effects-view.h"
+#include "host/views/settings/extras-view.h"
+#include "host/views/settings/game-list-view.h"
+#include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
@@ -39,6 +46,7 @@
 #include "host/views/test/test-menu-view.h"
 #include "host/views/test/toggle-test-view.h"
 #include "host/views/view-files.h"
+#include "video-simulator.h"
 
 namespace {
 
@@ -53,7 +61,6 @@ constexpr uint32_t MARK_STEP_MS = 1500;     // a mark of the made-up touch calib
 constexpr uint32_t LAUNCH_MS = 1500;        // host-screens.md: t_launch_card
 constexpr uint32_t CURTAIN_HOLD_MS = HostScreens::CURTAIN_HOLD_MS;
 constexpr uint8_t COUNTDOWN_S = 15;            // host-screens.md: t_play_again
-constexpr uint8_t TURN_S = 5;                  // the host's turn between the list and the champions
 constexpr size_t HISTORY_MAX = 16;             // the pages Back can return through
 constexpr char BACK[] = "<back>";              // a step that returns to the page before
 constexpr char NEXT_PLAYER[] = "<next>";       // a step to the next player's name
@@ -61,6 +68,8 @@ constexpr char TO_LAUNCH[] = "<launch>";       // a step through the curtain to 
 constexpr char TO_GAMES[] = "<games>";         // a step through the curtain to the games
 constexpr char PLAY_PREVIEW[] = "<preview>";   // a step that plays the game's preview
 constexpr int32_t FREE_PLAY_TAPS = 3;          // the taps the made-up free play has scored
+// the points of the first three players of the made-up free play with four players
+constexpr int64_t FOUR_PLAYERS_POINTS[] = {1288000, 980000, 212000};
 
 GalleryNote noteFn = nullptr;
 GalleryGo goFn = nullptr;
@@ -114,9 +123,20 @@ CurtainView curtain;
 CurtainView closedCurtain;   // the closed curtain as a picture
 GameOverView gameOver;
 GamesView games;
-FreePlay freePlay;   // the built-in game, whose slide the gallery shows
+Screen* screenShown = nullptr;   // the screen the gallery's games run on
+Lighting noLighting;             // without chains, so the gallery's games light nothing
+Lamps noLamps(noLighting);
+RotatingSeaLion noSeaLion;
+// the built-in game, whose slide the gallery shows, once with one player and once with four
+GameInterpreter freePlay(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
+GameInterpreter freePlayFour(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
+bool freePlayStarted = false;
+bool freePlayFourStarted = false;
 SettingsView settings;
-EffectsView effects;
+GameListView gameList;
+RuleCardView ruleCard;
+GameSettingsView gameSettings;
+ExtrasView extras;
 LevelsView levels;
 ServiceView service;
 SensorsView sensors;
@@ -276,9 +296,10 @@ const GamesView::Game GAMES[] = {
 const char* const GAME_IDS[] = {"classic", "croc-ride", "space-run"};
 static_assert(sizeof(GAME_IDS) / sizeof(GAME_IDS[0]) == sizeof(GAMES) / sizeof(GAMES[0]),
               "every game has its directory");
-const Step GAMES_STEPS[] = {{"PLAY", TO_LAUNCH},          {"SETTINGS", "settings"},
-                            {"STATUS", "warning-lights"}, {"SHOWN", nullptr},
-                            {"PREVIEW", PLAY_PREVIEW},    {"MUTE", nullptr}};
+const Step GAMES_STEPS[] = {
+    {"PLAY", TO_LAUNCH}, {"SETTINGS", "settings"},  {"STATUS", "warning-lights"},
+    {"SHOWN", nullptr},  {"PREVIEW", PLAY_PREVIEW}, {"MUTE", nullptr},
+    {"RULES", "rules"}};
 
 void playPreview(int32_t index) {
     lv_obj_t* viewport = games.preview();
@@ -311,24 +332,69 @@ void openCurtain(lv_timer_t* t) {
     lv_timer_set_period(t, curtain.openMs());
 }
 
-/// Lets a free play score its taps, once, so its slide shows a score.
-void scoreTaps(FreePlay& game) {
-    game.play();
-    while (game.score(0) < FREE_PLAY_TAPS * FreePlay::POINTS) {
-        game.event({0, EventType::SCREEN_TAPPED, 0, 0});
+/// Shows a game's slides in @p stage, and starts the game into Play the first time.
+///
+/// The game runs on the simulator's screen, sounds and files, on lamps without chains and on a sea
+/// lion that never turns.
+///
+/// @return  True the first time.
+bool playOn(GameInterpreter& game, lv_obj_t* stage, bool& started) {
+    game.stage(stage);
+    if (started) {
+        return false;
     }
+    started = true;
+    static Machine machine{*screenShown, videoSounds(), noLamps,    *videoPlayer(),
+                           videoFiles(), noSeaLion,     viewFiles()};
+    game.check(machine);
+    game.start(machine);
+    game.play();
+    return true;
 }
 
-/// Shows free play's slide over black, as the game's slide stands over the screen's background.
-void freePlayScene(lv_obj_t* parent) {
+/// Gets a black object across the parent, as the screen's background behind the game's slide.
+lv_obj_t* blackBehind(lv_obj_t* parent) {
     lv_obj_t* back = lv_obj_create(parent);
     lv_obj_remove_style_all(back);
     lv_obj_set_size(back, lv_pct(100), lv_pct(100));
     lv_obj_set_style_bg_color(back, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(back, LV_OPA_COVER, 0);
-    scoreTaps(freePlay);
-    freePlay.buildSlide(back, viewFiles());
-    noteBuilt("free-play/play", freePlay.built());
+    return back;
+}
+
+/// Shows free play's slide during the first player's turn, where + PLAYER adds a player.
+void freePlayScene(lv_obj_t* parent) {
+    lv_obj_t* back = blackBehind(parent);
+    if (playOn(freePlay, back, freePlayStarted)) {
+        while (freePlay.score(0) < FREE_PLAY_TAPS * FREE_PLAY_POINTS) {
+            freePlay.event({0, EventType::SCREEN_TAPPED, 0, 0});
+        }
+    }
+    noteBuilt("free-play/play", *freePlay.slideOf(FREE_PLAY_MODE));
+}
+
+/// Taps points for the player of free play whose turn it is.
+void tapPoints(GameInterpreter& game, int64_t points) {
+    const uint8_t p = game.currentPlayer();
+    while (game.score(p) < points) {
+        game.event({0, EventType::SCREEN_TAPPED, 0, 0});
+    }
+}
+
+/// Shows free play's slide with four players, during the third player's turn.
+void freePlayFourScene(lv_obj_t* parent) {
+    lv_obj_t* back = blackBehind(parent);
+    if (playOn(freePlayFour, back, freePlayFourStarted)) {
+        while (freePlayFour.addPlayer()) {
+        }
+        for (const int64_t points : FOUR_PLAYERS_POINTS) {
+            tapPoints(freePlayFour, points);
+            if (freePlayFour.currentPlayer() + 1u < sizeof FOUR_PLAYERS_POINTS / sizeof(int64_t)) {
+                freePlayFour.event({0, EventType::SCREEN_HELD, 0, 0});
+            }
+        }
+    }
+    noteBuilt("free-play/play", *freePlayFour.slideOf(FREE_PLAY_MODE));
 }
 
 void curtainScene(lv_obj_t* parent) {
@@ -357,16 +423,121 @@ void curtainClosed(lv_obj_t* parent) {
 
 const Step SETTINGS_STEPS[] = {{"BACK", BACK},         {"SOUND", "sound"},
                                {"LIGHTS", "lights"},   {"STATUS", "warning-lights"},
-                               {"SERVICE", "service"}, {"EFFECTS", "effects"}};
-const Step EFFECTS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
+                               {"SERVICE", "service"}, {"SETTINGS", "extras"},
+                               {"GAMES", "game-list"}};
+const Step GAME_LIST_STEPS[] = {{"BACK", BACK}, {"GAME", "game-settings"}};
+const Step GAME_SETTINGS_STEPS[] = {{"BACK", BACK},
+                                    {"SETTING", nullptr},
+                                    {"SETTINGS", nullptr},
+                                    {"STATS", nullptr},
+                                    {"RESET STATS", "reset-stats"}};
+const Step RESET_STEPS[] = {{"RESET", "game-stats-reset"}, {"CANCEL", BACK}};
+
+// Made-up games of Game settings, each with what its page holds.
+const GameListView::Game GALLERY_GAMES[] = {{"Free Play", "No settings, stats only"},
+                                            {"Star Hunt", "3 settings"},
+                                            {"Circus Night", "2 settings"},
+                                            {"Ball Buster", "1 setting"}};
+
+void gameListPage(lv_obj_t* parent) {
+    gameList.build(parent, GALLERY_GAMES, sizeof GALLERY_GAMES / sizeof GALLERY_GAMES[0], pressed,
+                   const_cast<Step*>(GAME_LIST_STEPS));
+    noteBuilt("game-list-view", gameList.built());
+}
+
+// A made-up game's statistics, as its tab STATS shows them.
+const GameSettingsView::Entry GALLERY_ENTRIES[] = {
+    {"ANNA", 1204500}, {"BEN", 987250}, {"CLARA", 640100}, {"BEN", 512800}, {"DAVID", 233450}};
+const GameSettingsView::Record GALLERY_RECORDS[] = {{"Sea Lion Spinner", "BEN", 42}};
+const GameSettingsView::Stat GALLERY_STATS[] = {{"Games played", 37}};
+const GameSettingsView::Stat GALLERY_NO_STATS[] = {{"Games played", 0}};
+
+// A made-up game's settings, each with its values, which a tap moves on.
+struct GallerySetting {
+    const char* label;
+    const char* const* values;
+    uint8_t count;
+    uint8_t value;
+};
+const char* const BALL_VALUES[] = {"1", "2", "3", "4", "5"};
+const char* const LEVEL_VALUES[] = {"easy", "normal", "hard"};
+const char* const SAVE_VALUES[] = {"off", "5 s", "10 s"};
+GallerySetting gallerySettings[] = {
+    {"Balls", BALL_VALUES, 5, 2},
+    {"Difficulty", LEVEL_VALUES, 3, 1},
+    {"Ball save", SAVE_VALUES, 3, 1},
+};
+GameSettingsView::Setting settingRows[3];
+
+void gameSettingsPressed(uint8_t action, int32_t value, void* context) {
+    pressed(action, value, context);
+    if (action == GameSettingsView::SETTING && value >= 0 && value < 3) {
+        GallerySetting& s = gallerySettings[value];
+        s.value = uint8_t((s.value + 1) % s.count);
+        gameSettings.show(uint8_t(value), s.values[s.value]);
+    }
+}
+
+void gameSettingsPage(lv_obj_t* parent) {
+    for (uint8_t i = 0; i < 3; ++i) {
+        settingRows[i] = {gallerySettings[i].label,
+                          gallerySettings[i].values[gallerySettings[i].value]};
+    }
+    GameSettingsView::Stats stats;
+    stats.entries = GALLERY_ENTRIES;
+    stats.entryCount = 5;
+    stats.records = GALLERY_RECORDS;
+    stats.recordCount = 1;
+    stats.values = GALLERY_STATS;
+    stats.valueCount = 1;
+    gameSettings.build(parent, "STAR HUNT", settingRows, 3, stats, false, gameSettingsPressed,
+                       const_cast<Step*>(GAME_SETTINGS_STEPS));
+    noteBuilt("game-settings-view", gameSettings.built());
+}
+
+/// Shows a game's page on STATS, with its statistics or after their reset.
+void gameStats(lv_obj_t* parent, bool reset) {
+    GameSettingsView::Stats stats;
+    if (!reset) {
+        stats.entries = GALLERY_ENTRIES;
+        stats.entryCount = 5;
+        stats.records = GALLERY_RECORDS;
+        stats.recordCount = 1;
+        stats.values = GALLERY_STATS;
+    } else {
+        stats.values = GALLERY_NO_STATS;
+    }
+    stats.valueCount = 1;
+    gameSettings.build(parent, "STAR HUNT", settingRows, 3, stats, true, gameSettingsPressed,
+                       const_cast<Step*>(GAME_SETTINGS_STEPS));
+    noteBuilt("game-settings-view", gameSettings.built());
+}
+
+void resetStats(lv_obj_t* parent) {
+    gameStats(parent, false);
+    NoticeView::Notice n;
+    n.tone = Tone::FAULT;
+    n.title = "RESET STATS?";
+    n.lines[0] = {Light::WORKS, false,
+                  "Deletes the high scores, the champions and the counts of STAR HUNT for good.",
+                  ""};
+    n.count = 1;
+    n.primary = "RESET";
+    n.primaryPlaque = controls::Plaque::RED;
+    n.secondary = "CANCEL";
+    n.modal = true;
+    n.width = NoticeView::DIALOG_PX;
+    buildNotice(overNotice, parent, n, RESET_STEPS);
+}
+const Step EXTRAS_STEPS[] = {{"BACK", BACK}, {"ANIMATED", nullptr}, {"BOOT FILM", nullptr}};
 bool bootFilm = true;   // the boot film's switch, which the host saves for the next start
 
-void effectsPressed(uint8_t action, int32_t value, void* context) {
+void extrasPressed(uint8_t action, int32_t value, void* context) {
     // The host keeps both choices in the saved settings. Every sunburst follows the first at once,
     // the boot film the second at the next start.
-    if (action == EffectsView::ANIMATED) {
+    if (action == ExtrasView::ANIMATED) {
         controls::setAnimated(value != 0);
-    } else if (action == EffectsView::BOOT_FILM) {
+    } else if (action == ExtrasView::BOOT_FILM) {
         bootFilm = value != 0;
     }
     pressed(action, value, context);
@@ -380,16 +551,18 @@ void settingsPage(lv_obj_t* parent) {
     s.lights = lights;
     s.status = "1 fault \xC2\xB7 3 warnings";
     s.fault = true;
+    s.extras = "Background turns";
+    s.games = "4 games";
     settings.build(parent, s, pressed, const_cast<Step*>(SETTINGS_STEPS));
     noteBuilt("settings-view", settings.built());
 }
 
-void effectsPage(lv_obj_t* parent) {
-    EffectsView::State s;
+void extrasPage(lv_obj_t* parent) {
+    ExtrasView::State s;
     s.animated = controls::isAnimated();
     s.bootFilm = bootFilm;
-    effects.build(parent, s, effectsPressed, const_cast<Step*>(EFFECTS_STEPS));
-    noteBuilt("effects-view", effects.built());
+    extras.build(parent, s, extrasPressed, const_cast<Step*>(EXTRAS_STEPS));
+    noteBuilt("extras-view", extras.built());
 }
 
 // -- in a game
@@ -432,6 +605,24 @@ void endGame(lv_obj_t* parent) {
 }
 
 /// Opens the host's menu over the running game.
+// A made-up game's rule card, as the info button beside Play and the menu's open it.
+const RuleCardView::Line GALLERY_RULES[] = {
+    {"TOP LANES", "Roll over all three lanes to light the next star."},
+    {"SEA LION", "Every spin scores 1,000. Five spins light the scoop."},
+    {"SCOOP", "Starts the lit mission."},
+    {"MISSIONS", "Finish three missions to light STAR HUNT."}};
+const Step RULES_STEPS[] = {{"BACK", BACK}};
+
+void rulesPage(lv_obj_t* parent, bool inGame) {
+    RuleCardView::Card c;
+    c.heading = "STAR HUNT \u00B7 3 BALLS \u00B7 1 TO 4 PLAYERS";
+    c.lines = GALLERY_RULES;
+    c.count = sizeof GALLERY_RULES / sizeof GALLERY_RULES[0];
+    c.inGame = inGame;
+    ruleCard.build(parent, c, pressed, const_cast<Step*>(RULES_STEPS));
+    noteBuilt("rule-card-view", ruleCard.built());
+}
+
 void menuScene(lv_obj_t* parent) {
     gameRuns(parent);
     const Slide* menu = menuFn != nullptr ? menuFn() : nullptr;
@@ -454,11 +645,12 @@ void deviceWorks(lv_obj_t* parent) {
 // -----------------------------------------------------------------------------------
 
 // The results of the games that ended, each player with the place made in the game's list
-const NameFor THREE_PLAYERS[] = {{1, 3, 980120}, {2, 2, 1288450}, {3, 0, 212300}};
-const NameFor BEST_OF_TWO[] = {{1, 1, 1402760}, {2, 0, 655300}};
-const NameFor ONE_IN_LIST[] = {{1, 4, 744600}};
-const NameFor ONE_BEST[] = {{1, 1, 1402760}};
-const NameFor ONE_MISSED[] = {{1, 0, 212300}};
+const NameFor THREE_PLAYERS[] = {
+    {1, 3, 980120, 3}, {2, 2, 1288450, 3, "SEA LION SPINNER"}, {3, 0, 212300, 3}};
+const NameFor BEST_OF_TWO[] = {{1, 1, 1402760, 2}, {2, 0, 655300, 2}};
+const NameFor ONE_IN_LIST[] = {{1, 4, 744600, 1}};
+const NameFor ONE_BEST[] = {{1, 1, 1402760, 1, "SEA LION SPINNER"}};
+const NameFor ONE_MISSED[] = {{1, 0, 212300, 1}};
 
 const NameFor* ended = THREE_PLAYERS;   // the players of the game that ended
 uint8_t endedCount = 3;
@@ -467,7 +659,8 @@ uint8_t asking = 0;   // the player the name pages ask
 const Step OVER_STEPS[] = {{"GO ON", "choose-name"}};
 const Step CHOOSE_STEPS[] = {{"SKIP", NEXT_PLAYER}, {"NAME", NEXT_PLAYER}, {"OTHER", "name"}};
 const Step NAME_STEPS[] = {{"SKIP", NEXT_PLAYER}, {"KEY", nullptr}, {"OK", NEXT_PLAYER}};
-const Step SCORES_STEPS[] = {{"GAMES", TO_GAMES}, {"PLAY AGAIN", TO_LAUNCH}};
+const Step SCORES_STEPS[] = {
+    {"GAMES", TO_GAMES}, {"PLAY AGAIN", TO_LAUNCH}, {"TOP 5", nullptr}, {"CHAMPIONS", nullptr}};
 
 /// Shows Game over for @p players, whom the name pages then ask in turn.
 template <uint8_t N> void showGameOver(lv_obj_t* parent, const NameFor (&players)[N]) {
@@ -505,8 +698,10 @@ void gameOverSingleMissed(lv_obj_t* parent) {
 
 void chooseNamePage(lv_obj_t* parent) {
     static const char* const NAMES[] = {"LEA", "ANNA", "MAXI", "JULE", "TOM", "PAPA"};
-    chooseName.build(parent, ended[asking % endedCount], NAMES, 6, true, pressed,
-                     const_cast<Step*>(CHOOSE_STEPS));
+    // The first player took LEA, so the later players see the others.
+    const uint8_t taken = asking % endedCount == 0 ? 0 : 1;
+    chooseName.build(parent, ended[asking % endedCount], NAMES + taken, uint8_t(6 - taken),
+                     taken == 0, pressed, const_cast<Step*>(CHOOSE_STEPS));
     noteBuilt("choose-name-view", chooseName.built());
 }
 
@@ -522,7 +717,6 @@ void countDown(lv_timer_t*) {
         return;
     }
     highScores.setCountdown(uint8_t(COUNTDOWN_S - ticks));
-    highScores.showChampions(ticks / TURN_S % 2 == 1);
 }
 
 void highScoresPage(lv_obj_t* parent) {
@@ -537,6 +731,18 @@ void highScoresPage(lv_obj_t* parent) {
                      const_cast<Step*>(SCORES_STEPS));
     noteBuilt("high-scores-view", highScores.built());
     every(COUNTDOWN_MS, countDown);
+}
+
+void highScoresChampions(lv_obj_t* parent) {
+    highScoresPage(parent);
+    highScores.showChampions(true);
+}
+
+void chooseNameSecond(lv_obj_t* parent) {
+    ended = THREE_PLAYERS;
+    endedCount = 3;
+    asking = 1;
+    chooseNamePage(parent);
 }
 
 // -- sound and lights
@@ -950,13 +1156,24 @@ const Entry SCENES[] = {
     {{"broken-game", "A game that cannot start", "games"},
      [](lv_obj_t* p) { gameChoice(p, 1); },
      false},
+    {{"rules", "Rule card", "games"}, [](lv_obj_t* p) { rulesPage(p, false); }, false},
     {{"curtain", "Curtain", "games"}, curtainScene, false},
     {{"curtain-closed", "Curtain, closed", "games"}, curtainClosed, false},
-    {{"settings", "Settings", "settings"}, settingsPage, false},
-    {{"effects", "Effects", "settings"}, effectsPage, false},
+    {{"settings", "Menu", "settings"}, settingsPage, false},
+    {{"extras", "Settings", "settings"}, extrasPage, false},
+    {{"game-list", "Game settings", "settings"}, gameListPage, false},
+    {{"game-settings", "A game's settings", "settings"}, gameSettingsPage, false},
+    {{"game-stats", "A game's stats", "settings"}, [](lv_obj_t* p) { gameStats(p, false); }, false},
+    {{"reset-stats", "Reset a game's stats", "settings"}, resetStats, false},
+    {{"game-stats-reset", "A game's stats, reset", "settings"},
+     [](lv_obj_t* p) { gameStats(p, true); },
+     false},
     {{"game-runs", "Game runs", "in-game"}, gameRuns, true},
     {{"menu", "Menu", "in-game"}, menuScene, true},
     {{"end-game", "End the game", "in-game"}, endGame, true},
+    {{"rules-in-game", "Rule card in a game", "in-game"},
+     [](lv_obj_t* p) { rulesPage(p, true); },
+     false},
     {{"device-fails", "A device fails", "in-game"}, deviceFails, true},
     {{"device-works", "A device works again", "in-game"}, deviceWorks, true},
     {{"game-over", "Game over", "post-game"}, gameOverPage, false},
@@ -970,7 +1187,11 @@ const Entry SCENES[] = {
      false},
     {{"choose-name", "Choose a name", "post-game"}, chooseNamePage, false},
     {{"name", "Name", "post-game"}, namePage, false},
+    {{"choose-name-second", "Choose a name, second of three", "post-game"},
+     chooseNameSecond,
+     false},
     {{"high-scores", "High scores", "post-game"}, highScoresPage, false},
+    {{"high-scores-champions", "High scores, champions", "post-game"}, highScoresChampions, false},
     {{"sound", "Sound", "settings"}, soundPage, false},
     {{"lights", "Lights", "settings"}, lightsPage, false},
     {{"warning-lights", "Warning lights", "status"}, warningLightsPage, false},
@@ -990,6 +1211,7 @@ const Entry SCENES[] = {
     {{"test-card", "Memory card", "test"}, cardTestPage, false},
     {{"test-toggle", "Toggle", "test"}, toggleTestPage, false},
     {{"free-play", "Free play", "games"}, freePlayScene, false},
+    {{"free-play-four", "Free play with four players", "games"}, freePlayFourScene, false},
 };
 constexpr size_t SCENE_COUNT = sizeof(SCENES) / sizeof(SCENES[0]);
 GalleryScene table[SCENE_COUNT];
@@ -1025,7 +1247,9 @@ void follow(const char* to) {
 
 }   // namespace
 
-void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview, GalleryMenu menu) {
+void galleryBegin(Screen& screen, GalleryNote note, GalleryGo go, GalleryPreview preview,
+                  GalleryMenu menu) {
+    screenShown = &screen;
     previewFn = preview;
     menuFn = menu;
     noteFn = note;

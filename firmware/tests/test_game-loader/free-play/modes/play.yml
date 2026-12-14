@@ -1,0 +1,8 @@
+priority: 0
+slide: play.yml
+lamps:
+  perimeter_left: rainbow
+on:
+  screen_tapped: score += points
+  toggle_switched: score += points
+  screen_held: ball.end

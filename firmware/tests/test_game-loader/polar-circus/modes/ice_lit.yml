@@ -1,0 +1,21 @@
+priority: 30
+title: "Icebreaker Ready"
+about: "The next blue ramp starts the icebreaker's next feature."
+steps:
+  - {text: "Two red ramps qualify the icebreaker, two blue ramps ready it.", shots: [red, blue]}
+  - {text: "The next blue ramp starts a feature: full steam, the moon, the dogfight or the cloud city.", shots: [blue]}
+on:
+  "mode.ice_lit.started":
+    - "light blue white"
+  "shot.blue.collected{ice_next % 4 == 0}":
+    - "start steam"
+    - "stop"
+  "shot.blue.collected{ice_next % 4 == 1}":
+    - "start moon"
+    - "stop"
+  "shot.blue.collected{ice_next % 4 == 2}":
+    - "start dogfight"
+    - "stop"
+  "shot.blue.collected{ice_next % 4 == 3}":
+    - "start cloud"
+    - "stop"

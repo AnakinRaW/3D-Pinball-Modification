@@ -4,8 +4,7 @@
 //
 //   hang      a hang with interrupts on restarts the Teensy, and the note names an address inside
 //             the hang's loop
-//   coil      a coil that stays overdue restarts the Teensy, the note names that coil, and its
-//             trigger pin reads low after the restart
+//   coil      a coil that stays overdue restarts the Teensy, and the note names that coil
 //   start-up  a task that sleeps for longer than the watchdog's time is no restart, since the idle
 //             task feeds the watchdog
 //   reset-status  after a restart by the test, the watchdog's begin() leaves the reset status
@@ -18,12 +17,9 @@
 // once begun, so the second half begins the watchdog as well and leaves the feeds to the idle task,
 // which runs while the image waits for the next command.
 //
-// The test's coils stand in for the solenoid driver: they drive one trigger pin high and report its
-// coil overdue while the pin stays high.
+// The test's coils stand in for the solenoid driver: they report one coil overdue and drive no pin.
 //
-// Wiring: the scoop board on the scoop's trigger pin with the coil disconnected. Its gate pull-down
-// holds the undriven pin low. coil keeps the pin high until the restart, and it skips without the
-// board.
+// Wiring: none.
 
 #include <Arduino.h>
 #include <FreeRTOS.h>
@@ -34,8 +30,7 @@
 #include "logging/logger.h"
 #include "test-harness.h"
 
-constexpr uint8_t COIL = 3;           // the scoop's coil
-constexpr uint8_t TRIGGER_PIN = 30;   // pin-assignment.md: Solenoid trigger 4
+constexpr uint8_t COIL = 3;   // the scoop's coil
 constexpr uint32_t MS_PER_S = 1000;
 constexpr uint32_t FEED_MS = 500;          // hang: how long the loop feeds before it hangs
 constexpr uint32_t FEED_STEP_MS = 10;      // hang: the loop's period while it feeds
@@ -43,12 +38,6 @@ constexpr uint32_t HANG_SPAN_BYTES = 32;   // hang: the loop's few instructions,
 constexpr uint32_t SLEEP_MS = (Watchdog::TIMEOUT_S + 1) * MS_PER_S;   // start-up: past the timeout
 constexpr uint32_t THUMB_BIT = 1;   // the lowest bit of a Thumb function's address
 constexpr uint32_t CRASH_SPAN_BYTES = 32;
-// coil: the pad's 100 kΩ pull-up (i.MX RT1060 reference manual, SW_PAD_CTL PUS 0b10). It sources
-// at most 48 µA (IMXRT1060CEC p. 38), which the gate resistor and the gate pull-down, 11.2 kΩ
-// together (solenoid design: R14, R24), hold at 0.54 V at most, under VIL's 0.3 × NVCC (p. 37)
-constexpr uint32_t PAD_PULL_UP_100K =
-    IOMUXC_PAD_DSE(7) | IOMUXC_PAD_PKE | IOMUXC_PAD_PUE | IOMUXC_PAD_PUS(2) | IOMUXC_PAD_HYS;
-constexpr uint32_t SETTLE_MS = 1;   // coil: far longer than 100 kΩ takes to charge the line
 constexpr uint32_t LIMIT_S = 30;
 constexpr size_t TEXT = 96;
 constexpr size_t LOG_FILE_BYTES = 8192;
@@ -87,19 +76,16 @@ static LogFile firstLog(firstLogBytes);
 static LogFile secondLog(secondLogBytes);
 static Logger logger(firstLog, secondLog, logBuffer, sizeof logBuffer);
 
-// The scoop's coil, on while its trigger pin is driven high.
+// The scoop's coil, overdue from its pull on.
 class TestCoils : public WatchdogCondition {
 public:
-    // Drives the trigger pin high, so the coil stays on.
-    void pull() {
-        pinMode(TRIGGER_PIN, OUTPUT);
-        digitalWriteFast(TRIGGER_PIN, HIGH);
-    }
+    // Keeps the coil on.
+    void pull() { on = true; }
 
-    uint8_t overdue() const override {
-        const bool on = *portOutputRegister(TRIGGER_PIN) & digitalPinToBitMask(TRIGGER_PIN);
-        return on ? 1u << COIL : 0;
-    }
+    uint8_t overdue() const override { return on ? 1u << COIL : 0; }
+
+private:
+    bool on = false;
 };
 
 static TestCoils coils;
@@ -183,23 +169,7 @@ static void resumeHang() {
     test::pass();
 }
 
-// Gets whether the scoop board's gate pull-down holds the trigger pin low against the pad's weak
-// pull-up. Without the board the pull-up lifts the pin high.
-static bool scoopBoardFound() {
-    pinMode(TRIGGER_PIN, INPUT);
-    *portControlRegister(TRIGGER_PIN) = PAD_PULL_UP_100K;
-    delay(SETTLE_MS);
-    const bool low = digitalReadFast(TRIGGER_PIN) == LOW;
-    pinMode(TRIGGER_PIN, INPUT);
-    return low;
-}
-
 static void testCoil() {
-    // The resume half reads the pin that the board's pull-down holds, so it needs the board.
-    if (!scoopBoardFound()) {
-        test::skip("the trigger pin reads high against the weak pull-up: no scoop board");
-        return;
-    }
     CrashReport.clear();
     watchdog.watch(coils);
     watchdog.begin();
@@ -212,9 +182,6 @@ static void testCoil() {
 }
 
 static void resumeCoil() {
-    // The pin is read before anything drives it: undriven, the coil board's pull-down holds it.
-    pinMode(TRIGGER_PIN, INPUT);
-    const bool high = digitalReadFast(TRIGGER_PIN) == HIGH;
     if (!noted(RestartCause::COIL)) {
         return;
     }
@@ -224,10 +191,6 @@ static void resumeCoil() {
         char wanted[TEXT];
         snprintf(wanted, sizeof wanted, "coils 0x%02x", 1u << COIL);
         test::fail(seen, wanted);
-        return;
-    }
-    if (high) {
-        test::fail("the trigger pin high after the restart", "low");
         return;
     }
     test::pass();

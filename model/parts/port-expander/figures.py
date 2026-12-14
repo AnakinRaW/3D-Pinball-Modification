@@ -2,7 +2,8 @@
 from figcheck import *
 
 MODEL = Model.at(__file__, "port-expander",
-                 drawings=["port-expander-schematic.svg", "expander-board.svg"],
+                 drawings=["port-expander-schematic.svg", "expander-board.svg",
+                           "expander2-board.svg", "port-expander2-schematic.svg"],
                  documents=["../../firmware/io/port-expander.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 
@@ -20,7 +21,11 @@ with MODEL.block("BUS", section=BUS):
         "Standard-mode on the boards' load alone", label="R5 and R6")
     MODEL.uses("c_bus", of="magnetic-rotary")
     asm("c_board", 100, "pF", src="each bus line's share of the traces on both boards and of "
-        "J-PE-TEENSY's cable between them, together with U1's pin, taken generously; no measurement")
+        "J-PE-TEENSY's cable between them, together with U1's pin, taken generously; no measurement",
+        label="J-PE-TEENSY's cable")
+    asm("c_board2", 100, "pF", src="each bus line's share of the second port expander board's "
+        "traces and of J-PE2-TEENSY's cable, together with U2's pin, taken as for the first board; "
+        "no measurement", label="J-PE2-TEENSY's cable")
     ds("c_b_max", 400, "pF", sheet=EXP, src="DS20001919F, D102: the capacitive loading SDA allows, "
        "CB maximum")
     MODEL.uses("vil_frac", of="magnetic-rotary", stated=False)
@@ -32,16 +37,16 @@ with MODEL.block("BUS", section=BUS):
     ds("i_ol_std", 3, "mA", sheet=I2C, src="UM10204 Rev. 7.0, Table 10: LOW-level output current "
        "IOL at VOL = 0.4 V, Standard-mode, minimum")
     fig("r_bus", "kΩ", "1 / (1 / r_pu + 1 / r_pu_board)", moves="+r_pu +r_pu_board")
-    fig("c_line", "pF", "c_bus + c_board", "up", moves="+c_bus +c_board")
+    fig("c_line", "pF", "c_bus + c_board + c_board2", "up", moves="+c_bus +c_board +c_board2")
 
     # The rising edge between the input levels, with the bus's pull-ups alone: the Teensy's
     # own pull-up in parallel only makes it faster.
     fig("t_r_bus", "ns", "r_bus * c_line * ln((1 - vil_frac) / (1 - vih_frac))", "up",
-        moves="+r_pu +r_pu_board +c_bus +c_board +vih_frac -vil_frac")
+        moves="+r_pu +r_pu_board +c_bus +c_board +c_board2 +vih_frac -vil_frac")
 
     # The same edge with R5 and R6 as the only pull-ups and the boards as the whole load.
-    fig("t_r_board", "ns", "r_pu_board * c_board * ln((1 - vil_frac) / (1 - vih_frac))", "up",
-        moves="+r_pu_board +c_board +vih_frac -vil_frac")
+    fig("t_r_board", "ns", "r_pu_board * (c_board + c_board2) * ln((1 - vil_frac) / (1 - vih_frac))",
+        "up", moves="+r_pu_board +c_board +c_board2 +vih_frac -vil_frac")
 
     # What a device sinks to hold a line low: every pull-up on the bus in parallel, the
     # Teensy's own included, from the highest rail to zero volts.
@@ -95,7 +100,23 @@ with MODEL.block("SUPPLY", section=SUPPLY):
     fig("i_board", "mA", "i_dd_board + i_inputs + i_r_bus", "up",
         moves="+i_dd_board +i_pu_gp +n_gp +v_3v3_max -r_pu_board")
 
-MODEL.draws("i_board", pool=TEENSY_RAIL)   # U1 and R5, R6, fed from the Teensy's 3V3
+    # INT while a chip holds it low: R7 and the Teensy's internal pull-up in parallel.
+    dec("r_int", 4.7, "kΩ", src="R7, INT to the 3V3 rail on the motherboard, a value of the "
+        "resistor kit", label="R7 between INT")
+    ds("i_ol_int", 1.6, "mA", sheet=EXP, src="DS20001919F, D080: INT's low level of 0.6 V at most "
+       "holds at IOL = 1.6 mA, given at VDD = 4.5 V")
+    fig("i_int", "mA", "v_3v3_max * (1 / r_int + 1 / r_pullup)", "up",
+        moves="+v_3v3_max -r_int -r_pullup")
+
+    # U2 on the second board, with the pull-ups of the two inputs that carry a flipper button.
+    dec("n_flip", 2, "", src="the flipper buttons on U2's GP0 and GP1; U2's other inputs carry no "
+        "contact, so their pull-ups draw nothing", stated=False)
+    fig("i_flip", "mA", "i_pu_gp * n_flip", "up", moves="+i_pu_gp +n_flip")
+    fig("i_board2", "mA", "i_dd_board + i_flip + i_int", "up",
+        moves="+i_dd_board +i_pu_gp +n_flip +v_3v3_max -r_int -r_pullup")
+
+MODEL.draws("i_board", pool=TEENSY_RAIL)    # U1 and R5, R6, fed from the Teensy's 3V3
+MODEL.draws("i_board2", pool=TEENSY_RAIL)   # U2 and R7, fed from the Teensy's 3V3
 
 _I = MODEL.invariant
 _I("a rising edge on the shared bus stays inside Standard-mode", "t_r_bus <= t_r_std")
@@ -103,6 +124,8 @@ _I("a rising edge stays inside Standard-mode with R5 and R6 alone on the boards'
    "t_r_board <= t_r_std")
 _I("each bus line stays under the load U1 allows on SDA", "c_line <= c_b_max")
 _I("a device holding a line low sinks no more than an I²C output has to", "i_sink <= i_ol_std")
+_I("a chip holding INT low sinks no more than the current its low level is given at",
+   "i_int <= i_ol_int")
 _I("U1 runs inside its supply range on the Teensy's 3V3",
    "vdd_min_exp <= v_3v3_min and v_3v3_max <= vdd_max_exp")
 _I("a read of the rotary sensor and a read of U1 fit into one tick together, so the rotary "
@@ -122,10 +145,14 @@ MODEL.net("SCL",
           reads("U1 SCL", src="DS20001919F, Table 1-1: SCL is U1's serial clock input"),
           pull("R6", TEENSY_RAIL, src=_R56),
           teensy="SCL on Wire")
+_ODR = ("DS20001919F, Register 1-6: the port expander's set-up writes IOCON.ODR = 1 at each chip "
+        "before GPINTEN, so INT drives open-drain and active low")
 MODEL.net("INT",
-          drives("U1 INT", "push-pull", rail=TEENSY_RAIL,
-                 src="DS20001919F, Register 1-6: IOCON at POR has ODR = 0 and INTPOL = 0, so "
-                     "INT drives push-pull and active low"),
+          drives("U1 INT", "open-drain", src=_ODR),
+          drives("U2 INT", "open-drain", src=_ODR),
+          pull("R7", TEENSY_RAIL, src="design.md, R7 from INT to 3V3 on the motherboard"),
+          pull("the Teensy's internal pull-up", TEENSY_RAIL,
+               src="the port expander's set-up runs the INT pin as INPUT_PULLUP"),
           teensy="Interrupt from the port expander")
 
 MODEL.draws(pool="driver tick")      # a read requested every t_poll

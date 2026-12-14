@@ -54,6 +54,7 @@ constexpr uint32_t N = SOUND_BLOCK_SAMPLES;
 constexpr uint32_t EVENTS = 16;
 constexpr uint32_t SETTLE_MS = 200;         // the effects glide in and the video's sound starts
 constexpr uint32_t END_MS = 200;            // far longer than a missing file takes to report
+constexpr uint32_t LAND_MS = 1000;          // far longer than the reads of a stopped video take
 constexpr uint32_t LAMPS_FRAME_MS = 11;     // the lamps' frame period
 constexpr uint32_t WRITE_EVERY_MS = 1000;   // frames: a write to the card every second
 constexpr uint32_t WRITE_BYTES = 4096;
@@ -149,6 +150,8 @@ static uint32_t played() {
 
 // Begins the drivers and the components once, writes the test files and starts each test on an
 // empty screen with silent channels. Skips the test without a card.
+static void pass();
+
 static bool ready() {
     static bool begun = false;
     if (!storage.begin()) {
@@ -182,6 +185,16 @@ static bool ready() {
     // effects at 1 down to a half each, so the test hands the driver its volumes directly.
     for (uint8_t c = 0; c < AudioDriver::CHANNELS; ++c) {
         audio.volume(c, 1);
+    }
+    // A video an earlier test stopped keeps the rooms its reads still fill until they land, so
+    // the test starts once every room is back.
+    const uint32_t t0 = millis();
+    while (!ScreenAccess::settled(screen)) {
+        if (millis() - t0 >= LAND_MS) {
+            test::fail("rooms still out of the picture memory", "every room back");
+            return false;
+        }
+        pass();
     }
     movieEnded = 0;
     return true;

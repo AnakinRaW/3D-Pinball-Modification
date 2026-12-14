@@ -23,6 +23,8 @@
 //   round-trip  a saved schema-valid file reads back as the same tree
 //   save-busy   a save during the previous one is refused. The file holds the first
 //   save-full   a tree whose text exceeds the file's limit is not saved
+//   write       write() gives the text save() writes, refuses a buffer too small for it, and a
+//               rejected file gives an empty text
 //   source      source() tells a read file from a missing one and a rejected one
 //
 // Run: pio test -e computer, which runs in CI as well.
@@ -771,6 +773,28 @@ static void testSaveFull() {
                      std::string::npos);
 }
 
+static void testWrite() {
+    Rig rig("a: 1\n"
+            "b:\n"
+            "  c: 2\n",
+            numericRules({"a", "b.c"}));
+    rig.config.begin();
+    char text[64];
+    size_t bytes = 0;
+    TEST_ASSERT_TRUE(rig.config.write(text, sizeof text, bytes));
+    TEST_ASSERT_EQUAL_STRING(rig.saved().c_str(), std::string(text, bytes).c_str());
+    TEST_ASSERT_EQUAL_STRING("a: 1\nb:\n  c: 2\n", std::string(text, bytes).c_str());
+    bytes = 7;
+    TEST_ASSERT_FALSE(rig.config.write(text, 4, bytes));
+    TEST_ASSERT_EQUAL_size_t(0, bytes);
+
+    Rig rejected("a: [\n", numericRules({"a"}));
+    rejected.config.begin();
+    bytes = 7;
+    TEST_ASSERT_TRUE(rejected.config.write(text, sizeof text, bytes));
+    TEST_ASSERT_EQUAL_size_t(0, bytes);
+}
+
 // free-names: a section of free names whose entries take a number or a list of numbers, a choice
 // and lists of texts under free names.
 static void testFreeNames() {
@@ -840,6 +864,7 @@ int main() {
     RUN_TEST(testRoundTrip);
     RUN_TEST(testSaveBusy);
     RUN_TEST(testSaveFull);
+    RUN_TEST(testWrite);
     RUN_TEST(testSource);
     return UNITY_END();
 }

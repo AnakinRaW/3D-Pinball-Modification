@@ -2,6 +2,7 @@
 // press on a control notes its action and leads to the scene the host would show next, so the views
 // work as a click-through of the host. Back returns to the scene a page was opened from.
 #pragma once
+#include "components/screen.h"
 #include "components/slide.h"
 #include <lvgl.h>
 #include <stddef.h>
@@ -29,9 +30,10 @@ using GalleryPreview = void (*)(lv_obj_t* viewport, const char* game);
 /// @return  The objects of the menu built from its layout file.
 using GalleryMenu = const Slide* (*)();
 
-/// Takes the functions the gallery notes presses, leads to scenes, plays previews and opens the
-/// host's menu with.
-void galleryBegin(GalleryNote note, GalleryGo go, GalleryPreview preview, GalleryMenu menu);
+/// Takes the screen the gallery's games run on and the functions the gallery notes presses, leads
+/// to scenes, plays previews and opens the host's menu with.
+void galleryBegin(Screen& screen, GalleryNote note, GalleryGo go, GalleryPreview preview,
+                  GalleryMenu menu);
 
 /// Gets the gallery's scenes in the order of host-screens.md, then the built-in game's slide.
 const GalleryScene* galleryScenes(size_t& count);

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -3 22 6" width="22mm" height="6mm">
+<title>Spinner seen from above: the rod along x between two side plates, the flap hanging from it</title>
+<style>
+  .spinner-plate { fill: #b8323a; stroke: #5a1418; stroke-width: 0.25; }
+  .spinner-rod { fill: #9aa0a8; stroke: #4a4f57; stroke-width: 0.15; }
+  .spinner-cap { fill: #eef3f6; stroke: #8a959e; stroke-width: 0.15; }
+  .spinner-flap { fill: #2f7fb0; stroke: #173f58; stroke-width: 0.25; }
+</style>
+<rect class="spinner-plate" x="-8.25" y="-2.5" width="1.5" height="5" rx="0.3" />
+<rect class="spinner-plate" x="6.75" y="-2.5" width="1.5" height="5" rx="0.3" />
+<rect class="spinner-rod" x="-10.5" y="-0.6" width="21" height="1.2" />
+<rect class="spinner-cap" x="-10.35" y="-1.2" width="1.5" height="2.4" rx="0.3" />
+<rect class="spinner-cap" x="8.85" y="-1.2" width="1.5" height="2.4" rx="0.3" />
+<rect class="spinner-flap" data-name="flap" x="-6" y="-0.75" width="12" height="1.5" rx="0.3" />
+</svg>

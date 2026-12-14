@@ -1,5 +1,6 @@
 #include "lighting.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <inttypes.h>
 #include <new>
 
@@ -17,7 +18,7 @@ bool Lighting::blank() {
     return Ws2812Flexio2::blank(lanes, CHAINS);
 }
 
-void Lighting::configure(const Settings& given) {
+FLASHMEM void Lighting::configure(const Settings& given) {
     settings = given;
     if (given.adapterA < ADAPTER_MIN_A || given.adapterA > ADAPTER_MAX_A) {
         logWarning("lighting", "%u A lies outside %u to %u A", given.adapterA, ADAPTER_MIN_A,
@@ -32,7 +33,7 @@ void Lighting::configure(const Settings& given) {
     }
 }
 
-Profile Lighting::profileFor(uint8_t adapterA, const ambient::Layout& layout) {
+FLASHMEM Profile Lighting::profileFor(uint8_t adapterA, const ambient::Layout& layout) {
     Profile p = adapterA >= ADAPTER_MAX_A ? PROFILE_6A : PROFILE_3A;
     const ambient::Power power = {p.capMa * VOLTS, uint16_t(RED_MW + GREEN_MW + BLUE_MW), DARK_MW};
     p.ambientMax =
@@ -40,7 +41,7 @@ Profile Lighting::profileFor(uint8_t adapterA, const ambient::Layout& layout) {
     return p;
 }
 
-bool Lighting::begin() {
+FLASHMEM bool Lighting::begin() {
     ambient::Layout layout;
     for (const uint16_t n : settings.leds) {
         layout.leds += n;

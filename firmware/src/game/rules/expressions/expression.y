@@ -43,6 +43,10 @@ void exprerror(ExpressionParser& p, const char* message);
 #define YYFREE expressionNoFree
 }
 
+/* The parser stops at the first syntax error, so no rule reads the count of errors Bison keeps,
+   which a compiler would report as set but never used. */
+%initial-action { (void)yynerrs; }
+
 /* What the lexer gives first: the kind of line it reads. */
 %token EXPRESSION_START ACTION_START
 

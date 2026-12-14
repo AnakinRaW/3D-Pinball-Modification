@@ -1,0 +1,9 @@
+format: 1
+version: 1.0.0
+title: FREE PLAY
+players: 4
+balls: 1
+
+variables:
+  score: 0
+  points: {value: 1000, scope: game}

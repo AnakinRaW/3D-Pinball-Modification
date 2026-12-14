@@ -397,13 +397,13 @@ bool screenBegin() {
     tickTimer = fakeTimers.running;
     lastTickUs = nowUs();
     screen.begin();
-    videoBegin(screen);
+    videoBegin(screen, driverEvents);
     buildGame();
     MenuStandIn::build(screen);
     standInObjects = lv_obj_get_child_count(ScreenAccess::hostLayer(screen));
-    galleryBegin([](const char* name, int32_t value) { noteControl(name, uint16_t(value)); },
-                 [](const char* key) { pendingScene = key; }, MenuStandIn::playPreview,
-                 MenuStandIn::open);
+    galleryBegin(
+        screen, [](const char* name, int32_t value) { noteControl(name, uint16_t(value)); },
+        [](const char* key) { pendingScene = key; }, MenuStandIn::playPreview, MenuStandIn::open);
     result = true;
     return true;
 }
@@ -411,7 +411,8 @@ bool screenBegin() {
 /// Notes the scene that shows, so the Arcade's picker follows a press that led elsewhere.
 ///
 /// @param picked  True for a scene the Arcade picked, which is noted only where it differs from the
-///                scene noted last, since the Arcade draws a scene again after each change it makes.
+///                scene noted last, since the Arcade draws a scene again after each change it
+///                makes.
 void noteScene(const char* key, bool picked) {
     if (picked && notedScene == key) {
         return;
@@ -536,8 +537,8 @@ val screenScenes() {
     return out;
 }
 
-// Runs the firmware's host and starts a game the firmware carries, such as "free-play", once the
-// game choice shows. Returns false for an id the firmware carries no game of.
+// Runs the firmware's host and starts a game, such as "free-play" or a game in /games on the card,
+// once the game choice shows. Returns false for an id neither holds a game of.
 bool screenPlay(std::string id) {
     showScene(HOST_SCENE, true);
     return hostPlay(id.c_str());
@@ -613,6 +614,9 @@ void screenPass() {
         tickTimer->fire();
     }
     answerRead();
+    if (hostShown) {
+        hostFeed();
+    }
     DriverEvent pending[EVENTS_PER_PASS];
     const uint32_t n = driverEvents.read(pending, EVENTS_PER_PASS);
     for (uint32_t i = 0; i < n; ++i) {
@@ -777,11 +781,15 @@ void MenuStandIn::tapped() {
 }
 
 void MenuStandIn::chosen(EdgeMenuView::Item item, void*) {
-    static const char* const NAMES[] = {"sound", "lights", "status", "endGame", "close", "mute"};
+    static const char* const NAMES[] = {"sound", "lights", "status", "endGame",
+                                        "close", "mute",   "rules"};
     // The items lead to the gallery's pages, as the host's menu opens them. Mute leaves the menu
     // open on the muted or unmuted sound.
-    static const char* const PAGES[] = {"sound",    "lights", "warning-lights",
-                                        "end-game", nullptr,  nullptr};
+    static const char* const PAGES[] = {"sound", "lights", "warning-lights", "end-game",
+                                        nullptr, nullptr,  "rules-in-game"};
+    static_assert(sizeof PAGES / sizeof PAGES[0] ==
+                      sizeof EdgeMenuView::ACTIONS / sizeof EdgeMenuView::ACTIONS[0],
+                  "a page for every item");
     note(NAMES[uint8_t(item)], 0, 0);
     if (item == EdgeMenuView::Item::MUTE) {
         muted = !muted;

@@ -293,7 +293,7 @@ void VariableStore::showIn(uint8_t subject) {
 
 MachineRead VariableStore::readMachine(const char* yaml, size_t bytes) {
     HeapCheck check;
-    if (!tree.parse(yaml, bytes, check)) {
+    if (!tree.parse(yaml, bytes, check, YamlTree::Names::WORDS)) {
         return check.noHeap ? MachineRead::NO_HEAP : MachineRead::BROKEN;
     }
     uint16_t leftOut = 0;

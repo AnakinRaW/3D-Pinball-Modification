@@ -8,11 +8,11 @@
 #include "components/card-resources.h"
 #include "components/card-service.h"
 #include "components/config.h"
-#include "components/config-keys.h"
 #include "components/config-settings.h"
 #include "components/config-settings-lamps.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
+#include "components/bumpers.h"
 #include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
 #include "components/controls.h"
@@ -20,8 +20,10 @@
 #include "components/video-player.h"
 #include "core/device-monitor.h"
 #include "core/event-queue.h"
+#include "core/firmware-commit.h"
 #include "core/interrupt-priorities.h"
 #include "core/fault-handler.h"
+#include "core/version.h"
 #include "core/watchdog.h"
 #include "drivers/audio.h"
 #include "drivers/backlight.h"
@@ -34,13 +36,17 @@
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/touch.h"
+#include "game/card-games.h"
+#include "game/game-lights.h"
 #include "game/machine.h"
 #include "host/boot-film-coils.h"
 #include "host/film-coils.h"
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
+#include "host/main-helpers.h"
 #include "host/operator-test.h"
+#include "host/replay-recorder.h"
 #include "host/status-lines.h"
 #include "host/screen-access.h"
 #include "host/views/view-files.h"
@@ -50,7 +56,10 @@
 #include "io/usb-command-port.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <Arduino.h>
+#include <Entropy.h>
 #include <new>
+#include <stdio.h>
 // FastLED's fl/gfx/colorutils.h turns warnings off twice and back on once, so without
 // the push and pop -Wunused-parameter and -Wreturn-type stay off for all code after it.
 #pragma GCC diagnostic push
@@ -60,7 +69,8 @@
 /// The most driver events one pass of the main loop hands on, an estimate. A debug build reports a
 /// pass that finds more waiting.
 constexpr uint32_t EVENTS_PER_PASS = 64;
-constexpr bool BOOT_FILM_ON = true;   // host.boot_film's default
+/// The firmware's version, its kind of build and its commit, such as "0.1.0 release f1ac42a-dirty"
+constexpr size_t FIRMWARE_NAME_BYTES = 48;
 
 /// PJRC's guard behind the static variables is 32 bytes, and an MPU region of 32 bytes has to start
 /// on a multiple of its size
@@ -89,6 +99,9 @@ static StaticTask_t mainTask;
 constexpr char LOG_FIRST[] = "/log-a.txt";    // logging.md: the log's first file
 constexpr char LOG_SECOND[] = "/log-b.txt";   // logging.md: the log's second file
 EXTMEM static uint8_t logBuffer[Logger::BUFFER_BYTES];
+EXTMEM static uint8_t replayBuffer[ReplayRecorder::BUFFER_BYTES];
+EXTMEM static char replayConfig[ReplayRecorder::CONFIG_BYTES];
+static char firmwareName[FIRMWARE_NAME_BYTES];
 
 static Watchdog watchdog;
 static SolenoidDriver solenoids(events, driverTick);
@@ -104,6 +117,7 @@ static Touch touch(io::wire2Bus, events, driverTick);
 static Screen screen(display);
 static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
 static RotatingSeaLion seaLion;
+static Bumpers bumpers(lamps);
 static VideoPlayer videoPlayer(screen, files, sounds);
 static BreakBeamDriver breakBeam(events);
 static ToggleSwitch toggleSwitch(events, driverTick);
@@ -112,10 +126,10 @@ static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
 
-/// Turns the backlight off, which the display board holds on while its pin floats. The Teensy core
-/// calls the hook after it has set its timers up and before it waits for USB, so the screen is
-/// white only until then.
-extern "C" void startup_middle_hook() {
+/// Turns the backlight off, which the display board holds on while its pin floats. The Teensy
+/// core's start-up runs the hook after it has set its timers up and before it waits for USB, so the
+/// screen is white only until then.
+extern "C" void firmware_startup_hook() {
     Backlight::switchOff();
 }
 
@@ -146,47 +160,55 @@ static bool fireFilmCoil(uint8_t coil) {
     return solenoids.fire(coil);
 }
 
-static Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles()};
+/// Gets whether replays are on, as the settings hold it. It is defined below the host's screens.
+static bool replaysOn();
+
+/// Writes the machine config's text for a replay's header.
+static bool replayConfigText(char* out, size_t room, size_t& bytes) {
+    return config.write(out, room, bytes);
+}
+
+/// Guards the replay being written against the computer's writes.
+static void guardReplay(const char* path) {
+    cardService.guardReplay(path);
+}
+
+/// Draws the seed of a game's random generator from the processor's random number generator. The
+/// generator refills its pool in the background, and a pool still empty gives the clock instead,
+/// so the main loop never waits for it.
+static uint32_t drawSeed() {
+    return Entropy.available() != 0 ? Entropy.random() : nowUs();
+}
+
+/// The recorder's page of a listing and its paths lie in RAM2. Its constructor runs at the start.
+DMAMEM static ReplayRecorder replays(storage, replayBuffer, sizeof replayBuffer, replayConfig,
+                                     sizeof replayConfig,
+                                     {firmwareName, replaysOn, replayConfigText, guardReplay});
+
+// The light shows of the modes of the game read last. Its constructor runs at the start.
+EXTMEM static GameLights gameLights(lamps);
+static Machine machine{screen,      sounds,      lamps,   videoPlayer, files,   seaLion,
+                       viewFiles(), &gameLights, nullptr, nullptr,     &replays};
 static FilmCoils filmCoils(BOOT_FILM_COILS, BOOT_FILM_COIL_COUNT, fireFilmCoil);
 // The host's show player holds its steps in RAM2. Its constructor runs at the start.
 DMAMEM static HostLights hostLights(lamps);
-static GameHost host(machine, {armBumpers, guardCard, &hostLights, &filmCoils});
+// The games on the card share one interpreter, which the PSRAM holds with the loader's rooms.
+// Their constructors run at the start.
+EXTMEM static YamlTree::Entry gameEntries[GameLoader::TREE_ENTRIES];
+EXTMEM static char gameTreeText[GameLoader::TREE_TEXT_BYTES];
+EXTMEM static char gameFile[GameLoader::FILE_BYTES];
+EXTMEM static char gameText[GameLoader::TEXT_BYTES];
+EXTMEM static CardGames::Engine cardEngine;
+static ScreenWait cardWait(screen, watchdog);
+DMAMEM static GameLoader gameLoader(files, {gameEntries, gameTreeText, gameFile, gameText},
+                                    &cardWait, &viewFiles(), &gameLights);
+DMAMEM static CardGames cardGames(machine, gameLoader, cardEngine);
+static GameHost host(machine, {armBumpers, guardCard, &hostLights, &filmCoils, &replays, drawSeed,
+                               &cardGames});
 static HostScreens screens(host, screen, files, storage, config, sounds, touch, backlight);
 
-/// The games the firmware carries, the built-in game first.
-
-namespace {
-/// Writes each mistake of a host view's layout to the log.
-class LayoutWarnings : public FileReport {
-public:
-    void found(const FileProblem& p) override {
-        logWarning("host", "%s:%u:%u: %s", p.file, unsigned(p.line), unsigned(p.column), p.text);
-    }
-};
-
-/// Keeps the screen drawing while a layout waits for the card, so the loading sign turns.
-class StartWait final : public CardWait {
-public:
-    void waiting() override {
-        screen.render();
-        // The read goes on in the storage task, which a tick of rest lets run.
-        vTaskDelay(1);
-    }
-};
-}   // namespace
-
-/// Gets why the machine restarted itself before this start, as the watchdog's begin() read it.
-static HostScreens::Restart restartOf(const Watchdog& w) {
-    if (w.lastCrashed()) {
-        return HostScreens::Restart::CRASH;
-    }
-    if (w.lastCause() == RestartCause::COIL) {
-        return HostScreens::Restart::COIL;
-    }
-    if (w.lastCause() == RestartCause::HANG) {
-        return HostScreens::Restart::HANG;
-    }
-    return w.lastByWatchdog() ? HostScreens::Restart::STOPPED : HostScreens::Restart::NONE;
+static bool replaysOn() {
+    return screens.replays();
 }
 
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
@@ -213,7 +235,7 @@ static void guardStack(uintptr_t at) {
 /// @param path  The log file's full path.
 /// @param head  Takes the file's first bytes.
 /// @note        It waits for the card, so the main task calls it at start-up only.
-static LogFileStart readLogStart(const char* path, uint8_t (&head)[Logger::HEAD_BYTES]) {
+FLASHMEM static LogFileStart readLogStart(const char* path, uint8_t (&head)[Logger::HEAD_BYTES]) {
     FileRequest r;
     storage.open(path).read(0, head, sizeof head, r);
     r.wait();
@@ -263,9 +285,8 @@ static void runMainTask(void*) {
     // watchdog begins, so the wait only delays the start. libyaml takes its buffers from the
     // heap, which still has all its room here.
     lv_obj_t* sign = controls::loading(ScreenAccess::hostLayer(screen));
-    StartWait wait;
     LayoutWarnings layoutWarnings;
-    viewFiles().begin(files, layoutWarnings, &wait);
+    viewFiles().begin(files, layoutWarnings, &cardWait);
     lv_obj_delete(sign);
     // The watchdog begins ahead of the solenoids, so it guards the coils from their first pull.
     watchdog.watch(solenoids);
@@ -368,13 +389,20 @@ static void runMainTask(void*) {
     sounds.begin();
     // The sea lion counts from the sensor's first position.
     seaLion.begin(rotary.position());
+    machine.bumpers = &bumpers;
     // The components take a driver event in this order, and the first that takes it ends the
     // offer.
-    if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion)) {
+    if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion) ||
+        !host.add(bumpers)) {
         logWarning("main", "the game host does not take every component");
     }
+    snprintf(firmwareName, sizeof firmwareName, "%s %s %s", FIRMWARE_VERSION, FIRMWARE_BUILD,
+             FIRMWARE_COMMIT);
+    Entropy.Initialize();
+    // The listing of the replays ends while the boot film plays.
+    replays.begin();
     // The host's screens lead to the first game after the boot film.
-    host.begin(GAMES, GAME_COUNT, config.get(ConfigKey::HOST_BOOT_FILM, BOOT_FILM_ON), false);
+    host.begin(GAMES, GAME_COUNT, screens.bootFilm(), false);
     screens.restarted(restartOf(watchdog));
     screens.begin();
 
@@ -405,6 +433,7 @@ static void runMainTask(void*) {
         commands.update();
         cardService.update();
         logger.update();
+        replays.update();
         screen.render();
         lamps.update(nowUs());
         sendDebugLog();
@@ -415,7 +444,7 @@ static void runMainTask(void*) {
 
 /// The main task's stack is the rest of RAM1, between PJRC's guard behind the static variables and
 /// a guard below the interrupts' stack of configMAIN_STACK_DEPTH bytes at the top of RAM1.
-void setup() {
+FLASHMEM void setup() {
     startClock();   // before anything takes a time
     const uintptr_t bottom = reinterpret_cast<uintptr_t>(_ebss) + GUARD_BYTES;
     const uintptr_t guard =

@@ -91,8 +91,8 @@ bool HostLights::play(const char* name, Layer layer, uint32_t nowMs) {
     char file[ShowPlayer::NAME_BYTES + sizeof ".lights"];
     snprintf(file, sizeof file, "%s.lights", name);
     Problems problems(file);
-    const bool read =
-        tree.parse(show->text, show->bytes, problems) && player.load(tree, file, problems);
+    const bool read = tree.parse(show->text, show->bytes, problems, YamlTree::Names::WORDS) &&
+                      player.load(tree, file, problems);
     tree.clear();
     if (!read) {
         logWarning(WHO, "%s holds %lu mistakes, so it does not play", file,

@@ -40,3 +40,10 @@ jobs:
 
       - name: Prove the check would catch a wrong figure
         run: python tools/figcheck.py --mutate
+
+      # A perfboard layout is checked against its board's netlist, and its committed drawing
+      # against what the layout draws, so a changed schematic cannot leave a layout behind.
+      - name: Check every perfboard layout against its netlist and its drawing
+        run: |
+          python tools/perfboard/layouts.py --self-test
+          python tools/perfboard/layouts.py

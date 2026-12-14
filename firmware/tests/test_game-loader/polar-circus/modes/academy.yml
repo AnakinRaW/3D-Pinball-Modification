@@ -1,0 +1,49 @@
+priority: 1
+runs: play
+start_on: [play.started]
+title: Academy
+about: Play the seasons, win the league and collect the five tokens.
+counters:
+  spins: {events: shot.whirlpool.hit, target: 3, repeat: true}
+  flags: {events: [shot.blue.hit, shot.red.hit], target: 4, repeat: true}
+  prize_call: {events: shot.scoop.hit, target: 2, repeat: true}
+  rival_call: {events: shot.lane_3.hit, target: 3, repeat: true}
+  frenzy_call: {events: accrual.bonus_lanes.done, target: 4, repeat: true}
+  league_call: {events: mode.match.completed, target: 3, repeat: true}
+awards:
+  prize: {count: 4, order: weighted, weights: [4, 3, 2, 1]}
+accruals:
+  bonus_lanes: {events: [shot.lane_1.hit, shot.lane_2.hit, shot.lane_3.hit], repeat: true}
+  tokens: {events: [accrual.exam.done, sequence.parade_super.done, mode.rival_mb.started, sequence.league_super.done, sequence.gala_super.done], repeat: true}
+lamps:
+  insert_1: {color: green, when: rank >= 1}
+  insert_2: {color: green, when: rank >= 2}
+  insert_3: {color: green, when: rank >= 3}
+  insert_4: {color: green, when: rank >= 4}
+  shooter_1: {color: amber, when: "tokens[0] == 1"}
+  shooter_2: {color: amber, when: "tokens[1] == 1"}
+  shooter_3: {color: amber, when: "tokens[2] == 1"}
+  shooter_4: {color: amber, when: "tokens[3] == 1"}
+  shooter_5: {color: amber, when: "tokens[4] == 1"}
+on:
+  shot.lane_1.hit: [score += 10000, bonus += 1000]
+  shot.lane_2.hit: [score += 10000, bonus += 1000]
+  shot.lane_3.hit: [score += 10000, bonus += 1000]
+  shot.green.hit: [score += 50000, bonus += 5000]
+  shot.blue.hit: [score += 50000, bonus += 5000]
+  shot.red.hit: [score += 50000, bonus += 5000]
+  shot.scoop.hit: [score += 100000, bonus += 10000]
+  sea_lion_shot: [score += 25000 + 100 * event.value, bonus += 2500]
+  combo.ramp_run.advanced: score += 250000 * combo.ramp_run.count
+  accrual.bonus_lanes.done: ["bonus_x = min(10, bonus_x + 1)", score += 100000]
+  mode.rival.completed{mode.rival.completed == 1}: extra_ball
+  counter.prize_call.done: award prize
+  "awards.prize.given:0": score += 1000000 + 250000 * acts_done
+  "awards.prize.given:1": start ball_save
+  "awards.prize.given:2": "bonus_x = min(10, bonus_x + 1)"
+  "awards.prize.given:3": extra_ball
+  accrual.exam.done: "tokens[0] = 1"
+  sequence.parade_super.done: "tokens[1] = 1"
+  sequence.league_super.done: "tokens[3] = 1"
+  sequence.gala_super.done: "tokens[4] = 1"
+  mode.finale.started: ["tokens[0] = 0", "tokens[1] = 0", "tokens[2] = 0", "tokens[3] = 0", "tokens[4] = 0"]

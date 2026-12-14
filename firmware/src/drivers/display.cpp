@@ -3,6 +3,7 @@
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
+#include <Arduino.h>
 #include <atomic>
 #include <string.h>
 #include <utility>
@@ -47,9 +48,27 @@ constexpr uint32_t SINGLE_COMPARE = (1u * 2 - 1) << 8 | (DIVIDER / 2 - 1);
 constexpr uint32_t TIMER_CFG = FLEXIO_TIMCFG_TIMDIS(2) | FLEXIO_TIMCFG_TIMENA(2);
 /// RM FlexIO, TIMCTL: TRGSEL 4 * N + 1 picks shifter N's status flag
 constexpr uint32_t STATUS_TRIGGER = 1;
-constexpr uint32_t PIN_OUT = 3;    // RM FlexIO, PINCFG: the pin is an output
-constexpr uint32_t TRANSMIT = 2;   // RM FlexIO, SMOD: the shifter transmits
-constexpr uint32_t TIMER0_FLAG = 1;
+/// RM FlexIO, TIMCTL: TRGSEL 4 * N + 3 picks timer N's output
+constexpr uint32_t TIMER_TRIGGER = 3;
+constexpr uint32_t SHIFT_TIMER = 0;   // clocks the shifters
+constexpr uint32_t WR_TIMER = 1;      // drives WR
+constexpr uint32_t PIN_OUT = 3;       // RM FlexIO, PINCFG: the pin is an output
+constexpr uint32_t TRANSMIT = 2;      // RM FlexIO, SMOD: the shifter transmits
+constexpr uint32_t BAUD_MODE = 1;     // RM FlexIO, TIMOD: dual 8-bit counters baud mode
+constexpr uint32_t PWM_MODE = 2;      // RM FlexIO, TIMOD: dual 8-bit counters PWM high mode
+constexpr uint32_t SHIFT_TIMER_FLAG = 1u << SHIFT_TIMER;
+/// display model: n_wr_delay, the FlexIO3 clocks from a data change until WR falls
+constexpr uint32_t WR_DELAY_CLOCKS = 2;
+static_assert(WR_DELAY_CLOCKS < DIVIDER / 2, "WR falls before the middle of the write");
+/// RM FlexIO, 50.3.2.2: the PWM high mode's longest high phase, CMP[7:0] + 1 clocks
+constexpr uint32_t PWM_HIGH_MAX = 0xFF;
+/// RM FlexIO, TIMCMP in 8-bit PWM high mode: the low phase lasts CMP[15:8] + 1 clocks, and the
+/// high phase CMP[7:0] + 1 clocks unless the timer stops earlier
+constexpr uint32_t WR_COMPARE = (WR_DELAY_CLOCKS - 1) << 8 | PWM_HIGH_MAX;
+/// RM FlexIO, TIMCFG: TIMOUT 01b starts the output low, TIMENA 110b starts the timer on its
+/// trigger's rising edge, and TIMDIS 110b stops it on the falling edge, which clears the output
+constexpr uint32_t WR_TIMER_CFG =
+    FLEXIO_TIMCFG_TIMOUT(1) | FLEXIO_TIMCFG_TIMDIS(6) | FLEXIO_TIMCFG_TIMENA(6);
 
 constexpr uint8_t PRIORITY = 224;          // general-design.md: the display's row
 constexpr uint32_t TICK_US = 40000;        // design.md: the display's tick, which steps a restart
@@ -184,8 +203,13 @@ void settle() {
 ///
 /// A single write takes shifter 0 alone and starts when its buffer is written. A burst chains the
 /// eight shifters into one buffer of 32 bytes, shifter 0 first, and starts when shifter 7's buffer
-/// is written. Timer 0 drives WR low for half a write and high for the other half, and the data
-/// changes as WR falls. FlexIO3 lets go of the pins while it is set up, so CS has to be high.
+/// is written. FlexIO3 lets go of the pins while it is set up, so CS has to be high.
+///
+/// Timer 0 clocks the shifters. Its output is high for the first half of each write and low for
+/// the second, and the data change as it rises. Timer 1 follows that output through its trigger
+/// and drives WR. WR falls WR_DELAY_CLOCKS after the data change and rises in the middle of the
+/// write, each edge one clock later for the trigger. A data edge that couples into WR in a bundled
+/// cable then finds WR away from its threshold, so the panel takes each byte once.
 ///
 /// @param burst  True for bursts, false for single writes.
 void configure(bool burst) {
@@ -202,18 +226,25 @@ void configure(bool burst) {
         // shifts eight bits at a time onto D0 to D7.
         f.SHIFTCFG[i] = FLEXIO_SHIFTCFG_INSRC | FLEXIO_SHIFTCFG_PWIDTH(DATA_LINES - 1);
         f.SHIFTCTL[i] =
-            FLEXIO_SHIFTCTL_TIMSEL(0) | FLEXIO_SHIFTCTL_SMOD(TRANSMIT) |
+            FLEXIO_SHIFTCTL_TIMSEL(SHIFT_TIMER) | FLEXIO_SHIFTCTL_SMOD(TRANSMIT) |
             (i == 0 ? FLEXIO_SHIFTCTL_PINCFG(PIN_OUT) | FLEXIO_SHIFTCTL_PINSEL(FIRST_DATA_SIGNAL)
                     : 0);
     }
     const uint32_t trigger = burst ? LAST_SHIFTER : 0;
-    f.TIMCMP[0] = burst ? BURST_COMPARE : SINGLE_COMPARE;
-    f.TIMCFG[0] = TIMER_CFG;
-    // RM FlexIO, TIMCTL: the trigger is active while the shifter's buffer holds data, and WR is
-    // active low.
-    f.TIMCTL[0] = FLEXIO_TIMCTL_TRGSEL(trigger << 2 | STATUS_TRIGGER) | FLEXIO_TIMCTL_TRGPOL |
-                  FLEXIO_TIMCTL_TRGSRC | FLEXIO_TIMCTL_PINCFG(PIN_OUT) |
-                  FLEXIO_TIMCTL_PINSEL(WR_SIGNAL) | FLEXIO_TIMCTL_PINPOL | FLEXIO_TIMCTL_TIMOD(1);
+    f.TIMCMP[SHIFT_TIMER] = burst ? BURST_COMPARE : SINGLE_COMPARE;
+    f.TIMCFG[SHIFT_TIMER] = TIMER_CFG;
+    // RM FlexIO, TIMCTL: the trigger is active while the shifter's buffer holds data.
+    f.TIMCTL[SHIFT_TIMER] = FLEXIO_TIMCTL_TRGSEL(trigger << 2 | STATUS_TRIGGER) |
+                            FLEXIO_TIMCTL_TRGPOL | FLEXIO_TIMCTL_TRGSRC |
+                            FLEXIO_TIMCTL_TIMOD(BAUD_MODE);
+    // RM FlexIO, 50.3.2.2: timer 1's output is low for WR_DELAY_CLOCKS after timer 0's output
+    // rises and high until timer 0's output falls. WR is active low, so PINPOL inverts it.
+    f.TIMCMP[WR_TIMER] = WR_COMPARE;
+    f.TIMCFG[WR_TIMER] = WR_TIMER_CFG;
+    f.TIMCTL[WR_TIMER] = FLEXIO_TIMCTL_TRGSEL(SHIFT_TIMER << 2 | TIMER_TRIGGER) |
+                         FLEXIO_TIMCTL_TRGSRC | FLEXIO_TIMCTL_PINCFG(PIN_OUT) |
+                         FLEXIO_TIMCTL_PINSEL(WR_SIGNAL) | FLEXIO_TIMCTL_PINPOL |
+                         FLEXIO_TIMCTL_TIMOD(PWM_MODE);
     f.CTRL = FLEXIO_CTRL_FLEXEN;
 }
 
@@ -241,9 +272,9 @@ bool waitFor(volatile uint32_t& flags, uint32_t mask) {
 /// Writes one byte and waits until it has left the bus, so D/C may change afterwards.
 void writeByte(uint8_t byte) {
     IMXRT_FLEXIO_t& f = io();
-    f.TIMSTAT = TIMER0_FLAG;
+    f.TIMSTAT = SHIFT_TIMER_FLAG;
     f.SHIFTBUF[0] = byte;
-    waitFor(f.TIMSTAT, TIMER0_FLAG);
+    waitFor(f.TIMSTAT, SHIFT_TIMER_FLAG);
 }
 
 void command(uint8_t cmd, const uint8_t* params = nullptr, uint8_t count = 0) {
@@ -328,10 +359,8 @@ void blackScreen() {
     commandMode();
     window(0, 0, Display::WIDTH, Display::HEIGHT);
     burstMode();
-    // The panel writes a pixel once the next one arrives, so the fill runs one burst past the
-    // screen's end and covers the first pixels a second time.
     const uint32_t bursts =
-        uint32_t(Display::WIDTH) * Display::HEIGHT * BYTES_PER_PIXEL / BURST_BYTES + 1;
+        uint32_t(Display::WIDTH) * Display::HEIGHT * BYTES_PER_PIXEL / BURST_BYTES;
     for (uint32_t i = 0; i < bursts; ++i) {
         if (!waitFor(io().SHIFTSTAT, LAST_FLAG)) {
             break;
@@ -352,7 +381,7 @@ void blackScreen() {
 
 Display* Display::active = nullptr;
 
-bool Display::begin() {
+FLASHMEM bool Display::begin() {
     if (begun) {
         return begunOk;
     }
@@ -429,24 +458,11 @@ bool Display::send(uint16_t x, uint16_t y, uint16_t width, uint16_t height, cons
     rectY = y;
     rectWidth = width;
     rectHeight = height;
-    first = pixels;
-    // The panel writes a pixel only once the next one arrives and keeps the last one for the start
-    // of the next memory write, as measured on the bench. The rectangle therefore goes out from
-    // its second pixel on.
-    if (height > 1) {
-        column = pixels;
-        columnsLeft = width;
-        at = pixels + uint32_t(width) * BYTES_PER_PIXEL;
-        rowsLeft = height - 1u;
-    } else {
-        column = pixels + BYTES_PER_PIXEL;
-        columnsLeft = width - 1u;
-        at = column;
-        rowsLeft = height;
-    }
-    // The width is whole bursts, so the rectangle is. One burst more wraps to the rectangle's
-    // start and brings the first pixel (ILI9341_DS_V1.11, 8.3.28: WEMODE is 1 after a reset).
-    left = uint32_t(width) * height * BYTES_PER_PIXEL / BURST_BYTES + 1;
+    column = pixels;
+    at = pixels;
+    rowsLeft = height;
+    // The width is whole bursts, so the rectangle is.
+    left = uint32_t(width) * height * BYTES_PER_PIXEL / BURST_BYTES;
     sent = std::move(sentFn);
     // The interrupt reads the rectangle once it sees sending, so the rectangle is written first.
     std::atomic_signal_fence(std::memory_order_release);
@@ -460,16 +476,14 @@ void Display::serveActive() {
 }
 
 /// Takes sixteen pixels down the rectangle's columns, which lie row by row in the caller's buffer,
-/// and steps to the top of the next column at the end of one. After the last column it goes on
-/// with the first. A pixel's two bytes go out in the order they lie, and a shifter sends its lowest
-/// byte first.
+/// and steps to the top of the next column at the end of one. A pixel's two bytes go out in the
+/// order they lie, and a shifter sends its lowest byte first.
 void Display::loadNext() {
     const uint32_t rowBytes = uint32_t(rectWidth) * BYTES_PER_PIXEL;
     const uint32_t height = rectHeight;
     const uint8_t* top = column;
     const uint8_t* p = at;
     uint32_t rows = rowsLeft;
-    uint32_t columns = columnsLeft;
     uint32_t words[SHIFTERS];
     uint8_t* out = reinterpret_cast<uint8_t*>(words);
     uint8_t* const end = out + sizeof words;
@@ -485,11 +499,6 @@ void Display::loadNext() {
         rows -= run;
         if (rows == 0) {
             top += BYTES_PER_PIXEL;
-            columns = columns - 1;
-            if (columns == 0) {
-                top = first;
-                columns = rectWidth;
-            }
             p = top;
             rows = height;
         }
@@ -497,14 +506,7 @@ void Display::loadNext() {
     column = top;
     at = p;
     rowsLeft = rows;
-    columnsLeft = columns;
     left = left - 1;
-    if (left == 0) {
-        // The panel keeps the pixel that ends the last burst and writes it at the start of the
-        // next rectangle. The rectangle's first pixel goes there, so the same rectangle sent
-        // again shows no foreign pixel meanwhile.
-        memcpy(end - BYTES_PER_PIXEL, first, BYTES_PER_PIXEL);
-    }
     loadBurst(words);
 }
 

@@ -1,0 +1,11 @@
+priority: 55
+title: "Last Chance"
+about: "The super jackpot at the left lane for ten more seconds."
+timeout: 10s
+on:
+  "mode.glacier_last.started":
+    - "light lane_1 white"
+  "shot.lane_1.collected":
+    - "score += glacier_sum"
+    - "supers += 1"
+    - "stop"

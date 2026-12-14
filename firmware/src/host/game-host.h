@@ -17,7 +17,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+class CardGames;
 class FilmCoils;
+class GameRecorder;
 class HostLights;
 
 /// Takes every driver event while the operator test runs, ahead of the components.
@@ -58,6 +60,13 @@ public:
         HostLights* lights = nullptr;
         /// The boot film's coils, nullptr for none. Each fires as the film shows its frame.
         FilmCoils* coils = nullptr;
+        /// Takes every game the host runs, from its start to its stop, nullptr for none.
+        GameRecorder* recorder = nullptr;
+        /// Draws the seed of a game's random generator at the game's start, which the game then
+        /// draws from. nullptr leaves each game to draw a seed, and seed() then reads 0.
+        uint32_t (*seed)() = nullptr;
+        /// The games on the card, nullptr where the host lists the firmware's games alone.
+        CardGames* cards = nullptr;
     };
 
     /// Creates the host of a machine. No game runs yet.
@@ -78,9 +87,10 @@ public:
     /// Starts the host with the games the firmware carries.
     ///
     /// With @p bootFilm, the boot film plays on the whole screen first, and ready() turns true
-    /// after its end. A card without the film ends it at once.
+    /// after its end. A card without the film ends it at once. Every game's check() runs first,
+    /// so a game with a mistake shows it in the game choice and never starts.
     ///
-    /// @param games       The games, the built-in game first. They stay valid while the host runs.
+    /// @param games      The games, the built-in game first. They stay valid while the host runs.
     /// @param count       How many games @p games holds, at least 1.
     /// @param bootFilm    Plays the boot film, host.boot_film's setting.
     /// @param startFirst  Launches the first of @p games once ready() turns true. Without it, the
@@ -117,7 +127,8 @@ public:
     ///
     /// The host stops the running game and the host's lights. It clears the lamps, the video, the
     /// screen and the sounds, and starts @p next in a later update() once the screen has settled.
-    /// Before the boot film has ended it does nothing.
+    /// Before the boot film has ended it does nothing. A game whose check found a mistake is
+    /// refused, and the running game goes on.
     ///
     /// @param next  The game to start, one of the games begin() took. It may be the running one.
     /// @note        The main loop calls it.
@@ -171,11 +182,22 @@ public:
     /// Gets how many games begin() took.
     size_t allGameCount() const { return gameCount; }
 
+    /// Gets the games on the card, nullptr where the host lists the firmware's games alone.
+    CardGames* cardGames() const { return links.cards; }
+
     /// Gets the game launch() chose last, nullptr before the first.
     const Game* game() const { return running; }
 
+    /// Gets the card's files, which a game's settings are read from and written to.
+    const FileSystem& files() const { return machine.files; }
+
     /// Gets the phase of the game launch() chose last. It is STOPPED until the game has started.
     Phase phase() const { return current; }
+
+    /// Gets the seed of the running game's random generator, which the links drew at its start.
+    ///
+    /// It keeps the last game's seed once that game has stopped, 0 before the first.
+    uint32_t seed() const { return gameSeed; }
 
     /// Gets the failed parts of every device, as the device monitor reported them.
     const FailedDevices& failedDevices() const { return failed; }
@@ -218,7 +240,12 @@ private:
     void startLaunched();
 
     /// Moves the running game into @p next and tells the links.
-    void enter(Phase next);
+    ///
+    /// @param now  The time of the move, as nowUs() gives it.
+    void enter(Phase next, uint32_t now);
+
+    /// Hands the recorder each player's score that differs from the one it took last.
+    void recordScores(uint32_t now);
 
     Machine& machine;
     Links links;
@@ -240,4 +267,39 @@ private:
     float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
     FailedDevices failed;
     DriverWatcher* watcher = nullptr;   // the operator test, which runs while it is set
+    uint32_t gameSeed = 0;              // the seed the links drew at the running game's start
+    int64_t recordedScores[Game::MAX_PLAYERS] = {};   // the scores the recorder took last
+};
+
+/// Takes every game the host runs, as a replay records it.
+class GameRecorder {
+public:
+    /// Takes the start of a game.
+    ///
+    /// @param game  The game. It stays valid until stopped.
+    /// @param seed  The seed of the game's random generator.
+    /// @param now   The time of the start, as nowUs() gives it.
+    /// @note        The host calls it before the game's start() and before the phase INTRO.
+    virtual void started(const Game& game, uint32_t seed, uint32_t now) = 0;
+
+    /// Takes a driver event the host dispatches while the game runs.
+    ///
+    /// @note  The host calls it before the components and the game see @p e.
+    virtual void dispatched(const DriverEvent& e) = 0;
+
+    /// Takes the phase the game moves into.
+    ///
+    /// STOPPED ends the game, and no call follows until the next started().
+    virtual void entered(GameHost::Phase phase, uint32_t now) = 0;
+
+    /// Takes a player's score that differs from the last one the recorder took for the player.
+    ///
+    /// Every score is 0 at the game's start.
+    ///
+    /// @param player  The player, counted from 0.
+    /// @note          The host calls it after every pass of the main loop while the game runs.
+    virtual void scored(uint8_t player, int64_t score, uint32_t now) = 0;
+
+protected:
+    ~GameRecorder() = default;
 };

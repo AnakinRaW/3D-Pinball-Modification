@@ -1,0 +1,15 @@
+# The games of GameListView in a list that scrolls, under the header GAME SETTINGS. The class builds
+# the row once for each game of the list games with its title and its line of detail, and a tap on
+# a row opens the game's page.
+widgets:
+  - type: sunburst_background
+    dim: true
+  - type: header
+    title: GAME SETTINGS
+    widgets:
+      - {type: header_button, name: back, symbol: left, on_press: back}
+  - type: scroll_list
+    y: 46
+    height: 194
+    widgets:
+      - {type: row, name: game, repeat: games, width: 100%, height: 44, on_press: game}

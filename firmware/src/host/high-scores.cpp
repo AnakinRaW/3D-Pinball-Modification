@@ -108,7 +108,7 @@ bool isTitle(const char* text) {
 FileRead parseList(const char* yaml, size_t bytes, const char* key, YamlTree::Id& list) {
     list = YamlTree::NONE;
     HeapCheck check;
-    if (!tree.parse(yaml, bytes, check)) {
+    if (!tree.parse(yaml, bytes, check, YamlTree::Names::WORDS)) {
         return check.noHeap ? FileRead::NO_HEAP : FileRead::BROKEN;
     }
     list = tree.find(key);

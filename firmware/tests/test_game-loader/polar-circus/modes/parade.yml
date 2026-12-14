@@ -1,0 +1,22 @@
+priority: 60
+title: Parade
+about: A two-ball multiball. Four jackpots light a super jackpot at the sea lion.
+stop_on: [multiball.ended]
+lamps:
+  arrow_left_inner: green
+  arrow_center: green
+  arrow_right: green
+  scoop: green
+accruals:
+  parade_j: {events: [shot.green.hit, shot.blue.hit, shot.red.hit, shot.scoop.hit], repeat: true}
+sequences:
+  parade_super: {events: [accrual.parade_j.done, shot.whirlpool.hit], within: 30s, repeat: true}
+steps:
+  - {text: "Shoot the blue or the red ramp four times to raise the flags.", shots: [blue, red]}
+  - {text: "The red ramp then starts the parade with a second ball.", shots: [red]}
+  - {text: "Each ramp and the scoop are a jackpot of 750,000. Collect all four.", shots: [jackpots], object: parade_j}
+  - {text: "The sea lion then pays the super jackpot within {parade_super.time} and the parade token.", shots: [whirlpool], object: parade_super}
+on:
+  mode.parade.started: ball.add
+  accrual.parade_j.advanced: score += 750000
+  sequence.parade_super.done: score += 5000000

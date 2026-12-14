@@ -1,8 +1,8 @@
 // The WebAssembly module of the Arcade: the firmware's lamps component and lighting
 // driver on a simulated clock. The browser hands over the machine config, which the firmware's
 // config component reads as at the start, starts effects on the lamps and light shows, advances
-// the time and reads each chain's colors as the LEDs would show them. Every pass of the main loop runs the screen as
-// well, which screen-simulator.cpp adds.
+// the time and reads each chain's colors as the LEDs would show them. Every pass of the main loop
+// runs the screen as well, which screen-simulator.cpp adds.
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <string>
@@ -332,7 +332,7 @@ private:
 // effects, tracks}, each problem with its line, its column and its text.
 val showLoad(std::string yaml, std::string file) {
     ShowProblems problems;
-    const bool parsed = showTree.parse(yaml.data(), yaml.size(), problems);
+    const bool parsed = showTree.parse(yaml.data(), yaml.size(), problems, YamlTree::Names::WORDS);
     const bool ok = parsed && show.load(showTree, file.c_str(), problems);
     val out = val::object();
     out.set("ok", ok);

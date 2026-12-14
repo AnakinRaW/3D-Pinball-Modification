@@ -9,13 +9,21 @@ import type { Panel } from "./tabs";
 const View3D = lazy(() => import("../View3D").then((m) => ({ default: m.View3D })));
 
 // A stage that sets things off with a click on a part hands its actions to both views. The drawing
-// shows no coil's pull.
-export function MachineStage({ model, state, onPart, pulled }: Panel & PartActions) {
+// lights a part a coil pulls or whose sensor fired, and turns a turning part, without moving a coil's
+// part.
+export function MachineStage({ model, state, ...actions }: Panel & PartActions) {
   return state.threeD.value ? (
     <Suspense fallback={<div class="stage" />}>
-      <View3D model={model} state={state} onClose={() => (state.threeD.value = false)} onPart={onPart} pulled={pulled} />
+      <View3D model={model} state={state} onClose={() => (state.threeD.value = false)} {...actions} />
     </Suspense>
   ) : (
-    <Drawing model={model} state={state} onPart={onPart} />
+    <Drawing
+      model={model}
+      state={state}
+      onPart={actions.onPart}
+      moving={actions.moving}
+      fired={new Set([...(actions.pulled ?? []), ...(actions.flashed ?? [])])}
+      turned={actions.turned}
+    />
   );
 }

@@ -65,7 +65,7 @@ const schemas = new WeakMap<EditorModule, LayoutSchema>();
 export function schemaOf(module: EditorModule): LayoutSchema {
   let schema = schemas.get(module);
   if (!schema) {
-    schema = JSON.parse(module.layoutSchema(true)) as LayoutSchema;
+    schema = module.layoutSchema(true) as LayoutSchema;
     schemas.set(module, schema);
   }
   return schema;

@@ -13,7 +13,7 @@ import { focus, tab as studioTab } from "../src/ui/studio/state";
 import { panels, PANEL_MAX_PX, PANEL_MIN_PX } from "../src/ui/Splitter";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { FIGURES as f } from "../src/model/current";
-import { FIRMWARE_GAMES } from "../src/model/games";
+import { FIRMWARE_GAMES, gamesFromFiles } from "../src/model/games";
 import { amps } from "../src/ui/CurrentReadout";
 
 // the module's bytes from disk, since the test environment cannot fetch them
@@ -56,7 +56,7 @@ describe("the drawing", () => {
 });
 
 describe("the views", () => {
-  it("stand in the order Features, Games, Replays, Machine on the left, with Replays to come, then Studio and the link pill on the right", () => {
+  it("stand in the order Features, Games, Replays, Machine on the left, then Studio and the link pill on the right", () => {
     const tabs = [
       ...root.querySelectorAll(".tabs .tab"),
     ] as HTMLButtonElement[];
@@ -67,7 +67,7 @@ describe("the views", () => {
       "Machine",
       "Studio",
     ]);
-    expect(tabs.map((t) => t.disabled)).toEqual([false, false, true, false, false]);
+    expect(tabs.map((t) => t.disabled)).toEqual([false, false, false, false, false]);
     const bar = [...$(".topbar")!.children].map((c) => c.className);
     expect(bar).toEqual(["brand", "tabs", "spacer", "tabs studio-tab", "link-pill"]);
   });
@@ -100,9 +100,18 @@ describe("the Games view", () => {
     thumbnail: "blob:zoo",
   };
 
+  // One game of the repository and one of the loader test, so the counts do not follow what the
+  // folders hold. The firmware's games, which "npm run wasm" lists, are there before any card.
+  const ocean = gamesFromFiles("repo", { "games/ocean/game.yml": "format: 1\ntitle: Ocean\n" });
+  const reef = gamesFromFiles("test", { "test_game-loader/reef/game.yml": "format: 1\ntitle: Reef\n" });
+  const firmware = FIRMWARE_GAMES.length;
+  beforeEach(() => {
+    const games = { ...model, repoGames: ocean, testGames: reef };
+    state = createState(games);
+    act(() => render(<App model={games} state={state} />, root));
+  });
+
   it("filters by source, each with its count, and invites to a card while no game is found", () => {
-    // the firmware's games, which "npm run wasm" lists, are there before any card
-    const firmware = FIRMWARE_GAMES.length;
     click($('[data-view="games"]'));
     const chips = [...root.querySelectorAll(".filter-chip")];
     expect(chips.map((c) => c.getAttribute("data-filter"))).toEqual([
@@ -110,15 +119,21 @@ describe("the Games view", () => {
       "card",
       "firmware",
       "repo",
+      "test",
     ]);
     expect(chips.map((c) => c.querySelector(".count")!.textContent)).toEqual([
-      String(firmware),
+      String(firmware + 2),
       "0",
       String(firmware),
-      "0",
+      "1",
+      "1",
     ]);
-    expect(root.querySelectorAll(".cover").length).toBe(firmware);
-    if (firmware === 0) expect($(".game-hero.empty h1")!.textContent).toBe("No games yet");
+    expect(root.querySelectorAll(".cover").length).toBe(firmware + 2);
+    // the card holds no game yet, so its filter shows the way to one
+    click($('[data-filter="card"]'));
+    expect(root.querySelectorAll(".cover").length).toBe(0);
+    expect($(".game-hero.empty h1")!.textContent).toBe("No games yet");
+    expect($("[data-action=open-card]")).not.toBeNull();
   });
 
   it("shows the picked game large, with its source, file and sections, above every game as a cover", () => {
@@ -126,7 +141,7 @@ describe("the Games view", () => {
       state.cardGames.value = [circus, zoo];
     });
     click($('[data-view="games"]'));
-    expect(root.querySelectorAll(".cover").length).toBe(2 + FIRMWARE_GAMES.length);
+    expect(root.querySelectorAll(".cover").length).toBe(2 + firmware + 2);
     click($('[data-game="card:circus"]'));
     const hero = $(".game-hero")!;
     expect(hero.querySelector("h1")!.textContent).toBe("Big Top Circus");
@@ -146,7 +161,7 @@ describe("the Games view", () => {
     });
     click($('[data-view="games"]'));
     click($('[data-filter="repo"]'));
-    expect(root.querySelectorAll(".cover").length).toBe(model.repoGames.length);
+    expect([...root.querySelectorAll(".cover")].map((c) => c.getAttribute("data-game"))).toEqual(["repo:ocean"]);
     click($('[data-filter="card"]'));
     expect(root.querySelectorAll(".cover").length).toBe(1);
   });
@@ -484,7 +499,7 @@ describe.runIf(built)("the studio", () => {
     expect($(".studio-controls .actions")).not.toBeNull();
   });
 
-  it("shows the machine beside its dark display, the power switch and the lights' brightness on Simulate, and the pages on Screens alone", async () => {
+  it("shows the machine beside its dark display, the power switch and the toggle switch on Simulate, and the pages on Screens alone", async () => {
     await open();
     const tab = (name: string) =>
       [...root.querySelectorAll(".sub-tabs .tab")].find((t) => t.textContent === name)!;
@@ -496,8 +511,9 @@ describe.runIf(built)("the studio", () => {
     expect($(".screen-scenes")).toBeNull();
     expect($("[data-screen-group]")).toBeNull();
     expect($("[data-action=layout-text]")).toBeNull();
-    expect(root.textContent).toContain("Playfield");
-    expect(root.textContent).toContain("Ambient");
+    expect($("[data-action=toggle]")).not.toBeNull();
+    // the lights' brightness stays with Lights
+    expect(root.textContent).not.toContain("Ambient");
     click(tab("Screens"));
     expect($(".screen-scenes")).not.toBeNull();
     click(tab("Lights"));

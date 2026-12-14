@@ -1,5 +1,6 @@
 #include "rotating-sea-lion.h"
 #include "drivers/magnetic-rotary.h"
+#include <Arduino.h>
 
 constexpr int32_t TURN_STEPS = MagneticRotaryDriver::STEPS;
 constexpr int32_t DEGREES_PER_TURN = 360;
@@ -13,7 +14,7 @@ static int32_t degreesOf(int32_t steps) {
     return int32_t((scaled >= 0 ? scaled + half : scaled - half) / TURN_STEPS);
 }
 
-void RotatingSeaLion::begin(int32_t position) {
+FLASHMEM void RotatingSeaLion::begin(int32_t position) {
     rest = uint32_t(position);
     moving = false;
     dropMovement = false;

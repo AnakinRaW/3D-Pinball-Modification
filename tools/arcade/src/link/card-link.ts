@@ -31,11 +31,24 @@ export interface ResourceCheck {
   state: ResourceState;
 }
 
+// What a get takes besides the path: a function that takes the bytes received after each chunk and the
+// bytes the answer holds.
+export interface GetOptions {
+  progress?: (bytes: number, total: number) => void;
+}
+
 // an entry of a directory on the card
 export interface CardEntry {
   name: string;
   dir: boolean;
   bytes: number; // 0 for a directory
+}
+
+// Gets a size in bytes as the card's pages show it.
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
 // Joins a directory of the card and a name below it.
@@ -149,8 +162,8 @@ export class CardLink {
     return this.exclusive(() => this.restartNow());
   }
 
-  get(path: string): Promise<Uint8Array> {
-    return this.exclusive(() => this.getNow(path));
+  get(path: string, options: GetOptions = {}): Promise<Uint8Array> {
+    return this.exclusive(() => this.getNow(path, options));
   }
 
   put(path: string, data: Uint8Array, progress?: (bytes: number) => void): Promise<void> {
@@ -215,7 +228,7 @@ export class CardLink {
   }
 
   // Gets a file of the card. A missing file comes as empty.
-  private async getNow(path: string): Promise<Uint8Array> {
+  private async getNow(path: string, { progress }: GetOptions): Promise<Uint8Array> {
     await this.send(`${PREFIX}GET ${path}\n`);
     const head = await this.answer();
     const size = /^SIZE (\d+)$/.exec(head);
@@ -232,6 +245,7 @@ export class CardLink {
       if (at + bytes.length > out.length) throw new LinkError(`${path}: more bytes than the file holds`);
       out.set(bytes, at);
       at += bytes.length;
+      progress?.(at, out.length);
     }
   }
 

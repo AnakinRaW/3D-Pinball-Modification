@@ -80,10 +80,8 @@ public:
     /// @param touch      The touch driver, which the touch calibration reads and sets.
     /// @param backlight  The backlight, whose brightness the Lights page sets.
     HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
-                Config& config, Sounds& sounds, Touch& touch, Backlight& backlight)
-        : host(host), screen(screen), files(files), card(card), sounds(sounds),
-          pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, backlight, menu),
-          postGame(host, files, card, leftScores, this) {}
+                Config& config, Sounds& sounds, Touch& touch, Backlight& backlight);
+    ~HostScreens();
 
     HostScreens(const HostScreens&) = delete;
     HostScreens& operator=(const HostScreens&) = delete;
@@ -129,6 +127,11 @@ public:
     /// Gets how many cards the game choice holds, the built-in game's first.
     uint8_t gameCount() const { return cardCount; }
 
+    /// Gets the card in the middle of the game choice, counted from 0.
+    ///
+    /// After a game the choice comes back with that game's card in the middle.
+    uint8_t middleCard() const { return shownCard; }
+
     /// Gets a card of the game choice.
     ///
     /// @param index  The card, counted from 0, below gameCount().
@@ -154,22 +157,49 @@ public:
     /// Asks whether the running game ends, as End game in the menu does.
     void askToEnd();
 
-    /// Opens Settings, as the gear on the game choice does.
+    /// Opens the menu, as the gear on the game choice does.
     void openSettings();
 
-    /// Opens Sound or Lights, as their tiles in Settings and their rows in the menu do. From the
+    /// Opens Sound or Lights, as their tiles in Menu and their rows in the menu do. From the
     /// menu, the page stands over the running game.
     ///
     /// @param sound  True for Sound, false for Lights.
     void openLevels(bool sound);
 
-    /// Opens Effects, as its tile in Settings does.
-    void openEffects();
+    /// Opens Settings, as its tile in Menu does.
+    void openExtras();
 
-    /// Opens Service, as its row in Settings does.
+    /// Opens Service, as its row in Menu does.
     void openService();
 
-    /// Opens the warning lights, as the Status tile in Settings and the menu's Status row do. From
+    /// Opens the games of Game settings, as its row in the menu does.
+    void openGameList();
+
+    /// Opens a game's page of Game settings, as its row in the list does.
+    ///
+    /// @param i  The game's row, counted from 0. The list leaves out a game that cannot start.
+    void openGame(uint8_t i);
+
+    /// Moves a setting of the game the page shows to its next value and writes it to the card,
+    /// as a tap on its row does.
+    void stepSetting(uint8_t i);
+
+    /// Asks whether the statistics of the game the page shows are reset, as Reset stats does.
+    void askReset();
+
+    /// Answers the dialog of the reset, as RESET and CANCEL do.
+    ///
+    /// @param reset  True resets the game's statistics, false leaves them.
+    void answerReset(bool reset);
+
+    /// Opens a game's rule card, as the info button beside Play and the one in the menu do. From
+    /// the menu, the card stands over the running game.
+    ///
+    /// @param card  The game's card in the game choice, counted from 0. The menu passes none and
+    ///              opens the running game's card.
+    void openRules(uint8_t card = UINT8_MAX);
+
+    /// Opens the warning lights, as the Status tile in Menu and the menu's Status row do. From
     /// the menu, the page stands over the running game.
     void openStatus();
 
@@ -222,10 +252,16 @@ public:
     /// Gets a level the player set, from 0 to 100.
     int32_t level(Level which) const { return settings.level(which); }
 
-    /// Turns an effect on or off, as its switch on Effects does, and saves it in the config.
+    /// Turns an extra on or off, as its switch on Settings does, and saves it in the config.
     ///
-    /// @param effect  EffectsView::ANIMATED or EffectsView::BOOT_FILM.
-    void setEffect(uint8_t effect, bool on) { settings.setEffect(effect, on); }
+    /// @param extra  ExtrasView::ANIMATED, ExtrasView::BOOT_FILM or ExtrasView::REPLAYS.
+    void setExtra(uint8_t extra, bool on) { settings.setExtra(extra, on); }
+
+    /// Gets whether the boot film plays at the start, as the config's host.boot_film holds it.
+    bool bootFilm() const { return settings.bootFilm(); }
+
+    /// Gets whether the games are recorded as replays, as the config's host.replays holds it.
+    bool replays() const { return settings.replays(); }
 
     /// Leads from Game over to the first player's name, as a tap on Game over does.
     void goOn() { postGame.goOn(); }
@@ -252,8 +288,19 @@ public:
     /// @param again  True starts the same game again, false shows the game choice.
     void afterScores(bool again) { postGame.afterScores(again); }
 
+    /// Shows the champions in place of the list on the high scores, or the list again, as the
+    /// tabs do.
+    void showChampions(bool champions) { postGame.showChampions(champions); }
+
+    /// Gets whether the high scores show the champions in place of the list.
+    bool championsShown() const { return postGame.championsShown(); }
+
     /// Gets the high scores of the game that started last.
     const HighScoreList& highScores() const { return postGame.highScores(); }
+
+    /// Gets the pages of the machine's settings, such as for the game their page of Game settings
+    /// shows.
+    const SettingsPages& settingsPages() const { return settings; }
 
     /// Gets the names the players have entered.
     const KnownNames& knownNames() const { return postGame.knownNames(); }
@@ -325,6 +372,8 @@ private:
     /// Runs the host's lights along the turn of the game choice that brought @p shown into the
     /// middle: up for the next card, down for the card before.
     void turned(uint8_t shown);
+    /// Gets the card of @p game, the first card where no card starts it.
+    uint8_t cardOf(const Game* game) const;
     static void noticePressed(uint8_t action, int32_t value, void* context);
     static void menuChosen(EdgeMenuView::Item item, void* context);
 

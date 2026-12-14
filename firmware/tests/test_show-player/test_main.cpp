@@ -83,7 +83,8 @@ static Collected problems;
 // Reads @p yaml into the player and gets what load() said.
 static bool load(const char* yaml) {
     problems.count = 0;
-    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems), "the file parses");
+    TEST_ASSERT_TRUE_MESSAGE(tree.parse(yaml, strlen(yaml), problems, YamlTree::Names::WORDS),
+                             "the file parses");
     return show.load(tree, "test.lights", problems);
 }
 

@@ -1,0 +1,10 @@
+priority: 35
+title: Tryouts
+about: Two ramps raise the rank once each.
+start_on: [shot.green.hit]
+once: game
+done_when: counter.trials.count >= 3
+counters:
+  trials: {events: [shot.green.hit, shot.blue.hit, shot.red.hit], target: 3}
+on:
+  counter.trials.counted: "rank = min(4, rank + 1)"

@@ -20,14 +20,15 @@ public:
     static constexpr uint32_t HINT_FADE_MS = 300;    // a decision: the hint's fade out
 
     /// What the player can choose in the menu. MUTE leaves the menu open, the host decides the
-    /// rest.
-    enum class Item : uint8_t { SOUND, LIGHTS, STATUS, END_GAME, CLOSE, MUTE };
+    /// rest. RULES opens the running game's rule card.
+    enum class Item : uint8_t { SOUND, LIGHTS, STATUS, END_GAME, CLOSE, MUTE, RULES };
     /// The names on_press takes for the actions.
-    static constexpr const char* ACTIONS[] = {"sound",    "lights", "status",
-                                              "end_game", "close",  "mute"};
+    static constexpr const char* ACTIONS[] = {"sound", "lights", "status", "end_game",
+                                              "close", "mute",   "rules"};
     /// The widgets the view needs in its layout file.
-    static constexpr const char* WIDGETS[] = {"drawer", "header", "close",       "mute", "sound",
-                                              "lights", "status", "status_bulb", "end",  "tab"};
+    static constexpr const char* WIDGETS[] = {"drawer",      "header", "close",  "mute",
+                                              "rules",       "sound",  "lights", "status",
+                                              "status_bulb", "end",    "tab"};
 
     /// What the rows show under their names, which the host sets from the machine's state.
     struct Status {

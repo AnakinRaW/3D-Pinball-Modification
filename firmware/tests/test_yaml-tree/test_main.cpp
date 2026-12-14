@@ -6,6 +6,7 @@
 //   positions   every entry keeps the line and the column where it stands in the file
 //   problems    every problem reaches the report with its place. A broken file empties the
 //               tree
+//   event-names  a name with a dot stays in a file whose names are events
 //   long-text   names, values and texts over several lines keep their whole text
 //   text-room   a file with more text than the room is cut there with one problem
 //   change      add(), setText() and remove() change the tree. They refuse what it cannot take
@@ -43,7 +44,9 @@ struct Rig {
     explicit Rig(uint16_t count = 64, size_t bytes = 4096)
         : entries(count), text(bytes), tree(entries.data(), count, text.data(), bytes) {}
 
-    bool parse(const std::string& yaml) { return tree.parse(yaml.data(), yaml.size(), report); }
+    bool parse(const std::string& yaml) {
+        return tree.parse(yaml.data(), yaml.size(), report, YamlTree::Names::WORDS);
+    }
 
     // Gets the tree written as text.
     std::string written() {
@@ -212,6 +215,24 @@ static void testProblems() {
     }
 }
 
+static void testEventNames() {
+    Rig rig;
+    const std::string yaml = "on:\n"
+                             "  timer.clock.done: [score += 1]\n"
+                             "  screen_tapped:1: stop\n";
+    TEST_ASSERT_TRUE(rig.tree.parse(yaml.data(), yaml.size(), rig.report, YamlTree::Names::EVENTS));
+    TEST_ASSERT_TRUE(rig.report.lines.empty());
+    const YamlTree::Id on = rig.at("on");
+    const YamlTree::Id first = rig.tree.first(on);
+    TEST_ASSERT_EQUAL_STRING("timer.clock.done", rig.tree.name(first));
+    TEST_ASSERT_EQUAL_UINT16(2, rig.tree.line(first));
+    TEST_ASSERT_EQUAL_UINT16(3, rig.tree.column(first));
+    TEST_ASSERT_EQUAL_STRING("screen_tapped:1", rig.tree.name(rig.tree.next(first)));
+    TEST_ASSERT_EQUAL_UINT16(first, rig.tree.child(on, "timer.clock.done", 16));
+    // find() takes the dot as a step into a section, so it reaches no such name.
+    TEST_ASSERT_EQUAL_UINT16(YamlTree::NONE, rig.at("on.timer.clock.done"));
+}
+
 static void testLongText() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.parse("a_name_far_longer_than_twenty_three_characters: x\n"
@@ -375,6 +396,7 @@ int main() {
     RUN_TEST(testWalk);
     RUN_TEST(testPositions);
     RUN_TEST(testProblems);
+    RUN_TEST(testEventNames);
     RUN_TEST(testLongText);
     RUN_TEST(testTextRoom);
     RUN_TEST(testChange);

@@ -43,6 +43,28 @@ describe("a game.yml", () => {
     expect(games[0].path).toBe("games/arena/game.yml");
   });
 
+  it("keeps each game's text files by their paths inside its folder", () => {
+    const [arena] = gamesFromFiles("repo", {
+      "../../../games/arena/game.yml": "name: Arena",
+      "../../../games/arena/modes/base.yml": "priority: 0",
+      "../../../games/arena/lights/attract.lights": "steps: []",
+      "../../../games/lonely/modes/a.yml": "priority: 1",
+    });
+    expect(arena.files).toEqual({ "game.yml": "name: Arena", "modes/base.yml": "priority: 0", "lights/attract.lights": "steps: []" });
+  });
+
+  it("takes the loader test's games from their folders and none of the repository's", () => {
+    const games = gamesFromFiles("test", {
+      "../../../firmware/tests/test_game-loader/polar-circus/game.yml": "title: Polar Circus\n",
+      "../../../firmware/tests/test_game-loader/polar-circus/modes/base.yml": "priority: 0\n",
+      "../../../games/ocean/game.yml": "title: Ocean\n",
+    });
+    expect(games.map((g) => [g.key, g.title, g.path])).toEqual([
+      ["test:polar-circus", "Polar Circus", "firmware/tests/test_game-loader/polar-circus/game.yml"],
+    ]);
+    expect(Object.keys(games[0]!.files!).sort()).toEqual(["game.yml", "modes/base.yml"]);
+  });
+
   it("gives a game the thumbnail of its folder", () => {
     const games = gamesFromFiles(
       "repo",
@@ -67,6 +89,14 @@ describe("a memory card", () => {
   it("takes the games folder itself as well", async () => {
     const games = await readCardGames(await card.getDirectoryHandle("games"));
     expect(games.map((g) => g.id)).toEqual(["circus"]);
+  });
+
+  it("reads a game's text files from the folders below it", async () => {
+    const deep = dir("games", [
+      dir("circus", [file("game.yml", "name: Circus"), dir("modes", [file("base.yml", "priority: 0"), file("notes.txt", "")])]),
+    ]);
+    const [game] = await readCardGames(deep);
+    expect(game.files).toEqual({ "game.yml": "name: Circus", "modes/base.yml": "priority: 0" });
   });
 
   it("takes a thumbnail beside a game.yml as the game's picture", async () => {

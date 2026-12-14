@@ -1,4 +1,5 @@
 #include "host/host-screens.h"
+#include "game/card-games.h"
 #include "host/file-system-access.h"
 #include "host/sounds-access.h"
 #include "logging/debug-log.h"
@@ -10,7 +11,7 @@
 
 constexpr char GAMES_DIRECTORY[] = "/games";   // file-system.md: a game's directory
 constexpr char CHOICE_PLAQUE[] = "GAMES";      // the curtain's plaque before the game choice
-constexpr char NEWER_FIRMWARE[] = "needs a newer firmware";
+constexpr char NOT_LISTED[] = "past the games the firmware lists";
 constexpr char GAME_FILE[] = "game.yml";
 constexpr size_t DIRECTORY_LINE_MIN = 5;   // storage.md: "D 0 x", a listing's shortest directory
 constexpr uint8_t REPORT_DEVICES = 2;      // the failed devices the start report names one by one
@@ -26,6 +27,14 @@ static void capitals(const char* from, char* to, size_t room) {
     to[i] = '\0';
 }
 
+HostScreens::HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
+                         Config& config, Sounds& sounds, Touch& touch, Backlight& backlight)
+    : host(host), screen(screen), files(files), card(card), sounds(sounds),
+      pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, backlight, menu),
+      postGame(host, files, card, leftScores, this) {}
+
+HostScreens::~HostScreens() = default;
+
 void HostScreens::begin() {
     lv_obj_t* layer = ScreenAccess::hostLayer(screen);
     ScreenAccess::showHost(screen, true);
@@ -33,6 +42,7 @@ void HostScreens::begin() {
     curtain.build(layer);
     pages.begin(layer, curtain.root());
     postGame.begin(layer, curtain.root());
+    settings.useScores(postGame);
     stageMs = millis();
     settings.begin();
     // A game that has ended waits in its post-game phase until every player has a name.
@@ -211,6 +221,12 @@ void HostScreens::fillCards() {
         cards[n].name = g->title();
         cards[n].highScore = postGame.bestOf(*g);
         cardGame[n] = g;
+        if (const FileProblem* p = g->mistake()) {
+            cards[n].broken = true;
+            cards[n].errorAt = p->file;
+            cards[n].error = p->text;
+            cardGame[n] = nullptr;
+        }
         n = uint8_t(n + 1);
     }
     for (uint8_t i = 0; i < listedIds && n < MAX_GAMES; ++i) {
@@ -221,14 +237,26 @@ void HostScreens::fillCards() {
         if (carried) {
             continue;
         }
-        // A game the firmware lacks waits for the loader of game.yml.
-        capitals(ids[i], ids[i], ID_BYTES);
+        // A game the firmware lacks is read from its game.yml.
+        Game* g = host.cardGames() != nullptr ? host.cardGames()->offer(ids[i]) : nullptr;
         cards[n] = GamesView::Game{};
-        cards[n].name = ids[i];
-        cards[n].broken = true;
-        cards[n].errorAt = GAME_FILE;
-        cards[n].error = NEWER_FIRMWARE;
-        cardGame[n] = nullptr;
+        cardGame[n] = g;
+        if (g == nullptr) {
+            capitals(ids[i], ids[i], ID_BYTES);
+            cards[n].name = ids[i];
+            cards[n].broken = true;
+            cards[n].errorAt = GAME_FILE;
+            cards[n].error = NOT_LISTED;
+        } else {
+            cards[n].name = g->title();
+            cards[n].highScore = postGame.bestOf(*g);
+            if (const FileProblem* p = g->mistake()) {
+                cards[n].broken = true;
+                cards[n].errorAt = p->file;
+                cards[n].error = p->text;
+                cardGame[n] = nullptr;
+            }
+        }
         n = uint8_t(n + 1);
     }
     cardCount = n;
@@ -352,8 +380,10 @@ void HostScreens::behindCurtain() {
     } else {
         host.stop();
         controls::holdTurning(false);
-        games.build(layer, cards, cardCount, 0, anyFailed(), settings.muted(), gamesPressed, this);
-        shownCard = 0;
+        // The choice comes back with the card of the game that ran in the middle.
+        shownCard = cardOf(starting);
+        games.build(layer, cards, cardCount, shownCard, anyFailed(), settings.muted(), gamesPressed,
+                    this);
         current = Stage::CHOICE;
         theme(true);
         if (memoryNotice) {
@@ -408,7 +438,7 @@ void HostScreens::openSettings() {
         return;
     }
     games.close();
-    settings.openSettings();
+    settings.openSettings(cardGame, cardCount);
 }
 
 void HostScreens::openLevels(bool sound) {
@@ -419,15 +449,55 @@ void HostScreens::openLevels(bool sound) {
     settings.openLevels(sound);
 }
 
-void HostScreens::openEffects() {
+void HostScreens::openExtras() {
     if (stage() == Stage::SETTINGS) {
-        settings.openEffects();
+        settings.openExtras();
+    }
+}
+
+void HostScreens::openGameList() {
+    if (stage() == Stage::SETTINGS) {
+        settings.openGameList();
+    }
+}
+
+void HostScreens::openGame(uint8_t i) {
+    if (stage() == Stage::GAME_LIST) {
+        settings.openGame(i);
+    }
+}
+
+void HostScreens::askReset() {
+    if (stage() == Stage::GAME_SETTINGS) {
+        settings.askReset();
+    }
+}
+
+void HostScreens::answerReset(bool reset) {
+    if (stage() == Stage::GAME_SETTINGS) {
+        settings.answerReset(reset);
+    }
+}
+
+void HostScreens::stepSetting(uint8_t i) {
+    if (stage() == Stage::GAME_SETTINGS) {
+        settings.stepSetting(i);
     }
 }
 
 void HostScreens::openService() {
     if (stage() == Stage::SETTINGS) {
         settings.openService();
+    }
+}
+
+void HostScreens::openRules(uint8_t card) {
+    if (stage() == Stage::CHOICE && card < cardCount && cardGame[card] != nullptr) {
+        games.close();
+        settings.openRules(cardGame[card]);
+    } else if (stage() == Stage::PLAYING && card == UINT8_MAX) {
+        menu.close();
+        settings.openRules(nullptr);
     }
 }
 
@@ -623,6 +693,8 @@ void HostScreens::gamesPressed(uint8_t action, int32_t value, void* context) {
         self->turned(uint8_t(value));
     } else if (action == GamesView::SETTINGS) {
         self->openSettings();
+    } else if (action == GamesView::RULES && value >= 0) {
+        self->openRules(uint8_t(value));
     } else if (action == GamesView::MUTE) {
         self->toggleMute();
     }
@@ -635,6 +707,15 @@ void HostScreens::turned(uint8_t shown) {
     const bool forward = shown == (shownCard + 1) % cardCount;
     shownCard = shown;
     host.lightTurn(forward);
+}
+
+uint8_t HostScreens::cardOf(const Game* game) const {
+    for (uint8_t n = 0; n < cardCount; ++n) {
+        if (game != nullptr && cardGame[n] == game) {
+            return n;
+        }
+    }
+    return 0;
 }
 
 void HostScreens::noticePressed(uint8_t action, int32_t value, void* context) {
@@ -662,6 +743,9 @@ void HostScreens::menuChosen(EdgeMenuView::Item item, void* context) {
         return;
     case EdgeMenuView::Item::STATUS:
         self->openStatus();
+        return;
+    case EdgeMenuView::Item::RULES:
+        self->openRules();
         return;
     default:
         return;

@@ -1,5 +1,6 @@
 #include "command-input.h"
 #include "logging/debug-log.h"
+#include <Arduino.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -8,7 +9,7 @@ namespace io {
 constexpr char UNKNOWN[] = "unknown command";
 constexpr size_t REASON_BYTES = 48;   // the longest reason with its end
 
-bool CommandInput::add(const char* prefix, CommandHandler& handler) {
+FLASHMEM bool CommandInput::add(const char* prefix, CommandHandler& handler) {
     const size_t n = prefix != nullptr ? strlen(prefix) : 0;
     if (n == 0) {
         DEBUG_LOG("command input: an empty prefix refused\n");

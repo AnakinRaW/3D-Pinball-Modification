@@ -1,0 +1,57 @@
+priority: 65
+title: "Fortress Super Jackpot"
+about: "The super jackpot at the scoop for 30 seconds. Jackpots build it, three double it, seven triple it."
+timeout: 30s
+done_when: fort_stage == 1
+on:
+  "mode.fortress_super.started":
+    - "fort_stage = 0"
+    - "fort_super = 10000000"
+    - "fort_hits = 0"
+    - "ball.add"
+    - "start ball_save"
+    - "light main white"
+    - "unlight scoop"
+    - "light scoop amber"
+  "shot.lane_1.collected":
+    - "score += 100000"
+    - "fort_super += 1000000 * (1 + crew_tried[0] + crew_done[0])"
+    - "fort_hits += 1 + crew_combo[0]"
+    - "timer.add fortress_super 3s"
+  "shot.lane_2.collected":
+    - "score += 100000"
+    - "fort_super += 1000000 * (1 + crew_tried[1] + crew_done[1])"
+    - "fort_hits += 1 + crew_combo[1]"
+    - "timer.add fortress_super 3s"
+  "shot.lane_3.collected":
+    - "score += 100000"
+    - "fort_super += 1000000 * (1 + crew_tried[2] + crew_done[2])"
+    - "fort_hits += 1 + crew_combo[2]"
+    - "timer.add fortress_super 3s"
+  "shot.green.collected":
+    - "score += 100000"
+    - "fort_super += 1000000 * (1 + crew_tried[3] + crew_done[3])"
+    - "fort_hits += 1 + crew_combo[3]"
+    - "timer.add fortress_super 3s"
+  "shot.blue.collected":
+    - "score += 100000"
+    - "fort_super += 1000000 * (1 + crew_tried[4] + crew_done[4])"
+    - "fort_hits += 1 + crew_combo[4]"
+    - "timer.add fortress_super 3s"
+  "shot.red.collected":
+    - "score += 100000"
+    - "fort_super += 1000000 * (1 + crew_tried[5] + crew_done[5])"
+    - "fort_hits += 1 + crew_combo[5]"
+    - "timer.add fortress_super 3s"
+  "shot.whirlpool.collected":
+    - "score += 100000"
+    - "fort_super += 1000000 * (1 + crew_tried[7] + crew_done[7])"
+    - "fort_hits += 1 + crew_combo[7]"
+    - "timer.add fortress_super 3s"
+  "group.main.cleared":
+    - "light main white"
+  "shot.scoop.collected":
+    - "score += fort_super * (1 + (fort_hits >= 3) + (fort_hits >= 7))"
+    - "supers += 1"
+    - "ball.add"
+    - "fort_stage = 1"

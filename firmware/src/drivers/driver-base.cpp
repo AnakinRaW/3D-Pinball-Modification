@@ -1,12 +1,13 @@
 #include "driver-base.h"
 #include "logging/logger.h"
 #include "logging/debug-log.h"
+#include <Arduino.h>
 #include <inttypes.h>
 #include <utility>
 
 DriverTick driverTick;
 
-bool DriverTick::attach(Callback fn, uint32_t periodUs) {
+FLASHMEM bool DriverTick::attach(Callback fn, uint32_t periodUs) {
     const uint32_t every = periodUs / PERIOD_US;
     if (count == SLOTS) {
         logWarning("tick", "all %u slots taken", SLOTS);
