@@ -31,9 +31,11 @@ With the type B cable, the [display board](display-board.svg) holds only with A3
 
 The data lines D0 to D7 run from pins [22](../../pin-assignment.md "D0 to the display"), [23](../../pin-assignment.md "D1 to the display"), [20](../../pin-assignment.md "D2 to the display"), [21](../../pin-assignment.md "D3 to the display"), [38](../../pin-assignment.md "D4 to the display"), [39](../../pin-assignment.md "D5 to the display"), [26](../../pin-assignment.md "D6 to the display") and [27](../../pin-assignment.md "D7 to the display"). 
 
-FlexIO3 is a programmable I/O block of the i.MX RT. FlexIO3's timer drives WR on pin [17](../../pin-assignment.md "WR to the display") and puts one byte on the data lines with each strobe. CS on pin [28](../../pin-assignment.md "CS to the display controller") and D/C on pin [29](../../pin-assignment.md "D/C to the display") are plain digital outputs.
+FlexIO3 is a programmable I/O block of the i.MX RT. It puts one byte on the data lines with each write, and one of its timers drives WR on pin [17](../../pin-assignment.md "WR to the display"). CS on pin [28](../../pin-assignment.md "CS to the display controller") and D/C on pin [29](../../pin-assignment.md "D/C to the display") are plain digital outputs.
 
 The driver sets the bus pins to their weakest drive and their slow slew rate. WR then rises too gently to ring, so the display takes each byte exactly once. That edge is still fast enough for FlexIO3's clock.
+
+The data lines change at the start of each write. WR falls once their edges have ended. It rises in the middle of the write, where the panel takes the byte, and its rising edge has ended before the data lines change again. A data edge that couples into WR therefore finds WR away from its threshold. One timer clocks the data out, and a second follows it with that delay and drives WR.
 
 The display only receives, so the display board holds RD at 5 V. RD reaches it over the flat flex cable like every other line. CCS is tied to 3.3Vout, which keeps the module's card socket off. MOSI is tied to GND at pin 1 of the SPI header. RST and the touch controller's IRQ run over the cable as well and end unconnected on the display board.
 
@@ -87,7 +89,7 @@ R8 beside R1 holds the line at GND while the pin floats. The backlight is theref
 | Signal | What the pin has to be |
 |---|---|
 | D0 to D7 | Eight pins that FlexIO3 numbers in a row, since FlexIO3 puts out a byte on eight such pins at once. FlexIO3's pins 8 to 15 are such a run. No other subsystem needs them |
-| WR | A FlexIO3 pin outside that run, which FlexIO3's timer drives. Here FlexIO3's pin 6 |
+| WR | A FlexIO3 pin outside that run, which one of FlexIO3's timers drives. Here FlexIO3's pin 6 |
 | CS, D/C | Plain digital outputs |
 | Backlight | A PWM pin. FlexPWM2.1 drives pin [5](../../pin-assignment.md "Backlight") and no other pin, which leaves its frequency free |
 | SDA, SCL | An I²C port apart from `Wire`. A touch controller that hangs with a line held low then blocks no other device. Sharing `Wire` would save the two pins |
@@ -130,22 +132,29 @@ BUS       the FlexIO3 clock                        120 MHz
           its clocks for one write                 10 clocks
           one write on the bus                   = 83.3 ns
           the ILI9341's write cycle, at least      66 ns
-          WR low, then WR high, each             = 41.7 ns
+          the clocks from the data change until
+          WR falls                                 2 clocks
+          the clock the trigger adds to each edge
+          of WR, measured                          1 clocks
+          WR falls after the data change         = 25 ns
+          WR rises after the data change         = 50 ns
+          WR low                                 = 25 ns
+          WR high                                = 58.3 ns
           the ILI9341's WR low and WR high, each
           at least                                 15 ns
           a buffer's delay on the module, from     1.5 ns
           up to                                    6.3 ns
           the skew between WR and the data       = 4.8 ns
-          setup and hold at the panel, each at
-          least                                  = 36.8 ns
+          setup at the panel, at least           = 45.2 ns
+          hold at the panel, at least            = 28.5 ns
           the ILI9341's setup and hold, each at
           least                                    10 ns
 EDGE      a bus pin at its weakest drive, typical  157 Ω
-          the cable, at most                       50 cm
-          one wire of the cable                    50 pF
+          the cable, at most                       60 cm
+          one wire of the cable                    60 pF
           a buffer input on the module             5.5 pF
-          an edge between 10 % and 90 %          = 19.2 ns
-          that edge per volt of the swing        = 7.33 ns/V
+          an edge between 10 % and 90 %          = 22.6 ns
+          that edge per volt of the swing        = 8.65 ns/V
           what the buffers allow, at most          10 ns/V
 LEVELS    the Teensy's rail                        3.3 V
           its high, at least                     = 3.11 V
