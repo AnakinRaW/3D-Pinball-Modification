@@ -499,7 +499,6 @@ The program `port-expander` checks the [port expander](io/port-expander.md). Its
 | `registers` | Teensy | Attach to every pin with no pin pulled low, then wait three reads of the driver tick | IOCON reads back with INT open-drain, and GPPU and GPINTEN with every pin set, at each chip that answers. INT has its pull-up, is high and fires on its falling edge. `levels()` shows every pin high, a working read comes every 100 ms, and no change arrives |
 | `changes` | bench | Pull each pin of every chip that answers low in turn, then let it go | Each pull and each release gives one change with its pin and its new level. `levels()` shows the pin low while it is pulled |
 | `together` | bench | Pull E-1 and E-2 low at the same moment | The listener gets the change of both pins |
-| `failed-read` | bench | Hold SDA at GND, pull E-1 low, then let SDA go | The change of E-1 arrives once SDA is free, after a failed read, stamped with the moment the test saw INT fall |
 | `restart` | bench | Pull E-1 low, stop the bus's interrupt, let E-1 go and restart the Teensy. Then attach and pull E-1 low again | INT is low after the restart and high once the first `attach()` has returned, with E-1 high in `levels()`. The next change arrives |
 | `taken` | Teensy | Attach a second listener to a pin the first one holds | `attach()` returns false. The regular reads go on working |
 

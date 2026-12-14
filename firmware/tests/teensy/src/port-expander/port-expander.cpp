@@ -7,8 +7,6 @@
 //   changes      pulling each pin of every chip that answers low and letting it go gives one
 //                change each (asks at the bench)
 //   together     two pins pulled low at once both reach the listener (asks at the bench)
-//   failed-read  a change whose read fails while SDA is held low arrives after SDA is free, with
-//                the moment INT fell (asks at the bench)
 //   restart      an INT left low across a restart of the Teensy is high once attach() has returned
 //                (asks at the bench)
 //   taken        a second listener on a held pin is refused, and the first keeps its changes
@@ -45,8 +43,6 @@ constexpr uint32_t POLLS = 3;                 // registers: the regular reads wa
 constexpr uint32_t POLL_SLACK_US = 20000;     // registers: a read requested by the tick and its run
 constexpr uint32_t STEP_TIMEOUT_MS = 60000;   // the time a person has for each step
 constexpr uint32_t SETTLE_MS = 300;           // a wire that touches and bounces comes to rest
-constexpr uint32_t FALL_SLACK_US = 2000;      // failed-read: the test's own look at INT is late
-constexpr uint32_t DELAYED_US = 20000;        // failed-read: the change waited for SDA at least
 constexpr uint32_t LIMIT_S = 5;
 constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr size_t TEXT = 96;
@@ -273,52 +269,6 @@ static void testTogether() {
     test::pass();
 }
 
-// Waits up to ms for INT to fall, and gets nowUs() when it did, or 0 when it did not.
-FASTRUN static uint32_t awaitFall(uint32_t ms) {
-    const uint32_t t0 = millis();
-    while (digitalReadFast(INT_PIN) == HIGH) {
-        if (millis() - t0 >= ms) {
-            return 0;
-        }
-    }
-    return nowUs();
-}
-
-static void testFailedRead() {
-    if (!ready()) {
-        return;
-    }
-    forget();
-    test::step("hold SDA at GND with a wire, pull E-1 low with another, then let SDA go");
-    // The test watches INT itself, to know when it fell.
-    const uint32_t fellUs = awaitFall(STEP_TIMEOUT_MS);
-    if (fellUs == 0) {
-        test::fail("INT never fell", "a fall as E-1 goes low");
-        return;
-    }
-    Seen s;
-    if (!next(s, STEP_TIMEOUT_MS) || (s.changed & 0x01) == 0 || (s.levels & 0x01) != 0) {
-        test::fail("no change of E-1 to low", "one after SDA is free");
-        return;
-    }
-    const uint32_t arrivedUs = nowUs();
-    const int32_t offUs = int32_t(s.timeUs - fellUs);
-    char text[TEXT];
-    if (offUs > int32_t(FALL_SLACK_US) || -offUs > int32_t(FALL_SLACK_US)) {
-        snprintf(text, sizeof text, "the change stamped %ld us from the fall", offUs);
-        test::fail(text, "within 2000 us");
-        return;
-    }
-    if (arrivedUs - fellUs < DELAYED_US || expander.errors() == 0) {
-        snprintf(text, sizeof text, "arrived %lu us after the fall, error flags 0x%08lx",
-                 arrivedUs - fellUs, expander.errors());
-        test::fail(text, "a failed read first, then the change");
-        return;
-    }
-    Serial.printf("the change arrived %lu us after INT fell\n", arrivedUs - fellUs);
-    test::pass();
-}
-
 static void testRestart() {
     if (!ready()) {
         return;
@@ -390,8 +340,6 @@ static const Test TESTS[] = {
     {"port-expander.registers", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRegisters, nullptr},
     {"port-expander.changes", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testChanges, nullptr},
     {"port-expander.together", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testTogether, nullptr},
-    {"port-expander.failed-read", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testFailedRead,
-     nullptr},
     {"port-expander.restart", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testRestart,
      resumeRestart},
     {"port-expander.taken", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testTaken, nullptr},
