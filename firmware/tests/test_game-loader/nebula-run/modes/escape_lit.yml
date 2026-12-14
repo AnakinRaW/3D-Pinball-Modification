@@ -1,0 +1,7 @@
+priority: 85
+title: Escape Lit
+about: The next drain of this ball comes back.
+lamps:
+  drain: {color: green, effect: pulse}
+on:
+  ball_drained: {do: [ball.add, complete], take: true}

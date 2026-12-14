@@ -1,0 +1,12 @@
+priority: 91
+title: Control Room
+about: Pick one of the three timed control modes not yet played.
+slide: control.yml
+timeout: 15s
+choices:
+  room:
+    options: [power, fences, gates]
+    time: 15s
+    when: {power: "control_done[0] == 0", fences: "control_done[1] == 0", gates: "control_done[2] == 0"}
+on:
+  choice.room.picked: [start ctl (event.value), complete]

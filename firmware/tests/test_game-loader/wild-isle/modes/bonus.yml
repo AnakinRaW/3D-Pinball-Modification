@@ -1,0 +1,7 @@
+priority: 100
+title: Bonus
+about: The resin collected times the resin multiplier, plus the captured beasts and the bone sets.
+kind: bonus
+timeout: 3s
+on:
+  ball.ended: ["score += (resin + 250000 * count(captured) + 500000 * bone_sets + bounty) * resin_x", reset resin, reset resin_x]

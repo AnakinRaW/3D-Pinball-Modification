@@ -1,0 +1,11 @@
+priority: 30
+group: forest
+title: Pursuit
+about: Each lit shot has 15 seconds. A missed one drops the chase back one shot.
+done_when: step >= 5
+timers:
+  leg: 15s
+on:
+  mode.forest_1.started: [step = 0, light_random majors green, timer.start leg]
+  group.majors.collected: [step += 1, score += 1000000 * step, light_random majors green, timer.restart leg]
+  timer.leg.done: ["step = max(0, step - 1)", timer.restart leg]

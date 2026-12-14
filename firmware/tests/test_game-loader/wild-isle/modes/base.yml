@@ -1,0 +1,91 @@
+priority: 0
+runs: play
+title: Wild Isle
+about: Rescue keepers, capture beasts, crack the codes and dig the bones until the last ferry leaves.
+counters:
+  control_c: {events: shot.t_right.hit, target: 3, repeat: true}
+  turns: {events: sea_lion_shot, target: 4, repeat: true}
+  scoop_c: {events: shot.scoop.hit, target: 4, repeat: true}
+  loop_c: {events: shot.orbit.hit, target: 3, repeat: true}
+  flyer_c: {events: shot.orbit.hit, target: 7, repeat: true}
+  drops: {events: accrual.lanes.done, target: 3, repeat: true}
+  keepers: {events: keeper_saved, target: 3, repeat: true}
+  bones: {events: "(bumper_hit | bell_hit | target_hit){bone_sets < 4}", target: "max(1, 5 - wildcards)", repeat: true}
+accruals:
+  codes: {events: [sequence.code_0.done, sequence.code_1.done, sequence.code_2.done, sequence.code_3.done, sequence.code_4.done, sequence.code_5.done, sequence.code_6.done, sequence.code_7.done, sequence.code_8.done, sequence.code_9.done, sequence.code_10.done]}
+  lanes: {events: [shot.lane_1.hit, shot.lane_2.hit, shot.lane_3.hit], repeat: true}
+  inlanes: {events: ["inlane_passed:1", "inlane_passed:2", "inlane_passed:3", "inlane_passed:4"], repeat: true}
+sequences:
+  code_0: {events: [shot.scoop.hit, shot.blue.hit, shot.orbit.hit], ordered: true}
+  code_1: {events: [shot.orbit.hit, shot.scoop.hit, shot.green.hit], ordered: true}
+  code_2: {events: [shot.blue.hit, shot.spinner.hit, shot.scoop.hit], ordered: true}
+  code_3: {events: [shot.spinner.hit, shot.blue.hit, shot.red.hit], ordered: true}
+  code_4: {events: [shot.green.hit, shot.blue.hit, shot.orbit.hit], ordered: true}
+  code_5: {events: [shot.red.hit, shot.scoop.hit, shot.orbit.hit], ordered: true}
+  code_6: {events: [shot.scoop.hit, shot.green.hit, shot.red.hit], ordered: true}
+  code_7: {events: [shot.scoop.hit, shot.spinner.hit, shot.orbit.hit], ordered: true}
+  code_8: {events: [shot.orbit.hit, shot.spinner.hit, shot.scoop.hit], ordered: true}
+  code_9: {events: [shot.green.hit, shot.blue.hit, shot.red.hit], ordered: true}
+  code_10: {events: [shot.green.hit, shot.blue.hit, shot.scoop.hit], ordered: true}
+awards:
+  loop_award: {count: 5, order: listed}
+  supply: {count: 6, order: shuffled}
+  super_supply: {count: 4, order: listed, when: {1: "find(captured, 0) >= 0"}}
+  perk: {count: 4, order: shuffled}
+lamps:
+  insert_1: {color: amber, when: "minis[0] == 1"}
+  insert_2: {color: amber, when: "minis[1] == 1"}
+  insert_3: {color: amber, when: "minis[2] == 1"}
+  insert_4: {color: red, when: titan_stage >= 1}
+  shooter_1: {color: green, when: count(captured) >= 1}
+  shooter_2: {color: green, when: count(captured) >= 2}
+  shooter_3: {color: green, when: count(captured) >= 3}
+  shooter_4: {color: green, when: count(captured) >= 4}
+  shooter_5: {color: green, when: count(captured) >= 5}
+  shooter_6: {color: green, when: count(captured) >= 6}
+on:
+  bumper_hit: resin += 100
+  bell_hit | target_hit: resin += 250
+  inlane_passed: resin += 500
+  ramp_passed: resin += 1000
+  "accrual.inlanes.done | awards.loop_award.given:1 | awards.perk.given:0": "resin_x = min(5, resin_x + 1)"
+  counter.bones.done: [wildcards -= 5 - event.value, bone_sets += 1, score += 500000 * bone_sets, raise mini_check]
+  accrual.codes.advanced: score += 250000
+  accrual.codes.done: raise mini_check
+  "mini_check{accrual.codes.finished and minis[0] == 0}": start lab
+  "mini_check{bone_sets >= 4 and minis[1] == 0}": start dig
+  "mini_check{count(control_done) >= 3 and minis[2] == 0}": start blackout
+  "mini_check{count(minis) >= 3 and not mode.last_ferry.running}": start ferry_lit
+  "combo.six_way.advanced{combo.six_way.count >= 6}": score += 5000000
+  counter.control_c.done: start control
+  "counter.turns.done{not mode.king_mb.running}": start titan
+  counter.scoop_c.done: start runner_mb
+  counter.loop_c.done: award loop_award
+  "awards.loop_award.given:0": score += 100000
+  "awards.loop_award.given:2 | awards.supply.given:1 | awards.perk.given:2": wildcards += 1
+  "awards.loop_award.given:3 | awards.super_supply.given:2": start eb_lit
+  "awards.loop_award.given:4": score += 1000000
+  counter.flyer_c.done: start flyer
+  "counter.drops.counted{event.value < 3}": award supply
+  counter.drops.done: award super_supply
+  "awards.supply.given:0": start double
+  "awards.supply.given:2": start spin
+  "awards.supply.given:3": start flare
+  "awards.supply.given:4 | awards.perk.given:1": reset escape_save
+  "awards.supply.given:5": score += 250000
+  "awards.super_supply.given:0": [start double, timer.add double 20s]
+  "awards.super_supply.given:1": "captured[find(captured, 0)] = 1"
+  "awards.super_supply.given:3": wildcards += 3
+  "awards.perk.given:3": bounty += 500000
+  mode.double.ended: reset pf_x
+  "mode.capture.completed{count(captured) % 3 == 0}": start storm_mb
+  mode.capture.completed: start rescue
+  mode.ctl.ended: ["control_done[event.source] = 1", raise mini_check]
+  "mode.multiball.started{balls.in_play < 2}": ball.add
+  mode.lab.ended: ["minis[0] = 1", score += 5000000 * event.value, raise mini_check]
+  mode.dig.ended: ["minis[1] = 1", score += 5000000 * event.value, raise mini_check]
+  mode.blackout.ended: ["minis[2] = 1", score += 5000000 * event.value, raise mini_check]
+  mode.titan.completed: titan_stage += 1
+  "mode.titan.completed{titan_stage % 3 == 0}": start king_mb
+  mode.last_ferry.completed: [champs += 1, start final]
+  mode.last_ferry.failed | mode.final.ended: minis = 0

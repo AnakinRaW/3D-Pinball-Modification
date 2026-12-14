@@ -1,0 +1,11 @@
+priority: 40
+title: Skill Shot
+about: A roving top lane lights its skull. The green ramp within five seconds of the launch is the super skill shot.
+start_on: [ball_released]
+timeout: 10s
+on:
+  mode.skill.started: [light lane_1, rove top_lanes 700ms]
+  shot.lane_1.collected: ["skull_lit[0] = 1", score += 25000, complete]
+  shot.lane_2.collected: ["skull_lit[random(1, 4)] = 1", score += 50000, complete]
+  shot.lane_3.collected: ["skull_lit[4] = 1", score += 25000, complete]
+  "shot.green.hit{timer.skill.remaining > 5s}": [score += 250000, start superx, complete]

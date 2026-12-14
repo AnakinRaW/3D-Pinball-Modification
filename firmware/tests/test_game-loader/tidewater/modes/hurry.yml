@@ -1,0 +1,9 @@
+priority: 46
+title: Hurry-Up
+about: One major shot carries a falling value for twenty seconds.
+timeout: 20s
+hurry:
+  hurry_value: {from: 500000, to: 100000, over: 20s}
+on:
+  mode.hurry.started: light_random majors amber
+  group.majors.collected: [score += hurry_value, complete]

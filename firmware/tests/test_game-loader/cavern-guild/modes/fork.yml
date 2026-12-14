@@ -1,0 +1,10 @@
+priority: 91
+title: Fork
+about: Pick a way at the fork.
+slide: fork.yml
+timeout: 8s
+choices:
+  way: {options: [left_way, right_way], time: 8s}
+on:
+  "choice.way.picked{random(0, 1) == event.value}": [score += 500000, gold += 10]
+  choice.way.picked: stop

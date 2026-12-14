@@ -1,0 +1,6 @@
+priority: 33
+title: Dragon Lit
+about: The red ramp starts the dragon multiball once no quest runs.
+on:
+  mode.dragon_lit.started: light red red pulse stay
+  "shot.red.collected{balls.in_play == 1 and not mode.town.running and not mode.battle.running}": [start dragon_mb, complete]

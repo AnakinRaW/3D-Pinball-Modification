@@ -1,0 +1,6 @@
+priority: 29
+title: Shop Open
+about: While no quest is lit, the scoop opens the shop.
+on:
+  mode.shop_lit.started: light scoop green pulse
+  shot.scoop.collected: [start shop, complete]

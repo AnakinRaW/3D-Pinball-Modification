@@ -1,0 +1,6 @@
+priority: 33
+title: Shadow Lit
+about: The blue ramp starts the shadow multiball.
+on:
+  mode.shadow_lit.started: light blue blue blink stay
+  "shot.blue.collected{balls.in_play == 1 and not mode.ash.running}": [start shadow, "rings[1] = 0", complete]

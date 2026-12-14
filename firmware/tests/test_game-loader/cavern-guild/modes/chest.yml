@@ -1,0 +1,13 @@
+priority: 31
+title: Treasure Chest
+about: The scoop opens the chest. It holds gold, gems or potions, and rarely a mimic.
+awards:
+  loot: {count: 4, order: weighted, weights: [6, 5, 3, 1]}
+on:
+  mode.chest.started: light scoop amber blink
+  shot.scoop.collected: [award loot, chest_lit = 0]
+  "awards.loot.given:0": [gold += 20 + luck / 2, score += 100000]
+  "awards.loot.given:1": ["gems += random(3, 6)", score += 100000]
+  "awards.loot.given:2": "potions = min(3, potions + 3)"
+  "awards.loot.given:3": start mimic
+  awards.loot.given: complete

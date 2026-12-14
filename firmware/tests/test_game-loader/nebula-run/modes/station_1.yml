@@ -1,0 +1,12 @@
+priority: 30
+group: station
+title: Fighter Screen
+about: A lit ramp lights the right target for 10 seconds. Four target hits win.
+done_when: step >= 4
+timers:
+  open: 10s
+on:
+  mode.station_1.started: [step = 0, light ramps red]
+  group.ramps.collected: [light target_r red, timer.restart open]
+  shot.target_r.collected: [step += 1, score += 1500000 * step, light ramps red]
+  timer.open.done: [unlight target_r, light ramps red]

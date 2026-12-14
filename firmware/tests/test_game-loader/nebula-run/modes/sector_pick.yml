@@ -1,0 +1,23 @@
+priority: 90
+title: Sector Choice
+about: Pick a qualified sector or pass. Two sectors fly at once unless stacking is off.
+slide: sector.yml
+timeout: 15s
+choices:
+  pick:
+    options: [ice, forest, desert, station, pass]
+    default: pass
+    time: 15s
+    when:
+      ice: "sector_hits[0] >= 3 and not running(ice) and (setting.stacking == 1 or not (running(forest) or running(desert) or running(station)))"
+      forest: "sector_hits[1] >= 3 and not running(forest) and (setting.stacking == 1 or not (running(ice) or running(desert) or running(station)))"
+      desert: "sector_hits[2] >= 3 and not running(desert) and (setting.stacking == 1 or not (running(ice) or running(forest) or running(station)))"
+      station: "sector_hits[3] >= 3 and not running(station) and (setting.stacking == 1 or not (running(ice) or running(forest) or running(desert)))"
+on:
+  "choice.pick.picked{event.value < 4}": "sector_hits[event.value] = 0"
+  "choice.pick.picked:0{sector_stage[0] < 2}": start ice (sector_stage[0])
+  "choice.pick.picked:1{sector_stage[1] < 2}": start forest (sector_stage[1])
+  "choice.pick.picked:2{sector_stage[2] < 2}": start desert (sector_stage[2])
+  "choice.pick.picked:3{sector_stage[3] < 2}": start station (sector_stage[3])
+  "choice.pick.picked{event.value < 4 and sector_stage[event.value] >= 2 and balls.in_play == 1}": start final (event.value)
+  choice.pick.picked: [scoop.eject, complete]

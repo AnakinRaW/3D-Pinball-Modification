@@ -1,0 +1,7 @@
+priority: 32
+title: Crawl Lit
+about: The spinner within 15 seconds enters the crawl.
+timeout: 15s
+on:
+  mode.crawl_lit.started: light spinner amber blink stay
+  "shot.spinner.collected{not mode.town.running and not mode.dragon_mb.running}": [start crawl, complete]

@@ -1,0 +1,6 @@
+priority: 30
+title: Quest Lit
+about: The scoop starts the next quest of the campaign. A third quest needs both quests of its color.
+on:
+  mode.quest_lit.started: light scoop amber blink stay
+  "shot.scoop.collected{hero >= 0 and not mode.crawl.running and not mode.dragon_mb.running}": ["start quests (find(quest_done, 0))", complete]

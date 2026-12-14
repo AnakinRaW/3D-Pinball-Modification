@@ -1,0 +1,13 @@
+priority: 10
+runs: play
+start_on: [play.started]
+title: Shot Multipliers
+about: The lit shot scores times the multiplier. Bells raise it, and it falls back once the bells rest.
+timers:
+  decay: 20s - mult * 500ms
+on:
+  mode.xmult.started: [light green white, rove x_shots 3s]
+  bell_hit: ["mult = min(20 + 20 * (mode.mystery_lit.played > 0), mult + 1 + (pilot == 2))", timer.restart decay]
+  timer.decay.done: mult = 2
+  group.x_shots.collected: [score += 100000 * mult, light_random x_shots white]
+  ball_released: [mult = 2, light_random x_shots white]

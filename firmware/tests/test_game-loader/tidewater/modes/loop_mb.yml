@@ -1,0 +1,9 @@
+priority: 61
+title: Loop Multiball
+about: Two balls. Every orbit and blue ramp is a jackpot that grows with each loop.
+stop_on: [multiball.ended]
+on:
+  "mode.loop_mb.started{balls.in_play < 2}": ball.add
+  mode.loop_mb.started: [jackpots = 0, "mb_done[1] = 1", light orbit blue]
+  shot.orbit.hit: [loops += 1, score += 50000 * loops]
+  shot.blue.hit: [score += 50000 * loops]

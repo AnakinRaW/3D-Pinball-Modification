@@ -1,0 +1,13 @@
+priority: 88
+title: Core Multiball
+about: The wizard mode. Clear the blue shots or one red shot in time, four phases in all. The last drain loses it.
+done_when: core_phase >= 4
+timers:
+  wave: 30s
+  last: 10s
+on:
+  mode.core.started: [core_phase = 0, score += 5000000 * medals, ball.add, light majors blue, timer.start wave]
+  "group.majors.cleared{not timer.last.running}": [core_phase += 1, ball.add, light majors blue, timer.restart wave]
+  timer.wave.done: [unlight majors, light_random majors red, timer.start last]
+  "group.majors.collected{timer.last.running}": [core_phase += 1, timer.stop last, light majors blue, timer.restart wave]
+  timer.last.done: stop

@@ -1,0 +1,11 @@
+priority: 61
+title: Runner Multiball
+about: Two balls. The runners move from the scoop to the ramps to the orbit. Each phase cleared raises the jackpot.
+group: multiball
+stop_on: [multiball.ended]
+on:
+  mode.runner_mb.started: [step = 0, runner_jp = 500000, light scoop red]
+  shot.scoop.collected: [score += runner_jp, step = 1, runner_jp += 250000, light ramps red]
+  group.ramps.cleared: [score += runner_jp, step = 2, runner_jp += 250000, light orbit red]
+  shot.orbit.collected: [score += 2 * runner_jp, step = 0, runner_jp += 250000, light scoop red]
+  "ramp_passed{step == 1}": score += runner_jp / 5

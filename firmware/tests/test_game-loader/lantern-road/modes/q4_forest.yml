@@ -1,0 +1,12 @@
+priority: 40
+group: quests
+title: Walking Forest
+about: Six hits on the tower. The orbit pays 750,000, the spinner 500,000.
+timeout: 30s
+counters:
+  trees: {events: [shot.orbit.hit, shot.spinner.hit], target: 6}
+on:
+  mode.q4_forest.started: [light orbit green, light spinner green]
+  shot.orbit.hit: [score += 750000, light orbit green]
+  shot.spinner.hit: [score += 500000, light spinner green]
+  counter.trees.done: complete

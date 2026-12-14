@@ -1,0 +1,6 @@
+priority: 36
+title: Extra Ball Lit
+about: The red ramp collects the extra ball.
+on:
+  mode.eb_lit.started: light red amber
+  shot.red.collected: [extra_ball, complete]

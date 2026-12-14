@@ -1,0 +1,12 @@
+priority: 60
+title: Storm Multiball
+about: Two balls. Phase one lights the ramps for jackpots. Three of them light the orbit's super jackpot, which goes back to phase one.
+group: multiball
+stop_on: [multiball.ended]
+counters:
+  jackpots: {events: "ramp_passed{step == 1}", target: 3, repeat: true}
+on:
+  mode.storm_mb.started: [step = 1, storm_jp = 0, light ramps amber]
+  counter.jackpots.counted: [storm_jp += 1, score += 300000 * storm_jp]
+  counter.jackpots.done: [step = 2, light orbit rainbow]
+  "shot.orbit.hit{step == 2}": [score += 1000000 * storm_jp / 3, step = 1, light ramps amber]

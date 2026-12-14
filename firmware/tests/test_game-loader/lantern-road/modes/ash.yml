@@ -1,0 +1,8 @@
+priority: 80
+title: Ash Mountain
+about: Four ring shots, then the scoop, then the scoop once more. A drain loses it.
+on:
+  mode.ash.started: [ash_step = 0, light ring_shots red]
+  group.ring_shots.collected: [ash_step += 1, "score += 500000 + 500000 * ash_step"]
+  "shot.scoop.hit{ash_step == 5}": [score += 5000000 + 2500000 * mode.ash.completed, complete]
+  "shot.scoop.hit{ash_step == 4}": [score += 3000000, ash_step = 5]

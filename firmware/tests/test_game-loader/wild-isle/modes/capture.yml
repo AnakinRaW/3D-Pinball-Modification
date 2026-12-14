@@ -1,0 +1,7 @@
+priority: 25
+title: Capture
+about: The scoop captures the beast. Each beast pays its bounty, less for every keeper missed.
+lamps:
+  scoop: {color: green, effect: blink}
+on:
+  ball_in_scoop: {do: ["captured[beast] = 1", "score += max(250000, 1000000 * (1 + beast) - 100000 * missed)", "beast = (beast + 1) % 6", missed = 0, award perk, complete], take: true}

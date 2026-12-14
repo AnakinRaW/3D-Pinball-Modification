@@ -1,0 +1,8 @@
+priority: 64
+title: Bayou Multiball
+about: Two balls. Skull shots raise their skulls faster. All five skulls lit pay the bayou jackpot.
+stop_on: [multiball.ended]
+on:
+  "mode.bayou.started{balls.in_play < 2}": ball.add
+  mode.bayou.started: [jackpots = 0, "mb_done[4] = 1", light skulls white]
+  "skull_raised{count(skull_lit) >= 5}": [score += 1000000, light skulls white]

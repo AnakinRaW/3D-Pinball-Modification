@@ -1,0 +1,9 @@
+priority: 52
+title: Mimic
+about: The chest bites. Shoot the scoop again before the 50,000,000 hurry-up runs out.
+timeout: 15s
+hurry:
+  mimic_value: {from: 50000000, to: 5000000, over: 15s}
+on:
+  mode.mimic.started: light scoop red blink 250ms
+  shot.scoop.collected: [score += mimic_value, complete]

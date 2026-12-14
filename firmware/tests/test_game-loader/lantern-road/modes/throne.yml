@@ -1,0 +1,16 @@
+priority: 60
+group: fights
+title: Throne Multiball
+about: Seven levels of four jackpots on the ring shots. Collected from the lowest to the highest, each raises its multiplier for the next level. Then four super jackpots.
+stop_on: [multiball.ended]
+sequences:
+  climb:
+    events: [shot.green.collected, shot.blue.collected, shot.red.collected, shot.orbit.collected]
+    break_on: [shot.green.collected, shot.blue.collected, shot.red.collected, shot.orbit.collected]
+on:
+  mode.throne.started: [ball.add, king_level = 0, reset king_x, light ring_shots blue]
+  "group.ring_shots.collected{king_level < 7}": "score += (250000 + 50000 * king_level) * king_x[event.source]"
+  "group.ring_shots.collected{king_level >= 7}": ["score += 1000000 * king_x[event.source]", "battles_won[2] = 1", gifts_lit += 1]
+  sequence.climb.done: king_x += 1
+  "group.ring_shots.cleared{king_level >= 7}": start laps
+  "group.ring_shots.cleared{king_level < 7}": [king_level += 1, reset climb, light ring_shots blue]

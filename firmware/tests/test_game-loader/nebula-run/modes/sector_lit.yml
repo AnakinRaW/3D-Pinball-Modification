@@ -1,0 +1,7 @@
+priority: 30
+title: Sector Lit
+about: The scoop opens the choice of a qualified sector's next mission.
+lamps:
+  scoop: {color: amber, effect: blink, period: 500ms}
+on:
+  "ball_in_scoop{not mode.core.running}": {do: [start sector_pick, complete], take: true}

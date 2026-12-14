@@ -1,0 +1,16 @@
+priority: 87
+title: Ritual
+about: Five levels of 15 seconds with a ball save. Each drain costs 8 seconds, green shots lock balls and add time. Five red hits win a level, and the time running out starts a multiball.
+done_when: ritual_level >= 5
+timers:
+  level: 15s
+counters:
+  rites: {events: ["group.attacks.collected{event.source > 0}"], target: 5, repeat: true}
+on:
+  mode.ritual.started: [ritual_level = 0, ritual_locks = 0, light_random attacks red, light green green, timer.start level]
+  ball_drained: {do: [ball.add, "timer.add level (-8s)"], take: true}
+  shot.green.collected: [ritual_locks += 1, "timer.add level 5s", light green green]
+  counter.rites.counted: [score += 2000000 * (ritual_level + 1), light_random attacks red]
+  counter.rites.done: [ritual_level += 1, timer.restart level]
+  "timer.level.done{ritual_locks == 0}": stop
+  "timer.level.done{balls.in_play < 2 and ritual_locks > 0}": [ball.add, ritual_locks = 0, timer.restart level]

@@ -1,0 +1,20 @@
+priority: 45
+title: Dungeon Crawl
+about: Every amber shot opens a room drawn by the dice, five levels deep. A drain keeps the room for the next crawl.
+awards:
+  room: {count: 7, order: weighted, weights: [5, 3, 3, 2, 1, 1, 2]}
+on:
+  mode.crawl.started: [light_random attacks amber, start crawl_save]
+  group.attacks.collected: award room
+  "awards.room.given:0": [crawl_room += 1, score += 250000, light_random attacks amber]
+  "awards.room.given:1": [crawl_room += 1, start fork]
+  "awards.room.given:2": [crawl_room += 1, phase = crawl_level, monsters = 1 + crawl_level, monster_hp = 20 + 10 * crawl_level, start battle]
+  "awards.room.given:3": [score += 1000000 * (crawl_level + 1), crawl_room = 0, complete]
+  "awards.room.given:4{crawl_level == 0}": [start eb_lit, crawl_room = 0, complete]
+  "awards.room.given:4{crawl_level > 0}": [score += 5000000, crawl_room = 0, complete]
+  "awards.room.given:5{crawl_level > 0}": [strength += 5, crawl_room = 0, complete]
+  "awards.room.given:5{crawl_level == 0}": [gold += 50, light_random attacks amber]
+  "awards.room.given:6": ["crawl_level = min(4, crawl_level + 1)", crawl_room = 0, score += 2000000, start crawl_save, light_random attacks amber]
+  mode.battle.completed: [light_random attacks amber, chest_lit += 1]
+  mode.battle.failed: [crawl_room = 0, stop]
+  choice.way.picked: light_random attacks amber

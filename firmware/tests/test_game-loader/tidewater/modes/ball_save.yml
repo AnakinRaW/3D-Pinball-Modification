@@ -1,0 +1,9 @@
+priority: 90
+title: Ball Save
+about: A ball that drains within ten seconds of its launch comes back. The gunner sails with fifteen.
+start_on: [ball_released]
+timeout: 10s + 5s * (captain == 4)
+lamps:
+  drain: green
+on:
+  ball_drained: {do: [ball.add, complete], take: true}

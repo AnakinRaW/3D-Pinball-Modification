@@ -1,0 +1,12 @@
+priority: 42
+title: Gates
+about: Four scoops or targets in thirty seconds lock the gates.
+group: ctl
+timeout: 30s
+counters:
+  gates: {events: [shot.scoop.hit, target_hit], target: 4}
+on:
+  mode.ctl_c_gates.started: light scoop red
+  counter.gates.counted:1: score += 200000 * event.value
+  counter.gates.counted:2: score += 100000 * event.value
+  counter.gates.done: complete

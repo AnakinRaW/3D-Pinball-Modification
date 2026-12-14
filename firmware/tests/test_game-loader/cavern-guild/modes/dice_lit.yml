@@ -1,0 +1,6 @@
+priority: 31
+title: Dice Lit
+about: The spinner starts the dice game.
+on:
+  mode.dice_lit.started: light spinner white blink
+  shot.spinner.collected: [start dice, complete]

@@ -1,0 +1,9 @@
+priority: 48
+title: Jump Hurry-Up
+about: The spinner collects the falling jump value.
+timeout: 20s
+hurry:
+  hyper_value: {from: 2000000, to: 500000, over: 20s}
+on:
+  mode.jump_hurry.started: light spinner amber
+  shot.spinner.collected: [score += hyper_value, hyper_made += 1, complete]

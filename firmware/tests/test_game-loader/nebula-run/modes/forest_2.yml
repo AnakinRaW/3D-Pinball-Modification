@@ -1,0 +1,13 @@
+priority: 30
+group: forest
+title: Twin Strike
+about: The green ramp, then the red ramp within 5 seconds, three times. The spinner raises the value.
+done_when: step >= 3
+timers:
+  strike: 5s
+on:
+  mode.forest_2.started: [step = 0, rescue_value = 1500000, light green red]
+  shot.green.collected: [timer.restart strike, light red red]
+  "shot.red.collected{timer.strike.running}": [step += 1, score += rescue_value, light green red]
+  shot.spinner.hit: rescue_value += 250000
+  timer.strike.done: [unlight red, light green red]

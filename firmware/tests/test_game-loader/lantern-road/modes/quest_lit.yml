@@ -1,0 +1,7 @@
+priority: 30
+title: Quest Lit
+about: The scoop starts a quest, or the journey back once all six are played. No quest starts during a battle multiball.
+on:
+  mode.quest_lit.started: light scoop green blink stay
+  "shot.scoop.collected{count(played_modes) < 6 and not (running(quests) or running(fights) or mode.ash.running)}": [start quest_pick, "rings[0] = 0", complete]
+  "shot.scoop.collected{count(played_modes) >= 6}": [start journey, "rings[0] = 0", complete]

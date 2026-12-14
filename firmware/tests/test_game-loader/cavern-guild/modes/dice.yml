@@ -1,0 +1,8 @@
+priority: 46
+title: Dice Game
+about: Every spinner turn pays 25,000 times the die. Other shots raise the die to 20 and add time.
+timeout: 30s
+on:
+  mode.dice.started: dice = 1
+  sea_lion_shot: score += 25000 * dice * max(1, abs(event.value) / 360)
+  ramp_passed | orbit_passed: ["dice = min(20, dice + random(1, 6))", timer.add dice 3s]

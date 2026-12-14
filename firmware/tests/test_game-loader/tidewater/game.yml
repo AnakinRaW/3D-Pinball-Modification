@@ -1,0 +1,94 @@
+format: 1
+version: 1.0.0
+title: Tidewater
+players: 4
+balls: 3
+
+variables:
+  score: {value: 0, times: pf_x}
+  pf_x: {value: 1, scope: ball}
+  captain: {value: -1}
+  taken: {size: 6, scope: game}
+  gold: 0
+  gold_need: {value: 50}
+  skull: {size: 5, value: 1000}
+  skull_step: {value: [25, 100, 75, 10, 50]}
+  skull_lit: {size: 5}
+  skull_hold: 0
+  skull_work: {size: 5}
+  chapters: {size: 5}
+  chapter_color: 0
+  mystery_level: {value: 1}
+  rum: {size: 4}
+  pirate_done: 0
+  shot_x: {value: 1, scope: ball}
+  super_x: {value: 1}
+  bonus_x: {value: 1}
+  loops: 0
+  spins: 0
+  jackpots: 0
+  super_value: 0
+  hoard_value: {value: 5000000}
+  hurry_value: {value: 500000}
+  mb_done: {size: 6}
+  wizard_done: {size: 5}
+  map_verb: 0
+  map_count: 0
+  dice_stake: 0
+  dice_mine: 0
+  dice_theirs: 0
+  sinks: 0
+  played: {scope: machine, title: Games played}
+
+champions:
+  gold: Treasurer
+
+intro:
+  do: played += 1
+
+shots:
+  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane}
+  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane}
+  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane}
+  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, from: right}
+  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, from: left}
+  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, from: left}
+  scoop: {event: ball_in_scoop, lamp: scoop, place: ball-scoop, title: Scoop, from: right}
+  spinner: {event: sea_lion_shot, lamp: arrow_left_outer, place: sea-lion, title: Spinner, from: right}
+  orbit: {event: orbit_passed, title: Orbit}
+  chest_l: {event: "target_hit:1", lamp: target_left, title: Left target}
+  chest_r: {event: "target_hit:2", lamp: target_right, title: Right target}
+  in_1: {event: "inlane_passed:1", lamp: inlane_left_outer, title: Left outer inlane}
+  in_2: {event: "inlane_passed:2", lamp: inlane_left_inner, title: Left inner inlane}
+  in_3: {event: "inlane_passed:3", lamp: inlane_right_inner, title: Right inner inlane}
+  in_4: {event: "inlane_passed:4", lamp: inlane_right_outer, title: Right outer inlane}
+
+groups:
+  top_lanes: [lane_1, lane_2, lane_3]
+  skulls: [green, blue, red, spinner, orbit]
+  majors: [green, blue, red, scoop, spinner, orbit]
+  chest: [chest_l, chest_r]
+
+combos:
+  t_gb: {shots: [green, blue], within: 3s, ordered: true}
+  t_gr: {shots: [green, red], within: 3s, ordered: true}
+  t_go: {shots: [green, orbit], within: 3s, ordered: true}
+  t_bg: {shots: [blue, green], within: 3s, ordered: true}
+  t_br: {shots: [blue, red], within: 3s, ordered: true}
+  t_bs: {shots: [blue, spinner], within: 3s, ordered: true}
+  t_rg: {shots: [red, green], within: 3s, ordered: true}
+  t_rb: {shots: [red, blue], within: 3s, ordered: true}
+  t_ro: {shots: [red, orbit], within: 3s, ordered: true}
+  t_sg: {shots: [spinner, green], within: 3s, ordered: true}
+  t_so: {shots: [spinner, orbit], within: 3s, ordered: true}
+  t_og: {shots: [orbit, green], within: 3s, ordered: true}
+
+card:
+  - {title: CAPTAINS, text: "Each player picks a captain no other player sails with.", explore: captain_pick}
+  - {title: SKULLS, text: "Each colored shot raises its skull and lights its chapter at the scoop.", shots: [skulls, scoop], explore: chapter}
+  - {title: GOLD, text: "Coins float on the screen for a few seconds. A tap collects them. Fifty light the harbor multiball.", explore: coins}
+  - {title: LANES, text: "Six lanes complete the lane award, which a tap on the screen changes.", shots: [top_lanes], explore: lane_award}
+  - {title: MYSTERY, text: "Bumpers raise the mystery level. The scoop pays an award of that level.", shots: [scoop], explore: mystery_lit}
+  - {title: TREASURE, text: "Twelve two-shot combos are twelve treasures. All twelve start the treasure hoard.", explore: hoard}
+  - {title: MULTIBALLS, text: "Five multiballs and the harbor stack on each other.", explore: chest_mb}
+  - {title: WIZARD, text: "Five chapters of a color and its multiball light the color's wizard mode.", explore: wiz_red}

@@ -1,0 +1,10 @@
+priority: 47
+title: Bash the Beast
+about: Three hits on the right bell before the value falls to 100,000.
+timeout: 18s
+done_when: step >= 3
+hurry:
+  hurry_pts: {from: 500000, to: 100000, over: 15s}
+on:
+  mode.bash.started: step = 0
+  "bell_hit:2": [score += hurry_pts, step += 1]

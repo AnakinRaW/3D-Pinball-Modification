@@ -1,0 +1,12 @@
+priority: 30
+group: station
+title: Shield Gate
+about: Four lit shots open the gate. The same four again bring it down.
+done_when: step >= 2
+accruals:
+  gate: {events: [shot.green.collected, shot.red.collected, shot.spinner.collected, shot.orbit.collected], repeat: true}
+on:
+  mode.station_2.started: [step = 0, light sectors blue]
+  accrual.gate.advanced: score += 750000
+  accrual.gate.done: [step += 1, score += 4000000, light sectors blue]
+  target_hit: rescue_value += 100000

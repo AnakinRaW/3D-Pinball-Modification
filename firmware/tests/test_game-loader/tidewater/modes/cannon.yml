@@ -1,0 +1,11 @@
+priority: 85
+title: Cannon
+about: A sight sweeps across the screen once a second. A tap while it crosses the middle sinks a ship.
+timeout: 20s
+timers:
+  sweep: 1s
+on:
+  mode.cannon.started: [sinks = 0, timer.start sweep]
+  timer.sweep.done: timer.restart sweep
+  "screen_tapped{timer.sweep.remaining >= 400ms and timer.sweep.remaining <= 600ms}": {do: [sinks += 1, score += 50000 * sinks], take: true}
+  "screen_tapped{timer.sweep.remaining < 400ms or timer.sweep.remaining > 600ms}": {do: [score += 1000], take: true}

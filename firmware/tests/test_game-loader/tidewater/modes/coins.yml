@@ -1,0 +1,9 @@
+priority: 80
+title: Coins
+about: Coins float on the screen for five seconds. A tap collects them.
+slide: coins.yml
+timeout: 5s
+lamps:
+  perimeter: {color: amber, effect: blink, period: 300ms}
+on:
+  screen_tapped: {do: [gold += 5 + 5 * (captain == 3), raise gold_check, complete], take: true}

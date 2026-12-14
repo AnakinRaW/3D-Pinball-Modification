@@ -1,0 +1,7 @@
+priority: 57
+title: Temple
+about: Twenty seconds of double scoring. Each target hit adds five seconds.
+timeout: 20s
+on:
+  mode.temple.started: pf_x = pf_x * 2
+  target_hit: timer.add temple 5s

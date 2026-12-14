@@ -1,0 +1,8 @@
+priority: 45
+title: Asteroid Run
+about: For 20 seconds each tap on the screen dodges a rock. The multiplier counts.
+timeout: 20s
+lamps:
+  ambient: blue
+on:
+  screen_tapped: score += 50000 * mult

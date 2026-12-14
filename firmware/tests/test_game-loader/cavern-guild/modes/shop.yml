@@ -1,0 +1,18 @@
+priority: 92
+title: Shop
+about: Spend gold on an item. Each one bought costs 10 percent more next time.
+slide: shop.yml
+timeout: 15s
+choices:
+  buy:
+    options: [potion, blade, armor_up, extra, leave]
+    default: leave
+    time: 15s
+    when: {potion: "gold >= price[0] and potions < 3", blade: "gold >= price[1]", armor_up: "gold >= price[2]", extra: "gold >= price[3] and bought[3] == 0"}
+on:
+  "choice.buy.picked{event.value < 4}": ["gold -= price[event.value]", "price[event.value] = price[event.value] * 11 / 10", "bought[event.value] += 1"]
+  "choice.buy.picked:0": potions = 3
+  "choice.buy.picked:1": strength += 2
+  "choice.buy.picked:2": armor += 1
+  "choice.buy.picked:3": start eb_lit
+  choice.buy.picked: [scoop.eject, stop]

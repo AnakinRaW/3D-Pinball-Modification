@@ -1,0 +1,8 @@
+priority: 34
+title: Harbor Lit
+about: The orbit opens the harbor, which stacks on any multiball.
+lamps:
+  insert_4: {color: amber, effect: blink}
+on:
+  mode.harbor_lit.started: light orbit amber
+  shot.orbit.collected: [gold = gold - gold_need, gold_need += 25, complete, start harbor]

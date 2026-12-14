@@ -1,0 +1,23 @@
+priority: 36
+title: Lane Award
+about: The left target collects the lane award. A tap on the screen changes it among the awards open at this many completions.
+lamps:
+  target_left: {color: white, effect: blink}
+awards:
+  lane:
+    count: 9
+    order: listed
+    when: {2: "pirate_done % 2 == 0", 5: "pirate_done == 3 or pirate_done >= 10", 7: "balls.in_play >= 2", 8: "pirate_done >= 5"}
+on:
+  screen_tapped: award.skip lane
+  shot.chest_l.hit: award lane
+  "awards.lane.given:0": "bonus_x = min(6, bonus_x + 1)"
+  "awards.lane.given:1": shot_x = 3
+  "awards.lane.given:2": start superx
+  "awards.lane.given:3": score += 25000
+  "awards.lane.given:4": start hurry
+  "awards.lane.given:5": start frenzy
+  "awards.lane.given:6": [timer.add chapter 10s, timer.add wiz_red 10s, timer.add wiz_purple 10s]
+  "awards.lane.given:7": ball.add
+  "awards.lane.given:8": start eb_lit
+  awards.lane.given: complete

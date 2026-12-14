@@ -1,0 +1,10 @@
+priority: 50
+title: Treasure Hoard
+about: The scoop collects the falling hoard. The twelve treasures then start over.
+once: game
+timeout: 30s
+hurry:
+  hoard_value: {from: 5000000, to: 1000000, over: 30s}
+on:
+  mode.hoard.started: light scoop rainbow
+  shot.scoop.hit: [score += hoard_value, complete]

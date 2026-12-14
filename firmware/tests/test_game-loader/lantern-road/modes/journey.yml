@@ -1,0 +1,9 @@
+priority: 45
+title: Journey Back
+about: The scoop locks the roving quest for 1,000,000. A lit shot then pays what that quest scored, and the shot goes dark for the rest.
+timeout: 60s
+on:
+  mode.journey.started: [step = 0, pick = 0, light scoop rainbow]
+  "shot.scoop.collected{step < 6}": [score += 1000000, pick = step, light seven amber]
+  "shot.scoop.collected{step == 6}": [score += 5000000, gifts_lit += 1, complete]
+  group.field_shots.collected: ["score += mode_pts[pick]", step += 1, unlight seven, light scoop rainbow]

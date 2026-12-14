@@ -1,0 +1,9 @@
+priority: 100
+title: Bonus
+about: Chapters, treasures and gold times the bonus multiplier. Skulls start over unless held.
+kind: bonus
+timeout: 3s
+on:
+  ball.ended: ["score += (10000 * sum(chapters) + 25000 * (accrual.treasures.collected + 12 * accrual.treasures.finished) + 1000 * gold) * bonus_x", bonus_x = 1]
+  "ball.ended{skull_hold == 0}": reset skull
+  "ball.ended{skull_hold == 1}": skull_hold = 0

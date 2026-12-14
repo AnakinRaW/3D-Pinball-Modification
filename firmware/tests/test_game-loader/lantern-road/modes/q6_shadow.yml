@@ -1,0 +1,15 @@
+priority: 40
+group: quests
+title: Shadow King
+about: The green ramp or the orbit lights the red ramp for 3 seconds. Four combos win.
+timeout: 30s
+timers:
+  combo: 3s
+counters:
+  combos: {events: "shot.red.collected{timer.combo.running}", target: 4}
+on:
+  mode.q6_shadow.started: [light green red, light orbit red]
+  shot.green.hit | shot.orbit.hit: [score += 500000, light red red, timer.restart combo]
+  counter.combos.counted: score += 1000000
+  counter.combos.done: complete
+  timer.combo.done: unlight red

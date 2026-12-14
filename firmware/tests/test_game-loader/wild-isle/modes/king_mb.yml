@@ -1,0 +1,9 @@
+priority: 64
+title: King Multiball
+about: Two balls. Every turn of the sea lion is a jackpot that grows with the titan's stages.
+group: multiball
+stop_on: [multiball.ended]
+on:
+  mode.king_mb.started: light majors red
+  sea_lion_shot: score += 250000 * titan_stage
+  shot.scoop.hit: score += 1000000 * titan_stage

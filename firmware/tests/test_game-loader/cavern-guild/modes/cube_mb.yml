@@ -1,0 +1,9 @@
+priority: 60
+title: Cube Multiball
+about: The trapped ball comes free. Four jackpot shots, each 3,000,000 more up to 25,000,000. All four light a 20,000,000 super jackpot at the scoop.
+stop_on: [multiball.ended]
+on:
+  mode.cube_mb.started: [cube_value = 5000000, ball.add, light cube_shots green]
+  group.cube_shots.collected: [score += cube_value, "cube_value = min(25000000, cube_value + 3000000)"]
+  group.cube_shots.cleared: light scoop rainbow
+  shot.scoop.collected: [score += 20000000, cube_value = 5000000, light cube_shots green]
