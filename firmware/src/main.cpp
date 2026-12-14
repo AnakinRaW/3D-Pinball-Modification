@@ -348,9 +348,7 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::BREAK_BEAM, breakBeam)) {
         logWarning("main", "the device monitor does not watch the break beam");
     }
-    if (!toggleSwitch.begin()) {
-        logWarning("main", "the toggle switch does not begin, so no game sees it flipped");
-    }
+    // The toggle switch stays unbegun: its driver still reads pin 5, which drives the backlight.
     if (!deviceMonitor.watch(Device::TOGGLE_SWITCH, toggleSwitch)) {
         logWarning("main", "the device monitor does not watch the toggle switch");
     }
