@@ -12,6 +12,8 @@
 //   repeated-restarts
 //                  the screen turns green after each of twenty restarts (asks at the bench)
 //   setup          FlexIO3 holds the driver's setup after each rectangle and after each restart
+//   wr-timing      each write changes the data first, then lets WR fall and rise, each edge in a
+//                  sample apart from the others
 //   with-lighting  the lighting's frames on FlexIO2, which shares FlexIO3's clock, go out every
 //                  lamps' frame period while full screens go out, and the screens keep their speed
 //
@@ -43,6 +45,7 @@ constexpr uint32_t BYTES_PER_PIXEL = 2;
 constexpr uint32_t FRAME_BYTES = W * H * BYTES_PER_PIXEL;
 constexpr uint32_t NS_PER_US = 1000;
 constexpr uint32_t US_PER_MS = 1000;
+constexpr uint32_t US_PER_S = 1000000;
 // RGB565 colors, high byte first on the bus
 constexpr uint16_t BLACK = 0x0000;
 constexpr uint16_t WHITE = 0xFFFF;
@@ -93,9 +96,10 @@ constexpr uint32_t RESTARTS = 20;
 constexpr uint32_t GREEN_MS = 1500;
 // setup: what FlexIO3's registers hold once the driver has set it up for bursts or for single
 // writes, RM FlexIO. Every shifter puts a byte on eight pins at once and takes its next bytes from
-// the shifter after it. Shifter 0 drives D0 to D7 from FlexIO3's signal 8 on, and timer 0 drives WR
-// on signal 6, as pin-assignment.md gives them. A write lasts ten FlexIO3 clocks, and a burst has
-// 32 writes.
+// the shifter after it. Shifter 0 drives D0 to D7 from FlexIO3's signal 8 on, timer 0 clocks the
+// shifters, and timer 1 follows timer 0's output and drives WR on signal 6, as pin-assignment.md
+// gives them. A write lasts ten FlexIO3 clocks, a burst has 32 writes, and WR falls two clocks
+// after the data change.
 constexpr uint8_t SHIFTERS = 8;
 constexpr uint32_t SETUP_SHIFTCFG = FLEXIO_SHIFTCFG_INSRC | FLEXIO_SHIFTCFG_PWIDTH(7);
 constexpr uint32_t SETUP_SHIFTCTL = FLEXIO_SHIFTCTL_TIMSEL(0) | FLEXIO_SHIFTCTL_SMOD(2);
@@ -105,11 +109,24 @@ constexpr uint32_t SETUP_HALF_WRITE = 10 / 2 - 1;
 constexpr uint32_t SETUP_TIMCMP_BURST = (32 * 2 - 1) << 8 | SETUP_HALF_WRITE;
 constexpr uint32_t SETUP_TIMCMP_SINGLE = (1 * 2 - 1) << 8 | SETUP_HALF_WRITE;
 constexpr uint32_t SETUP_TIMCFG = FLEXIO_TIMCFG_TIMDIS(2) | FLEXIO_TIMCFG_TIMENA(2);
-constexpr uint32_t SETUP_TIMCTL = FLEXIO_TIMCTL_TRGPOL | FLEXIO_TIMCTL_TRGSRC |
-                                  FLEXIO_TIMCTL_PINCFG(3) | FLEXIO_TIMCTL_PINSEL(6) |
-                                  FLEXIO_TIMCTL_PINPOL | FLEXIO_TIMCTL_TIMOD(1);
+constexpr uint32_t SETUP_TIMCTL =
+    FLEXIO_TIMCTL_TRGPOL | FLEXIO_TIMCTL_TRGSRC | FLEXIO_TIMCTL_TIMOD(1);
+constexpr uint32_t SETUP_WR_TIMCMP = (2 - 1) << 8 | 0xFF;
+constexpr uint32_t SETUP_WR_TIMCFG =
+    FLEXIO_TIMCFG_TIMOUT(1) | FLEXIO_TIMCFG_TIMDIS(6) | FLEXIO_TIMCFG_TIMENA(6);
+constexpr uint32_t SETUP_WR_TIMCTL = FLEXIO_TIMCTL_TRGSEL(0 << 2 | 3) | FLEXIO_TIMCTL_TRGSRC |
+                                     FLEXIO_TIMCTL_PINCFG(3) | FLEXIO_TIMCTL_PINSEL(6) |
+                                     FLEXIO_TIMCTL_PINPOL | FLEXIO_TIMCTL_TIMOD(2);
 constexpr uint32_t SETUP_RECTS = 2000;
 constexpr uint32_t SETUP_RESTARTS = 10;
+// wr-timing: WR and D0 as FlexIO3's pin register reads them, at signals 6 and 8. The pixels send
+// the bytes 00 and FF in turns, so every data line switches on every write. The samples cover the
+// rest of the first burst once the interrupt has loaded it.
+constexpr uint32_t WR_BIT = 1u << 6;
+constexpr uint32_t D0_BIT = 1u << 8;
+constexpr uint16_t SWITCHING = 0x00FF;
+constexpr uint32_t TIMING_SAMPLES = 1500;
+constexpr uint32_t TIMING_WRITES_MIN = 8;   // the writes the samples have to show at least
 // with-lighting: chain F, which has no LEDs at the bench, at its longest, one frame every lamps'
 // frame period
 constexpr uint8_t BENCH_CHAIN = Lighting::CHAINS - 1;
@@ -630,9 +647,14 @@ static int32_t wrongRegister(bool burst) {
     // RM FlexIO, TIMCTL: TRGSEL 4 * N + 1 picks shifter N's status flag, the last shifter's for a
     // burst and shifter 0's for a single write.
     const uint32_t trigger = burst ? SHIFTERS - 1 : 0;
-    const uint32_t values[] = {f.TIMCMP[0], f.TIMCFG[0], f.TIMCTL[0], f.CTRL};
-    const uint32_t wanted[] = {burst ? SETUP_TIMCMP_BURST : SETUP_TIMCMP_SINGLE, SETUP_TIMCFG,
+    const uint32_t values[] = {f.TIMCMP[0], f.TIMCFG[0], f.TIMCTL[0], f.TIMCMP[1],
+                               f.TIMCFG[1], f.TIMCTL[1], f.CTRL};
+    const uint32_t wanted[] = {burst ? SETUP_TIMCMP_BURST : SETUP_TIMCMP_SINGLE,
+                               SETUP_TIMCFG,
                                SETUP_TIMCTL | FLEXIO_TIMCTL_TRGSEL(trigger << 2 | 1),
+                               SETUP_WR_TIMCMP,
+                               SETUP_WR_TIMCFG,
+                               SETUP_WR_TIMCTL,
                                FLEXIO_CTRL_FLEXEN};
     for (size_t i = 0; i < sizeof values / sizeof values[0]; ++i) {
         if (values[i] != wanted[i]) {
@@ -686,6 +708,110 @@ static void testSetup() {
     }
     Serial.printf("%lu rectangles and %lu restarts, every setup read back whole\n", SETUP_RECTS,
                   SETUP_RESTARTS);
+    test::pass();
+}
+
+// ---- wr-timing
+
+static uint32_t timingSamples[TIMING_SAMPLES];
+
+// Samples FlexIO3's pins while the first burst of a rectangle goes out. The rectangle's start in
+// send() loads the burst, and the interrupts stay off while the samples are taken, so no refill
+// leaves a gap between two samples.
+static uint32_t sampleFirstBurst() {
+    const uint32_t before = doneCount;
+    if (!display.send(0, 0, Display::STEP_PX, Display::STEP_PX, frame, onDone)) {
+        return 0;
+    }
+    noInterrupts();
+    const uint32_t c0 = ARM_DWT_CYCCNT;
+    for (uint32_t& s : timingSamples) {
+        s = IMXRT_FLEXIO3_S.PIN;
+    }
+    const uint32_t cycles = ARM_DWT_CYCCNT - c0;
+    interrupts();
+    waitDone(before + 1);
+    return cycles;
+}
+
+// Each write changes the data and then moves WR down and up, in that order and in samples apart.
+// A sample in which WR and D0 change together counts as a write out of order.
+static void testWrTiming() {
+    char seen[96];
+    char wanted[32];
+    if (!ready()) {
+        return;
+    }
+    fill(frame, Display::STEP_PX * Display::STEP_PX * BYTES_PER_PIXEL, SWITCHING);
+    const uint32_t cycles = sampleFirstBurst();
+    if (cycles == 0) {
+        test::fail("the rectangle refused", "sent");
+        return;
+    }
+    // the events of one write in their order: the data change, WR falling, WR rising
+    enum class Next { DATA, FALL, RISE };
+    Next next = Next::DATA;
+    bool started = false;
+    uint32_t writes = 0;
+    uint32_t outOfOrder = 0;
+    uint32_t fallMin = UINT32_MAX;
+    uint32_t riseToDataMin = UINT32_MAX;
+    uint32_t dataAt = 0;
+    uint32_t riseAt = 0;
+    for (uint32_t i = 1; i < TIMING_SAMPLES; ++i) {
+        const uint32_t changed = timingSamples[i] ^ timingSamples[i - 1];
+        const bool data = (changed & D0_BIT) != 0;
+        const bool wr = (changed & WR_BIT) != 0;
+        if (!data && !wr) {
+            continue;
+        }
+        const bool falls = wr && (timingSamples[i] & WR_BIT) == 0;
+        if (!started) {
+            started = data;
+            if (!started) {
+                continue;
+            }
+        }
+        if (data && wr) {
+            ++outOfOrder;
+            next = Next::DATA;
+            continue;
+        }
+        if (data && next == Next::DATA) {
+            if (writes > 0) {
+                riseToDataMin = min(riseToDataMin, i - riseAt);
+            }
+            dataAt = i;
+            next = Next::FALL;
+        } else if (falls && next == Next::FALL) {
+            fallMin = min(fallMin, i - dataAt);
+            next = Next::RISE;
+        } else if (wr && !falls && next == Next::RISE) {
+            riseAt = i;
+            ++writes;
+            next = Next::DATA;
+        } else {
+            // a write out of order starts the count again at its next data change
+            ++outOfOrder;
+            next = data ? Next::FALL : Next::DATA;
+            dataAt = i;
+        }
+    }
+    const uint32_t sampleNs = cycles * NS_PER_US / (F_CPU_ACTUAL / US_PER_S) / TIMING_SAMPLES;
+    Serial.printf("%lu writes, %lu out of order, %lu ns a sample; WR fell at least %lu samples "
+                  "after the data, the data changed at least %lu samples after WR rose\n",
+                  writes, outOfOrder, sampleNs, fallMin, riseToDataMin);
+    if (outOfOrder != 0) {
+        snprintf(seen, sizeof seen, "%lu writes out of order", outOfOrder);
+        test::fail(seen, "data, then WR falling, then WR rising, in samples apart");
+        return;
+    }
+    if (writes < TIMING_WRITES_MIN) {
+        snprintf(seen, sizeof seen, "%lu writes in the samples", writes);
+        snprintf(wanted, sizeof wanted, "at least %lu", TIMING_WRITES_MIN);
+        test::fail(seen, wanted);
+        return;
+    }
     test::pass();
 }
 
@@ -769,6 +895,7 @@ static const Test TESTS[] = {
     {"display.repeated-restarts", RunsOn::BENCH, RESTARTS_LIMIT_S, RESTARTS_LIMIT_S,
      testRepeatedRestarts, nullptr},
     {"display.setup", RunsOn::TEENSY, QUICK_LIMIT_S, QUICK_LIMIT_S, testSetup, nullptr},
+    {"display.wr-timing", RunsOn::TEENSY, QUICK_LIMIT_S, QUICK_LIMIT_S, testWrTiming, nullptr},
     {"display.with-lighting", RunsOn::TEENSY, QUICK_LIMIT_S, REFILLS_SOAK_LIMIT_S, testWithLighting,
      nullptr},
 };

@@ -44,8 +44,14 @@ with MODEL.block("BUS", section=BUS):
        "FlexIO3 (p. 1011), at most 120 MHz in Full Speed and Overdrive Run", stated=False)
     ds("f_pll3", 480, "MHz", src=f"{RM}, CCM: PLL3, the USB PLL, at 480 MHz, which FLEXIO2_CLK_SEL "
        "3 selects; PJRC's startup.c runs it there", stated=False)
-    dec("n_div", 10, "clocks", src="the FlexIO3 clocks per write, twice TIMCMP[7:0] + 1 of the "
-        "timer that drives WR, chosen for a margin over the ILI9341's write cycle")
+    dec("n_div", 10, "clocks", src="the FlexIO3 clocks per write, twice TIMCMP[7:0] + 1 of timer "
+        "0, which clocks the shifters, chosen for a margin over the ILI9341's write cycle")
+    dec("n_wr_delay", 2, "clocks", src="the FlexIO3 clocks from the data change until timer 1 lets "
+        "WR fall, TIMCMP[15:8] + 1 of timer 1, chosen so the data lines' edges have ended before "
+        "WR moves")
+    msr("n_trig", 1, "clocks", src="the clock timer 1 lags timer 0's output through its trigger: a "
+        "bench program sampled WR and D0 through FlexIO3's PIN register at a FlexIO3 clock of "
+        "7.5 MHz, and each edge of WR came one clock after the setting asked for it")
     ds("t_wc_min", 66, "ns", sheet=PANEL, src="18.3.1, 8080-I write timing, write cycle twc "
        "minimum, p. 238")
     ds("t_strobe_min", 15, "ns", sheet=PANEL, src="18.3.1, write control pulse H duration twrh and "
@@ -59,13 +65,19 @@ with MODEL.block("BUS", section=BUS):
        "= 3.3 V ± 0.3 V, maximum from -40 °C to 85 °C")
     fig("t_wr", "ns", "n_div / f_flexio", moves="+n_div -f_flexio")
 
-    # WR is low for half a write and high for the other half; the data changes as WR falls
-    # and the panel latches it as WR rises
-    fig("t_half", "ns", "t_wr / 2", moves="+n_div -f_flexio")
+    # The data change at the start of each write. Timer 1 lets WR fall n_wr_delay later and rise
+    # in the middle of the write, each edge a trigger clock late, and the panel latches as WR rises.
+    fig("t_wr_fall", "ns", "(n_wr_delay + n_trig) / f_flexio", moves="+n_wr_delay +n_trig -f_flexio")
+    fig("t_wr_rise", "ns", "(n_div / 2 + n_trig) / f_flexio", moves="+n_div +n_trig -f_flexio")
+    fig("t_wr_low", "ns", "t_wr_rise - t_wr_fall", moves="+n_div -n_wr_delay -f_flexio")
+    fig("t_wr_high", "ns", "t_wr - t_wr_low", moves="+n_div +n_wr_delay -f_flexio")
 
     # WR passes one buffer and the data the other, so either can arrive first
     fig("t_skew", "ns", "t_pd_max - t_pd_min", "up", moves="+t_pd_max -t_pd_min")
-    fig("t_sh", "ns", "t_half - t_skew", "down", moves="+n_div +t_pd_min -f_flexio -t_pd_max")
+    fig("t_setup", "ns", "t_wr_rise - t_skew", "down",
+        moves="+n_div +n_trig +t_pd_min -f_flexio -t_pd_max")
+    fig("t_dhold", "ns", "t_wr - t_wr_rise - t_skew", "down",
+        moves="+n_div -n_trig +t_pd_min -f_flexio -t_pd_max")
 
 with MODEL.block("EDGE", section=BUS):
     # ---------------------------------------------------------------------------
@@ -73,9 +85,9 @@ with MODEL.block("EDGE", section=BUS):
     # ---------------------------------------------------------------------------
     ds("r_drv", 157, "Ω", sheet=MCU, src="Table 27, GPIO output buffer average impedance at NVCC "
        "3.3 V, DSE 001, typical; the sheet gives no maximum")
-    dec("l_cable", 50, "cm", src="the longest cable from the Teensy to the module in the diorama")
-    asm("c_cable", 50, "pF", src="one wire of the cable of at most 50 cm against its neighbors, "
-        "about twice what a flat cable of 28 AWG carries per half meter; no measurement")
+    dec("l_cable", 60, "cm", src="the longest cable from the Teensy to the module in the diorama")
+    asm("c_cable", 60, "pF", src="one wire of the cable of at most 60 cm against its neighbors, "
+        "about twice what a flat cable of 28 AWG carries over that length; no measurement")
     ds("c_io", 5.5, "pF", sheet=BUFFER, src="7.5 Electrical Characteristics, Cio of the A or B "
        "ports at VCC = 3.3 V, typical")
     asm("edge_low", 10, "%", stated=False, src="the lower mark TI's logic sheets time an edge "
@@ -267,7 +279,7 @@ with MODEL.block("TOUCH", section=TOUCH):
     MODEL.uses("n_bits_byte", of="magnetic-rotary")
     ds("r_pu_touch", 10, "kΩ", src=f"{LVL}: R1, R4, R5 and R8 from each LV line to LV, R2, R3, R6 "
        "and R7 from each HV line to HV; the Teensy's own 22 kΩ in parallel only speeds the edge")
-    asm("c_touch", 100, "pF", src="each bus line: the cable of at most 50 cm, the converter's "
+    asm("c_touch", 100, "pF", src="each bus line: the cable of at most 60 cm, the converter's "
         "BSS138 and the Teensy's pin, with margin; no measurement")
     MODEL.uses("vil_frac", of="teensy-4.1", stated=False)
     MODEL.uses("vih_frac", of="teensy-4.1", stated=False)
@@ -533,9 +545,12 @@ _I("RD, held at the rail, stays inside the buffers' input range at the rail's hi
 _I("FlexIO3's clock is PLL3 divided by whole numbers", "(f_pll3 / f_flexio).raw.is_integer()")
 _I("the supervisor's shortest reset ends before its longest", "t_sup_min < t_sup_max")
 _I("a write on the bus lasts at least the ILI9341's write cycle", "t_wr >= t_wc_min")
-_I("WR stays low and high for the ILI9341's shortest pulse", "t_half >= t_strobe_min")
-_I("the data is set up and held at the panel for at least what the ILI9341 asks",
-   "t_sh >= t_sh_min")
+_I("WR stays low for the ILI9341's shortest pulse", "t_wr_low >= t_strobe_min")
+_I("WR stays high for the ILI9341's shortest pulse", "t_wr_high >= t_strobe_min")
+_I("the data is set up at the panel for at least what the ILI9341 asks", "t_setup >= t_sh_min")
+_I("the data is held at the panel for at least what the ILI9341 asks", "t_dhold >= t_sh_min")
+_I("the data lines' edges have ended before WR falls", "t_wr_fall >= t_edge")
+_I("WR's rising edge has ended before the data lines change again", "t_wr_rise + t_edge <= t_wr")
 _I("an edge from a bus pin stays inside the transition rate the module's buffers allow",
    "dt_dv <= dt_dv_max")
 _I("the Teensy's high clears the buffers' high input level", "v_oh_min > vih_buf")
@@ -646,7 +661,7 @@ MODEL.net("MOSI",
           reads("the control buffer's input MOSI", src=_LVC))
 
 MODEL.owns("FlexPWM2.1", "the backlight's PWM on pin 5, the only pin the timer drives")
-MODEL.owns("FlexIO3", "the driver programs its shifters and its timer to clock the bus, "
+MODEL.owns("FlexIO3", "the driver programs its shifters and two timers to clock the bus, "
                       "docs/firmware/drivers/display.md")
 MODEL.draws("i_conv_lv", pool=TEENSY_RAIL)   # the converter's LV pull-ups, fed from the Teensy's 3V3
 MODEL.draws("b_pictures", pool="PSRAM")
@@ -669,6 +684,7 @@ for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"
                                   ("n_rows", DISPLAY_H, "HEIGHT", ""),
                                   ("n_rect_step", DISPLAY_H, "STEP_PX", ""),
                                   ("n_div", DISPLAY_CPP, "DIVIDER", "clocks"),
+                                  ("n_wr_delay", DISPLAY_CPP, "WR_DELAY_CLOCKS", "clocks"),
                                   ("t_dtick", DISPLAY_CPP, "TICK_US", "µs"),
                                   ("t_end_wait", DISPLAY_CPP, "END_WAIT_NS", "ns"),
                                   ("t_flexio_reset", DISPLAY_CPP, "FLEXIO_RESET_NS", "ns"),
