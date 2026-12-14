@@ -64,18 +64,21 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | J-PE2-FLIPPER, at the second port expander board | 4 | pin header | The two flipper buttons' lines into U2's E pins, each with a GND pin beside it |
 | Contacts | J-PE-STORE, at the port expander board | 3 | pin header | The two floor foils' lines into the port expander's E pins and the wall foil's GND |
 | | J-PE-STANDUP and J-PE-BELLS, at the port expander board | 4 each | pin header | Two contact lines into the port expander's E pins, each with a GND pin beside it |
+| | J-PE-SPARE, at the port expander board | 2 | pin header | The free E-8 with a GND pin beside it, for a contact still to come |
+| | J-PE2-SPARE, at the second port expander board | 12 | pin header | The free E-11 to E-16, each with a GND pin beside it, for contacts still to come |
 
 ## By pole count
 
 | Poles | Screw terminal | XH header | Pin header or socket header | Counterpart to a stock or module plug |
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
-| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 4 (J-PE-SWITCH, J-C1 to J-C3) | the toggle switch |
+| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 5 (J-PE-SWITCH, J-PE-SPARE, J-C1 to J-C3) | the toggle switch |
 | 3 | | 7 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
 | 4 | | 1 (J-MB-ROTARY) | 4 (J-PE-STANDUP, J-PE-BELLS, J-PE2-FLIPPER, the D24V5F3's socket) | the rotary sensor's Grove plug |
 | 5 | | 9 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-IR-TEENSY's first housing, J-MB-DISP-B, J-DISP-1) | | |
 | 6 | | 2 (J-MB-DISP-A, J-DISP-3) | 4 socket headers, two for the Adafruit 757 and two for the DFR0954 | |
 | 8 | | | 1 (J-IR-TEENSY at the isolator board) | |
+| 12 | | | 1 (J-PE2-SPARE, 2 × 6) | |
 | 20 | | | 1 socket header, 2 × 10, for A3 | the sockets of A3 and A4 for the flat flex cable |
 | 24 | | | 2 socket headers for the Teensy | |
 

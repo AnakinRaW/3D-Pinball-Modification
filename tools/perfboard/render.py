@@ -760,6 +760,9 @@ def _clear_spot(V, p, pts, lines_, frame, o):
 
 def _connector_label(o, V, frame, p, pts, pins, nets, placed):
     L = V.L
+    if p.opt.get("plate") is False:
+        # a spare header carries no name and no pins on the drawing; a note under it names them
+        return
     x0, y0, x1, y1 = frame
     cx = sum(x for x, _ in pts) / len(pts)
     side = _side(frame, pts)
@@ -855,7 +858,7 @@ def _connector_label(o, V, frame, p, pts, pins, nets, placed):
 
 def tables(o, L, y):
     """Under the drawing only what it cannot show: a run of thicker wire, a part that sits off
-    the board, a part left out."""
+    the board, a part left out, a spare header the layout notes."""
     a = o.append
     nm = L.board.printed
     hn = _hole_nets(L)
@@ -871,6 +874,7 @@ def tables(o, L, y):
         notes.append(f"{ref} sits off the board: {how}")
     for ref, (_joins, why) in getattr(L, "unfitted_parts", {}).items():
         notes.append(f"{ref} is not fitted: {why}")
+    notes.extend(L.notes)
     if not notes:
         return y - 40
     a(d.text(40, y, "Notes", size=13, anchor="start"))

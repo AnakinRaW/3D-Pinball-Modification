@@ -4,7 +4,7 @@ The port expanders give the Teensy more inputs. Two MCP23008 read them and signa
 
 ## Circuit
 
-U1, R5, R6 and C1 sit on the port expander board, which a cable joins to the [Teensy motherboard](../motherboard/design.md). U2 and C2 sit on the second port expander board, which a second cable joins to the motherboard. R7 sits on the motherboard.
+U1, R5, R6, R7 and C1 sit on the port expander board, which a cable joins to the [Teensy motherboard](../motherboard/design.md). U2 and C2 sit on the second port expander board, which a second cable joins to the motherboard.
 
 ![Port expander schematic](port-expander-schematic.svg)
 
@@ -18,11 +18,11 @@ U1 and the Teensy only pull SDA and SCL low. R5 and R6 pull the lines back up to
 
 INT goes to pin [1](../../pin-assignment.md "Interrupt from the port expander"). U1 pulls INT low when an input changes. RESET sits at VDD.
 
-U1's inputs GP0 to GP7 are the pins E-1 to E-8. Each takes a contact that closes to GND, such as a hit target, a foil of the ball store or the [toggle switch](../controls/design.md#toggle-switch) on E-3. U1's internal pull-up of 100 kΩ holds an open input high. The firmware switches the pull-up on at every input, so an input without a target stays high as well.
+U1's inputs GP0 to GP7 are the pins E-1 to E-8. Each takes a contact that closes to GND, such as a hit target, a foil of the ball store or the [toggle switch](../controls/design.md#toggle-switch) on E-3. U1's internal pull-up of 100 kΩ holds an open input high. The firmware switches the pull-up on at every input, so an input without a target stays high as well. E-8 is free and comes out on a header beside a GND pin.
 
-U2 is a second MCP23008-E/P on the same bus. Its A0 sits at VDD and its A1 and A2 at GND, which gives it the address 0x21. U2 shares INT with U1. The firmware sets both chips to pull INT low only, as an open drain. R7 and the Teensy's internal pull-up pull INT back up to the 3V3 rail.
+U2 is a second MCP23008-E/P on the same bus. Its A0 sits at VDD and its A1 and A2 at GND, which gives it the address 0x21. U2 shares INT with U1. The firmware sets both chips to pull INT low only, as an open drain. R7 and the Teensy's internal pull-up pull INT back up to the 3V3 rail. Without the first port expander board, the Teensy's internal pull-up alone holds INT high.
 
-U2's inputs GP0 and GP1 are the pins E-9 and E-10. They take the left and the right flipper button, each a microswitch that closes to GND. GP2 to GP7 carry no contact. Their internal pull-ups hold them high.
+U2's inputs GP0 and GP1 are the pins E-9 and E-10. They take the left and the right flipper button, each a microswitch that closes to GND. GP2 to GP7 are the free pins E-11 to E-16. They come out on a header, each beside a GND pin. Their internal pull-ups hold them high.
 
 ### Supply
 
@@ -39,7 +39,7 @@ When INT goes low, the firmware reads the inputs over `Wire`. The read clears IN
 | 2 | Microchip MCP23008-E/P, PDIP-18 | U1, U2 |
 | 2 | 100 nF ceramic | C1 at U1's VDD, C2 at U2's VDD |
 | 2 | 4.7 kΩ | R5 and R6, from SDA and SCL to 3V3 |
-| 1 | 4.7 kΩ | R7, from INT to 3V3, on the motherboard |
+| 1 | 4.7 kΩ | R7, from INT to 3V3 |
 
 ## Appendix: derivations
 
@@ -100,15 +100,16 @@ SUPPLY    U1's supply range in Standard-mode,
           contact, at most                         115 µA
           the eight inputs                       = 0.92 mA
           R5 and R6 while both lines are low     = 1.42 mA
-          U1, R5 and R6 on the Teensy's 3V3      = 3.34 mA
           R7 between INT and 3V3                   4.7 kΩ
           INT's current into a chip holding it
           low, with the Teensy's own pull-up     = 0.87 mA
           what INT's low level is given at         1.6 mA
+          U1, R5, R6, R7 and the Teensy's
+          pull-up on the Teensy's 3V3            = 4.20 mA
           the pull-ups of the two flipper
           buttons' inputs on U2                  = 0.23 mA
-          U2, its two inputs, R7 and the
-          Teensy's pull-up on the Teensy's 3V3   = 2.1 mA
+          U2 and its two inputs on the Teensy's
+          3V3                                    = 1.3 mA
 ```
 
 ## Sources

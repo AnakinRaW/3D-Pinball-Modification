@@ -72,7 +72,7 @@ The checker reports each as a note where the layout leaves it.
 | S17 | The corner holes stay free |
 | S18 | Top and bottom in one drawing. The bottom is drawn as the board looks turned over its long edge: column 1 stays on the left, row A comes to the bottom, and the top's parts show faintly. The top shows the bottom's copper faintly. `--mirror` turns the board over its short edge instead |
 | S25 | Every connector carries its pin numbers in its pins, on both sides of the drawing, and on the bottom every module carries its pin names in its joints. Every MOSFET, IC, diode, electrolytic and sensor carries its pin names beside its pins, on both sides of the drawing. A resistor's plate names its resistance, a capacitor's plate its capacitance. On the top a DIP IC carries each pin's number and function on its body, and an adapter each pin's number and name. On the bottom a DIP IC's number stands in its pin's solder joint |
-| S19 | Under the drawing only what the drawing cannot show: a run of thicker wire with its gauge, a part off the board, a part left out. The side headings stand alone, and every hole a wire or a link ends in shows its solder joint, as does every hole where one bare run crosses another. A connector at the edge names its pins outside the board. A connector inside the board names them on a plate on the top, near its body, where the plate hides no part, no lead, no edge pad, no copper of the top and no text; the bottom's faint copper may lie under it. Where no such spot lies near, its pins are named outside the board as at the edge. The bottom shows a connector inside the board by the numbers in its pins |
+| S19 | Under the drawing only what the drawing cannot show: a run of thicker wire with its gauge, a part off the board, a part left out, a spare header. The side headings stand alone, and every hole a wire or a link ends in shows its solder joint, as does every hole where one bare run crosses another. A connector at the edge names its pins outside the board. A connector inside the board names them on a plate on the top, near its body, where the plate hides no part, no lead, no edge pad, no copper of the top and no text; the bottom's faint copper may lie under it. Where no such spot lies near, its pins are named outside the board as at the edge. A spare header, whose inputs nothing uses yet, takes `plate=False` and no name on the board, and a line under the drawing names it and its pins. The bottom shows a connector inside the board by the numbers in its pins |
 | S20 | Every DIP IC sits in a socket |
 | S21 | A layout that fits no board is split over several boards |
 | S23 | Parts spread over the board: no empty stretch while another place is crowded. Room goes first where leads, rails and groups meet. A board that is not cut is used to its edges |
@@ -104,6 +104,8 @@ L.piece("J4", "a", "header_male", ["A3", "A4"], pins=[2, 1])  # one housing of a
 L.bare("A1", "A5"); L.tin("A5", "A6"); L.link("C3", "C7"); L.wire("J4", "J24", via=["I4"])
 L.net("GND", "J1.3", "R41.2", color="black", label="GND", rail=True)  # rail: a supply may branch
 L.unconnected("J5.7", why="...")                           # a pin left free, in a layout without a netlist
+L.part("J6", "header_male", ["E13", "E14"], plate=False)  # a spare header: no plate on the board
+L.note("J6 stands beside J4 and carries the free E-8 on pin 1")  # a line under the drawing
 L.limit("C1.1", "J2.1", 20, fig="place_filter")
 L.figure("5 V", "v_5v")                                    # a label that states a model's figure
 LAYOUT = L

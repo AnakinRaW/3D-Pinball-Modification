@@ -370,6 +370,8 @@ class Layout:
         self.limits.append((a, b, mm, fig, why))
 
     def note(self, text):
+        """A line under the drawing, such as the pins of a spare header placed with
+        plate=False."""
         self.notes.append(text)
 
     def figure(self, text, key):
