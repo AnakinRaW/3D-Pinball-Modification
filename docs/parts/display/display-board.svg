@@ -2545,6 +2545,8 @@
 <text x="812.0" y="1425.3" text-anchor="start" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 812.0 1421.3)">4  D2</text>
 <text x="779.0" y="1425.3" text-anchor="start" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 779.0 1421.3)">5  D4</text>
 <text x="746.0" y="1425.3" text-anchor="start" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 746.0 1421.3)">6  D6</text>
+<rect x="536.0" y="1908.2" width="56.7" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="564.3" y="1920.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-DISP-1</text>
 <line x1="740.0" y1="1337.8" x2="917.1" y2="1337.8" stroke="#999999" stroke-width="1"/>
 <text x="828.5" y="1333.1" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-DISP-3</text>
 <text x="40.0" y="2160.0" text-anchor="start" font-size="13" font-weight="700" fill="#1a1a1a">Notes</text>

@@ -3306,54 +3306,102 @@
 <rect x="1123.6" y="1186.3" width="7.2" height="33.8" fill="#7d3cb5" transform="rotate(-90.0 1142.2 1203.2)"/>
 <rect x="1135.1" y="1186.3" width="7.2" height="33.8" fill="#1a1a1a" transform="rotate(-90.0 1142.2 1203.2)"/>
 <rect x="1165.1" y="1186.3" width="7.2" height="33.8" fill="#c9a227" transform="rotate(-90.0 1142.2 1203.2)"/>
-<text x="613.9" y="513.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="480.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="447.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="612.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="579.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="546.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="744.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="711.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="678.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="843.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="810.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="777.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="975.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="942.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="909.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="1074.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="1041.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="1008.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="1206.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="1173.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="1140.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="1305.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="1272.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="1239.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="480.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="447.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="414.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="579.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="546.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="513.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="711.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="678.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="645.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="810.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="777.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="744.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="942.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="909.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="876.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="1041.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="1008.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="975.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="1173.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="1140.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="1107.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="1272.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="1239.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="1206.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
+<rect x="602.2" y="503.9" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="513.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="602.2" y="470.9" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="480.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH1</text>
+<rect x="601.7" y="439.1" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="613.9" y="446.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED1</text>
+<rect x="602.2" y="603.0" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="612.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="602.2" y="569.9" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="579.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH2</text>
+<rect x="601.7" y="538.2" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="613.9" y="545.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED2</text>
+<rect x="602.2" y="735.0" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="744.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="602.2" y="702.0" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="711.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH3</text>
+<rect x="601.7" y="670.2" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="613.9" y="677.6" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED3</text>
+<rect x="602.2" y="834.1" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="843.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="602.2" y="801.1" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="810.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH4</text>
+<rect x="601.7" y="769.3" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="613.9" y="776.7" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED4</text>
+<rect x="602.2" y="966.2" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="975.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="602.2" y="933.2" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="942.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH5</text>
+<rect x="601.7" y="901.4" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="613.9" y="908.7" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED5</text>
+<rect x="602.2" y="1065.2" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1074.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="602.2" y="1032.2" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1041.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH6</text>
+<rect x="601.7" y="1000.4" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1007.8" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED6</text>
+<rect x="602.2" y="1197.3" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1206.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="602.2" y="1164.3" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1173.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH7</text>
+<rect x="601.7" y="1132.5" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1139.9" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED7</text>
+<rect x="602.2" y="1296.4" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1305.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="602.2" y="1263.4" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1272.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH8</text>
+<rect x="601.7" y="1231.6" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="613.9" y="1238.9" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED8</text>
+<rect x="1493.7" y="470.9" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="480.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="1493.2" y="439.1" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="446.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH16</text>
+<rect x="1493.2" y="407.0" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="412.9" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED16</text>
+<rect x="1493.7" y="569.9" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="579.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="1493.2" y="538.2" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="545.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH15</text>
+<rect x="1493.2" y="506.1" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="512.0" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED15</text>
+<rect x="1493.7" y="702.0" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="711.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="1493.2" y="670.2" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="677.6" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH14</text>
+<rect x="1493.2" y="638.2" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="644.0" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED14</text>
+<rect x="1493.7" y="801.1" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="810.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="1493.2" y="769.3" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="776.7" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH13</text>
+<rect x="1493.2" y="737.2" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="743.1" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED13</text>
+<rect x="1493.7" y="933.2" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="942.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="1493.2" y="901.4" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="908.7" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH12</text>
+<rect x="1493.2" y="869.3" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="875.2" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED12</text>
+<rect x="1493.7" y="1032.2" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="1041.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="1493.2" y="1000.4" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="1007.8" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH11</text>
+<rect x="1493.2" y="968.4" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="974.2" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED11</text>
+<rect x="1493.7" y="1164.3" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="1173.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="1493.2" y="1132.5" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="1139.9" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH10</text>
+<rect x="1493.2" y="1100.4" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="1106.3" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED10</text>
+<rect x="1493.7" y="1263.4" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="1272.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="1493.7" y="1230.3" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="1239.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH9</text>
+<rect x="1493.2" y="1198.6" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="1505.4" y="1205.9" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED9</text>
 <text x="977.1" y="1305.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
 <text x="1010.1" y="1305.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
 <text x="1043.1" y="1305.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
@@ -3528,86 +3576,6 @@
 <text x="1307.3" y="397.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">G</text>
 <text x="1274.3" y="397.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">D</text>
 <text x="1241.3" y="397.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">S</text>
-<rect x="578.1" y="366.0" width="38.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="597.4" y="378.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S1</text>
-<text x="597.4" y="391.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="597.4" y="404.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH1</text>
-<text x="597.4" y="417.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="644.2" y="498.1" width="38.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="663.4" y="510.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S2</text>
-<text x="663.4" y="523.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="663.4" y="536.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH2</text>
-<text x="663.4" y="549.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="644.2" y="630.1" width="38.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="663.4" y="642.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S3</text>
-<text x="663.4" y="655.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="663.4" y="668.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH3</text>
-<text x="663.4" y="681.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="644.2" y="729.2" width="38.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="663.4" y="741.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S4</text>
-<text x="663.4" y="754.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="663.4" y="767.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH4</text>
-<text x="663.4" y="780.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="644.2" y="861.3" width="38.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="663.4" y="873.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S5</text>
-<text x="663.4" y="886.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="663.4" y="899.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH5</text>
-<text x="663.4" y="913.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="644.2" y="960.3" width="38.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="663.4" y="972.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S6</text>
-<text x="663.4" y="985.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="663.4" y="998.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH6</text>
-<text x="663.4" y="1012.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="644.2" y="1092.4" width="38.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="663.4" y="1104.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S7</text>
-<text x="663.4" y="1117.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="663.4" y="1131.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH7</text>
-<text x="663.4" y="1144.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="644.2" y="1191.5" width="38.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="663.4" y="1203.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S8</text>
-<text x="663.4" y="1216.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="663.4" y="1230.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH8</text>
-<text x="663.4" y="1243.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="1433.6" y="366.0" width="44.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1455.9" y="378.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S16</text>
-<text x="1455.9" y="391.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="1455.9" y="404.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH16</text>
-<text x="1455.9" y="417.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="1433.6" y="465.0" width="44.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1455.9" y="477.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S15</text>
-<text x="1455.9" y="490.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="1455.9" y="503.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH15</text>
-<text x="1455.9" y="516.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="1433.6" y="597.1" width="44.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1455.9" y="609.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S14</text>
-<text x="1455.9" y="622.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="1455.9" y="635.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH14</text>
-<text x="1455.9" y="648.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="1433.6" y="696.2" width="44.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1455.9" y="708.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S13</text>
-<text x="1455.9" y="721.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="1455.9" y="734.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH13</text>
-<text x="1455.9" y="747.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="1433.6" y="828.3" width="44.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1455.9" y="840.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S12</text>
-<text x="1455.9" y="853.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="1455.9" y="866.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH12</text>
-<text x="1455.9" y="880.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="1433.6" y="927.3" width="44.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1455.9" y="939.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S11</text>
-<text x="1455.9" y="952.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="1455.9" y="965.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH11</text>
-<text x="1455.9" y="979.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="1433.6" y="1059.4" width="44.5" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1455.9" y="1071.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S10</text>
-<text x="1455.9" y="1084.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="1455.9" y="1098.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH10</text>
-<text x="1455.9" y="1111.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
-<rect x="1469.7" y="1290.5" width="38.4" height="56.5" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1488.9" y="1302.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S9</text>
-<text x="1488.9" y="1316.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 3V3</text>
-<text x="1488.9" y="1329.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 CH9</text>
-<text x="1488.9" y="1342.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">3 </text>
 <text x="977.1" y="1389.7" text-anchor="end" font-size="11" font-weight="700" fill="#1a1a1a" transform="rotate(-90.0 977.1 1385.7)">1  GND</text>
 <text x="1010.1" y="1389.7" text-anchor="end" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 1010.1 1385.7)">2  CS-A (board)</text>
 <text x="1043.1" y="1389.7" text-anchor="end" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 1043.1 1385.7)">3  MOSI (board)</text>
@@ -3627,8 +3595,40 @@
 <text x="993.6" y="553.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">9 MOSI (board)</text>
 <text x="993.6" y="566.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">8 CS-B (board)</text>
 <text x="993.6" y="579.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">7 CLOCK (board)</text>
+<rect x="630.7" y="468.2" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="480.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S1</text>
+<rect x="630.7" y="567.3" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="579.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S2</text>
+<rect x="630.7" y="699.4" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="711.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S3</text>
+<rect x="630.7" y="798.4" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="810.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S4</text>
+<rect x="630.7" y="930.5" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="942.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S5</text>
+<rect x="630.7" y="1029.6" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="1041.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S6</text>
+<rect x="630.7" y="1161.6" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="1174.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S7</text>
+<rect x="1436.7" y="534.3" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1455.9" y="546.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S15</text>
+<rect x="1436.7" y="666.3" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1455.9" y="678.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S14</text>
+<rect x="1436.7" y="765.4" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1455.9" y="777.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S13</text>
+<rect x="1436.7" y="897.5" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1455.9" y="909.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S12</text>
+<rect x="1436.7" y="996.5" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1455.9" y="1008.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S11</text>
+<rect x="1436.7" y="1128.6" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1455.9" y="1141.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S10</text>
+<rect x="1456.2" y="1227.7" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1472.4" y="1240.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S9</text>
 <line x1="971.1" y1="1487.4" x2="1148.2" y2="1487.4" stroke="#999999" stroke-width="1"/>
 <text x="1059.6" y="1503.7" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-IR-ISO</text>
+<path d="M 600.0 1380.7 L 600.0 1385.7 L 627.7 1385.7 L 627.7 1380.7" fill="none" stroke="#999999" stroke-width="1.2"/>
+<text x="613.9" y="1402.0" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-S8</text>
+<path d="M 1491.5 335.3 L 1491.5 330.3 L 1519.3 330.3 L 1519.3 335.3" fill="none" stroke="#999999" stroke-width="1.2"/>
+<text x="1505.4" y="325.6" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-S16</text>
 <text x="30.0" y="1673.2" text-anchor="start" font-size="16" font-weight="700" fill="#1a1a1a">Bottom side, turned over</text>
 <rect x="323.3" y="1910.7" width="1472.7" height="1010.4" rx="6" fill="#f8f4ee" stroke="#8a6d0b" stroke-width="2"/>
 <text x="311.3" y="2899.2" text-anchor="end" font-size="12.5" font-weight="700" fill="#777">A</text>
@@ -7498,54 +7498,54 @@
 <circle cx="1010.1" cy="2696.6" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
 <circle cx="1274.3" cy="2069.2" r="10.4" fill="#d5d9de" stroke="#1a1a1a" stroke-width="2.2"/>
 <circle cx="1208.2" cy="2366.4" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
-<text x="613.9" y="2766.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="2799.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="2832.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="2667.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="2700.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="2733.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="2534.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="2567.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="2601.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="2435.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="2468.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="2501.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="2303.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="2336.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="2369.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="2204.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="2237.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="2270.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="2072.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="2105.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="2138.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="613.9" y="1973.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="613.9" y="2006.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="613.9" y="2039.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="2799.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="2832.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="2865.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="2700.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="2733.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="2766.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="2567.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="2601.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="2634.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="2468.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="2501.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="2534.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="2336.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="2369.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="2402.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="2237.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="2270.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="2303.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="2105.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="2138.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="2171.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1505.4" y="2006.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1505.4" y="2039.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1505.4" y="2072.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
+<text x="613.9" y="2766.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="613.9" y="2799.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH1</text>
+<text x="613.9" y="2831.4" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED1</text>
+<text x="613.9" y="2667.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="613.9" y="2700.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH2</text>
+<text x="613.9" y="2732.3" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED2</text>
+<text x="613.9" y="2534.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="613.9" y="2567.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH3</text>
+<text x="613.9" y="2600.2" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED3</text>
+<text x="613.9" y="2435.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="613.9" y="2468.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH4</text>
+<text x="613.9" y="2501.2" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED4</text>
+<text x="613.9" y="2303.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="613.9" y="2336.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH5</text>
+<text x="613.9" y="2369.1" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED5</text>
+<text x="613.9" y="2204.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="613.9" y="2237.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH6</text>
+<text x="613.9" y="2270.0" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED6</text>
+<text x="613.9" y="2072.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="613.9" y="2105.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH7</text>
+<text x="613.9" y="2138.0" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED7</text>
+<text x="613.9" y="1973.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="613.9" y="2006.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH8</text>
+<text x="613.9" y="2038.9" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED8</text>
+<text x="1505.4" y="2799.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="1505.4" y="2831.4" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH16</text>
+<text x="1505.4" y="2863.9" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED16</text>
+<text x="1505.4" y="2700.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="1505.4" y="2732.3" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH15</text>
+<text x="1505.4" y="2764.8" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED15</text>
+<text x="1505.4" y="2567.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="1505.4" y="2600.2" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH14</text>
+<text x="1505.4" y="2632.7" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED14</text>
+<text x="1505.4" y="2468.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="1505.4" y="2501.2" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH13</text>
+<text x="1505.4" y="2533.7" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED13</text>
+<text x="1505.4" y="2336.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="1505.4" y="2369.1" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH12</text>
+<text x="1505.4" y="2401.6" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED12</text>
+<text x="1505.4" y="2237.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="1505.4" y="2270.0" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH11</text>
+<text x="1505.4" y="2302.5" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED11</text>
+<text x="1505.4" y="2105.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="1505.4" y="2138.0" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH10</text>
+<text x="1505.4" y="2170.4" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED10</text>
+<text x="1505.4" y="2006.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="1505.4" y="2039.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH9</text>
+<text x="1505.4" y="2071.9" text-anchor="middle" font-size="7.5" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED9</text>
 <text x="977.1" y="1973.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
 <text x="1010.1" y="1973.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
 <text x="1043.1" y="1973.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
@@ -7602,6 +7602,40 @@
 <text x="1076.2" y="1892.7" text-anchor="start" font-size="11" font-weight="700" fill="#1f7a33" transform="rotate(-90.0 1076.2 1888.7)">4  ADC-DOUT</text>
 <text x="1109.2" y="1892.7" text-anchor="start" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 1109.2 1888.7)">5  SCK (board)</text>
 <text x="1142.2" y="1892.7" text-anchor="start" font-size="11" font-weight="700" fill="#8a6d0b" transform="rotate(-90.0 1142.2 1888.7)">6  3V3</text>
+<rect x="630.7" y="2754.1" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="2766.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S1</text>
+<rect x="630.7" y="2655.0" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="2667.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S2</text>
+<rect x="630.7" y="2522.9" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="2535.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S3</text>
+<rect x="630.7" y="2489.9" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="2502.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S4</text>
+<rect x="630.7" y="2291.8" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="2304.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S5</text>
+<rect x="630.7" y="2192.7" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="2205.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S6</text>
+<rect x="630.7" y="2060.6" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="646.9" y="2073.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S7</text>
+<rect x="1453.2" y="2688.0" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1472.4" y="2700.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S15</text>
+<rect x="1453.2" y="2622.0" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1472.4" y="2634.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S14</text>
+<rect x="1453.2" y="2456.9" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1472.4" y="2469.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S13</text>
+<rect x="1453.2" y="2324.8" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1472.4" y="2337.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S12</text>
+<rect x="1453.2" y="2225.7" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1472.4" y="2238.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S11</text>
+<rect x="1453.2" y="2093.7" width="38.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1472.4" y="2106.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S10</text>
+<rect x="1456.2" y="1994.6" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1472.4" y="2007.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-S9</text>
+<rect x="1259.4" y="1961.6" width="62.8" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1290.8" y="1973.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-D24V5F3</text>
 <line x1="971.1" y1="1786.0" x2="1148.2" y2="1786.0" stroke="#999999" stroke-width="1"/>
 <text x="1059.6" y="1781.3" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-IR-ISO</text>
+<path d="M 600.0 1894.7 L 600.0 1889.7 L 627.7 1889.7 L 627.7 1894.7" fill="none" stroke="#999999" stroke-width="1.2"/>
+<text x="613.9" y="1885.0" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-S8</text>
+<path d="M 1491.5 2940.1 L 1491.5 2945.1 L 1519.3 2945.1 L 1519.3 2940.1" fill="none" stroke="#999999" stroke-width="1.2"/>
+<text x="1505.4" y="2961.4" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-S16</text>
 </svg>

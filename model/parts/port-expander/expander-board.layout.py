@@ -77,8 +77,7 @@ L.piece("J-PE-STANDUP", "a", "header_male", ["I13", "I14"], pins=[1, 2],
         title="J-PE-STANDUP", sub="the stand-up targets")
 L.piece("J-PE-STANDUP", "b", "header_male", ["H13", "H14"], pins=[3, 4])
 L.part("J-PE-SWITCH", "header_male", ["J13", "J14"], title="J-PE-SWITCH", sub="the toggle switch")
-L.part("J-PE-SPARE", "header_male", ["E13", "E14"], plate=False)
-L.note("J-PE-SPARE stands beside J-PE-BELLS and carries the free E-8 on pin 1 and GND on pin 2.")
+L.part("J-PE-SPARE", "header_male", ["E13", "E14"], title="J-PE-SPARE")
 L.piece("J-PE-STORE", "a", "header_male", ["M13", "L13", "K13"],
         pins=[1, 2, 3], title="J-PE-STORE", sub="the ball store")
 L.tin("M13", "M14")
