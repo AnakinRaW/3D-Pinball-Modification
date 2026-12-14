@@ -4,9 +4,9 @@ motherboard's schematic.py.
     python tools/perfboard/build.py model/parts/port-expander/expander2-board.layout.py
 
 U2 lies along the board, its bus pins toward J-PE2-TEENSY on the left short edge. The flipper
-buttons' header stands as 2 x 2 above U2's first two inputs, like C2 above VDD. 3V3 runs
-along row D to VDD with C2 above it, and on under the socket to A0 and RESET, which sets the
-address 0x21. SCL steps down to its pin and SDA passes under it along row H. INT reaches its pin in
+buttons' header stands as 2 x 2 above U2's first two inputs, and the header of the six free inputs
+as 2 x 6 above the next six. 3V3 runs along row D to VDD with C2 above it, and on under the socket
+to A0 and RESET, which sets the address 0x21. SCL steps down to its pin and SDA passes under it along row H. INT reaches its pin in
 an insulated wire along row I. The ground rail runs along the top edge, the cut edge and
 the bottom edge, and U2's A1, A2 and VSS drop into it. The board is cut after column 15.
 """
@@ -33,9 +33,9 @@ L.bare("G14", "J14")
 
 # 3V3 along row D to VDD, C2 above it to the rail, and on under the socket to A0 and RESET
 L.bare("D1", "D6")
-L.part("C2", "ceramic_k15", ["C6", "B6"])
-L.tin("C6", "D6")
-L.tin("B6", "A6")
+L.part("C2", "ceramic_k15", ["C5", "B5"])
+L.tin("C5", "D5")
+L.tin("B5", "A5")
 L.tin("D5", "E5")
 L.bare("E5", "E11")
 L.bare("E11", "G11")
@@ -64,4 +64,15 @@ L.tin("D14", "C14")                      # E-9
 L.tin("D13", "C13")                      # E-10
 L.tin("B14", "A14")
 L.tin("B13", "A13")
+
+# the free inputs' header as 2 x 6 above GP2 to GP7 in the same way, E-11 to E-16 from the right
+for i, col in enumerate(range(12, 6, -1)):
+    L.piece("J-PE2-SPARE", "abcdef"[i], "header_male", [f"C{col}", f"B{col}"],
+            pins=[2 * i + 1, 2 * i + 2], plate=False)
+    L.tin(f"D{col}", f"C{col}")
+    L.tin(f"B{col}", f"A{col}")
+L.note("J-PE2-SPARE stands left of J-PE2-FLIPPER as six pairs and carries the free E-11 to E-16 "
+       "from the right.")
+L.note("Each of them sits on an odd pin from 1 to 11, with GND on the pin beside it toward the "
+       "board edge.")
 LAYOUT = L

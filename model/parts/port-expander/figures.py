@@ -97,26 +97,25 @@ with MODEL.block("SUPPLY", section=SUPPLY):
 
     # R5 and R6 while SDA and SCL are both low.
     fig("i_r_bus", "mA", "2 * v_3v3_max / r_pu_board", "up", moves="+v_3v3_max -r_pu_board")
-    fig("i_board", "mA", "i_dd_board + i_inputs + i_r_bus", "up",
-        moves="+i_dd_board +i_pu_gp +n_gp +v_3v3_max -r_pu_board")
 
     # INT while a chip holds it low: R7 and the Teensy's internal pull-up in parallel.
-    dec("r_int", 4.7, "kΩ", src="R7, INT to the 3V3 rail on the motherboard, a value of the "
-        "resistor kit", label="R7 between INT")
+    dec("r_int", 4.7, "kΩ", src="R7, INT to the 3V3 rail on the port expander board, a value of "
+        "the resistor kit", label="R7 between INT")
     ds("i_ol_int", 1.6, "mA", sheet=EXP, src="DS20001919F, D080: INT's low level of 0.6 V at most "
        "holds at IOL = 1.6 mA, given at VDD = 4.5 V")
     fig("i_int", "mA", "v_3v3_max * (1 / r_int + 1 / r_pullup)", "up",
         moves="+v_3v3_max -r_int -r_pullup")
+    fig("i_board", "mA", "i_dd_board + i_inputs + i_r_bus + i_int", "up",
+        moves="+i_dd_board +i_pu_gp +n_gp +v_3v3_max -r_pu_board -r_int -r_pullup")
 
     # U2 on the second board, with the pull-ups of the two inputs that carry a flipper button.
     dec("n_flip", 2, "", src="the flipper buttons on U2's GP0 and GP1; U2's other inputs carry no "
         "contact, so their pull-ups draw nothing", stated=False)
     fig("i_flip", "mA", "i_pu_gp * n_flip", "up", moves="+i_pu_gp +n_flip")
-    fig("i_board2", "mA", "i_dd_board + i_flip + i_int", "up",
-        moves="+i_dd_board +i_pu_gp +n_flip +v_3v3_max -r_int -r_pullup")
+    fig("i_board2", "mA", "i_dd_board + i_flip", "up", moves="+i_dd_board +i_pu_gp +n_flip")
 
-MODEL.draws("i_board", pool=TEENSY_RAIL)    # U1 and R5, R6, fed from the Teensy's 3V3
-MODEL.draws("i_board2", pool=TEENSY_RAIL)   # U2 and R7, fed from the Teensy's 3V3
+MODEL.draws("i_board", pool=TEENSY_RAIL)    # U1 and R5, R6, R7, fed from the Teensy's 3V3
+MODEL.draws("i_board2", pool=TEENSY_RAIL)   # U2, fed from the Teensy's 3V3
 
 _I = MODEL.invariant
 _I("a rising edge on the shared bus stays inside Standard-mode", "t_r_bus <= t_r_std")
@@ -150,7 +149,7 @@ _ODR = ("DS20001919F, Register 1-6: the port expander's set-up writes IOCON.ODR 
 MODEL.net("INT",
           drives("U1 INT", "open-drain", src=_ODR),
           drives("U2 INT", "open-drain", src=_ODR),
-          pull("R7", TEENSY_RAIL, src="design.md, R7 from INT to 3V3 on the motherboard"),
+          pull("R7", TEENSY_RAIL, src="design.md, R7 from INT to 3V3 on the port expander board"),
           pull("the Teensy's internal pull-up", TEENSY_RAIL,
                src="the port expander's set-up runs the INT pin as INPUT_PULLUP"),
           teensy="Interrupt from the port expander")

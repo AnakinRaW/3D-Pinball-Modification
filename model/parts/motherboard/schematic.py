@@ -20,7 +20,9 @@ E-9, GND, E-10 and GND on pins 1 to 4, a GND beside each flipper button's input.
 carries GND, 3V3, SCL and SDA on pins 1 to 4. J-PE-STORE carries the wall foil's GND, E-1 and E-2 on pins 1 to 3.
 J-PE-SWITCH carries the toggle switch's E-3 on pin 1 and its GND on pin 2. J-PE-STANDUP carries
 E-4, GND, E-5 and GND on pins 1 to 4, a GND beside each stand-up target's input, and J-PE-BELLS
-carries E-6, GND, E-7 and GND the same way for the two bells. J-MB-EMITTER carries GND on pin 1
+carries E-6, GND, E-7 and GND the same way for the two bells. J-PE-SPARE carries the free E-8 on
+pin 1 and a GND on pin 2. J-PE2-SPARE carries the free E-11 to E-16 on its odd pins 1 to 11, each
+with a GND on the even pin after it. J-MB-EMITTER carries GND on pin 1
 and the feed behind R2 on pin 2, J-MB-RECEIVER GND on pin 1 and the receiver's output on pin 2.
 J-MB-SERVO carries the servo board's signal on a single Dupont pin.
 """
@@ -37,7 +39,6 @@ MB.part("R1", "resistor", value="r_b", listed_in="display")
 MB.part("R2", "resistor", value="r_e", listed_in="break-beam")
 MB.part("R3", "resistor", value="r_pu", listed_in="break-beam")
 MB.part("R4", "resistor", value="r_gain", listed_in="audio")
-MB.part("R7", "resistor", value="r_int", listed_in="port-expander")
 MB.part("R8", "resistor", value="r_pd_b", listed_in="display")
 
 MB.part("J-MB-PWR", "jst_xh", pins=2)
@@ -66,7 +67,7 @@ MB.net("GND", "J-MB-PWR.1", "A1.GND", "A1.GND#2", "A1.GND#3", "A2.GND", "J-MB-DI
        "J-MB-ROTARY.1",
        "J-MB-EMITTER.1", "J-MB-RECEIVER.1", "R8.1", color="black", label="GND", rail="gnd")
 MB.net("3V3", "R3.2", "J-MB-TOUCH.3", "J-IR-TEENSY.8", "J-SENSE-TEENSY.2", "J-PE-TEENSY.2",
-       "J-PE2-TEENSY.2", "J-MB-ROTARY.2", "R7.2",
+       "J-PE2-TEENSY.2", "J-MB-ROTARY.2",
        "A1.3.3V", "A1.3.3V#2", color="yellow", label="3V3", rail=TEENSY_RAIL)
 MB.unconnected("D2.A", why="D2 is soldered onto the Teensy, from its VUSB hole, which the "
                "inventory's teensy41 entry does not hold among its pins, to its VIN pin")
@@ -120,7 +121,7 @@ MB.net("SDA", "A1.18", "J-PE-TEENSY.4", "J-PE2-TEENSY.4", "J-MB-ROTARY.4", color
        label="SDA", teensy="SDA on Wire")
 MB.net("SCL", "A1.19", "J-PE-TEENSY.3", "J-PE2-TEENSY.3", "J-MB-ROTARY.3", color="white",
        label="SCL", teensy="SCL on Wire")
-MB.net("INT", "A1.1", "J-PE-TEENSY.5", "J-PE2-TEENSY.5", "R7.1", color="green", label="INT",
+MB.net("INT", "A1.1", "J-PE-TEENSY.5", "J-PE2-TEENSY.5", color="green", label="INT",
        teensy="Interrupt from the port expander")
 
 # -- solenoids ----------------------------------------------------------------------------------
@@ -142,19 +143,21 @@ MB.net("RECEIVER", "A1.31", "R3.1", "J-MB-RECEIVER.2", color="green", label="rec
 
 
 def contacts_chip(b):
-    """U1 with C1, the bus pull-ups R5 and R6 and the contacts' headers on board b. Returns the
-    pins it puts on GND, 3V3, SCL, SDA and INT."""
+    """U1 with C1, the bus pull-ups R5 and R6, the INT pull-up R7 and the contacts' headers on
+    board b. Returns the pins it puts on GND, 3V3, SCL, SDA and INT."""
     b.part("U1", "mcp23008_p", type="MCP23008-E/P", listed_in="port-expander")
     b.part("R5", "resistor", value="r_pu_board", listed_in="port-expander")
     b.part("R6", "resistor", value="r_pu_board", listed_in="port-expander")
+    b.part("R7", "resistor", value="r_int", listed_in="port-expander")
     b.part("C1", "ceramic_k15", type="K104K15X7RF5TL2", value="c1", listed_in="port-expander")
     b.part("J-PE-STORE", "header_male", pins=3)
     b.part("J-PE-SWITCH", "header_male", pins=2)
     b.part("J-PE-STANDUP", "header_male", pins=4)
     b.part("J-PE-BELLS", "header_male", pins=4)
+    b.part("J-PE-SPARE", "header_male", pins=2)
     for n, conn, pin in ((1, "J-PE-STORE", 2), (2, "J-PE-STORE", 3), (3, "J-PE-SWITCH", 1),
                          (4, "J-PE-STANDUP", 1), (5, "J-PE-STANDUP", 3), (6, "J-PE-BELLS", 1),
-                         (7, "J-PE-BELLS", 3)):
+                         (7, "J-PE-BELLS", 3), (8, "J-PE-SPARE", 1)):
         b.net(f"E-{n}", f"U1.{9 + n}", f"{conn}.{pin}", color="green", label=f"E-{n}")
     b.contact("J-PE-STORE.2", "J-PE-STORE.1",
               what="a stored ball between the front and the wall foil")
@@ -163,29 +166,34 @@ def contacts_chip(b):
     b.contact("J-PE-SWITCH.1", "J-PE-SWITCH.2", what="the toggle switch in position 1")
     b.contact("J-PE-BELLS.1", "J-PE-BELLS.2", what="the ball between bell 1 and the bell foil")
     b.contact("J-PE-BELLS.3", "J-PE-BELLS.4", what="the ball between bell 2 and the bell foil")
-    # the stand-up targets have no design yet, so J-PE-STANDUP declares no contact
+    # the stand-up targets have no design yet, so J-PE-STANDUP declares no contact, and
+    # J-PE-SPARE waits for a contact still to come
     b.unconnected("U1.7", why="NC, DS20001919F Table 1-1")
-    b.unconnected("U1.17", why="E-8 carries no contact, U1's pull-up holds it high")
     return {"GND": ["U1.3", "U1.4", "U1.5", "U1.9", "C1.2", "J-PE-STORE.1", "J-PE-SWITCH.2",
-                    "J-PE-STANDUP.2", "J-PE-STANDUP.4", "J-PE-BELLS.2", "J-PE-BELLS.4"],
-            "3V3": ["U1.6", "U1.18", "C1.1", "R5.2", "R6.2"],
-            "SCL": ["U1.1", "R6.1"], "SDA": ["U1.2", "R5.1"], "INT": ["U1.8"]}
+                    "J-PE-STANDUP.2", "J-PE-STANDUP.4", "J-PE-BELLS.2", "J-PE-BELLS.4",
+                    "J-PE-SPARE.2"],
+            "3V3": ["U1.6", "U1.18", "C1.1", "R5.2", "R6.2", "R7.2"],
+            "SCL": ["U1.1", "R6.1"], "SDA": ["U1.2", "R5.1"], "INT": ["U1.8", "R7.1"]}
 
 
 def flipper_chip(b):
-    """U2 with C2 and the flipper buttons' header on board b, its A0 at 3V3 for the address
-    0x21. Returns the pins it puts on GND, 3V3, SCL, SDA and INT."""
+    """U2 with C2, the flipper buttons' header and the free inputs' header on board b, its A0 at
+    3V3 for the address 0x21. Returns the pins it puts on GND, 3V3, SCL, SDA and INT."""
     b.part("U2", "mcp23008_p", type="MCP23008-E/P", listed_in="port-expander")
     b.part("C2", "ceramic_k15", type="K104K15X7RF5TL2", value="c1", listed_in="port-expander")
     b.part("J-PE2-FLIPPER", "header_male", pins=4)
+    b.part("J-PE2-SPARE", "header_male", pins=12)
     for n, pin in ((9, 1), (10, 3)):
         b.net(f"E-{n}", f"U2.{n + 1}", f"J-PE2-FLIPPER.{pin}", color="green", label=f"E-{n}")
+    # the free inputs wait for contacts still to come, so J-PE2-SPARE declares no contact
+    for n in range(11, 17):
+        b.net(f"E-{n}", f"U2.{n + 1}", f"J-PE2-SPARE.{2 * (n - 11) + 1}", color="green",
+              label=f"E-{n}")
     b.contact("J-PE2-FLIPPER.1", "J-PE2-FLIPPER.2", what="the left flipper button's microswitch")
     b.contact("J-PE2-FLIPPER.3", "J-PE2-FLIPPER.4", what="the right flipper button's microswitch")
     b.unconnected("U2.7", why="NC, DS20001919F Table 1-1")
-    b.unconnected("U2.12", "U2.13", "U2.14", "U2.15", "U2.16", "U2.17",
-                  why="E-11 to E-16 carry no contact, U2's pull-ups hold them high")
-    return {"GND": ["U2.3", "U2.4", "U2.9", "C2.2", "J-PE2-FLIPPER.2", "J-PE2-FLIPPER.4"],
+    return {"GND": ["U2.3", "U2.4", "U2.9", "C2.2", "J-PE2-FLIPPER.2", "J-PE2-FLIPPER.4",
+                    *(f"J-PE2-SPARE.{pin}" for pin in range(2, 13, 2))],
             "3V3": ["U2.5", "U2.6", "U2.18", "C2.1"],
             "SCL": ["U2.1"], "SDA": ["U2.2"], "INT": ["U2.8"]}
 

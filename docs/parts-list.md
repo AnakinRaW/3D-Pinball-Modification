@@ -43,7 +43,7 @@ The build takes these values from the resistor kit:
 | 330 Ω | 7 | R4 to R6 on each lighting board, R91 on the solenoid sense board |
 | 1.2 kΩ | 8 | R1 on the Teensy motherboard, R11 to R13 on the solenoid coil board, R14 on the scoop board, R2 on the servo board, R37 and R38 on the IR board |
 | 2.2 kΩ | 9 | R1 to R3 on each lighting board, R3 on the servo board, R33 and R34 on the IR board |
-| 4.7 kΩ | up to 19 | R17 to R32 on the IR board, R5 and R6 on the port expander board, R7 on the Teensy motherboard |
+| 4.7 kΩ | up to 19 | R17 to R32 on the IR board, R5 to R7 on the port expander board |
 | 10 kΩ | 13 | R1* on the power board with Q1, R21 to R23 on the solenoid coil board, R24 on the scoop board, R31 to R33 and R41 to R43 on the sense board, R1 on the servo board, R36 on the IR board |
 | 100 kΩ | 4 | R3, R4 and R8 on the Teensy motherboard, R35 on the IR board |
 

@@ -113,8 +113,6 @@ L.part("J-PE2-TEENSY", "jst_xh", ["E6", "E5", "E4", "E3", "E2"], front=(0, -1),
        title="J-PE2-TEENSY", sub="the second port expander board")
 L.part("J-MB-ROTARY", "jst_xh", ["K6", "K5", "K4", "K3"], front=(0, -1),
        title="J-MB-ROTARY", sub="the rotary sensor")
-L.part("R7", "resistor", ["G1", "G5"])  # INT's pull-up, lying across SDA and SCL to 3V3
-L.tin("G1", "G2")
 # D2 sits on the Teensy itself, from the VUSB hole onto the head of the Vin pin; the drawing
 # shows it there
 L.offboard("D2", "soldered onto the Teensy, from its VUSB hole to its VIN pin", key="diode_do41",
