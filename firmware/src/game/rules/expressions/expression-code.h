@@ -46,5 +46,17 @@ enum class ExpressionOp : uint8_t {
     SET_ITEM,   // slot, size; pops a value and an index into the list's entry
     INCREASE_ITEM,
     DECREASE_ITEM,
-    COMMAND,   // id, count; pops the arguments and runs the command
+    COMMAND,           // id, count; pops the arguments and runs the command
+    PLAYER_VARIABLE,   // slot; pops a player counted from 1, pushes the player's variable
+    SET_PLAYER,        // slot; pops a value and a player into the player's variable
+    INCREASE_PLAYER,   // slot; pops a value and a player and adds it, without the multiplier
+    DECREASE_PLAYER,
+    SET_ALL,        // slot, size; pops a value into the entry in hand, then runs from EACH again
+    INCREASE_ALL,   // slot, size; pops a value and adds it to the entry, times the multiplier
+    DECREASE_ALL,
+    EACH,        // starts the run over a list's entries at the first entry
+    EACH_ITEM,   // slot; pushes the list's entry at the place in hand
+    ENTRY,       // pushes the place of the entry in hand
+    HIGHEST,     // slot, size; pushes the largest entry of the list
+    LOWEST,      // slot, size; pushes the smallest entry of the list
 };

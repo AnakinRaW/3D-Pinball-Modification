@@ -1,0 +1,9 @@
+priority: 40
+title: Skill Shot
+about: The orbit or the middle top lane right after the launch. Each pays 2,000,000 times the ball.
+start_on: [ball_released]
+timeout: 8s
+on:
+  mode.skill.started: [light lane_2 white, light orbit white]
+  shot.lane_2.collected: [score += 2000000 * ball, complete]
+  shot.orbit.collected: [score += 6000000 * ball, complete]

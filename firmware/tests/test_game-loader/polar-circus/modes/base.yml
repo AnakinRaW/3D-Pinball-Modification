@@ -31,6 +31,11 @@ lamps:
   insert_1: {color: red, when: locks >= 1}
   insert_2: {color: red, when: locks >= 2}
 on:
+  mode.act_1.failed: streak = 0
+  mode.act_2.failed: streak = 0
+  mode.act_3.failed: streak = 0
+  mode.act_4.failed: streak = 0
+  mode.act_5.failed: streak = 0
   "shot.lane_1.hit{timer.window.running and balls.in_play == 1 and combo_ball[0] == 1 and not mode.super.running}":
     - "super_hero = 0"
     - "start super"

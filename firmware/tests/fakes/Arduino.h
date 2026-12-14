@@ -3,6 +3,7 @@
 // code did to it in fakePins, and a test calls the function attachInterrupt() took. A pin that
 // analogWrite() hands to its timer keeps the value it took.
 #pragma once
+#include "avr/pgmspace.h"
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -23,10 +24,6 @@ inline uint32_t millis() {
 // variables.
 #define DMAMEM
 #define EXTMEM
-
-// The computer runs every function from the same memory, so a function that names the flash lies
-// with the others.
-#define FLASHMEM
 
 inline void noInterrupts() {}
 inline void interrupts() {}

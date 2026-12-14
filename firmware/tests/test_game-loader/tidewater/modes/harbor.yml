@@ -1,0 +1,9 @@
+priority: 66
+title: Harbor
+about: Every shot pays gold for thirty seconds. A multiball running alongside doubles it.
+timeout: 30s
+on:
+  "mode.harbor.started{balls.in_play < 2 and not (mode.chest_mb.running or mode.loop_mb.running or mode.whirl_mb.running or mode.triangle_mb.running or mode.bayou.running)}": ball.add
+  mode.harbor.started: "mb_done[5] = 1"
+  group.skulls.hit: [gold += 1 + (balls.in_play > 1), raise gold_check]
+  shot.scoop.hit: score += 20000 * gold

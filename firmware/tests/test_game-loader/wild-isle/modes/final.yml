@@ -1,0 +1,9 @@
+priority: 82
+title: Escape
+about: Sixty seconds in which every switch scores a million and the ball is saved.
+timeout: 60s
+lamps:
+  perimeter: {color: rainbow, effect: pulse, period: 300ms}
+on:
+  bumper_hit | bell_hit | target_hit | ramp_passed | orbit_passed | sea_lion_shot | ball_in_scoop: score += 1000000
+  ball_drained: {do: [ball.add], take: true}

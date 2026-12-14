@@ -1,0 +1,8 @@
+widgets:
+  - {type: label, text: PICK A CAPTAIN, font: display, size: 12, color: gold, h_align: center, y: 14}
+  - {type: button, name: duelist, text: DUELIST, h_align: center, y: 44}
+  - {type: button, name: navigator, text: NAVIGATOR, h_align: center, y: 78}
+  - {type: button, name: gambler, text: GAMBLER, h_align: center, y: 112}
+  - {type: button, name: quartermaster, text: QUARTERMASTER, h_align: center, y: 146}
+  - {type: button, name: gunner, text: GUNNER, h_align: center, y: 180}
+  - {type: button, name: witch, text: WITCH, h_align: center, y: 214}

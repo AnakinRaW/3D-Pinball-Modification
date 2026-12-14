@@ -89,6 +89,18 @@ public:
     /// Writes sum or count of a list, or find once the value it searches for is written.
     bool list(const ExpressionValue& function, const ExpressionValue& argument);
 
+    /// Checks that the name after of is a number variable.
+    bool playerOpens(const ExpressionValue& name);
+
+    /// Writes a player's variable once the player's code is written.
+    void playerItem(const ExpressionValue& name);
+
+    /// Writes an assignment to a player's variable once the player's and the value's code are
+    /// written.
+    ///
+    /// @param assign  The token =, += or -=.
+    void storePlayer(const ExpressionValue& target, const ExpressionValue& assign);
+
     /// Writes abs, min, max or random once its arguments are written.
     void call(const ExpressionValue& function, int arguments);
 
@@ -142,6 +154,7 @@ private:
     int scanNumber(ExpressionValue& v, size_t end);
     void scanName(size_t end);
     bool isAssignment(size_t from) const;
+    bool opensPlayer(size_t from, size_t wordEnd) const;
     bool listIndexFits(size_t codeAt, uint8_t size) const;
     bool nextArgument(size_t where, char& kind);
 
@@ -156,6 +169,7 @@ private:
     uint8_t valueDepth = 0;      // the parentheses open inside a command's value argument
     CommandSpec spec;            // the command of an action line
     uint8_t argumentCount = 0;   // the arguments the command has met so far
+    uint8_t eachSize = 0;        // the entries of a whole list the action runs for, 0 for none
     const char* error = nullptr;
     size_t errorAt = 0;
 };

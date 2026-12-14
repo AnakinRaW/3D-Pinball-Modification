@@ -1,0 +1,18 @@
+priority: 60
+group: fights
+title: Keep Multiball
+about: Every shot is a jackpot, times the balls in play and the jackpot number. Three seconds between jackpots reset the number. The battle ends in a super jackpot run.
+stop_on: [multiball.ended]
+timers:
+  run: 3s
+counters:
+  progress: {events: "group.seven.collected{battle < 3}", target: 14, repeat: true}
+on:
+  mode.keep_mb.started: [ball.add, jp_no = 0, battle = 0, reset jp_base, light seven red]
+  "group.seven.collected{battle < 3}": ["jp_no = min(7, jp_no + 1)", score += jp_base * balls.in_play * jp_no, timer.restart run]
+  timer.run.done: [jp_no = 0, light seven red]
+  "counter.progress.done{battle == 2}": [unlight seven, light scoop rainbow]
+  counter.progress.done: [battle += 1, jp_base += 12500]
+  "shot.scoop.hit{battle >= 3}": [score += 1500000 + 250000 * battle, battle = 4, "battles_won[1] = 1", gifts_lit += 1, light blue rainbow, light spinner rainbow]
+  "(shot.blue.hit | shot.spinner.hit){battle == 4}": [score += 2000000, battle = 5, timer.restart run, light green rainbow, light red rainbow]
+  "ramp_passed{battle == 5 and timer.run.running}": [score += 2500000, battle = 6, start laps]

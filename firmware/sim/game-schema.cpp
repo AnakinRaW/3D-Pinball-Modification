@@ -89,6 +89,12 @@ val bare(Value value, const Key& key) {
         number.set("maximum", GameKeys::LONGEST_MS);
         return with("anyOf", list({number, matching(TIME_PATTERN)}));
     }
+    case Value::DURATION_OR_LINE: {
+        val number = typed("integer");
+        number.set("minimum", 0);
+        number.set("maximum", GameKeys::LONGEST_MS);
+        return with("anyOf", list({number, typed("string")}));
+    }
     case Value::TEXT:
         return typed("string");
     case Value::TEXTS:
@@ -110,6 +116,11 @@ val bare(Value value, const Key& key) {
         val o = typed("array");
         o.set("items", range(key));
         return o;
+    }
+    case Value::WHOLE_OR_WHOLES: {
+        val wholes = typed("array");
+        wholes.set("items", range(key));
+        return with("anyOf", list({range(key), wholes}));
     }
     case Value::LINES:
         return ref("lines");
@@ -157,6 +168,11 @@ val bare(Value value, const Key& key) {
 /// section takes one.
 val valueSchema(const Key& key) {
     val out = bare(key.value, key);
+    if (key.value == Value::SECTION && key.listed) {
+        val entries = typed("array");
+        entries.set("items", out);
+        out = with("anyOf", list({out, entries}));
+    }
     if (key.value == Value::SECTION && key.shortForm != Value::SECTION) {
         out = with("anyOf", list({bare(key.shortForm, key), out}));
     }

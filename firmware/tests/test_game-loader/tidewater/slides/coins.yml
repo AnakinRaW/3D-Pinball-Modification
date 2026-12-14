@@ -1,0 +1,2 @@
+widgets:
+  - {type: label, text: "TAP FOR GOLD", font: display, size: 12, color: gold, h_align: center, y: 110}

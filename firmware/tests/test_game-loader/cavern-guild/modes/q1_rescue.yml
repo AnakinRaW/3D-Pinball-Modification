@@ -1,0 +1,13 @@
+priority: 40
+group: quests
+title: Miner Rescue
+about: Roaming shots free four miners, 5,000,000 and 500,000 more each. The beast ends it once it falls.
+counters:
+  miners: {events: [group.majors.collected], target: 4}
+on:
+  mode.q1_rescue.started: [light orbit amber, rove majors 3s]
+  counter.miners.counted: [score += 5000000 + 500000 * event.value, light_random majors amber]
+  counter.miners.done: complete
+  "bell_hit{not mode.battle.running}": [monsters = 1, monster_hp = 40, start battle]
+  mode.battle.completed: complete
+  mode.battle.failed: stop

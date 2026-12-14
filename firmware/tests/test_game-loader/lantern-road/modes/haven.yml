@@ -1,0 +1,20 @@
+priority: 85
+title: Haven Multiball
+about: The final multiball. Every ring shot made three times adds a ball, or a ball save once all are in play.
+stop_on: [multiball.ended]
+counters:
+  g: {events: shot.green.hit, target: 3, repeat: true}
+  b: {events: shot.blue.hit, target: 3, repeat: true}
+  r: {events: shot.red.hit, target: 3, repeat: true}
+  o: {events: shot.orbit.hit, target: 3, repeat: true}
+lamps:
+  ambient: rainbow
+on:
+  mode.haven.started: [ball.add, start ball_save]
+  sea_lion_shot: score += 25000 * abs(event.value) / 36
+  bumper_hit: score += 50000
+  shot.meadow.hit: score += random(6, 10) * 100000
+  shot.scoop.hit: [score += 1000000, light orbit rainbow]
+  shot.orbit.collected: score += 2500000
+  "(counter.g.done | counter.b.done | counter.r.done | counter.o.done){balls.in_play < 2}": ball.add
+  "(counter.g.done | counter.b.done | counter.r.done | counter.o.done){balls.in_play >= 2}": start ball_save

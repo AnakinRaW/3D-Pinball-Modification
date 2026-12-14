@@ -1,0 +1,15 @@
+priority: 40
+title: Chapter
+about: Make every flashing shot before the time runs out, one more for each chapter of the color played. The time left pays a bonus.
+group: chapter_play
+timeout: 40s + 5s * (captain == 1)
+counters:
+  hits: {events: group.skulls.collected, target: "min(12, 1 + chapters[chapter_color])"}
+on:
+  mode.chapter.started: light_random skulls amber
+  group.skulls.collected: ["score += skull[chapter_color]", light_random skulls amber]
+  counter.hits.done:
+    - "score += 2500 + 250 * chapters[chapter_color] + 25 * timer.chapter.remaining / 1s"
+    - "chapters[chapter_color] += 1"
+    - raise wizard_check
+    - complete

@@ -1,0 +1,23 @@
+priority: 50
+title: Battle
+about: Each lit red shot lets every living hero roll a twenty-sided die against the monster. The monsters strike back ever faster.
+timers:
+  strike: "8s + wis_ms - 500 * min(8, strikes)"
+counters:
+  slain: {events: ["monster_check{monster_hp <= 0}"], target: monsters}
+on:
+  mode.battle.started: [strikes = 0, light_random attacks red, light_random attacks red, timer.start strike]
+  group.attacks.collected:
+    - "monster_hp -= (party_hp[0] > 0) * (random(1, 20) + strength) + (party_hp[1] > 0) * random(1, 20) + (party_hp[2] > 0) * random(1, 20) + (party_hp[3] > 0) * random(1, 20)"
+    - score += 250000
+    - light_random attacks red
+    - raise monster_check
+  counter.slain.counted: [monster_hp = 20 + 10 * phase, score += 1000000]
+  counter.slain.done: complete
+  timer.strike.done:
+    - attack = random(0, 3)
+    - "party_hp[attack] = max(0, party_hp[attack] - max(1, random(1, 12) - (armor - 12) / 2))"
+    - timer.restart strike
+    - strikes += 1
+    - raise party_check
+  "party_check{count(party_hp) == 0}": stop

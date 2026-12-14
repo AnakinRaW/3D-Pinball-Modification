@@ -1,0 +1,10 @@
+priority: 68
+title: Lab
+about: All six major shots in forty-five seconds. Each pays the eleven codes cracked.
+timeout: 45s
+counters:
+  shots: {events: group.majors.collected, target: 6}
+on:
+  mode.lab.started: light majors blue
+  counter.shots.counted: score += 500000 * 11
+  counter.shots.done: complete

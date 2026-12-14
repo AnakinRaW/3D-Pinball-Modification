@@ -1,0 +1,8 @@
+priority: 75
+title: Final Voyage
+about: Two balls. Every shot scores the sum of all five skulls until the last ball drains.
+stop_on: [multiball.ended]
+on:
+  "mode.final_wiz.started{balls.in_play < 2}": ball.add
+  mode.final_wiz.started: light majors rainbow
+  group.majors.hit: score += sum(skull)

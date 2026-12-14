@@ -71,8 +71,9 @@ public:
     /// @param value   What the event carries, such as a count.
     /// @param source  The event's source, such as the number of an award, which a game file's
     ///                event narrows with a colon.
+    /// @param layer   The key of the mode's layer the event concerns, NO_LAYER for every mode.
     /// @return        False where the queue holds QUEUE events, which drops the event.
-    bool raise(EventId id, int32_t value = 0, uint8_t source = 0);
+    bool raise(EventId id, int32_t value = 0, uint8_t source = 0, uint8_t layer = NO_LAYER);
 
     /// Starts a timer, or moves it where the client has one of the tag.
     ///

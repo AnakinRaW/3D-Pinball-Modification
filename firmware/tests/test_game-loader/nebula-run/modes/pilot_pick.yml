@@ -1,0 +1,13 @@
+priority: 95
+title: Pilot
+about: Each player picks a pilot for the game. A pilot already flown to the core is held back.
+start_on: ["ball_released{pilot == -1}"]
+slide: pilot.yml
+timeout: 15s
+choices:
+  pick:
+    options: [ace, envoy, tinker, rogue]
+    time: 15s
+    when: {ace: "pilot_done[0] == 0", envoy: "pilot_done[1] == 0", tinker: "pilot_done[2] == 0", rogue: "pilot_done[3] == 0"}
+on:
+  choice.pick.picked: [pilot = event.value, complete]

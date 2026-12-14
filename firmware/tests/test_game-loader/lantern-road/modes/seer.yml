@@ -1,0 +1,22 @@
+priority: 5
+runs: play
+start_on: [play.started]
+title: Seer Stone
+about: The lit right target picks an award that suits the moment.
+awards:
+  vision: {count: 10, order: shuffled, when: {0: "find(members, 0) >= 0", 1: "find(keep, 0) >= 0"}}
+on:
+  shot.orbit.hit: light seer white
+  shot.seer.collected: award vision
+  "awards.vision.given:0": ["members[find(members, 0)] = 1", raise member_check]
+  "awards.vision.given:1": ["keep[find(keep, 0)] = 1", raise keep_check]
+  "awards.vision.given:2": ["rings[random(0, 2)] += 1", raise ring_got]
+  "awards.vision.given:3": [souls += 500, raise soul_check]
+  "awards.vision.given:4{balls.in_play > 1 and running(fights)}": ball.add
+  "awards.vision.given:4{balls.in_play == 1 or not running(fights)}": score += 500000
+  "awards.vision.given:5{mode.ash.running}": start ball_save
+  "awards.vision.given:5{not mode.ash.running}": score += 500000
+  "awards.vision.given:6": timer.add quests 10s
+  "awards.vision.given:7": [timer.add double 30s, timer.add journey 30s]
+  "awards.vision.given:8": ring_bonus += 100000
+  "awards.vision.given:9": "lane_x = min(15, lane_x + 3)"

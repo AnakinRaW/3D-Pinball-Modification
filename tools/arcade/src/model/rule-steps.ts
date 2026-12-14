@@ -19,7 +19,7 @@ const amount = (n: number) => n.toLocaleString("en-US");
 
 // the figure an object shows under a name, as game-files.md lists them by kind
 function objectFigure(o: RuleObject, field: string): string | null {
-  const time = ["timer", "hurry", "sequence", "combo", "choice"].includes(o.kind) ? duration(o.ms) : null;
+  const time = ["timer", "hurry", "sequence", "combo", "choice"].includes(o.kind) ? (o.msLine ?? duration(o.ms)) : null;
   switch (field) {
     case "target":
       return o.kind === "counter" ? (o.line ?? amount(o.target)) : null;
@@ -28,7 +28,7 @@ function objectFigure(o: RuleObject, field: string): string | null {
     case "from":
       return o.kind === "hurry" ? (o.line ?? amount(o.from)) : null;
     case "to":
-      return o.kind === "hurry" ? amount(o.to) : null;
+      return o.kind === "hurry" ? (o.toLine ?? amount(o.to)) : null;
     case "tick":
       return o.kind === "timer" ? duration(o.tickMs) : null;
     case "time":
@@ -54,7 +54,7 @@ export function figureOf(rules: GameRules, mode: RuleMode | null, name: string):
   if (field) {
     if (field === "timeout") {
       const m = rules.modes.find((x) => x.name === head);
-      if (m) return duration(m.timeoutMs);
+      if (m) return m.timeoutLine ?? duration(m.timeoutMs);
     }
     const o = objectNamed(rules, mode, head);
     const f = o && objectFigure(o, field);
@@ -92,11 +92,12 @@ function stepTime(rules: GameRules, mode: RuleMode, object: RuleObject | undefin
   for (const m of text.matchAll(/\{([a-z0-9_]+)\.(time|timeout)\}/g)) {
     if (m[2] === "timeout") {
       const timed = rules.modes.find((x) => x.name === m[1]);
+      if (timed?.timeoutLine) return timed.timeoutLine;
       if (timed?.timeoutMs) return duration(timed.timeoutMs);
       continue;
     }
     const o = objectNamed(rules, mode, m[1]!);
-    if (o?.kind === "timer") return duration(o.ms);
+    if (o?.kind === "timer") return o.msLine ?? duration(o.ms);
   }
   return null;
 }

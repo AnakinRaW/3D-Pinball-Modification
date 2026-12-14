@@ -1,0 +1,7 @@
+priority: 100
+title: Bonus
+about: Quests, gems and belongings.
+kind: bonus
+timeout: 3s
+on:
+  ball.ended: [score += 100000 * count(quest_won) + 10000 * gems + 10000 * accrual.belongings.collected]

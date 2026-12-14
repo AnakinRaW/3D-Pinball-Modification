@@ -1,0 +1,10 @@
+priority: 80
+title: Last Ferry
+about: Make every major shot to reach the ferry. A drained ball costs a life and comes back while lives remain.
+counters:
+  shots: {events: group.majors.collected, target: 6}
+on:
+  mode.last_ferry.started: [lives = setting.lives, light majors rainbow]
+  counter.shots.counted: score += 2000000
+  counter.shots.done: complete
+  "ball_drained{lives > 1}": {do: [lives -= 1, ball.add], take: true}

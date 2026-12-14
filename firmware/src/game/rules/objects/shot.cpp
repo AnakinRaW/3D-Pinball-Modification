@@ -18,6 +18,10 @@ bool Shot::watch(ShotWatcher& watcher) {
     return true;
 }
 
+void Shot::hears(EventMask& into) const {
+    into.add(hit.id);
+}
+
 void Shot::event(const RuleEvent& e) {
     if (!hit.matches(e)) {
         return;
@@ -28,15 +32,15 @@ void Shot::event(const RuleEvent& e) {
     rules.scheduler.raise(events.hit);
     if (lit()) {
         const uint8_t at = topAt();
-        rules.scheduler.raise(events.collected, s.marks.marks[at].color);
-        if (!stay) {
+        rules.scheduler.raise(events.collected, s.marks.marks[at].color, 0, s.marks.marks[at].key);
+        if (!stay && (s.marks.marks[at].style & STAY) == 0) {
             remove(at);
             tell();
         }
     }
 }
 
-void Shot::light(uint8_t color, uint8_t key, uint8_t priority) {
+void Shot::light(uint8_t color, uint8_t key, uint8_t priority, uint8_t style, uint16_t periodMs) {
     Marks& m = states[player()].marks;
     for (uint8_t i = 0; i < m.count; ++i) {
         if (m.marks[i].key == key) {
@@ -53,8 +57,18 @@ void Shot::light(uint8_t color, uint8_t key, uint8_t priority) {
         }
         remove(lowest);
     }
-    m.marks[m.count++] = Mark{color, key, priority};
+    m.marks[m.count++] = Mark{color, key, priority, style, periodMs};
     tell();
+}
+
+bool Shot::litBy(uint8_t key) const {
+    const Marks& m = states[player()].marks;
+    for (uint8_t i = 0; i < m.count; ++i) {
+        if (m.marks[i].key == key) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void Shot::unlight() {

@@ -1,0 +1,12 @@
+priority: 40
+title: Skill Shot
+about: The middle lane, the green ramp, the blue ramp and the scoop in a row after the launch. Each step raises the skill multiplier and adds three seconds of ball save.
+start_on: [ball_released]
+timeout: 20s
+sequences:
+  chain: {events: [shot.lane_2.hit, shot.green.hit, shot.blue.hit, shot.scoop.hit], within: 6s, ordered: true}
+on:
+  mode.skill.started: light lane_2 white
+  sequence.chain.advanced: [skill_x += 1, score += 50000 * skill_x, timer.add ball_save 3s]
+  sequence.chain.done: [score += 1000000 * skill_x, complete]
+  sequence.chain.broken: stop

@@ -1,0 +1,12 @@
+priority: 40
+group: quests
+title: Wolf Pack
+about: The green ramp opens the hunt. Every lit shot downs a wolf worth 100,000 more than the last.
+timeout: 30s
+counters:
+  wolves: {events: "group.pack.collected{step > 0}", target: 6}
+on:
+  mode.q3_wolves.started: [step = 0, light green red]
+  "shot.green.collected{step == 0}": [score += 300000, step = 1, light pack red]
+  counter.wolves.counted: score += 400000 + 100000 * event.value
+  counter.wolves.done: complete

@@ -1,0 +1,12 @@
+priority: 68
+title: Blackout
+about: The lights go out. All six major shots in forty-five seconds, each worth more than the last.
+timeout: 45s
+counters:
+  shots: {events: group.majors.collected, target: 6}
+lamps:
+  ambient: off
+on:
+  mode.blackout.started: light majors white
+  counter.shots.counted: score += 500000 * event.value
+  counter.shots.done: complete

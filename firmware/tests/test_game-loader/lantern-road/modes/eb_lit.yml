@@ -1,0 +1,8 @@
+priority: 35
+runs: play
+title: Extra Ball Lit
+about: The blue ramp collects the extra ball. It stays lit over a drain.
+lamps:
+  shooter_6: {color: amber, effect: blink}
+on:
+  shot.blue.hit: [extra_ball, complete]

@@ -1,0 +1,12 @@
+priority: 30
+group: ice
+title: Breakout
+about: Three spinner shots, then the orbit before its timer runs out. A late orbit sends the run back to the spinner.
+timers:
+  exit: 10s
+on:
+  mode.ice_2.started: [step = 0, light spinner blue]
+  "shot.spinner.hit{step < 3}": [step += 1, score += 750000]
+  "shot.spinner.hit{step == 3}": [light orbit blue, timer.restart exit]
+  "shot.orbit.hit{step == 3 and timer.exit.running}": [score += 5000000, complete]
+  timer.exit.done: [step = 0, unlight orbit]

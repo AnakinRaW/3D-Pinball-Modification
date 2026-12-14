@@ -1,0 +1,19 @@
+priority: 60
+group: final
+title: Station Final
+about: Three orbits arm the cannon, a bell fires it. Four spinner turns down the walker. Then both ramps and the orbit.
+stop_on: [multiball.ended]
+counters:
+  walker: {events: "sea_lion_shot{abs(event.value) >= 360}", target: 4}
+sequences:
+  cannon: {events: [shot.orbit.hit, shot.orbit.hit, shot.orbit.hit, bell_hit]}
+accruals:
+  parts: {events: [sequence.cannon.done, counter.walker.done]}
+  ramps: {events: ["shot.green.collected{step == 1}", "shot.red.collected{step == 1}"]}
+on:
+  mode.final_d.started: [step = 0, ball.add]
+  sequence.cannon.done: score += 5000000
+  counter.walker.done: score += 5000000
+  accrual.parts.done: [step = 1, light green white, light red white]
+  accrual.ramps.done: [step = 2, light orbit white]
+  "shot.orbit.collected{step == 2}": [score += 20000000, complete]

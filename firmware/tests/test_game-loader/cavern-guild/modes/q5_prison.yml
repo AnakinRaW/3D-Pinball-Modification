@@ -1,0 +1,17 @@
+priority: 40
+group: quests
+title: Prison Break
+about: Three undead first. Then 60 seconds, the spinner lights a shot, four lit shots pay 5,000,000 rising by 2,500,000. The scoop wins the shield artifact.
+timers:
+  escape: 60s
+counters:
+  breakout: {events: [group.ring.collected], target: 4}
+on:
+  mode.q5_prison.started: [step = 0, phase = 1, monsters = 3, monster_hp = 30, start battle]
+  "mode.battle.completed{step == 0}": [step = 1, timer.start escape, light spinner white]
+  "shot.spinner.hit{step == 1}": light_random attacks amber
+  counter.breakout.counted: score += 2500000 * (event.value + 1)
+  counter.breakout.done: [step = 2, light scoop rainbow]
+  shot.scoop.collected: complete
+  timer.escape.done: stop
+  mode.battle.failed: stop

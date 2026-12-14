@@ -1,0 +1,23 @@
+priority: 95
+title: Hero
+about: The hero sets the party's health, armor, luck and gold. A hero keeps the campaign on the machine.
+start_on: ["ball_released{hero == -1}"]
+slide: hero.yml
+timeout: 15s
+choices:
+  pick:
+    options: [knight, thief, priest, mage, bard]
+    time: 15s
+    when: {bard: "bard_open == 1"}
+on:
+  "choice.pick.picked:0": [strength = 4, armor = 16, luck = 15, gold = 120, wis_ms = 0, "party_max[0] = 11"]
+  "choice.pick.picked:1": [strength = 1, armor = 16, luck = 40, gold = 130, wis_ms = 0, "party_max[0] = 9"]
+  "choice.pick.picked:2": [strength = 1, armor = 18, luck = 0, gold = 110, wis_ms = 4000, "party_max[0] = 11"]
+  "choice.pick.picked:3": [strength = 0, armor = 13, luck = 15, gold = 140, wis_ms = 2000, "party_max[0] = 7"]
+  "choice.pick.picked:4": [strength = 1, armor = 15, luck = 60, gold = 160, wis_ms = 3000, "party_max[0] = 9"]
+  choice.pick.picked:
+    - hero = event.value
+    - "party_max[0] += hero_level[hero]"
+    - party_hp = party_max
+    - "quest_done = campaign[hero] > entry"
+    - complete

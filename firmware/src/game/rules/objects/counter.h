@@ -13,8 +13,10 @@ public:
 
     /// The events the counter raises.
     struct Events {
-        EventId counted = NO_EVENT;   // counter.<name>.counted, carrying the count
-        EventId done = NO_EVENT;      // counter.<name>.done, once the count reaches the target
+        // counter.<name>.counted, carrying the count and, as its source, the place of the event
+        // that counted among the counter's events, counted from 1, or 0 for advance().
+        EventId counted = NO_EVENT;
+        EventId done = NO_EVENT;   // counter.<name>.done, once the count reaches the target
     };
 
     /// Creates a counter at 0 for every player.
@@ -26,6 +28,12 @@ public:
             bool repeat, Events events);
 
     void event(const RuleEvent& e) override;
+    void hears(EventMask& into) const override;
+
+    /// Counts once, as an event that counts does, such as a letter a game spots.
+    ///
+    /// A counter that has stopped counts nothing. counted carries the source 0.
+    void advance();
 
     /// Sets the count that completes the counter, as an expression of the game gives it.
     ///
@@ -45,6 +53,9 @@ protected:
     void resetPlayer(uint8_t p) override;
 
 private:
+    /// Counts once and raises counted with @p source, the place of the event that counted.
+    void count(uint8_t source);
+
     struct State {
         int32_t count = 0;
         bool stopped = false;

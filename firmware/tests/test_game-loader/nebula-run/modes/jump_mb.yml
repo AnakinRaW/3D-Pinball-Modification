@@ -1,0 +1,8 @@
+priority: 61
+title: Jump Multiball
+about: Amber shots score jackpots from the jump value.
+stop_on: [multiball.ended]
+on:
+  mode.jump_mb.started: [ball.add, light majors amber]
+  group.majors.collected: score += 1000000
+  group.majors.cleared: light majors amber

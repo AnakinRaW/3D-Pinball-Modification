@@ -1,0 +1,7 @@
+priority: 57
+title: Ring Multiball
+about: The scoop scores the ring jackpot again and again, 600,000 up by 50,000 to 1,000,000.
+stop_on: [multiball.ended]
+on:
+  mode.ring_mb.started: [ball.add, hurry_pts = 600000, light scoop rainbow]
+  shot.scoop.hit: [score += hurry_pts, "hurry_pts = min(1000000, hurry_pts + 50000)", light scoop rainbow]

@@ -1,0 +1,9 @@
+priority: 70
+group: wizards
+title: Wizard Purple
+about: Every major shot lit in purple scores the color's skull value. The green ramp triples it in the first five seconds.
+timeout: 45s
+on:
+  mode.wiz_purple.started: [light majors rainbow, "skull_lit[4] = 1"]
+  group.majors.collected: "score += skull[4] * (1 + 2 * (event.source == 0 and timer.wiz_purple.remaining > 40s))"
+  group.majors.cleared: ["score += 10 * skull[4]", complete]

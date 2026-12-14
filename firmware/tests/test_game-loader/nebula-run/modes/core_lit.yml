@@ -1,0 +1,7 @@
+priority: 70
+title: Core Lit
+about: The green ramp starts the core multiball.
+lamps:
+  arrow_left_inner: rainbow
+on:
+  shot.green.hit: [start core, complete]

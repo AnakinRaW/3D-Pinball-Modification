@@ -1,0 +1,8 @@
+priority: 36
+title: Extra Ball Lit
+about: The green ramp collects the extra ball.
+lamps:
+  shooter_6: {color: amber, effect: blink}
+on:
+  mode.eb_lit.started: light green amber
+  shot.green.collected: [extra_ball, complete]

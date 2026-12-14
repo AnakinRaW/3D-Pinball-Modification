@@ -1,0 +1,8 @@
+priority: 43
+title: Double Scoring
+about: Every score counts twice for twenty seconds.
+timeout: 20s
+lamps:
+  ceiling: {color: amber, effect: pulse, period: 600ms}
+on:
+  mode.double.started: pf_x = 2

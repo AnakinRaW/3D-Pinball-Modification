@@ -115,21 +115,40 @@ void VariableStore::clear() {
     up = 0;
 }
 
+const char* VariableStore::refusal(const char* name, Scope scope, uint8_t size) const {
+    if (find(name, strlen(name)) != NONE) {
+        return "declared twice";
+    }
+    if (size == 0 || size > LIST_MAX) {
+        return "a size from 1 to 16 expected";
+    }
+    if (declared >= VARIABLES) {
+        return "past the 128 variables a game keeps";
+    }
+    if (slots + size > SLOTS) {
+        return "past the 256 numbers the variables of a game keep";
+    }
+    if (scope == Scope::MACHINE && machineSlots + size > MACHINE_SLOTS) {
+        return "past the 64 numbers the machine variables keep";
+    }
+    return nullptr;
+}
+
 uint8_t VariableStore::declare(const char* name, Scope scope, int64_t start, uint8_t size) {
-    if (find(name, strlen(name)) != NONE || size == 0 || size > LIST_MAX || declared >= VARIABLES ||
-        slots + size > SLOTS || (scope == Scope::MACHINE && machineSlots + size > MACHINE_SLOTS)) {
-        DEBUG_LOG("VariableStore::declare: %s refused\n", name);
+    const char* refused = refusal(name, scope, size);
+    if (refused != nullptr) {
+        DEBUG_LOG("VariableStore::declare: %s refused, %s\n", name, refused);
         return NONE;
     }
     Variable& v = variables[declared];
     v = Variable{};
     v.name = name;
-    v.start = start;
     v.slot = slots;
     v.size = size;
     v.scope = scope;
     for (uint8_t i = 0; i < size; ++i) {
         owner[slots + i] = declared;
+        starts[slots + i] = start;
         for (uint8_t p = 0; p < PLAYERS; ++p) {
             values[slots + i][p] = start;
         }
@@ -141,12 +160,39 @@ uint8_t VariableStore::declare(const char* name, Scope scope, int64_t start, uin
     return declared++;
 }
 
-bool VariableStore::multiply(uint8_t variable, uint8_t by) {
-    if (variable >= declared || by >= declared || variables[by].size != 1) {
-        DEBUG_LOG("VariableStore::multiply: no such variable or a list\n");
+bool VariableStore::setStart(uint8_t variable, uint8_t entry, int64_t value) {
+    if (variable >= declared || entry >= variables[variable].size) {
+        DEBUG_LOG("VariableStore::setStart: no such variable or entry\n");
+        return false;
+    }
+    const auto s = static_cast<uint16_t>(variables[variable].slot + entry);
+    starts[s] = value;
+    for (uint8_t p = 0; p < PLAYERS; ++p) {
+        values[s][p] = value;
+    }
+    return true;
+}
+
+bool VariableStore::restart(uint8_t variable) {
+    if (variable >= declared) {
+        DEBUG_LOG("VariableStore::restart: no such variable\n");
+        return false;
+    }
+    const Variable& v = variables[variable];
+    for (uint8_t i = 0; i < v.size; ++i) {
+        const auto s = static_cast<uint16_t>(v.slot + i);
+        set(s, starts[s]);
+    }
+    return true;
+}
+
+bool VariableStore::multiply(uint8_t variable, uint8_t by, int64_t per) {
+    if (variable >= declared || by >= declared || variables[by].size != 1 || per < 1) {
+        DEBUG_LOG("VariableStore::multiply: no such variable, a list or per below 1\n");
         return false;
     }
     variables[variable].times = by;
+    variables[variable].per = per;
     return true;
 }
 
@@ -166,7 +212,7 @@ void VariableStore::startGame(uint32_t seed) {
             continue;
         }
         for (uint8_t p = 0; p < PLAYERS; ++p) {
-            values[s][p] = v.start;
+            values[s][p] = starts[s];
         }
     }
     // xorshift32 never leaves 0, so a seed of 0 starts at 1.
@@ -178,7 +224,7 @@ void VariableStore::startBall() {
     for (uint16_t s = 0; s < slots; ++s) {
         const Variable& v = variables[owner[s]];
         if (v.scope == Scope::BALL) {
-            values[s][up] = v.start;
+            values[s][up] = starts[s];
             show(s);
         }
     }
@@ -215,13 +261,24 @@ void VariableStore::set(uint16_t slot, int64_t value) {
     show(slot);
 }
 
+void VariableStore::set(uint16_t slot, uint8_t player, int64_t value) {
+    if (slot >= slots || player >= PLAYERS) {
+        return;
+    }
+    values[slot][column(slot, player)] = value;
+    show(slot);
+}
+
 void VariableStore::add(uint16_t slot, int64_t value) {
     if (slot >= slots) {
         return;
     }
-    const uint8_t times = variables[owner[slot]].times;
-    const int64_t factor = times == NONE ? 1 : get(variables[times].slot);
-    set(slot, saturatingAdd(get(slot), saturatingMultiply(value, factor)));
+    const Variable& v = variables[owner[slot]];
+    int64_t added = value;
+    if (multiplies && v.times != NONE) {
+        added = saturatingDivide(saturatingMultiply(value, get(variables[v.times].slot)), v.per);
+    }
+    set(slot, saturatingAdd(get(slot), added));
 }
 
 int64_t VariableStore::random(int64_t low, int64_t high) {

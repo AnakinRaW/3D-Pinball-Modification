@@ -29,6 +29,8 @@ export interface RuleObject {
   to: number; // a hurry-up's end value
   target: number; // a counter's target, the awards of a list
   line: string | null; // a counter's target or a hurry-up's start value as an expression
+  msLine: string | null; // a timer's time or a hurry-up's span as an expression
+  toLine: string | null; // a hurry-up's end value as an expression
   repeat: boolean;
   flag: boolean; // a sequence's or a combo's order, a shot that stays lit
   event: string | null; // the event that hits a shot, a choice's default option
@@ -36,7 +38,8 @@ export interface RuleObject {
   order: "listed" | "shuffled" | "weighted";
   weights: number[];
   texts: string[]; // the events counted, collected or followed, shots, a choice's options
-  conditions: (string | null)[]; // a choice's: the condition of each option
+  conditions: (string | null)[]; // the condition of each option of a choice or award of a list
+  breaks: string[]; // the events that break a sequence's run
   at: RulePlace;
 }
 
@@ -55,6 +58,7 @@ export interface RuleMode {
   bonus: boolean;
   group: string | null;
   timeoutMs: number;
+  timeoutLine: string | null; // the time limit as an expression, read at the mode's start
   doneWhen: string | null;
   slide: string | null;
   lights: string | null;
@@ -76,9 +80,11 @@ export interface RuleMode {
 export interface RuleVariable {
   name: string;
   start: number;
+  starts: number[]; // each entry's start value, empty where every entry starts at start
   scope: "player" | "ball" | "game" | "machine";
   size: number;
   times: string | null;
+  per: number; // the multiplier's value that multiplies by 1
   champion: string | null;
   title: string | null; // a machine variable's title on the page of the game's statistics
 }

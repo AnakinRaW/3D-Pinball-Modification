@@ -1,0 +1,13 @@
+priority: 93
+title: Flare
+about: Fire the flare within three seconds and every lit shot pays at once.
+slide: flare.yml
+timeout: 4s
+choices:
+  shot:
+    options: [fire, keep]
+    default: keep
+    time: 3s
+on:
+  "choice.shot.picked:0": [score += 250000 + 100000 * resin_x, complete]
+  "choice.shot.picked:1": stop

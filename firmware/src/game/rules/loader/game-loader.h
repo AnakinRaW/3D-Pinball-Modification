@@ -143,6 +143,8 @@ private:
     // The entries of a mode's file.
     void readMode(const char* name);
     void readLamps(YamlTree::Id at, uint8_t mode);
+    /// Reads one entry of a lamp, @p name, a color or a section.
+    void readLamp(YamlTree::Id at, const char* name, uint8_t mode);
     void readTimers(YamlTree::Id at, uint8_t mode);
     void readCounters(YamlTree::Id at, RuleKind kind, uint8_t mode);
     void readSequences(YamlTree::Id at, uint8_t mode);
@@ -202,6 +204,14 @@ private:
 
     /// Reads a time such as 1500ms, 20s or 1500, which counts milliseconds.
     bool duration(YamlTree::Id at, uint32_t& ms);
+
+    /// Reads a time as duration() does, or keeps an expression of milliseconds in its place.
+    ///
+    /// @param line  Takes the expression, nullptr where a time stands.
+    bool durationOrLine(YamlTree::Id at, uint32_t& ms, const char*& line);
+
+    /// Reads the conditions of an award list's awards, by the awards' numbers.
+    void readAwardConditions(YamlTree::Id at, GameDefinition::Object& o);
 
     /// Reads true or false.
     bool flag(YamlTree::Id at, bool& out);

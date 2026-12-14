@@ -48,9 +48,9 @@ public:
     static constexpr size_t DIGITS_BYTES = 21;
     /// The most numbers the machine's variables hold together.
     ///
-    /// A machine variable keeps a count across games, such as the games played. A game keeps a
-    /// few. The limit sizes the tree that reads and writes their file.
-    static constexpr uint8_t MACHINE_SLOTS = 16;
+    /// A machine variable keeps a count across games, such as the games played, or a campaign's
+    /// progress for each hero. The limit sizes the tree that reads and writes their file.
+    static constexpr uint8_t MACHINE_SLOTS = 64;   // a decision: four lists of 16 entries
     /// The most entries of a list.
     static constexpr uint8_t LIST_MAX = 16;   // a decision: one for each hero or mission of a game
     /// The id that names no variable.
@@ -76,12 +76,36 @@ public:
     ///               machine variable past MACHINE_SLOTS.
     uint8_t declare(const char* name, Scope scope, int64_t start, uint8_t size = 1);
 
+    /// Gives one entry of a list a separate start value, which every player gets at once and
+    /// again whenever the variable returns to its start.
+    ///
+    /// @param entry  The entry, counted from 0.
+    /// @return       False for an unknown variable or an entry outside it, which changes nothing.
+    bool setStart(uint8_t variable, uint8_t entry, int64_t value);
+
+    /// Returns every entry of a variable to its start value, for the player up where the scope
+    /// gives each player a value.
+    ///
+    /// @return  False for an unknown variable, which changes nothing.
+    bool restart(uint8_t variable);
+
+    /// Gets why declare() would refuse a variable, as words for a mistake of the game.
+    ///
+    /// @return  nullptr where declare() takes it.
+    const char* refusal(const char* name, Scope scope, uint8_t size) const;
+
     /// Names a second variable as the multiplier of every addition to a variable.
     ///
     /// @param variable  The variable the additions go to.
     /// @param by        The multiplier, a number. A multiplier of a multiplier adds no step.
-    /// @return          False where either id names no variable or @p by is a list.
-    bool multiply(uint8_t variable, uint8_t by);
+    /// @param per       The multiplier's value that multiplies by 1, at least 1. A multiplier of 15
+    ///                  per 10 multiplies by 1.5, and the product rounds toward 0.
+    /// @return          False where either id names no variable, @p by is a list or @p per is
+    ///                  below 1.
+    bool multiply(uint8_t variable, uint8_t by, int64_t per = 1);
+
+    /// Switches the multipliers of the additions on or off, such as off while the bonus counts.
+    void multiplying(bool on) { multiplies = on; }
 
     /// Gets a variable's id by its name, NONE for a name not declared.
     ///
@@ -131,6 +155,12 @@ public:
     /// A slot past the declared ones changes nothing.
     void set(uint16_t slot, int64_t value);
 
+    /// Sets the value of a slot for a player, as set() does for the player up.
+    ///
+    /// A game and a machine variable take the value for every player. A player at or past PLAYERS
+    /// changes nothing.
+    void set(uint16_t slot, uint8_t player, int64_t value);
+
     /// Adds to the value of a slot, times its variable's multiplier. The sum saturates at the
     /// range of a 64-bit number.
     ///
@@ -172,11 +202,11 @@ public:
 private:
     struct Variable {
         const char* name = nullptr;
-        int64_t start = 0;
         uint16_t slot = 0;
         uint8_t size = 1;
         Scope scope = Scope::PLAYER;
         uint8_t times = NONE;   // the multiplier's id
+        int64_t per = 1;        // the multiplier's value that multiplies by 1
     };
 
     /// Gets the column a slot's value lies in for a player: the player's for player and ball
@@ -193,13 +223,15 @@ private:
     uint32_t nextWord();
 
     Variable variables[VARIABLES];
-    uint8_t owner[SLOTS] = {};   // the variable each slot belongs to
+    uint8_t owner[SLOTS] = {};    // the variable each slot belongs to
+    int64_t starts[SLOTS] = {};   // the start value of each slot
     int64_t values[SLOTS][PLAYERS] = {};
     uint8_t declared = 0;
     uint16_t slots = 0;         // the slots taken
     uint8_t machineSlots = 0;   // the slots the machine's variables take
     uint8_t up = 0;
-    uint32_t state = 1;   // the generator's state
+    bool multiplies = true;   // the additions take their multipliers
+    uint32_t state = 1;       // the generator's state
     lv_subject_t* subjects[SUBJECTS] = {};
     uint16_t subjectSlot[SUBJECTS] = {};               // the slot each subject shows
     char subjectDigits[SUBJECTS][DIGITS_BYTES] = {};   // the text each subject shows

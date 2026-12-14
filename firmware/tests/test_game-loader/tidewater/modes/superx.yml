@@ -1,0 +1,7 @@
+priority: 44
+title: Super Multiplier
+about: For twenty seconds every major shot scores times the shot multiplier and raises it, up to six.
+timeout: 20s
+on:
+  mode.superx.started: super_x = shot_x
+  group.skulls.hit: [score += 25000 * super_x, "super_x = min(6, super_x + 1)"]

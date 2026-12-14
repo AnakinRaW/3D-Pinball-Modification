@@ -49,7 +49,7 @@ SECTIONS
 		*slide-reader.cpp.o(.text*) *:slide-reader.cpp.o(.text*)
 		*slide-files.cpp.o(.text*) *:slide-files.cpp.o(.text*)
 		*config.cpp.o(.text*) *:config.cpp.o(.text*)
-		*src?host?*.o(.text*) *src?game?*.o(.text*)   /* the host's and the game's code */
+		*src?host?*.o(.text*) EXCLUDE_FILE(*rules?engine?*.o *rules?objects?*.o) *src?game?*.o(.text*)   /* the host's and the game's code, but the rules' engine and objects, which every event runs */
 		*libc*.a:*printf*.o(.text*) *libc*.a:*scanf*.o(.text*)   /* the C library's formatting */
 		*libc*.a:*strto*.o(.text*) *libc*.a:*dtoa*.o(.text*)
 		*controls.cpp.o(.text*) *:controls.cpp.o(.text*)   /* the controls of the host's screens */

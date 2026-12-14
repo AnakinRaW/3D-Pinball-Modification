@@ -1,0 +1,6 @@
+priority: 33
+title: Dungeon Lit
+about: The scoop starts the town dungeon. It blocks the multiballs.
+on:
+  mode.town_lit.started: light scoop rainbow stay
+  "shot.scoop.collected{balls.in_play == 1}": [start town, complete]

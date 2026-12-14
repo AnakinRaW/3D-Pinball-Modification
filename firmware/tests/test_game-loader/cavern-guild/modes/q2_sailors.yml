@@ -1,0 +1,11 @@
+priority: 40
+group: quests
+title: Drowned Crew
+about: Two waves of three monsters.
+counters:
+  waves: {events: [mode.battle.completed], target: 2}
+on:
+  mode.q2_sailors.started: [phase = 0, monsters = 3, monster_hp = 20, start battle]
+  "counter.waves.counted{event.value == 1}": [phase = 1, monsters = 3, monster_hp = 30, start battle]
+  counter.waves.done: [chest_lit += 1, complete]
+  mode.battle.failed: stop

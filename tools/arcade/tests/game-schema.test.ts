@@ -46,11 +46,14 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(game({ ...base, colour: "red" })).toBe(false);
     expect(game({ ...base, settings: { level: { label: "Level" } } })).toBe(false); // no default
     expect(game({ ...base, variables: { bonus: { scope: "team" } } })).toBe(false);
+    expect(game({ ...base, variables: { prices: { value: [250, 500, 750] } } })).toBe(true);
+    expect(game({ ...base, variables: { prices: { value: [250, "much"] } } })).toBe(false);
     expect(game({ ...base, shots: { left: { lamp: "lane_1" } } })).toBe(false); // event missing
 
     expect(mode({ priority: 10, timers: { hurry: "20s", clock: { time: 1500, tick: "1s" } } })).toBe(true);
     expect(mode({ timers: { clock: { tick: "1s" } } })).toBe(false); // time missing
-    expect(mode({ timers: { clock: "soon" } })).toBe(false);
+    expect(mode({ timers: { clock: "save_s * 1s" } })).toBe(true); // a time from an expression
+    expect(mode({ timers: { clock: ["20s"] } })).toBe(false);
     expect(mode({ counters: { hits: { events: "hit", target: 3 } } })).toBe(true);
     expect(mode({ accruals: { lanes: { events: ["a", "b"], target: 3 } } })).toBe(false);
     expect(mode({ lamps: { lane_1: "purple" } })).toBe(false);

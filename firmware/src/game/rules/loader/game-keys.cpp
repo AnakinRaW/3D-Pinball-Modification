@@ -1,5 +1,6 @@
 #include "game-keys.h"
 #include "game/game.h"
+#include "game/rules/engine/variable-store.h"
 #include "game/rules/interpreter/game-names.h"
 #include <stdint.h>
 #include <string.h>
@@ -10,10 +11,10 @@ using Key = GameKeys::Key;
 using Value = GameKeys::Value;
 
 constexpr int64_t BIGGEST = INT64_MAX;
-constexpr int64_t PRIORITY_MAX = UINT8_MAX;       // a mode's priority is a byte
-constexpr int64_t COUNT_MAX = INT32_MAX;          // a counter's target and an award list's count
-constexpr int64_t WEIGHT_MAX = UINT8_MAX;         // an award's weight is a byte
-constexpr int64_t SIZE_MAX_ENTRIES = UINT8_MAX;   // a list variable's entries
+constexpr int64_t PRIORITY_MAX = UINT8_MAX;   // a mode's priority is a byte
+constexpr int64_t COUNT_MAX = INT32_MAX;      // a counter's target and an award list's count
+constexpr int64_t WEIGHT_MAX = UINT8_MAX;     // an award's weight is a byte
+constexpr int64_t SIZE_MAX_ENTRIES = VariableStore::LIST_MAX;   // a list variable's entries
 constexpr int64_t BALLS_MAX = UINT8_MAX;
 
 /// A key that holds one value.
@@ -57,12 +58,15 @@ constexpr const char* ONCE[] = {"game"};
 constexpr const char* KINDS[] = {"bonus"};
 
 constexpr Key VARIABLE_KEYS[] = {
-    whole("value", Value::WHOLE, -BIGGEST, BIGGEST, "The value it starts at."),
+    whole("value", Value::WHOLE_OR_WHOLES, -BIGGEST, BIGGEST,
+          "The value it starts at, or a list's start values, one for each entry."),
     choice("scope", GameKeys::SCOPE_NAMES,
            "How long a value lasts: a player's whole game, a ball, the game, or across games."),
     whole("size", Value::WHOLE, 1, SIZE_MAX_ENTRIES,
           "The entries of a list, such as one for each hero."),
-    plain("times", Value::TEXT, "A variable that multiplies every change of this one."),
+    plain("times", Value::TEXT, "A variable that multiplies every addition to this one."),
+    whole("per", Value::WHOLE, 1, BIGGEST,
+          "The multiplier's value that multiplies by 1, such as 10 for a multiplier in tenths."),
     plain("title", Value::TEXT,
           "A machine variable's title on the page of the game's statistics, which shows it."),
 };
@@ -77,6 +81,8 @@ constexpr Key SHOT_KEYS[] = {
     plain("event", Value::TEXT, "The event that hits the shot, such as top_lane_passed:1.", true),
     plain("lamp", Value::TEXT, "The lamp that marks the shot."),
     plain("stay", Value::FLAG, "Whether the shot stays lit once hit."),
+    plain("period", Value::DURATION,
+          "The time of one blink or one pulse of the shot's light, 1s where none."),
     plain("title", Value::TEXT, "The shot's name for a player, such as Sea lion."),
     plain("place", Value::TEXT,
           "The placement of the playfield's drawing the shot's arrow ends at, such as sea-lion."),
@@ -142,7 +148,8 @@ constexpr Key LAMP_KEYS[] = {
 /// A section whose short form is its color.
 constexpr Key LAMP = Key{"",
                          Value::SECTION,
-                         "The lamp's color while the mode runs, or its color and condition.",
+                         "The lamp's color while the mode runs, its color and condition, or a list "
+                         "of such entries, of which the first whose condition holds lights it.",
                          0,
                          0,
                          MODE_LAMP_COLOR_NAMES,
@@ -150,12 +157,15 @@ constexpr Key LAMP = Key{"",
                          LAMP_KEYS,
                          uint8_t(sizeof LAMP_KEYS / sizeof LAMP_KEYS[0]),
                          Value::CHOICE,
-                         false};
+                         false,
+                         true};
 constexpr Key TIMER_KEYS[] = {
-    plain("time", Value::DURATION, "How long the timer runs.", true),
+    plain("time", Value::DURATION_OR_LINE,
+          "How long the timer runs, or an expression read at each start.", true),
     plain("tick", Value::DURATION, "How often it raises its tick event."),
 };
-constexpr Key TIMER = section("", TIMER_KEYS, "A timer, or the time it runs.", Value::DURATION);
+constexpr Key TIMER =
+    section("", TIMER_KEYS, "A timer, or the time it runs.", Value::DURATION_OR_LINE);
 constexpr Key COUNTER_KEYS[] = {
     plain("events", Value::TEXTS, "The events it counts.", true),
     whole("target", Value::WHOLE_OR_LINE, 1, COUNT_MAX,
@@ -170,22 +180,29 @@ constexpr Key ACCRUAL_KEYS[] = {
 constexpr Key ACCRUAL = section("", ACCRUAL_KEYS, "An accrual.");
 constexpr Key SEQUENCE_KEYS[] = {
     plain("events", Value::TEXTS, "The events of the sequence.", true),
-    plain("within", Value::DURATION, "The time the whole sequence has.", true),
-    plain("ordered", Value::FLAG, "Whether the events have to come in their order."),
+    plain("within", Value::DURATION,
+          "The time each next event of a run has, without a limit where none."),
+    plain("ordered", Value::FLAG,
+          "Whether the events have to come in their order, or each once in any order."),
     plain("repeat", Value::FLAG, "Whether it starts over once complete."),
+    plain("break_on", Value::TEXTS, "The events that break a run, such as a wrong shot."),
 };
 constexpr Key SEQUENCE = section("", SEQUENCE_KEYS, "A sequence.");
+constexpr Key AWARD_WHEN = plain("", Value::TEXT, "The condition that lets the award go out.");
 constexpr Key AWARD_KEYS[] = {
     whole("count", Value::WHOLE, 1, COUNT_MAX, "How many awards the list holds.", true),
     choice("order", GameKeys::ORDER_NAMES, "The order the awards come in."),
     whole("weights", Value::WHOLES, 0, WEIGHT_MAX, "Each award's weight, for weighted."),
+    named("when", AWARD_WHEN, "The condition that lets an award go out, by the award's number."),
 };
 constexpr Key AWARDS = section("", AWARD_KEYS, "An award list.");
 constexpr Key HURRY_KEYS[] = {
     whole("from", Value::WHOLE_OR_LINE, -BIGGEST, BIGGEST,
           "The value at the mode's start, or an expression read there.", true),
-    whole("to", Value::WHOLE, -BIGGEST, BIGGEST, "The value it falls to.", true),
-    plain("over", Value::DURATION, "The time it falls over.", true),
+    whole("to", Value::WHOLE_OR_LINE, -BIGGEST, BIGGEST,
+          "The value it falls to, or an expression read at its start.", true),
+    plain("over", Value::DURATION_OR_LINE,
+          "The time it falls over, or an expression read at its start.", true),
 };
 constexpr Key HURRY = section("", HURRY_KEYS, "A variable that falls over a time.");
 constexpr Key OPTION_WHEN = plain("", Value::TEXT, "The condition that shows the option.");
@@ -209,10 +226,11 @@ constexpr Key MODE_KEYS[] = {
     whole("priority", Value::WHOLE, 0, PRIORITY_MAX, "The mode's place above the others."),
     plain("start_on", Value::TEXTS, "The events that start the mode."),
     plain("stop_on", Value::TEXTS, "The events that stop the mode."),
-    plain("timeout", Value::DURATION, "The time after which the mode stops."),
+    plain("timeout", Value::DURATION_OR_LINE,
+          "The time after which the mode stops, or an expression read at its start."),
     choice("runs", RUNS, "Runs through the whole of Play."),
     choice("once", ONCE, "Runs once a game."),
-    plain("group", Value::TEXT, "A group of which one mode runs at a time."),
+    plain("group", Value::TEXT, "A group of modes, of which one runs at a time."),
     plain("done_when", Value::TEXT, "The condition that completes the mode."),
     plain("slide", Value::FILE, "The slide the mode shows, a file of slides/."),
     plain("lights", Value::LIGHTS, "The light show the mode plays, a file of lights/."),

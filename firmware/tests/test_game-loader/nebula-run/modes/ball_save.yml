@@ -1,0 +1,9 @@
+priority: 90
+title: Ball Save
+about: A ball that drains within 12 seconds of its launch comes back.
+start_on: [ball_released]
+timeout: 12s
+lamps:
+  drain: green
+on:
+  ball_drained: {do: [ball.add, complete], take: true}

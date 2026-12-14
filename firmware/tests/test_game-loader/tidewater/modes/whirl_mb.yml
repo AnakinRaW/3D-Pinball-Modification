@@ -1,0 +1,10 @@
+priority: 62
+title: Whirl Multiball
+about: Two balls. The red ramp builds the whirl, the scoop cashes it.
+stop_on: [multiball.ended]
+on:
+  "mode.whirl_mb.started{balls.in_play < 2}": ball.add
+  mode.whirl_mb.started: [jackpots = 0, "mb_done[2] = 1", light red red]
+  shot.red.hit: super_value += 100000
+  ramp_passed: super_value += 25000
+  shot.scoop.hit: [score += super_value, super_value = 0]

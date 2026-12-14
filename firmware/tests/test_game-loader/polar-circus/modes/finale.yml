@@ -2,7 +2,6 @@ priority: 85
 title: Grand Finale
 about: The wizard mode. Every ramp, lane and spin scores, and every jackpot destroys a token.
 timeout: 90s
-done_when: counter.destroyed.count >= 5
 lamps:
   ambient: rainbow
 counters:
@@ -15,4 +14,4 @@ steps:
 on:
   mode.finale.started: ball.add
   counter.destroyed.counted: {do: score += 25000000 * event.value, take: true}
-  mode.finale.completed: finales += 1
+  counter.destroyed.done: [finales += 1, complete]

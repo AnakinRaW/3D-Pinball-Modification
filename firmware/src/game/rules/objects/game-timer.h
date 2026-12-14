@@ -34,6 +34,14 @@ public:
     /// Starts the timer from its whole time, also where it runs.
     void restart();
 
+    /// Starts the timer as start() does, from @p ms in place of its whole time.
+    ///
+    /// @param ms  Up to SPAN_MAX_MS. 0 runs out at the next turn of the scheduler.
+    void start(uint32_t ms);
+
+    /// Starts the timer as restart() does, from @p ms in place of its whole time.
+    void restart(uint32_t ms);
+
     /// Stops the timer without its event. The next start() counts from its whole time.
     void stop();
 

@@ -1,0 +1,9 @@
+priority: 55
+title: Shadow Multiball
+about: A second ball. Every 7 seconds all scoring flips between half and double.
+stop_on: [multiball.ended]
+timers:
+  flip: 7s
+on:
+  mode.shadow.started: [ball.add, pf_x = 20, timer.start flip]
+  timer.flip.done: [pf_x = 25 - pf_x, timer.restart flip]

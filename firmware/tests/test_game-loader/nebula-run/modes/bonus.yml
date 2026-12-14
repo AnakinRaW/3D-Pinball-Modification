@@ -1,0 +1,10 @@
+priority: 100
+title: Bonus
+about: The ball's switches and the trainer level times the bonus multiplier. A held bonus pays twice on the last ball.
+kind: bonus
+timeout: 3s
+on:
+  "ball.ended{bonus_held == 0 or ball < setting.rounds}": "score += (bonus + 250000 * trainer_level) * bonus_x"
+  "ball.ended{bonus_held == 1 and ball >= setting.rounds}": "score += 2 * (bonus + 250000 * trainer_level) * bonus_x"
+  "ball.ended{bonus_held == 0}": [bonus = 0, bonus_x = 1]
+  "ball.ended{bonus_held == 1}": bonus_held = 0

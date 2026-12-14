@@ -1,0 +1,15 @@
+priority: 40
+group: quests
+title: Spider Lair
+about: Alternate the left and the right side, each shot made goes dark. Twelve seconds between two shots lose it.
+timers:
+  breath: 12s
+counters:
+  bites:
+    events: ["group.left_side.collected{counter.bites.count % 2 == 0}", "group.right_side.collected{counter.bites.count % 2 == 1}"]
+    target: 6
+on:
+  mode.q5_spider.started: [light left_side red, light right_side red, timer.start breath]
+  counter.bites.counted: ["score += 500000 + 250000 * ((event.value - 1) / 2)", timer.restart breath]
+  counter.bites.done: complete
+  timer.breath.done: stop
