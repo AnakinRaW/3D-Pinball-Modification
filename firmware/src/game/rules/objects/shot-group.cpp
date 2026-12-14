@@ -160,6 +160,13 @@ void ShotGroup::changed(const Shot&) {
     }
 }
 
+void ShotGroup::hears(EventMask& into) const {
+    for (uint8_t i = 0; i < shotCount; ++i) {
+        into.add(shots[i]->raises().hit);
+        into.add(shots[i]->raises().collected);
+    }
+}
+
 void ShotGroup::event(const RuleEvent& e) {
     for (uint8_t i = 0; i < shotCount; ++i) {
         const Shot::Events& shot = shots[i]->raises();

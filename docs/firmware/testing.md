@@ -1038,6 +1038,7 @@ The program `game-rules` checks the classes that carry a game file's rules: [tim
 | `group-events` | computer | Hit a group's shot that is out and one that is lit, then light a shot on two layers and rove one layer | The hit and the collection raise the group's events with the shot's place, and roving moves only that layer's light |
 | `times-given` | computer | Start and restart a timer with a time given, then start it without one, and start a hurry-up with its values, its end and its span given, then without them | Each start runs the time given, and a start without one runs the time the timer and the hurry-up were made with |
 | `players` | computer | Run a timer, a hurry-up, counters and a group for one player, change to another player and back | Each player keeps the states of every rule, the first player's timer and hurry-up stand still and run on from where they stood, and the change raises no group's event |
+| `hears` | computer | Ask a shot, a group, a counter, an accrual and a sequence for the events they take, then hand a shot an event whose id shares its event's place in the set | Each rule names its events and no other, and the shared place changes nothing. Every other test hands a rule only the events it names |
 
 ### Game interpreter
 

@@ -33,6 +33,22 @@ inline RuleEvent ruleEvent(const PinballEvent& e) {
                      static_cast<int32_t>(e.payload)};
 }
 
+/// A set of events, kept by the low six bits of their ids. An event outside the set is surely
+/// not among those added. An event inside it may be one that shares the bits.
+struct EventMask {
+    static constexpr EventId BITS = 64;
+    uint64_t bits = 0;
+
+    /// Adds an event. NO_EVENT adds nothing.
+    void add(EventId id) {
+        if (id != NO_EVENT) {
+            bits |= uint64_t(1) << (id % BITS);
+        }
+    }
+    /// Gets whether an event may be among those added.
+    bool has(EventId id) const { return (bits >> (id % BITS) & 1U) != 0; }
+};
+
 /// Names the events a rule reacts to: one id, from any source or from one, and a condition.
 struct EventMatch {
     /// The source that stands for every source.

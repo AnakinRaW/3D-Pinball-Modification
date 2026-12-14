@@ -9,6 +9,12 @@ Counter::Counter(RuleContext& context, const EventMatch* counts, uint8_t count, 
     }
 }
 
+void Counter::hears(EventMask& into) const {
+    for (uint8_t i = 0; i < countCount; ++i) {
+        into.add(counts[i].id);
+    }
+}
+
 void Counter::event(const RuleEvent& e) {
     for (uint8_t i = 0; i < countCount; ++i) {
         if (takes(this->counts[i], e)) {

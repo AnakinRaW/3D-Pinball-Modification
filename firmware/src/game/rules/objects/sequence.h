@@ -43,6 +43,7 @@ public:
              uint8_t breakCount = 0);
 
     void event(const RuleEvent& e) override;
+    void hears(EventMask& into) const override;
 
     /// Gets the length of the run of the player up.
     uint16_t length() const { return states[player()].run; }

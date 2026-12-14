@@ -44,6 +44,11 @@ public:
     /// Takes an event of the game, which a rule that waits for no event leaves alone.
     virtual void event(const RuleEvent& e) { (void)e; }
 
+    /// Adds the events event() may react to, so the game hands the rule no other.
+    ///
+    /// @note  The game asks once, after it made every rule.
+    virtual void hears(EventMask& into) const { (void)into; }
+
     /// Takes one of the rule's timers. A rule without timers starts none.
     void fired(uint8_t tag, uint32_t time) override {
         (void)tag;

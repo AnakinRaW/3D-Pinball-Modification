@@ -23,6 +23,15 @@ Sequence::Sequence(RuleContext& context, const EventMatch* steps, uint8_t count,
     }
 }
 
+void Sequence::hears(EventMask& into) const {
+    for (uint8_t i = 0; i < stepCount; ++i) {
+        into.add(steps[i].id);
+    }
+    for (uint8_t i = 0; i < breakCount; ++i) {
+        into.add(breaks[i].id);
+    }
+}
+
 void Sequence::event(const RuleEvent& e) {
     State& s = states[player()];
     if (s.stopped || stepCount == 0) {

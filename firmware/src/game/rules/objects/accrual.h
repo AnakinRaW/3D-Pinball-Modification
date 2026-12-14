@@ -25,6 +25,7 @@ public:
             Events events);
 
     void event(const RuleEvent& e) override;
+    void hears(EventMask& into) const override;
 
     /// Collects a step's event as though it came, such as a lane a game spots.
     ///

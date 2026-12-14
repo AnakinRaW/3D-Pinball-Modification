@@ -493,7 +493,7 @@ void GameInterpreter::stop() {
     writing = false;
 }
 
-void GameInterpreter::event(const PinballEvent& e) {
+FASTRUN void GameInterpreter::event(const PinballEvent& e) {
     if (phase == Phase::STOPPED || !sound) {
         return;
     }
@@ -503,7 +503,7 @@ void GameInterpreter::event(const PinballEvent& e) {
     update(scheduler.time());
 }
 
-void GameInterpreter::countBalls(const PinballEvent& e) {
+FASTRUN void GameInterpreter::countBalls(const PinballEvent& e) {
     if (machine->drain == nullptr) {
         return;
     }
@@ -545,7 +545,7 @@ void GameInterpreter::countBalls(const PinballEvent& e) {
     flush();
 }
 
-void GameInterpreter::settleBalls(const PinballEvent& e) {
+FASTRUN void GameInterpreter::settleBalls(const PinballEvent& e) {
     if (machine->drain == nullptr) {
         return;
     }
@@ -564,7 +564,7 @@ void GameInterpreter::settleBalls(const PinballEvent& e) {
     driveBalls();
 }
 
-void GameInterpreter::driveBalls() {
+FASTRUN void GameInterpreter::driveBalls() {
     if (machine == nullptr) {
         return;
     }
@@ -595,12 +595,15 @@ void GameInterpreter::addBall() {
     driveBalls();
 }
 
-void GameInterpreter::update(uint32_t now) {
+FASTRUN void GameInterpreter::update(uint32_t now) {
     if (phase == Phase::STOPPED || !sound) {
         return;
     }
     scheduler.advance(now);
     driveBalls();
+    if (lampsDue) {
+        followLamps();
+    }
     if (machine->lights != nullptr) {
         machine->lights->update(millis());
     }
@@ -907,6 +910,7 @@ bool GameInterpreter::build(Machine& on, FileReport& report) {
     resolveModes(on, report);
     compileHandlers(report);
     compilePhases(report);
+    indexByMode();
     return mistakes == 0;
 }
 
@@ -1673,9 +1677,13 @@ void GameInterpreter::resolveModes(Machine& on, FileReport& report) {
         // The entries of one lamp in one mode follow each other as a chain, which its first
         // entry stands for.
         lampFirst[i] = true;
-        for (uint8_t k = 0; k < i && lampFirst[i]; ++k) {
-            lampFirst[i] = !(definition.lamps[k].mode == l.mode &&
-                             strcmp(definition.lamps[k].lamp, l.lamp) == 0);
+        lampNext[i] = UINT8_MAX;
+        for (uint8_t k = i; k > 0 && lampFirst[i]; --k) {
+            const GameDefinition::ModeLamp& before = definition.lamps[k - 1];
+            if (before.mode == l.mode && strcmp(before.lamp, l.lamp) == 0) {
+                lampFirst[i] = false;
+                lampNext[k - 1] = i;
+            }
         }
     }
 }
@@ -1734,6 +1742,55 @@ void GameInterpreter::compileHandlers(FileReport& report) {
             }
             part = end + 1;
         }
+    }
+}
+
+void GameInterpreter::indexByMode() {
+    // A counting sort, which keeps the order inside each mode.
+    memset(slotObjects, 0, sizeof slotObjects);
+    memset(slotHandlers, 0, sizeof slotHandlers);
+    for (uint8_t i = 0; i < objectCount; ++i) {
+        ++slotObjects[slotOf(objects[i].mode) + 1];
+    }
+    for (uint16_t h = 0; h < handlerCount; ++h) {
+        ++slotHandlers[slotOf(handlers[h].mode) + 1];
+    }
+    for (uint8_t s = 0; s < MODE_SLOTS; ++s) {
+        slotObjects[s + 1] = uint8_t(slotObjects[s + 1] + slotObjects[s]);
+        slotHandlers[s + 1] = uint16_t(slotHandlers[s + 1] + slotHandlers[s]);
+    }
+    uint8_t nextObject[MODE_SLOTS];
+    uint16_t nextHandler[MODE_SLOTS];
+    memcpy(nextObject, slotObjects, sizeof nextObject);
+    memcpy(nextHandler, slotHandlers, sizeof nextHandler);
+    for (uint8_t i = 0; i < objectCount; ++i) {
+        objectOrder[nextObject[slotOf(objects[i].mode)]++] = i;
+    }
+    for (uint16_t h = 0; h < handlerCount; ++h) {
+        handlerOrder[nextHandler[slotOf(handlers[h].mode)]++] = h;
+    }
+    for (uint8_t i = 0; i < objectCount; ++i) {
+        objects[i].heard = EventMask{};
+        if (objects[i].rule != nullptr) {
+            objects[i].rule->hears(objects[i].heard);
+        }
+    }
+    for (uint8_t s = 0; s < MODE_SLOTS; ++s) {
+        slotHeard[s] = EventMask{};
+    }
+    for (uint16_t h = 0; h < handlerCount; ++h) {
+        slotHeard[slotOf(handlers[h].mode)].add(handlers[h].match.id);
+    }
+    for (uint8_t m = 0; m < modeCount; ++m) {
+        startHeard[m] = EventMask{};
+        stopHeard[m] = EventMask{};
+        for (uint8_t k = 0; k < modes[m].startCount; ++k) {
+            startHeard[m].add(modes[m].startOn[k].id);
+        }
+        for (uint8_t k = 0; k < modes[m].stopCount; ++k) {
+            stopHeard[m].add(modes[m].stopOn[k].id);
+        }
+        timedOut[m] = EventId(modes[m].firstEvent + MODE_TIMED_OUT);
     }
 }
 
@@ -2317,11 +2374,11 @@ bool GameInterpreter::Names::word(uint8_t command, uint8_t position, const char*
 
 // --- Running the rules ----------------------------------------------------------------------
 
-void GameInterpreter::Target::handle(const RuleEvent& e) {
+FASTRUN void GameInterpreter::Target::handle(const RuleEvent& e) {
     game.handle(e);
 }
 
-void GameInterpreter::handle(const RuleEvent& e) {
+FASTRUN void GameInterpreter::handle(const RuleEvent& e) {
     if (e.id == NO_EVENT) {
         return;
     }
@@ -2330,18 +2387,23 @@ void GameInterpreter::handle(const RuleEvent& e) {
     fields[2] = int32_t(uint32_t(e.value) & TOUCH_X_MASK);
     fields[3] = int32_t(uint32_t(e.value) >> TOUCH_Y_SHIFT);
     // The shots and groups of the game take every event before the modes.
-    for (uint8_t i = 0; i < objectCount; ++i) {
-        if (objects[i].mode == GameDefinition::GAME) {
-            objects[i].rule->event(e);
+    const uint8_t game = slotOf(GameDefinition::GAME);
+    for (uint8_t k = slotObjects[game]; k < slotObjects[game + 1]; ++k) {
+        Object& o = objects[objectOrder[k]];
+        if (o.heard.has(e.id)) {
+            o.rule->event(e);
         }
     }
     for (uint8_t m = 0; m < modeCount; ++m) {
-        if (e.id == EventId(modes[m].firstEvent + MODE_TIMED_OUT)) {
+        if (e.id == timedOut[m]) {
             stopMode(m, InterpretedMode::Outcome::FAILED);
         }
     }
     stack.walk([&](Mode& m) { return handleIn(modes[static_cast<InterpretedMode&>(m).index], e); });
     for (uint8_t m = 0; m < modeCount; ++m) {
+        if (!stopHeard[m].has(e.id)) {
+            continue;
+        }
         for (uint8_t k = 0; k < modes[m].stopCount; ++k) {
             if (modes[m].stopOn[k].matches(e) &&
                 (modes[m].stopWhen[k] == UINT16_MAX || holds(modes[m].stopWhen[k], m))) {
@@ -2353,6 +2415,9 @@ void GameInterpreter::handle(const RuleEvent& e) {
     if (phase == Phase::PLAY && !betweenBalls) {
         const uint8_t player = store.player();
         for (uint8_t m = 0; m < modeCount; ++m) {
+            if (!startHeard[m].has(e.id)) {
+                continue;
+            }
             ModeRun& run = modes[m];
             if (run.base || stack.running(run.mode) || (run.once && run.played[player] > 0)) {
                 continue;
@@ -2369,14 +2434,16 @@ void GameInterpreter::handle(const RuleEvent& e) {
     settle();
 }
 
-bool GameInterpreter::handleIn(ModeRun& run, const RuleEvent& e) {
+FASTRUN bool GameInterpreter::handleIn(ModeRun& run, const RuleEvent& e) {
     const uint8_t m = run.mode.index;
     // An event of a mode's light, such as a collection, reaches that mode alone.
     if (e.layer != NO_LAYER && e.layer != m) {
         return false;
     }
-    for (uint8_t i = 0; i < objectCount; ++i) {
-        if (objects[i].mode != m) {
+    const uint8_t slot = slotOf(m);
+    for (uint8_t k = slotObjects[slot]; k < slotObjects[slot + 1]; ++k) {
+        const uint8_t i = objectOrder[k];
+        if (!objects[i].heard.has(e.id)) {
             continue;
         }
         // A target from an expression follows the variables it reads up to each count.
@@ -2388,8 +2455,12 @@ bool GameInterpreter::handleIn(ModeRun& run, const RuleEvent& e) {
         objects[i].rule->event(e);
     }
     bool took = false;
-    for (uint16_t h = 0; h < handlerCount; ++h) {
-        if (handlers[h].mode == m && handlers[h].match.matches(e) &&
+    if (!slotHeard[slot].has(e.id)) {
+        return false;
+    }
+    for (uint16_t k = slotHandlers[slot]; k < slotHandlers[slot + 1]; ++k) {
+        const uint16_t h = handlerOrder[k];
+        if (handlers[h].match.matches(e) &&
             (handlers[h].when == UINT16_MAX || holds(handlers[h].when, m)) &&
             (handlers[h].also == UINT16_MAX || holds(handlers[h].also, m))) {
             runHandler(h);
@@ -2399,7 +2470,7 @@ bool GameInterpreter::handleIn(ModeRun& run, const RuleEvent& e) {
     return took;
 }
 
-void GameInterpreter::runHandler(uint16_t handler) {
+FASTRUN void GameInterpreter::runHandler(uint16_t handler) {
     const Handler& h = handlers[handler];
     if (h.afterUs == 0) {
         runLines(h.first, h.count, h.mode);
@@ -2420,7 +2491,7 @@ void GameInterpreter::runHandler(uint16_t handler) {
     DEBUG_LOG("GameInterpreter: no room for delayed lines, %u wait\n", unsigned(PENDING));
 }
 
-void GameInterpreter::Delays::fired(uint8_t tag, uint32_t time) {
+FASTRUN void GameInterpreter::Delays::fired(uint8_t tag, uint32_t time) {
     (void)time;
     Later& l = game.later[tag];
     if (!l.used) {
@@ -2433,7 +2504,7 @@ void GameInterpreter::Delays::fired(uint8_t tag, uint32_t time) {
     game.settle();
 }
 
-void GameInterpreter::runLines(uint16_t firstLine, uint8_t count, uint8_t mode) {
+FASTRUN void GameInterpreter::runLines(uint16_t firstLine, uint8_t count, uint8_t mode) {
     const uint8_t before = lineMode;
     lineMode = mode;
     // The bonus counts what the ball collected, which its multipliers already multiplied.
@@ -2446,15 +2517,15 @@ void GameInterpreter::runLines(uint16_t firstLine, uint8_t count, uint8_t mode) 
     lineMode = before;
 }
 
-bool GameInterpreter::Conditions::holds(uint16_t condition) {
+FASTRUN bool GameInterpreter::Conditions::holds(uint16_t condition) {
     return game.holds(condition, game.lineMode);
 }
 
-bool GameInterpreter::holds(uint16_t at, uint8_t mode) {
+FASTRUN bool GameInterpreter::holds(uint16_t at, uint8_t mode) {
     return evaluate(at, mode) != 0;
 }
 
-int64_t GameInterpreter::evaluate(uint16_t at, uint8_t mode) {
+FASTRUN int64_t GameInterpreter::evaluate(uint16_t at, uint8_t mode) {
     const uint8_t before = lineMode;
     lineMode = mode;
     ExpressionContext ctx{store, fields, FIELDS, &runner, &runner};
@@ -2463,7 +2534,7 @@ int64_t GameInterpreter::evaluate(uint16_t at, uint8_t mode) {
     return result;
 }
 
-void GameInterpreter::settle() {
+FASTRUN void GameInterpreter::settle() {
     for (uint8_t m = 0; m < modeCount; ++m) {
         ModeRun& run = modes[m];
         if (run.doneWhen != UINT16_MAX && run.mode.outcome == InterpretedMode::Outcome::NONE &&
@@ -2472,6 +2543,11 @@ void GameInterpreter::settle() {
         }
     }
     stack.sweep();
+    lampsDue = true;
+}
+
+FASTRUN void GameInterpreter::followLamps() {
+    lampsDue = false;
     for (uint8_t i = 0; i < definition.lampCount; ++i) {
         if (lampFirst[i]) {
             followLamp(i);
@@ -2479,7 +2555,10 @@ void GameInterpreter::settle() {
     }
 }
 
-void GameInterpreter::followLamp(uint8_t lamp) {
+FASTRUN void GameInterpreter::followLamp(uint8_t lamp) {
+    if (lamp >= definition.lampCount) {
+        return;
+    }
     const GameDefinition::ModeLamp& first = definition.lamps[lamp];
     const uint8_t m = first.mode;
     if (m >= modeCount || !stack.running(modes[m].mode)) {
@@ -2487,10 +2566,8 @@ void GameInterpreter::followLamp(uint8_t lamp) {
     }
     // The first entry of the chain whose condition holds lights the lamp.
     uint8_t shown = UINT8_MAX;
-    for (uint8_t i = lamp; i < definition.lampCount && shown == UINT8_MAX; ++i) {
-        const GameDefinition::ModeLamp& l = definition.lamps[i];
-        if (l.mode == m && strcmp(l.lamp, first.lamp) == 0 &&
-            (lampWhen[i] == UINT16_MAX || holds(lampWhen[i], m))) {
+    for (uint8_t i = lamp; i != UINT8_MAX && shown == UINT8_MAX; i = lampNext[i]) {
+        if (lampWhen[i] == UINT16_MAX || holds(lampWhen[i], m)) {
             shown = i;
         }
     }
@@ -2848,8 +2925,8 @@ Layer GameInterpreter::layerOfKey(uint8_t key) const {
     return modes[baseMode].mode.layer();
 }
 
-void GameInterpreter::paintLamp(const char* name, uint8_t target, Layer layer, int32_t color,
-                                uint8_t effect, uint32_t periodMs) {
+FASTRUN void GameInterpreter::paintLamp(const char* name, uint8_t target, Layer layer,
+                                        int32_t color, uint8_t effect, uint32_t periodMs) {
     const uint32_t period =
         periodMs == 0 ? LAMP_PERIOD_MS : (periodMs > UINT16_MAX ? UINT16_MAX : periodMs);
     const auto halfMs = uint16_t(period / 2);
@@ -2879,7 +2956,7 @@ void GameInterpreter::paintLamp(const char* name, uint8_t target, Layer layer, i
     show(lamp);
 }
 
-void GameInterpreter::paintModeLamp(uint8_t lamp, Layer layer) {
+FASTRUN void GameInterpreter::paintModeLamp(uint8_t lamp, Layer layer) {
     const GameDefinition::ModeLamp& l = definition.lamps[lamp];
     const uint32_t periodMs =
         l.periodMs == 0 ? LAMP_PERIOD_MS : (l.periodMs > UINT16_MAX ? UINT16_MAX : l.periodMs);
@@ -2916,7 +2993,7 @@ void GameInterpreter::paintModeLamp(uint8_t lamp, Layer layer) {
     }
 }
 
-void GameInterpreter::ShotLamps::changed(const Shot& shot) {
+FASTRUN void GameInterpreter::ShotLamps::changed(const Shot& shot) {
     for (uint8_t i = 0; i < game.objectCount; ++i) {
         Object& o = game.objects[i];
         if (o.rule != &shot || o.lamp == nullptr) {
@@ -2940,7 +3017,7 @@ void GameInterpreter::ShotLamps::changed(const Shot& shot) {
     }
 }
 
-int64_t GameInterpreter::Runner::state(uint16_t index) const {
+FASTRUN int64_t GameInterpreter::Runner::state(uint16_t index) const {
     if (index >= game.stateCount) {
         return 0;
     }
@@ -3034,7 +3111,8 @@ int64_t GameInterpreter::Runner::state(uint16_t index) const {
     }
 }
 
-void GameInterpreter::Runner::run(uint8_t command, const int64_t* arguments, uint8_t count) {
+FASTRUN void GameInterpreter::Runner::run(uint8_t command, const int64_t* arguments,
+                                          uint8_t count) {
     GameInterpreter& g = game;
     const uint8_t mode = g.lineMode == GameDefinition::GAME ? g.baseMode : g.lineMode;
     const Layer layer = g.modes[mode].mode.layer();

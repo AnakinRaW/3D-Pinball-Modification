@@ -75,6 +75,7 @@ public:
     bool watch(ShotWatcher& watcher);
 
     void event(const RuleEvent& e) override;
+    void hears(EventMask& into) const override;
 
     /// Lights the shot of the player up in a color, for a mode's layer.
     ///

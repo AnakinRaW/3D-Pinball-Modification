@@ -28,6 +28,7 @@ public:
             bool repeat, Events events);
 
     void event(const RuleEvent& e) override;
+    void hears(EventMask& into) const override;
 
     /// Counts once, as an event that counts does, such as a letter a game spots.
     ///

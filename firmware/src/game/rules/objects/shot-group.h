@@ -77,6 +77,7 @@ public:
     uint8_t litCount(uint8_t key) const;
 
     void event(const RuleEvent& e) override;
+    void hears(EventMask& into) const override;
     void changed(const Shot& shot) override;
     void fired(uint8_t tag, uint32_t time) override;
     void leave() override;

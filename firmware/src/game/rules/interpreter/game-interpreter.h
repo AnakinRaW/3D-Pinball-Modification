@@ -339,6 +339,7 @@ private:
         const char* name = nullptr;   // the mode's name for a mode's time limit
         uint8_t mode = GameDefinition::GAME;
         Rule* rule = nullptr;
+        EventMask heard;   // the events the rule takes, which alone reach it
         EventId firstEvent = NO_EVENT;
         const char* lamp = nullptr;            // the lamp of a shot, nullptr for none
         uint8_t lampTarget = 0;                // a lamp, a group or a strip, as findLamp() gives it
@@ -535,6 +536,16 @@ private:
     void compileHandlers(FileReport& report);
     void compilePhases(FileReport& report);
 
+    /// Orders the objects and the handlers by their modes, so an event looks at those of the
+    /// running modes alone, and notes the events each object, each mode's handlers and each mode's
+    /// starts and stops take.
+    void indexByMode();
+
+    /// Gets a mode's place among the slots of the index, the game's after the last mode.
+    static uint8_t slotOf(uint8_t mode) {
+        return mode < GameDefinition::MODES ? mode : GameDefinition::MODES;
+    }
+
     /// Reports a mistake at an entry's place.
     void problem(FileReport& report, const EntryPlace& at, const char* format, ...)
         __attribute__((format(printf, 4, 5)));
@@ -649,9 +660,12 @@ private:
     /// Evaluates a compiled expression in the context of a mode, as a number.
     int64_t evaluate(uint16_t code, uint8_t mode);
 
-    /// Completes the modes whose condition holds and stops the modes that ended. Lights or darkens
-    /// the lamps of the running modes whose condition changed.
+    /// Completes the modes whose condition holds and stops the modes that ended. The lamps follow
+    /// at the next update().
     void settle();
+
+    /// Lights or darkens the lamps of the running modes whose condition changed.
+    void followLamps();
 
     /// Lights a running mode's lamp with the first of its entries whose condition holds, or
     /// darkens it where none holds.
@@ -812,7 +826,20 @@ private:
     uint8_t bonusMode = UINT8_MAX;   // UINT8_MAX for a game without one
     Handler handlers[GameDefinition::HANDLERS];
     uint16_t handlerCount = 0;
-    uint16_t lines[GameDefinition::TEXTS] = {};   // the code of each compiled line
+    /// The objects and the handlers by mode, the game's last. A slot's entries run from its
+    /// first to the next slot's first, in the order the game names them.
+    static constexpr uint8_t MODE_SLOTS = GameDefinition::MODES + 1;
+    uint8_t objectOrder[GameDefinition::OBJECTS + GameDefinition::MODES] = {};
+    uint8_t slotObjects[MODE_SLOTS + 1] = {};
+    uint16_t handlerOrder[GameDefinition::HANDLERS] = {};
+    uint16_t slotHandlers[MODE_SLOTS + 1] = {};
+    /// The events each slot's handlers take, and the events that start or stop each mode. An
+    /// event outside a mode's set passes it without a look at its entries.
+    EventMask slotHeard[MODE_SLOTS] = {};
+    EventMask startHeard[GameDefinition::MODES + 1] = {};
+    EventMask stopHeard[GameDefinition::MODES + 1] = {};
+    EventId timedOut[GameDefinition::MODES + 1] = {};   // each mode's event of its time limit's end
+    uint16_t lines[GameDefinition::TEXTS] = {};         // the code of each compiled line
     uint16_t lineCount = 0;
     uint8_t code[CODE_BYTES] = {};
     uint16_t codeUsed = 0;
@@ -843,6 +870,9 @@ private:
     /// The entry each mode's lamp shows, by its first entry, UINT8_MAX for none.
     uint8_t lampShown[GameDefinition::MODE_LAMPS] = {};
     bool lampFirst[GameDefinition::MODE_LAMPS] = {};   // the entry is its lamp's first of its mode
+    /// The next entry of the same lamp in the same mode, UINT8_MAX after the last
+    uint8_t lampNext[GameDefinition::MODE_LAMPS] = {};
+    bool lampsDue = false;   // a settle() asks the lamps to follow
     uint16_t championSlot[Game::MAX_PLAYERS] = {};
     const char* championTitles[Game::MAX_PLAYERS] = {};
     uint8_t championCount = 0;

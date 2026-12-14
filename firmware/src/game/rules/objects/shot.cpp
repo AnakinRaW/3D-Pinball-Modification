@@ -18,6 +18,10 @@ bool Shot::watch(ShotWatcher& watcher) {
     return true;
 }
 
+void Shot::hears(EventMask& into) const {
+    into.add(hit.id);
+}
+
 void Shot::event(const RuleEvent& e) {
     if (!hit.matches(e)) {
         return;

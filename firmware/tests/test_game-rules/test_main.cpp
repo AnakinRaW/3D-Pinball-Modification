@@ -41,6 +41,9 @@
 //                  and its span run by those and keep the ones made with for the next start
 //   players        each player keeps a state of every rule. Timers stand still while their player
 //                  is not up, and a change of player raises no event of a group
+//   hears          each rule names the events it takes and no other. An event whose id shares the
+//                  named one's place in the set reaches the rule and changes nothing. The rig hands
+//                  every rule only the events it names, as the game does
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -121,8 +124,13 @@ struct Rig : EventTarget {
         if (e.id >= DONE && e.id != NO_EVENT) {
             raised.push_back(Seen{e.id, e.time, e.value, e.source, e.layer});
         }
+        // As the game does, a rule takes only the events it names as heard.
         for (Rule* r : rules) {
-            r->event(e);
+            EventMask heard;
+            r->hears(heard);
+            if (heard.has(e.id)) {
+                r->event(e);
+            }
         }
     }
 
@@ -887,6 +895,54 @@ static void testGroupEvents() {
     TEST_ASSERT_EQUAL_UINT8(5, b.color());
 }
 
+static void testHears() {
+    EventMask none;
+    none.add(NO_EVENT);
+    TEST_ASSERT_TRUE(none.bits == 0);
+    Rig r;
+    Shot a(r.context, {LANE, 0}, false, {HIT_A, COLLECTED_A});
+    Shot b(r.context, {TARGET, 1}, false, {HIT_B, COLLECTED_B});
+    Shot* const shots[] = {&a, &b};
+    ShotGroup group(r.context, shots, 2, {COMPLETE, CLEARED});
+    const EventMatch counts[] = {{RAMP, EventMatch::ANY}};
+    Counter counter(r.context, counts, 1, 3, false, {COUNTED, COUNT_DONE});
+    const EventMatch steps[] = {{SCOOP, EventMatch::ANY}};
+    Accrual accrual(r.context, steps, 1, false, {ADVANCED, ACCRUAL_DONE});
+    const EventMatch breaks[] = {{TARGET, EventMatch::ANY}};
+    Sequence sequence(r.context, steps, 1, true, 0, false, {RUN_ADVANCED, RUN_DONE, RUN_BROKEN},
+                      breaks, 1);
+    EventMask shot;
+    a.hears(shot);
+    TEST_ASSERT_TRUE(shot.has(LANE));
+    TEST_ASSERT_FALSE(shot.has(TARGET));
+    EventMask members;
+    group.hears(members);
+    TEST_ASSERT_TRUE(members.has(HIT_A) && members.has(COLLECTED_A) && members.has(HIT_B) &&
+                     members.has(COLLECTED_B));
+    TEST_ASSERT_FALSE(members.has(LANE));
+    EventMask counted;
+    counter.hears(counted);
+    TEST_ASSERT_TRUE(counted.has(RAMP));
+    TEST_ASSERT_FALSE(counted.has(SCOOP));
+    EventMask collected;
+    accrual.hears(collected);
+    TEST_ASSERT_TRUE(collected.has(SCOOP));
+    TEST_ASSERT_FALSE(collected.has(RAMP));
+    EventMask followed;
+    sequence.hears(followed);
+    TEST_ASSERT_TRUE(followed.has(SCOOP) && followed.has(TARGET));
+    TEST_ASSERT_FALSE(followed.has(LANE));
+    // An event whose id lies a whole set above LANE shares its place, so it reaches the shot,
+    // which leaves it alone.
+    const EventId alias = EventId(LANE + EventMask::BITS);
+    TEST_ASSERT_TRUE(shot.has(alias));
+    r.rules = {&a};
+    r.hit(alias, 10, 0);
+    TEST_ASSERT_EQUAL_size_t(0, r.count(HIT_A));
+    r.hit(LANE, 20, 0);
+    TEST_ASSERT_EQUAL_size_t(1, r.count(HIT_A));
+}
+
 static void testTimesGiven() {
     Rig r;
     GameTimer timer(r.context, 1000, 0, {DONE, TICK});
@@ -1002,5 +1058,6 @@ int main() {
     RUN_TEST(testGroupEvents);
     RUN_TEST(testTimesGiven);
     RUN_TEST(testPlayers);
+    RUN_TEST(testHears);
     return UNITY_END();
 }

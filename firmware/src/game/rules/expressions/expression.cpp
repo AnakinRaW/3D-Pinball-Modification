@@ -6,6 +6,7 @@
 #include "game/rules/engine/variable-store.h"
 #include "logging/debug-log.h"
 #include <assert.h>
+#include <avr/pgmspace.h>
 #include <string.h>
 
 namespace {
@@ -98,7 +99,7 @@ bool isWordOrValue(char kind) {
 }
 
 /// Reads a constant of the bytecode, low byte first.
-int64_t readI64(const uint8_t* code) {
+FASTRUN int64_t readI64(const uint8_t* code) {
     uint64_t u = 0;
     for (size_t i = 0; i < I64_BYTES; ++i) {
         u |= uint64_t(code[i]) << (BYTE_BITS * i);
@@ -714,12 +715,12 @@ CompileResult compileAction(const char* text, size_t length, const ExpressionNam
 
 namespace {
 
-uint16_t readU16(const uint8_t* code) {
+FASTRUN uint16_t readU16(const uint8_t* code) {
     return static_cast<uint16_t>(unsigned(code[0]) | (unsigned(code[1]) << BYTE_BITS));
 }
 
 /// Holds a computed index to the ends of its list.
-uint16_t entry(uint16_t slot, uint8_t size, int64_t index) {
+FASTRUN uint16_t entry(uint16_t slot, uint8_t size, int64_t index) {
     if (index < 0) {
         index = 0;
     } else if (index >= size) {
@@ -728,7 +729,7 @@ uint16_t entry(uint16_t slot, uint8_t size, int64_t index) {
     return static_cast<uint16_t>(slot + index);
 }
 
-int64_t binary(Op op, int64_t a, int64_t b) {
+FASTRUN int64_t binary(Op op, int64_t a, int64_t b) {
     switch (op) {
     case Op::ADD:
         return saturatingAdd(a, b);
@@ -783,7 +784,7 @@ struct Stack {
 
 }   // namespace
 
-int64_t runExpression(const uint8_t* code, ExpressionContext& context) {
+FASTRUN int64_t runExpression(const uint8_t* code, ExpressionContext& context) {
     Stack stack;
     VariableStore& v = context.variables;
     size_t at = 0;

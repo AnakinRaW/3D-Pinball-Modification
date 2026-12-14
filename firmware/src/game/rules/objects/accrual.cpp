@@ -9,6 +9,12 @@ Accrual::Accrual(RuleContext& context, const EventMatch* steps, uint8_t count, b
     }
 }
 
+void Accrual::hears(EventMask& into) const {
+    for (uint8_t i = 0; i < stepCount; ++i) {
+        into.add(steps[i].id);
+    }
+}
+
 void Accrual::event(const RuleEvent& e) {
     uint16_t added = 0;
     for (uint8_t i = 0; i < stepCount; ++i) {
