@@ -342,7 +342,7 @@ void Screen::restart() {
     redraw = true;
 }
 
-lv_obj_t* Screen::slide(Layer layer) {
+FLASHMEM lv_obj_t* Screen::slide(Layer layer) {
     if (Slide* s = slides.find([&](const Slide& s) { return s.key == layer.key; })) {
         return s->box;
     }
@@ -366,7 +366,16 @@ lv_obj_t* Screen::slide(Layer layer) {
     return box;
 }
 
-void Screen::remove(Layer layer) {
+FLASHMEM void Screen::hold(Layer layer, bool held) {
+    Slide* s = slides.find([&](const Slide& s) { return s.key == layer.key; });
+    if (s == nullptr || s->held == held) {
+        return;
+    }
+    s->held = held;
+    restack();
+}
+
+FLASHMEM void Screen::remove(Layer layer) {
     Slide* s = slides.find([&](const Slide& s) { return s.key == layer.key; });
     if (s == nullptr) {
         return;
@@ -382,15 +391,21 @@ void Screen::remove(Layer layer) {
 
 // LVGL draws no hidden object and finds none under a finger, so a covered slide neither shows nor
 // takes a touch. Its objects and pictures stay.
-void Screen::restack() {
+FLASHMEM void Screen::restack() {
+    const lv_obj_t* shown = top();
     for (size_t i = 0; i < slides.size(); ++i) {
-        if (i == 0) {
-            lv_obj_set_hidden(slides[i].box, false);
-        } else {
-            lv_obj_set_hidden(slides[i].box, true);
-        }
+        lv_obj_set_hidden(slides[i].box, slides[i].box != shown);
     }
     pauseCovered();
+}
+
+lv_obj_t* Screen::top() const {
+    for (size_t i = 0; i < slides.size(); ++i) {
+        if (!slides[i].held) {
+            return slides[i].box;
+        }
+    }
+    return nullptr;
 }
 
 lv_anim_t* Screen::animate(const lv_anim_t& anim) {

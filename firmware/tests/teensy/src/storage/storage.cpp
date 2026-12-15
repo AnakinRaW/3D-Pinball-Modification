@@ -19,6 +19,9 @@
 //                 another takes its place, and its old path reads empty
 //   remove-dir    a file and then its emptied directory go, while a directory that holds a file
 //                 stays
+//   folder-reads  files of one directory read right after a listing in two parts, by a name in
+//                 other case, after another directory's file, and after one was removed and
+//                 written anew. A name the directory lacks reads empty
 //   stack         the storage task leaves a quarter of its stack untouched after the tests above
 //   no-card       a start without the card ends at once. Every request fails at once, the log
 //                 does not begin, a line is lost and counted at once, and the card put back works
@@ -73,7 +76,10 @@ constexpr char LISTED_B[] = "/tests/storage/listed/b b.bin";
 constexpr char MOVED[] = "/tests/storage/listed/moved.bin";
 constexpr char GONE_DIR[] = "/tests/storage/gone";   // a directory removed when empty
 constexpr char GONE_FILE[] = "/tests/storage/gone/file.bin";
-constexpr size_t PAGE_BYTES = 512;   // room for every entry of the listed directory
+constexpr size_t PAGE_BYTES = 512;                   // room for every entry of the listed directory
+constexpr char FOLDER[] = "/tests/storage/folder";   // folder-reads: more files than open slots
+constexpr uint8_t FOLDER_FILES = 24;
+constexpr size_t FOLDER_PAGE_BYTES = 1024;   // room for every entry of the folder
 
 EXTMEM static uint8_t pattern[PATTERN_BYTES] __attribute__((aligned(32)));
 static_assert(CHUNK_AT + CHUNK_BYTES <= test::SCRATCH_BYTES, "the buffers fit the scratch");
@@ -645,6 +651,94 @@ static void testRemove() {
     test::pass();
 }
 
+// Gets the path of folder-reads' file n, its name in upper case where @p upper is true.
+static const char* folderFile(uint8_t n, bool upper = false) {
+    static char path[64];
+    snprintf(path, sizeof path, upper ? "%s/FILE-%02u.TXT" : "%s/file-%02u.txt", FOLDER,
+             unsigned(n));
+    return path;
+}
+
+// Reads folder-reads' file n and fails the test where it holds other text than @p text.
+static bool folderReads(const char* path, const char* text) {
+    char into[TEXT] = {};
+    FileRequest r;
+    storage.open(path).read(0, into, sizeof into - 1, r);
+    if (!done(r, "a read in the folder")) {
+        return false;
+    }
+    if (r.bytes() != strlen(text) || memcmp(into, text, r.bytes()) != 0) {
+        snprintf(seen, sizeof seen, "%s holds \"%s\"", path, into);
+        snprintf(wanted, sizeof wanted, "\"%s\"", text);
+        test::fail(seen, wanted);
+        return false;
+    }
+    return true;
+}
+
+// Writes folder-reads' file n with its text, @p round telling the writes of a file apart.
+static bool folderWrites(uint8_t n, uint8_t round, char* text) {
+    snprintf(text, TEXT, "file %u round %u", unsigned(n), unsigned(round));
+    FileRequest r;
+    storage.openWriter(folderFile(n)).rewrite(text, strlen(text), r);
+    return done(r, "a write in the folder");
+}
+
+static void testFolderReads() {
+    if (!cardReady() || !writePattern()) {
+        return;
+    }
+    static char texts[FOLDER_FILES][TEXT];
+    for (uint8_t n = 0; n < FOLDER_FILES; ++n) {
+        if (!folderWrites(n, 0, texts[n])) {
+            return;
+        }
+    }
+    // A listing from the first entry into room for one line, then one from the second entry.
+    static char page[FOLDER_PAGE_BYTES + 1];
+    FileRequest r;
+    storage.open(FOLDER).list(0, page, 40, r);
+    if (!done(r, "the first listing") || r.bytes() == 0) {
+        test::fail("an empty first listing", "one line");
+        return;
+    }
+    storage.open(FOLDER).list(1, page, FOLDER_PAGE_BYTES, r);
+    if (!done(r, "the second listing")) {
+        return;
+    }
+    page[r.bytes()] = '\0';
+    if (strstr(page, "file-23.txt\n") == nullptr) {
+        test::fail(page, "file-23.txt among the lines");
+        return;
+    }
+    // Every file twice, more files than the driver keeps open, so each read opens its file.
+    for (uint8_t pass = 0; pass < 2; ++pass) {
+        for (uint8_t n = 0; n < FOLDER_FILES; ++n) {
+            if (!folderReads(folderFile(n), texts[n])) {
+                return;
+            }
+        }
+    }
+    uint8_t into[16];
+    storage.open(PATTERN).read(0, into, sizeof into, r);
+    if (!done(r, "the read in another directory") || !folderReads(folderFile(3, true), texts[3]) ||
+        !folderReads(folderFile(4), texts[4])) {
+        return;
+    }
+    FileRequest removed;
+    storage.openWriter(folderFile(2)).remove(removed);
+    if (!done(removed, "the removal") || !folderWrites(2, 1, texts[2]) ||
+        !folderReads(folderFile(2), texts[2]) || !folderReads(folderFile(5), texts[5])) {
+        return;
+    }
+    char missing[64];
+    snprintf(missing, sizeof missing, "%s/none.txt", FOLDER);
+    if (!folderReads(missing, "")) {
+        return;
+    }
+    test::pass();
+}
+
 static const Test TESTS[] = {
     {"storage.mount", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testMount, nullptr},
     {"storage.round-trip", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRoundTrip, nullptr},
@@ -657,6 +751,7 @@ static const Test TESTS[] = {
     {"storage.cached-reads", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testCachedReads, nullptr},
     {"storage.list-move", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testListMove, nullptr},
     {"storage.remove-dir", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRemove, nullptr},
+    {"storage.folder-reads", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testFolderReads, nullptr},
     {"storage.stack", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testStack, nullptr},
     {"storage.no-card", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testNoCard, resumeNoCard},
     {"storage.readable", RunsOn::BENCH, ASK_MS / 1000 + 10, ASK_MS / 1000 + 10, testReadable,

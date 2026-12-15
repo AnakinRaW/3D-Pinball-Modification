@@ -5,6 +5,7 @@
 #include "components/screen.h"
 #include "components/slide-files.h"
 #include "components/sounds.h"
+#include "components/video-player.h"
 #include "core/clock.h"
 #include "game/game-journal.h"
 #include "game/game-lights.h"
@@ -429,7 +430,8 @@ void GameInterpreter::start(Machine& on) {
     } else {
         runIntro();
     }
-    update(nowUs());
+    advance(nowUs());
+    buildDueSlides();
 }
 
 void GameInterpreter::runIntro() {
@@ -461,6 +463,7 @@ void GameInterpreter::play() {
         wanted = inPlay == 0 ? 1 : 0;
         driveBalls();
     }
+    buildDueSlides();
 }
 
 void GameInterpreter::end() {
@@ -479,6 +482,7 @@ void GameInterpreter::end() {
         machine->files.open(MACHINE_FILE).rewrite(machineText, bytes, file);
         writing = true;
     }
+    buildDueSlides();
 }
 
 void GameInterpreter::stop() {
@@ -500,7 +504,7 @@ FASTRUN void GameInterpreter::event(const PinballEvent& e) {
     countBalls(e);
     scheduler.deliver(ruleEvent(e));
     settleBalls(e);
-    update(scheduler.time());
+    advance(scheduler.time());
 }
 
 FASTRUN void GameInterpreter::countBalls(const PinballEvent& e) {
@@ -596,6 +600,13 @@ void GameInterpreter::addBall() {
 }
 
 FASTRUN void GameInterpreter::update(uint32_t now) {
+    advance(now);
+    if (slidesDue && phase != Phase::STOPPED && sound) {
+        stepSlides();
+    }
+}
+
+FASTRUN void GameInterpreter::advance(uint32_t now) {
     if (phase == Phase::STOPPED || !sound) {
         return;
     }
@@ -758,10 +769,77 @@ void GameInterpreter::buildSlides() {
     }
 }
 
+void GameInterpreter::buildDueSlides() {
+    if (!slidesDue) {
+        return;
+    }
+    if (stepping != GameDefinition::GAME) {
+        // The slide half built builds anew at once, in place of what stands of it.
+        ModeRun& run = modes[stepping];
+        lv_obj_t* parent = steppingParent;
+        cancelSlide();
+        run.mode.slide.forget();
+        lv_obj_clean(parent);
+        run.slideDue = true;
+    }
+    for (uint8_t i = 0; i < modeCount; ++i) {
+        ModeRun& run = modes[i];
+        if (run.slideDue) {
+            run.slideDue = false;
+            buildSlide(run);
+        }
+    }
+    slidesDue = false;
+}
+
+void GameInterpreter::stepSlides() {
+    if (stepping == GameDefinition::GAME) {
+        // A build starts in a pass of its own, since a new slide's object takes about as long as a
+        // widget.
+        for (uint8_t i = 0; i < modeCount; ++i) {
+            ModeRun& run = modes[i];
+            if (run.slideDue) {
+                run.slideDue = false;
+                startSlide(run, true);
+                return;
+            }
+        }
+        slidesDue = false;
+        return;
+    }
+    building = stepping;
+    const bool done = slideBuild.step(SLIDE_STEP_US);
+    building = GameDefinition::GAME;
+    if (done) {
+        finishSlide(modes[stepping]);
+    }
+}
+
+void GameInterpreter::cancelSlide() {
+    if (stepping == GameDefinition::GAME) {
+        return;
+    }
+    slideBuild.cancel();
+    if (steppingHidden) {
+        machine->screen.hold(modes[stepping].mode.layer(), false);
+    }
+    stepping = GameDefinition::GAME;
+    steppingHidden = false;
+    steppingParent = nullptr;
+    steppingLayout = nullptr;
+    filmViewport = nullptr;
+}
+
 void GameInterpreter::clearSlides() {
     if (machine == nullptr) {
         return;
     }
+    // The slides that build anew afterwards take the place of those that wait.
+    cancelSlide();
+    for (uint8_t i = 0; i < modeCount; ++i) {
+        modes[i].slideDue = false;
+    }
+    slidesDue = false;
     for (uint8_t i = 0; i < modeCount; ++i) {
         ModeRun& run = modes[i];
         if (run.slide == nullptr || !stack.running(run.mode)) {
@@ -864,6 +942,17 @@ void GameInterpreter::Values::adjust(SlideWidget& w, uint16_t item) {
             }
         }
     }
+}
+
+void GameInterpreter::Values::video(lv_obj_t* viewport, const char* name, bool loop) {
+    if (strlen(name) >= sizeof game.filmName) {
+        DEBUG_LOG("GameInterpreter: the video %s has too long a name\n", name);
+        return;
+    }
+    // A slide's last video widget plays, since the player plays one video at a time.
+    game.filmViewport = viewport;
+    snprintf(game.filmName, sizeof game.filmName, "%s", name);
+    game.filmLoop = loop;
 }
 
 bool GameInterpreter::Values::inState(const SlideWidget& w, const char* state, uint16_t item) {
@@ -2770,7 +2859,11 @@ void GameInterpreter::modeStarted(InterpretedMode& mode) {
         lampShown[i] = UINT8_MAX;
         followLamp(i);
     }
-    if (run.slide != nullptr) {
+    if (run.slide != nullptr && stageParent == nullptr) {
+        // The slide builds over the passes that follow, so the event keeps its budget.
+        run.slideDue = true;
+        slidesDue = true;
+    } else if (run.slide != nullptr) {
         buildSlide(run);
     }
     // The light show plays over the mode's lamps, on the same layer.
@@ -2794,18 +2887,50 @@ ShowPlayer* GameInterpreter::lightsOf(uint8_t mode) const {
 }
 
 void GameInterpreter::buildSlide(ModeRun& run) {
+    if (!startSlide(run, false)) {
+        return;
+    }
+    building = run.mode.index;
+    slideBuild.step(SlideBuild::WHOLE);
+    building = GameDefinition::GAME;
+    finishSlide(run);
+}
+
+bool GameInterpreter::startSlide(ModeRun& run, bool hidden) {
+    cancelSlide();
     char path[NAME_BYTES];
     snprintf(path, sizeof path, "%s/%s", id(), run.slide);
     const SlideLayout* layout = machine->slides.find(path);
     lv_obj_t* parent = slideParent(run);
     if (layout == nullptr || parent == nullptr) {
-        return;
+        return false;
+    }
+    if (hidden) {
+        // A slide shows once every widget stands, so a frame drawn between two steps shows none.
+        // LVGL skips a hidden object when it marks the area a new widget takes for drawing.
+        machine->screen.hold(run.mode.layer(), true);
     }
     building = run.mode.index;
-    run.mode.slide.build(parent, *layout, values);
+    slideBuild.start(run.mode.slide, parent, *layout, values);
     building = GameDefinition::GAME;
+    stepping = run.mode.index;
+    steppingHidden = hidden;
+    steppingParent = parent;
+    steppingLayout = layout;
+    return true;
+}
+
+void GameInterpreter::finishSlide(ModeRun& run) {
+    const SlideLayout* layout = steppingLayout;
+    lv_obj_t* film = filmViewport;
+    cancelSlide();
     strip.attach(run.mode.slide, *this);
-    for (uint16_t i = 0; i < layout->size(); ++i) {
+    // The video player plays only on the slide that shows, which a held slide does from here on.
+    if (film != nullptr && !machine->videoPlayer.play(film, filmName, filmLoop, false)) {
+        DEBUG_LOG("GameInterpreter: the video %s of mode %s does not play\n", filmName,
+                  definition.modes[run.mode.index].name);
+    }
+    for (uint16_t i = 0; layout != nullptr && i < layout->size(); ++i) {
         const SlideWidget& w = (*layout)[i];
         const uint8_t b =
             w.kind == WidgetKind::BUTTON ? findButton(w.name, strlen(w.name)) : UINT8_MAX;
@@ -2855,7 +2980,7 @@ void GameInterpreter::pressButton(uint8_t button) {
         }
     }
     flush();
-    update(nowUs());
+    advance(nowUs());
 }
 
 bool GameInterpreter::shows(const Option& option, uint8_t mode) {
@@ -2896,6 +3021,10 @@ void GameInterpreter::modeStopped(InterpretedMode& mode) {
         show->stop();
     }
     // The stack deletes the slide's objects after this call.
+    if (stepping == mode.index) {
+        cancelSlide();
+    }
+    run.slideDue = false;
     mode.slide.forget();
     const bool completed = mode.outcome == InterpretedMode::Outcome::COMPLETED;
     mode.outcome = InterpretedMode::Outcome::NONE;

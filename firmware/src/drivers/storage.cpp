@@ -6,7 +6,9 @@
 #include <Arduino.h>
 #include <FreeRTOS.h>
 #include <SdFat.h>
+#include <ctype.h>
 #include <string.h>
+#include <strings.h>
 #include <task.h>
 
 /// Runs the serial events and PJRC's EventResponder. freertos-teensy defines it.
@@ -27,6 +29,11 @@ constexpr uint32_t DAT3_SETTLE_US = 5;   // PJRC's SD.cpp: the wait for the pull
 constexpr size_t NAME_BYTES = 256;       // FAT and exFAT: a long name of 255 characters, its end
 /// A line of a listing: its kind, a size of up to 20 digits, the name and the spaces between
 constexpr size_t LIST_LINE_BYTES = NAME_BYTES + 24;
+/// The entries of the open directory whose places the card files keep, more than a game's modes.
+constexpr uint8_t FOLDER_ENTRIES = 64;         // a decision: GameDefinition's 64 modes
+constexpr uint32_t FNV_OFFSET = 2166136261U;   // FNV-1a's offset basis of 32 bits
+constexpr uint32_t FNV_PRIME = 16777619U;      // FNV-1a's prime of 32 bits
+constexpr uint32_t NO_LISTING = UINT32_MAX;
 
 namespace {
 
@@ -97,7 +104,7 @@ public:
     bool open(uint8_t slot, const char* path, bool writes) override {
         FsFile& f = files[slot];
         if (!writes) {
-            if (!f.open(&volume, path, O_RDONLY)) {
+            if (!openReading(f, path)) {
                 return false;
             }
             // A FAT32 file forgets on open that its clusters lie in one piece. Marked so, its
@@ -106,6 +113,8 @@ public:
             f.contiguousRange(nullptr, nullptr);
             return true;
         }
+        // A file opened for writing may add an entry to a directory, which moves the places kept.
+        leaveFolder();
         if (!makeDirectories(path)) {
             return false;
         }
@@ -161,20 +170,32 @@ public:
 
     bool commit(uint8_t slot) override { return files[slot].sync(); }
 
-    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
+    FLASHMEM bool list(const char* path, uint32_t first, uint8_t* to, size_t n,
+                       size_t& got) override {
         got = 0;
-        if (!directory.open(&volume, path, O_RDONLY) || !directory.isDir()) {
-            directory.close();
+        if (!enterFolder(path, strlen(path))) {
             return false;
         }
+        // A listing that goes on where the one before stopped starts there, so it walks no entry
+        // twice.
         uint32_t index = 0;
-        while (entry.openNext(&directory, O_RDONLY)) {
-            const bool wanted = index >= first && entry.getName(name, sizeof name) > 0;
+        if (first != 0 && first == listedIndex && folder.seekSet(listedPosition)) {
+            index = first;
+        } else {
+            folder.rewind();
+        }
+        uint64_t before = folder.curPosition();
+        while (entry.openNext(&folder, O_RDONLY)) {
+            const bool named = entry.getName(name, sizeof name) > 0;
+            if (named) {
+                remember(keyOf(name), entry.dirIndex());
+            }
             const bool isDir = entry.isDir();
             const uint64_t bytes = isDir ? 0 : entry.fileSize();
             entry.close();
-            index = index + 1;
-            if (!wanted) {
+            if (!named || index < first) {
+                index = index + 1;
+                before = folder.curPosition();
                 continue;
             }
             const int length = snprintf(line, sizeof line, "%c %llu %s\n", isDir ? 'D' : 'F',
@@ -184,12 +205,16 @@ public:
             }
             memcpy(to + got, line, size_t(length));
             got = got + size_t(length);
+            index = index + 1;
+            before = folder.curPosition();
         }
-        directory.close();
+        listedIndex = index;
+        listedPosition = before;
         return true;
     }
 
     bool move(const char* from, const char* to) override {
+        leaveFolder();
         if (!volume.exists(from) || !makeDirectories(to)) {
             return false;
         }
@@ -200,6 +225,7 @@ public:
     }
 
     bool remove(const char* path) override {
+        leaveFolder();
         if (!directory.open(&volume, path, O_RDONLY)) {
             return false;
         }
@@ -214,6 +240,7 @@ private:
     ///
     /// SdFat's start sets its interrupt's priority, which the firmware's table sets back.
     bool start() {
+        leaveFolder();
         // SdFat looks for a missing card for 3 s. A card pulls its DAT3 line high against the
         // pull-down, which is how PJRC's SD library detects a card. Without a card the start ends
         // at once. SdFat's start gives the pin back to the SD controller.
@@ -242,11 +269,110 @@ private:
         return volume.exists(directory) || volume.mkdir(directory, true);
     }
 
+    /// Opens a file for reading, through the directory opened last where the file lies there.
+    ///
+    /// A file whose place the directory's listing or an earlier open gave opens at that place,
+    /// so SdFat reads only the entries around it.
+    [[gnu::noinline]] FLASHMEM bool openReading(FsFile& f, const char* path) {
+        const char* slash = strrchr(path, '/');
+        if (slash == nullptr || slash == path || !enterFolder(path, size_t(slash - path))) {
+            return f.open(&volume, path, O_RDONLY);
+        }
+        const char* file = slash + 1;
+        const uint32_t key = keyOf(file);
+        for (uint8_t k = 0; k < nameCount; ++k) {
+            if (names[k].key != key) {
+                continue;
+            }
+            // Two names may share a key, so the name of the entry decides.
+            if (f.open(&folder, uint32_t(names[k].index), O_RDONLY) &&
+                f.getName(name, sizeof name) > 0 && strcasecmp(name, file) == 0) {
+                return true;
+            }
+            f.close();
+            break;
+        }
+        if (!f.open(&folder, file, O_RDONLY)) {
+            return false;
+        }
+        remember(key, f.dirIndex());
+        return true;
+    }
+
+    /// Keeps the directory of the first @p length characters of @p path open.
+    ///
+    /// @return  False where they name no directory.
+    [[gnu::noinline]] FLASHMEM bool enterFolder(const char* path, size_t length) {
+        if (folder.isOpen() && strlen(folderPath) == length &&
+            strncmp(folderPath, path, length) == 0) {
+            return true;
+        }
+        leaveFolder();
+        if (length == 0 || length >= sizeof folderPath) {
+            return false;
+        }
+        memcpy(folderPath, path, length);
+        folderPath[length] = '\0';
+        if (!folder.open(&volume, folderPath, O_RDONLY) || !folder.isDir()) {
+            leaveFolder();
+            return false;
+        }
+        return true;
+    }
+
+    /// Closes the directory kept open and forgets the places of its entries.
+    [[gnu::noinline]] FLASHMEM void leaveFolder() {
+        folder.close();
+        folderPath[0] = '\0';
+        nameCount = 0;
+        listedIndex = NO_LISTING;
+        listedPosition = 0;
+    }
+
+    /// Keeps the place of an entry of the open directory, where room is left.
+    [[gnu::noinline]] FLASHMEM void remember(uint32_t key, uint32_t index) {
+        for (uint8_t k = 0; k < nameCount; ++k) {
+            if (names[k].key == key) {
+                names[k].index = uint16_t(index);
+                return;
+            }
+        }
+        if (nameCount < FOLDER_ENTRIES) {
+            names[nameCount++] = {key, uint16_t(index)};
+        }
+    }
+
+    /// Gets the key of a name, its FNV-1a hash with its letters in lower case, since FAT and
+    /// exFAT find a name whatever its case.
+    [[gnu::noinline]] FLASHMEM static uint32_t keyOf(const char* text) {
+        uint32_t hash = FNV_OFFSET;
+        for (; *text != '\0'; ++text) {
+            hash = (hash ^ uint8_t(tolower(static_cast<unsigned char>(*text)))) * FNV_PRIME;
+        }
+        return hash;
+    }
+
+    /// The place of an entry in its directory, as SdFat counts it, under the key of its name.
+    struct Name {
+        uint32_t key;
+        uint16_t index;
+    };
+
     SdioCard card;
     CountingCard counted{card};
     FsVolume volume;
     FsFile files[SLOTS];
-    // list() walks a directory with these, so the storage task's stack does not grow with it
+    // The directory a file was read from or listed last, which stays open, so the next file there
+    // opens without walking the path from the root.
+    FsFile folder;
+    char folderPath[FILE_PATH_BYTES] = {};
+    Name names[FOLDER_ENTRIES] = {};
+    uint8_t nameCount = 0;
+    // Where the last listing of the folder stopped: the entry it would list next and its place.
+    uint32_t listedIndex = NO_LISTING;
+    uint64_t listedPosition = 0;
+    // remove() opens a path with it and list() walks a directory with entry, so the storage task's
+    // stack does not grow with them
     FsFile directory;
     FsFile entry;
     char name[NAME_BYTES] = {};

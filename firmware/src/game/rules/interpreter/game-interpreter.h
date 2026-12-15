@@ -147,6 +147,9 @@ public:
     static constexpr const char* PLAY_STARTED = "play.started";
     /// The event the game raises as a ball ends, after the bonus mode has started.
     static constexpr const char* BALL_ENDED = "ball.ended";
+    /// The time a pass spends building a mode's slide, after which no further widget starts.
+    static constexpr uint32_t SLIDE_STEP_US = 500;   // a decision: half of a pass's 1 ms
+    static constexpr size_t FILM_NAME_BYTES = 64;    // a video widget's file, with its end
 
     /// Fills a game's definition through the builder.
     using Define = void (*)(GameBuilder& game);
@@ -199,6 +202,11 @@ public:
     void end() override;
     void stop() override;
     void event(const PinballEvent& e) override;
+    /// Runs the game's timed work, and builds the slides of the modes an event or a pass started.
+    ///
+    /// A mode that starts during Play builds its slide over the passes that follow, at most
+    /// SLIDE_STEP_US of widgets in each, and the slide shows once every widget stands. The modes
+    /// that start() or a phase change starts show their slides at once.
     void update(uint32_t now) override;
     bool done() const override { return phaseDone; }
 
@@ -380,6 +388,7 @@ private:
         EventId firstEvent = NO_EVENT;       // completed, failed, then its time limit's end
         uint16_t doneWhen = UINT16_MAX;      // the condition's code
         const char* slide = nullptr;
+        bool slideDue = false;   // its slide waits to build over the passes
         EventMatch startOn[START_EVENTS] = {};
         uint16_t startWhen[START_EVENTS] = {};   // each event's condition, UINT16_MAX for none
         uint8_t startCount = 0;
@@ -483,6 +492,9 @@ private:
         lv_subject_t* value(const char* name) override;
         void adjust(SlideWidget& w, uint16_t item) override;
         bool inState(const SlideWidget& w, const char* state, uint16_t item) override;
+
+        /// Keeps the video of the slide that builds, which finishSlide() starts.
+        void video(lv_obj_t* viewport, const char* name, bool loop) override;
 
     private:
         GameInterpreter& game;
@@ -736,6 +748,22 @@ private:
 
     /// Builds a running mode's slide on its layer of the screen, or on the stage.
     void buildSlide(ModeRun& run);
+    /// Starts building a running mode's slide in steps, and builds no widget yet.
+    ///
+    /// @param hidden  True holds the slide hidden on the screen until finishSlide().
+    /// @return        False where the mode's slide or its object is missing.
+    bool startSlide(ModeRun& run, bool hidden);
+    /// Shows a slide built in steps and joins its buttons and the strip of players to it.
+    void finishSlide(ModeRun& run);
+    /// Gives up the slide that builds in steps where it stands, and shows what stands of it.
+    void cancelSlide();
+    /// Starts or carries on the build of the slide of a mode that started during an event or a
+    /// pass.
+    void stepSlides();
+    /// Builds at once the slides that wait to build over the passes.
+    void buildDueSlides();
+    /// Runs the game's timed work, without the build of a slide that waits.
+    void advance(uint32_t now);
     /// Gets the player of a mode's light show, nullptr where the mode names none or none was read.
     ShowPlayer* lightsOf(uint8_t mode) const;
 
@@ -809,6 +837,16 @@ private:
     Option options[OPTIONS];
     uint8_t optionCount = 0;
     uint8_t building = GameDefinition::GAME;   // the mode whose slide builds
+    SlideBuild slideBuild;                     // the slide that builds over the passes
+    uint8_t stepping = GameDefinition::GAME;   // the mode of slideBuild, GAME for none
+    bool steppingHidden = false;               // slideBuild's object waits invisible
+    lv_obj_t* steppingParent = nullptr;        // the object slideBuild builds into
+    const SlideLayout* steppingLayout = nullptr;
+    // The video widget of the slide that builds, which plays once the slide shows
+    lv_obj_t* filmViewport = nullptr;
+    char filmName[FILM_NAME_BYTES] = {};
+    bool filmLoop = false;
+    bool slidesDue = false;   // a mode's slide may wait to build
     int32_t settings[GameDefinition::SETTINGS] = {};
     uint8_t inPlay = 0;   // the balls the store lacks, the plunger lane's and the scoop's included
     uint8_t draining = 0;     // the balls the drain reported that the store does not hold yet

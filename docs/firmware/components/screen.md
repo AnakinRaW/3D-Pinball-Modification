@@ -23,7 +23,7 @@ The screen keeps the slides in a [priority list](../general-design.md#priority-l
 A mode uses its slide in three steps.
 
 1. When the mode starts, it takes its slide from `slide(layer())`. A second call for the same mode gets the same slide.
-2. While the mode runs, it puts its objects on that slide. A [video](video-player.md) plays in a viewport on it.
+2. While the mode runs, it puts its objects on that slide. A mode that an event starts during Play builds its slide over the following passes of the main loop, since a whole slide takes several milliseconds and an event has to end within one. `hold()` keeps such a slide hidden until its last widget stands, and the slide below shows meanwhile. A [video](video-player.md) plays in a viewport on it.
 3. When the mode ends, the [mode stack](../game-abstraction.md#modes) calls `remove(mode)`. The slide leaves with its objects. The slide below then shows.
 
 ## Drawing

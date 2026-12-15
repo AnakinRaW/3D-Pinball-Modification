@@ -1,5 +1,6 @@
 #include "slide.h"
 #include "components/slide-reader.h"
+#include "core/clock.h"
 #include "logging/debug-log.h"
 #include <inttypes.h>
 #include <stdio.h>
@@ -8,9 +9,9 @@
 namespace {
 constexpr size_t BOUND_NAME_BYTES = 96;   // a decision: the name of a bound label's value
 // A layout holds no deeper widgets than the reader follows.
-constexpr uint8_t DEPTH_MAX = SlideReader::DEPTH;
-// The frames of a build: a list and a repeated widget at each depth, and the top.
-constexpr uint8_t FRAMES_MAX = 2 * DEPTH_MAX + 1;
+constexpr uint8_t DEPTH_MAX = SlideBuild::DEPTH;
+static_assert(SlideBuild::DEPTH == SlideReader::DEPTH,
+              "a build follows every depth the reader reads");
 constexpr size_t SYMBOL_TEXT_BYTES = 32;   // a decision: a symbol with the text after it
 constexpr int32_t WHOLE_SCALE = 256;       // LVGL's transform scale of the whole size
 
@@ -969,76 +970,93 @@ lv_obj_t* Slide::buildWidget(lv_obj_t* parent, uint16_t owner, uint16_t i, uint1
 
 uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext& context,
                       SlidePresses* presses) {
-    forget();
+    SlideBuild b;
+    b.start(*this, parent, layout, context, presses);
+    b.step(SlideBuild::WHOLE);
+    return b.count();
+}
+
+void SlideBuild::start(Slide& slide, lv_obj_t* parent, const SlideLayout& from, SlideContext& with,
+                       SlidePresses* pressed) {
+    depth = 0;
+    built = 0;
+    slowestUs = 0;
+    target = &slide;
+    layout = &from;
+    context = &with;
+    presses = pressed;
+    slide.forget();
+    objects = nullptr;
     if (parent == nullptr) {
-        DEBUG_LOG("Slide::build: no parent, so nothing is built\n");
-        missing = layout.size();
-        return 0;
+        DEBUG_LOG("SlideBuild::start: no parent, so nothing is built\n");
+        slide.missing = from.size();
+        return;
     }
-    if (layout.size() > 0) {
-        objects = static_cast<lv_obj_t**>(lv_malloc_zeroed(layout.size() * sizeof(lv_obj_t*)));
+    if (from.size() > 0) {
+        objects = static_cast<lv_obj_t**>(lv_malloc_zeroed(from.size() * sizeof(lv_obj_t*)));
         if (objects == nullptr) {
-            DEBUG_LOG("Slide::build: LVGL's heap has no room for %u widgets\n",
-                      unsigned(layout.size()));
-            missing = layout.size();
-            return 0;
+            DEBUG_LOG("SlideBuild::start: LVGL's heap has no room for %u widgets\n",
+                      unsigned(from.size()));
+            slide.missing = from.size();
+            return;
         }
-        places = layout.size();
+        slide.objects = objects;
+        slide.places = from.size();
     }
-    built = &layout;
-    if (watcher != nullptr) {
-        watcher(*this, SlideLayout::NONE, nullptr);
+    slide.built = &from;
+    if (Slide::watcher != nullptr) {
+        Slide::watcher(slide, SlideLayout::NONE, nullptr);
     }
-    // A stack of frames walks the widgets without recursion. A frame of a list builds the widgets
-    // from next up to to into parent. A frame of a repeated widget builds the widget at next once
-    // for each of its items, and a frame of its widgets lies on it while one item builds.
-    struct Frame {
-        lv_obj_t* parent;
-        uint16_t owner;   // the widget whose widgets the frame builds, NONE for the top
-        uint16_t next;
-        uint16_t to;
-        bool repeated;
-        uint16_t item;    // a repeated widget's next item
-        uint16_t items;   // a repeated widget's items, as its context counts them
-    };
-    Frame frames[FRAMES_MAX];
-    uint8_t depth = 1;
-    frames[0] = {parent, SlideLayout::NONE, 0, layout.size(), false, 0, 0};
-    // The item of the nearest repeated widget below the frame on top, which counted it on already.
-    const auto itemOf = [&frames](uint8_t d) {
-        for (; d > 0; --d) {
-            if (frames[d - 1].repeated) {
-                return uint16_t(frames[d - 1].item - 1);
-            }
+    // An empty layout has no widget to walk.
+    if (objects == nullptr) {
+        return;
+    }
+    // A stack of frames walks the widgets without recursion.
+    frames[0] = {parent, SlideLayout::NONE, 0, from.size(), false, 0, 0};
+    depth = 1;
+}
+
+uint16_t SlideBuild::itemOf(uint8_t d) const {
+    for (; d > 0; --d) {
+        if (frames[d - 1].repeated) {
+            return uint16_t(frames[d - 1].item - 1);
         }
-        return uint16_t(0);
-    };
-    // The copy of the widget being built, which the context changes for this build.
-    SlideWidget w;
-    uint16_t count = 0;
+    }
+    return 0;
+}
+
+bool SlideBuild::step(uint32_t budgetUs) {
+    // A slide that forgot its objects, as a mode's slide does when its mode stops, takes none.
+    if (depth > 0 && target->objects != objects) {
+        DEBUG_LOG("SlideBuild::step: the slide forgot its objects, so the build ends\n");
+        depth = 0;
+    }
+    const uint32_t startedUs = nowUs();
+    uint32_t widgetUs = startedUs;
+    const SlideLayout& all = *layout;
     while (depth > 0) {
         Frame& f = frames[depth - 1];
         const uint16_t i = f.next;
         lv_obj_t* made = nullptr;
         if (f.repeated) {
-            const SlideWidget& original = layout[i];
+            const SlideWidget& original = all[i];
             if (f.item > 0) {
-                context.itemBuilt(original.repeat, uint16_t(f.item - 1));
+                context->itemBuilt(original.repeat, uint16_t(f.item - 1));
             }
             if (f.item >= f.items) {
                 --depth;
                 continue;
             }
             ++f.item;
-            w = lookOf(layout, i, context, uint16_t(f.item - 1));
-            context.adjust(w, uint16_t(f.item - 1));
-            made = buildWidget(f.parent, f.owner, i, f.to, w, layout, context);
+            w = lookOf(all, i, *context, uint16_t(f.item - 1));
+            context->adjust(w, uint16_t(f.item - 1));
+            made = target->buildWidget(f.parent, f.owner, i, f.to, w, all, *context);
         } else {
             if (i >= f.to) {
                 --depth;
                 continue;
             }
-            const SlideWidget& original = layout[i];
+            const SlideWidget& original = all[i];
             uint16_t end = original.end > i ? original.end : uint16_t(i + 1);
             end = end < f.to ? end : f.to;
             f.next = end;
@@ -1048,27 +1066,36 @@ uint16_t Slide::build(lv_obj_t* parent, const SlideLayout& layout, SlideContext&
             }
             if (original.repeat[0] != '\0') {
                 frames[depth++] = {
-                    f.parent, f.owner, i, end, true, 0, context.items(original.repeat)};
+                    f.parent, f.owner, i, end, true, 0, context->items(original.repeat)};
                 continue;
             }
-            w = lookOf(layout, i, context, itemOf(depth));
-            context.adjust(w, itemOf(depth));
-            made = buildWidget(f.parent, f.owner, i, end, w, layout, context);
+            w = lookOf(all, i, *context, itemOf(depth));
+            context->adjust(w, itemOf(depth));
+            made = target->buildWidget(f.parent, f.owner, i, end, w, all, *context);
         }
-        if (made == nullptr) {
+        if (made != nullptr) {
+            ++built;
+            if (presses != nullptr && w.onPress[0] != '\0') {
+                presses->pressable(w, made, itemOf(depth));
+            }
+            const uint16_t end = f.repeated ? f.to : f.next;
+            if (uint16_t(i + 1) < end) {
+                // A header's widgets go into its band.
+                lv_obj_t* inner = w.kind == WidgetKind::HEADER ? controls::headerBand(made) : made;
+                frames[depth++] = {inner, i, uint16_t(i + 1), end, false, 0, 0};
+            }
+        }
+        if (made == nullptr || budgetUs == WHOLE) {
             continue;
         }
-        ++count;
-        if (presses != nullptr && w.onPress[0] != '\0') {
-            presses->pressable(w, made, itemOf(depth));
-        }
-        const uint16_t end =
-            frames[depth - 1].repeated ? frames[depth - 1].to : frames[depth - 1].next;
-        if (uint16_t(i + 1) < end) {
-            // A header's widgets go into its band.
-            lv_obj_t* inner = w.kind == WidgetKind::HEADER ? controls::headerBand(made) : made;
-            frames[depth++] = {inner, i, uint16_t(i + 1), end, false, 0, 0};
+        // The slowest widget so far stands for the next, which starts only where it would end
+        // inside the budget.
+        const uint32_t now = nowUs();
+        slowestUs = now - widgetUs > slowestUs ? now - widgetUs : slowestUs;
+        widgetUs = now;
+        if (depth > 0 && now - startedUs + slowestUs > budgetUs) {
+            return false;
         }
     }
-    return count;
+    return true;
 }

@@ -32,6 +32,9 @@
 //                tapped, holds back an option whose condition fails and picks its default once
 //                its time runs out
 //   slide        a mode's slide shows the variables while the mode runs
+//   slide-steps  the slide of a mode an event started builds over the passes and shows once
+//                complete, while the slide below shows, and a stop ends its build
+//   slide-video  a slide's video plays once its slide shows, built at once or over the passes
 //   strip        a slide's strip of players follows the players and their scores, and a stage
 //                takes the slides in place of the screen
 //   machine-file the machine's variables come from the game's file before the intro's lines and
@@ -231,6 +234,13 @@ static void later(GameInterpreter& game, uint32_t ms) {
 // Hands the game a pinball event at the time on the clock.
 static void hand(GameInterpreter& game, EventType type, uint8_t source = 0, uint32_t payload = 0) {
     game.event({GPT2_CNT, type, source, payload});
+}
+
+// Runs the two passes that build the slide of a mode an event started: the first holds its slide,
+// and the second builds its widgets on a clock that stands still.
+static void buildSlides(GameInterpreter& game) {
+    later(game, 0);
+    later(game, 0);
 }
 
 // Checks the game and starts it in its directory.
@@ -1144,6 +1154,7 @@ static void testChoice() {
     // The choice opens with its mode, and the option whose condition fails stays off the slide.
     hand(game, EventType::SCREEN_HELD);
     TEST_ASSERT_TRUE(game.choosing());
+    buildSlides(game);
     lv_obj_t* slide = ScreenAccess::top(screen);
     TEST_ASSERT_NOT_NULL(slide);
     TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(slide));
@@ -1161,6 +1172,7 @@ static void testChoice() {
     hand(game, EventType::TOGGLE_SWITCHED);
     hand(game, EventType::SCREEN_TAPPED);
     hand(game, EventType::SCREEN_HELD);
+    buildSlides(game);
     slide = ScreenAccess::top(screen);
     TEST_ASSERT_EQUAL_UINT32(3, lv_obj_get_child_count(slide));
     lv_obj_send_event(lv_obj_get_child(slide, 2), LV_EVENT_CLICKED, nullptr);
@@ -1211,6 +1223,7 @@ static void testSlide() {
     game.play();
     TEST_ASSERT_NULL(ScreenAccess::top(screen));
     hand(game, EventType::TOGGLE_SWITCHED);
+    buildSlides(game);
     lv_obj_t* slide = ScreenAccess::top(screen);
     TEST_ASSERT_NOT_NULL(slide);
     TEST_ASSERT_TRUE(lv_obj_get_child_count(slide) > 0);
@@ -1219,6 +1232,100 @@ static void testSlide() {
     TEST_ASSERT_EQUAL_STRING("10", lv_label_get_text(score));
     hand(game, EventType::SCREEN_HELD);
     TEST_ASSERT_NULL(ScreenAccess::top(screen));
+    game.stop();
+}
+
+static void defineSlideSteps(GameBuilder& g) {
+    g.variable("score");
+    g.mode(ModeName{"base"}).priority(0).slide("play");
+    g.mode(ModeName{"show"})
+        .priority(10)
+        .slide("play")
+        .startOn({EventType::TOGGLE_SWITCHED})
+        .stopOn({EventType::SCREEN_HELD});
+}
+
+// Moves the clock on by more than a pass's budget for slides with every object a slide builds.
+static void slowWidget(const Slide&, uint16_t, lv_obj_t*) {
+    GPT2_CNT = GPT2_CNT + GameInterpreter::SLIDE_STEP_US + 100;
+}
+
+static void testSlideSteps() {
+    // The firmware's built-in game carries the slide play.
+    static GameInterpreter game("free-play", "free-play", defineSlideSteps);
+    begin(game);
+    game.play();
+    // Play builds the base mode's slide at once.
+    lv_obj_t* base = ScreenAccess::top(screen);
+    TEST_ASSERT_NOT_NULL(base);
+    const uint32_t children = lv_obj_get_child_count(base);
+    TEST_ASSERT_TRUE(children > 1);
+    Slide::watch(slowWidget);
+    // The slide of a mode an event started shows once its last widget stands, and the base mode's
+    // slide shows until then.
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_PTR(base, ScreenAccess::top(screen));
+    uint8_t passes = 0;
+    while (ScreenAccess::top(screen) == base && passes < 100) {
+        later(game, 0);
+        ++passes;
+    }
+    lv_obj_t* shown = ScreenAccess::top(screen);
+    TEST_ASSERT_TRUE(shown != base);
+    TEST_ASSERT_NOT_NULL(shown);
+    TEST_ASSERT_TRUE(passes > children);
+    TEST_ASSERT_EQUAL_UINT32(children, lv_obj_get_child_count(shown));
+    // A stop of the mode while its slide builds ends the build, and the base mode's slide shows.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_PTR(base, ScreenAccess::top(screen));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    later(game, 0);
+    later(game, 0);
+    hand(game, EventType::SCREEN_HELD);
+    for (uint8_t i = 0; i < 10; ++i) {
+        later(game, 0);
+    }
+    TEST_ASSERT_EQUAL_PTR(base, ScreenAccess::top(screen));
+    TEST_ASSERT_EQUAL_UINT32(children, lv_obj_get_child_count(base));
+    Slide::watch(nullptr);
+    game.stop();
+}
+
+static void defineSlideVideo(GameBuilder& g) {
+    g.mode(ModeName{"base"}).priority(0).slide("clip");
+    g.mode(ModeName{"show"})
+        .priority(10)
+        .slide("clip")
+        .startOn({EventType::TOGGLE_SWITCHED})
+        .stopOn({EventType::SCREEN_HELD});
+}
+
+static void testSlideVideo() {
+    card.files["/games/clip/slides/clip.yml"] = "widgets:\n  - {type: video, name: film, file: "
+                                                "clip, loop: true, width: 160, height: 120}\n";
+    const char* const names[] = {"clip"};
+    Mistakes report;
+    TEST_ASSERT_TRUE(machine.slides.readGame(files, "clip", names, 1, report));
+    static GameInterpreter game("clip", "clip", defineSlideVideo);
+    begin(game);
+    // Play builds the base mode's slide at once, and its video plays.
+    game.play();
+    lv_obj_t* baseFilm = game.slideOf({"base"})->object("film");
+    TEST_ASSERT_NOT_NULL(baseFilm);
+    TEST_ASSERT_TRUE(player.playing(baseFilm));
+    // The video of a slide that builds over the passes plays once the slide shows, in place of
+    // the base mode's.
+    hand(game, EventType::TOGGLE_SWITCHED);
+    later(game, 0);
+    TEST_ASSERT_TRUE(player.playing(baseFilm));
+    later(game, 0);
+    lv_obj_t* showFilm = game.slideOf({"show"})->object("film");
+    TEST_ASSERT_NOT_NULL(showFilm);
+    TEST_ASSERT_TRUE(player.playing(showFilm));
+    TEST_ASSERT_FALSE(player.playing(baseFilm));
+    // The stop of the mode ends its video with its slide.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_FALSE(player.playing(showFilm));
     game.stop();
 }
 
@@ -2138,6 +2245,8 @@ int main() {
     RUN_TEST(testCombo);
     RUN_TEST(testChoice);
     RUN_TEST(testSlide);
+    RUN_TEST(testSlideSteps);
+    RUN_TEST(testSlideVideo);
     RUN_TEST(testStrip);
     RUN_TEST(testMachineFile);
     RUN_TEST(testPlayers);

@@ -62,6 +62,8 @@ An interrupt that starts requests has a priority number of 208 or more, since on
 
 SdFat reads a file one cluster at a time. In its DMA mode each cluster costs one command to the card, so larger clusters make a large read faster. The card is formatted FAT32 with 32 KB clusters. A full-screen video frame then arrives within the time the [display's appendix](../../parts/display/design.md#appendix-derivations) measures.
 
+SdFat finds a file by walking its path from the root and reading the entries of each directory on the way. A game's files lie in a few directories, so the driver keeps the directory of the last read open. It notes where each entry lies that a listing or an open found there, and the next file of that directory opens at its entry. A write, a move and a removal close the directory, since each can move an entry.
+
 On open, a FAT32 file loses the mark that its clusters lie in one piece. Without that mark, SdFat asks the FAT for each next cluster. A file opened for reading therefore goes through SdFat's `contiguousRange()` once, which sets the mark again. On the bench, a full-screen frame then read in 16.65 ms instead of 17.35 ms.
 
 ## Writing

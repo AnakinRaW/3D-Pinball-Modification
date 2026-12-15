@@ -127,6 +127,7 @@ constexpr uint32_t D0_BIT = 1u << 8;
 constexpr uint16_t SWITCHING = 0x00FF;
 constexpr uint32_t TIMING_SAMPLES = 1500;
 constexpr uint32_t TIMING_WRITES_MIN = 8;   // the writes the samples have to show at least
+constexpr uint32_t TIMING_START_US = 100;   // far longer than the interrupt takes to start a burst
 // with-lighting: chain F, which has no LEDs at the bench, at its longest, one frame every lamps'
 // frame period
 constexpr uint8_t BENCH_CHAIN = Lighting::CHAINS - 1;
@@ -715,13 +716,21 @@ static void testSetup() {
 
 static uint32_t timingSamples[TIMING_SAMPLES];
 
-// Samples FlexIO3's pins while the first burst of a rectangle goes out. The rectangle's start in
-// send() loads the burst, and the interrupts stay off while the samples are taken, so no refill
-// leaves a gap between two samples.
+// Samples FlexIO3's pins while the first burst of a rectangle goes out. send() only raises
+// FlexIO3's interrupt, which starts the rectangle and arms the shifters' interrupt for the next
+// burst, so the samples wait for that. The interrupts stay off while the samples are taken, so no
+// refill leaves a gap between two samples.
 static uint32_t sampleFirstBurst() {
     const uint32_t before = doneCount;
     if (!display.send(0, 0, Display::STEP_PX, Display::STEP_PX, frame, onDone)) {
         return 0;
+    }
+    const uint32_t startedUs = nowUs();
+    while (IMXRT_FLEXIO3_S.SHIFTSIEN == 0) {
+        if (nowUs() - startedUs > TIMING_START_US) {
+            waitDone(before + 1);
+            return 0;
+        }
     }
     noInterrupts();
     const uint32_t c0 = ARM_DWT_CYCCNT;
@@ -745,7 +754,7 @@ static void testWrTiming() {
     fill(frame, Display::STEP_PX * Display::STEP_PX * BYTES_PER_PIXEL, SWITCHING);
     const uint32_t cycles = sampleFirstBurst();
     if (cycles == 0) {
-        test::fail("the rectangle refused", "sent");
+        test::fail("the rectangle refused or never started", "sent");
         return;
     }
     // the events of one write in their order: the data change, WR falling, WR rising
