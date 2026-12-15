@@ -1,0 +1,16 @@
+priority: 40
+group: quests
+title: Living Armor
+about: Three brutes first. Then six shots in 60 seconds, never the same twice in a row, from 5,000,000 up by 500,000.
+timers:
+  run: 60s
+counters:
+  chain: {events: ["group.majors.hit{step == 1 and event.source != last_shot}"], target: 6}
+on:
+  mode.q6_armor.started: [step = 0, phase = 2, monsters = 3, monster_hp = 35, start battle]
+  "mode.battle.completed{step == 0}": [step = 1, reset last_shot, timer.start run, light majors white]
+  group.majors.hit: last_shot = event.source
+  counter.chain.counted: score += 5000000 + 500000 * (event.value - 1)
+  counter.chain.done: complete
+  timer.run.done: stop
+  mode.battle.failed: stop

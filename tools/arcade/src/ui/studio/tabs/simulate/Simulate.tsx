@@ -7,13 +7,14 @@ import { useEffect } from "preact/hooks";
 import { ROTOR_STEPS } from "../../../../sim/host";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../../../../sim/screen";
 import { machineSound } from "../../../../sim/sound";
+import type { GameEntry } from "../../../../model/games";
 import type { Model, State } from "../../../../state";
 import { MachineStage } from "../../MachineStage";
 import { ScreenPanel } from "../screens/ScreenPanel";
 import { BallPanel } from "./BallPanel";
 import { shown } from "./ball-state";
 import { RunPanel } from "./RunPanel";
-import { busy, clickPart, flashed, flipToggle, machine, paused, pickChanged, power, powerOff, powerOn, pulled, replay, rotor, runMachine, screenShown, speed, stage, toggle } from "./simulate-state";
+import { busy, clickPart, flashed, flipToggle, machine, paused, pickChanged, position, power, powerOff, powerOn, pulled, replay, rotor, runMachine, screenShown, speed, stage, toggle } from "./simulate-state";
 import "./simulate.css";
 
 const MAX_STEP_MS = 100; // a pass of the clock never runs the machine further, so a hidden tab does not jump
@@ -45,8 +46,13 @@ export function useMachineClock(model: Model, state: State) {
       const m = machine.value;
       if (m && power.value === "on" && !paused.value && !busy.value) {
         carry += dt * speed.value;
-        const ms = Math.floor(carry);
+        let ms = Math.floor(carry);
         carry -= ms;
+        const r = replay.value;
+        if (r?.run.cut) {
+          // a replay cut short plays up to its last entry and no further
+          ms = Math.min(ms, Math.max(0, Math.ceil((r.run.lengthUs - position.value) / 1000)));
+        }
         if (ms > 0) runMachine(m, ms, model, state);
       }
       machineSound.follow(power.value === "on" ? m : null, paused.value || busy.value, speed.value);
@@ -107,6 +113,11 @@ export function SimulateStage({ model, state }: { model: Model; state: State }) 
   );
 }
 
+// Gets whether the simulated machine holds a game: the firmware's games, the repository's and the
+// loader test's, which lie on its card.
+const simulated = (model: Model, game: GameEntry) =>
+  game.source === "firmware" || [...model.repoGames, ...model.testGames].some((g) => g.id === game.id);
+
 export function SimulateSide({ model, state }: { model: Model; state: State }) {
   const p = power.value;
   const on = p === "on";
@@ -129,7 +140,7 @@ export function SimulateSide({ model, state }: { model: Model; state: State }) {
           <dt>Screen</dt>
           <dd data-testid="stage">{on ? stage.value || "–" : "–"}</dd>
           <dt>Game</dt>
-          <dd data-testid="simulate-game">{game ? `${game.title}${game.source === "firmware" ? "" : " · not in the firmware"}` : "–"}</dd>
+          <dd data-testid="simulate-game">{game ? `${game.title}${simulated(model, game) ? "" : " · not in the repository"}` : "–"}</dd>
         </dl>
       </section>
       <RunPanel model={model} state={state} />

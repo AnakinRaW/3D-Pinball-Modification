@@ -1,0 +1,9 @@
+priority: 90
+title: Ball Save
+about: A ball that drains soon after its launch comes back. The save starts at twenty seconds and shrinks by two with each use, down to six.
+start_on: [ball_released]
+timeout: escape_save * 1s
+lamps:
+  drain: green
+on:
+  ball_drained: {do: [ball.add, "escape_save = max(6, escape_save - 2)", complete], take: true}

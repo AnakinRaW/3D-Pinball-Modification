@@ -58,6 +58,19 @@ public:
     bool readSettings(const FileSystem& files, CardWait* wait) override;
 
     bool writeSettings(const FileSystem& files, CardWait* wait) override;
+    /// Gets the values readStats() read, none while another game of the card is bound.
+    uint8_t statCount() const override;
+    bool stat(uint8_t i, GameStat& out) const override;
+    /// Reads the game's files where another game of the card ran since, then its statistics.
+    bool readStats(const FileSystem& files, CardWait* wait) override;
+    /// Reads the game's files where another game of the card ran since, then resets its
+    /// statistics.
+    bool resetStats(const FileSystem& files, CardWait* wait) override;
+    /// Gets the rules of the interpreter while it is bound to the game.
+    const GameDefinition* rules() const override;
+    uint8_t ballsEach() const override;
+    /// Reads the game's files where another game of the card ran since, then its settings.
+    bool readRules(const FileSystem& files, CardWait* wait) override;
     void seed(uint32_t value) override;
 
     /// Starts the game, after reading its files anew where another game of the card ran since.

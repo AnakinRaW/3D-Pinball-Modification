@@ -28,12 +28,14 @@ struct NameRef {
 /// A command an action line may name, such as start or sound.
 struct CommandSpec {
     /// The most arguments a command takes.
-    static constexpr uint8_t ARGUMENTS_MAX = 4;   // a decision: lamp, its color, its effect, a time
+    static constexpr uint8_t ARGUMENTS_MAX =
+        6;   // a decision: shot, color, place, two styles, period
 
     uint8_t id = 0;   // the number the command runner gets
-    /// The arguments in their order: 'w' for a word, such as a mode's name or a file, and 'v' for
-    /// a value, an expression. An upper-case letter marks an argument that may be left out, and
-    /// only arguments at the end may be. "wV" takes a word and an optional value.
+    /// The arguments in their order: 'w' for a word, such as a mode's name or a file, 'v' for a
+    /// value, an expression, and 'c' for either, a word without parentheses and a value in them.
+    /// An upper-case letter marks an argument that may be left out, and only arguments at the end
+    /// may be. "wV" takes a word and an optional value.
     const char* arguments = "";
 };
 

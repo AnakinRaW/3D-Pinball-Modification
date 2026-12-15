@@ -38,7 +38,7 @@ The GND rail joins the Teensy's three GND pins, the DFR0954's GND and the incomi
 
 ### Display
 
-The display bus leaves the board in one housing. Pin [5](../../pin-assignment.md "Backlight") reaches its backlight line through R1. R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
+The display bus leaves the board in three housings, one for each group of the Teensy's pins it uses. Pin [5](../../pin-assignment.md "Backlight") reaches its backlight line through R1. R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
 
 ### Break beam
 
@@ -50,7 +50,7 @@ The DFR0954 sits beside the Teensy. Pins [2](../../pin-assignment.md "DIN to the
 
 ### Port expander
 
-INT from pin [1](../../pin-assignment.md "Interrupt from the port expander"), SCL from pin [19](../../pin-assignment.md "SCL on Wire"), SDA from pin [18](../../pin-assignment.md "SDA on Wire"), 3V3 and GND run to the port expander board, where U1, R5, R6 and C1 sit. The [port expander design](../port-expander/design.md) describes them.
+INT from pin [1](../../pin-assignment.md "Interrupt from the port expander"), SCL from pin [19](../../pin-assignment.md "SCL on Wire"), SDA from pin [18](../../pin-assignment.md "SDA on Wire"), 3V3 and GND run to the port expander board, where U1, R5, R6, R7 and C1 sit. The [port expander design](../port-expander/design.md) describes them.
 
 ### Contacts
 
@@ -60,7 +60,7 @@ The two bells come in at E-6 and E-7, each with a ground pin beside it. They are
 
 The stand-up targets get E-4 and E-5 on the port expander board, each with a ground pin beside it.
 
-The [toggle switch](../controls/design.md#toggle-switch) comes in at E-3 and takes its ground on the port expander board. E-8 stays free.
+The [toggle switch](../controls/design.md#toggle-switch) comes in at E-3 and takes its ground on the port expander board. E-8 comes out free, with a ground pin beside it.
 
 ## Part list
 
@@ -78,7 +78,6 @@ Each part on the board is listed and counted by the subsystem it serves.
 | 1 | 100 kΩ resistor | R3 | [break beam](../break-beam/design.md#part-list) |
 | 1 | 100 kΩ resistor | R4 | [audio](../audio/design.md#part-list) |
 | 1 | 100 kΩ resistor | R8 | [display](../display/design.md#part-list) |
-| 2 | 4.7 kΩ resistor | R5, R6, on the port expander board | [port expander](../port-expander/design.md#part-list) |
-| 1 | 4.7 kΩ resistor | R7 | [port expander](../port-expander/design.md#part-list) |
+| 3 | 4.7 kΩ resistor | R5, R6, R7, on the port expander board | [port expander](../port-expander/design.md#part-list) |
 | 1 | 100 nF ceramic capacitor | C1, on the port expander board | [port expander](../port-expander/design.md#part-list) |
 | 1 | 100 nF ceramic capacitor | C2, on the second port expander board | [port expander](../port-expander/design.md#part-list) |

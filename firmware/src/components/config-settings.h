@@ -5,6 +5,7 @@
 #pragma once
 #include "components/config.h"
 #include "components/sounds.h"
+#include "drivers/backlight.h"
 #include "drivers/solenoid-driver.h"
 #include "drivers/servo-driver.h"
 #include "drivers/touch.h"
@@ -24,6 +25,14 @@ SolenoidDriver::Settings solenoidSettings(const Config& config);
 ///
 /// @note  The main task calls it after the config's begin().
 Sounds::Settings soundSettings(const Config& config);
+
+/// Gets the level of the screen's brightness from the config.
+///
+/// A missing key gives the backlight driver's default. A value outside LEVEL_MIN to LEVEL_MAX gives
+/// the nearer end.
+///
+/// @note  The main task calls it after the config's begin().
+float screenLevel(const Config& config);
 
 /// Gets the touch controller's readings at the picture's edges from the config.
 ///

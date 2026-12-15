@@ -1,0 +1,4 @@
+widgets:
+  - {type: label, text: "FIRE THE FLARE?", font: display, size: 12, h_align: center, y: 40}
+  - {type: button, name: fire, text: FIRE, h_align: center, y: 110}
+  - {type: button, name: keep, text: KEEP, h_align: center, y: 170}

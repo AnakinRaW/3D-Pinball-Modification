@@ -1,15 +1,18 @@
-// Leads the player through the pages of the machine's settings: Settings, Sound and Lights,
-// Effects, Service with the touch calibration, the warning lights with the dialog of a failed
-// device, and the warnings. Each page opens on the page stack over the page that led to it. The
-// pages keep the levels and the effects the player sets in the config, hand the sounds and the
-// lights their levels, and write them into the menu at the right edge.
+// Leads the player through the pages of the machine's settings: Menu, Sound and Lights, Settings,
+// Game settings with each game's settings and statistics, Service with the touch calibration, the
+// warning lights with the dialog of a failed device, and the warnings. Each page opens on the page
+// stack over the page that led to it. The pages keep the levels and the extras the player sets in
+// the config, hand the sounds and the lights their levels, and write them into the menu at the
+// right edge.
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
 #include "components/config.h"
 #include "components/sounds.h"
+#include "drivers/backlight.h"
 #include "drivers/touch.h"
 #include "host/game-host.h"
+#include "host/high-scores.h"
 #include "host/page-stack.h"
 #include "host/test-entry.h"
 #include "host/touch-calibration.h"
@@ -17,9 +20,11 @@
 #include "host/views/service/warning-lights-view.h"
 #include "host/views/service/warnings-view.h"
 #include "host/views/notice-view.h"
+#include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/effects-view.h"
+#include "host/views/settings/extras-view.h"
+#include "host/views/settings/game-list-view.h"
 #include "host/views/settings/game-settings-view.h"
 #include "host/views/service/service-view.h"
 #include "host/views/settings/settings-view.h"
@@ -27,12 +32,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+class PostGamePages;
+
 class SettingsPages {
 public:
     /// The levels the player sets, in the order of the Sound and the Lights page.
-    enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, LEVELS_COUNT };
+    enum Level : uint8_t { MUSIC, EFFECTS, PLAYFIELD, AMBIENT, SCREEN, LEVELS_COUNT };
 
-    static constexpr size_t LINE_BYTES = 64;     // a decision: a line of text a page shows
+    static constexpr size_t LINE_BYTES = 64;         // a decision: a line of text a page shows
+    static constexpr size_t CARD_TEXT_BYTES = 192;   // a decision: a card line's sentence, filled
     static constexpr size_t SOURCE_BYTES = 32;   // a decision: a warning's writer, such as "Config"
     static constexpr size_t VALUE_BYTES = 16;    // a decision: a setting's value, such as "hard"
 
@@ -40,17 +48,18 @@ public:
     ///
     /// @param host    The game host, whose lights take the levels and whose devices the warning
     ///                lights show.
-    /// @param config  The machine config, which holds the levels and the effects.
+    /// @param config  The machine config, which holds the levels and the extras.
     /// @param sounds  The sounds whose volumes the Sound page sets.
-    /// @param touch   The touch driver, which the touch calibration reads and sets.
-    /// @param menu    The menu at the right edge, which shows the levels and the devices.
+    /// @param touch      The touch driver, which the touch calibration reads and sets.
+    /// @param backlight  The backlight, whose brightness the Lights page sets.
+    /// @param menu       The menu at the right edge, which shows the levels and the devices.
     SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds, Touch& touch,
-                  EdgeMenuView& menu);
+                  Backlight& backlight, EdgeMenuView& menu);
 
     SettingsPages(const SettingsPages&) = delete;
     SettingsPages& operator=(const SettingsPages&) = delete;
 
-    /// Takes the levels and the effects from the config, hands the lights their brightness and
+    /// Takes the levels and the extras from the config, hands the lights their brightness and
     /// writes the levels into the menu. A mute the config keeps silences the sounds at once.
     ///
     /// @note  The host screens call it from their begin(), after the menu's build.
@@ -62,31 +71,65 @@ public:
     /// @note  The host screens call it once per pass.
     void update();
 
-    /// Opens Settings on the stack.
+    /// Opens the menu on the stack.
     ///
-    /// @param shown  The game the choice showed, whose settings Settings leads to, nullptr for
-    ///               none.
-    void openSettings(Game* shown = nullptr);
+    /// @param games  The games Game settings lists, as the game choice holds them. A nullptr
+    ///               stands for a game that cannot start and is left out. The pages keep the
+    ///               pointer while the menu stands.
+    /// @param count  How many games @p games holds.
+    void openSettings(Game* const* games = nullptr, uint8_t count = 0);
 
-    /// Opens the settings of the game the choice showed on the stack, after reading their values
-    /// from the card. A game without settings opens nothing.
+    /// Opens the games of Game settings on the stack.
+    void openGameList();
+
+    /// Opens a game's page of Game settings on the stack, after reading its settings and its
+    /// statistics from the card. A game without settings opens on STATS.
     ///
-    /// @note  It waits for the card, which the main loop may while no game runs.
-    void openGameSettings();
+    /// @param i  The game's row in the list, counted from 0. Any other is refused.
+    /// @note     It waits for the card, which the main loop may while no game runs.
+    void openGame(uint8_t i);
 
-    /// Moves a setting of the game the choice showed to its next value, after the largest to the
+    /// Moves a setting of the game the page shows to its next value, after the largest to the
     /// smallest, and writes the settings to the card.
     ///
     /// @param i  Counted from 0, below the game's settings. Any other is refused.
     void stepSetting(uint8_t i);
+
+    /// Asks in a dialog over the game's page whether its statistics are reset, as Reset stats
+    /// does.
+    void askReset();
+
+    /// Answers the dialog of the reset.
+    ///
+    /// @param reset  True empties the game's high scores with its champions, returns the values
+    ///               it keeps across its games to their start and removes both files from the
+    ///               card. False leaves them. Either closes the dialog.
+    void answerReset(bool reset);
+
+    /// Opens a game's rule card on the stack. Over a running game it shows that game's card,
+    /// otherwise the card of @p game after reading its rules from the card.
+    ///
+    /// @param game  The game, nullptr for the running game. Without either it opens nothing.
+    /// @note        Outside a game it waits for the card, which the main loop may.
+    void openRules(Game* game);
+    /// Gets the game the page of Game settings shows, nullptr where none shows.
+    Game* shownGame() const { return settingsGame; }
+
+    /// Gets whether the dialog of the reset stands over the game's page.
+    bool askingReset() const { return gamePage.asking(); }
+
+    /// Takes the post-game pages, which keep the games' high scores that STATS shows and resets.
+    ///
+    /// @note  The host screens call it before begin().
+    void useScores(PostGamePages& pages) { scores = &pages; }
 
     /// Opens Sound or Lights on the stack.
     ///
     /// @param sound  True for Sound, false for Lights.
     void openLevels(bool sound);
 
-    /// Opens Effects on the stack.
-    void openEffects();
+    /// Opens Settings on the stack.
+    void openExtras();
 
     /// Opens Service on the stack.
     void openService();
@@ -127,10 +170,17 @@ public:
     /// Gets a level the player set, from 0 to 100.
     int32_t level(Level which) const { return levels[which]; }
 
-    /// Turns an effect on or off and saves it in the config.
+    /// Turns an extra on or off and saves it in the config.
     ///
-    /// @param effect  EffectsView::ANIMATED or EffectsView::BOOT_FILM. Any other is refused.
-    void setEffect(uint8_t effect, bool on);
+    /// @param extra  ExtrasView::ANIMATED, ExtrasView::BOOT_FILM or ExtrasView::REPLAYS. Any
+    ///               other is refused.
+    void setExtra(uint8_t extra, bool on);
+
+    /// Gets whether the boot film plays at the start, as the config's host.boot_film holds it.
+    bool bootFilm() const;
+
+    /// Gets whether the games are recorded as replays, as the config's host.replays holds it.
+    bool replays() const;
 
     /// Mutes the sounds or lets them sound again at their levels, and saves the mute in the
     /// config as host.muted.
@@ -144,11 +194,11 @@ public:
     /// @param theme  True while the game choice's music plays.
     void musicUnderChoice(bool theme);
 
-    /// Writes the levels and the state of the devices into the texts of Settings and the menu.
+    /// Writes the levels and the state of the devices into the texts of Menu and the menu.
     void showLevels();
 
 private:
-    /// Settings, which leads to the other pages.
+    /// Menu, which leads to the other pages.
     class SettingsPage final : public Page {
     public:
         explicit SettingsPage(SettingsPages& owner) : Page(HostStage::SETTINGS), owner(owner) {}
@@ -161,7 +211,7 @@ private:
         SettingsView view;
     };
 
-    /// Sound or Lights, with a slider for each of its two levels.
+    /// Sound with a slider for each of its two levels, or Lights with three.
     class LevelsPage final : public Page {
     public:
         explicit LevelsPage(SettingsPages& owner) : Page(HostStage::LEVELS), owner(owner) {}
@@ -175,37 +225,74 @@ private:
         LevelsView view;
     };
 
-    /// A game's settings, with a row for each setting.
+    /// The games of Game settings, with a row for each game.
+    class GameListPage final : public Page {
+    public:
+        explicit GameListPage(SettingsPages& owner) : Page(HostStage::GAME_LIST), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        GameListView view;
+        GameListView::Game rows[GameListView::ROWS];
+        char details[GameListView::ROWS][VALUE_BYTES * 2] = {};
+    };
+
+    /// A game's page with its settings and its statistics, and the dialog of the reset over it.
     class GameSettingsPage final : public Page {
     public:
         explicit GameSettingsPage(SettingsPages& owner)
             : Page(HostStage::GAME_SETTINGS), owner(owner) {}
         void open(lv_obj_t* layer) override;
-        void close() override { view.close(); }
+        void close() override;
 
         /// Shows a setting's value anew.
         void show(uint8_t i);
 
+        /// Opens the dialog of the reset over the page.
+        void ask();
+
+        /// Closes the dialog and, after a reset, builds the page anew on STATS.
+        void answered(bool reset);
+
+        /// Gets whether the dialog of the reset stands over the page.
+        bool asking() const { return dialog.isOpen(); }
+
+        bool onStats = false;   // the next open() shows STATS
+
     private:
+        /// Takes the game's high scores, champions and values into the rows of STATS.
+        void takeStats();
         static void pressed(uint8_t action, int32_t value, void* context);
+        static void dialogPressed(uint8_t action, int32_t value, void* context);
         SettingsPages& owner;
         GameSettingsView view;
+        NoticeView dialog;
+        lv_obj_t* layer = nullptr;   // the layer open() built into
         GameSettingsView::Setting rows[GameSettingsView::ROWS];
         char values[GameSettingsView::ROWS][VALUE_BYTES] = {};
         char title[LINE_BYTES] = {};
+        char question[LINE_BYTES * 3] = {};   // the sentence and the game's name
+        HighScoreList list;
+        GameSettingsView::Entry entries[GameSettingsView::PLACES];
+        GameSettingsView::Record records[GameSettingsView::RECORDS];
+        GameSettingsView::Stat kept[GameSettingsView::STATS];
+        GameSettingsView::Stats stats;
     };
 
-    /// Effects, with a switch for each effect.
-    class EffectsPage final : public Page {
+    /// Settings, with a switch for each extra.
+    class ExtrasPage final : public Page {
     public:
-        explicit EffectsPage(SettingsPages& owner) : Page(HostStage::EFFECTS), owner(owner) {}
+        explicit ExtrasPage(SettingsPages& owner) : Page(HostStage::EXTRAS), owner(owner) {}
         void open(lv_obj_t* layer) override;
         void close() override { view.close(); }
 
     private:
         static void pressed(uint8_t action, int32_t value, void* context);
         SettingsPages& owner;
-        EffectsView view;
+        ExtrasView view;
     };
 
     /// Service, with the firmware, the config and the lights adapter.
@@ -260,6 +347,22 @@ private:
         lv_obj_t* layer = nullptr;   // the layer open() built into
     };
 
+    /// A game's rule card.
+    class RulesPage final : public Page {
+    public:
+        explicit RulesPage(SettingsPages& owner) : Page(HostStage::RULES), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+        const Game* game = nullptr;   // the game whose card the next open() shows
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        RuleCardView view;
+        RuleCardView::Line lines[RuleCardView::LINES];
+        // each line's text with its figures filled
+        char texts[RuleCardView::LINES][CARD_TEXT_BYTES] = {};
+        char heading[LINE_BYTES] = {};
+    };
     /// The warnings since the start, the newest first.
     class WarningsPage final : public Page {
     public:
@@ -293,6 +396,7 @@ private:
     Config& config;
     Sounds& sounds;
     Touch& touch;
+    Backlight& backlight;
     EdgeMenuView& menu;
     int32_t levels[LEVELS_COUNT] = {};   // from 0 to 100
     bool mute = false;
@@ -305,11 +409,17 @@ private:
     char statusText[LINE_BYTES] = {};
     SettingsPage settingsPage;
     LevelsPage levelsPage;
-    EffectsPage effectsPage;
+    ExtrasPage extrasPage;
+    GameListPage listPage;
     GameSettingsPage gamePage;
     ServicePage servicePage;
-    Game* settingsGame = nullptr;   // the game the choice showed as Settings opened
+    Game* settingsGame = nullptr;             // the game whose page of Game settings shows
+    Game* rowGame[GameListView::ROWS] = {};   // the game of each row of the list
+    uint8_t rowCount = 0;
+    char gamesText[LINE_BYTES] = {};   // the count of the games on the menu's row
+    PostGamePages* scores = nullptr;
     CalibratePage calibratePage;
     StatusPage statusPage;
     WarningsPage warningsPage;
+    RulesPage rulesPage;
 };

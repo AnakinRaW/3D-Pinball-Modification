@@ -1,0 +1,8 @@
+priority: 45
+title: Frenzy
+about: Every switch scores for twenty seconds.
+timeout: 20s
+lamps:
+  perimeter: {color: amber, effect: pulse, period: 500ms}
+on:
+  bumper_hit | bell_hit | target_hit | inlane_passed | top_lane_passed: score += 5000

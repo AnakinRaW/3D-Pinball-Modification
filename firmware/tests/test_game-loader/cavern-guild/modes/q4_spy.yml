@@ -1,0 +1,16 @@
+priority: 40
+group: quests
+title: Shadow Watch
+about: Ten hits on the lit shots while unseen. Each bumper costs stealth. Lost stealth calls two guards.
+counters:
+  sneaks: {events: [group.majors.collected], target: 10}
+on:
+  mode.q4_spy.started: [stealth = 100, light majors blue]
+  group.majors.collected:
+    - score += 750000
+    - after 4s: [light majors blue]
+  counter.sneaks.done: complete
+  "bumper_hit{stealth > 0}": ["stealth = max(0, stealth - 4 - 2 * (hero == 0))", raise seen_check]
+  "seen_check{stealth == 0}": [unlight majors, monsters = 2, monster_hp = 30, start battle]
+  mode.battle.completed: [stealth = 50, light majors blue]
+  mode.battle.failed: stop

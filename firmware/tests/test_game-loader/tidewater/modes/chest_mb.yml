@@ -1,0 +1,10 @@
+priority: 60
+title: Chest Multiball
+about: Two balls. A jackpot roves among the major shots. Three jackpots light the super jackpot at the scoop.
+stop_on: [multiball.ended]
+on:
+  "mode.chest_mb.started{balls.in_play < 2}": ball.add
+  mode.chest_mb.started: [jackpots = 0, "mb_done[0] = 1", light_random majors, rove majors 2s]
+  group.skulls.collected: [jackpots += 1, score += 100000 * jackpots]
+  group.majors.collected: light_random majors
+  "shot.scoop.hit{jackpots >= 3}": [score += 750000, jackpots = 0]

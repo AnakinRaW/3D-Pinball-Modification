@@ -1,0 +1,20 @@
+priority: 50
+title: "The Palace"
+about: "Lit shots light the middle lane for bigger and bigger points."
+timeout: 60s
+done_when: palace_hits >= 3
+group: den_events
+counters:
+  lit: {events: [shot.lane_1.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.scoop.collected, shot.whirlpool.collected], target: 3, repeat: true}
+on:
+  "mode.palace.started":
+    - "palace_hits = 0"
+    - "light_random main"
+    - "light_random main"
+  "counter.lit.counted":
+    - "light_random main"
+  "counter.lit.done":
+    - "light lane_2 red"
+  "shot.lane_2.collected":
+    - "palace_hits += 1"
+    - "score += 2000000 * palace_hits"

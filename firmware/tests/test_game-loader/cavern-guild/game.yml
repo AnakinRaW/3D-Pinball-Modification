@@ -1,0 +1,91 @@
+format: 1
+version: 1.0.0
+title: Cavern Guild
+players: 4
+balls: 3
+
+settings:
+  cube_locks: {label: Cube locks, default: 2, min: 1, max: 4}
+
+variables:
+  score: {value: 0, times: pf_x}
+  pf_x: {value: 1, scope: ball}
+  hero: {value: -1}
+  party_hp: {value: [0, 10, 9, 8]}
+  party_max: {value: [0, 10, 9, 8]}
+  strength: 0
+  armor: 0
+  luck: 0
+  wis_ms: 0
+  gold: 0
+  gems: 0
+  potions: 0
+  shields: 0
+  shield_need: {value: 1}
+  quest_done: {size: 6}
+  quest_won: {size: 6}
+  monster_hp: 0
+  monsters: 0
+  attack: 0
+  strikes: 0
+  stealth: 0
+  last_shot: {value: -1}
+  chest_lit: 0
+  phase: 0
+  crawl_level: 0
+  crawl_room: 0
+  dragon_hits: 0
+  dragon_need: 0
+  jp_level: {size: 5}
+  cube_value: 0
+  mimic_value: 0
+  dice: 0
+  tavern: 0
+  price: {value: [60, 120, 150, 400]}
+  bought: {size: 4}
+  ritual_level: 0
+  ritual_locks: 0
+  step: 0
+  eb_given: 0
+  hero_level: {size: 5, scope: machine}
+  dragon_level: {size: 5, scope: machine}
+  campaign: {size: 5, scope: machine}
+  bard_open: {scope: machine, title: Bard unlocked}
+
+champions:
+  gold: Richest Hero
+
+shots:
+  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane}
+  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane}
+  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane}
+  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, from: right}
+  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, from: left}
+  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, from: left}
+  scoop: {event: ball_in_scoop, lamp: scoop, place: ball-scoop, title: Scoop, from: right}
+  spinner: {event: sea_lion_shot, lamp: arrow_left_outer, place: sea-lion, title: Spinner, from: right}
+  orbit: {event: orbit_passed, title: Orbit}
+  bank_l: {event: "target_hit:1", lamp: target_left, title: Left target}
+  bank_r: {event: "target_hit:2", lamp: target_right, title: Right target}
+  in_1: {event: "inlane_passed:1", lamp: inlane_left_outer, title: Left outer inlane}
+  in_2: {event: "inlane_passed:2", lamp: inlane_left_inner, title: Left inner inlane}
+  in_3: {event: "inlane_passed:3", lamp: inlane_right_inner, title: Right inner inlane}
+  in_4: {event: "inlane_passed:4", lamp: inlane_right_outer, title: Right outer inlane}
+
+groups:
+  top_lanes: [lane_1, lane_2, lane_3]
+  majors: [green, blue, red, scoop, spinner, orbit]
+  attacks: [green, blue, red, spinner, orbit]
+  inlanes: [in_1, in_2, in_3, in_4]
+  cube_shots: [blue, red, spinner, orbit]
+  ring: [green, blue, red, orbit]
+
+card:
+  - {title: HEROES, text: "Pick a hero. Each hero keeps a level and the campaign on the machine.", explore: hero_pick}
+  - {title: QUESTS, text: "The scoop starts the next quest. Lit red shots strike the monsters, which strike back.", shots: [scoop, attacks], explore: battle}
+  - {title: SHIELD, text: "Inlanes charge the shield. A tap on the screen raises it over the drain.", shots: [inlanes], explore: shield}
+  - {title: CRAWL, text: "Both targets light the crawl at the spinner. Each room is drawn by the dice.", shots: [bank_l, bank_r, spinner], explore: crawl}
+  - {title: DRAGON, text: "The bells spell DRAGON. The red ramp starts the dragon multiball.", shots: [red], explore: dragon_mb}
+  - {title: CUBE, text: "Orbit then green ramp traps a ball in the cube. The lock starts its multiball.", shots: [orbit, green], explore: cube_mb}
+  - {title: SHOP, text: "The scoop sells items for gold between quests.", shots: [scoop], explore: shop}
+  - {title: RITUAL, text: "Every quest won lights the ritual, five timed levels of red shots.", explore: ritual}

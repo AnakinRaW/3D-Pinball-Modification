@@ -1,0 +1,86 @@
+priority: 0
+runs: play
+title: Tidewater
+about: Raise the five skulls, sail the chapters, stack the multiballs and hoard the gold.
+counters:
+  map_c: {events: shot.in_3.hit, target: 3, repeat: true}
+  ship: {events: target_hit, target: 6}
+  loop_c: {events: shot.orbit.hit, target: 8, repeat: true}
+  lock: {events: ["shot.orbit.collected{counter.lock.count < 2 or balls.in_play == 1}"], target: 3, repeat: true}
+  pieces: {events: ramp_passed, target: 9}
+accruals:
+  lanes: {events: [shot.lane_1.hit, shot.lane_2.hit, shot.lane_3.hit, shot.in_1.hit, shot.in_2.hit, shot.in_4.hit], repeat: true}
+  pops: {events: ["bumper_hit:1", "bumper_hit:2", "bumper_hit:3"], repeat: true}
+  chest_pair: {events: [shot.chest_l.hit, shot.chest_r.hit], repeat: true}
+  treasures:
+    events:
+      - "combo.t_gb.advanced{combo.t_gb.count >= 2}"
+      - "combo.t_gr.advanced{combo.t_gr.count >= 2}"
+      - "combo.t_go.advanced{combo.t_go.count >= 2}"
+      - "combo.t_bg.advanced{combo.t_bg.count >= 2}"
+      - "combo.t_br.advanced{combo.t_br.count >= 2}"
+      - "combo.t_bs.advanced{combo.t_bs.count >= 2}"
+      - "combo.t_rg.advanced{combo.t_rg.count >= 2}"
+      - "combo.t_rb.advanced{combo.t_rb.count >= 2}"
+      - "combo.t_ro.advanced{combo.t_ro.count >= 2}"
+      - "combo.t_sg.advanced{combo.t_sg.count >= 2}"
+      - "combo.t_so.advanced{combo.t_so.count >= 2}"
+      - "combo.t_og.advanced{combo.t_og.count >= 2}"
+lamps:
+  star_100: {color: amber, when: mystery_level >= 1}
+  star_200: {color: amber, when: mystery_level >= 2}
+  star_300: {color: amber, when: mystery_level >= 3}
+  star_400: {color: amber, when: mystery_level >= 4}
+  star_500: {color: amber, when: mystery_level >= 5}
+  star_600: {color: amber, when: mystery_level >= 6}
+  star_700: {color: amber, when: mystery_level >= 7}
+  star_800: {color: amber, when: mystery_level >= 8}
+  star_900: {color: amber, when: mystery_level >= 9}
+  star_1000: {color: white, when: mystery_level >= 10}
+  insert_1: {color: red, when: counter.lock.count >= 1}
+  insert_2: {color: red, when: counter.lock.count >= 2}
+  insert_3: {color: red, when: counter.lock.count >= 3}
+  shooter_1: {color: amber, when: "skull_lit[0] == 1"}
+  shooter_2: {color: blue, when: "skull_lit[1] == 1"}
+  shooter_3: {color: red, when: "skull_lit[2] == 1"}
+  shooter_4: {color: green, when: "skull_lit[3] == 1"}
+  shooter_5: {color: white, when: "skull_lit[4] == 1"}
+on:
+  group.skulls.hit:
+    - "skull[event.source] = min(10000, skull[event.source] + skull_step[event.source] + 250 * mode.bayou.running)"
+    - "skull_lit[event.source] = 1"
+    - "score += skull[event.source]"
+    - score += 1000
+    - raise skull_raised
+    - start chapter_lit
+  "group.skulls.hit{random(1, 4) == 1}": start coins
+  accrual.pops.done: ["mystery_level = min(10, mystery_level + 1)", start mystery_lit]
+  inlane_passed: "rum[event.source - 1] = (rum[event.source - 1] + 1) % 3"
+  "inlane_passed{highest(rum) == lowest(rum)}": "mystery_level = min(10, mystery_level + 1)"
+  accrual.lanes.done: [pirate_done += 1, start lane_award]
+  sea_lion_shot: spins += abs(event.value) / 360
+  "(sea_lion_shot | counter.ship.done){spins >= 10 and counter.ship.finished and not mode.cannon.running}": [spins = 0, reset ship, start cannon]
+  "mode.cannon.ended{sinks >= 5}": start triangle_mb
+  accrual.chest_pair.done: light orbit red stay
+  counter.lock.counted: unlight orbit
+  counter.lock.done: start chest_mb
+  counter.pieces.done: light red red
+  shot.red.collected: start whirl_mb
+  counter.loop_c.done: start loop_mb
+  "sea_lion_shot{abs(event.value) >= 1440}": start triangle_mb
+  "gold_check{gold >= gold_need}": start harbor_lit
+  accrual.treasures.advanced: score += 250000
+  accrual.treasures.done: start hoard
+  mode.hoard.ended: reset treasures
+  mode.whirl_mb.ended: reset pieces
+  mode.chest_mb.ended | mode.loop_mb.ended | mode.whirl_mb.ended | mode.triangle_mb.ended | mode.bayou.ended: raise wizard_check
+  mode.wizards.ended: ["wizard_done[event.source] = 1", raise wizard_check]
+  mode.final_wiz.ended: wizard_done = 0
+  "wizard_check{chapters[2] >= 5 and mb_done[2] == 1 and wizard_done[4] == 0}": start wiz_red
+  "wizard_check{chapters[1] >= 5 and mb_done[1] == 1 and wizard_done[1] == 0}": start wiz_blue
+  "wizard_check{chapters[4] >= 5 and mb_done[4] == 1 and wizard_done[3] == 0}": start wiz_purple
+  "wizard_check{sum(chapters) >= 3 and mb_done[4] == 0}": start bayou
+  "wizard_check{chapters[0] >= 5 and mb_done[0] == 1 and wizard_done[0] == 0}": start wiz_amber
+  "wizard_check{chapters[3] >= 5 and mb_done[3] == 1 and wizard_done[2] == 0}": start wiz_green
+  "wizard_check{count(wizard_done) >= 5}": start final_wiz
+  counter.map_c.done: start map_lit

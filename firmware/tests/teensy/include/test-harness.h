@@ -36,6 +36,12 @@ constexpr size_t SCRATCH_BYTES = 1280 * 1024;
 /// Gets the shared PSRAM, SCRATCH_BYTES from a 32-byte boundary.
 uint8_t* scratch();
 
+/// Gets the room a buffer of @p bytes takes in the shared PSRAM, rounded up to 32 bytes, so the
+/// buffer after it starts on a 32-byte boundary as well.
+constexpr size_t scratchRoom(size_t bytes) {
+    return (bytes + 31) / 32 * 32;
+}
+
 enum class Answer : uint8_t { YES, NO, NONE };
 
 // Gets whether this run takes the durations testing.md states rather than the quick ones.

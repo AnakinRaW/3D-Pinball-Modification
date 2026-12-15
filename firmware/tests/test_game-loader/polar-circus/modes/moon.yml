@@ -1,0 +1,56 @@
+priority: 50
+title: "No Moon"
+about: "Three neighboring shots are lit, some of them double. The scoop is the last."
+timeout: 45s
+done_when: moon_stage == 2
+counters:
+  search: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.whirlpool.collected], target: 3}
+on:
+  "mode.moon.started":
+    - "moon_stage = 0"
+    - "moon_at = random(0, 4)"
+  "mode.moon.started{moon_at == 0}":
+    - "light lane_1 blue"
+    - "light lane_2 blue"
+    - "light lane_3 blue"
+    - "light lane_2 amber"
+  "mode.moon.started{moon_at == 1}":
+    - "light lane_2 blue"
+    - "light lane_3 blue"
+    - "light green blue"
+    - "light lane_3 amber"
+  "mode.moon.started{moon_at == 2}":
+    - "light lane_3 blue"
+    - "light green blue"
+    - "light blue blue"
+    - "light green amber"
+  "mode.moon.started{moon_at == 3}":
+    - "light green blue"
+    - "light blue blue"
+    - "light red blue"
+    - "light blue amber"
+  "mode.moon.started{moon_at == 4}":
+    - "light blue blue"
+    - "light red blue"
+    - "light scoop blue"
+    - "light red amber"
+  "shot.lane_1.collected":
+    - "score += 2000000 * (1 + (event.value == 4))"
+  "shot.lane_2.collected":
+    - "score += 2000000 * (1 + (event.value == 4))"
+  "shot.lane_3.collected":
+    - "score += 2000000 * (1 + (event.value == 4))"
+  "shot.green.collected":
+    - "score += 2000000 * (1 + (event.value == 4))"
+  "shot.blue.collected":
+    - "score += 2000000 * (1 + (event.value == 4))"
+  "shot.red.collected":
+    - "score += 2000000 * (1 + (event.value == 4))"
+  "shot.whirlpool.collected":
+    - "score += 2000000 * (1 + (event.value == 4))"
+  "counter.search.done":
+    - "moon_stage = 1"
+    - "light scoop white"
+  "shot.scoop.collected{moon_stage == 1}":
+    - "score += 8000000"
+    - "moon_stage = 2"

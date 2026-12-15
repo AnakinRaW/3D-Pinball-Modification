@@ -1,0 +1,12 @@
+priority: 47
+title: Titan
+about: The titan wakes. Five turns of the sea lion in thirty seconds end its stage. The third stage starts the king multiball.
+timeout: 30s
+counters:
+  bites: {events: sea_lion_shot, target: 5}
+lamps:
+  perimeter: {color: red, effect: pulse, period: 400ms}
+on:
+  mode.titan.started: light spinner red
+  counter.bites.counted: score += 100000 * (titan_stage + 1) * event.value
+  counter.bites.done: complete

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { laterUs, nowUs, spanUs, type LoggedEvent } from "../src/sim/feed";
-import { lightsOptions, loadLights } from "../src/sim/lights";
+import { lightsOptions, loadLights, readChains } from "../src/sim/lights";
 import { isDriverEvent, parseRecording, RUN_FORMAT, RUN_VERSION, serializeRecording, type Recording } from "../src/sim/recording";
 import { ballAt, Recorder, runFast, runToGame, startPlayback, TRACK_PERIOD_US, virtualSum, type RunModule } from "../src/sim/run";
 import { sources } from "../src/sources";
@@ -82,31 +82,14 @@ describe("a run's file", () => {
   });
 
   it("reads the replay the machine writes, whole and cut, and writes it back to the letter", () => {
-    // the text the firmware's replay recorder test expects, in test_replay-recorder
-    const machine = String.raw`{
-  "format": "pinball-run",
-  "version": 1,
-  "firmware": "1.0 debug abc1234",
-  "config": "host:\n  title: \"a\\b\"\t\r\n",
-  "game": "free-play",
-  "seed": 1234,
-  "events": [
-    {"at":0,"record":"phase","phase":"intro"},
-    {"at":500,"type":"solenoidHit","source":2,"payload":0},
-    {"at":700,"record":"score","player":0,"score":100},
-    {"at":800,"record":"phase","phase":"play"},
-    {"at":1000,"type":"ballDrained","source":0,"payload":7},
-    {"at":1500,"record":"phase","phase":"stopped"}
-  ],
-  "lengthUs": 1500
-}
-`;
+    // the replay the firmware's recorder test expects, without the carriage returns of a Windows checkout
+    const machine = readFileSync(resolve("../../firmware/tests/test_replay-recorder/replay.run.json"), "utf8").replaceAll("\r", "");
     const read = parseRecording(machine) as { run: Recording };
-    expect(read.run.events).toHaveLength(6);
+    expect(read.run.events).toHaveLength(9);
     expect(read.run.virtual).toEqual([]);
     expect(serializeRecording(read.run)).toBe(machine);
     const cut = parseRecording(machine.slice(0, machine.indexOf('"ballDrained"'))) as { run: Recording };
-    expect([cut.run.cut, cut.run.events.length, cut.run.lengthUs]).toEqual([true, 4, 800]);
+    expect([cut.run.cut, cut.run.events.length, cut.run.lengthUs]).toEqual([true, 6, 900]);
   });
 
   it("keeps driver events in the host's order where one driver stamped earlier than the event before", () => {
@@ -219,6 +202,24 @@ describe("the ball track", () => {
   });
 });
 
+// a game of the card: each bumper hit scores and lights one of the three top lanes, drawn at random
+const LANES: Record<string, string> = {
+  "game.yml": [
+    "format: 1",
+    "title: Lanes",
+    "variables: {score: 0}",
+    "shots:",
+    '  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1}',
+    '  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2}',
+    '  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3}',
+    "groups: {lanes: [lane_1, lane_2, lane_3]}",
+  ].join("\n"),
+  "modes/base.yml": ["priority: 0", "runs: play", "on:", "  bumper_hit: [score += 10, light_random lanes]"].join("\n"),
+};
+const putLanes = (m: { cardFile(path: string, bytes: Uint8Array): void }) => {
+  for (const [path, text] of Object.entries(LANES)) m.cardFile(`/games/lanes/${path}`, new TextEncoder().encode(text));
+};
+
 describe.runIf(built)("the module's event feed", () => {
   const FILM = { path: "/video/intro.rgb", bytes: new Uint8Array(320 * 240 * 2 * 20) };
   const config = sources.configYml;
@@ -233,10 +234,11 @@ describe.runIf(built)("the module's event feed", () => {
   }
 
   const pixels = (m: RunModule) => Array.from(m.screenPixels()).join(",");
+  const lamps = (m: RunModule) => readChains(m).map((c) => Array.from(c).join(",")).join("|");
 
   it("publishes a fed event in the pass that reaches its time, with the time it was fed with", async () => {
     const m = await fresh();
-    const start = runToGame(m, "free-play");
+    const start = runToGame(m, "free-play", 1);
     expect(start).not.toBeNull();
     m.dispatched();
     expect(m.feedEvent("ballDrained", 0, 0, laterUs(start!, 2500))).toBe(true);
@@ -251,7 +253,7 @@ describe.runIf(built)("the module's event feed", () => {
 
   it("keeps the order fed for events of one time, and pulls a bumper's coil with its hit", async () => {
     const m = await fresh();
-    const start = runToGame(m, "free-play")!;
+    const start = runToGame(m, "free-play", 1)!;
     m.dispatched();
     m.coilPulls();
     const t = laterUs(start, 1000);
@@ -261,14 +263,14 @@ describe.runIf(built)("the module's event feed", () => {
     m.step(1);
     expect(m.dispatched().events.map((e) => e.type)).toEqual(["rotorMoved", "solenoidHit", "rotorStopped"]);
     expect(m.coilPulls().map((p) => p.coil)).toEqual([1]);
-    expect(m.firmwareVersion()).toMatch(/^\d+\.\d+\.\d+ (debug|release)$/);
+    expect(m.firmwareVersion()).toMatch(/^\d+\.\d+\.\d+ (debug|release) [0-9a-f]{7}(-dirty)?$/);
     expect(m.contactsArmed()).toBe(true);
   });
 
   it("plays a recorded run back on a fresh module to the same events and the same screen", async () => {
     // the run: free play scores each move of the toggle switch, and the sea lion turns
     const a = await fresh();
-    const startA = runToGame(a, "free-play")!;
+    const startA = runToGame(a, "free-play", 3)!;
     a.dispatched();
     const rec = new Recorder({ firmware: a.firmwareVersion(), config, game: "free-play", seed: 3 }, startA);
     const inputs: [number, Parameters<RunModule["driverEvent"]>][] = [
@@ -291,12 +293,42 @@ describe.runIf(built)("the module's event feed", () => {
     const read = parseRecording(serializeRecording(recorded));
     if (!("run" in read)) throw new Error(read.error);
     const b = await fresh();
-    const startB = runToGame(b, read.run.game)!;
+    const startB = runToGame(b, read.run.game, read.run.seed)!;
     expect(startPlayback(b, read.run, startB)).toBe(true);
     const again = new Recorder({ firmware: "", config: "", game: "", seed: 0 }, startB);
     runFast(b, 3000, (e) => again.take(e));
     expect(again.finish(nowUs(b)).events).toEqual(recorded.events);
     expect(pixels(b)).toBe(pixels(a));
     expect(startPlayback(b, { ...read.run, game: "no-such-game" }, startB)).toBe(false);
+  });
+
+  it("plays a run of a game of the card back with its seed to the same lamps", async () => {
+    // the run: a bumper hit, which lights one of the three lanes as the seed draws
+    const a = await fresh();
+    putLanes(a);
+    const startA = runToGame(a, "lanes", 11)!;
+    expect(a.hostGame()).toBe("lanes");
+    a.dispatched();
+    const rec = new Recorder({ firmware: a.firmwareVersion(), config, game: a.hostGame(), seed: 11 }, startA);
+    runFast(a, 2000, (e) => rec.take(e));
+    expect(a.contactClosed(0)).toBe(true);
+    runFast(a, 300, (e) => rec.take(e));
+    const recorded = rec.finish(nowUs(a));
+    expect(recorded.events.filter(isDriverEvent).map((e) => e.type)).toEqual(["solenoidHit"]);
+
+    // the playback on a fresh module, whose card holds the game as well
+    const b = await fresh();
+    putLanes(b);
+    const startB = runToGame(b, recorded.game, recorded.seed)!;
+    expect(startPlayback(b, recorded, startB)).toBe(true);
+    runFast(b, 2300);
+    expect(lamps(b)).toBe(lamps(a));
+
+    // the same hit with another seed lights another lane
+    const c = await fresh();
+    putLanes(c);
+    expect(startPlayback(c, recorded, runToGame(c, recorded.game, 12345)!)).toBe(true);
+    runFast(c, 2300);
+    expect(lamps(c)).not.toBe(lamps(a));
   });
 });

@@ -1,0 +1,18 @@
+priority: 45
+title: "Sentry Hurry-Up"
+about: "Falls from its value to 1,000,000. The green ramp collects it and adds one to the bonus multiplier."
+timeout: 20s
+hurry:
+  sentry_pct: {from: 100, to: 10, over: 20s}
+steps:
+  - {text: "The green ramp counts sentries. Two start the hurry-up, then three, then four.", shots: [green]}
+  - {text: "It falls over {sentry.timeout} and multiplies by the hurry-ups already collected.", shots: [green]}
+  - {text: "Each collected one adds one to the bonus multiplier, up to 15.", shots: []}
+on:
+  "mode.sentry.started":
+    - "light green red"
+  "shot.green.collected":
+    - "score += sentry_base * sentry_pct / 100 * (1 + sentry_made)"
+    - "sentry_made += 1"
+    - "bonus_x = min(15, bonus_x + 1)"
+    - "stop"

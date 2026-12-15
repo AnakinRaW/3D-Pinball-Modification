@@ -679,14 +679,22 @@
 <rect x="958.5" y="476.4" width="7.2" height="33.8" fill="#1a1a1a" transform="rotate(90.0 977.1 493.3)"/>
 <rect x="970.0" y="476.4" width="7.2" height="33.8" fill="#f08a24" transform="rotate(90.0 977.1 493.3)"/>
 <rect x="1000.0" y="476.4" width="7.2" height="33.8" fill="#c9a227" transform="rotate(90.0 977.1 493.3)"/>
-<text x="382.7" y="414.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="382.7" y="447.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="382.7" y="480.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="382.7" y="513.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">4</text>
-<text x="382.7" y="546.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">5</text>
-<text x="382.7" y="579.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">6</text>
-<text x="382.7" y="612.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">7</text>
-<text x="382.7" y="645.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">8</text>
+<rect x="371.0" y="404.8" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="382.7" y="414.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
+<rect x="371.0" y="437.9" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="382.7" y="447.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">SCK</text>
+<rect x="370.5" y="472.1" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="382.7" y="479.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">MOSI</text>
+<rect x="370.8" y="504.5" width="23.9" height="10.5" rx="2" fill="#ffffff"/>
+<text x="382.7" y="512.9" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CS-A</text>
+<rect x="370.8" y="537.5" width="23.9" height="10.5" rx="2" fill="#ffffff"/>
+<text x="382.7" y="545.9" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CS-B</text>
+<rect x="370.5" y="572.1" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
+<text x="382.7" y="578.0" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CLOCK</text>
+<rect x="370.5" y="604.2" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
+<text x="382.7" y="611.6" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">MISO</text>
+<rect x="371.0" y="636.0" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
+<text x="382.7" y="645.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">GND</text>
 <text x="911.1" y="447.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">7</text>
 <text x="911.1" y="480.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">8</text>
 <text x="911.1" y="513.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">9</text>
@@ -1510,14 +1518,14 @@
 <circle cx="977.1" cy="1238.1" r="10.4" fill="#d5d9de" stroke="#3cbf4e" stroke-width="2.2"/>
 <circle cx="812.0" cy="1304.1" r="10.4" fill="#d5d9de" stroke="#1f4fd1" stroke-width="2.2"/>
 <circle cx="1043.1" cy="1304.1" r="10.4" fill="#d5d9de" stroke="#1f4fd1" stroke-width="2.2"/>
-<text x="382.7" y="1406.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="382.7" y="1373.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="382.7" y="1340.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="382.7" y="1307.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">4</text>
-<text x="382.7" y="1274.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">5</text>
-<text x="382.7" y="1241.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">6</text>
-<text x="382.7" y="1208.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">7</text>
-<text x="382.7" y="1175.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">8</text>
+<text x="382.7" y="1406.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
+<text x="382.7" y="1373.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">SCK</text>
+<text x="382.7" y="1339.9" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">MOSI</text>
+<text x="382.7" y="1307.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CS-A</text>
+<text x="382.7" y="1274.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CS-B</text>
+<text x="382.7" y="1240.3" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CLOCK</text>
+<text x="382.7" y="1207.8" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">MISO</text>
+<text x="382.7" y="1175.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">GND</text>
 <text x="911.1" y="1373.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">7</text>
 <text x="911.1" y="1340.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">8</text>
 <text x="911.1" y="1307.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">9</text>
@@ -1555,4 +1563,8 @@
 <text x="289.3" y="1242.1" text-anchor="end" font-size="11" font-weight="700" fill="#1f4fd1">CLOCK, pin 6</text>
 <text x="289.3" y="1209.0" text-anchor="end" font-size="11" font-weight="700" fill="#1f7a33">MISO, pin 7</text>
 <text x="289.3" y="1176.0" text-anchor="end" font-size="11" font-weight="700" fill="#1a1a1a">GND, pin 8</text>
+<rect x="932.2" y="1295.6" width="56.7" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="960.6" y="1307.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR-ISO</text>
+<path d="M 1062.3 1481.6 L 1062.3 1486.6 L 1090.0 1486.6 L 1090.0 1481.6" fill="none" stroke="#999999" stroke-width="1.2"/>
+<text x="1076.2" y="1502.9" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-IR-ISO</text>
 </svg>

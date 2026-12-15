@@ -1,7 +1,9 @@
 // The drawing of the machine, playfield.svg inline, with an overlay that rings the marked parts in a soft
 // halo and labels them. A click on a part selects the feature that shows it, or opens the part's card
 // where no feature does. In the studio a canvas over it paints the colors the firmware's lamps show, and
-// a click picks the effect's target. The wheel zooms around the pointer and a drag pans.
+// a click picks the effect's target. In the rules explorer it carries the rule card's numbered badges
+// and dims the playfield around the shots of the line in focus. The wheel zooms around the pointer and a
+// drag pans.
 import { useSignalEffect, type ReadonlySignal } from "@preact/signals";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { featureAt } from "../model/features";
@@ -10,8 +12,10 @@ import { RampSwitch } from "./RampSwitch";
 import { targetOf } from "./studio/tabs/lights/Lights";
 import type { Point } from "../model/playfield";
 import { placeLabels, LABEL_FONT, type Ring } from "../model/highlight";
-import type { Model, State } from "../state";
-import type { Moving } from "./View3D";
+import type { Badge } from "../model/rule-card";
+import { headAt, type Arrow } from "../model/rule-steps";
+import { watchesMachine, type Model, type State } from "../state";
+import type { Moving, Turn } from "./View3D";
 
 // the playfield's inner walls are 230 mm apart, so its middle lies at 115 mm
 const MIDDLE = 115;
@@ -23,6 +27,92 @@ const GLOW_MIN_MM = 4.5; // the reach of the smallest glow, so a strip LED stays
 const ZOOM_MAX = 8;
 const ZOOM_STEP = 1.0015; // the zoom factor for one pixel of wheel travel
 const DRAG_PX = 4; // a press that moves less than this is a click, not a pan
+const BADGE_R = 5; // mm, a rule card's badge
+const BADGE_FONT = 6; // mm, the badge's number
+const FOCUS_R = 16; // mm, the light around a shot of the line in focus
+// A step's band in mm: its width with and without its dark rim, a chevron on it as its half width, depth
+// and stroke, and the head at its front as its half width and length.
+const BAND = { width: 4.2, rim: 5.6, chevron: { half: 1.5, depth: 1.3, stroke: 0.7 }, head: { half: 4.6, length: 7 } };
+// a step's count and time on a dark tag beside its badge: the text's size and its width per character in
+// mm, and the tag's padding
+const NOTE = { font: 5, char: 3.4, pad: 2.2 };
+
+// What the rules explorer marks on the playfield: the rule card's badges with the line in focus, or a
+// rule's steps as arrows. shown holds how many chevrons of each arrow stand, which a clock moves; a
+// badge whose arrow names it appears once its arrow is laid down.
+export interface RuleMarks {
+  badges: (Badge & { arrow?: number })[];
+  focus: number | null;
+  arrows?: Arrow[];
+  shown?: ReadonlySignal<number[]>;
+  covers?: string[]; // the ramps above the arrows' shots, which show see-through
+}
+
+// a chevron and the head, each pointing along +x with its tip at the origin
+const CHEVRON_PATH = (() => {
+  const { half: h, depth: d, stroke: w } = BAND.chevron;
+  return `M ${-d} ${-h} L 0 0 L ${-d} ${h} L ${-d - w} ${h} L ${-w} 0 L ${-d - w} ${-h} Z`;
+})();
+const HEAD_PATH = `M 0 0 L ${-BAND.head.length} ${BAND.head.half} L ${-BAND.head.length} ${-BAND.head.half} Z`;
+const turned = (at: Point, angle: number) =>
+  `translate(${at[0].toFixed(2)} ${at[1].toFixed(2)}) rotate(${((angle * 180) / Math.PI).toFixed(1)})`;
+
+// The arrows of a rule's steps as bands along the ball's way: a dark rim, the band, chevrons on it and a
+// head at its front. The clock lays the picked step's band down from the flipper, and a done step's band
+// stands teal.
+function RuleArrows({ marks }: { marks: RuleMarks }) {
+  const shown = marks.shown?.value ?? [];
+  const arrows = marks.arrows ?? [];
+  return (
+    <g class="rule-arrows">
+      {arrows.map((a, i) => {
+        const n = shown[i] ?? a.chevrons.length;
+        const laid = a.chevrons.length === 0 ? a.length : (a.length * n) / a.chevrons.length;
+        const d = a.points.map((p, k) => `${k === 0 ? "M" : "L"} ${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(" ");
+        // the band ends under the head's back, and the head carries it on to the tip
+        const body = Math.max(0, laid - BAND.head.length + 1);
+        const dash = `${body.toFixed(2)} ${(a.length + 1).toFixed(2)}`;
+        const front = headAt(a.points, a.dists, laid);
+        return (
+          <g key={i} class={`rule-arrow${a.faded ? " faded" : ""}`} data-arrow={a.step} data-shown={Math.floor(n)}>
+            <path class="rule-band-rim" d={d} stroke-width={BAND.rim} stroke-dasharray={dash} />
+            <path class="rule-band" d={d} stroke-width={BAND.width} stroke-dasharray={dash} />
+            {a.chevrons
+              .filter((c) => c.dist < laid - BAND.head.length)
+              .map((c, j) => (
+                <path key={j} class="rule-chevron" d={CHEVRON_PATH} transform={turned(c.at, c.angle)} />
+              ))}
+            {laid > 0 && <path class="rule-head" d={HEAD_PATH} transform={turned(front.at, front.angle)} />}
+          </g>
+        );
+      })}
+      {marks.badges
+        .filter((b) => b.arrow === undefined || (shown[b.arrow] ?? 0) >= (arrows[b.arrow]?.chevrons.length ?? 0))
+        .map((b) => (
+          <g key={`${b.id}-${b.number}`} class="rule-badge" data-badge={b.number} data-at={b.id}>
+            <circle cx={b.at[0]} cy={b.at[1]} r={BADGE_R} />
+            <text x={b.at[0]} y={b.at[1] + BADGE_FONT / 3} font-size={BADGE_FONT} text-anchor="middle">
+              {b.number}
+            </text>
+            {b.note && (
+              <g class="rule-note">
+                <rect
+                  x={b.at[0] + BADGE_R + 1}
+                  y={b.at[1] - NOTE.font * 0.8}
+                  width={b.note.length * NOTE.char + 2 * NOTE.pad}
+                  height={NOTE.font * 1.6}
+                  rx={NOTE.font * 0.8}
+                />
+                <text x={b.at[0] + BADGE_R + 1 + NOTE.pad} y={b.at[1] + NOTE.font * 0.36} font-size={NOTE.font}>
+                  {b.note}
+                </text>
+              </g>
+            )}
+          </g>
+        ))}
+    </g>
+  );
+}
 
 export interface View {
   s: number;
@@ -136,9 +226,65 @@ function BallMark({ moving }: { moving: ReadonlySignal<Moving> }) {
   return at ? <circle class="virtual-ball" data-testid="ball" cx={at[0]} cy={at[1]} r={BALL_R} /> : null;
 }
 
+// The rule card's badges, and over the playfield a shade with a hole of light at each shot of the line
+// in focus.
+function RuleBadges({ marks, viewBox }: { marks: RuleMarks; viewBox: number[] }) {
+  const { badges, focus } = marks;
+  const lit = focus === null ? [] : badges.filter((b) => b.number === focus);
+  const [x, y, w, h] = viewBox as [number, number, number, number];
+  return (
+    <g class="rule-marks">
+      {focus !== null && (
+        <>
+          <mask id="rule-light">
+            <rect x={x} y={y} width={w} height={h} fill="white" />
+            {lit.map((b) => (
+              <circle key={`${b.id}-${b.number}`} cx={b.at[0]} cy={b.at[1]} r={FOCUS_R} fill="black" />
+            ))}
+          </mask>
+          <rect class="rule-shade" data-focus={focus} x={x} y={y} width={w} height={h} mask="url(#rule-light)" />
+        </>
+      )}
+      {badges.map((b) => (
+        <g
+          key={`${b.id}-${b.number}`}
+          class={`rule-badge${focus === b.number ? " focus" : focus !== null ? " faded" : ""}`}
+          data-badge={b.number}
+          data-at={b.id}
+        >
+          <circle cx={b.at[0]} cy={b.at[1]} r={BADGE_R} style={b.color ? { fill: b.color } : undefined} />
+          {!b.color && (
+            <text x={b.at[0]} y={b.at[1] + BADGE_FONT / 3} font-size={BADGE_FONT} text-anchor="middle">
+              {b.number}
+            </text>
+          )}
+        </g>
+      ))}
+    </g>
+  );
+}
+
 // onPart takes a click on a part that sets something off in place of the pick, where it returns true.
-// moving holds the ball of virtual play.
-export function Drawing({ model, state, onPart, moving }: { model: Model; state: State; onPart?: (id: string) => boolean; moving?: ReadonlySignal<Moving> }) {
+// moving holds the ball of virtual play, fired the parts a coil pulls or whose sensor fired, which
+// light up, and turned the parts that stand turned about a pivot, clockwise as the drawing shows them.
+// rules holds the rule card's badges in the rules explorer.
+export function Drawing({
+  model,
+  state,
+  onPart,
+  moving,
+  fired,
+  turned,
+  rules,
+}: {
+  model: Model;
+  state: State;
+  onPart?: (id: string) => boolean;
+  moving?: ReadonlySignal<Moving>;
+  fired?: Set<string>;
+  turned?: Turn[];
+  rules?: RuleMarks;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const markup = useMemo(
     () => ({ __html: prepareSvg(model.svg) }),
@@ -147,8 +293,8 @@ export function Drawing({ model, state, onPart, moving }: { model: Model; state:
   const [rings, setRings] = useState<Ring[]>([]);
   const [inspectRing, setInspectRing] = useState<Ring | null>(null);
   const hl = state.highlight.value;
-  // the play view shows the lamps as the studio does, and marks nothing
-  const play = state.view.value === "play";
+  // the views that watch the machine show the lamps as the studio does, and mark nothing
+  const play = watchesMachine(state.view.value);
   const studio = state.view.value === "studio" || play;
   // the Games view shows the machine as it stands, with no feature marked
   const plain = state.view.value === "games";
@@ -157,6 +303,7 @@ export function Drawing({ model, state, onPart, moving }: { model: Model; state:
     : state.inspected.value;
   const { pf } = model;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const coversKey = rules?.covers?.join(" ") ?? "";
 
   useEffect(() => {
     const root = host.current?.querySelector(
@@ -176,11 +323,13 @@ export function Drawing({ model, state, onPart, moving }: { model: Model; state:
       const it = pf.items.get(id);
       return it && "point" in it ? it.point : [MIDDLE, 0];
     };
-    // the ramps the switch bar hides, in every view but the play view, which plays with every ramp
+    // the ramps the switch bar hides, in every view but those that watch the machine, which show every ramp
     if (!play)
       state.hiddenRamps.value.forEach((id) =>
         byId(root, id)?.classList.add("sim-hidden"),
       );
+    // the ramps above the shots the rule's arrows point at
+    rules?.covers?.forEach((id) => byId(root, id)?.classList.add("sim-through"));
     if (plain) {
       setRings([]);
       setInspectRing(null);
@@ -224,7 +373,7 @@ export function Drawing({ model, state, onPart, moving }: { model: Model; state:
         ...measure(root, byId(root, inspected), anchorOf(inspected)),
       });
     } else setInspectRing(null);
-  }, [hl, inspected, pf, studio, plain, play, state.hiddenRamps.value]);
+  }, [hl, inspected, pf, studio, plain, play, state.hiddenRamps.value, coversKey]);
 
   const stage = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<View>(HOME);
@@ -296,8 +445,8 @@ export function Drawing({ model, state, onPart, moving }: { model: Model; state:
       dragged.current = false;
       return;
     }
-    // the play view takes no clicks on the machine, whose inputs come from the ball
-    if (state.view.value === "play") return;
+    // a view that watches the machine takes no clicks on it, whose inputs come from the ball or the replay
+    if (watchesMachine(state.view.value)) return;
     const item = resolveItem(pf, idsUp(e.target, host.current));
     if (state.view.value === "studio") {
       if (item && onPart?.(item.id)) return;
@@ -312,6 +461,29 @@ export function Drawing({ model, state, onPart, moving }: { model: Model; state:
     state.selected.value = f?.key ?? "";
     state.inspected.value = f || !item || item.id === FRAME ? null : item.id;
   };
+
+  // the parts that fired light up
+  const firedKey = [...(fired ?? [])].sort().join(" ");
+  useEffect(() => {
+    const root = host.current?.querySelector("svg.drawing");
+    if (!root) return;
+    root.querySelectorAll(".sim-fired").forEach((e) => e.classList.remove("sim-fired"));
+    for (const id of firedKey ? firedKey.split(" ") : []) byId(root, id)?.classList.add("sim-fired");
+  }, [firedKey, markup]);
+  // a turned part stands turned about its pivot, from where the drawing has it at rest
+  const turnKey = (turned ?? []).map((t) => `${t.id} ${t.pivot.join(" ")} ${t.radians}`).join("|");
+  useEffect(() => {
+    const root = host.current?.querySelector("svg.drawing");
+    if (!root) return;
+    for (const t of turned ?? []) {
+      const e = byId(root, t.id);
+      if (!e) continue;
+      const rest = e.getAttribute("data-rest") ?? e.getAttribute("transform") ?? "";
+      e.setAttribute("data-rest", rest);
+      const degrees = (t.radians * 180) / Math.PI;
+      e.setAttribute("transform", `rotate(${degrees.toFixed(2)} ${t.pivot[0]} ${t.pivot[1]}) ${rest}`.trim());
+    }
+  }, [turnKey, markup]);
 
   // paints the glow of every lamp and LED in the color the firmware gives it
   const paint = () => {
@@ -449,6 +621,7 @@ export function Drawing({ model, state, onPart, moving }: { model: Model; state:
               </g>
             );
           })}
+          {rules && (rules.arrows ? <RuleArrows marks={rules} /> : <RuleBadges marks={rules} viewBox={vb} />)}
           {moving && <BallMark moving={moving} />}
           {inspectRing && (
             <circle

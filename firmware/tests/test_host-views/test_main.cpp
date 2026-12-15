@@ -31,12 +31,18 @@
 //                    score, gives a single player the score large, and goes on at a tap
 //   games            the game choice reports Play, the gear and the status bulb, turns its ring of
 //                    cards from the last game to the first, and keeps Play off for a broken game
-//   settings         the four tiles report their pages, Status glows red for a fault, and the
-//                    switch of the animated background reports
-//   game-settings    Settings shows the row of a game with settings beside Service, and the
-//                    game's page lists its settings with their values, reports a tap and shows a
-//                    value anew
+//   settings         the menu's tiles and rows report their pages and Status glows red for a fault
+//   game-settings    Game settings lists the games and reports one, and a game's page lists its
+//                    settings with their values, reports a tap and shows a value anew
+//   game-stats       STATS shows the high scores, the champions and the kept values, its tabs
+//                    switch the lists, and a game without settings shows STATS alone
+//   rule-card        the rule card shows its heading and its lines without numbers, reports back
+//                    from the left edge, over a game from the right edge, and a game without a
+//                    card shows the empty line
+//   extras           the switches of Settings report and show their state
 //   levels           the levels show and report their values, each from 0 to 100 %
+//   three-levels     a page of three levels keeps each on the screen apart from the header and
+//                    the others, and each reports its value
 //   service          the steps report their pages, the firmware and the config show, and a change
 //                    of the lights' adapter asks first and warns before the larger one
 //   sensors          the ball sensors stand in a list that scrolls, each with its recording
@@ -86,9 +92,11 @@
 #include "host/views/post-game/high-scores-view.h"
 #include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
+#include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
-#include "host/views/settings/effects-view.h"
+#include "host/views/settings/extras-view.h"
+#include "host/views/settings/game-list-view.h"
 #include "host/views/settings/game-settings-view.h"
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
@@ -1205,6 +1213,10 @@ void testGames() {
     TEST_ASSERT_EQUAL_INT32(0, last.value);
     tapText(v.root(), LV_SYMBOL_SETTINGS);
     TEST_ASSERT_EQUAL_INT32(GamesView::SETTINGS, last.action);
+    // The info button beside Play opens the rule card of the game in the middle.
+    tap(v.built().object("rules"));
+    TEST_ASSERT_EQUAL_INT32(GamesView::RULES, last.action);
+    TEST_ASSERT_EQUAL_INT32(0, last.value);
     // The speaker beside the gear mutes, and shows crossed out once muted.
     tapText(v.root(), LV_SYMBOL_VOLUME_MAX);
     TEST_ASSERT_EQUAL_INT32(GamesView::MUTE, last.action);
@@ -1327,8 +1339,8 @@ void testGamesPreview() {
     TEST_ASSERT_EQUAL_INT32(2, last.value);
 }
 
-// settings: the four tiles and the Service row report their pages, Status glows red for a fault,
-// and a tile's detail with its icons fits the tile.
+// settings: the menu's four tiles and the rows of Game settings and Service report their pages,
+// Status glows red for a fault, and a tile's detail with its icons fits the tile.
 void testSettings() {
     Rig rig;
     SettingsView v;
@@ -1337,16 +1349,19 @@ void testSettings() {
     s.lights = "80 %";
     s.status = "1 fault";
     s.fault = true;
+    s.extras = "Background turns";
+    s.games = "3 games";
     v.build(rig.parent, s, pressed, nullptr);
     run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "MENU"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "3 games"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "Background turns"));
     const struct {
         const char* name;
         SettingsView::Action action;
-    } tiles[] = {{"SOUND", SettingsView::SOUND},
-                 {"LIGHTS", SettingsView::LIGHTS},
-                 {"STATUS", SettingsView::STATUS},
-                 {"EFFECTS", SettingsView::EFFECTS},
-                 {"Service", SettingsView::SERVICE}};
+    } tiles[] = {{"SOUND", SettingsView::SOUND},         {"LIGHTS", SettingsView::LIGHTS},
+                 {"STATUS", SettingsView::STATUS},       {"SETTINGS", SettingsView::EXTRAS},
+                 {"Game settings", SettingsView::GAMES}, {"Service", SettingsView::SERVICE}};
     for (const auto& t : tiles) {
         tapText(v.root(), t.name);
         TEST_ASSERT_EQUAL_INT32(t.action, last.action);
@@ -1369,37 +1384,75 @@ void testSettings() {
     TEST_ASSERT_TRUE(d.x2 < t.x2 && d.y2 < t.y2);
 }
 
-// game settings: Settings builds the game's row beside Service only for a game with settings, and
-// the game's page lists the settings with their values, reports a tap on one and shows its value
-// anew.
+// game settings: the list of Game settings shows each game with its detail and reports a tap with
+// the game's row, and a game's page lists the settings with their values, reports a tap on one and
+// shows its value anew.
+// rule card: the heading and the lines show without numbers, back reports from the left edge or
+// over a game from the right edge, and a game without a card shows the empty line.
+void testRuleCard() {
+    Rig rig;
+    RuleCardView v;
+    const RuleCardView::Line lines[] = {
+        {"TOP LANES", "Roll over all three lanes to light the next star."},
+        {"SCOOP", "Starts the lit mission."}};
+    RuleCardView::Card c;
+    c.heading = "STAR HUNT \u00B7 3 BALLS \u00B7 1 TO 4 PLAYERS";
+    c.lines = lines;
+    c.count = 2;
+    v.build(rig.parent, c, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "RULES"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), c.heading));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "TOP LANES"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "Starts the lit mission."));
+    // a line opens with a dot that holds no number
+    lv_obj_t* dot = lv_obj_get_child(v.built().object("line"), 0);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_obj_get_child_count(dot));
+    TEST_ASSERT_NULL(find(v.root(), "2"));
+    TEST_ASSERT_NULL(v.built().object("empty"));
+    TEST_ASSERT_NULL(v.built().object("close"));
+    // the lines come from rule-card-view.yml, and its line gives the objects of the last
+    TEST_ASSERT_EQUAL_PTR(find(v.root(), "SCOOP"), v.built().object("title"));
+    tapText(v.root(), LV_SYMBOL_LEFT);
+    TEST_ASSERT_EQUAL_INT32(RuleCardView::BACK, last.action);
+
+    c.count = 0;
+    c.inGame = true;
+    v.build(rig.parent, c, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(v.built().object("empty"));
+    TEST_ASSERT_NULL(v.built().object("back"));
+    TEST_ASSERT_NULL(find(v.root(), "TOP LANES"));
+    last = {};
+    tapText(v.root(), "\uF054\uF054");
+    TEST_ASSERT_EQUAL_INT32(RuleCardView::BACK, last.action);
+}
+
 void testGameSettings() {
     Rig rig;
-    SettingsView settings;
-    SettingsView::State s;
-    settings.build(rig.parent, s, pressed, nullptr);
+    GameListView list;
+    const GameListView::Game games[] = {{"Free Play", "No settings, stats only"},
+                                        {"Star Hunt", "4 settings"}};
+    list.build(rig.parent, games, 2, pressed, nullptr);
     run();
-    TEST_ASSERT_NULL(settings.built().object("game"));
-    lv_area_t service;
-    lv_obj_get_coords(settings.built().object("service"), &service);
-    const int32_t full = service.x2 - service.x1;
-    s.game = "Star Hunt";
-    settings.build(rig.parent, s, pressed, nullptr);
-    run();
-    TEST_ASSERT_NOT_NULL(find(settings.root(), "Star Hunt"));
-    tapText(settings.root(), "Star Hunt");
-    TEST_ASSERT_EQUAL_INT32(SettingsView::GAME, last.action);
-    lv_area_t game;
-    lv_obj_get_coords(settings.built().object("service"), &service);
-    lv_obj_get_coords(settings.built().object("game"), &game);
-    TEST_ASSERT_TRUE(service.x2 - service.x1 < full);
-    TEST_ASSERT_TRUE(service.x2 < game.x1);
+    TEST_ASSERT_NOT_NULL(find(list.root(), "GAME SETTINGS"));
+    TEST_ASSERT_NOT_NULL(find(list.root(), "No settings, stats only"));
+    tapText(list.root(), "Star Hunt");
+    TEST_ASSERT_EQUAL_INT32(GameListView::GAME, last.action);
+    TEST_ASSERT_EQUAL_INT32(1, last.value);
+    // the rows come from game-list-view.yml, and its row gives the objects of the last
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(list.root(), "Star Hunt")),
+                          list.built().object("game"));
+    tapText(list.root(), LV_SYMBOL_LEFT);
+    TEST_ASSERT_EQUAL_INT32(GameListView::BACK, last.action);
 
     GameSettingsView v;
-    const GameSettingsView::Setting list[] = {{"Balls", "3"}, {"Difficulty", "normal"}};
-    v.build(rig.parent, "STAR HUNT", list, 2, pressed, nullptr);
+    const GameSettingsView::Setting rows[] = {{"Balls", "3"}, {"Difficulty", "normal"}};
+    v.build(rig.parent, "STAR HUNT", rows, 2, GameSettingsView::Stats{}, false, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "STAR HUNT"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "normal"));
+    TEST_ASSERT_FALSE(v.statsShown());
     tapText(v.root(), "Difficulty");
     TEST_ASSERT_EQUAL_INT32(GameSettingsView::SETTING, last.action);
     TEST_ASSERT_EQUAL_INT32(1, last.value);
@@ -1413,19 +1466,67 @@ void testGameSettings() {
     TEST_ASSERT_EQUAL_INT32(GameSettingsView::BACK, last.action);
 }
 
-// effects: Effects lists a switch for the animated background and one for the boot film, each
-// reports off and then on, and a switch built off shows off.
-void testEffects() {
+// game stats: STATS shows the places, the champions and the values a game keeps, its tab switches
+// the lists and shows Reset stats, which reports, and a game without settings shows STATS alone
+// with the empty list's line.
+void testGameStats() {
     Rig rig;
-    EffectsView v;
-    EffectsView::State s;
+    GameSettingsView v;
+    const GameSettingsView::Setting rows[] = {{"Balls", "3"}};
+    const GameSettingsView::Entry entries[] = {{"ANNA", 1204500}, {"BEN", 987250}};
+    const GameSettingsView::Record records[] = {{"Sea Lion Spinner", "BEN", 42}};
+    const GameSettingsView::Stat values[] = {{"Games played", 37}};
+    GameSettingsView::Stats stats;
+    stats.entries = entries;
+    stats.entryCount = 2;
+    stats.records = records;
+    stats.recordCount = 1;
+    stats.values = values;
+    stats.valueCount = 1;
+    v.build(rig.parent, "STAR HUNT", rows, 1, stats, false, pressed, nullptr);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(v.built().object("stats")));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(v.built().object("reset")));
+    tapText(v.root(), "STATS");
+    TEST_ASSERT_EQUAL_INT32(GameSettingsView::STATS_TAB, last.action);
+    TEST_ASSERT_TRUE(v.statsShown());
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(v.built().object("settings")));
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(v.built().object("stats")));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "ANNA"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1,204,500"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "Sea Lion Spinner"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "Games played"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "37"));
+    TEST_ASSERT_NULL(find(v.root(), "No high scores yet"));
+    tapText(v.root(), "RESET STATS");
+    TEST_ASSERT_EQUAL_INT32(GameSettingsView::RESET, last.action);
+    tapText(v.root(), "SETTINGS");
+    TEST_ASSERT_EQUAL_INT32(GameSettingsView::SETTINGS_TAB, last.action);
+    TEST_ASSERT_FALSE(v.statsShown());
+
+    GameSettingsView::Stats none;
+    v.build(rig.parent, "FREE PLAY", nullptr, 0, none, false, pressed, nullptr);
+    run();
+    TEST_ASSERT_TRUE(v.statsShown());
+    TEST_ASSERT_NULL(v.built().object("tab_settings"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "No high scores yet"));
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(v.built().object("reset")));
+}
+
+// extras: Settings lists a switch for the animated background, one for the boot film and one for
+// replays, each reports off and then on, and a switch built off shows off.
+void testExtras() {
+    Rig rig;
+    ExtrasView v;
+    ExtrasView::State s;
     v.build(rig.parent, s, pressed, nullptr);
     run();
     const struct {
         const char* title;
-        EffectsView::Action action;
-    } switches[] = {{"Animated background", EffectsView::ANIMATED},
-                    {"Boot film", EffectsView::BOOT_FILM}};
+        ExtrasView::Action action;
+    } switches[] = {{"Animated background", ExtrasView::ANIMATED},
+                    {"Boot film", ExtrasView::BOOT_FILM},
+                    {"Replays", ExtrasView::REPLAYS}};
     for (const auto& sw : switches) {
         presses = 0;
         tapText(v.root(), sw.title);
@@ -1436,13 +1537,15 @@ void testEffects() {
         TEST_ASSERT_EQUAL_UINT32(2, presses);
     }
     tapText(v.root(), LV_SYMBOL_LEFT);
-    TEST_ASSERT_EQUAL_INT32(EffectsView::BACK, last.action);
+    TEST_ASSERT_EQUAL_INT32(ExtrasView::BACK, last.action);
     s.bootFilm = false;
+    s.replays = false;
     v.build(rig.parent, s, pressed, nullptr);
     run();
     TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Boot film"))));
+    TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Replays"))));
     TEST_ASSERT_TRUE(controls::isOn(lv_obj_get_parent(find(v.root(), "Animated background"))));
-    // the switches come from effects-view.yml
+    // the switches come from extras-view.yml
     TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "Boot film")),
                           v.built().object("boot_film"));
 }
@@ -1474,6 +1577,45 @@ void testLevels() {
     TEST_ASSERT_EQUAL_INT32(controls::SLIDER_MAX, v.level(1));
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(LevelsView::BACK, last.action);
+}
+
+// three-levels: a page of three levels keeps each on the screen apart from the header and the
+// others, and each reports its value.
+void testThreeLevels() {
+    Rig rig;
+    LevelsView v;
+    LevelsView::Levels l;
+    l.title = "LIGHTS";
+    l.fill = controls::Fill::LIGHT;
+    l.count = LevelsView::MOST;
+    l.names[0] = "PLAYFIELD";
+    l.names[1] = "AMBIENT";
+    l.names[2] = "SCREEN";
+    l.values[0] = 80;
+    l.values[1] = 60;
+    l.values[2] = 40;
+    v.build(rig.parent, l, pressed, nullptr);
+    run();
+    const char* names[] = {"PLAYFIELD", "AMBIENT", "SCREEN"};
+    const LevelsView::Action actions[] = {LevelsView::FIRST, LevelsView::SECOND, LevelsView::THIRD};
+    int32_t above = controls::HEADER_PX + controls::BULBS_PX;
+    for (uint8_t i = 0; i < LevelsView::MOST; ++i) {
+        lv_obj_t* name = find(v.root(), names[i]);
+        TEST_ASSERT_NOT_NULL(name);
+        lv_area_t box;
+        lv_obj_get_coords(lv_obj_get_parent(name), &box);
+        TEST_ASSERT_GREATER_OR_EQUAL_INT32(above, box.y1);
+        TEST_ASSERT_LESS_OR_EQUAL_INT32(H - 1, box.y2);
+        above = box.y2 + 1;
+        // the level's plus, at the right end of its slider
+        tapAt(W - 30, box.y1 + 20 + 22);
+        TEST_ASSERT_EQUAL_INT32(actions[i], last.action);
+        TEST_ASSERT_EQUAL_INT32(l.values[i] + controls::STEP_PERCENT, last.value);
+        TEST_ASSERT_EQUAL_INT32(l.values[i] + controls::STEP_PERCENT, v.level(i));
+    }
+    // the levels come from levels-view.yml, stacked, and the spread pair stays unbuilt
+    TEST_ASSERT_EQUAL_PTR(lv_obj_get_parent(find(v.root(), "SCREEN")), v.built().object("bottom"));
+    TEST_ASSERT_NULL(v.built().object("first"));
 }
 
 // service: the steps report their pages, the firmware and the config show, and a change of the
@@ -2034,8 +2176,11 @@ int main() {
     RUN_TEST(testGamesPreview);
     RUN_TEST(testSettings);
     RUN_TEST(testGameSettings);
-    RUN_TEST(testEffects);
+    RUN_TEST(testGameStats);
+    RUN_TEST(testRuleCard);
+    RUN_TEST(testExtras);
     RUN_TEST(testLevels);
+    RUN_TEST(testThreeLevels);
     RUN_TEST(testService);
     RUN_TEST(testSensors);
     RUN_TEST(testRecordSensor);

@@ -1,0 +1,8 @@
+priority: 89
+title: Crawl Save
+about: Twenty seconds of ball save on each level of the crawl.
+timeout: 20s
+lamps:
+  drain: green
+on:
+  ball_drained: {do: ball.add, take: true}

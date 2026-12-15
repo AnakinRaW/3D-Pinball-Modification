@@ -57,7 +57,7 @@ A game runs through phases. The host moves it from one phase to the next once th
 
 Every game meets these requirements, whether it is written in C++ or in [`game.yml`](game-files.md):
 
-- A game has at most four players. `players()` gives how many play, `currentPlayer()` whose turn it is and `score()` each player's score. The host reads the count and the scores once Play ends.
+- A game has at most four players. `players()` gives how many play, `currentPlayer()` whose turn it is and `score()` each player's score. The host reads the count and the scores after every pass while the game runs, for the [replay](replays.md), and once Play ends.
 - A player joins during the first player's first ball, up to four. `joinable()` says when, and `addPlayer()` adds the player.
 - A game shows its players where its slide puts the widget `players`, or not at all. [`game/players-strip.h`](../../firmware/src/game/players-strip.h) fills that widget from the game's players.
 - A game keeps no high scores. The host keeps each game's list in `/games/<id>/highscores.yml`. After every game the host asks the players for their [names](../../firmware/src/host/views/post-game/choose-name-view.h), compares the scores with the list, writes it and shows it. Without a card, the built-in game's list lasts until power-off. The names the players entered stand in `/names.yml` at the card's root.

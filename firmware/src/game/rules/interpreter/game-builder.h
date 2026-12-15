@@ -36,6 +36,10 @@ public:
     /// Stops the mode this long after its start, as failed.
     ModeBuilder& timeout(uint32_t ms);
 
+    /// Stops the mode, as failed, after the milliseconds an expression gives at its start, such as
+    /// "rescue_s * 1s".
+    ModeBuilder& timeoutFrom(const char* line);
+
     /// Keeps the mode through a ball's end, until Play ends.
     ModeBuilder& runsPlay();
 
@@ -57,15 +61,33 @@ public:
     ModeBuilder& slide(const char* name);
 
     /// Lights a lamp, a named group or a strip of the cabinet in a color while the mode runs.
-    ModeBuilder& lamp(const char* name, LampColor color);
+    ///
+    /// @param when  A condition, such as "rank >= 2", which lights it only while it holds,
+    ///              nullptr for the whole of the mode.
+    ModeBuilder& lamp(const char* name, LampColor color, const char* when = nullptr);
+
+    /// Lights a lamp as lamp() does, with an effect over a period.
+    ///
+    /// @param periodMs  One blink or one pulse, 0 for the default.
+    /// @param with      The second color of the blink or the pulse, which it lacks without one.
+    ModeBuilder& lamp(const char* name, LampColor color, LampEffect effect, uint32_t periodMs,
+                      std::initializer_list<LampColor> with = {});
 
     /// Holds a timer, which counts down from @p ms and raises timer.<name>.done. A tick raises
     /// timer.<name>.tick at its interval.
     ModeBuilder& timer(TimerName timer, uint32_t ms, uint32_t tickMs = 0);
 
+    /// Holds a timer as timer() does, whose time an expression gives at each start, such as
+    /// "save_s * 1s".
+    ModeBuilder& timerFrom(TimerName timer, const char* time, uint32_t tickMs = 0);
+
     /// Holds a counter, which counts the events toward @p target.
     ModeBuilder& counter(CounterName counter, std::initializer_list<GameEvent> events,
                          int32_t target, bool repeat = false);
+
+    /// Holds a counter whose target an expression gives, such as "need + 1", read at each count.
+    ModeBuilder& counter(CounterName counter, std::initializer_list<GameEvent> events,
+                         const char* target, bool repeat = false);
 
     /// Holds an accrual, which collects each of the events once in any order.
     ModeBuilder& accrual(AccrualName accrual, std::initializer_list<GameEvent> events,
@@ -73,20 +95,33 @@ public:
 
     /// Holds a sequence, which follows the events, each within @p windowMs of the one before.
     ///
-    /// @param ordered  True follows them in their order, false any of them at any time.
+    /// @param windowMs  0 gives a run that its time never breaks.
+    /// @param ordered   True follows them in their order, false each of them once in any order.
+    /// @param breaks    Events that break a run.
     ModeBuilder& sequence(SequenceName sequence, std::initializer_list<GameEvent> events,
-                          uint32_t windowMs, bool ordered = true, bool repeat = false);
+                          uint32_t windowMs, bool ordered = true, bool repeat = false,
+                          std::initializer_list<GameEvent> breaks = {});
 
     /// Holds an award list of @p count awards, numbered from 0.
     ///
     /// @param weights  A weighted list's weights, one for each award.
+    /// @param when     The condition that lets each award go out, nullptr for none, one for each
+    ///                 award or none at all.
     ModeBuilder& awards(AwardsName awards, uint8_t count,
                         AwardList::Order order = AwardList::Order::LISTED,
-                        std::initializer_list<uint8_t> weights = {});
+                        std::initializer_list<uint8_t> weights = {},
+                        std::initializer_list<const char*> when = {});
 
     /// Lets a variable fall from @p from to @p to over @p overMs from the mode's start, and
     /// raises hurry.<variable>.done at the end.
     ModeBuilder& hurry(HurryName hurry, int64_t from, int64_t to, uint32_t overMs);
+
+    /// Lets a variable fall as hurry() does, from the value of an expression at the mode's start.
+    ModeBuilder& hurry(HurryName hurry, const char* from, int64_t to, uint32_t overMs);
+
+    /// Lets a variable fall as hurry() does, its values and its time each from an expression at
+    /// its start.
+    ModeBuilder& hurry(HurryName hurry, const char* from, const char* to, const char* over);
 
     /// Holds a choice among buttons of the mode's slide, which opens as the mode starts.
     ///
@@ -136,10 +171,28 @@ public:
                           uint8_t size = 1);
 
     /// Multiplies every addition to the variable declared last by another variable.
-    GameBuilder& times(const char* by);
+    ///
+    /// @param per  The multiplier's value that multiplies by 1, such as 10 for a multiplier in
+    ///             tenths.
+    GameBuilder& times(const char* by, int64_t per = 1);
+
+    /// Gives each entry of the list declared last a start value, in order, as numbers written
+    /// out, such as "25".
+    GameBuilder& starts(std::initializer_list<const char*> values);
 
     /// Makes the variable declared last a champion category with a title.
     GameBuilder& champion(const char* title);
+
+    /// Gives the machine variable declared last the title the page of the game's statistics
+    /// shows it under.
+    GameBuilder& title(const char* text);
+
+    /// Adds a line to the game's rule card, after the lines before. A line past CARD_LINES is
+    /// left out.
+    ///
+    /// @param title  The feature in capitals, such as "TAP".
+    /// @param text   One sentence on it.
+    GameBuilder& card(const char* title, const char* text);
 
     /// Runs action lines when the intro begins, and ends the intro once a condition holds.
     ///

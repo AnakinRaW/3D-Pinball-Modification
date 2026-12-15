@@ -58,12 +58,13 @@ function saveRun(): void {
   URL.revokeObjectURL(url);
 }
 
-// The machine's display, drawn each frame it changes, taking the finger as its touch panel.
-function PlayDisplay({ module }: { module: ScreenModule }) {
+// The machine's display, drawn each frame it changes, taking the finger as its touch panel where touch
+// is on.
+export function PlayDisplay({ module, touch = true }: { module: ScreenModule; touch?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<TouchInput | null>(null);
   useEffect(() => {
-    input.current = new TouchInput(module);
+    input.current = touch ? new TouchInput(module) : null;
     const ctx = canvas.current?.getContext("2d") ?? null;
     let shownRectangles = -1;
     let frame = 0;
@@ -83,7 +84,7 @@ function PlayDisplay({ module }: { module: ScreenModule }) {
       cancelAnimationFrame(frame);
       input.current?.release();
     };
-  }, [module]);
+  }, [module, touch]);
   const at = (e: PointerEvent) => screenPoint(e.clientX, e.clientY, (e.currentTarget as HTMLCanvasElement).getBoundingClientRect());
   return (
     <canvas
@@ -170,7 +171,8 @@ export function PlayView({ model, state }: { model: Model; state: State }) {
         <div class="play-display sunburst">{m && on ? <PlayDisplay module={m} /> : <div class="play-screen dark" data-testid="play-dark" />}</div>
         <div class="play-body">
           <div class="play-actions" role="toolbar" aria-label="Game">
-            <button class="plate gold" data-action="play-start" disabled={starting || !game || game.source !== "firmware"} onClick={() => void start(model)}>
+            {/* the simulated card holds the repository's games beside the firmware's, and none of the memory card's */}
+            <button class="plate gold" data-action="play-start" disabled={starting || !game || game.source === "card"} onClick={() => void start(model)}>
               <span class="glyph" data-glyph={on ? "restart" : "play"} aria-hidden="true" />
               {on ? "Restart" : starting ? "Starting" : "Start"}
             </button>

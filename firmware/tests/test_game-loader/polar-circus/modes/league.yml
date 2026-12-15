@@ -1,0 +1,27 @@
+priority: 60
+title: League
+about: A two-ball multiball. Five jackpots light a super jackpot at the scoop.
+start_on: [counter.league_call.done]
+stop_on: [multiball.ended]
+lamps:
+  arrow_left_inner: blue
+  arrow_center: blue
+  arrow_right: blue
+  insert_3: blue
+counters:
+  league_j: {events: [shot.green.hit, shot.blue.hit, shot.red.hit], target: 5}
+sequences:
+  league_super: {events: [counter.league_j.done, shot.scoop.hit], within: 30s}
+steps:
+  - {text: "The first green ramp of a game starts tryouts. {trials.target} ramps raise the rank up to 4.", shots: [green], object: trials}
+  - {text: "Tryouts done, or three sea lion spins, start a match of {match.timeout}. The blue ramp wins it.", shots: [whirlpool, blue], object: caught}
+  - {text: "Three won matches start the league multiball with a second ball.", shots: [scoop]}
+  - {text: "Each ramp is a jackpot. {league_j.target} jackpots light the super jackpot at the scoop.", shots: [ramps], object: league_j}
+  - {text: "The super jackpot within {league_super.time} pays 8,000,000 times the rank and the league token.", shots: [scoop], object: league_super}
+on:
+  mode.league.started: ball.add
+  shot.green.hit: score += 1000000 * league_x
+  shot.blue.hit: score += 1000000 * league_x
+  shot.red.hit: score += 1000000 * league_x
+  combo.ramp_run.advanced: "league_x = min(5, league_x + 1)"
+  sequence.league_super.done: "score += 8000000 * max(1, rank)"

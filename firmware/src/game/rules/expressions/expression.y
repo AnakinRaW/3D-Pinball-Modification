@@ -7,10 +7,11 @@
    The lexer in expression.cpp splits a line into the tokens below. Spaces and tabs may stand
    between any two tokens. A number is whole, and the unit s gives milliseconds, so 2s reads as
    2000 and 500ms as 500. A name is a run of letters, digits and underscores, its parts joined
-   with dots, such as score, event.x or scoop.holding. and, or, not and the functions are no
+   with dots, such as score, event.x or scoop.holding. and, or, not, of and the functions are no
    names.
 
-   An action line is an assignment where its first name is followed by [, =, += or -=. Any other
+   An action line is an assignment where its first name is followed by [, =, += or -=, or where
+   it opens with of and a parenthesis, which names another player's variable. Any other
    action line names a command, such as start or scoop.eject. A command's arguments stand apart
    by spaces, each a word, a number, a name or a value in parentheses. Which argument is a word
    and which a value is set by the command. */
@@ -57,6 +58,7 @@ void exprerror(ExpressionParser& p, const char* message);
 %token FUNCTION_TWO    /* min, max and random */
 %token LIST_FUNCTION   /* sum and count */
 %token LIST_SEARCH "find"
+%token PLAYER_OF "of"
 %token OPEN "(" CLOSE ")" OPEN_INDEX "[" CLOSE_INDEX "]" COMMA ","
 %token SET "=" INCREASE "+=" DECREASE "-="
 %token OR "or" AND "and" NOT "not"
@@ -102,7 +104,7 @@ expression:
 
 /* A name reads a variable, a field of the event or a state. An index follows a list variable
    alone. A name before a name in parentheses reads a state that takes a name, such as
-   completed(missions). */
+   completed(missions). of reads a variable of a player, counted from 1, such as of(score, 2). */
 primary:
     NUMBER                          { p.constant($1); }
   | NAME                            { if (!p.name($1)) YYABORT; }
@@ -112,6 +114,8 @@ primary:
   | LIST_FUNCTION "(" NAME ")"      { if (!p.list($1, $3)) YYABORT; }
   | LIST_SEARCH "(" NAME "," expression ")"
                                     { if (!p.list($1, $3)) YYABORT; }
+  | "of" "(" NAME { if (!p.playerOpens($3)) YYABORT; } "," expression ")"
+                                    { p.playerItem($3); }
   | FUNCTION_ONE "(" expression ")" { p.call($1, 1); }
   | FUNCTION_TWO "(" expression "," expression ")"
                                     { p.call($1, 2); }
@@ -121,6 +125,7 @@ primary:
 action:
     target assignment expression          { p.store($1, $2, false); }
   | indexed_target assignment expression  { p.store($1, $2, true); }
+  | player_target assignment expression   { p.storePlayer($1, $2); }
   | command
   ;
 
@@ -133,6 +138,11 @@ target:
 indexed_target:
     NAME "[" { if (!p.listTarget($1, $$)) YYABORT; } expression "]"
                                     { if (!p.targetIndex($1, $3, $4)) YYABORT; }
+  ;
+
+/* of names a variable of a player, counted from 1, such as of(score, 2) += 1000. */
+player_target:
+    "of" "(" NAME { if (!p.playerOpens($3)) YYABORT; } "," expression ")" { $$ = $3; }
   ;
 
 command:

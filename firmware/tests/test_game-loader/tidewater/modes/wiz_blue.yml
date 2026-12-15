@@ -1,0 +1,9 @@
+priority: 70
+group: wizards
+title: Wizard Blue
+about: Every major shot lit in blue scores the color's skull value. The green ramp triples it in the first five seconds.
+timeout: 45s
+on:
+  mode.wiz_blue.started: [light majors blue, "skull_lit[1] = 1"]
+  group.majors.collected: "score += skull[1] * (1 + 2 * (event.source == 0 and timer.wiz_blue.remaining > 40s))"
+  group.majors.cleared: ["score += 10 * skull[1]", complete]

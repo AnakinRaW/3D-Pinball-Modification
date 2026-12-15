@@ -46,11 +46,14 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(game({ ...base, colour: "red" })).toBe(false);
     expect(game({ ...base, settings: { level: { label: "Level" } } })).toBe(false); // no default
     expect(game({ ...base, variables: { bonus: { scope: "team" } } })).toBe(false);
+    expect(game({ ...base, variables: { prices: { value: [250, 500, 750] } } })).toBe(true);
+    expect(game({ ...base, variables: { prices: { value: [250, "much"] } } })).toBe(false);
     expect(game({ ...base, shots: { left: { lamp: "lane_1" } } })).toBe(false); // event missing
 
     expect(mode({ priority: 10, timers: { hurry: "20s", clock: { time: 1500, tick: "1s" } } })).toBe(true);
     expect(mode({ timers: { clock: { tick: "1s" } } })).toBe(false); // time missing
-    expect(mode({ timers: { clock: "soon" } })).toBe(false);
+    expect(mode({ timers: { clock: "save_s * 1s" } })).toBe(true); // a time from an expression
+    expect(mode({ timers: { clock: ["20s"] } })).toBe(false);
     expect(mode({ counters: { hits: { events: "hit", target: 3 } } })).toBe(true);
     expect(mode({ accruals: { lanes: { events: ["a", "b"], target: 3 } } })).toBe(false);
     expect(mode({ lamps: { lane_1: "purple" } })).toBe(false);
@@ -70,4 +73,18 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(mode({ kind: "bonus" })).toBe(true);
     expect(mode({ kind: "wizard" })).toBe(false); // bonus is the only kind
   }, 20_000);
+
+  it("takes the rule card, the words of the shots and the steps of a mode", () => {
+    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    const game = ajv.compile(m.gameSchema(true));
+    const mode = ajv.compile(m.gameSchema(false));
+    const base = { format: 1, title: "Test" };
+    const scoop = { event: "ball_in_scoop", title: "Scoop", place: "scoop", from: "right", path: ["spinner"] };
+    expect(game({ ...base, shots: { scoop }, card: [{ title: "SCOOP", text: "Starts it.", shots: ["scoop"], explore: "rescue" }] })).toBe(true);
+    expect(game({ ...base, shots: { scoop: { ...scoop, from: "middle" } } })).toBe(false);
+    expect(game({ ...base, card: [{ title: "SCOOP" }] })).toBe(false); // text missing
+    expect(game({ ...base, card: { scoop: { title: "SCOOP", text: "Starts it." } } })).toBe(false); // a list
+    expect(mode({ title: "Rescue", about: "Free the sea lion.", steps: [{ text: "Hit it {hits.target} times.", shots: "sea_lion", object: "hits" }] })).toBe(true);
+    expect(mode({ steps: [{ shots: ["scoop"] }] })).toBe(false); // text missing
+  });
 });

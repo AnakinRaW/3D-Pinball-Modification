@@ -1,0 +1,11 @@
+priority: 34
+title: Ritual Lit
+about: The green ramp, the blue ramp and the red ramp in a row start the ritual.
+sequences:
+  open: {events: [shot.green.hit, shot.blue.hit, shot.red.hit], within: 20s, ordered: true}
+lamps:
+  arrow_left_inner: blue
+  arrow_center: blue
+  arrow_right: blue
+on:
+  sequence.open.done: [start ritual, complete]

@@ -23,19 +23,44 @@ The module measures 81.3 mm by 62.5 mm. A printed frame holds the module by its 
 
 A display board carries the Adafruit 757 and the FPC board A3. A flat flex cable runs from A3 to a second FPC board, A4, which lies flat beside the module. A4 is wired to the module's 8-bit header in reverse order, its pin 1 to the header's pin 20. Pins 13 to 20 also swap within their pairs, so the wires that run down to the header do not cross. Pin 13 swaps with 14, and so on up to 19 with 20.
 
+With the type B cable, the [display board](display-board.svg) holds only with A3's header soldered to the face that puts pin 1 at the left, seen from above with the socket at the top. With the header on the other face, pin 1 sits at the right. The board then takes the [layout for the mirrored pins](display-board-mirrored.svg).
+
 ![Display schematic](display-schematic.svg)
 
 ### Bus
 
 The data lines D0 to D7 run from pins [22](../../pin-assignment.md "D0 to the display"), [23](../../pin-assignment.md "D1 to the display"), [20](../../pin-assignment.md "D2 to the display"), [21](../../pin-assignment.md "D3 to the display"), [38](../../pin-assignment.md "D4 to the display"), [39](../../pin-assignment.md "D5 to the display"), [26](../../pin-assignment.md "D6 to the display") and [27](../../pin-assignment.md "D7 to the display"). 
 
-FlexIO3 is a programmable I/O block of the i.MX RT. FlexIO3's timer drives WR on pin [17](../../pin-assignment.md "WR to the display") and puts one byte on the data lines with each strobe. CS on pin [28](../../pin-assignment.md "CS to the display controller") and D/C on pin [29](../../pin-assignment.md "D/C to the display") are plain digital outputs.
+FlexIO3 is a programmable I/O block of the i.MX RT. It puts one byte on the data lines with each write, and one of its timers drives WR on pin [17](../../pin-assignment.md "WR to the display"). CS on pin [28](../../pin-assignment.md "CS to the display controller") and D/C on pin [29](../../pin-assignment.md "D/C to the display") are plain digital outputs.
 
 The driver sets the bus pins to their weakest drive and their slow slew rate. WR then rises too gently to ring, so the display takes each byte exactly once. That edge is still fast enough for FlexIO3's clock.
+
+The data lines change at the start of each write. WR falls once their edges have ended. It rises in the middle of the write, where the panel takes the byte, and its rising edge has ended before the data lines change again. A data edge that couples into WR therefore finds WR away from its threshold. One timer clocks the data out, and a second follows it with that delay and drives WR.
 
 The display only receives, so the display board holds RD at 5 V. RD reaches it over the flat flex cable like every other line. CCS is tied to 3.3Vout, which keeps the module's card socket off. MOSI is tied to GND at pin 1 of the SPI header. RST and the touch controller's IRQ run over the cable as well and end unconnected on the display board.
 
 IM0 to IM3, MISO and CD stay unconnected as well. The module's jumpers set the 8-bit mode. Pins named alike on both headers are one line on the module. On the SPI header, CLK carries C/D and D/C carries WR. These two and that header's CS stay open.
+
+### Cable
+
+The bus cable has three housings at each end and joins its ends by signal. At the Teensy each housing holds one group of the bus's pins. At the display board each housing holds lines of one row of A3, so no line crosses another on the board. The bus lines are blue and the two GND wires black.
+
+| Signal | Teensy end | Display end |
+|---|---|---|
+| GND | J-MB-DISP-A pin 1 | J-DISP-2 pin 1 |
+| D1 | J-MB-DISP-A pin 2 | J-DISP-1 pin 2 |
+| D0 | J-MB-DISP-A pin 3 | J-DISP-3 pin 3 |
+| D3 | J-MB-DISP-A pin 4 | J-DISP-1 pin 3 |
+| D2 | J-MB-DISP-A pin 5 | J-DISP-3 pin 4 |
+| WR | J-MB-DISP-A pin 6 | J-DISP-2 pin 2 |
+| Backlight | J-MB-DISP-B pin 1 | J-DISP-3 pin 2 |
+| D/C | J-MB-DISP-B pin 2 | J-DISP-3 pin 1 |
+| CS | J-MB-DISP-B pin 3 | J-DISP-2 pin 3 |
+| D7 | J-MB-DISP-B pin 4 | J-DISP-1 pin 5 |
+| D6 | J-MB-DISP-B pin 5 | J-DISP-3 pin 6 |
+| GND | J-MB-DISP-C pin 1 | J-DISP-1 pin 1 |
+| D4 | J-MB-DISP-C pin 2 | J-DISP-3 pin 5 |
+| D5 | J-MB-DISP-C pin 3 | J-DISP-1 pin 4 |
 
 ### Touch
 
@@ -59,12 +84,14 @@ Q1 on the display board pulls Lite to GND. Pin [5](../../pin-assignment.md "Back
 
 R8 beside R1 holds the line at GND while the pin floats. The backlight is therefore on from power-up until the firmware drives the pin.
 
+The PWM runs at 4 kHz, fast enough that no flicker shows. Q1 and Q4 take time to switch at every edge. A low frequency keeps that time a small share of each period, so the dimmest settings still light.
+
 ## Teensy pins
 
 | Signal | What the pin has to be |
 |---|---|
 | D0 to D7 | Eight pins that FlexIO3 numbers in a row, since FlexIO3 puts out a byte on eight such pins at once. FlexIO3's pins 8 to 15 are such a run. No other subsystem needs them |
-| WR | A FlexIO3 pin outside that run, which FlexIO3's timer drives. Here FlexIO3's pin 6 |
+| WR | A FlexIO3 pin outside that run, which one of FlexIO3's timers drives. Here FlexIO3's pin 6 |
 | CS, D/C | Plain digital outputs |
 | Backlight | A PWM pin. FlexPWM2.1 drives pin [5](../../pin-assignment.md "Backlight") and no other pin, which leaves its frequency free |
 | SDA, SCL | An I²C port apart from `Wire`. A touch controller that hangs with a line held low then blocks no other device. Sharing `Wire` would save the two pins |
@@ -75,13 +102,13 @@ R8 beside R1 holds the line at GND while the pin floats. The backlight is theref
 
 The [screen component](../../firmware/components/screen.md) draws the picture using LVGL, from layers that lie on top of each other. From the front, they are the host's layer, the game overlay layer, the game content layer and the background. The game content layer shows one [slide](../../firmware/components/screen.md#slides) at a time. The [video player](../../firmware/components/video-player.md) plays a video in a viewport on a slide.
 
-The [display driver](../../firmware/drivers/display.md) sends what LVGL draws over FlexIO3. The [touch driver](../../firmware/drivers/touch.md) reads the touch panel.
+The [display driver](../../firmware/drivers/display.md) sends what LVGL draws over FlexIO3. The [touch driver](../../firmware/drivers/touch.md) reads the touch panel. The [backlight driver](../../firmware/drivers/display.md#backlight) dims the backlight. It turns the backlight off early in the Teensy's start-up and on once the panel shows black.
 
 ## Limitations
 
 A moving picture can show a tear. A tear is a vertical line with the frame before on one side and the new frame on the other. It occurs because the module gives no signal when the panel builds its picture. A whole screen tears in 1.2 % of the screens sent. A video in a viewport tears more often.
 
-The screen is white from power-up until the firmware drives the backlight's pin, since R8 holds the backlight on while the pin floats.
+The screen is white from power-up until the Teensy's start-up drives the backlight's pin, since R8 holds the backlight on while the pin floats.
 
 The video rate needs the card formatted with 32 KB clusters. In its DMA mode SdFat costs one command per cluster. Smaller clusters therefore make a video stutter.
 
@@ -107,22 +134,29 @@ BUS       the FlexIO3 clock                        120 MHz
           its clocks for one write                 10 clocks
           one write on the bus                   = 83.3 ns
           the ILI9341's write cycle, at least      66 ns
-          WR low, then WR high, each             = 41.7 ns
+          the clocks from the data change until
+          WR falls                                 2 clocks
+          the clock the trigger adds to each edge
+          of WR, measured                          1 clocks
+          WR falls after the data change         = 25 ns
+          WR rises after the data change         = 50 ns
+          WR low                                 = 25 ns
+          WR high                                = 58.3 ns
           the ILI9341's WR low and WR high, each
           at least                                 15 ns
           a buffer's delay on the module, from     1.5 ns
           up to                                    6.3 ns
           the skew between WR and the data       = 4.8 ns
-          setup and hold at the panel, each at
-          least                                  = 36.8 ns
+          setup at the panel, at least           = 45.2 ns
+          hold at the panel, at least            = 28.5 ns
           the ILI9341's setup and hold, each at
           least                                    10 ns
 EDGE      a bus pin at its weakest drive, typical  157 Ω
-          the cable, at most                       50 cm
-          one wire of the cable                    50 pF
+          the cable, at most                       60 cm
+          one wire of the cable                    60 pF
           a buffer input on the module             5.5 pF
-          an edge between 10 % and 90 %          = 19.2 ns
-          that edge per volt of the swing        = 7.33 ns/V
+          an edge between 10 % and 90 %          = 22.6 ns
+          that edge per volt of the swing        = 8.65 ns/V
           what the buffers allow, at most          10 ns/V
 LEVELS    the Teensy's rail                        3.3 V
           its high, at least                     = 3.11 V
@@ -159,11 +193,10 @@ FRAME     the panel in landscape, pixels across  = 320
 LVGL      its two buffers of the whole screen in
           RAM2                                   = 300 KB
           its refresh period                       33 ms
-          the picture memory, the PSRAM the log's
-          and the debug buffers and the sound's
-          rings leave                            = 7 MB
+          the picture memory, the PSRAM the
+          firmware's static variables leave      = 6 MB
           the opaque full-screen pictures it
-          holds                                  = 48
+          holds                                  = 42
 MOVIE     the frame rate of every movie            25 Hz
           one frame                              = 40 ms
           the movie the frames read ahead hold   = 1000 ms
@@ -271,6 +304,9 @@ LITE      R7, from Lite to the module's 5 V          1 kΩ
           Q1's base current, at least              = 1.86 mA
           the pin's current, at most               = 2.42 mA
           what a Teensy pin allows                   4 mA
+          the PWM's frequency                        4 kHz
+          IEEE 1789's frequency above which any
+          modulation has no observable effect        3 kHz
 ```
 
 ## Sources
@@ -296,3 +332,4 @@ LITE      R7, from Lite to the module's 5 V          1 kΩ
 - [`datasheets/UM10204-NXP.pdf`](../../datasheets/UM10204-NXP.pdf): the Standard-mode rise time
 - [`research/teensy-4.1.md`](../../research/teensy-4.1.md): the pins are not 5 V tolerant
 - [`pin-assignment.md`](../../pin-assignment.md): the display's pins and their cost
+- IEEE Std 1789-2015, Recommended Practice 2: the frequency above which any modulation of a light has no observable effect

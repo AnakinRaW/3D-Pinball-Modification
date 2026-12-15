@@ -26,6 +26,7 @@
 #pragma GCC diagnostic pop
 #include "core/event-queue.h"
 #include "drivers/audio.h"
+#include "drivers/backlight.h"
 #include "drivers/break-beam.h"
 #include "drivers/contacts.h"
 #include "drivers/display.h"
@@ -273,7 +274,9 @@ static bool servoBeginFails(Verdict& v) {
 
 constexpr size_t STORAGE_BYTES = 65536;   // a read long enough to run past its start
 constexpr char STORAGE_FILE[] = "/tests/every-driver.bin";
-EXTMEM static uint8_t storageBuffer[STORAGE_BYTES] __attribute__((aligned(32)));
+// in the PSRAM the programs share
+static_assert(STORAGE_BYTES <= test::SCRATCH_BYTES, "the buffer fits the scratch");
+static uint8_t* const storageBuffer = test::scratch();
 
 // Before begin() a request fails at once. No part is reported failed. No stack is in use.
 static bool storageBeforeBegin(Verdict& v) {
@@ -623,6 +626,28 @@ static bool flippersBeginFails(Verdict& v) {
     return flippersEmpty(flippersStarved, v);
 }
 
+// ---- the backlight driver
+
+constexpr uint8_t BACKLIGHT_PIN = 5;   // pin-assignment.md: Backlight
+static Backlight backlightFresh;       // before-begin: never begun
+
+// set() before begin() leaves the pin as it is, and brightness() gives 0. begin() needs no slot of
+// the driver tick and cannot fail, so the driver has no begin-fails case.
+static bool backlightBeforeBegin(Verdict& v) {
+    const uint32_t mux = *portConfigRegister(BACKLIGHT_PIN);
+    uint8_t percent = 1;
+    const uint32_t us = timedUs([&] {
+        backlightFresh.set(Backlight::FULL_PERCENT / 2);
+        percent = backlightFresh.brightness();
+    });
+    if (percent != 0 || *portConfigRegister(BACKLIGHT_PIN) != mux) {
+        return v.want("brightness 0, the pin's mux 0x%08lx", mux)
+            .saw("brightness %u, the pin's mux 0x%08lx", percent,
+                 *portConfigRegister(BACKLIGHT_PIN));
+    }
+    return atOnce(us, "set() and brightness()", v);
+}
+
 // ---- the solenoid driver
 
 static SolenoidDriver solenoidFresh(events, driverTick);    // before-begin: never begun
@@ -774,6 +799,9 @@ static const DriverCase DRIVERS[] = {
     // port expander's set-up needs a slot of the driver tick
     {"port-expander", expanderBeforeBegin, nullptr, nullptr, expanderBeginFails},
     {"contacts", contactsBeforeBegin, nullptr, nullptr, contactsBeginFails},
+    // the backlight's computer tests check its range. set() starts no long transfer, and begin()
+    // needs no slot of the driver tick
+    {"backlight", backlightBeforeBegin, nullptr, nullptr, nullptr},
     // the audio program checks the volume's range through its tap. begin() needs no slot of the
     // driver tick and fails when another audio driver holds the I²S2 port
     {"audio", audioBeforeBegin, nullptr, audioAtOnce, audioBeginFails},

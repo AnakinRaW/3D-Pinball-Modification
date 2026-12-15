@@ -1,0 +1,6 @@
+# The season's choice: three buttons, one for each season, under a heading.
+widgets:
+  - {type: label, text: PICK A SEASON, font: display, size: 12, color: gold, h_align: center, y: 40}
+  - {type: button, name: spring, text: SPRING, h_align: center, y: 90}
+  - {type: button, name: summer, text: SUMMER, h_align: center, y: 140}
+  - {type: button, name: winter, text: WINTER, h_align: center, y: 190}

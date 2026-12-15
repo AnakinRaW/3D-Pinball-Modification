@@ -1,0 +1,22 @@
+priority: 50
+title: "Dogfight"
+about: "Alternate the blue and the red ramp. Each shot adds time."
+timeout: 20s
+done_when: dog_n >= 5
+on:
+  "mode.dogfight.started":
+    - "dog_n = 0"
+    - "light blue amber"
+  "shot.blue.collected":
+    - "light red red"
+    - "timer.add dogfight 5s"
+  "shot.red.collected{shot.blue.ago < 3s}":
+    - "score += 4000000"
+    - "dog_n += 1"
+    - "light blue amber"
+    - "timer.add dogfight 5s"
+  "shot.red.collected{shot.blue.ago >= 3s}":
+    - "score += 2000000"
+    - "dog_n += 1"
+    - "light blue amber"
+    - "timer.add dogfight 5s"

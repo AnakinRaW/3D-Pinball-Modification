@@ -1,0 +1,12 @@
+priority: 90
+title: Quest Choice
+about: Pick one of the quests not yet played.
+slide: quest.yml
+timeout: 10s
+choices:
+  pick:
+    options: [riders, wizard, wolves, trees, spider, king]
+    time: 10s
+    when: {riders: "played_modes[0] == 0", wizard: "played_modes[1] == 0", wolves: "played_modes[2] == 0", trees: "played_modes[3] == 0", spider: "played_modes[4] == 0", king: "played_modes[5] == 0"}
+on:
+  choice.pick.picked: [start quests (event.value), scoop.eject, complete]

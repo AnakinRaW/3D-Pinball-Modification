@@ -40,8 +40,10 @@ export const virtualMode = signal(false);
 export const moving = signal<Moving>({ ball: null, turned: [] });
 // how far the plunger is pulled, 0 to 1
 export const plungerPull = signal(0);
-// the ball's pace as a share of real time
+// the ball's pace as a share of the full pace
 export const BALL_TEMPOS = [0.3, 0.5, 0.7, 1] as const;
+// the full pace as a share of real time, at which the ball feels like the machine's
+const FULL_PACE = 0.75;
 export const ballTempo = signal(1);
 // the balls put back on the plunger after a gap of the surfaces
 export const lostBalls = signal(0);
@@ -145,7 +147,7 @@ export async function ballOn(model: Model): Promise<void> {
   if (ball.value !== "loading" || replay.value) return;
   play.reset();
   play.virtualMode = virtualMode.value;
-  play.tempo = ballTempo.value;
+  play.tempo = ballTempo.value * FULL_PACE;
   lostBalls.value = 0;
   ball.value = "on";
   frameAt = null;
@@ -166,7 +168,7 @@ export function ballOff(): void {
 
 export function setBallTempo(tempo: number): void {
   ballTempo.value = tempo;
-  if (play) play.tempo = tempo;
+  if (play) play.tempo = tempo * FULL_PACE;
 }
 
 export function setVirtualMode(on: boolean): void {

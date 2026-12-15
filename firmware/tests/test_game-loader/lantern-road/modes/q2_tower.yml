@@ -1,0 +1,16 @@
+priority: 40
+group: quests
+title: Tower Duel
+about: Four ramps from 250,000 to 1,000,000, doubled in a row. Then the spinner, a roving shot and the spinner again.
+timeout: 30s
+timers:
+  row: 4s
+counters:
+  ramps: {events: ramp_passed, target: 4}
+on:
+  mode.q2_tower.started: [step = 0, light green white, light blue white, light red white]
+  counter.ramps.counted: ["score += 250000 * event.value * (1 + timer.row.running)", timer.restart row]
+  counter.ramps.done: [step = 4, unlight green, unlight blue, unlight red, light spinner amber]
+  "shot.spinner.collected{step == 4}": [score += 1250000, step = 5, light scoop white, rove right_side 2s]
+  "group.right_side.collected{step == 5}": [score += 1500000, step = 6, light spinner amber]
+  "shot.spinner.collected{step == 6}": [score += 2000000, complete]

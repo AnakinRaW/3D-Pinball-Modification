@@ -1,0 +1,14 @@
+priority: 60
+group: final
+title: Forest Final
+about: Three shots in a row, each starting the timer of the next, light the scoop to win.
+stop_on: [multiball.ended]
+timers:
+  next: 12s
+on:
+  mode.final_b.started: [step = 0, ball.add, light_random majors green, timer.start next]
+  "group.majors.collected{step == 2}": [step = 3, unlight majors, light scoop green, timer.restart next]
+  "group.majors.collected{step < 2}": [step += 1, light_random majors green, timer.restart next]
+  "shot.scoop.collected{step >= 3}": [score += 15000000, complete]
+  bell_hit: timer.add next 2s
+  timer.next.done: [step = 0, unlight majors, light_random majors green, timer.restart next]

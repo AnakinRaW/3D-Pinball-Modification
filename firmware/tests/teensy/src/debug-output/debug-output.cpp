@@ -34,9 +34,10 @@ constexpr uint32_t PAYLOAD_FACTOR = 2654435761u;
 constexpr uint32_t CHECK_TIMEOUT_MS = 10000;   // the runner's answer after the last line
 constexpr char INTERRUPT_LINE[] = "from an interrupt\n";
 
-// in the PSRAM, as the firmware's debug buffer
-EXTMEM static uint8_t buffer[BUFFER_BYTES];
-static DebugOutput output(buffer, sizeof buffer);
+// in the PSRAM the programs share, as the firmware's debug buffer lies in the PSRAM
+static_assert(BUFFER_BYTES <= test::SCRATCH_BYTES, "the buffer fits the scratch");
+static uint8_t* const buffer = test::scratch();
+static DebugOutput output(buffer, BUFFER_BYTES);
 static volatile uint32_t interruptLines = 0;
 static IntervalTimer timer;
 

@@ -1,0 +1,8 @@
+priority: 88
+title: Shield
+about: The raised shield saves a drain for a while, longer with heavier armor.
+timeout: "6s + (armor - 12) * 1s"
+lamps:
+  drain: blue
+on:
+  ball_drained: {do: [ball.add, complete], take: true}

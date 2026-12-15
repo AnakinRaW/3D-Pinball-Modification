@@ -1,0 +1,11 @@
+priority: 34
+title: "Trial Lit"
+about: "Four crew members tried light the sage's trial at the scoop."
+lamps:
+  scoop: white
+on:
+  "ball_in_scoop{balls.in_play == 1}":
+    do:
+      - "start sage_trial"
+      - "stop"
+    take: true

@@ -1,0 +1,8 @@
+priority: 32
+title: Lock Lit
+about: The red ramp locks a ball. The second lock starts the keep multiball.
+on:
+  mode.lock_lit.started: light red red blink stay
+  "shot.red.collected{locks_lit > 0 and locks == 0}": [locks += 1, locks_lit -= 1]
+  "shot.red.collected{locks_lit > 0 and locks >= 1 and balls.in_play == 1}": [locks = 0, locks_lit -= 1, keep_round += 1, start keep_mb]
+  "shot.red.collected{locks_lit <= 0}": complete

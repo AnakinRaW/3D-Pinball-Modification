@@ -1,0 +1,9 @@
+priority: 46
+title: Flyer Attack
+about: The flyer swoops at the orbit. Its value falls for twenty seconds.
+timeout: 20s
+hurry:
+  flyer_value: {from: 2000000, to: 250000, over: 20s}
+on:
+  mode.flyer.started: light orbit red
+  shot.orbit.collected: [score += flyer_value, complete]

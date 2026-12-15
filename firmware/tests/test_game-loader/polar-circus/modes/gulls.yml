@@ -1,0 +1,17 @@
+priority: 60
+title: "Gull Multiball"
+about: "The lamps go dark. Bash the blue ramp and the bells for huge scores, ten times for an extra ball."
+stop_on: [multiball.ended]
+counters:
+  bash: {events: [ramp_passed:2, bell_hit], target: 10}
+lamps:
+  ambient: white
+on:
+  "mode.gulls.started":
+    - "ball.add"
+  "ramp_passed:2":
+    - "score += 3000000"
+  "bell_hit":
+    - "score += 1000000"
+  "counter.bash.done":
+    - "extra_ball"

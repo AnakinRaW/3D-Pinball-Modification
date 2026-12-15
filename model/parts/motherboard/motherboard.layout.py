@@ -5,16 +5,19 @@
 The Teensy lies across the middle with its USB end toward the left edge. Every line of its top row
 runs up to a header on the top edge and every line of its bottom row straight down to one on the
 bottom edge, the headers of the top edge one free column apart. The scoop board's trigger leaves
-the bottom row for a pin in row U, since the bottom edge has no free column below it. Chain A leaves the bottom row at
-the Teensy's right end and crosses over in an insulated wire along row Z to the ambient header.
-The display's backlight line leaves the bottom row among the chains and reaches R1 and R8 at the
-display housing's left end on the top side, around the Teensy's left end. The IR isolator board's header
-takes lines from both rows and sits in pieces, one piece per row. The display's D/C, CS, D7 and D6
-leave the bottom row and reach their header on the top edge in insulated wires around the Teensy's
-right end on the top side, so they never pass between the Teensy and its
-sockets. The lines that have to leave at an end run under the Teensy between its rows of pins: to
-the left the bus to the port expander board and the servo's signal, to the right ground and 3.3 V
-for the sense board and the break beam.
+the bottom row for a pin in row R, since the bottom edge has no free column below it. Chain A
+leaves the bottom row at the Teensy's right end and crosses over in an insulated wire along row Z
+to the ambient header. The display's bus takes three housings beside the Teensy pins they serve:
+J-MB-DISP-A on the top edge above D0 to D3 and WR, J-MB-DISP-B on the bottom edge below D6, D7, CS
+and D/C, and J-MB-DISP-C above the sense board's header. D4 and D5 sit between the coil board's
+triggers, so they reach J-MB-DISP-C in two insulated wires, one along row I and one along row K
+under the Teensy. The backlight line leaves the bottom row among the chains in an insulated wire
+along row S to R1 beside J-MB-DISP-B. The break beam's emitter and receiver sit at the right end
+below the Teensy, the emitter on the right edge with VIN from D1 in an insulated wire. The IR
+isolator board's header takes lines from both rows and sits in pieces, one piece per row. The lines that have to leave at
+an end run under the Teensy between its rows of pins: to the left the bus to the port expander
+board and the servo's signal, to the right ground and 3.3 V for the sense board, the receiver and
+the display's bus.
 """
 from layout import Layout
 
@@ -26,27 +29,19 @@ L.figure("3.3V", "teensy-4.1:v_3v3")
 L.part("A1", "teensy41", at="J14", rot=0)
 
 # ---- the top row, straight up to the top edge -------------------------------------------
-# ground from the Teensy's first ground pin up to the top edge
+# ground from the Teensy's first ground pin up to the top edge and the display's first housing
 L.bare("J15", "A15")
-# the display in one housing from column 10 to 22: the backlight line, D4, D/C, CS, D7, GND, D6,
-# D1, D0, D3, D2, D5 and WR. SCL and SDA leave their columns free by going down, so D5 and D4 come over from the
-# right in two insulated wires, D4 on to the housing's left end; D/C, CS, D7 and D6 come from the
-# bottom row on the top side; WR steps one column left, so column 23 stays free before the IR
-# housing
-L.piece("J-MB-DISPLAY", "a", "header_male",
-        [f"A{c}" for c in range(10, 23)], pins=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-        title="J-MB-DISPLAY", sub="the display")
+L.tin("A15", "A16")
+# the display's first housing from column 16 to 21: GND, D1, D0, D3, D2 and WR, the latch toward
+# the board so pin 1 takes the ground on the left; WR steps two columns left along row G past the
+# columns SCL and SDA leave free by going down
+L.part("J-MB-DISP-A", "jst_xh", ["A16", "A17", "A18", "A19", "A20", "A21"], front=(0, 1),
+       title="J-MB-DISP-A", sub="the display")
 for c in (17, 18, 19, 20):
     L.bare(f"J{c}", f"A{c}")
 L.bare("J23", "G23")
-L.bare("G23", "G22")
-L.bare("G22", "A22")                     # WR
-L.tin("J31", "I31")
-L.wire("I31", "B21", via=["I21"])
-L.tin("B21", "A21")
-L.tin("J32", "I32")
-L.wire("I32", "B11", via=["H32", "H11"])
-L.tin("B11", "A11")
+L.bare("G23", "G21")
+L.bare("G21", "A21")                     # WR
 # the IR isolator board's first housing: CS-B, CS-A, CLOCK, SCK and GND
 L.piece("J-IR-TEENSY", "a", "jst_xh", ["A28", "A27", "A26", "A25", "A24"],
         pins=[1, 2, 3, 4, 5], front=(0, -1), title="J-IR-TEENSY",
@@ -81,6 +76,17 @@ L.bare("A39", "I39")
 L.tin("A38", "B38")
 L.wire("B38", "B41", short=True)
 L.tin("B41", "B42")
+# the display's third housing below the sense board's header, its ground on column 39 and the
+# latch toward the board; D4 comes in a wire along row I, D5 in a wire along row K under the
+# Teensy, each up the column of its pin
+L.part("J-MB-DISP-C", "jst_xh", ["E39", "E40", "E41"], front=(0, 1), title="J-MB-DISP-C",
+       sub="the display")
+L.tin("J32", "I32")
+L.wire("I32", "F40", via=["I40"])
+L.tin("F40", "E40")                      # D4
+L.tin("J31", "K31")
+L.wire("K31", "F41", via=["K41"])
+L.tin("F41", "E41")                      # D5
 
 # ---- the left end: the bus to the port expander board and the rotary sensor ------------
 # INT, SDA, SCL and 3V3 leave under the Teensy along rows O, N, M and L and run up side by side
@@ -107,8 +113,6 @@ L.part("J-PE2-TEENSY", "jst_xh", ["E6", "E5", "E4", "E3", "E2"], front=(0, -1),
        title="J-PE2-TEENSY", sub="the second port expander board")
 L.part("J-MB-ROTARY", "jst_xh", ["K6", "K5", "K4", "K3"], front=(0, -1),
        title="J-MB-ROTARY", sub="the rotary sensor")
-L.part("R7", "resistor", ["G1", "G5"])  # INT's pull-up, lying across SDA and SCL to 3V3
-L.tin("G1", "G2")
 # D2 sits on the Teensy itself, from the VUSB hole onto the head of the Vin pin; the drawing
 # shows it there
 L.offboard("D2", "soldered onto the Teensy, from its VUSB hole to its VIN pin", key="diode_do41",
@@ -117,16 +121,13 @@ L.offboard("D2", "soldered onto the Teensy, from its VUSB hole to its VIN pin", 
 L.bare("P15", "R15")
 L.part("J-MB-SERVO", "header_male", ["R15"], title="J-MB-SERVO", sub="the servo board")
 
-# ---- the left end below: power in, VIN and the emitter, the amplifier --------------------
+# ---- the left end below: power in, VIN, the amplifier ------------------------------------
 L.tin("J14", "J13")
 L.tin("J13", "J12")
 L.wire("J12", "Q12")                     # VIN across the bus
 L.part("D1", "diode_do41", ["Q10", "U10"])
-L.bare("Q5", "Q11")                      # VIN on along row Q
+L.tin("Q10", "Q11")
 L.tin("Q11", "Q12")
-# VIN runs to R2 at the emitter's header beside the receiver's
-L.tin("Q5", "R5")
-L.wire("R5", "W33", via=["V5", "V33"])
 L.part("J-MB-PWR", "jst_xh", ["T2", "U2"], front=(-1, 0), title="J-MB-PWR",
        sub="5 V from the power board")
 L.tin("T2", "S2")                        # its ground onto the ground run
@@ -151,12 +152,12 @@ L.tin("AC11", "AC10")
 # ---- the right end: ground and 3.3 V from under the Teensy ------------------------------
 L.bare("L28", "L39")
 L.bare("I39", "AD39")                    # ground down the right end
-L.bare("N28", "AD28")                    # 3V3 from the Teensy's second 3V3 pin, up and down
+L.bare("N28", "AA28")                    # 3V3 from the Teensy's second 3V3 pin, up and down
 L.bare("N28", "N35")
 L.tin("N35", "N36")
 L.wire("N36", "N41")
 L.tin("N41", "N42")
-L.bare("B42", "U42")                     # 3V3 down the right end
+L.bare("B42", "R42")                     # 3V3 down the right end
 
 # ---- the bottom row, straight down to the bottom edge -----------------------------------
 L.part("J-MB-AMBIENT", "header_male", ["AD20", "AD21", "AD22"], title="J-MB-AMBIENT",
@@ -165,61 +166,61 @@ L.part("J-MB-PLAYFIELD", "header_male", ["AD23", "AD24", "AD25"], title="J-MB-PL
        sub="chains D to F")
 for c in range(21, 26):
     L.bare(f"P{c}", f"AD{c}")
-# chain A leaves the bottom row at the Teensy's right end, runs straight down column 37 under R3
-# and crosses in an insulated wire left along row Z and down column 20 to the ambient header
-L.bare("P37", "Y37")
-L.tin("Y37", "Z37")
-L.wire("Z37", "AC20", via=["Z20"])
+# chain A leaves the bottom row at the Teensy's right end in an insulated wire down column 37,
+# left along row Z and down column 20 to the ambient header
+L.tin("P37", "Q37")
+L.wire("Q37", "AC20", via=["Z37", "Z20"])
 L.tin("AC20", "AD20")
 # the IR isolator board's second housing: MOSI, MISO and 3V3, one row in from the edge
 L.piece("J-IR-TEENSY", "b", "jst_xh", ["X28", "X27", "X26"], pins=[8, 7, 6],
         front=(0, 1), title="J-IR-TEENSY", sub="second housing")
 L.bare("P26", "X26")
 L.bare("P27", "X27")
-L.part("J-MB-TOUCH", "jst_xh", ["AD30", "AD29", "AD28"], front=(0, -1),
+# the touch controller's header one column left of the display's second housing: 3V3, SCL and
+# SDA each step one column left below the IR housing, 3V3 first
+L.part("J-MB-TOUCH", "jst_xh", ["AD29", "AD28", "AD27"], front=(0, -1),
        title="J-MB-TOUCH", sub="the touch controller")
-L.bare("P29", "AD29")
-L.bare("P30", "AD30")
-# D6, D7, CS and D/C on the top side around the Teensy's right end, nested so they never cross:
-# down from the bottom row, right, up beyond the Teensy, left above it and up to their pins
+L.bare("AA28", "AA27")
+L.bare("AA27", "AD27")                   # 3V3
+L.bare("P29", "AB29")
+L.bare("AB29", "AB28")
+L.bare("AB28", "AD28")                   # SCL
+L.bare("P30", "AC30")
+L.bare("AC30", "AC29")
+L.bare("AC29", "AD29")                   # SDA
+# the display's second housing straight below D6, D7, CS and D/C, then the backlight line on
+# pin 1, the latch toward the board so pin 1 sits on the right
+L.part("J-MB-DISP-B", "jst_xh", ["AD35", "AD34", "AD33", "AD32", "AD31"],
+       front=(0, -1), title="J-MB-DISP-B", sub="the display")
 for c in (31, 32, 33, 34):
-    L.tin(f"P{c}", f"Q{c}")
-for start, low, right, high, end in ((31, "T", 41, "C", 16), (32, "S", 40, "D", 14),
-                                     (33, "R", 39, "E", 13), (34, "Q", 38, "F", 12)):
-    via = ([f"{low}{start}"] if low != "Q" else []) + [f"{low}{right}", f"{high}{right}",
-                                                       f"{high}{end}"]
-    L.wire(f"Q{start}", f"B{end}", via=via, side="top")
-    L.tin(f"B{end}", f"A{end}")
-# the scoop board's T4 straight down from the bottom row to its pin in row U
-L.part("J-SCOOP-TRIG", "header_male", ["U35"], title="J-SCOOP-TRIG", sub="the scoop board")
-L.bare("P35", "U35")
-# the break beam's emitter and receiver side by side, latch up, the emitter's ground over from
-# the receiver's in row AB, clear of the headers' bodies; then the receiver's pull-up
-L.part("J-MB-EMITTER", "jst_xh", ["AD34", "AD33"], front=(0, -1),
-       title="J-MB-EMITTER", sub="the break beam's emitter")
-L.tin("W33", "X33")
-L.part("R2", "resistor", ["X33", "AB33"])
-L.tin("AB33", "AC33")
-L.tin("AC33", "AD33")
-L.tin("AD34", "AC34")
-L.tin("AC34", "AB34")
-L.wire("AB34", "AB38")
-L.tin("AB38", "AC38")
-L.tin("AC38", "AD38")
-L.part("J-MB-RECEIVER", "jst_xh", ["AD37", "AD36"], front=(0, -1), title="J-MB-RECEIVER",
-       sub="the receiver")
-L.bare("P36", "AD36")
-L.part("R3", "resistor", ["U36", "U42"])
-# the backlight line leaves the bottom row on the top side, left along row Q and up column 11
-# beside the Teensy's left end to R1, which lies in column 10 down from the display housing's
-# left end; R8 lies along row C from there to the ground column, clear of J-PE-TEENSY's body
+    L.bare(f"P{c}", f"AD{c}")
+# the backlight line from the bottom row in an insulated wire along row S to R1, which lies down
+# column 35 to the housing; R8 lies along row AB from there to the ground column
 L.tin("P20", "Q20")
-L.wire("Q20", "I10", via=["Q11", "I11"], side="top")
-L.tin("I10", "H10")
-L.part("R1", "resistor", ["H10", "D10"])
-L.tin("D10", "C10")
-L.part("R8", "resistor", ["C6", "C10"])
-L.tin("C10", "B10")
-L.tin("B10", "A10")
-L.bare("AD37", "AD39")
+L.wire("Q20", "S35", via=["S20"])
+L.tin("S35", "T35")
+L.part("R1", "resistor", ["T35", "X35"])
+L.bare("X35", "AD35")
+L.part("R8", "resistor", ["AB39", "AB35"])
+# the scoop board's T4 straight down from the bottom row to its pin in row R
+L.part("J-SCOOP-TRIG", "header_male", ["R35"], title="J-SCOOP-TRIG", sub="the scoop board")
+L.bare("P35", "R35")
+# the break beam's receiver right of chain A's wire, its line along row T across the wire and its
+# ground on column 39; R3 lies along row R from the line to the 3V3 column
+L.part("J-MB-RECEIVER", "jst_xh", ["T39", "T38"], front=(0, -1), title="J-MB-RECEIVER",
+       sub="the receiver")
+L.bare("P36", "T36")
+L.bare("T36", "T38")
+L.part("R3", "resistor", ["R36", "R42"])
+# the break beam's emitter on the right edge below the 3V3 column, its ground from the ground
+# column along row U; VIN comes from D1's cathode in an insulated wire along row Y and down
+# column 41 to R2, which lies up column 42 to the feed
+L.part("J-MB-EMITTER", "jst_xh", ["U42", "V42"], front=(-1, 0), title="J-MB-EMITTER",
+       sub="the break beam's emitter")
+L.bare("U39", "U42")
+L.part("R2", "resistor", ["AB42", "X42"])
+L.bare("V42", "X42")
+L.tin("Q12", "R12")
+L.wire("R12", "AB41", via=["Y12", "Y41"])
+L.tin("AB41", "AB42")
 LAYOUT = L

@@ -6,11 +6,18 @@
 //   logic        comparisons give 1 or 0, and, or and not take 0 as false, and not binds weaker
 //                than a comparison
 //   names        variables, list entries, event fields, states, states that take a name, sum,
-//                count, find, min, max, abs and random read what they name. A computed index
-//                stops at the list's ends. find gives -1 where no entry holds the value
-//   actions      =, += and -= change a variable and a list's entry. += takes the multiplier. A
+//                count, find, highest, lowest, min, max, abs and random read what they name. A
+//                computed index stops at the list's ends. find gives -1 where no entry holds the
+//                value
+//   actions      =, += and -= change a variable, a list's entry and every entry of a list. An
+//                action on a whole list runs once for each entry, where a list of the same size
+//                reads that entry and entry its place. += takes the multiplier. A
 //                command gets its words and its values in their order. A value in nested
 //                parentheses ends at the parenthesis that closes the first one
+//   players      of() reads and changes a variable of a player counted from 1, without the
+//                multiplier, and a player outside the game reads 0 and changes nothing
+//   word-or-value an argument that takes a word or a value gets the word's number or the value,
+//                a bare number among them
 //   mistakes     every mistake of a line is refused with its column and its reason
 //   stack-depth  an expression that needs the whole stack runs, and one deeper is refused, as is
 //                bytecode too long for its room
@@ -33,6 +40,7 @@ constexpr uint16_t STATE_DONE = 1;      // completed(missions)
 constexpr uint8_t COMMAND_START = 7;
 constexpr uint8_t COMMAND_LAMP = 8;
 constexpr uint8_t COMMAND_EJECT = 9;
+constexpr uint8_t COMMAND_LIGHT = 10;
 
 VariableStore store;
 uint8_t score;
@@ -40,6 +48,8 @@ uint8_t lanes;
 uint8_t multiplier;
 uint8_t heroes;   // a list of 4
 uint8_t bonus;
+uint8_t prices;   // a list of 4
+uint8_t pair;     // a list of 2
 
 void declare() {
     store.clear();
@@ -48,6 +58,8 @@ void declare() {
     multiplier = store.declare("multiplier", Scope::PLAYER, 1);
     heroes = store.declare("heroes", Scope::PLAYER, 0, 4);
     bonus = store.declare("bonus", Scope::PLAYER, 0);
+    prices = store.declare("prices", Scope::PLAYER, 0, 4);
+    pair = store.declare("pair", Scope::PLAYER, 0, 2);
     store.multiply(score, multiplier);
     store.startGame(1);
 }
@@ -97,6 +109,8 @@ struct Names : ExpressionNames {
             out = CommandSpec{COMMAND_LAMP, "wwV"};
         } else if (s == "scoop.eject") {
             out = CommandSpec{COMMAND_EJECT, ""};
+        } else if (s == "light") {
+            out = CommandSpec{COMMAND_LIGHT, "wC"};
         } else {
             return false;
         }
@@ -110,11 +124,12 @@ struct Names : ExpressionNames {
             out = 3;
             return true;
         }
-        if (command == COMMAND_LAMP && position == 0 && s == "top-lane-4") {
+        const bool lights = command == COMMAND_LAMP || command == COMMAND_LIGHT;
+        if (lights && position == 0 && s == "top-lane-4") {
             out = 12;
             return true;
         }
-        if (command == COMMAND_LAMP && position == 1 && s == "red") {
+        if (lights && position == 1 && s == "red") {
             out = 2;
             return true;
         }
@@ -214,6 +229,7 @@ static void testArithmetic() {
     TEST_ASSERT_EQUAL_INT64(2000, eval("2s"));
     TEST_ASSERT_EQUAL_INT64(1500, eval("1500ms"));
     TEST_ASSERT_EQUAL_INT64(2500, eval("2s + 500ms"));
+    TEST_ASSERT_EQUAL_INT64(120000, eval("2min"));
 }
 
 static void testLogic() {
@@ -249,6 +265,8 @@ static void testNames() {
     TEST_ASSERT_EQUAL_INT64(1, eval("find(heroes, 0)"));
     TEST_ASSERT_EQUAL_INT64(2, eval("find(heroes, lanes * 10)"));
     TEST_ASSERT_EQUAL_INT64(-1, eval("find(heroes, 99)"));
+    TEST_ASSERT_EQUAL_INT64(40, eval("highest(heroes)"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("lowest(heroes)"));
     TEST_ASSERT_EQUAL_INT64(1, eval("find(heroes, 0) + 1 == 2"));
     TEST_ASSERT_EQUAL_INT64(120, eval("event.x"));
     TEST_ASSERT_EQUAL_INT64(-40, eval("event.y"));
@@ -293,6 +311,26 @@ static void testActions() {
     TEST_ASSERT_EQUAL_INT64(5, store.get(store.slot(heroes) + 3));
     act("bonus += event.x / 2");
     TEST_ASSERT_EQUAL_INT64(60, store.get(store.slot(bonus)));
+    // A list without an index changes every entry.
+    act("heroes = 2");
+    act("heroes -= 1");
+    TEST_ASSERT_EQUAL_INT64(1, store.get(store.slot(heroes)));
+    TEST_ASSERT_EQUAL_INT64(1, store.get(store.slot(heroes) + 3));
+    act("heroes += 1");
+    TEST_ASSERT_EQUAL_INT64(2, store.get(store.slot(heroes) + 2));
+    // The action runs once for each entry, where a list of the same size reads the entry at the
+    // same place and entry gives the place.
+    for (uint8_t i = 0; i < 4; ++i) {
+        store.set(uint16_t(store.slot(prices) + i), i + 5);
+    }
+    act("heroes = prices * 2");
+    TEST_ASSERT_EQUAL_INT64(10, store.get(store.slot(heroes)));
+    TEST_ASSERT_EQUAL_INT64(16, store.get(store.slot(heroes) + 3));
+    act("heroes = entry * 100 + prices[entry]");
+    TEST_ASSERT_EQUAL_INT64(5, store.get(store.slot(heroes)));
+    TEST_ASSERT_EQUAL_INT64(207, store.get(store.slot(heroes) + 2));
+    act("heroes = random(0, 1000000)");
+    TEST_ASSERT_NOT_EQUAL(store.get(store.slot(heroes)), store.get(store.slot(heroes) + 1));
 
     act("start jackpot");
     act("lamp top-lane-4 red");
@@ -318,6 +356,41 @@ static void testActions() {
     TEST_ASSERT_EQUAL_INT64(6, commands.runs[5][2]);
 }
 
+static void testPlayers() {
+    store.startGame(1);
+    act("multiplier = 3");
+    act("of(score, 2) = 7");
+    TEST_ASSERT_EQUAL_INT64(7, store.get(store.slot(score), 1));
+    TEST_ASSERT_EQUAL_INT64(0, store.get(store.slot(score)));
+    TEST_ASSERT_EQUAL_INT64(7, eval("of(score, 2)"));
+    TEST_ASSERT_EQUAL_INT64(8, eval("of(score, 1 + 1) + 1"));
+    act("of( score , 2 ) += 3");
+    TEST_ASSERT_EQUAL_INT64(10, store.get(store.slot(score), 1));
+    act("of(score, 2) -= 4");
+    TEST_ASSERT_EQUAL_INT64(6, store.get(store.slot(score), 1));
+    act("of(score, lanes + 1) = 5");
+    TEST_ASSERT_EQUAL_INT64(5, store.get(store.slot(score)));
+    TEST_ASSERT_EQUAL_INT64(0, eval("of(score, 9)"));
+    TEST_ASSERT_EQUAL_INT64(0, eval("of(score, 0)"));
+    act("of(score, 0) = 9");
+    act("of(score, 5) = 9");
+    TEST_ASSERT_EQUAL_INT64(5, store.get(store.slot(score)));
+}
+
+static void testWordOrValue() {
+    act("light top-lane-4 red");
+    act("light top-lane-4 (lanes + 4)");
+    act("light top-lane-4");
+    act("light top-lane-4 3");
+    TEST_ASSERT_EQUAL_size_t(4, commands.runs.size());
+    TEST_ASSERT_EQUAL_UINT8(COMMAND_LIGHT, commands.ids[0]);
+    TEST_ASSERT_EQUAL_INT64(2, commands.runs[0][1]);
+    TEST_ASSERT_EQUAL_INT64(4, commands.runs[1][1]);
+    TEST_ASSERT_EQUAL_size_t(1, commands.runs[2].size());
+    // A bare number is a value.
+    TEST_ASSERT_EQUAL_INT64(3, commands.runs[3][1]);
+}
+
 static void testMistakes() {
     refusedAt("lanes == ", 10, "value expected");
     refusedAt("", 1, "value expected");
@@ -327,7 +400,7 @@ static void testMistakes() {
     refusedAt("lanes + 1)", 10, "nothing open here");
     refusedAt("lanes 3", 7, "operator expected");
     refusedAt("3 lanes", 3, "operator expected");
-    refusedAt("2h", 1, "unit unknown, s or ms");
+    refusedAt("2h", 1, "unit unknown, ms, s or min");
     refusedAt("9223372036854775808", 1, "number too large");
     refusedAt("9223372036854776s", 1, "number too large");
     refusedAt("heroes", 1, "a list needs an index");
@@ -352,8 +425,10 @@ static void testMistakes() {
     refusedAt("", 1, "action empty", true);
     refusedAt("ramps += 1", 1, "name unknown", true);
     refusedAt("scoop.holding = 1", 1, "only a variable takes a value", true);
-    refusedAt("heroes = 1", 1, "a list needs an index", true);
     refusedAt("heroes[9] = 1", 8, "index outside the list", true);
+    refusedAt("heroes = pair", 10, "a list of another size needs an index", true);
+    refusedAt("score = entry", 9, "name unknown", true);
+    refusedAt("highest(lanes)", 9, "no list");
     refusedAt("heroes[1 = 1", 10, "] expected", true);
     refusedAt("score += ", 10, "value expected", true);
     refusedAt("launch jackpot", 1, "command unknown", true);
@@ -366,6 +441,13 @@ static void testMistakes() {
               true);
     refusedAt("start (1)", 7, "a word expected", true);
     refusedAt("lamp top-lane-4 red ((1)) 5", 27, "too many arguments", true);
+    refusedAt("light top-lane-4 lanes", 18, "word unknown to the command", true);
+    refusedAt("of(heroes, 1)", 4, "of takes a number, no list");
+    refusedAt("of(ramps, 1)", 4, "variable unknown");
+    refusedAt("of(scoop.holding, 1)", 4, "variable unknown");
+    refusedAt("of(score)", 9, ", expected");
+    refusedAt("of(heroes, 1) = 2", 4, "of takes a number, no list", true);
+    refusedAt("of(score, 1) =", 15, "value expected", true);
 }
 
 static void testStackDepth() {
@@ -436,6 +518,8 @@ int main() {
     RUN_TEST(testLogic);
     RUN_TEST(testNames);
     RUN_TEST(testActions);
+    RUN_TEST(testPlayers);
+    RUN_TEST(testWordOrValue);
     RUN_TEST(testMistakes);
     RUN_TEST(testStackDepth);
     RUN_TEST(testStackGuard);

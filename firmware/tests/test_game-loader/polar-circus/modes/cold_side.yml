@@ -1,0 +1,51 @@
+priority: 31
+title: "Cold Side"
+about: "A random shot scores 5 percent of the points of all completed queen tasks, double during a task."
+on:
+  "mode.cold_side.started":
+    - "light_random main amber"
+  "shot.lane_1.collected":
+    - "score += queen_total / 20 * (1 + mode.queen.running)"
+    - "cold_awards += 1"
+    - "light_random main amber"
+    - "raise cold_side_check"
+  "shot.lane_2.collected":
+    - "score += queen_total / 20 * (1 + mode.queen.running)"
+    - "cold_awards += 1"
+    - "light_random main amber"
+    - "raise cold_side_check"
+  "shot.lane_3.collected":
+    - "score += queen_total / 20 * (1 + mode.queen.running)"
+    - "cold_awards += 1"
+    - "light_random main amber"
+    - "raise cold_side_check"
+  "shot.green.collected":
+    - "score += queen_total / 20 * (1 + mode.queen.running)"
+    - "cold_awards += 1"
+    - "light_random main amber"
+    - "raise cold_side_check"
+  "shot.blue.collected":
+    - "score += queen_total / 20 * (1 + mode.queen.running)"
+    - "cold_awards += 1"
+    - "light_random main amber"
+    - "raise cold_side_check"
+  "shot.red.collected":
+    - "score += queen_total / 20 * (1 + mode.queen.running)"
+    - "cold_awards += 1"
+    - "light_random main amber"
+    - "raise cold_side_check"
+  "shot.scoop.collected":
+    - "score += queen_total / 20 * (1 + mode.queen.running)"
+    - "cold_awards += 1"
+    - "light_random main amber"
+    - "raise cold_side_check"
+  "shot.whirlpool.collected":
+    - "score += queen_total / 20 * (1 + mode.queen.running)"
+    - "cold_awards += 1"
+    - "light_random main amber"
+    - "raise cold_side_check"
+  "cold_side_check{cold_awards == 8 and cold_eb == 0}":
+    - "cold_eb = 1"
+    - "start eb_lit"
+  "cold_side_check{cold_awards >= 15}":
+    - "cold_ready = 1"

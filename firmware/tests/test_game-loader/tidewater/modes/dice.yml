@@ -1,0 +1,17 @@
+priority: 92
+title: Dice
+about: The screen shows a die. Bet that the next one rolls higher or lower, or walk away with the stake.
+slide: dice.yml
+timeout: 20s
+choices:
+  bet:
+    options: [higher, lower, walk]
+    default: walk
+    time: 10s
+    when: {higher: "dice_mine < 6", lower: "dice_mine > 1"}
+on:
+  mode.dice.started: [dice_stake = 10 + 10 * (captain == 2), "dice_mine = random(1, 6)"]
+  choice.bet.picked: "dice_theirs = random(1, 6)"
+  "choice.bet.picked:2": [score += 5000 * dice_stake, complete]
+  "choice.bet.picked{(event.value == 0 and dice_theirs > dice_mine) or (event.value == 1 and dice_theirs < dice_mine)}": [gold += dice_stake, raise gold_check, complete]
+  "choice.bet.picked{(event.value == 0 and dice_theirs <= dice_mine) or (event.value == 1 and dice_theirs >= dice_mine)}": ["gold = max(0, gold - dice_stake)", stop]

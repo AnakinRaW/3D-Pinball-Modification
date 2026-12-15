@@ -175,6 +175,18 @@ public:
     /// @note    Any task, never an interrupt. It waits as get() does, never for the card.
     bool save();
 
+    /// Writes the whole tree as the text save() writes into the file.
+    ///
+    /// A config that took every default, from a missing or a rejected file, writes no entry.
+    ///
+    /// @param out    Takes the text, without a 0 byte.
+    /// @param room   The size of @p out.
+    /// @param bytes  Set to the characters written.
+    /// @return       False where the text takes more than @p room. @p out then holds no whole
+    ///               text.
+    /// @note         Any task, never an interrupt. It waits as get() does, never for the card.
+    bool write(char* out, size_t room, size_t& bytes) const;
+
     /// Gets how the last save stands: IDLE before the first, PENDING while it is being written,
     /// then SUCCEEDED or FAILED.
     FileStatus saveStatus() const { return saving.status(); }

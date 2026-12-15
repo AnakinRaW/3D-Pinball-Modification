@@ -8,9 +8,12 @@ constexpr uint8_t NO_AWARD = AwardList::AWARDS_MAX;
 }   // namespace
 
 AwardList::AwardList(RuleContext& context, uint8_t count, Order order, EventId given,
-                     const uint8_t* weights)
+                     const uint8_t* weights, const uint16_t* when)
     : Rule(context), awards(count == 0 ? 1 : (count > AWARDS_MAX ? AWARDS_MAX : count)),
       order(order), given(given) {
+    for (uint8_t i = 0; i < AWARDS_MAX; ++i) {
+        this->when[i] = when != nullptr && i < awards ? when[i] : EventMatch::ALWAYS;
+    }
     bool any = false;
     for (uint8_t i = 0; i < awards && weights != nullptr; ++i) {
         this->weights[i] = weights[i];
@@ -22,9 +25,41 @@ AwardList::AwardList(RuleContext& context, uint8_t count, Order order, EventId g
 }
 
 uint8_t AwardList::next() {
+    return pass(true);
+}
+
+void AwardList::skip() {
+    pass(false);
+}
+
+uint8_t AwardList::pass(bool give) {
     State& s = states[player()];
     if (!s.ready) {
         deal(s);
+    }
+    if (order == Order::WEIGHTED) {
+        if (!opens(s.order[0])) {
+            draw(s, NO_AWARD, true);
+        }
+        if (!opens(s.order[0])) {
+            return NONE;
+        }
+    } else {
+        // An award whose condition fails keeps its place for the next award. A round without an
+        // award that holds ends, and the new round is searched from its start.
+        uint8_t at = firstOpen(s);
+        if (at == NONE && s.position > 0) {
+            deal(s);
+            at = firstOpen(s);
+        }
+        if (at == NONE) {
+            return NONE;
+        }
+        const uint8_t found = s.order[at];
+        for (uint8_t i = at; i > s.position; --i) {
+            s.order[i] = s.order[i - 1];
+        }
+        s.order[s.position] = found;
     }
     const uint8_t award = s.order[s.position];
     if (order == Order::WEIGHTED) {
@@ -35,13 +70,31 @@ uint8_t AwardList::next() {
             deal(s);
         }
     }
-    rules.scheduler.raise(given, award);
+    if (give) {
+        rules.scheduler.raise(given, award, award);
+    }
     return award;
 }
 
 uint8_t AwardList::upcoming() const {
     const State& s = states[player()];
-    return s.ready ? s.order[s.position] : 0;
+    if (!s.ready) {
+        return 0;
+    }
+    const uint8_t at = order == Order::WEIGHTED ? NONE : firstOpen(s);
+    // The position stays below the awards. The bound stands here again for the static analysis.
+    const uint8_t place = at != NONE ? at : s.position;
+    return s.order[place < AWARDS_MAX ? place : 0];
+}
+
+uint8_t AwardList::firstOpen(const State& s) const {
+    const uint8_t n = awards < AWARDS_MAX ? awards : AWARDS_MAX;
+    for (uint8_t i = s.position; i < n; ++i) {
+        if (opens(s.order[i])) {
+            return i;
+        }
+    }
+    return NONE;
 }
 
 void AwardList::resetPlayer(uint8_t p) {
@@ -82,12 +135,16 @@ void AwardList::deal(State& s) {
     s.ready = true;
 }
 
-void AwardList::draw(State& s, uint8_t last) {
+void AwardList::draw(State& s, uint8_t last, bool open) {
     const uint8_t n = awards < AWARDS_MAX ? awards : AWARDS_MAX;
+    // The weight of each award in this draw.
+    auto weight = [&](uint8_t i) -> int32_t {
+        return i == last || (open && !opens(i)) ? 0 : weights[i];
+    };
     // At most AWARDS_MAX weights of 255 each, so the total fits a draw of 32 bits.
     int32_t total = 0;
     for (uint8_t i = 0; i < n; ++i) {
-        total += i == last ? 0 : weights[i];
+        total += weight(i);
     }
     s.position = 0;
     s.ready = true;
@@ -99,11 +156,10 @@ void AwardList::draw(State& s, uint8_t last) {
     // Each award takes a stretch of the draws as long as its weight.
     auto pick = static_cast<int32_t>(rules.variables.random(0, total - 1));
     for (uint8_t i = 0; i < n; ++i) {
-        const int32_t weight = i == last ? 0 : weights[i];
-        if (pick < weight) {
+        if (pick < weight(i)) {
             s.order[0] = i;
             return;
         }
-        pick -= weight;
+        pick -= weight(i);
     }
 }

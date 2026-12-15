@@ -1,0 +1,6 @@
+priority: 56
+title: Double Scoring
+about: Every score doubles for 60 seconds.
+timeout: 60s
+on:
+  mode.double.started: pf_x = pf_x * 2

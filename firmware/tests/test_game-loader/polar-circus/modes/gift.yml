@@ -1,0 +1,61 @@
+priority: 50
+title: "The Gift"
+about: "Follow the flashing shots, catch the roving shot, end at the whirlpool."
+timeout: 60s
+done_when: gift_stage == 3
+group: den_events
+counters:
+  trail: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.scoop.collected], target: 3}
+on:
+  "mode.gift.started":
+    - "gift_stage = 0"
+    - "light_random main"
+    - "light_random main"
+    - "light_random main"
+  "counter.trail.counted":
+    - "score += 1000000"
+  "counter.trail.done":
+    - "gift_stage = 1"
+    - "unlight main"
+    - "light lane_2"
+    - "rove main 2s"
+  "shot.lane_1.collected{gift_stage == 1}":
+    - "score += 3000000"
+    - "gift_stage = 2"
+    - "unlight main"
+    - "light whirlpool"
+  "shot.lane_2.collected{gift_stage == 1}":
+    - "score += 3000000"
+    - "gift_stage = 2"
+    - "unlight main"
+    - "light whirlpool"
+  "shot.lane_3.collected{gift_stage == 1}":
+    - "score += 3000000"
+    - "gift_stage = 2"
+    - "unlight main"
+    - "light whirlpool"
+  "shot.green.collected{gift_stage == 1}":
+    - "score += 3000000"
+    - "gift_stage = 2"
+    - "unlight main"
+    - "light whirlpool"
+  "shot.blue.collected{gift_stage == 1}":
+    - "score += 3000000"
+    - "gift_stage = 2"
+    - "unlight main"
+    - "light whirlpool"
+  "shot.red.collected{gift_stage == 1}":
+    - "score += 3000000"
+    - "gift_stage = 2"
+    - "unlight main"
+    - "light whirlpool"
+  "shot.scoop.collected{gift_stage == 1}":
+    - "score += 3000000"
+    - "gift_stage = 2"
+    - "unlight main"
+    - "light whirlpool"
+  "sea_lion_shot{gift_stage == 1}":
+    - "rove main"
+  "shot.whirlpool.collected{gift_stage == 2}":
+    - "score += 5000000"
+    - "gift_stage = 3"

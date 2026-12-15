@@ -13,9 +13,9 @@ using Key = GameKeys::Key;
 using Value = GameKeys::Value;
 
 /// A time pattern such as 1500ms or 20s.
-constexpr char TIME_PATTERN[] = "^[0-9]+(ms|s)$";
+constexpr char TIME_PATTERN[] = "^[0-9]+(ms|s|min)$";
 /// The key of an item of a handler's list whose lines run later, such as "after 1500ms".
-constexpr char AFTER_PATTERN[] = "^after [0-9]+(ms|s)?$";
+constexpr char AFTER_PATTERN[] = "^after [0-9]+(ms|s|min)?$";
 
 val valueSchema(const Key& key);
 
@@ -81,12 +81,19 @@ val bare(Value value, const Key& key) {
     case Value::WHOLE:
         return range(key);
     case Value::WHOLE_OR_NAME:
+    case Value::WHOLE_OR_LINE:
         return with("anyOf", list({range(key), typed("string")}));
     case Value::DURATION: {
         val number = typed("integer");
         number.set("minimum", 0);
         number.set("maximum", GameKeys::LONGEST_MS);
         return with("anyOf", list({number, matching(TIME_PATTERN)}));
+    }
+    case Value::DURATION_OR_LINE: {
+        val number = typed("integer");
+        number.set("minimum", 0);
+        number.set("maximum", GameKeys::LONGEST_MS);
+        return with("anyOf", list({number, typed("string")}));
     }
     case Value::TEXT:
         return typed("string");
@@ -109,6 +116,11 @@ val bare(Value value, const Key& key) {
         val o = typed("array");
         o.set("items", range(key));
         return o;
+    }
+    case Value::WHOLE_OR_WHOLES: {
+        val wholes = typed("array");
+        wholes.set("items", range(key));
+        return with("anyOf", list({range(key), wholes}));
     }
     case Value::LINES:
         return ref("lines");
@@ -135,6 +147,11 @@ val bare(Value value, const Key& key) {
         o.set("additionalProperties", valueSchema(*key.keys));
         return o;
     }
+    case Value::LIST: {
+        val o = typed("array");
+        o.set("items", valueSchema(*key.keys));
+        return o;
+    }
     case Value::HANDLERS: {
         val o = typed("object");
         o.set("additionalProperties",
@@ -151,6 +168,11 @@ val bare(Value value, const Key& key) {
 /// section takes one.
 val valueSchema(const Key& key) {
     val out = bare(key.value, key);
+    if (key.value == Value::SECTION && key.listed) {
+        val entries = typed("array");
+        entries.set("items", out);
+        out = with("anyOf", list({out, entries}));
+    }
     if (key.value == Value::SECTION && key.shortForm != Value::SECTION) {
         out = with("anyOf", list({bare(key.shortForm, key), out}));
     }

@@ -1,0 +1,9 @@
+priority: 30
+title: "Glacier Lit"
+about: "Five whirlpool turns light the glacier battle at the green ramp."
+on:
+  "mode.glacier_lit.started":
+    - "light green blue"
+  "shot.green.collected":
+    - "start glacier"
+    - "stop"

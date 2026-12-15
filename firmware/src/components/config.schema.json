@@ -17,6 +17,19 @@
         }
       }
     },
+    "backlight": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "brightness": {
+          "type": ["number", "null"],
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Owned by the backlight driver."
+        }
+      }
+    },
     "lamps": {
       "type": "object",
       "additionalProperties": false,
@@ -344,6 +357,11 @@
           "type": ["boolean", "null"],
           "default": false,
           "description": "Whether the sound is muted. The mute button in the menu and on the game choice sets it."
+        },
+        "replays": {
+          "type": ["boolean", "null"],
+          "default": true,
+          "description": "Whether every game is recorded into a replay file in /replays on the card."
         }
       }
     }

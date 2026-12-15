@@ -1,0 +1,8 @@
+priority: 65
+title: Victory Laps
+about: Six lit shots after a final. Every shot made raises the medal, which pays at the core.
+stop_on: [multiball.ended]
+on:
+  mode.victory.started: ["ball.add", light majors rainbow]
+  group.majors.collected: [score += 2000000, medals += 1]
+  group.majors.cleared: light majors rainbow

@@ -1,0 +1,46 @@
+priority: 70
+title: "Whirlpool Escape"
+about: "The den's wizard mode: a switch frenzy lights a jackpot scored for every turn of the whirlpool."
+done_when: escape_stage == 3
+counters:
+  frenzy: {events: [top_lane_passed, ramp_passed, ball_in_scoop, sea_lion_shot, bumper_hit, bell_hit, target_hit, inlane_passed, orbit_passed], target: 25, repeat: true}
+lamps:
+  ambient: rainbow
+steps:
+  - {text: "Play all three den events. The next den event is the escape.", shots: [whirlpool]}
+  - {text: "Every switch builds the jackpot. {frenzy.target} switches light it at the whirlpool.", shots: [main], object: frenzy}
+  - {text: "Lit ramps raise its multiplier. Each turn of the whirlpool scores it, and the first two add a ball.", shots: [ramps, whirlpool]}
+  - {text: "Four jackpots light the scoop for the super jackpot.", shots: [scoop]}
+on:
+  "mode.escape.started":
+    - "escape_jp = 1000000"
+    - "escape_x = 1"
+    - "escape_n = 0"
+    - "escape_stage = 0"
+  "counter.frenzy.counted":
+    - "escape_jp += 50000"
+    - "score += 50000"
+  "counter.frenzy.done{escape_stage == 0}":
+    - "escape_stage = 1"
+    - "light whirlpool rainbow"
+    - "light ramps red"
+  "shot.green.collected{escape_stage == 1}":
+    - "escape_x += 1"
+  "shot.blue.collected{escape_stage == 1}":
+    - "escape_x += 1"
+  "shot.red.collected{escape_stage == 1}":
+    - "escape_x += 1"
+  "sea_lion_shot{escape_stage == 1}":
+    - "score += escape_jp * escape_x * max(1, abs(event.value) / 360)"
+    - "escape_n += 1"
+    - "escape_stage = 0"
+    - "unlight main"
+  "sea_lion_shot{escape_stage == 0 and escape_n <= 2 and escape_n >= 1 and escape_x > 0}":
+    - "ball.add"
+    - "escape_x = 0"
+  "sea_lion_shot{escape_n >= 4 and escape_stage == 0}":
+    - "escape_stage = 2"
+    - "light scoop rainbow"
+  "shot.scoop.collected{escape_stage == 2}":
+    - "score += escape_jp * 10"
+    - "escape_stage = 3"

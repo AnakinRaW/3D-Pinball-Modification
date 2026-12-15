@@ -1,0 +1,6 @@
+priority: 75
+title: Ash Mountain Lit
+about: All three battles are played. No quest starts until the scoop is shot.
+on:
+  mode.ash_lit.started: light scoop rainbow stay
+  "shot.scoop.collected{balls.in_play == 1}": [start ash, complete]

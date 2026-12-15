@@ -1,0 +1,16 @@
+priority: 40
+group: quests
+title: Vault Heist
+about: Thirty seconds of shots, then three guards, then six more shots and the scoop.
+timers:
+  loot: 30s
+counters:
+  haul: {events: "(ramp_passed | orbit_passed){step == 2}", target: 6}
+on:
+  mode.q3_vault.started: [step = 0, light attacks blue, timer.start loot]
+  "(ramp_passed | orbit_passed){step == 0 or step == 2}": score += 400000
+  timer.loot.done: [step = 1, monsters = 3, monster_hp = 25, start battle]
+  "mode.battle.completed{step == 1}": step = 2
+  counter.haul.done: [step = 3, light scoop white]
+  shot.scoop.collected: [score += 10000000, complete]
+  mode.battle.failed: stop

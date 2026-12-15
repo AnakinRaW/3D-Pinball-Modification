@@ -1,0 +1,17 @@
+priority: 40
+group: quests
+title: Riders
+about: A roving shot collects a falling value. The red ramp adds 200,000 and moves it. Below 200,000 the riders win.
+timeout: 30s
+hurry:
+  rider_value: {from: 1000000, to: 0, over: 15s}
+on:
+  mode.q1_riders.started: [step = 0, rider_add = 0, light blue white]
+  shot.red.hit: rider_add += 200000
+  "shot.red.hit{step == 0}": [unlight blue, light orbit white]
+  "shot.red.hit{step == 1}": [unlight orbit, light green white]
+  "shot.red.hit{step == 3}": [score += rider_value + rider_add, complete]
+  shot.blue.collected: [score += rider_value + rider_add, step = 1, rider_add += 200000, light orbit white]
+  shot.orbit.collected: [score += rider_value + rider_add, step = 2, rider_add += 200000, light green white]
+  shot.green.collected: [score += rider_value + rider_add, step = 3, rider_add += 200000, light red white]
+  "hurry.rider_value.done{rider_add < 200000}": stop

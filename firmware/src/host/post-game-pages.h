@@ -71,6 +71,23 @@ public:
     /// Gets the best score loadSaved() read for a game, 0 for a game it did not read.
     int64_t bestOf(const Game& game) const;
 
+    /// Gets a game's high scores with its champions, as the page of its statistics shows them.
+    ///
+    /// A game loadSaved() read gives the list it keeps. Any other game's list is read from the
+    /// card and waited for.
+    ///
+    /// @param out  Takes the list, empty where the card holds none or cannot read it.
+    /// @return     False where the card cannot read the list.
+    /// @note       The main loop, while no game runs, since it may wait for the card.
+    bool scoresOf(const Game& game, HighScoreList& out);
+
+    /// Empties a game's high scores with its champions and removes its highscores.yml from the
+    /// card. The names the players entered stay.
+    ///
+    /// @return  False where the card keeps the file. The list is empty until power-off either way.
+    /// @note    The main loop, while no game runs, since it waits for the card.
+    bool resetScores(const Game& game);
+
     /// Takes the game that has ended into its high scores and shows Game over.
     void start();
 

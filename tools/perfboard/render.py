@@ -469,12 +469,48 @@ def joints(o, V):
 PIN_TEXT = {"-": "&#8722;"}
 
 CONNECTOR_KINDS = ("header", "socket", "header_90", "terminal", "box_header", "xh")
+DUPONT_KINDS = ("header", "socket", "header_90")
+SIGNAL_SIZES = (9.5, 8.5, 7.5, 7, 6.5, 6)
+SIGNAL_WIDTH = 0.64 * P        # the widest signal a pin holds, so neighboring pins stay apart
+
+
+def _em(t):
+    """A text's width in em, by the character classes of a sans-serif face."""
+    t = re.sub(r"&#\d+;", "x", t)
+    return sum(0.30 if ch in " .,:;'!|iljtfr()[]-" else 0.68 if ch.isupper() or ch.isdigit()
+               else 0.52 for ch in t)
+
+
+def signal_size(t):
+    """The largest font size at which a signal fits in a pin, or None."""
+    return next((s for s in SIGNAL_SIZES if _em(t) * s <= SIGNAL_WIDTH), None)
+
+
+def pin_signals(L):
+    """The signal each Dupont header names in its pins, by designator and pin. A header shows
+    signals only where every pin's signal fits inside a pin; any other keeps its numbers."""
+    nets = net_of(L)
+    pins = {}
+    for p in L.parts:
+        if p.kind in DUPONT_KINDS:
+            pins.setdefault(p.netref, []).extend(p.pins)
+    out = {}
+    for ref, ps in pins.items():
+        names = {}
+        for pin in ps:
+            net = nets.get(f"{ref}.{pin}")
+            names[pin] = (L.net_labels.get(net, net), net)
+        if all(t and signal_size(t) for t, _ in names.values()):
+            out[ref] = names
+    return out
 
 
 def pin_numbers(o, V):
     """Every connector's pin number in its pin, on both sides, and on the bottom every module's
-    pin name in its joint, so a pin can be told without the plate beside it."""
+    pin name in its joint, so a pin can be told without the plate beside it. A Dupont header
+    whose signals fit carries each pin's signal in its net's color instead of the number."""
     L = V.L
+    signals = pin_signals(L)
     for p in L.parts:
         if p.kind in CONNECTOR_KINDS:
             names = p.pins
@@ -482,15 +518,31 @@ def pin_numbers(o, V):
             names = p.opt.get("names") or p.pins
         else:
             continue
+        own = signals.get(p.netref) if p.kind in DUPONT_KINDS else None
         for h, n in zip(p.holes, names):
-            n = str(n).split("#")[0]
+            ink = "#1a1a1a"
+            if own:
+                n, net = own[n]
+                size = signal_size(n)
+                ink = color(L, net)[2]
+            else:
+                n = str(n).split("#")[0]
+                size = 9.5 if len(n) <= 2 else 7.5 if len(n) == 3 else 6.5
             x, y = V.px(h)
             if p.kind == "terminal" and not V.bottom:
                 y += 0.85 * S              # below the screw's slot, which crosses the pin
-            size = 9.5 if len(n) <= 2 else 7.5 if len(n) == 3 else 6.5
+            if own and not V.bottom:
+                # on the top the signal stands on a white tab over the pin, which hides the pin's
+                # square behind the letters
+                w = _em(n) * size + 4
+                o.append(f'<rect x="{x - w / 2:.1f}" y="{y - size * 0.62:.1f}" width="{w:.1f}" '
+                         f'height="{size * 1.24:.1f}" rx="2" fill="#ffffff"/>')
+            waiver = (' data-svgcheck="a pin\'s signal in its joint, wider than the tin that '
+                      'leaves it"' if own and V.bottom else "")
             o.append(f'<text x="{x:.1f}" y="{y + size * 0.36:.1f}" text-anchor="middle" '
-                     f'font-size="{size}" font-weight="700" fill="#1a1a1a" stroke="#ffffff" '
-                     f'stroke-width="2.4" paint-order="stroke">{n}</text>')
+                     f'font-size="{size}" font-weight="700" fill="{ink}" stroke="#ffffff" '
+                     f'stroke-width="{3.4 if own else 2.4}" paint-order="stroke"{waiver}>{n}'
+                     '</text>')
 
 
 def pin_labels(o, V):
@@ -640,23 +692,27 @@ def connector_labels(o, V, frame):
         for g in groups:
             _connector_label(o, V, frame, p, [V.px(h) for h, _ in g], [pin for _, pin in g], nets,
                              placed)
+    _block_names(o, V, frame, placed)
     # the wide connectors' names first, the narrow ones into what is left, the names that carry
     # their pins last
-    for V_, side, cx, xs, title, ty, inline in sorted(placed.get("titles", []),
-                                                       key=lambda t: (t[6], -len(t[3]), t[2])):
+    for V_, side, cx, xs, title, ty, inline, *block in sorted(
+            placed.get("titles", []), key=lambda t: (t[6], -len(t[3]), t[2])):
         up = side == "top"
+        # a block's bracket spans its header's body and turns toward it at each end
+        ext = 0.42 * P if block else 6
         half = len(title) * 12 * 0.3 + 8
         boxes = placed.setdefault("boxes", [])
 
         w = 2 * half
         # the name stands centered under its pins, or flush with their left or right end, and
         # moves outward only where none of the three is free
-        spots = [(cx - half, "middle", cx), (min(xs) - 6, "start", min(xs) - 6),
-                 (max(xs) + 6 - w, "end", max(xs) + 6)]
+        spots = [(cx - half, "middle", cx), (min(xs) - ext, "start", min(xs) - ext),
+                 (max(xs) + ext - w, "end", max(xs) + ext)]
 
         def own(y, left):
             r = y + 9 if up else y - 12
-            return [(left, y - 10, left + w, y + 5), (min(xs) - 6, r - 2, max(xs) + 6, r + 2)]
+            return [(left, y - 10, left + w, y + 5),
+                    (min(xs) - ext, r - 2, max(xs) + ext, r + 2)]
 
         def free(y, left):
             return not any(a0 < x1_ and x0_ < a1 and b0 < y1_ and y0_ < b1
@@ -670,9 +726,85 @@ def connector_labels(o, V, frame):
         boxes += own(ty, left)
         V_.label_y1 = max(getattr(V_, "label_y1", ty), ty)
         rule = ty + 9 if up else ty - 12
-        o.append(f'<line x1="{min(xs) - 6:.1f}" y1="{rule:.1f}" x2="{max(xs) + 6:.1f}" '
-                 f'y2="{rule:.1f}" stroke="#999999" stroke-width="1"/>')
+        if block:
+            tick = rule + (5 if up else -5)
+            o.append(f'<path d="M {min(xs) - ext:.1f} {tick:.1f} L {min(xs) - ext:.1f} '
+                     f'{rule:.1f} L {max(xs) + ext:.1f} {rule:.1f} L {max(xs) + ext:.1f} '
+                     f'{tick:.1f}" fill="none" stroke="#999999" stroke-width="1.2"/>')
+        else:
+            o.append(f'<line x1="{min(xs) - 6:.1f}" y1="{rule:.1f}" x2="{max(xs) + 6:.1f}" '
+                     f'y2="{rule:.1f}" stroke="#999999" stroke-width="1"/>')
         o.append(d.text(tx, ty, title, size=12, fill="#333333", anchor=anchor))
+
+
+def _block_names(o, V, frame, placed):
+    """The name of each connector inside the board, at its block. Pieces of one header that touch
+    form one block. A block within one hole of an edge is named beyond that edge, beside a
+    bracket that spans its pins; a block further in is named on a plate beside it."""
+    L, B = V.L, V.L.board
+    x0, y0, x1, y1 = frame
+    blocks = []
+    for p in placed.get("blocks", []):
+        for b in blocks:
+            if b[0] == p.netref and any(max(abs(h[0] - g[0]), abs(h[1] - g[1])) <= 1
+                                        for h in p.holes for g in b[2]):
+                b[1].append(p)
+                b[2].extend(p.holes)
+                break
+        else:
+            blocks.append((p.netref, [p], list(p.holes)))
+    corners = [V.px((r, c)) for r in (0, B.rows - 1) for c in (B.c0, B.c1)]
+    hx0, hx1 = min(x for x, _ in corners), max(x for x, _ in corners)
+    hy0, hy1 = min(y for _, y in corners), max(y for _, y in corners)
+    spans = placed.setdefault("spans", [])
+    order = ("top", "bottom", "left", "right")
+    for ref, parts, holes in blocks:
+        title = next((q.opt["title"] for q in parts if "title" in q.opt),
+                     ref if len(parts) > 1 else parts[0].ref)
+        pts = [V.px(h) for h in holes]
+        xs, ys = [x for x, _ in pts], [y for _, y in pts]
+        dist = {"left": round((min(xs) - hx0) / P), "right": round((hx1 - max(xs)) / P),
+                "top": round((min(ys) - hy0) / P), "bottom": round((hy1 - max(ys)) / P)}
+        wide, tall = round((max(xs) - min(xs)) / P), round((max(ys) - min(ys)) / P)
+        # the nearest edge the block runs along first
+        near = sorted((s for s in order if dist[s] < 1.5),
+                      key=lambda s: ((tall < wide) if s in ("left", "right") else (wide < tall),
+                                     dist[s], order.index(s)))
+        done = False
+        for side in near:
+            if side in ("top", "bottom"):
+                up = side == "top"
+                start = getattr(V, "ty0", y0) - 30 if up else getattr(V, "ty1", y1) + 36
+                placed.setdefault("titles", []).append(
+                    (V, side, (min(xs) + max(xs)) / 2, xs, title, start, False, True))
+                done = True
+                break
+            lo, hi = min(ys) - 0.42 * P, max(ys) + 0.42 * P
+            if any(sd == side and lo < h_ + 0.5 * P and l_ - 0.5 * P < hi
+                   for sd, l_, h_ in spans):
+                continue                 # another connector's names stand in these rows
+            spans.append((side, min(ys), max(ys)))
+            sx = 1 if side == "right" else -1
+            bx = x1 + 38 if side == "right" else x0 - 38   # clear of the row names
+            o.append(f'<path d="M {bx - 5 * sx:.1f} {lo:.1f} L {bx:.1f} {lo:.1f} L {bx:.1f} '
+                     f'{hi:.1f} L {bx - 5 * sx:.1f} {hi:.1f}" fill="none" stroke="#999999" '
+                     'stroke-width="1.2"/>')
+            o.append(d.text(bx + 8 * sx, (lo + hi) / 2, title, size=12, fill="#333333",
+                            anchor="start" if side == "right" else "end"))
+            done = True
+            break
+        if done:
+            continue
+        # further in: a plate beside the block, where it hides nothing this side shows
+        lines_ = [title]
+        # The plate stands within a hole of the header's body, which reaches half a pitch past
+        # its pins. Where no spot is that close, the top takes the nearest clear spot further
+        # away. The bottom shows the block by its pins alone, since its copper leaves few spots.
+        spot = (_clear_spot(V, parts[0], pts, lines_, frame, o, limit=1.1 * P, beside=True)
+                or not V.bottom and _clear_spot(V, parts[0], pts, lines_, frame, o))
+        if spot:
+            V.part_plates = getattr(V, "part_plates", []) + [plate_box(*spot, lines_)]
+            o.extend(plate(*spot, lines_))
 
 
 def _side(frame, pts):
@@ -691,15 +823,16 @@ def _side(frame, pts):
     return min(dist, key=dist.get)
 
 
-def _top_blocked(V, o):
-    """What a plate on the top must leave visible: every part's body, every lead, the edge pads,
-    the top's copper and every text already set. Copper of the bottom, shown faintly, may lie
-    under it."""
+def _blocked(V, o):
+    """What a plate must leave visible: on the top every part's body, every lead, the edge pads,
+    the top's copper and every text already set, and on the bottom every joint, the edge pads,
+    the bottom's copper and every text. What the other side shows faintly may lie under it."""
     L = V.L
+    side = "bottom" if V.bottom else "top"
     rects, dots = [], []
     for q in L.parts:
         f = module_rect(L, q) if q.kind == "module" else footprint(L, q)
-        if f:
+        if f and not V.bottom:
             (qx0, qy0), (qx1, qy1) = V.mm_to_px(f[0], f[1]), V.mm_to_px(f[2], f[3])
             rects.append((min(qx0, qx1), min(qy0, qy1), max(qx0, qx1), max(qy0, qy1)))
         dots += [V.px(h) for h in q.holes]
@@ -709,11 +842,11 @@ def _top_blocked(V, o):
             if B.is_pad((r_, c_)):
                 px, py = V.px((r_, c_))
                 rects.append((px - 1.5 * S, py - 0.75 * S, px + 1.5 * S, py + 0.75 * S))
-    for a, b, side in L.bares + L.tins + L.links:
-        if side == "top":
+    for a, b, s in L.bares + L.tins + L.links:
+        if s == side:
             dots += [V.px(h) for h in (run_holes(a, b) or [a, b])]
-    for pts_w, side in L.wires:
-        if side == "top":
+    for pts_w, s in L.wires:
+        if s == side:
             for a, b in zip(pts_w, pts_w[1:]):
                 dots += [V.px(h) for h in (run_holes(a, b) or [a, b])]
     for m in re.finditer(r'<text x="([\d.-]+)" y="([\d.-]+)" text-anchor="(\w+)" '
@@ -728,11 +861,13 @@ def _top_blocked(V, o):
     return rects, dots
 
 
-def _clear_spot(V, p, pts, lines_, frame, o):
-    """The spot nearest the connector where its plate stays on the board and hides nothing the
-    top shows, or None."""
+def _clear_spot(V, p, pts, lines_, frame, o, limit=6 * P, beside=False):
+    """The spot nearest the connector where its plate stays on the board and hides nothing this
+    side shows, at most limit from its pins, or None. beside picks, of the spots within limit,
+    the one nearest the middle of the pins, so the plate stands beside the block rather than off
+    one end of it."""
     x0, y0, x1, y1 = frame
-    rects, dots = _top_blocked(V, o)
+    rects, dots = _blocked(V, o)
     rects = rects + getattr(V, "part_plates", [])
     cx = sum(x for x, _ in pts) / len(pts)
     cy = sum(y for _, y in pts) / len(pts)
@@ -752,8 +887,10 @@ def _clear_spot(V, p, pts, lines_, frame, o):
             # nearest to the connector's pins, by the gap between the plate and the pins
             gx = max(b[0] - max(x for x, _ in pts), min(x for x, _ in pts) - b[2], 0)
             gy = max(b[1] - max(y for _, y in pts), min(y for _, y in pts) - b[3], 0)
-            d_ = math.hypot(gx, gy)
-            if d_ <= 6 * P and (best is None or d_ < best[0]):
+            if math.hypot(gx, gy) > limit:
+                continue
+            d_ = math.hypot(sx - cx, sy - cy) if beside else math.hypot(gx, gy)
+            if best is None or d_ < best[0]:
                 best = (d_, (sx, sy))
     return best[1] if best else None
 
@@ -771,8 +908,10 @@ def _connector_label(o, V, frame, p, pts, pins, nets, placed):
     inner_tb = p.kind != "pads" and all(1 < h[0] < B.rows - 2 for h in p.holes)
     if p.kind == "box_header" or (side in ("left", "right") and inner) or (
             side in ("top", "bottom") and inner_tb):
-        if V.bottom and p.kind != "box_header":
-            # the bottom shows a connector inside the board by the numbers in its pins alone
+        if p.kind != "box_header" and (V.bottom or p.netref in pin_signals(L)):
+            # the pins name themselves: the connector's name stands at its block, placed once
+            # every connector at the edge has named its pins
+            placed.setdefault("blocks", []).append(p)
             return
         # a connector inside the board carries its name and its pins on a plate on the top, near
         # its body, where the plate hides no part, no lead and no copper of the top; a box
@@ -855,7 +994,7 @@ def _connector_label(o, V, frame, p, pts, pins, nets, placed):
 
 def tables(o, L, y):
     """Under the drawing only what it cannot show: a run of thicker wire, a part that sits off
-    the board, a part left out."""
+    the board, a part left out, a line the layout notes."""
     a = o.append
     nm = L.board.printed
     hn = _hole_nets(L)
@@ -871,6 +1010,7 @@ def tables(o, L, y):
         notes.append(f"{ref} sits off the board: {how}")
     for ref, (_joins, why) in getattr(L, "unfitted_parts", {}).items():
         notes.append(f"{ref} is not fitted: {why}")
+    notes.extend(L.notes)
     if not notes:
         return y - 40
     a(d.text(40, y, "Notes", size=13, anchor="start"))

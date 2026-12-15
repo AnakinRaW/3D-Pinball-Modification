@@ -1,0 +1,14 @@
+priority: 95
+title: Captain
+about: Each player picks a captain that no other player sails with.
+start_on: ["ball_released{captain == -1}"]
+slide: captain.yml
+timeout: 15s
+choices:
+  pick:
+    options: [duelist, navigator, gambler, quartermaster, gunner, witch]
+    time: 15s
+    when: {duelist: "taken[0] == 0", navigator: "taken[1] == 0", gambler: "taken[2] == 0", quartermaster: "taken[3] == 0", gunner: "taken[4] == 0", witch: "taken[5] == 0"}
+on:
+  "choice.pick.picked:3": gold_need = 40
+  choice.pick.picked: [captain = event.value, "taken[event.value] = 1", complete]

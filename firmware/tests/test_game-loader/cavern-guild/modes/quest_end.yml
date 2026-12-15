@@ -1,0 +1,14 @@
+priority: 3
+runs: play
+start_on: [play.started]
+title: Quest Ends
+about: A quest's end lights the shop, and the last quest the town dungeon.
+on:
+  mode.quests.ended: ["quest_done[event.source] = 1", "quest_won[event.source] = event.value", "campaign[hero] = count(quest_done)", start shop_lit]
+  "mode.quests.ended{count(quest_done) >= 6 and mode.town.completed == 0}": start town_lit
+  "mode.quests.ended{find(quest_done, 0) >= 0}": start quest_lit
+  mode.q6_armor.completed: armor += 2
+  mode.town.completed: [score += 25000000, "hero_level[hero] = min(20, hero_level[hero] + 1)", start ritual_lit]
+  mode.ritual.completed: [score += 100000000, bard_open = 1, "campaign[hero] = 0"]
+  "mode.battle.completed{chest_lit == 0}": chest_lit = 1
+  mode.battle.completed: start chest

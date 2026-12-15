@@ -8,7 +8,9 @@
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <map>
+#include <set>
 #include <string>
+#include <vector>
 #include "components/sounds.h"
 #include "core/clock.h"
 #include "drivers/audio.h"
@@ -59,6 +61,39 @@ struct BrowserCard : CardFiles {
     bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
     bool cut(uint8_t, uint32_t) override { return false; }
     bool commit(uint8_t) override { return false; }
+
+    /// Lists a directory as the storage driver does: a line "F <size> <name>" for each file and
+    /// "D 0 <name>" for each directory, from the entry @p first on, in the order of the names.
+    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
+        std::string dir = path;
+        if (dir.empty() || dir.back() != '/') {
+            dir += '/';
+        }
+        std::vector<std::string> lines;
+        std::set<std::string> dirs;
+        for (const auto& [name, bytes] : files) {
+            if (name.rfind(dir, 0) != 0) {
+                continue;
+            }
+            const std::string rest = name.substr(dir.size());
+            const size_t slash = rest.find('/');
+            if (slash == std::string::npos) {
+                lines.push_back("F " + std::to_string(bytes["length"].as<uint32_t>()) + " " + rest +
+                                "\n");
+            } else if (dirs.insert(rest.substr(0, slash)).second) {
+                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
+            }
+        }
+        got = 0;
+        if (lines.empty()) {
+            return false;
+        }
+        for (size_t i = first; i < lines.size() && got + lines[i].size() <= n; ++i) {
+            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
+            got += lines[i].size();
+        }
+        return true;
+    }
 };
 
 // The storage service on the browser's card. The simulator runs one task, which serves the reads
@@ -152,6 +187,10 @@ FileSystem& videoFiles() {
 
 VideoPlayer* videoPlayer() {
     return player;
+}
+
+bool videoCardHolds(const char* path) {
+    return card.files.count(path) != 0;
 }
 
 Sounds& videoSounds() {

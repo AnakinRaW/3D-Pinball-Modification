@@ -1,0 +1,10 @@
+priority: 62
+title: Fighter Multiball
+about: Every major shot is a jackpot. All of them light the super jackpot at the green ramp.
+stop_on: [multiball.ended]
+on:
+  mode.fighter_mb.started: [ball.add, step = 0, light majors red]
+  group.majors.collected: [score += 750000]
+  group.majors.cleared: [light green rainbow, step = 1]
+  bell_hit: rescue_value += 100000
+  "shot.green.hit{step == 1}": [score += 4000000 + rescue_value, step = 0, light majors red]

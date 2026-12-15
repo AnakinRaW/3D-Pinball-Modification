@@ -1,0 +1,24 @@
+priority: 32
+title: Mystery Lit
+about: The scoop pays a mystery award. Levels one to five draw from the small awards, six and above from the large ones, and the level falls back to one.
+lamps:
+  scoop: {color: white, effect: blink}
+awards:
+  low: {count: 6, order: weighted, weights: [4, 3, 3, 2, 2, 1]}
+  high: {count: 6, order: weighted, weights: [3, 3, 2, 2, 1, 1]}
+on:
+  "ball_in_scoop{mystery_level <= 5}": {do: award low, take: true}
+  "ball_in_scoop{mystery_level > 5}": {do: award high, take: true}
+  "awards.low.given:0": score += 10000 * mystery_level
+  "awards.low.given:1": [gold += 5, raise gold_check]
+  "awards.low.given:2": "skull[random(0, 4)] += 500"
+  "awards.low.given:3": "bonus_x = min(6, bonus_x + 1)"
+  "awards.low.given:4": start dice
+  "awards.low.given:5": start hurry
+  "awards.high.given:0": skull_hold = 1
+  "awards.high.given:1": [gold += 15, raise gold_check]
+  "awards.high.given:2": start superx
+  "awards.high.given:3": advance pieces
+  "awards.high.given:4": start eb_lit
+  "awards.high.given:5": start dice
+  awards.low.given | awards.high.given: [mystery_level = 1, complete]

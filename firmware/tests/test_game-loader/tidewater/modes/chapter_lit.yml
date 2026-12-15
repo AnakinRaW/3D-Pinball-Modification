@@ -1,0 +1,17 @@
+priority: 30
+title: Chapter Lit
+about: The scoop collects every lit skull, times 1 for one skull up to 3 for five, and starts the chapter of the highest lit color.
+group: chapter_play
+lamps:
+  scoop: {color: white, effect: blink}
+on:
+  ball_in_scoop:
+    do:
+      - skull_work = skull_lit * skull
+      - score += sum(skull_work) * (1 + count(skull_lit)) / 2
+      - skull_work = skull_lit * entry
+      - chapter_color = highest(skull_work)
+      - skull_lit = 0
+      - complete
+      - start chapter
+    take: true

@@ -1,6 +1,7 @@
 // Builds the Arcade's WebAssembly module from firmware/sim with Emscripten, CMake and Ninja, and
 // copies it to src/wasm/, simulator.mjs and the simulator.wasm it loads, where the app and the tests
-// take it, with firmware-games.json, the games the firmware carries. tools/fonts.py first converts
+// take it, with firmware-games.json, the games the firmware carries, and simulator.inputs, the hash
+// of the inputs it was built from, which npm run dev compares. tools/fonts.py first converts
 // the host screens' fonts where they are not current.
 //
 // Emscripten comes from the emsdk in EMSDK, else in %LOCALAPPDATA%\emsdk or ~/emsdk, at the version
@@ -8,14 +9,11 @@
 // ninja packages.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { delimiter, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { findEmsdk, inputsHash, out, sim, stamp } from "./wasm-inputs.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const sim = join(here, "..", "..", "..", "firmware", "sim");
 const build = join(sim, "build");
-const out = join(here, "..", "src", "wasm");
 const exe = process.platform === "win32" ? ".exe" : "";
 
 function fail(message) {
@@ -23,17 +21,11 @@ function fail(message) {
   process.exit(1);
 }
 
-const wanted = readFileSync(join(sim, "emsdk-version"), "utf8").trim();
-const candidates = [process.env.EMSDK, process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "emsdk"), join(homedir(), "emsdk")];
-const emsdk = candidates.find((d) => d && existsSync(join(d, "upstream", "emscripten")));
-if (!emsdk) {
-  fail(`no emsdk found. Install Emscripten ${wanted}: git clone https://github.com/emscripten-core/emsdk, then emsdk install ${wanted} and emsdk activate ${wanted}`);
-}
-const emscripten = join(emsdk, "upstream", "emscripten");
-const version = readFileSync(join(emscripten, "emscripten-version.txt"), "utf8").trim().replace(/"/g, "");
-if (version !== wanted) {
-  fail(`the emsdk in ${emsdk} holds Emscripten ${version}, firmware/sim/emsdk-version names ${wanted}: emsdk install ${wanted} and emsdk activate ${wanted}`);
-}
+const found = findEmsdk();
+if (found.missing) fail(found.missing);
+const { emscripten, version } = found;
+// The inputs as the build begins, so a file changed during the build counts as changed next time.
+const inputs = inputsHash();
 
 // CMake and Ninja from Python's packages, where the PATH lacks them
 const paths = [];
@@ -68,6 +60,13 @@ try {
 } catch {
   fail("firmware/tools/view-layouts.py could not embed the host's layouts, see above");
 }
+// The firmware's version names the commit from firmware-commit.h, which firmware/tools/firmware-commit.py
+// writes, as the firmware's build does before it compiles.
+try {
+  execFileSync("python", [join(sim, "..", "tools", "firmware-commit.py")], { stdio: "inherit" });
+} catch {
+  fail("firmware/tools/firmware-commit.py could not write firmware-commit.h, see above");
+}
 if (!existsSync(join(build, "build.ninja"))) {
   run(join(emscripten, `emcmake${exe}`), ["cmake", "-G", "Ninja", "-S", ".", "-B", "build"]);
 }
@@ -89,4 +88,5 @@ writeFileSync(
 const { default: createSimulator } = await import(pathToFileURL(join(out, "simulator.mjs")).href);
 const simulator = await createSimulator({ wasmBinary: readFileSync(join(out, "simulator.wasm")) });
 writeFileSync(join(out, "firmware-games.json"), JSON.stringify(simulator.firmwareGames(), null, 2) + "\n");
+if (inputs) writeFileSync(stamp, inputs + "\n");
 console.log(`npm run wasm: src/wasm/simulator.mjs, simulator.wasm and firmware-games.json from Emscripten ${version}`);

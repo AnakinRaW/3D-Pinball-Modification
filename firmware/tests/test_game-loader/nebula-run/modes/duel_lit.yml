@@ -1,0 +1,7 @@
+priority: 34
+title: Duel Lit
+about: The green ramp starts the duel once no mission runs.
+lamps:
+  arrow_left_inner: {color: red, effect: blink}
+on:
+  "shot.green.hit{not (running(ice) or running(forest) or running(desert) or running(station))}": [start duel, complete]

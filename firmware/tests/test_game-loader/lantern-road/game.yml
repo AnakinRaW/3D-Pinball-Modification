@@ -1,0 +1,95 @@
+format: 1
+version: 1.0.0
+title: Lantern Road
+players: 4
+balls: 3
+
+variables:
+  score: {value: 0, times: pf_x, per: 10}
+  pf_x: {value: 10, scope: ball}
+  rings: {size: 3}
+  ring_lit: {size: 4}
+  ring_bonus: 0
+  ring_hold: 0
+  lane_x: {value: 1, scope: ball}
+  keep: {size: 4}
+  locks_lit: 0
+  locks: 0
+  keep_round: 0
+  members: {size: 8}
+  souls: 0
+  path: {size: 4, value: 100}
+  mode_pts: {size: 6}
+  mode_base: 0
+  played_modes: {size: 6}
+  pick: 0
+  battles: {size: 3}
+  battles_won: {size: 3}
+  gifts: {size: 7}
+  gifts_lit: 0
+  tower_past: 0
+  cave_need: {value: 3}
+  super_spin: {scope: ball}
+  super_pops: {scope: ball}
+  super_ramps: {scope: ball}
+  super_loops: {scope: ball}
+  super_all: {scope: ball}
+  bridge: 0
+  battle: 0
+  jp_no: 0
+  jp_base: {value: 100000}
+  king_level: 0
+  king_x: {value: [1, 2, 3, 4]}
+  lap_value: {value: 500000}
+  laps: 0
+  step: 0
+  rider_add: 0
+  rider_value: 0
+  ash_step: 0
+  hurry_pts: 0
+  played: {scope: machine, title: Games played}
+
+champions:
+  souls: Soul Keeper
+
+intro:
+  do: played += 1
+
+shots:
+  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane}
+  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane}
+  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane}
+  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, from: right}
+  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, from: left}
+  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, from: left}
+  scoop: {event: ball_in_scoop, lamp: scoop, place: ball-scoop, title: Scoop, from: right}
+  spinner: {event: sea_lion_shot, lamp: arrow_left_outer, place: sea-lion, title: Spinner, from: right}
+  orbit: {event: orbit_passed, title: Orbit}
+  meadow: {event: "target_hit:1", lamp: target_left, title: Left target}
+  seer: {event: "target_hit:2", lamp: target_right, title: Right target}
+  k_lane: {event: "inlane_passed:1", lamp: inlane_left_outer, title: Left outer inlane}
+  e1_lane: {event: "inlane_passed:2", lamp: inlane_left_inner, title: Left inner inlane}
+  e2_lane: {event: "inlane_passed:3", lamp: inlane_right_inner, title: Right inner inlane}
+  p_lane: {event: "inlane_passed:4", lamp: inlane_right_outer, title: Right outer inlane}
+
+groups:
+  top_lanes: [lane_1, lane_2, lane_3]
+  ring_shots: [green, blue, red, orbit]
+  majors: [green, blue, red, scoop, spinner, orbit]
+  seven: [green, blue, red, scoop, spinner, orbit, meadow]
+  field_shots: [green, blue, red, spinner, orbit, meadow]
+  pack: [blue, red, scoop, spinner, orbit, meadow]
+  targets: [meadow, seer]
+  keep_lanes: [k_lane, e1_lane, e2_lane, p_lane]
+  left_side: [green, orbit, spinner]
+  right_side: [blue, red, scoop]
+
+card:
+  - {title: RINGS, text: "Lit ring shots collect rings. Three bright rings light a quest at the scoop, seven amber rings a mystery, nine blue rings the shadow multiball.", shots: [ring_shots]}
+  - {title: QUESTS, text: "Six timed quests, one at a time. Each one won lights a gift.", shots: [scoop], explore: quest_pick}
+  - {title: COMPANY, text: "Gather the eight companions at their shots. The orbit starts the company multiball.", shots: [majors], explore: company}
+  - {title: KEEP, text: "The four inlanes light locks at the red ramp. Two locks start the keep multiball.", shots: [keep_lanes, red], explore: keep_mb}
+  - {title: SOULS, text: "Spinner turns collect souls. Five thousand light the throne multiball.", shots: [spinner], explore: throne}
+  - {title: CAVE, text: "Every third blue ramp gives the next super award.", shots: [blue]}
+  - {title: ASH, text: "All three multiballs light the ash mountain at the scoop.", shots: [scoop], explore: ash}
+  - {title: HAVEN, text: "Every multiball won, every quest, every gift and the ash mountain start the haven multiball.", explore: haven}

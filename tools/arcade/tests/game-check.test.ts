@@ -36,7 +36,7 @@ describe.skipIf(!built)("checkGame", () => {
     ]);
     const play = r.rules!.modes[0];
     expect(play).toMatchObject({ name: "play", priority: 0, slide: "play" });
-    expect(play.lamps).toEqual([{ lamp: "perimeter_left", color: "rainbow" }]);
+    expect(play.lamps).toEqual([{ lamp: "perimeter_left", color: "rainbow", when: null, effect: "steady", with: null, periodMs: 0 }]);
     expect(play.handlers.map((h) => [h.event, h.actions])).toContainEqual(["screen_held", ["ball.end"]]);
   });
 
@@ -125,6 +125,9 @@ describe("the rules view's words", () => {
     from: 0,
     to: 0,
     target: 0,
+    line: null,
+    msLine: null,
+    toLine: null,
     repeat: false,
     flag: false,
     event: null,
@@ -132,6 +135,7 @@ describe("the rules view's words", () => {
     order: "listed",
     weights: [],
     texts: [],
+    breaks: [],
     conditions: [],
     at: { file: "", line: 0, column: 0 },
     ...o,
@@ -148,6 +152,12 @@ describe("the rules view's words", () => {
     expect(objectSummary(object({ kind: "shot", event: "top_lane_passed:1", lamp: "left", flag: true }))).toBe("top_lane_passed:1, lamp left, stays lit");
     expect(objectSummary(object({ kind: "awards", target: 3, order: "weighted", weights: [1, 2, 3] }))).toBe("3 awards, weighted 1:2:3");
     expect(objectSummary(object({ kind: "hurry", from: 500, to: 100, ms: 20000 }))).toBe("500 → 100 over 20s");
+    expect(objectSummary(object({ kind: "hurry", line: "base * 2", to: 100, ms: 20000 }))).toBe("base * 2 → 100 over 20s");
+    expect(objectSummary(object({ kind: "counter", texts: ["ramp_passed"], line: "need + 1" }))).toBe("ramp_passed × need + 1");
+    expect(objectSummary(object({ kind: "hurry", from: 500, toLine: "base / 2", msLine: "span * 1s" }))).toBe("500 → base / 2 over span * 1s");
+    expect(objectSummary(object({ kind: "timer", msLine: "save_s * 1s" }))).toBe("save_s * 1s");
+    expect(objectSummary(object({ kind: "sequence", texts: ["a", "b"], breaks: ["c"] }))).toBe("a + b, broken by c");
+    expect(objectSummary(object({ kind: "awards", target: 2, conditions: [null, "lock == 1"] }))).toBe("2 awards, listed, 1 if lock == 1");
     expect(objectSummary(object({ kind: "combo", texts: ["orbit", "ramp"], ms: 3000, flag: true }))).toBe("orbit → ramp within 3s");
     expect(
       objectSummary(object({ kind: "choice", texts: ["yes", "no"], conditions: [null, "score > 0"], event: "yes", ms: 5000 })),

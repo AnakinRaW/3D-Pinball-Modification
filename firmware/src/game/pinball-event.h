@@ -50,17 +50,35 @@ enum class EventType : uint16_t {
     /// A ball has rolled through a top lane. The source is the lane, 1 to 3 from the left, as the
     /// config names the lanes' lamps, and the payload is 0.
     TOP_LANE_PASSED = 12,
+    /// A ball has run through a ramp. The source is the ramp, 1 to 3 from the left: green, blue and
+    /// red. The payload is 0.
+    RAMP_PASSED = 13,
+    /// A ball has fired a bumper. The source is the bumper, 1 to 3, as the config numbers its
+    /// coil. The payload is 0.
+    BUMPER_HIT = 14,
+    /// A ball has hit a bell. The source is the bell, 1 or 2, as the contacts number the bells.
+    /// The payload is 0.
+    BELL_HIT = 15,
+    /// A ball has hit a stand-up target. The source is the target, 1 on the left and 2 on the
+    /// right, as the config names the targets' lamps. The payload is 0.
+    TARGET_HIT = 16,
+    /// A ball has rolled through an inlane. The source is the inlane, 1 to 4 from the left, as the
+    /// config names the inlanes' lamps. The payload is 0.
+    INLANE_PASSED = 17,
+    /// A ball has run through the orbit. The source and the payload are 0.
+    ORBIT_PASSED = 18,
 };
 
 /// How many pinball event types there are: one past the highest number.
-constexpr uint16_t PINBALL_EVENT_TYPES = uint16_t(EventType::TOP_LANE_PASSED) + 1;
+constexpr uint16_t PINBALL_EVENT_TYPES = uint16_t(EventType::ORBIT_PASSED) + 1;
 
 /// The names a game file gives the pinball event types, in the order of their numbers, such as
 /// "sea_lion_shot" for SEA_LION_SHOT.
 inline constexpr const char* PINBALL_EVENT_NAMES[] = {
     "music_ended",   "movie_ended",     "screen_tapped",   "screen_held",   "toggle_switched",
     "sea_lion_shot", "ball_drained",    "ball_stored",     "ball_released", "release_failed",
-    "ball_in_scoop", "ball_left_scoop", "top_lane_passed",
+    "ball_in_scoop", "ball_left_scoop", "top_lane_passed", "ramp_passed",   "bumper_hit",
+    "bell_hit",      "target_hit",      "inlane_passed",   "orbit_passed",
 };
 static_assert(sizeof PINBALL_EVENT_NAMES / sizeof PINBALL_EVENT_NAMES[0] == PINBALL_EVENT_TYPES,
               "every pinball event type has a name");

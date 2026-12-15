@@ -351,7 +351,9 @@ MODULES = {
         source="QUARKZMAN FFC/FPC connector board, 20 pins, the maker's product description: "
                "26 x 33 mm, a 0.5 mm socket, a 2 x 10 header on 2.54 mm; the board's silkscreen: "
                "the even pins on the row at the edge, each odd pin beside its even pin toward the "
-               "socket, pin 1 at the end where the socket has contact 1",
+               "socket, pin 1 at the end where the socket has contact 1; the built board: the "
+               "header soldered so that, seen from above with the socket at the top, pin 1 is at "
+               "the left",
         unverified="the maker gives no drawing: the header centered along the 33 mm side, 2 mm "
                    "in from the edge, is assumed"),
     "adafruit1207": dict(
@@ -369,6 +371,13 @@ MODULES = {
                "12: 18 x 18, 12 holes 0.9 in two rows 15.24 apart; black solder mask",
         note="holes are 0.9 mm; a 0.64 mm square header pin measures 0.9 mm across its corners"),
 }
+
+
+# the same board with its header soldered to the other face, which mirrors its pins: seen from
+# above with the socket at the top, pin 1 is at the right
+MODULES["quarkzman_fpc20_mirrored"] = dict(
+    MODULES["quarkzman_fpc20"], same_part="quarkzman_fpc20",
+    pins=[(33.0 - x, y, name) for x, y, name in MODULES["quarkzman_fpc20"]["pins"]])
 
 
 DIGIT = ("black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "gray", "white")

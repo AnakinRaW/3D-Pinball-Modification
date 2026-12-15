@@ -1,0 +1,16 @@
+priority: 45
+title: Rival
+about: A rival challenges the troupe. Two red ramps in 20 seconds defeat him.
+start_on: [counter.rival_call.done]
+timeout: 20s
+done_when: counter.hits.count >= 2
+lamps:
+  arrow_right: red
+counters:
+  hits: {events: shot.red.hit, target: 2}
+steps:
+  - {text: "Roll through the right top lane three times to call a rival.", shots: [lane_3]}
+  - {text: "Shoot the red ramp {hits.target} times within {rival.timeout}.", shots: [red], object: hits}
+  - {text: "The first defeat gives an extra ball, the second starts the rival multiball.", shots: []}
+on:
+  counter.hits.done: [score += 2000000, rivals += 1]

@@ -1,0 +1,6 @@
+priority: 31
+title: Brawl Lit
+about: The spinner starts the tavern brawl.
+on:
+  mode.brawl_lit.started: light spinner red blink stay
+  "shot.spinner.collected{balls.in_play == 1}": [start brawl, complete]

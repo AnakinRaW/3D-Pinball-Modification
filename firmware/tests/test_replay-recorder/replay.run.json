@@ -1,0 +1,20 @@
+{
+  "format": "pinball-run",
+  "version": 1,
+  "firmware": "1.0 debug abc1234",
+  "config": "host:\n  title: \"a\\b\"\t\r\n",
+  "game": "free-play",
+  "seed": 1234,
+  "events": [
+    {"at":0,"record":"phase","phase":"intro"},
+    {"at":500,"type":"solenoidHit","source":2,"payload":0},
+    {"at":700,"record":"score","player":0,"score":100},
+    {"at":800,"record":"phase","phase":"play"},
+    {"at":800,"record":"ball","player":0,"ball":1},
+    {"at":900,"record":"mode","mode":"lanes","outcome":"started"},
+    {"at":1000,"type":"ballDrained","source":0,"payload":7},
+    {"at":1100,"record":"mode","mode":"lanes","outcome":"completed"},
+    {"at":1500,"record":"phase","phase":"stopped"}
+  ],
+  "lengthUs": 1500
+}

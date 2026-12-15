@@ -1,0 +1,14 @@
+priority: 50
+title: Ring Frenzy
+about: Each ring shot made three times raises the jackpot multiplier. Ten seconds between shots end it. The scoop collects.
+timeout: 10s
+counters:
+  g: {events: shot.green.hit, target: 3}
+  b: {events: shot.blue.hit, target: 3}
+  r: {events: shot.red.hit, target: 3}
+  o: {events: shot.orbit.hit, target: 3}
+on:
+  mode.frenzy.started: [step = 1, "hurry_pts = 600000 + 400000 * gifts[4]", light ring_shots rainbow, light scoop rainbow]
+  ramp_passed | orbit_passed: [timer.restart frenzy, hurry_pts += 100000 + 25000 * step, score += 100000]
+  counter.g.done | counter.b.done | counter.r.done | counter.o.done: "step = min(5, step + 1)"
+  shot.scoop.hit: {do: [score += hurry_pts * step, rings = 0, complete], take: true}

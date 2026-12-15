@@ -1,0 +1,30 @@
+priority: 60
+title: "Full Steam Multiball"
+about: "Lit shots score the jackpot and light the super jackpot at the blue ramp."
+stop_on: [multiball.ended]
+timers:
+  loop: 10s
+counters:
+  jackpots: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.red.collected, shot.scoop.collected, shot.whirlpool.collected], target: 5, repeat: true}
+accruals:
+  all: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.red.collected, shot.scoop.collected, shot.whirlpool.collected], repeat: true}
+on:
+  "mode.steam_mb.started":
+    - "ball.add"
+    - "light main white"
+    - "unlight blue"
+  "counter.jackpots.counted":
+    - "score += steam_jp"
+  "counter.jackpots.done":
+    - "light blue amber"
+  "accrual.all.done":
+    - "steam_jp += 1000000"
+    - "light main white"
+    - "unlight blue"
+  "shot.blue.collected":
+    - "score += steam_jp * 5"
+    - "supers += 1"
+    - "timer.restart loop"
+  "shot.blue.hit{timer.loop.running}":
+    - "score += steam_jp * 5"
+    - "supers += 1"

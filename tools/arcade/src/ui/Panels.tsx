@@ -6,7 +6,7 @@ import { applyTheme, storedTheme, systemTheme, type Theme } from "./theme";
 import type { Inline } from "../model/markdown";
 import { card } from "../model/part-card";
 import { shortName } from "../model/playfield";
-import type { Model, State } from "../state";
+import type { AppView, Model, State } from "../state";
 
 export function InlineText({ tokens }: { tokens: Inline[] }) {
   return (
@@ -24,11 +24,11 @@ export function InlineText({ tokens }: { tokens: Inline[] }) {
 
 // the views on the top bar's left in their order, and the studio on its right; a view without a value
 // comes with a later phase
-type View = "features" | "games" | "machine" | "studio" | "play";
+type View = AppView;
 const VIEWS: { value?: View; label: string }[] = [
   { value: "features", label: "Features" },
   { value: "games", label: "Games" },
-  { label: "Replays" },
+  { value: "replays", label: "Replays" },
   { value: "machine", label: "Machine" },
 ];
 

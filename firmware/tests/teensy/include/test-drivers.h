@@ -6,6 +6,7 @@
 #pragma once
 
 class AudioDriver;
+class Backlight;
 class BreakBeamDriver;
 class ContactDriver;
 class ToggleSwitch;
@@ -31,6 +32,7 @@ namespace test {
 extern AudioDriver audio;
 extern FileSystem files;
 extern Sounds sounds;
+extern Backlight backlight;
 extern Display display;
 extern Touch touch;
 extern Screen screen;

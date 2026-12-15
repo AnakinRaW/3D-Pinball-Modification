@@ -27,6 +27,15 @@ public:
     /// Sets the variable to its start value and lets it fall from there, also where it falls.
     void start();
 
+    /// Starts as start() does, from @p value in place of the start value given at its creation.
+    void start(int64_t value);
+
+    /// Starts as start() does, with the values and the time of this start in place of those given
+    /// at its creation.
+    ///
+    /// @param spanMs  The time it falls over, as the constructor takes it.
+    void start(int64_t value, int64_t end, uint32_t spanMs);
+
     /// Holds the value where it stands, such as once a shot collected it.
     void stop();
 
@@ -43,14 +52,20 @@ protected:
 private:
     struct State {
         bool active = false;
+        int64_t from = 0;        // the value this start began at
+        int64_t to = 0;          // the value this start ends at
+        uint16_t steps = 1;      // the steps of this start
         uint16_t step = 0;       // the steps taken
         uint32_t nextInUs = 0;   // the time to the next step while the player is not up
     };
 
+    /// Gets the steps of a fall over @p spanMs.
+    static uint16_t stepsOver(uint32_t spanMs);
+
     const uint16_t slot;
     const int64_t from;
     const int64_t to;
-    const uint16_t steps;
+    const uint32_t overMs;
     const EventId done;
     State states[PLAYERS];
     uint32_t nextUs = 0;   // the time of the next step of the player up

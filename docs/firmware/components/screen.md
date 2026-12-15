@@ -23,7 +23,7 @@ The screen keeps the slides in a [priority list](../general-design.md#priority-l
 A mode uses its slide in three steps.
 
 1. When the mode starts, it takes its slide from `slide(layer())`. A second call for the same mode gets the same slide.
-2. While the mode runs, it puts its objects on that slide. A [video](video-player.md) plays in a viewport on it.
+2. While the mode runs, it puts its objects on that slide. A mode that an event starts during Play builds its slide over the following passes of the main loop, since a whole slide takes several milliseconds and an event has to end within one. `hold()` keeps such a slide hidden until its last widget stands, and the slide below shows meanwhile. A [video](video-player.md) plays in a viewport on it.
 3. When the mode ends, the [mode stack](../game-abstraction.md#modes) calls `remove(mode)`. The slide leaves with its objects. The slide below then shows.
 
 ## Drawing
@@ -42,7 +42,7 @@ The host redraws what shows the warnings once a new [warning](../logging.md#warn
 
 A picture is an image file the game loads, such as a background or an icon. LVGL shows a loaded picture in an `Image` object. The game can show the same picture at several places on the screen at once. A picture file is stored on the SD card in LVGL's image format. The game opens it through the [file system](file-system.md). [`media.md`](../../../assets/media.md) explains how to create such files from a PNG file.
 
-The game's pictures and the frames of a video lie in the screen's picture memory. It lies in the [PSRAM](../../parts/psram/design.md), in the space the log's buffers and the sounds' ring buffers leave free. An opaque full-screen picture takes 150 KB, so the memory holds up to 48 pictures.
+The game's pictures and the frames of a video lie in the screen's picture memory. It lies in the [PSRAM](../../parts/psram/design.md), in the space the firmware's static variables leave free. An opaque full-screen picture takes 150 KB. A build of the firmware or of the test image fails when the memory keeps less than 4200 KB. That room holds a video's frames read ahead, the frames a stopped video's reads still fill and a full-screen picture behind the video.
 
 A `Picture` holds one picture file in the picture memory. `load()` reserves memory for the picture, starts reading the file into it and returns at once. `loading()` is true until the picture has loaded. A file that is missing or short, or a full picture memory, makes `failed()` true. `show()` puts the picture on the layer or into the object the game passes, such as its background or a button. The game may call `show()` before the picture has loaded. The picture then appears as soon as it has loaded. `release()` takes the picture off the screen everywhere it is shown and frees its memory. A picture that is still loading frees its memory once it has loaded. A `Picture` stays known to the screen from its first `load()` on, so it lives as long as the firmware.
 

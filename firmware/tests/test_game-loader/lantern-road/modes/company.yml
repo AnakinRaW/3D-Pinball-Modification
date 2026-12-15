@@ -1,0 +1,16 @@
+priority: 60
+group: fights
+title: Company Multiball
+about: Five troll jackpots on every shot, then the bridge. Hit the left bell, then a ramp, eight times. The ninth bell wins.
+stop_on: [multiball.ended]
+counters:
+  trolls: {events: group.seven.collected, target: 5}
+on:
+  mode.company.started: [bridge = 0, ball.add, start ball_save, light seven red]
+  "counter.trolls.counted{mode.company.played <= 1}": "score += 125000 * event.value * event.value"
+  "counter.trolls.counted{mode.company.played > 1}": score += 1000000
+  counter.trolls.done: [unlight seven, light green amber, light red amber]
+  "bell_hit:2{counter.trolls.finished and bridge % 2 == 1}": score += 100000
+  "bell_hit:2{bridge >= 16}": [score += 5000000, complete]
+  "bell_hit:2{counter.trolls.finished and bridge % 2 == 0 and bridge < 16}": [bridge += 1, score += 500000]
+  "ramp_passed{counter.trolls.finished and bridge % 2 == 1}": [bridge += 1, score += 750000]

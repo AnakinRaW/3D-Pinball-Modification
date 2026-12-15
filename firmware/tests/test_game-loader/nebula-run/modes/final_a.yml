@@ -1,0 +1,13 @@
+priority: 60
+group: final
+title: Ice Final
+about: Ramps light a 10 second hurry-up at the spinner. Three hurry-ups win the sector.
+stop_on: [multiball.ended]
+done_when: step >= 3
+timers:
+  hurry: 10s
+on:
+  mode.final_a.started: [step = 0, ball.add, light green white, light red white]
+  shot.green.collected | shot.red.collected: [light spinner amber, timer.restart hurry]
+  "shot.spinner.collected{timer.hurry.running}": [step += 1, score += 5000000 * step + 50000 * timer.hurry.remaining / 100, light green white, light red white]
+  timer.hurry.done: [unlight spinner, light green white, light red white]

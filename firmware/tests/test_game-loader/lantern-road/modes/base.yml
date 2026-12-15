@@ -1,0 +1,107 @@
+priority: 0
+runs: play
+title: Lantern Road
+about: Gather the rings and the company, win the three battles and carry the burden to the ash mountain.
+timers:
+  ring_combo: 5s
+counters:
+  tower: {events: shot.orbit.hit, target: 12 - 7 * tower_past, repeat: true}
+  cave: {events: shot.blue.hit, target: cave_need, repeat: true}
+  pops: {events: bumper_hit, target: 15}
+accruals:
+  lanes: {events: [shot.lane_1.hit, shot.lane_2.hit, shot.lane_3.hit], repeat: true}
+awards:
+  cave_prizes: {count: 6}
+  gift_road:
+    count: 6
+    when: {0: "gifts[0] == 0", 1: "gifts[1] == 0", 2: "gifts[2] == 0", 3: "gifts[3] == 0", 4: "gifts[4] == 0", 5: "gifts[5] == 0"}
+lamps:
+  star_100: {color: white, when: "members[0] == 1"}
+  star_200: {color: white, when: "members[1] == 1"}
+  star_300: {color: white, when: "members[2] == 1"}
+  star_400: {color: white, when: "members[3] == 1"}
+  star_500: {color: white, when: "members[4] == 1"}
+  star_600: {color: white, when: "members[5] == 1"}
+  star_700: {color: white, when: "members[6] == 1"}
+  star_800: {color: white, when: "members[7] == 1"}
+  inlane_left_outer: {color: red, when: "keep[0] == 1"}
+  inlane_left_inner: {color: red, when: "keep[1] == 1"}
+  inlane_right_inner: {color: red, when: "keep[2] == 1"}
+  inlane_right_outer: {color: red, when: "keep[3] == 1"}
+  insert_1: {color: amber, when: "battles[0] == 1"}
+  insert_2: {color: amber, when: "battles[1] == 1"}
+  insert_3: {color: amber, when: "battles[2] == 1"}
+  insert_4: {color: green, when: sum(path) >= 2000}
+on:
+  ball_released: raise ring_draw
+  ring_draw:
+    - ring_lit = random(0, 2)
+    - light green (ring_lit[0] + 2)
+    - light blue (ring_lit[1] + 2)
+    - light red (ring_lit[2] + 2)
+    - light orbit (ring_lit[3] + 2)
+  group.ring_shots.collected:
+    - "rings[ring_lit[event.source]] += 1 + timer.ring_combo.running"
+    - timer.start ring_combo
+    - raise ring_got
+  "bell_hit:1{shot.k_lane.lit}": ["rings[random(0, 2)] += 1", unlight k_lane, raise ring_got]
+  ring_got: [score += 25000, raise ring_draw]
+  "ring_got{rings[0] >= 3}": start quest_lit
+  "ring_got{rings[1] >= 9}": start shadow_lit
+  "ring_got{rings[2] >= 7}": start mystery_lit
+  "ring_got{rings[0] >= 3 and rings[1] >= 9 and rings[2] >= 7}": start frenzy
+  group.seven.hit: ["members[event.source] = 1", raise member_check]
+  shot.green.hit | shot.blue.hit | shot.red.hit: score += 50000
+  shot.scoop.hit: score += 75000
+  shot.spinner.hit:
+    - score += 1000 * abs(event.value) / 36
+    - ring_bonus += 1000 * abs(event.value) / 360
+  "shot.spinner.hit{balls.in_play == 1 and not running(fights)}":
+    - souls += (1 + abs(event.value) / 360) * sum(path)
+    - raise soul_check
+  shot.orbit.hit: score += 40000
+  shot.meadow.hit | shot.seer.hit: score += 25000
+  counter.pops.done: ["members[7] = 1", raise member_check]
+  bumper_hit: score += 5000 + 15000 * super_pops
+  "group.targets.hit{lowest(path) == 250}": "path[find(path, 250)] = 500"
+  "group.targets.hit{lowest(path) == 100}": "path[find(path, 100)] = 250"
+  "soul_check{souls >= 5000 and battles[2] == 0}": start throne_lit
+  "member_check{count(members) >= 8 and battles[0] == 0}": start company_lit
+  accrual.lanes.done: "lane_x = min(10, lane_x + 1)"
+  shot.k_lane.hit: light k_lane white
+  group.keep_lanes.hit: ["keep[event.source] = 1", raise keep_check]
+  "keep_check{count(keep) >= 4 and (keep_round == 0 or locks_lit == 0)}":
+    - locks_lit += 1
+    - keep = 0
+    - start lock_lit
+  "counter.tower.counted{event.value == 3 and tower_past == 0}": ring_hold = 1
+  "counter.tower.counted{event.value == 7 and tower_past == 0}": start eb_lit
+  counter.tower.done: [score += 2000000, tower_past = 1]
+  "shot.orbit.hit{gifts_lit > 0 and count(gifts) < 6}": [gifts_lit -= 1, award gift_road]
+  shot.meadow.hit: award.skip gift_road
+  awards.gift_road.given: "gifts[event.source] = 1"
+  "awards.gift_road.given:0": start eb_lit
+  "awards.gift_road.given:1": start ring_mb
+  "awards.gift_road.given:2": score += 5000000
+  "awards.gift_road.given:3": start double
+  "awards.gift_road.given:4": start frenzy
+  "awards.gift_road.given:5": score += 10000000
+  "awards.gift_road.given{count(gifts) >= 6 and gifts[6] == 0}": ["gifts[6] = 1", start ring_mb, start frenzy]
+  counter.cave.done: award cave_prizes
+  "awards.cave_prizes.given:0": start bash
+  "awards.cave_prizes.given:1": super_spin = 1
+  "awards.cave_prizes.given:2": super_pops = 1
+  "awards.cave_prizes.given:3": super_ramps = 1
+  "awards.cave_prizes.given:4": super_loops = 1
+  "awards.cave_prizes.given:5": [super_all = 1, cave_need += 1]
+  "ramp_passed{super_ramps == 1} | orbit_passed{super_loops == 1}": score += 250000
+  "sea_lion_shot{super_spin == 1}": score += 15000 * abs(event.value) / 36
+  mode.fights.started: "battles[event.source] = 1"
+  mode.company.completed: ["battles_won[0] = 1", gifts_lit += 1, start laps]
+  mode.quests.started: [mode_base = score, "played_modes[event.source] = 1"]
+  mode.quests.ended: ["mode_pts[event.source] = score - mode_base", gifts_lit += event.value]
+  mode.double.ended: pf_x = max(10, pf_x / 2)
+  mode.shadow.ended: reset pf_x
+  mode.ash.completed: [gifts_lit += 1, battles = 0]
+  "mode.ash.completed{count(battles_won) == 3 and count(played_modes) >= 6 and mode.journey.played > 0 and count(gifts) >= 7}": start haven
+  "multiball.ended{count(battles) >= 3 and mode.ash.completed == 0}": start ash_lit

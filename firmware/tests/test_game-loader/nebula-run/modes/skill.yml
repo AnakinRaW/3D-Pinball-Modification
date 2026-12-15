@@ -1,0 +1,9 @@
+priority: 40
+title: Skill Shot
+about: A roving top lane raises the bonus multiplier. Each one made roves faster.
+start_on: [ball_released]
+timeout: 10s
+on:
+  mode.skill.started: [light lane_1, "rove top_lanes (900 - 100 * min(6, skill_made))"]
+  group.top_lanes.collected: ["bonus_x = min(10, bonus_x + 1 + (event.source == 1) + skill_made)", skill_made += 1, complete]
+  ball.launched: timer.add skill (-7s)

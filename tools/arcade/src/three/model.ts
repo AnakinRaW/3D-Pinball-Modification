@@ -113,6 +113,10 @@ export interface Machine {
   anchor: (id: string) => THREE.Vector3 | null; // the point a mark on the part points at: the top of its middle
   place: (places: Places) => void; // moves the perimeter strips' LEDs to the places given
   toDrawing: (p: THREE.Vector3) => Point; // the drawing's point under a point of the scene
+  onBoard: (p: Point, h: number) => THREE.Vector3; // a drawing point h mm above the playfield's board
+  lift: (p: THREE.Vector3) => number; // how high a point of the scene stands above the board, in mm
+  ground: (p: Point) => number; // how high the lowest surface under a drawing point stands above the board, in mm
+  tilt: THREE.Quaternion; // the playfield's turn in the scene, which lays a flat shape onto the board
   // shows the place editor's marks, every LED's place and the anchors with the one picked, or none
   marks: (shown: { leds: Point[]; anchors: Point[]; picked: number } | null) => void;
   pull: (ids: Set<string>) => void; // moves the parts whose coil pulls toward the playfield, and the others back
@@ -230,6 +234,7 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
     const v = p.clone().sub(origin).applyQuaternion(untilt);
     return [v.x, v.z];
   };
+  const lift = (p: THREE.Vector3) => p.clone().sub(origin).applyQuaternion(untilt).y;
 
   layer(meshes);
   // the lamps' and the LEDs' lights lie on the board and on the inserts, a few of the depth buffer's steps nearer
@@ -673,7 +678,7 @@ export async function loadMachine(url: string, pf: Playfield): Promise<Machine> 
     if (lit) lit.picture.needsUpdate = true;
   };
 
-  return { root, parts, byId, paint, anchor, place: placeStrips, toDrawing, marks, pull, flash, turn: turnPart, spin: spinFlap, ball, screen, screenDrawn };
+  return { root, parts, byId, paint, anchor, place: placeStrips, toDrawing, onBoard: (p, h) => at(p[0], p[1], h), lift, ground: (p) => lift(surface(p[0], p[1])), tilt: turn, marks, pull, flash, turn: turnPart, spin: spinFlap, ball, screen, screenDrawn };
 }
 
 // a round white light that fades out to its rim, as stops of its radius and their brightness

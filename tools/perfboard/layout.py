@@ -370,6 +370,7 @@ class Layout:
         self.limits.append((a, b, mm, fig, why))
 
     def note(self, text):
+        """A line under the drawing, for what the drawing cannot show."""
         self.notes.append(text)
 
     def figure(self, text, key):
@@ -442,7 +443,8 @@ class Layout:
                 if ref not in self.offboard_parts and ref not in self.unfitted_parts:
                     E.append(f"{ref} of the netlist is not placed")
                 continue
-            if p.opt.get("carries", p.key) != d.key:
+            key = (MODULES.get(p.key) or {}).get("same_part", p.key)
+            if p.opt.get("carries", key) != d.key:
                 E.append(f"{ref} is a {p.key} here and a {d.key} in the netlist")
             elif (sorted(p.pins) != sorted(d.pins) if p.opt.get("pieces")
                   else p.pins != d.pins):

@@ -1,0 +1,22 @@
+priority: 62
+title: Dragon Multiball
+about: Beat the dragon with bell hits before the balls drain. Each shot pays 1, 2 and 3 jackpots. A jackpot at every shot lights the super jackpot at the orbit. A win starts the celebration.
+stop_on: [multiball.ended]
+on:
+  mode.dragon_mb.started:
+    - dragon_hits = 0
+    - "dragon_need = 6 + 2 * dragon_level[hero] - 2 * (hero == 0)"
+    - shields += 1
+    - ball.add
+    - start ball_save
+    - jp_level = 0
+    - light attacks amber
+  group.attacks.collected:
+    - "jp_level[event.source] = min(3, jp_level[event.source] + 1)"
+    - "score += 250000 * jp_level[event.source] * balls.in_play"
+    - light attacks amber (event.source)
+    - raise super_check
+  "super_check{count(jp_level) == 5}": light scoop rainbow
+  shot.scoop.collected: ["score += 3000000 + 500000 * dragon_level[hero]", shields += 1, "dragon_hits += min(6, dragon_level[hero] + 1)"]
+  bell_hit: dragon_hits += 1
+  "(shot.scoop.collected | bell_hit){dragon_hits >= dragon_need}": ["dragon_level[hero] = min(10, dragon_level[hero] + 1)", "hero_level[hero] = min(20, hero_level[hero] + 1)", start celebration, complete]

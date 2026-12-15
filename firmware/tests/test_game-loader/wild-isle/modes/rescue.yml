@@ -1,0 +1,12 @@
+priority: 20
+title: Rescue
+about: A keeper waits at a lit shot while the beast roves toward it. Make the keeper's shot before the beast arrives. Three rescues open the capture.
+start_on: ["ball_released{not mode.capture.running}"]
+timers:
+  catch: "10s - 1s * counter.keepers.count"
+on:
+  mode.rescue.started: [light_random rescue green, timer.start catch]
+  group.rescue.collected: raise keeper_saved
+  counter.keepers.counted: [score += 100000 * (event.value + 1), timer.restart catch, light_random rescue green]
+  counter.keepers.done: [start capture, complete]
+  timer.catch.done: [missed += 1, score += 10000, timer.restart catch, light_random rescue green]

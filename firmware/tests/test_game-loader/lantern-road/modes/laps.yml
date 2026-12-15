@@ -1,0 +1,9 @@
+priority: 58
+title: Victory Laps
+about: Seven shots from 500,000 up by 50,000. The scoop relights them from the base, and a full round raises it.
+stop_on: [multiball.ended]
+on:
+  mode.laps.started: [laps = 0, light seven white]
+  group.field_shots.collected: [score += lap_value + 50000 * laps, laps += 1]
+  "shot.scoop.hit{group.seven.lit == 0}": [lap_value += 50000, laps = 0, light seven white]
+  "shot.scoop.hit{group.seven.lit > 0}": [laps = 0, light seven white]

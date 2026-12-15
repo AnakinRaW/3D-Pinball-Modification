@@ -1,0 +1,11 @@
+priority: 42
+title: Power
+about: Four ramps in thirty seconds restore the power.
+group: ctl
+timeout: 30s
+counters:
+  ramps: {events: ramp_passed, target: 4}
+on:
+  mode.ctl_a_power.started: light ramps amber
+  counter.ramps.counted: score += 200000 * event.value
+  counter.ramps.done: complete

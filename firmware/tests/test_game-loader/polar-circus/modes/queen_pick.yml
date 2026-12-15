@@ -1,0 +1,60 @@
+priority: 33
+title: "The Queen's Bidding"
+about: "Each lit shot starts one of the queen's eight tasks."
+on:
+  "mode.queen_pick.started{queen_used[0] == 0}":
+    - "light lane_1 red"
+  "shot.lane_1.collected":
+    - "queen_used[0] = 1"
+    - "queen_from = 0"
+    - "start queen"
+    - "stop"
+  "mode.queen_pick.started{queen_used[1] == 0}":
+    - "light lane_2 red"
+  "shot.lane_2.collected":
+    - "queen_used[1] = 1"
+    - "queen_from = 1"
+    - "start queen"
+    - "stop"
+  "mode.queen_pick.started{queen_used[2] == 0}":
+    - "light lane_3 red"
+  "shot.lane_3.collected":
+    - "queen_used[2] = 1"
+    - "queen_from = 2"
+    - "start queen"
+    - "stop"
+  "mode.queen_pick.started{queen_used[3] == 0}":
+    - "light green red"
+  "shot.green.collected":
+    - "queen_used[3] = 1"
+    - "queen_from = 3"
+    - "start queen"
+    - "stop"
+  "mode.queen_pick.started{queen_used[4] == 0}":
+    - "light blue red"
+  "shot.blue.collected":
+    - "queen_used[4] = 1"
+    - "queen_from = 4"
+    - "start queen"
+    - "stop"
+  "mode.queen_pick.started{queen_used[5] == 0}":
+    - "light red red"
+  "shot.red.collected":
+    - "queen_used[5] = 1"
+    - "queen_from = 5"
+    - "start queen"
+    - "stop"
+  "mode.queen_pick.started{queen_used[6] == 0}":
+    - "light scoop red"
+  "shot.scoop.collected":
+    - "queen_used[6] = 1"
+    - "queen_from = 6"
+    - "start queen"
+    - "stop"
+  "mode.queen_pick.started{queen_used[7] == 0}":
+    - "light whirlpool red"
+  "shot.whirlpool.collected":
+    - "queen_used[7] = 1"
+    - "queen_from = 7"
+    - "start queen"
+    - "stop"

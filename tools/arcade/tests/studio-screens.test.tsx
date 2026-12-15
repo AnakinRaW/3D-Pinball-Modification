@@ -555,6 +555,7 @@ describe("the layout editor", () => {
       "no-card",
       "end-game",
       "failed-device",
+      "reset-stats",
     ]);
     expect($("[data-preview=no-card]")!.textContent).toBe("No card");
     expect($(".screen-preview-row > span")!.textContent).toBe("Sample content");

@@ -1,0 +1,13 @@
+priority: 50
+title: Fighter Hurry-Up
+about: The right target cashes the falling value. Every second tap on the screen downs a fighter.
+timeout: 7s
+hurry:
+  fighter_value: {from: 3000000, to: 500000, over: 7s}
+counters:
+  taps: {events: screen_tapped, target: 2, repeat: true}
+lamps:
+  target_right: {color: red, effect: blink, period: 250ms}
+on:
+  counter.taps.done: [fighters_down += 1, score += fighter_value / 10, raise fighter_check]
+  shot.target_r.hit: [score += fighter_value, fighters_down += 3, raise fighter_check, complete]

@@ -4,6 +4,7 @@ from figcheck import *
 
 MODEL = Model.at(__file__, "display",
                  drawings=["display-schematic.svg", "display-board.svg",
+                           "display-board-mirrored.svg",
                            "../../firmware/components/screen-architecture.svg"],
                  documents=["../../firmware/drivers/display.md", "../../firmware/drivers/touch.md",
                             "../../firmware/components/screen.md",
@@ -43,8 +44,14 @@ with MODEL.block("BUS", section=BUS):
        "FlexIO3 (p. 1011), at most 120 MHz in Full Speed and Overdrive Run", stated=False)
     ds("f_pll3", 480, "MHz", src=f"{RM}, CCM: PLL3, the USB PLL, at 480 MHz, which FLEXIO2_CLK_SEL "
        "3 selects; PJRC's startup.c runs it there", stated=False)
-    dec("n_div", 10, "clocks", src="the FlexIO3 clocks per write, twice TIMCMP[7:0] + 1 of the "
-        "timer that drives WR, chosen for a margin over the ILI9341's write cycle")
+    dec("n_div", 10, "clocks", src="the FlexIO3 clocks per write, twice TIMCMP[7:0] + 1 of timer "
+        "0, which clocks the shifters, chosen for a margin over the ILI9341's write cycle")
+    dec("n_wr_delay", 2, "clocks", src="the FlexIO3 clocks from the data change until timer 1 lets "
+        "WR fall, TIMCMP[15:8] + 1 of timer 1, chosen so the data lines' edges have ended before "
+        "WR moves")
+    msr("n_trig", 1, "clocks", src="the clock timer 1 lags timer 0's output through its trigger: a "
+        "bench program sampled WR and D0 through FlexIO3's PIN register at a FlexIO3 clock of "
+        "7.5 MHz, and each edge of WR came one clock after the setting asked for it")
     ds("t_wc_min", 66, "ns", sheet=PANEL, src="18.3.1, 8080-I write timing, write cycle twc "
        "minimum, p. 238")
     ds("t_strobe_min", 15, "ns", sheet=PANEL, src="18.3.1, write control pulse H duration twrh and "
@@ -58,13 +65,19 @@ with MODEL.block("BUS", section=BUS):
        "= 3.3 V ± 0.3 V, maximum from -40 °C to 85 °C")
     fig("t_wr", "ns", "n_div / f_flexio", moves="+n_div -f_flexio")
 
-    # WR is low for half a write and high for the other half; the data changes as WR falls
-    # and the panel latches it as WR rises
-    fig("t_half", "ns", "t_wr / 2", moves="+n_div -f_flexio")
+    # The data change at the start of each write. Timer 1 lets WR fall n_wr_delay later and rise
+    # in the middle of the write, each edge a trigger clock late, and the panel latches as WR rises.
+    fig("t_wr_fall", "ns", "(n_wr_delay + n_trig) / f_flexio", moves="+n_wr_delay +n_trig -f_flexio")
+    fig("t_wr_rise", "ns", "(n_div / 2 + n_trig) / f_flexio", moves="+n_div +n_trig -f_flexio")
+    fig("t_wr_low", "ns", "t_wr_rise - t_wr_fall", moves="+n_div -n_wr_delay -f_flexio")
+    fig("t_wr_high", "ns", "t_wr - t_wr_low", moves="+n_div +n_wr_delay -f_flexio")
 
     # WR passes one buffer and the data the other, so either can arrive first
     fig("t_skew", "ns", "t_pd_max - t_pd_min", "up", moves="+t_pd_max -t_pd_min")
-    fig("t_sh", "ns", "t_half - t_skew", "down", moves="+n_div +t_pd_min -f_flexio -t_pd_max")
+    fig("t_setup", "ns", "t_wr_rise - t_skew", "down",
+        moves="+n_div +n_trig +t_pd_min -f_flexio -t_pd_max")
+    fig("t_dhold", "ns", "t_wr - t_wr_rise - t_skew", "down",
+        moves="+n_div -n_trig +t_pd_min -f_flexio -t_pd_max")
 
 with MODEL.block("EDGE", section=BUS):
     # ---------------------------------------------------------------------------
@@ -72,9 +85,9 @@ with MODEL.block("EDGE", section=BUS):
     # ---------------------------------------------------------------------------
     ds("r_drv", 157, "Ω", sheet=MCU, src="Table 27, GPIO output buffer average impedance at NVCC "
        "3.3 V, DSE 001, typical; the sheet gives no maximum")
-    dec("l_cable", 50, "cm", src="the longest cable from the Teensy to the module in the diorama")
-    asm("c_cable", 50, "pF", src="one wire of the cable of at most 50 cm against its neighbors, "
-        "about twice what a flat cable of 28 AWG carries per half meter; no measurement")
+    dec("l_cable", 60, "cm", src="the longest cable from the Teensy to the module in the diorama")
+    asm("c_cable", 60, "pF", src="one wire of the cable of at most 60 cm against its neighbors, "
+        "about twice what a flat cable of 28 AWG carries over that length; no measurement")
     ds("c_io", 5.5, "pF", sheet=BUFFER, src="7.5 Electrical Characteristics, Cio of the A or B "
        "ports at VCC = 3.3 V, typical")
     asm("edge_low", 10, "%", stated=False, src="the lower mark TI's logic sheets time an edge "
@@ -173,16 +186,21 @@ with MODEL.block("LVGL", section=FRAME):
     dec("t_refr", 33, "ms", src="LV_DEF_REFR_PERIOD in firmware/include/lv_conf.h, the period of LVGL's "
         "display refresh, LVGL's default kept")
 
-    # the screen's picture memory takes the PSRAM the log's and the debug output's buffers leave;
-    # every frame and picture lies in it
+    # the screen's picture memory takes the PSRAM the log's, the debug output's, the sounds' and
+    # the replays' buffers and the firmware's other static variables leave; every frame and
+    # picture lies in it
     MODEL.uses("psram_size", of="psram", stated=False)
     MODEL.uses("log_buffer", of="firmware", stated=False)
     MODEL.uses("debug_buffer", of="firmware", stated=False)
     MODEL.uses("ram_streams", of="audio", stated=False)
-    fig("b_pictures", "MB", "psram_size - log_buffer - debug_buffer - ram_streams",
-        moves="+psram_size -log_buffer -debug_buffer -ram_streams")
+    MODEL.uses("ram_replays", of="firmware", stated=False)
+    MODEL.uses("ram_psram_rest", of="firmware", stated=False)
+    fig("b_pictures", "MB",
+        "psram_size - log_buffer - debug_buffer - ram_streams - ram_replays - ram_psram_rest",
+        moves="+psram_size -log_buffer -debug_buffer -ram_streams -ram_replays -ram_psram_rest")
     fig("n_full_pictures", "", "b_pictures / b_frame", "down",
-        moves="+psram_size -log_buffer -debug_buffer -ram_streams -n_cols -n_rows -b_pixel")
+        moves="+psram_size -log_buffer -debug_buffer -ram_streams -ram_replays -ram_psram_rest "
+        "-n_cols -n_rows -b_pixel")
 
 # -- the movie: RGB565 frames from the card, each read whole into its room in the picture memory
 with MODEL.block("MOVIE", section=MOVIE):
@@ -193,6 +211,16 @@ with MODEL.block("MOVIE", section=MOVIE):
         "second of movie, more than the longest stall of the card measured", stated=False)
     fig("t_video_ahead", "ms", "n_video_ahead * t_movie", "down", moves="+n_video_ahead -f_movie")
     fig("b_video", "MB", "n_video_ahead * b_frame", "up", moves="+n_video_ahead +n_cols +n_rows +b_pixel")
+    # The least picture memory a build may leave: a video's frames, the rooms a stopped video's
+    # reads still fill until they land, and a full-screen picture behind the video.
+    # firmware/tools/psram-floor.py fails a build of the firmware or of the test image below it.
+    dec("n_video_reads", 2, "", src="READS_AT_ONCE in firmware/src/components/video-player.h, the "
+        "reads of a video on their way at once", stated=False)
+    dec("n_beside_video", 1, "", src="a decision: a full-screen picture behind the video, as a "
+        "slide shows a background around its viewport", stated=False)
+    fig("b_pictures_floor", "KB", "(n_video_ahead + n_video_reads + n_beside_video) * b_frame", "up",
+        moves="+n_video_ahead +n_video_reads +n_beside_video +n_cols +n_rows +b_pixel",
+        stated=False)
 
 # ---------------------------------------------------------------------------
 # the card: measured on the bench. SdFat's file layer cuts a read at every cluster, and its DMA
@@ -251,7 +279,7 @@ with MODEL.block("TOUCH", section=TOUCH):
     MODEL.uses("n_bits_byte", of="magnetic-rotary")
     ds("r_pu_touch", 10, "kΩ", src=f"{LVL}: R1, R4, R5 and R8 from each LV line to LV, R2, R3, R6 "
        "and R7 from each HV line to HV; the Teensy's own 22 kΩ in parallel only speeds the edge")
-    asm("c_touch", 100, "pF", src="each bus line: the cable of at most 50 cm, the converter's "
+    asm("c_touch", 100, "pF", src="each bus line: the cable of at most 60 cm, the converter's "
         "BSS138 and the Teensy's pin, with margin; no measurement")
     MODEL.uses("vil_frac", of="teensy-4.1", stated=False)
     MODEL.uses("vih_frac", of="teensy-4.1", stated=False)
@@ -399,6 +427,11 @@ with MODEL.block("LITE", section=LIGHT):
     ds("kit_tol", 5, "%", src="the justPi resistor kit JUS-19729 every resistor comes from, "
        "Botland product page: tolerance 5 %")
     MODEL.uses("i_pin_max", of="teensy-4.1")
+    dec("f_bl_pwm", 4, "kHz", src="the frequency at which FlexPWM2.1 switches the backlight: "
+        "above f_noel, and low there, so the switching of Q1 and Q4 takes a small share of each "
+        "period and the dimmest settings still light")
+    ds("f_noel", 3, "kHz", src="IEEE Std 1789-2015, Recommended Practice 2: above 3 kHz any "
+       "modulation of a light counts as no observable effect")
 
     # What Q1 sinks from Lite: R7 from the adapter's highest no-load voltage and R5 from VCC at
     # its highest, each resistor at its low end.
@@ -504,6 +537,8 @@ MODEL.uses("t_card_stall", of="audio", stated=False)
 _I("the frames read ahead carry the movie through the longest stall of the card measured",
    "t_video_ahead > t_card_stall")
 _I("the frames read ahead fit the picture memory", "b_video < b_pictures")
+_I("the picture memory holds a video's frames, the rooms of a stopped video's reads and a picture "
+   "behind the video", "b_pictures_floor <= b_pictures")
 _I("a single failed touch read does not count as a failure", "t_fail > 2 * t_ttick")
 _I("the shortest supervisor reset silences the touch controller longer than its failure time",
    "t_fail < t_sup_min")
@@ -515,9 +550,12 @@ _I("RD, held at the rail, stays inside the buffers' input range at the rail's hi
 _I("FlexIO3's clock is PLL3 divided by whole numbers", "(f_pll3 / f_flexio).raw.is_integer()")
 _I("the supervisor's shortest reset ends before its longest", "t_sup_min < t_sup_max")
 _I("a write on the bus lasts at least the ILI9341's write cycle", "t_wr >= t_wc_min")
-_I("WR stays low and high for the ILI9341's shortest pulse", "t_half >= t_strobe_min")
-_I("the data is set up and held at the panel for at least what the ILI9341 asks",
-   "t_sh >= t_sh_min")
+_I("WR stays low for the ILI9341's shortest pulse", "t_wr_low >= t_strobe_min")
+_I("WR stays high for the ILI9341's shortest pulse", "t_wr_high >= t_strobe_min")
+_I("the data is set up at the panel for at least what the ILI9341 asks", "t_setup >= t_sh_min")
+_I("the data is held at the panel for at least what the ILI9341 asks", "t_dhold >= t_sh_min")
+_I("the data lines' edges have ended before WR falls", "t_wr_fall >= t_edge")
+_I("WR's rising edge has ended before the data lines change again", "t_wr_rise + t_edge <= t_wr")
 _I("an edge from a bus pin stays inside the transition rate the module's buffers allow",
    "dt_dv <= dt_dv_max")
 _I("the Teensy's high clears the buffers' high input level", "v_oh_min > vih_buf")
@@ -568,6 +606,8 @@ _I("R1 gives Q1 at least the base current of that condition, less what R8 takes"
 _I("Q1 saturated holds Q4's gate under its lowest threshold, so the backlight is off",
    "v_ce_sat < v_gs_th_bss_min")
 _I("the backlight's pin stays inside its 4 mA", "i_pin_lite <= i_pin_max")
+_I("the backlight's PWM runs where switching it fully on and off has no observable effect",
+   "f_bl_pwm > f_noel")
 
 for _text, _why in [
     ("25", "the frame rate in FFmpeg's fps filter, the movies' 25 frames a second"),
@@ -628,7 +668,8 @@ MODEL.net("MOSI",
           reads("the control buffer's input MOSI", src=_LVC))
 
 MODEL.owns("FlexPWM2.1", "the backlight's PWM on pin 5, the only pin the timer drives")
-MODEL.owns("FlexIO3", "the driver programs its shifters and its timer to clock the bus, "
+MODEL.in_code("f_bl_pwm", file="firmware/src/drivers/backlight.h", name="PWM_HZ", unit="Hz")
+MODEL.owns("FlexIO3", "the driver programs its shifters and two timers to clock the bus, "
                       "docs/firmware/drivers/display.md")
 MODEL.draws("i_conv_lv", pool=TEENSY_RAIL)   # the converter's LV pull-ups, fed from the Teensy's 3V3
 MODEL.draws("b_pictures", pool="PSRAM")
@@ -642,6 +683,8 @@ DISPLAY_H = "firmware/src/drivers/display.h"
 DISPLAY_CPP = "firmware/src/drivers/display.cpp"
 TOUCH_H = "firmware/src/drivers/touch.h"
 SCREEN_H = "firmware/src/components/screen.h"
+VIDEO_PLAYER_H = "firmware/src/components/video-player.h"
+PSRAM_FLOOR = "firmware/tools/psram-floor.py"
 for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"),
                                   ("n_isr_budget", DISPLAY_H, "BURST_CLOCKS", "clocks"),
                                   ("t_frame_bus", DISPLAY_H, "FRAME_BUS_US", "µs"),
@@ -649,6 +692,7 @@ for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"
                                   ("n_rows", DISPLAY_H, "HEIGHT", ""),
                                   ("n_rect_step", DISPLAY_H, "STEP_PX", ""),
                                   ("n_div", DISPLAY_CPP, "DIVIDER", "clocks"),
+                                  ("n_wr_delay", DISPLAY_CPP, "WR_DELAY_CLOCKS", "clocks"),
                                   ("t_dtick", DISPLAY_CPP, "TICK_US", "µs"),
                                   ("t_end_wait", DISPLAY_CPP, "END_WAIT_NS", "ns"),
                                   ("t_flexio_reset", DISPLAY_CPP, "FLEXIO_RESET_NS", "ns"),
@@ -663,7 +707,10 @@ for _key, _file, _name, _unit in (("n_isr", DISPLAY_H, "REFILL_CLOCKS", "clocks"
                                   ("touch_raw_max", TOUCH_H, "RAW_MAX", ""),
                                   ("touch_span_min", TOUCH_H, "SPAN_MIN", ""),
                                   ("t_tap", SCREEN_H, "TAP_MS", "ms"),
-                                  ("n_edge", SCREEN_H, "EDGE_PX", "")):
+                                  ("n_edge", SCREEN_H, "EDGE_PX", ""),
+                                  ("n_video_ahead", VIDEO_PLAYER_H, "FRAMES_AHEAD", ""),
+                                  ("n_video_reads", VIDEO_PLAYER_H, "READS_AT_ONCE", ""),
+                                  ("b_pictures_floor", PSRAM_FLOOR, "PICTURES_MIN_KB", "KB")):
     MODEL.in_code(_key, file=_file, name=_name, unit=_unit)
 
 # -- what the screen costs the processor, which the Arcade weighs its frames against ---------------

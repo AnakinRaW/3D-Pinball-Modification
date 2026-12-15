@@ -1,0 +1,18 @@
+priority: 32
+title: Mystery Lit
+about: The scoop gives three mystery awards at once.
+lamps:
+  scoop: {color: white, effect: blink}
+awards:
+  mystery: {count: 6, order: weighted, weights: [3, 2, 2, 3, 1, 2]}
+counters:
+  given: {events: awards.mystery.given, target: 3}
+on:
+  ball_in_scoop: {do: [award mystery, award mystery, award mystery], take: true}
+  "awards.mystery.given:0": ["sector_hits[random(0, 3)] += 3", start sector_lit]
+  "awards.mystery.given:1": bonus_held = 1
+  "awards.mystery.given:2": start escape_lit
+  "awards.mystery.given:3": score += 500000 * mult
+  "awards.mystery.given:4": start eb_lit
+  "awards.mystery.given:5": "mult = min(20, mult + 3)"
+  counter.given.done: complete

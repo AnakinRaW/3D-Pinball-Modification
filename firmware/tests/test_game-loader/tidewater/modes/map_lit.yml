@@ -1,0 +1,18 @@
+priority: 33
+title: Map Lit
+about: The right target reads the map. Three draws pick what the map does, how often and to what.
+lamps:
+  target_right: {color: amber, effect: blink}
+awards:
+  verb: {count: 3, order: weighted, weights: [3, 2, 1]}
+  amount: {count: 3, order: weighted, weights: [5, 3, 1]}
+  object: {count: 4, order: weighted, weights: [3, 3, 2, 1]}
+on:
+  shot.chest_r.hit: [award verb, award amount, award object]
+  awards.verb.given: map_verb = event.value
+  awards.amount.given: map_count = event.value + 1
+  "awards.object.given:0": score += 25000 * map_count * (1 + map_verb)
+  "awards.object.given:1": [gold += 5 * map_count * (1 + map_verb), raise gold_check]
+  "awards.object.given:2": "mystery_level = min(10, mystery_level + map_count)"
+  "awards.object.given:3": "skull[random(0, 4)] += 1000 * map_count * (1 + map_verb)"
+  awards.object.given: complete

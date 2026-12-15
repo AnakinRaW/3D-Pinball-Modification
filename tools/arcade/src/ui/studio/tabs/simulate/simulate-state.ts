@@ -10,6 +10,7 @@
 // host took, with what the virtual mode scored and the ball track of virtual play. A run plays back on a fresh instance: the machine starts with the run's config, the
 // host starts the run's game, and the event feed publishes every recorded event at its time.
 import { computed, signal } from "@preact/signals";
+import { FIRMWARE_GAMES } from "../../../../model/games";
 import { sources } from "../../../../sources";
 import { nowUs, spanUs, type LoggedEvent } from "../../../../sim/feed";
 import { COIL_PARTS, ROTOR_STEPS, partEvent } from "../../../../sim/host";
@@ -31,6 +32,19 @@ const HOST_SCENE = "host";
 const BOOT_FILM: CardFile = { path: "/video/intro.rgb", url: sources.introRgb };
 // the machine's sounds on the card: the boot film's, the game choice's music and the effects' sample
 const MACHINE_SOUNDS: CardFile[] = sources.machineSounds;
+// every file of the repository's games and of the loader test's, which the host reads from
+// /games/<id>/ on the card. A test game that a game of the firmware shares its id with stays off.
+const GAME_FILES: CardFile[] = [
+  ...Object.entries(sources.repoGameFiles).flatMap(([path, url]) => {
+    const inGames = /(?:^|\/)games\/(.+)$/.exec(path.split("\\").join("/"));
+    return inGames ? [{ path: `/games/${inGames[1]}`, url }] : [];
+  }),
+  ...Object.entries(sources.testGameFiles).flatMap(([path, url]) => {
+    const inTests = /(?:^|\/)test_game-loader\/(([^/]+)\/.+)$/.exec(path.split("\\").join("/"));
+    return inTests && !FIRMWARE_GAMES.some((f) => f.id === inTests[2]) ? [{ path: `/games/${inTests[1]}`, url }] : [];
+  }),
+];
+
 // how long a part whose sensor fired stays lit in the views, in ms of simulated time
 export const FLASH_MS = 150;
 
@@ -84,6 +98,8 @@ const turns = { position: 0 };
 let starting = 0;
 // the recorder of the game that runs live, and whether the last pass ran a game
 let recorder: Recorder | null = null;
+// the seed the game the host starts next draws from, which its run records
+let nextSeed = 0;
 let wasInGame = false;
 // the machine config the machine started with
 let startedConfig = "";
@@ -101,15 +117,22 @@ async function boot(config: string): Promise<SimulateModule | Power> {
   const m = (await loadLights().catch(() => null)) as SimulateModule | null;
   if (!m) return "missing";
   if (!m.setUp(config) || !m.screenBegin()) return "failed";
-  // The film and the sounds lie on the card before the host reads them.
-  await Promise.all([BOOT_FILM, ...MACHINE_SOUNDS].map((f) => putOnCard(m, f)));
+  // The film, the sounds and the games lie on the card before the host reads them.
+  await Promise.all([BOOT_FILM, ...MACHINE_SOUNDS, ...GAME_FILES].map((f) => putOnCard(m, f)));
   loadLayouts(m);
   m.screenScene(HOST_SCENE);
   return m;
 }
 
+// Draws the seed the game the host starts next draws from.
+function newSeed(m: SimulateModule): void {
+  nextSeed = drawSeed();
+  m.hostSeed(nextSeed);
+}
+
 // Takes a fresh instance as the machine, with everything it shows at rest.
 function takeOn(m: SimulateModule, config: string): void {
+  newSeed(m);
   launched = null;
   turns.position = 0;
   rotor.value = 0;
@@ -129,6 +152,16 @@ function takeOn(m: SimulateModule, config: string): void {
   power.value = "on";
 }
 
+// Drops the machine after a start that threw, as a module older than the Arcade's calls into it
+// does, and names the error on the console.
+function failed(error: unknown): void {
+  console.error("The simulated machine did not start:", error);
+  machine.value = null;
+  stage.value = "";
+  replay.value = null;
+  power.value = "failed";
+}
+
 // Switches the machine on: a fresh instance of the module, the machine config, the card's files,
 // the screen and the host. The boot film plays first where the config says so.
 export async function powerOn(model: Model): Promise<void> {
@@ -136,13 +169,17 @@ export async function powerOn(model: Model): Promise<void> {
   const start = ++starting;
   power.value = "starting";
   replay.value = null;
-  const m = await boot(model.hw.configText);
-  if (start !== starting) return;
-  if (typeof m === "string") {
-    power.value = m;
-    return;
+  try {
+    const m = await boot(model.hw.configText);
+    if (start !== starting) return;
+    if (typeof m === "string") {
+      power.value = m;
+      return;
+    }
+    takeOn(m, model.hw.configText);
+  } catch (error) {
+    if (start === starting) failed(error);
   }
-  takeOn(m, model.hw.configText);
 }
 
 // Switches the machine off. The instance goes with everything it held, and a run it recorded is
@@ -179,14 +216,18 @@ export async function playRun(run: Recording, atUs = 0): Promise<string | null> 
       return m === "missing" ? "the module is not built" : "the machine did not start";
     }
     takeOn(m, run.config);
-    const startUs = runToGame(m, run.game);
-    if (startUs === null) return `the firmware does not start ${run.game}`;
+    const startUs = runToGame(m, run.game, run.seed);
+    if (startUs === null) return `the machine does not start ${run.game}`;
     wasInGame = true;
-    if (!startPlayback(m, run, startUs)) return `the firmware carries no game ${run.game}`;
+    if (!startPlayback(m, run, startUs)) return `the machine holds no game ${run.game}`;
     replay.value = { run, startUs };
     stage.value = m.hostStage();
     if (atUs > 0) advanceFast(m, Math.round(atUs / 1000));
     return null;
+  } catch (error) {
+    if (start !== starting) return "cut short";
+    failed(error);
+    return "the machine did not start";
   } finally {
     busy.value = false;
   }
@@ -255,7 +296,7 @@ export function noteBall(place: BallPlace | null): void {
 // after a start or a new pick, so the choice stays where the player returns to it.
 export function launchPicked(m: SimulateModule, state: Pick<State, "game">): void {
   const game = state.game.value;
-  if (replay.value || stage.value !== "choice" || !game || game.source !== "firmware" || launched === game.key) return;
+  if (replay.value || stage.value !== "choice" || !game || launched === game.key) return;
   launched = game.key;
   m.screenPlay(game.id);
 }
@@ -333,10 +374,12 @@ export function runMachine(m: SimulateModule, ms: number, model: Model, state: P
       // the events of the boot and of the pass that started the game stay out of the run
       follow(m, m.dispatched().events);
       finishRun();
-      recorder = new Recorder({ firmware: m.firmwareVersion(), config: startedConfig, game: state.game.value?.id ?? "free-play", seed: drawSeed() }, nowUs(m));
+      recorder = new Recorder({ firmware: m.firmwareVersion(), config: startedConfig, game: m.hostGame(), seed: nextSeed }, nowUs(m));
       recording.value = { startUs: recorder.startUs, events: 0 };
       virtualScore.value = 0;
     }
+    // a game that ended leaves the next one a new seed
+    if (!inGame && wasInGame && !replay.value) newSeed(m);
     wasInGame = inGame;
   }
   const events = m.dispatched().events;

@@ -23,11 +23,18 @@ FLASHMEM void clear_ram2_statics() {
     memset(_sbss_ram2, 0, end - start);
 }
 
-/// Clears the static variables of host/ and game/ in RAM2.
+/// Runs once the static variables in RAM2 are cleared, for a part of the firmware that has to act
+/// before the Teensy core waits for USB and before the constructors run.
+///
+/// The default does nothing. A file that defines the function with C linkage replaces it.
+FLASHMEM __attribute__((weak)) void firmware_startup_hook() {}
+
+/// Clears the static variables of host/ and game/ in RAM2, then runs firmware_startup_hook().
 ///
 /// @note  The Teensy core calls it once at the start, after the cache is set up and before USB
 ///        and the constructors. It replaces the core's empty default.
 FLASHMEM void startup_middle_hook() {
     clear_ram2_statics();
+    firmware_startup_hook();
 }
 }

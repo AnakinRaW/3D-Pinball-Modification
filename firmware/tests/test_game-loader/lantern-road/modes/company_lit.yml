@@ -1,0 +1,7 @@
+priority: 33
+title: Company Lit
+about: The orbit starts the company multiball.
+lamps:
+  stars: {color: white, effect: pulse}
+on:
+  "shot.orbit.hit{balls.in_play == 1 and not mode.ash.running}": [start company, complete]

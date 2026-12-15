@@ -1,0 +1,15 @@
+priority: 59
+title: Tavern Brawl
+about: A two-ball multiball. Three scoop shots light 1x, 2x and 3x jackpots for 30 seconds. Each relight needs one scoop shot more.
+stop_on: [multiball.ended]
+timers:
+  open: 30s
+counters:
+  calls: {events: shot.scoop.hit, target: "3 + tavern", repeat: true}
+on:
+  mode.brawl.started: [tavern = 0, ball.add]
+  counter.calls.done: [tavern += 1, light attacks amber, timer.restart open]
+  shot.green.collected | shot.orbit.collected | shot.spinner.collected: score += 4000000 + 200000 * tavern
+  shot.blue.collected: score += 8000000 + 400000 * tavern
+  shot.red.collected: score += 12000000 + 600000 * tavern
+  timer.open.done: unlight attacks
