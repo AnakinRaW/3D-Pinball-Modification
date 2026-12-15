@@ -4,17 +4,18 @@
 //   registers    the first attach() makes INT open-drain and switches every pull-up and
 //                interrupt on at each chip that answers, arms INT with its pull-up on the
 //                falling edge and reads the pins every 100 ms
-//   changes      pulling each pin of every chip that answers low and letting it go gives one
-//                change each (asks at the bench)
+//   changes      pulling each pin of every chip that answers low and letting it go reaches the
+//                listener, and levels() keeps the pin's level (asks at the bench)
 //   together     two pins pulled low at once both reach the listener (asks at the bench)
 //   restart      an INT left low across a restart of the Teensy is high once attach() has returned
 //                (asks at the bench)
 //   taken        a second listener on a held pin is refused, and the first keeps its changes
 //
 // Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it. A pin is
-// pulled low with a wire to GND on the port expander board. A second MCP23008 is checked where it
-// answers. A test without an answer at the first MCP23008's address skips. The listener holds
-// every pin, so no driver of the firmware takes them.
+// pulled low with a jumper wire to GND on the port expander board, and a step waits until the
+// wire's contact has come to rest. A second MCP23008 is checked where it answers. A test without an
+// answer at the first MCP23008's address skips. The listener holds every pin, so no driver of the
+// firmware takes them.
 
 #include <Arduino.h>
 #include "core/clock.h"
@@ -42,7 +43,8 @@ constexpr uint32_t ICR_BITS = 2;
 constexpr uint32_t POLLS = 3;                 // registers: the regular reads watched
 constexpr uint32_t POLL_SLACK_US = 20000;     // registers: a read requested by the tick and its run
 constexpr uint32_t STEP_TIMEOUT_MS = 60000;   // the time a person has for each step
-constexpr uint32_t SETTLE_MS = 300;           // a wire that touches and bounces comes to rest
+constexpr uint32_t STEADY_MS = 250;           // a level kept across two regular reads and more
+constexpr uint32_t STEADY_WAIT_MS = 2000;     // a jumper wire's bounce comes to rest
 constexpr uint32_t LIMIT_S = 5;
 constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr size_t TEXT = 96;
@@ -117,20 +119,51 @@ static void forget() {
     takenCount = seenCount;
 }
 
-// Asks for a step, then waits for the change it brings on the pins in mask, toward the level
-// wanted. Fails the test and returns false when it does not come.
+// Gets whether levels() shows every pin in mask at the level wanted.
+static bool at(uint16_t mask, bool low) {
+    const uint16_t levels = uint16_t(expander.levels() & mask);
+    return low ? levels == 0 : levels == mask;
+}
+
+// Waits up to STEADY_WAIT_MS until levels() keeps every pin in mask at the level wanted for
+// STEADY_MS, and gets whether it did.
+static bool steady(uint16_t mask, bool low) {
+    const uint32_t t0 = millis();
+    uint32_t sinceMs = t0;
+    while (millis() - t0 < STEADY_WAIT_MS) {
+        const uint32_t nowMs = millis();
+        if (!at(mask, low)) {
+            sinceMs = nowMs;
+        } else if (nowMs - sinceMs >= STEADY_MS) {
+            return true;
+        }
+        delay(1);
+    }
+    return false;
+}
+
+// Asks for a step, then waits for a change on the pins in mask toward the level wanted, and for
+// levels() to keep that level. A contact that bounces or drops out only makes the step wait.
+// Fails the test and returns false when the step's time runs out.
 static bool await(const char* text, uint16_t mask, bool low, Seen& s) {
     forget();
     test::step(text);
+    bool changed = false;
     const uint32_t t0 = millis();
     while (millis() - t0 < STEP_TIMEOUT_MS) {
-        if (next(s, STEP_TIMEOUT_MS) && (s.changed & mask) != 0 &&
-            ((s.levels & mask) == 0) == low) {
+        Seen n;
+        if (next(n, 1) && (n.changed & mask) != 0 && ((n.levels & mask) == 0) == low) {
+            s = n;
+            changed = true;
+        }
+        if (changed && steady(mask, low)) {
             return true;
         }
     }
     char seenText[TEXT];
-    snprintf(seenText, sizeof seenText, "no change on pins 0x%04x", mask);
+    snprintf(seenText, sizeof seenText,
+             changed ? "pins 0x%04x changed but never kept the level" : "no change on pins 0x%04x",
+             mask);
     test::fail(seenText, low ? "the pins low" : "the pins high");
     return false;
 }
@@ -224,18 +257,19 @@ static void testChanges() {
     for (uint8_t i = 0; i < pins; ++i) {
         const uint16_t bit = uint16_t(1u << i);
         Seen s;
-        snprintf(text, sizeof text, "pull E-%u low with the wire and hold it", i + 1);
+        // A pin left low, such as by a closed switch, has to rise before it can be pulled low.
+        if (at(bit, true)) {
+            snprintf(text, sizeof text, "E-%u reads low: take its jumper wire off or open it",
+                     i + 1);
+            if (!await(text, bit, false, s)) {
+                return;
+            }
+        }
+        snprintf(text, sizeof text, "connect E-%u to GND with a jumper wire and leave it", i + 1);
         if (!await(text, bit, true, s)) {
             return;
         }
-        delay(SETTLE_MS);
-        if ((expander.levels() & bit) != 0) {
-            snprintf(text, sizeof text, "levels 0x%04x with E-%u pulled low", expander.levels(),
-                     i + 1);
-            test::fail(text, "the pin's bit clear");
-            return;
-        }
-        snprintf(text, sizeof text, "let E-%u go", i + 1);
+        snprintf(text, sizeof text, "take the jumper wire off E-%u", i + 1);
         if (!await(text, bit, false, s)) {
             return;
         }
@@ -251,7 +285,8 @@ static void testTogether() {
     // A change that names both pins, or two changes close behind each other, show both.
     const uint8_t both = 0x03;
     forget();
-    test::step("pull E-1 and E-2 low at the same moment with one wire across both, then let go");
+    test::step("connect E-1 and E-2 to GND at the same moment, such as with a screwdriver blade "
+               "across GND, E-1 and E-2, then take it off");
     uint8_t got = 0;
     const uint32_t t0 = millis();
     Seen s;
@@ -274,13 +309,15 @@ static void testRestart() {
         return;
     }
     Seen s;
-    if (!await("pull E-1 low with the wire and hold it", 0x01, true, s)) {
+    if (at(0x01, true) && !await("E-1 reads low: take its jumper wire off", 0x01, false, s)) {
         return;
     }
-    delay(SETTLE_MS);
+    if (!await("connect E-1 to GND with a jumper wire and leave it", 0x01, true, s)) {
+        return;
+    }
     // Without the bus's interrupt no read runs, so the next change leaves INT low.
     NVIC_DISABLE_IRQ(IRQ_LPI2C1);
-    test::step("let E-1 go");
+    test::step("take the jumper wire off E-1");
     const uint32_t t0 = millis();
     while (digitalReadFast(INT_PIN) == HIGH) {
         if (millis() - t0 >= STEP_TIMEOUT_MS) {
@@ -301,15 +338,19 @@ static void resumeRestart() {
     if (!ready()) {
         return;
     }
-    if (digitalReadFast(INT_PIN) != HIGH || (expander.levels() & 0x01) == 0) {
+    const int intLevel = digitalReadFast(INT_PIN);
+    // A wire that still bounced at the restart has come to rest at the regular read after it.
+    if (intLevel != HIGH || !steady(0x01, false)) {
         char text[TEXT];
-        snprintf(text, sizeof text, "INT %d, levels 0x%04x", digitalReadFast(INT_PIN),
-                 expander.levels());
+        snprintf(text, sizeof text, "INT %d, levels 0x%04x", intLevel, expander.levels());
         test::fail(text, "INT high and E-1 high once attach() has returned");
         return;
     }
     Seen s;
-    if (!await("pull E-1 low again, then let it go", 0x01, true, s)) {
+    if (!await("connect E-1 to GND again and leave it", 0x01, true, s)) {
+        return;
+    }
+    if (!await("take the jumper wire off E-1", 0x01, false, s)) {
         return;
     }
     test::pass();
