@@ -194,7 +194,7 @@ void setDetail(lv_obj_t* row, const char* detail, uint32_t rgb);
 ///
 /// The value runs from 0 to SLIDER_MAX. Minus and plus move it by STEP_PERCENT. Every change,
 /// by a finger on the track or by minus and plus, sends LV_EVENT_VALUE_CHANGED from the slider's
-/// track, which sliderTrack() gets.
+/// track, which sliderTrack() gets. The flipper buttons reach minus and plus.
 ///
 /// @return  The slider's frame, holding the minus, the track and the plus.
 lv_obj_t* slider(lv_obj_t* parent, Fill fill, int32_t width);

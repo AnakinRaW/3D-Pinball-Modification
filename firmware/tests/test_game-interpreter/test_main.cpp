@@ -31,6 +31,8 @@
 //   choice       a slide's button raises its event, an open choice picks the option pressed or
 //                tapped, holds back an option whose condition fails and picks its default once
 //                its time runs out
+//   flippers     a flipper button's press reaches its handlers, the states give the buttons held,
+//                and the buttons pick an option while a choice is open
 //   slide        a mode's slide shows the variables while the mode runs
 //   slide-steps  the slide of a mode an event started builds over the passes and shows once
 //                complete, while the slide below shows, and a stop ends its build
@@ -312,7 +314,9 @@ static void testEventNames() {
     TEST_ASSERT_EQUAL_UINT16(13, uint16_t(EventType::RAMP_PASSED));
     TEST_ASSERT_EQUAL_UINT16(14, uint16_t(EventType::BUMPER_HIT));
     TEST_ASSERT_EQUAL_UINT16(18, uint16_t(EventType::ORBIT_PASSED));
-    TEST_ASSERT_EQUAL_UINT16(19, PINBALL_EVENT_TYPES);
+    TEST_ASSERT_EQUAL_UINT16(19, uint16_t(EventType::FLIPPER_PRESSED));
+    TEST_ASSERT_EQUAL_UINT16(20, uint16_t(EventType::FLIPPER_RELEASED));
+    TEST_ASSERT_EQUAL_UINT16(21, PINBALL_EVENT_TYPES);
     TEST_ASSERT_EQUAL_UINT16(0, uint16_t(DriverEventType::DEVICE_FAILED));
     TEST_ASSERT_EQUAL_UINT16(11, uint16_t(DriverEventType::SOLENOID_HIT));
     for (uint16_t i = 0; i < PINBALL_EVENT_TYPES; ++i) {
@@ -1205,6 +1209,80 @@ static void testChoice() {
     Mistakes report;
     TEST_ASSERT_FALSE(bad.check(machine, report));
     TEST_ASSERT_TRUE(report.holds("choice \"bad\": option \"nowhere\" is no button of a slide"));
+}
+
+static void defineFlippers(GameBuilder& g) {
+    g.variable("left", 0, Scope::GAME)
+        .variable("any", 0, Scope::GAME)
+        .variable("held", 0, Scope::GAME);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(GameEvent::named("flipper_pressed:1"), {"left += 1"})
+        .on(EventType::FLIPPER_PRESSED, {"any += 1", "held = flippers.left + flippers.right * 2"})
+        .on(EventType::FLIPPER_RELEASED, {"held = flippers.left + flippers.right * 2"});
+}
+
+// Hands the screen a flipper button's press or release, and gets how many events it gave the game.
+static uint8_t flip(GameInterpreter& game, uint8_t button, bool down, uint32_t ms) {
+    later(game, ms);
+    PinballEvents out;
+    TEST_ASSERT_TRUE(
+        screen.translate({GPT2_CNT, DriverEventType::FLIPPER_BUTTON, button, down ? 1U : 0U}, out));
+    for (uint8_t i = 0; i < out.count; ++i) {
+        game.event(out.events[i]);
+    }
+    return out.count;
+}
+
+static void testFlippers() {
+    static GameInterpreter game("flippers", "flippers", defineFlippers);
+    begin(game);
+    game.play();
+    // A press reaches the handlers of its button, and the states give the buttons held.
+    hand(game, EventType::FLIPPER_PRESSED, 1);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("left"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("held"));
+    hand(game, EventType::FLIPPER_PRESSED, 2);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("left"));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("any"));
+    TEST_ASSERT_EQUAL_INT64(3, game.value("held"));
+    hand(game, EventType::FLIPPER_RELEASED, 1);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("held"));
+    hand(game, EventType::FLIPPER_RELEASED, 2);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("held"));
+    game.stop();
+
+    // The flipper buttons reach the game while no choice is open, and they pick an option while
+    // one is.
+    putPickSlide();
+    static GameInterpreter pick("pick", "pick", defineChoice);
+    begin(pick);
+    pick.play();
+    TEST_ASSERT_EQUAL_UINT8(1, flip(pick, FlipperFocus::RIGHT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(1, flip(pick, FlipperFocus::RIGHT, false, 30));
+    hand(pick, EventType::SCREEN_HELD);
+    buildSlides(pick);
+    // The main loop draws the slide before the next flipper press.
+    screen.render();
+    TEST_ASSERT_TRUE(pick.choosing());
+    lv_obj_t* slide = ScreenAccess::top(screen);
+    TEST_ASSERT_NOT_NULL(slide);
+    TEST_ASSERT_EQUAL_UINT8(0, flip(pick, FlipperFocus::RIGHT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(pick, FlipperFocus::RIGHT, false, 30));
+    lv_obj_t* focused = lv_group_get_focused(lv_obj_get_group(lv_obj_get_child(slide, 0)));
+    TEST_ASSERT_TRUE(focused != nullptr && lv_obj_get_parent(focused) == slide);
+    const int64_t option = lv_obj_get_index(focused);
+    TEST_ASSERT_EQUAL_UINT8(0, flip(pick, FlipperFocus::RIGHT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(pick, FlipperFocus::LEFT, true, FlipperFocus::BOTH_MS / 2));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(pick, FlipperFocus::RIGHT, false, 30));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(pick, FlipperFocus::LEFT, false, 10));
+    screen.render();
+    later(pick, 0);
+    TEST_ASSERT_FALSE(pick.choosing());
+    TEST_ASSERT_EQUAL_INT64(option + 1, pick.value("chosen"));
+    TEST_ASSERT_EQUAL_UINT8(1, flip(pick, FlipperFocus::LEFT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(1, flip(pick, FlipperFocus::LEFT, false, 30));
+    pick.stop();
 }
 
 static void defineSlide(GameBuilder& g) {
@@ -2244,6 +2322,7 @@ int main() {
     RUN_TEST(testConditions);
     RUN_TEST(testCombo);
     RUN_TEST(testChoice);
+    RUN_TEST(testFlippers);
     RUN_TEST(testSlide);
     RUN_TEST(testSlideSteps);
     RUN_TEST(testSlideVideo);

@@ -67,18 +67,25 @@ enum class EventType : uint16_t {
     INLANE_PASSED = 17,
     /// A ball has run through the orbit. The source and the payload are 0.
     ORBIT_PASSED = 18,
+    /// A flipper button has been pressed that no control of the screen took. The source is the
+    /// button, 1 for the left and 2 for the right, and the payload is 0.
+    FLIPPER_PRESSED = 19,
+    /// A flipper button whose press reached the game has been let go. Source and payload as for
+    /// FLIPPER_PRESSED.
+    FLIPPER_RELEASED = 20,
 };
 
 /// How many pinball event types there are: one past the highest number.
-constexpr uint16_t PINBALL_EVENT_TYPES = uint16_t(EventType::ORBIT_PASSED) + 1;
+constexpr uint16_t PINBALL_EVENT_TYPES = uint16_t(EventType::FLIPPER_RELEASED) + 1;
 
 /// The names a game file gives the pinball event types, in the order of their numbers, such as
 /// "sea_lion_shot" for SEA_LION_SHOT.
 inline constexpr const char* PINBALL_EVENT_NAMES[] = {
-    "music_ended",   "movie_ended",     "screen_tapped",   "screen_held",   "toggle_switched",
-    "sea_lion_shot", "ball_drained",    "ball_stored",     "ball_released", "release_failed",
-    "ball_in_scoop", "ball_left_scoop", "top_lane_passed", "ramp_passed",   "bumper_hit",
-    "bell_hit",      "target_hit",      "inlane_passed",   "orbit_passed",
+    "music_ended",      "movie_ended",     "screen_tapped",   "screen_held",   "toggle_switched",
+    "sea_lion_shot",    "ball_drained",    "ball_stored",     "ball_released", "release_failed",
+    "ball_in_scoop",    "ball_left_scoop", "top_lane_passed", "ramp_passed",   "bumper_hit",
+    "bell_hit",         "target_hit",      "inlane_passed",   "orbit_passed",  "flipper_pressed",
+    "flipper_released",
 };
 static_assert(sizeof PINBALL_EVENT_NAMES / sizeof PINBALL_EVENT_NAMES[0] == PINBALL_EVENT_TYPES,
               "every pinball event type has a name");

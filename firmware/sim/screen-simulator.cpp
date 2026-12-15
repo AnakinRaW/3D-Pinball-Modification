@@ -554,6 +554,22 @@ void touchAt(bool down, int32_t x, int32_t y) {
     finger.y = uint16_t(y < 0 ? 0 : y > maxY ? maxY : y);
 }
 
+// Hands over a press or a release of a flipper button, 0 for the left one, as the flipper button
+// driver publishes it. The host takes it while it runs, and the screen of a gallery's scene
+// otherwise, so the browser's keys work every scene. Returns false before screenBegin().
+bool flipperAt(uint8_t button, bool down) {
+    if (!begun) {
+        return false;
+    }
+    const DriverEvent e = {nowUs(), DriverEventType::FLIPPER_BUTTON, button, down ? 1U : 0U};
+    if (hostShown) {
+        hostDispatch(e);
+        return true;
+    }
+    PinballEvents made;
+    return screen.translate(e, made);
+}
+
 // Gets the display's pixels: 320 × 240, row by row from the top left, two bytes each in RGB565,
 // high byte first. The view lies in the module's memory, so the browser copies it at once.
 val screenPixels() {
@@ -641,6 +657,9 @@ void screenPass() {
         hostPass();
     } else {
         MenuStandIn::follow(screen, inGame);
+        // A flipper button held over a gallery's scene moves the focus on, as the host lets it.
+        PinballEvents none;
+        screen.update(nowUs(), none);
     }
     if (!pendingScene.empty()) {
         const std::string to = pendingScene;
@@ -806,6 +825,7 @@ void MenuStandIn::chosen(EdgeMenuView::Item item, void*) {
 EMSCRIPTEN_BINDINGS(screen) {
     emscripten::function("screenBegin", &screenBegin);
     emscripten::function("touch", &touchAt);
+    emscripten::function("flipper", &flipperAt);
     emscripten::function("screenPixels", &screenPixels);
     emscripten::function("screenRectangles", &screenRectangles);
     emscripten::function("screenEvents", &screenEvents);

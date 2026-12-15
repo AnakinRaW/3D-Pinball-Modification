@@ -277,6 +277,7 @@ function fakeModule(problems: (text: string) => LayoutProblem[] = () => []) {
     screenAnimate: vi.fn(),
     cardFile: vi.fn(),
     touch: vi.fn(),
+    flipper: vi.fn(() => true),
     screenPixels: () => pixels,
     rectangles: 0,
     screenRectangles: () => m.rectangles,

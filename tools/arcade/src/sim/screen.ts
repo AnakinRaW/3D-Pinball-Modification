@@ -50,6 +50,8 @@ export interface Scene {
 export interface ScreenModule {
   screenBegin(): boolean;
   touch(down: boolean, x: number, y: number): void;
+  // a press or a release of a flipper button, 0 the left one, for the host or the scene that shows
+  flipper(button: number, down: boolean): boolean;
   screenPixels(): Uint8Array;
   screenRectangles(): number;
   screenEvents(): ScreenEvent[];

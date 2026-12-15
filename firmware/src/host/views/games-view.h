@@ -1,7 +1,8 @@
 // Draws the game choice, the host's screen while no game runs: a ring of cards, one per game with
 // its cover, its name and its high score, and Play. The neighbors peek in at both sides. The ring
 // follows a finger that drags it and snaps to the next card once let go, a tap on a neighbor turns
-// it as well, and the last game leads back to the first. A card that stands a moment in the middle
+// it as well, and the last game leads back to the first. A press of one flipper button turns it
+// as well, and a press of both presses Play. A card that stands a moment in the middle
 // asks for its game's preview, which the host plays in the card's cover.
 //
 // Design: docs/firmware/host-screens.md.
@@ -149,6 +150,7 @@ private:
 
     static void touched(lv_event_t* e);
     static void tapped(lv_event_t* e);
+    static void stepped(lv_event_t* e);
     static void turned(lv_anim_t* a);
     static void waited(lv_anim_t* a);
 

@@ -131,6 +131,7 @@ public:
     static constexpr uint8_t PENDING = 32;
     /// The balls the machine holds.
     static constexpr uint8_t MACHINE_BALLS = 2;   // game-files.md: the machine holds two balls
+    static constexpr uint8_t FLIPPERS = 2;        // the left and the right flipper button
     /// How long a ball rests in the scoop before the game kicks it out, unless a choice is open.
     static constexpr uint32_t SCOOP_EJECT_MS = 1000;   // a decision: as a pinball machine's lock
     /// The text of the machine's variables in their file.
@@ -321,6 +322,7 @@ private:
         BALL,
         PLAYERS,
         PLAYER_UP,
+        FLIPPER_HELD,
     };
 
     struct StateRef {
@@ -849,6 +851,7 @@ private:
     bool slidesDue = false;   // a mode's slide may wait to build
     int32_t settings[GameDefinition::SETTINGS] = {};
     uint8_t inPlay = 0;   // the balls the store lacks, the plunger lane's and the scoop's included
+    bool flipperHeld[FLIPPERS] = {};   // the left and the right flipper button, from their events
     uint8_t draining = 0;     // the balls the drain reported that the store does not hold yet
     uint8_t wanted = 0;       // the balls the store still has to release
     uint8_t underway = 0;     // the releases started whose ball has not come
