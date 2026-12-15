@@ -68,11 +68,7 @@ L.tin("B13", "A13")
 # the free inputs' header as 2 x 6 above GP2 to GP7 in the same way, E-11 to E-16 from the right
 for i, col in enumerate(range(12, 6, -1)):
     L.piece("J-PE2-SPARE", "abcdef"[i], "header_male", [f"C{col}", f"B{col}"],
-            pins=[2 * i + 1, 2 * i + 2], plate=False)
+            pins=[2 * i + 1, 2 * i + 2], title="J-PE2-SPARE")
     L.tin(f"D{col}", f"C{col}")
     L.tin(f"B{col}", f"A{col}")
-L.note("J-PE2-SPARE stands left of J-PE2-FLIPPER as six pairs and carries the free E-11 to E-16 "
-       "from the right.")
-L.note("Each of them sits on an odd pin from 1 to 11, with GND on the pin beside it toward the "
-       "board edge.")
 LAYOUT = L

@@ -2321,6 +2321,18 @@
 <text x="1235.6" y="1378.2" text-anchor="start" font-size="11" font-weight="700" fill="#1a1a1a">J-LIGHT2 pin 2, GND</text>
 <text x="514.8" y="1913.2" text-anchor="end" font-size="11" font-weight="700" fill="#c0392b" transform="rotate(-90.0 514.8 1909.3)" data-fig="lighting:v_rail">1  5 V</text>
 <text x="448.8" y="1913.2" text-anchor="end" font-size="11" font-weight="700" fill="#1a1a1a" transform="rotate(-90.0 448.8 1909.3)">2  GND</text>
+<rect x="440.0" y="1299.6" width="50.6" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="465.3" y="1312.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SERVO</text>
+<rect x="575.1" y="1299.6" width="44.5" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="597.4" y="1312.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MAIN</text>
+<rect x="729.8" y="1299.6" width="32.4" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="746.0" y="1312.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-IR</text>
+<rect x="839.3" y="1299.6" width="44.5" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="861.5" y="1312.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-DISP</text>
+<rect x="572.1" y="1464.7" width="50.6" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="597.4" y="1477.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SCOOP</text>
+<rect x="726.7" y="1464.7" width="38.5" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="746.0" y="1477.1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SOL</text>
 <line x1="442.8" y1="1953.6" x2="520.8" y2="1953.6" stroke="#999999" stroke-width="1"/>
 <text x="481.8" y="1969.9" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-IN</text>
 <text x="40.0" y="2010.2" text-anchor="start" font-size="13" font-weight="700" fill="#1a1a1a">Notes</text>

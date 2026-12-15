@@ -3150,15 +3150,22 @@
 <text x="514.8" y="685.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
 <text x="481.8" y="685.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
 <text x="448.8" y="685.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">4</text>
-<text x="845.0" y="916.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
+<rect x="832.9" y="907.8" width="24.2" height="10.5" rx="2" fill="#ffffff"/>
+<text x="845.0" y="916.1" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">servo</text>
 <text x="415.8" y="982.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
 <text x="415.8" y="1015.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1010.1" y="1312.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1043.1" y="1312.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1076.2" y="1312.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1109.2" y="1312.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1142.2" y="1312.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1175.2" y="1312.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
+<rect x="998.0" y="1305.6" width="24.2" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1010.1" y="1311.5" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">chain A</text>
+<rect x="1031.1" y="1305.6" width="24.2" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1043.1" y="1311.5" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">chain B</text>
+<rect x="1064.1" y="1305.6" width="24.2" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1076.2" y="1311.5" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">chain C</text>
+<rect x="1097.1" y="1305.6" width="24.2" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1109.2" y="1311.5" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">chain D</text>
+<rect x="1130.1" y="1305.6" width="24.2" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1142.2" y="1311.5" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">chain E</text>
+<rect x="1163.1" y="1305.6" width="24.2" height="7.4" rx="2" fill="#ffffff"/>
+<text x="1175.2" y="1311.5" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">chain F</text>
 <text x="1274.3" y="1114.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">8</text>
 <text x="1241.3" y="1114.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">7</text>
 <text x="1208.2" y="1114.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">6</text>
@@ -3262,12 +3269,11 @@
 <text x="1588.0" y="1035.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-RECEIVER</text>
 <text x="1588.0" y="1048.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 GND</text>
 <text x="1588.0" y="1062.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">2 receiver</text>
-<rect x="777.5" y="864.9" width="68.9" height="30.2" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="812.0" y="877.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-SERVO</text>
-<text x="812.0" y="890.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 servo</text>
 <rect x="1431.9" y="864.9" width="81.1" height="30.2" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="1472.4" y="877.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-SCOOP-TRIG</text>
 <text x="1472.4" y="890.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">1 trigger 4</text>
+<rect x="810.6" y="871.5" width="68.9" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="845.0" y="883.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-SERVO</text>
 <line x1="872.0" y1="240.2" x2="1049.1" y2="240.2" stroke="#999999" stroke-width="1"/>
 <text x="960.6" y="235.6" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-MB-DISP-A</text>
 <line x1="409.8" y1="240.2" x2="553.8" y2="240.2" stroke="#999999" stroke-width="1"/>
@@ -6829,7 +6835,7 @@
 <text x="514.8" y="2514.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
 <text x="481.8" y="2514.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
 <text x="448.8" y="2514.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">4</text>
-<text x="845.0" y="2283.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
+<text x="845.0" y="2283.1" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">servo</text>
 <text x="415.8" y="2217.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
 <text x="415.8" y="2184.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
 <text x="679.9" y="2051.6" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">VCC</text>
@@ -6844,12 +6850,12 @@
 <text x="481.8" y="1952.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">GND</text>
 <text x="481.8" y="1919.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">VCC</text>
 <text x="481.8" y="1886.1" text-anchor="middle" font-size="6.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">SPK-</text>
-<text x="1010.1" y="1887.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1043.1" y="1887.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1076.2" y="1887.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
-<text x="1109.2" y="1887.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">1</text>
-<text x="1142.2" y="1887.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">2</text>
-<text x="1175.2" y="1887.2" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">3</text>
+<text x="1010.1" y="1885.9" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">chain A</text>
+<text x="1043.1" y="1885.9" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">chain B</text>
+<text x="1076.2" y="1885.9" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">chain C</text>
+<text x="1109.2" y="1885.9" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">chain D</text>
+<text x="1142.2" y="1885.9" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">chain E</text>
+<text x="1175.2" y="1885.9" text-anchor="middle" font-size="6" font-weight="700" fill="#1f4fd1" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">chain F</text>
 <text x="1274.3" y="2085.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">8</text>
 <text x="1241.3" y="2085.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">7</text>
 <text x="1208.2" y="2085.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">6</text>
@@ -6910,6 +6916,18 @@
 <text x="1439.4" y="1821.5" text-anchor="start" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 1439.4 1817.6)">3  CS</text>
 <text x="1406.4" y="1821.5" text-anchor="start" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 1406.4 1817.6)">4  D7</text>
 <text x="1373.3" y="1821.5" text-anchor="start" font-size="11" font-weight="700" fill="#1f4fd1" transform="rotate(-90.0 1373.3 1817.6)">5  D6</text>
+<path d="M 290.3 2167.1 L 285.3 2167.1 L 285.3 2227.8 L 290.3 2227.8" fill="none" stroke="#999999" stroke-width="1.2"/>
+<text x="277.3" y="2201.8" text-anchor="end" font-size="12" font-weight="700" fill="#333333">J-MB-PWR</text>
+<path d="M 1829.0 2695.4 L 1834.0 2695.4 L 1834.0 2723.1 L 1829.0 2723.1" fill="none" stroke="#999999" stroke-width="1.2"/>
+<text x="1842.0" y="2713.6" text-anchor="start" font-size="12" font-weight="700" fill="#333333">J-MB-DISP-C</text>
+<path d="M 290.3 2695.4 L 285.3 2695.4 L 285.3 2723.1 L 290.3 2723.1" fill="none" stroke="#999999" stroke-width="1.2"/>
+<text x="277.3" y="2713.6" text-anchor="end" font-size="12" font-weight="700" fill="#333333">J-PE2-TEENSY</text>
+<rect x="559.9" y="2502.6" width="75.0" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="597.4" y="2514.9" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-ROTARY</text>
+<rect x="1660.0" y="2205.4" width="87.2" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="1703.5" y="2217.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-RECEIVER</text>
+<rect x="827.1" y="2238.4" width="68.9" height="17.1" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="861.5" y="2250.8" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">J-MB-SERVO</text>
 <line x1="872.0" y1="2953.8" x2="1049.1" y2="2953.8" stroke="#999999" stroke-width="1"/>
 <text x="960.6" y="2970.2" text-anchor="middle" font-size="12" font-weight="700" fill="#333333">J-MB-DISP-A</text>
 <line x1="409.8" y1="2953.8" x2="553.8" y2="2953.8" stroke="#999999" stroke-width="1"/>
