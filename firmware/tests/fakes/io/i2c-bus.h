@@ -61,7 +61,8 @@ public:
     }
 
     /// Answers with waitErrors, as the bus answers a transfer once it has ended, and notes the
-    /// transfer in waited. A transfer to the address in missing gets no acknowledge. With waitIn
+    /// transfer in waited. A transfer to the address in missing gets no acknowledge, and a read
+    /// from the address in readsFailAt ends without one. With waitIn
     /// set, it ends the transfer with waitIn and waitErrors.
     /// Without, and without errors, a transfer that reads gets registers from the register its
     /// first written byte names on.
@@ -73,6 +74,10 @@ public:
             waitedCount = waitedCount + 1;
         }
         if (missing != 0 && t.address == missing) {
+            return LPI2C_MSR_NDF;
+        }
+        if (readsFailAt != 0 && t.address == readsFailAt && t.inCount > 0) {
+            end(t, nullptr, LPI2C_MSR_NDF);
             return LPI2C_MSR_NDF;
         }
         if (waitIn != nullptr) {
@@ -102,6 +107,7 @@ public:
 
     uint32_t waitErrors = 0;           // what requestAndWait() answers
     uint8_t missing = 0;               // an address no device answers at, 0 for none
+    uint8_t readsFailAt = 0;           // an address whose reads fail, 0 for none
     const uint8_t* waitIn = nullptr;   // the bytes requestAndWait() reads, nullptr for registers
     uint8_t registers[256] = {};       // the device's registers that requestAndWait() reads
     I2cTransfer* waited[KEPT] = {};    // the transfers requestAndWait() ran, in order

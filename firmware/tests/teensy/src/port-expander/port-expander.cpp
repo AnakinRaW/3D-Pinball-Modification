@@ -13,9 +13,9 @@
 //
 // Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it. A pin is
 // pulled low with a jumper wire to GND on the port expander board, and a step waits until the
-// wire's contact has come to rest. A second MCP23008 is checked where it answers. A test without an
-// answer at the first MCP23008's address skips. The listener holds every pin, so no driver of the
-// firmware takes them.
+// wire's contact has come to rest. Each MCP23008 is checked where it answers, and a test that needs
+// the first chip skips without it. A test without an answer at either address skips. The listener
+// holds every pin, so no driver of the firmware takes them.
 
 #include <Arduino.h>
 #include "core/clock.h"
@@ -34,7 +34,6 @@ constexpr uint8_t GPPU = 0x06;      // DS20001919F, Table 1-2
 constexpr uint8_t ODR = 0x04;       // DS20001919F, Register 1-6
 constexpr uint8_t EVERY_PIN = 0xFF;
 constexpr uint16_t EVERY_PIN_OF_BOTH = 0xFFFF;
-constexpr uint8_t CHIP_PINS = 8;
 /// RM GPIO, ICR1 and ICR2: two bits for each pin, 3 for an interrupt on the falling edge
 constexpr uint32_t ICR_FALLING = 3;
 constexpr uint32_t ICR_MASK = 3;
@@ -58,7 +57,8 @@ struct Seen {
 };
 
 using test::expander;
-static io::I2cTransfer probe(ADDRESS, nullptr, 0, nullptr, 0, {});
+static io::I2cTransfer probeFirst(ADDRESS, nullptr, 0, nullptr, 0, {});
+static io::I2cTransfer probeSecond(SECOND, nullptr, 0, nullptr, 0, {});
 // The reads of one chip's configuration registers, which share one byte.
 struct ConfigReads {
     explicit ConfigReads(uint8_t address)
@@ -89,8 +89,9 @@ static bool ready() {
     if (attached) {
         return true;
     }
-    if (io::wireBus.requestAndWait(probe) != 0) {
-        test::skip("no MCP23008 answers at 0x20 on Wire");
+    if (io::wireBus.requestAndWait(probeFirst) != 0 &&
+        io::wireBus.requestAndWait(probeSecond) != 0) {
+        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire");
         return false;
     }
     attached = expander.attach(EVERY_PIN_OF_BOTH, note);
@@ -168,6 +169,21 @@ static bool await(const char* text, uint16_t mask, bool low, Seen& s) {
     return false;
 }
 
+// Gets the first chip that answered at the set-up.
+static uint8_t answering() {
+    return expander.fitted(0) ? 0 : 1;
+}
+
+// Skips the test where the first chip, which carries E-1 and E-2, does not answer, and gets whether
+// it answers.
+static bool firstFitted() {
+    if (!expander.fitted(0)) {
+        test::skip("no MCP23008 answers at 0x20 on Wire");
+        return false;
+    }
+    return true;
+}
+
 // Reads one configuration register back, and gets whether it holds the value wanted.
 static bool holds(ConfigReads& chip, io::I2cTransfer& read, uint8_t wanted, const char* name) {
     chip.value = uint8_t(~wanted);
@@ -193,10 +209,12 @@ static void testRegisters() {
     if (!ready()) {
         return;
     }
-    if (!configured(firstChip) || (expander.fitted(1) && !configured(secondChip))) {
+    if ((expander.fitted(0) && !configured(firstChip)) ||
+        (expander.fitted(1) && !configured(secondChip))) {
         return;
     }
-    Serial.printf("second MCP23008 %s\n", expander.fitted(1) ? "fitted" : "not fitted");
+    Serial.printf("first MCP23008 %s, second %s\n", expander.fitted(0) ? "fitted" : "not fitted",
+                  expander.fitted(1) ? "fitted" : "not fitted");
     // Both chips drive INT open-drain, so the pin's pull-up holds it high.
     const uint32_t pad = *portControlRegister(INT_PIN);
     if ((pad & IOMUXC_PAD_PKE) == 0 || (pad & IOMUXC_PAD_PUE) == 0) {
@@ -232,7 +250,7 @@ static void testRegisters() {
     forget();
     for (uint32_t i = 0; i < POLLS; ++i) {
         delay(io::PortExpander::POLL_US / 1000);
-        const uint32_t sinceUs = nowUs() - expander.lastReadUs();
+        const uint32_t sinceUs = nowUs() - expander.lastReadUs(answering());
         if (sinceUs > io::PortExpander::POLL_US + POLL_SLACK_US) {
             char text[TEXT];
             snprintf(text, sizeof text, "the last working read %lu us ago", sinceUs);
@@ -241,7 +259,7 @@ static void testRegisters() {
         }
     }
     Seen s;
-    if (next(s, 0) || expander.errors() != 0) {
+    if (next(s, 0) || expander.errors(answering()) != 0) {
         test::fail("a change or a failed read", "neither");
         return;
     }
@@ -253,9 +271,11 @@ static void testChanges() {
         return;
     }
     char text[TEXT];
-    const uint8_t pins = expander.fitted(1) ? io::PortExpander::PINS : CHIP_PINS;
-    for (uint8_t i = 0; i < pins; ++i) {
+    for (uint8_t i = 0; i < io::PortExpander::PINS; ++i) {
         const uint16_t bit = uint16_t(1u << i);
+        if (!expander.fittedFor(bit)) {
+            continue;
+        }
         Seen s;
         // A pin left low, such as by a closed switch, has to rise before it can be pulled low.
         if (at(bit, true)) {
@@ -279,7 +299,7 @@ static void testChanges() {
 }
 
 static void testTogether() {
-    if (!ready()) {
+    if (!ready() || !firstFitted()) {
         return;
     }
     // A change that names both pins, or two changes close behind each other, show both.
@@ -305,7 +325,7 @@ static void testTogether() {
 }
 
 static void testRestart() {
-    if (!ready()) {
+    if (!ready() || !firstFitted()) {
         return;
     }
     Seen s;
@@ -364,13 +384,14 @@ static void testTaken() {
         test::fail("a second attach() true", "false for a held pin");
         return;
     }
-    if (!holds(firstChip, firstChip.pullUps, EVERY_PIN, "GPPU")) {
+    ConfigReads& chip = answering() == 0 ? firstChip : secondChip;
+    if (!holds(chip, chip.pullUps, EVERY_PIN, "GPPU")) {
         return;
     }
     // The first listener still hears the regular reads, which find no change, and fails none.
-    const uint32_t before = expander.lastReadUs();
+    const uint32_t before = expander.lastReadUs(answering());
     delay(2 * io::PortExpander::POLL_US / 1000);
-    if (expander.lastReadUs() == before || expander.errors() != 0) {
+    if (expander.lastReadUs(answering()) == before || expander.errors(answering()) != 0) {
         test::fail("no working read after the refusal", "a read every 100 ms");
         return;
     }

@@ -1,6 +1,6 @@
 # Port expander
 
-The port expander gives the drivers up to sixteen more input pins. The MCP23008 that [`docs/parts/port-expander/design.md`](../../parts/port-expander/design.md) describes reads E-1 to E-8 on the [I²C bus](i2c-bus.md) `wireBus`. A second MCP23008 on the same bus reads E-9 to E-16 where the build has one. The firmware runs either build unchanged. A driver attaches to the pins its hardware is wired to. The port expander calls the driver back whenever one of those pins changes its level. The driver decides what the change means.
+The port expander gives the drivers up to sixteen more input pins. Two MCP23008, which [`docs/parts/port-expander/design.md`](../../parts/port-expander/design.md) describes, sit on the [I²C bus](i2c-bus.md) `wireBus`. The first reads E-1 to E-8, the second E-9 to E-16. A build may leave out either chip, and the firmware runs each such build unchanged. A driver attaches to the pins its hardware is wired to. The port expander calls the driver back whenever one of those pins changes its level. The driver decides what the change means.
 
 ## Reading the pins
 
@@ -18,15 +18,15 @@ The Teensy notices a change only when INT falls. When one chip pulls INT low whi
 
 The first `attach()` sets the chips up. At each chip it first writes IOCON, which makes INT open-drain, so no chip drives INT high while the other pulls it low. It then writes GPPU and GPINTEN, which switch on the pull-up and the interrupt on change at every pin. Every other setting keeps its power-on value. Every pin is then an input. A change at any pin pulls INT low.
 
-A second chip that does not answer counts as not fitted. Its pins stay high as open contacts leave them. No transfer addresses it again.
+A chip that does not answer counts as not fitted. Its pins stay high as open contacts leave them. No transfer addresses it again. The set-up needs one chip that answers.
 
 The set-up then reads each fitted chip once to learn every pin's starting level. Later changes are found against these levels. Last, the set-up switches on the pin's pull-up, which holds the open-drain INT high, and arms the pin interrupt, which reacts when INT falls.
 
-`attach()` works before the main loop only, so the set-up needs no lock. It returns false when the first MCP23008 does not answer, when the driver tick has no slot left for the regular read, or when another driver holds one of the pins.
+`attach()` works before the main loop only, so the set-up needs no lock. It returns false when no MCP23008 answers, when the driver tick has no slot left for the regular read, or when another driver holds one of the pins.
 
 ## Errors
 
-The port expander does not report faults itself. It remembers for each chip when a read last worked. It also keeps each chip's error code of the last read that failed. A driver that uses the expander's pins checks both in its `failed()`. When no read has worked for longer than the driver allows, the driver counts as failed and reports that error code.
+The port expander does not report faults itself. It remembers for each chip when a read last worked. It also keeps each chip's error code of the last read that failed. A driver that uses the expander's pins checks both in its `failed()`. When no read has worked for longer than the driver allows, the driver counts as failed and reports that error code. A driver whose pins lie on a chip that is not fitted counts as failed from its `begin()` until the next start.
 
 ## Existing libraries
 

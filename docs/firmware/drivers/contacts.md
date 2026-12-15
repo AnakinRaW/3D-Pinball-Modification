@@ -21,7 +21,7 @@ The [hit targets component](../components/hit-targets.md) reads `closed()` to re
 
 ## Device faults
 
-The contacts count as [failed](../error-handling.md#device-faults) once no read of the port expander has worked for 1 s. Error cases are an expander that does not answer, a line held low or a lost bus. The error code `failed()` returns is the controller's error flags of the last failed read.
+The contacts count as [failed](../error-handling.md#device-faults) once no read of the port expander has worked for 1 s. Error cases are an expander that does not answer, a line held low or a lost bus. The error code `failed()` returns is the controller's error flags of the last failed read. Without the first MCP23008, which reads the contacts' pins, the contacts count as failed from `begin()` until the next start.
 
 ## Driver
 

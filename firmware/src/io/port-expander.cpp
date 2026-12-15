@@ -69,6 +69,19 @@ bool PortExpander::attach(uint16_t mask, Change fn) {
     return true;
 }
 
+bool PortExpander::fittedFor(uint16_t mask) const {
+    if (mask == 0) {
+        return false;
+    }
+    for (uint8_t i = 0; i < CHIPS; ++i) {
+        const uint32_t chipPins = uint32_t(EVERY_PIN) << (uint32_t(i) * CHIP_PINS);
+        if ((uint32_t(mask) & chipPins) != 0 && !chips[i].fitted) {
+            return false;
+        }
+    }
+    return true;
+}
+
 uint32_t PortExpander::configure(Chip& chip) {
     // IOCON comes first: both chips share INT, and a chip that drove INT high while the other
     // pulled it low would short their outputs. Every other register keeps its power-on value:
@@ -89,32 +102,37 @@ bool PortExpander::setUp() {
         logWarning("expander", "another port expander holds INT");
         return false;
     }
-    const uint32_t firstErrors = configure(chips[0]);
-    if (firstErrors != 0) {
-        logWarning("expander", "the MCP23008 does not answer, error flags 0x%" PRIx32, firstErrors);
+    // A build may leave out either chip, so the set-up needs one that answers.
+    bool any = false;
+    for (Chip& chip : chips) {
+        const uint32_t errors = configure(chip);
+        chip.fitted = errors == 0;
+        chip.lastErrors = errors;
+        any = any || chip.fitted;
+    }
+    if (!any) {
+        logWarning("expander", "no MCP23008 answers, error flags 0x%" PRIx32, chips[0].lastErrors);
         return false;
     }
-    chips[0].fitted = true;
-    // The second chip is fitted only in a build with the flipper buttons.
-    chips[1].fitted = configure(chips[1]) == 0;
-    if (!chips[1].fitted) {
-        logInfo("expander", "no second MCP23008 answers, so E-9 to E-16 stay high");
+    for (uint8_t i = 0; i < CHIPS; ++i) {
+        if (!chips[i].fitted) {
+            logInfo("expander", "no MCP23008 answers at 0x%02x, so E-%u to E-%u stay high",
+                    unsigned(ADDRESSES[i]), unsigned(i * CHIP_PINS + 1),
+                    unsigned((i + 1) * CHIP_PINS));
+        }
     }
     // The first read learns every pin's level. Reading INTCAP and GPIO also lets go of an INT that
-    // a restart of the Teensy left low, DS20001919F, section 1.7.
-    const uint32_t readErrors = bus.requestAndWait(chips[0].read);
-    if (readErrors != 0) {
-        logWarning("expander", "the first read of the MCP23008 failed, error flags 0x%" PRIx32,
-                   readErrors);
-        return false;
-    }
-    // A second chip whose first read fails stays fitted, and the regular read repeats the read.
-    if (chips[1].fitted) {
-        const uint32_t secondErrors = bus.requestAndWait(chips[1].read);
-        if (secondErrors != 0) {
+    // a restart of the Teensy left low, DS20001919F, section 1.7. A chip whose first read fails
+    // stays fitted, and the regular read repeats the read.
+    for (uint8_t i = 0; i < CHIPS; ++i) {
+        if (!chips[i].fitted) {
+            continue;
+        }
+        const uint32_t errors = bus.requestAndWait(chips[i].read);
+        if (errors != 0) {
             logWarning("expander",
-                       "the first read of the second MCP23008 failed, error flags 0x%" PRIx32,
-                       secondErrors);
+                       "the first read of the MCP23008 at 0x%02x failed, error flags 0x%" PRIx32,
+                       unsigned(ADDRESSES[i]), errors);
         }
     }
     // A read that fails leaves INT low, so no further edge comes. The regular read repeats it.

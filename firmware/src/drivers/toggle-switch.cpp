@@ -9,6 +9,7 @@
 
 constexpr uint8_t CLOSED_POSITION = 1;   // controls design: the contact closes in position 1
 constexpr uint8_t OPEN_POSITION = 0;     // controls design: the contact opens in position 0
+constexpr uint8_t CHIP = 0;              // the port expander's chip that reads E-3
 // The debouncer reports a change at most one tick after it happened, and a position that has
 // settled at most one tick after QUIET_MS.
 constexpr uint32_t CHECK_US = DriverTick::PERIOD_US;
@@ -34,7 +35,14 @@ FLASHMEM bool ToggleSwitch::begin() {
     }
     // The driver reads E-3 through the port expander's levels, so the pin's changes need no
     // listener. Attaching E-3 keeps every other driver off it.
-    if (!expander.attach(PIN, [](uint16_t, uint16_t, uint32_t) {})) {
+    const bool attached = expander.attach(PIN, [](uint16_t, uint16_t, uint32_t) {});
+    // A chip missing at the start counts as failed until the next start.
+    if (!expander.fittedFor(PIN)) {
+        missing = true;
+        logWarning("controls", "no MCP23008 reads E-3, so no flip is seen");
+        return false;
+    }
+    if (!attached) {
         logWarning("controls", "the port expander refused E-3");
         return false;
     }
@@ -46,6 +54,13 @@ FLASHMEM bool ToggleSwitch::begin() {
     interrupts();
     begunOk = true;
     return true;
+}
+
+Fault ToggleSwitch::failed() const {
+    if (!missing) {
+        return {};
+    }
+    return {1, expander.errors(CHIP)};
 }
 
 uint8_t ToggleSwitch::position() const {

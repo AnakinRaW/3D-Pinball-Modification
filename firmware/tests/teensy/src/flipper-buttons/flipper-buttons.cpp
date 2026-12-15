@@ -2,15 +2,15 @@
 // port expander's second MCP23008 and reports the presses a person makes.
 //
 //   at-rest   pressed() gives each button as a separate read of the second MCP23008's GPIO finds
-//             it, both released where that chip does not answer, and buttons left alone publish
-//             nothing
+//             it, and buttons left alone publish nothing. Where that chip does not answer, begin()
+//             fails and part 0 fails
 //   presses   slow presses give a press and a release each, and fast presses end on the state the
 //             button rests in (asks at the bench)
 //
 // Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it, and the
 // second port expander board with the flipper buttons on E-9 and E-10. presses skips without an
-// answer at the second MCP23008's address. A test without an answer at the first MCP23008's
-// address skips. The shared driver publishes into the firmware's events, which this program reads.
+// answer at the second MCP23008's address. The shared driver publishes into the firmware's events,
+// which this program reads.
 
 #include <Arduino.h>
 #include "core/clock.h"
@@ -20,7 +20,6 @@
 #include "test-drivers.h"
 #include "test-harness.h"
 
-constexpr uint8_t FIRST = 0x20;           // port-expander design: A0 to A2 at GND
 constexpr uint8_t SECOND = 0x21;          // port-expander design: the second chip's A0 at VDD
 constexpr uint8_t GPIO_REGISTER = 0x09;   // DS20001919F, Table 1-2: GPIO
 constexpr uint8_t CHIP_PINS = 8;
@@ -34,22 +33,22 @@ constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr uint8_t PRESSED = 1;
 constexpr size_t TEXT = 96;
 
-using test::expander;
 using test::flipperButtons;
-static io::I2cTransfer probe(FIRST, nullptr, 0, nullptr, 0, {});
+static io::I2cTransfer probe(SECOND, nullptr, 0, nullptr, 0, {});
 static uint8_t gpioByte = 0;
 static io::I2cTransfer readGpio(SECOND, &GPIO_REGISTER, 1, &gpioByte, 1, {});
 static bool begun = false;
 static const char* const NAMES[FlipperButtons::BUTTONS] = {"left", "right"};
 
-// Begins the driver once after the start, and skips or fails the test where that cannot work.
+// Gets whether the second MCP23008 answers on Wire.
+static bool secondAnswers() {
+    return io::wireBus.requestAndWait(probe) == 0;
+}
+
+// Begins the driver once after the start, and fails the test where that does not work.
 static bool ready() {
     if (begun) {
         return true;
-    }
-    if (io::wireBus.requestAndWait(probe) != 0) {
-        test::skip("no MCP23008 answers at 0x20 on Wire");
-        return false;
     }
     begun = flipperButtons.begin();
     if (!begun) {
@@ -78,6 +77,17 @@ static bool nextButton(DriverEvent& e, uint32_t ms) {
 }
 
 static void testAtRest() {
+    // Without the second chip the driver refuses to begin and reports the buttons failed.
+    if (!begun && !secondAnswers()) {
+        if (flipperButtons.begin() || flipperButtons.failed().parts == 0) {
+            test::fail("begin() true or no failed part without the second MCP23008",
+                       "begin() false and part 0 failed");
+            return;
+        }
+        Serial.printf("no second MCP23008, so the flipper buttons report failed\n");
+        test::pass();
+        return;
+    }
     if (!ready()) {
         return;
     }
@@ -88,16 +98,6 @@ static void testAtRest() {
         return;
     }
     char seen[TEXT];
-    if (!expander.fitted(1)) {
-        if (flipperButtons.pressed(FlipperButtons::LEFT) ||
-            flipperButtons.pressed(FlipperButtons::RIGHT)) {
-            test::fail("a button pressed without the second MCP23008", "both released");
-            return;
-        }
-        Serial.printf("no second MCP23008, so both buttons stay released\n");
-        test::pass();
-        return;
-    }
     // The buttons have rested, so no change waits that this read could take from the driver.
     if (io::wireBus.requestAndWait(readGpio) != 0) {
         test::fail("the read of the second MCP23008's GPIO failed", "a working read");
@@ -180,11 +180,11 @@ static bool fastPresses(uint8_t button) {
 }
 
 static void testPresses() {
-    if (!ready()) {
+    if (!begun && !secondAnswers()) {
+        test::skip("no second MCP23008 answers at 0x21 on Wire");
         return;
     }
-    if (!expander.fitted(1)) {
-        test::skip("no second MCP23008 answers at 0x21 on Wire");
+    if (!ready()) {
         return;
     }
     drain();

@@ -3,6 +3,8 @@
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
 
+constexpr uint8_t CHIP = 0;   // the port expander's chip that reads E-1 to E-8
+
 bool ContactDriver::begin() {
     if (begun) {
         return begunOk;
@@ -17,9 +19,18 @@ bool ContactDriver::begin() {
     for (uint32_t& t : openedUs) {
         t = now - QUIET_US;
     }
-    if (!expander.attach(PINS, [this](uint16_t changed, uint16_t levels, uint32_t timeUs) {
+    const bool attached =
+        expander.attach(PINS, [this](uint16_t changed, uint16_t levels, uint32_t timeUs) {
             change(changed, levels, timeUs);
-        })) {
+        });
+    // A chip missing at the start counts as failed until the next start, so the fault shows from
+    // the device monitor's first check on.
+    if (!expander.fittedFor(PINS)) {
+        missing = true;
+        logWarning("contacts", "no MCP23008 reads E-1 to E-8, so no contact is seen");
+        return false;
+    }
+    if (!attached) {
         logWarning("contacts", "the port expander refused the contacts' pins");
         return false;
     }
@@ -37,6 +48,9 @@ uint8_t ContactDriver::closed() const {
 }
 
 Fault ContactDriver::failed() const {
+    if (missing) {
+        return {1, expander.errors(CHIP)};
+    }
     if (!begunOk || !elapsedMs(expander.lastReadUs(), FAIL_MS)) {
         return {};
     }

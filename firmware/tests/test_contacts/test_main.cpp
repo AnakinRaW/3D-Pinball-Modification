@@ -3,6 +3,8 @@
 // answering. The real port expander runs on a fake I²C bus, and a test ends each read with the
 // three bytes INTF, INTCAP and GPIO it wants, after a fall of INT through the fake pin.
 //
+//   missing-chip   begin() fails while no MCP23008 reads E-1 to E-8, with a warning, and part 0
+//                  stays failed
 //   at-start       begin() takes the contacts' pins, a closed contact shows in closed() without
 //                  an event, and a contact open at begin() counts as open long enough
 //   sources        each contact gives its pin as the source, and E-3 and E-8 give nothing
@@ -14,7 +16,8 @@
 //   second-driver  a second driver finds the pins held, warns and answers with empty data
 //   queue-full     a driver whose queue the event queue refuses warns and leaves the pins free
 //
-// One driver holds the pins for the whole program, and at-start begins it, so at-start runs first.
+// One driver holds the pins for the whole program, and at-start begins it. missing-chip leaves INT
+// free and runs before it.
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -23,6 +26,7 @@
 #include <string>
 #include <unity.h>
 
+constexpr uint8_t FIRST_EXPANDER = 0x20;    // port-expander design: the first chip
 constexpr uint8_t SECOND_EXPANDER = 0x21;   // port-expander design: a second chip, left out
 // the first chip's IOCON, GPPU and GPINTEN, the second chip's IOCON and one read
 constexpr uint8_t SET_UP_TRANSFERS = 5;
@@ -114,7 +118,6 @@ static void assertClosed(const DriverEvent& e, uint8_t source, uint32_t timeUs) 
 
 // E-2 is closed at the start, and E-1 closes right after begin().
 static void testAtStart() {
-    logger.begin(LogFileStart{}, LogFileStart{});
     TEST_ASSERT_EQUAL_UINT8(0, contacts.closed());
     TEST_ASSERT_EQUAL_UINT16(0, contacts.failed().parts);
     GPT2_CNT = T0_US;
@@ -241,6 +244,28 @@ static void testSecondDriver() {
     assertClosed(out[0], 0, t);
 }
 
+// Only the second chip answers. The driver tick refuses the port expander's read as well, so INT
+// stays free for the driver that at-start begins.
+static void testMissingChip() {
+    io::I2cBus otherBus;
+    DriverTick fullTick;
+    io::PortExpander other(otherBus, fullTick);
+    EventQueue otherQueue;
+    ContactDriver blind(other, otherQueue);
+    otherBus.missing = FIRST_EXPANDER;
+    fakeTimers.refuse = true;
+    TEST_ASSERT_FALSE(blind.begin());
+    fakeTimers.refuse = false;
+    TEST_ASSERT_FALSE(blind.begin());
+    TEST_ASSERT_TRUE(warned("contacts", "no MCP23008 reads E-1 to E-8, so no contact is seen"));
+    TEST_ASSERT_FALSE(warned("contacts", "the port expander refused the contacts' pins"));
+    const Fault f = blind.failed();
+    TEST_ASSERT_EQUAL_UINT16(1, f.parts);
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, f.code);
+    TEST_ASSERT_EQUAL_UINT8(0, blind.closed());
+    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+}
+
 // An event queue that takes no further queue.
 static EventQueue fullQueue;
 static DriverEvent fullStorage[EventQueue::PRODUCERS][1];
@@ -261,7 +286,9 @@ static void testQueueFull() {
 
 int main() {
     bus.missing = SECOND_EXPANDER;
+    logger.begin(LogFileStart{}, LogFileStart{});
     UNITY_BEGIN();
+    RUN_TEST(testMissingChip);
     RUN_TEST(testAtStart);
     RUN_TEST(testSources);
     RUN_TEST(testQuietTime);

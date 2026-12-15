@@ -1,8 +1,9 @@
-// Gives the drivers up to sixteen more input pins, which MCP23008 chips on an I²C bus read: E-1 to
-// E-8 on the first chip and E-9 to E-16 on a second chip where the build has one. A driver
-// attaches to the pins its hardware is wired to and is called back for every change of their
-// levels, with the moment the change happened. Each chip keeps a copy of its pins from the moment
-// one changed, so even a contact that closes and opens again before the read reaches the driver.
+// Gives the drivers up to sixteen more input pins, which two MCP23008 chips on an I²C bus read: E-1
+// to E-8 on the first chip and E-9 to E-16 on the second. A build may leave out either chip, and
+// the pins of a missing chip stay high. A driver attaches to the pins its hardware is wired to and
+// is called back for every change of their levels, with the moment the change happened. Each chip
+// keeps a copy of its pins from the moment one changed, so even a contact that closes and opens
+// again before the read reaches the driver.
 // No caller ever waits for the bus.
 //
 // Design: docs/firmware/io/port-expander.md.
@@ -24,7 +25,7 @@ public:
     using Change =
         teensy::inplace_function<void(uint16_t changed, uint16_t levels, uint32_t timeUs), 16>;
 
-    /// The chips: 0 reads E-1 to E-8 and has to be fitted, 1 reads E-9 to E-16 where it is fitted.
+    /// The chips: 0 reads E-1 to E-8 and 1 reads E-9 to E-16. One of them has to be fitted.
     static constexpr uint8_t CHIPS = 2;
     static constexpr uint8_t PINS = 16;   // E-1 to E-16
     /// The period of the driver tick's read, which repeats a read that failed.
@@ -41,16 +42,16 @@ public:
     /// The first call sets the chips up. It switches on the pull-up and the interrupt on change at
     /// every pin, lets both chips share INT and reads every pin's level once. Later changes are
     /// found against these levels. It then reads the pins whenever a chip signals a change, and
-    /// every POLL_US. Chip 1 counts as not fitted when it does not answer. Its pins then stay high
-    /// as open contacts leave them, and no transfer addresses it again.
+    /// every POLL_US. A chip that does not answer counts as not fitted. Its pins then stay high as
+    /// open contacts leave them, and no transfer addresses it again.
     ///
     /// @param mask  The pins, bit n for E-(n+1). Pins of a chip that is not fitted are taken too.
     /// @param fn    Runs in the bus's interrupt for every change on those pins.
     /// @return      False when @p mask holds no pin or @p fn is empty, when an earlier attach()
-    ///              holds a pin of @p mask, and when the set-up failed. The set-up fails when chip
-    ///              0 does not answer, when the driver tick refuses the regular read, or when
-    ///              another PortExpander holds the interrupt pin. A failed set-up is not tried
-    ///              again, so every later call returns false.
+    ///              holds a pin of @p mask, and when the set-up failed. The set-up fails when no
+    ///              chip answers, when the driver tick refuses the regular read, or when another
+    ///              PortExpander holds the interrupt pin. A failed set-up is not tried again, so
+    ///              every later call returns false.
     /// @note        Before the main loop only. The set-up waits for up to eight transfers on the
     ///              bus.
     bool attach(uint16_t mask, Change fn);
@@ -66,6 +67,13 @@ public:
     /// @return  False before the set-up, and for a chip past the last.
     bool fitted(uint8_t chip) const { return chip < CHIPS && chips[chip].fitted; }
 
+    /// Gets whether every pin in @p mask lies on a chip that answered at the set-up.
+    ///
+    /// @param mask  The pins, bit n for E-(n+1).
+    /// @return      False before the set-up and for an empty @p mask. A set-up that failed keeps
+    ///              the chips it found, so a driver can tell a missing chip from another failure.
+    bool fittedFor(uint16_t mask) const;
+
     /// Gets nowUs() at the end of the last read of chip @p chip that worked.
     ///
     /// @return  0 before the set-up, after a failed set-up and for a chip that is not fitted.
@@ -73,7 +81,8 @@ public:
 
     /// Gets the controller's error flags of the last read of chip @p chip that failed.
     ///
-    /// @return  0 while no read of the chip has failed.
+    /// @return  0 while no read of the chip has failed. For a chip that is not fitted, the flags
+    ///          of the set-up's write it left unanswered.
     uint32_t errors(uint8_t chip = 0) const { return chip < CHIPS ? chips[chip].lastErrors : 0; }
 
 private:
@@ -107,8 +116,8 @@ private:
     /// Sets every chip up, reads every pin once, attaches the regular read to the driver tick and
     /// arms the interrupt on INT.
     ///
-    /// @return  False when another PortExpander holds INT, chip 0 does not answer or the driver
-    ///          tick refuses the read.
+    /// @return  False when another PortExpander holds INT, no chip answers or the driver tick
+    ///          refuses the read.
     bool setUp();
 
     /// Writes IOCON, GPPU and GPINTEN of @p chip, and stops at the first write that fails.

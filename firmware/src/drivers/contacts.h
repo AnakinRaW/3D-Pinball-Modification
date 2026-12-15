@@ -3,7 +3,8 @@
 // its pins from the moment one changed, so even a ball that only grazes a contact is reported, with
 // the moment it touched.
 //
-// The driver also reports the contacts failed once the port expander has stopped answering.
+// The driver also reports the contacts failed when no MCP23008 reads their pins at the start, and
+// once the port expander has stopped answering.
 //
 // Design: docs/firmware/drivers/contacts.md.
 #pragma once
@@ -34,9 +35,9 @@ public:
     /// gives one event. A contact open at the call counts as open long enough. A second call
     /// returns what the first returned.
     ///
-    /// @return  False when the event queue takes no further queue, or when the port expander
-    ///          refuses the pins. It refuses them when it does not answer, when its set-up found
-    ///          the driver tick full, and when another driver holds one of the pins.
+    /// @return  False when the event queue takes no further queue, when no MCP23008 reads E-1 to
+    ///          E-8, or when the port expander refuses the pins. It refuses them when its set-up
+    ///          found the driver tick full, and when another driver holds one of the pins.
     /// @note    The main task calls it before the main loop. It waits for the port expander's
     ///          set-up.
     bool begin() override;
@@ -48,10 +49,12 @@ public:
     /// @note    Any task or interrupt may call it.
     uint8_t closed() const;
 
-    /// Gets part 0 as failed once no read of the port expander has worked for FAIL_MS.
+    /// Gets part 0 as failed from a begin() that found no MCP23008 reading E-1 to E-8, or once no
+    /// read of the port expander has worked for FAIL_MS.
     ///
-    /// The code holds the I²C controller's error flags of the last failed read. The part works
-    /// again with the next read that works.
+    /// A missing chip keeps the part failed until the next start, with the I²C controller's error
+    /// flags of the set-up's write it left unanswered as the code. Otherwise the code holds the
+    /// flags of the last failed read, and the part works again with the next read that works.
     Fault failed() const override;
 
 private:
@@ -74,5 +77,6 @@ private:
     EventQueue::Producer* out = nullptr;
     bool begun = false;
     bool begunOk = false;
+    bool missing = false;   // no MCP23008 read the contacts' pins at begin()
     uint32_t openedUs[io::PortExpander::PINS] = {};   // nowUs() when each pin's contact last opened
 };

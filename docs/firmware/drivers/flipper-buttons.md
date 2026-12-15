@@ -1,6 +1,6 @@
 # Flipper button driver
 
-The driver watches the two flipper buttons and publishes an event whenever a button is pressed or let go. The game logic can also ask at any time whether a button is held. Each button is a microswitch that closes a pin of the [port expander](../io/port-expander.md)'s second MCP23008 to GND: the left button E-9, the right button E-10. A build without that chip leaves both buttons released.
+The driver watches the two flipper buttons and publishes an event whenever a button is pressed or let go. The game logic can also ask at any time whether a button is held. Each button is a microswitch that closes a pin of the [port expander](../io/port-expander.md)'s second MCP23008 to GND: the left button E-9, the right button E-10.
 
 ## Driver events
 
@@ -15,7 +15,7 @@ The driver debounces each button with the Bounce2 library in its lock-out mode, 
 
 ## Device faults
 
-The driver notes no fault. A port expander that stops answering leaves `pressed()` at the last report.
+The buttons count as [failed](../error-handling.md#device-faults) from `begin()` until the next start when no MCP23008 reads E-9 and E-10. A port expander that stops answering later leaves `pressed()` at the last report.
 
 ## Driver
 

@@ -7,7 +7,10 @@
 //
 //   queue-full     begin() fails while the event queue takes no further queue, with a warning
 //   tick-full      begin() fails while the driver tick has no free slot, with a warning
-//   no-expander    begin() fails while the port expander does not answer, with a warning
+//   no-expander    begin() fails while no MCP23008 answers, with a warning, and part 0 stays
+//                  failed
+//   no-second-chip begin() fails while only the first MCP23008 answers, with a warning, and part
+//                  0 stays failed
 //   at-start       begin() takes E-9 and E-10 and reports a button held at the start without an
 //                  event
 //   press          a press and a release each give one FLIPPER_BUTTON on the next tick, with that
@@ -18,8 +21,8 @@
 //                  window
 //   second-driver  a second driver finds the pins held, warns and answers with both released
 //
-// One port expander holds INT for the whole program and at-start sets it up, so no-expander, which
-// needs INT free, runs before it.
+// One port expander holds INT for the whole program and at-start sets it up, so no-expander and
+// no-second-chip, which need INT free, run before it.
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -37,8 +40,9 @@ constexpr uint8_t RELEASED = 0;
 constexpr uint8_t READ_BYTES = 3;   // INTF, INTCAP and GPIO
 // both chips' IOCON, GPPU and GPINTEN, then both reads
 constexpr uint8_t SET_UP_TRANSFERS = 8;
-constexpr uint8_t FIRST_READ = 6;    // the first chip's read among the set-up's transfers
-constexpr uint8_t SECOND_READ = 7;   // the second chip's read
+constexpr uint8_t SECOND_CHIP = 0x21;   // port-expander design: the second chip's A0 at VDD
+constexpr uint8_t FIRST_READ = 6;       // the first chip's read among the set-up's transfers
+constexpr uint8_t SECOND_READ = 7;      // the second chip's read
 constexpr uint8_t CHIP_PINS = 8;
 constexpr uint32_t NO_ANSWER = LPI2C_MSR_NDF;
 constexpr uint32_t US_PER_MS = 1000;
@@ -207,7 +211,36 @@ static void testNoExpander() {
     TEST_ASSERT_FALSE(refused.begin());
     TEST_ASSERT_FALSE(refused.pressed(FlipperButtons::LEFT));
     TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
-    TEST_ASSERT_EQUAL_UINT32(1, warnings("the port expander refused E-9 and E-10"));
+    TEST_ASSERT_EQUAL_UINT32(1, warnings("no MCP23008 reads E-9 and E-10, so no press is seen"));
+    TEST_ASSERT_EQUAL_UINT32(0, warnings("the port expander refused E-9 and E-10"));
+    const Fault f = refused.failed();
+    TEST_ASSERT_EQUAL_UINT16(1, f.parts);
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, f.code);
+}
+
+// Only the first chip answers. The driver tick refuses the port expander's read as well, so INT
+// stays free for the driver that at-start begins.
+static void testNoSecondChip() {
+    io::I2cBus oneBus;
+    DriverTick fullTick;
+    io::PortExpander one(oneBus, fullTick);
+    DriverTick otherTicker;
+    EventQueue otherQueue;
+    FlipperButtons blind(one, otherQueue, otherTicker);
+    oneBus.missing = SECOND_CHIP;
+    // The driver's tick runs before the refusal, so only the port expander's tick finds no timer.
+    TEST_ASSERT_TRUE(otherTicker.attach([] {}, DriverTick::PERIOD_US));
+    fakeTimers.refuse = true;
+    const bool begun = blind.begin();
+    fakeTimers.refuse = false;
+    TEST_ASSERT_FALSE(begun);
+    TEST_ASSERT_FALSE(blind.begin());
+    TEST_ASSERT_FALSE(blind.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_EQUAL_UINT32(2, warnings("no MCP23008 reads E-9 and E-10, so no press is seen"));
+    const Fault f = blind.failed();
+    TEST_ASSERT_EQUAL_UINT16(1, f.parts);
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, f.code);
+    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
 }
 
 // The left button is held at the start.
@@ -313,7 +346,7 @@ static void testSecondDriver() {
     TEST_ASSERT_FALSE(second.begin());
     TEST_ASSERT_FALSE(second.begin());
     // no-expander wrote the first of the two warnings.
-    TEST_ASSERT_EQUAL_UINT32(2, warnings("the port expander refused E-9 and E-10"));
+    TEST_ASSERT_EQUAL_UINT32(1, warnings("the port expander refused E-9 and E-10"));
     // The first driver keeps the pins and its events.
     const uint32_t t = rest(UINT32_MAX / 2);
     edge(t, held(LEFT_PIN));
@@ -334,6 +367,7 @@ int main() {
     RUN_TEST(testQueueFull);
     RUN_TEST(testTickFull);
     RUN_TEST(testNoExpander);
+    RUN_TEST(testNoSecondChip);
     RUN_TEST(testAtStart);
     RUN_TEST(testPress);
     RUN_TEST(testBounce);

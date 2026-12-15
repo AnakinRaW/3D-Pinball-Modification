@@ -7,7 +7,8 @@
 //
 //   queue-full     begin() fails while the event queue takes no further queue, with a warning
 //   tick-full      begin() fails while the driver tick has no free slot, with a warning
-//   no-expander    begin() fails while the port expander does not answer, with a warning
+//   no-expander    begin() fails while no MCP23008 answers, with a warning, and part 0 stays
+//                  failed
 //   at-start       begin() takes E-3 and reports the resting position without an event
 //   flip           a flip gives one TOGGLE_SWITCHED on the next tick, with that tick's time
 //   bounce         edges within 50 ms of a report publish nothing, and a bounce that ends in the
@@ -190,7 +191,11 @@ static void testNoExpander() {
     TEST_ASSERT_FALSE(refused.begin());
     TEST_ASSERT_EQUAL_UINT8(0, refused.position());
     TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
-    TEST_ASSERT_EQUAL_UINT32(1, warnings("the port expander refused E-3"));
+    TEST_ASSERT_EQUAL_UINT32(1, warnings("no MCP23008 reads E-3, so no flip is seen"));
+    TEST_ASSERT_EQUAL_UINT32(0, warnings("the port expander refused E-3"));
+    const Fault f = refused.failed();
+    TEST_ASSERT_EQUAL_UINT16(1, f.parts);
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, f.code);
 }
 
 static void testAtStart() {
@@ -292,7 +297,8 @@ static void testSecondDriver() {
     TEST_ASSERT_FALSE(second.begin());
     TEST_ASSERT_FALSE(second.begin());
     TEST_ASSERT_EQUAL_UINT8(0, second.position());
-    TEST_ASSERT_EQUAL_UINT32(2, warnings("the port expander refused E-3"));
+    TEST_ASSERT_EQUAL_UINT32(1, warnings("the port expander refused E-3"));
+    TEST_ASSERT_EQUAL_UINT16(0, second.failed().parts);
     // The first driver keeps E-3 and its events.
     const uint32_t t = rest(UINT32_MAX / 2);
     edge(t, OPEN);

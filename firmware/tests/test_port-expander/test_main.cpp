@@ -5,12 +5,13 @@
 // test calls the function it attached, as the pin interrupt would. A fake IntervalTimer stands in
 // for the driver tick's, and the tests step it one tick at a time.
 //
-//   absent           a first MCP23008 that does not answer fails the set-up for good, with a
-//                    warning
+//   absent           no MCP23008 answering fails the set-up for good, with a warning
 //   no-tick          a driver tick without a timer fails the set-up, with a warning
 //   no-second-chip   a second MCP23008 that does not answer counts as not fitted, with an info
-//   line,
-//                    and is not read
+//                    line, and is not read
+//   no-first-chip    a first MCP23008 that does not answer counts as not fitted the same way, and
+//                    the second carries the set-up
+//   first-read-fails a first read that fails warns, and the chip stays fitted
 //   set-up           the first attach() makes INT open-drain and switches every pull-up and
 //                    interrupt on at both chips, reads the pins and arms INT with its pull-up
 //   snapshot         a fall of INT reads both chips, whose changes reach the driver holding the
@@ -49,7 +50,7 @@ constexpr uint16_t EVERY_PIN_OF_BOTH = 0xFFFF;
 constexpr uint8_t READ_BYTES = 3;        // INTF, INTCAP and GPIO
 constexpr uint8_t WRITES_PER_CHIP = 3;   // IOCON, GPPU and GPINTEN
 constexpr uint8_t TWO_CHIP_SET_UP = 8;   // both chips' writes, then both reads
-constexpr uint8_t ONE_CHIP_SET_UP = 5;   // the first chip's writes, the second's IOCON, one read
+constexpr uint8_t ONE_CHIP_SET_UP = 5;   // one chip's writes, the other's IOCON, one read
 constexpr uint32_t NO_ANSWER = LPI2C_MSR_NDF;
 constexpr uint32_t T0_US = 5000000;   // the set-up, some time after the start
 constexpr uint32_t READ_US = 570;     // port-expander design: one read on the bus
@@ -210,16 +211,22 @@ static void testAbsent() {
     deadBus.waitErrors = NO_ANSWER;
     Listener l;
     TEST_ASSERT_FALSE(dead.attach(LOW_PINS, l.fn()));
-    // The set-up stops at the first write that goes unanswered, and is not tried again.
-    TEST_ASSERT_EQUAL_UINT8(1, deadBus.waitedCount);
+    // Each chip's set-up stops at its first write that goes unanswered, and is not tried again.
+    TEST_ASSERT_EQUAL_UINT8(io::PortExpander::CHIPS, deadBus.waitedCount);
+    TEST_ASSERT_EQUAL_HEX8(FIRST, deadBus.waited[0]->address);
+    TEST_ASSERT_EQUAL_HEX8(SECOND, deadBus.waited[1]->address);
     TEST_ASSERT_FALSE(dead.attach(HIGH_PINS, l.fn()));
-    TEST_ASSERT_EQUAL_UINT8(1, deadBus.waitedCount);
+    TEST_ASSERT_EQUAL_UINT8(io::PortExpander::CHIPS, deadBus.waitedCount);
     TEST_ASSERT_EQUAL_HEX16(EVERY_PIN_OF_BOTH, dead.levels());
     TEST_ASSERT_EQUAL_UINT32(0, dead.lastReadUs());
     TEST_ASSERT_FALSE(dead.fitted(0));
+    TEST_ASSERT_FALSE(dead.fitted(1));
+    TEST_ASSERT_FALSE(dead.fittedFor(LOW_PINS));
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, dead.errors(0));
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, dead.errors(1));
     TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
     TEST_ASSERT_NULL(fakeTimers.running);
-    TEST_ASSERT_TRUE(warned("expander", "the MCP23008 does not answer, error flags 0x400"));
+    TEST_ASSERT_TRUE(warned("expander", "no MCP23008 answers, error flags 0x400"));
     TEST_ASSERT_TRUE(warned("expander", "the set-up failed, so pins 0x0030 stay unattached"));
 }
 
@@ -265,9 +272,65 @@ static void testNoSecondChip() {
     TEST_ASSERT_FALSE(one.fitted(1));
     TEST_ASSERT_FALSE(one.fitted(io::PortExpander::CHIPS));
     TEST_ASSERT_EQUAL_UINT32(0, one.lastReadUs(1));
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, one.errors(1));
+    TEST_ASSERT_TRUE(one.fittedFor(LOW_PINS));
+    TEST_ASSERT_FALSE(one.fittedFor(FLIPPER_PINS));
+    TEST_ASSERT_FALSE(one.fittedFor(0));
     TEST_ASSERT_TRUE(
-        logged("I", "expander", "no second MCP23008 answers, so E-9 to E-16 stay high"));
-    TEST_ASSERT_FALSE(warned("expander", "no second MCP23008 answers, so E-9 to E-16 stay high"));
+        logged("I", "expander", "no MCP23008 answers at 0x21, so E-9 to E-16 stay high"));
+    TEST_ASSERT_FALSE(warned("expander", "no MCP23008 answers at 0x21, so E-9 to E-16 stay high"));
+}
+
+// Only the second chip answers. The driver tick refuses its read as well, so the set-up leaves INT
+// free for the tests after it.
+static void testNoFirstChip() {
+    io::I2cBus oneBus;
+    DriverTick fullTick;
+    io::PortExpander one(oneBus, fullTick);
+    oneBus.missing = FIRST;
+    fakeTimers.refuse = true;
+    Listener l;
+    TEST_ASSERT_FALSE(one.attach(FLIPPER_PINS, l.fn()));
+    fakeTimers.refuse = false;
+    // The first chip's IOCON that goes unanswered, the second chip's writes, and one read.
+    TEST_ASSERT_EQUAL_UINT8(ONE_CHIP_SET_UP, oneBus.waitedCount);
+    TEST_ASSERT_EQUAL_HEX8(FIRST, oneBus.waited[0]->address);
+    TEST_ASSERT_EQUAL_HEX8(IOCON, oneBus.waited[0]->out[0]);
+    assertWrites(oneBus, 1, SECOND);
+    assertRead(oneBus, WRITES_PER_CHIP + 1, SECOND);
+    TEST_ASSERT_FALSE(one.fitted(0));
+    TEST_ASSERT_TRUE(one.fitted(1));
+    TEST_ASSERT_TRUE(one.fittedFor(FLIPPER_PINS));
+    TEST_ASSERT_FALSE(one.fittedFor(LOW_PINS));
+    TEST_ASSERT_FALSE(one.fittedFor(EVERY_PIN_OF_BOTH));
+    TEST_ASSERT_EQUAL_UINT32(0, one.lastReadUs(0));
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, one.errors(0));
+    TEST_ASSERT_EQUAL_UINT32(0, one.errors(1));
+    TEST_ASSERT_TRUE(
+        logged("I", "expander", "no MCP23008 answers at 0x20, so E-1 to E-8 stay high"));
+    TEST_ASSERT_FALSE(warned("expander", "no MCP23008 answers at 0x20, so E-1 to E-8 stay high"));
+}
+
+// Both chips answer, and the first chip's first read fails. The driver tick refuses its read as
+// well, so the set-up leaves INT free for the tests after it.
+static void testFirstReadFails() {
+    io::I2cBus flakyBus;
+    DriverTick fullTick;
+    io::PortExpander flaky(flakyBus, fullTick);
+    flakyBus.readsFailAt = FIRST;
+    fakeTimers.refuse = true;
+    Listener l;
+    TEST_ASSERT_FALSE(flaky.attach(LOW_PINS, l.fn()));
+    fakeTimers.refuse = false;
+    // The set-up reads the second chip as well, and keeps the first fitted.
+    TEST_ASSERT_EQUAL_UINT8(TWO_CHIP_SET_UP, flakyBus.waitedCount);
+    assertRead(flakyBus, 2 * WRITES_PER_CHIP + 1, SECOND);
+    TEST_ASSERT_TRUE(flaky.fitted(0));
+    TEST_ASSERT_TRUE(flaky.fitted(1));
+    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, flaky.errors(0));
+    TEST_ASSERT_TRUE(
+        warned("expander", "the first read of the MCP23008 at 0x20 failed, error flags 0x400"));
+    TEST_ASSERT_TRUE(warned("expander", "the driver tick refused the port expander's reads"));
 }
 
 // A restart of the Teensy left INT low after E-1 and E-9 fell, and both are still low.
@@ -290,6 +353,7 @@ static void testSetUp() {
     // The first reads set the levels, and no driver hears of them.
     TEST_ASSERT_TRUE(expander.fitted(0));
     TEST_ASSERT_TRUE(expander.fitted(1));
+    TEST_ASSERT_TRUE(expander.fittedFor(EVERY_PIN_OF_BOTH));
     TEST_ASSERT_EQUAL_HEX16(both(EVERY_PIN & ~E1, EVERY_PIN & ~E1), expander.levels());
     TEST_ASSERT_EQUAL_UINT32(T0_US, expander.lastReadUs(0));
     TEST_ASSERT_EQUAL_UINT32(T0_US, expander.lastReadUs(1));
@@ -508,6 +572,8 @@ int main() {
     RUN_TEST(testAbsent);
     RUN_TEST(testNoTick);
     RUN_TEST(testNoSecondChip);
+    RUN_TEST(testNoFirstChip);
+    RUN_TEST(testFirstReadFails);
     RUN_TEST(testSetUp);
     RUN_TEST(testSnapshot);
     RUN_TEST(testSecondChip);

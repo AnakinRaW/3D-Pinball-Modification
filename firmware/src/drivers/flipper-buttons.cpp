@@ -8,6 +8,7 @@
 
 constexpr uint8_t PRESSED = 1;    // the payload of a press
 constexpr uint8_t RELEASED = 0;   // the payload of a release
+constexpr uint8_t CHIP = 1;       // the port expander's chip that reads E-9 and E-10
 // The debouncers report a change at most one tick after it happened, and a state that has
 // settled at most one tick after QUIET_MS.
 constexpr uint32_t CHECK_US = DriverTick::PERIOD_US;
@@ -35,7 +36,14 @@ bool FlipperButtons::begin() {
     }
     // The driver reads the buttons through the port expander's levels, so the pins' changes need
     // no listener. Attaching them keeps every other driver off them.
-    if (!expander.attach(BOTH_PINS, [](uint16_t, uint16_t, uint32_t) {})) {
+    const bool attached = expander.attach(BOTH_PINS, [](uint16_t, uint16_t, uint32_t) {});
+    // A chip missing at the start counts as failed until the next start.
+    if (!expander.fittedFor(BOTH_PINS)) {
+        missing = true;
+        logWarning("flippers", "no MCP23008 reads E-9 and E-10, so no press is seen");
+        return false;
+    }
+    if (!attached) {
         logWarning("flippers", "the port expander refused E-9 and E-10");
         return false;
     }
@@ -49,6 +57,13 @@ bool FlipperButtons::begin() {
     interrupts();
     begunOk = true;
     return true;
+}
+
+Fault FlipperButtons::failed() const {
+    if (!missing) {
+        return {};
+    }
+    return {1, expander.errors(CHIP)};
 }
 
 bool FlipperButtons::pressed(uint8_t button) const {

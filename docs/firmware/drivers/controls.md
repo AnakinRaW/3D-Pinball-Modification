@@ -21,7 +21,7 @@ The driver debounces E-3 with the Bounce2 library in its lock-out mode. On every
 
 ## Device faults
 
-The driver notes no fault. A port expander that stops answering leaves `position()` at the last report.
+The switch counts as [failed](../error-handling.md#device-faults) from `begin()` until the next start when no MCP23008 reads E-3. A port expander that stops answering later leaves `position()` at the last report.
 
 ## Driver
 

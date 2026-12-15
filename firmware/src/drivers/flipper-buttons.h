@@ -4,7 +4,8 @@
 // The game can ask whether a button is held at any time.
 //
 // A switch's bounce gives one event. A button let go right after a press still ends on an event
-// with the state it rests in. A build without the second MCP23008 leaves both buttons released.
+// with the state it rests in. The driver reports the buttons failed when no MCP23008 reads E-9 and
+// E-10 at the start.
 //
 // Design: docs/firmware/drivers/flipper-buttons.md.
 #pragma once
@@ -41,10 +42,9 @@ public:
     /// has passed gives an event on the next tick. A second call returns what the first returned.
     ///
     /// @return  False when the event queue takes no further queue, when the driver tick has no
-    ///          free slot, or when the port expander refuses E-9 and E-10. It refuses the pins when
-    ///          its first MCP23008 does not answer, when its set-up found the driver tick full, and
-    ///          when another driver holds one of them. A port expander without the second MCP23008
-    ///          takes the pins, and both buttons then stay released.
+    ///          free slot, when no MCP23008 reads E-9 and E-10, or when the port expander refuses
+    ///          the pins. It refuses them when its set-up found the driver tick full, and when
+    ///          another driver holds one of them.
     /// @note    The main task calls it before the main loop. It waits for the port expander's
     ///          set-up.
     bool begin() override;
@@ -55,6 +55,12 @@ public:
     /// @return        False before begin(), after a failed begin() and for a button past RIGHT.
     /// @note          Any task or interrupt may call it.
     bool pressed(uint8_t button) const;
+
+    /// Gets part 0 as failed from a begin() that found no MCP23008 reading E-9 and E-10.
+    ///
+    /// The part stays failed until the next start. The code holds the I²C controller's error flags
+    /// of the set-up's write the chip left unanswered.
+    Fault failed() const override;
 
 private:
     /// Both buttons report at most once every QUIET_MS each, and the main loop reads the queue far
@@ -93,5 +99,6 @@ private:
     EventQueue::Producer* out = nullptr;
     bool begun = false;
     bool begunOk = false;
+    bool missing = false;          // no MCP23008 read E-9 and E-10 at begin()
     volatile bool ready = false;   // the debouncers have taken the buttons' state at begin()
 };
