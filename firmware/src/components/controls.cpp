@@ -1,4 +1,5 @@
 #include "controls.h"
+#include "components/flipper-focus.h"
 #include <initializer_list>
 #include <math.h>
 
@@ -528,6 +529,8 @@ lv_obj_t* slider(lv_obj_t* parent, Fill fill, int32_t width) {
     lv_slider_set_range(track, 0, SLIDER_MAX);
     lv_obj_add_event_cb(minus, stepped, LV_EVENT_CLICKED, track);
     lv_obj_add_event_cb(plus, stepped, LV_EVENT_CLICKED, track);
+    FlipperFocus::offer(minus);
+    FlipperFocus::offer(plus);
     return frame;
 }
 

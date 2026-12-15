@@ -1,5 +1,6 @@
 #include "view.h"
 #include "components/controls.h"
+#include "components/flipper-focus.h"
 #include "components/slide-reader.h"
 #include "host/views/view-files.h"
 #include "logging/debug-log.h"
@@ -88,6 +89,10 @@ bool Presses::bind(lv_obj_t* control, PressTarget& target, uint8_t action, int32
                 return false;
             }
             b = {&target, action, kind, value};
+            // A slider moves by its minus and plus, which the flipper buttons reach instead.
+            if (kind != Kind::LEVEL) {
+                FlipperFocus::offer(control);
+            }
             return true;
         }
     }

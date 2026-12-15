@@ -198,10 +198,15 @@ export function keyHand(code: string): keyof typeof KEYS | null {
 }
 
 // Works a hand: a flipper or the plunger while held, a shove as it goes down, with the machine on or
-// off. Gets false where the ball is not in play.
+// off. A flipper's key also presses its flipper button, which the machine that runs takes for its
+// screens and its game. Gets false where the key works nothing.
 export function hand(which: keyof typeof KEYS, down: boolean): boolean {
   const m = driver();
-  if (!play || ball.value !== "on") return false;
+  const flipper = which === "left" || which === "right";
+  // a run that plays back brings its own presses
+  const powered = replay.value ? null : machine.value;
+  if (flipper && powered) powered.flipper(which === "left" ? 0 : 1, down);
+  if (!play || ball.value !== "on") return flipper && powered !== null;
   if (which === "left" || which === "right") play.flipper(which, down);
   else if (which === "launch") play.plunger(m, down);
   else if (down) play.nudge();

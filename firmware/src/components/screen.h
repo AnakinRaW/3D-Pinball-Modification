@@ -3,11 +3,14 @@
 // its background, and LVGL draws the parts of the screen that changed into one of two buffers while
 // the display driver sends the other. The slide of the mode with the highest priority shows. The
 // host's objects lie in front of everything the game shows. A touch on a control goes to that
-// control. Any other touch reaches the game as a tap or a hold. The game's pictures load from the
+// control. Any other touch reaches the game as a tap or a hold. The two flipper buttons move the
+// focus between the controls and press the focused one, and reach the game where no control takes
+// them. The game's pictures load from the
 // card into the picture memory in the PSRAM without the game waiting for the card.
 //
 // Design: docs/firmware/components/screen.md.
 #pragma once
+#include "components/flipper-focus.h"
 #include "components/picture-memory.h"
 #include "core/priority-list.h"
 #include "drivers/display.h"
@@ -141,8 +144,24 @@ public:
     /// until it shows what it is. Moved Touch::SLOP_PX or more to the left, it is the host's swipe,
     /// which reaches neither LVGL nor the game. Otherwise it goes on as a touch anywhere else.
     ///
-    /// @return  True for every touch event, false for any other event.
+    /// A flipper button's press and its release go to the controls as FlipperFocus::press() hands
+    /// them on, and reach the game as FLIPPER_PRESSED and FLIPPER_RELEASED where no control takes
+    /// them.
+    ///
+    /// @return  True for every touch event and every flipper button's event, false for any other.
     bool translate(const DriverEvent& in, PinballEvents& out) override;
+
+    /// Moves the focus for a flipper button held down, as FlipperFocus::update() does.
+    ///
+    /// @return  False, since it makes no pinball event.
+    bool update(uint32_t now, PinballEvents& out) override;
+
+    /// Lets the flipper buttons work the game's controls while the game waits for a choice.
+    ///
+    /// A switch of games ends the wait.
+    ///
+    /// @note  The main loop calls it, after begin().
+    void choosing(bool waiting) { focus.choosing(waiting); }
 
     /// Gets the game's overlay, the parent of what lies in front of every slide.
     lv_obj_t* overlay() { return over; }
@@ -336,6 +355,8 @@ private:
     bool strayed = false;              // it moved Touch::SLOP_PX or more from where it came down
     bool held = false;                 // it became a hold
     PinballEvent gesture = {};         // the tap or hold that translate() points at
+    PinballEvent flipper = {};         // the flipper button's event that translate() points at
+    FlipperFocus focus;                // the flipper buttons' way to the controls
     bool onControl = false;            // the last touch came down on a control
     lv_obj_t* downControl = nullptr;   // the control the last touch came down on
     bool waiting = false;              // the touch at the right edge has not shown what it is yet

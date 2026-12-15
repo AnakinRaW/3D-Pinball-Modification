@@ -397,6 +397,9 @@ void GameInterpreter::start(Machine& on) {
     playerCount = 1;
     ball = 1;
     betweenBalls = false;
+    for (bool& held : flipperHeld) {
+        held = false;
+    }
     for (uint8_t& e : extraBalls) {
         e = 0;
     }
@@ -495,6 +498,9 @@ void GameInterpreter::stop() {
     betweenBalls = false;
     reading = false;
     writing = false;
+    if (machine != nullptr) {
+        machine->screen.choosing(false);
+    }
 }
 
 FASTRUN void GameInterpreter::event(const PinballEvent& e) {
@@ -502,6 +508,11 @@ FASTRUN void GameInterpreter::event(const PinballEvent& e) {
         return;
     }
     countBalls(e);
+    // The buttons held come from the events alone, so a replay reads the same states.
+    if ((e.type == EventType::FLIPPER_PRESSED || e.type == EventType::FLIPPER_RELEASED) &&
+        e.source >= 1 && e.source <= FLIPPERS) {
+        flipperHeld[e.source - 1] = e.type == EventType::FLIPPER_PRESSED;
+    }
     scheduler.deliver(ruleEvent(e));
     settleBalls(e);
     advance(scheduler.time());
@@ -634,6 +645,8 @@ FASTRUN void GameInterpreter::advance(uint32_t now) {
     case Phase::STOPPED:
         break;
     }
+    // A choice waits for a pick, so the flipper buttons work its options.
+    machine->screen.choosing(choosing());
 }
 
 void GameInterpreter::followFile() {
@@ -2245,15 +2258,18 @@ bool GameInterpreter::Names::name(const char* text, size_t length, NameRef& out)
     const struct {
         const char* name;
         StateKind state;
-    } BALL_STATES[] = {{"balls.in_play", StateKind::BALLS_IN_PLAY},
-                       {"balls.locked", StateKind::BALLS_LOCKED},
-                       {"scoop.holding", StateKind::BALLS_LOCKED},
-                       {"ball", StateKind::BALL},
-                       {"players", StateKind::PLAYERS},
-                       {"player", StateKind::PLAYER_UP}};
+        uint8_t of;
+    } BALL_STATES[] = {{"balls.in_play", StateKind::BALLS_IN_PLAY, 0},
+                       {"balls.locked", StateKind::BALLS_LOCKED, 0},
+                       {"scoop.holding", StateKind::BALLS_LOCKED, 0},
+                       {"ball", StateKind::BALL, 0},
+                       {"players", StateKind::PLAYERS, 0},
+                       {"player", StateKind::PLAYER_UP, 0},
+                       {"flippers.left", StateKind::FLIPPER_HELD, 0},
+                       {"flippers.right", StateKind::FLIPPER_HELD, 1}};
     for (const auto& b : BALL_STATES) {
         if (same(text, length, b.name)) {
-            if (!game.addState(b.state, 0, index)) {
+            if (!game.addState(b.state, b.of, index)) {
                 return false;
             }
             out = NameRef{NameRef::Kind::STATE, index, 1};
@@ -2937,6 +2953,7 @@ void GameInterpreter::finishSlide(ModeRun& run) {
         lv_obj_t* object = run.mode.slide.object(i);
         if (b != UINT8_MAX && object != nullptr) {
             lv_obj_add_event_cb(object, buttonClicked, LV_EVENT_CLICKED, &buttons[b]);
+            FlipperFocus::offer(object);
         }
     }
 }
@@ -3169,6 +3186,8 @@ FASTRUN int64_t GameInterpreter::Runner::state(uint16_t index) const {
         return game.playerCount;
     case StateKind::PLAYER_UP:
         return player + 1;
+    case StateKind::FLIPPER_HELD:
+        return game.flipperHeld[s.of] ? 1 : 0;
     case StateKind::MODE_PLAYED:
         return game.modes[s.of].played[player];
     case StateKind::MODE_COMPLETED:

@@ -1,4 +1,5 @@
 #include "games-view.h"
+#include "components/flipper-focus.h"
 #include "host/views/view-files.h"
 #include <string.h>
 
@@ -35,6 +36,16 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     setMuted(muted);
     pages = slide.object("pages");
     play = slide.object("play");
+    if (play != nullptr) {
+        FlipperFocus::offer(play, true);
+        lv_obj_add_event_cb(play, stepped, FlipperFocus::stepEvent(), this);
+    }
+    // The flipper buttons reach Play alone. The header's buttons and the rule card wait for a
+    // touch.
+    static const char* const touchOnly[] = {"status", "settings", "mute", "rules"};
+    for (const char* name : touchOnly) {
+        FlipperFocus::withdraw(slide.object(name));
+    }
     place();
 }
 
@@ -287,6 +298,14 @@ void GamesView::touched(lv_event_t* e) {
     default:
         break;
     }
+}
+
+// A flipper press turns the ring, from the last game on to the first, and the focus stays on Play.
+void GamesView::stepped(lv_event_t* e) {
+    auto* v = static_cast<GamesView*>(lv_event_get_user_data(e));
+    auto* s = static_cast<FlipperFocus::Step*>(lv_event_get_param(e));
+    s->taken = true;
+    v->step(s->forward);
 }
 
 // A tap on a neighbor turns the ring toward it.

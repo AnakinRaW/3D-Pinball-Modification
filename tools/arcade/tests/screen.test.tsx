@@ -129,6 +129,7 @@ function fakeModule() {
     touch(down: boolean, x: number, y: number) {
       m.touches.push([down, x, y]);
     },
+    flipper: vi.fn((_button: number, _down: boolean) => true),
     screenPixels: () => pixels,
     screenRectangles: () => m.rectangles,
     screenEvents() {

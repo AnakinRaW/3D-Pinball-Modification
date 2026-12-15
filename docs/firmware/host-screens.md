@@ -34,6 +34,7 @@ The views in [`firmware/src/host/views/`](../../firmware/src/host/views/) draw t
 - A touch target is at least 44 × 44 px, about the size of a fingertip. Buttons and rows stand at least 4 px apart.
 - A button is a plate with a gold rim, like the score box on the film's diorama screen. Red is the normal button, gold the one the page is for, and violet the way out. A pressed button sinks to the shadow red.
 - The header is the diorama frame's red band over a row of small round lamps, the marquee bulbs. Back sits top left. The gear and the menu's close sit top right.
+- A control that the flipper buttons focus carries a ring in the bulbs' gold, a thin gap outside its rim. Where the control's parent would cut that ring, as in the header, the ring lies inside the rim.
 - A slider has a violet track and a steel ball as its knob. Its fill is ramp blue for sound and board gold for light. A minus and a plus stand beside it, each a step of 5 %.
 - A warning light is a marquee bulb: green for a device that works, a green ring for a device that cannot confirm it, and red for a failed device. A failed device also turns its frame neon red, as the PINBALL tubes.
 - A dialog is a night card with the red title strip. It dims the screen behind it, and only its buttons take a touch while it shows. A fault dialog glows neon red.

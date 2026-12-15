@@ -65,6 +65,10 @@
 //                    that another build takes back, and gives up its values to the next page
 //   test menu        the test's menu names a tile for each device, lights its bulbs, and only a
 //                    tile with a station reports
+//   flipper games    the flipper buttons turn the game choice's ring while the focus stays on
+//                    Play, and start the game in the middle
+//   flipper keys     the flipper buttons reach a key of the keyboard and type its letter
+//   flipper levels   the flipper buttons reach a slider's plus and raise its level
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -78,6 +82,7 @@
 #include <memory>
 #include <vector>
 #include "components/file-system.h"
+#include "components/flipper-focus.h"
 #include "components/slide-reader.h"
 #include "components/yaml-tree.h"
 #include "drivers/storage-service.h"
@@ -1971,6 +1976,140 @@ void testName() {
     TEST_ASSERT_EQUAL_INT32(NameView::SKIP, last.action);
 }
 
+// The flipper buttons over the views, with the screen's page as the host's layer.
+static FlipperFocus flippers;
+static uint32_t flipperUs = 0;   // the time of the last flipper press
+
+// Begins the flipper buttons' focus and hides its ring, as a touch does.
+static void flipperStart() {
+    TEST_ASSERT_TRUE(flippers.begin(lv_screen_active()));
+    flippers.touched();
+    flippers.settle();
+    run();
+}
+
+// A press of one flipper button that ends before its partner could join it.
+static void flipperTap(uint8_t button) {
+    flipperUs += 1000000;
+    TEST_ASSERT_FALSE(flippers.press(button, true, flipperUs));
+    TEST_ASSERT_FALSE(flippers.press(button, false, flipperUs + 30000));
+    flippers.settle();
+    run();
+}
+
+// A press of both flipper buttons, the second within BOTH_MS of the first.
+static void flipperBoth() {
+    flipperUs += 1000000;
+    const uint32_t joinUs = FlipperFocus::BOTH_MS * 1000 / 2;
+    TEST_ASSERT_FALSE(flippers.press(FlipperFocus::RIGHT, true, flipperUs));
+    TEST_ASSERT_FALSE(flippers.press(FlipperFocus::LEFT, true, flipperUs + joinUs));
+    TEST_ASSERT_FALSE(flippers.press(FlipperFocus::RIGHT, false, flipperUs + 2 * joinUs));
+    TEST_ASSERT_FALSE(flippers.press(FlipperFocus::LEFT, false, flipperUs + 3 * joinUs));
+    flippers.settle();
+    run();
+}
+
+// Gets the control that holds the flipper buttons' focus, or nullptr.
+static lv_obj_t* flipperFocused(lv_obj_t* control) {
+    lv_group_t* g = lv_obj_get_group(control);
+    return g == nullptr ? nullptr : lv_group_get_focused(g);
+}
+
+// Moves the focus on with the right button until @p control holds it, at most @p steps times.
+static void flipperTo(lv_obj_t* control, uint8_t steps) {
+    for (uint8_t i = 0; i < steps && flipperFocused(control) != control; ++i) {
+        flipperTap(FlipperFocus::RIGHT);
+    }
+    TEST_ASSERT_EQUAL_PTR(control, flipperFocused(control));
+    TEST_ASSERT_TRUE(lv_obj_has_state(control, LV_STATE_FOCUS_KEY));
+}
+
+// Gets the object a touch at a point reaches.
+static lv_obj_t* touchedAt(int32_t x, int32_t y) {
+    lv_point_t p = {x, y};
+    return lv_indev_search_obj(lv_screen_active(), &p);
+}
+
+// flipper-games: in the game choice the flipper buttons turn the ring from the last game on to the
+// first while the focus stays on Play, and a press of both starts the game in the middle.
+void testFlipperGames() {
+    Rig rig;
+    GamesView v;
+    const GamesView::Game games[] = {{"CLASSIC", 1352330, nullptr, false, "", ""},
+                                     {"CROC RIDE", 0, nullptr, false, "", ""},
+                                     {"SPACE RUN", 845200, nullptr, false, "", ""}};
+    v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
+    run();
+    lv_obj_t* play = v.built().object("play");
+    TEST_ASSERT_NOT_NULL(play);
+    flipperStart();
+    // The first press already turns the ring, with Play in the focus.
+    const uint8_t right[] = {1, 2, 0, 1};
+    for (uint8_t shown : right) {
+        flipperTap(FlipperFocus::RIGHT);
+        run(GamesView::SLIDE_MS + REFRESH_MS);
+        TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
+        TEST_ASSERT_EQUAL_UINT8(shown, v.shown());
+    }
+    const uint8_t left[] = {0, 2};
+    for (uint8_t shown : left) {
+        flipperTap(FlipperFocus::LEFT);
+        run(GamesView::SLIDE_MS + REFRESH_MS);
+        TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
+        TEST_ASSERT_EQUAL_UINT8(shown, v.shown());
+    }
+    // The header's buttons and the info button take no focus.
+    static const char* const touchOnly[] = {"status", "settings", "mute", "rules"};
+    for (const char* name : touchOnly) {
+        lv_obj_t* o = v.built().object(name);
+        TEST_ASSERT_TRUE(o == nullptr || lv_obj_get_group(o) == nullptr);
+    }
+    last = {};
+    flipperBoth();
+    TEST_ASSERT_EQUAL_INT32(GamesView::PLAY, last.action);
+    TEST_ASSERT_EQUAL_INT32(2, last.value);
+}
+
+// flipper-keys: the flipper buttons reach every key of the keyboard, and a press of both types the
+// focused letter.
+void testFlipperKeys() {
+    Rig rig;
+    NameView v;
+    v.build(rig.parent, NameFor{2, 2, 1288450, 2}, pressed, nullptr);
+    run();
+    flipperStart();
+    flipperTap(FlipperFocus::RIGHT);
+    lv_obj_t* m = touchedAt(22 + 46 * (('M' - 'A') % 7), 73 + 47 * (('M' - 'A') / 7));
+    TEST_ASSERT_NOT_NULL(m);
+    flipperTo(m, 40);
+    flipperBoth();
+    TEST_ASSERT_EQUAL_INT32(NameView::KEY, last.action);
+    TEST_ASSERT_EQUAL_INT32('M', last.value);
+    TEST_ASSERT_EQUAL_STRING("M", v.name());
+}
+
+// flipper-levels: the flipper buttons reach a slider's plus, and a press of both raises its level.
+void testFlipperLevels() {
+    Rig rig;
+    LevelsView v;
+    LevelsView::Levels l;
+    l.title = "SOUND";
+    l.names[0] = "MUSIC";
+    l.names[1] = "EFFECTS";
+    l.values[0] = 50;
+    l.values[1] = 95;
+    v.build(rig.parent, l, pressed, nullptr);
+    run();
+    flipperStart();
+    flipperTap(FlipperFocus::RIGHT);
+    lv_obj_t* plus = touchedAt(W - 30, 60 + 20 + 22);
+    TEST_ASSERT_NOT_NULL(plus);
+    flipperTo(plus, 12);
+    flipperBoth();
+    TEST_ASSERT_EQUAL_INT32(LevelsView::FIRST, last.action);
+    TEST_ASSERT_EQUAL_INT32(55, last.value);
+}
+
 // high scores: the list lights its new entries, the countdown shows on Play again, and the
 // buttons report.
 void testHighScores() {
@@ -2191,6 +2330,9 @@ int main() {
     RUN_TEST(testToast);
     RUN_TEST(testChooseName);
     RUN_TEST(testName);
+    RUN_TEST(testFlipperGames);
+    RUN_TEST(testFlipperKeys);
+    RUN_TEST(testFlipperLevels);
     RUN_TEST(testHighScores);
     RUN_TEST(testTestView);
     RUN_TEST(testTestMenu);

@@ -45,7 +45,8 @@ public:
 
     /// Makes a press or a change of @p control reach @p target with @p action.
     ///
-    /// The binding lasts until the control is deleted.
+    /// The binding lasts until the control is deleted. The flipper buttons reach a bound control
+    /// as well, except a slider's track.
     ///
     /// @param control  A switch row for SWITCH, a slider's track for LEVEL, any object for CLICK.
     /// @param value    What CLICK reports with the action.

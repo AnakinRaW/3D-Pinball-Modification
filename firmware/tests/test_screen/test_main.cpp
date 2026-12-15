@@ -25,9 +25,16 @@
 //            render(), once
 //   bad-pictures  a missing picture, a file that holds no picture and a short picture each fail
 //            their load and write a warning with their path
+//   flipper-move, -both, -repeat  a flipper press moves the focus in reading order, a press of
+//            both presses the focused control, and a held button moves it again
+//   flipper-ring, -reach, -scroll  the focused control shows the ring until a touch, only a control
+//            a touch reaches takes the focus, and a list scrolls its focused control into sight
+//   flipper-game, -step, -preferred  a press no control takes reaches the game, a control hears of
+//            a step and can keep the focus, and a preferred control takes the first press
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "components/controls.h"
 #include "components/file-system.h"
 #include "components/screen.h"
 #include "components/sounds.h"
@@ -1024,6 +1031,517 @@ static void testWarnings() {
     lv_observer_remove(observer);
 }
 
+// The flipper buttons' events the screen gave the game at the last flip().
+static PinballEvents flipped;
+
+// Lets the clock run on by @p ms, LVGL's ticks and nowUs() alike.
+static void advance(uint32_t ms) {
+    fakeMillis += ms;
+    GPT2_CNT = GPT2_CNT + ms * 1000;
+}
+
+// Lets the clock run on by @p ms and hands the screen a flipper button's press or release, and gets
+// how many events the screen gave the game for it.
+static uint8_t flip(uint8_t button, bool down, uint32_t ms) {
+    advance(ms);
+    const DriverEvent e = {fakeMillis * 1000, DriverEventType::FLIPPER_BUTTON, button,
+                           down ? 1U : 0U};
+    TEST_ASSERT_TRUE(screen.translate(e, flipped));
+    return flipped.count;
+}
+
+// Lets the clock run on by @p ms and runs a pass of the main loop.
+static void pass(uint32_t ms) {
+    advance(ms);
+    PinballEvents out;
+    TEST_ASSERT_FALSE(screen.update(fakeMillis * 1000, out));
+    TEST_ASSERT_EQUAL_UINT8(0, out.count);
+    screen.render();
+}
+
+// A press of one button that ends before its partner could join it.
+static void tapFlipper(uint8_t button) {
+    TEST_ASSERT_EQUAL_UINT8(0, flip(button, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(button, false, 30));
+    pass(10);
+}
+
+// A press of both buttons, the second within BOTH_MS of the first.
+static void bothFlippers() {
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::RIGHT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::LEFT, true, FlipperFocus::BOTH_MS / 2));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::RIGHT, false, 30));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::LEFT, false, 10));
+    pass(10);
+}
+
+// A touch beside every control, which hides the ring.
+static void touchAside() {
+    using T = DriverEventType;
+    uint32_t taps = 0;
+    uint32_t holds = 0;
+    touchBaseMs = fakeMillis;
+    feed({touchAt(T::TOUCH_DOWN, 10, 5, H - 10), touchAt(T::TOUCH_UP, 20, 5, H - 10)}, taps, holds);
+    TouchPoint at = {};
+    ScreenAccess::takeGesture(screen, at);
+    screen.render();
+}
+
+// Gets the control that holds the flipper buttons' focus.
+static lv_obj_t* focused(lv_obj_t* control) {
+    return lv_group_get_focused(lv_obj_get_group(control));
+}
+
+// Gets whether @p control holds the focus and shows the ring.
+static bool ringed(lv_obj_t* control) {
+    return focused(control) == control && lv_obj_has_state(control, LV_STATE_FOCUS_KEY);
+}
+
+// A page of the host's layer, which takes every touch beside its controls.
+static lv_obj_t* hostPage() {
+    lv_obj_t* page = box(ScreenAccess::hostLayer(screen), 0, 0, W, H);
+    lv_obj_set_style_bg_color(page, lv_color_black(), 0);
+    return page;
+}
+
+// A control the flipper buttons reach, whose clicks count into @p clicked.
+static lv_obj_t* flipperButton(lv_obj_t* parent, int32_t x, int32_t y, uint32_t* clicked) {
+    lv_obj_t* b = box(parent, x, y, 60, 40);
+    if (clicked != nullptr) {
+        lv_obj_add_event_cb(
+            b, [](lv_event_t* e) { ++*static_cast<uint32_t*>(lv_event_get_user_data(e)); },
+            LV_EVENT_CLICKED, clicked);
+    }
+    FlipperFocus::offer(b);
+    return b;
+}
+
+// flipper-move: a press of the right button moves the focus to the next control in reading order,
+// the left one to the control before, around from the last to the first.
+static void testFlipperMove() {
+    lv_obj_t* page = hostPage();
+    // Offered out of order. The first and the second lie in one row, the third below them.
+    lv_obj_t* c = flipperButton(page, 200, 20, nullptr);
+    lv_obj_t* b = flipperButton(page, 100, 120, nullptr);
+    lv_obj_t* a = flipperButton(page, 10, 30, nullptr);
+    refresh();
+    lv_group_focus_obj(a);
+    touchAside();
+    TEST_ASSERT_FALSE(lv_obj_has_state(a, LV_STATE_FOCUS_KEY));
+
+    // The first press shows where the focus stands.
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(a));
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(c));
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(b));
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(a));
+    tapFlipper(FlipperFocus::LEFT);
+    TEST_ASSERT_TRUE(ringed(b));
+    tapFlipper(FlipperFocus::LEFT);
+    TEST_ASSERT_TRUE(ringed(c));
+
+    // A press held for BOTH_MS moves the focus before its release, and the release moves it no
+    // further.
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::RIGHT, true, 10));
+    pass(FlipperFocus::BOTH_MS - 1);
+    TEST_ASSERT_TRUE(ringed(c));
+    pass(1);
+    TEST_ASSERT_TRUE(ringed(b));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::RIGHT, false, 50));
+    pass(10);
+    TEST_ASSERT_TRUE(ringed(b));
+    lv_obj_delete(page);
+    refresh();
+}
+
+// flipper-both: a press of both buttons within BOTH_MS presses the focused control once and moves
+// no focus. Presses further apart move the focus twice.
+static void testFlipperBoth() {
+    uint32_t clickedA = 0;
+    uint32_t clickedB = 0;
+    lv_obj_t* page = hostPage();
+    lv_obj_t* a = flipperButton(page, 10, 100, &clickedA);
+    flipperButton(page, 100, 100, &clickedB);
+    lv_obj_t* c = flipperButton(page, 200, 100, nullptr);
+    lv_obj_set_checkable(c, true);
+    refresh();
+    lv_group_focus_obj(a);
+    touchAside();
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(a));
+
+    bothFlippers();
+    pass(FlipperFocus::REPEAT_DELAY_MS);
+    TEST_ASSERT_EQUAL_UINT32(1, clickedA);
+    TEST_ASSERT_EQUAL_UINT32(0, clickedB);
+    TEST_ASSERT_TRUE(ringed(a));
+
+    // The second press past BOTH_MS ends the first one's wait, which moves the focus back first.
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::LEFT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::RIGHT, true, FlipperFocus::BOTH_MS + 1));
+    TEST_ASSERT_TRUE(ringed(c));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::LEFT, false, 10));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::RIGHT, false, 10));
+    pass(10);
+    TEST_ASSERT_TRUE(ringed(a));
+    TEST_ASSERT_EQUAL_UINT32(1, clickedA);
+
+    // A press of both toggles a checkable control, as a tap does.
+    tapFlipper(FlipperFocus::LEFT);
+    TEST_ASSERT_TRUE(ringed(c));
+    bothFlippers();
+    TEST_ASSERT_TRUE(lv_obj_has_state(c, LV_STATE_CHECKED));
+    bothFlippers();
+    TEST_ASSERT_FALSE(lv_obj_has_state(c, LV_STATE_CHECKED));
+    lv_obj_delete(page);
+    refresh();
+}
+
+// flipper-repeat: a held button moves the focus after BOTH_MS, again after REPEAT_DELAY_MS and
+// then every REPEAT_MS until its release.
+static void testFlipperRepeat() {
+    lv_obj_t* page = hostPage();
+    lv_obj_t* row[5];
+    for (uint8_t i = 0; i < 5; ++i) {
+        row[i] = flipperButton(page, 5 + 62 * i, 100, nullptr);
+    }
+    refresh();
+    lv_group_focus_obj(row[0]);
+    touchAside();
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(row[0]));
+
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::RIGHT, true, 10));
+    pass(FlipperFocus::BOTH_MS);
+    TEST_ASSERT_TRUE(ringed(row[1]));
+    pass(FlipperFocus::REPEAT_DELAY_MS - FlipperFocus::BOTH_MS - 1);
+    TEST_ASSERT_TRUE(ringed(row[1]));
+    pass(1);
+    TEST_ASSERT_TRUE(ringed(row[2]));
+    pass(FlipperFocus::REPEAT_MS - 1);
+    TEST_ASSERT_TRUE(ringed(row[2]));
+    pass(1);
+    TEST_ASSERT_TRUE(ringed(row[3]));
+    TEST_ASSERT_EQUAL_UINT8(0, flip(FlipperFocus::RIGHT, false, FlipperFocus::REPEAT_MS - 1));
+    pass(FlipperFocus::REPEAT_MS);
+    TEST_ASSERT_TRUE(ringed(row[3]));
+    lv_obj_delete(page);
+    refresh();
+}
+
+// flipper-ring: the focused control shows a ring in the bulb's color from a flipper press on, and a
+// touch hides it until the next press, which shows it where it stood. A ring its parent would cut
+// lies inside the control.
+static void testFlipperRing() {
+    const uint16_t bulb = lv_color_to_u16(lv_color_hex(controls::color::BULB));
+    lv_obj_t* page = hostPage();
+    lv_obj_t* a = flipperButton(page, 100, 100, nullptr);
+    flipperButton(page, 200, 100, nullptr);
+    refresh();
+    lv_group_focus_obj(a);
+    touchAside();
+    refresh();
+    // The ring lies outside the control, beyond a gap.
+    TEST_ASSERT_EQUAL_HEX16(0x0000, display.pixel(98, 120));
+
+    tapFlipper(FlipperFocus::RIGHT);
+    refresh();
+    TEST_ASSERT_TRUE(ringed(a));
+    TEST_ASSERT_EQUAL_HEX16(bulb, display.pixel(98, 120));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, display.pixel(99, 120));
+
+    touchAside();
+    refresh();
+    TEST_ASSERT_FALSE(lv_obj_has_state(a, LV_STATE_FOCUS_KEY));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, display.pixel(98, 120));
+
+    tapFlipper(FlipperFocus::RIGHT);
+    refresh();
+    TEST_ASSERT_TRUE(ringed(a));
+    TEST_ASSERT_EQUAL_HEX16(bulb, display.pixel(98, 120));
+    lv_obj_delete(page);
+
+    // A control that fills its parent carries the ring inside its edge, where the parent cuts
+    // nothing.
+    page = hostPage();
+    lv_obj_t* frame = box(page, 100, 150, 80, 40);
+    lv_obj_t* filled = flipperButton(frame, 0, 0, nullptr);
+    lv_obj_set_size(filled, 80, 40);
+    refresh();
+    touchAside();
+    tapFlipper(FlipperFocus::RIGHT);
+    refresh();
+    TEST_ASSERT_TRUE(ringed(filled));
+    TEST_ASSERT_EQUAL_HEX16(0xFFFF, display.pixel(100, 170));
+    TEST_ASSERT_EQUAL_HEX16(bulb, display.pixel(102, 170));
+    lv_obj_delete(page);
+    refresh();
+}
+
+// flipper-reach: only a control a touch at its center reaches takes the focus, and a control of the
+// host's layer only on a page, a dialog or the menu. Where none takes it, the press goes to the
+// game.
+static void testFlipperReach() {
+    // A control right on the host's layer, such as the status bulb over a running game.
+    lv_obj_t* bulbButton = box(ScreenAccess::hostLayer(screen), 10, 10, 30, 30);
+    FlipperFocus::offer(bulbButton);
+    refresh();
+    touchAside();
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::RIGHT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::RIGHT, false, 30));
+    pass(FlipperFocus::BOTH_MS);
+    TEST_ASSERT_FALSE(lv_obj_has_state(bulbButton, LV_STATE_FOCUS_KEY));
+
+    // A dialog over a page covers the page's control.
+    lv_obj_t* page = hostPage();
+    lv_obj_t* covered = flipperButton(page, 100, 100, nullptr);
+    lv_obj_t* dialog = box(ScreenAccess::hostLayer(screen), 50, 50, 220, 140);
+    lv_obj_t* answer = flipperButton(dialog, 20, 80, nullptr);
+    refresh();
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(answer));
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(answer));
+    // Once the dialog closes, the ring moves to the page.
+    lv_obj_delete(dialog);
+    screen.render();
+    TEST_ASSERT_TRUE(ringed(covered));
+
+    // A page parked beside the screen, as one that slides in, keeps its control out of reach.
+    lv_obj_t* parked = hostPage();
+    lv_obj_set_x(parked, W);
+    lv_obj_t* beside = flipperButton(parked, 100, 100, nullptr);
+    refresh();
+    for (uint8_t i = 0; i < 3; ++i) {
+        tapFlipper(FlipperFocus::RIGHT);
+        TEST_ASSERT_FALSE(lv_obj_has_state(beside, LV_STATE_FOCUS_KEY));
+    }
+    TEST_ASSERT_TRUE(ringed(covered));
+    lv_obj_delete(parked);
+
+    // A withdrawn control takes no focus.
+    lv_obj_t* other = flipperButton(page, 200, 100, nullptr);
+    FlipperFocus::withdraw(other);
+    refresh();
+    for (uint8_t i = 0; i < 3; ++i) {
+        tapFlipper(FlipperFocus::RIGHT);
+        TEST_ASSERT_TRUE(ringed(covered));
+    }
+    lv_obj_delete(other);
+
+    // A hidden host's layer gives the presses to the game.
+    ScreenAccess::showHost(screen, false);
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::LEFT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::LEFT, false, 30));
+    ScreenAccess::showHost(screen, true);
+    lv_obj_delete(page);
+    lv_obj_delete(bulbButton);
+
+    // A message box covers a game's control while the game waits for a choice.
+    const Layer layer = {1, 10};
+    lv_obj_t* choice = flipperButton(screen.slide(layer), 100, 100, nullptr);
+    screen.choosing(true);
+    lv_obj_t* modal = lv_msgbox_create(nullptr);
+    refresh();
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::RIGHT, true, 10));
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::RIGHT, false, 30));
+    lv_msgbox_close(modal);
+    refresh();
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(choice));
+    screen.choosing(false);
+    screen.remove(layer);
+    refresh();
+}
+
+// flipper-scroll: a control a list has scrolled out of sight takes the focus, and the list scrolls
+// it into sight.
+static void testFlipperScroll() {
+    lv_obj_t* page = hostPage();
+    lv_obj_t* list = box(page, 50, 20, 200, 100);
+    lv_obj_set_scrollable(list, true);
+    lv_obj_t* items[5];
+    for (uint8_t i = 0; i < 5; ++i) {
+        items[i] = flipperButton(list, 10, 50 * i, nullptr);
+    }
+    refresh();
+    lv_group_focus_obj(items[0]);
+    touchAside();
+    tapFlipper(FlipperFocus::RIGHT);
+    for (uint8_t i = 1; i < 4; ++i) {
+        tapFlipper(FlipperFocus::RIGHT);
+    }
+    TEST_ASSERT_TRUE(ringed(items[3]));
+    for (uint8_t i = 0; i < 20; ++i) {
+        refresh();
+    }
+    TEST_ASSERT_GREATER_THAN_INT32(0, lv_obj_get_scroll_y(list));
+    lv_area_t seen;
+    lv_area_t item;
+    lv_obj_get_coords(list, &seen);
+    lv_obj_get_coords(items[3], &item);
+    TEST_ASSERT_TRUE(item.y1 >= seen.y1 && item.y2 <= seen.y2);
+    lv_obj_delete(page);
+    refresh();
+}
+
+// flipper-game: a press that no control takes reaches the game as FlipperPressed and
+// FlipperReleased, the left button as 1 and the right as 2. A game's control takes the focus only
+// while the game waits for a choice, a control of the host's page before it, and a release follows
+// its press.
+static void testFlipperGame() {
+    touchAside();
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::LEFT, true, 10));
+    TEST_ASSERT_TRUE(flipped.events[0].type == EventType::FLIPPER_PRESSED);
+    TEST_ASSERT_EQUAL_UINT8(1, flipped.events[0].source);
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::LEFT, false, 30));
+    TEST_ASSERT_TRUE(flipped.events[0].type == EventType::FLIPPER_RELEASED);
+    TEST_ASSERT_EQUAL_UINT8(1, flipped.events[0].source);
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::RIGHT, true, 10));
+    TEST_ASSERT_TRUE(flipped.events[0].type == EventType::FLIPPER_PRESSED);
+    TEST_ASSERT_EQUAL_UINT8(2, flipped.events[0].source);
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::RIGHT, false, 30));
+
+    // A game's control while the game waits for no choice.
+    uint32_t picked = 0;
+    const Layer layer = {1, 10};
+    lv_obj_t* choice = flipperButton(screen.slide(layer), 100, 100, &picked);
+    refresh();
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::RIGHT, true, 10));
+    // The release follows the press to the game, also once the game waits for a choice.
+    screen.choosing(true);
+    TEST_ASSERT_EQUAL_UINT8(1, flip(FlipperFocus::RIGHT, false, 30));
+    TEST_ASSERT_TRUE(flipped.events[0].type == EventType::FLIPPER_RELEASED);
+
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(choice));
+    bothFlippers();
+    TEST_ASSERT_EQUAL_UINT32(1, picked);
+
+    // A page of the host's layer comes first.
+    lv_obj_t* page = hostPage();
+    lv_obj_t* host = flipperButton(page, 100, 100, nullptr);
+    refresh();
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(host));
+    lv_obj_delete(page);
+    screen.choosing(false);
+    screen.remove(layer);
+    refresh();
+}
+
+struct Stepped {
+    lv_obj_t* control;
+    FlipperFocus::Step step;
+};
+
+static Stepped steps[8];
+static uint8_t stepCount = 0;
+static lv_obj_t* keeper = nullptr;   // the control that takes the step and keeps the focus
+
+static void recordStep(lv_event_t* e) {
+    FlipperFocus::Step* s = static_cast<FlipperFocus::Step*>(lv_event_get_param(e));
+    lv_obj_t* control = lv_event_get_current_target_obj(e);
+    if (control == keeper && !s->entering) {
+        s->taken = true;
+    }
+    if (stepCount < 8) {
+        steps[stepCount++] = {control, *s};
+    }
+}
+
+// Requires the step event that came @p i -th since the last stepCount reset.
+static void requireStep(uint8_t i, lv_obj_t* control, bool forward, bool entering) {
+    TEST_ASSERT_TRUE(i < stepCount);
+    TEST_ASSERT_TRUE(steps[i].control == control);
+    TEST_ASSERT_EQUAL(forward, steps[i].step.forward);
+    TEST_ASSERT_EQUAL(entering, steps[i].step.entering);
+}
+
+// flipper-step: the focused control hears of a step before the focus leaves it and can keep the
+// focus, and the control the focus moves to hears of it as it arrives.
+static void testFlipperStep() {
+    lv_obj_t* page = hostPage();
+    lv_obj_t* a = flipperButton(page, 10, 100, nullptr);
+    lv_obj_t* b = flipperButton(page, 100, 100, nullptr);
+    for (lv_obj_t* o : {a, b}) {
+        lv_obj_add_event_cb(o, recordStep, FlipperFocus::stepEvent(), nullptr);
+    }
+    refresh();
+    lv_group_focus_obj(a);
+    touchAside();
+    stepCount = 0;
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_EQUAL_UINT8(0, stepCount);
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(b));
+    TEST_ASSERT_EQUAL_UINT8(2, stepCount);
+    requireStep(0, a, true, false);
+    requireStep(1, b, true, true);
+
+    stepCount = 0;
+    keeper = b;
+    tapFlipper(FlipperFocus::RIGHT);
+    TEST_ASSERT_TRUE(ringed(b));
+    TEST_ASSERT_EQUAL_UINT8(1, stepCount);
+    requireStep(0, b, true, false);
+
+    stepCount = 0;
+    keeper = nullptr;
+    tapFlipper(FlipperFocus::LEFT);
+    TEST_ASSERT_TRUE(ringed(a));
+    TEST_ASSERT_EQUAL_UINT8(2, stepCount);
+    requireStep(0, b, false, false);
+    requireStep(1, a, false, true);
+    lv_obj_delete(page);
+    refresh();
+}
+
+// flipper-preferred: the first press while the ring is hidden moves the focus to a preferred
+// control and hands it the step, and a press of both then presses it. Without a preferred control
+// a press of both while the ring is hidden only shows the ring.
+static void testFlipperPreferred() {
+    uint32_t clickedA = 0;
+    uint32_t clickedB = 0;
+    lv_obj_t* page = hostPage();
+    lv_obj_t* a = flipperButton(page, 10, 100, &clickedA);
+    lv_obj_t* b = box(page, 100, 100, 60, 40);
+    lv_obj_add_event_cb(
+        b, [](lv_event_t* e) { ++*static_cast<uint32_t*>(lv_event_get_user_data(e)); },
+        LV_EVENT_CLICKED, &clickedB);
+    lv_obj_add_event_cb(b, recordStep, FlipperFocus::stepEvent(), nullptr);
+    FlipperFocus::offer(b, true);
+    refresh();
+    lv_group_focus_obj(a);
+    touchAside();
+    stepCount = 0;
+    tapFlipper(FlipperFocus::LEFT);
+    TEST_ASSERT_TRUE(ringed(b));
+    TEST_ASSERT_EQUAL_UINT8(1, stepCount);
+    requireStep(0, b, false, false);
+
+    lv_group_focus_obj(a);
+    touchAside();
+    bothFlippers();
+    TEST_ASSERT_EQUAL_UINT32(1, clickedB);
+    TEST_ASSERT_EQUAL_UINT32(0, clickedA);
+    TEST_ASSERT_TRUE(ringed(b));
+
+    lv_obj_delete(b);
+    flipperButton(page, 200, 100, nullptr);
+    refresh();
+    lv_group_focus_obj(a);
+    touchAside();
+    bothFlippers();
+    TEST_ASSERT_EQUAL_UINT32(0, clickedA);
+    TEST_ASSERT_TRUE(ringed(a));
+    lv_obj_delete(page);
+    refresh();
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testWiden);
@@ -1041,5 +1559,14 @@ int main() {
     RUN_TEST(testSwipe);
     RUN_TEST(testWarnings);
     RUN_TEST(testBadPictures);
+    RUN_TEST(testFlipperMove);
+    RUN_TEST(testFlipperBoth);
+    RUN_TEST(testFlipperRepeat);
+    RUN_TEST(testFlipperRing);
+    RUN_TEST(testFlipperReach);
+    RUN_TEST(testFlipperScroll);
+    RUN_TEST(testFlipperGame);
+    RUN_TEST(testFlipperStep);
+    RUN_TEST(testFlipperPreferred);
     return UNITY_END();
 }

@@ -2,7 +2,7 @@
 
 ![Screen architecture](screen-architecture.svg)
 
-The screen component runs [LVGL](https://lvgl.io) on the display. LVGL is a library for user interfaces. It draws text, pictures, shapes and controls such as buttons and sliders from objects that a game or the host creates. The screen component gives the game and the host their places for these objects and sends what LVGL draws through the [display driver](../drivers/display.md). It also keeps the game's pictures in its picture memory and turns touches into LVGL's input and into taps and holds.
+The screen component runs [LVGL](https://lvgl.io) on the display. LVGL is a library for user interfaces. It draws text, pictures, shapes and controls such as buttons and sliders from objects that a game or the host creates. The screen component gives the game and the host their places for these objects and sends what LVGL draws through the [display driver](../drivers/display.md). It also keeps the game's pictures in its picture memory and turns touches into LVGL's input and into taps and holds. The flipper buttons work the controls as well.
 
 ## Layers
 
@@ -60,6 +60,25 @@ A touch that comes down in the right 24 px and moves 10 px or more to the left i
 |---|---|---|
 | `ScreenTapped` | A tap that no control took | x in the lower 16 bits and y in the upper 16 |
 | `ScreenHeld` | A hold that no control took | x and y as for `ScreenTapped` |
+
+## Flipper buttons
+
+The two flipper buttons work the screen's controls beside touch, so the host's pages, the keyboard and a game's choice need no finger. [`FlipperFocus`](../../../firmware/src/components/flipper-focus.h) moves a focus over the controls through LVGL's group of focusable objects. A press of the left button moves the focus to the control before. A press of the right button moves it to the next one. The order is the reading order, row by row from the top and from the left within a row. It wraps around from the last control to the first. A press of both buttons presses the focused control through LVGL's keypad input, so the control's handlers run as for a tap.
+
+Two fingers press two buttons some milliseconds apart. A single press therefore waits `BOTH_MS` for its partner before it moves the focus, or moves it at its release when that comes sooner. A second press within the wait makes a press of both, which lasts from the second press to the first release. A button held past the wait moves the focus again after `REPEAT_DELAY_MS` and then every `REPEAT_MS`.
+
+The focused control carries a ring in the bulbs' gold. A ring that the control's parent would cut lies inside the control's rim. The ring shows from the first flipper press until the next touch, so play by touch shows no ring. The first press while the ring is hidden only shows where the focus stands. A preferred control, such as Play in the game choice, takes the focus and the step of that first press. A press of both while the ring is hidden presses only a preferred control.
+
+A view can take a control's step and leave the focus where it stands. The game choice turns its ring at each press and keeps the focus on Play. A view can also keep a control off the flipper buttons. The game choice keeps its header and its info button off them.
+
+A control takes the focus only while a touch at its center would reach it. A dialog and a hidden layer therefore keep the focus off the controls they cover. A control that a list has scrolled out of sight takes the focus. The list then scrolls it back into sight. A control of the host's layer takes the focus only on a page, a dialog or the menu, which keeps the status bulb and the toasts over a running game out of it. A game's control takes the focus only while the game waits for a choice. The host's controls come before the game's.
+
+A press that no control takes reaches the game as a pinball event. Its release follows the press there, so the game sees every press it got released.
+
+| Event | When | Source |
+|---|---|---|
+| `FlipperPressed` | A flipper press that no control took | 1 for the left button, 2 for the right |
+| `FlipperReleased` | The release of such a press | as for `FlipperPressed` |
 
 ## Interface
 

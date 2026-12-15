@@ -119,6 +119,7 @@ add_executable(simulator
     ${FIRMWARE}/src/components/bumpers.cpp
     ${FIRMWARE}/src/components/rotating-sea-lion.cpp
     ${FIRMWARE}/src/components/screen.cpp
+    ${FIRMWARE}/src/components/flipper-focus.cpp
     ${FIRMWARE}/src/components/file-system.cpp
     ${FIRMWARE}/src/components/sounds.cpp
     ${FIRMWARE}/src/components/video-player.cpp

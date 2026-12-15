@@ -90,6 +90,7 @@ FLASHMEM void Screen::begin() {
         lv_indev_set_display(pointer, lv);
         lv_indev_set_mode(pointer, LV_INDEV_MODE_EVENT);
     }
+    focus.begin(host);
 
     size_t bytes = 0;
     uint8_t* memory = io::takeFreePsram(bytes);
@@ -150,6 +151,7 @@ void Screen::render() {
         warningsSeen = warnings;
         lv_subject_set_int(warningSubject, static_cast<int32_t>(warnings));
     }
+    focus.settle();
     lv_timer_handler();
 }
 
@@ -176,6 +178,18 @@ lv_obj_t* Screen::controlAt(TouchPoint at) const {
 }
 
 bool Screen::translate(const DriverEvent& in, PinballEvents& out) {
+    if (in.type == DriverEventType::FLIPPER_BUTTON) {
+        out = {};
+        const bool down = payload<DriverEventType::FLIPPER_BUTTON>(in) != 0;
+        if (begun && !focus.press(in.source, down, in.time)) {
+            return true;
+        }
+        // A game counts the buttons from 1, the left one first.
+        flipper = {in.time, down ? EventType::FLIPPER_PRESSED : EventType::FLIPPER_RELEASED,
+                   uint8_t(in.source + 1), 0};
+        out = {&flipper, 1};
+        return true;
+    }
     const bool touch =
         in.type == DriverEventType::TOUCH_DOWN || in.type == DriverEventType::TOUCH_MOVED ||
         in.type == DriverEventType::TOUCH_HELD || in.type == DriverEventType::TOUCH_UP;
@@ -186,6 +200,7 @@ bool Screen::translate(const DriverEvent& in, PinballEvents& out) {
     // The four touch events carry the same payload.
     const TouchPoint at = payload<DriverEventType::TOUCH_DOWN>(in);
     if (in.type == DriverEventType::TOUCH_DOWN) {
+        focus.touched();
         // Only the point where the finger comes down decides, so a finger that slides onto a
         // control afterwards does not press it.
         downControl = controlAt(at);
@@ -228,6 +243,14 @@ bool Screen::translate(const DriverEvent& in, PinballEvents& out) {
         makeGesture(Gesture::TAP, in.time, out);
     }
     return true;
+}
+
+bool Screen::update(uint32_t now, PinballEvents& out) {
+    out = {};
+    if (begun) {
+        focus.update(now);
+    }
+    return false;
 }
 
 // LVGL gets a touch at the edge only once it is no swipe, as a press where the finger came down
@@ -500,6 +523,7 @@ void Screen::reset() {
     lv_obj_clean(back);
     lv_obj_clean(over);
     lv_obj_set_hidden(over, false);
+    focus.choosing(false);
     for (Picture* p = first; p != nullptr; p = p->later) {
         p->release();
     }
