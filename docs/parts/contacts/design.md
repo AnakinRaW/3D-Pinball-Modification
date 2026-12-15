@@ -46,7 +46,7 @@ U1 copies its inputs at every change, so a closure reaches the Teensy however sh
 
 ## Firmware
 
-The [contact driver](../../firmware/drivers/contacts.md) publishes each closure as `ContactClosed`. The ball store's foils are sources `0` and `1`, which the [drain component](../../firmware/components/drain.md) reads. The bells are sources `5` and `6`.
+The [contact driver](../../firmware/drivers/contacts.md) publishes each closure as `CONTACT_CLOSED`. The ball store's foils are sources `0` and `1`, which the [drain component](../../firmware/components/drain.md) reads. The bells are sources `5` and `6`.
 
 ## Part list
 

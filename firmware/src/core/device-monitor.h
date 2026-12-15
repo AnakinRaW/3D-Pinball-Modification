@@ -23,6 +23,7 @@ enum class Device : uint8_t {
     LED_CHAINS,
     TOGGLE_SWITCH,
     CONTACTS,
+    HIT_TARGETS,
     COUNT,   // the number of devices
 };
 

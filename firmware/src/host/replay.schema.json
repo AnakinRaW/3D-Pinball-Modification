@@ -81,7 +81,8 @@
           "enum": [
             "deviceFailed", "deviceRecovered", "touchDown", "touchMoved",
             "touchHeld", "touchUp", "soundEnded", "ballDrained",
-            "toggleSwitched", "rotorMoved", "rotorStopped", "solenoidHit"
+            "toggleSwitched", "rotorMoved", "rotorStopped", "solenoidHit",
+            "contactClosed", "flipperButton"
           ]
         },
         "source": { "$ref": "#/$defs/byte", "description": "The channel, switch or target inside its subsystem." },

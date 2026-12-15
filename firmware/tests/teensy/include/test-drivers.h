@@ -8,9 +8,12 @@
 class AudioDriver;
 class Backlight;
 class BreakBeamDriver;
+class ContactDriver;
 class ToggleSwitch;
+class FlipperButtons;
 class Display;
 class FileSystem;
+class HitTargets;
 class Lighting;
 class MagneticRotaryDriver;
 class RotatingSeaLion;
@@ -19,6 +22,10 @@ class SolenoidDriver;
 class Sounds;
 class Touch;
 class VideoPlayer;
+
+namespace io {
+class PortExpander;
+}
 
 namespace test {
 
@@ -32,7 +39,11 @@ extern Screen screen;
 extern VideoPlayer videoPlayer;
 extern Lighting lighting;
 extern BreakBeamDriver breakBeam;
+extern io::PortExpander expander;
+extern ContactDriver contacts;
+extern HitTargets hitTargets;
 extern ToggleSwitch toggleSwitch;
+extern FlipperButtons flipperButtons;
 extern SolenoidDriver solenoids;
 extern MagneticRotaryDriver rotary;
 extern RotatingSeaLion seaLion;

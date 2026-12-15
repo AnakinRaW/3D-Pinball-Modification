@@ -12,8 +12,9 @@ DeviceMonitor deviceMonitor(events, driverTick, monitorQueue);
 
 /// The devices' names, in the order of Device.
 static const char* const NAMES[] = {
-    "rotary sensor", "break beam", "solenoids", "IR sensing", "SD card",       "display module",
-    "touch",         "servo",      "amplifier", "LED chains", "toggle switch", "contacts",
+    "rotary sensor",  "break beam", "solenoids",   "IR sensing", "SD card",
+    "display module", "touch",      "servo",       "amplifier",  "LED chains",
+    "toggle switch",  "contacts",   "hit targets",
 };
 static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == size_t(Device::COUNT), "a name for each device");
 

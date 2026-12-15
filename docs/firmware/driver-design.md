@@ -37,7 +37,7 @@ public:
 };
 ```
 
-A component above the drivers can report failed parts as well. It implements `FaultSource` alone.
+A component above the drivers can report failed parts as well, such as the [hit targets](components/hit-targets.md). It implements `FaultSource` alone.
 
 ## Devices
 

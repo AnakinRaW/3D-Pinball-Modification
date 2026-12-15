@@ -98,6 +98,7 @@ static void testLogLine() {
         lines += c == '\n' ? 1 : 0;
     }
     TEST_ASSERT_EQUAL_UINT32(1 + 4 + 2, lines);
+    TEST_ASSERT_EQUAL_STRING("hit targets", deviceName(Device::HIT_TARGETS));
     TEST_ASSERT_EQUAL_STRING("device", deviceName(Device::COUNT));
 }
 

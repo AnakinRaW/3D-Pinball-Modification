@@ -16,6 +16,7 @@ The concepts below apply to every subsystem of the firmware.
 | Commands from a computer on USB | [`io/command-input.md`](io/command-input.md) |
 | Contacts on the port expander | [`drivers/contacts.md`](drivers/contacts.md) |
 | Controls | [`drivers/controls.md`](drivers/controls.md) |
+| Flipper buttons | [`drivers/flipper-buttons.md`](drivers/flipper-buttons.md) |
 | Servo | [`drivers/servo.md`](drivers/servo.md) |
 | Display | [`drivers/display.md`](drivers/display.md) |
 | Touch | [`drivers/touch.md`](drivers/touch.md) |

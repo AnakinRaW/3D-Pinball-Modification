@@ -7,16 +7,16 @@
 
 /// The names of the driver event types, in the order of DriverEventType.
 inline constexpr const char* DRIVER_EVENT_NAMES[] = {
-    "deviceFailed",   "deviceRecovered", "touchDown",    "touchMoved",
-    "touchHeld",      "touchUp",         "soundEnded",   "ballDrained",
-    "toggleSwitched", "rotorMoved",      "rotorStopped", "solenoidHit",
+    "deviceFailed", "deviceRecovered", "touchDown",     "touchMoved",     "touchHeld",
+    "touchUp",      "soundEnded",      "ballDrained",   "toggleSwitched", "rotorMoved",
+    "rotorStopped", "solenoidHit",     "contactClosed", "flipperButton",
 };
 
 /// How many names DRIVER_EVENT_NAMES holds.
 inline constexpr size_t DRIVER_EVENT_NAME_COUNT =
     sizeof DRIVER_EVENT_NAMES / sizeof DRIVER_EVENT_NAMES[0];
 
-static_assert(DRIVER_EVENT_NAME_COUNT == size_t(DriverEventType::SOLENOID_HIT) + 1,
+static_assert(DRIVER_EVENT_NAME_COUNT == size_t(DriverEventType::FLIPPER_BUTTON) + 1,
               "every driver event type has a name");
 
 /// Gets the name of a driver event type.

@@ -17,6 +17,8 @@ export const DRIVER_EVENT_TYPES = [
   "rotorMoved",
   "rotorStopped",
   "solenoidHit",
+  "contactClosed",
+  "flipperButton",
 ] as const;
 export type DriverEventType = (typeof DRIVER_EVENT_TYPES)[number];
 
