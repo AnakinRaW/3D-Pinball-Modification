@@ -1,6 +1,6 @@
 # 3D Pinball Modification
 
-The Robotime ROKR Pinball Machine (EG01) is a wooden 3D puzzle that builds into a working tabletop pinball machine. This project gives more features of a real pinball machine: a touch screen, more sensors, a scoop, RGB lights and a sound system, multiple games and highscore tracking and of course **multiball support**. Everything runs on a Teensy 4.1.
+The Robotime ROKR Pinball Machine (EG01) is a wooden 3D puzzle that builds into a working tabletop pinball machine. This project gives more features of a real pinball machine: a touch screen that the flipper buttons also work, more sensors, a scoop, RGB lights and a sound system, multiple games and highscore tracking and of course **multiball support**. Everything runs on a Teensy 4.1.
 
 <img src="assets/playfield/features.svg" width="560" alt="The modified machine from above, with numbered features">
 
@@ -15,14 +15,15 @@ The Robotime ROKR Pinball Machine (EG01) is a wooden 3D puzzle that builds into 
 7. **Inlanes:** each of the four inlanes gets a light and a sensor.
 8. **Bells:** each bell becomes a hit target.
 9. **Screen and touch:** a 2.8 inch touch display shows the score, pictures, animations and videos. The player picks a game and changes the settings on it.
-10. **Ambient light:** RGB strips along the sides of the playfield and the diorama's ceiling run effects and palettes.
-11. **Speaker:** the music and up to three effects play at once. The music goes on where an effect interrupted it.
+10. **Flipper buttons:** the flipper buttons work the screen as touch does, by stepping through its controls and pressing one.
+11. **Ambient light:** RGB strips along the sides of the playfield and the diorama's ceiling run effects and palettes.
+12. **Speaker:** the music and up to three effects play at once. The music goes on where an effect interrupted it.
 
 [`docs/features.md`](docs/features.md) compares every feature with the stock machine and lists the modes, the games and the light effects.
 
 ## Playing
 
-The machine starts with an intro film. The player picks a game on the touch screen, and a menu at the screen's edge sets sound and lights during play. Up to four players take turns and enter their names for the high scores.
+The machine starts with an intro film. The player picks a game on the screen, by touch or with the flipper buttons. A menu at the screen's edge sets sound and lights during play. Up to four players take turns and enter their names for the high scores.
 
 ## Games on a memory card
 

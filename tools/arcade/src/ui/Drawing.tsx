@@ -355,7 +355,7 @@ export function Drawing({
     add(hl.through, "sim-through");
     add(hl.hidden, "sim-hidden");
     add(
-      hl.marks.map((m) => m.id),
+      hl.marks.flatMap((m) => [m.id, ...m.also]),
       "sim-target",
     );
     setRings(

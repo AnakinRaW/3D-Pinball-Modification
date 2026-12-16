@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="-3 -10 14.5 20" width="14.5mm" height="20mm">
+ <title>Flipper button: a black knob on the ribbed rod a press pushes through the side wall onto the flipper, the wall to the right of the anchor</title>
+ <style>
+  .button-rod { fill: #2a2a2e; stroke: #000; stroke-width: 0.3; }
+  .button-knob { fill: #141416; stroke: #000; stroke-width: 0.37; }
+  .button-shine { fill: none; stroke: #5a5d66; stroke-width: 0.45; stroke-linecap: round; }
+</style>
+ <rect class="button-rod" x="1.75" y="-4" width="9" height="8" />
+ <rect class="button-rod" x="4.45" y="-4.6" width="0.6" height="9.2" />
+ <rect class="button-rod" x="6.95" y="-4.6" width="0.6" height="9.2" />
+ <rect class="button-rod" x="9.45" y="-4.6" width="0.6" height="9.2" />
+ <path class="button-knob" d="M1.75 -9L-0.75 -9Q-1.75 -9 -1.75 -8L-1.75 8Q-1.75 9 -0.75 9L1.75 9Z" />
+ <path class="button-shine" d="M-1.1 -7.2L-1.1 7.2" />
+</svg>

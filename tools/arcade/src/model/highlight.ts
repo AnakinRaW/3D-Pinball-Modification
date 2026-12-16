@@ -5,6 +5,7 @@ import { lampsOn, seeThrough, shortName, type Playfield } from "./playfield";
 export interface Mark {
   id: string; // the element of the drawing the mark sits on
   label: string;
+  also: string[]; // further pieces of the same part, such as a flipper's button beside its bat, marked under one label
 }
 
 export interface Highlight {
@@ -31,8 +32,10 @@ export function planHighlight(
     const item = pf.items.get(id);
     if (!item) continue;
     const label = shortName(pf, id);
-    // the LEDs of one strip share a label, so it stands once
-    if (!(item.kind === "led" && labels.has(label))) marks.push({ id, label });
+    // the LEDs of one strip share a label, so it stands once, and so do the pieces of one part
+    const named = marks.find((m) => m.label === label);
+    if (item.kind === "placement" && named) named.also.push(id);
+    else if (!(item.kind === "led" && labels.has(label))) marks.push({ id, label, also: [] });
     labels.add(label);
     if (item.kind === "led") lit.add(item.strip);
     if (item.kind === "lamp" || item.kind === "led" || item.kind === "strip") lit.add(id);

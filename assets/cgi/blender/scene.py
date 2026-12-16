@@ -2217,6 +2217,8 @@ SWAG_EDGE = [(10, 292), (60, 270), (120, 235), (160, 195), (185, 160), (205, 150
              (850, 222), (920, 232), (990, 228), (1040, 210), (1080, 200), (1110, 190)]
 MEDALLIONS = [(205, 78, 40), (685, 92, 40), (1083, 110, 40)]     # all three the same size
 NICHE_X0, NICHE_X1 = 1340.0, 1712.0
+FLIPPER_BUTTON_UV = (1240, 230)    # the knob's axis on the side layout: in the gray field's rounded corner under the curtain and behind the red strip before the niche, after the manual
+FLIPPER_BUTTON = {"stem_r": 4.0, "stem": 9.0, "rib": 0.6, "ribs": (3.0, 5.5, 8.0), "disc_r": 9.0, "disc": 3.5, "dome": 1.0}   # mm, by eye
 DRUMMER_SCALE = (1715 - 1414) / (1712 - 1340)     # the drummer shrinks as his niche does along the wall
 def DRUMMER_PX():
     """Layout units a pixel of the niche photo spans: the wall is 1025 pixels high in it, from the table to its top edge."""
@@ -2430,6 +2432,21 @@ def build_outer_sides():
     piece("side-drummer-arm", [(800, 1100), (802, 1142), (692, 1152), (672, 1138), (690, 1120)], 9.4, 9.8, red)
     piece("side-drummer-hand", ell(678, 1136, 17, 17, 16), 9.4, 9.8, skin)
     side_plate("side-ledge", [(1290, 425), (NICHE_X1, 425), (NICHE_X1, 450), (1290, 450)], 0.0, 4.5, c, mat("side-ledge", "#7a1a20", rough=0.5))
+    # the flipper button: a black knob on the ribbed rod that a press pushes through the wall onto the flipper; its
+    # size is by eye
+    y, z = side_point(*FLIPPER_BUTTON_UV)
+    button = mat("flipper-button", "#141416", rough=0.3, coat=0.6)
+    b = FLIPPER_BUTTON
+    for side, face, out in (("left", -8.38, -1.0), ("right", 238.38, 1.0)):
+        name = f"flipper-button-{side}"
+        x0 = face + out * b["stem"]
+        x_cyl(f"{name}-stem", face, x0, y, z, b["stem_r"], b["stem_r"], c, button, verts=24)
+        for d in b["ribs"]:
+            x_cyl(f"{name}-rib", face + out * (d - b["rib"] / 2), face + out * (d + b["rib"] / 2), y, z,
+                  b["stem_r"] + b["rib"], b["stem_r"] + b["rib"], c, button, verts=24)
+        x_cyl(f"{name}-disc", x0, x0 + out * (b["disc"] - b["dome"]), y, z, b["disc_r"], b["disc_r"], c, button)
+        x_cyl(f"{name}-dome", x0 + out * (b["disc"] - b["dome"]), x0 + out * b["disc"], y, z, b["disc_r"], b["disc_r"] - b["dome"] * 1.5, c, button)
+    return y, z
 
 
 # ---------------------------------------------------------------- the cabinet's front
@@ -2551,6 +2568,19 @@ def build_front():
         p = Vector(W(x + PLUNGER_SPRING_R * math.cos(a), mount + PLUNGER_SPRING_WIRE / 2 + t * (PLUNGER_REACH - PLUNGER_SPRING_WIRE), z + PLUNGER_SPRING_R * math.sin(a)))
         pt.co = (*(p - origin), 1.0)
     link(bpy.data.objects.new("plunger-spring", cu), c, steel).location = origin
+
+
+def x_cyl(name, x0, x1, y, z, r0, r1, c, material, verts=48):
+    """A round piece whose axis runs across the machine, from x0 to x1 (mm), with radius r0 at x0 and r1 at x1."""
+    me = bpy.data.meshes.new(name); bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=verts, radius1=r0 / 10, radius2=r1 / 10, depth=abs(x1 - x0) / 10)
+    turn = math.pi / 2 if x1 > x0 else -math.pi / 2
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(turn, 3, "Y"))
+    bmesh.ops.translate(bm, verts=bm.verts, vec=Vector(W((x0 + x1) / 2, y, z)))
+    bm.to_mesh(me); bm.free()
+    o = link(bpy.data.objects.new(name, me), c, material)
+    for p in o.data.polygons: p.use_smooth = abs(p.normal.x) < 0.9
+    return o
 
 
 def build_decorations():
