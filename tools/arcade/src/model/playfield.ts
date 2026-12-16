@@ -14,6 +14,7 @@ interface JsonNode {
   strip?: string;
   lamp?: string;
   part?: string;
+  name?: string;
   label?: string;
   at?: Point;
   rotate?: number;
@@ -55,6 +56,7 @@ export interface Placement {
   kind: "placement";
   id: string;
   part: string;
+  name?: string; // the name pieces of one part share, such as a flipper's bat and its button
   label: string;
   groups: string[]; // the ids of the groups around it, outermost first
   point: Point;
@@ -180,6 +182,7 @@ export function loadPlayfield(text: string): Playfield {
         kind: "placement",
         id: n.id,
         part: n.part,
+        name: n.name,
         label: n.label ?? "",
         groups,
         point: toWorld(doc, n, [0, 0]),
@@ -229,11 +232,13 @@ export function loadPlayfield(text: string): Playfield {
 
 const ACRONYMS: Record<string, string> = { ir: "IR", led: "LED" };
 
-// A short name for a part of the drawing: a strip's name for a strip and its LEDs, otherwise its id in words.
+// A short name for a part of the drawing: a strip's name for a strip and its LEDs, the name a placement
+// gives, otherwise its id in words.
 export function shortName(pf: Playfield, id: string): string {
   const item = pf.items.get(id);
   if (item?.kind === "led") return stripName(pf.items.get(item.strip) as Strip);
   if (item?.kind === "strip") return stripName(item);
+  if (item?.kind === "placement" && item.name) return item.name;
   const s = id
     .split("-")
     .map((w) => ACRONYMS[w] ?? w)

@@ -35,6 +35,8 @@ devices:
   drain:                 { driver: Break beam, component: Drain }
   drain-ball-store:      { driver: Servo, component: Drain }
   display:               { driver: Display and touch, component: Screen }
+  flipper-button-left:   { driver: Flipper buttons, channel: 0, component: Screen }
+  flipper-button-right:  { driver: Flipper buttons, channel: 1, component: Screen }
   speaker:               { driver: Audio, component: Sounds }
 
 # The ramps the switch bar over the drawing hides, so the lamps under them show: each with its name on

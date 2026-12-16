@@ -126,6 +126,7 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 | A video plays only while its mode's slide shows. | [Video owner](firmware/components/video-player.md#owner) |
 | The game learns when a video has played to its end. | [End of a video](firmware/components/video-player.md#end-of-a-video) |
 | The game reacts when the player taps or holds the screen, or presses a button on it. The game knows where the screen was touched. | [Touch](firmware/components/screen.md#touch), [touch driver](firmware/drivers/touch.md#driver-events), [screen in a game file](firmware/game-files.md#screen) |
+| The player works the host's pages, the dialogs, the keyboard and a game's choice with the flipper buttons, without a finger on the screen. A game reacts to a flipper press that no control took. | [Flipper buttons](firmware/components/screen.md#flipper-buttons), [events in a game file](firmware/game-files.md#events) |
 | The picture comes back after a supply dip has reset the panel. | [Display driver](firmware/drivers/display.md#device-faults), [reset](parts/display/design.md#reset) |
 
 ## Menu and settings

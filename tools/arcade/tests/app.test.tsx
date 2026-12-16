@@ -233,7 +233,7 @@ describe("the Features view", () => {
   });
 
   it("lights a strip's feature and lays no darkening over the drawing", () => {
-    click($('[data-key="feature-10"]'));
+    click($('[data-key="feature-11"]'));
     expect(
       svg()
         .querySelector('[id="lights-ceiling"]')!
@@ -258,7 +258,7 @@ describe("the Features view", () => {
     expect($(".feature-card")!.textContent).toContain(
       "seesaw separates the two balls",
     );
-    click($('[data-key="feature-11"]'));
+    click($('[data-key="feature-12"]'));
     expect(apron()).toBe(true);
     click($('[data-key="feature-2"]'));
     expect(apron()).toBe(false);

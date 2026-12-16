@@ -889,11 +889,22 @@
         {
          "id": "flipper-left-bat",
          "part": "flipper",
+         "name": "Flipper left",
          "at": [
           85.046,
           371.46
          ],
          "label": "Flipper left"
+        },
+        {
+         "id": "flipper-button-left",
+         "part": "flipper-button",
+         "name": "Flipper left",
+         "at": [
+          -19.13,
+          332.64
+         ],
+         "label": "Flipper button left, a knob on the outside of the left wall in the gray field's corner before the drummer's niche, after the kit manual"
         }
        ]
       },
@@ -914,12 +925,24 @@
         {
          "id": "flipper-right-bat",
          "part": "flipper",
+         "name": "Flipper right",
          "at": [
           132.029,
           371.46
          ],
          "mirror": true,
          "label": "Flipper right"
+        },
+        {
+         "id": "flipper-button-right",
+         "part": "flipper-button",
+         "name": "Flipper right",
+         "at": [
+          249.13,
+          332.64
+         ],
+         "mirror": true,
+         "label": "Flipper button right, a knob on the outside of the right wall in the gray field's corner before the drummer's niche, after the kit manual"
         }
        ]
       }
@@ -2466,6 +2489,16 @@
   },
   {
    "n": 10,
+   "feature": "Flipper buttons",
+   "targets": [
+    "flipper-left-bat",
+    "flipper-right-bat",
+    "flipper-button-left",
+    "flipper-button-right"
+   ]
+  },
+  {
+   "n": 11,
    "feature": "Ambient light",
    "targets": [
     "led-a-21",
@@ -2475,7 +2508,7 @@
    ]
   },
   {
-   "n": 11,
+   "n": 12,
    "feature": "Speaker",
    "targets": [
     "speaker"

@@ -24,7 +24,8 @@ NAMED_IDS = (("backbox-b20", "dio-b20"), ("backbox-scene", "dio-scene"), ("backb
              ("plunger-", "shooter-lane-floor"), ("shooter-floor", "shooter-lane-floor"),
              ("separator-left", "separator-left"), ("separator-right", "separator-right"),
              ("crocodile-", "ramp-kicker"), ("store-", "drain-ball-store"), ("lane-", "ramp-blue"),
-             ("deco-spinner-", "lane-guides-left"))
+             ("deco-spinner-", "lane-guides-left"),
+             ("flipper-button-left", "flipper-button-left"), ("flipper-button-right", "flipper-button-right"))
 # parts that come in a left and a right copy go by name and by the side of the board they stand on
 SIDED_IDS = (("sling-rubber", ("slingshot-left", "slingshot-right")),)
 MIDDLE_X = 108.5               # mm, the board's middle in the drawing

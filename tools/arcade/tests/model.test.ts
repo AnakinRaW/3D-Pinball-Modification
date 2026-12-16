@@ -269,6 +269,14 @@ describe("highlight", () => {
     expect(h.lit).toEqual(expect.arrayContaining(["lights-perimeter-left", "lights-perimeter-right", "lights-ceiling"]));
   });
 
+  it("marks a flipper's bat and button under one label", () => {
+    const h = planHighlight(pf, ["flipper-left-bat", "flipper-right-bat", "flipper-button-left", "flipper-button-right"]);
+    expect(h.marks.map((m) => [m.label, m.also])).toEqual([
+      ["Flipper left", ["flipper-button-left"]],
+      ["Flipper right", ["flipper-button-right"]],
+    ]);
+  });
+
   it("keeps labels apart and inside the drawing", () => {
     const vb = pf.viewBox;
     for (const f of model.features.placed) {
