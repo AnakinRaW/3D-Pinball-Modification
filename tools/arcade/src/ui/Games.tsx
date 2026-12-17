@@ -9,7 +9,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { joinPath, upload } from "../link/card-link";
 import { installOf, readCardGames, readMachineGames, type DirectoryHandle, type GameEntry, type GameSource } from "../model/games";
-import { checkGame, loadGameCheck, problemLine, type GameCheck } from "../sim/game-check";
+import { checkGame, loadGameCheck, mistakesOf, problemLine, type GameCheck } from "../sim/game-check";
 import { sources } from "../sources";
 import type { Model, State } from "../state";
 import { connection } from "./machine/connection";
@@ -34,7 +34,7 @@ async function checkGames(games: GameEntry[]) {
 }
 
 // how many mistakes the firmware finds in a game, 0 before its check
-const mistakes = (g: GameEntry): number => gameChecks.value.get(g)?.problems.length ?? 0;
+const mistakes = (g: GameEntry): number => mistakesOf(gameChecks.value.get(g)).length;
 
 // what the last install did, or why it failed
 const installed = signal<{ key: string; text: string; failed: boolean } | null>(null);
@@ -321,7 +321,7 @@ function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; s
   }
   const hue = gameHue(game);
   const check = gameChecks.value.get(game);
-  const problems = check?.problems ?? [];
+  const problems = mistakesOf(check);
   return (
     <div
       class={`game-hero${inLineUp ? " cover selected" : ""}`}

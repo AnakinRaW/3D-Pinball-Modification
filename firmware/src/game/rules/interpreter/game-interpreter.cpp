@@ -2487,6 +2487,9 @@ FASTRUN void GameInterpreter::handle(const RuleEvent& e) {
     if (e.id == NO_EVENT) {
         return;
     }
+    if (watcher != nullptr) {
+        watcher->took(e);
+    }
     fields[0] = e.source;
     fields[1] = e.value;
     fields[2] = int32_t(uint32_t(e.value) & TOUCH_X_MASK);
@@ -2577,6 +2580,9 @@ FASTRUN bool GameInterpreter::handleIn(ModeRun& run, const RuleEvent& e) {
 
 FASTRUN void GameInterpreter::runHandler(uint16_t handler) {
     const Handler& h = handlers[handler];
+    if (watcher != nullptr) {
+        watcher->ran(handler);
+    }
     if (h.afterUs == 0) {
         runLines(h.first, h.count, h.mode);
         return;

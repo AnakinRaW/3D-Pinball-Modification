@@ -46,6 +46,20 @@ protected:
     ~GameSource() = default;
 };
 
+/// Follows what a game's rules do, for a check that plays the game.
+class RuleWatch {
+public:
+    /// Notes an event the rules take, before any mode hears it.
+    virtual void took(const RuleEvent& e) = 0;
+
+    /// Notes a handler whose event came and whose condition held, by its place among the
+    /// interpreter's handlers.
+    virtual void ran(uint16_t handler) = 0;
+
+protected:
+    ~RuleWatch() = default;
+};
+
 /// Places a rule object of type T in memory set aside for N of them, once, when the game is
 /// checked.
 template <typename T, size_t N> class RulePool {
@@ -289,8 +303,17 @@ public:
     /// Gets how many events the rules raised that were dropped since the game started.
     uint32_t droppedEvents() const { return scheduler.dropped(); }
 
+    /// Hands every event the rules take and every handler they run to a watcher.
+    ///
+    /// @param w  The watcher, nullptr for none.
+    /// @note     A check by playing watches the rules itself while it runs and then hands them
+    ///           back to @p w.
+    void watch(RuleWatch* w) { watcher = w; }
+
 private:
     friend class InterpretedMode;
+    friend class RuleAnalysis;
+    friend class RandomPlay;
 
     /// The fields of an event the expressions read: source, value, x and y.
     static constexpr uint8_t FIELDS = 4;
@@ -942,4 +965,5 @@ private:
     FileProblem first = {};
     char firstText[MISTAKE_BYTES] = {};
     uint16_t mistakes = 0;
+    RuleWatch* watcher = nullptr;   // follows the rules for a check by playing, nullptr for none
 };

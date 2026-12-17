@@ -36,7 +36,7 @@ Without Emscripten the app starts with the module it has.
 | `npm run wasm` | Builds the module from [`firmware/sim`](../../firmware/sim/) into `src/wasm/` |
 | `npm test` | Runs the Vitest tests. Without the module the firmware's tests are skipped |
 | `npm run build` | Checks the types and writes the app to `dist/` |
-| `npm run check-game -- <folder>` | Prints every mistake the firmware's loader finds in a game's folder and exits with 1 where it finds one |
+| `npm run check-game -- <folder>` | Prints every mistake the firmware's loader finds in a game's folder and every warning of the rule analysis, and exits with 1 where it finds a mistake. `--strict` fails on a warning, `--play <runs>` plays the game with random events |
 | `python scripts/figures.py` | Writes the currents of the models into `config/figures.json` |
 | `python scripts/servo-drawing.py <servo.glb>` | Traces the servo's drawing from its CAD model |
 
