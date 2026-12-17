@@ -16,6 +16,8 @@ export interface FakeOptions {
   damageGetChunks?: number[];
   // the chunks of every GET, counted the same way, in whose place the card fails the read
   failGetChunks?: number[];
+  // the chunks of every GET, counted the same way, that never arrive, line and bytes
+  loseGetChunks?: number[];
   // the files the firmware takes from the card, each with the bytes it expects; a seed counts as
   // OK wherever the card holds it
   resources?: { path: string; bytes: Uint8Array; seed?: boolean }[];
@@ -31,6 +33,8 @@ export class FakeProgram implements Channel {
   restarts = 0;
   // the paths a running game uses, which refuse changes as the firmware's guard does
   guarded = new Set<string>();
+  // whether the chunks of a GET name their place in the file, as older firmware does not
+  chunkPlaces = true;
   private input = new Uint8Array(0);
   private writing: { path: string; size: number; data: Uint8Array; done: number } | null = null;
   private damaged = 0;
@@ -38,6 +42,11 @@ export class FakeProgram implements Channel {
 
   constructor(private readonly options: FakeOptions = {}) {
     if (options.greeting) this.say("CARD READY");
+  }
+
+  // Gets the end of a chunk's line that names its place in the file.
+  private place(at: number): string {
+    return this.chunkPlaces ? ` ${at}` : "";
   }
 
   private say(line: string, after?: Uint8Array) {
@@ -112,14 +121,15 @@ export class FakeProgram implements Channel {
         if (this.options.failGetChunks?.includes(n)) return this.say("CARD FAIL the card did not give the file");
         const part = file.subarray(at, at + SEND_BYTES);
         const crc = crc32(part).toString(16).padStart(8, "0");
+        if (this.options.loseGetChunks?.includes(n)) continue;
         if (this.options.damageGetChunks?.includes(n)) {
           const damaged = part.slice();
           damaged[0] ^= 0xff;
-          this.say(`CARD DATA ${part.length} ${crc}`, damaged);
+          this.say(`CARD DATA ${part.length} ${crc}${this.place(at)}`, damaged);
           this.reader.push(part.subarray(0, Math.min(100, part.length)).map((b) => (b === 10 ? 11 : b)));
           continue;
         }
-        this.say(`CARD DATA ${part.length} ${crc}`, part);
+        this.say(`CARD DATA ${part.length} ${crc}${this.place(at)}`, part);
       }
       return this.say(`CARD DONE ${file.length}`);
     }

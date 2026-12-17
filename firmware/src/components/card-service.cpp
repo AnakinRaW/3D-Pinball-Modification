@@ -458,8 +458,9 @@ void CardService::sendRead() {
             readCrcAt = readAt;
         }
         char line[DATA_LINE_BYTES];
-        const int length = snprintf(line, sizeof line, "CARD DATA %u %08lx\n", unsigned(n),
-                                    static_cast<unsigned long>(readCrc));
+        const int length =
+            snprintf(line, sizeof line, "CARD DATA %u %08lx %lu\n", unsigned(n),
+                     static_cast<unsigned long>(readCrc), static_cast<unsigned long>(sent));
         if (!link.answer(reinterpret_cast<const uint8_t*>(line), size_t(length), chunk + readAt,
                          n)) {
             return;

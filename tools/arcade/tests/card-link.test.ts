@@ -108,6 +108,28 @@ describe("get", () => {
     expect(await link.list("/video")).toEqual([{ name: "a.rgb", dir: false, bytes: file.length }]);
   });
 
+  it("takes a file up again from the bytes it has after a chunk that went missing", async () => {
+    // The first get loses chunk 2, so chunk 3 names a place past the bytes received.
+    const program = new FakeProgram({ loseGetChunks: [2] });
+    const file = large(SEND_BYTES * 5 + 9);
+    program.files.set("/video/a.rgb", file);
+    const link = new CardLink(program);
+    expect(await link.get("/video/a.rgb")).toEqual(file);
+    expect(program.commands.filter((c) => c.startsWith("CARD GET"))).toEqual([
+      "CARD GET /video/a.rgb",
+      `CARD GET /video/a.rgb\t${SEND_BYTES * 2}`,
+    ]);
+    expect(await link.list("/video")).toEqual([{ name: "a.rgb", dir: false, bytes: file.length }]);
+  });
+
+  it("takes the chunks of firmware that names no place", async () => {
+    const program = new FakeProgram();
+    const file = large(SEND_BYTES * 2 + 3);
+    program.files.set("/a.bin", file);
+    program.chunkPlaces = false;
+    expect(await new CardLink(program).get("/a.bin")).toEqual(file);
+  });
+
   it("gives up once the file breaks off again and again at the same chunk", async () => {
     // Each get from the second chunk on sends two chunks, the first of them damaged.
     const program = new FakeProgram({ damageGetChunks: [1, 3, 5, 7] });

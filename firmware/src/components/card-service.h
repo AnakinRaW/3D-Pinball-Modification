@@ -85,10 +85,12 @@ public:
     /// "CARD END <entries>" after the last. "CARD CHECK" answers "CARD RESOURCE <OK, MISSING or
     /// OUTDATED> <path>" for each resource, after reading the whole file for its checksum, and
     /// "CARD END <resources>" after the last.
-    /// "CARD GET <path>" answers "CARD SIZE <bytes>", then "CARD DATA <bytes> <crc32>" followed by
-    /// that many bytes for each chunk, then "CARD DONE <bytes>". A missing file reads as empty.
-    /// "CARD GET <path><tab><from>" sends the chunks from byte <from> on, with the same SIZE and
-    /// DONE, so a computer that lost a chunk takes up the file where it broke off.
+    /// "CARD GET <path>" answers "CARD SIZE <bytes>", then "CARD DATA <bytes> <crc32> <at>"
+    /// followed by that many bytes for each chunk, <at> being the chunk's place in the file, then
+    /// "CARD DONE <bytes>". A missing file reads as empty. "CARD GET <path><tab><from>" sends the
+    /// chunks from byte <from> on, with the same SIZE and DONE, so a computer that lost a chunk
+    /// takes up the file where it broke off. The place of each chunk shows a chunk that went
+    /// missing on the way.
     /// "CARD PUT <path> <bytes>" starts a file, which "CARD OPEN" answers, or "CARD DONE 0" for an
     /// empty file. "CARD DATA <bytes> <crc32>" followed by that many bytes is answered by
     /// "CARD OK <bytes so far>" once they are on the card, or by "CARD DONE <bytes>" for the last
@@ -148,8 +150,8 @@ public:
 
 private:
     static constexpr size_t CACHE_LINE_BYTES = 32;   // the processor's cache line
-    /// The line ahead of a chunk GET sends, "CARD DATA 4096 0123abcd" with its end
-    static constexpr size_t DATA_LINE_BYTES = 32;
+    /// The line ahead of a chunk GET sends, "CARD DATA 4096 0123abcd 4294967295" with its end
+    static constexpr size_t DATA_LINE_BYTES = 40;
 
     /// What update() waits for.
     enum class State : uint8_t {

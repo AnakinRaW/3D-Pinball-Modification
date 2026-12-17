@@ -467,8 +467,8 @@ static std::string getAnswer(const std::string& file, size_t from = 0) {
     for (size_t at = from; at < file.size(); at += CardService::SEND_BYTES) {
         const std::string part = file.substr(at, CardService::SEND_BYTES);
         char line[64];
-        snprintf(line, sizeof line, "CARD DATA %u %08x\n", unsigned(part.size()),
-                 unsigned(crc(part)));
+        snprintf(line, sizeof line, "CARD DATA %u %08x %u\n", unsigned(part.size()),
+                 unsigned(crc(part)), unsigned(at));
         out += line + part;
     }
     return out + "CARD DONE " + std::to_string(file.size()) + "\n";

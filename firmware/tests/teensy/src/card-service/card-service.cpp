@@ -202,8 +202,16 @@ static void testCard() {
     while (matched < FILE_BYTES) {
         const uint8_t* line = find(at, "CARD DATA ");
         const uint8_t* end =
-            line != nullptr ? static_cast<const uint8_t*>(memchr(line, '\n', 32)) : nullptr;
+            line != nullptr ? static_cast<const uint8_t*>(memchr(line, '\n', 48)) : nullptr;
         if (end == nullptr) {
+            break;
+        }
+        // The line ends in the chunk's place in the file.
+        const uint8_t* place = end;
+        while (place > line && place[-1] != ' ') {
+            --place;
+        }
+        if (strtoul(reinterpret_cast<const char*>(place), nullptr, 10) != matched) {
             break;
         }
         const size_t k = FILE_BYTES - matched < CardService::SEND_BYTES ? FILE_BYTES - matched

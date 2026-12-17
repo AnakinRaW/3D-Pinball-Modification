@@ -4,13 +4,13 @@ The card service lets a computer on the USB cable list, read, write and delete t
 
 ## Transfer
 
-Every command and every answer is a line that starts with `CARD`. A file travels to the card in chunks of up to 32 KB and comes back in chunks of 4 KB. The card takes a fixed time to close the file after every chunk it writes, so a larger chunk copies faster. A file going back is read from the card 32 KB at a time. Up to three of its chunks leave in one pass of the main loop, as many as the 16 KB of answers waiting for USB hold. Each chunk carries a CRC-32, the checksum that Python's `zlib.crc32()` computes. A chunk going to the card whose checksum does not match is sent again. A file coming back that breaks off, with a damaged chunk or a read the card failed, is taken up again from its last whole chunk.
+Every command and every answer is a line that starts with `CARD`. A file travels to the card in chunks of up to 32 KB and comes back in chunks of 4 KB. The card takes a fixed time to close the file after every chunk it writes, so a larger chunk copies faster. A file going back is read from the card 32 KB at a time. Up to three of its chunks leave in one pass of the main loop, as many as the 16 KB of answers waiting for USB hold. Each chunk carries a CRC-32, the checksum that Python's `zlib.crc32()` computes. A chunk going to the card whose checksum does not match is sent again. A chunk coming back also names its place in the file, so a chunk lost on the way shows. A file coming back is taken up again from its last whole chunk where a chunk arrives damaged or out of place, or where the card fails a read.
 
 | Command | Answer |
 |---|---|
 | `CARD HELLO <word>` | `CARD HELLO <word> READY <version> <debug or release>`, or `CARD HELLO <word> FAIL <reason>` while the card counts as failed |
 | `CARD LIST <path>` | `CARD ENTRY <D or F> <bytes> <name>` for each entry of the directory, then `CARD END <entries>` |
-| `CARD GET <path>` | `CARD SIZE <bytes>`, then `CARD DATA <bytes> <crc32>` followed by the bytes for each chunk, then `CARD DONE <bytes>` |
+| `CARD GET <path>` | `CARD SIZE <bytes>`, then `CARD DATA <bytes> <crc32> <place>` followed by the bytes for each chunk, then `CARD DONE <bytes>`. The place is the chunk's first byte in the file |
 | `CARD GET <path><tab><from>` | The same answer with the chunks from byte `<from>` on |
 | `CARD PUT <path> <bytes>` | `CARD OPEN`, or `CARD DONE 0` for an empty file |
 | `CARD DATA <bytes> <crc32>`, followed by the bytes | `CARD OK <bytes so far>`, or `CARD DONE <bytes>` after the last chunk |

@@ -15,6 +15,9 @@ export const RESUMES = 3;
 // the wait before a get takes up a file whose read the card failed, while the card starts anew
 export const RESUME_PAUSE_MS = 200;
 const PREFIX = "CARD ";
+// the line ahead of a chunk GET sends: its bytes, its checksum and its place in the file, which
+// older firmware leaves out
+const DATA_LINE = /^DATA (\d+) ([0-9a-f]{8})(?: (\d+))?$/;
 
 // the machine config on the card, and the files a write passes through
 export const CONFIG_PATH = "/config.yml";
@@ -278,12 +281,18 @@ export class CardLink {
       const text = await this.answer();
       if (text === `DONE ${out.length}` && at === out.length) return null;
       if (text.startsWith("FAIL the card")) return text;
-      const chunk = /^DATA (\d+) ([0-9a-f]{8})$/.exec(text);
+      const chunk = DATA_LINE.exec(text);
       if (!chunk) throw new LinkError(`${path}: ${text}`);
       const bytes = await this.channel.reader.bytes(Number(chunk[1]), ANSWER_TIMEOUT_MS);
       if (crc32(bytes) !== parseInt(chunk[2], 16)) {
         await this.passAnswer();
         return "a chunk came damaged";
+      }
+      // A chunk whose place differs from the bytes received follows one that went missing on the
+      // way. Older firmware names no place.
+      if (chunk[3] !== undefined && Number(chunk[3]) !== at) {
+        await this.passAnswer();
+        return "a chunk went missing";
       }
       if (at + bytes.length > out.length) throw new LinkError(`${path}: more bytes than the file holds`);
       out.set(bytes, at);
@@ -301,7 +310,7 @@ export class CardLink {
       if (start < 0) continue;
       const text = line.slice(start + PREFIX.length);
       if (/^DONE \d+$/.test(text) || text.startsWith("FAIL")) return;
-      const chunk = /^DATA (\d+) [0-9a-f]{8}$/.exec(text);
+      const chunk = DATA_LINE.exec(text);
       if (chunk) await this.channel.reader.bytes(Number(chunk[1]), ANSWER_TIMEOUT_MS);
     }
   }
