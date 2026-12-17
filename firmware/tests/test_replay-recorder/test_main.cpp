@@ -22,6 +22,9 @@
 //   early       a game that starts before the folder is listed is recorded once it is, with the
 //               entries before counted as lost, and one that stops before leaves no replay
 //   next-game   a game that starts while the last is recorded closes the last replay
+//   listener    a listener hears the replay's opening with the size after its header, each entry
+//               the file holds after that, a lost record and a limit record among them, and its
+//               end with the length, and the recorder tells the game's time and flushes on demand
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -737,6 +740,109 @@ static void testNextGame() {
     TEST_ASSERT_TRUE(next.find("\"lengthUs\": 200\n}\n") != std::string::npos);
 }
 
+// Keeps what a listener hears, the file's text rebuilt from it beside.
+struct TestListener : ReplayListener {
+    std::vector<std::string> paths;
+    std::vector<uint32_t> sizes;
+    std::vector<std::string> entries;
+    std::vector<uint64_t> lengths;
+
+    void opened(const char* path, uint32_t bytes) override {
+        paths.emplace_back(path);
+        sizes.push_back(bytes);
+    }
+    void added(const char* entry, size_t n) override {
+        TEST_ASSERT_TRUE(memchr(entry, '\n', n) == nullptr);
+        entries.emplace_back(entry, n);
+    }
+    void closed(uint64_t lengthUs) override { lengths.push_back(lengthUs); }
+
+    // Gets the entries as the file holds them behind the header.
+    std::string asFile() const {
+        std::string out;
+        for (size_t i = 0; i < entries.size(); ++i) {
+            out += (i > 0 ? ",\n    " : "    ") + entries[i];
+        }
+        return out;
+    }
+};
+
+static void testListener() {
+    Rig rig(smallBuffer, sizeof smallBuffer);
+    TestListener heard;
+    rig.recorder.listen(&heard);
+    rig.begin();
+    const TestGame game("free-play", "Free Play");
+    TEST_ASSERT_EQUAL_UINT64(0, rig.recorder.gameUs());
+    GPT2_CNT = 1000;
+    rig.recorder.started(game, 9, GPT2_CNT);
+    TEST_ASSERT_EQUAL_size_t(1, heard.paths.size());
+    TEST_ASSERT_EQUAL_STRING(rig.recorder.path(), heard.paths[0].c_str());
+    TEST_ASSERT_EQUAL_UINT32(rig.recorder.fileBytes(), heard.sizes[0]);
+    GPT2_CNT = 1250;
+    TEST_ASSERT_EQUAL_UINT64(250, rig.recorder.gameUs());
+
+    // flush() writes the header within a pass, before a second has passed.
+    rig.recorder.flush();
+    rig.settle();
+    TEST_ASSERT_EQUAL_size_t(heard.sizes[0], rig.file(rig.recorder.path()).size());
+
+    // The buffer fills without a pass, so entries go lost, and the one that fits again brings
+    // the lost record along.
+    constexpr uint32_t EVENTS = 30;   // more entries than the small buffer holds
+    for (uint32_t i = 0; i < EVENTS; ++i) {
+        GPT2_CNT = GPT2_CNT + 10;
+        rig.event(DriverEventType::SOLENOID_HIT, 0, i);
+    }
+    TEST_ASSERT_GREATER_THAN_UINT32(0, rig.recorder.lostEntries());
+    rig.drain();
+    rig.event(DriverEventType::SOLENOID_HIT, 0, EVENTS);
+    rig.recorder.scored(0, 40, GPT2_CNT);
+    GPT2_CNT = GPT2_CNT + 100;
+    rig.recorder.entered(GameHost::Phase::STOPPED, GPT2_CNT);
+    const uint64_t lengthUs = GPT2_CNT - 1000;
+    rig.drain();
+
+    const std::string text = rig.file(rig.recorder.path());
+    TEST_ASSERT_EQUAL_size_t(1, count(heard.asFile(), "\"record\":\"lost\""));
+    const std::string closing = "\n  ],\n  \"lengthUs\": " + std::to_string(lengthUs) + "\n}\n";
+    TEST_ASSERT_EQUAL_STRING(text.c_str(),
+                             (text.substr(0, heard.sizes[0]) + heard.asFile() + closing).c_str());
+    TEST_ASSERT_EQUAL_size_t(1, heard.lengths.size());
+    TEST_ASSERT_EQUAL_UINT64(lengthUs, heard.lengths[0]);
+    TEST_ASSERT_EQUAL_UINT64(0, rig.recorder.gameUs());
+
+    // A replay that reaches its limit ends with the limit record the listener hears as well.
+    Rig full;
+    TestListener limited;
+    full.recorder.listen(&limited);
+    full.begin();
+    full.recorder.started(game, 1, GPT2_CNT);
+    uint32_t added = 0;
+    while (full.recorder.recording() && added < FILL_MAX) {
+        GPT2_CNT = GPT2_CNT + 10;
+        full.event(DriverEventType::SOLENOID_HIT, 1, added);
+        added = added + 1;
+        if (added % FILL_STEP == 0) {
+            full.step();
+        }
+    }
+    TEST_ASSERT_FALSE(full.recorder.recording());
+    const std::string last = limited.entries.back();
+    const std::string limitRecord = ",\"record\":\"limit\"}";
+    TEST_ASSERT_TRUE(
+        last.size() > limitRecord.size() &&
+        last.compare(last.size() - limitRecord.size(), limitRecord.size(), limitRecord) == 0);
+    TEST_ASSERT_EQUAL_size_t(1, limited.lengths.size());
+
+    // Without a listener the recorder records as before.
+    rig.recorder.listen(nullptr);
+    rig.recorder.started(game, 2, GPT2_CNT);
+    rig.event(DriverEventType::SOLENOID_HIT, 0, 0);
+    TEST_ASSERT_EQUAL_size_t(1, heard.paths.size());
+    TEST_ASSERT_TRUE(rig.recorder.recording());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testName);
@@ -754,5 +860,6 @@ int main() {
     RUN_TEST(testGuard);
     RUN_TEST(testEarly);
     RUN_TEST(testNextGame);
+    RUN_TEST(testListener);
     return UNITY_END();
 }

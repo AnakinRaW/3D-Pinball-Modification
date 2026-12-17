@@ -1,6 +1,6 @@
 // The Replays view: the machine's replays from the card in the Teensy and runs opened from files,
-// played back on the simulated machine. Live, which shows the game the machine runs now, has no
-// function yet. The list stands on the left, the machine in 3D or as the
+// played back on the simulated machine, and Follow, which plays the game the machine runs now from
+// the moment it is pressed. The list stands on the left, the machine in 3D or as the
 // drawing in the middle, and on the right the side column in the look of the machine's screens: the
 // game's name, the display, the clock with its pace and its seek bar, and the game as the replay's
 // records leave it at the clock's time. The firmware plays the replay's events, so the lamps, the
@@ -14,6 +14,7 @@ import { gameAt, gameAtEnd } from "../../sim/replays";
 import { SPEEDS } from "../../sim/run";
 import type { Model, State } from "../../state";
 import { cardChanged, connection, noCard } from "../machine/connection";
+import { live, startFollow, stopFollow } from "./live-state";
 import { PlayDisplay } from "../play/Play";
 import { MachineStage } from "../studio/MachineStage";
 import { shown } from "../studio/tabs/simulate/ball-state";
@@ -116,6 +117,7 @@ function ReplayList({ state }: { state: State }) {
   const changed = cardChanged.value;
   useEffect(() => void readCard(), [linked, changed]);
   const title = (game: string) => state.games.value.find((g) => g.source === "firmware" && g.id === game)?.title ?? (game || "Run");
+  const following = live.value.state !== "off";
   return (
     <aside class="replays-list">
       <header class="play-marquee">
@@ -177,10 +179,22 @@ function ReplayList({ state }: { state: State }) {
           <div class="replays-head">
             <h3>Live</h3>
           </div>
-          <button class="plate replays-open quiet" data-action="replays-live" disabled>
-            <span class="glyph" data-glyph="play" aria-hidden="true" />
-            Follow
+          <button
+            class={`plate replays-open${following ? "" : " quiet"}`}
+            data-action="replays-live"
+            aria-pressed={following}
+            disabled={!linked || !!loading.value}
+            title={linked ? "Play the game the machine runs now" : noCard()}
+            onClick={() => (following ? stopFollow() : startFollow())}
+          >
+            <span class="glyph" data-glyph={following ? "pause" : "play"} aria-hidden="true" />
+            {following ? "Stop" : "Follow"}
           </button>
+          {following && (
+            <p class={live.value.state === "failed" ? "replays-error" : "replays-muted"} data-testid="replays-live-state">
+              {live.value.text}
+            </p>
+          )}
         </section>
       </div>
     </aside>
@@ -190,7 +204,7 @@ function ReplayList({ state }: { state: State }) {
 // The clock of the replay that plays: play and pause, back to the start, the pace and the seek bar.
 function ReplayClock({ model, state }: { model: Model; state: State }) {
   const r = replay.value;
-  const on = power.value === "on" && !!r;
+  const on = power.value === "on" && !!r && !r.live;
   const ended = !!r && position.value >= r.run.lengthUs;
   const go = () => {
     if (!r) return;

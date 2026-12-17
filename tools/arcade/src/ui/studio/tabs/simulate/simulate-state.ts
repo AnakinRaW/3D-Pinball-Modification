@@ -16,6 +16,7 @@ import { nowUs, spanUs, type LoggedEvent } from "../../../../sim/feed";
 import { COIL_PARTS, ROTOR_STEPS, partEvent } from "../../../../sim/host";
 import type { LayoutModule } from "../../../../sim/layouts";
 import { drawingColors, fillSkipped, loadLights, readChains } from "../../../../sim/lights";
+import type { LiveClock } from "../../../../sim/live";
 import { drawSeed, type BallPlace, type Recording, type VirtualFeature } from "../../../../sim/recording";
 import { GAME_STAGES, Recorder, ballAt, runFast, runToGame, startPlayback, virtualSum, type RunModule } from "../../../../sim/run";
 import { putOnCard, type CardFile } from "../../../../sim/screen";
@@ -66,8 +67,9 @@ export const toggle = signal(0);
 // The clock: paused, and the pace as a share of real time.
 export const paused = signal(false);
 export const speed = signal(1);
-// the run that plays back, and the module's time in µs at which its game started
-export const replay = signal<{ run: Recording; startUs: number } | null>(null);
+// the run that plays back, the module's time in µs at which its game started, and for a run that
+// follows the machine live the clock it plays to
+export const replay = signal<{ run: Recording; startUs: number; live?: LiveClock } | null>(null);
 // the run recorded while a game runs live: its game's start and the events it holds so far
 export const recording = signal<{ startUs: number; events: number } | null>(null);
 // the run recorded last, finished when the next game started or the machine went off
@@ -238,7 +240,7 @@ export async function playRun(run: Recording, atUs = 0): Promise<string | null> 
 export async function seek(toUs: number, model: Model, state: Pick<State, "glow" | "game">): Promise<void> {
   const r = replay.value;
   const m = machine.value;
-  if (!r || !m || busy.value) return;
+  if (!r || !m || busy.value || r.live) return;
   const target = Math.max(0, Math.min(toUs, r.run.lengthUs));
   if (target >= position.value) {
     busy.value = true;
@@ -349,7 +351,7 @@ function updatePosition(m: SimulateModule): void {
     virtualScore.value = virtualSum(r.run, "spinner", position.value);
     trackPlace.value = ballAt(r.run, position.value);
   }
-  if (r && position.value >= r.run.lengthUs && m.feedPending() === 0) paused.value = true;
+  if (r && !r.live && position.value >= r.run.lengthUs && m.feedPending() === 0) paused.value = true;
 }
 
 // Hands the views what the machine shows after a run of passes.

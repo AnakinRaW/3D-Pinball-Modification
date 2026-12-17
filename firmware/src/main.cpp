@@ -48,6 +48,7 @@
 #include "host/main-helpers.h"
 #include "host/operator-test.h"
 #include "host/replay-recorder.h"
+#include "host/replay-watch.h"
 #include "host/status-lines.h"
 #include "host/screen-access.h"
 #include "host/views/view-files.h"
@@ -103,6 +104,7 @@ constexpr char LOG_SECOND[] = "/log-b.txt";   // logging.md: the log's second fi
 EXTMEM static uint8_t logBuffer[Logger::BUFFER_BYTES];
 EXTMEM static uint8_t replayBuffer[ReplayRecorder::BUFFER_BYTES];
 EXTMEM static char replayConfig[ReplayRecorder::CONFIG_BYTES];
+EXTMEM static uint8_t replayWatchQueue[ReplayWatch::QUEUE_BYTES];
 static char firmwareName[FIRMWARE_NAME_BYTES];
 
 static Watchdog watchdog;
@@ -391,6 +393,11 @@ static void runMainTask(void*) {
     if (!commands.add(StatusLines::PREFIX, statusLines)) {
         logWarning("main", "the status lines take no command from the computer");
     }
+    // A computer follows the running game through the replay the recorder writes.
+    static ReplayWatch replayWatch(replays, usbPort, replayWatchQueue, sizeof replayWatchQueue);
+    if (!commands.add(ReplayWatch::PREFIX, replayWatch)) {
+        logWarning("main", "the replay watch takes no command from the computer");
+    }
 
     sounds.configure(soundSettings(config));
     sounds.begin();
@@ -441,6 +448,7 @@ static void runMainTask(void*) {
         cardService.update();
         logger.update();
         replays.update();
+        replayWatch.update();
         screen.render();
         lamps.update(nowUs());
         sendDebugLog();

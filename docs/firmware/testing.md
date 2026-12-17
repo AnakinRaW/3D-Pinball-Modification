@@ -1369,8 +1369,24 @@ The program `replay-recorder` checks the [replay recorder](../../firmware/src/ho
 | `guard` | computer | Record a game through its phases | The replay's path is guarded at the start and the guard lifted at the stop, once each |
 | `early` | computer | Start a game before the folder's listing has ended, add an event, a score, a ball, a mode and a phase, then let the listing end. Start another game and stop it before its listing ends | The first game records into the number after the folder's highest once the listing has ended. Its replay begins with a lost record that counts the event, the score, the ball and the mode, then the phase it had reached. The second game leaves no replay |
 | `next-game` | computer | Start a game while the last is still recorded | The last replay closes with its length at the new start, and the new game records into the next number |
+| `listener` | computer | Record a game with a listener through a driver event, a lost record, a score and its stop, then fill a replay to its limit, then record without a listener | The listener hears the path and the size once the header is written, every entry exactly as the file holds it, and the game's length at the stop. The game's time counts from the start and is 0 once the game stopped. The full replay's limit record reaches the listener, and the game without a listener records as before |
 | `card` | Teensy | Record a game on the card through its phases with a driver event and a score, then read its replay back | The replay stands in the folder under the number the listing found and reads as the [format](replays.md#format) gives it: the header names the firmware and the game, the entries stand in order with their times, and the length is the time from the start to the stop |
 | `load` | Teensy | Record a game that adds a driver event in every pass of the main loop for five minutes, then read its replay back | No entry is lost, the replay holds every event, and it ends with its closing lines |
+
+### Replay watch
+
+The program `replay-watch` checks the [replay watch](../../firmware/src/host/replay-watch.h), through which the Arcade follows the running game, with the replay recorder on a fake card in memory and a fake USB port.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `idle` | computer | Send `REPLAY WATCH` while no game is recorded | The answer is `REPLAY IDLE` |
+| `follow` | computer | Record a game, send `REPLAY WATCH` during it, add entries and stop the game | The first line names the replay and its bytes so far. The file's bytes up to there, every `REPLAY ENTRY` and the `REPLAY END` rebuild the replay exactly as the card holds it |
+| `next-game` | computer | Start a new game while one is followed | The last game's entries and its end come before the line that names the new replay |
+| `time` | computer | Follow a quiet game across several periods of the game's time | A `REPLAY TIME` line comes once each period with the time since the game's start, and none while no game is recorded |
+| `stop` | computer | Send `REPLAY STOP` while a game is followed, then add entries | No line comes after the stop |
+| `full-port` | computer | Let the port refuse every answer for a while, then take them again | No line is lost or cut, and the lines arrive whole and in order once the port takes them |
+| `overflow` | computer | Add more entries than the queue holds while the port refuses | The watch drops its queue and names the replay again with its bytes by then, so the lines rebuild the replay as the card holds it |
+| `unknown` | computer | Send a command the watch does not know | The answer is `REPLAY FAIL` with the reason |
 
 ### Operator test
 

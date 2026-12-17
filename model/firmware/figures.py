@@ -271,15 +271,22 @@ dec("seed_bits", 32, "bits", src="the width of a game's seed, the run format's s
 dec("clock_bits", 32, "bits", src="the width of the driver's stamp, nowUs() in firmware/src/core/clock.h")
 dec("replay_at_bits", 64, "bits", src="the width in which the recorder counts an entry's time since "
     "the game's start, a decision that outlasts the driver's clock")
-# the buffer and the config's text, which the recorder copies into the header at a game's start
-fig("ram_replays", "KB", "replay_buffer + config_max", moves="+replay_buffer +config_max",
-    stated=False)
+dec("replay_watch_queue", 4, "KB", src="the lines the replay watch holds for USB while the Arcade "
+    "follows a game, a decision: it bridges a few passes in which USB takes nothing, and a queue that "
+    "overflows costs no entry, since the watch then names the replay again")
+MODEL.in_code("replay_watch_queue", file="firmware/src/host/replay-watch.h", name="QUEUE_BYTES",
+              unit="bytes")
+# the buffer and the config's text, which the recorder copies into the header at a game's start,
+# and the replay watch's queue
+fig("ram_replays", "KB", "replay_buffer + config_max + replay_watch_queue",
+    moves="+replay_buffer +config_max +replay_watch_queue", stated=False)
 MODEL.draws("ram_replays", pool="PSRAM")
 # the rest of the firmware's static variables in the PSRAM: the game loader's buffers, the host's
 # views and light shows, the built-in game and the game's lights
-msr("ram_psram_rest", 828.3, "KB", src="the release build's static variables in the PSRAM, "
-    "_extram_end less _extram_start, 1732.3 KB, which firmware/tools/psram-floor.py prints after "
-    "every build, less the sounds' rings, the log's buffer and the replays' buffer and config",
+msr("ram_psram_rest", 893.4, "KB", src="the release build's static variables in the PSRAM, "
+    "_extram_end less _extram_start, 1801.4 KB, which firmware/tools/psram-floor.py prints after "
+    "every build, less the sounds' rings, the log's buffer, the replays' buffer and config and the "
+    "replay watch's queue",
     stated=False)
 MODEL.draws("ram_psram_rest", pool="PSRAM")
 

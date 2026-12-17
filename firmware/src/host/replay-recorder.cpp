@@ -371,6 +371,9 @@ bool ReplayRecorder::open(const Game& game, uint32_t seed, uint32_t now) {
     if (links.guard != nullptr) {
         links.guard(current);
     }
+    if (listener != nullptr) {
+        listener->opened(current, appender.fileBytes());
+    }
     pruneWanted = true;
     if (scan == Scan::NONE) {
         startScan();
@@ -486,10 +489,12 @@ uint64_t ReplayRecorder::since(uint32_t stamp) {
 /// Writes an entry's line: the separator where an entry stands before it, the indent, the time and
 /// the fields as one JSON object.
 ///
-/// @return  The line's characters without the 0 byte, 0 where the line does not fit.
+/// @param object  Set to where the JSON object starts in the line, behind the separator and the
+///                indent.
+/// @return        The line's characters without the 0 byte, 0 where the line does not fit.
 template <typename Field>
 static size_t entryLine(char* line, size_t room, bool separated, uint64_t at, uint8_t* memory,
-                        size_t bytes, const Field* fields, size_t count) {
+                        size_t bytes, const Field* fields, size_t count, size_t& object) {
     FixedPool pool(memory, bytes);
     JsonDocument doc(&pool);
     doc[JsonString("at", true)] = at;
@@ -506,6 +511,7 @@ static size_t entryLine(char* line, size_t room, bool separated, uint64_t at, ui
         return 0;
     }
     const int n = snprintf(line, room, "%s%s", separated ? SEPARATOR : "", ENTRY_INDENT);
+    object = size_t(n);
     const size_t written = serializeJson(doc, line + n, room - size_t(n));
     // serializeJson() stops one byte before the end, so a full line did not fit.
     if (size_t(n) + written + 1 >= room) {
@@ -520,22 +526,28 @@ void ReplayRecorder::add(uint64_t at, const Field* fields, size_t count) {
     // alone counts on instead of leaving a record for every entry it refuses.
     char lines[2 * LINE_BYTES];
     size_t n = 0;
+    size_t lostObject = 0;
     if (lostCount > 0) {
         const Field lost[] = {{"record", "lost", 0}, {"count", nullptr, lostCount}};
         n = entryLine(lines, LINE_BYTES, separated, at, json, sizeof json, lost,
-                      sizeof lost / sizeof lost[0]);
+                      sizeof lost / sizeof lost[0], lostObject);
     }
-    const size_t entry =
-        entryLine(lines + n, LINE_BYTES, separated || n > 0, at, json, sizeof json, fields, count);
+    size_t object = 0;
+    const size_t entry = entryLine(lines + n, LINE_BYTES, separated || n > 0, at, json, sizeof json,
+                                   fields, count, object);
     if (entry == 0) {
         return;
     }
+    const size_t lostBytes = n;
     n = n + entry;
     if (appender.fileBytes() + n + CLOSING_BYTES > FILE_LIMIT_BYTES) {
         const Field limit[] = {{"record", "limit", 0}};
-        const size_t m = entryLine(lines, LINE_BYTES, separated, at, json, sizeof json, limit, 1);
+        size_t limitObject = 0;
+        const size_t m =
+            entryLine(lines, LINE_BYTES, separated, at, json, sizeof json, limit, 1, limitObject);
         if (m > 0 && appender.append(lines, m)) {
             separated = true;
+            tell(lines + limitObject, m - limitObject);
         }
         logWarning(WHO, "%s has reached its limit of %lu bytes", current,
                    static_cast<unsigned long>(FILE_LIMIT_BYTES));
@@ -545,10 +557,24 @@ void ReplayRecorder::add(uint64_t at, const Field* fields, size_t count) {
     if (appender.append(lines, n)) {
         separated = true;
         lostCount = 0;
+        if (lostBytes > 0) {
+            tell(lines + lostObject, lostBytes - lostObject);
+        }
+        tell(lines + lostBytes + object, entry - object);
         return;
     }
     lostCount = lostCount + 1;
     lostTotal = lostTotal + 1;
+}
+
+void ReplayRecorder::tell(const char* entry, size_t n) {
+    if (listener != nullptr) {
+        listener->added(entry, n);
+    }
+}
+
+uint64_t ReplayRecorder::gameUs() {
+    return active ? since(nowUs()) : 0;
 }
 
 bool ReplayRecorder::header(const Game& game, uint32_t seed) {
@@ -596,6 +622,9 @@ void ReplayRecorder::close(uint64_t at) {
     active = false;
     if (links.guard != nullptr) {
         links.guard(nullptr);
+    }
+    if (listener != nullptr) {
+        listener->closed(at);
     }
 }
 

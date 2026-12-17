@@ -18,7 +18,9 @@ import { cardReplays, gameAt, gameAtEnd, listCardReplays, replayName } from "../
 import { sources } from "../src/sources";
 import { createState, loadModel, type State } from "../src/state";
 import { Drawing } from "../src/ui/Drawing";
-import { connection } from "../src/ui/machine/connection";
+import { addLine, connection, port } from "../src/ui/machine/connection";
+import { live } from "../src/ui/replays/live-state";
+import type { TeensyPort } from "../src/link/web-serial";
 import { ReplaysView, clock } from "../src/ui/replays/Replays";
 import { cardItems, diskItems, fetched, openFiles, playItem, problem } from "../src/ui/replays/replays-state";
 import { shown } from "../src/ui/studio/tabs/simulate/ball-state";
@@ -83,6 +85,7 @@ describe("a replay's records", () => {
     expect(gameAt(run, 450)).toMatchObject({ modes: ["frenzy"], completed: ["multiball"] });
     expect(gameAtEnd(run)).toMatchObject({ modes: [], completed: ["multiball"], lost: 2, limit: true });
   });
+
 
   it("read a time as minutes, seconds and tenths", () => {
     expect(clock(0)).toBe("0:00.0");
@@ -191,8 +194,8 @@ describe.runIf(built)("the Replays view", () => {
     expect(rows("card").map((r) => r.dataset.key)).toEqual(["card:/replays/free-play-000002.run.json", "card:/replays/free-play-000001.run.json"]);
     expect(rows("card")[0]!.textContent).toContain("#2");
     expect(rows("card")[0]!.textContent).toMatch(/[0-9.]+ KB$/);
-    // live has no function yet, also with the Teensy linked
-    expect(($("[data-action=replays-live]") as HTMLButtonElement).disabled).toBe(true);
+    // Follow is offered once the Teensy is linked
+    expect(($("[data-action=replays-live]") as HTMLButtonElement).disabled).toBe(false);
 
     await act(async () => rows("card")[0]!.click());
     await until(() => replay.value !== null && power.value === "on");
@@ -284,6 +287,67 @@ describe.runIf(built)("the Replays view", () => {
     await until(() => problem.value !== null);
     expect($("[data-testid=replays-problem]")!.textContent).toContain("the running game uses the path");
     expect(rows("card")).toHaveLength(1);
+  }, 60_000);
+
+  it("follows the game the machine runs from the bytes of its replay so far, then from each entry, and starts over from an entry it would play late", async () => {
+    await link();
+    const sent: string[] = [];
+    port.value = { link: connection.value!.link, send: async (t: string) => void sent.push(t) } as unknown as TeensyPort;
+    const say = (text: string) => act(() => addLine({ t: Date.now(), dir: "in", text }));
+    // the machine has written the game up to the sea lion's stop at 0.45 s
+    const path = "/replays/free-play-000001.run.json";
+    const file = new TextDecoder().decode(program.files.get(path)!);
+    const bytesSoFar = file.indexOf(",\n", file.indexOf('"rotorStopped"'));
+    await act(async () => ($("[data-action=replays-live]") as HTMLButtonElement).click());
+    expect(sent).toEqual(["REPLAY WATCH"]);
+    expect($("[data-action=replays-live]")!.textContent).toContain("Stop");
+
+    say(`REPLAY FILE ${path} ${bytesSoFar}`);
+    // an entry that comes while the join runs plays once it has
+    say(`REPLAY ENTRY {"at":600000,"type":"rotorMoved","source":0,"payload":${ROTOR_STEPS / 2}}`);
+    await until(() => live.value.state === "live");
+    // the test runs the machine from here, and the view's clock holds
+    paused.value = true;
+    expect(replay.value!.live).toBeDefined();
+    // the join played the file to its end, and the view's clock runs on toward the machine's time
+    // less the delay, short of the entry that came meanwhile
+    expect(position.value).toBeGreaterThanOrEqual(450_000);
+    expect(position.value).toBeLessThanOrEqual(550_000);
+    expect(rotor.value).toBe(ROTOR_STEPS / 4);
+    expect($("[data-testid=replays-live-state]")!.textContent).toBe("Live");
+    // the clock of a live replay offers no play, start or seek
+    expect(($("[data-action=replays-play]") as HTMLButtonElement).disabled).toBe(true);
+    expect(($("[data-action=replays-seek]") as HTMLInputElement).disabled).toBe(true);
+
+    say('REPLAY ENTRY {"at":610000,"record":"score","player":0,"score":7000}');
+    say("REPLAY TIME 700000");
+    act(() => runMachine(machine.value!, 200, model, state));
+    expect(rotor.value).toBe(ROTOR_STEPS / 2);
+    expect($("[data-testid=replays-score-0]")!.textContent).toBe("7,000");
+
+    // an entry the module's time has passed asks the machine to start over
+    say('REPLAY ENTRY {"at":100000,"type":"solenoidHit","source":0,"payload":0}');
+    expect(sent).toEqual(["REPLAY WATCH", "REPLAY WATCH"]);
+    expect(live.value.state).toBe("joining");
+
+    // the game's stop plays the replay to its length
+    say(`REPLAY FILE ${path} ${bytesSoFar}`);
+    await until(() => live.value.state === "live");
+    say("REPLAY END 800000");
+    expect(live.value.state).toBe("ended");
+    expect(replay.value!.run.lengthUs).toBe(800_000);
+    expect(replay.value!.run.cut).toBeUndefined();
+
+    say("REPLAY IDLE");
+    expect($("[data-testid=replays-live-state]")!.textContent).toBe("No game is being recorded");
+    say("REPLAY FAIL unknown command");
+    expect($("[data-testid=replays-live-state]")!.textContent).toBe("unknown command");
+
+    await act(async () => ($("[data-action=replays-live]") as HTMLButtonElement).click());
+    expect(sent.at(-1)).toBe("REPLAY STOP");
+    expect(live.value.state).toBe("off");
+    expect(replay.value!.live).toBeUndefined();
+    port.value = null;
   }, 60_000);
 
   it("switches the machine off as the view goes", async () => {
