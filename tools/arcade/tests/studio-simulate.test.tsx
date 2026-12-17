@@ -397,6 +397,9 @@ describe.runIf(built)("the ball of the Simulate tab", () => {
       "fetch",
       vi.fn(async (url: string) => (String(url).includes("physics-surfaces") ? new Response(new Uint8Array(snapshot)) : new Response(null, { status: 404 }))),
     );
+    // the ball rolls only as far as a test rolls it, since the page's frames would roll it on while the module loads
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 0));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
     root = document.createElement("div");
     document.body.appendChild(root);
     state = createState(model);

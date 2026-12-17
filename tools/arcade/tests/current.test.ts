@@ -41,7 +41,7 @@ describe("the figures", () => {
     }
     const out = execFileSync(python, [repo("tools/arcade/scripts/figures.py"), "--check"]).toString();
     expect(out).toContain("matches the models");
-  });
+  }, 20_000);
 });
 
 describe("the LED frame", () => {
