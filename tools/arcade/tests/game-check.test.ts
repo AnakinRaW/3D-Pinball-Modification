@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readGame } from "../src/model/games";
-import { checkGame, loadGameCheck, problemLine } from "../src/sim/game-check";
+import { checkGame, loadGameCheck, mistakesOf, problemLine } from "../src/sim/game-check";
 import { lightsOptions } from "../src/sim/lights";
 import { duration, objectSummary } from "../src/ui/GameRules";
 import type { RuleObject } from "../src/sim/game-check";
@@ -27,7 +27,7 @@ const freePlayFiles = {
 describe.skipIf(!built)("checkGame", () => {
   it("reads a sound game with its title and its rules", () => {
     const r = module!.checkGame("free-play", freePlayFiles);
-    expect(r.problems).toEqual([]);
+    expect(mistakesOf(r)).toEqual([]);
     expect(r.title).toBe("FREE PLAY");
     expect(r.rules!.players).toBe(4);
     expect(r.rules!.variables.map((v) => [v.name, v.scope, v.start])).toEqual([
@@ -43,7 +43,9 @@ describe.skipIf(!built)("checkGame", () => {
   it("reports a file's mistake with its place and draws no rules", () => {
     const r = module!.checkGame("broken", { "game.yml": "format: 1\ntitle: Broken\nplayers: 9\n" });
     expect(r.rules).toBeNull();
-    expect(r.problems).toEqual([{ file: "game.yml", line: 3, column: 1, text: '"9": a whole number from 1 to 4 expected' }]);
+    expect(r.problems).toEqual([
+      { file: "game.yml", line: 3, column: 1, text: '"9": a whole number from 1 to 4 expected', severity: "mistake", entry: null, also: null, seed: null },
+    ]);
   });
 
   it("reports the check's mistakes against the machine config's lamps", () => {
@@ -68,7 +70,7 @@ describe.skipIf(!built)("checkGame", () => {
         "priority: 30\nstart_on: toggle_switched\nstop_on: screen_held\ntimeout: 20s\nonce: game\n" +
         "hurry:\n  bonus: {from: 500, to: 100, over: 20s}\non:\n  screen_tapped: {do: [score += bonus], take: true}\n",
     });
-    expect(r.problems).toEqual([]);
+    expect(mistakesOf(r)).toEqual([]);
     const rules = r.rules!;
     expect(rules.objects.map((o) => `${o.kind}.${o.name}`)).toEqual(["shot.lane", "group.lanes"]);
     const mode = (name: string) => rules.modes.find((m) => m.name === name)!;
@@ -81,7 +83,30 @@ describe.skipIf(!built)("checkGame", () => {
 
   it("reads a game anew after another", () => {
     module!.checkGame("broken", { "game.yml": "title: x\n" });
-    expect(module!.checkGame("free-play", freePlayFiles).problems).toEqual([]);
+    expect(mistakesOf(module!.checkGame("free-play", freePlayFiles))).toEqual([]);
+  });
+
+  it("gives the rule analysis's findings as warnings after a check without a mistake", () => {
+    const r = module!.checkGame("free-play", freePlayFiles);
+    const warning = r.problems.find((p) => p.text.includes('"points"'));
+    expect(warning).toMatchObject({ file: "game.yml", severity: "warning", entry: "variable points", also: null, seed: null });
+    expect(warning!.line).toBeGreaterThan(0);
+  });
+
+  it("plays a game with random events and repeats a run from its seed", () => {
+    const a = module!.playGame("free-play", freePlayFiles, 5, 7);
+    const b = module!.playGame("free-play", freePlayFiles, 5, 7);
+    expect(a.runs).toBe(5);
+    expect(a.spread).toEqual(b.spread);
+    expect(a.spread!.find((s) => s.mode === "play")!.runs).toBe(5);
+    expect(a.handlers!.length).toBeGreaterThan(0);
+    for (const p of a.problems) expect(p.severity).toBe("warning");
+  });
+
+  it("plays no run of a game with a mistake", () => {
+    const r = module!.playGame("broken", { "game.yml": "format: 1\ntitle: Broken\nplayers: 9\n" }, 5, 1);
+    expect(r.runs).toBe(0);
+    expect(r.problems[0].severity).toBe("mistake");
   });
 
   it("gives the rules of a game the firmware carries", () => {
@@ -109,8 +134,20 @@ describe.skipIf(!built)("checkGame", () => {
     }
     expect(code).toBe(1);
     expect(out).toMatch(/^modes\/a\.yml:3:\d+: "lamp nowhere red": word unknown/m);
-    expect(out).toContain("Lamps: 1 mistakes");
-    expect(execFileSync("node", ["scripts/check-game.mjs", freePlay], { encoding: "utf8" })).toContain("FREE PLAY: no mistakes");
+    expect(out).toContain("Lamps: 1 mistake,");
+    const clean = execFileSync("node", ["scripts/check-game.mjs", freePlay], { encoding: "utf8" });
+    expect(clean).toMatch(/^game\.yml:\d+:\d+: warning: variable "points"/m);
+    expect(clean).toContain("FREE PLAY: no mistakes, 1 warning");
+    let strict = 0;
+    try {
+      execFileSync("node", ["scripts/check-game.mjs", freePlay, "--strict"], { encoding: "utf8" });
+    } catch (e) {
+      strict = (e as { status: number }).status;
+    }
+    expect(strict).toBe(1);
+    const played = execFileSync("node", ["scripts/check-game.mjs", freePlay, "--play", "3", "--seed", "4"], { encoding: "utf8" });
+    expect(played).toContain("3 runs played");
+    expect(played).toMatch(/^score of play: /m);
   }, 20_000);
 });
 
@@ -165,6 +202,6 @@ describe("the rules view's words", () => {
   });
 
   it("writes a mistake without a place without one", () => {
-    expect(problemLine({ file: "game.yml", line: 0, column: 0, text: "missing" })).toBe("game.yml: missing");
+    expect(problemLine({ file: "game.yml", line: 0, column: 0, text: "missing", severity: "mistake", entry: null, also: null, seed: null })).toBe("game.yml: missing");
   });
 });

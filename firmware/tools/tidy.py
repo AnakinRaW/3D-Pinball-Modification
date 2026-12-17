@@ -1,7 +1,8 @@
 """Runs clang-tidy over the firmware's code with the checks of firmware/.clang-tidy.
 
 PlatformIO writes the release build's compile commands, and the run takes those of the files in
-firmware/src. They are commands for the ARM GCC of the Teensy core, so the run
+firmware/src. The files of firmware/analysis, which the release build leaves out, take the
+interpreter's command. They are commands for the ARM GCC of the Teensy core, so the run
 turns each into one clang understands: the target becomes arm-none-eabi, the version and the
 include folders of that GCC are added, and the flags only GCC knows are dropped. freertos-teensy
 binds std::mutex to FreeRTOS only for a GCC from 6.1 on, so clang reports that GCC's version. Headers in firmware/ are checked
@@ -33,6 +34,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OWN = ("firmware/src/",)
+# the game check, which the release build leaves out and the run compiles like the interpreter
+ANALYSIS = os.path.join("firmware", "analysis")
+ANALYSIS_TEMPLATE = "firmware/src/game/rules/interpreter/game-interpreter.cpp"
 ENV = "release"
 
 # flags of GCC that clang does not take, with the number of arguments that follow each
@@ -65,6 +69,28 @@ def arguments(entry):
     if "arguments" in entry:
         return list(entry["arguments"])
     return shlex.split(entry["command"], posix=os.name != "nt")
+
+
+def analysis_entries(entries):
+    """Gets compile commands for the files of firmware/analysis, which the release build leaves out.
+
+    Each takes the command of the interpreter, whose headers it includes, with firmware/ as a
+    further include folder.
+    """
+    template = next((e for e in entries
+                     if e["file"].replace("\\", "/") == ANALYSIS_TEMPLATE), None)
+    if template is None:
+        return []
+    made = []
+    for name in sorted(os.listdir(os.path.join(ROOT, ANALYSIS))):
+        if not name.endswith(".cpp"):
+            continue
+        file = os.path.join(ANALYSIS, name)
+        args = [file if unquote(a).replace("\\", "/") == ANALYSIS_TEMPLATE else a
+                for a in arguments(template)]
+        args.insert(1, "-I" + os.path.join(ROOT, "firmware"))
+        made.append({"directory": template["directory"], "file": file, "arguments": args})
+    return made
 
 
 def unquote(argument):
@@ -223,6 +249,7 @@ def main():
         return 2
 
     entries = [e for e in compile_commands() if e["file"].replace("\\", "/").startswith(OWN)]
+    entries += analysis_entries(entries)
     if not entries:
         sys.stderr.write("the compile commands hold no file of firmware/src\n")
         return 2

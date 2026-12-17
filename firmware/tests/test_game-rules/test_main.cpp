@@ -39,6 +39,7 @@
 //                  place, and roving a layer leaves the other layers' lights
 //   times-given    a timer started with a time and a hurry-up started with its values, its end
 //                  and its span run by those and keep the ones made with for the next start
+//   group-new-game a group lit in a new game completes, whichever player the last game ended on
 //   players        each player keeps a state of every rule. Timers stand still while their player
 //                  is not up, and a change of player raises no event of a group
 //   hears          each rule names the events it takes and no other. An event whose id shares the
@@ -943,6 +944,28 @@ static void testHears() {
     TEST_ASSERT_EQUAL_size_t(1, r.count(HIT_A));
 }
 
+static void testGroupNewGame() {
+    Rig r;
+    Shot a(r.context, {LANE, 0}, false, {HIT_A, COLLECTED_A});
+    Shot b(r.context, {TARGET, 1}, false, {HIT_B, COLLECTED_B});
+    Shot* const shots[] = {&a, &b};
+    ShotGroup group(r.context, shots, 2, {COMPLETE, CLEARED});
+    r.rules = {&a, &b, &group};
+    // The game ends while the second player is up.
+    r.player(1, 0);
+    r.action(100, [&] { group.lightAll(0, 1); });
+    TEST_ASSERT_EQUAL_size_t(1, r.count(COMPLETE));
+    // The next game starts with the first player, as the interpreter starts it.
+    r.action(200, [&] {
+        r.variables.startGame(2);
+        for (Rule* rule : r.rules) {
+            rule->resetAll();
+        }
+        group.lightAll(0, 1);
+    });
+    TEST_ASSERT_EQUAL_size_t(2, r.count(COMPLETE));
+}
+
 static void testTimesGiven() {
     Rig r;
     GameTimer timer(r.context, 1000, 0, {DONE, TICK});
@@ -1057,6 +1080,7 @@ int main() {
     RUN_TEST(testAwardWhen);
     RUN_TEST(testGroupEvents);
     RUN_TEST(testTimesGiven);
+    RUN_TEST(testGroupNewGame);
     RUN_TEST(testPlayers);
     RUN_TEST(testHears);
     return UNITY_END();

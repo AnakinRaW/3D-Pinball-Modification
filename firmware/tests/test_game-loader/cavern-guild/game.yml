@@ -10,6 +10,7 @@ settings:
 variables:
   score: {value: 0, times: pf_x}
   pf_x: {value: 1, scope: ball}
+  saved: {value: 0, scope: ball}
   hero: {value: -1}
   party_hp: {value: [0, 10, 9, 8]}
   party_max: {value: [0, 10, 9, 8]}

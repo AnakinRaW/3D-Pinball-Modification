@@ -93,6 +93,8 @@ file(GLOB_RECURSE HOST_VIEWS CONFIGURE_DEPENDS ${FIRMWARE}/src/host/views/*.cpp)
 file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
 # The game interpreter with its rules, which the built-in game runs on.
 file(GLOB_RECURSE RULES_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/game/rules/*.cpp)
+# The game check's rule analysis and its runs with random events, which the machine never runs.
+file(GLOB ANALYSIS_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/analysis/*.cpp)
 # The operator test and the status lines reach the machine's drivers, which the Arcade has no part
 # of. The test's pages show in the gallery and in the live view, which fill the test's views alone.
 # The main task's helpers wait on FreeRTOS and feed the watchdog, which only the Teensy has.
@@ -114,6 +116,7 @@ add_executable(simulator
     ${FIRMWARE}/src/game/games.cpp
     ${FIRMWARE}/src/game/mode-stack.cpp
     ${RULES_SOURCES}
+    ${ANALYSIS_SOURCES}
     ${FIRMWARE}/src/core/device-monitor.cpp
     ${FIRMWARE}/src/components/picture-memory.cpp
     ${FIRMWARE}/src/components/bumpers.cpp
@@ -162,7 +165,8 @@ target_compile_options(simulator PRIVATE
     # optimized, so the module loads and runs fast, with the firmware's DEBUG_LOG() on as in its
     # debug build, which never defines NDEBUG
     -O2)
-target_include_directories(simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fakes ${FIRMWARE}/src)
+target_include_directories(simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fakes ${FIRMWARE}/src
+    ${FIRMWARE})
 target_compile_definitions(simulator PRIVATE DEBUG)
 target_link_libraries(simulator PRIVATE fastled lvgl yaml arduinojson)
 target_link_options(simulator PRIVATE
