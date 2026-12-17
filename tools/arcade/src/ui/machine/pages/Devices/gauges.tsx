@@ -96,6 +96,21 @@ export function Coils({ labels, touched, pulls, name }: { labels: string[]; touc
   );
 }
 
+// A dot for every ball sensor in the read order, lit while a ball lies on it and red while it has
+// failed, with its channel under it. A state is 0 for a clear track, 1 for a ball, 2 for a failure.
+export function Sensors({ sensors, name }: { sensors: { channel: number; state: number }[]; name: string }) {
+  const STATES = ["clear", "ball", "failed"];
+  return (
+    <div class="gauge-sensors" data-gauge={name}>
+      {sensors.map(({ channel, state }) => (
+        <span key={channel} class={`gauge-sensor ${STATES[state] ?? "clear"}`} data-sensor={channel} data-state={STATES[state] ?? "clear"}>
+          {channel}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // A switch of two positions with the one it stands in lit.
 export function Switch({ position, name }: { position: number | null; name: string }) {
   return (

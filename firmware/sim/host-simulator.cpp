@@ -144,6 +144,10 @@ const char* stageName(HostStage s) {
         return "service";
     case HostStage::CALIBRATING:
         return "calibrating";
+    case HostStage::SENSORS:
+        return "sensors";
+    case HostStage::RECORDING:
+        return "recording";
     case HostStage::RESTARTED:
         return "restarted";
     case HostStage::OUT_OF_MEMORY:

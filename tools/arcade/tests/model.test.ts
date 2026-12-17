@@ -132,9 +132,8 @@ describe("config", () => {
     expect(schemaProblems("audio:\n  music_volume: null\nhost:\n  boot_film: ~\n")).toEqual([]);
   });
 
-  it("reports only the Arcade sections not yet in the firmware schema", () => {
-    const problems = schemaProblems(sources.arcadeYml);
-    expect(problems).toEqual(["ir: unknown key"]);
+  it("accepts the Arcade's config under the firmware schema", () => {
+    expect(schemaProblems(sources.arcadeYml)).toEqual([]);
   });
 
   it("reports out-of-range values and unknown keys", () => {

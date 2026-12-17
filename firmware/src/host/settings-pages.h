@@ -1,9 +1,9 @@
 // Leads the player through the pages of the machine's settings: Menu, Sound and Lights, Settings,
-// Game settings with each game's settings and statistics, Service with the touch calibration, the
-// warning lights with the dialog of a failed device, and the warnings. Each page opens on the page
-// stack over the page that led to it. The pages keep the levels and the extras the player sets in
-// the config, hand the sounds and the lights their levels, and write them into the menu at the
-// right edge.
+// Game settings with each game's settings and statistics, Service with the touch calibration and
+// the recording of the ball sensors, the warning lights with the dialog of a failed device, and
+// the warnings. Each page opens on the page stack over the page that led to it. The pages keep the
+// levels and the extras the player sets in the config, hand the sounds and the lights their
+// levels, and write them into the menu at the right edge.
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
@@ -14,6 +14,7 @@
 #include "host/game-host.h"
 #include "host/high-scores.h"
 #include "host/page-stack.h"
+#include "host/sensor-recording.h"
 #include "host/test-entry.h"
 #include "host/touch-calibration.h"
 #include "host/views/in-game/edge-menu-view.h"
@@ -22,6 +23,8 @@
 #include "host/views/notice-view.h"
 #include "host/views/rule-card-view.h"
 #include "host/views/service/calibrate-touch-view.h"
+#include "host/views/service/record-sensor-view.h"
+#include "host/views/service/sensors-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/extras-view.h"
 #include "host/views/settings/game-list-view.h"
@@ -149,6 +152,13 @@ public:
 
     /// Opens the operator test's menu on the stack.
     void openTest();
+
+    /// Takes the recording of the ball sensors, which Service leads to. Without it, Service leads
+    /// nowhere from its row of the ball sensors.
+    void useRecording(SensorRecording& recording);
+
+    /// Opens the list of the ball sensors on the stack.
+    void openSensors();
 
     /// Opens the warnings on the stack. Without a warning it opens nothing.
     void openWarnings();
@@ -328,6 +338,48 @@ private:
         bool markHeld = false;   // the mark shows that the finger held it
     };
 
+    /// The ball sensors, each with whether it is recorded. A tap on one records it.
+    class SensorsPage final : public Page {
+    public:
+        explicit SensorsPage(SettingsPages& owner) : Page(HostStage::SENSORS), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+        SettingsPages& owner;
+        SensorsView view;
+        SensorRecording::Sensor found[SensorRecording::SENSORS];
+        SensorsView::Sensor shown[SensorRecording::SENSORS];
+        uint8_t count = 0;
+    };
+
+    /// The recording of one ball sensor: every sensor clear, then a ball on this one, then the
+    /// pair saved into the config.
+    class RecordPage final : public Page {
+    public:
+        explicit RecordPage(SettingsPages& owner) : Page(HostStage::RECORDING), owner(owner) {}
+        void open(lv_obj_t* layer) override;
+        void close() override { view.close(); }
+
+        /// Follows the measurement that runs, and moves on once it has arrived.
+        void update() override;
+
+        uint8_t channel = 0;                           // the sensor the page records
+        char name[SensorRecording::NAME_CHARS] = {};   // its name
+
+    private:
+        static void pressed(uint8_t action, int32_t value, void* context);
+
+        /// Ends the recording without saving, with why.
+        void fail(const char* why);
+
+        SettingsPages& owner;
+        RecordSensorView view;
+        RecordSensorView::Stage stage = RecordSensorView::Stage::CLEAR;
+        bool waiting = false;   // a measurement the page started runs
+    };
+
     /// The warning lights, with the dialog of a failed device over them.
     class StatusPage final : public Page {
     public:
@@ -393,6 +445,7 @@ private:
     PageStack& stack;
     GameHost& host;
     TestEntry* test = nullptr;
+    SensorRecording* recording = nullptr;
     Config& config;
     Sounds& sounds;
     Touch& touch;
@@ -419,6 +472,8 @@ private:
     char gamesText[LINE_BYTES] = {};   // the count of the games on the menu's row
     PostGamePages* scores = nullptr;
     CalibratePage calibratePage;
+    SensorsPage sensorsPage;
+    RecordPage recordPage;
     StatusPage statusPage;
     WarningsPage warningsPage;
     RulesPage rulesPage;

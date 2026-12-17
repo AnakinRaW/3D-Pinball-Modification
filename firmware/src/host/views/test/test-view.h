@@ -31,9 +31,9 @@ public:
         Kind kind;
     };
 
-    static constexpr uint8_t VALUES_MAX = 48;   // a decision: the bumpers' values with room
-    static constexpr uint8_t TEXTS_MAX = 16;    // a decision: the texts of one view
-    static constexpr size_t TEXT_CHARS = 32;    // a decision: one text with its end
+    static constexpr uint8_t VALUES_MAX = 100;   // a decision: the ball sensors' values
+    static constexpr uint8_t TEXTS_MAX = 18;     // a decision: the ball sensors' texts
+    static constexpr size_t TEXT_CHARS = 32;     // a decision: one text with its end
     /// The start of every line a test view writes.
     static constexpr char LINE_START[] = "TEST ";
     /// Separates the parts of a line: the layout and each name with its value.

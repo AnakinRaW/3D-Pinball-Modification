@@ -16,12 +16,13 @@ Leaving the test's last page ends the test. A stack that something else cleared 
 
 The menu holds a tile for each device, in the order of the Status page's tiles. Each tile carries a bulb in the colors of the Status page. The bulb lights for a moment at every report of its device, also while a station of another device is open. Walking around the machine and touching each part therefore shows on the menu which parts answer, without opening a station.
 
-A device has a station once its driver runs in the firmware. A station's header carries the device's bulb. A failure shows under the header. The ball sensors and the targets and bells have no driver yet, so their tiles stay dim and open nothing.
+A device has a station once its driver runs in the firmware. A station's header carries the device's bulb. A failure shows under the header. The targets and bells have no driver yet, so their tiles stay dim and open nothing.
 
 | Station | Shows | Actions | Saves |
 |---|---|---|---|
 | Sea lion | Where the rod points as a compass, its angle, its turns and what the sensor makes of the magnet | ZERO | Nothing |
 | Drain beam | The beam between emitter and receiver, whole while it is clear and ending at a ball while something breaks it | None | Nothing |
+| Ball sensors | Each sensor's bulb, value and name, and the chosen sensor's levels | On the display, a tap that chooses a sensor. The Arcade measures the clear track and a ball, saves a sensor's values and sets the read order | The sensors' values and the read order |
 | Solenoids | Each coil's pull time and hits | FIRE, CYCLE, ARM, a step of the chosen coil's pull time | The pull times |
 | Separator | The servo's end angles and speed | A move to either end, a step of each setting | The angles and the speed |
 | Lights | The pattern that runs, and the lamp or the strip the Arcade lights alone | Every lamp white, the colors in turn, a run along the strips, all lamps off | Nothing |
@@ -52,7 +53,7 @@ The Arcade runs each station from a page for its device, with what the small dis
 | Command | What the firmware does |
 |---|---|
 | `TEST OPEN <device>` | Opens the device's station in place of a station on top. The device is the station's layout without `-test-view`, as `solenoids` |
-| `TEST PRESS <action> [item]` | Presses a button of the station on top, by the name its layout's `on_press` gives it, as `fire`. A button of a list, such as a coil's tile, takes its item. A station also takes actions that only the Arcade presses: `single <place>` lights the lamp at that place among the playfield's lamps, counted from 1. `strip <number>` lights one strip: 1 the left perimeter, 2 the right perimeter, 3 the ceiling |
+| `TEST PRESS <action> [item]` | Presses a button of the station on top, by the name its layout's `on_press` gives it, as `fire`. A button of a list, such as a coil's tile, takes its item. A station also takes actions that only the Arcade presses: `single <place>` lights the lamp at that place among the playfield's lamps, counted from 1. `strip <number>` lights one strip: 1 the left perimeter, 2 the right perimeter, 3 the ceiling. On the ball sensors' station, `clear` measures every sensor over a clear track, `ball <place>` measures the sensor at that place of the read order with a ball on it, counted from 0, `save <place>` saves that sensor's values, and `order` sets the read order from every sensor's values |
 | `TEST CLOSE` | Leaves every page of the test, which ends it |
 | `TEST WATCH` | Sends the values of the page that shows as one line each time a value changes. The line names the page's layout and each value with its name, as [`test-view.h`](../../firmware/src/host/views/test/test-view.h) gives. `TEST END` follows when no page of the test shows |
 | `TEST STOP` | Ends the lines |

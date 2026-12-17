@@ -38,6 +38,7 @@ export const LAYOUT_SCENES: Record<string, string[]> = {
   "templates/players-turn": [],
   "templates/players": ["free-play", "free-play-four"],
   "adapter-dialog": ["adapter-dialog"],
+  "ball-sensors-test-view": ["test-ball-sensors"],
   "calibrate-touch-view": ["calibrate-touch"],
   "card-test-view": ["test-card"],
   "choose-name-view": ["choose-name", "choose-name-second"],

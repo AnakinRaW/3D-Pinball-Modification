@@ -48,6 +48,7 @@
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
+#include "host/ir-recorder.h"
 #include "host/main-helpers.h"
 #include "host/operator-test.h"
 #include "host/replay-recorder.h"
@@ -136,6 +137,7 @@ static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
 static IrPhases irPhases;
 static IrSensing irSensing(irPhases, events);
+static IrRecorder irRecorder(irSensing, config);
 
 /// Turns the backlight off, which the display board holds on while its pin floats. The Teensy
 /// core's start-up runs the hook after it has set its timers up and before it waits for USB, so the
@@ -349,6 +351,7 @@ static void runMainTask(void*) {
     if (!irSensing.begin()) {
         logWarning("main", "the IR sensing does not begin, so no ball is seen");
     }
+    irRecorder.begin();
     if (!deviceMonitor.watch(Device::IR_SENSING, irSensing)) {
         logWarning("main", "the device monitor does not watch the IR sensing");
     }
@@ -405,16 +408,18 @@ static void runMainTask(void*) {
         logWarning("main", "the card service takes no command from the computer");
     }
     // The operator test reaches the drivers, which the host's pages hand it nothing of.
-    DMAMEM static OperatorTest operatorTest(host,
-                                            {solenoids, servo, rotary, breakBeam, toggleSwitch,
-                                             lamps, sounds, files, config, usbPort, &logger});
+    DMAMEM static OperatorTest operatorTest(host, {solenoids, servo, rotary, breakBeam,
+                                                   toggleSwitch, irRecorder, lamps, sounds, files,
+                                                   config, usbPort, &logger});
     screens.useTest(operatorTest);
+    screens.useRecording(irRecorder);
     if (!commands.add(OperatorTest::PREFIX, operatorTest)) {
         logWarning("main", "the operator test takes no command from the computer");
     }
     // The status lines read the same drivers as the test.
-    static StatusLines statusLines(host, {solenoids, servo, rotary, breakBeam, toggleSwitch, lamps,
-                                          sounds, files, config, usbPort, &logger});
+    static StatusLines statusLines(host,
+                                   {solenoids, servo, rotary, breakBeam, toggleSwitch, irRecorder,
+                                    lamps, sounds, files, config, usbPort, &logger});
     if (!commands.add(StatusLines::PREFIX, statusLines)) {
         logWarning("main", "the status lines take no command from the computer");
     }
@@ -503,6 +508,7 @@ static void runMainTask(void*) {
         statusLines.update();
         commands.update();
         cardService.update();
+        irRecorder.update();
         logger.update();
         replays.update();
         replayWatch.update();

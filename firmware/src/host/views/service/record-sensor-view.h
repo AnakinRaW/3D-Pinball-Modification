@@ -7,7 +7,8 @@
 #include "host/views/view.h"
 
 /// The recording of one ball sensor in two stages: every sensor clear, then a ball on this one.
-/// Each stage starts with Start, and the measurement then shows its progress. The layout comes from
+/// Each stage starts with Start, and the measurement then shows its progress. A recording ends
+/// recorded or not, each with a line that says why. The layout comes from
 /// record-sensor-view.yml.
 class RecordSensorView : public View {
 public:
@@ -20,7 +21,7 @@ public:
                                               "cancel", "start", "done"};
 
     /// Where the recording stands.
-    enum class Stage : uint8_t { CLEAR, MEASURING_CLEAR, BALL, MEASURING_BALL, DONE };
+    enum class Stage : uint8_t { CLEAR, MEASURING_CLEAR, BALL, MEASURING_BALL, DONE, FAILED };
 
     /// Builds the page at the first stage, every sensor clear.
     ///
@@ -29,8 +30,8 @@ public:
 
     /// Shows a stage of the recording.
     ///
-    /// @param note  At DONE, a line below the result, such as the sensors that need recording
-    ///              again, "" for none.
+    /// @param note  At DONE and FAILED, a line below the result, such as why the sensor is not
+    ///              recorded, "" for none.
     void setStage(Stage stage, const char* note = "");
 
     /// Shows how far a measurement has come, 0 to controls::SLIDER_MAX.

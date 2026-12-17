@@ -115,12 +115,6 @@ describe("the rail", () => {
       "Serial monitor",
     ]);
   });
-
-  it("opens a page still to be built on its placeholder", async () => {
-    await show("ball-sensors");
-    expect($("[data-placeholder] h2")!.textContent).toBe("Ball sensors");
-    expect($("[data-section=ball-sensors]")!.getAttribute("aria-current")).toBe("page");
-  });
 });
 
 describe("the Machine view", () => {
@@ -137,6 +131,7 @@ describe("the Machine view", () => {
     expect($$("[data-section]").some((b) => (b as HTMLButtonElement).disabled)).toBe(false);
     expect(off).toEqual([
       "devices",
+      "ball-sensors",
       "test-sea-lion",
       "test-drain-beam",
       "test-solenoids",
@@ -155,8 +150,8 @@ describe("the Machine view", () => {
     expect($("[data-section=files]")!.getAttribute("aria-current")).toBe("page");
     expect($("[data-needs]")!.textContent).toBe("Connect the Teensy to use this page.");
     await show("ball-sensors");
-    expect($("[data-placeholder] h2")!.textContent).toBe("Ball sensors");
-    expect($("[data-needs]")).toBeNull();
+    expect($("[data-section=ball-sensors]")!.getAttribute("aria-current")).toBe("page");
+    expect($("[data-off-page] [data-page=test-ball-sensors]")).not.toBeNull();
     await show("test-solenoids");
     expect($("[data-section=test-solenoids]")!.getAttribute("aria-current")).toBe("page");
     expect($("[data-needs]")!.textContent).toBe("Connect the Teensy to use this page.");
@@ -494,7 +489,7 @@ describe("a program with the card service", () => {
     const field = $("[data-input=send]") as HTMLInputElement;
     const list = document.getElementById(field.getAttribute("list")!)!;
     const offered = [...list.querySelectorAll("option")];
-    expect(offered.map((o) => o.value)).toEqual(["IR VALUES", "IR SURVEY", "TEST WATCH", "TEST STOP", "TEST OPEN ", "TEST PRESS ", "TEST CLOSE", "STATUS WATCH", "STATUS STOP"]);
+    expect(offered.map((o) => o.value)).toEqual(["TEST WATCH", "TEST STOP", "TEST OPEN ", "TEST PRESS ", "TEST CLOSE", "STATUS WATCH", "STATUS STOP"]);
     expect(offered.every((o) => o.label.length > 0)).toBe(true);
     expect(offered.some((o) => o.value.startsWith("CARD"))).toBe(false);
     // the hint names the command the typed line belongs to, with its values and what it does
@@ -504,11 +499,11 @@ describe("a program with the card service", () => {
         field.dispatchEvent(new Event("input", { bubbles: true }));
       });
     expect($("[data-hint]")).toBeNull();
-    await type("IR S");
-    expect($("[data-hint] code")!.textContent).toBe("IR SURVEY");
-    expect($("[data-hint] span")!.textContent).toContain("mean and noise");
-    await type("IR VALUES");
-    expect($("[data-hint] code")!.textContent).toBe("IR VALUES");
+    await type("TEST P");
+    expect($("[data-hint] code")!.textContent).toBe("TEST PRESS <action> [item]");
+    expect($("[data-hint] span")!.textContent).toContain("button of the station");
+    await type("STATUS WATCH");
+    expect($("[data-hint] code")!.textContent).toBe("STATUS WATCH");
     await type("hello");
     expect($("[data-hint]")).toBeNull();
     await type("");

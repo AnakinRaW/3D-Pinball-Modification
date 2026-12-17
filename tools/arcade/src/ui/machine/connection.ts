@@ -65,10 +65,6 @@ export const linesVersion = signal(0);
 let drawTimer: ReturnType<typeof setTimeout> | null = null;
 let lineNumber = 0;
 
-// whether the program on the port prints the live lines of ir-view, which unlock the Ball sensors
-// page while another program runs; nothing recognizes them yet, so it stays false
-export const irLinesSeen = signal(false);
-
 let relay: RelayClient | null = null;
 
 // What watches the program's lines as they come, such as a device's page of the operator test.

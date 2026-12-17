@@ -3666,6 +3666,82 @@ button.link-pill:hover:not(:disabled) {
   color: var(--faint);
 }
 
+/* the ball sensors: a tile each, the chosen one outlined, the levels across the curve and the
+   recording's steps */
+.ir-tiles {
+  flex-basis: 100% !important;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.station .ir-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  text-align: left;
+}
+.station .ir-tile.chosen {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.ir-tile header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 650;
+}
+.ir-pair {
+  min-height: 1em;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ir-chart .ir-level {
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+.ir-level.clear,
+.ir-level-label.clear {
+  stroke: #31d0e8;
+  color: #31d0e8;
+}
+.ir-level.ball,
+.ir-level-label.ball {
+  stroke: var(--editor-error);
+  color: var(--editor-error);
+}
+.ir-level.threshold,
+.ir-level-label.threshold {
+  stroke: var(--inspect);
+  color: var(--inspect);
+}
+.ir-level.release,
+.ir-level-label.release {
+  stroke: #3fb96b;
+  color: #3fb96b;
+}
+.ir-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 10px;
+  padding-left: 18px;
+  color: var(--faint);
+}
+.ir-steps li.done {
+  color: var(--muted);
+}
+.ir-steps li.now {
+  color: var(--text);
+  font-weight: 650;
+}
+
 /* the separator: the servo drawn from its CAD model, and its settings */
 .station-servo-card {
   align-items: center;
@@ -4265,6 +4341,35 @@ button.link-pill:hover:not(:disabled) {
   font-size: 11px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.gauge-sensors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.gauge-sensor {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--stage);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.gauge-sensor.ball {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.gauge-sensor.failed {
+  background: var(--editor-error);
+  color: var(--on-accent);
+  border-color: var(--editor-error);
 }
 .gauge-switch {
   display: flex;

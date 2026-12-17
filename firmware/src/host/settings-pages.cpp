@@ -53,8 +53,8 @@ SettingsPages::SettingsPages(PageStack& stack, GameHost& host, Config& config, S
                              Touch& touch, Backlight& backlight, EdgeMenuView& menu)
     : stack(stack), host(host), config(config), sounds(sounds), touch(touch), backlight(backlight),
       menu(menu), settingsPage(*this), levelsPage(*this), extrasPage(*this), listPage(*this),
-      gamePage(*this), servicePage(*this), calibratePage(*this), statusPage(*this),
-      warningsPage(*this), rulesPage(*this) {}
+      gamePage(*this), servicePage(*this), calibratePage(*this), sensorsPage(*this),
+      recordPage(*this), statusPage(*this), warningsPage(*this), rulesPage(*this) {}
 
 void SettingsPages::begin() {
     for (uint8_t i = 0; i < LEVELS_COUNT; ++i) {
@@ -200,6 +200,16 @@ void SettingsPages::useTest(TestEntry& entry) {
 void SettingsPages::openTest() {
     if (test == nullptr || !test->openMenu(stack)) {
         DEBUG_LOG("SettingsPages: the operator test does not open\n");
+    }
+}
+
+void SettingsPages::useRecording(SensorRecording& r) {
+    recording = &r;
+}
+
+void SettingsPages::openSensors() {
+    if (recording == nullptr || !stack.push(sensorsPage)) {
+        DEBUG_LOG("SettingsPages: the ball sensors do not open\n");
     }
 }
 
@@ -662,9 +672,111 @@ void SettingsPages::ServicePage::pressed(uint8_t action, int32_t value, void* co
     case ServiceView::TEST:
         owner.openTest();
         return;
+    case ServiceView::RECORD:
+        owner.openSensors();
+        return;
     default:
-        // The ball sensors are recorded once the IR sensing driver runs.
-        DEBUG_LOG("SettingsPages: Service's action %u leads nowhere yet\n", unsigned(action));
+        return;
+    }
+}
+
+// ---- The ball sensors
+
+void SettingsPages::SensorsPage::open(lv_obj_t* layer) {
+    count = owner.recording->sensors(found);
+    for (uint8_t i = 0; i < count; ++i) {
+        shown[i].name = found[i].name;
+        shown[i].recorded =
+            found[i].recorded == SensorRecording::Recorded::YES     ? SensorsView::Recorded::YES
+            : found[i].recorded == SensorRecording::Recorded::AGAIN ? SensorsView::Recorded::AGAIN
+                                                                    : SensorsView::Recorded::NO;
+    }
+    view.build(layer, shown, count, pressed, this);
+}
+
+void SettingsPages::SensorsPage::pressed(uint8_t action, int32_t value, void* context) {
+    SensorsPage& page = *static_cast<SensorsPage*>(context);
+    if (action == SensorsView::BACK) {
+        page.owner.stack.pop();
+        return;
+    }
+    if (action != SensorsView::SENSOR || value < 0 || value >= int32_t(page.count)) {
+        return;
+    }
+    RecordPage& record = page.owner.recordPage;
+    record.channel = page.found[value].channel;
+    snprintf(record.name, sizeof record.name, "%s", page.found[value].name);
+    page.owner.stack.push(record);
+}
+
+void SettingsPages::RecordPage::open(lv_obj_t* layer) {
+    stage = RecordSensorView::Stage::CLEAR;
+    waiting = false;
+    view.build(layer, name, pressed, this);
+}
+
+void SettingsPages::RecordPage::fail(const char* why) {
+    waiting = false;
+    stage = RecordSensorView::Stage::FAILED;
+    view.setStage(stage, why);
+}
+
+void SettingsPages::RecordPage::update() {
+    using Stage = RecordSensorView::Stage;
+    using Step = SensorRecording::Step;
+    if (!waiting) {
+        return;
+    }
+    int32_t percent = 0;
+    switch (owner.recording->step(percent)) {
+    case Step::MEASURING:
+        view.setProgress(percent);
+        return;
+    case Step::MEASURED:
+        waiting = false;
+        if (stage == Stage::MEASURING_CLEAR) {
+            stage = Stage::BALL;
+            view.setStage(stage);
+            return;
+        }
+        {
+            const char* why = owner.recording->save(channel);
+            if (why != nullptr) {
+                fail(why);
+                return;
+            }
+        }
+        stage = Stage::DONE;
+        view.setStage(stage, "The next start uses the new values.");
+        return;
+    default:
+        fail("The sensors gave no readings.");
+        return;
+    }
+}
+
+void SettingsPages::RecordPage::pressed(uint8_t action, int32_t, void* context) {
+    using Stage = RecordSensorView::Stage;
+    RecordPage& page = *static_cast<RecordPage*>(context);
+    SensorRecording& recording = *page.owner.recording;
+    switch (action) {
+    case RecordSensorView::START:
+        if (page.stage == Stage::CLEAR && recording.measureClear()) {
+            page.stage = Stage::MEASURING_CLEAR;
+        } else if (page.stage == Stage::BALL && recording.measureBall(page.channel)) {
+            page.stage = Stage::MEASURING_BALL;
+        } else {
+            page.fail("The measurement does not start.");
+            return;
+        }
+        page.waiting = true;
+        page.view.setStage(page.stage);
+        return;
+    case RecordSensorView::CANCEL:
+    case RecordSensorView::DONE:
+        page.owner.stack.pop();
+        return;
+    default:
         return;
     }
 }
