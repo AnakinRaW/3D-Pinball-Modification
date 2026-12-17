@@ -142,6 +142,15 @@ def board_frame(o, V, title, subtitle):
         if r:
             ya, yb = V.mm_to_px(r[0], r[1])[1], V.mm_to_px(r[2], r[3])[1]
             ty0, ty1 = min(ty0, ya, yb), max(ty1, ya, yb)
+        if p.kind == "header_90":
+            # an angled header's pins reach past its insulator, and the numbers stand beyond them
+            s_ = PARTS["header_male_90"]
+            tip = s_["row_to_face"][1] + s_["pin_out"][1]
+            ox, oy = p.opt["out"]
+            for h in p.holes:
+                hx, hy = L.board.xy(h)
+                yt = V.mm_to_px(hx + ox * tip, hy + oy * tip)[1]
+                ty0, ty1 = min(ty0, yt), max(ty1, yt)
     V.ty0, V.ty1 = ty0, ty1
     for c in range(B.c0, B.c1 + 1):
         x, _ = V.px((0, c))
@@ -308,12 +317,15 @@ def _beside_body(V, p, lines):
     return next((xy for xy in spots if free(*xy)), spots[0])
 
 
-def ghost_parts(o, V):
+def ghost_parts(o, V, parts=None):
     """The parts on the other side, drawn faintly and without their labels inside a dashed
-    outline, so the kind of part shows through to the bottom."""
+    outline, so the kind of part shows through: the top's parts on the bottom, or the parts
+    soldered from below on the top."""
     L = V.L
     nets = _hole_nets(L)
-    for p in L.parts:
+    if parts is None:
+        parts = [p for p in L.parts if not p.opt.get("under")]
+    for p in parts:
         r = footprint(L, p)
         if not r:
             continue
@@ -451,7 +463,7 @@ def joints(o, V):
     hn = _hole_nets(L)
     ends = [(pts[0], s) for pts, s in L.wires] + [(pts[-1], s) for pts, s in L.wires]
     ends += [(a, s) for a, b, s in L.links] + [(b, s) for a, b, s in L.links]
-    holes = [h for p in L.parts for h in p.holes] if V.bottom else []
+    holes = [h for p in L.parts for h in p.holes if bool(p.opt.get("under")) != V.bottom]
     holes += [h for h, s in ends if V.bottom or s == "top"]
     runs = [run_holes(a, b) for a, b, s in L.bares if s == ("bottom" if V.bottom else "top")]
     for i, ra in enumerate(runs):
@@ -1041,9 +1053,13 @@ def render(L, path, width=1700, mirror=False):
     o_top = []
     frame = board_frame(o_top, top, "Top side", "")
     ghost_copper(o_top, top)
+    under = [p for p in L.parts if p.opt.get("under")]
+    if under:
+        ghost_parts(o_top, top, under)
     copper(o_top, top, "top")
     for p in L.parts:
-        draw_part(o_top, top, p, None)
+        if not p.opt.get("under"):
+            draw_part(o_top, top, p, None)
     for p in getattr(L, "on_module", []):
         # soldered onto a module, above it, and seen through so the pins beneath it still show
         o_top.append('<g opacity="0.7">')
@@ -1054,7 +1070,8 @@ def render(L, path, width=1700, mirror=False):
     pin_numbers(o_top, top)
     # a standing resistor's plate goes beside its body, so it is placed once the others stand
     for p in sorted(L.parts, key=lambda p: bool(p.kind == "axial" and p.opt.get("standing"))):
-        label_part(o_top, top, p)
+        if not p.opt.get("under"):
+            label_part(o_top, top, p)
     pin_labels(o_top, top)
     connector_labels(o_top, top, frame)
     bottom_y = max(frame[3], getattr(top, "label_y1", 0)) + 260 + lift
@@ -1064,8 +1081,12 @@ def render(L, path, width=1700, mirror=False):
     frame_b = board_frame(o_bot, bot, "Bottom side, turned over", "")
     ghost_parts(o_bot, bot)
     copper(o_bot, bot, "bottom")
+    for p in under:
+        draw_part(o_bot, bot, p, None)
     joints(o_bot, bot)
     pin_numbers(o_bot, bot)
+    for p in under:
+        label_part(o_bot, bot, p)
     pin_labels(o_bot, bot)
     adapter_names(o_bot, bot)
     connector_labels(o_bot, bot, frame_b)

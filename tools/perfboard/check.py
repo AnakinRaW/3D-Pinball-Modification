@@ -234,11 +234,17 @@ def check(L):
         for b in refs[i + 1:]:
             if {a.kind, b.kind} & {"module"}:
                 continue
+            if bool(a.opt.get("under")) != bool(b.opt.get("under")):    # the board lies between
+                continue
             if _overlap(fps[a.ref], fps[b.ref]) and _poly_overlap(polys[a.ref], polys[b.ref]):
                 E.append(f"bodies of {a.ref} and {b.ref} overlap")
     # seen on its printed face with the leads down, a TO-220 has pin 1 on the left, so its tab
     # always sits left of the way from pin 1 to pin 3. A TO-92 has pin 1 on the left of its flat
     # face, which therefore looks right of that way. The other side is the part's mirror image
+    # a part sits on the bottom only where a sensor has to face away from the top
+    for p in L.parts:
+        if p.opt.get("under") and p.kind not in ("side_led", "reflective", "reflective_grid"):
+            E.append(f"{p.ref} sits on the bottom, which only a sensor may")
     for p in L.parts:
         if p.kind == "to220" and p.opt.get("tab", 1) != 1:
             E.append(f"{p.ref} has its tab right of the way from pin 1 to pin 3, which only its "
@@ -303,11 +309,10 @@ def check(L):
         for x, y in zip(hs, hs[1:]):
             u(x, y)
         copper.update(hs)
-        if side == "top":
-            for p in L.parts:
-                if fps[p.ref] and p.kind != "module" and any(
-                        _inside(B.xy(h), fps[p.ref]) for h in hs):
-                    E.append(f"bare wire {nm(a)}-{nm(b)} on the top runs under {p.ref}")
+        for p in L.parts:
+            if (side == ("bottom" if p.opt.get("under") else "top") and fps[p.ref]
+                    and p.kind != "module" and any(_inside(B.xy(h), fps[p.ref]) for h in hs)):
+                E.append(f"bare wire {nm(a)}-{nm(b)} on the {side} runs under {p.ref}")
     for a, b, side in L.tins:
         if abs(a[0] - b[0]) + abs(a[1] - b[1]) != 1:
             E.append(f"tin bridge {nm(a)}-{nm(b)} joins holes that are not neighbors")
