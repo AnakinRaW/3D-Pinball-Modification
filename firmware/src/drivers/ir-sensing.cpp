@@ -32,6 +32,7 @@ void IrSensing::configure(const IrChannelEntry* entries, uint8_t n) {
     outOfRange = 0;
     repeated = 0;
     unbuilt = 0;
+    drains = 0;
     for (uint8_t& place : placeOf) {
         place = NONE;
     }
@@ -49,9 +50,14 @@ void IrSensing::configure(const IrChannelEntry* entries, uint8_t n) {
             }
             continue;
         }
-        const bool built = e.ballBuild > e.clearBuild && e.ballBuild <= IrPhases::FULL_SCALE;
+        const bool built = e.ballBuild != e.clearBuild && e.ballBuild <= IrPhases::FULL_SCALE &&
+                           e.clearBuild <= IrPhases::FULL_SCALE;
         if (!built && unbuilt++ == 0) {
             firstUnbuilt = i;
+        }
+        const bool drain = e.drain && drains++ == 0;
+        if (e.drain && !drain && drains == 2) {
+            firstExtraDrain = i;
         }
         // The slot goes in behind every slot of the same or a lower order, so the slots stay in
         // the read order.
@@ -60,7 +66,8 @@ void IrSensing::configure(const IrChannelEntry* entries, uint8_t n) {
             slots[at] = slots[at - 1];
             --at;
         }
-        slots[at] = {e.channel, e.order, built, e.clearBuild, e.ballBuild};
+        slots[at] = {e.channel, e.order,      built,      e.ballBuild < e.clearBuild,
+                     drain,     e.clearBuild, e.ballBuild};
         placeOf[e.channel] = at;
         ++count;
     }
@@ -80,9 +87,13 @@ void IrSensing::reportEntries() const {
     }
     if (unbuilt != 0) {
         logWarning("ir",
-                   "ir.channels lacks a ball value above the clear value in %u entries, "
+                   "ir.channels lacks a ball value apart from the clear value in %u entries, "
                    "first entry %u",
                    unbuilt, firstUnbuilt);
+    }
+    if (drains > 1) {
+        logWarning("ir", "ir.channels marks the drain in %u entries, first extra entry %u", drains,
+                   firstExtraDrain);
     }
 }
 
@@ -219,9 +230,13 @@ uint16_t IrSensing::calibrate() {
         // The channel calibrates against the build value it reads nearer to, as a ratio: under
         // the geometric middle of the two that is the clear value, above it the ball value.
         const double mean = double(surveyOf(at).mean);
-        const bool nearClear = mean * mean < double(slot.clearBuild) * slot.ballBuild;
+        // A broken beam reads near zero, which gives no ratio, so an inverted channel compares
+        // with the arithmetic middle and keeps the scale 1 while a ball breaks it.
+        const bool nearClear = slot.inverted
+                                   ? mean * HALVES > double(slot.clearBuild) + slot.ballBuild
+                                   : mean * mean < double(slot.clearBuild) * slot.ballBuild;
         const double build = nearClear ? slot.clearBuild : slot.ballBuild;
-        double scale = mean / build;
+        double scale = slot.inverted && !nearClear ? 1.0 : mean / build;
         if (scale < 1.0 / double(NEAR_FACTOR) || scale > double(NEAR_FACTOR)) {
             c.failed = true;
             failedAtStart = PartMask(failedAtStart | (1u << slot.number));
@@ -248,13 +263,19 @@ uint16_t IrSensing::calibrate() {
         // The noise sets the least distance, and a quarter of the gap a wider one wherever the
         // noise is small against the ball's signal.
         const float byNoise = float(margin) * noiseSteps;
-        const float byGap = (c.ball - c.clear) * RELEASE_SHARE;
-        c.release = c.threshold - (byGap > byNoise ? byGap : byNoise);
+        const float gap = fabsf(c.ball - c.clear);
+        const float byGap = gap * RELEASE_SHARE;
+        const float back = byGap > byNoise ? byGap : byNoise;
+        c.release = slots[at].inverted ? c.threshold + back : c.threshold - back;
         thresholdHalf[at] = int32_t(lround(double(c.threshold) * HALVES));
         releaseHalf[at] = int32_t(lround(double(c.release) * HALVES));
-        faultHalf[at] = int32_t(lround(double(c.clear) * double(FAULT_SHARE) * HALVES));
+        // An inverted channel reads a dark emitter as a ball, which the fault rule cannot tell
+        // apart, so its floor lies out of reach.
+        faultHalf[at] = slots[at].inverted
+                            ? INT32_MIN
+                            : int32_t(lround(double(c.clear) * double(FAULT_SHARE) * HALVES));
         // The release threshold has to clear the clear value by CLEAR_MARGIN times the noise.
-        const double room = double(c.ball - c.clear) * HALF;
+        const double room = double(gap) * HALF;
         if (!c.failed && room < (margin + double(CLEAR_MARGIN)) * double(noiseSteps)) {
             lacking = uint16_t(lacking | (1u << at));
         }
@@ -370,6 +391,30 @@ FLASHMEM bool IrSensing::fake(uint8_t channel, IrFake level) {
     return true;
 }
 
+FLASHMEM bool IrSensing::listen(uint8_t channel, Listener fn, void* owner) {
+    if (fn == nullptr || channel >= CHANNELS || placeOf[channel] == NONE ||
+        !slots[placeOf[channel]].built) {
+        DEBUG_LOG("ir: listen() refused for channel %u", unsigned(channel));
+        return false;
+    }
+    // The interrupt reads the place before the listener, so the listener is set first.
+    listenedAt = NONE;
+    listener = fn;
+    listenerOwner = owner;
+    listenedAt = placeOf[channel];
+    return true;
+}
+
+bool IrSensing::drain(uint8_t& channel) const {
+    for (uint8_t at = 0; at < count; ++at) {
+        if (slots[at].built && slots[at].drain) {
+            channel = slots[at].number;
+            return true;
+        }
+    }
+    return false;
+}
+
 uint8_t IrSensing::channels(uint8_t (&numbers)[CHANNELS]) const {
     for (uint8_t at = 0; at < count; ++at) {
         numbers[at] = slots[at].number;
@@ -423,7 +468,10 @@ void IrSensing::takePhase(bool lit, const uint16_t* readings, uint8_t read) {
                 sum[at] += value;
                 sumSquares[at] += uint32_t(value * value);
             }
-            if (running && slots[at].built) {
+            // A failed channel's thresholds carry no meaning, so it reports a ball only while
+            // the operator test fakes one.
+            const bool trusted = !calibrations[at].failed || (faked & (1u << at)) != 0;
+            if (running && slots[at].built && trusted) {
                 detect(at, value, now);
             }
         }
@@ -444,10 +492,15 @@ void IrSensing::detect(uint8_t at, int32_t value, uint32_t now) {
     const bool ball = states[at] == uint8_t(IrState::BALL);
     // A state changes only once the value has passed its threshold in ir::CONFIRMATIONS readings
     // in a row: above the detection threshold for a ball, under the release threshold for none.
-    const bool past = ball ? value < releaseHalf[at] : value > thresholdHalf[at];
+    // An inverted channel takes the two the other way round. The drain's channel reports a ball
+    // after one reading, since a fast ball crosses it within two.
+    const bool past = slots[at].inverted
+                          ? (ball ? value > releaseHalf[at] : value < thresholdHalf[at])
+                          : (ball ? value < releaseHalf[at] : value > thresholdHalf[at]);
     if (!past) {
         inARow[at] = 0;
-    } else if (++inARow[at] >= ir::CONFIRMATIONS) {
+    } else if (++inARow[at] >=
+               (slots[at].drain && !ball ? ir::DRAIN_CONFIRMATIONS : ir::CONFIRMATIONS)) {
         inARow[at] = 0;
         const uint64_t heldMs = uint64_t(cycles - changedCycle[at]) * cycleUs / US_PER_MS;
         states[at] = uint8_t(ball ? IrState::CLEAR : IrState::BALL);
@@ -465,6 +518,9 @@ void IrSensing::detect(uint8_t at, int32_t value, uint32_t now) {
         }
         if (!kept) {
             DEBUG_TRACE("ir event dropped", number, ball ? 1 : 0);
+        }
+        if (at == listenedAt) {
+            listener(listenerOwner, !ball, now);
         }
     }
     // A ball only raises the value, so a value that stays low means the emitter gives no light.

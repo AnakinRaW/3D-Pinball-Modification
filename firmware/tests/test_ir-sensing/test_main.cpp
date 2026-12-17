@@ -12,6 +12,7 @@
 //   hysteresis      two readings in a row past a threshold change the state, hovering does not
 //   settling        a ball that rocks on the sensor by less than a quarter of the gap stays
 //   emitter-lost    a value under half the clear value for the fault time fails the channel
+//   inverted        a channel whose ball lowers its value detects, releases and tells a listener
 //   survey          survey() gives every channel's mean and noise while the balls are reported
 //   survey-start    startSurvey() and takeSurvey() give the same without waiting, or fail late
 //   latest          latest() gives each registered channel's value of the last cycle
@@ -159,7 +160,7 @@ struct Rig {
 };
 
 static IrChannelEntry entry(uint8_t channel, uint8_t order = 0) {
-    return {channel, CLEAR, BALL, order};
+    return {channel, CLEAR, BALL, order, false};
 }
 
 // Gets the share of a normal distribution more than sigmas above its mean.
@@ -231,12 +232,12 @@ static void testReleaseMargin() {
 static void testEntries() {
     Rig rig;
     const IrChannelEntry entries[] = {
-        {3, CLEAR, BALL, 1},    // good, read second
-        {5, CLEAR, BALL, 0},    // good, read first
-        {7, CLEAR, 10, 2},      // its ball value lies under its clear value
-        {9, CLEAR, BALL, 3},    // good
-        {9, 30, 300, 4},        // the same channel again
-        {20, CLEAR, BALL, 5},   // no channel of the machine
+        {3, CLEAR, BALL, 1, false},    // good, read second
+        {5, CLEAR, BALL, 0, false},    // good, read first
+        {7, CLEAR, CLEAR, 2, false},   // its ball value equals its clear value
+        {9, CLEAR, BALL, 3, false},    // good
+        {9, 30, 300, 4, false},        // the same channel again
+        {20, CLEAR, BALL, 5, false},   // no channel of the machine
     };
     uint8_t numbers[IrSensing::CHANNELS] = {};
     TEST_ASSERT_EQUAL_UINT8(0, rig.driver.channels(numbers));
@@ -251,8 +252,8 @@ static void testEntries() {
     TEST_ASSERT_TRUE(wanted == std::vector<uint8_t>(numbers, numbers + registered));
     TEST_ASSERT_TRUE(logged(" W ir ir.channels names no channel in 1 entries, first entry 5\n"));
     TEST_ASSERT_TRUE(logged(" W ir ir.channels repeats a channel in 1 entries, first entry 4\n"));
-    TEST_ASSERT_TRUE(logged(" W ir ir.channels lacks a ball value above the clear value in 1 "
-                            "entries, first entry 2\n"));
+    TEST_ASSERT_TRUE(logged(" W ir ir.channels lacks a ball value apart from the clear value in "
+                            "1 entries, first entry 2\n"));
     // The channel without figures counts as failed, and the others calibrate.
     TEST_ASSERT_EQUAL_HEX16(1u << 7, rig.driver.failed().parts);
     IrCalibration c = {};
@@ -381,6 +382,16 @@ static void testCalibration() {
     }
     TEST_ASSERT_EQUAL_HEX16((1u << 2) | (1u << 3), rig.driver.failed().parts);
     TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
+    // A failed channel reports no ball, whatever it reads, while a calibrated one does.
+    rig.value[1] = 18;   // the calibrated channel reads clear
+    for (uint8_t channel = 2; channel <= 3; ++channel) {
+        rig.hold(channel, BALL, IrSensing::CAL_READINGS);
+        rig.hold(channel, 0, IrSensing::CAL_READINGS);
+        TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
+        TEST_ASSERT_EQUAL_INT(int(IrState::CLEAR), int(rig.state(channel)));
+    }
+    rig.hold(1, 110, 2);
+    TEST_ASSERT_EQUAL_UINT32(1, rig.taken());
 
     // A channel that reads the same in every cycle still carries the noise of its rounding.
     Rig quiet;
@@ -402,7 +413,7 @@ static void testCalibration() {
 static void testMargin() {
     // The noise leaves the thresholds too little room at every phase.
     Rig rig;
-    const IrChannelEntry stock = {0, 14, 65, 0};   // a stock sensor: 25.5 steps of room
+    const IrChannelEntry stock = {0, 14, 65, 0, false};   // a stock sensor: 25.5 steps of room
     rig.driver.configure(&stock, 1);
     rig.value[0] = 14;
     rig.wobble[0] = 6;
@@ -428,7 +439,7 @@ static void testMargin() {
     const uint16_t gap = uint16_t(std::lround(needShort + needLong));   // twice the room
     TEST_ASSERT_TRUE(gap / 2.0 < needShort && gap / 2.0 >= needLong);
     Rig once;
-    const IrChannelEntry wide = {0, 100, uint16_t(100 + gap), 0};
+    const IrChannelEntry wide = {0, 100, uint16_t(100 + gap), 0, false};
     once.driver.configure(&wide, 1);
     once.value[0] = 100;
     once.wobble[0] = uint16_t(noise);
@@ -587,6 +598,121 @@ static void testEmitterLost() {
     TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
 }
 
+// What a listener of the inverted test was told.
+struct Heard {
+    uint32_t calls = 0;
+    bool ball = false;
+};
+
+static void hear(void* owner, bool ball, uint32_t) {
+    Heard& h = *static_cast<Heard*>(owner);
+    h.calls = h.calls + 1;
+    h.ball = ball;
+}
+
+static void testInverted() {
+    constexpr uint8_t BEAM = 11;
+    constexpr uint16_t LIT = 100;   // the beam reaches the receiver
+    constexpr uint16_t CUT = 20;    // a ball breaks it
+    Rig rig;
+    const IrChannelEntry entries[] = {entry(0, 0), {BEAM, LIT, CUT, 1, false}};
+    rig.driver.configure(entries, 2);
+    // An inverted channel not marked drain is no drain.
+    uint8_t found = 0;
+    TEST_ASSERT_FALSE(rig.driver.drain(found));
+    rig.value[BEAM] = LIT;
+    GPT2_CNT = T0_US;
+    TEST_ASSERT_TRUE(rig.driver.begin());
+    TEST_ASSERT_EQUAL_HEX16(0, rig.driver.failed().parts);
+    IrCalibration c = {};
+    TEST_ASSERT_TRUE(rig.driver.calibration(BEAM, c));
+    TEST_ASSERT_FALSE(c.failed);
+    // Release lies a quarter of the gap above the threshold.
+    TEST_ASSERT_FLOAT_WITHIN(CLOSE, 60.0f, c.threshold);
+    TEST_ASSERT_FLOAT_WITHIN(CLOSE, 80.0f, c.release);
+    Heard heard;
+    TEST_ASSERT_FALSE(rig.driver.listen(BEAM, nullptr, &heard));
+    TEST_ASSERT_FALSE(rig.driver.listen(3, hear, &heard));
+    TEST_ASSERT_TRUE(rig.driver.listen(BEAM, hear, &heard));
+
+    // Two readings in a row under the threshold report the ball, and the listener hears it.
+    rig.hold(BEAM, CUT, 1);
+    TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
+    rig.hold(BEAM, CUT, 1);
+    TEST_ASSERT_EQUAL_UINT32(1, rig.taken());
+    TEST_ASSERT_TRUE(rig.out[0].type == DriverEventType::BALL_DETECTED);
+    TEST_ASSERT_EQUAL_UINT32(1, heard.calls);
+    TEST_ASSERT_TRUE(heard.ball);
+    // A broken beam held past the fault time does not fail the channel.
+    const uint32_t faultCycles = (IrSensing::FAULT_MS * US_PER_MS + CYCLE_US - 1) / CYCLE_US;
+    rig.hold(BEAM, 0, faultCycles + 10);
+    TEST_ASSERT_EQUAL_HEX16(0, rig.driver.failed().parts);
+    // Between the thresholds nothing changes, and two readings above release release it.
+    rig.hold(BEAM, 70, 5);
+    TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
+    rig.hold(BEAM, LIT, 2);
+    TEST_ASSERT_EQUAL_UINT32(1, rig.taken());
+    TEST_ASSERT_TRUE(rig.out[0].type == DriverEventType::BALL_RELEASED);
+    TEST_ASSERT_EQUAL_UINT32(2, heard.calls);
+    TEST_ASSERT_FALSE(heard.ball);
+
+    // A beam broken at the start does not fail the channel and keeps the scale 1.
+    Rig blocked;
+    blocked.driver.configure(entries, 2);
+    blocked.value[BEAM] = CUT;
+    TEST_ASSERT_TRUE(blocked.driver.begin());
+    TEST_ASSERT_EQUAL_HEX16(0, blocked.driver.failed().parts);
+    TEST_ASSERT_TRUE(blocked.driver.calibration(BEAM, c));
+    TEST_ASSERT_FALSE(c.failed);
+    TEST_ASSERT_FLOAT_WITHIN(CLOSE, 1.0f, c.scale);
+}
+
+static void testDrain() {
+    constexpr uint8_t BEAM = 11;
+    constexpr uint16_t LIT = 100;   // the beam reaches the receiver
+    constexpr uint16_t CUT = 20;    // a ball breaks it
+    Rig rig;
+    // The second entry marked drain counts as an ordinary channel.
+    const IrChannelEntry entries[] = {
+        entry(0, 0), {BEAM, LIT, CUT, 1, true}, {4, LIT, CUT, 2, true}};
+    rig.driver.configure(entries, 3);
+    uint8_t found = 0;
+    TEST_ASSERT_TRUE(rig.driver.drain(found));
+    TEST_ASSERT_EQUAL_UINT8(BEAM, found);
+    rig.value[BEAM] = LIT;
+    rig.value[4] = LIT;
+    GPT2_CNT = T0_US;
+    TEST_ASSERT_TRUE(rig.driver.begin());
+    TEST_ASSERT_TRUE(
+        logged(" W ir ir.channels marks the drain in 2 entries, first extra entry 2\n"));
+    Heard heard;
+    TEST_ASSERT_TRUE(rig.driver.listen(BEAM, hear, &heard));
+
+    // One reading under the threshold reports the ball on the drain's channel.
+    rig.hold(BEAM, CUT, 1);
+    TEST_ASSERT_EQUAL_UINT32(1, rig.taken());
+    TEST_ASSERT_TRUE(rig.out[0].type == DriverEventType::BALL_DETECTED);
+    TEST_ASSERT_EQUAL_UINT32(1, heard.calls);
+    TEST_ASSERT_TRUE(heard.ball);
+    // The release still takes two readings past it.
+    rig.hold(BEAM, LIT, 1);
+    TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
+    rig.hold(BEAM, LIT, 1);
+    TEST_ASSERT_EQUAL_UINT32(1, rig.taken());
+    TEST_ASSERT_TRUE(rig.out[0].type == DriverEventType::BALL_RELEASED);
+    // The other channel marked drain takes two readings.
+    rig.hold(4, CUT, 1);
+    TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
+    rig.hold(4, CUT, 1);
+    TEST_ASSERT_EQUAL_UINT32(1, rig.taken());
+
+    // A drain entry without figures gives no drain.
+    Rig unbuilt;
+    const IrChannelEntry bare[] = {entry(0, 0), {BEAM, LIT, LIT, 1, true}};
+    unbuilt.driver.configure(bare, 2);
+    TEST_ASSERT_FALSE(unbuilt.driver.drain(found));
+}
+
 static void testSurvey() {
     Rig rig;
     const IrChannelEntry entries[] = {entry(0, 0), entry(1, 1)};
@@ -662,7 +788,7 @@ static void testSurveyStart() {
 static void testLatest() {
     Rig rig;
     // Channel 3 comes without figures, so it is read and has no thresholds.
-    const IrChannelEntry entries[] = {entry(0, 0), {3, 0, 0, 1}};
+    const IrChannelEntry entries[] = {entry(0, 0), {3, 0, 0, 1, false}};
     float value = -1.0f;
     rig.driver.configure(entries, 2);
     TEST_ASSERT_FALSE(rig.driver.latest(0, value));
@@ -812,6 +938,8 @@ int main() {
     RUN_TEST(testHysteresis);
     RUN_TEST(testSettling);
     RUN_TEST(testEmitterLost);
+    RUN_TEST(testInverted);
+    RUN_TEST(testDrain);
     RUN_TEST(testSurvey);
     RUN_TEST(testSurveyStart);
     RUN_TEST(testLatest);

@@ -46,8 +46,12 @@ constexpr uint32_t IDLE_MS = 1;
 // driver's figures. Four samples to a reading are the Teensy core's default.
 constexpr uint32_t ADC_BITS = 10;
 constexpr uint32_t ADC_AVERAGING = 4;
-// IMXRT1060RM, ADC1 inputs: the pad GPIO_AD_B1_03 under the pin of CS-A is ADC1_IN8.
-constexpr uint32_t ADC_CHANNEL = 8;
+// IMXRT1060RM, ADC1 inputs: the pad GPIO_AD_B1_03 under the pin of CS-A is ADC1_IN8, and the
+// pad GPIO_AD_B1_07 under the pin of CS-B is ADC1_IN12.
+constexpr uint32_t ADC_CHANNELS[IrPhases::ADC_INPUTS] = {8, 12};
+// The longest read block of one input on the bench, ir-sensing.small-clock. A second input is
+// read that much earlier, so the block still ends inside its phase.
+constexpr uint32_t ADC_READ_NS = 17300;
 // IMXRT1060RM, ADC HC0: ADCH 11111 starts no conversion.
 constexpr uint32_t ADC_OFF = 31;
 
@@ -111,6 +115,7 @@ bool IrPhases::begin(Handler fn, void* owner) {
     } else {
         // INPUT_DISABLE turns the pad's input and its keeper off, which would load the sensor.
         pinMode(CS_A_PIN, INPUT_DISABLE);
+        pinMode(CS_B_PIN, INPUT_DISABLE);
         analogReadResolution(ADC_BITS);
         analogReadAveraging(ADC_AVERAGING);
         attachInterruptVector(IRQ_ADC1, onReply);
@@ -140,8 +145,11 @@ bool IrPhases::start(uint32_t phaseUs, uint32_t firstReadUs, const uint8_t* inpu
         DEBUG_LOG("ir: start() refused, %s", running ? "the phases run" : "not begun");
         return false;
     }
+    const bool adc = reader == IrReader::TEENSY_ADC;
     const uint32_t phase = countsOfNs(uint64_t(phaseUs) * ir::NS_PER_US);
-    const uint32_t first = countsOfNs(uint64_t(firstReadUs) * ir::NS_PER_US);
+    uint32_t first = countsOfNs(uint64_t(firstReadUs) * ir::NS_PER_US);
+    const uint32_t earlier = adc && n > 1 ? (n - 1) * countsOfNs(ADC_READ_NS) : 0;
+    first = first > earlier ? first - earlier : 0;
     if (inputs == nullptr || n == 0 || n > INPUTS || first == 0 || first >= phase ||
         phase > COUNTER_SPAN) {
         DEBUG_LOG("ir: start() refused, phase %" PRIu32 " us, first read %" PRIu32 " us, %u inputs",
@@ -149,14 +157,15 @@ bool IrPhases::start(uint32_t phaseUs, uint32_t firstReadUs, const uint8_t* inpu
         return false;
     }
     for (uint8_t i = 0; i < n; ++i) {
-        const bool adc = reader == IrReader::TEENSY_ADC;
-        if (inputs[i] >= INPUTS || (adc && (inputs[i] != 0 || n != 1))) {
+        if (inputs[i] >= INPUTS || (adc && (inputs[i] >= ADC_INPUTS || n > ADC_INPUTS ||
+                                            (i > 0 && inputs[i] == inputs[0])))) {
             DEBUG_LOG("ir: start() refused, input %u of %u%s", inputs[i], n,
-                      adc ? ", the Teensy's ADC reads input 0 alone" : "");
+                      adc ? ", the Teensy's ADC reads inputs 0 and 1 once each" : "");
             return false;
         }
-        commands[i] = START_SINGLE_ENDED | uint32_t(inputs[i] % INPUTS_PER_CONVERTER)
-                                               << INPUT_SHIFT;
+        commands[i] = adc ? ADC_CHANNELS[inputs[i]]
+                          : START_SINGLE_ENDED | uint32_t(inputs[i] % INPUTS_PER_CONVERTER)
+                                                     << INPUT_SHIFT;
         onB[i] = inputs[i] >= INPUTS_PER_CONVERTER;
     }
     count = n;
@@ -290,7 +299,7 @@ void IrPhases::convert() {
     if (reader == IrReader::TEENSY_ADC) {
         // IMXRT1060RM, ADC HC0: the write starts the conversion, and AIEN raises ADC1's
         // interrupt once its result stands in R0.
-        ADC1_HC0 = ADC_HC_AIEN | ADC_HC_ADCH(ADC_CHANNEL);
+        ADC1_HC0 = ADC_HC_AIEN | ADC_HC_ADCH(commands[next]);
         return;
     }
     if (next > 0) {

@@ -188,9 +188,10 @@ const char* IrRecorder::rounded(uint8_t channel, uint16_t& clear, uint16_t& ball
     if (c < 0 || b > long(IrPhases::FULL_SCALE)) {
         return "It reads outside the range.";
     }
-    // The IR driver takes a pair only with the ball above the clear value.
-    if (b <= c) {
-        return "The ball reads too low.";
+    // The IR driver takes a pair whose ball lies above the clear value, or under it for a beam
+    // that a ball breaks.
+    if (b == c) {
+        return "The ball changes nothing.";
     }
     clear = uint16_t(c);
     ball = uint16_t(b);
@@ -263,9 +264,10 @@ const char* IrRecorder::order(uint8_t& movedCount) {
     memcpy(sorted, numbers, count);
     for (uint8_t i = 1; i < count; ++i) {
         const uint8_t c = sorted[i];
-        const int32_t swing = int32_t(ballsAt[c]) - int32_t(clears[c]);
+        const int32_t swing = abs(int32_t(ballsAt[c]) - int32_t(clears[c]));
         uint8_t j = i;
-        while (j > 0 && int32_t(ballsAt[sorted[j - 1]]) - int32_t(clears[sorted[j - 1]]) < swing) {
+        while (j > 0 &&
+               abs(int32_t(ballsAt[sorted[j - 1]]) - int32_t(clears[sorted[j - 1]])) < swing) {
             sorted[j] = sorted[j - 1];
             j = uint8_t(j - 1);
         }

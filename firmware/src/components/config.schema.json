@@ -320,6 +320,7 @@
               "clear_build": { "type": ["integer", "null"], "minimum": 0, "maximum": 1023 },
               "ball_build": { "type": ["integer", "null"], "minimum": 0, "maximum": 1023 },
               "order": { "type": "integer", "minimum": 0, "maximum": 15 },
+              "drain": { "type": "boolean" },
               "name": { "type": "string" }
             }
           }

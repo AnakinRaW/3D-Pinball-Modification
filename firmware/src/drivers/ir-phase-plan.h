@@ -10,15 +10,16 @@
 
 namespace ir {
 
-constexpr uint32_t DWELL_MS = 3;            // ir-reflective model: dwell
-constexpr uint32_t CONFIRMATIONS = 2;       // ir-reflective model: k_confirm
-constexpr uint32_t SPI_HZ = 1350000;        // ir-reflective model: f_clk
-constexpr uint32_t FRAME_CLOCKS = 24;       // ir-reflective model: clocks_frame
-constexpr uint32_t OVERHEAD_US = 2;         // ir-reflective model: t_ovh
-constexpr uint32_t SENSOR_TAU_US = 70;      // ir-reflective model: tau_sensor
-constexpr uint32_t JITTER_US = 10;          // ir-reflective model: t_jitter
-constexpr uint32_t GRAIN_US = 10;           // ir-reflective model: budget_grain
-constexpr uint32_t STOCK_PHASE_US = 1500;   // ir-reflective model: t_phase_fallback
+constexpr uint32_t DWELL_MS = 3;              // ir-reflective model: dwell
+constexpr uint32_t CONFIRMATIONS = 2;         // ir-reflective model: k_confirm
+constexpr uint32_t DRAIN_CONFIRMATIONS = 1;   // ir-reflective model: k_confirm_drain
+constexpr uint32_t SPI_HZ = 1350000;          // ir-reflective model: f_clk
+constexpr uint32_t FRAME_CLOCKS = 24;         // ir-reflective model: clocks_frame
+constexpr uint32_t OVERHEAD_US = 2;           // ir-reflective model: t_ovh
+constexpr uint32_t SENSOR_TAU_US = 70;        // ir-reflective model: tau_sensor
+constexpr uint32_t JITTER_US = 10;            // ir-reflective model: t_jitter
+constexpr uint32_t GRAIN_US = 10;             // ir-reflective model: budget_grain
+constexpr uint32_t STOCK_PHASE_US = 1500;     // ir-reflective model: t_phase_fallback
 
 constexpr uint64_t NS_PER_S = 1000000000;
 constexpr uint32_t NS_PER_US = 1000;

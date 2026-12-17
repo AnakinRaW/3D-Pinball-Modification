@@ -135,7 +135,13 @@ static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
+// A build with IR_SMALL_BENCH reads up to two sensors with the Teensy's ADC, on a bench without
+// the IR board.
+#if defined(IR_SMALL_BENCH)
+static IrPhases irPhases(IrReader::TEENSY_ADC);
+#else
 static IrPhases irPhases;
+#endif
 static IrSensing irSensing(irPhases, events);
 static IrRecorder irRecorder(irSensing, config);
 

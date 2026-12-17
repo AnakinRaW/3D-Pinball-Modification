@@ -246,18 +246,18 @@ static void testSmallClock() {
         test::fail("the CLOCK pin high after begin()", "low");
         return;
     }
-    // The Teensy's ADC reads input 0 alone.
+    // The Teensy's ADC reads inputs 0 and 1, each once.
     IrPhasePlan plan = {};
-    planIrPhase(1, IrPhaseChoice::TWO_READINGS, plan);
-    const uint8_t two[] = {0, 0};
-    const uint8_t other[] = {1};
-    const bool refused = !smallPhases.start(plan.phaseUs, plan.firstReadUs, two, sizeof two) &&
+    planIrPhase(IrPhases::ADC_INPUTS, IrPhaseChoice::TWO_READINGS, plan);
+    const uint8_t twice[] = {0, 0};
+    const uint8_t other[] = {2};
+    const bool refused = !smallPhases.start(plan.phaseUs, plan.firstReadUs, twice, sizeof twice) &&
                          !smallPhases.start(plan.phaseUs, plan.firstReadUs, other, sizeof other);
-    const bool good = refused && runPhases(smallPhases, 1);
+    const bool good = refused && runPhases(smallPhases, IrPhases::ADC_INPUTS);
     smallPhases.end();
     blockInputs = IrPhases::INPUTS;
     if (!refused) {
-        test::fail("a start with input 1 or two inputs taken", "both refused");
+        test::fail("a start with input 2 or input 0 twice taken", "both refused");
         return;
     }
     if (!good) {
@@ -384,7 +384,7 @@ static bool fullReady() {
     if (!fullBegun) {
         IrChannelEntry entries[IrSensing::CHANNELS];
         for (uint8_t c = 0; c < IrSensing::CHANNELS; ++c) {
-            entries[c] = {c, FULL_CLEAR, FULL_BALL, c};
+            entries[c] = {c, FULL_CLEAR, FULL_BALL, c, false};
         }
         full().configure(entries, IrSensing::CHANNELS);
         if (!full().begin()) {
@@ -519,7 +519,7 @@ static bool blankReady(IrSensing& driver, bool& begun) {
     }
     take(&driver);
     if (!begun) {
-        const IrChannelEntry blank = {CHANNEL, 0, 0, 0};
+        const IrChannelEntry blank = {CHANNEL, 0, 0, 0, false};
         driver.configure(&blank, 1);
         if (!driver.begin()) {
             test::fail("begin() false", "true");
@@ -662,7 +662,7 @@ static bool sharedReady() {
     }
     take(sensing);
     if (!sharedBegun) {
-        const IrChannelEntry entry = {CHANNEL, built.clearSteps, built.ballSteps, 0};
+        const IrChannelEntry entry = {CHANNEL, built.clearSteps, built.ballSteps, 0, false};
         sensing->configure(&entry, 1);
         if (!sensing->begin()) {
             test::fail("begin() false", "true");

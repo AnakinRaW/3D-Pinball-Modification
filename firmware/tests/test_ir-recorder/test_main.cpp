@@ -6,7 +6,7 @@
 //             recorded or to be recorded again
 //   measure   a clear measurement and a ball measurement arrive without waiting and show their
 //             progress, and a ball comes only after a clear track
-//   save      a sensor's pair goes into its entry of ir.channels, and a ball that reads too low
+//   save      a sensor's pair goes into its entry of ir.channels, and a ball that changes nothing
 //             or a sensor the machine lacks is refused
 //   order     the read order puts the weakest sensor last, the sensors that move lose their pairs,
 //             and nothing is measured or saved until a restart
@@ -274,8 +274,15 @@ static void testSave() {
     // the old pair.
     TEST_ASSERT_TRUE(rig.recorder.measureBall(2));
     rig.measure();
-    TEST_ASSERT_EQUAL_STRING("The ball reads too low.", rig.recorder.save(2));
+    TEST_ASSERT_EQUAL_STRING("The ball changes nothing.", rig.recorder.save(2));
     TEST_ASSERT_EQUAL_DOUBLE(100, rig.field(0, "ball_build"));
+    // A ball that lowers the value, as in a beam it breaks, is saved.
+    rig.value[2] = 5;
+    TEST_ASSERT_TRUE(rig.recorder.measureBall(2));
+    rig.measure();
+    TEST_ASSERT_NULL(rig.recorder.save(2));
+    rig.store();
+    TEST_ASSERT_EQUAL_DOUBLE(5, rig.field(0, "ball_build"));
     TEST_ASSERT_EQUAL_STRING("No such sensor.", rig.recorder.save(3));
 }
 

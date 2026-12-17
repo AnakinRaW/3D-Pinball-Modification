@@ -10,6 +10,7 @@ constexpr char IR_CHANNEL[] = "channel";
 constexpr char IR_CLEAR_BUILD[] = "clear_build";
 constexpr char IR_BALL_BUILD[] = "ball_build";
 constexpr char IR_ORDER[] = "order";
+constexpr char IR_DRAIN[] = "drain";
 
 SolenoidDriver::Settings solenoidSettings(const Config& config) {
     static constexpr const char* KEYS[SolenoidDriver::COILS] = {
@@ -97,6 +98,9 @@ uint8_t irChannels(const Config& config, IrChannelEntry (&entries)[IrSensing::CH
         e.clearBuild = entryNumber(config, list, i, IR_CLEAR_BUILD, 0, IrPhases::FULL_SCALE);
         e.ballBuild = entryNumber(config, list, i, IR_BALL_BUILD, 0, IrPhases::FULL_SCALE);
         e.order = uint8_t(entryNumber(config, list, i, IR_ORDER, i, UINT8_MAX));
+        char key[KEY_BYTES];
+        snprintf(key, sizeof key, "%s.%u.%s", list, unsigned(i), IR_DRAIN);
+        e.drain = config.get(key, false);
     }
     return n;
 }

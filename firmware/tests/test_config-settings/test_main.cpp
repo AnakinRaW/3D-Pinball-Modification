@@ -312,7 +312,7 @@ static void testValues() {
             "ir:\n"
             "  channels:\n"
             "    - { channel: 3, clear_build: 180, ball_build: 720, order: 1 }\n"
-            "    - { channel: 11, clear_build: 0, ball_build: 1023, order: 0 }\n");
+            "    - { channel: 11, clear_build: 0, ball_build: 1023, order: 0, drain: true }\n");
     const SolenoidDriver::Settings coils = solenoidSettings(rig.config);
     const uint32_t wantMs[COILS] = {5, 20, 35, 50};
     TEST_ASSERT_EQUAL_UINT32_ARRAY(wantMs, coils.pullMs, COILS);
@@ -335,10 +335,12 @@ static void testValues() {
     TEST_ASSERT_EQUAL_UINT16(180, ir[0].clearBuild);
     TEST_ASSERT_EQUAL_UINT16(720, ir[0].ballBuild);
     TEST_ASSERT_EQUAL_UINT8(1, ir[0].order);
+    TEST_ASSERT_FALSE(ir[0].drain);
     TEST_ASSERT_EQUAL_UINT8(11, ir[1].channel);
     TEST_ASSERT_EQUAL_UINT16(0, ir[1].clearBuild);
     TEST_ASSERT_EQUAL_UINT16(1023, ir[1].ballBuild);
     TEST_ASSERT_EQUAL_UINT8(0, ir[1].order);
+    TEST_ASSERT_TRUE(ir[1].drain);
 }
 
 static void testClamp() {

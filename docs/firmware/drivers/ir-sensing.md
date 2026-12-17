@@ -17,6 +17,12 @@ The driver publishes two kinds of events. Each names the channel as its source, 
 
 Game logic can still poll the channel state with `getState()`.
 
+## Beams across the track
+
+A channel can also carry a beam across the track, such as the drain's, which a ball breaks. Its ball lowers the difference, and its build values show it with `ball_build` under `clear_build`. The driver then takes every comparison the other way round. The fault rule of [device faults](#device-faults) stays off for such a channel, since a dark emitter reads like a broken beam.
+
+The channel marked drain reports a ball after one reading past its threshold. A ball falls through the drain faster than it rolls over a track sensor, and one reading spans three phases where two span five. Its release still takes two readings.
+
 [`firmware/src/drivers/ir-sensing.h`](../../../firmware/src/drivers/ir-sensing.h) holds the driver. [`ir-phases.h`](../../../firmware/src/drivers/ir-phases.h) holds the counter and the bus it reads through, and [`ir-phase-plan.h`](../../../firmware/src/drivers/ir-phase-plan.h) the phase plan.
 
 ## Reading the channels
@@ -27,7 +33,7 @@ A free-running counter in the Teensy controls those phases. It is channel 2 of Q
 
 The firmware never stops or stretches that counter, so no phase waits for the driver.
 
-A bench with a single sensor can do without the converters. The Teensy's ADC1 then reads the sensor on the pin of CS-A at the same ten bits, and its emitter pulses through the LED switch on CLOCK at the machine's current. That sensor takes its supply from the Teensy's 3V3 pin alone, because a sensor on another rail drives the pin while the Teensy is off.
+A bench with one or two sensors can do without the converters. The Teensy's ADC1 then reads them on the pins of CS-A and CS-B at the same ten bits, and their emitters pulse through the LED switch on CLOCK at the machine's current. Such a sensor takes its supply from the Teensy's 3V3 pin alone, because a sensor on another rail drives the pin while the Teensy is off.
 
 ### Phase length
 
@@ -127,6 +133,7 @@ The calibration sets each channel by these rules:
 - A channel whose average lies near `clear_build` gets the scale `average / clear_build`.
 - A channel whose average lies near `ball_build` gets the scale `average / ball_build`.
 - A channel whose average lies near neither keeps the scale 1.
+- A beam compares its average with the midpoint of its build values, since a broken beam reads near zero and gives no ratio. A beam broken at start-up keeps the scale 1.
 - `clear` and `ball` are `clear_build` and `ball_build` times that scale.
 - `threshold` lies midway between them, at `(clear + ball) / 2`.
 - `release` lies `m_r σ` or a quarter of `ball − clear` under `threshold`, whichever is more.
@@ -150,11 +157,12 @@ The build step's results stand in the [machine config](../components/config.md) 
 |---|---|---|
 | `channel` | the number the game uses for that sensor | 0 to 15, each channel once |
 | `clear_build` | the channel's value over a clear track, in converter steps | 0 to 1023 |
-| `ball_build` | the same with a ball on it | above `clear_build`, up to 1023 |
+| `ball_build` | the same with a ball on it | 0 to 1023, other than `clear_build` |
 | `order` | the channel's place in the read order | 0 to 15 |
 | `name` | the sensor's name on the display and in the Arcade, such as Scoop | text |
+| `drain` | marks the drain's beam, whose ball is reported after one reading | true or false, false by default |
 
-The main task hands the list over with `configure()`. Every entry registers its channel, and the driver reads the registered channels alone. An entry whose channel lies outside the range is left out, and so is a later entry of a channel an earlier one named. An entry whose `ball_build` does not lie above its `clear_build` registers its channel without thresholds. That channel is read, reports no ball and fails its calibration at start-up. `begin()` writes one warning to the log for each of the three mistakes. With an empty list `begin()` returns false, as it does until the build step has run once.
+The main task hands the list over with `configure()`. Every entry registers its channel, and the driver reads the registered channels alone. An entry whose channel lies outside the range is left out, and so is a later entry of a channel an earlier one named. An entry whose `ball_build` equals its `clear_build` registers its channel without thresholds. That channel is read, reports no ball and fails its calibration at start-up. A second entry marked drain counts as an ordinary channel. `begin()` writes one warning to the log for each of the four mistakes. With an empty list `begin()` returns false, as it does until the build step has run once.
 
 ## Start-up
 
@@ -175,6 +183,6 @@ A channel counts as failed once its lit-minus-dark difference has stayed under h
 
 A channel whose clear difference is small against its noise can miss a lost emitter, because the noise alone then keeps reaching half its clear value.
 
-At start-up, the calibration expects every channel to read close to its clear value, or close to its ball value when a ball lies on it. A channel that reads neither counts as failed until the next start.
+At start-up, the calibration expects every channel to read close to its clear value, or close to its ball value when a ball lies on it. A channel that reads neither counts as failed until the next start and reports no ball until then, since its thresholds rest on figures it no longer reads.
 
 [`failed()`](../error-handling.md#device-faults) reports one bit per channel and no error code.

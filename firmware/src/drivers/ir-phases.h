@@ -13,19 +13,21 @@
 /// What reads the sensors.
 enum class IrReader : uint8_t {
     MCP3008,      // the two converters on LPSPI4, inputs 0 to 15
-    TEENSY_ADC,   // the Teensy's ADC1 on the pin of CS-A, input 0 alone
+    TEENSY_ADC,   // the Teensy's ADC1 on the pins of CS-A and CS-B, inputs 0 and 1
 };
 
 class IrPhases {
 public:
     /// The inputs of the two converters: 0 to 7 on the converter CS-A selects, 8 to 15 on the one
-    /// CS-B selects. The Teensy's ADC reads input 0 alone.
+    /// CS-B selects. The Teensy's ADC reads input 0 on the pin of CS-A and input 1 on the pin of
+    /// CS-B.
     static constexpr uint8_t INPUTS = 16;
+    static constexpr uint8_t ADC_INPUTS = 2;
     static constexpr uint16_t FULL_SCALE = 1023;   // DS21295D: the largest ten-bit reading
 
     /// Sets what reads the sensors. The emitters light while CLOCK is high.
     ///
-    /// @param reader  The machine's IR board takes MCP3008. TEENSY_ADC reads a single sensor at
+    /// @param reader  The machine's IR board takes MCP3008. TEENSY_ADC reads up to two sensors at
     ///                the bench, at the same ten bits.
     explicit IrPhases(IrReader reader = IrReader::MCP3008) : reader(reader) {}
 
@@ -42,7 +44,7 @@ public:
     /// Takes the pins, the reader and QuadTimer3, with the emitters dark.
     ///
     /// MCP3008 takes LPSPI4 and leaves both converters deselected. TEENSY_ADC takes ADC1 and
-    /// leaves the pin of CS-A an analog input, which the code never drives.
+    /// leaves the pins of CS-A and CS-B analog inputs, which the code never drives.
     ///
     /// A second call with the same handler and context returns what the first returned.
     ///

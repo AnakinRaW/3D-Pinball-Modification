@@ -21,6 +21,7 @@ struct IrChannelEntry {
     uint16_t clearBuild;   // the channel's value over a clear track, in converter steps
     uint16_t ballBuild;    // the same with a ball on it, above clearBuild
     uint8_t order;         // the channel's place in the read order, the lowest read first
+    bool drain;            // the channel watches the drain, which a ball can cross quickly
 };
 
 /// What a channel last reported.
@@ -100,10 +101,14 @@ public:
     ///
     /// Every entry registers its channel, and the channels are read in the order of their order
     /// fields. An entry whose channel lies outside the range is left out, and so is a later entry
-    /// of a channel an earlier one named. An entry whose ballBuild does not lie above its
-    /// clearBuild, or lies above IrPhases::FULL_SCALE, registers its channel without figures:
-    /// the channel is read and counts as failed, and it reports no ball. begin() writes one
-    /// warning for each of the three mistakes.
+    /// of a channel an earlier one named. An entry whose ballBuild lies under its clearBuild is
+    /// an inverted channel, such as a beam across the track that a ball breaks: a ball lowers its
+    /// value. An entry whose ballBuild equals its clearBuild, or whose figures lie above
+    /// IrPhases::FULL_SCALE, registers its channel without figures: the channel is read and
+    /// counts as failed, and it reports no ball. The entry marked drain reports a ball after a
+    /// single reading past its threshold, so a fast ball through the drain is seen. A further
+    /// entry marked drain counts as an ordinary channel. begin() writes one warning for each of
+    /// the four mistakes.
     ///
     /// @param entries  The entries of ir.channels. They are copied.
     /// @param count    How many entries @p entries holds.
@@ -117,8 +122,9 @@ public:
     /// second at the shortest phase. A channel that reads near neither of its build values counts
     /// as failed until the next start. Where the noise leaves a channel's thresholds too little
     /// room, the driver starts over with the next longer phase, up to the stock machine's. A
-    /// channel that still lacks the room then counts as failed as well. A second call returns
-    /// what the first returned.
+    /// channel that still lacks the room then counts as failed as well. A failed channel reports
+    /// no ball until the next start, unless fake() sets its value. A second call returns what the
+    /// first returned.
     ///
     /// @return  False when the event queue takes no further queue, when no channel is
     ///          registered, when the hardware is held, when the channels do not fit a phase and
@@ -140,7 +146,8 @@ public:
     ///
     /// A channel fails for good at begin() as that function states. A channel also fails while
     /// its value has stayed under the share FAULT_SHARE of its clear value for FAULT_MS, since a
-    /// ball only raises the value, and works again once the value is back. The code is always 0.
+    /// ball only raises the value, and works again once the value is back. An inverted channel
+    /// reads a dark emitter as a ball, so this rule leaves it out. The code is always 0.
     /// No channel is reported after a failed begin().
     Fault failed() const override;
 
@@ -211,6 +218,30 @@ public:
     /// @note           Any task. Never waits.
     bool fake(uint8_t channel, IrFake level);
 
+    /// Takes a channel's changes of state, as they are detected.
+    ///
+    /// @param owner   The pointer listen() was given.
+    /// @param ball    True when a ball has arrived, false when it has gone.
+    /// @param nowUs   The time of the change.
+    using Listener = void (*)(void* owner, bool ball, uint32_t nowUs);
+
+    /// Has @p fn called at every change of a channel's state, beside the events.
+    ///
+    /// One listener is kept, and a second call replaces the first.
+    ///
+    /// @param channel  The channel's number.
+    /// @return         False for a channel that is not registered or has no figures, and for a
+    ///                 null @p fn.
+    /// @note           The main task calls it. @p fn runs in the converters' interrupt.
+    bool listen(uint8_t channel, Listener fn, void* owner);
+
+    /// Gets the channel that watches the drain.
+    ///
+    /// @param channel  Receives the channel's number.
+    /// @return         False when no registered channel with figures is marked drain.
+    /// @note           Any task. It gives the same before and after begin().
+    bool drain(uint8_t& channel) const;
+
     /// Gets the phase the driver runs since begin().
     IrPhasePlan phase() const { return plan; }
 
@@ -242,6 +273,8 @@ private:
         uint8_t number;        // the channel's number
         uint8_t order;         // its order field
         bool built;            // the entry held figures that keep the rules
+        bool inverted;         // a ball lowers the value
+        bool drain;            // a single reading past the threshold reports a ball
         uint16_t clearBuild;   // in steps
         uint16_t ballBuild;    // in steps
     };
@@ -299,6 +332,8 @@ private:
     uint8_t firstRepeated = 0;
     uint8_t unbuilt = 0;   // entries whose figures break the rules
     uint8_t firstUnbuilt = 0;
+    uint8_t drains = 0;   // entries marked drain
+    uint8_t firstExtraDrain = 0;
 
     IrPhasePlan plan = {};
     float noiseSteps = 0;
@@ -327,6 +362,9 @@ private:
     uint32_t collectLimitMs = 0;
     uint32_t collectStartUs = 0;
     bool surveying = false;   // startSurvey() began a survey that takeSurvey() has not ended
+    volatile uint8_t listenedAt = NONE;   // the place whose changes go to listener
+    Listener listener = nullptr;
+    void* listenerOwner = nullptr;
 
     // What the interrupt alone holds.
     uint16_t litReadings[CHANNELS] = {};

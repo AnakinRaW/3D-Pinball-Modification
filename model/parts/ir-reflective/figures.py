@@ -66,6 +66,8 @@ dec("n_contacts", 2, "", src="the module's VOUT and GND pins, each in one contac
 dec("switch_r_factor", 3, "", src="three times the converter's switch resistance, the what-if the "
     "acquisition window is tested against")
 dec("k_confirm", 2, "", src="readings in a row a hit has to survive before a ball is reported")
+dec("k_confirm_drain", 1, "", src="readings that report a ball on the channel marked drain, "
+    "decided: a ball falls through the drain faster than it rolls over a track sensor")
 dec("r_led", 220, "Ω", src="E12 value inside the knob bounds derived below: the 220 Ω of the "
     "resistor kit")
 dec("r_led_sharp", 100, "Ω", src="the three stock channels, set from the measured ball signal of "
@@ -1013,6 +1015,10 @@ with MODEL.block("phase", section=KNOB):
         moves="+ball_diameter -t_phase -k_confirm", stated=False)
     fig("v_hit_fallback", "m/s", "ball_diameter / (phases_per_two_values * t_phase_fallback)",
         moves="+ball_diameter -t_phase_fallback -k_confirm", stated=False)
+    fig("phases_per_drain_value", "", "2 * k_confirm_drain.raw + 1", moves="+k_confirm_drain",
+        stated=False)
+    fig("v_hit_drain", "m/s", "ball_diameter / (phases_per_drain_value * t_phase)",
+        moves="+ball_diameter -t_phase -k_confirm_drain", stated=False)
 
     # how long QuadTimer3 counts before its counter wraps, at the prescaler the driver sets
     fig("t_qt_span", "ms", "qt_range * qt_prescale / f_bus", "down",
@@ -1146,6 +1152,8 @@ MODEL.curve("Figure 4, collector current against ambient temperature",
 _I = MODEL.invariant
 _I("the phase this design runs still confirms the fastest ball the build assumes",
    "v_hit >= v_ball")
+_I("the drain's channel reports a ball faster than the fastest the build assumes",
+   "v_hit_drain > v_ball")
 _I("the three emitter cases are ordered", "i_led_least < i_led_nominal < i_led_worst")
 _I("the rail brackets its nominal", "v_out_min < v_mod_nom < v_out_max")
 _I("the reference brackets, and sits under the rail", "v_ref_min < v_ref_max < v_out_max")
@@ -1270,6 +1278,7 @@ MODEL.owns("QuadTimer3", "channel 2 counts the phases and drives CLOCK, channel 
 # -- the driver's constants, which the firmware holds ------------------------------------------------
 _PLAN_H = "firmware/src/drivers/ir-phase-plan.h"
 for _key, _name, _unit in (("dwell", "DWELL_MS", "ms"), ("k_confirm", "CONFIRMATIONS", ""),
+                           ("k_confirm_drain", "DRAIN_CONFIRMATIONS", ""),
                            ("f_clk", "SPI_HZ", "Hz"), ("clocks_frame", "FRAME_CLOCKS", "clocks"),
                            ("t_ovh", "OVERHEAD_US", "µs"), ("tau_sensor", "SENSOR_TAU_US", "µs"),
                            ("t_jitter", "JITTER_US", "µs"), ("budget_grain", "GRAIN_US", "µs"),
