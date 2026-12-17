@@ -3,7 +3,8 @@
 // machine runs, the ball rolls a millisecond before every pass of the main loop, feeds the module the
 // events it set off, and the run that records samples it. The flippers and the plunger are the kit's
 // hand levers, so with the machine off the ball rolls on a clock of the browser's frames, its sensors
-// feed nothing and the bumpers stay still. The kit's noises of noises.ts follow the ball. The views follow the ball and the flippers each frame
+// feed nothing and the bumpers stay still, while the sea lion still turns on its rod. The kit's
+// noises of noises.ts follow the ball. The views follow the ball and the flippers each frame
 // through `shown`. A run that plays back takes its events from the run, so the ball leaves the machine
 // for it, and the views show the ball the run's track holds, or none for a run without one, whose
 // bats follow its flipper buttons.
@@ -19,7 +20,7 @@ import type { Placement } from "../../../../model/playfield";
 import type { Model } from "../../../../state";
 import type { Moving, Turn } from "../../../View3D";
 import { flippersAt } from "../../../../sim/run";
-import { FLASH_MS, flashed, machine, noteBall, noteVirtual, passHooks, position, pulled, replay, trackPlace, type SimulateModule } from "./simulate-state";
+import { FLASH_MS, flashed, machine, noteBall, noteVirtual, passHooks, position, pulled, replay, rotor, trackPlace, type SimulateModule } from "./simulate-state";
 
 export type BallPower = "off" | "loading" | "on" | "missing";
 
@@ -191,6 +192,8 @@ export function showBall(): void {
   moving.value = { ball: play.ball.drawing, turned: flipperTurns((side) => -flippers[side].angle), spinner: play.spinner };
   plungerPull.value = play.pull(driver());
   machineNoises.roll(play.rolling);
+  // The sea lion turns on its rod without power. A machine that runs shows it as its sensor reports it.
+  if (!machine.value) rotor.value = play.seaLion;
 }
 
 // Gets the hand a key works, or null for a key virtual play leaves alone.

@@ -36,7 +36,11 @@ const CROC = {
 };
 const DRAIN = { y: 402, x: 205 }; // a ball past y and left of x has drained, physics.py: simulate
 const LAUNCH = { min: 500, max: 1150, fullMs: 1000, reach: 6, still: 20 }; // mm/s, the pull's time to full, mm, mm/s
-const SEA_LION = { pivot: [120.43, 169.65] as [number, number], stepsPerMmS: 2, restMs: 300 }; // runs.py; steps by eye
+// the sea lion: its pivot, runs.py; the turn a hit gives the rod, steps/s for each mm/s of push the
+// ball loses, how long its spin takes to fall to a third, s, and the spin under which it stands still,
+// steps/s, all by eye; the steps it moves before the sensor reports it, the firmware's
+// MagneticRotaryDriver::DEAD_STEPS; and how long it rests before the sensor reports its stop, ms
+const SEA_LION = { pivot: [120.43, 169.65] as [number, number], spinPerMmS: 9, coast: 0.35, still: 40, dead: 12, restMs: 300 };
 // a shove of the cabinet: mm/s up the board and across toward the middle, by eye
 const NUDGE = { up: 400, across: 200, middle: 108 };
 // the machine's box in the drawing, mm: x, y and the height under the board a ball never leaves
@@ -100,7 +104,9 @@ export class VirtualPlay {
   private ride: { from: [number, number, number]; t: number; span: number; speed: number } | null = null;
   // the plunger: the module's time in ms its pull began, null while nobody pulls
   private pullFrom: number | null = null;
-  private rotor = 0; // the sea lion's position in steps
+  private rotor = 0; // the sea lion's position in steps, as the sensor last reported it
+  private rotorAt = 0; // where it stands, in steps that do not wrap
+  private rotorRate = 0; // steps/s it turns at
   private rotorStill: number | null = null; // the module's time in ms its ROTOR_STOPPED is due
   private flap = 0; // rad the spinner's flap stands turned about its rod
   private flapRate = 0; // rad/s it turns at
@@ -126,6 +132,8 @@ export class VirtualPlay {
     this.ride = null;
     this.pullFrom = null;
     this.rotor = 0;
+    this.rotorAt = 0;
+    this.rotorRate = 0;
     this.rotorStill = null;
     this.flap = 0;
     this.flapRate = 0;
@@ -165,6 +173,11 @@ export class VirtualPlay {
     this.ball.shove(Math.sign(NUDGE.middle - x) * NUDGE.across, -NUDGE.up);
   }
 
+  // Gets where the sea lion stands, in the sensor's steps, which it turns to with or without power.
+  get seaLion(): number {
+    return ((Math.round(this.rotorAt) % ROTOR_STEPS) + ROTOR_STEPS) % ROTOR_STEPS;
+  }
+
   // Gets the angle in radians the spinner's flap stands turned about its rod.
   get spinner(): number {
     return this.flap;
@@ -193,6 +206,7 @@ export class VirtualPlay {
     }
     const dt = DT * Math.min(1, Math.max(0, this.tempo));
     this.coast(dt);
+    this.turnSeaLion(m, dt, at, now);
     if (this.scoopUntil !== null) {
       this.table.step(null, false, dt);
       if (now < this.scoopUntil) return;
@@ -213,7 +227,7 @@ export class VirtualPlay {
     }
     const before = this.ball.v.clone();
     const met = this.table.step(this.ball, m.contactsArmed(), dt);
-    for (const c of met) this.contact(m, c, before, at, now);
+    for (const c of met) this.contact(m, c, before, at);
     const [x, y, z] = this.ball.drawing;
     if (x < MACHINE.x[0] || x > MACHINE.x[1] || y < MACHINE.y[0] || y > MACHINE.y[1] || z < MACHINE.below) {
       // a ball through a gap of the surfaces goes back onto the plunger, as a player puts it there
@@ -236,6 +250,23 @@ export class VirtualPlay {
   }
 
   // The spinner's flap turns on from the ball's push, slows down and comes to hang straight down again.
+  // Turns the sea lion on with its spin, which its bearing slows, and reports it as the sensor does:
+  // a position once it lies the dead band from the last, and the stop once it rests.
+  private turnSeaLion(m: PlayModule, dt: number, at: number, now: number): void {
+    if (this.rotorRate === 0) return;
+    this.rotorAt += this.rotorRate * dt;
+    this.rotorRate *= Math.exp(-dt / SEA_LION.coast);
+    const stops = Math.abs(this.rotorRate) < SEA_LION.still;
+    if (stops) this.rotorRate = 0;
+    const steps = ((Math.round(this.rotorAt) % ROTOR_STEPS) + ROTOR_STEPS) % ROTOR_STEPS;
+    const apart = Math.abs(((steps - this.rotor + ROTOR_STEPS * 1.5) % ROTOR_STEPS) - ROTOR_STEPS / 2);
+    if (apart >= SEA_LION.dead || (stops && apart > 0)) {
+      this.rotor = steps;
+      m.feedEvent("rotorMoved", 0, this.rotor, at);
+    }
+    if (stops) this.rotorStill = now + SEA_LION.restMs;
+  }
+
   private coast(dt: number): void {
     this.flap += this.flapRate * dt;
     this.flapRate *= Math.exp(-dt / SPIN_COAST);
@@ -245,7 +276,7 @@ export class VirtualPlay {
     this.flap -= (this.flap - turns * 2 * Math.PI) * SPIN.hang;
   }
 
-  private contact(m: PlayModule, c: Contact, before: Velocity, at: number, now: number): void {
+  private contact(m: PlayModule, c: Contact, before: Velocity, at: number): void {
     if (c.kind === "bumper") {
       if (!m.contactsArmed()) return;
       m.feedEvent("solenoidHit", Number(c.part), 0, at);
@@ -262,11 +293,10 @@ export class VirtualPlay {
     const push = { x: before.x - this.ball.v.x, y: -(before.y - this.ball.v.y) };
     const r = { x: x - SEA_LION.pivot[0], y: y - SEA_LION.pivot[1] };
     const torque = r.x * push.y - r.y * push.x;
-    const steps = Math.round(Math.hypot(push.x, push.y) * SEA_LION.stepsPerMmS) * (torque > 0 ? 1 : -1);
-    if (!steps) return;
-    this.rotor = (((this.rotor + steps) % ROTOR_STEPS) + ROTOR_STEPS) % ROTOR_STEPS;
-    m.feedEvent("rotorMoved", 0, this.rotor, at);
-    this.rotorStill = now + SEA_LION.restMs;
+    const spin = Math.hypot(push.x, push.y) * SEA_LION.spinPerMmS * (torque > 0 ? 1 : -1);
+    if (Math.abs(spin) < SEA_LION.still) return;
+    this.rotorRate += spin;
+    this.rotorStill = null;
   }
 
   // Starts the ride over the crocodile's loop for a ball that met the loop at the speed `before`, as fast

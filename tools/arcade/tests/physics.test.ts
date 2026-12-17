@@ -1,5 +1,6 @@
 // The ball of virtual play on the trailer's surfaces: the plunger, the bumpers' contacts, the drain,
 // the scoop, the crocodile, the sea lion, the spinner and a long game that the machine keeps in play.
+import { ROTOR_STEPS } from "../src/sim/host";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -245,14 +246,32 @@ describe("virtual play", { timeout: 30_000 }, () => {
     }
   });
 
-  it("turns the sea lion with a hit and reports its stop", () => {
+  it("spins the sea lion with a hit, which coasts on and slows, reported as the sensor reports it", () => {
     const { play, run, fed } = rig();
     play.ball.place(120.43, 195, 4.5);
     play.ball.push(0, -500);
-    run(800);
+    run(3000);
     const moved = fed.filter((e) => e.type === "rotorMoved");
-    expect(moved.length).toBeGreaterThan(0);
-    expect(fed.find((e) => e.type === "rotorStopped")?.payload).toBe(moved.at(-1)!.payload);
+    expect(moved.length).toBeGreaterThan(2);
+    // the rod turns on for a while after the hit, each report the sensor's dead band past the last
+    expect(moved.at(-1)!.at - moved[0]!.at).toBeGreaterThan(200_000);
+    const apart = (a: number, b: number) => Math.abs((((b - a) % ROTOR_STEPS) + ROTOR_STEPS * 1.5) % ROTOR_STEPS - ROTOR_STEPS / 2);
+    for (let i = 1; i < moved.length - 1; ++i) expect(apart(moved[i - 1]!.payload, moved[i]!.payload)).toBeGreaterThanOrEqual(12);
+    // the reports lie farther apart as the spin slows
+    expect(moved[2]!.at - moved[1]!.at).toBeLessThan(moved.at(-1)!.at - moved.at(-2)!.at);
+    const stopped = fed.filter((e) => e.type === "rotorStopped");
+    expect(stopped).toHaveLength(1);
+    expect(stopped[0]!.payload).toBe(moved.at(-1)!.payload);
+    expect(stopped[0]!.at).toBeGreaterThan(moved.at(-1)!.at);
+    expect(play.seaLion).toBe(stopped[0]!.payload);
+  });
+
+  it("spins the sea lion without power as well", () => {
+    const { play, run } = rig(false);
+    play.ball.place(120.43, 195, 4.5);
+    play.ball.push(0, -500);
+    run(3000);
+    expect(play.seaLion).not.toBe(0);
   });
 
   it("frees a ball with a shove of the cabinet, never one on the plunger", () => {
