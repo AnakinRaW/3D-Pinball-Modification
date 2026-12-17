@@ -12,6 +12,7 @@ variables:
   pf_x: {value: 1, scope: ball}
   skill_x: {value: 1, scope: ball}
   escape_save: {value: 20}
+  saved: {value: 0, scope: ball}
   beast: 0
   missed: 0
   captured: {size: 6}
