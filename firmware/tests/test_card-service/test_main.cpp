@@ -15,6 +15,9 @@
 //   slow        commands and chunks that arrive a byte at a time land whole
 //   get         a file comes back in chunks with their checksums, a missing file as empty, and a
 //               file that grows meanwhile at the size it had
+//   get-from    GET with a start sends the file from that byte on, with the size of the whole file
+//   get-large   a file larger than CHUNK_BYTES comes back whole from reads of CHUNK_BYTES, and one
+//               pass sends as many chunks of a read as the link has room for, SENDS_PER_PASS at most
 //   list        a directory's entries come back over several pages, and a missing one fails
 //   move        a file takes the place of another, and a missing one fails
 //   no-room     an answer without room waits, then leaves once and whole, in order
@@ -172,6 +175,7 @@ struct FakeLink : io::CommandPort, CardLink {
     size_t taken = 0;
     size_t perRead = 1u << 20;   // the most bytes one read() hands over
     bool room = true;            // whether an answer finds room
+    size_t answersLeft = SIZE_MAX;   // the answers that still find room
     std::string received;        // every answer, as the computer reads them
 
     size_t read(uint8_t* to, size_t n) override {
@@ -183,8 +187,11 @@ struct FakeLink : io::CommandPort, CardLink {
 
     bool answer(const uint8_t* head, size_t headBytes, const uint8_t* body,
                 size_t bodyBytes) override {
-        if (!room) {
+        if (!room || answersLeft == 0) {
             return false;
+        }
+        if (answersLeft != SIZE_MAX) {
+            --answersLeft;
         }
         received.append(reinterpret_cast<const char*>(head), headBytes);
         if (bodyBytes > 0) {
@@ -453,10 +460,11 @@ static void testSlow() {
     TEST_ASSERT_TRUE(rig.card.files["/slow.bin"] == file);
 }
 
-// Gets the answer GET gives for a file: its size, each chunk with its line, and the end.
-static std::string getAnswer(const std::string& file) {
+// Gets the answer GET gives for a file: its size, each chunk with its line from byte `from` on,
+// and the end.
+static std::string getAnswer(const std::string& file, size_t from = 0) {
     std::string out = "CARD SIZE " + std::to_string(file.size()) + "\n";
-    for (size_t at = 0; at < file.size(); at += CardService::SEND_BYTES) {
+    for (size_t at = from; at < file.size(); at += CardService::SEND_BYTES) {
         const std::string part = file.substr(at, CardService::SEND_BYTES);
         char line[64];
         snprintf(line, sizeof line, "CARD DATA %u %08x\n", unsigned(part.size()),
@@ -482,6 +490,66 @@ static void testGet() {
     rig.card.files["/log-a.txt"] += "a line written meanwhile\n";
     rig.send("");
     TEST_ASSERT_TRUE(rig.raw() == getAnswer(file));
+}
+
+static void testGetFrom() {
+    Rig rig;
+    const std::string file = pattern(CardService::CHUNK_BYTES + 5000, 6);
+    rig.card.files["/video/a b.rgb"] = file;
+    rig.send("CARD GET /video/a b.rgb\t7000\n");
+    TEST_ASSERT_TRUE(rig.raw() == getAnswer(file, 7000));
+    // A start at the end or past it sends no chunk.
+    const std::string size = std::to_string(file.size());
+    rig.send("CARD GET /video/a b.rgb\t" + size + "\n");
+    TEST_ASSERT_EQUAL_STRING(("CARD SIZE " + size + "|CARD DONE " + size).c_str(), rig.answers().c_str());
+    rig.send("CARD GET /video/a b.rgb\t99999999\n");
+    TEST_ASSERT_EQUAL_STRING(("CARD SIZE " + size + "|CARD DONE " + size).c_str(), rig.answers().c_str());
+    rig.send("CARD GET /video/a b.rgb\tlater\n");
+    TEST_ASSERT_EQUAL_STRING("CARD FAIL GET takes a path and the byte to start at", rig.answers().c_str());
+    rig.send("CARD GET video\t0\n");
+    TEST_ASSERT_EQUAL_STRING("CARD FAIL the path is no full path on the card", rig.answers().c_str());
+}
+
+// Counts the chunks in raw answers.
+static size_t dataLines(const std::string& raw) {
+    size_t n = 0;
+    for (size_t at = raw.find("CARD DATA "); at != std::string::npos;
+         at = raw.find("CARD DATA ", at + 1)) {
+        ++n;
+    }
+    return n;
+}
+
+static void testGetLarge() {
+    Rig rig;
+    const std::string file = pattern(2 * CardService::CHUNK_BYTES + 5000, 5);
+    rig.card.files["/video/a.rgb"] = file;
+    rig.send("CARD GET /video/a.rgb\n");
+    TEST_ASSERT_TRUE(rig.raw() == getAnswer(file));
+    TEST_ASSERT_EQUAL_UINT32(CardService::CHUNK_BYTES, rig.card.largestRead);
+    // The pass in which the first read ends sends the size and SENDS_PER_PASS chunks, the next
+    // pass as many again.
+    rig.link.sent += "CARD GET /video/a.rgb\n";
+    rig.step();
+    rig.step();
+    TEST_ASSERT_EQUAL_UINT32(CardService::SENDS_PER_PASS, dataLines(rig.raw()));
+    rig.step();
+    TEST_ASSERT_EQUAL_UINT32(CardService::SENDS_PER_PASS, dataLines(rig.raw()));
+    rig.send("");
+    rig.raw();
+    // A link with room for three answers takes the size and two chunks. The rest leave once it
+    // has room again, in order.
+    rig.link.answersLeft = 3;
+    rig.link.sent += "CARD GET /video/a.rgb\n";
+    rig.step();
+    rig.step();
+    rig.step();
+    std::string got = rig.raw();
+    TEST_ASSERT_EQUAL_UINT32(2, dataLines(got));
+    rig.link.answersLeft = SIZE_MAX;
+    rig.send("");
+    got += rig.raw();
+    TEST_ASSERT_TRUE(got == getAnswer(file));
 }
 
 static void testList() {
@@ -691,6 +759,8 @@ int main() {
     RUN_TEST(testRestart);
     RUN_TEST(testSlow);
     RUN_TEST(testGet);
+    RUN_TEST(testGetFrom);
+    RUN_TEST(testGetLarge);
     RUN_TEST(testList);
     RUN_TEST(testMove);
     RUN_TEST(testNoRoom);

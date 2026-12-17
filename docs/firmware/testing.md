@@ -742,6 +742,8 @@ The program `card-service` checks the [card service](components/card-service.md)
 | `restart` | computer | Send `CARD RESTART` | The restart comes 100 ms after `CARD RESTARTING`, and not before |
 | `slow` | computer | Send a file whose bytes arrive one at a time | The card holds the file whole |
 | `get` | computer | Get a file of three chunks, a missing file, and a file that grows after its first chunk | Each chunk comes behind its line with its checksum, then `CARD DONE`. The missing file comes as empty, and the growing one at the size it had |
+| `get-from` | computer | Get a file whose path holds a space from a byte inside it, from its end, from past its end, with a start that is no number and with a path that is not full | The chunks start at the byte, behind the size of the whole file. The starts at and past the end send no chunk, and the last two answer `CARD FAIL` |
+| `get-large` | computer | Get a file larger than one read of the card, then get it again through a link with room for three answers | The file comes whole from reads of 32 KB. The pass in which a read ends sends three of its chunks and the next pass three more, and with less room the rest leave once room comes, in order |
 | `list` | computer | List the root, a directory of more entries than one page holds, and a missing directory | Every entry comes once with its kind and size, then `CARD END` with the count. The missing directory fails |
 | `move` | computer | Move a part file over the config, then move a missing file | The config holds the part file's bytes and the part file is gone. The second fails |
 | `no-room` | computer | Get a file while the link takes no answer, then give it room | Nothing leaves without room, then every answer leaves once, whole and in order |

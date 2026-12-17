@@ -142,16 +142,14 @@ void CardService::update() {
         }
         return;
     case State::SENDING:
-        reply(State::SENT, chunk, chunkBytes, "CARD DATA %u %08lx\n", unsigned(chunkBytes),
-              static_cast<unsigned long>(crc32(chunk, chunkBytes)));
+        sendRead();
         return;
     case State::SENT:
-        sent += uint32_t(chunkBytes);
         if (sent >= total) {
             reply(State::LINE, nullptr, 0, "CARD DONE %lu\n", static_cast<unsigned long>(sent));
             return;
         }
-        source.read(sent, chunk, total - sent < SEND_BYTES ? total - sent : SEND_BYTES, request);
+        source.read(sent, chunk, total - sent < CHUNK_BYTES ? total - sent : CHUNK_BYTES, request);
         state = State::READING;
         return;
     case State::LISTING:
@@ -385,16 +383,24 @@ void CardService::answerEntry() {
     reply(State::ENTRY_SENT, page + pageAt, entryBytes, "CARD ENTRY ");
 }
 
-void CardService::get(const char* path) {
+void CardService::get(const char* args) {
+    // A tab separates the byte to start at, so a path may hold spaces.
+    const char* tab = strchr(args, '\t');
+    uint32_t from = 0;
+    const char* end = nullptr;
+    if (tab != nullptr && (!readNumber(tab + 1, RADIX_DECIMAL, from, end) || *end != '\0')) {
+        reply(State::LINE, nullptr, 0, "CARD FAIL GET takes a path and the byte to start at\n");
+        return;
+    }
     char full[FILE_PATH_BYTES];
-    if (!takePath(path, strlen(path), full)) {
+    if (!takePath(args, tab != nullptr ? size_t(tab - args) : strlen(args), full)) {
         return;
     }
     source = storage.open(full);
     total = 0;
-    sent = 0;
+    sent = from;
     sizeSent = false;
-    source.read(0, chunk, SEND_BYTES, request);
+    source.read(from, chunk, CHUNK_BYTES, request);
     state = State::READING;
 }
 
@@ -403,33 +409,65 @@ void CardService::readEnded() {
         reply(State::LINE, nullptr, 0, "CARD FAIL the card did not give the file\n");
         return;
     }
-    if (!sizeSent) {
+    const bool first = !sizeSent;
+    if (first) {
         // The size the first read found holds for the whole answer, so a file that grows
-        // meanwhile, as the log does, is sent as it stood.
+        // meanwhile, as the log does, is sent as it stood. A start past the end starts at it.
         total = request.fileSize();
         sizeSent = true;
+        sent = sent < total ? sent : total;
     }
     const size_t got = request.bytes();
     chunkBytes = got < total - sent ? got : total - sent;
+    readAt = 0;
+    readCrcAt = SIZE_MAX;
     if (chunkBytes == 0) {
-        // An empty file, or a file that shrank meanwhile, ends the answer with what was sent.
-        if (sent == 0 && total > 0) {
+        // An empty file, a start at the end, or a file that shrank meanwhile ends the answer with
+        // what was sent.
+        if (first && sent < total) {
             reply(State::LINE, nullptr, 0, "CARD FAIL the card did not give the file\n");
             return;
         }
         total = sent;
-        if (sent == 0) {
-            reply(State::SENT, nullptr, 0, "CARD SIZE 0\n");
+        if (first) {
+            reply(State::SENT, nullptr, 0, "CARD SIZE %lu\n", static_cast<unsigned long>(total));
         } else {
             state = State::SENT;
         }
         return;
     }
-    if (sent == 0) {
+    if (first) {
         reply(State::SENDING, nullptr, 0, "CARD SIZE %lu\n", static_cast<unsigned long>(total));
-        return;
+        if (state != State::SENDING) {
+            return;
+        }
     }
     state = State::SENDING;
+    sendRead();
+}
+
+void CardService::sendRead() {
+    for (size_t sends = 0; readAt < chunkBytes; ++sends) {
+        if (sends == SENDS_PER_PASS) {
+            return;
+        }
+        const size_t n = chunkBytes - readAt < SEND_BYTES ? chunkBytes - readAt : SEND_BYTES;
+        // The checksum of a chunk that waits for room is computed once.
+        if (readCrcAt != readAt) {
+            readCrc = crc32(chunk + readAt, n);
+            readCrcAt = readAt;
+        }
+        char line[DATA_LINE_BYTES];
+        const int length = snprintf(line, sizeof line, "CARD DATA %u %08lx\n", unsigned(n),
+                                    static_cast<unsigned long>(readCrc));
+        if (!link.answer(reinterpret_cast<const uint8_t*>(line), size_t(length), chunk + readAt,
+                         n)) {
+            return;
+        }
+        readAt += n;
+        sent += uint32_t(n);
+    }
+    state = State::SENT;
 }
 
 void CardService::put(const char* args) {
