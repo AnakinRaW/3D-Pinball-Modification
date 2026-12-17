@@ -75,6 +75,46 @@ describe("get", () => {
     ]);
   });
 
+  it("hands over the buffer the file arrives in before its first chunk", async () => {
+    const program = new FakeProgram();
+    const file = large(SEND_BYTES + 5);
+    program.files.set("/video/a.rgb", file);
+    const seen: number[] = [];
+    let buffer: Uint8Array | null = null;
+    const got = await new CardLink(program).get("/video/a.rgb", {
+      begin: (b) => {
+        buffer = b;
+        seen.push(-1);
+      },
+      progress: (n) => seen.push(n),
+    });
+    expect(buffer).toBe(got);
+    expect(seen).toEqual([-1, SEND_BYTES, SEND_BYTES + 5]);
+  });
+
+  it("takes a file up again after a damaged chunk, past the stray bytes, and after a failed read", async () => {
+    // The first get sends chunks 0 to 4, the second from its second chunk on chunks 5 to 8.
+    const program = new FakeProgram({ damageGetChunks: [1], failGetChunks: [7] });
+    const file = large(SEND_BYTES * 4 + 9);
+    program.files.set("/video/a.rgb", file);
+    const link = new CardLink(program);
+    expect(await link.get("/video/a.rgb")).toEqual(file);
+    expect(program.commands.filter((c) => c.startsWith("CARD GET"))).toEqual([
+      "CARD GET /video/a.rgb",
+      `CARD GET /video/a.rgb\t${SEND_BYTES}`,
+      `CARD GET /video/a.rgb\t${SEND_BYTES * 3}`,
+    ]);
+    // The link is in step for the next command.
+    expect(await link.list("/video")).toEqual([{ name: "a.rgb", dir: false, bytes: file.length }]);
+  });
+
+  it("gives up once the file breaks off again and again at the same chunk", async () => {
+    // Each get from the second chunk on sends two chunks, the first of them damaged.
+    const program = new FakeProgram({ damageGetChunks: [1, 3, 5, 7] });
+    program.files.set("/video/a.rgb", large(SEND_BYTES * 3));
+    await expect(new CardLink(program).get("/video/a.rgb")).rejects.toThrow("/video/a.rgb: a chunk came damaged");
+  });
+
   it("gets an empty file for a file the card does not hold", async () => {
     expect(await new CardLink(new FakeProgram()).get("/config.yml")).toEqual(new Uint8Array(0));
   });

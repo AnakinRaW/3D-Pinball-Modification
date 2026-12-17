@@ -25,7 +25,7 @@ Without Emscripten the app starts with the module it has.
 |---|---|
 | Features | The features of the root README on the machine |
 | Games | The games of the memory card, the firmware and `games/`, with their rules and their mistakes, and a game to play in 3D |
-| Machine | The real machine over USB in Chrome or Edge: its status, its config, the card's files, its logs and the serial monitor |
+| Machine | The real machine over USB in Chrome or Edge: its status, its config, the card's files opened and played in place, its logs and the serial monitor |
 | Studio | A game being made, in the tabs Rules, Screens, Lights, Sounds and Simulate, which [`src/ui/studio/CLAUDE.md`](src/ui/studio/CLAUDE.md) lists |
 
 ## Commands

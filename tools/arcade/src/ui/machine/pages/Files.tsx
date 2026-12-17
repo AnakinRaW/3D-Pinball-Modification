@@ -1,10 +1,13 @@
 // The files of the Teensy's card. Files and folders dropped from the computer go onto the card, and
-// the download saves the picked ones on the computer.
+// the download saves the picked ones on the computer. A click on a file opens it beside the list:
+// text in the editor, a picture of the screen, a sound or a video, read straight from the card.
 import { signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { CONFIG_PATH, deleteEntries, formatBytes, joinPath, type CardEntry } from "../../../link/card-link";
 import { copyFromCard, copyToCard, type LocalDir, type LocalFile, type LocalHandle } from "../../../link/transfer";
 import { busy, cardChanged, configBroken, connection, noCard, progress, run } from "../connection";
+import { opened, openFile } from "./Files/opened";
+import { Viewer } from "./Files/Viewer";
 
 const cardDir = signal("/");
 const cardList = signal<CardEntry[]>([]);
@@ -148,62 +151,67 @@ export function FilesPage() {
     cardDir.value = path;
     void readCard();
   };
+  const show = (e: CardEntry) => {
+    if (c && opened.peek()?.path !== joinPath(dir, e.name)) void openFile(c.link, dir, e);
+  };
   return (
-    <section
-      class={`pane card-files${dropping.value ? " dropping" : ""}`}
-      data-pane="card"
-      onDragOver={(e) => {
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
-        dropping.value = !!c;
-      }}
-      onDragLeave={() => (dropping.value = false)}
-      onDrop={dropOnCard}
-    >
-      <header class="pane-head">
-        <Crumbs parts={["/", ...parts]} onPick={(i) => open(i === 0 ? "/" : `/${parts.slice(0, i).join("/")}`)} />
-        <button
-          class="small"
-          data-action="download"
-          disabled={!c || working || cardPicked.value.length === 0 || !(savePicker() || dirPicker())}
-          onClick={() => void download()}
-        >
-          Download
-        </button>
-        <button
-          class="small"
-          data-action="delete"
-          disabled={!c || working || cardPicked.value.length === 0}
-          onClick={() => void deletePicked()}
-        >
-          Delete
-        </button>
-      </header>
-      {!c ? (
-        <p class="muted pane-empty">{noCard()}</p>
-      ) : (
-        <ul class="rows">
-          {cardList.value.map((e) => (
-            <li
-              key={e.name}
-              class={`row${cardPicked.value.includes(e.name) ? " picked" : ""}`}
-              data-entry={e.name}
-              onClick={(ev) => (cardPicked.value = pickRow(cardPicked.value, e.name, ev))}
-              onDblClick={() => {
-                if (e.dir) open(joinPath(dir, e.name));
-                else {
-                  cardPicked.value = [e.name];
-                  void download();
-                }
-              }}
-            >
-              <span class={`icon ${e.dir ? "dir" : "file"}`} />
-              <span class="name">{e.name}</span>
-              <span class="bytes">{e.dir ? "" : formatBytes(e.bytes)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <div class={`files-page${opened.value ? " with-file" : ""}`}>
+      <section
+        class={`pane card-files${dropping.value ? " dropping" : ""}`}
+        data-pane="card"
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+          dropping.value = !!c;
+        }}
+        onDragLeave={() => (dropping.value = false)}
+        onDrop={dropOnCard}
+      >
+        <header class="pane-head">
+          <Crumbs parts={["/", ...parts]} onPick={(i) => open(i === 0 ? "/" : `/${parts.slice(0, i).join("/")}`)} />
+          <button
+            class="small"
+            data-action="download"
+            disabled={!c || working || cardPicked.value.length === 0 || !(savePicker() || dirPicker())}
+            onClick={() => void download()}
+          >
+            Download
+          </button>
+          <button
+            class="small"
+            data-action="delete"
+            disabled={!c || working || cardPicked.value.length === 0}
+            onClick={() => void deletePicked()}
+          >
+            Delete
+          </button>
+        </header>
+        {!c ? (
+          <p class="muted pane-empty">{noCard()}</p>
+        ) : (
+          <ul class="rows">
+            {cardList.value.map((e) => (
+              <li
+                key={e.name}
+                class={`row${cardPicked.value.includes(e.name) ? " picked" : ""}${opened.value?.path === joinPath(dir, e.name) ? " open" : ""}`}
+                data-entry={e.name}
+                onClick={(ev) => {
+                  cardPicked.value = pickRow(cardPicked.value, e.name, ev);
+                  if (!e.dir && !ev.ctrlKey && !ev.metaKey) show(e);
+                }}
+                onDblClick={() => {
+                  if (e.dir) open(joinPath(dir, e.name));
+                }}
+              >
+                <span class={`icon ${e.dir ? "dir" : "file"}`} />
+                <span class="name">{e.name}</span>
+                <span class="bytes">{e.dir ? "" : formatBytes(e.bytes)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <Viewer />
+    </div>
   );
 }

@@ -10,6 +10,10 @@ export const SEND_BYTES = 4096;
 export const ANSWER_TIMEOUT_MS = 10000;
 // the times a chunk whose checksum failed is sent again, as card-upload.py sends it
 const RETRIES = 3;
+// the times a get takes a file up again where it broke off, with no whole chunk between two
+export const RESUMES = 3;
+// the wait before a get takes up a file whose read the card failed, while the card starts anew
+export const RESUME_PAUSE_MS = 200;
 const PREFIX = "CARD ";
 
 // the machine config on the card, and the files a write passes through
@@ -32,9 +36,11 @@ export interface ResourceCheck {
 }
 
 // What a get takes besides the path: a function that takes the bytes received after each chunk and the
-// bytes the answer holds.
+// bytes the answer holds, and one that takes the buffer the file arrives in, before its first chunk,
+// so a player reads the file while it arrives.
 export interface GetOptions {
   progress?: (bytes: number, total: number) => void;
+  begin?: (buffer: Uint8Array) => void;
 }
 
 // an entry of a directory on the card
@@ -227,25 +233,76 @@ export class CardLink {
     if (answer !== "RESTARTING") throw new LinkError(answer);
   }
 
-  // Gets a file of the card. A missing file comes as empty.
-  private async getNow(path: string, { progress }: GetOptions): Promise<Uint8Array> {
-    await this.send(`${PREFIX}GET ${path}\n`);
-    const head = await this.answer();
-    const size = /^SIZE (\d+)$/.exec(head);
-    if (!size) throw new LinkError(`${path}: ${head}`);
-    const out = new Uint8Array(Number(size[1]));
+  // Gets a file of the card. A missing file comes as empty. A file that breaks off, with a damaged
+  // chunk or a read the card failed, is taken up again from its last whole chunk, RESUMES times
+  // without a whole chunk between.
+  private async getNow(path: string, { progress, begin }: GetOptions): Promise<Uint8Array> {
+    let out: Uint8Array | null = null;
     let at = 0;
+    let misses = 0;
+    for (;;) {
+      await this.send(out ? `${PREFIX}GET ${path}\t${at}\n` : `${PREFIX}GET ${path}\n`);
+      const head = await this.answer();
+      const size = /^SIZE (\d+)$/.exec(head);
+      if (!size) {
+        if (out && misses < RESUMES && head.startsWith("FAIL the card")) {
+          misses++;
+          await new Promise((r) => setTimeout(r, RESUME_PAUSE_MS));
+          continue;
+        }
+        throw new LinkError(`${path}: ${head}`);
+      }
+      if (!out) {
+        out = new Uint8Array(Number(size[1]));
+        begin?.(out);
+      } else if (Number(size[1]) !== out.length) {
+        throw new LinkError(`${path}: the file changed while it came`);
+      }
+      const broke = await this.receive(path, out, at, (n) => {
+        at = n;
+        misses = 0;
+        progress?.(n, out!.length);
+      });
+      if (broke === null) return out;
+      if (misses >= RESUMES) throw new LinkError(`${path}: ${broke}`);
+      misses++;
+      if (broke.startsWith("FAIL")) await new Promise((r) => setTimeout(r, RESUME_PAUSE_MS));
+    }
+  }
+
+  // Takes the chunks of a get into `out` from byte `at` on, handing the bytes received after each
+  // chunk to `took`. Gets null once the file is whole, or why it broke off. After a damaged chunk
+  // the rest of the answer is passed over, so the next command finds the link in step.
+  private async receive(path: string, out: Uint8Array, at: number, took: (bytes: number) => void): Promise<string | null> {
     for (;;) {
       const text = await this.answer();
-      if (text === `DONE ${out.length}` && at === out.length) return out;
+      if (text === `DONE ${out.length}` && at === out.length) return null;
+      if (text.startsWith("FAIL the card")) return text;
       const chunk = /^DATA (\d+) ([0-9a-f]{8})$/.exec(text);
       if (!chunk) throw new LinkError(`${path}: ${text}`);
       const bytes = await this.channel.reader.bytes(Number(chunk[1]), ANSWER_TIMEOUT_MS);
-      if (crc32(bytes) !== parseInt(chunk[2], 16)) throw new LinkError(`${path}: a chunk came damaged`);
+      if (crc32(bytes) !== parseInt(chunk[2], 16)) {
+        await this.passAnswer();
+        return "a chunk came damaged";
+      }
       if (at + bytes.length > out.length) throw new LinkError(`${path}: more bytes than the file holds`);
       out.set(bytes, at);
       at += bytes.length;
-      progress?.(at, out.length);
+      took(at);
+    }
+  }
+
+  // Passes over the rest of a get's answer up to its DONE or its failure, each chunk by its length.
+  // Stray bytes may stand ahead of an answer on its line, so an answer is looked for anywhere in it.
+  private async passAnswer(): Promise<void> {
+    for (;;) {
+      const line = await this.channel.reader.line(ANSWER_TIMEOUT_MS);
+      const start = line.lastIndexOf(PREFIX);
+      if (start < 0) continue;
+      const text = line.slice(start + PREFIX.length);
+      if (/^DONE \d+$/.test(text) || text.startsWith("FAIL")) return;
+      const chunk = /^DATA (\d+) [0-9a-f]{8}$/.exec(text);
+      if (chunk) await this.channel.reader.bytes(Number(chunk[1]), ANSWER_TIMEOUT_MS);
     }
   }
 
