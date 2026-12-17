@@ -5,7 +5,8 @@
 // hand levers, so with the machine off the ball rolls on a clock of the browser's frames, its sensors
 // feed nothing and the bumpers stay still. The kit's noises of noises.ts follow the ball. The views follow the ball and the flippers each frame
 // through `shown`. A run that plays back takes its events from the run, so the ball leaves the machine
-// for it, and the views show the ball the run's track holds, or none for a run without one.
+// for it, and the views show the ball the run's track holds, or none for a run without one, whose
+// bats follow its flipper buttons.
 import { computed, effect, signal } from "@preact/signals";
 import flipperSvg from "../../../../../../../assets/playfield/parts/flipper.svg?raw";
 import { sources } from "../../../../sources";
@@ -17,7 +18,8 @@ import type { PlayModule, VirtualPlay } from "../../../../sim/play";
 import type { Placement } from "../../../../model/playfield";
 import type { Model } from "../../../../state";
 import type { Moving, Turn } from "../../../View3D";
-import { FLASH_MS, flashed, machine, noteBall, noteVirtual, passHooks, pulled, replay, trackPlace, type SimulateModule } from "./simulate-state";
+import { flippersAt } from "../../../../sim/run";
+import { FLASH_MS, flashed, machine, noteBall, noteVirtual, passHooks, position, pulled, replay, trackPlace, type SimulateModule } from "./simulate-state";
 
 export type BallPower = "off" | "loading" | "on" | "missing";
 
@@ -213,11 +215,15 @@ export function hand(which: keyof typeof KEYS, down: boolean): boolean {
   return true;
 }
 
-// what the views show: the ball of virtual play, or while a run plays back the ball its track holds
+// what the views show: the ball of virtual play, or while a run plays back the ball its track holds,
+// and for a run without a track no ball and the bats its flipper buttons raise
 export const shown = computed<Moving>(() => {
-  if (!replay.value) return moving.value;
+  const r = replay.value;
+  if (!r) return moving.value;
   const place = trackPlace.value;
-  return place ? { ball: [place.x, place.y, place.z], turned: flipperTurns((side) => place[side]) } : { ball: null, turned: flipperTurns(() => 0) };
+  if (place) return { ball: [place.x, place.y, place.z], turned: flipperTurns((side) => place[side]) };
+  const bats = flippersAt(r.run, position.value);
+  return { ball: null, turned: flipperTurns((side) => bats[side]) };
 });
 
 // whether the ball is in play, for the controls

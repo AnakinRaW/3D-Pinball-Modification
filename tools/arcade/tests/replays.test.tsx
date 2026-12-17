@@ -15,6 +15,8 @@ import { ROTOR_STEPS } from "../src/sim/host";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { parseRecording, serializeRecording, type Recording, type RunEntry } from "../src/sim/recording";
 import { cardReplays, gameAt, gameAtEnd, listCardReplays, replayName } from "../src/sim/replays";
+import { FLIPPER_STROKE } from "../src/sim/flippers";
+import { flippersAt } from "../src/sim/run";
 import { sources } from "../src/sources";
 import { createState, loadModel, type State } from "../src/state";
 import { Drawing } from "../src/ui/Drawing";
@@ -86,6 +88,24 @@ describe("a replay's records", () => {
     expect(gameAtEnd(run)).toMatchObject({ modes: [], completed: ["multiball"], lost: 2, limit: true });
   });
 
+  it("raise a bat while its flipper button is held and let it fall once let go, at the pace of the ball's physics", () => {
+    const up = FLIPPER_STROKE.up * 1e6;
+    const down = FLIPPER_STROKE.down * 1e6;
+    const run = {
+      events: [
+        { at: 1_000_000, type: "flipperButton", source: 0, payload: 1 },
+        { at: 1_000_000 + up / 2, type: "solenoidHit", source: 0, payload: 0 },
+        { at: 2_000_000, type: "flipperButton", source: 0, payload: 0 },
+        { at: 3_000_000, type: "flipperButton", source: 1, payload: 1 },
+      ] as RunEntry[],
+    };
+    expect(flippersAt(run, 0)).toEqual({ left: 0, right: 0 });
+    expect(flippersAt(run, 1_000_000 + up / 2).left).toBeCloseTo(-FLIPPER_STROKE.angle / 2);
+    expect(flippersAt(run, 1_500_000)).toEqual({ left: -FLIPPER_STROKE.angle, right: 0 });
+    expect(flippersAt(run, 2_000_000 + down / 4).left).toBeCloseTo(-FLIPPER_STROKE.angle * 0.75);
+    expect(flippersAt(run, 2_500_000).left).toBeCloseTo(0);
+    expect(flippersAt(run, 4_000_000)).toEqual({ left: 0, right: FLIPPER_STROKE.angle });
+  });
 
   it("read a time as minutes, seconds and tenths", () => {
     expect(clock(0)).toBe("0:00.0");
@@ -320,10 +340,13 @@ describe.runIf(built)("the Replays view", () => {
     expect(($("[data-action=replays-seek]") as HTMLInputElement).disabled).toBe(true);
 
     say('REPLAY ENTRY {"at":610000,"record":"score","player":0,"score":7000}');
+    say('REPLAY ENTRY {"at":620000,"type":"flipperButton","source":1,"payload":1}');
     say("REPLAY TIME 700000");
     act(() => runMachine(machine.value!, 200, model, state));
     expect(rotor.value).toBe(ROTOR_STEPS / 2);
     expect($("[data-testid=replays-score-0]")!.textContent).toBe("7,000");
+    // the right bat stands up while its button is held
+    expect(shown.value.turned.find((t) => t.id === "flipper-right-bat")!.radians).toBeCloseTo(FLIPPER_STROKE.angle);
 
     // an entry the module's time has passed asks the machine to start over
     say('REPLAY ENTRY {"at":100000,"type":"solenoidHit","source":0,"payload":0}');

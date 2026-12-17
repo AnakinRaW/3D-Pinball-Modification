@@ -11,7 +11,7 @@
 // board. A point of the drawing (x, y) lies at (x, -y) there.
 import * as THREE from "three";
 import { MeshBVH, SAH } from "three-mesh-bvh";
-import { FLIPPER_PIVOTS } from "./flippers";
+import { FLIPPER_PIVOTS, FLIPPER_STROKE } from "./flippers";
 
 export const R = 4.5; // mm, the ball's radius: a 9 mm steel ball, parts/ball.svg
 const TILT_DEG = 4; // the playfield's tilt toward the flippers, scene.py: TILT_DEG
@@ -56,7 +56,7 @@ export const BUMPERS: [number, number][] = [
 ];
 // the flippers: their pivots in flippers.ts, and how fast and how far each turns up, physics.py: FLIPPER
 export { FLIPPER_PIVOTS };
-const FLIP = { up: 0.028, down: 0.08, angle: (64 * Math.PI) / 180, top: 8 }; // s, s, rad, mm high
+const FLIP = { ...FLIPPER_STROKE, top: 8 }; // s, s, rad, mm high
 
 export type Side = "left" | "right";
 
