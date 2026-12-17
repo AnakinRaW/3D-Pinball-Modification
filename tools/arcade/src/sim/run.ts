@@ -4,7 +4,9 @@
 // starts the run's game and feeds every recorded event at its time after that start, so the firmware
 // takes the same events at the same times as in the run. A seek forward runs passes without drawing;
 // a seek back starts a fresh module and runs to the target. A run of virtual play carries the ball
-// track, which ballAt reads at the playback's position.
+// track, which ballAt reads at the playback's position. A run without one, such as a replay of the
+// machine, shows the bats as its flipper buttons move them, which flippersAt reads.
+import { FLIPPER_STROKE } from "./flippers";
 import type { HostModule } from "./host";
 import { laterUs, nowUs, spanUs, type FeedModule, type LoggedEvent } from "./feed";
 import type { LightsModule } from "./lights";
@@ -150,4 +152,39 @@ export function ballAt(run: Pick<Recording, "ball">, atUs: number): BallPlace | 
   }
   const s = track[lo]!;
   return s.x === undefined ? null : { x: s.x, y: s.y!, z: s.z!, left: s.left!, right: s.right! };
+}
+
+// the flipper buttons' events of a run, each with its side and whether it pressed, kept per list of
+// entries, so a run read at every frame looks them up once
+const presses = new WeakMap<Recording["events"], { at: number; side: "left" | "right"; down: boolean }[]>();
+
+// Gets how far each bat stands turned at a time in µs since the game started, from the run's flipper
+// buttons, in the ball track's terms: rad, the left bat negative. A bat rises while its button is held
+// and falls once it is let go, at the pace of the ball's physics.
+export function flippersAt(run: Pick<Recording, "events">, atUs: number): { left: number; right: number } {
+  let list = presses.get(run.events);
+  if (!list) {
+    list = [];
+    for (const e of run.events) {
+      if (isDriverEvent(e) && e.type === "flipperButton" && e.source <= 1) list.push({ at: e.at, side: e.source === 0 ? "left" : "right", down: e.payload !== 0 });
+    }
+    presses.set(run.events, list);
+  }
+  const up = { left: 0, right: 0 };
+  const held = { left: false, right: false };
+  let t = 0;
+  const advance = (to: number) => {
+    const s = Math.max(0, to - t) / 1e6;
+    for (const side of ["left", "right"] as const) {
+      up[side] = held[side] ? Math.min(1, up[side] + s / FLIPPER_STROKE.up) : Math.max(0, up[side] - s / FLIPPER_STROKE.down);
+    }
+    t = Math.max(t, to);
+  };
+  for (const p of list) {
+    if (p.at > atUs) break;
+    advance(p.at);
+    held[p.side] = p.down;
+  }
+  advance(atUs);
+  return { left: up.left === 0 ? 0 : -up.left * FLIPPER_STROKE.angle, right: up.right * FLIPPER_STROKE.angle };
 }

@@ -283,6 +283,17 @@ describe.runIf(built)("a run of the Simulate tab", () => {
     await seek(900_000, model, state);
     expect(position.value).toBe(900_000);
     expect(rotor.value).toBe(ROTOR_STEPS / 4);
+    // a run that catches up gives the page its turns on the way, here after every slice
+    let clock = 0;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => (clock += 100));
+    const seen: number[] = [];
+    const looking = setInterval(() => seen.push(position.value), 0);
+    expect(await playRun(run, 900_000)).toBeNull();
+    clearInterval(looking);
+    now.mockRestore();
+    expect(seen.some((at) => at > 0 && at < 900_000)).toBe(true);
+    expect(position.value).toBe(900_000);
+    expect(rotor.value).toBe(ROTOR_STEPS / 4);
   });
 });
 

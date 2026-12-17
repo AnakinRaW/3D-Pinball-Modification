@@ -18,6 +18,9 @@ import { busy, clickPart, flashed, flipToggle, machine, paused, pickChanged, pos
 import "./simulate.css";
 
 const MAX_STEP_MS = 100; // a pass of the clock never runs the machine further, so a hidden tab does not jump
+// a pass of the clock runs a live replay at most this far, which takes up the time the fetch of its file
+// took in one go
+const LIVE_STEP_MS = 5000;
 const OFF_SCALE = 2; // the dark display's scale, the display's own at first
 // the sea lion's rod in the drawing, mm, as the trailer's runs.py places it
 const SEA_LION_PIVOT: [number, number] = [120.43, 169.65];
@@ -49,7 +52,11 @@ export function useMachineClock(model: Model, state: State) {
         let ms = Math.floor(carry);
         carry -= ms;
         const r = replay.value;
-        if (r?.run.cut) {
+        if (r?.live) {
+          // a replay that follows the machine plays to the machine's time, whatever the pace
+          ms = Math.min(LIVE_STEP_MS, Math.max(0, Math.floor((r.live.targetUs(now) - position.value) / 1000)));
+          carry = 0;
+        } else if (r?.run.cut) {
           // a replay cut short plays up to its last entry and no further
           ms = Math.min(ms, Math.max(0, Math.ceil((r.run.lengthUs - position.value) / 1000)));
         }

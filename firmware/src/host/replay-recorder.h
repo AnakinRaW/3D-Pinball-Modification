@@ -14,6 +14,33 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/// Takes what the recorder appends to a replay, as the computer that follows the game live needs
+/// it.
+class ReplayListener {
+public:
+    /// Takes a replay the recorder opened and whose header it appended.
+    ///
+    /// @param path   The replay's full path on the card. It stays valid until closed().
+    /// @param bytes  The size the file has once every waiting part is on the card. The entries
+    ///               that added() passes on go behind them.
+    virtual void opened(const char* path, uint32_t bytes) = 0;
+
+    /// Takes an entry the recorder appended, as one JSON object.
+    ///
+    /// @param entry  The object's text without a line break. It stays valid until the call
+    ///               returns.
+    /// @param n      Its length.
+    virtual void added(const char* entry, size_t n) = 0;
+
+    /// Takes the end of the replay, after its closing lines.
+    ///
+    /// @param lengthUs  The time from the game's start to its stop, as the file's lengthUs.
+    virtual void closed(uint64_t lengthUs) = 0;
+
+protected:
+    ~ReplayListener() = default;
+};
+
 class ReplayRecorder : public GameRecorder, public GameJournal {
 public:
     /// The folder of the replays at the card's root.
@@ -57,7 +84,7 @@ public:
     /// @param bytes       The size of @p buffer, of which the largest power of two is used.
     /// @param configText  Takes the config's text while a game starts, CONFIG_BYTES as the design
     ///                    sizes it. It stays with the recorder for its whole life.
-    /// @param configRoom  The size of @p configText.
+    /// @param configRoom  The size of @p configText. The config's text takes one byte less.
     ReplayRecorder(StorageService& storage, uint8_t* buffer, size_t bytes, char* configText,
                    size_t configRoom, const Links& links);
 
@@ -92,6 +119,22 @@ public:
 
     /// Gets how many entries were lost since the start, since the buffer was full.
     uint32_t lostEntries() const { return lostTotal; }
+
+    /// Hands every replay's opening, entries and end to a listener from now on.
+    ///
+    /// @param l  The listener, nullptr for none. It stays valid while it listens.
+    void listen(ReplayListener* l) { listener = l; }
+
+    /// Gets the size the replay being recorded has once every waiting entry is on the card.
+    uint32_t fileBytes() const { return appender.fileBytes(); }
+
+    /// Writes the waiting entries to the card in the next update(), without waiting for a second.
+    void flush() { appender.flush(); }
+
+    /// Gets the time since the game's start in µs, as an entry stamped now carries it.
+    ///
+    /// @return  0 while no game is recorded.
+    uint64_t gameUs();
 
     /// Writes a replay's name from a game's title.
     ///
@@ -176,6 +219,9 @@ private:
     /// Appends an entry with its time and its fields, after a lost record where entries were lost.
     void add(uint64_t at, const Field* fields, size_t count);
 
+    /// Hands an entry the buffer took to the listener, where one listens.
+    void tell(const char* entry, size_t n);
+
     /// Appends the header: the format, the firmware, the config, the game and the seed.
     ///
     /// @return  False where a part of it found the buffer full.
@@ -212,6 +258,7 @@ private:
     char* const configText;
     const size_t configRoom;
     const Links links;
+    ReplayListener* listener = nullptr;   // takes what the recorder appends, nullptr for none
     ReplayFile files[2];                  // the replay being written and the one before it
     uint8_t slot = 0;                     // the file of the replay being written
     bool listed = false;                  // the first listing has ended

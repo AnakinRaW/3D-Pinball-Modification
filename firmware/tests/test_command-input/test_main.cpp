@@ -230,9 +230,15 @@ static void testTable() {
     TEST_ASSERT_FALSE(input.add("CA", parts[1]));
     TEST_ASSERT_FALSE(input.add("CARD X ", parts[1]));
     TEST_ASSERT_TRUE(input.add("IR ", parts[1]));
-    TEST_ASSERT_TRUE(input.add("A ", parts[2]));
-    TEST_ASSERT_TRUE(input.add("B ", parts[3]));
-    TEST_ASSERT_FALSE(input.add("C ", parts[4]));
+    // The table fills up to HANDLERS, B on the fourth place, and C finds it full.
+    const char* further[] = {"A ", "B ", "D ", "E ", "F ", "G "};
+    static_assert(io::CommandInput::HANDLERS >= 4, "B takes the fourth place");
+    static_assert(io::CommandInput::HANDLERS - 2 <= sizeof further / sizeof further[0],
+                  "a prefix for every further place");
+    for (size_t i = 2; i < io::CommandInput::HANDLERS; ++i) {
+        TEST_ASSERT_TRUE(input.add(further[i - 2], parts[i]));
+    }
+    TEST_ASSERT_FALSE(input.add("C ", parts[io::CommandInput::HANDLERS]));
     port.sent = "CARD 1\nIR 2\nB 3\nC 4\n";
     for (uint32_t i = 0; i < PASSES; ++i) {
         input.update();
@@ -240,7 +246,7 @@ static void testTable() {
     TEST_ASSERT_EQUAL_STRING("CARD 1", parts[0].taken().c_str());
     TEST_ASSERT_EQUAL_STRING("IR 2", parts[1].taken().c_str());
     TEST_ASSERT_EQUAL_STRING("B 3", parts[3].taken().c_str());
-    TEST_ASSERT_EQUAL_STRING("", parts[4].taken().c_str());
+    TEST_ASSERT_EQUAL_STRING("", parts[io::CommandInput::HANDLERS].taken().c_str());
     TEST_ASSERT_EQUAL_STRING("C FAIL unknown command\n", port.received.c_str());
 }
 
