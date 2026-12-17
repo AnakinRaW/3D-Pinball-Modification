@@ -3001,8 +3001,8 @@
 <rect x="609.7" y="769.8" width="8.3" height="8.3" fill="#d9b54a"/>
 <line x1="415.8" y1="774.0" x2="547.8" y2="774.0" stroke="#8a8f96" stroke-width="7.2"/>
 <rect x="437.6" y="757.1" width="88.4" height="33.8" rx="11.8" fill="#d8c49a" stroke="#4d4d4d" stroke-width="1" transform="rotate(0.0 481.8 774.0)"/>
-<rect x="451.7" y="757.1" width="7.2" height="33.8" fill="#d22b2b" transform="rotate(0.0 481.8 774.0)"/>
-<rect x="463.2" y="757.1" width="7.2" height="33.8" fill="#d22b2b" transform="rotate(0.0 481.8 774.0)"/>
+<rect x="451.7" y="757.1" width="7.2" height="33.8" fill="#7b3f00" transform="rotate(0.0 481.8 774.0)"/>
+<rect x="463.2" y="757.1" width="7.2" height="33.8" fill="#1a1a1a" transform="rotate(0.0 481.8 774.0)"/>
 <rect x="474.7" y="757.1" width="7.2" height="33.8" fill="#7b3f00" transform="rotate(0.0 481.8 774.0)"/>
 <rect x="504.7" y="757.1" width="7.2" height="33.8" fill="#c9a227" transform="rotate(0.0 481.8 774.0)"/>
 <line x1="547.8" y1="807.0" x2="481.8" y2="807.0" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
@@ -3424,7 +3424,7 @@
 <rect x="455.8" y="667.0" width="52.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="481.8" y="678.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_led_sharp">R3 100 &#937;</text>
 <rect x="455.8" y="766.0" width="52.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="481.8" y="777.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_led">R4 220 &#937;</text>
+<text x="481.8" y="777.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_led_opb">R4 100 &#937;</text>
 <rect x="455.8" y="898.1" width="52.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="481.8" y="909.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_led">R5 220 &#937;</text>
 <rect x="455.8" y="997.2" width="52.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
@@ -6445,8 +6445,8 @@
 <g opacity="0.22">
 <line data-svgcheck="a part on the other side, faint under the copper" x1="415.8" y1="2498.5" x2="547.8" y2="2498.5" stroke="#8a8f96" stroke-width="7.2"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="437.6" y="2481.6" width="88.4" height="33.8" rx="11.8" fill="#d8c49a" stroke="#4d4d4d" stroke-width="1" transform="rotate(0.0 481.8 2498.5)"/>
-<rect data-svgcheck="a part on the other side, faint under the copper" x="451.7" y="2481.6" width="7.2" height="33.8" fill="#d22b2b" transform="rotate(0.0 481.8 2498.5)"/>
-<rect data-svgcheck="a part on the other side, faint under the copper" x="463.2" y="2481.6" width="7.2" height="33.8" fill="#d22b2b" transform="rotate(0.0 481.8 2498.5)"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="451.7" y="2481.6" width="7.2" height="33.8" fill="#7b3f00" transform="rotate(0.0 481.8 2498.5)"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="463.2" y="2481.6" width="7.2" height="33.8" fill="#1a1a1a" transform="rotate(0.0 481.8 2498.5)"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="474.7" y="2481.6" width="7.2" height="33.8" fill="#7b3f00" transform="rotate(0.0 481.8 2498.5)"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="504.7" y="2481.6" width="7.2" height="33.8" fill="#c9a227" transform="rotate(0.0 481.8 2498.5)"/>
 </g>

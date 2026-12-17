@@ -50,7 +50,7 @@
   <line x1="521" y1="316" x2="539" y2="316" stroke="#1a1a1a" stroke-width="2.5"/>
   <line x1="526" y1="322" x2="534" y2="322" stroke="#1a1a1a" stroke-width="2"/>
   <text x="560" y="322" font-size="11" fill="#666" data-fig="i_led_a_nominal">permanently lit: 9.4 mA nominal,</text>
-  <text x="560" y="337" font-size="11" fill="#666" data-fig="i_led_worst">10.3 mA at V_OUT max, V_F min</text>
+  <text x="560" y="337" font-size="11" fill="#666" data-fig="i_led_worst">10.5 mA at V_OUT max, V_F min</text>
 
   <!-- ===== pins and junctions of the light wires, on top ===== -->
   <circle cx="690" cy="255" r="6" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>

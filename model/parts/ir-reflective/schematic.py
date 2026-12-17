@@ -4,7 +4,8 @@ there.
 
 Channel n of sixteen takes Rn into the LED bus, R(16 + n) as its pull-down and J-Sn for its
 sensor board. U1 reads channels 1 to 8 on CH0 to CH7, U2 channels 9 to 16. The three sensor
-boards from the stock machine sit on channels 1 to 3, so R1 to R3 carry 100 Ω.
+boards from the stock machine sit on channels 1 to 3, so R1 to R3 carry 100 Ω. The scoop's
+OPB608A sits on channel 4, so R4 carries 100 Ω as well.
 
 The isolator U3 sits on the isolator board beside the IR board, with J-IR-TEENSY, R34, R36, C3
 and C4. J-IR-ISO joins the two boards. SCK, MOSI and ADC-DOUT run in two leads each, one per
@@ -61,7 +62,7 @@ MAIN.net("DOUT-U2", "R38.2", "U2.12", color="green")
 # sixteen channel positions, built alike
 for n in range(1, 17):
     MAIN.part(f"J-S{n}", "header_male", pins=3)
-    MAIN.part(f"R{n}", "resistor", value="r_led_sharp" if n <= 3 else "r_led")
+    MAIN.part(f"R{n}", "resistor", value="r_led_sharp" if n <= 3 else "r_led_opb" if n == 4 else "r_led")
     MAIN.part(f"R{16 + n}", "resistor", value="r_pd")
     adc, ch = ("U1", n) if n <= 8 else ("U2", n - 8)
     MAIN.net(f"CH{n}", f"{adc}.{ch}", f"R{16 + n}.1", f"J-S{n}.2", color="green", label=f"CH{n}")

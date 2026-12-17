@@ -318,21 +318,21 @@
   <text x="30" y="1006" font-size="14" font-weight="700" fill="#0a6ea8">One channel in full</text>
   <text x="30" y="1022" font-size="11" fill="#666">Channel n of sixteen, n = 1 &#8230; 16. All sixteen identical.</text>
 
-  <rect x="40" y="1067" width="76" height="20" rx="3" fill="#e6f4e6" stroke="#23862f" stroke-width="1.5" data-rail="CH4"/>
+  <rect x="40" y="1067" width="76" height="20" rx="3" fill="#e6f4e6" stroke="#23862f" stroke-width="1.5" data-rail="CH5"/>
   <text x="78" y="1081" text-anchor="middle" font-size="11" font-weight="700" fill="#1f7a33">CHn</text>
-  <line x1="118.5" y1="1077" x2="424" y2="1077" stroke="#23862f" stroke-width="5" data-net="CH4"/>
-  <line x1="116" y1="1077" x2="424" y2="1077" stroke="#3cbf4e" stroke-width="2.5" data-net="CH4" data-ends="J-S4.2"/>
+  <line x1="118.5" y1="1077" x2="424" y2="1077" stroke="#23862f" stroke-width="5" data-net="CH5"/>
+  <line x1="116" y1="1077" x2="424" y2="1077" stroke="#3cbf4e" stroke-width="2.5" data-net="CH5" data-ends="J-S5.2"/>
   <text data-fig="u_node_max" x="200" y="1069" font-size="10.5" fill="#666">channel node, 0 &#8230; 3.45 V</text>
-  <line x1="160" y1="1077" x2="160" y2="1107" stroke="#1a1a1a" stroke-width="2.5" data-net="CH4" data-ends="R20.1"/>
-  <rect x="147" y="1107" width="26" height="60" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R20"/>
+  <line x1="160" y1="1077" x2="160" y2="1107" stroke="#1a1a1a" stroke-width="2.5" data-net="CH5" data-ends="R21.1"/>
+  <rect x="147" y="1107" width="26" height="60" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R21"/>
   <text data-fig="r_pd" x="141" y="1137" text-anchor="end" font-size="11" font-weight="700" fill="#1a1a1a">4.7 k&#937;</text>
   <text x="141" y="1151" text-anchor="end" font-size="10" fill="#777">R(16 + n)</text>
-  <line x1="160" y1="1167" x2="160" y2="1183" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="R20.2"/>
+  <line x1="160" y1="1167" x2="160" y2="1183" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="R21.2"/>
   <line x1="146" y1="1183" x2="174" y2="1183" stroke="#1a1a1a" stroke-width="3" data-rail="GND"/>
   <line x1="151" y1="1189" x2="169" y2="1189" stroke="#1a1a1a" stroke-width="2.5" data-rail="GND"/>
   <line x1="156" y1="1195" x2="164" y2="1195" stroke="#1a1a1a" stroke-width="2" data-rail="GND"/>
 
-  <rect x="430" y="1007" width="160" height="120" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-S4"/>
+  <rect x="430" y="1007" width="160" height="120" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-S5"/>
   <text x="444" y="1031" font-size="13" font-weight="700" fill="#333333">J-Sn (sensor n)</text>
   <circle cx="430" cy="1047" r="6" fill="#c0392b"/>
   <text x="444" y="1051" font-size="11.5" fill="#c0392b">1: red</text>
@@ -341,18 +341,18 @@
   <text x="444" y="1111" font-size="11.5" fill="#8a6d0b">3: yellow</text>
 
   <line x1="424" y1="1047" x2="402.5" y2="1047" stroke="#9a7d0a" stroke-width="5" data-net="3V3"/>
-  <line x1="424" y1="1047" x2="400" y2="1047" stroke="#f1c40f" stroke-width="2.5" data-net="3V3" data-ends="J-S4.1"/>
+  <line x1="424" y1="1047" x2="400" y2="1047" stroke="#f1c40f" stroke-width="2.5" data-net="3V3" data-ends="J-S5.1"/>
   <polygon points="400,1047 386,1041 386,1053" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5" data-rail="3V3"/>
   <text x="378" y="1051" text-anchor="end" font-size="11" font-weight="700" fill="#8a6d0b">3V3</text>
 
-  <line x1="424" y1="1107" x2="400.5" y2="1107" stroke="#808080" stroke-width="5" data-net="LED4"/>
-  <line x1="424" y1="1107" x2="398" y2="1107" stroke="#ffffff" stroke-width="2.5" data-net="LED4" data-ends="J-S4.3 R4.2"/>
-  <rect x="328" y="1097" width="70" height="20" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R4"/>
+  <line x1="424" y1="1107" x2="400.5" y2="1107" stroke="#808080" stroke-width="5" data-net="LED5"/>
+  <line x1="424" y1="1107" x2="398" y2="1107" stroke="#ffffff" stroke-width="2.5" data-net="LED5" data-ends="J-S5.3 R5.2"/>
+  <rect x="328" y="1097" width="70" height="20" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R5"/>
   <text data-fig="r_led" x="363" y="1111" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a1a1a">220 &#937;</text>
   <text x="330" y="1132" font-size="10" fill="#777">Rn</text>
-  <text data-fig="r_led_sharp" x="330" y="1147" font-size="10" font-weight="700" fill="#444">100 &#937; on the three boards from the stock machine</text>
+  <text data-fig="r_led_sharp" x="330" y="1147" font-size="10" font-weight="700" fill="#444">100 &#937; on channels 1 to 4: the stock boards, the scoop</text>
   <line x1="325.5" y1="1107" x2="306.5" y2="1107" stroke="#808080" stroke-width="5" data-net="LED-BUS"/>
-  <line x1="328" y1="1107" x2="304" y2="1107" stroke="#ffffff" stroke-width="2.5" data-net="LED-BUS" data-ends="R4.1"/>
+  <line x1="328" y1="1107" x2="304" y2="1107" stroke="#ffffff" stroke-width="2.5" data-net="LED-BUS" data-ends="R5.1"/>
   <rect x="214" y="1097" width="90" height="20" rx="3" fill="#ffffff" stroke="#808080" stroke-width="1.5" data-rail="LED-BUS"/>
   <text x="259" y="1111" text-anchor="middle" font-size="11" font-weight="700" fill="#4d4d4d">LED BUS</text>
 
@@ -473,12 +473,12 @@
   <text x="30" y="1822" font-size="11.5" fill="#444">R39</text>
   <text x="150" y="1822" font-size="11.5" fill="#444" data-fig="r_ref">Resistor 47 &#937;</text>
   <text x="600" y="1822" font-size="11.5" fill="#444">1</text>
-  <text x="30" y="1844" font-size="11.5" fill="#444">R4 to R16</text>
+  <text x="30" y="1844" font-size="11.5" fill="#444">R5 to R16</text>
   <text x="150" y="1844" font-size="11.5" fill="#444" data-fig="r_led">Resistor 220 &#937;</text>
-  <text x="600" y="1844" font-size="11.5" fill="#444">up to 13</text>
-  <text x="30" y="1866" font-size="11.5" fill="#444">R1 to R3</text>
+  <text x="600" y="1844" font-size="11.5" fill="#444">up to 12</text>
+  <text x="30" y="1866" font-size="11.5" fill="#444">R1 to R4</text>
   <text x="150" y="1866" font-size="11.5" fill="#444" data-fig="r_led_sharp">Resistor 100 &#937;</text>
-  <text x="600" y="1866" font-size="11.5" fill="#444">3</text>
+  <text x="600" y="1866" font-size="11.5" fill="#444">4</text>
   <text x="30" y="1888" font-size="11.5" fill="#444">R37, R38</text>
   <text x="150" y="1888" font-size="11.5" fill="#444" data-fig="r_dout">Resistor 1.2 k&#937;</text>
   <text x="600" y="1888" font-size="11.5" fill="#444">2</text>

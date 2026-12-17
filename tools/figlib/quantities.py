@@ -50,6 +50,8 @@ _family((-1, 1, 1, 0, -1), [("pF/m", 1e-12)])
 _family((1, -1, 1, 0, -1), [("µH/m", 1e-6)])
 # a package's thermal resistance, junction to ambient
 _family((-1, -1, 0, 1, 0), [("°C/W", 1.0)])
+# a power rating's derating, power per kelvin above the temperature it starts at
+_family((1, 1, 0, -1, 0), [("mW/°C", 1e-3)])
 # counts are dimensionless, so a model keeps a byte and a sample apart by name
 _family(DIMLESS, [("%", 0.01), ("×", 1.0), ("steps", 1.0), ("step", 1.0),
                   ("τ_adc", 1.0), ("τ", 1.0), ("clocks", 1.0), ("clock", 1.0),
