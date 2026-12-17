@@ -127,7 +127,6 @@ static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
 static RotatingSeaLion seaLion;
 static Bumpers bumpers(lamps);
 static VideoPlayer videoPlayer(screen, files, sounds);
-static BreakBeamDriver breakBeam(events);
 static io::PortExpander expander(io::wireBus, driverTick);
 static ToggleSwitch toggleSwitch(expander, events, driverTick);
 static FlipperButtons flipperButtons(expander, events, driverTick);
@@ -143,6 +142,7 @@ static IrPhases irPhases(IrReader::TEENSY_ADC);
 static IrPhases irPhases;
 #endif
 static IrSensing irSensing(irPhases, events);
+static BreakBeamDriver breakBeam(events, irSensing);
 static IrRecorder irRecorder(irSensing, config);
 
 /// Turns the backlight off, which the display board holds on while its pin floats. The Teensy

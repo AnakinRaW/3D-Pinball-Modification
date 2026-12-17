@@ -184,11 +184,11 @@ static SolenoidDriver coils(queue, tick);
 static ServoDriver servo;
 static io::I2cBus bus;
 static MagneticRotaryDriver rotary(bus, queue, tick);
-static BreakBeamDriver beam(queue);
 static io::PortExpander expander(bus, tick);
 static ToggleSwitch toggle(expander, queue, tick);
 static IrPhases phases;
 static IrSensing irSensing(phases, queue);
+static BreakBeamDriver beam(queue, irSensing);
 static IrRecorder irRecorder(irSensing, config);
 static uint16_t irValue[IrSensing::CHANNELS];   // what each ball sensor reads over the room's light
 static size_t irStarts = 0;                     // the phases' starts fed so far
