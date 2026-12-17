@@ -35,7 +35,7 @@ describe("the port's bytes", () => {
   it("give the card service's answers to the card, with a chunk whose bytes hold line breaks", () => {
     const { splitter, lines, card, cardText } = split();
     const chunk = bytes("a\nb\nCARD FAIL x\n");
-    const head = `CARD DATA ${chunk.length} ${crc32(chunk).toString(16).padStart(8, "0")}\n`;
+    const head = `CARD DATA ${chunk.length} ${crc32(chunk).toString(16).padStart(8, "0")} 0\n`;
     splitter.push(bytes(`73021 D a debug line\nCARD SIZE ${chunk.length}\n${head}`));
     splitter.push(chunk.subarray(0, 3));
     splitter.push(new Uint8Array([...chunk.subarray(3), ...bytes("CARD DONE 16\nafter\n")]));

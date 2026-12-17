@@ -43,9 +43,13 @@ public:
     static constexpr char PREFIX[] = "CARD ";   // the start of every command and answer
     /// The largest chunk the service takes, and what CHECK reads at once.
     static constexpr size_t CHUNK_BYTES = 32768;   // card-service.md: the largest chunk taken
-    /// The chunk GET sends. It leaves whole through the answers waiting for USB.
+    /// The chunk GET sends. It leaves whole through the answers waiting for USB. GET reads
+    /// CHUNK_BYTES from the card at once and sends their chunks while the answers have room.
     static constexpr size_t SEND_BYTES = 4096;   // card-service.md: the chunk GET sends
-    static_assert(SEND_BYTES <= CHUNK_BYTES, "GET reads into the buffer of a chunk");
+    static_assert(SEND_BYTES <= CHUNK_BYTES, "GET sends from the buffer of a chunk");
+    /// The chunks GET sends in one pass at most. The 16 KB of answers waiting for USB hold three,
+    /// and three keep the pass's checksums within a millisecond.
+    static constexpr size_t SENDS_PER_PASS = 3;   // card-service.md: the chunks of one pass
     static constexpr uint32_t QUIET_MS = 2000;    // card-service.md: the longest silence in a file
     static constexpr uint32_t RESTART_MS = 100;   // card-service.md: the wait before a restart
     /// The longest command with its end: MOVE with two full paths and the words around them.
@@ -81,8 +85,12 @@ public:
     /// "CARD END <entries>" after the last. "CARD CHECK" answers "CARD RESOURCE <OK, MISSING or
     /// OUTDATED> <path>" for each resource, after reading the whole file for its checksum, and
     /// "CARD END <resources>" after the last.
-    /// "CARD GET <path>" answers "CARD SIZE <bytes>", then "CARD DATA <bytes> <crc32>" followed by
-    /// that many bytes for each chunk, then "CARD DONE <bytes>". A missing file reads as empty.
+    /// "CARD GET <path>" answers "CARD SIZE <bytes>", then "CARD DATA <bytes> <crc32> <at>"
+    /// followed by that many bytes for each chunk, <at> being the chunk's place in the file, then
+    /// "CARD DONE <bytes>". A missing file reads as empty. "CARD GET <path><tab><from>" sends the
+    /// chunks from byte <from> on, with the same SIZE and DONE, so a computer that lost a chunk
+    /// takes up the file where it broke off. The place of each chunk shows a chunk that went
+    /// missing on the way.
     /// "CARD PUT <path> <bytes>" starts a file, which "CARD OPEN" answers, or "CARD DONE 0" for an
     /// empty file. "CARD DATA <bytes> <crc32>" followed by that many bytes is answered by
     /// "CARD OK <bytes so far>" once they are on the card, or by "CARD DONE <bytes>" for the last
@@ -142,15 +150,17 @@ public:
 
 private:
     static constexpr size_t CACHE_LINE_BYTES = 32;   // the processor's cache line
+    /// The line ahead of a chunk GET sends, "CARD DATA 4096 0123abcd 4294967295" with its end
+    static constexpr size_t DATA_LINE_BYTES = 40;
 
     /// What update() waits for.
     enum class State : uint8_t {
         LINE,         // the next command
         DATA,         // the bytes of a chunk from the computer
         WRITING,      // the card's end of a chunk's write
-        READING,      // the card's end of a chunk's read for GET
-        SENDING,      // the answer with the chunk GET has read
-        SENT,         // the read of GET's next chunk
+        READING,      // the card's end of a read for GET
+        SENDING,      // room for the answers with the chunks GET has read
+        SENT,         // GET's next read
         LISTING,      // the card's end of a page of a listing
         ENTRIES,      // the answer with the next entry of a page
         ENTRY_SENT,   // the step to the entry behind it
@@ -165,7 +175,7 @@ private:
     void hello(const char* word);
     void put(const char* args);
     void data(const char* args);
-    void get(const char* path);
+    void get(const char* args);
     void list(const char* path);
     void move(const char* args);
     void remove(const char* path);
@@ -188,6 +198,10 @@ private:
 
     /// Carries GET on once a read has ended.
     void readEnded();
+
+    /// Sends the chunks of GET's read that are left, as many as the link has room for, and goes
+    /// on to the next read after the last.
+    void sendRead();
 
     /// Carries a listing on once a page has ended.
     void pageEnded();
@@ -247,6 +261,9 @@ private:
     uint32_t total = 0;   // its size when the first read ended
     uint32_t sent = 0;    // its bytes sent
     bool sizeSent = false;
+    size_t readAt = 0;      // where the next chunk to send starts in the read
+    size_t readCrcAt = 0;   // the chunk readCrc belongs to, SIZE_MAX for none
+    uint32_t readCrc = 0;   // the checksum of the chunk waiting for room
     // LIST
     FileReader directory;     // the directory being listed
     uint32_t nextEntry = 0;   // the entry the next page starts at

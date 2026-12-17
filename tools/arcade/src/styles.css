@@ -4290,3 +4290,146 @@ button.link-pill:hover:not(:disabled) {
 .gauge-switch.off {
   opacity: 0.5;
 }
+/* the Files page: the open file of the card beside the list */
+.files-page {
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.files-page.with-file {
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+}
+.row.open .name {
+  color: var(--accent);
+}
+.file-view .file-name {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-figure,
+.file-time {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.file-progress {
+  width: 100%;
+  height: 3px;
+  display: block;
+  border: none;
+  appearance: none;
+  background: var(--line);
+}
+.file-progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.file-progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.file-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.file-failed {
+  padding: 16px;
+  color: var(--editor-error);
+}
+.file-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+}
+.file-text {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.file-text .file-tools {
+  border-bottom: 1px solid var(--line);
+}
+.file-editor {
+  flex: 1;
+  min-height: 0;
+}
+.file-editor .cm-editor {
+  height: 100%;
+  font-size: 13px;
+}
+.file-picture,
+.file-media {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.file-picture canvas,
+.file-media canvas {
+  image-rendering: pixelated;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  background-color: var(--panel);
+  background-image:
+    linear-gradient(45deg, var(--line) 25%, transparent 25%, transparent 75%, var(--line) 75%),
+    linear-gradient(45deg, var(--line) 25%, transparent 25%, transparent 75%, var(--line) 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    8px 8px;
+}
+.file-media canvas {
+  background: #000;
+}
+.file-figures {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.file-figures dt {
+  color: var(--muted);
+}
+.file-figures dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.file-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(640px, 100%);
+}
+.file-transport button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.file-media .file-tools {
+  padding: 0;
+}
+.file-seek {
+  flex: 1;
+  accent-color: var(--accent);
+  background: linear-gradient(to right, color-mix(in srgb, var(--accent) 35%, transparent) var(--arrived, 0%), transparent var(--arrived, 0%));
+  border-radius: 4px;
+}
+.file-size-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.file-size-field input {
+  width: 56px;
+}
