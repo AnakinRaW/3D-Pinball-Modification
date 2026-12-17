@@ -12,12 +12,11 @@ J-MB-DISP-A on the top edge above D0 to D3 and WR, J-MB-DISP-B on the bottom edg
 and D/C, and J-MB-DISP-C above the sense board's header. D4 and D5 sit between the coil board's
 triggers, so they reach J-MB-DISP-C in two insulated wires, one along row I and one along row K
 under the Teensy. The backlight line leaves the bottom row among the chains in an insulated wire
-along row S to R1 beside J-MB-DISP-B. The break beam's emitter and receiver sit at the right end
-below the Teensy, the emitter on the right edge with VIN from D1 in an insulated wire. The IR
+along row S to R1 beside J-MB-DISP-B. The IR
 isolator board's header takes lines from both rows and sits in pieces, one piece per row. The lines that have to leave at
 an end run under the Teensy between its rows of pins: to the left the bus to the port expander
-board and the servo's signal, to the right ground and 3.3 V for the sense board, the receiver and
-the display's bus.
+board and the servo's signal, to the right ground and 3.3 V for the sense board and the display's
+bus.
 """
 from layout import Layout
 
@@ -157,7 +156,7 @@ L.bare("N28", "N35")
 L.tin("N35", "N36")
 L.wire("N36", "N41")
 L.tin("N41", "N42")
-L.bare("B42", "R42")                     # 3V3 down the right end
+L.bare("B42", "N42")                     # 3V3 down the right end
 
 # ---- the bottom row, straight down to the bottom edge -----------------------------------
 L.part("J-MB-AMBIENT", "header_male", ["AD20", "AD21", "AD22"], title="J-MB-AMBIENT",
@@ -205,22 +204,4 @@ L.part("R8", "resistor", ["AB39", "AB35"])
 # the scoop board's T4 straight down from the bottom row to its pin in row R
 L.part("J-SCOOP-TRIG", "header_male", ["R35"], title="J-SCOOP-TRIG", sub="the scoop board")
 L.bare("P35", "R35")
-# the break beam's receiver right of chain A's wire, its line along row T across the wire and its
-# ground on column 39; R3 lies along row R from the line to the 3V3 column
-L.part("J-MB-RECEIVER", "jst_xh", ["T39", "T38"], front=(0, -1), title="J-MB-RECEIVER",
-       sub="the receiver")
-L.bare("P36", "T36")
-L.bare("T36", "T38")
-L.part("R3", "resistor", ["R36", "R42"])
-# the break beam's emitter on the right edge below the 3V3 column, its ground from the ground
-# column along row U; VIN comes from D1's cathode in an insulated wire along row Y and down
-# column 41 to R2, which lies up column 42 to the feed
-L.part("J-MB-EMITTER", "jst_xh", ["U42", "V42"], front=(-1, 0), title="J-MB-EMITTER",
-       sub="the break beam's emitter")
-L.bare("U39", "U42")
-L.part("R2", "resistor", ["AB42", "X42"])
-L.bare("V42", "X42")
-L.tin("Q12", "R12")
-L.wire("R12", "AB41", via=["Y12", "Y41"])
-L.tin("AB41", "AB42")
 LAYOUT = L

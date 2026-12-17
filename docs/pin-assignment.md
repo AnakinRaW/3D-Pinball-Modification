@@ -30,7 +30,6 @@
 | 28 | CS to the display controller | plain digital output | [Display](parts/display/design.md) |
 | 29 | D/C to the display | plain digital output | [Display](parts/display/design.md) |
 | 30 | Solenoid trigger 4 | plain digital output | [Solenoids](parts/solenoid/design.md) |
-| 31 | Receiver output of the ball drain gate | plain digital input | [Break beam](parts/break-beam/design.md) |
 | 33 | MCLK, unused by the amplifier | I²S2 MCLK | [Audio](parts/audio/design.md) |
 | 34 | Solenoid sense 3 | plain digital input | [Solenoids](parts/solenoid/design.md) |
 | 35 | Solenoid sense 2 | plain digital input | [Solenoids](parts/solenoid/design.md) |
@@ -62,7 +61,7 @@ A port or a bus needs all of its pins at once, so taking one of its pins costs t
 | Serial1 and CAN2 | Servo, pin 0; port expander, pin 1 |
 | FlexPWM1.1, at 50 Hz | Servo, pin 0. Pins 42 and 43 share its frequency and carry the SD card instead |
 | FlexPWM2.1 | Display, pin 5 |
-| CAN3 | Break beam, pin 31; solenoids, pin 30 |
+| CAN3 | Solenoids, pin 30 |
 | Serial8 | Solenoids, pins 34 and 35 |
 | FlexIO3 | Display, pins 17, 20, 21, 22, 23, 26, 27, 38 and 39. The data bus needs signals 8 to 15 in order, and WR takes signal 6 |
 | SPI1 | Display, pins 26 and 27 |

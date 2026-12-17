@@ -7,8 +7,6 @@ MODEL.uses("v_rail", of="lighting")   # the machine's 5 V, which J-MB-PWR brings
 # the parts on the board, each set by the subsystem it serves
 MODEL.uses("r_b", of="display")
 MODEL.uses("r_pd_b", of="display")
-MODEL.uses("r_e", of="break-beam")
-MODEL.uses("r_pu", of="break-beam")
 MODEL.uses("r_gain", of="audio")
 MODEL.uses("r_pu_board", of="port-expander")
 MODEL.uses("r_int", of="port-expander")

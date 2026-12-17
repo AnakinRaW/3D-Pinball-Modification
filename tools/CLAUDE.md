@@ -90,7 +90,7 @@ Each check reports on a separate line, and any of them can fail the run:
 | figures named in prose | A figure the model marks as stated in prose appears somewhere in the section that mentions it |
 | every number accounted for | Every value inside a fenced block or a table, anywhere in the document, is a formula's result or a declared input as that quantity prints |
 | sections left out | Every section a model leaves out with `MODEL.skips` stands under its heading in a document the model reads |
-| figures in the drawings | A figure carried by an SVG `<text data-fig="...">` agrees with the model, and a figure in a text element that no `data-fig` names fails the run. One element may carry several figures, and the attribute then names them space separated. A figure of another model is anchored as `model:key`, such as `break-beam:r_e`, so a drawing that carries several subsystems' parts needs no `uses` in the model that owns it |
+| figures in the drawings | A figure carried by an SVG `<text data-fig="...">` agrees with the model, and a figure in a text element that no `data-fig` names fails the run. One element may carry several figures, and the attribute then names them space separated. A figure of another model is anchored as `model:key`, such as `display:r_b`, so a drawing that carries several subsystems' parts needs no `uses` in the model that owns it |
 | Teensy pins | Every marked pin agrees with [`docs/pin-assignment.md`](../docs/pin-assignment.md), the table gives no pin to two signals and no signal twice, and no number is called a Teensy pin without its marker |
 | what the pins can carry | The pin table's port, capability, timer and FlexIO rows are the ones the board's model gives. See [What the pins can carry](#what-the-pins-can-carry) |
 | what the allocation costs | Each of the two cost tables names every port, timer and FlexIO its part of the table takes and nothing else, lists every pin a taken port has no alternative for, and states the PWM pins and analog inputs it takes correctly |
@@ -207,7 +207,7 @@ SENSE.contact("J-M.1", "J-M.4", what="the ball between the foil and shell 1")
 | `contact` | Something off the board that joins two of its pins at times, such as a ball bridging two wires |
 | `role` | What a pin does to a Teensy net where its inventory entry cannot say, as one of the wiring's `drives`, `pull`, `reads` or `contact` |
 | `roles` | The role of each pin of a part the inventory does not hold, in the inventory's words: `in`, `out`, `tri:N`, `od`, `odpull:P` for an open drain the part pulls up to the supply on its pin P, `supply`, `gnd`, `nc`, `through` for a line an adapter only passes on, `config`, `other` |
-| `listed_in` | The subsystem whose part list holds a part, where the board belongs to another subsystem, as the motherboard carries the break beam's R2 |
+| `listed_in` | The subsystem whose part list holds a part, where the board belongs to another subsystem, as the motherboard carries the display's R1 |
 
 A module's pins go by the names its inventory entry gives them, a repeated name taking `#2`, `#3` and on, so the Teensy's pin 32 is `A1.32` and its second GND `A1.GND#2`. A net that reaches a pin of the Teensy names the signal the pin table gives that pin.
 

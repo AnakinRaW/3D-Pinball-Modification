@@ -4,44 +4,40 @@ A break-beam gate across the drain reports the ball leaving play. Its emitter is
 
 ## Circuit
 
-R2 and R3 sit on the [Teensy motherboard](../motherboard/design.md).
+A carrier board above the drain holds the emitter D3 and the receiver Q1. It is the sensor board of channel 16 of the [IR board](../ir-reflective/design.md#ir-board). Its cable J-S16 carries the IR board's rail, the channel and the emitter's cathode, in the sensor boards' pin order.
 
 ![Break beam schematic](break-beam-schematic.svg)
 
 ### Signal
 
-Pin [31](../../pin-assignment.md "Receiver output of the ball drain gate") reads HIGH while a ball blocks the beam and LOW while the beam is clear. The receiver sits between the pin and GND and conducts while it is lit. Without light, R3 with 100 kΩ pulls the pin up to the Teensy's 3V3.
+The receiver sits between the IR board's rail and the channel node, which R32 with 4.7 kΩ pulls to ground. A clear beam lifts the node. A ball in the beam lets it fall to ground. The reading therefore runs opposite to the reflective channels, where a ball raises it.
 
-The weakest receiver still pulls 2.7× the current a LOW needs. For a HIGH, the ball has to bring the receiver's current below 8.2 µA.
-
-The Teensy's internal pull-up stays off, since together with R3 it would prevent the pin from reading LOW. A broken cable or a dead emitter leaves the pin HIGH. The driver then reports the beam failed after 5 s.
+The weakest receiver lifts the clear beam's reading by 46 steps at least. The IR channels accept a ball signal down to 11 steps. With the beam dark, the receiver's leakage leaves 0.15 steps at most.
 
 ### Supply
 
-R2 with 220 Ω feeds the emitter from the supply behind [D1](../motherboard/design.md#supply). The Teensy's VIN sits on the same node. The emitter therefore also runs while the Teensy is on USB alone. The emitter carries 10.8 to 25.2 mA across the node's voltage range.
+The emitter's anode sits on the IR board's rail. Its cathode returns through R16 with 220 Ω to the LED bus, which the board's switch pulls to ground while a phase is lit. The emitter thus pulses with the reflective channels' emitters and carries 6.6 to 16.6 mA while lit.
 
 ## Teensy pins
 
-The receiver's output puts no requirements on its pin.
-
-[`pin-assignment.md`](../../pin-assignment.md) lists what the pin costs elsewhere in the build.
+The break beam takes no Teensy pin. Its channel reaches the Teensy through the IR board's converters.
 
 ## Firmware
 
-The pin raises an interrupt when a ball breaks the IR beam. The driver then publishes the event to the [event queue](../../firmware/input-handling.md). [`docs/firmware/drivers/break-beam.md`](../../firmware/drivers/break-beam.md) describes the driver.
+The [IR driver](../../firmware/drivers/ir-sensing.md) reads the channel in the same phases as the track sensors. A channel marked `drain` in the machine config reports a ball after one reading past its threshold, where every other channel waits for two. With a phase of 600 µs this reports a ball up to 5 m/s. The [break-beam driver](../../firmware/drivers/break-beam.md) listens to that channel and publishes the event to the [event queue](../../firmware/input-handling.md).
 
 ## Mounting
 
-The emitter and the receiver sit 3.9 cm apart in the stock machine's niches on either side of the drain.
+The carrier board lies across the stock machine's niches on either side of the drain. D3 and Q1 are soldered to it from below and hang into the niches, 3.9 cm apart with their lenses facing each other. Their leads are soldered on the top, which also carries J-S16's angled pin header.
+
+![Break beam carrier board](carrier-board.svg)
 
 ## Part list
 
 | Qty | Part | Where |
 |---|---|---|
-| 1 | Kingbright AM4457F3C, side-looking infrared LED, 940 nm | the emitter, in one niche |
-| 1 | Vishay TEKT5400S, side-looking phototransistor with daylight filter | the receiver, in the opposite niche |
-| 1 | 220 Ω resistor, 0.25 W, 5 % | R2, on the motherboard, from the supply behind D1 to the emitter |
-| 1 | 100 kΩ resistor, 5 % | R3, on the motherboard, from 3V3 to pin [31](../../pin-assignment.md "Receiver output of the ball drain gate") |
+| 1 | Kingbright AM4457F3C, side-looking infrared LED, 940 nm | D3, the emitter, on the carrier board in one niche |
+| 1 | Vishay TEKT5400S, side-looking phototransistor with daylight filter | Q1, the receiver, on the carrier board in the opposite niche |
 
 ## Appendix: derivations
 
@@ -50,24 +46,27 @@ The emitter and the receiver sit 3.9 cm apart in the stock machine's niches on e
 ### Emitter
 
 ```
-EMITTER   VIN at 6 A, at least                   = 4.11 V
+EMITTER   the IR board's rail with the bus on,
+          at least                                 3.159 V
           the emitter's forward voltage at 20 mA,
           at most                                  1.6 V
-          across R2, at least                    = 2.51 V
-          R2                                       220 Ω
+          the drop across the LED switch at the
+          full bus                                 22 mV
+          across R16, at least                   = 1.53 V
+          R16                                      220 Ω
           its tolerance                            5 %
-          R2 at its most                         = 231 Ω
-          the emitter's current, at least        = 10.8 mA
-          VIN from the adapter or USB, at most     5.25 V
-          R2 at its least                        = 209 Ω
+          R16 at its most                        = 231 Ω
+          the emitter's current, at least        = 6.6 mA
+          the rail at its most                     3.449 V
+          R16 at its least                       = 209 Ω
           the emitter's current with no forward
-          voltage left, at most                  = 25.2 mA
+          voltage left, at most                  = 16.6 mA
           the ambient the build assumes            40 °C
           what the emitter's derating allows
           there                                  = 40 mA
-RATINGS   R2's power, at most                    = 132 mW
+RATINGS   R16's power, at most                   = 57 mW
           its rating                              0.25 W
-          the emitter's power, at most           = 33 mW
+          the emitter's power, at most           = 14.3 mW
           what the emitter allows                  90 mW
 ```
 
@@ -76,10 +75,10 @@ RATINGS   R2's power, at most                    = 132 mW
 ```
 LIT       the emitter's intensity at 20 mA, at
           least                                    2 mW/sr
-          at its least current                   = 1.08 mW/sr
+          at its least current                   = 0.66 mW/sr
           the gap between the two niches           3.9 cm
           the irradiance at the receiver, at
-          least                                  = 0.071 mW/cm²
+          least                                  = 0.043 mW/cm²
           the receiver's light current at
           1 mW/cm² and 5 V, at least               2 mA
           and typically                            4 mA
@@ -90,26 +89,19 @@ LIT       the emitter's intensity at 20 mA, at
           0.1 mW/cm²                               0.21 mA
           and at 0.2 mW/cm²                        0.53 mA
           the light current at the irradiance
-          above and 1 V, at least                = 0.067 mA
-LOW       the Teensy's 3V3                         3.3 V
-          its accuracy                             1 %
-          3V3 at its most                        = 3.333 V
-          the LOW threshold there                = 1.00 V
-          what R3 has to drop for a LOW          = 2.34 V
-          R3                                       100 kΩ
-          R3 at its least                        = 95 kΩ
-          the light current's drop across it     = 6.37 V
-          the margin                             = 2.7×
-BLOCKED   the receiver's dark current, at most     100 nA
-          the pin's input current, at most         1 µA
-          R3 at its most                         = 105 kΩ
-          what both drop across it               = 0.116 V
-          3V3 at its least                       = 3.267 V
-          the HIGH threshold there               = 2.287 V
-          what R3 may drop for a HIGH            = 0.98 V
-          what the receiver may carry with the
-          ball in the beam, at most              = 8.2 µA
-          R3's current from 3V3, at most         = 35.1 µA
+          above and 1 V, at least                = 0.034 mA
+READING   R32, the channel's pull-down             4.7 kΩ
+          R32 at its least                       = 4.465 kΩ
+          what the light current lifts the node
+          by, at least                           = 0.155 V
+          one converter step, at most              3.304 mV
+          the clear beam's reading, at least     = 46 steps
+          the receiver's dark current, at most     100 nA
+          R32 at its most                        = 4.935 kΩ
+          what it drops across R32, at most      = 0.5 mV
+          the dark beam's reading, at most       = 0.15 steps
+          the least ball signal the IR channels
+          accept                                   11 steps
 ```
 
 ### Ball
@@ -118,15 +110,15 @@ BLOCKED   the receiver's dark current, at most     100 nA
 BALL      the steel ball                           9 mm
           the fastest ball the build assumes       3 m/s
           how long it blocks the beam            = 3 ms
+          one phase                                600 µs
+          phases from the ball's entry to its
+          report, at most                        = 3
+          the fastest ball the drain rule
+          reports                                = 5 m/s
 ```
 
 ## Sources
 
 - [`datasheets/AM4457F3C-Kingbright.pdf`](../../datasheets/AM4457F3C-Kingbright.pdf), DSAQ0403 Rev. V.3A: the forward voltage and the radiant intensity at 20 mA, the intensity's rise with the current, the ratings and the derating curve
-- [`datasheets/TEKT5400S-Vishay.pdf`](../../datasheets/TEKT5400S-Vishay.pdf), 81569 Rev. 1.6: the light current and its curves, the dark current, the spectral sensitivity, the daylight filter and the load the switching times are given at
-- [`datasheets/IMXRT1060CEC.pdf`](../../datasheets/IMXRT1060CEC.pdf), Rev. 4: Table 22, the input thresholds and the input current
-- [PJRC, Teensy 4.1](https://www.pjrc.com/store/teensy41.html): every digital pin detects changes with `attachInterrupt`
-- [`research/teensy-4.1.md`](../../research/teensy-4.1.md): the 3.3 V rail and its accuracy
-- [`parts/power/design.md`](../power/design.md): VIN's range from the adapter and on USB alone
-- [`parts/ir-reflective/design.md`](../ir-reflective/design.md): the ball, the fastest ball and the ambient the build assumes
-- [`pin-assignment.md`](../../pin-assignment.md): which pins are free, and what pin [31](../../pin-assignment.md "Receiver output of the ball drain gate") costs
+- [`datasheets/TEKT5400S-Vishay.pdf`](../../datasheets/TEKT5400S-Vishay.pdf), 81569 Rev. 1.6: the light current and its curves, the dark current, the spectral sensitivity and the daylight filter
+- [`parts/ir-reflective/design.md`](../ir-reflective/design.md): the IR board's rail, R16, R32, the converter's step, the phase, the LED switch's drop, the resistor kit's rating, the ball, the fastest ball and the ambient the build assumes
