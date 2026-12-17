@@ -29,7 +29,7 @@ static void capitals(const char* from, char* to, size_t room) {
 
 HostScreens::HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
                          Config& config, Sounds& sounds, Touch& touch, Backlight& backlight)
-    : host(host), screen(screen), files(files), card(card), sounds(sounds),
+    : host(host), screen(screen), files(files), card(card), config(config), sounds(sounds),
       pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, backlight, menu),
       postGame(host, files, card, leftScores, this) {}
 
@@ -625,17 +625,24 @@ void HostScreens::showOutOfMemory() {
 bool HostScreens::showReport() {
     const FailedDevices& f = host.failedDevices();
     const uint8_t failed = deviceTiles::failedCount(f);
-    if (failed == 0) {
+    const bool rejected = config.source() == Config::Source::REJECTED;
+    const uint16_t configWarnings = config.warnings();
+    if (failed == 0 && configWarnings == 0) {
         return false;
     }
-    logInfo("host", "the start report names %u failed devices", unsigned(failed));
+    logInfo("host", "the start report names %u failed devices and %u warnings of the config",
+            unsigned(failed), unsigned(configWarnings));
     char title[LINE_BYTES];
-    snprintf(title, sizeof title, failed == 1 ? "%u FAULT AT START" : "%u FAULTS AT START",
-             unsigned(failed));
-    char details[NoticeView::LINES_MAX][LINE_BYTES] = {};
+    if (failed > 0) {
+        snprintf(title, sizeof title, failed == 1 ? "%u FAULT AT START" : "%u FAULTS AT START",
+                 unsigned(failed));
+    } else {
+        snprintf(title, sizeof title, "%s", rejected ? "CONFIG REJECTED" : "CONFIG WARNINGS");
+    }
+    char details[NoticeView::LINES_MAX][WarningEntry::TEXT_BYTES] = {};
     char more[LINE_BYTES] = {};
     NoticeView::Notice n;
-    n.tone = controls::Tone::FAULT;
+    n.tone = failed > 0 ? controls::Tone::FAULT : controls::Tone::WARNING;
     n.title = title;
     uint8_t named = 0;
     for (uint8_t t = 0; t < DEVICE_TILES && n.count < REPORT_DEVICES; ++t) {
@@ -643,7 +650,8 @@ bool HostScreens::showReport() {
             continue;
         }
         const Device d = deviceTiles::firstFailed(f, t);
-        snprintf(details[n.count], LINE_BYTES, "Error code %lu. The game goes on without it.",
+        snprintf(details[n.count], sizeof details[n.count],
+                 "Error code %lu. The game goes on without it.",
                  static_cast<unsigned long>(f.code(d)));
         n.lines[n.count] = {controls::Light::FAILED, true, deviceTiles::name(t), details[n.count]};
         n.count = uint8_t(n.count + 1);
@@ -654,11 +662,42 @@ bool HostScreens::showReport() {
         n.lines[n.count] = {controls::Light::FAILED, true, more, ""};
         n.count = uint8_t(n.count + 1);
     }
-    if (warningList.count() > 0 && n.count < NoticeView::LINES_MAX) {
-        WarningEntry first;
-        warningList.read(0, first);
-        snprintf(warningsText, sizeof warningsText, "%u warnings", unsigned(warningList.count()));
-        snprintf(details[n.count], LINE_BYTES, "%.*s", int(LINE_BYTES - 1), first.text);
+    // The config's warnings stand apart from the others, with the first of them.
+    WarningEntry firstOfConfig;
+    WarningEntry firstOther;
+    uint8_t others = 0;
+    bool configFound = false;
+    for (uint8_t i = 0; i < warningList.count(); ++i) {
+        WarningEntry e;
+        if (!warningList.read(i, e)) {
+            continue;
+        }
+        if (e.who != nullptr && strcmp(e.who, Config::LOG_NAME) == 0) {
+            if (!configFound) {
+                firstOfConfig = e;
+                configFound = true;
+            }
+        } else if (others++ == 0) {
+            firstOther = e;
+        }
+    }
+    if (configWarnings > 0 && n.count < NoticeView::LINES_MAX) {
+        if (rejected) {
+            snprintf(configText, sizeof configText, "config.yml rejected");
+        } else {
+            snprintf(configText, sizeof configText, "config.yml: %u %s", unsigned(configWarnings),
+                     configWarnings == 1 ? "warning" : "warnings");
+        }
+        snprintf(details[n.count], sizeof details[n.count], "%s",
+                 configFound ? firstOfConfig.text : "");
+        n.lines[n.count] = {rejected ? controls::Light::FAILED : controls::Light::WARNING, true,
+                            configText, details[n.count]};
+        n.count = uint8_t(n.count + 1);
+    }
+    if (others > 0 && n.count < NoticeView::LINES_MAX) {
+        snprintf(warningsText, sizeof warningsText, "%u %s", unsigned(others),
+                 others == 1 ? "warning" : "warnings");
+        snprintf(details[n.count], sizeof details[n.count], "%s", firstOther.text);
         n.lines[n.count] = {controls::Light::WARNING, true, warningsText, details[n.count]};
         n.count = uint8_t(n.count + 1);
     }

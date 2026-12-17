@@ -172,7 +172,7 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
     compacting = false;
     yaml_parser_t parser;
     if (yaml_parser_initialize(&parser) == 0) {
-        report.found({0, 0, "no room on the heap to parse the file", true});
+        report.found({0, 0, "no room on the heap to parse the file", true, false});
         compacting = true;
         return false;
     }
@@ -183,7 +183,7 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
             snprintf(message, sizeof message, "%s",
                      parser.problem != nullptr ? parser.problem : "unreadable");
             report.found({position(parser.problem_mark.line), position(parser.problem_mark.column),
-                          message, true});
+                          message, true, false});
             ok = false;
             break;
         }
@@ -209,7 +209,7 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
             skipped += opens ? 1 : 0;
         } else if (depth == 0) {
             if (topSeen) {
-                report.found({line, column, "a second document, left out", false});
+                report.found({line, column, "a second document, left out", false, false});
                 skipped += opens ? 1 : 0;
             } else if (type == YAML_MAPPING_START_EVENT) {
                 topSeen = true;
@@ -218,7 +218,7 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
                 // A document with nothing in it, such as a lone ---.
                 topSeen = true;
             } else {
-                report.found({line, column, "the top holds no section", true});
+                report.found({line, column, "the top holds no section", true, false});
                 ok = false;
                 done = true;
             }
@@ -230,7 +230,7 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
             f.name = NO_TEXT;
             f.nameFits = false;
             if (type != YAML_SCALAR_EVENT) {
-                report.found({line, column, "a name that is no text", true});
+                report.found({line, column, "a name that is no text", true, false});
                 ok = false;
                 done = true;
             } else if (f.at == NONE) {
@@ -239,7 +239,7 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
                        (names == Names::WORDS && memchr(scalar, '.', length) != nullptr)) {
                 snprintf(message, sizeof message, "the name %s holds a dot or a 0 byte, left out",
                          scalar);
-                report.found({line, column, message, false});
+                report.found({line, column, message, false, false});
             } else {
                 f.name = store(scalar, length);
                 f.nameFits = f.name != NOT_STORED;
@@ -247,7 +247,7 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
                     snprintf(message, sizeof message,
                              "more than %lu bytes of names and values, the rest left out",
                              static_cast<unsigned long>(poolBytes));
-                    report.found({line, column, message, false});
+                    report.found({line, column, message, false, false});
                     textNoted = true;
                 }
             }
@@ -274,23 +274,23 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
                 // The section or the list above was left out. Its problem is reported already.
             } else if (type == YAML_ALIAS_EVENT) {
                 snprintf(message, sizeof message, "%s refers to an anchor, left out", show());
-                report.found({at, in, message, false});
+                report.found({at, in, message, false, false});
             } else if (inSection && child(f.at, string(f.name), strlen(string(f.name))) != NONE) {
                 snprintf(message, sizeof message, "%s stands twice, the second left out", show());
-                report.found({at, in, message, false});
+                report.found({at, in, message, false, true});
             } else if (opens && depth == LEVELS) {
                 snprintf(message, sizeof message, "%s lies deeper than %u levels, left out", show(),
                          unsigned(LEVELS));
-                report.found({at, in, message, false});
+                report.found({at, in, message, false, false});
             } else if (type == YAML_SCALAR_EVENT && strlen(scalar) != length) {
                 snprintf(message, sizeof message, "%s holds a 0 byte, left out", show());
-                report.found({at, in, message, false});
+                report.found({at, in, message, false, false});
             } else if (length > 0 && used + length + 1 > poolBytes) {
                 if (!textNoted) {
                     snprintf(message, sizeof message,
                              "more than %lu bytes of names and values, the rest left out",
                              static_cast<unsigned long>(poolBytes));
-                    report.found({at, in, message, false});
+                    report.found({at, in, message, false, false});
                     textNoted = true;
                 }
             } else {
@@ -298,7 +298,7 @@ bool YamlTree::parse(const char* yaml, size_t bytes, Report& report, Names names
                 if (made == NONE && !fullNoted) {
                     snprintf(message, sizeof message, "more than %u entries, the rest left out",
                              unsigned(capacity - 1));
-                    report.found({at, in, message, false});
+                    report.found({at, in, message, false, false});
                     fullNoted = true;
                 }
             }

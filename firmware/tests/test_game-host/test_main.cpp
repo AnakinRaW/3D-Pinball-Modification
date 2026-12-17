@@ -2286,6 +2286,68 @@ static void testStartReport() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+// Gets whether a label below @p obj shows a text that holds @p text.
+static bool showsText(lv_obj_t* obj, const char* text) {
+    if (lv_obj_check_type(obj, &lv_label_class) &&
+        strstr(lv_label_get_text(obj), text) != nullptr) {
+        return true;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        if (showsText(lv_obj_get_child(obj, int32_t(i)), text)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void testConfigReport() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    card.files[Config::PATH] = "radio:\n  gain: 4\nhost:\n  boot_film: false\n";
+    static Config warned(files);
+    warned.begin();
+    TEST_ASSERT_EQUAL_UINT16(1, warned.warnings());
+    {
+        // Without a failed device, the config's warning alone shows the start report.
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, warned, sounds, touch, backlight);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::REPORT);
+        lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+        TEST_ASSERT_TRUE(showsText(layer, "CONFIG WARNINGS"));
+        TEST_ASSERT_TRUE(showsText(layer, "config.yml: 1 warning"));
+        TEST_ASSERT_TRUE(showsText(layer, "radio: unknown key, skipped"));
+        screens.answer(true);
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+        // Service names the warning beside the config.
+        screens.openSettings();
+        screens.openService();
+        TEST_ASSERT_TRUE(showsText(layer, " read, 1 warning#"));
+        lv_obj_clean(layer);
+    }
+    card.files[Config::PATH] = "host:\n  boot_film: [\n";
+    warned.begin();
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, warned, sounds, touch, backlight);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        passUntil(host, screens, HostScreens::Stage::REPORT);
+        lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+        TEST_ASSERT_TRUE(showsText(layer, "CONFIG REJECTED"));
+        TEST_ASSERT_TRUE(showsText(layer, "config.yml rejected"));
+        screens.answer(true);
+        screens.openSettings();
+        screens.openService();
+        TEST_ASSERT_TRUE(showsText(layer, " rejected#"));
+        lv_obj_clean(layer);
+    }
+    card.files.erase(Config::PATH);
+    card.files.erase("/games/x/game.yml");
+}
+
 static void testStatus() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -2636,6 +2698,7 @@ int main() {
     RUN_TEST(testRestart);
     RUN_TEST(testOutOfMemory);
     RUN_TEST(testStartReport);
+    RUN_TEST(testConfigReport);
     RUN_TEST(testStatus);
     RUN_TEST(testPostGame);
     RUN_TEST(testChampions);

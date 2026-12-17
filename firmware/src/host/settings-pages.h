@@ -317,6 +317,7 @@ private:
         SettingsPages& owner;
         ServiceView view;
         char firmwareText[LINE_BYTES] = {};
+        char configText[LINE_BYTES] = {};
     };
 
     /// The touch calibration, which follows the finger on its marks.

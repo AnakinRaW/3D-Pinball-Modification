@@ -184,11 +184,16 @@ describe.runIf(built)("the Simulate tab", () => {
   });
 
   const $ = (sel: string) => root.querySelector(sel);
-  const click = async (el: Element | null) =>
-    act(async () => {
+  // Clicks a control and waits until the machine has finished starting, however long a busy
+  // computer takes to make the instance.
+  const click = async (el: Element | null) => {
+    await act(async () => {
       el!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 50));
     });
+    for (let t = 0; t < 20_000 && power.value === "starting"; t += 10) {
+      await act(() => new Promise((r) => setTimeout(r, 10)));
+    }
+  };
 
   it("starts the machine with the switch on a fresh instance, and drops it with the switch, the display in 3D with it", async () => {
     expect($("[data-testid=screen-dark]")).not.toBeNull();
@@ -212,7 +217,7 @@ describe.runIf(built)("the Simulate tab", () => {
     await click($("[data-action=power]"));
     expect(machine.value).not.toBeNull();
     expect(machine.value).not.toBe(first);
-  });
+  }, 20_000);
 
   it("flips the toggle switch, which publishes the position it moved to", async () => {
     await act(() => powerOn(model));

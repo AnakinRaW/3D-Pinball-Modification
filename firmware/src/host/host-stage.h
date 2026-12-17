@@ -24,7 +24,7 @@ enum class HostStage : uint8_t {
     RECORDING,       // the recording of one ball sensor, reached from the ball sensors
     RESTARTED,       // the notice that the machine restarted itself after a fault
     OUT_OF_MEMORY,   // the notice that a screen lacked memory and closed
-    REPORT,          // the start report of the devices that failed at the start
+    REPORT,          // the start report of the failed devices and the config's warnings
     STATUS,          // the warning lights, reached from Menu, the menu or the start report
     WARNINGS,        // the warnings since the start, reached from the warning lights
     GAME_OVER,       // the players' scores once a game has ended

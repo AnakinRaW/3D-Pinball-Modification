@@ -16,7 +16,7 @@ public:
         problem.set("line", p.line);
         problem.set("column", p.column);
         problem.set("text", std::string(p.text));
-        problem.set("broken", p.broken);
+        problem.set("broken", Config::rejects(p));
         list.call<void>("push", problem);
     }
 
@@ -27,14 +27,15 @@ YamlTree::Entry entries[Config::ENTRIES];
 // the names and the values never take more than the file they come from
 char text[Config::FILE_BYTES];
 
-/// Gets every problem the config component would find in a file, each with its line, its column,
-/// its text and whether it leaves every setting at its default.
+/// Gets every problem the config component's parser would find in a file, each with its line, its
+/// column, its text and whether it leaves every setting at its default. The Arcade checks the
+/// schema in TypeScript.
 emscripten::val checkConfig(const std::string& yaml) {
     ProblemList problems;
     if (yaml.size() > Config::FILE_BYTES) {
         const std::string larger = "larger than " + std::to_string(Config::FILE_BYTES) +
                                    " bytes, every setting at its default";
-        problems.found({1, 1, larger.c_str(), true});
+        problems.found({1, 1, larger.c_str(), true, false});
         return problems.list;
     }
     YamlTree tree(entries, Config::ENTRIES, text, sizeof text);
