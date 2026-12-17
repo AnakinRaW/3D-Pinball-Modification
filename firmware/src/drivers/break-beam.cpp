@@ -1,5 +1,6 @@
 #include "break-beam.h"
 #include "core/clock.h"
+#include "logging/debug-log.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
 #include <Arduino.h>
@@ -42,6 +43,15 @@ FLASHMEM bool BreakBeamDriver::begin() {
 bool BreakBeamDriver::blocked() const {
     // The receiver conducts while it is lit, and R3 pulls the pin HIGH once a ball darkens it.
     return begunOk && digitalReadFast(PIN) == HIGH;
+}
+
+bool BreakBeamDriver::pull(InputPull pull) {
+    if (!begunOk) {
+        DEBUG_LOG("break-beam: no pull on a driver that has not begun\n");
+        return false;
+    }
+    pullInput(PIN, pull);
+    return true;
 }
 
 Fault BreakBeamDriver::failed() const {

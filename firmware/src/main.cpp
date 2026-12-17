@@ -41,6 +41,7 @@
 #include "game/game-lights.h"
 #include "game/machine.h"
 #include "host/boot-film-coils.h"
+#include "host/event-injector.h"
 #include "host/film-coils.h"
 #include "host/game-host.h"
 #include "host/host-lights.h"
@@ -398,6 +399,21 @@ static void runMainTask(void*) {
     if (!commands.add(ReplayWatch::PREFIX, replayWatch)) {
         logWarning("main", "the replay watch takes no command from the computer");
     }
+#if defined(DEBUG)
+    // A computer fakes the sensors of a Teensy without the machine around it. The inputs are the
+    // ones whose drivers watch them with an interrupt.
+    static const EventInjector::Input fakedInputs[] = {
+        {"beam", [](InputPull pull) { return breakBeam.pull(pull); }},
+        {"sense0", [](InputPull pull) { return solenoids.pullSense(0, pull); }},
+        {"sense1", [](InputPull pull) { return solenoids.pullSense(1, pull); }},
+        {"sense2", [](InputPull pull) { return solenoids.pullSense(2, pull); }},
+    };
+    static EventInjector injector(events, usbPort, fakedInputs,
+                                  sizeof fakedInputs / sizeof fakedInputs[0]);
+    if (!injector.begin() || !commands.add(EventInjector::PREFIX, injector)) {
+        logWarning("main", "the event injector takes no command from the computer");
+    }
+#endif
 
     sounds.configure(soundSettings(config));
     sounds.begin();

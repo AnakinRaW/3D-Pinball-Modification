@@ -331,6 +331,7 @@ The program `solenoid` checks the [solenoid driver](drivers/solenoid.md).
 | `rearm` | computer | Call `fire()` during a pull, during its cool-down up to its last microsecond, and right after it | `fire()` returns false during the pull and the cool-down, and true after |
 | `overdue` | computer | Hold the driver tick back while a coil pulls, then let it run | `overdue()` names that coil from the longest pull plus the overdue margin on and not before, and is 0 once the tick has ended the pull |
 | `contact-hit` | computer | Arm the contacts and close each one | Each closing fires its coil and gives one `SOLENOID_HIT` with its number and the time of the closing. The opening gives none |
+| `sense-pull` | computer | Arm the contacts, switch each sense line's pull up, down and off, then ask a line past the last and a driver that has not begun | The pull-up reads as a ball on the contact, which fires its coil and gives one `SOLENOID_HIT`, the pull-down as none, and every line keeps its hysteresis and its interrupt. The line past the last and the driver that has not begun refuse |
 | `contact-held` | computer | Let a contact bounce and stay closed, open it for exactly the cool-down, then close a contact whose coil still cools down | The bouncing contact fires once, the closing after the full opening fires again, and the closing during the cool-down fires nothing and gives no hit |
 | `contact-disarmed` | computer | Disarm the contacts, close each one, then call `fire()` for every coil | The contacts fire nothing and give no hit, and every `fire()` pulls |
 | `contact-fault` | computer | Keep a contact closed for just under the fault time with a bounce in between, then for the fault time, then open it | The solenoid fails only once its contact has stayed closed for the fault time since the bounce, with code 0, and works again once open |
@@ -435,6 +436,7 @@ The program `break-beam` checks the [break beam driver](drivers/break-beam.md).
 | `flicker` | computer | Clear the beam between two breaks for just under the [flicker window](drivers/break-beam.md#ball-sensing), then for exactly the window, then read a break twice | Only the break after the full window gives a second `BALL_DRAINED`, and the break read twice gives none |
 | `stays-broken` | computer | Keep the beam broken for just under the fault time with a flicker in between, then for the fault time, then clear it | The beam fails only once it has stayed broken for the fault time since the flicker, with code 0, and works again once clear |
 | `wrap` | computer | Run the flicker window and the fault time across the wrap of `nowUs()` | Both give the answers they give away from the wrap |
+| `pull` | computer | Switch the receiver pin's pull up, down and off after a clear beam, then ask a driver that has not begun | The pull-up reads as a broken beam and gives one `BALL_DRAINED`, the pull-down as a clear one, and the pin keeps its hysteresis and its interrupt. The driver that has not begun refuses |
 | `second-driver` | computer | Begin a second driver while the first holds the pin, and call it before and after | Its `begin()` returns false, the log holds a warning that names the held pin, `blocked()` is false and no part fails, and the first driver keeps its events |
 | `pad` | Teensy | Begin the driver | The pin's pad has hysteresis without pull-up or keeper, its interrupt is enabled on both edges, and `blocked()` follows the pin |
 | `pass` | bench | Pass a ball through the beam ten times, slowly and fast | The ten passes give ten `BALL_DRAINED` and no more, and `blocked()` is false once the ball is out |
@@ -1372,6 +1374,19 @@ The program `replay-recorder` checks the [replay recorder](../../firmware/src/ho
 | `listener` | computer | Record a game with a listener through a driver event, a lost record, a score and its stop, then fill a replay to its limit, then record without a listener | The listener hears the path and the size once the header is written, every entry exactly as the file holds it, and the game's length at the stop. The game's time counts from the start and is 0 once the game stopped. The full replay's limit record reaches the listener, and the game without a listener records as before |
 | `card` | Teensy | Record a game on the card through its phases with a driver event and a score, then read its replay back | The replay stands in the folder under the number the listing found and reads as the [format](replays.md#format) gives it: the header names the firmware and the game, the entries stand in order with their times, and the length is the time from the start to the stop |
 | `load` | Teensy | Record a game that adds a driver event in every pass of the main loop for five minutes, then read its replay back | No entry is lost, the replay holds every event, and it ends with its closing lines |
+
+### Event injector
+
+The program `event-injector` checks the [event injector](../../firmware/src/host/event-injector.h), through which a computer fakes the machine's sensors in a debug build, with the firmware's event queue and a fake USB port.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `publish` | computer | Send a flipper press and a sea lion position with the largest payload | Each answers `EVENT OK`, and the queue holds both with the present time, their sources and payloads |
+| `refused` | computer | Send an unknown type, a source past 255, a payload past 32 bits, a missing value, a further value, a negative number, a number with a letter and an empty line | Each answers `EVENT FAIL` and the queue stays empty |
+| `no-queue` | computer | Begin the injector on an event queue that takes no further queue, then send an event | `begin()` returns false and the event answers that there is no queue |
+| `full` | computer | Send one event more than the injector's queue holds | The last answers that the queue is full, and the queue holds the others |
+| `pull` | computer | Pull two inputs up, down and off, then name an unknown input, an unknown pull and a missing pull, then let the input refuse | Each pull reaches the named input and answers `EVENT OK`. The others answer `EVENT FAIL`, the refusal that the driver has not begun |
+| `bench` | bench | On a Teensy with a card and nothing else, start a game with flipper presses, pull the drain beam and a sense line, and follow it in the Arcade | Each press, drain and hit shows in the Arcade's live replay |
 
 ### Replay watch
 

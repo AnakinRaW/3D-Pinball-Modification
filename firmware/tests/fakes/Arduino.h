@@ -42,6 +42,9 @@ inline void interrupts() {}
 #ifndef INPUT_PULLUP
 #define INPUT_PULLUP 2
 #endif
+#ifndef INPUT_PULLDOWN
+#define INPUT_PULLDOWN 3
+#endif
 #ifndef CHANGE
 #define CHANGE 4
 #endif
@@ -66,13 +69,16 @@ inline FakePin fakePins[FAKE_PINS];
 constexpr uint32_t IOMUXC_PAD_HYS = 1u << 16;
 
 /// Takes the mode and hands the pin back from its timer, as the Teensy core does. A pin with the
-/// pull-up reads high until a test sets its level.
+/// pull-up reads high and one with the pull-down low until a test sets its level.
 inline void pinMode(uint8_t pin, int mode) {
     fakePins[pin].mode = mode;
     fakePins[pin].pad = 0;
     fakePins[pin].duty = -1;
     if (mode == INPUT_PULLUP) {
         fakePins[pin].level = HIGH;
+    }
+    if (mode == INPUT_PULLDOWN) {
+        fakePins[pin].level = LOW;
     }
 }
 

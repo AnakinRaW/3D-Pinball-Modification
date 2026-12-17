@@ -74,7 +74,7 @@ protected:
 
 class CommandInput {
 public:
-    static constexpr size_t HANDLERS = 4;   // the most parts that take commands
+    static constexpr size_t HANDLERS = 5;   // the most parts that take commands
     /// The longest line with its end. CARD MOVE with two full paths takes it.
     static constexpr size_t LINE_BYTES = 160;
     static constexpr size_t LINE_STEP_BYTES = 64;   // the bytes of lines one update() reads
