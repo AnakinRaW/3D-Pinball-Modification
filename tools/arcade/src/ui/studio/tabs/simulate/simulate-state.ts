@@ -18,7 +18,7 @@ import type { LayoutModule } from "../../../../sim/layouts";
 import { drawingColors, fillSkipped, loadLights, readChains } from "../../../../sim/lights";
 import type { LiveClock } from "../../../../sim/live";
 import { drawSeed, type BallPlace, type Recording, type VirtualFeature } from "../../../../sim/recording";
-import { GAME_STAGES, Recorder, ballAt, runFast, runToGame, startPlayback, virtualSum, type RunModule } from "../../../../sim/run";
+import { CHUNK_MS, GAME_STAGES, Recorder, ballAt, runFast, runToGame, startPlayback, virtualSum, type RunModule } from "../../../../sim/run";
 import { putOnCard, type CardFile } from "../../../../sim/screen";
 import type { SoundModule } from "../../../../sim/sound";
 import type { Model, State } from "../../../../state";
@@ -200,6 +200,9 @@ export function powerOff(): void {
   power.value = "off";
 }
 
+// the longest a run that catches up holds the page, ms of the browser's clock
+export const CATCH_UP_TURN_MS = 30;
+
 // Plays a run back on a fresh instance: the machine starts with the run's config, the host starts
 // the run's game, and the run's events wait in the feed for their times. Gets an error's text, or
 // null once the game runs.
@@ -224,7 +227,20 @@ export async function playRun(run: Recording, atUs = 0): Promise<string | null> 
     if (!startPlayback(m, run, startUs)) return `the machine holds no game ${run.game}`;
     replay.value = { run, startUs };
     stage.value = m.hostStage();
-    if (atUs > 0) advanceFast(m, Math.round(atUs / 1000));
+    // A long run gives the page its turn between slices, so the page keeps reading the Teensy's port
+    // while it catches up a game of an hour.
+    let left = Math.round(atUs / 1000);
+    let since = performance.now();
+    while (left > 0) {
+      const ms = Math.min(left, CHUNK_MS);
+      advanceFast(m, ms);
+      left -= ms;
+      if (left > 0 && performance.now() - since >= CATCH_UP_TURN_MS) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (start !== starting) return "cut short";
+        since = performance.now();
+      }
+    }
     return null;
   } catch (error) {
     if (start !== starting) return "cut short";
