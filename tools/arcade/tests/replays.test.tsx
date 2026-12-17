@@ -180,6 +180,10 @@ describe.runIf(built)("the Replays view", () => {
     program.files.set("/replays/free-play-000001.run.json", bytes(serializeRecording(machineReplay())));
     program.files.set("/replays/free-play-000002.run.json", bytes(serializeRecording(machineReplay([{ at: 900_000, record: "phase", phase: "stopped" }]))));
     program.files.set("/replays/notes.txt", bytes("x"));
+    // the machine runs only as far as a test runs it, since the page's frames would run it on by
+    // the computer's speed and carry the clock past what a test reads
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 0));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
     root = document.createElement("div");
     document.body.appendChild(root);
     state = createState(model);
@@ -326,11 +330,9 @@ describe.runIf(built)("the Replays view", () => {
     // an entry that comes while the join runs plays once it has
     say(`REPLAY ENTRY {"at":600000,"type":"rotorMoved","source":0,"payload":${ROTOR_STEPS / 2}}`);
     await until(() => live.value.state === "live");
-    // the test runs the machine from here, and the view's clock holds
     paused.value = true;
     expect(replay.value!.live).toBeDefined();
-    // the join played the file to its end, and the view's clock runs on toward the machine's time
-    // less the delay, short of the entry that came meanwhile
+    // the join played the file to its end, short of the entry that came meanwhile
     expect(position.value).toBeGreaterThanOrEqual(450_000);
     expect(position.value).toBeLessThanOrEqual(550_000);
     expect(rotor.value).toBe(ROTOR_STEPS / 4);
