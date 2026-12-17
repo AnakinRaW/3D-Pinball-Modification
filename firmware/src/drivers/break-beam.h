@@ -10,6 +10,7 @@
 #include <Arduino.h>
 #include "core/event-queue.h"
 #include "drivers/driver-base.h"
+#include "drivers/input-pull.h"
 
 class BreakBeamDriver : public Driver {
 public:
@@ -42,6 +43,16 @@ public:
     /// @return  False before begin() and after a failed begin().
     /// @note    Any task or interrupt may call it.
     bool blocked() const;
+
+    /// Sets the Teensy's pull on the receiver's pin, so a computer fakes the beam on a Teensy with
+    /// nothing on the pin.
+    ///
+    /// UP reads as a broken beam and DOWN as a clear one, and the pin's interrupt takes the change
+    /// as from the receiver. NONE sets the pin up as begin() does.
+    ///
+    /// @return  False before begin() and after a failed begin().
+    /// @note    The main loop calls it.
+    bool pull(InputPull pull);
 
     /// Gets part 0 as failed while the beam has stayed broken for FAIL_MS, counted from the
     /// break or from begin(), whichever came later.

@@ -39,6 +39,10 @@ The replays lie in `/replays`, such as `/replays/free-play-000042.run.json`. One
 
 The [card service](components/card-service.md) lists, fetches and deletes replays. It refuses changes to the replay the running game writes.
 
+## Following a game
+
+The Arcade follows the running game from the moment it joins, through the [replay watch](../../firmware/src/host/replay-watch.h) on USB. The game so far comes from the replay on the card, which the Arcade plays to its end within a fraction of a second for each minute of play. Each further entry then arrives as a line, and the simulated machine plays it a little behind the machine. The replay file carries the game's state, so the firmware keeps no copy of it for the Arcade.
+
 ## Setting
 
 `host.replays` turns the recorder off, from the host's Settings page. The replays on the card stay.
@@ -46,4 +50,5 @@ The [card service](components/card-service.md) lists, fetches and deletes replay
 ## Known limitations
 
 - A replay holds only what the sensors saw.
+- A game runs live in the Arcade only while its replay is written, so neither a machine without a card nor `host.replays` turned off offers it.
 - The stream test that sized the sounds' ring buffers wrote the log alone. A run with a replay written beside it would confirm the margin for two writes a second.

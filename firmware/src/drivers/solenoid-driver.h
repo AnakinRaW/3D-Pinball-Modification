@@ -14,6 +14,7 @@
 #include "core/event-queue.h"
 #include "core/watchdog-guard.h"
 #include "drivers/driver-base.h"
+#include "drivers/input-pull.h"
 
 class SolenoidDriver : public Driver, public WatchdogCondition {
 private:
@@ -125,6 +126,17 @@ public:
     /// @return          False for a solenoid past the last, and before or after a failed begin().
     /// @note            Any task or interrupt may call it.
     bool ballOn(uint8_t solenoid) const;
+
+    /// Sets the Teensy's pull on a sense line, so a computer fakes a ball on a contact on a Teensy
+    /// with nothing on the line.
+    ///
+    /// UP reads as a ball on the contact and DOWN as none, and the line's interrupt takes the
+    /// change as from the contact, which pulls the coil. NONE sets the line up as begin() does.
+    ///
+    /// @param solenoid  The sensed solenoid, 0 to 2.
+    /// @return          False for a solenoid past the last, and before or after a failed begin().
+    /// @note            The main loop calls it.
+    bool pullSense(uint8_t solenoid, InputPull pull);
 
     /// Gets each sensed solenoid whose contact has stayed closed for FAIL_MS as failed, bit 0 for
     /// solenoid 0.

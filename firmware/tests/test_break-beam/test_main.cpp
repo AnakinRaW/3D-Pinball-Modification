@@ -9,6 +9,8 @@
 //   flicker        a beam clear for less than 10 ms between two breaks gives one event
 //   stays-broken   a beam broken for 5 s fails, and works again once clear
 //   wrap           the flicker window and the fault time hold across the wrap of nowUs()
+//   pull           the Teensy's pull-up reads as a broken beam and its pull-down as a clear one,
+//                  the pin keeps its hysteresis and its interrupt, and a driver not begun refuses
 //   second-driver  a second driver's begin() fails with a warning, and it answers with empty data
 //
 // One driver holds the pin's interrupt for the whole program, and at-start begins it. no-queue
@@ -212,6 +214,35 @@ static void testWrap() {
     edge(broken + FAIL_US, LOW);
 }
 
+// Calls the interrupt the driver attached at timeUs, at the level the pin's pull gives it.
+static void pulledEdge(uint32_t timeUs) {
+    GPT2_CNT = timeUs;
+    fakePins[BEAM_PIN].isr();
+}
+
+static void testPull() {
+    BreakBeamDriver idle(queue);
+    TEST_ASSERT_FALSE(idle.pull(InputPull::UP));
+    const uint32_t t = settle(T0_US + 2 * FAIL_US);
+    TEST_ASSERT_TRUE(beam.pull(InputPull::UP));
+    TEST_ASSERT_EQUAL_INT(INPUT_PULLUP, fakePins[BEAM_PIN].mode);
+    TEST_ASSERT_TRUE((fakePins[BEAM_PIN].pad & IOMUXC_PAD_HYS) != 0);
+    pulledEdge(t);
+    TEST_ASSERT_TRUE(beam.blocked());
+    TEST_ASSERT_EQUAL_UINT32(1, taken());
+    TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::BALL_DRAINED), uint16_t(out[0].type));
+    TEST_ASSERT_EQUAL_UINT32(t, out[0].time);
+    TEST_ASSERT_TRUE(beam.pull(InputPull::DOWN));
+    TEST_ASSERT_EQUAL_INT(INPUT_PULLDOWN, fakePins[BEAM_PIN].mode);
+    pulledEdge(t + BALL_US);
+    TEST_ASSERT_FALSE(beam.blocked());
+    TEST_ASSERT_TRUE(beam.pull(InputPull::NONE));
+    TEST_ASSERT_EQUAL_INT(INPUT, fakePins[BEAM_PIN].mode);
+    TEST_ASSERT_TRUE((fakePins[BEAM_PIN].pad & IOMUXC_PAD_HYS) != 0);
+    TEST_ASSERT_NOT_NULL(fakePins[BEAM_PIN].isr);
+    TEST_ASSERT_EQUAL_UINT32(0, taken());
+}
+
 static void testSecondDriver() {
     EventQueue otherQueue;
     BreakBeamDriver second(otherQueue);
@@ -247,6 +278,7 @@ int main() {
     RUN_TEST(testFlicker);
     RUN_TEST(testStaysBroken);
     RUN_TEST(testWrap);
+    RUN_TEST(testPull);
     RUN_TEST(testSecondDriver);
     return UNITY_END();
 }

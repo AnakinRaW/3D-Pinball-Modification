@@ -15,6 +15,9 @@
 //                     LATE_US
 //   contact-hit       an armed contact's closing fires its coil and publishes SOLENOID_HIT
 //   contact-held      a contact fires again only after it was open for COOL_US
+//   sense-pull        the Teensy's pull-up on a sense line reads as a ball on the contact, which
+//                     fires the coil, and its pull-down as none. The line keeps its hysteresis
+//                     and its interrupt, and a line past the last or a driver not begun refuses
 //   contact-disarmed  a disarmed contact fires nothing, and fire() still pulls
 //   contact-fault     a contact closed for FAIL_MS fails, and works again once open
 //   wrap              the pull, the cool-down and the fault time hold across the wrap of nowUs()
@@ -468,6 +471,41 @@ static void testContactHit() {
     coils.arm(false);
 }
 
+static void testSensePull() {
+    SolenoidDriver idle(queue, tick);
+    TEST_ASSERT_FALSE(idle.pullSense(0, InputPull::UP));
+    TEST_ASSERT_FALSE(coils.pullSense(SENSES, InputPull::UP));
+    coils.arm(true);
+    uint32_t t = GPT2_CNT + LONG_US;
+    for (uint8_t s = 0; s < SENSES; ++s) {
+        const uint8_t pin = SENSE_PINS[s];
+        runUntil(t);
+        clearWrites();
+        TEST_ASSERT_TRUE(coils.pullSense(s, InputPull::UP));
+        TEST_ASSERT_EQUAL_INT(INPUT_PULLUP, fakePins[pin].mode);
+        TEST_ASSERT_TRUE((fakePins[pin].pad & IOMUXC_PAD_HYS) != 0);
+        fakePins[pin].isr();
+        TEST_ASSERT_TRUE(coils.ballOn(s));
+        TEST_ASSERT_EQUAL_UINT32(1, fakeOutputs[TRIGGER_PINS[s]]);
+        TEST_ASSERT_EQUAL_UINT32(1, taken());
+        TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::SOLENOID_HIT), uint16_t(out[0].type));
+        TEST_ASSERT_EQUAL_UINT8(s, out[0].source);
+        runUntil(t + BALL_US);
+        TEST_ASSERT_TRUE(coils.pullSense(s, InputPull::DOWN));
+        TEST_ASSERT_EQUAL_INT(INPUT_PULLDOWN, fakePins[pin].mode);
+        fakePins[pin].isr();
+        TEST_ASSERT_FALSE(coils.ballOn(s));
+        TEST_ASSERT_TRUE(coils.pullSense(s, InputPull::NONE));
+        TEST_ASSERT_EQUAL_INT(INPUT, fakePins[pin].mode);
+        TEST_ASSERT_TRUE((fakePins[pin].pad & IOMUXC_PAD_HYS) != 0);
+        TEST_ASSERT_NOT_NULL(fakePins[pin].isr);
+        runUntil(t + LONG_US);
+        TEST_ASSERT_EQUAL_UINT32(0, taken());
+        t = t + 2 * LONG_US;
+    }
+    coils.arm(false);
+}
+
 static void testContactHeld() {
     coils.arm(true);
     const uint32_t t = GPT2_CNT + LONG_US;
@@ -686,6 +724,7 @@ int main() {
     RUN_TEST(testRearm);
     RUN_TEST(testOverdue);
     RUN_TEST(testContactHit);
+    RUN_TEST(testSensePull);
     RUN_TEST(testContactHeld);
     RUN_TEST(testContactDisarmed);
     RUN_TEST(testContactFault);

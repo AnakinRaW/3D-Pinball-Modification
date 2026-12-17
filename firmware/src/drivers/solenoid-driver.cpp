@@ -146,6 +146,15 @@ uint8_t SolenoidDriver::overdue() const {
     return coils;
 }
 
+bool SolenoidDriver::pullSense(uint8_t solenoid, InputPull pull) {
+    if (solenoid >= SENSES || !sensing) {
+        DEBUG_LOG("solenoid: no pull on sense line %u\n", solenoid);
+        return false;
+    }
+    pullInput(SENSE_PINS[solenoid], pull);
+    return true;
+}
+
 bool SolenoidDriver::ballOn(uint8_t solenoid) const {
     if (solenoid >= SENSES) {
         DEBUG_LOG("solenoid: there is no sensed solenoid %u\n", solenoid);

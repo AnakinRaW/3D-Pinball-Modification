@@ -6,6 +6,7 @@ import { signal } from "@preact/signals";
 import { parseRecording, type Recording } from "../../sim/recording";
 import { listCardReplays, type CardReplay } from "../../sim/replays";
 import { connection } from "../machine/connection";
+import { stopFollow } from "./live-state";
 import { paused, playRun } from "../studio/tabs/simulate/simulate-state";
 
 // a replay the list offers: one on the card, or a file opened from the computer
@@ -106,6 +107,7 @@ async function fetchRun(item: ReplayItem): Promise<Recording | string> {
 export async function playItem(key: string): Promise<void> {
   const item = itemOf(key);
   if (!item || loading.value) return;
+  stopFollow();
   pickedKey.value = key;
   problem.value = item.error ?? null;
   if (item.error) return;
@@ -142,6 +144,7 @@ export async function deleteItem(key: string): Promise<void> {
 
 // Forgets the picked replay as the view goes.
 export function dropPick(): void {
+  stopFollow();
   pickedKey.value = null;
   problem.value = null;
 }

@@ -160,10 +160,11 @@ static size_t jsonNumber(char* out, size_t room, uint8_t* memory, size_t bytes, 
     return n + 1 < room ? n : 0;
 }
 
-/// Appends a text as JSON.
-static bool appendJsonText(CardAppender& appender, uint8_t* memory, size_t bytes, const char* text,
-                           size_t n) {
-    return appendJson(appender, memory, bytes, JsonString(text, n, true));
+/// Appends a text that ends with a 0 byte as JSON.
+static bool appendJsonText(CardAppender& appender, uint8_t* memory, size_t bytes,
+                           const char* text) {
+    // A static string keeps only its pointer in the document, which reads it up to its 0 byte.
+    return appendJson(appender, memory, bytes, JsonString(text, true));
 }
 
 /// Appends literal text, such as the punctuation between the header's values.
@@ -370,6 +371,9 @@ bool ReplayRecorder::open(const Game& game, uint32_t seed, uint32_t now) {
     if (links.guard != nullptr) {
         links.guard(current);
     }
+    if (listener != nullptr) {
+        listener->opened(current, appender.fileBytes());
+    }
     pruneWanted = true;
     if (scan == Scan::NONE) {
         startScan();
@@ -485,10 +489,12 @@ uint64_t ReplayRecorder::since(uint32_t stamp) {
 /// Writes an entry's line: the separator where an entry stands before it, the indent, the time and
 /// the fields as one JSON object.
 ///
-/// @return  The line's characters without the 0 byte, 0 where the line does not fit.
+/// @param object  Set to where the JSON object starts in the line, behind the separator and the
+///                indent.
+/// @return        The line's characters without the 0 byte, 0 where the line does not fit.
 template <typename Field>
 static size_t entryLine(char* line, size_t room, bool separated, uint64_t at, uint8_t* memory,
-                        size_t bytes, const Field* fields, size_t count) {
+                        size_t bytes, const Field* fields, size_t count, size_t& object) {
     FixedPool pool(memory, bytes);
     JsonDocument doc(&pool);
     doc[JsonString("at", true)] = at;
@@ -505,6 +511,7 @@ static size_t entryLine(char* line, size_t room, bool separated, uint64_t at, ui
         return 0;
     }
     const int n = snprintf(line, room, "%s%s", separated ? SEPARATOR : "", ENTRY_INDENT);
+    object = size_t(n);
     const size_t written = serializeJson(doc, line + n, room - size_t(n));
     // serializeJson() stops one byte before the end, so a full line did not fit.
     if (size_t(n) + written + 1 >= room) {
@@ -519,22 +526,28 @@ void ReplayRecorder::add(uint64_t at, const Field* fields, size_t count) {
     // alone counts on instead of leaving a record for every entry it refuses.
     char lines[2 * LINE_BYTES];
     size_t n = 0;
+    size_t lostObject = 0;
     if (lostCount > 0) {
         const Field lost[] = {{"record", "lost", 0}, {"count", nullptr, lostCount}};
         n = entryLine(lines, LINE_BYTES, separated, at, json, sizeof json, lost,
-                      sizeof lost / sizeof lost[0]);
+                      sizeof lost / sizeof lost[0], lostObject);
     }
-    const size_t entry =
-        entryLine(lines + n, LINE_BYTES, separated || n > 0, at, json, sizeof json, fields, count);
+    size_t object = 0;
+    const size_t entry = entryLine(lines + n, LINE_BYTES, separated || n > 0, at, json, sizeof json,
+                                   fields, count, object);
     if (entry == 0) {
         return;
     }
+    const size_t lostBytes = n;
     n = n + entry;
     if (appender.fileBytes() + n + CLOSING_BYTES > FILE_LIMIT_BYTES) {
         const Field limit[] = {{"record", "limit", 0}};
-        const size_t m = entryLine(lines, LINE_BYTES, separated, at, json, sizeof json, limit, 1);
+        size_t limitObject = 0;
+        const size_t m =
+            entryLine(lines, LINE_BYTES, separated, at, json, sizeof json, limit, 1, limitObject);
         if (m > 0 && appender.append(lines, m)) {
             separated = true;
+            tell(lines + limitObject, m - limitObject);
         }
         logWarning(WHO, "%s has reached its limit of %lu bytes", current,
                    static_cast<unsigned long>(FILE_LIMIT_BYTES));
@@ -544,30 +557,50 @@ void ReplayRecorder::add(uint64_t at, const Field* fields, size_t count) {
     if (appender.append(lines, n)) {
         separated = true;
         lostCount = 0;
+        if (lostBytes > 0) {
+            tell(lines + lostObject, lostBytes - lostObject);
+        }
+        tell(lines + lostBytes + object, entry - object);
         return;
     }
     lostCount = lostCount + 1;
     lostTotal = lostTotal + 1;
 }
 
+void ReplayRecorder::tell(const char* entry, size_t n) {
+    if (listener != nullptr) {
+        listener->added(entry, n);
+    }
+}
+
+uint64_t ReplayRecorder::gameUs() {
+    return active ? since(nowUs()) : 0;
+}
+
 bool ReplayRecorder::header(const Game& game, uint32_t seed) {
     size_t bytes = 0;
-    if (links.config != nullptr && !links.config(configText, configRoom, bytes)) {
+    // The text keeps a byte for the 0 that ends it, since the config writes none and the buffer
+    // holds what the last game's config left behind it.
+    const size_t textRoom = configRoom > 0 ? configRoom - 1 : 0;
+    if (links.config != nullptr && !links.config(configText, textRoom, bytes)) {
         logWarning(WHO, "%s holds no config, it takes more than %u bytes", current,
-                   unsigned(configRoom));
+                   unsigned(textRoom));
         bytes = 0;
+    }
+    if (configRoom > 0) {
+        configText[bytes] = '\0';
     }
     const char* firmware = links.firmware != nullptr ? links.firmware : "";
     return appendText(appender, "{\n  \"format\": ") &&
-           appendJsonText(appender, json, sizeof json, RUN_FORMAT, strlen(RUN_FORMAT)) &&
+           appendJsonText(appender, json, sizeof json, RUN_FORMAT) &&
            appendText(appender, ",\n  \"version\": ") &&
            appendJson(appender, json, sizeof json, RUN_VERSION) &&
            appendText(appender, ",\n  \"firmware\": ") &&
-           appendJsonText(appender, json, sizeof json, firmware, strlen(firmware)) &&
+           appendJsonText(appender, json, sizeof json, firmware) &&
            appendText(appender, ",\n  \"config\": ") &&
-           appendJsonText(appender, json, sizeof json, configText, bytes) &&
+           appendJsonText(appender, json, sizeof json, configRoom > 0 ? configText : "") &&
            appendText(appender, ",\n  \"game\": ") &&
-           appendJsonText(appender, json, sizeof json, game.id(), strlen(game.id())) &&
+           appendJsonText(appender, json, sizeof json, game.id()) &&
            appendText(appender, ",\n  \"seed\": ") &&
            appendJson(appender, json, sizeof json, seed) &&
            appendText(appender, ",\n  \"events\": [\n");
@@ -589,6 +622,9 @@ void ReplayRecorder::close(uint64_t at) {
     active = false;
     if (links.guard != nullptr) {
         links.guard(nullptr);
+    }
+    if (listener != nullptr) {
+        listener->closed(at);
     }
 }
 

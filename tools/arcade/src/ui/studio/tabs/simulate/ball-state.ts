@@ -3,9 +3,11 @@
 // machine runs, the ball rolls a millisecond before every pass of the main loop, feeds the module the
 // events it set off, and the run that records samples it. The flippers and the plunger are the kit's
 // hand levers, so with the machine off the ball rolls on a clock of the browser's frames, its sensors
-// feed nothing and the bumpers stay still. The kit's noises of noises.ts follow the ball. The views follow the ball and the flippers each frame
+// feed nothing and the bumpers stay still, while the sea lion still turns on its rod. The kit's
+// noises of noises.ts follow the ball. The views follow the ball and the flippers each frame
 // through `shown`. A run that plays back takes its events from the run, so the ball leaves the machine
-// for it, and the views show the ball the run's track holds, or none for a run without one.
+// for it, and the views show the ball the run's track holds, or none for a run without one, whose
+// bats follow its flipper buttons.
 import { computed, effect, signal } from "@preact/signals";
 import flipperSvg from "../../../../../../../assets/playfield/parts/flipper.svg?raw";
 import { sources } from "../../../../sources";
@@ -17,7 +19,8 @@ import type { PlayModule, VirtualPlay } from "../../../../sim/play";
 import type { Placement } from "../../../../model/playfield";
 import type { Model } from "../../../../state";
 import type { Moving, Turn } from "../../../View3D";
-import { FLASH_MS, flashed, machine, noteBall, noteVirtual, passHooks, pulled, replay, trackPlace, type SimulateModule } from "./simulate-state";
+import { flippersAt } from "../../../../sim/run";
+import { FLASH_MS, flashed, machine, noteBall, noteVirtual, passHooks, position, pulled, replay, rotor, trackPlace, type SimulateModule } from "./simulate-state";
 
 export type BallPower = "off" | "loading" | "on" | "missing";
 
@@ -189,6 +192,8 @@ export function showBall(): void {
   moving.value = { ball: play.ball.drawing, turned: flipperTurns((side) => -flippers[side].angle), spinner: play.spinner };
   plungerPull.value = play.pull(driver());
   machineNoises.roll(play.rolling);
+  // The sea lion turns on its rod without power. A machine that runs shows it as its sensor reports it.
+  if (!machine.value) rotor.value = play.seaLion;
 }
 
 // Gets the hand a key works, or null for a key virtual play leaves alone.
@@ -213,11 +218,15 @@ export function hand(which: keyof typeof KEYS, down: boolean): boolean {
   return true;
 }
 
-// what the views show: the ball of virtual play, or while a run plays back the ball its track holds
+// what the views show: the ball of virtual play, or while a run plays back the ball its track holds,
+// and for a run without a track no ball and the bats its flipper buttons raise
 export const shown = computed<Moving>(() => {
-  if (!replay.value) return moving.value;
+  const r = replay.value;
+  if (!r) return moving.value;
   const place = trackPlace.value;
-  return place ? { ball: [place.x, place.y, place.z], turned: flipperTurns((side) => place[side]) } : { ball: null, turned: flipperTurns(() => 0) };
+  if (place) return { ball: [place.x, place.y, place.z], turned: flipperTurns((side) => place[side]) };
+  const bats = flippersAt(r.run, position.value);
+  return { ball: null, turned: flipperTurns((side) => bats[side]) };
 });
 
 // whether the ball is in play, for the controls
