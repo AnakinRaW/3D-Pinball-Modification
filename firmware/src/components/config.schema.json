@@ -305,6 +305,27 @@
         }
       }
     },
+    "ir": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "type": "array",
+          "description": "Owned by the IR sensing driver.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+              "clear_build": { "type": ["integer", "null"], "minimum": 0, "maximum": 1023 },
+              "ball_build": { "type": ["integer", "null"], "minimum": 0, "maximum": 1023 },
+              "order": { "type": "integer", "minimum": 0, "maximum": 15 },
+              "name": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
     "touch": {
       "type": "object",
       "additionalProperties": false,

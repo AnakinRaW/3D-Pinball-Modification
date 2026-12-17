@@ -620,6 +620,16 @@ static void testSet() {
     TEST_ASSERT_FALSE(validated.config.set("audio.music_volume", 2));
     TEST_ASSERT_EQUAL_STRING(schemaValid.c_str(), validated.saved().c_str());
 
+    // A key of a list's entry takes the rule that writes the entry as #.
+    Rig listed("ir:\n  channels:\n    - {channel: 3}\n");
+    listed.config.begin();
+    TEST_ASSERT_TRUE(listed.config.set("ir.channels.0.clear_build", 20));
+    TEST_ASSERT_TRUE(listed.config.set("ir.channels.1.channel", 5));
+    TEST_ASSERT_FALSE(listed.config.set("ir.channels.0.clear_build", 2000));
+    TEST_ASSERT_FALSE(listed.config.set("ir.channels.x.clear_build", 20));
+    TEST_ASSERT_EQUAL_DOUBLE(20, *listed.config.get("ir.channels.0.clear_build", 0, 1023));
+    TEST_ASSERT_EQUAL_DOUBLE(5, *listed.config.get("ir.channels.1.channel", 0, 15));
+
     // A tree with one free entry refuses a key that needs two and takes one that needs one.
     std::vector<std::string> keys{"new.key", "last", "more"};
     for (uint32_t i = 0; i + 1 < Config::ENTRIES; ++i) {

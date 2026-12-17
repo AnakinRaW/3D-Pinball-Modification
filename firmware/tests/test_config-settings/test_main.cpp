@@ -10,6 +10,8 @@
 //             come in the file's order, and the lighting takes each chain's LEDs from the groups
 //   lamp-mistakes  a name too long and a hidden stretch or a height that is no pair are left out,
 //             each kind with one warning
+//   ir-entries  the IR channels' entries fill what they lack, and a list longer than the
+//             channels gives its first entries with one warning
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -117,6 +119,10 @@ static const ConfigRule WIDE_RULES[] = {
     {ConfigKey::SERVO_START_DEG, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::SERVO_END_DEG, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::SERVO_SPEED_DEG_S, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {"ir.channels.#.channel", ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {"ir.channels.#.clear_build", ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {"ir.channels.#.ball_build", ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {"ir.channels.#.order", ConfigRuleKind::NUMBER, -WIDE, WIDE},
 };
 
 // Holds a card, its storage service and file system, and a config on them that has begun.
@@ -173,6 +179,8 @@ static void testDefaults() {
     TEST_ASSERT_EQUAL_UINT8(ServoDriver::START_DEG, servo.startDeg);
     TEST_ASSERT_EQUAL_UINT8(ServoDriver::Settings{}.endDeg, servo.endDeg);
     TEST_ASSERT_EQUAL_UINT32(ServoDriver::SPEED_DEG_S, servo.speedDegS);
+    IrChannelEntry ir[IrSensing::CHANNELS];
+    TEST_ASSERT_EQUAL_UINT8(0, irChannels(rig.config, ir));
 }
 
 // Checks a list of numbers that the settings point to.
@@ -300,7 +308,11 @@ static void testValues() {
             "servo:\n"
             "  start_deg: 5\n"
             "  end_deg: 45\n"
-            "  speed_deg_s: 80\n");
+            "  speed_deg_s: 80\n"
+            "ir:\n"
+            "  channels:\n"
+            "    - { channel: 3, clear_build: 180, ball_build: 720, order: 1 }\n"
+            "    - { channel: 11, clear_build: 0, ball_build: 1023, order: 0 }\n");
     const SolenoidDriver::Settings coils = solenoidSettings(rig.config);
     const uint32_t wantMs[COILS] = {5, 20, 35, 50};
     TEST_ASSERT_EQUAL_UINT32_ARRAY(wantMs, coils.pullMs, COILS);
@@ -317,6 +329,16 @@ static void testValues() {
     TEST_ASSERT_EQUAL_UINT8(5, servo.startDeg);
     TEST_ASSERT_EQUAL_UINT8(45, servo.endDeg);
     TEST_ASSERT_EQUAL_UINT32(80, servo.speedDegS);
+    IrChannelEntry ir[IrSensing::CHANNELS];
+    TEST_ASSERT_EQUAL_UINT8(2, irChannels(rig.config, ir));
+    TEST_ASSERT_EQUAL_UINT8(3, ir[0].channel);
+    TEST_ASSERT_EQUAL_UINT16(180, ir[0].clearBuild);
+    TEST_ASSERT_EQUAL_UINT16(720, ir[0].ballBuild);
+    TEST_ASSERT_EQUAL_UINT8(1, ir[0].order);
+    TEST_ASSERT_EQUAL_UINT8(11, ir[1].channel);
+    TEST_ASSERT_EQUAL_UINT16(0, ir[1].clearBuild);
+    TEST_ASSERT_EQUAL_UINT16(1023, ir[1].ballBuild);
+    TEST_ASSERT_EQUAL_UINT8(0, ir[1].order);
 }
 
 static void testClamp() {
@@ -339,7 +361,10 @@ static void testClamp() {
             "servo:\n"
             "  start_deg: -4\n"
             "  end_deg: 90\n"
-            "  speed_deg_s: 79.6\n",
+            "  speed_deg_s: 79.6\n"
+            "ir:\n"
+            "  channels:\n"
+            "    - { channel: 300, clear_build: -4, ball_build: 2000, order: 2.6 }\n",
             false);
     const SolenoidDriver::Settings coils = solenoidSettings(rig.config);
     const uint32_t wantMs[COILS] = {SolenoidDriver::PULL_MIN_MS, SolenoidDriver::PULL_MAX_MS, 13,
@@ -358,6 +383,38 @@ static void testClamp() {
     TEST_ASSERT_EQUAL_UINT8(0, servo.startDeg);
     TEST_ASSERT_EQUAL_UINT8(ServoDriver::ANGLE_LIMIT_DEG, servo.endDeg);
     TEST_ASSERT_EQUAL_UINT32(80, servo.speedDegS);
+    IrChannelEntry ir[IrSensing::CHANNELS];
+    TEST_ASSERT_EQUAL_UINT8(1, irChannels(rig.config, ir));
+    // A channel past the range stays past the channels, so the driver leaves it out.
+    TEST_ASSERT_EQUAL_UINT8(UINT8_MAX, ir[0].channel);
+    TEST_ASSERT_EQUAL_UINT16(0, ir[0].clearBuild);
+    TEST_ASSERT_EQUAL_UINT16(IrPhases::FULL_SCALE, ir[0].ballBuild);
+    TEST_ASSERT_EQUAL_UINT8(3, ir[0].order);
+}
+
+static void testIrEntries() {
+    std::string text = "ir:\n  channels:\n    - { order: 5 }\n    - { channel: 4 }\n";
+    for (uint8_t i = 2; i < IrSensing::CHANNELS + 2; ++i) {
+        text += "    - { channel: " + std::to_string(i % IrSensing::CHANNELS) + " }\n";
+    }
+    Rig rig(text.c_str());
+    const uint8_t before = warningList.count();
+    IrChannelEntry ir[IrSensing::CHANNELS];
+    TEST_ASSERT_EQUAL_UINT8(IrSensing::CHANNELS, irChannels(rig.config, ir));
+    // An entry without a channel gets one past the last, without figures 0 and without an order
+    // its place.
+    TEST_ASSERT_EQUAL_UINT8(IrSensing::CHANNELS, ir[0].channel);
+    TEST_ASSERT_EQUAL_UINT8(5, ir[0].order);
+    TEST_ASSERT_EQUAL_UINT8(4, ir[1].channel);
+    TEST_ASSERT_EQUAL_UINT16(0, ir[1].clearBuild);
+    TEST_ASSERT_EQUAL_UINT16(0, ir[1].ballBuild);
+    TEST_ASSERT_EQUAL_UINT8(1, ir[1].order);
+    TEST_ASSERT_EQUAL_UINT8(IrSensing::CHANNELS - 1, ir[IrSensing::CHANNELS - 1].channel);
+    TEST_ASSERT_EQUAL_UINT8(before + 1, warningList.count());
+    WarningEntry e;
+    TEST_ASSERT_TRUE(warningList.read(before, e));
+    TEST_ASSERT_EQUAL_STRING("config", e.who);
+    TEST_ASSERT_EQUAL_STRING("ir.channels holds 18 entries, the first 16 are taken", e.text);
 }
 
 int main() {
@@ -368,5 +425,6 @@ int main() {
     RUN_TEST(testClamp);
     RUN_TEST(testLamps);
     RUN_TEST(testLampMistakes);
+    RUN_TEST(testIrEntries);
     return UNITY_END();
 }

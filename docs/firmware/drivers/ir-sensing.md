@@ -12,10 +12,12 @@ The driver publishes two kinds of events. Each names the channel as its source, 
 
 | Event | When | Payload |
 |---|---|---|
-| `Detected` | a ball has arrived over the channel | none |
-| `Released` | the ball has gone again | the dwell in milliseconds |
+| `BALL_DETECTED` | a ball has arrived over the channel | none |
+| `BALL_RELEASED` | the ball has gone again | the dwell in milliseconds |
 
-Game logic can still poll the channel state with `State getState(channel, out ms)`.
+Game logic can still poll the channel state with `getState()`.
+
+[`firmware/src/drivers/ir-sensing.h`](../../../firmware/src/drivers/ir-sensing.h) holds the driver. [`ir-phases.h`](../../../firmware/src/drivers/ir-phases.h) holds the counter and the bus it reads through, and [`ir-phase-plan.h`](../../../firmware/src/drivers/ir-phase-plan.h) the phase plan.
 
 ## Reading the channels
 
@@ -24,6 +26,8 @@ Reading goes on continuously, in phases of one fixed length `T`. A phase toggles
 A free-running counter in the Teensy controls those phases. It is channel 2 of QuadTimer3, recorded in [`docs/pin-assignment.md`](../../pin-assignment.md). It counts the 150 MHz peripheral clock divided by 4. Its 16-bit counter then spans 1.74 ms, which holds every phase up to the 1.5 ms fallback. It drives the CLOCK conductor, which switches every sensor LED to on and off. One cycle is `2T`, a dark phase and then a lit one at 50 % duty. The driver owns QuadTimer3, as [`general-design.md`](../general-design.md#exclusive-peripherals) records.
 
 The firmware never stops or stretches that counter, so no phase waits for the driver.
+
+A bench with a single sensor can do without the converters. The Teensy's ADC1 then reads the sensor on the pin of CS-A at the same ten bits, and its emitter pulses through the LED switch on CLOCK at the machine's current. That sensor takes its supply from the Teensy's 3V3 pin alone, because a sensor on another rail drives the pin while the Teensy is off.
 
 ### Phase length
 
@@ -106,6 +110,8 @@ The pair also depends on where a channel sits in the read order, because the sen
 
 The installation has to give every channel a clear-track difference of at least 1.5× its noise, because the start-up calibration scales each channel by that difference. Averaged over two hundred readings, the factor then stays within 5 %.
 
+The machine runs the build step through the [IR recorder](../../../firmware/src/host/ir-recorder.h). It measures every channel over a clear track, then one channel with a ball on it, each over as many readings as the start-up calibration takes. An entry of `ir.channels` without build values registers its channel, so a new sensor is read and can be recorded. Service on the display records one sensor at a time. Such a recording keeps the read order, so its pair stays valid and the next start reads it. The operator test's ball sensors station records every sensor for the Arcade and then sets the read order from all pairs. A channel the new order moves loses its pair, since its new place changes what it reads. It is recorded again after the restart.
+
 ### At start-up
 
 A build step cannot cover drift. The supply voltage sets how much light a channel puts out. It can sit anywhere in its tolerance band from one boot to the next. Ambient temperature moves the detector's collector current. The emitter ages over the years. All three scale the clear reading and the ball reading together, so a threshold built from two fixed numbers walks off the middle between them. The startup calibration therefore measures a scale factor for each channel. It averages two hundred readings, because a single reading would carry its noise into the channel's threshold. It waits five cycles first, while the sensor outputs and the converters' reference settle.
@@ -114,6 +120,8 @@ Reporting and release use two thresholds. A ball is reported once two readings i
 
 The release margin `m_r` is how far `release` sits under `threshold`. It is counted in multiples of `σ`, the noise a channel's value carries with nothing moving over it. Its size is set for one false release a year. A ball resting exactly on `threshold` is released only when the noise falls under `−m_r σ` twice in a row. `Q(m_r)² × readings per second = 1 / year` settles `m_r`, where `Q` is the tail of the normal distribution. `release` also has to stay 2 σ above `clear`, or a ball that leaves is never released. For a channel that means the margin condition, `(ball − clear) / 2 ≥ (m_r + 2) σ`.
 
+A ball that settles on a sensor rocks there. Its value then swings by more than the noise. `release` therefore lies at least a quarter of `ball − clear` under `threshold`. That quarter still keeps `release` 2 σ above `clear` wherever the margin condition holds.
+
 The calibration sets each channel by these rules:
 
 - A channel whose average lies near `clear_build` gets the scale `average / clear_build`.
@@ -121,7 +129,7 @@ The calibration sets each channel by these rules:
 - A channel whose average lies near neither keeps the scale 1.
 - `clear` and `ball` are `clear_build` and `ball_build` times that scale.
 - `threshold` lies midway between them, at `(clear + ball) / 2`.
-- `release` lies `m_r σ` under `threshold`.
+- `release` lies `m_r σ` or a quarter of `ball − clear` under `threshold`, whichever is more.
 
 At calibration, a channel that misses the margin condition restarts the driver with a longer phase. With a longer phase `ball − clear` grows while `m_r` falls. In exchange, the fastest ball the driver detects gets slower. If a channel still misses the margin condition, a second restart falls back to 1.5 ms, the phase the stock machine runs. There is no third attempt. A channel that still fails is reported.
 
@@ -144,8 +152,9 @@ The build step's results stand in the [machine config](../components/config.md) 
 | `clear_build` | the channel's value over a clear track, in converter steps | 0 to 1023 |
 | `ball_build` | the same with a ball on it | above `clear_build`, up to 1023 |
 | `order` | the channel's place in the read order | 0 to 15 |
+| `name` | the sensor's name on the display and in the Arcade, such as Scoop | text |
 
-The main task hands the list over with `configure()`. `begin()` leaves out an entry that breaks one of these rules. A channel without an entry fails its calibration at start-up. Until the build step has run once, every channel therefore fails.
+The main task hands the list over with `configure()`. Every entry registers its channel, and the driver reads the registered channels alone. An entry whose channel lies outside the range is left out, and so is a later entry of a channel an earlier one named. An entry whose `ball_build` does not lie above its `clear_build` registers its channel without thresholds. That channel is read, reports no ball and fails its calibration at start-up. `begin()` writes one warning to the log for each of the three mistakes. With an empty list `begin()` returns false, as it does until the build step has run once.
 
 ## Start-up
 

@@ -82,7 +82,7 @@
             "deviceFailed", "deviceRecovered", "touchDown", "touchMoved",
             "touchHeld", "touchUp", "soundEnded", "ballDrained",
             "toggleSwitched", "rotorMoved", "rotorStopped", "solenoidHit",
-            "contactClosed", "flipperButton"
+            "contactClosed", "flipperButton", "ballDetected", "ballReleased"
           ]
         },
         "source": { "$ref": "#/$defs/byte", "description": "The channel, switch or target inside its subsystem." },

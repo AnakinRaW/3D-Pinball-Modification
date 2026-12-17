@@ -42,7 +42,7 @@ A ball that leaves the scoop raises `BallLeftScoop`. A ball still resting after 
 // the scoop with its IR channel, its unsensed coil and its lamp
 class Scoop : public Component {
 public:
-    // turns the channel's Detected into BallInScoop and its Released into BallLeftScoop
+    // turns the channel's BALL_DETECTED into BallInScoop and its BALL_RELEASED into BallLeftScoop
     bool     translate(const DriverEvent& in, PinballEvents& out) override;
 
     bool     holding() const;     // gets whether a ball rests in the scoop

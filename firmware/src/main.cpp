@@ -33,6 +33,8 @@
 #include "drivers/magnetic-rotary.h"
 #include "drivers/servo-driver.h"
 #include "drivers/solenoid-driver.h"
+#include "drivers/ir-phases.h"
+#include "drivers/ir-sensing.h"
 #include "drivers/storage.h"
 #include "drivers/toggle-switch.h"
 #include "drivers/flipper-buttons.h"
@@ -132,6 +134,8 @@ static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
+static IrPhases irPhases;
+static IrSensing irSensing(irPhases, events);
 
 /// Turns the backlight off, which the display board holds on while its pin floats. The Teensy
 /// core's start-up runs the hook after it has set its timers up and before it waits for USB, so the
@@ -249,6 +253,17 @@ FLASHMEM static LogFileStart readLogStart(const char* path, uint8_t (&head)[Logg
     return {head, r.bytes(), r.fileSize()};
 }
 
+#if defined(DEBUG)
+/// Gets what an IR channel reads for a pull a computer sends.
+///
+/// @return  The ball for UP, the clear track for DOWN and the sensor for NONE.
+FLASHMEM static IrFake irFakeOf(InputPull pull) {
+    return pull == InputPull::UP     ? IrFake::BALL
+           : pull == InputPull::DOWN ? IrFake::CLEAR
+                                     : IrFake::OFF;
+}
+#endif
+
 /// The main task: sets the machine up, then runs the main loop, which never waits.
 static void runMainTask(void*) {
     useCoreFaultHandler();
@@ -328,6 +343,15 @@ static void runMainTask(void*) {
     if (!lighting.begin()) {
         logWarning("main", "the lighting does not begin, so no lamp lights");
     }
+    // Without entries in ir.channels the driver does not begin, until the build step has run.
+    static IrChannelEntry irEntries[IrSensing::CHANNELS];
+    irSensing.configure(irEntries, irChannels(config, irEntries));
+    if (!irSensing.begin()) {
+        logWarning("main", "the IR sensing does not begin, so no ball is seen");
+    }
+    if (!deviceMonitor.watch(Device::IR_SENSING, irSensing)) {
+        logWarning("main", "the device monitor does not watch the IR sensing");
+    }
 
     if (!audio.begin()) {
         logWarning("main", "the audio driver does not begin, so no sound plays");
@@ -400,13 +424,30 @@ static void runMainTask(void*) {
         logWarning("main", "the replay watch takes no command from the computer");
     }
 #if defined(DEBUG)
-    // A computer fakes the sensors of a Teensy without the machine around it. The inputs are the
-    // ones whose drivers watch them with an interrupt.
+    // A computer fakes the sensors of a Teensy without the machine around it. The break beam and
+    // the sense lines take a pull on their pin, which their interrupt sees. An IR channel reads
+    // its ball value for a pull up and its clear value for a pull down, which its thresholds take.
     static const EventInjector::Input fakedInputs[] = {
         {"beam", [](InputPull pull) { return breakBeam.pull(pull); }},
         {"sense0", [](InputPull pull) { return solenoids.pullSense(0, pull); }},
         {"sense1", [](InputPull pull) { return solenoids.pullSense(1, pull); }},
         {"sense2", [](InputPull pull) { return solenoids.pullSense(2, pull); }},
+        {"ir0", [](InputPull pull) { return irSensing.fake(0, irFakeOf(pull)); }},
+        {"ir1", [](InputPull pull) { return irSensing.fake(1, irFakeOf(pull)); }},
+        {"ir2", [](InputPull pull) { return irSensing.fake(2, irFakeOf(pull)); }},
+        {"ir3", [](InputPull pull) { return irSensing.fake(3, irFakeOf(pull)); }},
+        {"ir4", [](InputPull pull) { return irSensing.fake(4, irFakeOf(pull)); }},
+        {"ir5", [](InputPull pull) { return irSensing.fake(5, irFakeOf(pull)); }},
+        {"ir6", [](InputPull pull) { return irSensing.fake(6, irFakeOf(pull)); }},
+        {"ir7", [](InputPull pull) { return irSensing.fake(7, irFakeOf(pull)); }},
+        {"ir8", [](InputPull pull) { return irSensing.fake(8, irFakeOf(pull)); }},
+        {"ir9", [](InputPull pull) { return irSensing.fake(9, irFakeOf(pull)); }},
+        {"ir10", [](InputPull pull) { return irSensing.fake(10, irFakeOf(pull)); }},
+        {"ir11", [](InputPull pull) { return irSensing.fake(11, irFakeOf(pull)); }},
+        {"ir12", [](InputPull pull) { return irSensing.fake(12, irFakeOf(pull)); }},
+        {"ir13", [](InputPull pull) { return irSensing.fake(13, irFakeOf(pull)); }},
+        {"ir14", [](InputPull pull) { return irSensing.fake(14, irFakeOf(pull)); }},
+        {"ir15", [](InputPull pull) { return irSensing.fake(15, irFakeOf(pull)); }},
     };
     static EventInjector injector(events, usbPort, fakedInputs,
                                   sizeof fakedInputs / sizeof fakedInputs[0]);
