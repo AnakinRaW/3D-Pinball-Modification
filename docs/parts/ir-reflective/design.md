@@ -253,30 +253,30 @@ The cable to the Teensy has eight conductors on a plug that cannot go in reverse
 
 | Signal | J-IR-TEENSY pin at the Teensy motherboard | J-IR-TEENSY pin at the IR isolator board | Direction |
 |---|---|---|---|
-| GND | 1 | 8 | the Teensy's ground, to U3's GND1 and C3 alone |
+| GND | 1 | 1 | the Teensy's ground, to U3's GND1 and C3 alone |
 | SCK | 2 | 2 | Teensy to the board |
-| CLOCK | 3 | 6 | Teensy to the board |
+| CLOCK | 3 | 3 | Teensy to the board |
 | CS-A | 4 | 4 | Teensy to the board |
 | CS-B | 5 | 5 | Teensy to the board |
-| MOSI | 6 | 3 | Teensy to the board |
+| MOSI | 6 | 6 | Teensy to the board |
 | MISO | 7 | 7 | board to the Teensy, through U3 |
-| 3V3 | 8 | 1 | the Teensy's rail, supplying U3's side 1 |
+| 3V3 | 8 | 8 | the Teensy's rail, supplying U3's side 1 |
 
 Two cables join the boards: six conductors for U1's lines and the supply, five for U2's lines and CLOCK.
 
 | Signal | J-IR-ISO pin at the IR isolator board | J-IR-ISO pin at the IR board | IR board end |
 |---|---|---|---|
-| 3V3 | 1 | 6 | the board's rail, supplying U3's side 2 and R36 |
-| SCK (board) | 2 | 5 | U1 |
+| GND | 1 | 1 | the board's ground, to U3's GND2 and C4 |
+| CS-A (board) | 2 | 2 | U1 |
 | MOSI (board) | 3 | 3 | U1 |
-| CS-A (board) | 4 | 2 | U1 |
-| ADC-DOUT | 5 | 4 | R37 |
-| GND | 6 | 1 | the board's ground, to U3's GND2 and C4 |
-| SCK (board) | 7 | 11 | U2 |
-| MOSI (board) | 8 | 9 | U2 |
-| CS-B (board) | 9 | 8 | U2 |
-| CLOCK (board) | 10 | 7 | R33 |
-| ADC-DOUT | 11 | 10 | R38 |
+| ADC-DOUT | 4 | 4 | R37 |
+| SCK (board) | 5 | 5 | U1 |
+| 3V3 | 6 | 6 | the board's rail, supplying U3's side 2 and R36 |
+| CLOCK (board) | 7 | 7 | R33 |
+| CS-B (board) | 8 | 8 | U2 |
+| MOSI (board) | 9 | 9 | U2 |
+| ADC-DOUT | 10 | 10 | R38 |
+| SCK (board) | 11 | 11 | U2 |
 
 Each sensor board takes three conductors, wired identically:
 
