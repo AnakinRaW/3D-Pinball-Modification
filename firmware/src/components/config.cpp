@@ -8,13 +8,14 @@
 #include <stdio.h>
 #include <string.h>
 
-constexpr char WHO[] = "config";   // the writer's name in the log
+constexpr const char* WHO = Config::LOG_NAME;
 constexpr uint8_t BASE = 10;
 constexpr uint8_t DECIMALS = 6;               // config.md: set() keeps six decimal places
 constexpr uint64_t DECIMAL_SCALE = 1000000;   // 10 to the power of DECIMALS
 constexpr size_t NUMBER_BYTES = 24;           // the longest number set() writes, with its end
 constexpr size_t INDEX_BYTES = sizeof "65535";
 constexpr size_t RANGE_BYTES = NUMBER_BYTES * 2 + sizeof "outside  to ";
+constexpr size_t SHOWN_KEY_BYTES = 64;   // the part of a key a mistake's log line shows
 
 /// Writes a number with up to DECIMALS decimal places and without trailing zeros.
 ///
@@ -79,17 +80,75 @@ public:
     explicit LogReport(const char* path) : path(path) {}
 
     void found(const YamlTree::Problem& p) override {
+        const bool rejects = Config::rejects(p);
+        rejected = rejected || rejects;
         ++problemCount;
-        logWarning(WHO, "%s:%lu:%lu: %s%s", path, static_cast<unsigned long>(p.line),
-                   static_cast<unsigned long>(p.column), p.text,
-                   p.broken ? ", every setting at its default" : "");
+        logWarning(WHO, "%s:%lu:%lu: %s", path, static_cast<unsigned long>(p.line),
+                   static_cast<unsigned long>(p.column), p.text);
     }
 
-    size_t problems() const { return problemCount; }
+    /// Gets whether a problem rejects the whole file.
+    bool rejectsFile() const { return rejected; }
+
+    /// Gets how many problems it wrote into the log.
+    uint16_t problems() const { return problemCount; }
 
 private:
     const char* const path;
-    size_t problemCount = 0;
+    bool rejected = false;
+    uint16_t problemCount = 0;
+};
+
+/// A mistake the rules find in an entry of the file
+enum class Mistake : uint8_t {
+    UNKNOWN_KEY,
+    EXPECTED_VALUE,
+    EXPECTED_SECTION,
+    NOT_SWITCH,
+    NOT_CHOICE,
+    NOT_NUMBER,
+    NOT_WHOLE,
+    OUTSIDE,
+    KEY_TOO_LONG,
+    TOO_DEEP,
+    COUNT,
+};
+
+/// The log's text of each mistake, in the order of Mistake. OUTSIDE takes its range instead.
+constexpr const char* MISTAKE_TEXTS[] = {
+    "unknown key",
+    "expected a value",
+    "expected a section",
+    "not a switch",
+    "not one of the choices",
+    "not a number",
+    "not a whole number",
+    "outside its range",
+    "config key is too long",
+    "config nesting is too deep",
+};
+static_assert(sizeof MISTAKE_TEXTS / sizeof MISTAKE_TEXTS[0] == size_t(Mistake::COUNT),
+              "a text for each mistake");
+
+/// Counts the entries that show a mistake, and keeps the first of them for the log.
+struct Finding {
+    uint16_t count = 0;
+    uint16_t line = 0;
+    uint16_t column = 0;
+    char key[SHOWN_KEY_BYTES] = {};
+
+    /// Counts an entry, and keeps its place and its key where it is the first.
+    void add(const char* entryKey, uint16_t entryLine, uint16_t entryColumn) {
+        if (count++ != 0) {
+            return;
+        }
+        line = entryLine;
+        column = entryColumn;
+        const size_t length = strlen(entryKey);
+        const size_t kept = length < sizeof key ? length : sizeof key - 1;
+        memcpy(key, entryKey, kept);
+        key[kept] = '\0';
+    }
 };
 
 }   // namespace
@@ -200,15 +259,18 @@ void Config::begin() {
     const std::lock_guard<std::mutex> hold(mutex);
     tree.clear();
     from = Source::REJECTED;
+    warningCount = 0;
     FileRequest r;
     files.openFull(path).read(0, buffer, sizeof buffer, r);
     if (!r.wait()) {
         logWarning(WHO, "%s unreadable, every setting at its default", path);
+        warningCount = 1;
         return;
     }
     if (r.fileSize() > sizeof buffer) {
         logWarning(WHO, "%s larger than %u bytes, every setting at its default", path,
                    unsigned(FILE_BYTES));
+        warningCount = 1;
         return;
     }
     if (r.bytes() == 0) {
@@ -218,16 +280,36 @@ void Config::begin() {
     }
     LogReport report(path);
     const bool parsed = tree.parse(buffer, r.bytes(), report, YamlTree::Names::WORDS);
-    if (!parsed || report.problems() != 0 || !checkSchema()) {
+    warningCount = report.problems();
+    if (!parsed || report.rejectsFile()) {
         tree.clear();
-        logWarning(WHO, "%s does not match the schema, every setting at its default", path);
+        logWarning(WHO, "%s rejected, every setting at its default", path);
+        ++warningCount;
         return;
     }
+    warningCount = uint16_t(warningCount + checkSchema());
     from = Source::FILE;
 }
 
-bool Config::checkSchema() {
-    bool valid = true;
+void Config::refuse(YamlTree::Id id) {
+    const YamlTree::Id up = tree.parent(id);
+    if (tree.kind(up) != YamlTree::Kind::LIST) {
+        tree.remove(id);
+        return;
+    }
+    if (tree.kind(id) == YamlTree::Kind::VALUE) {
+        // The empty text reads as unset and takes no room, so setText() takes it.
+        tree.setText(id, "");
+        return;
+    }
+    while (tree.first(id) != YamlTree::NONE) {
+        tree.remove(tree.first(id));
+    }
+}
+
+uint16_t Config::checkSchema() {
+    Finding findings[size_t(Mistake::COUNT)];
+    char firstRange[RANGE_BYTES] = {};
     struct Step {
         YamlTree::Id parent;
         YamlTree::Id next;
@@ -247,41 +329,29 @@ bool Config::checkSchema() {
             --depth;
             continue;
         }
+        // The next entry is known before refuse() may take this one out.
         step.next = tree.next(child);
         const uint16_t index = step.index++;
         size_t keyLength = step.keyLength;
-        char range[RANGE_BYTES];
         if (keyLength != 0) {
             buffer[keyLength++] = '.';
         }
-        if (tree.kind(step.parent) == YamlTree::Kind::LIST) {
-            char name[INDEX_BYTES];
-            snprintf(name, sizeof name, "%u", unsigned(index));
-            const size_t length = strlen(name);
-            if (keyLength + length >= sizeof buffer) {
-                valid = false;
-                logWarning(WHO, "%s:%lu:%lu: config key is too long", path,
-                           static_cast<unsigned long>(tree.line(child)),
-                           static_cast<unsigned long>(tree.column(child)));
-                buffer[step.keyLength] = '\0';
-                continue;
-            }
-            memcpy(buffer + keyLength, name, length);
-            keyLength += length;
-        } else {
-            const char* name = tree.name(child);
-            const size_t length = strlen(name);
-            if (keyLength + length >= sizeof buffer) {
-                valid = false;
-                logWarning(WHO, "%s:%lu:%lu: config key is too long", path,
-                           static_cast<unsigned long>(tree.line(child)),
-                           static_cast<unsigned long>(tree.column(child)));
-                buffer[step.keyLength] = '\0';
-                continue;
-            }
-            memcpy(buffer + keyLength, name, length);
-            keyLength += length;
+        char number[INDEX_BYTES];
+        const bool inList = tree.kind(step.parent) == YamlTree::Kind::LIST;
+        if (inList) {
+            snprintf(number, sizeof number, "%u", unsigned(index));
         }
+        const char* name = inList ? number : tree.name(child);
+        const size_t length = strlen(name);
+        if (keyLength + length >= sizeof buffer) {
+            buffer[step.keyLength] = '\0';
+            findings[size_t(Mistake::KEY_TOO_LONG)].add(buffer, tree.line(child),
+                                                        tree.column(child));
+            refuse(child);
+            continue;
+        }
+        memcpy(buffer + keyLength, name, length);
+        keyLength += length;
         buffer[keyLength] = '\0';
 
         const ConfigRule* rule = nullptr;
@@ -297,62 +367,80 @@ bool Config::checkSchema() {
 
         // A key may take a value as well as a list, such as a lamp of one LED or of several.
         const bool isValue = tree.kind(child) == YamlTree::Kind::VALUE;
-        const char* problem = nullptr;
+        Mistake mistake = Mistake::COUNT;
         if (rule == nullptr && !hasChildren) {
-            problem = "unknown key";
+            mistake = Mistake::UNKNOWN_KEY;
         } else if (!isValue) {
             if (!hasChildren) {
-                problem = "expected a value";
+                mistake = Mistake::EXPECTED_VALUE;
             }
         } else if (rule == nullptr) {
-            problem = "expected a section";
+            mistake = Mistake::EXPECTED_SECTION;
         } else if (!YamlTree::isUnset(tree.text(child))) {
             // Any text passes a TEXT rule, since the part that reads the name checks it.
             if (rule->kind == ConfigRuleKind::SWITCH) {
                 if (!isSwitch(tree.text(child))) {
-                    problem = "not a switch";
+                    mistake = Mistake::NOT_SWITCH;
                 }
             } else if (rule->kind == ConfigRuleKind::CHOICE) {
                 if (!chosen(tree.text(child), rule->choices)) {
-                    problem = "not one of the choices";
+                    mistake = Mistake::NOT_CHOICE;
                 }
             } else if (rule->kind != ConfigRuleKind::TEXT) {
                 double value = 0;
                 if (!YamlTree::readNumber(tree.text(child), value)) {
-                    problem = "not a number";
+                    mistake = Mistake::NOT_NUMBER;
                 } else if (rule->kind == ConfigRuleKind::INTEGER && floor(value) != value) {
-                    problem = "not a whole number";
+                    mistake = Mistake::NOT_WHOLE;
                 } else if (value < rule->minimum || value > rule->maximum) {
-                    char minimum[NUMBER_BYTES];
-                    char maximum[NUMBER_BYTES];
-                    snprintf(range, sizeof range, "outside %s to %s", shown(rule->minimum, minimum),
-                             shown(rule->maximum, maximum));
-                    problem = range;
+                    mistake = Mistake::OUTSIDE;
+                    // The log line shows the range of the first value outside its range.
+                    if (findings[size_t(Mistake::OUTSIDE)].count == 0) {
+                        char minimum[NUMBER_BYTES];
+                        char maximum[NUMBER_BYTES];
+                        snprintf(firstRange, sizeof firstRange, "outside %s to %s",
+                                 shown(rule->minimum, minimum), shown(rule->maximum, maximum));
+                    }
                 }
             }
         }
+        if (mistake == Mistake::COUNT && !isValue && depth == YamlTree::LEVELS) {
+            mistake = Mistake::TOO_DEEP;
+        }
 
-        if (problem != nullptr) {
-            valid = false;
-            logWarning(WHO, "%s:%lu:%lu: %s: %s", path,
-                       static_cast<unsigned long>(tree.line(child)),
-                       static_cast<unsigned long>(tree.column(child)), buffer, problem);
-        } else if (!isValue) {
-            if (depth == YamlTree::LEVELS) {
-                valid = false;
-                logWarning(WHO, "%s:%lu:%lu: %s: config nesting is too deep", path,
-                           static_cast<unsigned long>(tree.line(child)),
-                           static_cast<unsigned long>(tree.column(child)), buffer);
-            } else {
-                // The entries of a list stand at the next level, as their numbers.
-                const bool list = tree.kind(child) == YamlTree::Kind::LIST;
-                steps[depth] = {child, tree.first(child), 0, keyLength,
-                                step.lists | (list ? 1u << depth : 0u)};
-                ++depth;
+        if (mistake != Mistake::COUNT) {
+            findings[size_t(mistake)].add(buffer, tree.line(child), tree.column(child));
+            // A key no rule knows stays, so a save keeps what a newer firmware reads.
+            if (mistake != Mistake::UNKNOWN_KEY) {
+                refuse(child);
             }
+        } else if (!isValue) {
+            // The entries of a list stand at the next level, as their numbers.
+            const bool list = tree.kind(child) == YamlTree::Kind::LIST;
+            steps[depth] = {child, tree.first(child), 0, keyLength,
+                            step.lists | (list ? 1u << depth : 0u)};
+            ++depth;
         }
     }
-    return valid;
+
+    // One line for each mistake, as the screen shows only the first warnings since the start.
+    uint16_t written = 0;
+    for (size_t m = 0; m < size_t(Mistake::COUNT); ++m) {
+        const Finding& f = findings[m];
+        if (f.count == 0) {
+            continue;
+        }
+        const char* text = m == size_t(Mistake::OUTSIDE) ? firstRange : MISTAKE_TEXTS[m];
+        const char* outcome = m == size_t(Mistake::UNKNOWN_KEY) ? "skipped" : "default taken";
+        char more[sizeof ", the first of 65535"] = "";
+        if (f.count > 1) {
+            snprintf(more, sizeof more, ", the first of %u", unsigned(f.count));
+        }
+        logWarning(WHO, "%s:%lu:%lu: %s: %s, %s%s", path, static_cast<unsigned long>(f.line),
+                   static_cast<unsigned long>(f.column), f.key, text, outcome, more);
+        ++written;
+    }
+    return written;
 }
 
 double Config::get(const char* key, double fallback, double min, double max) const {

@@ -355,7 +355,8 @@ private:
     /// Shows the notice that a screen lacked memory and closed, over the game choice.
     void showOutOfMemory();
 
-    /// Shows the start report where a device failed at the start, and gets whether it did.
+    /// Shows the start report where a device failed at the start or the config wrote a warning,
+    /// and gets whether it did.
     bool showReport();
 
     /// Leads on from the listing to the game choice, or starts the single game at once.
@@ -381,6 +382,7 @@ private:
     Screen& screen;
     FileSystem& files;
     const FaultSource& card;
+    const Config& config;
     Sounds& sounds;
     EdgeMenuView menu;
     PageStack pages;
@@ -392,6 +394,7 @@ private:
     uint16_t starvedSeen = 0;    // the starved builds the host has answered
     bool memoryNotice = false;   // the game choice behind the curtain tells of a starved screen
     char warningsText[LINE_BYTES] = {};
+    char configText[LINE_BYTES] = {};
     bool themePlaying = false;   // the game choice's music plays
     // The screen beneath the pages, which a page leaves the player to: the game choice, the game,
     // the start report or a step of the flow.

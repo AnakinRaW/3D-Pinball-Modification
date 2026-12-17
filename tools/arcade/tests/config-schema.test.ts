@@ -31,6 +31,12 @@ describe("the schema's problems at their places", () => {
     expect(problem).toMatchObject({ line: 2, text: "servo.start_deg: 61 lies outside 0 to 60" });
   });
 
+  it("names an unknown section and a refused value as warnings, as the firmware skips them", () => {
+    const problems = schemaProblemsAt("ir:\n  channels: 4\nservo:\n  start_deg: 61\n  end_deg: 40\n", true);
+    expect(problems.map((p) => p.line).sort()).toEqual([1, 4]);
+    expect(problems.every((p) => !p.broken)).toBe(true);
+  });
+
   it("names a value of the wrong type", () => {
     expect(schemaProblemsAt("servo:\n  start_deg: fast\n", true)[0].text).toContain("servo.start_deg");
     expect(schemaProblemsAt("host:\n  boot_film: perhaps\n", true)[0].text).toContain("host.boot_film");

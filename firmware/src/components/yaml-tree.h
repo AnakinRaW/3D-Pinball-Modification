@@ -42,6 +42,7 @@ public:
         uint32_t column;    // counted from 1
         const char* text;   // what is wrong, such as "drain stands twice, the second left out"
         bool broken;        // the file is broken and the tree stays empty
+        bool duplicate;     // a name stands twice in a section, which YAML forbids
     };
 
     /// What the names of a file's sections are, which decides whether a name may hold a dot.
@@ -80,8 +81,9 @@ public:
     /// The file's top has to be a section. An entry the tree cannot hold is left out with
     /// everything under it. @p report takes a problem for each: a name with a dot under
     /// Names::WORDS, a name with a 0 byte, a name that
-    /// stands twice in a section, a reference to an anchor, a level past LEVELS, every entry past
-    /// the tree's room and every text past the room for text. A broken file leaves the tree empty
+    /// stands twice in a section, marked as a duplicate, a reference to an anchor, a level past
+    /// LEVELS, every entry past the tree's room and every text past the room for text. A broken
+    /// file leaves the tree empty
     /// with a broken problem. A file counts as broken where it is no valid YAML or its top is no
     /// section.
     ///

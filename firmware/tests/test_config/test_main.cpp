@@ -312,8 +312,10 @@ static void testSource() {
     {
         Rig rig;
         TEST_ASSERT_TRUE(rig.config.source() == Config::Source::MISSING);
+        TEST_ASSERT_EQUAL_UINT16(0, rig.config.warnings());
         rig.config.begin();
         TEST_ASSERT_TRUE(rig.config.source() == Config::Source::MISSING);
+        TEST_ASSERT_EQUAL_UINT16(0, rig.config.warnings());
     }
     {
         Rig rig("a: 1\nservo:\n  start_deg: [1, 2\n");
@@ -325,11 +327,13 @@ static void testSource() {
         Rig rig(large.c_str());
         rig.config.begin();
         TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
+        TEST_ASSERT_EQUAL_UINT16(1, rig.config.warnings());
     }
     {
         Rig rig("servo:\n  start_deg: 5\n");
         rig.config.begin();
         TEST_ASSERT_TRUE(rig.config.source() == Config::Source::FILE);
+        TEST_ASSERT_EQUAL_UINT16(0, rig.config.warnings());
     }
     newLines();
 }
@@ -445,15 +449,23 @@ static void testNumbers() {
     constexpr double MIN = -1e6;
     constexpr double MAX = 1e6;
     const std::string lines = newLines();
+    // The six invalid numbers write one line, which names the first of them.
+    TEST_ASSERT_TRUE(lines.find("W config /config.yml:9:1: hex: not a number, default taken, the "
+                                "first of 6") != std::string::npos);
+    TEST_ASSERT_EQUAL_UINT32(1, lineCount(lines));
+    TEST_ASSERT_EQUAL_DOUBLE(7, rig.config.get("plus", 9, MIN, MAX));
+    TEST_ASSERT_EQUAL_DOUBLE(-2.5, rig.config.get("minus", 9, MIN, MAX));
+    TEST_ASSERT_EQUAL_DOUBLE(1000, rig.config.get("exp", 9, MIN, MAX));
+    TEST_ASSERT_EQUAL_DOUBLE(0.025, rig.config.get("small", 9, MIN, MAX));
+    TEST_ASSERT_EQUAL_DOUBLE(0.5, rig.config.get("point", 9, MIN, MAX));
+    TEST_ASSERT_EQUAL_DOUBLE(5, rig.config.get("trail", 9, MIN, MAX));
+    TEST_ASSERT_EQUAL_DOUBLE(0, rig.config.get("zero", 9, MIN, MAX));
+    TEST_ASSERT_EQUAL_DOUBLE(3.14159265358979, rig.config.get("long", 9, MIN, MAX));
+    TEST_ASSERT_EQUAL_STRING("", newLines().c_str());
     for (const char* key : {"hex", "unit", "huge", "lone", "dot", "expless"}) {
-        const std::string problem = std::string(key) + ": not a number";
-        TEST_ASSERT_TRUE(lines.find(problem) != std::string::npos);
+        TEST_ASSERT_EQUAL_DOUBLE(9, rig.config.get(key, 9, MIN, MAX));
     }
-    TEST_ASSERT_TRUE(lines.find("/config.yml does not match the schema, every setting at its "
-                                "default") != std::string::npos);
-    TEST_ASSERT_EQUAL_UINT32(7, lineCount(lines));
-    TEST_ASSERT_EQUAL_DOUBLE(9, rig.config.get("plus", 9, MIN, MAX));
-    TEST_ASSERT_TRUE(newLines().find("plus missing, 9 taken") != std::string::npos);
+    TEST_ASSERT_TRUE(newLines().find("hex missing, 9 taken") != std::string::npos);
 }
 
 static void testLimits() {
@@ -461,30 +473,41 @@ static void testLimits() {
         Rig rig("name_longer_than_twenty_three_characters: 1\n"
                 "short: a value longer than twenty-three characters\n"
                 "\"a.b\": 2\n"
-                "twice: 1\n"
-                "twice: 2\n"
                 "anchor: &x 3\n"
                 "alias: *x\n"
                 "l1: {l2: {l3: {l4: {l5: {l6: {l7: {l8: {l9: {l10: {l11: {l12: {l13: {l14: {l15: "
                 "{l16: {l17: 1}, fine: 2}}}}}}}}}}}}}}}\n"
-                "kept: 4\n");
+                "kept: 5\n",
+                rules({numericRule("name_longer_than_twenty_three_characters"),
+                       {"short", ConfigRuleKind::TEXT, 0, 0},
+                       numericRule("anchor"),
+                       numericRule("alias"),
+                       numericRule("kept")}));
         rig.config.begin();
         const std::string lines = newLines();
         TEST_ASSERT_TRUE(lines.find("W config /config.yml:3:1: the name a.b holds a dot or a 0 "
                                     "byte, left out") != std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("W config /config.yml:5:1: twice stands twice, the second "
-                                    "left out") != std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("W config /config.yml:7:1: alias refers to an anchor, left "
+        TEST_ASSERT_TRUE(lines.find("W config /config.yml:5:1: alias refers to an anchor, left "
                                     "out") != std::string::npos);
-        TEST_ASSERT_TRUE(lines.find(":8:") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find(":6:") != std::string::npos);
         TEST_ASSERT_TRUE(lines.find("l16 lies deeper than 16 levels, left out") !=
                          std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("/config.yml does not match the schema, every setting at its "
-                                    "default") != std::string::npos);
-        TEST_ASSERT_EQUAL_UINT32(5, lineCount(lines));
-        TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("l1"));
-        TEST_ASSERT_EQUAL_DOUBLE(4, rig.config.get("kept", 4, 0, 10));
-        TEST_ASSERT_TRUE(newLines().find("kept missing, 4 taken") != std::string::npos);
+        // The section l1 is no key of the rules.
+        TEST_ASSERT_TRUE(lines.find("W config /config.yml:6:1: l1: unknown key, skipped") !=
+                         std::string::npos);
+        TEST_ASSERT_EQUAL_UINT32(4, lineCount(lines));
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::FILE);
+        // The entries the parser left out read as missing, and the rest of the file applies.
+        TEST_ASSERT_EQUAL_DOUBLE(
+            1, rig.config.get("name_longer_than_twenty_three_characters", 4, 0, 10));
+        TEST_ASSERT_EQUAL_DOUBLE(3, rig.config.get("anchor", 4, 0, 10));
+        TEST_ASSERT_EQUAL_DOUBLE(5, rig.config.get("kept", 4, 0, 10));
+        char text[64];
+        TEST_ASSERT_TRUE(rig.config.text("short", text, sizeof text));
+        TEST_ASSERT_EQUAL_STRING("a value longer than twenty-three characters", text);
+        TEST_ASSERT_EQUAL_STRING("", newLines().c_str());
+        TEST_ASSERT_EQUAL_DOUBLE(4, rig.config.get("alias", 4, 0, 10));
+        TEST_ASSERT_TRUE(newLines().find("alias missing, 4 taken") != std::string::npos);
     }
     {
         // The file holds a section with more values than the tree has entries.
@@ -495,15 +518,15 @@ static void testLimits() {
         Rig rig(many.c_str());
         rig.config.begin();
         const std::string lines = newLines();
-        // The file is rejected after the tree reports that it ran out of entries.
+        // The tree keeps the entries it has room for, below its top and the section.
         const std::string full = "/config.yml:" + std::to_string(Config::ENTRIES + 1) +
                                  ":3: more than " + std::to_string(Config::ENTRIES) +
                                  " entries, the rest left out";
         TEST_ASSERT_TRUE(lines.find(full) != std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("/config.yml does not match the schema, every setting at its "
-                                    "default") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find("/config.yml:1:1: s: unknown key, skipped") !=
+                         std::string::npos);
         TEST_ASSERT_EQUAL_UINT32(2, lineCount(lines));
-        TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("s"));
+        TEST_ASSERT_EQUAL_UINT16(Config::ENTRIES - 1, rig.config.count("s"));
     }
 }
 
@@ -533,37 +556,113 @@ static void testSchema() {
                 "    nested: 1\n");
         rig.config.begin();
         const std::string lines = newLines();
-        TEST_ASSERT_EQUAL_UINT32(8, lineCount(lines));
-        TEST_ASSERT_TRUE(lines.find("/config.yml:1:1: unknown_section: unknown key") !=
-                         std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("/config.yml:3:3: lighting.adapter_a: outside 3 to 6") !=
-                         std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("/config.yml:4:3: lighting.unknown_key: unknown key") !=
-                         std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("/config.yml:6:3: audio.music_volume: not a number") !=
-                         std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("/config.yml:8:3: servo.start_deg: not a whole number") !=
-                         std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("/config.yml:11:3: host.boot_film: not a switch") !=
-                         std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("/config.yml:14:3: touch.right_edge: expected a value") !=
-                         std::string::npos);
-        TEST_ASSERT_TRUE(
-            lines.find("/config.yml does not match the schema, every setting at its default") !=
-            std::string::npos);
-        TEST_ASSERT_EQUAL_DOUBLE(40, rig.config.get("servo.end_deg", 40, 0, 60));
-        TEST_ASSERT_EQUAL_DOUBLE(327, rig.config.get("touch.left_edge", 327, 0, 4095));
-        TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("servo"));
-        // The two reads above log that their keys are missing.
-        TEST_ASSERT_EQUAL_UINT32(2, lineCount(newLines()));
+        // One line for each mistake, the two unknown keys together.
+        TEST_ASSERT_EQUAL_UINT32(6, lineCount(lines));
+        TEST_ASSERT_EQUAL_UINT16(6, rig.config.warnings());
+        TEST_ASSERT_TRUE(lines.find("/config.yml:1:1: unknown_section: unknown key, skipped, the "
+                                    "first of 2") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find("/config.yml:3:3: lighting.adapter_a: outside 3 to 6, default "
+                                    "taken") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find("/config.yml:6:3: audio.music_volume: not a number, default "
+                                    "taken") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find("/config.yml:8:3: servo.start_deg: not a whole number, "
+                                    "default taken") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find("/config.yml:11:3: host.boot_film: not a switch, default "
+                                    "taken") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find("/config.yml:14:3: touch.right_edge: expected a value, default "
+                                    "taken") != std::string::npos);
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::FILE);
+        // The valid values beside the refused ones apply.
+        TEST_ASSERT_EQUAL_DOUBLE(50, rig.config.get("servo.end_deg", 40, 0, 60));
+        TEST_ASSERT_EQUAL_DOUBLE(12, rig.config.get("touch.left_edge", 327, 0, 4095));
+        TEST_ASSERT_EQUAL_STRING("", newLines().c_str());
+        // Each refused value takes its default.
+        TEST_ASSERT_EQUAL_DOUBLE(3, rig.config.get("lighting.adapter_a", 3, 3, 6));
+        TEST_ASSERT_EQUAL_DOUBLE(4, rig.config.get("servo.start_deg", 4, 0, 60));
+        TEST_ASSERT_TRUE(rig.config.get("host.boot_film", true));
+        TEST_ASSERT_EQUAL_DOUBLE(4000, rig.config.get("touch.right_edge", 4000, 0, 4095));
+        TEST_ASSERT_EQUAL_UINT32(4, lineCount(newLines()));
+        // A save keeps the unknown keys and drops the refused values.
+        const std::string saved = rig.saved();
+        TEST_ASSERT_TRUE(saved.find("unknown_section: true\n") != std::string::npos);
+        TEST_ASSERT_TRUE(saved.find("  unknown_key: true\n") != std::string::npos);
+        TEST_ASSERT_TRUE(saved.find("music_volume") == std::string::npos);
+        TEST_ASSERT_TRUE(saved.find("right_edge") == std::string::npos);
     }
     {
-        Rig rig("lighting:\n  adapter_a: 3\n  adapter_a: 4\n");
+        Rig rig("lighting:\n  adapter_a: 4\n  adapter_a: 5\nservo:\n  end_deg: 50\n");
         rig.config.begin();
         const std::string lines = newLines();
+        TEST_ASSERT_TRUE(lines.find("W config /config.yml:3:3: adapter_a stands twice, the second "
+                                    "left out") != std::string::npos);
+        TEST_ASSERT_TRUE(
+            lines.find("W config /config.yml rejected, every setting at its default") !=
+            std::string::npos);
         TEST_ASSERT_EQUAL_UINT32(2, lineCount(lines));
+        TEST_ASSERT_EQUAL_UINT16(2, rig.config.warnings());
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
         TEST_ASSERT_EQUAL_DOUBLE(3, rig.config.get("lighting.adapter_a", 3, 3, 6));
+        TEST_ASSERT_EQUAL_DOUBLE(40, rig.config.get("servo.end_deg", 40, 0, 60));
         TEST_ASSERT_EQUAL_UINT16(0, rig.config.count("lighting"));
+    }
+}
+
+// lenient: a file a newer firmware wrote, with an unknown section at the top, an unknown key deep
+// down and refused values beside valid ones in a section and in a list, then a broken file.
+static void testLenient() {
+    const auto known = [] {
+        return rules({integerRule("lighting.adapter_a", 3, 6), numericRule("deep.a.b.c"),
+                      integerRule("deep.a.list.#", 0, 9), switchRule("deep.flag")});
+    };
+    {
+        Rig rig("ir:\n"
+                "  channels:\n"
+                "    - {channel: 0, order: 3}\n"
+                "  gain: 4\n"
+                "lighting:\n"
+                "  adapter_a: 4\n"
+                "deep:\n"
+                "  a:\n"
+                "    b:\n"
+                "      c: 1.5\n"
+                "      d: 2\n"
+                "    list: [1, 12, 3, x]\n"
+                "  flag: true\n",
+                known());
+        rig.config.begin();
+        const std::string lines = newLines();
+        TEST_ASSERT_TRUE(lines.find("W config /config.yml:1:1: ir: unknown key, skipped, the "
+                                    "first of 2") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find("W config /config.yml:12:15: deep.a.list.1: outside 0 to 9, "
+                                    "default taken") != std::string::npos);
+        TEST_ASSERT_TRUE(lines.find("W config /config.yml:12:22: deep.a.list.3: not a number, "
+                                    "default taken") != std::string::npos);
+        TEST_ASSERT_EQUAL_UINT32(3, lineCount(lines));
+        TEST_ASSERT_EQUAL_UINT16(3, rig.config.warnings());
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::FILE);
+        TEST_ASSERT_EQUAL_DOUBLE(4, rig.config.get("lighting.adapter_a", 3, 3, 6));
+        TEST_ASSERT_EQUAL_DOUBLE(1.5, rig.config.get("deep.a.b.c", 0, 0, 9));
+        TEST_ASSERT_TRUE(rig.config.get("deep.flag", false));
+        // The refused entries of the list stay unset, so the entries after them keep their numbers.
+        TEST_ASSERT_EQUAL_UINT16(4, rig.config.count("deep.a.list"));
+        TEST_ASSERT_EQUAL_DOUBLE(1, rig.config.get("deep.a.list.0", 7, 0, 9));
+        TEST_ASSERT_EQUAL_DOUBLE(7, rig.config.get("deep.a.list.1", 7, 0, 9));
+        TEST_ASSERT_EQUAL_DOUBLE(3, rig.config.get("deep.a.list.2", 7, 0, 9));
+        TEST_ASSERT_FALSE(rig.config.get("deep.a.list.3", 0, 9).has_value());
+        TEST_ASSERT_EQUAL_STRING("", newLines().c_str());
+        // The unknown deep key stays in the tree, and the second unknown key was the deep one.
+        TEST_ASSERT_EQUAL_UINT16(2, rig.config.count("deep.a.b"));
+        TEST_ASSERT_EQUAL_UINT16(2, rig.config.count("ir"));
+    }
+    {
+        Rig rig("ir:\n  gain: 4\nlighting:\n  adapter_a: 4\n  adapter_b: [\n", known());
+        rig.config.begin();
+        const std::string lines = newLines();
+        TEST_ASSERT_TRUE(lines.find("every setting at its default") != std::string::npos);
+        TEST_ASSERT_EQUAL_UINT32(2, lineCount(lines));
+        TEST_ASSERT_EQUAL_UINT16(2, rig.config.warnings());
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::REJECTED);
+        TEST_ASSERT_EQUAL_DOUBLE(3, rig.config.get("lighting.adapter_a", 3, 3, 6));
     }
 }
 
@@ -841,7 +940,8 @@ static void testFreeNames() {
         rig.config.begin();
         const std::string lines = newLines();
         TEST_ASSERT_TRUE_MESSAGE(lines.find(problems[i]) != std::string::npos, problems[i]);
-        TEST_ASSERT_TRUE(lines.find("does not match the schema") != std::string::npos);
+        TEST_ASSERT_EQUAL_UINT32(1, lineCount(lines));
+        TEST_ASSERT_TRUE(rig.config.source() == Config::Source::FILE);
     }
 }
 
@@ -856,6 +956,7 @@ int main() {
     RUN_TEST(testNumbers);
     RUN_TEST(testLimits);
     RUN_TEST(testSchema);
+    RUN_TEST(testLenient);
     RUN_TEST(testFreeNames);
     RUN_TEST(testSet);
     RUN_TEST(testSetSwitch);

@@ -318,8 +318,8 @@ void SettingsPages::showLevels() {
     if (failed == 0 && warnings == 0) {
         snprintf(statusText, sizeof statusText, "All work");
     } else {
-        snprintf(statusText, sizeof statusText, "%u failed, %u warnings", unsigned(failed),
-                 unsigned(warnings));
+        snprintf(statusText, sizeof statusText, "%u failed, %u %s", unsigned(failed),
+                 unsigned(warnings), warnings == 1 ? "warning" : "warnings");
     }
     EdgeMenuView::Status s;
     s.sound = soundText;
@@ -632,13 +632,20 @@ void SettingsPages::ServicePage::open(lv_obj_t* layer) {
     about.firmware = firmwareText;
     switch (owner.config.source()) {
     case Config::Source::FILE:
-        about.config = "config.yml read";
+        if (owner.config.warnings() == 0) {
+            about.config = "read";
+        } else {
+            snprintf(configText, sizeof configText, "read, %u %s",
+                     unsigned(owner.config.warnings()),
+                     owner.config.warnings() == 1 ? "warning" : "warnings");
+            about.config = configText;
+        }
         break;
     case Config::Source::MISSING:
-        about.config = "no config.yml, every default";
+        about.config = "missing";
         break;
     default:
-        about.config = "config.yml rejected, every default";
+        about.config = "rejected";
         break;
     }
     about.adapterA = uint8_t(

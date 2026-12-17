@@ -1,8 +1,8 @@
 // The machine's settings, read from the YAML file /config.yml on the SD card, so a setting changes
 // on a computer without a new firmware. A part reads its setting by its key with its default and
-// its range. A missing, broken or schema-invalid file leaves every setting at its default. A
-// value out of its range is held at the nearer end. Changed settings are written back into the
-// file.
+// its range. A missing or broken file leaves every setting at its default. Any other mistake costs
+// only its entry. A value out of its range is held at the nearer end. Changed settings are written
+// back into the file.
 //
 // The keys are generated from components/config.schema.json into components/config-keys.h. The
 // file's tree comes from components/yaml-tree.h.
@@ -23,9 +23,10 @@ public:
     static constexpr size_t FILE_BYTES = 8192;           // config.md: the largest file
     static constexpr uint16_t ENTRIES = 512;             // config.md: the entries the tree holds
     static constexpr double VALUE_LIMIT = 1e12;          // config.md: set() takes less in magnitude
+    static constexpr const char* LOG_NAME = "config";    // the writer's name in the log
 
     /// Where the settings came from at begin(): the file, or the defaults for a file that was
-    /// missing or empty, or for one that was rejected.
+    /// missing or empty, or for one that was rejected as broken.
     enum class Source : uint8_t { FILE, MISSING, REJECTED };
 
     /// Creates an empty tree, in which every setting takes its default.
@@ -45,10 +46,10 @@ public:
 
     /// Reads the file into the tree.
     ///
-    /// A file that is missing, empty, unreadable, larger than FILE_BYTES, broken or invalid against
-    /// the rules leaves the tree empty, so every setting takes its default. Any problem
-    /// YamlTree::parse() reports also rejects the whole file. Each problem writes a line to the log
-    /// with its line and column.
+    /// A file that is missing, empty, unreadable, larger than FILE_BYTES or broken leaves the tree
+    /// empty, so every setting takes its default. A file counts as broken where rejects() holds
+    /// for a problem of the parser. Any other mistake costs only its entry. An unknown key is
+    /// skipped. A refused value takes its default. Each kind of mistake writes one line to the log.
     ///
     /// @note  It waits for the card. libyaml takes its input buffers from the heap and gives them
     ///        back before it returns. The main task calls it once at start-up, right after the
@@ -57,6 +58,13 @@ public:
 
     /// Gets where the settings came from at begin(), MISSING before it.
     Source source() const { return from; }
+
+    /// Gets how many warnings begin() wrote into the log, 0 before it.
+    uint16_t warnings() const { return warningCount; }
+
+    /// Gets whether a problem of the parser rejects the whole file: a broken file and a name that
+    /// stands twice in a section.
+    static bool rejects(const YamlTree::Problem& p) { return p.broken || p.duplicate; }
 
     /// Gets the number under a key, held inside a range, or a default.
     ///
@@ -211,11 +219,19 @@ private:
     std::optional<double> number(const char* key, YamlTree::Id at, const double* fallback,
                                  double min, double max) const;
 
-    /// Checks the parsed tree against the rules.
-    bool checkSchema();
+    /// Checks the parsed tree against the rules, as begin() describes.
+    ///
+    /// @return  The warnings it wrote into the log.
+    uint16_t checkSchema();
+
+    /// Puts a value the rules refuse at its default.
+    ///
+    /// An entry of a list stays empty, so the entries after it keep their numbers.
+    void refuse(YamlTree::Id id);
 
     FileSystem& files;
     Source from = Source::MISSING;
+    uint16_t warningCount = 0;   // the warnings begin() wrote
     const char* const path;
     const ConfigRule* const rules;
     const size_t ruleCount;

@@ -24,13 +24,14 @@
 #include <unity.h>
 #include <vector>
 
-// Collects every problem as "line:column: text", with a ! for a broken file.
+// Collects every problem as "line:column: text", with a ! for a broken file and a * for a name
+// that stands twice.
 struct Collect : YamlTree::Report {
     std::vector<std::string> lines;
 
     void found(const YamlTree::Problem& p) override {
         lines.push_back(std::to_string(p.line) + ":" + std::to_string(p.column) + ": " + p.text +
-                        (p.broken ? " !" : ""));
+                        (p.broken ? " !" : "") + (p.duplicate ? " *" : ""));
     }
 };
 
@@ -176,7 +177,7 @@ static void testProblems() {
                                    "second: 1\n"));
         const std::vector<std::string> wanted = {
             "1:1: the name a.b holds a dot or a 0 byte, left out",
-            "3:1: twice stands twice, the second left out",
+            "3:1: twice stands twice, the second left out *",
             "5:11: entry 1 refers to an anchor, left out",
             "7:1: more than 5 entries, the rest left out",
             "10:1: a second document, left out",
