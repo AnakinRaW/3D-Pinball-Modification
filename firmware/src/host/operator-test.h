@@ -27,6 +27,7 @@
 #include "drivers/toggle-switch.h"
 #include "host/device-tiles.h"
 #include "host/game-host.h"
+#include "host/ir-recorder.h"
 #include "host/page-stack.h"
 #include "host/stations/stations.h"
 #include "host/test-entry.h"
@@ -43,6 +44,7 @@ struct TestBench {
     MagneticRotaryDriver& rotary;
     BreakBeamDriver& beam;
     ToggleSwitch& toggle;
+    IrRecorder& ir;   // the ball sensors' recording, with the IR driver behind it
     Lamps& lamps;
     Sounds& sounds;
     FileSystem& files;
@@ -59,8 +61,9 @@ public:
     static constexpr uint32_t ARM_MS = 60000;
     /// How long a tile's bulb lights after its device reported, a decision.
     static constexpr uint32_t BLINK_MS = 1000;
-    /// The longest line of "TEST WATCH" with its end: the coils' page.
-    static constexpr size_t LINE_BYTES = 512;
+    /// The longest line of "TEST WATCH" with its end: the ball sensors' page with sixteen
+    /// sensors of long names.
+    static constexpr size_t LINE_BYTES = 1536;
 
     /// Creates the test over the host and the drivers. Nothing runs until a page opens.
     OperatorTest(GameHost& host, const TestBench& bench);
@@ -207,6 +210,7 @@ private:
     SeaLionStation seaLion;
     DrainBeamStation drainBeam;
     SolenoidsStation solenoids;
+    BallSensorsStation ballSensors;
     SeparatorStation separator;
     LightsStation lights;
     CardStation card;

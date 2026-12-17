@@ -172,7 +172,7 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 
 | Use case | Realized in |
 |---|---|
-| The operator records each ball sensor's values after a change to the playfield. | **Not covered.** The IR driver describes the build step and where it stores its results. No document says how the build step is started. |
+| The operator records each ball sensor's values after a change to the playfield. | [IR driver](firmware/drivers/ir-sensing.md#build-step), [host screens](firmware/host-screens.md#decisions), [operator test](firmware/operator-test.md#the-arcade) |
 | The operator retunes a sensor that misses balls by swapping one resistor on its board. | [Adjustment knobs](parts/ir-reflective/design.md#adjustment-knobs) |
 | The operator sets the servo's end positions and speed, the coils' pull times, the adapter and the starting volumes in the config. | [Servo](firmware/drivers/servo.md#config), [solenoids](firmware/drivers/solenoid.md#config), [lighting](firmware/drivers/lighting.md#config), [sounds](firmware/components/sounds.md#config) |
 | The operator checks at every start whether the sea lion's magnet sits at the right gap. | [Rotary sensor driver](firmware/drivers/magnetic-rotary.md#start-up) |

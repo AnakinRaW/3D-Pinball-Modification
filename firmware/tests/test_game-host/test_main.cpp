@@ -2075,6 +2075,135 @@ static void testService() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+// A recording of two ball sensors, whose measurements a test lets arrive.
+struct FakeRecording : SensorRecording {
+    Step current = Step::REST;
+    bool cleared = false;
+    uint8_t ballOn = SENSORS;        // the channel of the last ball measurement
+    uint8_t savedOn = SENSORS;       // the channel of the last save
+    const char* refusal = nullptr;   // what save() answers
+    Recorded scoop = Recorded::NO;   // what the list shows of channel 4
+
+    uint8_t sensors(Sensor (&out)[SENSORS]) const override {
+        out[0].channel = 4;
+        snprintf(out[0].name, sizeof out[0].name, "Scoop");
+        out[0].recorded = scoop;
+        out[1].channel = 9;
+        snprintf(out[1].name, sizeof out[1].name, "Sensor 9");
+        out[1].recorded = Recorded::AGAIN;
+        return 2;
+    }
+    bool measureClear() override {
+        if (current == Step::MEASURING) {
+            return false;
+        }
+        current = Step::MEASURING;
+        return true;
+    }
+    bool measureBall(uint8_t channel) override {
+        if (!cleared || current == Step::MEASURING) {
+            return false;
+        }
+        ballOn = channel;
+        current = Step::MEASURING;
+        return true;
+    }
+    Step step(int32_t& percent) const override {
+        percent = 0;
+        return current;
+    }
+    const char* save(uint8_t channel) override {
+        savedOn = channel;
+        if (refusal == nullptr) {
+            scoop = Recorded::YES;
+        }
+        return refusal;
+    }
+
+    // Lets the measurement that runs arrive.
+    void arrive() {
+        cleared = true;
+        current = Step::MEASURED;
+    }
+};
+
+// Presses the row or the button whose label reads @p text, and runs a pass.
+static void pressText(GameHost& host, HostScreens& screens, const char* text) {
+    lv_obj_t* label = withText(ScreenAccess::hostLayer(screen), text);
+    TEST_ASSERT_NOT_NULL_MESSAGE(label, text);
+    lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, nullptr);
+    pass(host);
+    screens.update();
+}
+
+static void testRecord() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    FakeRecording recording;
+    screens.useRecording(recording);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    screens.openSettings();
+    screens.openService();
+    // Service's row leads to the list, which names each sensor with whether it is recorded.
+    pressText(host, screens, "Ball sensors");
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SENSORS);
+    TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), "Not recorded"));
+    TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), "Record it again"));
+    pressText(host, screens, "Scoop");
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::RECORDING);
+    // The clear track comes first, then the ball on the sensor, then the save.
+    pressText(host, screens, "START");
+    TEST_ASSERT_TRUE(recording.current == SensorRecording::Step::MEASURING);
+    recording.arrive();
+    pass(host);
+    screens.update();
+    pressText(host, screens, "START");
+    TEST_ASSERT_EQUAL_UINT8(4, recording.ballOn);
+    recording.arrive();
+    pass(host);
+    screens.update();
+    TEST_ASSERT_EQUAL_UINT8(4, recording.savedOn);
+    TEST_ASSERT_NOT_NULL(
+        withText(ScreenAccess::hostLayer(screen), "The next start uses the new values."));
+    // DONE leads back to the list, which shows the sensor recorded.
+    pressText(host, screens, "DONE");
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SENSORS);
+    TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), "Recorded"));
+    // A save the recording refuses ends the page with the reason.
+    recording.refusal = "The ball reads too low.";
+    pressText(host, screens, "Sensor 9");
+    pressText(host, screens, "START");
+    recording.arrive();
+    pass(host);
+    screens.update();
+    pressText(host, screens, "START");
+    recording.arrive();
+    pass(host);
+    screens.update();
+    TEST_ASSERT_EQUAL_UINT8(9, recording.savedOn);
+    TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), "The ball reads too low."));
+    // Readings that do not arrive end it as well.
+    pressText(host, screens, "DONE");
+    pressText(host, screens, "Sensor 9");
+    pressText(host, screens, "START");
+    recording.current = SensorRecording::Step::FAILED;
+    pass(host);
+    screens.update();
+    TEST_ASSERT_NOT_NULL(
+        withText(ScreenAccess::hostLayer(screen), "The sensors gave no readings."));
+    pressText(host, screens, "DONE");
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SERVICE);
+    screens.back();
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 static void testRestart() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -2175,7 +2304,7 @@ static void testConfigReport() {
     Game* const games[] = {&gameA};
     CardFault inserted;
     card.files["/games/x/game.yml"] = "title: X";
-    card.files[Config::PATH] = "ir:\n  gain: 4\nhost:\n  boot_film: false\n";
+    card.files[Config::PATH] = "radio:\n  gain: 4\nhost:\n  boot_film: false\n";
     static Config warned(files);
     warned.begin();
     TEST_ASSERT_EQUAL_UINT16(1, warned.warnings());
@@ -2189,7 +2318,7 @@ static void testConfigReport() {
         lv_obj_t* layer = ScreenAccess::hostLayer(screen);
         TEST_ASSERT_TRUE(showsText(layer, "CONFIG WARNINGS"));
         TEST_ASSERT_TRUE(showsText(layer, "config.yml: 1 warning"));
-        TEST_ASSERT_TRUE(showsText(layer, "ir: unknown key, skipped"));
+        TEST_ASSERT_TRUE(showsText(layer, "radio: unknown key, skipped"));
         screens.answer(true);
         TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
         // Service names the warning beside the config.
@@ -2565,6 +2694,7 @@ int main() {
     RUN_TEST(testRules);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
+    RUN_TEST(testRecord);
     RUN_TEST(testRestart);
     RUN_TEST(testOutOfMemory);
     RUN_TEST(testStartReport);

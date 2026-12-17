@@ -6,8 +6,10 @@
 #include "components/config.h"
 #include "components/sounds.h"
 #include "drivers/backlight.h"
+#include "drivers/ir-sensing.h"
 #include "drivers/solenoid-driver.h"
 #include "drivers/servo-driver.h"
+#include "drivers/solenoid-driver.h"
 #include "drivers/touch.h"
 
 /// Gets each coil's pull time from the config.
@@ -49,3 +51,16 @@ Touch::Settings touchSettings(const Config& config);
 ///
 /// @note  The main task calls it after the config's begin().
 ServoDriver::Settings servoSettings(const Config& config);
+
+/// Gets the IR channels the build step measured, the entries of ir.channels, from the config.
+///
+/// A list of more than IrSensing::CHANNELS entries gives its first IrSensing::CHANNELS and writes a
+/// warning. An entry without a channel gets the number IrSensing::CHANNELS, which the driver leaves
+/// out. An entry without a build value gets 0 there, which registers its channel without figures.
+/// An entry without an order gets its place in the list. A build value above
+/// IrPhases::FULL_SCALE gives IrPhases::FULL_SCALE.
+///
+/// @param entries  Takes the entries in the order of the list.
+/// @return         How many entries @p entries holds.
+/// @note           The main task calls it after the config's begin().
+uint8_t irChannels(const Config& config, IrChannelEntry (&entries)[IrSensing::CHANNELS]);

@@ -240,6 +240,11 @@ public:
         entry.usePages(pages);
     }
 
+    /// Takes the recording of the ball sensors, which Service leads to.
+    ///
+    /// @note  The main task calls it before begin().
+    void useRecording(SensorRecording& recording) { settings.useRecording(recording); }
+
     /// Opens the operator test's menu, as its row in Service does.
     void openTest();
 

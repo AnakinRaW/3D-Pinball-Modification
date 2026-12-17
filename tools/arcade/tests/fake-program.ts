@@ -11,6 +11,13 @@ export interface FakeOptions {
   damageChunks?: number; // how many chunks of a PUT arrive with a wrong checksum
   pullAfterBytes?: number; // the bytes a PUT writes before the card is pulled
   version?: string; // the version and build the greeting names, "0.1.0 debug" unless given; "" names none
+  // the chunks of every GET, counted across the gets from 0, that arrive damaged, each with stray
+  // bytes behind it as a USB buffer sent twice leaves them
+  damageGetChunks?: number[];
+  // the chunks of every GET, counted the same way, in whose place the card fails the read
+  failGetChunks?: number[];
+  // the chunks of every GET, counted the same way, that never arrive, line and bytes
+  loseGetChunks?: number[];
   // the files the firmware takes from the card, each with the bytes it expects; a seed counts as
   // OK wherever the card holds it
   resources?: { path: string; bytes: Uint8Array; seed?: boolean }[];
@@ -26,12 +33,20 @@ export class FakeProgram implements Channel {
   restarts = 0;
   // the paths a running game uses, which refuse changes as the firmware's guard does
   guarded = new Set<string>();
+  // whether the chunks of a GET name their place in the file, as older firmware does not
+  chunkPlaces = true;
   private input = new Uint8Array(0);
   private writing: { path: string; size: number; data: Uint8Array; done: number } | null = null;
   private damaged = 0;
+  private getChunks = 0; // the chunks every GET sent or failed so far
 
   constructor(private readonly options: FakeOptions = {}) {
     if (options.greeting) this.say("CARD READY");
+  }
+
+  // Gets the end of a chunk's line that names its place in the file.
+  private place(at: number): string {
+    return this.chunkPlaces ? ` ${at}` : "";
   }
 
   private say(line: string, after?: Uint8Array) {
@@ -96,14 +111,25 @@ export class FakeProgram implements Channel {
       this.writing = null;
       return this.say(`CARD DONE ${w.done}`);
     }
-    const get = /^CARD GET (\/.+)$/.exec(line);
+    const get = /^CARD GET (\/[^\t]+)(?:\t(\d+))?$/.exec(line);
     if (get) {
-      // A missing file reads as empty.
+      // A missing file reads as empty. A start past the end starts at it.
       const file = this.files.get(get[1]) ?? new Uint8Array(0);
       this.say(`CARD SIZE ${file.length}`);
-      for (let at = 0; at < file.length; at += SEND_BYTES) {
+      for (let at = Math.min(Number(get[2] ?? 0), file.length); at < file.length; at += SEND_BYTES) {
+        const n = this.getChunks++;
+        if (this.options.failGetChunks?.includes(n)) return this.say("CARD FAIL the card did not give the file");
         const part = file.subarray(at, at + SEND_BYTES);
-        this.say(`CARD DATA ${part.length} ${crc32(part).toString(16).padStart(8, "0")}`, part);
+        const crc = crc32(part).toString(16).padStart(8, "0");
+        if (this.options.loseGetChunks?.includes(n)) continue;
+        if (this.options.damageGetChunks?.includes(n)) {
+          const damaged = part.slice();
+          damaged[0] ^= 0xff;
+          this.say(`CARD DATA ${part.length} ${crc}${this.place(at)}`, damaged);
+          this.reader.push(part.subarray(0, Math.min(100, part.length)).map((b) => (b === 10 ? 11 : b)));
+          continue;
+        }
+        this.say(`CARD DATA ${part.length} ${crc}${this.place(at)}`, part);
       }
       return this.say(`CARD DONE ${file.length}`);
     }

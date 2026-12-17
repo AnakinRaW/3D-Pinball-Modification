@@ -40,6 +40,7 @@ extern const Program FILE_CHANNEL;
 extern const Program SOLENOID;
 extern const Program WS2812_FLEXIO2;
 extern const Program LIGHTING;
+extern const Program IR_SENSING;
 extern const Program BREAK_BEAM;
 extern const Program I2C_BUS;
 extern const Program PORT_EXPANDER;
@@ -68,16 +69,16 @@ extern const Program REPLAY_RECORDER;
 
 // the programs in the order their sections stand in testing.md
 static const Program* const PROGRAMS[] = {
-    &CLOCK,         &TASK_LOCK,      &DEBUG_OUTPUT,    &DEBUG_TRACE_PROGRAM,
-    &CARD_APPENDER, &EVENT_QUEUE,    &DRIVER_TICK,     &PSRAM,
-    &STORAGE,       &FILE_CHANNEL,   &SOLENOID,        &WS2812_FLEXIO2,
-    &LIGHTING,      &BREAK_BEAM,     &I2C_BUS,         &MAGNETIC_ROTARY,
-    &PORT_EXPANDER, &CONTACTS,       &CONTROLS,        &FLIPPER_BUTTONS,
-    &SERVO,         &AUDIO,          &DISPLAY_PROGRAM, &BACKLIGHT,
-    &TOUCH_PROGRAM, &EVERY_DRIVER,   &CONFIG,          &CARD_SERVICE,
-    &LAMPS,         &HIT_TARGETS,    &SOUNDS,          &SCREEN,
-    &VIDEO_PLAYER,  &LOGGER,         &WATCHDOG,        &START_UP,
-    &GAME_HOST,     &REPLAY_RECORDER};
+    &CLOCK,           &TASK_LOCK,     &DEBUG_OUTPUT,   &DEBUG_TRACE_PROGRAM,
+    &CARD_APPENDER,   &EVENT_QUEUE,   &DRIVER_TICK,    &PSRAM,
+    &STORAGE,         &FILE_CHANNEL,  &SOLENOID,       &WS2812_FLEXIO2,
+    &LIGHTING,        &IR_SENSING,    &BREAK_BEAM,     &I2C_BUS,
+    &MAGNETIC_ROTARY, &PORT_EXPANDER, &CONTACTS,       &CONTROLS,
+    &FLIPPER_BUTTONS, &SERVO,         &AUDIO,          &DISPLAY_PROGRAM,
+    &BACKLIGHT,       &TOUCH_PROGRAM, &EVERY_DRIVER,   &CONFIG,
+    &CARD_SERVICE,    &LAMPS,         &HIT_TARGETS,    &SOUNDS,
+    &SCREEN,          &VIDEO_PLAYER,  &LOGGER,         &WATCHDOG,
+    &START_UP,        &GAME_HOST,     &REPLAY_RECORDER};
 
 constexpr uint32_t LINE_BYTES = 256;         // the longest command line
 constexpr uint32_t MAX_WORDS = 16;           // words in one command line

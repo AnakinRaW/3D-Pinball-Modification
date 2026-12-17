@@ -59,15 +59,19 @@ void RecordSensorView::setStage(Stage stage, const char* line) {
     case Stage::DONE:
         snprintf(t, sizeof(t), "%s is recorded.", name);
         break;
+    case Stage::FAILED:
+        snprintf(t, sizeof(t), "%s is not recorded.", name);
+        break;
     }
+    const bool ended = stage == Stage::DONE || stage == Stage::FAILED;
     lv_label_set_text(text, t);
-    lv_label_set_text(note, stage == Stage::DONE ? line : "");
+    lv_label_set_text(note, ended ? line : "");
     const bool measuring = stage == Stage::MEASURING_CLEAR || stage == Stage::MEASURING_BALL;
     const bool waiting = stage == Stage::CLEAR || stage == Stage::BALL;
     lv_obj_set_hidden(bar, !measuring);
     lv_obj_set_hidden(start, !waiting);
-    lv_obj_set_hidden(cancel, stage == Stage::DONE);
-    lv_obj_set_hidden(finish, stage != Stage::DONE);
+    lv_obj_set_hidden(cancel, ended);
+    lv_obj_set_hidden(finish, !ended);
     setProgress(0);
 }
 

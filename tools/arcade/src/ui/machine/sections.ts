@@ -6,7 +6,7 @@
 // under pages/ and loads once it opens.
 import type { ComponentType } from "preact";
 import { lazy } from "preact/compat";
-import { irLinesSeen, staleResources, type LinkState } from "./connection";
+import { staleResources, type LinkState } from "./connection";
 
 export type Group = "STATUS" | "SERVICE" | "SETTINGS" | "TOOLS";
 export const GROUPS: Group[] = ["STATUS", "SERVICE", "SETTINGS", "TOOLS"];
@@ -39,15 +39,8 @@ const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
 
 export const SECTIONS: Section[] = [
   { key: "devices", label: "Devices", group: "STATUS", works: firmwareOnly, page: page(() => import("./pages/Devices")) },
-  {
-    key: "ball-sensors",
-    label: "Ball sensors",
-    group: "SERVICE",
-    // a bench program that prints ir-view's lines unlocks the page
-    works: (link) => notOther(link) || irLinesSeen.value,
-    badge: () => (irLinesSeen.value ? { text: "IR", tone: "info" } : null),
-    page: page(() => import("./pages/BallSensors")),
-  },
+  // the ball sensors' station with the recording of every sensor
+  { key: "ball-sensors", label: "Ball sensors", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/BallSensors")) },
   // the devices with a station, in the order of the display's test menu, each page running it
   { key: "test-sea-lion", label: "Sea lion", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/SeaLion")) },
   { key: "test-drain-beam", label: "Drain beam", group: "SERVICE", works: firmwareOnly, page: page(() => import("./pages/DrainBeam")) },

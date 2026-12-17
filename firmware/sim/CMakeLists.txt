@@ -95,11 +95,13 @@ file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/host/*.cpp)
 file(GLOB_RECURSE RULES_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/src/game/rules/*.cpp)
 # The game check's rule analysis and its runs with random events, which the machine never runs.
 file(GLOB ANALYSIS_SOURCES CONFIGURE_DEPENDS ${FIRMWARE}/analysis/*.cpp)
-# The operator test and the status lines reach the machine's drivers, which the Arcade has no part
-# of. The test's pages show in the gallery and in the live view, which fill the test's views alone.
-# The main task's helpers wait on FreeRTOS and feed the watchdog, which only the Teensy has.
+# The operator test, the status lines and the IR recorder reach the machine's drivers, which the
+# Arcade has no part of. The test's pages show in the gallery and in the live view, which fill the
+# test's views alone. The main task's helpers wait on FreeRTOS and feed the watchdog, which only
+# the Teensy has.
 list(REMOVE_ITEM HOST_SOURCES ${FIRMWARE}/src/host/operator-test.cpp
-     ${FIRMWARE}/src/host/status-lines.cpp ${FIRMWARE}/src/host/main-helpers.cpp)
+     ${FIRMWARE}/src/host/status-lines.cpp ${FIRMWARE}/src/host/main-helpers.cpp
+     ${FIRMWARE}/src/host/ir-recorder.cpp)
 
 add_executable(simulator
     simulator.cpp

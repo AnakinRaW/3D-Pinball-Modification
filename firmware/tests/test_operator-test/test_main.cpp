@@ -17,6 +17,11 @@
 //                  while no page shows, nothing after TEST STOP, and an unknown command is refused
 //   commands       TEST OPEN opens a station in place of the one on top and not during a game,
 //                  TEST PRESS presses a button of the station on top, and TEST CLOSE ends the test
+//   ball-sensors   the ball sensors' station shows each sensor with its name and value, and
+//                  records the sensors through TEST PRESS: the clear track, a ball on each sensor,
+//                  a save and the read order
+//   status-lines   STATUS WATCH sends the tiles and the live values, the ball sensors' included,
+//                  and a further line only once a value changes
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -30,14 +35,17 @@
 #include "components/sounds.h"
 #include "components/video-player.h"
 #include "core/clock.h"
+#include "drivers/ir-sensing.h"
 #include "game/free-play.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "host/game-host.h"
+#include "host/ir-recorder.h"
 #include "host/operator-test.h"
 #include "host/page-stack.h"
 #include "host/status-lines.h"
 #include "host/views/view-files.h"
 #include "logging/logger.h"
+#include <algorithm>
 #include <map>
 #include <string>
 #include <unity.h>
@@ -54,6 +62,15 @@ constexpr uint8_t CARD_TILE = 8;
 constexpr uint8_t SCREEN_TILE = 10;
 constexpr uint32_t BEGIN_US = 100000;   // where the clock starts
 constexpr uint32_t US_PER_MS = 1000;
+constexpr uint16_t IR_DARK = 50;    // the room's light on a ball sensor, in steps
+constexpr uint16_t IR_CLEAR = 20;   // a ball sensor's value over a clear track
+
+// Two ball sensors, of which channel 9 is recorded.
+constexpr char CONFIG[] = R"(ir:
+  channels:
+    - {channel: 4, order: 0, name: Scoop}
+    - {channel: 9, clear_build: 20, ball_build: 100, order: 1}
+)";
 
 // A card in memory. Each file is a string, each slot names its file.
 struct FakeCard : CardFiles {
@@ -170,6 +187,11 @@ static MagneticRotaryDriver rotary(bus, queue, tick);
 static BreakBeamDriver beam(queue);
 static io::PortExpander expander(bus, tick);
 static ToggleSwitch toggle(expander, queue, tick);
+static IrPhases phases;
+static IrSensing irSensing(phases, queue);
+static IrRecorder irRecorder(irSensing, config);
+static uint16_t irValue[IrSensing::CHANNELS];   // what each ball sensor reads over the room's light
+static size_t irStarts = 0;                     // the phases' starts fed so far
 static FakePort port;
 
 static GameInterpreter freePlay(FREE_PLAY_ID, FREE_PLAY_TITLE, defineFreePlay);
@@ -219,6 +241,30 @@ static void advance(uint32_t us) {
     fakeMillis = GPT2_CNT / US_PER_MS;
 }
 
+// Feeds the ball sensors one phase in the read order the IR driver started the phases with.
+static void irPhase(bool lit) {
+    uint16_t readings[IrSensing::CHANNELS] = {};
+    const uint8_t count = uint8_t(phases.inputs.size());
+    for (uint8_t at = 0; at < count; ++at) {
+        readings[at] = lit ? uint16_t(IR_DARK + irValue[phases.inputs[at]]) : IR_DARK;
+    }
+    advance(phases.phasesUs.back());
+    phases.feed(lit, readings, count);
+}
+
+// Feeds the ball sensors a lit phase and the dark phase that closes its cycle.
+static void irCycle() {
+    if (!phases.running) {
+        return;
+    }
+    if (irStarts != phases.phasesUs.size()) {
+        irStarts = phases.phasesUs.size();
+        irPhase(false);
+    }
+    irPhase(true);
+    irPhase(false);
+}
+
 // The solenoid driver's busy wait at its start: the time moves on, and the tick runs.
 static void wait(uint32_t us) {
     advance(us);
@@ -228,8 +274,9 @@ static void wait(uint32_t us) {
 struct Rig {
     GameHost host{machine, {}};
     PageStack stack;
-    OperatorTest test{
-        host, {coils, servo, rotary, beam, toggle, lamps, sounds, files, config, port, &logger}};
+    OperatorTest test{host,
+                      {coils, servo, rotary, beam, toggle, irRecorder, lamps, sounds, files, config,
+                       port, &logger}};
     lv_obj_t* layer = nullptr;
 
     Rig() {
@@ -252,7 +299,16 @@ struct Rig {
         host.update(GPT2_CNT);
         stack.update();
         test.update();
+        irRecorder.update();
         screen.render();
+    }
+
+    // Feeds the cycles a measurement of the ball sensors takes and hands its readings over.
+    void measureIr() {
+        for (uint32_t i = 0; i < IrSensing::CAL_READINGS; ++i) {
+            irCycle();
+        }
+        passFor(Station::REFRESH_MS * 2);
     }
 
     // Runs passes for at least @p ms.
@@ -281,12 +337,20 @@ void setUp() {
         fakeWait = wait;
         logger.begin(LogFileStart{}, LogFileStart{});
         service.mount();
+        card.files[Config::PATH] = CONFIG;
+        config.begin();
+        IrChannelEntry entries[IrSensing::CHANNELS];
+        irSensing.configure(entries, irChannels(config, entries));
+        std::fill(std::begin(irValue), std::end(irValue), IR_CLEAR);
+        phases.onIdle = irCycle;
         audio.begin();
         sounds.begin();
         screen.begin();
         player.begin();
         TEST_ASSERT_TRUE(coils.begin());
         servo.begin();
+        TEST_ASSERT_TRUE(irSensing.begin());
+        irRecorder.begin();
     }
     // Every coil is cool, and the servo stands.
     advance(SolenoidDriver::PULL_MAX_MS * US_PER_MS + SolenoidDriver::COOL_US);
@@ -329,7 +393,7 @@ static void testStations() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.test.hasStation(SOLENOIDS_TILE));
     TEST_ASSERT_FALSE(rig.test.hasStation(SPEAKER_TILE));
-    TEST_ASSERT_FALSE(rig.test.hasStation(BALL_SENSORS_TILE));
+    TEST_ASSERT_TRUE(rig.test.hasStation(BALL_SENSORS_TILE));
     // The screen's tile opens the touch calibration once the host's screens name it.
     TEST_ASSERT_FALSE(rig.test.hasStation(SCREEN_TILE));
     uint32_t calibrations = 0;
@@ -337,7 +401,7 @@ static void testStations() {
     TEST_ASSERT_TRUE(rig.test.hasStation(SCREEN_TILE));
     TEST_ASSERT_FALSE(rig.test.hasStation(deviceTiles::COUNT));
     TEST_ASSERT_TRUE(rig.test.openMenu(rig.stack));
-    TEST_ASSERT_FALSE(rig.test.openStation(rig.stack, BALL_SENSORS_TILE));
+    TEST_ASSERT_FALSE(rig.test.openStation(rig.stack, SPEAKER_TILE));
     TEST_ASSERT_TRUE(rig.stack.top()->stage() == HostStage::TEST_MENU);
     TEST_ASSERT_TRUE(rig.test.openStation(rig.stack, SOLENOIDS_TILE));
     TEST_ASSERT_TRUE(rig.stack.top()->stage() == HostStage::TEST_STATION);
@@ -522,7 +586,7 @@ static void testCommands() {
     rig.test.usePages(rig.stack);
     rig.test.command("TEST PRESS fire");
     TEST_ASSERT_EQUAL_STRING("TEST FAIL no station shows\n", port.answers.back().c_str());
-    rig.test.command("TEST OPEN ball-sensors");
+    rig.test.command("TEST OPEN speaker");
     TEST_ASSERT_EQUAL_STRING("TEST FAIL no station of that device\n", port.answers.back().c_str());
     TEST_ASSERT_FALSE(rig.test.running());
     // The coils' station opens on the host's pages and starts the test.
@@ -599,13 +663,75 @@ static void testCommands() {
     rig.pass();
 }
 
+// ball-sensors: the station shows each sensor, and the computer records the sensors through it.
+static void testBallSensors() {
+    Rig rig;
+    rig.test.usePages(rig.stack);
+    rig.test.command("TEST OPEN ball-sensors");
+    irCycle();
+    rig.passFor(Station::REFRESH_MS * 2);
+    TEST_ASSERT_EQUAL_STRING("ball-sensors-test-view", topLayout(rig.stack).c_str());
+    const auto& view = static_cast<const Station*>(rig.stack.top())->shown();
+    TEST_ASSERT_EQUAL_INT32(2, view.number("sensors"));
+    TEST_ASSERT_EQUAL_STRING("Scoop", view.text("name.0"));
+    TEST_ASSERT_EQUAL_STRING("Sensor 9", view.text("name.1"));
+    TEST_ASSERT_EQUAL_INT32(IR_CLEAR, view.number("value.1"));
+    TEST_ASSERT_EQUAL_INT32(1, view.number("chosen.0"));
+    TEST_ASSERT_EQUAL_INT32(4, view.number("channel"));
+    // A ball needs the clear track first.
+    rig.test.command("TEST PRESS ball 0");
+    rig.pass();
+    TEST_ASSERT_EQUAL_STRING("Measure the clear track first", view.text("note"));
+    rig.test.command("TEST PRESS clear");
+    rig.passFor(Station::REFRESH_MS * 2);
+    TEST_ASSERT_EQUAL_INT32(1, view.number("measuring"));
+    rig.measureIr();
+    TEST_ASSERT_EQUAL_INT32(0, view.number("measuring"));
+    TEST_ASSERT_EQUAL_INT32(1, view.number("cleared"));
+    // A ball moves channel 4 by 80 steps and channel 9 by 30, so the read order stands.
+    const uint16_t balls[][2] = {{4, 100}, {9, 50}};
+    for (unsigned place = 0; place < 2; ++place) {
+        irValue[balls[place][0]] = balls[place][1];
+        char press[24];
+        snprintf(press, sizeof press, "TEST PRESS ball %u", place);
+        rig.test.command(press);
+        rig.pass();
+        TEST_ASSERT_EQUAL_INT32(2, view.number("measuring"));
+        rig.measureIr();
+        irValue[balls[place][0]] = IR_CLEAR;
+    }
+    // The last ball chose channel 9, whose levels come in tenths of a step.
+    TEST_ASSERT_EQUAL_INT32(9, view.number("channel"));
+    TEST_ASSERT_EQUAL_INT32(200, view.number("rec_clear"));
+    TEST_ASSERT_EQUAL_INT32(500, view.number("rec_ball"));
+    TEST_ASSERT_EQUAL_INT32(int32_t(IrRecorder::Pair::MEASURED), view.number("pair.0"));
+    rig.test.command("TEST PRESS save 0");
+    rig.passFor(Station::REFRESH_MS * 2);
+    TEST_ASSERT_EQUAL_STRING("Saved for the next start", view.text("note"));
+    TEST_ASSERT_EQUAL_INT32(int32_t(IrRecorder::Pair::SAVED), view.number("pair.0"));
+    rig.test.command("TEST PRESS save 5");
+    rig.pass();
+    TEST_ASSERT_EQUAL_STRING("No such sensor", view.text("note"));
+    rig.test.command("TEST PRESS order");
+    rig.passFor(Station::REFRESH_MS * 2);
+    TEST_ASSERT_EQUAL_STRING("The order stands, saved", view.text("note"));
+    TEST_ASSERT_EQUAL_INT32(int32_t(IrRecorder::Pair::SAVED), view.number("pair.1"));
+    TEST_ASSERT_EQUAL_DOUBLE(
+        100, config.get("ir.channels.0.ball_build", 0, IrPhases::FULL_SCALE).value_or(-1));
+    TEST_ASSERT_EQUAL_DOUBLE(
+        50, config.get("ir.channels.1.ball_build", 0, IrPhases::FULL_SCALE).value_or(-1));
+    TEST_ASSERT_TRUE(card.files[Config::PATH].find("ball_build: 50") != std::string::npos);
+    rig.test.command("TEST CLOSE");
+    rig.pass();
+}
+
 // "STATUS WATCH" sends the tiles and the live values as a line, a further line only once a value
 // changes, beside the test as well, and "STATUS STOP" ends the lines.
 static void testStatusLines() {
     Rig rig;
     rig.test.usePages(rig.stack);
-    StatusLines status(rig.host, {coils, servo, rotary, beam, toggle, lamps, sounds, files, config,
-                                  port, &logger});
+    StatusLines status(rig.host, {coils, servo, rotary, beam, toggle, irRecorder, lamps, sounds,
+                                  files, config, port, &logger});
     status.command("STATUS WATCH");
     status.update();
     TEST_ASSERT_EQUAL_UINT32(1, port.answers.size());
@@ -615,6 +741,9 @@ static void testStatusLines() {
     TEST_ASSERT_TRUE(first.find("\tbeam=0\t") != std::string::npos);
     TEST_ASSERT_TRUE(first.find("\tpulls.3=") != std::string::npos);
     TEST_ASSERT_TRUE(first.find("\tservo=0\t") != std::string::npos);
+    // Channel 9 reads its clear value, and channel 4 stands in the line.
+    TEST_ASSERT_TRUE(first.find("\tir.9=0\t") != std::string::npos);
+    TEST_ASSERT_TRUE(first.find("\tir.4=") != std::string::npos);
     TEST_ASSERT_TRUE(first.find("\ttesting=0\n") != std::string::npos);
     rig.passFor(StatusLines::PERIOD_MS * 2);
     status.update();
@@ -646,6 +775,7 @@ int main() {
     RUN_TEST(testCleared);
     RUN_TEST(testValueLines);
     RUN_TEST(testCommands);
+    RUN_TEST(testBallSensors);
     RUN_TEST(testStatusLines);
     return UNITY_END();
 }

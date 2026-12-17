@@ -10,8 +10,6 @@ export interface PortCommand {
 }
 
 export const PORT_COMMANDS: readonly PortCommand[] = [
-  { command: "IR VALUES", values: [], about: "Latest value of every IR channel" },
-  { command: "IR SURVEY", values: [], about: "Measures every IR channel anew: mean and noise" },
   { command: "TEST WATCH", values: [], about: "Values of the operator test's page as a line at each change" },
   { command: "TEST STOP", values: [], about: "Ends the operator test's lines" },
   { command: "TEST OPEN", values: ["<device>"], about: "Opens a device's station, such as solenoids" },

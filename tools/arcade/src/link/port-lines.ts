@@ -10,7 +10,8 @@ export interface PortLine {
 }
 
 const CARD_PREFIX = "CARD ";
-const CARD_DATA = /^CARD DATA (\d+) [0-9a-f]{8}$/;
+// the line ahead of a chunk: its bytes, its checksum and, from GET, its place in the file
+const CARD_DATA = /^CARD DATA (\d+) [0-9a-f]{8}(?: \d+)?$/;
 // A run of bytes this long without a line break is passed on as a line, so a program that never
 // ends its lines, or one that sends binary, cannot fill the memory.
 export const LONGEST_LINE_BYTES = 4096;

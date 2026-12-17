@@ -143,7 +143,8 @@ public:
     /// section.
     /// A list grows by one entry at its end, so a new entry's number equals the list's count. The
     /// value keeps six decimal places. Only a known numeric key and a value of its type and range
-    /// are accepted. The next save() writes it into the file.
+    /// are accepted, and a list's entry takes the rule written with # for every entry. The next
+    /// save() writes it into the file.
     ///
     /// @param key    The key, as for get().
     /// @param value  Lies below VALUE_LIMIT in magnitude.

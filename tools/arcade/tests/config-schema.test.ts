@@ -32,7 +32,7 @@ describe("the schema's problems at their places", () => {
   });
 
   it("names an unknown section and a refused value as warnings, as the firmware skips them", () => {
-    const problems = schemaProblemsAt("ir:\n  channels: 4\nservo:\n  start_deg: 61\n  end_deg: 40\n", true);
+    const problems = schemaProblemsAt("radio:\n  gain: 4\nservo:\n  start_deg: 61\n  end_deg: 40\n", true);
     expect(problems.map((p) => p.line).sort()).toEqual([1, 4]);
     expect(problems.every((p) => !p.broken)).toBe(true);
   });

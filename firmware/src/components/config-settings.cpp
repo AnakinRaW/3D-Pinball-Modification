@@ -1,6 +1,16 @@
 #include "config-settings.h"
 #include "components/config-keys.h"
+#include "logging/logger.h"
 #include <math.h>
+#include <stdio.h>
+
+constexpr size_t KEY_BYTES = 64;   // the longest key of a list entry's value, with its end
+// the values of an entry of ir.channels
+constexpr char IR_CHANNEL[] = "channel";
+constexpr char IR_CLEAR_BUILD[] = "clear_build";
+constexpr char IR_BALL_BUILD[] = "ball_build";
+constexpr char IR_ORDER[] = "order";
+constexpr char IR_DRAIN[] = "drain";
 
 SolenoidDriver::Settings solenoidSettings(const Config& config) {
     static constexpr const char* KEYS[SolenoidDriver::COILS] = {
@@ -55,4 +65,42 @@ Touch::Settings touchSettings(const Config& config) {
     s.rawTop = touchEdge(config, ConfigKey::TOUCH_TOP_EDGE, Touch::RAW_TOP);
     s.rawBottom = touchEdge(config, ConfigKey::TOUCH_BOTTOM_EDGE, Touch::RAW_BOTTOM);
     return s;
+}
+
+/// Gets a whole number of a list's entry, or a default where the entry has none.
+///
+/// @param list      The list's key, such as "ir.channels".
+/// @param index     The entry's number.
+/// @param name      The value's name in the entry, such as "order".
+/// @param fallback  What an entry without the value gets.
+/// @param max       The largest value it gets. A larger value counts as @p max.
+static uint16_t entryNumber(const Config& config, const char* list, uint16_t index,
+                            const char* name, uint16_t fallback, uint16_t max) {
+    char key[KEY_BYTES];
+    snprintf(key, sizeof key, "%s.%u.%s", list, unsigned(index), name);
+    const std::optional<double> value = config.get(key, 0, max);
+    return value.has_value() ? uint16_t(lround(*value)) : fallback;
+}
+
+uint8_t irChannels(const Config& config, IrChannelEntry (&entries)[IrSensing::CHANNELS]) {
+    const uint16_t listed = config.count(ConfigKey::IR_CHANNELS);
+    if (listed > IrSensing::CHANNELS) {
+        logWarning("config", "%s holds %u entries, the first %u are taken", ConfigKey::IR_CHANNELS,
+                   listed, IrSensing::CHANNELS);
+    }
+    const uint8_t n = listed > IrSensing::CHANNELS ? IrSensing::CHANNELS : uint8_t(listed);
+    for (uint8_t i = 0; i < n; ++i) {
+        IrChannelEntry& e = entries[i];
+        // A channel past the last stays past it, so the driver leaves the entry out.
+        const char* list = ConfigKey::IR_CHANNELS;
+        e.channel =
+            uint8_t(entryNumber(config, list, i, IR_CHANNEL, IrSensing::CHANNELS, UINT8_MAX));
+        e.clearBuild = entryNumber(config, list, i, IR_CLEAR_BUILD, 0, IrPhases::FULL_SCALE);
+        e.ballBuild = entryNumber(config, list, i, IR_BALL_BUILD, 0, IrPhases::FULL_SCALE);
+        e.order = uint8_t(entryNumber(config, list, i, IR_ORDER, i, UINT8_MAX));
+        char key[KEY_BYTES];
+        snprintf(key, sizeof key, "%s.%u.%s", list, unsigned(i), IR_DRAIN);
+        e.drain = config.get(key, false);
+    }
+    return n;
 }

@@ -23,6 +23,7 @@
 #include "host/views/post-game/game-over-view.h"
 #include "host/views/stage/launch-card-view.h"
 #include "host/views/test/solenoids-test-view.h"
+#include "host/views/test/ball-sensors-test-view.h"
 #include "host/views/test/card-test-view.h"
 #include "host/views/test/drain-beam-test-view.h"
 #include "host/views/test/lights-test-view.h"
@@ -99,6 +100,11 @@ static_assert(countOf(LightsTestView::ACTIONS) == LightsTestView::OFF + 1, "name
 static_assert(LightsTestView::SINGLE == countOf(LightsTestView::ACTIONS), "names");
 static_assert(LightsTestView::STRIP == LightsTestView::SINGLE + 1, "names");
 static_assert(countOf(CardTestView::ACTIONS) == CardTestView::WRITE + 1, "names");
+static_assert(countOf(BallSensorsTestView::ACTIONS) == BallSensorsTestView::CHOOSE + 1, "names");
+static_assert(BallSensorsTestView::CLEAR == countOf(BallSensorsTestView::ACTIONS), "names");
+static_assert(BallSensorsTestView::ORDER ==
+                  BallSensorsTestView::CLEAR + countOf(BallSensorsTestView::REMOTE) - 1,
+              "names");
 static_assert(countOf(ToggleTestView::ACTIONS) == ToggleTestView::BACK + 1, "names");
 
 struct Row {
@@ -109,6 +115,7 @@ struct Row {
 const Row ROWS[] = {
     {"adapter-dialog", needs(ServiceView::DIALOG_WIDGETS)},
     {"solenoids-test-view", needs(SolenoidsTestView::WIDGETS, SolenoidsTestView::ACTIONS)},
+    {"ball-sensors-test-view", needs(BallSensorsTestView::WIDGETS, BallSensorsTestView::ACTIONS)},
     {"card-test-view", needs(CardTestView::WIDGETS, CardTestView::ACTIONS)},
     {"drain-beam-test-view", needs(DrainBeamTestView::WIDGETS, DrainBeamTestView::ACTIONS)},
     {"lights-test-view", needs(LightsTestView::WIDGETS, LightsTestView::ACTIONS)},
