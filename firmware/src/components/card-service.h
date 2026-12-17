@@ -259,9 +259,9 @@ private:
     uint32_t total = 0;   // its size when the first read ended
     uint32_t sent = 0;    // its bytes sent
     bool sizeSent = false;
-    size_t readAt = 0;           // where the next chunk to send starts in the read
-    size_t readCrcAt = 0;        // the chunk readCrc belongs to, SIZE_MAX for none
-    uint32_t readCrc = 0;        // the checksum of the chunk waiting for room
+    size_t readAt = 0;      // where the next chunk to send starts in the read
+    size_t readCrcAt = 0;   // the chunk readCrc belongs to, SIZE_MAX for none
+    uint32_t readCrc = 0;   // the checksum of the chunk waiting for room
     // LIST
     FileReader directory;     // the directory being listed
     uint32_t nextEntry = 0;   // the entry the next page starts at

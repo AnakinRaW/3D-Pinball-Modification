@@ -17,7 +17,7 @@
 //               file that grows meanwhile at the size it had
 //   get-from    GET with a start sends the file from that byte on, with the size of the whole file
 //   get-large   a file larger than CHUNK_BYTES comes back whole from reads of CHUNK_BYTES, and one
-//               pass sends as many chunks of a read as the link has room for, SENDS_PER_PASS at most
+//               pass sends the chunks of a read the link has room for, SENDS_PER_PASS at most
 //   list        a directory's entries come back over several pages, and a missing one fails
 //   move        a file takes the place of another, and a missing one fails
 //   no-room     an answer without room waits, then leaves once and whole, in order
@@ -173,10 +173,10 @@ struct TestService : StorageService {
 struct FakeLink : io::CommandPort, CardLink {
     std::string sent;
     size_t taken = 0;
-    size_t perRead = 1u << 20;   // the most bytes one read() hands over
-    bool room = true;            // whether an answer finds room
+    size_t perRead = 1u << 20;       // the most bytes one read() hands over
+    bool room = true;                // whether an answer finds room
     size_t answersLeft = SIZE_MAX;   // the answers that still find room
-    std::string received;        // every answer, as the computer reads them
+    std::string received;            // every answer, as the computer reads them
 
     size_t read(uint8_t* to, size_t n) override {
         const size_t k = std::min({n, sent.size() - taken, perRead});
@@ -501,13 +501,17 @@ static void testGetFrom() {
     // A start at the end or past it sends no chunk.
     const std::string size = std::to_string(file.size());
     rig.send("CARD GET /video/a b.rgb\t" + size + "\n");
-    TEST_ASSERT_EQUAL_STRING(("CARD SIZE " + size + "|CARD DONE " + size).c_str(), rig.answers().c_str());
+    TEST_ASSERT_EQUAL_STRING(("CARD SIZE " + size + "|CARD DONE " + size).c_str(),
+                             rig.answers().c_str());
     rig.send("CARD GET /video/a b.rgb\t99999999\n");
-    TEST_ASSERT_EQUAL_STRING(("CARD SIZE " + size + "|CARD DONE " + size).c_str(), rig.answers().c_str());
+    TEST_ASSERT_EQUAL_STRING(("CARD SIZE " + size + "|CARD DONE " + size).c_str(),
+                             rig.answers().c_str());
     rig.send("CARD GET /video/a b.rgb\tlater\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL GET takes a path and the byte to start at", rig.answers().c_str());
+    TEST_ASSERT_EQUAL_STRING("CARD FAIL GET takes a path and the byte to start at",
+                             rig.answers().c_str());
     rig.send("CARD GET video\t0\n");
-    TEST_ASSERT_EQUAL_STRING("CARD FAIL the path is no full path on the card", rig.answers().c_str());
+    TEST_ASSERT_EQUAL_STRING("CARD FAIL the path is no full path on the card",
+                             rig.answers().c_str());
 }
 
 // Counts the chunks in raw answers.
