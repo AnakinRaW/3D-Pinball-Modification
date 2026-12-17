@@ -23,6 +23,9 @@ public:
     /// CS-B.
     static constexpr uint8_t INPUTS = 16;
     static constexpr uint8_t ADC_INPUTS = 2;
+    // The longest read block of one input on the bench, ir-sensing.small-clock. A second input is
+    // read that much earlier, so the block still ends inside its phase.
+    static constexpr uint32_t ADC_READ_NS = 17300;
     static constexpr uint16_t FULL_SCALE = 1023;   // DS21295D: the largest ten-bit reading
 
     /// Sets what reads the sensors. The emitters light while CLOCK is high.

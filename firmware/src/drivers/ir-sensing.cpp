@@ -377,7 +377,7 @@ FLASHMEM bool IrSensing::fake(uint8_t channel, IrFake level) {
         DEBUG_LOG("ir: channel %u has no build values, so it takes no fake", channel);
         return false;
     }
-    const uint16_t bit = uint16_t(1u << at);
+    const uint32_t bit = 1u << at;
     if (level == IrFake::OFF) {
         faked = uint16_t(faked & ~bit);
         return true;

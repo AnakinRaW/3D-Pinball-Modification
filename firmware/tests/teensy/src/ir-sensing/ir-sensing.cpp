@@ -165,8 +165,9 @@ FASTRUN static void countPhase(void*, bool lit, const uint16_t*, uint8_t read) {
 
 // Runs begun phases at every phase length over the first n inputs and fails the test unless each
 // phase gives one whole block inside it, dark and lit in turn, and CLOCK stands low, which leaves
-// the emitters dark, once they stop.
-static bool runPhases(IrPhases& phases, uint8_t n) {
+// the emitters dark, once they stop. A block may start up to earlierUs before the plan's first
+// read.
+static bool runPhases(IrPhases& phases, uint8_t n, uint32_t earlierUs = 0) {
     uint8_t inputs[IrPhases::INPUTS];
     for (uint8_t i = 0; i < n; ++i) {
         inputs[i] = i;
@@ -199,13 +200,13 @@ static bool runPhases(IrPhases& phases, uint8_t n) {
         snprintf(wanted, sizeof wanted,
                  "%lu blocks within %lu, half of them lit, read from %lu us at the earliest to "
                  "%lu us at the latest, none short, missed, past its phase or twice in a phase",
-                 blocks, BLOCKS_SLACK, plan.firstReadUs - 1, plan.phaseUs);
+                 blocks, BLOCKS_SLACK, plan.firstReadUs - earlierUs - 1, plan.phaseUs);
         const uint32_t off = t.blocks > blocks ? t.blocks - blocks : blocks - t.blocks;
         const uint32_t litOff =
             2 * litSeen > t.blocks ? 2 * litSeen - t.blocks : t.blocks - 2 * litSeen;
         if (off > BLOCKS_SLACK || handled != t.blocks || litOff > 1 || t.samePhase != 0 ||
             t.pastPhase != 0 || shortBlocks != 0 || missed != 0 ||
-            t.earliestStartUs + 1 < plan.firstReadUs || t.latestEndUs > plan.phaseUs) {
+            t.earliestStartUs + earlierUs + 1 < plan.firstReadUs || t.latestEndUs > plan.phaseUs) {
             snprintf(seen, sizeof seen,
                      "phase %lu us: %lu blocks, %lu handled, %lu lit, read from %lu to %lu us, "
                      "%lu short, %lu missed, %lu past, %lu twice",
@@ -253,7 +254,10 @@ static void testSmallClock() {
     const uint8_t other[] = {2};
     const bool refused = !smallPhases.start(plan.phaseUs, plan.firstReadUs, twice, sizeof twice) &&
                          !smallPhases.start(plan.phaseUs, plan.firstReadUs, other, sizeof other);
-    const bool good = refused && runPhases(smallPhases, IrPhases::ADC_INPUTS);
+    // The driver reads the first input earlier by one input's read block for each further input.
+    const uint32_t earlierUs =
+        ((IrPhases::ADC_INPUTS - 1) * IrPhases::ADC_READ_NS + ir::NS_PER_US - 1) / ir::NS_PER_US;
+    const bool good = refused && runPhases(smallPhases, IrPhases::ADC_INPUTS, earlierUs);
     smallPhases.end();
     blockInputs = IrPhases::INPUTS;
     if (!refused) {

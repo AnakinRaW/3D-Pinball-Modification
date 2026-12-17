@@ -49,9 +49,6 @@ constexpr uint32_t ADC_AVERAGING = 4;
 // IMXRT1060RM, ADC1 inputs: the pad GPIO_AD_B1_03 under the pin of CS-A is ADC1_IN8, and the
 // pad GPIO_AD_B1_07 under the pin of CS-B is ADC1_IN12.
 constexpr uint32_t ADC_CHANNELS[IrPhases::ADC_INPUTS] = {8, 12};
-// The longest read block of one input on the bench, ir-sensing.small-clock. A second input is
-// read that much earlier, so the block still ends inside its phase.
-constexpr uint32_t ADC_READ_NS = 17300;
 // IMXRT1060RM, ADC HC0: ADCH 11111 starts no conversion.
 constexpr uint32_t ADC_OFF = 31;
 
