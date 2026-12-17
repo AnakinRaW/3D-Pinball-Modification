@@ -160,10 +160,11 @@ static size_t jsonNumber(char* out, size_t room, uint8_t* memory, size_t bytes, 
     return n + 1 < room ? n : 0;
 }
 
-/// Appends a text as JSON.
-static bool appendJsonText(CardAppender& appender, uint8_t* memory, size_t bytes, const char* text,
-                           size_t n) {
-    return appendJson(appender, memory, bytes, JsonString(text, n, true));
+/// Appends a text that ends with a 0 byte as JSON.
+static bool appendJsonText(CardAppender& appender, uint8_t* memory, size_t bytes,
+                           const char* text) {
+    // A static string keeps only its pointer in the document, which reads it up to its 0 byte.
+    return appendJson(appender, memory, bytes, JsonString(text, true));
 }
 
 /// Appends literal text, such as the punctuation between the header's values.
@@ -552,22 +553,28 @@ void ReplayRecorder::add(uint64_t at, const Field* fields, size_t count) {
 
 bool ReplayRecorder::header(const Game& game, uint32_t seed) {
     size_t bytes = 0;
-    if (links.config != nullptr && !links.config(configText, configRoom, bytes)) {
+    // The text keeps a byte for the 0 that ends it, since the config writes none and the buffer
+    // holds what the last game's config left behind it.
+    const size_t textRoom = configRoom > 0 ? configRoom - 1 : 0;
+    if (links.config != nullptr && !links.config(configText, textRoom, bytes)) {
         logWarning(WHO, "%s holds no config, it takes more than %u bytes", current,
-                   unsigned(configRoom));
+                   unsigned(textRoom));
         bytes = 0;
+    }
+    if (configRoom > 0) {
+        configText[bytes] = '\0';
     }
     const char* firmware = links.firmware != nullptr ? links.firmware : "";
     return appendText(appender, "{\n  \"format\": ") &&
-           appendJsonText(appender, json, sizeof json, RUN_FORMAT, strlen(RUN_FORMAT)) &&
+           appendJsonText(appender, json, sizeof json, RUN_FORMAT) &&
            appendText(appender, ",\n  \"version\": ") &&
            appendJson(appender, json, sizeof json, RUN_VERSION) &&
            appendText(appender, ",\n  \"firmware\": ") &&
-           appendJsonText(appender, json, sizeof json, firmware, strlen(firmware)) &&
+           appendJsonText(appender, json, sizeof json, firmware) &&
            appendText(appender, ",\n  \"config\": ") &&
-           appendJsonText(appender, json, sizeof json, configText, bytes) &&
+           appendJsonText(appender, json, sizeof json, configRoom > 0 ? configText : "") &&
            appendText(appender, ",\n  \"game\": ") &&
-           appendJsonText(appender, json, sizeof json, game.id(), strlen(game.id())) &&
+           appendJsonText(appender, json, sizeof json, game.id()) &&
            appendText(appender, ",\n  \"seed\": ") &&
            appendJson(appender, json, sizeof json, seed) &&
            appendText(appender, ",\n  \"events\": [\n");

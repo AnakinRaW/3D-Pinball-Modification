@@ -385,6 +385,24 @@ static void testFile() {
     TEST_ASSERT_EQUAL_UINT32(2, rig.recorder.nextNumber());
 }
 
+static void testConfigEnd() {
+    Rig rig;
+    rig.begin();
+    // A longer config of an earlier game and bytes no game wrote stand behind the text.
+    memset(configText, 'x', sizeof configText);
+    configYaml = "host:\n  muted: false\n";
+    const TestGame game("free-play", "Free Play");
+    GPT2_CNT = 1000;
+    rig.recorder.started(game, 1234, GPT2_CNT);
+    GPT2_CNT = 1500;
+    rig.recorder.entered(GameHost::Phase::STOPPED, GPT2_CNT);
+    rig.drain();
+    JsonDocument run;
+    TEST_ASSERT_TRUE(deserializeJson(run, rig.file(rig.recorder.path())) ==
+                     DeserializationError::Ok);
+    TEST_ASSERT_EQUAL_STRING(configYaml.c_str(), run["config"].as<const char*>());
+}
+
 static void testSchema() {
     JsonDocument schema;
     TEST_ASSERT_TRUE(deserializeJson(schema, besideTest("../../src/host/replay.schema.json")) ==
@@ -724,6 +742,7 @@ int main() {
     RUN_TEST(testName);
     RUN_TEST(testNumber);
     RUN_TEST(testFile);
+    RUN_TEST(testConfigEnd);
     RUN_TEST(testSchema);
     RUN_TEST(testTime);
     RUN_TEST(testLost);

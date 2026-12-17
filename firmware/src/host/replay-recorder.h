@@ -57,7 +57,7 @@ public:
     /// @param bytes       The size of @p buffer, of which the largest power of two is used.
     /// @param configText  Takes the config's text while a game starts, CONFIG_BYTES as the design
     ///                    sizes it. It stays with the recorder for its whole life.
-    /// @param configRoom  The size of @p configText.
+    /// @param configRoom  The size of @p configText. The config's text takes one byte less.
     ReplayRecorder(StorageService& storage, uint8_t* buffer, size_t bytes, char* configText,
                    size_t configRoom, const Links& links);
 
