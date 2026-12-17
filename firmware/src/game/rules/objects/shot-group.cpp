@@ -205,6 +205,9 @@ void ShotGroup::enter() {
 void ShotGroup::resetPlayer(uint8_t p) {
     states[p] = State{};
     if (p == player()) {
+        // A new game starts with the player in hand, so the next check counts that player's
+        // changes whoever played last.
+        seenPlayer = p;
         rules.scheduler.cancelAll(*this);
         count(states[p].layers);
     }

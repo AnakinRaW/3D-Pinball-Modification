@@ -1,14 +1,16 @@
 // Reads a game's files for the Arcade as the firmware reads a game of the card. The firmware's
 // loader fills the definition from the files, and the interpreter checks it against the lamps of
-// the machine config setUp() read and against the firmware's slides. The Arcade shows every mistake
-// with its file, its line and its column, and draws the game's rules from the definition. Node runs
-// the same check as a command.
+// the machine config setUp() read and against the firmware's slides. A game that passes the check
+// goes through the rule analysis, whose findings are warnings. The Arcade shows every mistake and
+// every warning with its file, its line and its column, and draws the game's rules from the
+// definition. Node runs the same check as a command.
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <cstdlib>
 #include <map>
 #include <new>
 #include <string>
+#include <vector>
 #include "components/file-system.h"
 #include "components/rotating-sea-lion.h"
 #include "components/screen.h"
@@ -18,9 +20,12 @@
 #include "game/game-lights.h"
 #include "game/game.h"
 #include "game/machine.h"
+#include "analysis/random-play.h"
+#include "analysis/rule-analysis.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "game/rules/loader/game-keys.h"
 #include "game/rules/loader/game-loader.h"
+#include "host/file-system-access.h"
 #include "host/views/view-files.h"
 #include "simulator.h"
 
@@ -105,18 +110,38 @@ struct TextService : StorageService {
     void pause() override { serveNext(); }
 };
 
-/// Collects every mistake as an object for JavaScript.
+/// Gets a problem as an object for JavaScript.
+///
+/// @param severity  "mistake" or "warning".
+/// @param seed      The seed of the run that showed it, null for none.
+val problemOf(const FileProblem& p, const char* severity, val seed) {
+    val problem = val::object();
+    problem.set("file", std::string(p.file));
+    problem.set("line", p.line);
+    problem.set("column", p.column);
+    problem.set("text", std::string(p.text));
+    problem.set("severity", std::string(severity));
+    problem.set("entry", p.entry == nullptr ? val::null() : val(std::string(p.entry)));
+    val also = val::null();
+    if (p.alsoFile != nullptr) {
+        also = val::object();
+        also.set("file", std::string(p.alsoFile));
+        also.set("line", p.alsoLine);
+        also.set("column", p.alsoColumn);
+    }
+    problem.set("also", also);
+    problem.set("seed", seed);
+    return problem;
+}
+
+/// Collects every mistake and every warning as an object for JavaScript.
 struct ProblemList final : FileReport {
     void found(const FileProblem& p) override {
-        val problem = val::object();
-        problem.set("file", std::string(p.file));
-        problem.set("line", p.line);
-        problem.set("column", p.column);
-        problem.set("text", std::string(p.text));
-        list.call<void>("push", problem);
+        list.call<void>("push", problemOf(p, severity, val::null()));
     }
 
     val list = val::array();
+    const char* severity = "mistake";   // what the problems found from now on are
 };
 
 TextCard card;
@@ -136,6 +161,7 @@ char textRoom[GameLoader::TEXT_BYTES];
 alignas(GameInterpreter) uint8_t room[sizeof(GameInterpreter)];
 GameInterpreter* engine = nullptr;
 std::string engineId;
+RuleAnalysis analysis;
 
 /// Fills the interpreter's definition from the game's files on the card.
 class LoadedFiles : public GameSource {
@@ -335,29 +361,41 @@ val rulesOf(const GameDefinition& d) {
     return out;
 }
 
+/// Gets the machine the games are checked against and played on, with the lamps of the machine
+/// config setUp() read.
+Machine& gameMachine() {
+    static GameLights lights(simulatorLamps());
+    static Machine machine{screen, sounds,  simulatorLamps(), player,
+                           files,  seaLion, viewFiles(),      &lights};
+    return machine;
+}
+
 /// Reads a game from its files as the firmware reads /games/<id> on the card, and checks it.
 ///
 /// @param id         The game's folder, such as "star-hunt".
 /// @param gameFiles  The game's files as text by their paths inside its folder, such as
-///                   "modes/base.yml".
+///                   "modes/base.yml". A file that holds no text, such as a picture, is "".
 /// @return           {title, problems, rules}: the title game.yml gives, every mistake of the files
-///                   and the check with its file, line, column and text, and the rules the files
-///                   hold, null where a file could not be read.
+///                   and the check and every warning of the rule analysis, each with its file,
+///                   line, column, text, severity "mistake" or "warning", the entry a warning
+///                   concerns, a second place or null, and seed null, and the
+///                   rules the files hold, null where a file could not be read.
 /// @note             The lamps are those of the machine config setUp() read.
 val checkGame(std::string id, val gameFiles) {
-    static GameLights lights(simulatorLamps());
-    static Machine machine{screen, sounds,  simulatorLamps(), player,
-                           files,  seaLion, viewFiles(),      &lights};
+    Machine& machine = gameMachine();
     static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles(),
-                             &lights);
+                             machine.lights);
     static const bool mounted = service.mount();
     (void)mounted;
     card.files.clear();
     const val paths = val::global("Object").call<val>("keys", gameFiles);
     const uint32_t count = paths["length"].as<uint32_t>();
+    std::vector<std::string> names(count);
+    std::vector<std::string> contents(count);
     for (uint32_t i = 0; i < count; ++i) {
-        const std::string path = paths[i].as<std::string>();
-        card.files["/games/" + id + "/" + path] = gameFiles[path].as<std::string>();
+        names[i] = paths[i].as<std::string>();
+        contents[i] = gameFiles[names[i]].as<std::string>();
+        card.files["/games/" + id + "/" + names[i]] = contents[i];
     }
     if (engine != nullptr) {
         engine->stop();
@@ -368,13 +406,123 @@ val checkGame(std::string id, val gameFiles) {
     ProblemList problems;
     LoadedFiles source(loader, engineId.c_str(), problems);
     engine = new (room) GameInterpreter(engineId.c_str(), engineId.c_str(), source);
-    if (source.read) {
-        engine->check(machine, problems);
+    if (source.read && engine->check(machine, problems)) {
+        std::vector<GameFile> gameFileList(count);
+        for (uint32_t i = 0; i < count; ++i) {
+            gameFileList[i] = GameFile{names[i].c_str(), contents[i].c_str()};
+        }
+        problems.severity = "warning";
+        analysis.analyse(*engine, gameFileList.data(), gameFileList.size(), problems);
     }
     val out = val::object();
     out.set("title", std::string(loader.title()));
     out.set("problems", problems.list);
     out.set("rules", source.read ? rulesOf(*engine->rules()) : val::null());
+    return out;
+}
+
+constexpr uint32_t PLAY_US_PER_MS = 1000;
+
+/// Moves the clock of the computer tests' fakes, which the game reads, and serves the card.
+struct FakeClock final : PlayClock {
+    void pass(uint32_t nowUs) override {
+        GPT2_CNT = nowUs;
+        fakeMillis = nowUs / PLAY_US_PER_MS;
+        // The card serves at once, so a run reads the same as every other run of its seed.
+        while (service.serveNext()) {
+        }
+    }
+};
+
+/// Collects every finding of the runs as an object for JavaScript, a warning with its seed.
+struct PlayList final : PlayReport {
+    void found(const FileProblem& p, bool seeded, uint32_t seed) override {
+        list.call<void>("push", problemOf(p, "warning", seeded ? val(seed) : val::null()));
+    }
+
+    val list = val::array();
+};
+
+/// Reads and checks a game as checkGame() does, then plays it @p runs times with random events.
+///
+/// @param runs  Up to RandomPlay::RUNS_MAX.
+/// @param seed  The first run's seed. The runs after it take the seeds that follow.
+/// @return      {problems, runs, handlers, modes, awards, spread}: the warnings of the runs, each
+///              with the seed that repeats it or null for one of every run, the runs played, the
+///              runs each handler, mode and award ran in, and the score each mode paid in the runs
+///              it ran in. problems holds the check's mistakes alone where it found one, and runs
+///              is 0.
+val playGame(std::string id, val gameFiles, uint32_t runs, uint32_t seed) {
+    const val checked = checkGame(id, gameFiles);
+    val out = val::object();
+    const val problems = checked["problems"];
+    const uint32_t count = problems["length"].as<uint32_t>();
+    for (uint32_t i = 0; i < count; ++i) {
+        if (problems[i]["severity"].as<std::string>() == "mistake") {
+            out.set("problems", problems);
+            out.set("runs", 0);
+            return out;
+        }
+    }
+    static FakeClock clock;
+    static RandomPlay* play = nullptr;
+    alignas(RandomPlay) static uint8_t playRoom[sizeof(RandomPlay)];
+    if (play != nullptr) {
+        play->~RandomPlay();
+    }
+    play = new (playRoom) RandomPlay(*engine, gameMachine(), clock);
+    const uint32_t clockUs = GPT2_CNT;
+    const uint32_t clockMs = fakeMillis;
+    FileSystemAccess::use(files, engine->id());
+    PlayList findings;
+    const uint16_t played = play->play(
+        uint16_t(runs > RandomPlay::RUNS_MAX ? RandomPlay::RUNS_MAX : runs), seed, findings);
+    GPT2_CNT = clockUs;
+    fakeMillis = clockMs;
+    const GameDefinition& d = *engine->rules();
+    val handlers = val::array();
+    for (uint16_t i = 0; i < d.handlerCount; ++i) {
+        val e = val::object();
+        e.set("event", text(d.handlers[i].event));
+        e.set("at", place(d.handlers[i].at));
+        e.set("runs", play->handlerRuns(i));
+        handlers.call<void>("push", e);
+    }
+    val modes = val::array();
+    val spread = val::array();
+    for (uint8_t m = 0; m < d.modeCount; ++m) {
+        val e = val::object();
+        e.set("name", text(d.modes[m].name));
+        e.set("runs", play->modeRuns(m));
+        modes.call<void>("push", e);
+        const RandomPlay::Spread& s = play->spread(m);
+        val r = val::object();
+        r.set("mode", text(d.modes[m].name));
+        r.set("runs", s.runs);
+        r.set("mean", s.runs == 0 ? 0.0 : double(s.total) / s.runs);
+        r.set("low", double(s.low));
+        r.set("high", double(s.high));
+        spread.call<void>("push", r);
+    }
+    val awards = val::array();
+    for (uint8_t o = 0; o < d.objectCount; ++o) {
+        if (d.objects[o].kind != RuleKind::AWARDS) {
+            continue;
+        }
+        for (int32_t k = 0; k < d.objects[o].target && k < AwardList::AWARDS_MAX; ++k) {
+            val e = val::object();
+            e.set("list", text(d.objects[o].name));
+            e.set("award", k);
+            e.set("runs", play->awardRuns(o, uint8_t(k)));
+            awards.call<void>("push", e);
+        }
+    }
+    out.set("problems", findings.list);
+    out.set("runs", played);
+    out.set("handlers", handlers);
+    out.set("modes", modes);
+    out.set("awards", awards);
+    out.set("spread", spread);
     return out;
 }
 
@@ -393,4 +541,5 @@ val firmwareRules(std::string id) {
 EMSCRIPTEN_BINDINGS(game_check) {
     emscripten::function("checkGame", &checkGame);
     emscripten::function("firmwareRules", &firmwareRules);
+    emscripten::function("playGame", &playGame);
 }

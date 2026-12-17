@@ -1143,6 +1143,7 @@ The program `game-rules` checks the classes that carry a game file's rules: [tim
 | `award-when` | computer | Give awards from an ordered list with an award shut, open it again, draw from a weighted list with one award shut, then give from a list with every award shut | The shut award is passed over and goes out once it opens, the weighted list never draws it, and the list with every award shut gives nothing and raises nothing |
 | `group-events` | computer | Hit a group's shot that is out and one that is lit, then light a shot on two layers and rove one layer | The hit and the collection raise the group's events with the shot's place, and roving moves only that layer's light |
 | `times-given` | computer | Start and restart a timer with a time given, then start it without one, and start a hurry-up with its values, its end and its span given, then without them | Each start runs the time given, and a start without one runs the time the timer and the hurry-up were made with |
+| `group-new-game` | computer | Light a group while the second player is up, then start a new game with the first player and light the group again | The group completes in both games |
 | `players` | computer | Run a timer, a hurry-up, counters and a group for one player, change to another player and back | Each player keeps the states of every rule, the first player's timer and hurry-up stand still and run on from where they stood, and the change raises no group's event |
 | `hears` | computer | Ask a shot, a group, a counter, an accrual and a sequence for the events they take, then hand a shot an event whose id shares its event's place in the set | Each rule names its events and no other, and the shared place changes nothing. Every other test hands a rule only the events it names |
 
@@ -1207,6 +1208,27 @@ The program `game-loader` checks the loader that reads a game's files from the c
 | `replay` | computer | Write free play again as game files, then hand the C++ game and the files the same events with one seed | Both name the same values for their slides, and both reach the same players, scores and running modes after every event |
 | `card-figures` | computer | Read a game whose card lines name a variable, a negative variable, a counter's target, a timer's time, a mode's timeout, a number setting and a setting with options in braces, and one line with a brace left open. Fill each line with the defaults, then with other settings' values, then read a line that names a figure the game lacks | The open brace and the unknown name are each reported with their line. The amounts take commas, a time gives seconds or milliseconds, a setting gives its value or its option's name, and a brace left open or a name the game lacks stays as written |
 | `large-game` | computer | Read Polar Circus, the rules of two games in one game, from the test's folder, check it against the lamps of the machine config the firmware carries, start it and pass the green ramp | The game passes its check without a mistake. Both of its base modes run, and the ramp scores and starts the tryouts |
+
+### Rule analysis
+
+The program `rule-analysis` checks the [game check](game-check.md): the rule analysis and the runs with random events, on small games that each hold one fault, on a card that the computer tests fake.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `clean` | computer | Analyse a game without a fault, then play it 20 times | The analysis and the runs find nothing, the base mode runs in every run and scores |
+| `reach` | computer | Analyse games with a mode nothing starts, a start on a source the machine lacks, a handler's condition, a mode's `done_when` and an intro's `done_when` on a value nothing changes, and a `done_when` that holds at the mode's start | Each fault gives its warning at its file, line and column |
+| `unused` | computer | Analyse a game with a group, a timer, a variable, a setting and a file nothing names, a game that raises an event nobody hears and a group of modes with one mode | Each part gives its warning at its place, and the score, which the game changes, gives none |
+| `loops` | computer | Analyse an event that raises itself, one that raises itself under a condition, and a mode that stops in its own start | The loops name their events and the condition that ends one, without a place in the text, and the mode is reported at its handler |
+| `stacking` | computer | Analyse a mode that takes an event a lower mode needs, two modes of one priority, a lamp under a mode that always runs and nine modes that light one shot | Each gives its warning naming the modes involved, and the taken event's warning names its handler as the entry and the lower handler as the second place |
+| `balls` | computer | Analyse a ball save without an end and an extra ball at every ball's end | Both are reported at their handlers |
+| `card` | computer | Analyse rule card lines that name a shot no mode lights, a mode that never starts and nothing | Each line gives its warning |
+| `overflow` | computer | Play 20 runs of a game whose event raises itself, from seed 5 | One warning names the event, counts 20 of 20 runs and carries seed 5 |
+| `ball-limit` | computer | Play a game whose ball save never ends | The ball is reported at its time limit once, with the first run's seed, its ball, its player and the mode that ran |
+| `number` | computer | Play a game whose score rises past the range of a 64-bit number | The score is reported at its place with a seed |
+| `coverage` | computer | Play a game with a mode nothing starts, then a game whose second award never opens | The mode, its handler and the award are reported without a seed, and the counts give the runs each one ran in |
+| `handler-place` | computer | Ask for the place of each handler of a game with two modes, and of one past the last | Each handler gives the line and column of its key, the one past the last gives the game's file with line 0 |
+| `watch` | computer | Hand the rules a watcher, play the game, then start a game of it | The watcher sees no event of the runs and sees the events of the game after them |
+| `repeat` | computer | Play four seeds one at a time, then the four in one call, twice, in a game whose score depends on a machine variable | Each call scores the same as the single runs |
 
 ## Main program
 

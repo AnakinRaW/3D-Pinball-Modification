@@ -1,15 +1,32 @@
 // The firmware's loader and the interpreter's check as a WebAssembly module, which read a game's files
 // as the machine reads a game of the card: every mistake with its file, its line and its column, and
-// the rules the files hold. The lamps a game names are those of the machine config.
+// the rules the files hold. A game without a mistake goes through the rule analysis, whose findings
+// are warnings, and playGame() plays it with random events. The lamps a game names are those of the
+// machine config.
 import type { GameEntry } from "../model/games";
 import { loadSimulator } from "./lights";
 
-// a mistake of a game's files or of its check, its place counted from 1, or 0 for the whole file
+// a mistake of a game's files or of its check, or a warning of the rule analysis or of the runs, its
+// place counted from 1, or 0 for the whole file
 export interface GameProblem {
   file: string;
   line: number;
   column: number;
   text: string;
+  severity: "mistake" | "warning"; // a mistake keeps the game from starting
+  entry: string | null; // the entry a warning concerns without its place, such as "mode comet"
+  also: RulePlace | null; // a second place that explains a warning
+  seed: number | null; // the seed of the run that repeats a finding of playGame()
+}
+
+// what playGame() finds in its runs; runs is 0 where the check found a mistake
+export interface GamePlay {
+  problems: GameProblem[];
+  runs: number;
+  handlers?: { event: string; at: RulePlace; runs: number }[];
+  modes?: { name: string; runs: number }[];
+  awards?: { list: string; award: number; runs: number }[];
+  spread?: { mode: string; runs: number; mean: number; low: number; high: number }[]; // the score a mode paid in the runs it ran in
 }
 
 // where an entry stands in the game's files
@@ -138,6 +155,7 @@ export interface GameCheckModule {
   setUp(configYml: string): boolean;
   checkGame(id: string, files: Record<string, string>): GameCheck;
   firmwareRules(id: string): GameRules | null;
+  playGame(id: string, files: Record<string, string>, runs: number, seed: number): GamePlay;
 }
 
 // the module, loaded and set up with the machine config once
@@ -168,4 +186,9 @@ export function checkGame(m: GameCheckModule, game: GameEntry): GameCheck {
 // A problem as a line: "modes/base.yml:3:1: text", without the place where it has none.
 export function problemLine(p: GameProblem): string {
   return p.line > 0 ? `${p.file}:${p.line}:${p.column}: ${p.text}` : `${p.file}: ${p.text}`;
+}
+
+// The problems that keep a game from starting.
+export function mistakesOf(check: GameCheck | undefined): GameProblem[] {
+  return check?.problems.filter((p) => p.severity === "mistake") ?? [];
 }
