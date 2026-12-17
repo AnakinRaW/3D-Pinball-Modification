@@ -89,7 +89,7 @@ What a channel delivers is one number: the LED-on reading minus the LED-off read
 
 | Issue | Reason | Change |
 |---|---|---|
-| One channel catches the ball sometimes and misses it sometimes, while its neighbors are reliable. The jump is there, but too small to threshold against | Too little IR comes back: that sensor sits further from the ball, at a worse angle, or over a duller patch | Make its emitter brighter: that channel's **220 Ω → 150 Ω**, raising it from 9.3 to about 13.4 mA nominal, 14.9 mA worst case |
+| One channel catches the ball sometimes and misses it sometimes, while its neighbors are reliable. The jump is there, but too small to threshold against | Too little IR comes back: that sensor sits further from the ball, at a worse angle, or over a duller patch | Make its emitter brighter: that channel's **220 Ω → 150 Ω**, raising it from 9.4 to about 13.7 mA nominal, 15.2 mA worst case |
 | One channel sits near the top of its range whether a ball is there or not, so a ball cannot push it any higher. It either never reports one or reports one permanently | Ambient IR alone already drives the phototransistor to its limit, leaving no headroom for the reflection | Make it less sensitive: that channel's **4.7 kΩ → 2.2 kΩ**, or 1.5 kΩ where that is not enough. The same photocurrent then produces less voltage, so the range opens up again |
 
 ### Limits
@@ -100,19 +100,21 @@ A swap has to pass two checks.
 
 | Resistor | Range | Set by |
 |---|---|---|
-| Emitter | <u>56 Ω</u> … 434 Ω | **Below:** the emitter burns out. At V<sub>OUT</sub> max and V<sub>F</sub> min its current passes the 40 mA that its I<sub>F</sub> absolute maximum leaves at the sensors' highest temperature. **Above:** the emitter current drops below the 4 mA the detector is characterized at. The datasheet says nothing about what comes back there |
+| Emitter, QRE1113 | <u>57 Ω</u> … 220 Ω | **Below:** the emitter burns out. At V<sub>OUT</sub> max and the hot V<sub>F</sub> its current passes the 37.5 mA that its power rating leaves at the sensors' highest temperature. **Above:** the datasheet characterizes the detector at 20 mA only, which no channel reaches. 220 Ω is the largest value the bench tested |
+| Emitter, OPB608A | <u>74 Ω</u> … 100 Ω | **Below:** the emitter burns out past the 34 mA its power rating leaves at the sensors' highest temperature. **Above:** at 220 Ω the bench saw no ball |
+| Emitter, stock board | <u>53 Ω</u> … 434 Ω | **Below:** the emitter burns out past the 40 mA that its I<sub>F</sub> absolute maximum leaves at the sensors' highest temperature. **Above:** the emitter current drops below the 4 mA the detector is characterized at. The datasheet says nothing about what comes back there |
 | Pull-down | 1 kΩ … 5 kΩ | **Below:** the gap between a ball and a clear track shrinks into the noise. At 1 kΩ, 36.6 µA gives about 11 steps of a ten-bit read. **Above:** the converter cannot read a source this large in the time it has and mixes one channel into the next. The same room light also makes more voltage, until it alone fills the range a ball would need |
 
 *The <u>underlined</u> bound destroys hardware when crossed; the others stop the channel from working and damage nothing.*
 
 #### 2. For the whole board
 ```
-Σ (2269 mV / R_emitter)  +  Σ (3449 mV / (1585 Ω + R_pull-down))  +  I_fixed  MUST BE ≤  I_supply
+Σ (U_R / R_emitter)  +  Σ (3449 mV / (1585 Ω + R_pull-down))  +  I_fixed  MUST BE ≤  I_supply
 
-where  I_supply = 250 mA and I_fixed = 18.6 mA  fed from the Teensy's 3V3 pin
-       I_supply = 500 mA and I_fixed =  8.3 mA  fed from the module
-
-Both have to pass.
+where  U_R = 2314 mV on a QRE1113, 2269 mV on a stock board, 2539 mV on the OPB608A
+       I_supply = 500 mA and I_fixed =  8.3 mA  fed from the module, all channels
+       I_supply = 250 mA and I_fixed = 18.6 mA  fed from the Teensy's 3V3 pin on the
+                                               bench, eight channels at most
 ```
 
 ## Pin allocation
@@ -132,9 +134,9 @@ The library publishes events. Two event kinds, one level query and initializatio
 
 | | |
 |---|---|
-| `Detected` | a ball has arrived over a channel |
-| `Released` | the ball has gone again |
-| `State getState(channel, out ms)` | the current state, and how long the channel has held it, for logic that asks rather than reacts |
+| `BALL_DETECTED` | a ball has arrived over a channel |
+| `BALL_RELEASED` | the ball has gone again |
+| `getState()` | the current state, and how long the channel has held it, for logic that asks rather than reacts |
 
 Both events carry the channel and the moment of detection. They go into the event queue that [`input-handling.md`](../../firmware/input-handling.md) describes. `Released` also carries the dwell in milliseconds.
 
@@ -205,7 +207,7 @@ A channel resolves to ten bits, one step of 3.3 mV at V<sub>REF</sub> max.
 
 ### Supply and input filter
 
-With sixteen channels the board draws up to 222 mA. All of it enters through the socket of the supply module. In the machine the module feeds that socket. On the bench the Teensy's 3V3 pin feeds it. The bench case is sized against the 250 mA that pin allows. Whatever else of this modification hangs on the Teensy shares it.
+With sixteen channels the board draws up to 240 mA. All of it enters through the socket of the supply module. In the machine the module feeds that socket. On the bench the Teensy's 3V3 pin feeds it, with eight channels at most. The bench case is sized against the 250 mA that pin allows. Whatever else of this modification hangs on the Teensy shares it.
 
 In normal operation a [**Pololu D24V5F3**](https://www.pololu.com/product/2842) step-down module sits in that socket. The machine's 5 V from the [power board](../power/design.md) feeds it. It holds 3.3 V within 4 % and carries 500 mA. Its input works down to 3.4 V, which the rail stays above even while the bumper solenoids fire.
 
@@ -243,7 +245,7 @@ The D24V5F3 plugs into a socket on the board and takes the power board's 5 V on 
 
 > The D24V5F3 has no reverse-voltage protection. A plug one pin off puts 5 V on the 3V3 rail. The marked plug is checked against the module's pin names before power goes on.
 
-VOUT powers the IR board and U3's side 2: in the machine from the D24V5F3, on the bench from the Teensy's 3V3 pin. Side 1 takes the Teensy's 3.3 V, so it can never drive MISO above the Teensy's rail. Side 1 costs the Teensy up to 10.3 mA. On the bench both supplies leave that one pin: 233 mA at sixteen channels against the 250 mA it allows.
+VOUT powers the IR board and U3's side 2: in the machine from the D24V5F3, on the bench from the Teensy's 3V3 pin. Side 1 takes the Teensy's 3.3 V, so it can never drive MISO above the Teensy's rail. Side 1 costs the Teensy up to 10.3 mA. On the bench both supplies leave that one pin: 159 mA at eight channels against the 250 mA it allows.
 
 The cable to the Teensy has eight conductors on a plug that cannot go in reversed. [`pin-assignment.md`](../../pin-assignment.md) holds the Teensy pin allocation.
 
@@ -251,30 +253,30 @@ The cable to the Teensy has eight conductors on a plug that cannot go in reverse
 
 | Signal | J-IR-TEENSY pin at the Teensy motherboard | J-IR-TEENSY pin at the IR isolator board | Direction |
 |---|---|---|---|
-| GND | 1 | 8 | the Teensy's ground, to U3's GND1 and C3 alone |
+| GND | 1 | 1 | the Teensy's ground, to U3's GND1 and C3 alone |
 | SCK | 2 | 2 | Teensy to the board |
-| CLOCK | 3 | 6 | Teensy to the board |
+| CLOCK | 3 | 3 | Teensy to the board |
 | CS-A | 4 | 4 | Teensy to the board |
 | CS-B | 5 | 5 | Teensy to the board |
-| MOSI | 6 | 3 | Teensy to the board |
+| MOSI | 6 | 6 | Teensy to the board |
 | MISO | 7 | 7 | board to the Teensy, through U3 |
-| 3V3 | 8 | 1 | the Teensy's rail, supplying U3's side 1 |
+| 3V3 | 8 | 8 | the Teensy's rail, supplying U3's side 1 |
 
 Two cables join the boards: six conductors for U1's lines and the supply, five for U2's lines and CLOCK.
 
 | Signal | J-IR-ISO pin at the IR isolator board | J-IR-ISO pin at the IR board | IR board end |
 |---|---|---|---|
-| 3V3 | 1 | 6 | the board's rail, supplying U3's side 2 and R36 |
-| SCK (board) | 2 | 5 | U1 |
+| GND | 1 | 1 | the board's ground, to U3's GND2 and C4 |
+| CS-A (board) | 2 | 2 | U1 |
 | MOSI (board) | 3 | 3 | U1 |
-| CS-A (board) | 4 | 2 | U1 |
-| ADC-DOUT | 5 | 4 | R37 |
-| GND | 6 | 1 | the board's ground, to U3's GND2 and C4 |
-| SCK (board) | 7 | 11 | U2 |
-| MOSI (board) | 8 | 9 | U2 |
-| CS-B (board) | 9 | 8 | U2 |
-| CLOCK (board) | 10 | 7 | R33 |
-| ADC-DOUT | 11 | 10 | R38 |
+| ADC-DOUT | 4 | 4 | R37 |
+| SCK (board) | 5 | 5 | U1 |
+| 3V3 | 6 | 6 | the board's rail, supplying U3's side 2 and R36 |
+| CLOCK (board) | 7 | 7 | R33 |
+| CS-B (board) | 8 | 8 | U2 |
+| MOSI (board) | 9 | 9 | U2 |
+| ADC-DOUT | 10 | 10 | R38 |
+| SCK (board) | 11 | 11 | U2 |
 
 Each sensor board takes three conductors, wired identically:
 
@@ -310,8 +312,9 @@ The two boards need these parts beyond the Teensy 4.1 and the sensor boards.
 | Qty | Part | Type | Use |
 |---|---|---|---|
 | 1 | Resistor 47 Ω | | **R39.** With C6 the ripple filter in the supply branch of the two converters. At 1.4 mA it drops 66 mV and dissipates 92 µW |
-| up to 13 | Resistor 220 Ω | | **R4 … R16.** LED current limit, one per channel. Mandatory, the sensor board has none |
+| up to 12 | Resistor 220 Ω | | **R5 … R16.** LED current limit, one per channel. Mandatory, the sensor board has none |
 | 3 | Resistor 100 Ω | | **R1 … R3**, the three channels the stock sensor boards sit on. Same position, brighter emitter |
+| 1 | Resistor 100 Ω | | **R4**, the scoop's channel with the OPB608A |
 | 2 | Resistor 1.2 kΩ | | **R37, R38** at each converter's DOUT pin, bounding the current should both converters drive that net at once |
 | 2 | Resistor 2.2 kΩ | | **R33** limits the current into Q1's gate. **R34** sits on the isolator board and limits the current in the MISO line should the Teensy pin and U3 ever drive against each other. Both hold U3's output inside its 2 mA figure |
 | up to 16 | Resistor 4.7 kΩ | | **R17 … R32.** Signal pull-down, one per channel position, fitted whether or not a sensor is connected |
@@ -321,7 +324,7 @@ The two boards need these parts beyond the Teensy 4.1 and the sensor boards.
 | 1 | Six-channel digital isolator | ISO7761F, SOIC-16 wide, on an adapter | **U3**, on the isolator board. Five channels from the Teensy to the IR board and DOUT back, one supply pin per side |
 | 1 | Logic-level MOSFET, N-channel | IRL540N, TO-220 | Shared LED switch **Q1** |
 | 4 | Ceramic 100 nF | | **C1, C2** at each converter's VDD; **C3** at U3's VCC1, **C4** at its VCC2, both on the isolator board |
-| 1 | Ceramic 22 µF, X5R or X7R, 10 V or more, ≥ 11 µF at 3.3 V bias | radial MLCC | **C5.** Bulk at the 3V3 entry. Carries the 202 mA phase-start step until the regulator responds |
+| 1 | Ceramic 22 µF, X5R or X7R, 10 V or more, ≥ 11 µF at 3.3 V bias | radial MLCC | **C5.** Bulk at the 3V3 entry. Carries the 220 mA phase-start step until the regulator responds |
 | 1 | Ceramic 22 µF, X5R or X7R, 10 V or more, ≥ 11 µF at 3.3 V bias | radial MLCC | **C6.** At the converters' VDD pins, behind R39: gives the regulator's ripple a path to ground, the power-save bursts at 9 kHz included, and is the bypass their sheet asks for at the pin |
 | 1 | Connector, 8-pin | | **J-IR-TEENSY** to the Teensy, on the isolator board |
 | 1 | Connector, 11-pin | | **J-IR-ISO** between the two boards, in housings of 6 and 5 pins on each board |
@@ -336,11 +339,24 @@ The sensors beyond the three that come out of the stock machine sit on boards bu
 
 | Qty | Part | Type | Use |
 |---|---|---|---|
-| up to 13 | Reflective photointerrupter | not yet chosen | Emitter and detector |
+| up to 12 | Reflective sensor | QRE1113 | Emitter and detector, channels 5 to 16 |
+| 1 | Reflective sensor | OPB608A | Emitter and detector of the scoop, channel 4 |
 
-#### The detector for these boards is not settled
+#### The detector for these boards
 
-The stock GP2S700HCP is a leadless package which is hard to hand-solder. Thus, the modification favors through-hole sensors. The two candidates are the **OPB606A/OPB606C** and the **QRE1113**. The OPB606A and the OPB606C are sensitivity grades of one sensor. The A is the more sensitive one.
+The stock GP2S700HCP is a leadless package which is hard to hand-solder, so the rebuilt boards take through-hole sensors. The QRE1113 sits on every rebuilt board but the scoop's. The OPB608A sits in the scoop, where its package fits and the ball lies close to the sensor.
+
+The three sensors were compared on the bench under the same conditions. One board, one patch, one ball and the same room light served each, fed from the Teensy's 3.3 V and read with a 4.7 kΩ pull-down. The jump is the reading with a ball lying on the sensor minus the clear reading, in steps of the ten-bit converter. The noise is that of one value on the clear track.
+
+| Sensor | Emitter resistor | Jump | Noise |
+|---|---|---|---|
+| QRE1113 | 220 Ω | 119 steps | 0.5 steps |
+| QRE1113 | 100 Ω | 241 steps | 0.8 steps |
+| OPB608A | 220 Ω | none | |
+| OPB608A | 100 Ω | 44 steps | 0.45 steps |
+| GP2S700HCP, stock board | 100 Ω | 660 steps | 0.4 steps |
+
+The QRE1113 keeps 220 Ω, where its jump stands far above the noise. The OPB608A needs 100 Ω. Its phototransistor answers weak light disproportionately little, so halving the resistor raised its jump from nothing to 44 steps.
 
 #### The new sensor boards get no collector resistor
 
@@ -368,12 +384,18 @@ T_A       at the sensors, an open frame with no heat
 V_OUT     the module holds 3.3 V within 4 %      3.168 … 3.432 V
           the module's VOUT and GND pins pass one
           socket contact each, 20 mΩ, and drop at
-          the board's 222 mA                      8.9 mV
-          rail min with the bus on              = 3.159 V
+          the board's 240 mA                      9.6 mV
+          rail min with the bus on              = 3.158 V
           rail max, the module's 3.432 V carried
           with 0.5 % on top as the working bound = 3.449 V
-V_F       LED forward voltage, Figure 3 of the sensor datasheet,
-          read at the current each case settles at:
+V_F       LED forward voltage, read at the current each case settles at.
+          QRE1113, Figure 8, on the twelve rebuilt boards at 220 Ω:
+          25 °C             1.22 V at 10 mA, 1.29 V at 20 mA,
+                            1.46 V at 50 mA
+          75 °C             1.13 V at 10 mA, 1.20 V at 20 mA,
+                            1.39 V at 50 mA
+          table maximum     1.6 V at 20 mA
+          GP2S700HCP, Figure 3, on the three stock boards:
           25 °C curve       1.09 V at 1 mA, 1.25 V at 10 mA,
                             1.32 V at 20 mA, 1.46 V at 50 mA
           75 °C curve       1.18 V at 10 mA, 1.38 V at 50 mA,
@@ -381,27 +403,35 @@ V_F       LED forward voltage, Figure 3 of the sensor datasheet,
           table maximum     1.4 V at 20 mA
           the stock board's diode-range reading of 1.082 V is
           the 25 °C curve at the meter's 0.86 mA
+          OPB608A, on the scoop's board:
+          table minimum     1.0 V at 20 mA, 25 °C
+          hot               1.0 − (1.29 − 1.20)    = 0.91 V, taken to fall
+                            as the QRE1113's does from 25 to 75 °C
 V_DS      drop across Q1, a full bus of sixteen channels:
           IRL540N, 56 mΩ on the typical 3.0 V
-          curve                               = 11.3 mV
-          IRL540N, 0.1 Ω estimated            =   20 mV
+          curve                               = 12.3 mV
+          IRL540N, 0.1 Ω estimated            =   22 mV
           each case below names the one it takes
 
-U_R       across the emitter resistor, three cases, V_DS and V_F at the
-          extreme that hurts each, V_F at the current the case
-          settles at:
-          3.300 − 1.24 − 0.011                = 2.049 V  nominal, Q1 typical,
-                                                         25 °C curve at 9.3 mA
-          3.449 − 1.18 − 0                    = 2.269 V  most current: V_OUT max,
-                                                         75 °C curve at 10.3 mA, and
+U_R       across the emitter resistor of a QRE1113 channel, three cases,
+          V_DS and V_F at the extreme that hurts each:
+          3.300 − 1.22 − 0.012                = 2.068 V  nominal, Q1 typical,
+                                                         25 °C at 10 mA, the lowest
+                                                         current Figure 8 plots
+          3.449 − 1.135 − 0                   = 2.314 V  most current: V_OUT max,
+                                                         75 °C at 10.5 mA, and
                                                          R_DS(on) has no specified minimum
-          3.159 − 1.4 − 0.020                 = 1.739 V  least current: V_OUT min,
+          3.158 − 1.6 − 0.022                 = 1.536 V  least current: V_OUT min,
                                                          table maximum, the IRL540N estimate
+          the most current on the other two sensors:
+          3.449 − 1.18 − 0                    = 2.269 V  stock board, 75 °C curve at 10 mA
+          3.449 − 0.91 − 0                    = 2.539 V  scoop, the OPB608A hot
 
-I_LED     U_R / 220 Ω                          =  9.3 mA nominal
-                                               = 10.3 mA worst case
-                                               =  7.9 mA least
+I_LED     U_R / 220 Ω, the QRE1113 channels    =  9.4 mA nominal
+                                               = 10.5 mA worst case
+                                               =  7.0 mA least
           U_R / 100 Ω, the three stock channels = 22.7 mA worst case
+          U_R / 100 Ω, the scoop's channel      = 25.4 mA worst case
 I_C       V_OUT max / 4.7 kΩ, no collector load = 0.73 mA per channel
 I_ADC     per converter, 550 µA IDD max
           plus 150 µA VREF drain               =  0.7 mA
@@ -409,15 +439,16 @@ I_ADC     per converter, 550 µA IDD max
 I_ISO     the 3.3 V DC maximums with every input
           at its supply, side 2            =  6.9 mA
                             side 1             = 10.3 mA
-I_BUS     thirteen × I_LED worst case plus
-          three × the stock channels' 22.7 mA  =  202 mA at sixteen channels
+I_BUS     twelve × 10.5 mA, three × the stock
+          channels' 22.7 mA and the scoop's 25.4 mA =  220 mA at sixteen channels
 I_TOT     I_BUS + N × I_C + I_ADC per converter
-          fitted + I_ISO side 2                =  222 mA at sixteen channels
-                                               =   96 mA at eight, U2 unfitted
-          both sides from the Teensy on the bench =  233 mA at sixteen channels
+          fitted + I_ISO side 2                =  240 mA at sixteen channels
+                                               =  149 mA at eight, U2 unfitted
+          both sides from the Teensy on the bench =  159 mA at eight, the most
+                                                         the bench runs
 ```
 
-V<sub>DS</sub> is taken at the bus current it helps produce. The loop closes in one step because V<sub>DS</sub> is 1.2 % of U<sub>R</sub> at the bound it sets.
+V<sub>DS</sub> is taken at the bus current it helps produce. The loop closes in one step because V<sub>DS</sub> is 1.4 % of U<sub>R</sub> at the bound it sets.
 
 ### I_fixed, the board's draw beside the emitters and the channel nodes
 
@@ -428,21 +459,23 @@ from the module, side 1 still on the Teensy
   I_ADC 1.4 + I_ISO side 2 6.9                     =   8.3 mA against 500 mA
   what the emitters may draw                               479 mA
 from the Teensy's 3V3 pin, both isolator sides out of it
+  on the bench, eight channels at most
   I_ADC 1.4 + I_ISO side 1 10.3 + side 2 6.9       =  18.6 mA against 250 mA
-  what the emitters may draw                               219 mA
+  what the emitters may draw                               225 mA
 ```
 
-The Teensy case is tighter by more than a factor of two: 219.6 mA is left for the emitters against 479.9 mA. Thirteen channels at 220 Ω and three at 100 Ω spend 202 mA of that, which pays for three of them dropped to 150 Ω.
+The module feeds all sixteen channels in the machine, which leaves 479.9 mA for the emitters. Twelve channels at 220 Ω and four at 100 Ω spend 220 mA of that. The Teensy's 3V3 pin feeds one converter's eight channels at most on the bench.
 
 ### Dissipation, one line per part
 
 The resistors are checked against the kit's 0.25 W and Q1 against its junction limit.
 
 ```
-Q1        (202 mA)² × 0.1 Ω, the estimate          =  4.1 mW → junction 40.3 °C
+Q1        (220 mA)² × 0.1 Ω, the estimate          =  4.8 mW → junction 40.3 °C
           at 62 °C/W, of 175 °C
-220 Ω     (10.3 mA)² × 220 Ω                       = 23.4 mW → 9.4 % of 0.25 W
+220 Ω     (10.5 mA)² × 220 Ω                       = 24.3 mW → 9.7 % of 0.25 W
 100 Ω     (22.7 mA)² × 100 Ω, the three stock channels = 51.5 mW → 21 % of 0.25 W
+          (25.4 mA)² × 100 Ω, the scoop's channel  = 64.5 mW → 26 % of 0.25 W
 4.7 kΩ    (3.449 V)² / 4.7 kΩ, node at its ceiling =  2.5 mW → 1.0 %
 R36       (0.325 mA)² × 9.5 kΩ, a DOUT held low    =  1.0 mW → 0.40 %
 R35       (3.375 V)² / 100 kΩ, gate at V_OUT max   =  114 µW
@@ -455,41 +488,45 @@ R34       no DC current while MISO is an input     =     0
 ### 220 Ω, LED series resistor
 
 ```
-P     = I_LED worst² × 220 Ω                  ≈ 23 mW  → the kit's 0.25 W is 10.7× that
-        at the lower knob bound, 37 mA through 56 Ω ≈ 79 mW  → 31 % of 0.25 W
-        the lower bound of 53 Ω is derived under the knob bounds below
+P     = I_LED worst² × 220 Ω                  ≈ 24 mW  → the kit's 0.25 W is 10.3× that
+        at the lower knob bound, 31 mA through 68 Ω ≈ 66 mW  → 26 % of 0.25 W
+        the lower bound of 57 Ω is derived under the knob bounds below
 ```
 
-V<sub>F</sub> rises with the current. Figure 3 gives 1.25 V at 10 mA and 1.46 V at 50 mA on the 25 °C curve and 1.18 and 1.38 V on the 75 °C curve. The table gives 1.2 V typical and 1.4 V maximum at 20 mA. The stock board's diode-range reading of 1.082 V sits on the 25 °C curve at the meter's 0.86 mA. I<sub>F</sub> absolute maximum is 50 mA up to 25 °C. Figure 1 falls straight from there to 10 mA at 85 °C, so 40 mA stands at the 40 °C the sensors are bounded at. The worst case sits 3.9× inside that on the channels at 220 Ω and 1.8× on the three at 100 Ω.
+V<sub>F</sub> rises with the current and falls with the temperature. The QRE1113's Figure 8 plots it against the ambient temperature at 10, 20 and 50 mA. Its table gives 1.2 V typical and 1.6 V maximum at 20 mA. The emitter is rated for 50 mA continuous and 75 mW, derated by 1.00 mW/°C above 25 °C. That leaves 60 mW at the 40 °C the sensors are bounded at. At the table maximum of V<sub>F</sub> the 60 mW are reached at 37.5 mA, under the 50 mA rating. The worst case of the channels at 220 Ω sits 3.6× inside that.
 
-R<sub>min</sub> pairs the **lowest** published V<sub>F</sub> with the **highest** regulator output. Both push up the current the LED has to survive. At 56 Ω the current settles at 37 mA on the 75 °C curve. The wall is the 40 mA the LED takes at 40 °C. It sits at 53 Ω.
+The OPB608A's sheet gives the same ratings with a derating of 1.08 mW/°C, which leaves 58.8 mW at 40 °C. At its V<sub>F</sub> maximum of 1.7 V that is 34 mA, and the scoop's worst case sits 1.4× inside it. The sheet plots V<sub>F</sub> against temperature for a typical unit only. The hot V<sub>F</sub> is therefore taken to fall from the 1.0 V table minimum as the typical curve falls at 20 mA from 20 to 80 °C.
+
+The stock boards' GP2S700HCP holds its 50 mA up to 25 °C, and its Figure 1 falls straight from there to 10 mA at 85 °C. That leaves 40 mA at 40 °C, which the three stock channels at 100 Ω stay 1.8× inside.
+
+R<sub>min</sub> pairs the **lowest** V<sub>F</sub> with the **highest** regulator output. Both push up the current the LED has to survive. At 68 Ω the current reaches 31 mA on the QRE1113's 75 °C reading. The wall is the 37.5 mA the QRE1113 takes at 40 °C. It sits at 57 Ω.
 
 ### Q1 is an IRL540N
 
-Q1 is an IRL540N switching 202 mA. Its sheet specifies R<sub>DS(on)</sub> only from V<sub>GS</sub> = 4.0 V, all as maxima at I<sub>D</sub> = 15 to 18 A: 0.044 Ω at 10 V, 0.053 Ω at 5.0 V, 0.063 Ω at 4.0 V. The gate gets `V_rail × 100 kΩ / 102.2 kΩ` across R33 and R35, 3.091 V at V_OUT min. Fig. 1's typical 3.0 V curve gives 56 mΩ below that, a drop of 11.3 mV, which the nominal case takes. **0.1 Ω is an estimate above that curve, not a reading**. The least-current case is quoted at the 20 mV it gives. At 1 Ω instead, the drop would be 202 mV, 8.9 % of U<sub>R</sub>, which the per-channel calibration absorbs. V<sub>GS(th)</sub> is 1.0 V min and 2.0 V max, so 3.3 V turns the part on with 1.3 V over the worst-case threshold.
+Q1 is an IRL540N switching 220 mA. Its sheet specifies R<sub>DS(on)</sub> only from V<sub>GS</sub> = 4.0 V, all as maxima at I<sub>D</sub> = 15 to 18 A: 0.044 Ω at 10 V, 0.053 Ω at 5.0 V, 0.063 Ω at 4.0 V. The gate gets `V_rail × 100 kΩ / 102.2 kΩ` across R33 and R35, 3.091 V at V_OUT min. Fig. 1's typical 3.0 V curve gives 56 mΩ below that, a drop of 12.3 mV, which the nominal case takes. **0.1 Ω is an estimate above that curve, not a reading**. The least-current case is quoted at the 22 mV it gives. At 1 Ω instead, the drop would be 220 mV, 9.5 % of U<sub>R</sub>, which the per-channel calibration absorbs. V<sub>GS(th)</sub> is 1.0 V min and 2.0 V max, so 3.3 V turns the part on with 1.3 V over the worst-case threshold.
 
 ### Phase-start droop
 
-Turning the LED bus on steps the rail load from 20.0 mA to 222.2 mA. The output capacitance carries the step until the module's control loop reacts. The peak droop is the step against the closed-loop output impedance at the crossover frequency, `ΔI / (2π · f_c · C)`. The ISL85415 on the module runs with internal compensation, since the [Pololu schematic](../../datasheets/D24V5Fx-Pololu-schematic.pdf) ties COMP to VCC. [FN8373.2](../../datasheets/ISL85415-Renesas.pdf) publishes no bandwidth for that case. Its guidance for external compensation keeps `f_c` under 100 kHz and reaches 75 kHz in the worked example. This design takes 20 kHz as the pessimistic reading.
+Turning the LED bus on steps the rail load from 20.0 mA to 239.7 mA. The output capacitance carries the step until the module's control loop reacts. The peak droop is the step against the closed-loop output impedance at the crossover frequency, `ΔI / (2π · f_c · C)`. The ISL85415 on the module runs with internal compensation, since the [Pololu schematic](../../datasheets/D24V5Fx-Pololu-schematic.pdf) ties COMP to VCC. [FN8373.2](../../datasheets/ISL85415-Renesas.pdf) publishes no bandwidth for that case. Its guidance for external compensation keeps `f_c` under 100 kHz and reaches 75 kHz in the worked example. This design takes 20 kHz as the pessimistic reading.
 
 ```
-ΔI            I_TOT lit 222.2 mA − I_TOT dark 20.0 mA     =  202 mA
+ΔI            I_TOT lit 239.7 mA − I_TOT dark 20.0 mA     =  220 mA
 C_module      two 10 µF on VOUT per the Pololu schematic,
               derated to half under DC bias, as FN8373.2
               itself advises for ceramics               =   10 µF
 C5            22 µF, derated the same way               =   11 µF
 Droop         ΔI / (2π · f_c · C), C5 fitted, 21 µF:
-              at 75 kHz                                 =   20 mV
-              at 20 kHz                                 =   77 mV
-              module alone, 10 µF, at 20 kHz            =  161 mV
-              module alone, at 10 kHz                   =  322 mV
+              at 75 kHz                                 =   22 mV
+              at 20 kHz                                 =   83 mV
+              module alone, 10 µF, at 20 kHz            =  175 mV
+              module alone, at 10 kHz                   =  350 mV
 ```
 
-Figures 47 and 48 of FN8373.2 show the part's load transient for a 500 mA step at 800 kHz, on an output capacitance the figures do not state: about 160 mV from power-save and about 95 mV from PWM, recovered within 200 µs. Scaled to 202 mA that is 38 to 65 mV, the order of the 77 mV above. The rail's minimum with the bus on is 3.159 V, so the converters' 2.7 V floor stands 382 mV below the droop with C5 fitted. On the module's capacitance alone at 10 kHz it stands 137 mV below. The droop costs the emitter 77 mV of the 2269 mV across the emitter resistor, 3.4 % of the current. That loss lasts for the first tens of µs of the lit phase. The first channel is read 270 µs into it.
+Figures 47 and 48 of FN8373.2 show the part's load transient for a 500 mA step at 800 kHz, on an output capacitance the figures do not state: about 160 mV from power-save and about 95 mV from PWM, recovered within 200 µs. Scaled to 220 mA that is 42 to 70 mV, the order of the 83 mV above. The rail's minimum with the bus on is 3.158 V, so the converters' 2.7 V floor stands 375 mV below the droop with C5 fitted. On the module's capacitance alone at 10 kHz it stands 109 mV below. The droop costs the emitter 83 mV of the 2314 mV across the emitter resistor, 3.6 % of the current. That loss lasts for the first tens of µs of the lit phase. The first channel is read 270 µs into it.
 
 ### What C5 does
 
-C5 halves the excursion R39 and C6 have to settle before the first read. Its ESR adds `ΔI × ESR` to the step. The ESR therefore stays under 0.4 Ω to keep that inside the 77 mV droop. An aluminum electrolytic at 2 Ω would put 404 mV there. In the dark phase the module runs in power-save. There FN8373.2 has a comparator hold the output in a band of 1 %, 33 mV at 3.3 V, refilled by bursts of pulses of about 300 mA. Figure 45 shows about 40 mV peak to peak at 20 mA with a burst every 80 µs. The comparator sets that band, which C5 leaves unchanged. C5 trims the overshoot of the last pulse of each burst, `Q_pulse / C`, from about 23 to 11 mV. It also stretches the burst period from about 28 to 46 µs at the 20 mA the dark phase draws with every channel at its maximum.
+C5 halves the excursion R39 and C6 have to settle before the first read. Its ESR adds `ΔI × ESR` to the step. The ESR therefore stays under 0.4 Ω to keep that inside the 83 mV droop. An aluminum electrolytic at 2 Ω would put 439 mV there. In the dark phase the module runs in power-save. There FN8373.2 has a comparator hold the output in a band of 1 %, 33 mV at 3.3 V, refilled by bursts of pulses of about 300 mA. Figure 45 shows about 40 mV peak to peak at 20 mA with a burst every 80 µs. The comparator sets that band, which C5 leaves unchanged. C5 trims the overshoot of the last pulse of each burst, `Q_pulse / C`, from about 23 to 11 mV. It also stretches the burst period from about 28 to 46 µs at the 20 mA the dark phase draws with every channel at its maximum.
 
 ### Load release overshoots by the same order
 
@@ -507,7 +544,7 @@ An inductor or a ferrite bead in place of R39 works at 500 kHz and does nothing 
 
 ### Why the dark reading is subtracted as it stands
 
-The converter reports `1024 × V_IN / V_REF`, where V<sub>REF</sub> is the rail. Between the two phases the rail load steps by 202 mA. V<sub>REF</sub> therefore differs between them by the module's load regulation plus the drop across its socket. The dark reading is thus taken against a slightly different ruler than the lit one. Scaling it by the ratio of the two rail voltages would remove that.
+The converter reports `1024 × V_IN / V_REF`, where V<sub>REF</sub> is the rail. Between the two phases the rail load steps by 220 mA. V<sub>REF</sub> therefore differs between them by the module's load regulation plus the drop across its socket. The dark reading is thus taken against a slightly different ruler than the lit one. Scaling it by the ratio of the two rail voltages would remove that.
 
 ### Nothing scales the dark reading
 
@@ -522,7 +559,7 @@ bound      the reading stays usable while the residual
            holds under one step of 1024                 = 3.2 mV of rail difference
 ```
 
-After each 202 mA step the module also has to land in the same mode, PWM or power-save. Otherwise the difference does not repeat and no constant covers it. The mode changes where the inductor goes into discontinuous conduction, at half its ripple current `ΔI_L = (V_IN − V_OUT) · V_OUT / (V_IN · L · f)`. With the 22 µH and 500 kHz of the D24V5F3 that is 51 mA. The dark phase at 20 mA sits a factor of two and a half below it. The lit phase at 222 mA sits a factor of four above it.
+After each 220 mA step the module also has to land in the same mode, PWM or power-save. Otherwise the difference does not repeat and no constant covers it. The mode changes where the inductor goes into discontinuous conduction, at half its ripple current `ΔI_L = (V_IN − V_OUT) · V_OUT / (V_IN · L · f)`. With the 22 µH and 500 kHz of the D24V5F3 that is 51 mA. The dark phase at 20 mA sits a factor of two and a half below it. The lit phase at 240 mA sits a factor of four and a half above it.
 
 The LED current is the rail less a forward voltage that stays put. The signal therefore follows the rail 1.6 times over, `3.30 / 2.05`. The reference follows the rail once. The reading thus moves by 0.6 of the rail's relative movement, ±2.4 % over the module's 4 % window. The rail stands the same in every lit phase, so the per-channel calibration takes up that factor. It changes nothing from one cycle to the next.
 
@@ -631,7 +668,7 @@ Headroom          U_max = the rail, no collector load     =  3.449 V at V_OUT ma
 Resolution        36.6 µA × 4.7 kΩ = 0.172 V               ≈ 54 steps of 1024 at V_REF nominal
                                                               52 steps at V_REF max
                   × 96 % swing at the first read            ≈ 50 steps
-Ambient headroom  saturates at 3.159 V / 6.285 kΩ          ≈ 503 µA  at V_OUT min
+Ambient headroom  saturates at 3.158 V / 6.285 kΩ          ≈ 503 µA  at V_OUT min
                   at 10 kΩ instead                         ≈ 273 µA  → 4.7 kΩ has 1.8× the margin
 Settling          τ at the fitted pull-down, measured       =   70 µs
                   t_r/t_f max 100 µs at R_L = 1 kΩ         → ≈ 470 µs at 4.7 kΩ (10 to 90 %)
@@ -672,7 +709,7 @@ Below that instant the decaying dark trace still sits above the rising lit trace
 
 The ball signal is measured. A stock sensor board sat at its installed position over the track, with 100 Ω in the emitter line and the 4.7 kΩ pull-down. It was read with a ball on the track and with the track clear, each against its dark reading. [The sensor board's notes](../../research/Rokr/2_ir-reflective-sensor-p33.md) hold the four readings. The ball leaves 172 mV across the pull-down, of which 165 mV stands at the first read.
 
-The datasheet characterizes I<sub>C</sub> at 60 µA minimum and 410 µA maximum, at I<sub>F</sub> = 4 mA, V<sub>CE</sub> = 2 V and d = 4 mm against an aluminum-evaporated mirror on glass. It carries no curve of I<sub>C</sub> against forward current, so that condition and this one cannot be converted into each other. The emitters here run at 20.5 mA, 5.13× the characterizing current. The 9 mm ball also returns far less than a mirror. Scaled linearly back to 4 mA the measurement is 7.14 µA against that 60 µA minimum. The ball accounts for the gap. The measurement holds at 25 °C. Figure 4 puts the collector current at 92 % of that at the 40 °C the sensors are bounded at. The LED's falling V<sub>F</sub> gives 1 to 2 % of it back.
+The datasheet characterizes I<sub>C</sub> at 60 µA minimum and 410 µA maximum, at I<sub>F</sub> = 4 mA, V<sub>CE</sub> = 2 V and d = 4 mm against an aluminum-evaporated mirror on glass. It carries no curve of I<sub>C</sub> against forward current, so that condition and this one cannot be converted into each other. The emitters here run at 20.5 mA, 5.12× the characterizing current. The 9 mm ball also returns far less than a mirror. Scaled linearly back to 4 mA the measurement is 7.14 µA against that 60 µA minimum. The ball accounts for the gap. The measurement holds at 25 °C. Figure 4 puts the collector current at 92 % of that at the 40 °C the sensors are bounded at. The LED's falling V<sub>F</sub> gives 1 to 2 % of it back.
 
 A smaller pull-down is faster and more tolerant of ambient light, and less sensitive. At the 270 µs read instant 4.7 kΩ carries 165 mV against 80 mV at 2.2 kΩ. Above the fitted value the signal keeps climbing. The acquisition window ends the sweep rather than the settling.
 
@@ -701,24 +738,28 @@ The pull-down alone limits the phototransistor branch. That holds on a stock boa
 Each is the point at which the design stops being safe or stops working.
 
 ```
-220 Ω  lower bounds take V_OUT max and the 75 °C curve of
-        Figure 3 for V_F, read at the current each case lands on:
-                             U_R at 40 mA = 3.449 − 1.35           = 2.097 V
-        lower, one channel   R = 2.097 V / 40 mA (I_F max at 40 °C) =  53 Ω
-                             56 Ω is the E12 value above it, also
+Emitter  lower bounds take V_OUT max and the hot V_F, read at the
+        current each case lands on:
+        QRE1113, one channel U_R at 37.5 mA = 3.449 − 1.330         = 2.119 V
+                             R = 2.119 V / 37.5 mA (60 mW at 40 °C) =  57 Ω
+                             68 Ω is the E12 value above it, also
                              at 5 % under its value
+        OPB608A              R = 2.539 V / 34 mA (58.8 mW at 40 °C) =  74 Ω
+        stock board          U_R at 40 mA = 3.449 − 1.35           = 2.097 V
+                             R = 2.097 V / 40 mA (I_F max at 40 °C) =  53 Ω
         lower, every channel N × I(R) + N × I_C + I_ADC + I_ISO ≤ I_supply,
-                             I(R) solved with V_F from the curve.
-                             The bench case governs, so the bound is the
-                             Teensy's 3V3 pin with both isolator sides on it:
-                             at N = 8, I_supply 250 mA             =   76 Ω
-                             at N = 16, I_supply 250 mA            =  163 Ω
-                             the module alone would reach 72 Ω at N = 16,
-                             which the bench case does not allow
-        the upper bound takes the smallest U_R, V_OUT min and V_F max:
-                             U_R = 3.159 − 1.4 − 0.020             = 1.739 V
-        upper                datasheet characterizes I_C at I_F = 4 mA:
-                             R = 1.739 V / 4 mA                    =  434 Ω
+                             I(R) solved with V_F from the QRE1113's
+                             75 °C reading:
+                             the module, N = 16, I_supply 500 mA   =   73 Ω
+                             the Teensy's 3V3 pin on the bench with
+                             both isolator sides, N = 8, 250 mA    =   78 Ω
+        upper, QRE1113       the datasheet characterizes I_C at I_F = 20 mA
+                             only, which no channel reaches. 220 Ω is the
+                             largest value the bench tested
+        upper, stock board   the smallest U_R, V_OUT min and V_F max:
+                             U_R = 3.158 − 1.4 − 0.022             = 1.736 V
+                             datasheet characterizes I_C at I_F = 4 mA:
+                             R = 1.736 V / 4 mA                    =  434 Ω
 
 4.7 kΩ lower                 resolution at a 36.6 µA delta:
                              1 kΩ → 37 mV → 11.1 steps of 3.30 mV, at V_REF max
@@ -729,7 +770,7 @@ Each is the point at which the design stops being safe or stops working.
                              503 µA at 4.7 kΩ
         supply              at the 1 kΩ bound, 1.33 mA per channel, and
                              sixteen of those with I_BUS, I_ADC and
-                             I_ISO side 2                          =  232 mA
+                             I_ISO side 2                          =  249 mA
                              so this knob alone cannot break the budget
 
 R33    lower                R = 3.3 V / 2 mA                       = 1.73 kΩ
@@ -773,8 +814,8 @@ The IRL540N gives I<sub>GSS</sub> as 100 nA maximum at V<sub>GS</sub> = ±16 V. 
 Each of those walls has one standard value inside it:
 
 ```
-100 Ω    above the 53 Ω single-channel bound  → 22 mA solving V_F on the LED's curve, 47 mW
-390 Ω    below the 434 Ω characterizing point → 4.5 mA at the weakest corner
+100 Ω    above the stock board's 53 Ω bound   → 22 mA solving V_F on the LED's curve, 47 mW
+390 Ω    below the stock board's 434 Ω bound  → 4.5 mA at the weakest corner
 2.2 kΩ   twice the 1 kΩ resolution floor      → 80 mV, 24 steps per 36.6 µA
 4.7 kΩ   under the 5.19 kΩ acquisition wall   → 7.6 τ of window, 503 µA of headroom
 ```
@@ -786,7 +827,7 @@ The effective signal is `I × R × swing(R)`. τ grows with R, so from 4.7 kΩ u
 | R | τ | swing at the first read | effective signal at 36.6 µA | ambient light that maxes the channel out | acquisition window |
 |---|---|---|---|---|---|
 | 1 kΩ | 15 µs | 100 % | 37 mV | 1222 µA | 23.6 τ |
-| 2.2 kΩ | 33 µs | 100 % | 80 mV | 835 µA | 14.0 τ |
+| 2.2 kΩ | 33 µs | 100 % | 80 mV | 834 µA | 14.0 τ |
 | **4.7 kΩ** | 70 µs | 96 % | 165 mV | 503 µA | 7.6 τ |
 | 10 kΩ | 149 µs | 68 % | 249 mV | 273 µA | 3.8 τ, under the 6.9 τ ten bits need |
 

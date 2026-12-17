@@ -35,6 +35,9 @@ const STATUS = [
   "ambient=25",
   "toggle=1",
   "lost=3",
+  "ir.4=0",
+  "ir.9=1",
+  "ir.2=2",
   "testing=1",
 ].join("\t");
 
@@ -106,6 +109,13 @@ describe("the Devices page", () => {
     expect($("[data-gauge=ambient] b")!.textContent).toBe("25%");
     expect($("[data-gauge=toggle]")!.getAttribute("data-position")).toBe("1");
     expect($("[data-value=lost]")!.textContent).toContain("3");
+    // the ball sensors in the read order, the one with the ball lit and the failed one red
+    expect(all("[data-gauge=sensors] [data-sensor]").map((s) => [s.textContent, s.getAttribute("data-state")])).toEqual([
+      ["4", "clear"],
+      ["9", "ball"],
+      ["2", "failed"],
+    ]);
+    expect($("[data-value=balls-on]")!.textContent).toBe("1 ball on a sensor");
   });
 
   it("flashes a coil at a pull it starts while the page shows, the scoop as much as a bumper", async () => {

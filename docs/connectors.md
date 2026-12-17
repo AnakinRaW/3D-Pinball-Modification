@@ -31,7 +31,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | IR sensing | input of the D24V5F3 | 2 | soldered | The module has no reverse-voltage protection. VIN, GND and VOUT sit in one row |
 | | the D24V5F3 on the IR board | 4 | socket header | The module stays pluggable. On the bench the Teensy's 3V3 feeds the socket in its place |
 | | J-IR-TEENSY at the Teensy motherboard | 5 and 3 | XH header | The board's lines to the Teensy, with the Teensy's 3V3 and GND, in two housings |
-| | J-IR-TEENSY at the isolator board | 8 | pin header | The cable ends in one Dupont housing, which takes the lines in the isolator's order |
+| | J-IR-TEENSY at the isolator board | 8 | pin header | The cable ends in one Dupont housing, with each line on the pin of the same number as at the motherboard |
 | | J-S1 to J-S16 | 3 each | pin header | 3.3 V, with no Teensy pin behind it. The stock sensors' cables end in Dupont plugs. A new sensor board's cable is soldered at the sensor |
 | Solenoids | J-COIL-PWR of the coil board | 2 | XH header | The coils' current |
 | | J-COIL-TEENSY of the coil board, both ends | 3 | XH header | The bumpers' three triggers |

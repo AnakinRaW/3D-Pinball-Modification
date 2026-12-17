@@ -22,7 +22,7 @@ public:
     /// The driver's two profiles.
     static constexpr uint8_t AMBIENT_CEILING = 128;
     static constexpr Profile PROFILE_3A = {2, AMBIENT_CEILING, 255, 2000};
-    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2920};
+    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2900};
 
     struct Settings {
         uint8_t adapterA = 3;

@@ -38,8 +38,8 @@ The build takes these values from the resistor kit:
 | Value | Qty | Where |
 |---|---|---|
 | 47 Ω | 1 | R39 on the IR board |
-| 100 Ω | 3 | R1 to R3 on the IR board, for the three stock sensor boards |
-| 220 Ω | up to 14 | R4 to R16 on the IR board for the rebuilt sensor boards, R2 on the Teensy motherboard for the break beam's emitter |
+| 100 Ω | 4 | R1 to R3 on the IR board for the three stock sensor boards, R4 for the scoop's OPB608A |
+| 220 Ω | up to 13 | R5 to R16 on the IR board for the QRE1113 sensor boards, R2 on the Teensy motherboard for the break beam's emitter |
 | 330 Ω | 7 | R4 to R6 on each lighting board, R91 on the solenoid sense board |
 | 1.2 kΩ | 8 | R1 on the Teensy motherboard, R11 to R13 on the solenoid coil board, R14 on the scoop board, R2 on the servo board, R37 and R38 on the IR board |
 | 2.2 kΩ | 9 | R1 to R3 on each lighting board, R3 on the servo board, R33 and R34 on the IR board |
@@ -60,8 +60,8 @@ The build takes these values from the resistor kit:
 | ST STP160N3LL, TO-220* | 1 | N-channel MOSFET, Q1 on the power board, the reverse-polarity switch | [`datasheets/STP160N3LL-ST.pdf`](datasheets/STP160N3LL-ST.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=STP160N3LL) |
 | onsemi BC550C, TO-92 | 1 | NPN transistor, Q1 on the display board, which switches the backlight | [`datasheets/BC546-BC550-onsemi.pdf`](datasheets/BC546-BC550-onsemi.pdf) | [DigiKey](https://www.digikey.de/en/products/result?keywords=BC550C) |
 | Taiwan Semiconductor 1N5819, DO-41 | 6 | Schottky diode: D1 to D4 across the coils, D1 on the Teensy motherboard in front of VIN, D2 from the Teensy's VUSB hole to its VIN pin | [`datasheets/1N5817-1N5819-TSC.pdf`](datasheets/1N5817-1N5819-TSC.pdf) | [DigiKey](https://www.digikey.de/en/products/detail/taiwan-semiconductor-corporation/1N5819-R0G/7357079) |
-| onsemi QRE1113 | up to 13 | Reflective sensor, through-hole, for the rebuilt IR sensor boards | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/detail/onsemi/QRE1113/2175990) |
-| TT Electronics OPB606A | up to 13 | Reflective sensor, through-hole, for the rebuilt IR sensor boards. The OPB606C is its less sensitive grade | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/detail/tt-electronics-optek-technology/OPB606A/498715) |
+| onsemi QRE1113 | up to 12 | Reflective sensor, through-hole, for the rebuilt IR sensor boards on channels 5 to 16 | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/detail/onsemi/QRE1113/2175990) |
+| TT Electronics OPB608A | 1 | Reflective sensor, through-hole, for the scoop's IR sensor board on channel 4 | [`parts/ir-reflective/design.md`](parts/ir-reflective/design.md#rebuilt-sensor-boards) | [DigiKey](https://www.digikey.de/en/products/result?keywords=OPB608A) |
 | Kingbright AM4457F3C | 1 | Side-looking 940 nm infrared LED, the emitter of the ball drain gate | [`datasheets/AM4457F3C-Kingbright.pdf`](datasheets/AM4457F3C-Kingbright.pdf) | [DigiKey 754-2088-ND](https://www.digikey.de/en/products/detail/kingbright/AM4457F3C/7318897) |
 | Vishay TEKT5400S | 1 | Side-looking phototransistor with daylight filter, the receiver of the ball drain gate | [`datasheets/TEKT5400S-Vishay.pdf`](datasheets/TEKT5400S-Vishay.pdf) | [DigiKey TEKT5400S-ND](https://www.digikey.de/en/products/detail/vishay-semiconductor-opto-division/TEKT5400S/1681176) |
 

@@ -4,6 +4,7 @@
 #include "components/config-settings.h"
 #include "components/controls.h"
 #include "host/file-system-access.h"
+#include "host/ir-recorder.h"
 #include "host/operator-test.h"
 #include "host/sounds-access.h"
 #include <Arduino.h>
@@ -16,6 +17,16 @@ constexpr int32_t PERCENT = 100;
 constexpr uint32_t MS_PER_S = 1000;
 constexpr uint32_t TENTHS_PER_S = 10;
 constexpr int32_t GAIN_MAX = 128;   // AS5600 datasheet: the AGC's range in 5 V mode
+constexpr float TENTHS = 10.0f;     // the ball sensors' levels go out in tenths of a step
+constexpr float HALF = 0.5f;
+constexpr int32_t MEASURING_CLEAR = 1;   // the ball sensors' "measuring"
+constexpr int32_t MEASURING_BALL = 2;
+
+/// Rounds a level in converter steps to the nearest tenth of a step.
+int32_t tenths(float steps) {
+    const float t = steps * TENTHS;
+    return int32_t(t < 0 ? t - HALF : t + HALF);
+}
 
 int32_t lit(bool on) {
     return int32_t(on ? Light::LIT : Light::UNLIT);
@@ -232,6 +243,131 @@ void SolenoidsStation::leave() {
     test.arm(false);
     // A pull time the player did not save goes back to the config's.
     test.devices().coils.configure(solenoidSettings(test.devices().config));
+}
+
+// ---- The ball sensors
+
+BallSensorsStation::BallSensorsStation(OperatorTest& test)
+    : Station(test, shownView, deviceTiles::BALL_SENSORS) {}
+
+void BallSensorsStation::open(lv_obj_t* layer) {
+    count = test.devices().ir.driver().channels(numbers);
+    shownView.show(count);
+    Station::open(layer);
+}
+
+uint8_t BallSensorsStation::channelAt(int32_t place) const {
+    return place >= 0 && place < int32_t(count) ? numbers[place] : BallSensorsTestView::SENSORS;
+}
+
+void BallSensorsStation::start() {
+    SensorRecording::Sensor sensors[SensorRecording::SENSORS];
+    const uint8_t n = test.devices().ir.sensors(sensors);
+    for (uint8_t at = 0; at < n && at < count; ++at) {
+        setItemText(view, "name", at, sensors[at].name);
+    }
+    view.set("sensors", count);
+    chosen = chosen < count ? chosen : 0;
+}
+
+void BallSensorsStation::refresh(uint32_t) {
+    IrRecorder& recorder = test.devices().ir;
+    const IrSensing& ir = recorder.driver();
+    const uint16_t failedParts = ir.failed().parts;
+    for (uint8_t at = 0; at < count; ++at) {
+        const uint8_t c = numbers[at];
+        float value = 0.0f;
+        setItem(view, "value", at, ir.latest(c, value) ? int32_t(value + HALF) : 0);
+        uint32_t heldMs = 0;
+        const bool failed = (failedParts & (1u << c)) != 0;
+        setItem(view, "light", at,
+                failed ? int32_t(Light::FAILED) : lit(ir.getState(c, heldMs) == IrState::BALL));
+        setItem(view, "chosen", at, at == chosen ? 1 : 0);
+        setItem(view, "pair", at, int32_t(recorder.pair(c)));
+    }
+    int32_t percent = 0;
+    const bool running = recorder.step(percent) == SensorRecording::Step::MEASURING;
+    view.set("measuring", !running                                           ? 0
+                          : recorder.measuring() == SensorRecording::SENSORS ? MEASURING_CLEAR
+                                                                             : MEASURING_BALL);
+    view.set("progress", running ? percent : 0);
+    view.set("cleared", recorder.clearMeasured() ? 1 : 0);
+    view.set("noise", tenths(ir.noise()));
+    const uint8_t c = channelAt(chosen);
+    if (c == BallSensorsTestView::SENSORS) {
+        return;
+    }
+    view.set("channel", c);
+    float value = 0.0f;
+    view.set("level", ir.latest(c, value) ? tenths(value) : 0);
+    IrCalibration calibration = {};
+    if (ir.calibration(c, calibration)) {
+        view.set("threshold", tenths(calibration.threshold));
+        view.set("release", tenths(calibration.release));
+        view.set("clear", tenths(calibration.clear));
+        view.set("ball", tenths(calibration.ball));
+    }
+    IrSurvey clear = {};
+    IrSurvey ball = {};
+    if (recorder.measured(c, clear, ball)) {
+        view.set("rec_clear", tenths(clear.mean));
+        view.set("rec_ball", tenths(ball.mean));
+        view.set("rec_noise", tenths(clear.noise));
+    }
+}
+
+void BallSensorsStation::press(uint8_t action, int32_t value) {
+    IrRecorder& recorder = test.devices().ir;
+    switch (action) {
+    case BallSensorsTestView::CHOOSE:
+        if (channelAt(value) != BallSensorsTestView::SENSORS) {
+            chosen = uint8_t(value);
+        }
+        return;
+    case BallSensorsTestView::CLEAR:
+        if (!recorder.measureClear()) {
+            note(recorder.reordered() ? "Restart the machine first" : "No measurement starts");
+        }
+        return;
+    case BallSensorsTestView::BALL: {
+        const uint8_t c = channelAt(value);
+        if (c == BallSensorsTestView::SENSORS) {
+            note("No such sensor");
+            return;
+        }
+        chosen = uint8_t(value);
+        if (!recorder.measureBall(c)) {
+            note(recorder.reordered()        ? "Restart the machine first"
+                 : !recorder.clearMeasured() ? "Measure the clear track first"
+                                             : "No measurement starts");
+        }
+        return;
+    }
+    case BallSensorsTestView::SAVE: {
+        const uint8_t c = channelAt(value);
+        const char* why = c == BallSensorsTestView::SENSORS ? "No such sensor" : recorder.save(c);
+        note(why != nullptr ? why : "Saved for the next start");
+        return;
+    }
+    case BallSensorsTestView::ORDER: {
+        uint8_t moved = 0;
+        const char* why = recorder.order(moved);
+        if (why != nullptr) {
+            note(why);
+            return;
+        }
+        if (moved == 0) {
+            note("The order stands, saved");
+            return;
+        }
+        char line[Station::NOTE_CHARS];
+        snprintf(line, sizeof line, "%u moved: restart and record", unsigned(moved));
+        note(line);
+        return;
+    }
+    default:
+        return;
+    }
 }
 
 // ---- The separator

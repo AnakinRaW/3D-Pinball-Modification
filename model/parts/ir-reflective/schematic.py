@@ -4,16 +4,17 @@ there.
 
 Channel n of sixteen takes Rn into the LED bus, R(16 + n) as its pull-down and J-Sn for its
 sensor board. U1 reads channels 1 to 8 on CH0 to CH7, U2 channels 9 to 16. The three sensor
-boards from the stock machine sit on channels 1 to 3, so R1 to R3 carry 100 Ω.
+boards from the stock machine sit on channels 1 to 3, so R1 to R3 carry 100 Ω. The scoop's
+OPB608A sits on channel 4, so R4 carries 100 Ω as well.
 
 The isolator U3 sits on the isolator board beside the IR board, with J-IR-TEENSY, R34, R36, C3
 and C4. J-IR-ISO joins the two boards. SCK, MOSI and ADC-DOUT run in two leads each, one per
 converter, and the isolator board joins each pair, so the IR board never joins U1's control
 lines to U2's.
 
-Connector pin orders: J-IR-TEENSY and J-IR-ISO as design.md's tables give them, per end, since
-each housing counts its pins along its row and the cable joins the two ends by signal. Each J-Sn carries 3V3 on pin 1, the channel on
-pin 2 and the LED cathode on pin 3, the sensor board's pin order. J-D24V5F3, the module's
+Connector pin orders: J-IR-TEENSY and J-IR-ISO carry the same signal on the same pin at both ends,
+so each cable runs pin n to pin n. Each J-Sn carries 3V3 on pin 1, the channel on pin 2 and the LED
+cathode on pin 3, the sensor board's pin order. J-D24V5F3, the module's
 socket, carries SHDN, VIN, GND and VOUT on pins 1 to 4, in the module's order. The power board's
 5 V cable plugs onto the module's VIN and GND from above, through a stacking header, so the
 socket's VIN contact carries no copper.
@@ -61,7 +62,7 @@ MAIN.net("DOUT-U2", "R38.2", "U2.12", color="green")
 # sixteen channel positions, built alike
 for n in range(1, 17):
     MAIN.part(f"J-S{n}", "header_male", pins=3)
-    MAIN.part(f"R{n}", "resistor", value="r_led_sharp" if n <= 3 else "r_led")
+    MAIN.part(f"R{n}", "resistor", value="r_led_sharp" if n <= 3 else "r_led_opb" if n == 4 else "r_led")
     MAIN.part(f"R{16 + n}", "resistor", value="r_pd")
     adc, ch = ("U1", n) if n <= 8 else ("U2", n - 8)
     MAIN.net(f"CH{n}", f"{adc}.{ch}", f"R{16 + n}.1", f"J-S{n}.2", color="green", label=f"CH{n}")
@@ -93,25 +94,27 @@ for ref in ("C3", "C4"):
 for pin in ("OUTA", "OUTB", "OUTC", "OUTD", "OUTE"):
     ISO.role(f"U3.{pin}", drives(f"U3 {pin}", "push-pull", rail="3V3", src=ISO_S2))
 
-# the Teensy's side, J-IR-TEENSY to U3's side 1
-for n, (sig, pin) in enumerate((("SCK", "INA"), ("MOSI", "INB"), ("CS-A", "INC"),
-                                ("CS-B", "IND"), ("CLOCK", "INE")), start=2):
+# the Teensy's side, J-IR-TEENSY to U3's side 1, each pin carrying the signal of the motherboard's
+# pin of the same number
+for sig, n, pin in (("SCK", 2, "INA"), ("CLOCK", 3, "INE"), ("CS-A", 4, "INC"), ("CS-B", 5, "IND"),
+                    ("MOSI", 6, "INB")):
     ISO.net(sig, f"J-IR-TEENSY.{n}", f"U3.{pin}", color="blue", label=sig, teensy=sig)
 ISO.net("MISO", "J-IR-TEENSY.7", "R34.1", color="green", label="MISO", teensy="MISO")
 ISO.net("MISO-OUTF", "R34.2", "U3.OUTF", color="green")
-ISO.net("3V3-TEENSY", "J-IR-TEENSY.1", "U3.VCC1", "C3.1", color="yellow", label="3V3",
+ISO.net("3V3-TEENSY", "J-IR-TEENSY.8", "U3.VCC1", "C3.1", color="yellow", label="3V3",
         rail=TEENSY_RAIL)
-ISO.net("GND1", "J-IR-TEENSY.8", "U3.GND1", "C3.2", color="black", label="GND", rail="gnd")
+ISO.net("GND1", "J-IR-TEENSY.1", "U3.GND1", "C3.2", color="black", label="GND", rail="gnd")
 
-# the board's side, U3's side 2 to J-IR-ISO in two housings: pins 1 to 6 for U1's lines and the
-# supply, pins 7 to 11 for U2's lines and CLOCK; SCK, MOSI and ADC-DOUT reach one pin in each
-ISO.net("SCK-2", "U3.OUTA", "J-IR-ISO.2", "J-IR-ISO.7", color="blue", label="SCK (board)")
-ISO.net("MOSI-2", "U3.OUTB", "J-IR-ISO.3", "J-IR-ISO.8", color="blue", label="MOSI (board)")
-ISO.net("CS-A-2", "U3.OUTC", "J-IR-ISO.4", color="blue", label="CS-A (board)")
-ISO.net("CS-B-2", "U3.OUTD", "J-IR-ISO.9", color="blue", label="CS-B (board)")
-ISO.net("CLOCK-2", "U3.OUTE", "J-IR-ISO.10", color="blue", label="CLOCK (board)")
-ISO.net("ADC-DOUT", "U3.INF", "R36.2", "J-IR-ISO.5", "J-IR-ISO.11", color="green",
+# the board's side, U3's side 2 to J-IR-ISO in two housings, each pin carrying the signal of the IR
+# board's pin of the same number: pins 1 to 6 for U1's lines and the supply, pins 7 to 11 for U2's
+# lines and CLOCK; SCK, MOSI and ADC-DOUT reach one pin in each
+ISO.net("SCK-2", "U3.OUTA", "J-IR-ISO.5", "J-IR-ISO.11", color="blue", label="SCK (board)")
+ISO.net("MOSI-2", "U3.OUTB", "J-IR-ISO.3", "J-IR-ISO.9", color="blue", label="MOSI (board)")
+ISO.net("CS-A-2", "U3.OUTC", "J-IR-ISO.2", color="blue", label="CS-A (board)")
+ISO.net("CS-B-2", "U3.OUTD", "J-IR-ISO.8", color="blue", label="CS-B (board)")
+ISO.net("CLOCK-2", "U3.OUTE", "J-IR-ISO.7", color="blue", label="CLOCK (board)")
+ISO.net("ADC-DOUT", "U3.INF", "R36.2", "J-IR-ISO.4", "J-IR-ISO.10", color="green",
         label="ADC-DOUT")
-ISO.net("3V3", "J-IR-ISO.1", "U3.VCC2", "C4.1", "R36.1", color="yellow", label="3V3",
+ISO.net("3V3", "J-IR-ISO.6", "U3.VCC2", "C4.1", "R36.1", color="yellow", label="3V3",
         rail="3V3")
-ISO.net("GND", "J-IR-ISO.6", "U3.GND2", "C4.2", color="black", label="GND", rail="gnd")
+ISO.net("GND", "J-IR-ISO.1", "U3.GND2", "C4.2", color="black", label="GND", rail="gnd")

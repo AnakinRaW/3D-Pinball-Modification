@@ -30,6 +30,8 @@
 #include "drivers/break-beam.h"
 #include "drivers/contacts.h"
 #include "drivers/display.h"
+#include "drivers/ir-phases.h"
+#include "drivers/ir-sensing.h"
 #include "drivers/lighting.h"
 #include "drivers/magnetic-rotary.h"
 #include "drivers/servo-driver.h"
@@ -537,6 +539,46 @@ static bool audioBeginFails(Verdict& v) {
     return audioEmpty(audioSecond, v);
 }
 
+// ---- the IR driver
+
+static IrPhases irIdlePhases;   // the phases of the two drivers below, never run
+// before-begin: never begun
+static IrSensing irFresh(irIdlePhases, events);
+// begin-fails: no channel registered
+static IrSensing irEmpty(irIdlePhases, events);
+
+// Gets whether an IR driver answers every call at once with empty data, for a channel inside the
+// range and for one past it.
+static bool irAnswersEmpty(IrSensing& ir, Verdict& v) {
+    for (const uint8_t channel : {uint8_t(0), IrSensing::CHANNELS}) {
+        uint32_t heldMs = 1;
+        IrState state = IrState::BALL;
+        const uint32_t us = timedUs([&] { state = ir.getState(channel, heldMs); });
+        IrCalibration c = {};
+        if (state != IrState::CLEAR || heldMs != 0 || ir.failed().parts != 0 ||
+            ir.calibration(channel, c) || ir.survey(nullptr)) {
+            return v.want("clear for 0 ms, no failed part, no calibration, no survey")
+                .saw("channel %u: state %u for %lu ms, failed parts %u", channel, unsigned(state),
+                     heldMs, unsigned(ir.failed().parts));
+        }
+        if (!atOnce(us, "getState()", v)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool irBeforeBegin(Verdict& v) {
+    return irAnswersEmpty(irFresh, v);
+}
+
+static bool irBeginFails(Verdict& v) {
+    if (irEmpty.begin()) {
+        return v.want("false").saw("begin() true without a channel");
+    }
+    return irAnswersEmpty(irEmpty, v);
+}
+
 // ---- the break beam driver
 
 static BreakBeamDriver beamFresh(events);    // before-begin: never begun
@@ -816,6 +858,10 @@ static const DriverCase DRIVERS[] = {
     {"solenoid", solenoidBeforeBegin, solenoidOutOfRange, solenoidAtOnce, solenoidBeginFails},
     // the rotary sensor driver takes no settings and starts no long transfer
     {"magnetic-rotary", rotaryBeforeBegin, nullptr, nullptr, rotaryBeginFails},
+    // the IR driver holds a channel past its range for not registered, which before-begin and
+    // begin-fails ask for, and starts no transfer a caller waits for. begin() fails without a
+    // channel
+    {"ir-sensing", irBeforeBegin, nullptr, nullptr, irBeginFails},
 };
 
 // Runs a row's case of every driver and reports the first failure, or PASS.

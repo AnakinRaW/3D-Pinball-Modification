@@ -5,7 +5,7 @@ figure.
 Connector pin orders: every housing counts its pins along its row, and an XH header carries GND
 on pin 1. J-MB-PWR carries GND on pin 1 and 5 V on pin 2. J-IR-TEENSY carries GND, SCK, CLOCK,
 CS-A and CS-B on pins 1 to 5 in one housing and MOSI, MISO and 3V3 on pins 6 to 8 in the other.
-Its isolator board end orders them differently, as design.md's J-IR-TEENSY table gives. J-COIL-TEENSY
+The isolator board's end carries each on the pin of the same number. J-COIL-TEENSY
 carries trigger 3 to 1 on pins 1 to 3, as the coil board's end does. J-SCOOP-TRIG and J-SENSE-TEENSY mate pin for pin with the headers of the same name
 on the solenoid boards, J-SENSE-TEENSY with GND, 3V3 and sense 3 to 1 on pins 1 to 5.
 J-MB-AMBIENT carries chains A to C and J-MB-PLAYFIELD chains D to F on pins 1 to 3. J-MB-TOUCH

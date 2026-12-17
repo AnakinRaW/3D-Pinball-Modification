@@ -27,7 +27,6 @@ A page is one file under `pages/`, registered in [`sections.ts`](sections.ts). E
 | `cardChanged` | Counts up after every finished piece of work, so a page reads the card again |
 | `port`, `portLines`, `linesVersion`, `sendLine` | The open port whatever program runs, the lines that crossed it and a line sent back |
 | `checker` | The firmware's config check in WebAssembly, where `npm run wasm` built it |
-| `irLinesSeen` | Whether the program prints the live lines of ir-view. The Ball sensors page sets the recognizer that turns it on |
 
 ## What `station/` gives a device page
 
@@ -61,7 +60,7 @@ Leaving the last device's page closes the test. A device page that follows anoth
 | Group | Page | Shows | From |
 |---|---|---|---|
 | STATUS | Devices | The tiles of the display's STATUS page, each with its light and its device's live values as gauges. A click on a tile opens the device's page. The view opens on it. Each device's lines from the log of this start are still to be built | The firmware's `STATUS` lines, read in `src/link/status-lines.ts`. `tests/machine-devices.test.tsx` covers the page |
-| SERVICE | Ball sensors | The twelve IR channels live, with the four levels ir-view plots, and the calibration in place behind "Record all sensors": clear survey, the ball at each sensor, then `ir.channels` written and a restart | The pinball firmware's lines in ir-view's line format. A bench program printing the same lines unlocks the page |
+| SERVICE | Ball sensors | The ball sensors' station: a tile for every sensor with its light and value, the chosen sensor's value as a curve across the four levels of its start-up calibration, and the recording of every sensor: the clear track, the ball on each sensor, then the read order set and a restart | The firmware's `TEST` commands and lines. `tests/machine-test-stations.test.tsx` covers the page |
 | SERVICE | Sea lion, Drain beam, Solenoids, Separator, Lights, Memory card, Toggle | The station of each device that has one, run from the Arcade, with what the display has no room for: the sea lion turning in its compass on a cut of the drawing with its angle as a curve, the drain with its beam and the balls counted and drawn as a timeline, the coils on a cut of the drawing and every coil in one row, the servo drawn from its CAD model, the playfield and the diorama, where a click lights a lamp or a strip alone, the card's tests and the toggle's flips counted. The Arcade counts while the page shows | The firmware's `TEST` commands and lines. One test file, `tests/machine-test-stations.test.tsx`, covers the pages |
 | SETTINGS | config.yml | The machine config in the editor, checked by the firmware's YAML tree. Load defaults puts the repository's config in and marks the lines that differ from the text before | Built |
 | SETTINGS | Game settings | Each game on the machine with a form of its settings from `settings.yml`, a mark on a value off its default, the defaults of the repository's `game.yml`, and the reset of its statistics | Built. `tests/machine-game-settings.test.tsx` covers the page |

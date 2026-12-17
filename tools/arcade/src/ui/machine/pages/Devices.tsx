@@ -6,7 +6,7 @@ import { open } from "../Machine";
 import { Bulb, useTrail } from "../station/Frame";
 import { hornDegrees } from "../station/ServoDrawing";
 import { status, statusValue, useStatus } from "../status";
-import { Arc, Coils, Reading, Ring, Steps, Switch } from "./Devices/gauges";
+import { Arc, Coils, Reading, Ring, Sensors, Steps, Switch } from "./Devices/gauges";
 
 // the page each tile opens, by the tile's place; a tile without a page opens nothing
 const PAGES: (string | null)[] = [
@@ -23,6 +23,8 @@ const PAGES: (string | null)[] = [
   null,
 ];
 const COILS = ["1", "2", "3", "Scoop"]; // the coils in the solenoid driver's order
+const IR_PREFIX = "ir."; // a ball sensor's state in the status line, by its channel
+const IR_BALL = 1;
 const SENSES = 3; // the coils with a contact, the bumpers
 const TENTHS_PER_TURN = 3600; // the status line gives the sea lion's angle in tenths of a degree
 const PERCENT = 100;
@@ -68,6 +70,21 @@ function Live({ tile }: { tile: number }) {
           />
           <p class={`gauge-badge${armed ? " on" : ""}`} data-value="armed">
             {armed === null ? "–" : armed ? "Armed" : "Disarmed"}
+          </p>
+        </div>
+      );
+    }
+    case 3: {
+      // the status line names the sensors in the read order
+      const sensors = Object.entries(status.value ?? {})
+        .filter(([key]) => key.startsWith(IR_PREFIX))
+        .map(([key, v]) => ({ channel: Number(key.slice(IR_PREFIX.length)), state: Number(v) }));
+      const balls = sensors.filter((s) => s.state === IR_BALL).length;
+      return (
+        <div class="gauge-stack">
+          <Sensors sensors={sensors} name="sensors" />
+          <p class={`gauge-badge${balls ? " on" : ""}`} data-value="balls-on">
+            {status.value ? `${balls} ball${balls === 1 ? "" : "s"} on a sensor` : "–"}
           </p>
         </div>
       );

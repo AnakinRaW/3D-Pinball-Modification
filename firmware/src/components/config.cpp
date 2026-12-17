@@ -469,20 +469,53 @@ bool Config::text(const char* key, char* out, size_t room) const {
     return true;
 }
 
+/// Finds the rule that names a key a caller sets.
+///
+/// A name of digits in the key stands for an entry of a list, which a rule writes as #.
+///
+/// @return  The first rule written as the key, otherwise the first that fits it, nullptr where
+///          none does.
+static const ConfigRule* ruleFor(const ConfigRule* rules, size_t count, const char* key) {
+    for (size_t i = 0; i < count; ++i) {
+        if (strcmp(rules[i].key, key) == 0) {
+            return &rules[i];
+        }
+    }
+    uint32_t lists = 0;
+    uint8_t level = 0;
+    bool digits = true;
+    bool empty = true;
+    for (const char* c = key;; ++c) {
+        if (*c == '.' || *c == '\0') {
+            if (digits && !empty && level < YamlTree::LEVELS) {
+                lists |= 1u << level;
+            }
+            if (*c == '\0') {
+                break;
+            }
+            level = uint8_t(level + 1);
+            digits = true;
+            empty = true;
+            continue;
+        }
+        empty = false;
+        digits = digits && *c >= '0' && *c <= '9';
+    }
+    for (size_t i = 0; i < count; ++i) {
+        if (fit(rules[i].key, key, lists) == Fit::SAME) {
+            return &rules[i];
+        }
+    }
+    return nullptr;
+}
+
 bool Config::set(const char* key, double value) {
     char text[NUMBER_BYTES];
     if (!formatNumber(value, text)) {
         DEBUG_LOG("Config::set: %s refused, the value lies past the limit\n", key);
         return false;
     }
-    const ConfigRule* rule = nullptr;
-    for (size_t i = 0; i < ruleCount; ++i) {
-        const ConfigRule& candidate = rules[i];
-        if (strcmp(candidate.key, key) == 0) {
-            rule = &candidate;
-            break;
-        }
-    }
+    const ConfigRule* rule = ruleFor(rules, ruleCount, key);
     const bool numeric = rule != nullptr && (rule->kind == ConfigRuleKind::INTEGER ||
                                              rule->kind == ConfigRuleKind::NUMBER);
     if (!numeric || value < rule->minimum || value > rule->maximum ||
@@ -497,13 +530,7 @@ bool Config::set(const char* key, double value) {
 }
 
 bool Config::setSwitch(const char* key, bool on) {
-    const ConfigRule* rule = nullptr;
-    for (size_t i = 0; i < ruleCount; ++i) {
-        if (strcmp(rules[i].key, key) == 0) {
-            rule = &rules[i];
-            break;
-        }
-    }
+    const ConfigRule* rule = ruleFor(rules, ruleCount, key);
     if (rule == nullptr || rule->kind != ConfigRuleKind::SWITCH) {
         DEBUG_LOG("Config::setSwitch: %s refused, it is no switch of the schema\n", key);
         return false;

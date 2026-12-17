@@ -220,6 +220,17 @@ static void testPayload() {
     TEST_ASSERT_EQUAL_HEX32(0, drained[0].payload);
     (void)payload<DriverEventType::BALL_DRAINED>(drained[0]);
 
+    // A ball over an IR channel arrives without a payload and leaves with the time it stayed.
+    TEST_ASSERT_TRUE(p.publish<DriverEventType::BALL_DETECTED>(8, SOURCE, NoPayload{}));
+    TEST_ASSERT_TRUE(p.publish<DriverEventType::BALL_RELEASED>(8, SOURCE, UINT32_MAX));
+    DriverEvent ball[2];
+    TEST_ASSERT_EQUAL_UINT32(2, queue.read(ball, 2));
+    TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::BALL_DETECTED), uint16_t(ball[0].type));
+    TEST_ASSERT_EQUAL_HEX32(0, ball[0].payload);
+    (void)payload<DriverEventType::BALL_DETECTED>(ball[0]);
+    TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::BALL_RELEASED), uint16_t(ball[1].type));
+    TEST_ASSERT_EQUAL_HEX32(UINT32_MAX, payload<DriverEventType::BALL_RELEASED>(ball[1]));
+
     TEST_ASSERT_TRUE(p.publish<DriverEventType::TOGGLE_SWITCHED>(9, SOURCE, uint8_t(1)));
     DriverEvent toggled[1];
     TEST_ASSERT_EQUAL_UINT32(1, queue.read(toggled, 1));

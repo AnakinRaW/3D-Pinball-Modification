@@ -17,12 +17,12 @@ The adapter needs short-circuit and overload protection. A short on any output i
 
 | Load | Current |
 |---|---|
-| The Teensy, the amplifier, the IR board, the display and the servo at rest, which draw all the time | 910 mA |
+| The Teensy, the amplifier, the IR board, the display and the servo at rest, which draw all the time | 926 mA |
 | The lighting at its cap, with the 3 A adapter | 2.0 A |
-| The lighting at its cap, with the 6 A adapter | 2.92 A |
+| The lighting at its cap, with the 6 A adapter | 2.90 A |
 | Three coils pulling at once, for at most 200 ms | 2.17 A |
 | The servo stalled | 0.8 A |
-| The most that draws at once, with the 3 A adapter's cap | 5.08 A |
+| The most that draws at once, with the 3 A adapter's cap | 5.10 A |
 | The most that draws at once, with the 6 A adapter's cap | 6.0 A |
 
 One ball triggers at most two bumpers within one pull-in, however fast it is. A second ball may sit in the scoop and be ejected at the same moment. Three coils are therefore the most that pull at once: two bumpers and the scoop. The game moves the servo only while no coil pulls.
@@ -41,7 +41,7 @@ C1 and C2 keep the rail steady when the load steps. They are low-impedance elect
 
 Q1 is an optional protection against swapped polarity at the input. It is an N-channel MOSFET in the ground line, with its drain at the adapter's negative and its source on the board's ground. R1 ties its gate to the 5 V bus, so Q1 conducts with the right polarity and stays off with swapped polarity. Q1 and R1 are optional. Without them a wire joins the input's negative to the board's ground. Every figure of this design is derived with Q1 fitted. Leaving Q1 out only raises the bus.
 
-F1 is an optional 2 A time-lag fuse in the 5 V of J-SERVO, J-MAIN, J-IR and J-DISP. It protects their wires. Any T2A that drops at most 242 mV at 2 A fits. J-LIGHT1, J-LIGHT2, J-SOL and J-SCOOP stay without a fuse, because a fuse would cost voltage that the coils and the lighting's buffers cannot spare.
+F1 is an optional 2 A time-lag fuse in the 5 V of J-SERVO, J-MAIN, J-IR and J-DISP. It protects their wires. Any T2A that drops at most 239 mV at 2 A fits. J-LIGHT1, J-LIGHT2, J-SOL and J-SCOOP stay without a fuse, because a fuse would cost voltage that the coils and the lighting's buffers cannot spare.
 
 > [!WARNING]
 > Without Q1, swapped polarity at the input reaches every subsystem. It destroys the Teensy and the ICs on the boards.
@@ -58,12 +58,12 @@ With the Teensy on USB, the USB cable connects the machine's ground to the compu
 
 | Output | To | Current at most |
 |---|---|---|
-| J-LIGHT1, J-LIGHT2 | the ambient and the playfield lighting board | 2.0 A with the 3 A adapter, 2.92 A with the 6 A adapter, each |
+| J-LIGHT1, J-LIGHT2 | the ambient and the playfield lighting board | 2.0 A with the 3 A adapter, 2.90 A with the 6 A adapter, each |
 | J-SOL | the solenoids' coil board, with the three bumpers' coils | 2.04 A |
 | J-SCOOP | the scoop board, with the scoop's coil | 0.806 A |
 | J-SERVO | the servo board | 0.8 A |
 | J-MAIN | the Teensy motherboard, with the Teensy and the amplifier module | 504 mA |
-| J-IR | the D24V5F3 at the IR board | 201 mA |
+| J-IR | the D24V5F3 at the IR board | 217 mA |
 | J-DISP | the display board | 198 mA |
 
 ### Ground
@@ -95,7 +95,7 @@ Thicker wires from the barrel jack to the board and at the ground star point imp
 For better convenience, thinner wires such as 26 AWG can be used for low current consumers.
 
 
-The 3 A adapter delivers less than the machine draws at its peak. With it, the lighting at its cap leaves no room for a coil. The lighting at its cap and three coils together ask for 2.08 A more than the adapter delivers, for at most 200 ms. For that moment the adapter limits its current, so the voltage drops. With the 6 A adapter, the lighting's cap leaves room for three coils at once.
+The 3 A adapter delivers less than the machine draws at its peak. With it, the lighting at its cap leaves no room for a coil. The lighting at its cap and three coils together ask for 2.10 A more than the adapter delivers, for at most 200 ms. For that moment the adapter limits its current, so the voltage drops. With the 6 A adapter, the lighting's cap leaves room for three coils at once.
 
 ## Part list
 
@@ -116,7 +116,7 @@ The 3 A adapter delivers less than the machine draws at its peak. With it, the l
 LOADS     the smaller adapter                      3 A
           the larger adapter                       6 A
           the lighting's cap with the 3 A adapter  2.0 A
-          and with the 6 A adapter                 2.92 A
+          and with the 6 A adapter                 2.90 A
           all four coils at once                   2.85 A
           the coil board's three coils at once     2.04 A
           the scoop's coil                         0.806 A
@@ -131,20 +131,20 @@ LOADS     the smaller adapter                      3 A
           the Teensy's VIN, behind a linear
           regulator, with the emitter            = 375 mA
           J-MAIN, with the amplifier             = 504 mA
-          the IR board, sixteen channels       222 mA
+          the IR board, sixteen channels       240 mA
           at its module's highest output           3.432 V
           the module's efficiency, assumed         80 %
           the module's input current at its
-          lowest input, which bounds J-IR's drop = 281 mA
-          the module's input current             = 201 mA
+          lowest input, which bounds J-IR's drop = 303 mA
+          the module's input current             = 217 mA
           the display                              198 mA
           the servo at rest                        8 mA
-          the permanent consumers                = 910 mA
+          the permanent consumers                = 926 mA
           the most that draws at once, with the
-          3 A adapter                            = 5.08 A
+          3 A adapter                            = 5.10 A
           with the 6 A adapter                   = 6.0 A
           the lighting at its 3 A cap with three
-          coils, past the adapter                = 2.08 A
+          coils, past the adapter                = 2.10 A
 ```
 
 ### Input path
@@ -206,16 +206,16 @@ RAIL      the adapter with no load, assumed        5.25 V
 ```
 FUSE      F1's rating                              2 A
           behind it at most, the servo stalled
-          and the IR module at its lowest input  = 1.79 A
+          and the IR module at its lowest input  = 1.81 A
           the current F1 was measured at           1.6 A
           its drop there, measured                 55 mV
           a margin on that                         10 mV
           its resistance, at most                = 41 mΩ
-          its drop behind the outputs, at most   = 73 mV
+          its drop behind the outputs, at most   = 74 mV
           what opens it within                     120 s
           that multiple of its rating              2.1×
           the current that opens it              = 4.2 A
-          the most a T2A may drop at its rating  = 242 mV
+          the most a T2A may drop at its rating  = 239 mV
 ```
 
 ### Supply floors
@@ -260,13 +260,13 @@ FLOORS    what the lighting's buffers need         4.5 V
 ALLOW     the least bulk at J-IN that holds the
           6 A release under VIN's maximum       = 1325 µF
           the impedance at which the lighting's
-          buffers touch their floor at 6 A      = 67.8 mΩ
+          buffers touch their floor at 6 A      = 69.6 mΩ
           at which the solenoid board touches
           the coils' floor                      =198.7 mΩ
           at which the servo's buffer touches
           its floor                             = 568 mΩ
           the least of them, the ceiling for a
-          replacement part's listed impedance   = 67.8 mΩ
+          replacement part's listed impedance   = 69.6 mΩ
 ```
 
 ## Sources

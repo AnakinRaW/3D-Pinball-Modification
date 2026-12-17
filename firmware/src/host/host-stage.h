@@ -20,6 +20,8 @@ enum class HostStage : uint8_t {
     EXTRAS,          // Settings, reached from Menu
     SERVICE,         // Service, reached from Menu
     CALIBRATING,     // the touch calibration, reached from Service
+    SENSORS,         // the ball sensors, reached from Service
+    RECORDING,       // the recording of one ball sensor, reached from the ball sensors
     RESTARTED,       // the notice that the machine restarted itself after a fault
     OUT_OF_MEMORY,   // the notice that a screen lacked memory and closed
     REPORT,          // the start report of the devices that failed at the start

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readTestLine, testCommands } from "../src/link/test-lines";
 import type { TeensyPort } from "../src/link/web-serial";
 import { addLine, port } from "../src/ui/machine/connection";
+import BallSensors from "../src/ui/machine/pages/BallSensors";
 import Solenoids from "../src/ui/machine/pages/Solenoids";
 import DrainBeam from "../src/ui/machine/pages/DrainBeam";
 import Lights from "../src/ui/machine/pages/Lights";
@@ -19,6 +20,37 @@ import { section } from "../src/ui/machine/sections";
 import { machineModel } from "../src/ui/machine/drawing";
 import type { Model } from "../src/state";
 import { leaveStation, openStation, station } from "../src/ui/machine/station/session";
+
+// two ball sensors, the first chosen and recorded since the start, the second with a ball on it
+const BALL_SENSORS = [
+  "TEST ball-sensors-test-view",
+  "state=2",
+  "fault=",
+  "note=",
+  "sensors=2",
+  "measuring=0",
+  "progress=0",
+  "cleared=1",
+  "channel=4",
+  "level=2125",
+  "threshold=3400",
+  "release=3000",
+  "clear=2100",
+  "ball=5400",
+  "rec_clear=2110",
+  "rec_ball=5380",
+  "noise=12",
+  "name.0=Scoop",
+  "name.1=Sensor 9",
+  "light.0=1",
+  "light.1=0",
+  "value.0=212",
+  "value.1=540",
+  "chosen.0=1",
+  "chosen.1=0",
+  "pair.0=2",
+  "pair.1=0",
+].join("\t");
 
 const SOLENOIDS = "TEST solenoids-test-view\tstate=2\tfault=\tnote=\tname.2=Bumper 3\tpull.2=20\thits.2=4\tchosen.2=1\tarm_left=0";
 
@@ -113,12 +145,59 @@ describe("a device's station", () => {
 
 describe("the device pages", () => {
   it("stand in the rail's SERVICE group and work only with the pinball firmware", () => {
-    for (const key of ["test-sea-lion", "test-solenoids", "test-toggle"]) {
+    for (const key of ["ball-sensors", "test-sea-lion", "test-solenoids", "test-toggle"]) {
       const s = section(key)!;
       expect(s.group).toBe("SERVICE");
       expect(s.works("firmware")).toBe(true);
       expect(s.works("other")).toBe(false);
     }
+  });
+
+  it("show every ball sensor, choose one on a click and draw its value across its levels", async () => {
+    await act(() => render(<BallSensors />, root));
+    expect(sent).toEqual([testCommands.watch, "TEST OPEN ball-sensors"]);
+    await line(BALL_SENSORS);
+    expect(all("[data-sensor] header span:first-child").map((s) => s.textContent)).toEqual(["Scoop", "Sensor 9"]);
+    expect($("[data-value='value.1']")!.textContent).toBe("540");
+    expect($("[data-sensor='0']")!.classList.contains("chosen")).toBe(true);
+    expect($("[data-pair='0']")!.textContent).toBe("saved");
+    expect($("[data-value=rec_ball]")!.textContent).toBe("538.0");
+    expect(all("[data-level]").map((l) => l.getAttribute("data-level"))).toEqual(["ball", "threshold", "release", "clear"]);
+    await act(() => ($("[data-sensor='1']") as HTMLButtonElement).click());
+    expect(sent.at(-1)).toBe("TEST PRESS choose 1");
+  });
+
+  it("record every sensor: the clear track, the ball on each, then the read order", async () => {
+    await act(() => render(<BallSensors />, root));
+    const recordLine = (cleared: number, pairs: number[], measuring = 0) =>
+      line(
+        BALL_SENSORS.replace("cleared=1", `cleared=${cleared}`)
+          .replace("pair.0=2", `pair.0=${pairs[0]}`)
+          .replace("pair.1=0", `pair.1=${pairs[1]}`)
+          .replace("measuring=0", `measuring=${measuring}`)
+          .replace("progress=0", `progress=${measuring ? 40 : 0}`),
+      );
+    const pressOf = (label: string) => $(`[data-record] [data-press='${label}']`) as HTMLButtonElement;
+    await recordLine(0, [0, 0]);
+    expect($("[data-step=clear]")!.classList.contains("now")).toBe(true);
+    await act(() => pressOf("MEASURE CLEAR").click());
+    expect(sent.at(-1)).toBe("TEST PRESS clear");
+    // while it measures, the bar shows how far it came and no button presses
+    await recordLine(0, [0, 0], 1);
+    expect($("[data-measuring=clear]")!.textContent).toContain("40 %");
+    expect(pressOf("MEASURE CLEAR").disabled).toBe(true);
+    await recordLine(1, [0, 0]);
+    expect($("[data-value=lay]")!.textContent).toBe("Lay the ball on Scoop");
+    await act(() => pressOf("MEASURE BALL").click());
+    expect(sent.at(-1)).toBe("TEST PRESS ball 0");
+    await recordLine(1, [1, 0]);
+    expect($("[data-value=lay]")!.textContent).toBe("Lay the ball on Sensor 9");
+    expect($("[data-step='ball.0']")!.classList.contains("done")).toBe(true);
+    await recordLine(1, [1, 1]);
+    expect($("[data-step=order]")!.classList.contains("now")).toBe(true);
+    await act(() => pressOf("SET ORDER").click());
+    expect(sent.at(-1)).toBe("TEST PRESS order");
+    expect(pressOf("RESTART")).not.toBeNull();
   });
 
   it("show every coil and press the row's coil before the action", async () => {

@@ -63,4 +63,4 @@ A name an earlier player of the same game took is no choice for the next, since 
 
 Reading the host's layouts at start-up has a budget of 200 ms. The code of libyaml and of the tree stays in the flash. Moving it into ITCM would shorten the parsing by 23.5 ms and take a further 32 KB of RAM1, which costs more than the start-up time is worth.
 
-Ball sensors are recorded again one at a time. A sensor's readings depend on its place in the order the [IR sensing driver](drivers/ir-sensing.md#build-step) reads them, so a recording that moves another sensor marks that one to be recorded again.
+Ball sensors are recorded again one at a time. A sensor's readings depend on its place in the order the [IR sensing driver](drivers/ir-sensing.md#build-step) reads them, so a recording keeps that order and leaves every other sensor's values valid. The Arcade sets the order from the values of every sensor. The sensors it moves count as to be recorded again after the restart.

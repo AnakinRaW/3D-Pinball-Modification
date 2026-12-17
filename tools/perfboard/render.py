@@ -22,7 +22,7 @@ NAMES = {
     "jst_xh": "JST XH header",
     "cd74hct125e": "CD74HCT125E in a socket", "mcp3008_p": "MCP3008 in a socket",
     "mcp23008_p": "MCP23008 in a socket", "am4457f3c": "IR LED AM4457F3C",
-    "tekt5400s": "phototransistor TEKT5400S", "qre1113": "QRE1113", "opb606a": "OPB606A",
+    "tekt5400s": "phototransistor TEKT5400S", "qre1113": "QRE1113", "opb608a": "OPB608A",
     "fuse_holder_5x20": "fuse holder 5 x 20", "pads": "edge pads", "teensy41": "Teensy 4.1",
     "d24v5f3": "Pololu D24V5F3", "adafruit757": "Adafruit 757", "adafruit1207": "Adafruit 1207",
     "dfr0954": "DFRobot DFR0954",

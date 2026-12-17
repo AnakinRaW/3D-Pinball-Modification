@@ -33,6 +33,9 @@ uint8_t tileOf(const DriverEvent& e) {
         return deviceTiles::DRAIN_BEAM;
     case DriverEventType::SOLENOID_HIT:
         return deviceTiles::SOLENOIDS;
+    case DriverEventType::BALL_DETECTED:
+    case DriverEventType::BALL_RELEASED:
+        return deviceTiles::BALL_SENSORS;
     case DriverEventType::SOUND_ENDED:
         return deviceTiles::SPEAKER;
     case DriverEventType::TOGGLE_SWITCHED:
@@ -50,14 +53,14 @@ uint8_t tileOf(const DriverEvent& e) {
 
 OperatorTest::OperatorTest(GameHost& host, const TestBench& bench)
     : gameHost(host), bench(bench), menu(*this), seaLion(*this), drainBeam(*this), solenoids(*this),
-      separator(*this), lights(*this), card(*this), toggle(*this) {
+      ballSensors(*this), separator(*this), lights(*this), card(*this), toggle(*this) {
     for (uint8_t t = 0; t < deviceTiles::COUNT; ++t) {
         names[t] = deviceTiles::name(t);
     }
-    // The ball sensors and the targets with the bells have no driver yet and no station. The
-    // speaker's levels stay on the Sound page, and the screen's tile opens the touch calibration.
-    Station* const stations[] = {&seaLion, &drainBeam, &solenoids, &separator,
-                                 &lights,  &card,      &toggle};
+    // The targets with the bells have no driver yet and no station. The speaker's levels stay on
+    // the Sound page, and the screen's tile opens the touch calibration.
+    Station* const stations[] = {&seaLion,   &drainBeam, &solenoids, &ballSensors,
+                                 &separator, &lights,    &card,      &toggle};
     for (Station* s : stations) {
         stationOf[s->tile()] = s;
     }

@@ -61,7 +61,7 @@ A lower number is a higher priority. A handler makes every interrupt of the same
 |---|---|---|---|---|
 | Watchdog, warning before a restart | WDOG1's warning interrupt | none, the restart follows | no | 32 |
 | IR ball sensing, starting a sensor reading | QuadTimer3 compare | microseconds, the read block has to end inside its phase | no | 64 |
-| IR ball sensing, taking each conversion's result | LPSPI4's receive interrupt | microseconds | no | 64 |
+| IR ball sensing, taking each conversion's result | LPSPI4's receive interrupt, or ADC1's conversion interrupt on a bench with one or two sensors | microseconds | no | 64 |
 | Solenoids, break beam, controls and port expander, reacting to a contact, the beam, the switch or INT | the pin interrupt, one for every pin | milliseconds | no | 96 |
 | Rotary sensor, port expander, solenoids, servo, controls, device monitor, display and touch, their periodic work | `IntervalTimer`, the driver tick | its next tick | no | 96 |
 | Audio, refilling the half of the output buffer that has played | I²S2 DMA | half an audio block | no | 128 |
@@ -84,6 +84,7 @@ Each peripheral below belongs to one driver, and no other code or library may us
 |---|---|---|
 | SPI | IR ball sensing | reads the converters |
 | QuadTimer3, all four channels | IR ball sensing | counts the sensor phases and starts the read block |
+| ADC1 | IR ball sensing, on a bench with one or two sensors | reads them on the pins of CS-A and CS-B |
 | FlexIO2 | Lighting | ws2812-flexio2 clocks the six LED chains out, one shifter a chain |
 | I²S2 | Audio | the Audio library hands every block to the amplifier |
 | Wire | I²C bus | runs every transfer of the rotary sensor and the port expander |

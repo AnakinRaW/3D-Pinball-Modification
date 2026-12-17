@@ -247,18 +247,18 @@ PARTS.update({
                     "any hole of that field; two pins of one net can sit side by side and take a "
                     "tin bridge (tried on the part)",
         unverified="body color not stated in the sheet"),
-    "opb606a": dict(
+    "opb608a": dict(
         roles=("od", "other", "in", "in"),
-        roles_source="OPB606-607.pdf, page 1 pin table: the phototransistor's collector only sinks current, the LED is a load",
+        roles_source="OPB608-TT.pdf, page 2 pin table: the phototransistor's collector only sinks current, the LED is a load",
         kind="reflective_grid", body_a=(4.39, 4.52), body_b=(6.10, 6.10), body_h=(4.50, 4.70),
         pitch_x=(2.21, 2.34), pitch_y=2.54, lead_w=(0.51, 0.51), color="#1a1a1a",
         pinout=("collector", "emitter", "anode", "cathode"),
         pin_note="lead view: 4 top left, 1 top right, 3 bottom left, 2 bottom right; chamfered "
                  "corner at pin 1; looks away from the board along the leads",
-        source="OPB606-607.pdf (TT Electronics rev E), page 1 drawing and pin table, black opaque "
+        source="OPB608-TT.pdf (TT Electronics rev G), page 2 drawing and pin table, black opaque "
                "housing",
         datasheet_url="https://www.ttelectronics.com/TTElectronics/media/ProductFiles/Datasheet/"
-                      "OPB606-607.pdf",
+                      "OPB608.pdf",
         unverified="the 2.21 pitch is off the 2.54 grid; one lead pair has to be bent onto the grid"),
     # ---- passives of the other boards ----
     "electrolytic_zlh_8x20": dict(

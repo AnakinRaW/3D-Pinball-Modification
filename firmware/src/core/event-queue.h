@@ -54,6 +54,11 @@ enum class DriverEventType : uint16_t {
     /// A flipper button has been pressed or let go. The source is the button, 0 for the left and 1
     /// for the right, and the payload is 1 for a press and 0 for a release.
     FLIPPER_BUTTON = 13,
+    /// A ball has arrived over an IR channel. The source is the channel, and there is no payload.
+    BALL_DETECTED = 14,
+    /// The ball over an IR channel has gone. The source is the channel, and the payload is the
+    /// milliseconds the ball stayed.
+    BALL_RELEASED = 15,
 };
 
 struct DriverEvent {
@@ -130,6 +135,12 @@ template <> struct DriverPayloadOf<DriverEventType::SOUND_ENDED> {
 };
 template <> struct DriverPayloadOf<DriverEventType::BALL_DRAINED> {
     using type = NoPayload;
+};
+template <> struct DriverPayloadOf<DriverEventType::BALL_DETECTED> {
+    using type = NoPayload;
+};
+template <> struct DriverPayloadOf<DriverEventType::BALL_RELEASED> {
+    using type = uint32_t;   // the milliseconds the ball stayed
 };
 template <> struct DriverPayloadOf<DriverEventType::TOGGLE_SWITCHED> {
     using type = uint8_t;   // the position printed on the switch, 1 or 0

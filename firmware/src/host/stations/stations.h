@@ -1,6 +1,6 @@
 // The operator test's stations, one for each device the firmware drives that a test checks: the sea
-// lion's sensor, the drain beam, the coils, the separator, the lights, the memory card and the
-// toggle switch. Each station moves its device only through the driver's calls.
+// lion's sensor, the drain beam, the coils, the ball sensors, the separator, the lights, the memory
+// card and the toggle switch. Each station moves its device only through the driver's calls.
 //
 // Design: docs/firmware/operator-test.md.
 #pragma once
@@ -10,6 +10,7 @@
 #include "drivers/storage-service.h"
 #include "game/layer.h"
 #include "host/stations/station.h"
+#include "host/views/test/ball-sensors-test-view.h"
 #include "host/views/test/solenoids-test-view.h"
 #include "host/views/test/card-test-view.h"
 #include "host/views/test/drain-beam-test-view.h"
@@ -74,6 +75,29 @@ private:
     uint8_t chosen = 0;      // the coil MINUS, PLUS and FIRE act on
     uint8_t cycleNext = 0;   // the coil CYCLE pulls next, COILS while CYCLE rests
     uint32_t cycleMs = 0;    // millis() at CYCLE's last pull
+};
+
+/// The ball sensors: each sensor's value and whether a ball lies on it, and the recording the
+/// Arcade runs through the IR recorder.
+class BallSensorsStation final : public Station {
+public:
+    explicit BallSensorsStation(OperatorTest& test);
+
+    /// Draws a tile for each sensor the IR driver reads, then opens as every station does.
+    void open(lv_obj_t* layer) override;
+
+private:
+    void start() override;
+    void refresh(uint32_t nowMs) override;
+    void press(uint8_t action, int32_t value) override;
+
+    /// Gets the channel at a place in the read order, SENSORS for a place past the last.
+    uint8_t channelAt(int32_t place) const;
+
+    BallSensorsTestView shownView;
+    uint8_t count = 0;
+    uint8_t numbers[BallSensorsTestView::SENSORS] = {};   // the channels in the read order
+    uint8_t chosen = 0;                                   // the chosen sensor's place
 };
 
 /// The separator: the servo moved to either end, and its angles and speed, which SAVE writes into

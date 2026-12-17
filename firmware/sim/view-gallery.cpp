@@ -39,6 +39,7 @@
 #include "host/device-tiles.h"
 #include "host/views/test/solenoids-test-view.h"
 #include "host/views/test/card-test-view.h"
+#include "host/views/test/ball-sensors-test-view.h"
 #include "host/views/test/drain-beam-test-view.h"
 #include "host/views/test/lights-test-view.h"
 #include "host/views/test/sea-lion-test-view.h"
@@ -900,10 +901,9 @@ void sensorsPage(lv_obj_t* parent) {
 
 RecordSensorView::Stage stage = RecordSensorView::Stage::CLEAR;
 int32_t measured = 0;   // the made-up measurement's progress in percent
-char doneNote[64] = {};
 
-// A measurement runs to its end and leads to the next stage. The ball's measurement moves the next
-// sensor in the read order, which then needs recording again.
+// A measurement runs to its end and leads to the next stage. The ball's measurement records the
+// sensor.
 void measure(lv_timer_t*) {
     using Stage = RecordSensorView::Stage;
     measured += PROGRESS_STEP;
@@ -920,11 +920,7 @@ void measure(lv_timer_t*) {
     }
     stage = Stage::DONE;
     SENSORS[chosenSensor].recorded = SensorsView::Recorded::YES;
-    const uint8_t moved = uint8_t((chosenSensor + 1) % SENSOR_COUNT);
-    SENSORS[moved].recorded = SensorsView::Recorded::AGAIN;
-    snprintf(doneNote, sizeof(doneNote), "%s moved in the read order. Record it again.",
-             SENSORS[moved].name);
-    recordSensor.setStage(stage, doneNote);
+    recordSensor.setStage(stage, "The next start uses the new values.");
 }
 
 void recordPressed(uint8_t action, int32_t value, void* context) {
@@ -970,17 +966,17 @@ int32_t lightOf(Light light) {
 TestMenuView testMenu;
 SeaLionTestView seaLionTest;
 DrainBeamTestView drainBeamTest;
+BallSensorsTestView ballSensorsTest;
 SolenoidsTestView solenoidsTest;
 SeparatorTestView separatorTest;
 LightsTestView lightsTest;
 CardTestView cardTest;
 ToggleTestView toggleTest;
 
-/// The scene each tile opens, in the order of the warning lights' tiles. The ball sensors, the
-/// targets with the bells and the speaker have no station, and the screen's tile opens the touch
-/// calibration.
+/// The scene each tile opens, in the order of the warning lights' tiles. The targets with the
+/// bells and the speaker have no station, and the screen's tile opens the touch calibration.
 const char* const STATION_SCENES[deviceTiles::COUNT] = {
-    "test-sea-lion", "test-drain-beam", "test-solenoids",  nullptr,
+    "test-sea-lion", "test-drain-beam", "test-solenoids",  "test-ball-sensors",
     nullptr,         "test-separator",  "test-lights",     nullptr,
     "test-card",     "test-toggle",     "calibrate-touch",
 };
@@ -989,6 +985,7 @@ const char* tileNames[deviceTiles::COUNT] = {};
 const Step TEST_MENU_STEPS[] = {{"BACK", BACK}, {"STATION", nullptr}};
 const Step SEA_LION_STEPS[] = {{"BACK", BACK}, {"ZERO", nullptr}};
 const Step DRAIN_BEAM_STEPS[] = {{"BACK", BACK}};
+const Step BALL_SENSORS_STEPS[] = {{"BACK", BACK}, {"CHOOSE", nullptr}};
 const Step SOLENOIDS_STEPS[] = {{"BACK", BACK},     {"CHOOSE", nullptr}, {"MINUS", nullptr},
                                 {"PLUS", nullptr},  {"FIRE", nullptr},   {"ARM", nullptr},
                                 {"CYCLE", nullptr}, {"SAVE", nullptr}};
@@ -1044,6 +1041,47 @@ void drainBeamTestPage(lv_obj_t* parent) {
     drainBeamTest.set("ball", 1);
     drainBeamTest.set("clear", 0);
     noteBuilt(drainBeamTest.layout(), drainBeamTest.built());
+}
+
+int32_t chosenBallSensor = 0;   // the sensor the made-up ball sensors' page shows the levels of
+constexpr int32_t BALL_SENSOR_CLEAR = 212;   // a made-up sensor's value over a clear track
+constexpr int32_t BALL_SENSOR_BALL = 540;    // and with a ball on it
+constexpr uint8_t BALL_SENSOR_HELD = 4;      // the made-up sensor a ball lies on
+constexpr uint8_t BALL_SENSOR_FAILED = 5;    // the made-up sensor that has failed
+
+void showBallSensors() {
+    char name[TestView::TEXT_CHARS];
+    for (uint8_t at = 0; at < SENSOR_COUNT; ++at) {
+        const bool held = at == BALL_SENSOR_HELD;
+        snprintf(name, sizeof name, "name.%u", unsigned(at));
+        ballSensorsTest.setText(name, SENSORS[at].name);
+        snprintf(name, sizeof name, "value.%u", unsigned(at));
+        ballSensorsTest.set(name, held ? BALL_SENSOR_BALL : BALL_SENSOR_CLEAR + at);
+        snprintf(name, sizeof name, "light.%u", unsigned(at));
+        ballSensorsTest.set(name, lightOf(at == BALL_SENSOR_FAILED ? Light::FAILED
+                                          : held                   ? Light::LIT
+                                                                   : Light::WORKS));
+        snprintf(name, sizeof name, "chosen.%u", unsigned(at));
+        ballSensorsTest.set(name, at == chosenBallSensor ? 1 : 0);
+    }
+}
+
+void ballSensorsPressed(uint8_t action, int32_t value, void* context) {
+    pressed(action, value, context);
+    if (action == BallSensorsTestView::CHOOSE && value >= 0 && value < int32_t(SENSOR_COUNT)) {
+        chosenBallSensor = value;
+        showBallSensors();
+    }
+}
+
+void ballSensorsTestPage(lv_obj_t* parent) {
+    ballSensorsTest.show(SENSOR_COUNT);
+    ballSensorsTest.build(parent, ballSensorsPressed, const_cast<Step*>(BALL_SENSORS_STEPS));
+    ballSensorsTest.set("state", lightOf(Light::FAILED));
+    ballSensorsTest.setText("fault", "Inlane 3 has failed");
+    ballSensorsTest.set("sensors", SENSOR_COUNT);
+    showBallSensors();
+    noteBuilt(ballSensorsTest.layout(), ballSensorsTest.built());
 }
 
 int32_t chosenCoil = 1;   // the coil the made-up coils' page acts on
@@ -1205,6 +1243,7 @@ const Entry SCENES[] = {
     {{"test-menu", "Devices", "test"}, testMenuPage, false},
     {{"test-sea-lion", "Sea lion", "test"}, seaLionTestPage, false},
     {{"test-drain-beam", "Drain beam", "test"}, drainBeamTestPage, false},
+    {{"test-ball-sensors", "Ball sensors", "test"}, ballSensorsTestPage, false},
     {{"test-solenoids", "Solenoids", "test"}, solenoidsTestPage, false},
     {{"test-separator", "Separator", "test"}, separatorTestPage, false},
     {{"test-lights", "Lights", "test"}, lightsTestPage, false},

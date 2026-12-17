@@ -14,6 +14,9 @@ constexpr uint32_t US_PER_MS = 1000;
 constexpr int32_t PERCENT = 100;
 constexpr int32_t DECIDEGREES = 3600;   // tenths of a degree to a turn
 constexpr float HALF = 0.5F;            // rounds a percentage to the nearest
+constexpr unsigned IR_CLEAR = 0;        // an IR channel's state in the line
+constexpr unsigned IR_BALL = 1;
+constexpr unsigned IR_FAILED = 2;
 
 /// Divides and rounds toward minus infinity, so the turns count down past the sensor's zero.
 int32_t floorDiv(int32_t a, int32_t b) {
@@ -54,6 +57,17 @@ size_t StatusLines::write(char* out, size_t bytes) const {
     for (uint8_t c = 0; c < SolenoidDriver::SENSES; ++c) {
         fits = fits &&
                add(out, bytes, at, "\tball.%u=%u", unsigned(c), bench.coils.ballOn(c) ? 1U : 0U);
+    }
+    const IrSensing& ir = bench.ir.driver();
+    uint8_t channels[IrSensing::CHANNELS] = {};
+    const uint8_t read = ir.channels(channels);
+    for (uint8_t place = 0; place < read; ++place) {
+        const uint8_t c = channels[place];
+        uint32_t heldMs = 0;
+        const unsigned state = (ir.failed().parts & (1u << c)) != 0      ? IR_FAILED
+                               : ir.getState(c, heldMs) == IrState::BALL ? IR_BALL
+                                                                         : IR_CLEAR;
+        fits = fits && add(out, bytes, at, "\tir.%u=%u", unsigned(c), state);
     }
     fits = fits && add(out, bytes, at, "\tarmed=%u", bench.coils.isArmed() ? 1U : 0U);
     for (uint8_t c = 0; c < SolenoidDriver::COILS; ++c) {

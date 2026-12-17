@@ -13,6 +13,8 @@
 #include "drivers/break-beam.h"
 #include "drivers/contacts.h"
 #include "drivers/display.h"
+#include "drivers/ir-phases.h"
+#include "drivers/ir-sensing.h"
 #include "drivers/lighting.h"
 #include "drivers/solenoid-driver.h"
 #include "drivers/magnetic-rotary.h"
@@ -35,6 +37,8 @@ Screen screen(display);
 VideoPlayer videoPlayer(screen, files, sounds);
 SolenoidDriver solenoids(events, driverTick);
 Lighting lighting;
+IrPhases irPhases;
+IrSensing irSensing(irPhases, events);
 BreakBeamDriver breakBeam(events);
 io::PortExpander expander(io::wireBus, driverTick);
 ContactDriver contacts(expander, events);

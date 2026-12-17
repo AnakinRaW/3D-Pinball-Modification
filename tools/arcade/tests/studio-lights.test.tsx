@@ -103,6 +103,9 @@ const glow = (id: string) => state.glow.value!.get(id);
 const button = (text: string) => $$("button").find((b) => b.textContent === text)!;
 const steps = () => showOf(openText()).steps;
 
+// Every click renders the whole tab, which takes jsdom up to half a second on a busy computer.
+const TAB_MS = 20_000;
+
 const open = async () => {
   for (let i = 0; i < 100 && studio.status.value === "loading"; i++) await new Promise((r) => setTimeout(r, 10));
   await act(async () => {});
@@ -236,7 +239,7 @@ describe.runIf(built)("the Lights tab's playground", () => {
       el.dispatchEvent(new Event("input", { bubbles: true }));
     });
   });
-});
+}, TAB_MS);
 
 describe.runIf(built)("the Lights tab's LED places", () => {
   const LEFT = "lights-perimeter-left";
@@ -320,7 +323,7 @@ describe.runIf(built)("the Lights tab's LED places", () => {
     click($('[data-action="reset"]'));
     expect(state.placeMarks.value!.leds.length).toBe(shown);
   });
-});
+}, TAB_MS);
 
 describe.runIf(built)("a show in the Lights tab", () => {
   it("lists the playground and the shows, and the open show's tracks with their steps", async () => {
@@ -673,7 +676,7 @@ describe.runIf(built)("a show in the Lights tab", () => {
     expect(savedShows.value.attract).toBe(openText());
     expect(($('[data-action="save"]') as HTMLButtonElement).disabled).toBe(true);
   });
-});
+}, TAB_MS);
 
 if (!built) it.skip("the Lights tab needs npm run wasm", () => {});
 
