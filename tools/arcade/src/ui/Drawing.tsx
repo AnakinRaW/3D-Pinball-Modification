@@ -5,6 +5,7 @@
 // and dims the playfield around the shots of the line in focus. The wheel zooms around the pointer and a
 // drag pans.
 import { useSignalEffect, type ReadonlySignal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { featureAt } from "../model/features";
 import { resolveItem } from "../model/part-card";
@@ -276,6 +277,7 @@ export function Drawing({
   fired,
   turned,
   rules,
+  marks,
 }: {
   model: Model;
   state: State;
@@ -284,6 +286,7 @@ export function Drawing({
   fired?: Set<string>;
   turned?: Turn[];
   rules?: RuleMarks;
+  marks?: ComponentChildren; // further marks in the drawing's coordinates, such as a game's shots
 }) {
   const host = useRef<HTMLDivElement>(null);
   const markup = useMemo(
@@ -622,6 +625,7 @@ export function Drawing({
             );
           })}
           {rules && (rules.arrows ? <RuleArrows marks={rules} /> : <RuleBadges marks={rules} viewBox={vb} />)}
+          {marks}
           {moving && <BallMark moving={moving} />}
           {inspectRing && (
             <circle

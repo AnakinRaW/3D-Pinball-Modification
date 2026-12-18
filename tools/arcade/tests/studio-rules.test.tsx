@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+// The studio's Rules tab in the app: a new game from the bar's dialog, written through the dev server
+// or shown in the bar where the server refused it, the tree of the game with its modes by priority, a
+// mode from the recipes, the stage's Card, Flow and Playfield with a shot made by a click on the
+// drawing, the open file as a form and as text, the check's count in the bar that opens the first
+// mistake, and Undo. The tests that read the game with the firmware's loader are skipped where
+// "npm run wasm" has not built it.
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { lightsOptions, loadLights } from "../src/sim/lights";
+import { sources } from "../src/sources";
+import { createState, loadModel, type State } from "../src/state";
+import { focus, tab } from "../src/ui/studio/state";
+import { StudioView } from "../src/ui/studio/StudioView";
+import { accepted, checked } from "../src/ui/studio/tabs/rules/check";
+import { addingShot, checker, fileView, jump, openPath, stageView } from "../src/ui/studio/tabs/rules/rules-state";
+import { workspace } from "../src/ui/studio/tabs/rules/workspace";
+import { valueOf } from "../src/ui/studio/tabs/rules/yaml-edit";
+
+// jsdom lays nothing out, so the text editor measures ranges without rectangles
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
+const wasm = resolve("src/wasm/simulator.wasm");
+if (existsSync(wasm)) lightsOptions.wasmBinary = readFileSync(wasm);
+const built = existsSync(wasm) && (await loadLights()) !== null;
+
+const model = loadModel(sources);
+let root: HTMLElement;
+let state: State;
+let posted: string[];
+
+// Node's own localStorage has no methods without a file, so the tests keep the storage in a map.
+const memory = () => {
+  const items = new Map<string, string>();
+  return {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => void items.set(k, v),
+    removeItem: (k: string) => void items.delete(k),
+    clear: () => items.clear(),
+  };
+};
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", memory());
+  posted = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    posted.push(`${init?.method ?? "GET"} ${url}`);
+    return new Response("written");
+  });
+  root = document.createElement("div");
+  document.body.appendChild(root);
+  state = createState(model);
+  state.view.value = "studio";
+  tab.value = "rules";
+  act(() => render(<StudioView model={model} state={state} />, root));
+});
+
+afterEach(() => {
+  act(() => render(null, root));
+  root.remove();
+  workspace.value = null;
+  checked.value = null;
+  accepted.value = new Set();
+  focus.value = null;
+  addingShot.value = false;
+  vi.unstubAllGlobals();
+});
+
+const $ = (sel: string) => root.querySelector(sel);
+const $$ = (sel: string) => [...root.querySelectorAll(sel)];
+const click = (el: Element | null) =>
+  act(() => {
+    el!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+const type = (el: Element | null, value: string, event = "input") =>
+  act(() => {
+    (el as HTMLInputElement).value = value;
+    el!.dispatchEvent(new Event(event, { bubbles: true }));
+  });
+// waits for the module and the check that follows a change
+const settle = async () => {
+  for (let i = 0; i < 200 && !checker.value; i++) await act(() => new Promise((r) => setTimeout(r, 10)));
+  await act(() => new Promise((r) => setTimeout(r, 200)));
+};
+const newGame = async (title: string, start: "empty" | "starter") => {
+  click($('[data-action="pick-game"]'));
+  click($('[data-action="new-game"]'));
+  type($('[data-dialog="new-game"] input'), title);
+  click($(`[data-start="${start}"]`));
+  click($('[data-action="create-game"]'));
+  await act(() => new Promise((r) => setTimeout(r, 0)));
+};
+const rows = () => $$(".rules-row").map((r) => r.getAttribute("data-row"));
+
+describe("the Rules tab", () => {
+  it("makes a new game from the starter, writes it into the repository and lists its modes by priority", async () => {
+    await newGame("Comet Run", "starter");
+    expect($('[data-dialog="new-game"]')).toBeNull();
+    expect(workspace.value!.id).toBe("comet-run");
+    expect(state.game.value?.title).toBe("Comet Run");
+    expect(posted.sort()).toEqual([
+      "POST /game-files/comet-run/game.yml",
+      "POST /game-files/comet-run/modes/ball_save.yml",
+      "POST /game-files/comet-run/modes/base.yml",
+      "POST /game-files/comet-run/modes/bonus.yml",
+    ]);
+    expect(rows().filter((r) => r!.startsWith("mode:"))).toEqual(["mode:ball_save", "mode:base", "mode:bonus"]);
+    expect($('[data-action="save-game"]')).toBeNull();
+  });
+
+  it("shows in the bar that a new game reached no folder, and Save writes it again", async () => {
+    let answer = () => new Response("", { status: 404 });
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      posted.push(`${init?.method ?? "GET"} ${url}`);
+      return answer();
+    });
+    await newGame("Comet Run", "starter");
+    expect($("[data-write-failed]")?.textContent).toBe("✖ games/comet-run/game.yml not written: the server answered 404");
+    expect($('[data-action="save-game"]')).not.toBeNull();
+    answer = () => new Response("written");
+    click($('[data-action="save-game"]'));
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect($("[data-write-failed]")).toBeNull();
+    expect($('[data-action="save-game"]')).toBeNull();
+  });
+
+  it("refuses a folder that a game of the repository holds", async () => {
+    click($('[data-action="pick-game"]'));
+    click($('[data-action="new-game"]'));
+    type($('[data-dialog="new-game"] input'), "");
+    expect(($('[data-action="create-game"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("adds a mode from a recipe, opens it as text and sets the focus", async () => {
+    await newGame("Comet Run", "empty");
+    click($('[data-action="add-mode"]'));
+    click($('[data-recipe="hurry"]'));
+    expect(openPath.value).toBe("modes/hurry.yml");
+    expect(fileView.value).toBe("text");
+    expect(focus.value).toBe("hurry");
+    expect($('[data-editor="rules"]')).not.toBeNull();
+    expect(valueOf(workspace.value!.files["game.yml"]!, ["variables", "hurry_value"])).toBe(0);
+    expect($('[data-action="save-game"]')).not.toBeNull();
+  });
+
+  it("edits a mode in its form and takes the edit back with Undo", async () => {
+    await newGame("Comet Run", "starter");
+    click($('[data-row="mode:ball_save"]'));
+    click($('[data-file-view="form"]'));
+    const priority = $$(".rules-form label").find((l) => l.textContent === "Priority")!.nextElementSibling;
+    type(priority, "95", "focusout");
+    expect(valueOf(workspace.value!.files["modes/ball_save.yml"]!, ["priority"])).toBe(95);
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    });
+    expect(valueOf(workspace.value!.files["modes/ball_save.yml"]!, ["priority"])).toBe(90);
+  });
+
+  it("makes a shot of a part clicked on the drawing", async () => {
+    await newGame("Comet Run", "empty");
+    click($('[data-view="playfield"]'));
+    click($('[data-action="add-shot"]'));
+    const part = $('[id="ramp-blue"]') ?? $('[data-part="ramp-blue"]');
+    expect(part).not.toBeNull();
+    click(part);
+    const game = workspace.value!.files["game.yml"]!;
+    expect(valueOf(game, ["shots", "blue"])).toMatchObject({ event: "ramp_passed:2", lamp: "arrow_center" });
+    expect(rows()).toContain("shot:blue");
+  });
+
+  it("shows the card's lines with the mode that builds them, and the lines no mode builds", async () => {
+    await newGame("Comet Run", "starter");
+    const w = workspace.value!;
+    workspace.value = { ...w, files: { ...w.files, "game.yml": `${w.files["game.yml"]}card:\n  - {title: SAVE, text: A ball save, explore: ball_save}\n  - {title: COMETS, text: Ramps}\n` } };
+    click($('[data-view="card"]'));
+    await act(async () => {});
+    expect($$(".rules-cline b").map((b) => b.textContent)).toEqual(["SAVE", "COMETS"]);
+    expect($$(".rules-nb")).toHaveLength(1);
+  });
+
+  describe.skipIf(!built)("with the firmware's loader", () => {
+    it("draws the modes of the Flow and narrows it to a line of the card", async () => {
+      await newGame("Comet Run", "starter");
+      await settle();
+      stageView.value = "flow";
+      await act(async () => {});
+      expect($$(".rules-node").map((n) => n.getAttribute("data-mode"))).toEqual(expect.arrayContaining(["ball_save", "bonus"]));
+      expect($(".rules-node.base")).not.toBeNull();
+    });
+
+    it("counts a mistake in the bar, marks the mode in the tree and opens it at its place", async () => {
+      await newGame("Comet Run", "starter");
+      await settle();
+      expect($(".rules-probs")!.getAttribute("data-problems")).toBe("0/0");
+      const w = workspace.value!;
+      act(() => {
+        workspace.value = { ...w, files: { ...w.files, "modes/bonus.yml": "priority: 100\nkind: bonus\ntimeout: 3s\non:\n  ball.endd: score += bonus\n" } };
+      });
+      await settle();
+
+      expect($(".rules-probs")!.getAttribute("data-problems")).toBe("1/0");
+      expect($('[data-row="mode:bonus"] .rules-mark.error')).not.toBeNull();
+      click($(".rules-probs .e"));
+      expect(openPath.value).toBe("modes/bonus.yml");
+      expect(jump.value).toMatchObject({ path: "modes/bonus.yml", line: 5 });
+      act(() => {
+        fileView.value = "text";
+      });
+      expect($('[data-editor="rules"] .cm-lintRange-error')?.textContent).toBe("ball.endd");
+      // a repair of the name puts the check back to none
+      act(() => {
+        workspace.value = { ...workspace.value!, files: { ...workspace.value!.files, "modes/bonus.yml": "priority: 100\nkind: bonus\ntimeout: 3s\non:\n  ball.ended: score += bonus\n" } };
+      });
+      await settle();
+      expect($('[data-editor="rules"] .cm-lintRange-error')).toBeNull();
+    });
+  });
+});
