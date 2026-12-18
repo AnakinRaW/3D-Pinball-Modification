@@ -1,0 +1,179 @@
+/* The game's files below the left column of every tab, and the picked file in a card over the stage. */
+
+.studio-main {
+  position: relative;
+}
+.studio-main.over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+.studio-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.studio-left > :not(.files-drawer) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.files-drawer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 55%;
+  padding: 8px 16px 10px;
+  border-top: 1px solid var(--line);
+}
+.files-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.files-toggle {
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.files-toggle .num {
+  margin-left: 4px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.files-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  margin-top: 6px;
+  overflow: auto;
+}
+.files-head {
+  margin: 10px 0 2px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.files-row {
+  display: block;
+  width: 100%;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.files-row.sub {
+  padding-left: 18px;
+}
+.files-row:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.files-row.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.files-row.error {
+  color: var(--editor-error);
+}
+.files-row.warning {
+  color: var(--editor-warning);
+}
+.files-dropped {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.files-dropped.error {
+  border-color: var(--editor-error);
+  color: var(--editor-error);
+}
+.files-dropped .grow {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files-dropped .num {
+  font-family: Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.files-x {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.files-preview {
+  position: absolute;
+  grid-column: 3;
+  grid-row: 1;
+  z-index: 20;
+  top: 16px;
+  right: 16px;
+  width: min(700px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.files-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.files-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+}
+.files-preview .danger {
+  color: var(--editor-error);
+}
+.files-preview-body {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.files-preview-body > .file-picture,
+.files-preview-body > .file-media {
+  width: 100%;
+  padding: 0;
+}
+.files-source {
+  max-width: 100%;
+  max-height: 480px;
+}
+.files-empty.error {
+  color: var(--editor-error);
+  font-size: 24px;
+}

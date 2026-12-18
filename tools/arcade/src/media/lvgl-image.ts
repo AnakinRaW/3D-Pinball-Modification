@@ -3,7 +3,7 @@
 // the flags, the width, the height and the bytes of a row, each number little-endian.
 
 export const HEADER_BYTES = 12;
-const MAGIC = 0x19; // LV_IMAGE_HEADER_MAGIC in LVGL's lv_image_dsc.h
+export const MAGIC = 0x19; // LV_IMAGE_HEADER_MAGIC in LVGL's lv_image_dsc.h
 
 // lv_color_format_t in LVGL's lv_color.h
 export const FORMATS = {
