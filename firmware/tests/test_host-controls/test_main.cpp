@@ -35,6 +35,7 @@
 //             press
 //   score-text  a score stands with commas, and a score of a million and more shortens to three
 //             digits
+//   clock-text  a time stands in minutes, seconds and tenths, its hundredths cut
 //   loading   the loading sign holds a bumper, a line, a flipper and a ball over its word, takes no
 //             touch, stays clear for the loading delay and fades in after it, and in each loop the
 //             ball touches the bumper, which lights a while, and comes back
@@ -769,6 +770,21 @@ void testScoreText() {
     TEST_ASSERT_EQUAL_STRING("0", out);
 }
 
+// clock-text: a time stands in minutes, seconds and tenths, its hundredths cut.
+void testClockText() {
+    char out[CLOCK_TEXT_CHARS];
+    writeClockTime(0, out);
+    TEST_ASSERT_EQUAL_STRING("0:00.0", out);
+    writeClockTime(42799, out);
+    TEST_ASSERT_EQUAL_STRING("0:42.7", out);
+    writeClockTime(725000, out);
+    TEST_ASSERT_EQUAL_STRING("12:05.0", out);
+    writeClockTime(1799999, out);
+    TEST_ASSERT_EQUAL_STRING("29:59.9", out);
+    writeClockTime(UINT32_MAX, out);
+    TEST_ASSERT_EQUAL_STRING("71582:47.2", out);
+}
+
 void testCompass() {
     Rig rig;
     lv_obj_t* c = controls::compass(rig.parent, 120);
@@ -827,6 +843,7 @@ int main() {
     RUN_TEST(testSteps);
     RUN_TEST(testCompass);
     RUN_TEST(testScoreText);
+    RUN_TEST(testClockText);
     RUN_TEST(testDrag);
     RUN_TEST(testLoading);
     return UNITY_END();

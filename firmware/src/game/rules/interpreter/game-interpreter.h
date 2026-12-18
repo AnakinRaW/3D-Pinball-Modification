@@ -13,6 +13,7 @@
 // Design: docs/firmware/game-files.md.
 #pragma once
 #include "components/file-report.h"
+#include "components/score-text.h"
 #include "components/slide.h"
 #include "drivers/storage-service.h"
 #include "game/game.h"
@@ -282,6 +283,25 @@ public:
     bool changeSetting(uint8_t i, int32_t value) override;
     bool readSettings(const FileSystem& files, CardWait* wait) override;
     bool writeSettings(const FileSystem& files, CardWait* wait) override;
+    /// Gets the picked choice of an option, counted from 0.
+    ///
+    /// @return  0 for an option past the game's.
+    uint8_t pick(uint8_t option) const;
+
+    /// Picks a choice of an option for the next game.
+    ///
+    /// @return  False for an option or a choice past the game's, which changes nothing.
+    bool changePick(uint8_t option, uint8_t choice);
+
+    /// Gets whether a line of the rule card shows for the picked options: a line without a
+    /// condition always, one with a condition where it holds.
+    ///
+    /// @return  False for a line past the card's, or for a game that failed its check.
+    bool showsCardLine(uint8_t line);
+
+    /// The name in braces that shows the current player's time to the goal on a slide, as 0:42.7.
+    static constexpr const char* CLOCK_VALUE = "goal.time:time";
+
     /// Counts the machine variables with a title.
     uint8_t statCount() const override;
     bool stat(uint8_t i, GameStat& out) const override;
@@ -346,6 +366,10 @@ private:
         PLAYERS,
         PLAYER_UP,
         FLIPPER_HELD,
+        OPTION_PICKED,   // of: the option times GameDefinition::CHOICES plus the choice
+        OPTION_CHOICE,   // of: the option
+        GOAL_TIME,
+        GOAL_REACHED,
     };
 
     struct StateRef {
@@ -446,7 +470,10 @@ private:
     /// Resolves the names of the lines of one mode, or of the game's phases.
     class Names : public ExpressionNames {
     public:
-        Names(GameInterpreter& game, uint8_t mode) : game(game), mode(mode) {}
+        /// @param onlyOptions  Resolves the names of the picked options alone, as a line of the
+        ///                     rule card reads them.
+        Names(GameInterpreter& game, uint8_t mode, bool onlyOptions = false)
+            : game(game), mode(mode), onlyOptions(onlyOptions) {}
         bool name(const char* text, size_t length, NameRef& out) const override;
         bool call(const char* function, size_t functionLength, const char* argument,
                   size_t argumentLength, uint16_t& state) const override;
@@ -455,8 +482,12 @@ private:
                   int32_t& out) const override;
 
     private:
+        /// Resolves option.<option>.<choice> and option.<option>.
+        bool option(const char* text, size_t length, NameRef& out) const;
+
         GameInterpreter& game;
         uint8_t mode;
+        bool onlyOptions;
     };
 
     /// Reads the states and runs the commands of the lines, for the mode whose line runs.
@@ -548,6 +579,18 @@ private:
 
     /// Finds a setting by its name, @p length characters long, UINT8_MAX for none.
     uint8_t findSetting(const char* name, size_t length) const;
+
+    /// Finds an option by its name, @p length characters long, UINT8_MAX for none.
+    uint8_t findOption(const char* name, size_t length) const;
+
+    /// Gets whether the game or one of its choices names a goal.
+    bool hasGoal() const;
+
+    /// Compiles the conditions of the rule card's lines, which read the picked options alone.
+    void compileCard(FileReport& report);
+
+    /// Shows the current player's time to the goal on the slides, once it changed by a tenth.
+    void followClock();
 
     /// Gets the balls each player plays.
     uint8_t balls() const;
@@ -877,6 +920,15 @@ private:
     bool filmLoop = false;
     bool slidesDue = false;   // a mode's slide may wait to build
     int32_t settings[GameDefinition::SETTINGS] = {};
+    uint8_t picks[GameDefinition::OPTIONS] = {};   // the picked choice of each option
+    /// Each player's time to the goal and whether the player reached it.
+    uint32_t goalTimeMs[VariableStore::PLAYERS] = {};
+    bool goalReached[VariableStore::PLAYERS] = {};
+    /// The code of each card line's condition, UINT16_MAX for none.
+    uint16_t cardWhen[GameDefinition::CARD_LINES] = {};
+    lv_subject_t* clockSubject = nullptr;   // made on a slide's first use of CLOCK_VALUE
+    char clockText[CLOCK_TEXT_CHARS] = {};
+    uint32_t clockTenths = UINT32_MAX;   // the time the text shows, in tenths
     uint8_t inPlay = 0;   // the balls the store lacks, the plunger lane's and the scoop's included
     bool flipperHeld[FLIPPERS] = {};   // the left and the right flipper button, from their events
     uint8_t draining = 0;     // the balls the drain reported that the store does not hold yet
@@ -931,7 +983,7 @@ private:
     uint8_t postCount = 0;
     uint16_t postDone = UINT16_MAX;
     const char* valueNames[VariableStore::VARIABLES +
-                           sizeof PlayersStrip::VALUES / sizeof PlayersStrip::VALUES[0]] = {};
+                           sizeof PlayersStrip::VALUES / sizeof PlayersStrip::VALUES[0] + 1] = {};
     uint8_t valueCount = 0;
     uint8_t lampTarget[GameDefinition::MODE_LAMPS] = {};   // a lamp, a group or a strip
     uint16_t lampWhen[GameDefinition::MODE_LAMPS] = {};    // the condition's code, or UINT16_MAX

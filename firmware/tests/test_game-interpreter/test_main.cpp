@@ -48,6 +48,10 @@
 //                again with each ball
 //   settings     the settings start at their defaults, read their values from the game's file and
 //                write them back, the rules read them, and the balls come from one
+//   options      the options start at their default choices, a pick changes inside the
+//                choices, the rules read the picked choice and the goal's values, the rule card
+//                shows a line whose condition holds, and a slide shows the time to the goal. A
+//                name of an option, a choice or a goal the game lacks is a mistake
 //   balls        the store releases each ball, the first top lane launches it, a drain ends the
 //                ball unless a rule releases a further one, a second ball starts a multiball,
 //                and the scoop kicks its ball out after a rest unless a choice is open
@@ -1618,6 +1622,93 @@ static void testSettings() {
     TEST_ASSERT_TRUE(mistakes.holds("balls: setting \"gone\" unknown"));
 }
 
+static void defineOptions(GameBuilder& g) {
+    g.variable("score").variable("level", -1).variable("won", -1).variable("time", -1);
+    g.goal("score >= 1000");
+    g.option("play", "GAME")
+        .choice("standard", "STANDARD")
+        .choice("challenge", "1000 CHALLENGE", "The clock counts.")
+        .choiceHighScores(GameDefinition::Scores::TIME);
+    g.option("difficulty", "DIFFICULTY", 1)
+        .choice("easy", "EASY")
+        .choice("normal", "NORMAL")
+        .choice("hard", "HARD");
+    g.card("RAMPS", "Every ramp scores.")
+        .card("CHALLENGE", "Reach 1000 against the clock.", "option.play.challenge")
+        .card("HARD", "No ball save.", "option.difficulty == 2");
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .slide("clock")
+        .on(EventType::SCREEN_TAPPED,
+            {"level = option.difficulty", "score += option.play.challenge"})
+        .on(EventType::TOGGLE_SWITCHED, {"won = goal.reached", "time = goal.time"});
+}
+
+static void defineBadOptions(GameBuilder& g) {
+    g.variable("score");
+    g.option("play", "GAME").choice("standard", "STANDARD").choice("challenge", "CHALLENGE");
+    g.card("RAMPS", "Every ramp scores.", "score > 0");
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(EventType::SCREEN_TAPPED, {"score += option.play.timed"})
+        .on(EventType::TOGGLE_SWITCHED, {"score += option.speed"})
+        .on(EventType::SCREEN_HELD, {"score += goal.time"});
+}
+
+static void testOptions() {
+    card.files["/games/options/slides/clock.yml"] =
+        "widgets:\n  - {type: label, name: clock, text: \"{goal.time:time}\"}\n";
+    const char* const names[] = {"clock"};
+    Mistakes slides;
+    TEST_ASSERT_TRUE(machine.slides.readGame(files, "options", names, 1, slides));
+    static GameInterpreter game("options", "options", defineOptions);
+    Mistakes report;
+    TEST_ASSERT_TRUE_MESSAGE(game.check(machine, report),
+                             report.seen.empty() ? "" : report.seen[0].c_str());
+    // The slides may show the time to the goal.
+    size_t count = 0;
+    const char* const* values = game.slideValues(count);
+    TEST_ASSERT_EQUAL_STRING(GameInterpreter::CLOCK_VALUE, values[count - 1]);
+    // The default choices stand until a pick, which stays inside the choices.
+    TEST_ASSERT_EQUAL_UINT8(0, game.pick(0));
+    TEST_ASSERT_EQUAL_UINT8(1, game.pick(1));
+    TEST_ASSERT_EQUAL_UINT8(0, game.pick(2));
+    TEST_ASSERT_FALSE(game.changePick(1, 3));
+    TEST_ASSERT_FALSE(game.changePick(2, 0));
+    TEST_ASSERT_EQUAL_UINT8(1, game.pick(1));
+    // The rule card shows a line whose condition holds for the picks.
+    TEST_ASSERT_TRUE(game.showsCardLine(0));
+    TEST_ASSERT_FALSE(game.showsCardLine(1));
+    TEST_ASSERT_FALSE(game.showsCardLine(2));
+    TEST_ASSERT_FALSE(game.showsCardLine(3));
+    TEST_ASSERT_TRUE(game.changePick(0, 1));
+    TEST_ASSERT_TRUE(game.changePick(1, 2));
+    TEST_ASSERT_TRUE(game.showsCardLine(1));
+    TEST_ASSERT_TRUE(game.showsCardLine(2));
+    // The rules read the picked choices, and the goal's values before the goal.
+    begin(game);
+    game.play();
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("level"));
+    TEST_ASSERT_EQUAL_INT64(1, game.value("score"));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("won"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("time"));
+    // The slide shows the time in minutes, seconds and tenths.
+    TEST_ASSERT_EQUAL_STRING("0:00.0", lv_label_get_text(game.slideOf({"base"})->object("clock")));
+    game.stop();
+    // A choice, an option and the goal's values the game lacks are mistakes, and so is a card
+    // line's condition that reads more than the options.
+    static GameInterpreter bad("bad-options", "bad", defineBadOptions);
+    Mistakes mistakes;
+    TEST_ASSERT_FALSE(bad.check(machine, mistakes));
+    TEST_ASSERT_TRUE(mistakes.holds("\"score += option.play.timed\": name unknown"));
+    TEST_ASSERT_TRUE(mistakes.holds("\"score += option.speed\": name unknown"));
+    TEST_ASSERT_TRUE(mistakes.holds("\"score += goal.time\": name unknown"));
+    TEST_ASSERT_TRUE(mistakes.holds("card line \"RAMPS\": \"score > 0\": name unknown"));
+    TEST_ASSERT_FALSE(bad.showsCardLine(0));
+}
+
 // A drain whose store holds both balls at first and releases one whenever no release runs, until
 // the test ends the release.
 struct StandInDrain : GameDrain {
@@ -2331,6 +2422,7 @@ int main() {
     RUN_TEST(testPlayers);
     RUN_TEST(testBonus);
     RUN_TEST(testSettings);
+    RUN_TEST(testOptions);
     RUN_TEST(testBalls);
     RUN_TEST(testRulesheet);
     RUN_TEST(testLayers);

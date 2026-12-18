@@ -352,6 +352,9 @@ void GameInterpreter::defined() {
     for (const char* name : PlayersStrip::VALUES) {
         valueNames[valueCount++] = name;
     }
+    if (hasGoal()) {
+        valueNames[valueCount++] = CLOCK_VALUE;
+    }
 }
 
 bool GameInterpreter::check(Machine& on) {
@@ -402,6 +405,10 @@ void GameInterpreter::start(Machine& on) {
     }
     for (uint8_t& e : extraBalls) {
         e = 0;
+    }
+    for (uint8_t p = 0; p < VariableStore::PLAYERS; ++p) {
+        goalTimeMs[p] = 0;
+        goalReached[p] = false;
     }
     for (uint8_t i = 0; i < objectCount; ++i) {
         objects[i].rule->resetAll();
@@ -631,6 +638,7 @@ FASTRUN void GameInterpreter::advance(uint32_t now) {
     }
     followFile();
     followPlayers();
+    followClock();
     switch (phase) {
     case Phase::INTRO:
         phaseDone = !reading && (introDone == UINT16_MAX || holds(introDone, baseMode));
@@ -931,6 +939,22 @@ const Slide* GameInterpreter::slideOf(ModeName mode) const {
 }
 
 lv_subject_t* GameInterpreter::Values::value(const char* name) {
+    if (strcmp(name, CLOCK_VALUE) == 0 && game.hasGoal()) {
+        if (game.clockSubject == nullptr) {
+            // LVGL makes the subject on first use, since it may not have started when the game is
+            // made. The game keeps it for good, and its text lies here.
+            game.clockSubject = lv_subject_create(LV_SUBJECT_TYPE_STRING);
+            if (game.clockSubject == nullptr) {
+                DEBUG_LOG("GameInterpreter::Values::value: LVGL's heap is full\n");
+                return nullptr;
+            }
+            lv_subject_set_string_buffer_static(game.clockSubject, game.clockText, nullptr,
+                                                CLOCK_TEXT_CHARS);
+            game.clockTenths = UINT32_MAX;
+            game.followClock();
+        }
+        return game.clockSubject;
+    }
     const uint8_t v = game.store.find(name, strlen(name));
     return v == VariableStore::NONE ? game.strip.value(name)
                                     : game.store.subject(game.store.slot(v));
@@ -1013,6 +1037,7 @@ bool GameInterpreter::build(Machine& on, FileReport& report) {
     resolveModes(on, report);
     compileHandlers(report);
     compilePhases(report);
+    compileCard(report);
     indexByMode();
     return mistakes == 0;
 }
@@ -1214,6 +1239,7 @@ void GameInterpreter::declareOptions(FileReport& report) {
     }
     for (uint8_t i = 0; i < d.optionCount; ++i) {
         const GameDefinition::Option& o = d.options[i];
+        picks[i] = o.start < o.choiceCount ? o.start : 0;
         for (uint8_t k = 0; k < i; ++k) {
             if (strcmp(d.options[k].name, o.name) == 0) {
                 problem(report, o.at, "option \"%s\" declared twice", o.name);
@@ -1394,6 +1420,81 @@ void GameInterpreter::checkSetups(FileReport& report) {
     if (count > GameDefinition::SCORE_LISTS) {
         problem(report, EntryPlace{d.file, 0, 0}, "more than %u lists of high scores",
                 unsigned(GameDefinition::SCORE_LISTS));
+    }
+}
+
+uint8_t GameInterpreter::findOption(const char* name, size_t length) const {
+    for (uint8_t i = 0; i < definition.optionCount; ++i) {
+        if (same(name, length, definition.options[i].name)) {
+            return i;
+        }
+    }
+    return UINT8_MAX;
+}
+
+bool GameInterpreter::hasGoal() const {
+    bool named = definition.goal.named;
+    for (uint8_t i = 0; i < definition.optionCount; ++i) {
+        for (uint8_t c = 0; c < definition.options[i].choiceCount; ++c) {
+            named = named || definition.options[i].choices[c].goal.named;
+        }
+    }
+    return named;
+}
+
+uint8_t GameInterpreter::pick(uint8_t option) const {
+    return option < definition.optionCount ? picks[option] : 0;
+}
+
+bool GameInterpreter::changePick(uint8_t option, uint8_t choice) {
+    if (option >= definition.optionCount || choice >= definition.options[option].choiceCount) {
+        DEBUG_LOG("GameInterpreter::changePick: %u to %u refused\n", unsigned(option),
+                  unsigned(choice));
+        return false;
+    }
+    picks[option] = choice;
+    return true;
+}
+
+void GameInterpreter::compileCard(FileReport& report) {
+    for (uint8_t i = 0; i < definition.cardCount; ++i) {
+        const GameDefinition::CardLine& line = definition.card[i];
+        cardWhen[i] = UINT16_MAX;
+        if (line.when == nullptr) {
+            continue;
+        }
+        const Names names{*this, GameDefinition::GAME, true};
+        const CompileResult r = compileExpression(line.when, strlen(line.when), names,
+                                                  code + codeUsed, CODE_BYTES - codeUsed);
+        if (!r.ok) {
+            problem(report, line.at, "card line \"%s\": \"%s\": %s at column %u",
+                    line.title != nullptr ? line.title : "", line.when, r.error,
+                    unsigned(r.column));
+            continue;
+        }
+        cardWhen[i] = codeUsed;
+        codeUsed = uint16_t(codeUsed + r.bytes);
+    }
+}
+
+bool GameInterpreter::showsCardLine(uint8_t line) {
+    if (line >= definition.cardCount || !checked || !sound) {
+        return false;
+    }
+    return cardWhen[line] == UINT16_MAX || evaluate(cardWhen[line], baseMode) != 0;
+}
+
+void GameInterpreter::followClock() {
+    if (clockSubject == nullptr) {
+        return;
+    }
+    const uint8_t player = store.player();
+    constexpr uint32_t MS_PER_TENTH = 100;
+    const uint32_t tenths = player < VariableStore::PLAYERS ? goalTimeMs[player] / MS_PER_TENTH : 0;
+    if (tenths != clockTenths) {
+        clockTenths = tenths;
+        writeClockTime(player < VariableStore::PLAYERS ? goalTimeMs[player] : 0, clockText);
+        lv_subject_set_string(clockSubject, clockText);
     }
 }
 
@@ -2427,7 +2528,51 @@ bool GameInterpreter::wordText(int64_t index, char* out, size_t room) const {
     return true;
 }
 
+bool GameInterpreter::Names::option(const char* text, size_t length, NameRef& out) const {
+    constexpr size_t OPTION_PREFIX = sizeof "option." - 1;
+    if (length <= OPTION_PREFIX || strncmp(text, "option.", OPTION_PREFIX) != 0) {
+        return false;
+    }
+    const char* name = text + OPTION_PREFIX;
+    const size_t rest = length - OPTION_PREFIX;
+    const char* dot = firstDotOf(name, rest);
+    const uint8_t o = game.findOption(name, dot != nullptr ? size_t(dot - name) : rest);
+    if (o == UINT8_MAX) {
+        return false;
+    }
+    uint16_t index = 0;
+    if (dot == nullptr) {
+        // option.<option>: the picked choice's number.
+        if (!game.addState(StateKind::OPTION_CHOICE, o, index)) {
+            return false;
+        }
+        out = NameRef{NameRef::Kind::STATE, index, 1};
+        return true;
+    }
+    // option.<option>.<choice>: 1 while the choice is picked.
+    const GameDefinition::Option& option = game.definition.options[o];
+    const char* choice = dot + 1;
+    const size_t choiceLength = rest - size_t(choice - name);
+    for (uint8_t c = 0; c < option.choiceCount; ++c) {
+        if (same(choice, choiceLength, option.choices[c].name)) {
+            if (!game.addState(StateKind::OPTION_PICKED, uint8_t(o * GameDefinition::CHOICES + c),
+                               index)) {
+                return false;
+            }
+            out = NameRef{NameRef::Kind::STATE, index, 1};
+            return true;
+        }
+    }
+    return false;
+}
+
 bool GameInterpreter::Names::name(const char* text, size_t length, NameRef& out) const {
+    if (onlyOptions) {
+        return option(text, length, out);
+    }
+    if (option(text, length, out)) {
+        return true;
+    }
     const uint8_t v = game.store.find(text, length);
     if (v != VariableStore::NONE) {
         out = NameRef{NameRef::Kind::VARIABLE, game.store.slot(v), game.store.size(v)};
@@ -2465,6 +2610,15 @@ bool GameInterpreter::Names::name(const char* text, size_t length, NameRef& out)
                        {"player", StateKind::PLAYER_UP, 0},
                        {"flippers.left", StateKind::FLIPPER_HELD, 0},
                        {"flippers.right", StateKind::FLIPPER_HELD, 1}};
+    // The goal's values stand only in a game that names a goal.
+    const bool goalTime = same(text, length, "goal.time");
+    if ((goalTime || same(text, length, "goal.reached")) && game.hasGoal()) {
+        if (!game.addState(goalTime ? StateKind::GOAL_TIME : StateKind::GOAL_REACHED, 0, index)) {
+            return false;
+        }
+        out = NameRef{NameRef::Kind::STATE, index, 1};
+        return true;
+    }
     for (const auto& b : BALL_STATES) {
         if (same(text, length, b.name)) {
             if (!game.addState(b.state, b.of, index)) {
@@ -3392,6 +3546,14 @@ FASTRUN int64_t GameInterpreter::Runner::state(uint16_t index) const {
         return player + 1;
     case StateKind::FLIPPER_HELD:
         return game.flipperHeld[s.of] ? 1 : 0;
+    case StateKind::OPTION_PICKED:
+        return game.picks[s.of / GameDefinition::CHOICES] == s.of % GameDefinition::CHOICES ? 1 : 0;
+    case StateKind::OPTION_CHOICE:
+        return game.picks[s.of];
+    case StateKind::GOAL_TIME:
+        return player < VariableStore::PLAYERS ? game.goalTimeMs[player] : 0;
+    case StateKind::GOAL_REACHED:
+        return player < VariableStore::PLAYERS && game.goalReached[player] ? 1 : 0;
     case StateKind::MODE_PLAYED:
         return game.modes[s.of].played[player];
     case StateKind::MODE_COMPLETED:

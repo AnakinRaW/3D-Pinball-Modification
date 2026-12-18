@@ -11,6 +11,9 @@ constexpr int64_t TENTHS = 10;          // one place after the point
 constexpr int64_t TWO_DIGITS = 10;      // below it, a unit's count has one digit before the point
 constexpr int64_t THREE_DIGITS = 100;   // below it, two digits
 constexpr int64_t SHORT_LIMIT = 1000;   // a count of billions this high is written in full
+constexpr uint32_t MS_PER_TENTH = 100;
+constexpr uint32_t MS_PER_SECOND = 1000;
+constexpr uint32_t SECONDS_PER_MINUTE = 60;
 }   // namespace
 
 void writeScore(int64_t value, char (&out)[SCORE_TEXT_CHARS]) {
@@ -55,4 +58,12 @@ void writeShortScore(int64_t value, char (&out)[SCORE_TEXT_CHARS]) {
     } else {
         snprintf(out, sizeof out, "%ld%c", long(whole), suffix);
     }
+}
+
+void writeClockTime(uint32_t ms, char (&out)[CLOCK_TEXT_CHARS]) {
+    const uint32_t seconds = ms / MS_PER_SECOND;
+    snprintf(out, sizeof out, "%lu:%02lu.%lu",
+             static_cast<unsigned long>(seconds / SECONDS_PER_MINUTE),
+             static_cast<unsigned long>(seconds % SECONDS_PER_MINUTE),
+             static_cast<unsigned long>(ms % MS_PER_SECOND / MS_PER_TENTH));
 }
