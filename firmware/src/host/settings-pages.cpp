@@ -554,8 +554,18 @@ void SettingsPages::RulesPage::open(lv_obj_t* layer) {
     for (uint8_t i = 0; d != nullptr && i < d->settingCount; ++i) {
         settings[i] = game->settingValue(i);
     }
-    for (uint8_t i = 0; i < count && i < RuleCardView::LINES; ++i) {
-        const GameDefinition::CardLine& line = d->card[i];
+    uint8_t picks[GameDefinition::OPTIONS] = {};
+    for (uint8_t i = 0; d != nullptr && i < d->optionCount; ++i) {
+        picks[i] = game->pick(i);
+    }
+    c.count = 0;
+    // A line whose condition fails for the picked options stays off the card.
+    for (uint8_t k = 0; k < count && c.count < RuleCardView::LINES; ++k) {
+        if (!game->showsCardLine(k)) {
+            continue;
+        }
+        const uint8_t i = c.count;
+        const GameDefinition::CardLine& line = d->card[k];
         uint8_t explored = GameDefinition::GAME;
         for (uint8_t m = 0; m < d->modeCount && line.explore != nullptr; ++m) {
             if (strcmp(d->modes[m].name, line.explore) == 0) {
@@ -563,7 +573,7 @@ void SettingsPages::RulesPage::open(lv_obj_t* layer) {
                 break;
             }
         }
-        fillFigures(*d, settings, explored, line.text != nullptr ? line.text : "", texts[i],
+        fillFigures(*d, settings, picks, explored, line.text != nullptr ? line.text : "", texts[i],
                     sizeof texts[i]);
         lines[i] = {line.title, texts[i]};
         c.count = uint8_t(i + 1);

@@ -8,6 +8,7 @@
 // Design: docs/firmware/game-files.md.
 #pragma once
 #include "game/rules/engine/variable-store.h"
+#include "game/score-kind.h"
 #include "game/rules/interpreter/game-names.h"
 #include "game/rules/objects/award-list.h"
 #include <stdint.h>
@@ -173,11 +174,7 @@ struct GameDefinition {
     };
 
     /// The list of high scores a setup keeps.
-    enum class Scores : uint8_t {
-        SCORE,   // the higher score wins
-        TIME,    // the shorter time to the goal wins
-        NONE,    // no list
-    };
+    using Scores = ScoreKind;
 
     /// A setting, which the operator sets on the game's page of the host's settings.
     struct Setting {

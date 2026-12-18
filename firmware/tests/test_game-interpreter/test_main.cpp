@@ -50,11 +50,18 @@
 //                write them back, the rules read them, and the balls come from one
 //   options      the options start at their default choices, a pick changes inside the
 //                choices, the rules read the picked choice and the goal's values, the rule card
-//                shows a line whose condition holds, and a slide shows the time to the goal. A
-//                name of an option, a choice or a goal the game lacks is a mistake
+//                shows a line whose condition holds, and a slide shows the time to the goal. The
+//                picked choices give the start values, the balls, the list and the card's figures,
+//                and the settings' file keeps them. A name of an option, a choice or a goal the
+//                game lacks is a mistake
 //   balls        the store releases each ball, the first top lane launches it, a drain ends the
 //                ball unless a rule releases a further one, a second ball starts a multiball,
 //                and the scoop kicks its ball out after a rest unless a choice is open
+//   goal         each player's clock starts at the launch, runs through a drain or stands from
+//                it with pause: drain, and stands while another player is up. The goal stops it at
+//                the event that made it hold, also an event handed on late, and the player leaves
+//                play while the ball drains outside the rules. A time limit ends a player's game,
+//                unlimited balls go on until the goal, and play ends once no player is left
 //   rulesheet    a counter's event with a condition, advance and reset, a group's hit and
 //                collection, ended and complete, once and a group of modes that runs one mode,
 //                time limits, timers and hurry-ups from expressions, timer commands on a group,
@@ -86,6 +93,7 @@
 #include "game/game-scoop.h"
 #include "game/machine.h"
 #include "game/rules/interpreter/game-interpreter.h"
+#include "game/rules/interpreter/rule-figures.h"
 #include "host/file-system-access.h"
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
@@ -1624,6 +1632,7 @@ static void testSettings() {
 
 static void defineOptions(GameBuilder& g) {
     g.variable("score").variable("level", -1).variable("won", -1).variable("time", -1);
+    g.variable("save_s", 6);
     g.goal("score >= 1000");
     g.option("play", "GAME")
         .choice("standard", "STANDARD")
@@ -1631,9 +1640,13 @@ static void defineOptions(GameBuilder& g) {
         .choiceHighScores(GameDefinition::Scores::TIME);
     g.option("difficulty", "DIFFICULTY", 1)
         .choice("easy", "EASY")
+        .choiceSets("save_s", 10)
+        .choiceBalls(5)
         .choice("normal", "NORMAL")
-        .choice("hard", "HARD");
-    g.card("RAMPS", "Every ramp scores.")
+        .choice("hard", "HARD")
+        .choiceSets("save_s", 0)
+        .choiceBalls(2);
+    g.card("RAMPS", "Ball save {save_s}s.")
         .card("CHALLENGE", "Reach 1000 against the clock.", "option.play.challenge")
         .card("HARD", "No ball save.", "option.difficulty == 2");
     g.mode(ModeName{"base"})
@@ -1696,6 +1709,38 @@ static void testOptions() {
     TEST_ASSERT_EQUAL_INT64(0, game.value("time"));
     // The slide shows the time in minutes, seconds and tenths.
     TEST_ASSERT_EQUAL_STRING("0:00.0", lv_label_get_text(game.slideOf({"base"})->object("clock")));
+    // The picked choices give the start values, the balls and the list of high scores, and the
+    // rule card's figures.
+    TEST_ASSERT_EQUAL_INT64(0, game.value("save_s"));
+    game.stop();
+    TEST_ASSERT_EQUAL_UINT8(2, game.ballsEach());
+    TEST_ASSERT_TRUE(game.scoreKind() == ScoreKind::TIME);
+    const uint8_t picks[] = {game.pick(0), game.pick(1)};
+    char text[64];
+    fillFigures(*game.rules(), nullptr, picks, GameDefinition::GAME, game.rules()->card[0].text,
+                text, sizeof text);
+    TEST_ASSERT_EQUAL_STRING("Ball save 0s.", text);
+    // The settings' file keeps the picks under options. A choice the game lacks leaves the
+    // default, and a line at the margin ends the options.
+    TEST_ASSERT_TRUE(game.writeSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_STRING("options:\n  play: challenge\n  difficulty: hard\n",
+                             card.files["/games/options/settings.yml"].c_str());
+    card.files["/games/options/settings.yml"] =
+        "options:\n  difficulty: easy\n  play: timed\nspeed: 4\n  play: challenge\n";
+    TEST_ASSERT_TRUE(game.readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_UINT8(0, game.pick(0));
+    TEST_ASSERT_EQUAL_UINT8(0, game.pick(1));
+    TEST_ASSERT_FALSE(game.showsCardLine(1));
+    card.files.erase("/games/options/settings.yml");
+    TEST_ASSERT_TRUE(game.readSettings(files, nullptr));
+    TEST_ASSERT_EQUAL_UINT8(1, game.pick(1));
+    // A choice without a start value leaves the variable's, and the balls and the list come from
+    // the game.
+    TEST_ASSERT_EQUAL_UINT8(3, game.ballsEach());
+    TEST_ASSERT_TRUE(game.scoreKind() == ScoreKind::SCORE);
+    begin(game);
+    game.play();
+    TEST_ASSERT_EQUAL_INT64(6, game.value("save_s"));
     game.stop();
     // A choice, an option and the goal's values the game lacks are mistakes, and so is a card
     // line's condition that reads more than the options.
@@ -1871,6 +1916,147 @@ static void testBalls() {
     game.stop();
     machine.drain = nullptr;
     machine.scoop = nullptr;
+}
+
+static void defineGoal(GameBuilder& g) {
+    g.players(2).balls(2);
+    g.variable("score").variable("points", 500);
+    const char* const counts[] = {"reached", "ends", "late", "at"};
+    for (const char* name : counts) {
+        g.variable(name, 0, Scope::GAME);
+    }
+    g.goal("score >= 1000");
+    g.option("clock", "CLOCK")
+        .choice("runs", "RUNS")
+        .choice("pauses", "PAUSES")
+        .choiceGoal("score >= 1000", 0, true)
+        .choiceBalls(GameDefinition::UNLIMITED)
+        .choice("timed", "TIMED")
+        .choiceGoal(nullptr, 3000);
+    g.mode(ModeName{"base"})
+        .priority(0)
+        .on(EventType::SCREEN_TAPPED, {"score += points"})
+        .on(EventType::SEA_LION_SHOT, {"at = goal.time"})
+        .on(EventType::TOGGLE_SWITCHED, {"late += 1"})
+        .on(GameEvent::goalReached(), {"reached += 1"})
+        .on(GameEvent::ballEnded(), {"ends += 1"});
+}
+
+// Plays a ball from the store's release to its drain, with the time of each step on the clock.
+static void playBall(GameInterpreter& game, uint32_t waitMs, uint32_t playMs, uint32_t restMs) {
+    released(game);
+    later(game, waitMs);
+    hand(game, EventType::TOP_LANE_PASSED);
+    later(game, playMs);
+    hand(game, EventType::BALL_DRAINED);
+    later(game, restMs);
+    stored(game);
+}
+
+static void testGoal() {
+    machine.drain = &standInDrain;
+    standInDrain = StandInDrain{};
+    static GameInterpreter game("goal", "goal", defineGoal);
+    begin(game);
+    game.play();
+    TEST_ASSERT_TRUE(game.addPlayer());
+    // The clock starts at the launch, so the wait in the plunger lane costs nothing.
+    released(game);
+    later(game, 1000);
+    hand(game, EventType::TOP_LANE_PASSED);
+    later(game, 2000);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(2000, game.value("at"));
+    // It runs through the drain until the ball ends, and stands while the second player is up.
+    hand(game, EventType::BALL_DRAINED);
+    later(game, 500);
+    stored(game);
+    TEST_ASSERT_EQUAL_UINT8(1, game.currentPlayer());
+    released(game);
+    later(game, 700);
+    hand(game, EventType::TOP_LANE_PASSED);
+    later(game, 400);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(400, game.value("at"));
+    // The goal stops the clock at the event that made it hold, and the player leaves play. The
+    // ball drains without reaching the rules and ends no ball.
+    hand(game, EventType::SCREEN_TAPPED);
+    later(game, 100);
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("reached"));
+    TEST_ASSERT_EQUAL_UINT32(500, game.time(1));
+    TEST_ASSERT_EQUAL_UINT32(Game::NO_TIME, game.time(0));
+    later(game, 900);
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("late"));
+    hand(game, EventType::BALL_DRAINED);
+    stored(game);
+    // The first player's clock goes on from where it stood, and play ends once no player is left.
+    TEST_ASSERT_EQUAL_UINT8(0, game.currentPlayer());
+    released(game);
+    later(game, 300);
+    hand(game, EventType::TOP_LANE_PASSED);
+    later(game, 1000);
+    hand(game, EventType::SCREEN_TAPPED);
+    hand(game, EventType::SCREEN_TAPPED);
+    TEST_ASSERT_EQUAL_UINT32(3500, game.time(0));
+    TEST_ASSERT_EQUAL_INT64(2, game.value("reached"));
+    TEST_ASSERT_FALSE(game.done());
+    hand(game, EventType::BALL_DRAINED);
+    stored(game);
+    TEST_ASSERT_TRUE(game.done());
+    TEST_ASSERT_EQUAL_INT64(1, game.value("ends"));
+    game.stop();
+    // pause: drain stands the clock from a drain to the next launch, and unlimited balls go on
+    // past the game's balls until the goal.
+    TEST_ASSERT_TRUE(game.changePick(0, 1));
+    standInDrain = StandInDrain{};
+    begin(game);
+    game.play();
+    playBall(game, 700, 1000, 3000);
+    for (uint8_t b = 0; b < 3; ++b) {
+        playBall(game, 2000, 500, 1000);
+    }
+    TEST_ASSERT_FALSE(game.done());
+    released(game);
+    hand(game, EventType::TOP_LANE_PASSED);
+    later(game, 250);
+    hand(game, EventType::SEA_LION_SHOT);
+    TEST_ASSERT_EQUAL_INT64(2750, game.value("at"));
+    // An event handed on after a later pass stops the clock at the time it carries.
+    const uint32_t tapped = GPT2_CNT;
+    later(game, 5000);
+    game.event({tapped, EventType::SCREEN_TAPPED, 0, 0});
+    game.event({tapped, EventType::SCREEN_TAPPED, 0, 0});
+    TEST_ASSERT_EQUAL_UINT32(2750, game.time(0));
+    hand(game, EventType::BALL_DRAINED);
+    stored(game);
+    TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    // A time limit ends the player's game without the goal, and the ball drains outside the
+    // rules.
+    TEST_ASSERT_TRUE(game.changePick(0, 2));
+    standInDrain = StandInDrain{};
+    begin(game);
+    game.play();
+    released(game);
+    later(game, 500);
+    hand(game, EventType::TOP_LANE_PASSED);
+    later(game, 2999);
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("late"));
+    later(game, 1);
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("late"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("reached"));
+    TEST_ASSERT_EQUAL_UINT32(Game::NO_TIME, game.time(0));
+    TEST_ASSERT_FALSE(game.done());
+    hand(game, EventType::BALL_DRAINED);
+    stored(game);
+    TEST_ASSERT_TRUE(game.done());
+    game.stop();
+    TEST_ASSERT_TRUE(game.changePick(0, 0));
+    machine.drain = nullptr;
 }
 
 static void defineBonus(GameBuilder& g) {
@@ -2424,6 +2610,7 @@ int main() {
     RUN_TEST(testSettings);
     RUN_TEST(testOptions);
     RUN_TEST(testBalls);
+    RUN_TEST(testGoal);
     RUN_TEST(testRulesheet);
     RUN_TEST(testLayers);
     RUN_TEST(testSeed);

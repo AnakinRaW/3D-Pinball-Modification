@@ -63,8 +63,9 @@
 //   reset-stats  STATS shows a game's high scores and its kept values, and the reset asks first,
 //                then empties both and removes their files while the names stay
 //   rules        the info button on the game choice opens the game's rule card with its balls from
-//                the settings on the card, and the menu's opens the running game's over the game,
-//                each leading back where it came from
+//                the settings on the card, the lines of the picked choices and their start values,
+//                and the menu's opens the running game's over the game, each leading back where it
+//                came from
 //   touch-calibration  a finger that rests on each mark long enough takes it at its average
 //                reading, a short or a moving touch does not, and the four marks give the edges
 //   service      Service names the firmware and the config, saves the lights adapter, and its
@@ -1841,8 +1842,15 @@ static void testGameSettings() {
 
 static void defineCarded(GameBuilder& g) {
     g.players(4).setting("rounds", "Balls", 3, 1, 5).ballsFrom("rounds");
-    g.card("TAP", "Every tap scores.").card("HOLD", "A held finger ends the ball.");
-    g.variable("score");
+    g.option("play", "GAME")
+        .choice("standard", "STANDARD")
+        .choice("timed", "TIMED")
+        .choiceSets("points", 20)
+        .choiceGoal(nullptr, 60000);
+    g.card("TAP", "Every tap scores {points}.")
+        .card("HOLD", "A held finger ends the ball.")
+        .card("CLOCK", "The game ends after a minute.", "option.play.timed");
+    g.variable("score").variable("points", 10);
     g.mode(ModeName{"base"}).priority(0);
 }
 
@@ -1850,20 +1858,28 @@ static void testRules() {
     static GameInterpreter carded("carded", "Carded", defineCarded);
     Game* const games[] = {&carded, &gameA};
     CardFault inserted;
-    card.files["/games/carded/settings.yml"] = "rounds: 5\n";
+    card.files["/games/carded/settings.yml"] = "rounds: 5\noptions:\n  play: timed\n";
     GameHost host(machine, {});
     HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
     lv_obj_t* layer = ScreenAccess::hostLayer(screen);
-    // The card names the balls the setting on the card gives.
+    // The card names the balls the setting on the card gives, the lines of the picked choice and
+    // the start values it gives.
     screens.openRules(0);
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::RULES);
     TEST_ASSERT_NOT_NULL(withText(layer, "CARDED \u00B7 5 BALLS \u00B7 1 TO 4 PLAYERS"));
     TEST_ASSERT_NOT_NULL(withText(layer, "A held finger ends the ball."));
+    TEST_ASSERT_NOT_NULL(withText(layer, "Every tap scores 20."));
+    TEST_ASSERT_NOT_NULL(withText(layer, "The game ends after a minute."));
     screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    card.files["/games/carded/settings.yml"] = "rounds: 5\n";
+    screens.openRules(0);
+    TEST_ASSERT_NOT_NULL(withText(layer, "Every tap scores 10."));
+    TEST_ASSERT_NULL(withText(layer, "The game ends after a minute."));
+    screens.back();
     // A game without a card shows its title and the empty line, over the running game.
     screens.play(1);
     passUntil(host, screens, HostScreens::Stage::PLAYING);

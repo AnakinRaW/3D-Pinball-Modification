@@ -97,6 +97,7 @@ bool CardGame::check(Machine& machine) {
     // the files left out.
     sound = read && e.check(machine, mistakes);
     settings = sound ? e.settingCount() : 0;
+    options = sound ? e.optionCount() : 0;
     if (!sound) {
         logWarning("game", "%s: %u mistakes, the first %s:%u:%u: %s", gameId,
                    unsigned(mistakes.count), first.file, unsigned(first.line),
@@ -139,6 +140,45 @@ bool CardGame::readSettings(const FileSystem& files, CardWait* wait) {
 bool CardGame::writeSettings(const FileSystem& files, CardWait* wait) {
     GameInterpreter* e = engine();
     return e != nullptr && e->writeSettings(files, wait);
+}
+
+uint8_t CardGame::optionCount() const {
+    return options;
+}
+
+bool CardGame::option(uint8_t i, GameOption& out) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr && e->option(i, out);
+}
+
+bool CardGame::choice(uint8_t option, uint8_t choice, GameChoice& out) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr && e->choice(option, choice, out);
+}
+
+uint8_t CardGame::pick(uint8_t option) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->pick(option) : 0;
+}
+
+bool CardGame::changePick(uint8_t option, uint8_t choice) {
+    GameInterpreter* e = engine();
+    return e != nullptr && e->changePick(option, choice);
+}
+
+ScoreKind CardGame::scoreKind() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->scoreKind() : ScoreKind::SCORE;
+}
+
+uint32_t CardGame::time(uint8_t player) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->time(player) : NO_TIME;
+}
+
+bool CardGame::showsCardLine(uint8_t line) const {
+    const GameInterpreter* e = engine();
+    return e == nullptr || e->showsCardLine(line);
 }
 
 uint8_t CardGame::statCount() const {

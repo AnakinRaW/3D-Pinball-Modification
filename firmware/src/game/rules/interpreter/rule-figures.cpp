@@ -106,9 +106,26 @@ bool objectFigure(const GameDefinition::Object& o, const char* field, size_t len
     return true;
 }
 
+// Gets the start value of a variable, the one a picked choice gives where one does.
+int64_t startOf(const GameDefinition& d, const uint8_t* picks, const GameDefinition::Variable& v) {
+    for (uint8_t o = 0; o < d.optionCount; ++o) {
+        const GameDefinition::Option& option = d.options[o];
+        const uint8_t c =
+            picks != nullptr && picks[o] < option.choiceCount ? picks[o] : option.start;
+        const GameDefinition::Choice& choice = option.choices[c];
+        for (uint8_t i = 0; i < choice.presetCount; ++i) {
+            const GameDefinition::Preset& p = d.presets[choice.firstPreset + i];
+            if (strcmp(p.variable, v.name) == 0) {
+                return p.value;
+            }
+        }
+    }
+    return v.start;
+}
+
 // Writes the figure a name in braces gives, false where the rules lack it.
-bool figure(const GameDefinition& d, const int32_t* settings, uint8_t mode, const char* name,
-            size_t length, char* to, size_t size) {
+bool figure(const GameDefinition& d, const int32_t* settings, const uint8_t* picks, uint8_t mode,
+            const char* name, size_t length, char* to, size_t size) {
     const char* dot = static_cast<const char*>(memchr(name, '.', length));
     if (dot == nullptr) {
         for (uint8_t i = 0; i < d.settingCount; ++i) {
@@ -126,7 +143,7 @@ bool figure(const GameDefinition& d, const int32_t* settings, uint8_t mode, cons
         }
         for (uint8_t i = 0; i < d.variableCount; ++i) {
             if (named(d.variables[i].name, name, length)) {
-                amount(d.variables[i].start, to, size);
+                amount(startOf(d, picks, d.variables[i]), to, size);
                 return true;
             }
         }
@@ -154,8 +171,8 @@ bool figure(const GameDefinition& d, const int32_t* settings, uint8_t mode, cons
 
 }   // namespace
 
-void fillFigures(const GameDefinition& d, const int32_t* settings, uint8_t mode, const char* text,
-                 char* out, size_t size) {
+void fillFigures(const GameDefinition& d, const int32_t* settings, const uint8_t* picks,
+                 uint8_t mode, const char* text, char* out, size_t size) {
     size_t at = 0;
     out[0] = '\0';
     const char* rest = text;
@@ -168,7 +185,8 @@ void fillFigures(const GameDefinition& d, const int32_t* settings, uint8_t mode,
             break;
         }
         char value[FIGURE_BYTES];
-        if (figure(d, settings, mode, open + 1, size_t(close - open - 1), value, sizeof value)) {
+        if (figure(d, settings, picks, mode, open + 1, size_t(close - open - 1), value,
+                   sizeof value)) {
             append(out, size, at, value, strlen(value));
         } else {
             append(out, size, at, open, size_t(close - open + 1));

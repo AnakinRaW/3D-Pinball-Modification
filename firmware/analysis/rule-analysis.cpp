@@ -61,13 +61,14 @@ constexpr uint8_t GROUP_ENDED = 9;
 constexpr uint8_t MODE_EVENTS = 10;
 
 /// The events of Play the interpreter raises after play.started, in the order of their ids.
-constexpr const char* PLAY_EVENTS[] = {"play.started", "ball.ended", "ball.launched",
-                                       "multiball.started", "multiball.ended"};
+constexpr const char* PLAY_EVENTS[] = {"play.started",      "ball.ended",      "ball.launched",
+                                       "multiball.started", "multiball.ended", "goal.reached"};
 constexpr uint8_t PLAY_STARTED = 0;
 constexpr uint8_t BALL_ENDED = 1;
 constexpr uint8_t BALL_LAUNCHED = 2;
 constexpr uint8_t MULTIBALL_STARTED = 3;
 constexpr uint8_t MULTIBALL_ENDED = 4;
+constexpr uint8_t GOAL_REACHED = 5;
 
 /// The sources each pinball event comes from on this machine, in the order of the event types.
 /// A low above its high stands for any source, as a track's or a video's mode gives it.
@@ -1362,6 +1363,16 @@ void RuleAnalysis::raiseObjects() {
     if (ballAdds) {
         allow(EventId(GameInterpreter::FIRST_RAISED + MULTIBALL_STARTED));
         allow(EventId(GameInterpreter::FIRST_RAISED + MULTIBALL_ENDED));
+    }
+    // A goal with a condition may hold in any game whose setup names it.
+    bool reachable = d->goal.reach != nullptr;
+    for (uint8_t o = 0; o < d->optionCount; ++o) {
+        for (uint8_t c = 0; c < d->options[o].choiceCount; ++c) {
+            reachable = reachable || d->options[o].choices[c].goal.reach != nullptr;
+        }
+    }
+    if (reachable) {
+        allow(EventId(GameInterpreter::FIRST_RAISED + GOAL_REACHED));
     }
 }
 

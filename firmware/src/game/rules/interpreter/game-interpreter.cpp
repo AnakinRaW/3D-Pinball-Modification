@@ -373,6 +373,7 @@ bool GameInterpreter::check(Machine& on, FileReport& report) {
         checked = true;
         machine = &on;
         sound = build(on, report);
+        followPicks();
     }
     return sound;
 }
@@ -394,6 +395,7 @@ void GameInterpreter::start(Machine& on) {
     for (Later& l : later) {
         l.used = false;
     }
+    applyPicks();
     store.startGame(seeded ? nextSeed : nowUs());
     seeded = false;
     store.setPlayer(0);
@@ -407,9 +409,12 @@ void GameInterpreter::start(Machine& on) {
         e = 0;
     }
     for (uint8_t p = 0; p < VariableStore::PLAYERS; ++p) {
-        goalTimeMs[p] = 0;
+        clockUs[p] = 0;
         goalReached[p] = false;
+        finished[p] = false;
     }
+    clockRuns = false;
+    leaving = false;
     for (uint8_t i = 0; i < objectCount; ++i) {
         objects[i].rule->resetAll();
         objects[i].paintedCount = 0;
@@ -520,7 +525,10 @@ FASTRUN void GameInterpreter::event(const PinballEvent& e) {
         e.source >= 1 && e.source <= FLIPPERS) {
         flipperHeld[e.source - 1] = e.type == EventType::FLIPPER_PRESSED;
     }
-    scheduler.deliver(ruleEvent(e));
+    // The ball of a player out of play drains without reaching the rules.
+    if (!leaving) {
+        scheduler.deliver(ruleEvent(e));
+    }
     settleBalls(e);
     advance(scheduler.time());
 }
@@ -537,7 +545,9 @@ FASTRUN void GameInterpreter::countBalls(const PinballEvent& e) {
         launchDue = true;
         if (inPlay == 2 && !multiball) {
             multiball = true;
-            scheduler.raise(MULTIBALL_STARTED_EVENT);
+            if (!leaving) {
+                scheduler.raise(MULTIBALL_STARTED_EVENT);
+            }
         }
         break;
     case EventType::RELEASE_FAILED:
@@ -548,6 +558,10 @@ FASTRUN void GameInterpreter::countBalls(const PinballEvent& e) {
     case EventType::BALL_DRAINED:
         // The ball stays in play until the store holds it.
         draining = uint8_t(draining + 1);
+        // pause: drain stands the clock once no ball stays on the playfield.
+        if (pauseOnDrain && draining >= inPlay) {
+            standClock(e.time);
+        }
         break;
     case EventType::BALL_STORED:
         draining = draining > 0 ? uint8_t(draining - 1) : 0;
@@ -558,7 +572,10 @@ FASTRUN void GameInterpreter::countBalls(const PinballEvent& e) {
         // launches the ball.
         if (launchDue) {
             launchDue = false;
-            scheduler.raise(BALL_LAUNCHED_EVENT);
+            if (!leaving) {
+                runClock(e.time);
+                scheduler.raise(BALL_LAUNCHED_EVENT);
+            }
         }
         break;
     default:
@@ -576,8 +593,10 @@ FASTRUN void GameInterpreter::settleBalls(const PinballEvent& e) {
         const uint8_t balls = uint8_t(inPlay + wanted + underway);
         if (multiball && balls < 2) {
             multiball = false;
-            scheduler.raise(MULTIBALL_ENDED_EVENT);
-            flush();
+            if (!leaving) {
+                scheduler.raise(MULTIBALL_ENDED_EVENT);
+                flush();
+            }
         }
         if (phase == Phase::PLAY && balls == 0) {
             endBall();
@@ -638,13 +657,14 @@ FASTRUN void GameInterpreter::advance(uint32_t now) {
     }
     followFile();
     followPlayers();
-    followClock();
+    followClock(now);
     switch (phase) {
     case Phase::INTRO:
         phaseDone = !reading && (introDone == UINT16_MAX || holds(introDone, baseMode));
         break;
     case Phase::PLAY:
         followBonus();
+        followGoal(now);
         phaseDone = playOver;
         break;
     case Phase::POST_GAME:
@@ -682,11 +702,13 @@ void GameInterpreter::endBall() {
     if (phase != Phase::PLAY || playOver || betweenBalls) {
         return;
     }
-    for (uint8_t i = 0; i < modeCount; ++i) {
-        if (!modes[i].base && !modes[i].runsPlay) {
-            stopMode(i, InterpretedMode::Outcome::FAILED);
-        }
+    // The ball of a player out of play ends the turn without a bonus and without ball.ended.
+    if (leaving) {
+        leaving = false;
+        handOn();
+        return;
     }
+    stopBallModes();
     flush();
     // The bonus mode starts before ball.ended, so its handlers take the event. The ball's
     // variables keep their values until the next ball starts.
@@ -713,16 +735,20 @@ void GameInterpreter::giveExtraBall() {
 }
 
 void GameInterpreter::handOn() {
+    // A player out of play gets no further ball, an extra ball included, and the turn passes to the
+    // next player who still plays.
     const uint8_t player = store.player();
-    if (extraBalls[player] > 0) {
+    const uint8_t later = nextPlaying(uint8_t(player + 1));
+    const uint8_t first = nextPlaying(0);
+    if (player < VariableStore::PLAYERS && !finished[player] && extraBalls[player] > 0) {
         --extraBalls[player];
         store.startBall();
-    } else if (player + 1 < playerCount) {
-        changePlayer(uint8_t(player + 1));
+    } else if (later < playerCount) {
+        changePlayer(later);
         store.startBall();
-    } else if (ball < balls()) {
-        ball = uint8_t(ball + 1);
-        changePlayer(0);
+    } else if (first < playerCount && (balls() == GameDefinition::UNLIMITED || ball < balls())) {
+        ball = ball < UINT8_MAX ? uint8_t(ball + 1) : ball;
+        changePlayer(first);
         store.startBall();
     } else {
         endPlay();
@@ -883,8 +909,9 @@ void GameInterpreter::changePlayer(uint8_t player) {
         DEBUG_LOG("GameInterpreter::changePlayer: player %u does not play\n", unsigned(player));
         return;
     }
-    // The timers of the player before stand still at the time of the change.
+    // The timers and the clock of the player before stand still at the time of the change.
     flush();
+    standClock(scheduler.time());
     for (uint8_t i = 0; i < objectCount; ++i) {
         objects[i].rule->leave();
     }
@@ -951,7 +978,7 @@ lv_subject_t* GameInterpreter::Values::value(const char* name) {
             lv_subject_set_string_buffer_static(game.clockSubject, game.clockText, nullptr,
                                                 CLOCK_TEXT_CHARS);
             game.clockTenths = UINT32_MAX;
-            game.followClock();
+            game.followClock(game.scheduler.time());
         }
         return game.clockSubject;
     }
@@ -973,7 +1000,7 @@ void GameInterpreter::Values::adjust(SlideWidget& w, uint16_t item) {
             continue;
         }
         for (uint8_t k = 0; k < o.optionCount; ++k) {
-            const Option& option = game.options[o.firstOption + k];
+            const Option& option = game.choiceOptions[o.firstOption + k];
             if (option.button == b && !game.shows(option, o.mode)) {
                 w.skip = true;
             }
@@ -1038,6 +1065,7 @@ bool GameInterpreter::build(Machine& on, FileReport& report) {
     compileHandlers(report);
     compilePhases(report);
     compileCard(report);
+    compileGoals(report);
     indexByMode();
     return mistakes == 0;
 }
@@ -1442,6 +1470,28 @@ bool GameInterpreter::hasGoal() const {
     return named;
 }
 
+bool GameInterpreter::option(uint8_t i, GameOption& out) const {
+    if (i >= definition.optionCount) {
+        return false;
+    }
+    const GameDefinition::Option& o = definition.options[i];
+    out.name = o.name;
+    out.label = o.label;
+    out.choices = o.choiceCount;
+    return true;
+}
+
+bool GameInterpreter::choice(uint8_t option, uint8_t choice, GameChoice& out) const {
+    if (option >= definition.optionCount || choice >= definition.options[option].choiceCount) {
+        return false;
+    }
+    const GameDefinition::Choice& c = definition.options[option].choices[choice];
+    out.name = c.name;
+    out.label = c.label;
+    out.about = c.about;
+    return true;
+}
+
 uint8_t GameInterpreter::pick(uint8_t option) const {
     return option < definition.optionCount ? picks[option] : 0;
 }
@@ -1453,7 +1503,24 @@ bool GameInterpreter::changePick(uint8_t option, uint8_t choice) {
         return false;
     }
     picks[option] = choice;
+    followPicks();
     return true;
+}
+
+ScoreKind GameInterpreter::scoreKind() const {
+    for (uint8_t o = 0; o < definition.optionCount; ++o) {
+        const GameDefinition::Choice& c = definition.options[o].choices[picks[o]];
+        if (c.setsScores) {
+            return c.scores;
+        }
+    }
+    return definition.scores;
+}
+
+uint32_t GameInterpreter::time(uint8_t player) const {
+    // The clock of a player who reached the goal stands.
+    return player < VariableStore::PLAYERS && goalReached[player] ? clockUs[player] / US_PER_MS
+                                                                  : NO_TIME;
 }
 
 void GameInterpreter::compileCard(FileReport& report) {
@@ -1477,23 +1544,185 @@ void GameInterpreter::compileCard(FileReport& report) {
     }
 }
 
-bool GameInterpreter::showsCardLine(uint8_t line) {
-    if (line >= definition.cardCount || !checked || !sound) {
-        return false;
+void GameInterpreter::compileGoals(FileReport& report) {
+    goalWhen = UINT16_MAX;
+    if (definition.goal.reach != nullptr) {
+        compile(definition.goal.reach, false, baseMode, definition.goal.at, report, goalWhen);
     }
-    return cardWhen[line] == UINT16_MAX || evaluate(cardWhen[line], baseMode) != 0;
+    for (uint8_t o = 0; o < definition.optionCount; ++o) {
+        for (uint8_t c = 0; c < definition.options[o].choiceCount; ++c) {
+            const GameDefinition::Goal& g = definition.options[o].choices[c].goal;
+            uint16_t& when = choiceGoalWhen[o * GameDefinition::CHOICES + c];
+            when = UINT16_MAX;
+            if (g.reach != nullptr) {
+                compile(g.reach, false, baseMode, g.at, report, when);
+            }
+        }
+    }
 }
 
-void GameInterpreter::followClock() {
+void GameInterpreter::followPicks() {
+    if (!checked || !sound) {
+        return;
+    }
+    for (uint8_t i = 0; i < definition.cardCount; ++i) {
+        cardShown[i] = cardWhen[i] == UINT16_MAX || evaluate(cardWhen[i], baseMode) != 0;
+    }
+}
+
+bool GameInterpreter::showsCardLine(uint8_t line) const {
+    return line < definition.cardCount && checked && sound && cardShown[line];
+}
+
+const GameDefinition::Goal* GameInterpreter::pickedGoal() const {
+    for (uint8_t o = 0; o < definition.optionCount; ++o) {
+        const GameDefinition::Goal& g = definition.options[o].choices[picks[o]].goal;
+        if (g.named) {
+            return &g;
+        }
+    }
+    return definition.goal.named ? &definition.goal : nullptr;
+}
+
+void GameInterpreter::applyPicks() {
+    // A start value a choice gives holds for the game of that choice alone, so every variable a
+    // choice sets returns to the start its declaration gives first.
+    for (uint8_t i = 0; i < definition.presetCount; ++i) {
+        const GameDefinition::Preset& p = definition.presets[i];
+        const uint8_t v = store.find(p.variable, strlen(p.variable));
+        for (uint8_t k = 0; k < definition.variableCount && v != VariableStore::NONE; ++k) {
+            if (strcmp(definition.variables[k].name, p.variable) == 0) {
+                store.setStart(v, 0, definition.variables[k].start);
+            }
+        }
+    }
+    for (uint8_t o = 0; o < definition.optionCount; ++o) {
+        const GameDefinition::Choice& c = definition.options[o].choices[picks[o]];
+        for (uint8_t i = 0; i < c.presetCount; ++i) {
+            const GameDefinition::Preset& p = definition.presets[c.firstPreset + i];
+            const uint8_t v = store.find(p.variable, strlen(p.variable));
+            if (v != VariableStore::NONE) {
+                store.setStart(v, 0, p.value);
+            }
+        }
+    }
+    const GameDefinition::Goal* g = pickedGoal();
+    goalNamed = g != nullptr;
+    withinMs = g != nullptr ? g->withinMs : 0;
+    pauseOnDrain = g != nullptr && g->pauseOnDrain;
+    reachWhen = UINT16_MAX;
+    if (g == &definition.goal) {
+        reachWhen = goalWhen;
+    }
+    for (uint8_t o = 0; o < definition.optionCount && g != nullptr; ++o) {
+        if (g == &definition.options[o].choices[picks[o]].goal) {
+            reachWhen = choiceGoalWhen[o * GameDefinition::CHOICES + picks[o]];
+        }
+    }
+}
+
+uint32_t GameInterpreter::clockMs(uint8_t player, uint32_t at) const {
+    uint32_t us = player < VariableStore::PLAYERS ? clockUs[player] : 0;
+    if (player == store.player() && clockRuns) {
+        const uint32_t ran = at - clockFrom;
+        // A time before the start, from an event older than the last, adds nothing.
+        if (int32_t(ran) > 0) {
+            us = ran > UINT32_MAX - us ? UINT32_MAX : us + ran;
+        }
+    }
+    return us / US_PER_MS;
+}
+
+void GameInterpreter::runClock(uint32_t at) {
+    const uint8_t player = store.player();
+    if (!goalNamed || clockRuns || player >= VariableStore::PLAYERS || finished[player]) {
+        return;
+    }
+    clockRuns = true;
+    clockFrom = at;
+}
+
+void GameInterpreter::standClock(uint32_t at) {
+    const uint8_t player = store.player();
+    if (!clockRuns || player >= VariableStore::PLAYERS) {
+        return;
+    }
+    clockRuns = false;
+    const uint32_t ran = at - clockFrom;
+    if (int32_t(ran) > 0) {
+        clockUs[player] = ran > UINT32_MAX - clockUs[player] ? UINT32_MAX : clockUs[player] + ran;
+    }
+}
+
+void GameInterpreter::followGoal(uint32_t now) {
+    const uint8_t player = store.player();
+    if (!goalNamed || phase != Phase::PLAY || playOver || player >= VariableStore::PLAYERS ||
+        finished[player]) {
+        return;
+    }
+    if (reachWhen != UINT16_MAX && holds(reachWhen, baseMode)) {
+        // The clock stops at the time of the event that made the goal hold.
+        standClock(scheduler.time());
+        finishPlayer(true);
+        return;
+    }
+    if (withinMs > 0 && clockRuns && clockMs(player, now) >= withinMs) {
+        clockRuns = false;
+        clockUs[player] = withinMs > UINT32_MAX / US_PER_MS ? UINT32_MAX : withinMs * US_PER_MS;
+        finishPlayer(false);
+    }
+}
+
+void GameInterpreter::finishPlayer(bool reached) {
+    const uint8_t player = store.player();
+    finished[player] = true;
+    goalReached[player] = reached;
+    if (reached) {
+        scheduler.raise(GOAL_REACHED_EVENT);
+        flush();
+    }
+    // The bonus between two balls ends the turn, and the next ball passes the player over.
+    if (betweenBalls) {
+        return;
+    }
+    stopBallModes();
+    flush();
+    // A ball still on the playfield drains outside the rules, and the turn passes on once the
+    // store holds it.
+    wanted = 0;
+    if (machine->drain != nullptr && inPlay + underway > 0) {
+        leaving = true;
+        return;
+    }
+    handOn();
+}
+
+void GameInterpreter::stopBallModes() {
+    for (uint8_t i = 0; i < modeCount; ++i) {
+        if (!modes[i].base && !modes[i].runsPlay) {
+            stopMode(i, InterpretedMode::Outcome::FAILED);
+        }
+    }
+}
+
+uint8_t GameInterpreter::nextPlaying(uint8_t from) const {
+    for (uint8_t p = from; p < playerCount; ++p) {
+        if (!finished[p]) {
+            return p;
+        }
+    }
+    return playerCount;
+}
+
+void GameInterpreter::followClock(uint32_t now) {
     if (clockSubject == nullptr) {
         return;
     }
-    const uint8_t player = store.player();
     constexpr uint32_t MS_PER_TENTH = 100;
-    const uint32_t tenths = player < VariableStore::PLAYERS ? goalTimeMs[player] / MS_PER_TENTH : 0;
-    if (tenths != clockTenths) {
-        clockTenths = tenths;
-        writeClockTime(player < VariableStore::PLAYERS ? goalTimeMs[player] : 0, clockText);
+    const uint32_t ms = clockMs(store.player(), now);
+    if (ms / MS_PER_TENTH != clockTenths) {
+        clockTenths = ms / MS_PER_TENTH;
+        writeClockTime(ms, clockText);
         lv_subject_set_string(clockSubject, clockText);
     }
 }
@@ -1508,6 +1737,12 @@ uint8_t GameInterpreter::findSetting(const char* name, size_t length) const {
 }
 
 uint8_t GameInterpreter::balls() const {
+    for (uint8_t o = 0; o < definition.optionCount; ++o) {
+        const GameDefinition::Choice& c = definition.options[o].choices[picks[o]];
+        if (c.setsBalls) {
+            return c.balls;
+        }
+    }
     return ballsSetting == UINT8_MAX ? definition.balls : uint8_t(settings[ballsSetting]);
 }
 
@@ -1539,13 +1774,17 @@ bool GameInterpreter::changeSetting(uint8_t i, int32_t value) {
 }
 
 bool GameInterpreter::readSettings(const FileSystem& files, CardWait* wait) {
-    return definition.settingCount == 0 ||
-           SettingsFile::read(files, id(), definition, settings, wait);
+    if (definition.settingCount == 0 && definition.optionCount == 0) {
+        return true;
+    }
+    const bool read = SettingsFile::read(files, id(), definition, settings, picks, wait);
+    followPicks();
+    return read;
 }
 
 bool GameInterpreter::writeSettings(const FileSystem& files, CardWait* wait) {
-    return definition.settingCount == 0 ||
-           SettingsFile::write(files, id(), definition, settings, wait);
+    return (definition.settingCount == 0 && definition.optionCount == 0) ||
+           SettingsFile::write(files, id(), definition, settings, picks, wait);
 }
 
 uint8_t GameInterpreter::statCount() const {
@@ -1939,7 +2178,7 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
                 break;
             }
             case RuleKind::CHOICE: {
-                o.firstOption = optionCount;
+                o.firstOption = choiceOptionCount;
                 uint8_t picked = 0;
                 for (uint16_t k = 0; k < d.texts.count; ++k) {
                     const char* name = definition.texts[d.texts.first + k];
@@ -1948,14 +2187,15 @@ void GameInterpreter::makeObjects(Machine& on, FileReport& report) {
                         problem(report, d.at,
                                 "choice \"%s\": option \"%s\" is no button of a slide", d.name,
                                 name);
-                    } else if (o.optionCount >= Choice::OPTIONS_MAX || optionCount >= OPTIONS) {
+                    } else if (o.optionCount >= Choice::OPTIONS_MAX ||
+                               choiceOptionCount >= OPTIONS) {
                         problem(report, d.at, "choice \"%s\": past the options kept", d.name);
                         break;
                     }
                     if (d.event != nullptr && strcmp(d.event, name) == 0) {
                         picked = uint8_t(k);
                     }
-                    Option& option = options[optionCount++];
+                    Option& option = choiceOptions[choiceOptionCount++];
                     option.button = b == UINT8_MAX ? 0 : b;
                     const char* when =
                         k < d.conditions.count ? definition.texts[d.conditions.first + k] : nullptr;
@@ -2410,6 +2650,10 @@ bool GameInterpreter::resolveEvent(const char* text, EventMatch& out, uint8_t mo
     }
     if (same(text, length, BALL_ENDED)) {
         out.id = BALL_ENDED_EVENT;
+        return true;
+    }
+    if (same(text, length, "goal.reached") && hasGoal()) {
+        out.id = GOAL_REACHED_EVENT;
         return true;
     }
     const struct {
@@ -3348,7 +3592,7 @@ void GameInterpreter::pressButton(uint8_t button) {
         }
         Choice* choice = static_cast<Choice*>(o.rule);
         for (uint8_t k = 0; k < o.optionCount && choice->waiting(); ++k) {
-            const Option& option = options[o.firstOption + k];
+            const Option& option = choiceOptions[o.firstOption + k];
             if (option.button == button && shows(option, o.mode)) {
                 choice->pick(k);
             }
@@ -3551,7 +3795,8 @@ FASTRUN int64_t GameInterpreter::Runner::state(uint16_t index) const {
     case StateKind::OPTION_CHOICE:
         return game.picks[s.of];
     case StateKind::GOAL_TIME:
-        return player < VariableStore::PLAYERS ? game.goalTimeMs[player] : 0;
+        // The rules read the clock at the time of the event in hand, as a replay does.
+        return game.clockMs(player, game.scheduler.time());
     case StateKind::GOAL_REACHED:
         return player < VariableStore::PLAYERS && game.goalReached[player] ? 1 : 0;
     case StateKind::MODE_PLAYED:

@@ -283,21 +283,20 @@ public:
     bool changeSetting(uint8_t i, int32_t value) override;
     bool readSettings(const FileSystem& files, CardWait* wait) override;
     bool writeSettings(const FileSystem& files, CardWait* wait) override;
-    /// Gets the picked choice of an option, counted from 0.
-    ///
+    uint8_t optionCount() const override { return definition.optionCount; }
+    bool option(uint8_t i, GameOption& out) const override;
+    bool choice(uint8_t option, uint8_t choice, GameChoice& out) const override;
     /// @return  0 for an option past the game's.
-    uint8_t pick(uint8_t option) const;
-
-    /// Picks a choice of an option for the next game.
-    ///
-    /// @return  False for an option or a choice past the game's, which changes nothing.
-    bool changePick(uint8_t option, uint8_t choice);
+    uint8_t pick(uint8_t option) const override;
+    bool changePick(uint8_t option, uint8_t choice) override;
+    ScoreKind scoreKind() const override;
+    uint32_t time(uint8_t player) const override;
 
     /// Gets whether a line of the rule card shows for the picked options: a line without a
     /// condition always, one with a condition where it holds.
     ///
     /// @return  False for a line past the card's, or for a game that failed its check.
-    bool showsCardLine(uint8_t line);
+    bool showsCardLine(uint8_t line) const override;
 
     /// The name in braces that shows the current player's time to the goal on a slide, as 0:42.7.
     static constexpr const char* CLOCK_VALUE = "goal.time:time";
@@ -589,8 +588,47 @@ private:
     /// Compiles the conditions of the rule card's lines, which read the picked options alone.
     void compileCard(FileReport& report);
 
-    /// Shows the current player's time to the goal on the slides, once it changed by a tenth.
-    void followClock();
+    /// Compiles the conditions of the goals, the game's and each choice's.
+    void compileGoals(FileReport& report);
+
+    /// Decides which card lines show for the picked options.
+    void followPicks();
+
+    /// Gets the goal of the picked setup, nullptr for none.
+    const GameDefinition::Goal* pickedGoal() const;
+
+    /// Gives the variables the start values of the picked choices and takes the goal of the
+    /// picked setup, at a game's start.
+    void applyPicks();
+
+    /// Gets a player's clock in milliseconds, as it reads at @p at.
+    uint32_t clockMs(uint8_t player, uint32_t at) const;
+
+    /// Starts the clock of the player up at @p at, unless it runs or the player is out of play.
+    void runClock(uint32_t at);
+
+    /// Stands the clock of the player up at @p at.
+    void standClock(uint32_t at);
+
+    /// Ends the game of the player up once the goal holds or its time ran out at @p now: the player
+    /// leaves play, the modes that do not run through Play stop, and the ball drains outside the
+    /// rules.
+    void followGoal(uint32_t now);
+
+    /// Takes the player up out of play.
+    ///
+    /// @param reached  The goal held, which raises goal.reached. False where the time ran out.
+    void finishPlayer(bool reached);
+
+    /// Stops every mode but the base mode and those that run through Play, as a ball's end does.
+    void stopBallModes();
+
+    /// Gets the next player at or after @p from who still plays, playerCount for none.
+    uint8_t nextPlaying(uint8_t from) const;
+
+    /// Shows the current player's time to the goal on the slides at @p now, once it changed by a
+    /// tenth.
+    void followClock(uint32_t now);
 
     /// Gets the balls each player plays.
     uint8_t balls() const;
@@ -906,8 +944,8 @@ private:
     RulePool<Choice, CHOICES> choices;
     Button buttons[BUTTONS];
     uint8_t buttonCount = 0;
-    Option options[OPTIONS];
-    uint8_t optionCount = 0;
+    Option choiceOptions[OPTIONS];   // the options of the choices of the modes
+    uint8_t choiceOptionCount = 0;
     uint8_t building = GameDefinition::GAME;   // the mode whose slide builds
     SlideBuild slideBuild;                     // the slide that builds over the passes
     uint8_t stepping = GameDefinition::GAME;   // the mode of slideBuild, GAME for none
@@ -921,11 +959,26 @@ private:
     bool slidesDue = false;   // a mode's slide may wait to build
     int32_t settings[GameDefinition::SETTINGS] = {};
     uint8_t picks[GameDefinition::OPTIONS] = {};   // the picked choice of each option
-    /// Each player's time to the goal and whether the player reached it.
-    uint32_t goalTimeMs[VariableStore::PLAYERS] = {};
-    bool goalReached[VariableStore::PLAYERS] = {};
-    /// The code of each card line's condition, UINT16_MAX for none.
+    /// The code of each card line's condition, UINT16_MAX for none, and whether the line shows
+    /// for the picks.
     uint16_t cardWhen[GameDefinition::CARD_LINES] = {};
+    bool cardShown[GameDefinition::CARD_LINES] = {};
+    /// The code of each goal's condition, UINT16_MAX for none: the game's, then each choice's at
+    /// its option times GameDefinition::CHOICES plus its number.
+    uint16_t goalWhen = UINT16_MAX;
+    uint16_t choiceGoalWhen[GameDefinition::OPTIONS * GameDefinition::CHOICES] = {};
+    /// The goal of the picked setup, which start() takes.
+    bool goalNamed = false;
+    uint16_t reachWhen = UINT16_MAX;
+    uint32_t withinMs = 0;
+    bool pauseOnDrain = false;
+    /// Each player's clock up to the last time it stood, in microseconds of the rules' time.
+    uint32_t clockUs[VariableStore::PLAYERS] = {};
+    bool clockRuns = false;   // the clock of the player up runs
+    uint32_t clockFrom = 0;   // the time it last started
+    bool goalReached[VariableStore::PLAYERS] = {};
+    bool finished[VariableStore::PLAYERS] = {};   // out of play: the goal held or the time ran out
+    bool leaving = false;   // the ball of a player out of play drains outside the rules
     lv_subject_t* clockSubject = nullptr;   // made on a slide's first use of CLOCK_VALUE
     char clockText[CLOCK_TEXT_CHARS] = {};
     uint32_t clockTenths = UINT32_MAX;   // the time the text shows, in tenths
@@ -975,7 +1028,8 @@ private:
     static constexpr EventId BALL_LAUNCHED_EVENT = FIRST_RAISED + 2;
     static constexpr EventId MULTIBALL_STARTED_EVENT = FIRST_RAISED + 3;
     static constexpr EventId MULTIBALL_ENDED_EVENT = FIRST_RAISED + 4;
-    EventId nextEvent = FIRST_RAISED + 5;
+    static constexpr EventId GOAL_REACHED_EVENT = FIRST_RAISED + 5;
+    EventId nextEvent = FIRST_RAISED + 6;
     uint16_t introFirst = 0;
     uint8_t introCount = 0;
     uint16_t introDone = UINT16_MAX;

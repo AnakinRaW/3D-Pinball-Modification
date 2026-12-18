@@ -41,6 +41,9 @@ public:
     /// One ball is left in play after a multiball.
     static constexpr GameEvent multiballEnded() { return GameEvent("multiball", "ended", nullptr); }
 
+    /// A player reached the goal of the game.
+    static constexpr GameEvent goalReached() { return GameEvent("goal", "reached", nullptr); }
+
     /// An event by the name a game file gives it, such as "timer.clock.done". Only the check finds
     /// a mistake in it.
     static constexpr GameEvent named(const char* name) { return GameEvent(name, nullptr, nullptr); }

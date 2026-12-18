@@ -70,12 +70,34 @@ void take(const GameDefinition& d, const GameDefinition::Setting& s, const char*
     }
 }
 
+/// The key the picked choices stand under.
+constexpr const char* OPTIONS = "options";
+
+/// Reads the choice of a line into an option, which keeps its pick where the line names none.
+void pickChoice(const GameDefinition::Option& o, const char* at, size_t length, uint8_t& pick) {
+    if (length >= 2 && (at[0] == '"' || at[0] == '\'') && at[length - 1] == at[0]) {
+        ++at;
+        length -= 2;
+    }
+    for (uint8_t c = 0; c < o.choiceCount; ++c) {
+        if (spells(at, length, o.choices[c].name)) {
+            pick = c;
+            return;
+        }
+    }
+}
+
 }   // namespace
 
-void SettingsFile::parse(const char* yaml, size_t bytes, const GameDefinition& d, int32_t* values) {
+void SettingsFile::parse(const char* yaml, size_t bytes, const GameDefinition& d, int32_t* values,
+                         uint8_t* picks) {
     for (uint8_t i = 0; i < d.settingCount; ++i) {
         values[i] = d.settings[i].start;
     }
+    for (uint8_t i = 0; i < d.optionCount; ++i) {
+        picks[i] = d.options[i].start;
+    }
+    bool inOptions = false;   // the lines stand under options:
     size_t at = 0;
     while (at < bytes) {
         size_t end = at;
@@ -95,10 +117,21 @@ void SettingsFile::parse(const char* yaml, size_t bytes, const GameDefinition& d
         }
         const char* name = line;
         size_t nameLength = size_t(colon - line);
+        // An indented line belongs to the key above it, and a line at the margin ends it.
+        const bool indented = nameLength > 0 && blank(line[0]);
         trim(name, nameLength);
         const char* value = colon + 1;
         size_t valueLength = size_t(line + length - value);
         trim(value, valueLength);
+        if (indented) {
+            for (uint8_t i = 0; inOptions && i < d.optionCount; ++i) {
+                if (spells(name, nameLength, d.options[i].name)) {
+                    pickChoice(d.options[i], value, valueLength, picks[i]);
+                }
+            }
+            continue;
+        }
+        inOptions = spells(name, nameLength, OPTIONS) && valueLength == 0;
         for (uint8_t i = 0; i < d.settingCount; ++i) {
             if (spells(name, nameLength, d.settings[i].name)) {
                 take(d, d.settings[i], value, valueLength, values[i]);
@@ -107,8 +140,8 @@ void SettingsFile::parse(const char* yaml, size_t bytes, const GameDefinition& d
     }
 }
 
-bool SettingsFile::format(const GameDefinition& d, const int32_t* values, char* out, size_t room,
-                          size_t& bytes) {
+bool SettingsFile::format(const GameDefinition& d, const int32_t* values, const uint8_t* picks,
+                          char* out, size_t room, size_t& bytes) {
     bytes = 0;
     for (uint8_t i = 0; i < d.settingCount; ++i) {
         const GameDefinition::Setting& s = d.settings[i];
@@ -127,25 +160,35 @@ bool SettingsFile::format(const GameDefinition& d, const int32_t* values, char* 
         }
         bytes += size_t(n);
     }
+    for (uint8_t i = 0; i < d.optionCount; ++i) {
+        const GameDefinition::Option& o = d.options[i];
+        const uint8_t c = picks[i] < o.choiceCount ? picks[i] : o.start;
+        const int n = snprintf(out + bytes, room - bytes, "%s  %s: %s\n",
+                               i == 0 ? "options:\n" : "", o.name, o.choices[c].name);
+        if (n < 0 || size_t(n) >= room - bytes) {
+            return false;
+        }
+        bytes += size_t(n);
+    }
     return true;
 }
 
 bool SettingsFile::read(const FileSystem& files, const char* id, const GameDefinition& d,
-                        int32_t* values, CardWait* wait) {
+                        int32_t* values, uint8_t* picks, CardWait* wait) {
     char path[PATH_BYTES];
     snprintf(path, sizeof path, "/games/%s/%s", id, NAME);
     FileRequest r;
     files.openFull(path).read(0, text, sizeof text, r);
     // A game whose settings were never changed has no file, which reads as no bytes.
     const bool read = finish(r, wait);
-    parse(text, read ? r.bytes() : 0, d, values);
+    parse(text, read ? r.bytes() : 0, d, values, picks);
     return read;
 }
 
 bool SettingsFile::write(const FileSystem& files, const char* id, const GameDefinition& d,
-                         const int32_t* values, CardWait* wait) {
+                         const int32_t* values, const uint8_t* picks, CardWait* wait) {
     size_t bytes = 0;
-    if (!format(d, values, text, sizeof text, bytes)) {
+    if (!format(d, values, picks, text, sizeof text, bytes)) {
         DEBUG_LOG("SettingsFile::write: %s needs more than %u bytes\n", id, unsigned(sizeof text));
         return false;
     }

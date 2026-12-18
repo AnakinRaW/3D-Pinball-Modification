@@ -1022,7 +1022,7 @@ static std::string filled(uint8_t line, const int32_t* settings) {
             mode = m;
         }
     }
-    fillFigures(definition, settings, mode, definition.card[line].text, out, sizeof out);
+    fillFigures(definition, settings, nullptr, mode, definition.card[line].text, out, sizeof out);
     return out;
 }
 
