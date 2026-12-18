@@ -9,7 +9,8 @@
 //   loops       an event that raises itself without a condition and with one, and a mode that
 //               ends as it starts
 //   stacking    a mode that takes an event a lower mode needs, two modes of one priority, a lamp
-//               a higher mode always covers, and a shot more modes light than it holds
+//               a higher mode always covers but no slide of a mode that starts on a picked option,
+//               and a shot more modes light than it holds
 //   balls       a ball save that never ends and an extra ball every ball
 //   card        a card line whose shot no mode lights, one that explores a mode that never
 //               starts and one that names nothing
@@ -446,6 +447,18 @@ const GameFiles LAMP = {
     {"modes/b.yml",
      "priority: 20\nruns: play\nlamps:\n  top_lane_1: blue\non:\n  toggle_switched: score += 2\n"},
 };
+// picked-slide
+const GameFiles PICKED_SLIDE = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\noptions:\n  play:\n    label: "
+                 "GAME\n    choices:\n"
+                 "      standard: {label: STANDARD}\n      clock: {label: CLOCK}\n"},
+    {"modes/base.yml",
+     "priority: 0\nruns: play\nslide: base.yml\non:\n  screen_tapped: score += 10\n"},
+    {"modes/clock.yml", "priority: 10\nruns: play\nstart_on:\n  - play.started{option.play.clock}\n"
+                        "slide: clock.yml\n"},
+    {"slides/base.yml", "widgets:\n  - {type: label, text: \"{score}\"}\n"},
+    {"slides/clock.yml", "widgets:\n  - {type: label, text: \"{score}\"}\n"},
+};
 // shot-crowded
 const GameFiles SHOT_CROWDED = {
     {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\nshots:\n  lane: {event: "
@@ -593,6 +606,8 @@ static void testStacking() {
     expectHolds(analyse("lamp", LAMP),
                 "modes/a.yml:5:3: lamp \"top_lane_1\" of \"a\" never shows: \"b\" lights it as "
                 "well, runs whenever \"a\" runs and stands higher");
+    // A mode that starts only on a picked option leaves the slide below it shown.
+    TEST_ASSERT_EQUAL(0, analyse("picked", PICKED_SLIDE).holding("never shows"));
     expectHolds(analyse("crowded", SHOT_CROWDED),
                 "game.yml:6:3: shot \"lane\": 9 modes light it, and it holds the lights of 8");
 }

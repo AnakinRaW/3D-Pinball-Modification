@@ -2568,8 +2568,14 @@ bool RuleAnalysis::canRunTogether(uint8_t a, uint8_t b) const {
 
 bool RuleAnalysis::alwaysRuns(uint8_t mode) {
     const GameInterpreter::ModeRun& run = game->modes[mode];
-    return run.base || (run.runsPlay && reached[mode] && !fails(mode) && !completed[mode] &&
-                        (doneWhen[mode] == UINT16_MAX || truth(doneWhen[mode]) == Truth::NEVER));
+    // A mode whose every start takes a condition, such as a picked option, may never start.
+    bool starts = run.startCount == 0;
+    for (uint8_t i = 0; i < run.startCount; ++i) {
+        starts = starts || run.startWhen[i] == UINT16_MAX;
+    }
+    return run.base ||
+           (run.runsPlay && starts && reached[mode] && !fails(mode) && !completed[mode] &&
+            (doneWhen[mode] == UINT16_MAX || truth(doneWhen[mode]) == Truth::NEVER));
 }
 
 uint8_t RuleAnalysis::priority(uint8_t mode) const {
