@@ -153,10 +153,11 @@ public:
     /// @param name    The new entry's name inside a section, ignored inside a list.
     /// @param length  How many characters of @p name count.
     /// @param kind    What the new entry holds. A new value holds nothing.
+    /// @param names   Names::EVENTS lets @p name hold a dot, which child() finds and find() not.
     /// @return        NONE where @p id holds a value, where the section holds @p name already,
-    ///                where @p name holds a dot or a 0 byte, and where the tree has no room for
-    ///                the entry or its name.
-    Id add(Id id, const char* name, size_t length, Kind kind);
+    ///                where @p name holds a 0 byte or under Names::WORDS a dot, and where the tree
+    ///                has no room for the entry or its name.
+    Id add(Id id, const char* name, size_t length, Kind kind, Names names = Names::WORDS);
 
     /// Sets a value's text.
     ///

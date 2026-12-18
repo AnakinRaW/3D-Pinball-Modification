@@ -84,6 +84,9 @@
 //   scores-files the high scores and the names come from the card at the start, a broken list
 //                stays as it is there, and without a card the built-in game keeps its list in
 //                memory
+//   setup-lists  each setup keeps its list in the game's file, the list of an older file is the
+//                first setup's, a list of times takes the times and no champions, and a setup
+//                without a list asks for no names
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -327,6 +330,14 @@ public:
     void update(uint32_t) override { updates = updates + 1; }
     bool done() const override { return finished; }
     const FileProblem* mistake() const override { return broken ? &problem : nullptr; }
+    ScoreKind scoreKind() const override { return kind; }
+    void scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const override {
+        snprintf(out, sizeof out, "%s", defaults ? firstKey.c_str() : setupKey.c_str());
+    }
+    bool keepsScores(const char* key) const override {
+        return std::find(kept.begin(), kept.end(), key) != kept.end();
+    }
+    uint32_t time(uint8_t player) const override { return times[player]; }
 
     // Forgets what the last test set.
     void reset() {
@@ -341,6 +352,11 @@ public:
         categories = 0;
         std::fill(loops, loops + MAX_PLAYERS, 0);
         broken = false;
+        kind = ScoreKind::SCORE;
+        setupKey.clear();
+        firstKey.clear();
+        kept = {""};
+        std::fill(times, times + MAX_PLAYERS, NO_TIME);
     }
 
     bool finished = false;
@@ -355,6 +371,11 @@ public:
     uint32_t updates = 0;
     bool broken = false;   // mistake() gives problem
     FileProblem problem = {"b", 0, 0, "mode \"x\" declared twice"};
+    ScoreKind kind = ScoreKind::SCORE;      // the list the picked setup keeps
+    std::string setupKey;                   // the picked setup's key
+    std::string firstKey;                   // the key of the setup the game starts with
+    std::vector<std::string> kept = {""};   // the keys the setups keep a list under
+    uint32_t times[MAX_PLAYERS] = {NO_TIME, NO_TIME, NO_TIME, NO_TIME};
 
 private:
     void note(const std::string& what) { calls.push_back(std::string(name) + " " + what); }
@@ -2662,6 +2683,71 @@ static void testScoresFiles() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static void testSetupLists() {
+    // The card holds the list of a game before it had options, which counts as the first
+    // setup's.
+    card.files["/games/a/highscores.yml"] = "scores:\n  - {name: ANNA, score: 800}\n";
+    gameA.reset();
+    gameA.firstKey = "challenge.easy";
+    gameA.setupKey = "challenge.easy";
+    gameA.kept = {"challenge.easy", "challenge.hard"};
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    screens.loadSaved(games, 1);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_EQUAL_UINT32(800, screens.highScores().best());
+    // A setup picked since keeps a list of times, which takes no champions and no player without
+    // a time.
+    gameA.setupKey = "challenge.hard";
+    gameA.kind = ScoreKind::TIME;
+    gameA.times[0] = 48200;
+    gameA.categories = 1;
+    gameA.loops[0] = 7;
+    endGame(host, screens, {10, 20});
+    screens.goOn();
+    screens.enterName("MAXI");
+    screens.skipName();
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    const HighScoreList& list = screens.highScores();
+    TEST_ASSERT_TRUE(list.byTime());
+    TEST_ASSERT_EQUAL_UINT8(1, list.count());
+    TEST_ASSERT_EQUAL_STRING("MAXI", list.entry(0).name);
+    TEST_ASSERT_TRUE(list.entry(0).score == 48200);
+    TEST_ASSERT_EQUAL_UINT8(0, list.champions());
+    pass(host);
+    const std::string saved = card.files["/games/a/highscores.yml"];
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("lists:"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("ANNA"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("time: 48200"));
+    // A setup that keeps no list asks for no names and writes nothing.
+    gameA.kind = ScoreKind::NONE;
+    gameA.finished = false;
+    screens.afterScores(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    endGame(host, screens, {300});
+    screens.goOn();
+    TEST_ASSERT_TRUE(screens.stage() != HostScreens::Stage::CHOOSING &&
+                     screens.stage() != HostScreens::Stage::NAMING);
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    TEST_ASSERT_EQUAL_UINT8(0, screens.highScores().count());
+    TEST_ASSERT_EQUAL_STRING(saved.c_str(), card.files["/games/a/highscores.yml"].c_str());
+    // The first setup gets its list back from the card.
+    gameA.kind = ScoreKind::SCORE;
+    gameA.setupKey = "challenge.easy";
+    gameA.finished = false;
+    screens.afterScores(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_EQUAL_UINT32(800, screens.highScores().best());
+    gameA.reset();
+    card.files.erase("/games/a/highscores.yml");
+    card.files.erase("/names.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 // A device that reports nothing, which lets the device monitor watch it.
 struct QuietSource : FaultSource {
     Fault failed() const override { return {}; }
@@ -2719,6 +2805,7 @@ int main() {
     RUN_TEST(testPostGame);
     RUN_TEST(testChampions);
     RUN_TEST(testScoresFiles);
+    RUN_TEST(testSetupLists);
     // Every read lands before the program ends, so no request waits in its destructor.
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

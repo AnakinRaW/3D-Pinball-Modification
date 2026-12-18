@@ -290,6 +290,8 @@ public:
     uint8_t pick(uint8_t option) const override;
     bool changePick(uint8_t option, uint8_t choice) override;
     ScoreKind scoreKind() const override;
+    void scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const override;
+    bool keepsScores(const char* key) const override;
     uint32_t time(uint8_t player) const override;
 
     /// Gets whether a line of the rule card shows for the picked options: a line without a
@@ -566,6 +568,25 @@ private:
     void declareOptions(FileReport& report);
     /// Checks every setup, each combination of choices: its goal, its balls and its list.
     void checkSetups(FileReport& report);
+
+    /// Gets the list of high scores a setup keeps.
+    ///
+    /// @param setup  The choice of each option.
+    ScoreKind scoresFor(const uint8_t* setup) const;
+
+    /// Writes the part of a list's key that the options give: each choice of @p setup whose
+    /// option splits the lists.
+    ///
+    /// @param at  Set to the length of the part.
+    /// @return    False where the part takes more than @p room.
+    bool optionsKey(const uint8_t* setup, char* out, size_t room, size_t& at) const;
+
+    /// Gets whether a key goes on from @p at with a value of every setting that splits the lists,
+    /// in their order, and ends there.
+    bool fitsSettings(const char* key, size_t at) const;
+
+    /// Gets whether a text of @p length characters is a value of a setting.
+    bool fitsSetting(const GameDefinition::Setting& s, const char* text, size_t length) const;
 
     /// Names the events the action lines raise, each by the first line that raises it.
     void declareRaised(FileReport& report);

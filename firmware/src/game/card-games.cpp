@@ -171,6 +171,20 @@ ScoreKind CardGame::scoreKind() const {
     return e != nullptr ? e->scoreKind() : ScoreKind::SCORE;
 }
 
+void CardGame::scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const {
+    const GameInterpreter* e = engine();
+    if (e != nullptr) {
+        e->scoresKey(out, defaults);
+    } else {
+        out[0] = '\0';
+    }
+}
+
+bool CardGame::keepsScores(const char* key) const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->keepsScores(key) : key[0] == '\0';
+}
+
 uint32_t CardGame::time(uint8_t player) const {
     const GameInterpreter* e = engine();
     return e != nullptr ? e->time(player) : NO_TIME;

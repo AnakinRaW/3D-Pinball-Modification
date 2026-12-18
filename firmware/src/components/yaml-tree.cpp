@@ -414,14 +414,14 @@ YamlTree::Id YamlTree::find(const char* key) const {
     }
 }
 
-YamlTree::Id YamlTree::add(Id id, const char* name, size_t length, Kind kind) {
+YamlTree::Id YamlTree::add(Id id, const char* name, size_t length, Kind kind, Names names) {
     const bool inSection = entries[id].kind == Kind::SECTION;
     if (entries[id].kind == Kind::VALUE) {
         DEBUG_LOG("YamlTree::add: %.*s refused, entry %u holds a value\n", int(length), name,
                   unsigned(id));
         return NONE;
     }
-    if (inSection && (memchr(name, '.', length) != nullptr ||
+    if (inSection && ((names == Names::WORDS && memchr(name, '.', length) != nullptr) ||
                       memchr(name, '\0', length) != nullptr || child(id, name, length) != NONE)) {
         DEBUG_LOG("YamlTree::add: %.*s refused, a name with a dot or one the section holds\n",
                   int(length), name);

@@ -77,6 +77,10 @@ constexpr uint32_t LAMP_PERIOD_MS = 1000;   // a decision: a blink a second
 
 /// The color word that darkens a lamp, which a lamp action takes.
 constexpr const char* OFF = "off";
+constexpr size_t SETTING_DIGITS = 12;   // an int32_t's digits with its sign and its end
+constexpr char LIST_KEY_SPACE = ' ';    // between the parts of a list's key
+constexpr char LIST_KEY_CHOICE = '.';   // between an option and its choice in a list's key
+constexpr char LIST_KEY_VALUE = '=';    // between a setting and its value in a list's key
 constexpr int32_t OFF_COLOR = -1;
 
 /// The commands of the action lines, as their first word names them.
@@ -205,6 +209,19 @@ const char* firstDotOf(const char* text, size_t length) {
 /// Gets whether a text of @p length characters is @p word.
 bool same(const char* text, size_t length, const char* word) {
     return word != nullptr && strlen(word) == length && strncmp(text, word, length) == 0;
+}
+
+/// Appends a part to the key of a list of high scores, behind a space where the key holds one.
+///
+/// @return  False where the key takes more than @p room.
+bool appendKeyPart(char* out, size_t room, size_t& at, const char* name, char joint,
+                   const char* value) {
+    const int w = snprintf(out + at, room - at, "%s%s%c%s", at == 0 ? "" : " ", name, joint, value);
+    if (w < 0 || size_t(w) >= room - at) {
+        return false;
+    }
+    at += size_t(w);
+    return true;
 }
 
 /// Gets the events an object of a kind raises.
@@ -1449,6 +1466,41 @@ void GameInterpreter::checkSetups(FileReport& report) {
         problem(report, EntryPlace{d.file, 0, 0}, "more than %u lists of high scores",
                 unsigned(GameDefinition::SCORE_LISTS));
     }
+    // The longest key takes the longest choice of each option and value of each setting that
+    // split the lists, with a space between two parts.
+    size_t longest = 0;
+    for (uint8_t i = 0; i < d.optionCount; ++i) {
+        const GameDefinition::Option& o = d.options[i];
+        size_t choice = 0;
+        for (uint8_t c = 0; c < o.choiceCount; ++c) {
+            const size_t n = strlen(o.choices[c].name);
+            choice = n > choice ? n : choice;
+        }
+        if (!o.shared && o.choiceCount > 0) {
+            longest += (longest > 0 ? 1 : 0) + strlen(o.name) + 1 + choice;
+        }
+    }
+    for (uint8_t i = 0; i < d.settingCount; ++i) {
+        const GameDefinition::Setting& s = d.settings[i];
+        if (s.shared) {
+            continue;
+        }
+        char digits[SETTING_DIGITS];
+        size_t value = size_t(snprintf(digits, sizeof digits, "%ld", long(s.min)));
+        const size_t top = size_t(snprintf(digits, sizeof digits, "%ld", long(s.max)));
+        value = top > value ? top : value;
+        for (uint16_t k = 0; k < s.options.count; ++k) {
+            const size_t n = strlen(d.texts[s.options.first + k]);
+            value = n > value ? n : value;
+        }
+        longest += (longest > 0 ? 1 : 0) + strlen(s.name) + 1 + value;
+    }
+    if (lists > 0 && longest >= SCORES_KEY_BYTES) {
+        problem(report, EntryPlace{d.file, 0, 0},
+                "the options and settings name a list of high scores in %u characters, more "
+                "than %u",
+                unsigned(longest), unsigned(SCORES_KEY_BYTES - 1));
+    }
 }
 
 uint8_t GameInterpreter::findOption(const char* name, size_t length) const {
@@ -1508,13 +1560,138 @@ bool GameInterpreter::changePick(uint8_t option, uint8_t choice) {
 }
 
 ScoreKind GameInterpreter::scoreKind() const {
+    return scoresFor(picks);
+}
+
+ScoreKind GameInterpreter::scoresFor(const uint8_t* setup) const {
     for (uint8_t o = 0; o < definition.optionCount; ++o) {
-        const GameDefinition::Choice& c = definition.options[o].choices[picks[o]];
+        const GameDefinition::Choice& c = definition.options[o].choices[setup[o]];
         if (c.setsScores) {
             return c.scores;
         }
     }
     return definition.scores;
+}
+
+void GameInterpreter::scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const {
+    uint8_t setup[GameDefinition::OPTIONS] = {};
+    for (uint8_t o = 0; o < definition.optionCount; ++o) {
+        setup[o] = defaults ? definition.options[o].start : picks[o];
+    }
+    size_t at = 0;
+    if (!optionsKey(setup, out, sizeof out, at)) {
+        out[0] = '\0';
+        return;
+    }
+    for (uint8_t i = 0; i < definition.settingCount; ++i) {
+        const GameDefinition::Setting& s = definition.settings[i];
+        if (s.shared) {
+            continue;
+        }
+        const int32_t v = defaults ? s.start : settings[i];
+        char digits[SETTING_DIGITS];
+        snprintf(digits, sizeof digits, "%ld", long(v));
+        const bool named = s.options.count > 0 && v >= s.min && v - s.min < s.options.count;
+        const char* text = named ? definition.texts[s.options.first + (v - s.min)] : digits;
+        if (!appendKeyPart(out, sizeof out, at, s.name, LIST_KEY_VALUE, text)) {
+            // The check refuses a game whose keys take more room.
+            DEBUG_LOG("GameInterpreter::scoresKey: %s takes more than its room\n", definition.file);
+            out[0] = '\0';
+            return;
+        }
+    }
+}
+
+bool GameInterpreter::optionsKey(const uint8_t* setup, char* out, size_t room, size_t& at) const {
+    at = 0;
+    out[0] = '\0';
+    for (uint8_t o = 0; o < definition.optionCount; ++o) {
+        const GameDefinition::Option& option = definition.options[o];
+        if (option.shared || option.choiceCount == 0) {
+            continue;
+        }
+        if (!appendKeyPart(out, room, at, option.name, LIST_KEY_CHOICE,
+                           option.choices[setup[o]].name)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool GameInterpreter::keepsScores(const char* key) const {
+    char prefix[SCORES_KEY_BYTES];
+    uint8_t setup[GameDefinition::OPTIONS] = {};
+    // Every setup is tried, as an odometer counts.
+    for (;;) {
+        size_t at = 0;
+        if (scoresFor(setup) != ScoreKind::NONE && optionsKey(setup, prefix, sizeof prefix, at) &&
+            strncmp(key, prefix, at) == 0 && fitsSettings(key, at)) {
+            return true;
+        }
+        uint8_t i = 0;
+        for (; i < definition.optionCount; ++i) {
+            if (++setup[i] < definition.options[i].choiceCount) {
+                break;
+            }
+            setup[i] = 0;
+        }
+        if (i == definition.optionCount) {
+            return false;
+        }
+    }
+}
+
+bool GameInterpreter::fitsSettings(const char* key, size_t at) const {
+    for (uint8_t i = 0; i < definition.settingCount; ++i) {
+        const GameDefinition::Setting& s = definition.settings[i];
+        if (s.shared) {
+            continue;
+        }
+        if (at > 0) {
+            if (key[at] != LIST_KEY_SPACE) {
+                return false;
+            }
+            ++at;
+        }
+        const size_t name = strlen(s.name);
+        if (strncmp(key + at, s.name, name) != 0 || key[at + name] != LIST_KEY_VALUE) {
+            return false;
+        }
+        at += name + 1;
+        size_t length = 0;
+        while (key[at + length] != '\0' && key[at + length] != LIST_KEY_SPACE) {
+            ++length;
+        }
+        if (!fitsSetting(s, key + at, length)) {
+            return false;
+        }
+        at += length;
+    }
+    return key[at] == '\0';
+}
+
+bool GameInterpreter::fitsSetting(const GameDefinition::Setting& s, const char* text,
+                                  size_t length) const {
+    if (s.options.count > 0) {
+        for (uint16_t k = 0; k < s.options.count; ++k) {
+            if (same(text, length, definition.texts[s.options.first + k])) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // A number fits where it is a value of the range written as the key writes it.
+    char digits[SETTING_DIGITS];
+    if (length == 0 || length >= sizeof digits) {
+        return false;
+    }
+    memcpy(digits, text, length);
+    digits[length] = '\0';
+    char* end = nullptr;
+    const long v = strtol(digits, &end, DECIMAL_BASE);
+    char back[SETTING_DIGITS];
+    snprintf(back, sizeof back, "%ld", v);
+    return *end == '\0' && v >= s.min && v <= s.max && strcmp(back, digits) == 0;
 }
 
 uint32_t GameInterpreter::time(uint8_t player) const {

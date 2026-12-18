@@ -65,6 +65,8 @@ public:
     uint8_t pick(uint8_t option) const override;
     bool changePick(uint8_t option, uint8_t choice) override;
     ScoreKind scoreKind() const override;
+    void scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const override;
+    bool keepsScores(const char* key) const override;
     uint32_t time(uint8_t player) const override;
     bool showsCardLine(uint8_t line) const override;
     /// Gets the values readStats() read, none while another game of the card is bound.

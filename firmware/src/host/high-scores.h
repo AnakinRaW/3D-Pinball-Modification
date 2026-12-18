@@ -1,9 +1,12 @@
-// Keeps a game's list of high scores and the names the players have entered, and reads and writes
-// each as the text of its YAML file: the list in /games/<id>/highscores.yml and the names in
-// /names.yml at the card's root.
+// Keeps a game's lists of high scores and the names the players have entered, and reads and writes
+// each as the text of its YAML file: the lists in /games/<id>/highscores.yml, one for each setup of
+// the game that keeps one, and the names in /names.yml at the card's root.
 //
 // Design: docs/firmware/game-abstraction.md, What the host expects of a game.
 #pragma once
+#include "components/yaml-tree.h"
+#include "game/game.h"
+#include "game/score-kind.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -22,11 +25,29 @@ enum class FileRead : uint8_t {
     NO_HEAP,   // the heap had no room for libyaml's buffers, so the text was not looked at
 };
 
-/// A game's list of high scores, the best first.
+/// The keys of a game's lists of high scores, as its setups give them.
+class ScoreKeys {
+public:
+    /// Gets whether a setup of the game keeps a list under a key.
+    virtual bool keeps(const char* key) const = 0;
+
+    /// Gets the key of the setup the game starts with, whose list a file of one list holds.
+    virtual const char* first() const = 0;
+
+protected:
+    ~ScoreKeys() = default;
+};
+
+/// A list of high scores of one setup of a game, the best first: the highest score or the shortest
+/// time.
 class HighScoreList {
 public:
     static constexpr uint8_t PLACES = 5;    // host-screens.md: a game's list
     static constexpr uint8_t PLAYERS = 4;   // game-abstraction.md: at most four players
+    /// The most lists a game's file holds, a decision with room for every list a game keeps.
+    static constexpr uint8_t LISTS = 16;
+    /// The room for a list's key with its end.
+    static constexpr size_t KEY_BYTES = Game::SCORES_KEY_BYTES;
     /// The name of an entry whose player skipped the name.
     static constexpr const char* SKIPPED = "???";
 
@@ -52,34 +73,61 @@ public:
         uint8_t player = 0;   // the player who took a fresh record, counted from 0
     };
 
-    /// Empties the list and forgets every champion.
+    /// Empties the list and forgets every champion, keeping its key and its order.
     void clear();
 
-    /// Reads the list from the text of highscores.yml, in place of what it held.
+    /// Empties the list for a setup, forgets every champion and takes the setup's key and order.
     ///
-    /// An entry without a name, without a score of digits or past PLACES is left out, and the
-    /// entries are sorted with the best first. The champions are optional. A champion without a
-    /// title, a name or a value above 0, one whose title repeats and one past CATEGORIES are left
-    /// out. Any result but READ leaves the list empty.
+    /// @param kind  SCORE keeps the highest score first, TIME the shortest time. NONE counts as
+    ///              SCORE.
+    /// @param key   The setup's key, empty where the game's setups share one list. A key longer
+    ///              than KEY_BYTES allows is cut.
+    void clear(ScoreKind kind, const char* key);
+
+    /// Gets whether the list keeps times, the shortest first.
+    bool byTime() const { return time; }
+
+    /// Gets the key of the setup whose list it is, empty where the game's setups share one list.
+    const char* key() const { return setup; }
+
+    /// Reads the list of its setup from the text of highscores.yml, in place of what it held.
+    ///
+    /// The file holds each list under its key in the section lists. A file without it holds one
+    /// list, which counts as the list of the setup @p keys names first. A list missing from the
+    /// file or kept in another order reads as empty. An entry without a name, without a value of
+    /// digits or past PLACES is left out, and the entries are sorted with the best first. The
+    /// champions are optional, and a list of times keeps none. A champion without a title, a name
+    /// or a value above 0, one whose title repeats and one past CATEGORIES are left out. Any result
+    /// but READ leaves the list empty.
     ///
     /// @note  libyaml takes its buffers from the heap for the parse.
-    FileRead read(const char* yaml, size_t bytes);
+    FileRead read(const char* yaml, size_t bytes, const ScoreKeys& keys);
 
-    /// Writes the list as the text of highscores.yml.
+    /// Writes the list into the text of highscores.yml under its key, with the file's other lists.
     ///
-    /// @return  False where the text takes more than @p room.
-    bool write(char* out, size_t room, size_t& bytes) const;
+    /// A list whose key is empty makes the file a file of one list. Any other list goes into the
+    /// section lists, which keeps every list of the file under a key the game still keeps. A file
+    /// of one list gives its list to the setup @p keys names first.
+    ///
+    /// @param file   The text the card holds, @p fileBytes 0 where the card holds no file. It may
+    ///               be @p out, since the parse reads it whole before the write.
+    /// @return       False where the file is broken, where the heap has no room for its parse or
+    ///               where the text takes more than @p room.
+    /// @note         libyaml takes its buffers from the heap for the parse.
+    bool write(const char* file, size_t fileBytes, const ScoreKeys& keys, char* out, size_t room,
+               size_t& bytes) const;
 
-    /// Enters the scores of a game's players and gets the place each made.
+    /// Enters the scores or the times of a game's players and gets the place each made.
     ///
-    /// A score above 0 makes a place where the list has room or the score beats its last entry.
-    /// An equal score stands below the one entered before it. The entries of this call are fresh
-    /// and carry SKIPPED until name() names them. The earlier entries and the champions lose their
-    /// mark.
+    /// A score above 0 or a time of at least 0 makes a place where the list has room or the value
+    /// beats its last entry. An equal value stands below the one entered before it. The entries of
+    /// this call are fresh and carry SKIPPED until name() names them. The earlier entries and the
+    /// champions lose their mark.
     ///
-    /// @param scores  The players' scores in their order.
+    /// @param scores  The players' scores or times in their order. A list of times takes a value
+    ///                below 0 as a player without a time.
     /// @param count   The players, up to PLAYERS.
-    /// @param places  Set to each player's place, 1 to PLACES, or 0 where the score made none.
+    /// @param places  Set to each player's place, 1 to PLACES, or 0 where the value made none.
     void enter(const int64_t* scores, uint8_t count, uint8_t* places);
 
     /// Names the fresh entry at a place.
@@ -96,7 +144,7 @@ public:
     /// @param index  Counted from 0, below count().
     const Entry& entry(uint8_t index) const { return entries[index]; }
 
-    /// Gets the best score, 0 for an empty list.
+    /// Gets the best score or time, 0 for an empty list.
     int64_t best() const { return used == 0 ? 0 : entries[0].score; }
 
     /// Enters the players' values of a game in a champion category and gets whether one took the
@@ -111,7 +159,7 @@ public:
     ///                a new title once CATEGORIES are kept change nothing.
     /// @param values  The players' values in their order.
     /// @param count   The players, up to PLAYERS.
-    /// @return        True where a player took the record.
+    /// @return        True where a player took the record, false always for a list of times.
     bool enterChampion(const char* title, const int64_t* values, uint8_t count);
 
     /// Names every fresh record a player took.
@@ -130,11 +178,23 @@ public:
     const Champion& champion(uint8_t index) const { return records[index]; }
 
 private:
-    /// Reads the champions from the tree that read() parsed.
-    void readChampions();
+    /// Reads the list from a section of the tree that a parse filled, where it keeps its order.
+    ///
+    /// @param entriesKey  The name of the list of entries: scores in a file of one list, entries
+    ///                    in a list under a key.
+    void readSection(YamlTree::Id section, const char* entriesKey);
 
-    /// Adds the champions to the tree that write() fills.
-    bool writeChampions() const;
+    /// Reads the champions from a section of the tree that a parse filled.
+    void readChampions(YamlTree::Id section);
+
+    /// Adds the list to a section of the tree that write() fills.
+    bool writeSection(YamlTree::Id section, const char* entriesKey) const;
+
+    /// Adds the champions to a section of the tree that write() fills.
+    bool writeChampions(YamlTree::Id section) const;
+
+    /// Gets the place a value takes: below every entry at least as good.
+    uint8_t placeOf(int64_t value) const;
 
     /// Gets a category's index, CATEGORIES for a title without a record.
     uint8_t find(const char* title) const;
@@ -143,6 +203,8 @@ private:
     uint8_t used = 0;
     Champion records[CATEGORIES];
     uint8_t categories = 0;
+    bool time = false;            // the list keeps times, the shortest first
+    char setup[KEY_BYTES] = {};   // the key of the setup whose list it is
 };
 
 /// The names the players have entered, each with how often it was entered, and the name each

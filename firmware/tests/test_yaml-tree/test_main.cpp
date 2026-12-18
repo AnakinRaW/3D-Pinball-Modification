@@ -9,7 +9,8 @@
 //   event-names  a name with a dot stays in a file whose names are events
 //   long-text   names, values and texts over several lines keep their whole text
 //   text-room   a file with more text than the room is cut there with one problem
-//   change      add(), setText() and remove() change the tree. They refuse what it cannot take
+//   change      add(), setText() and remove() change the tree. They refuse what it cannot take,
+//               and add() takes a name with a dot only where the names are events
 //   compact     changing texts again and again in a small room keeps every text right
 //   write       the tree's text reads back as the same tree, a text that starts with a question
 //               mark included. Too small a room is refused
@@ -286,6 +287,12 @@ static void testChange() {
     TEST_ASSERT_EQUAL_UINT16(YamlTree::NONE, t.add(rig.at("value"), "y", 1, YamlTree::Kind::VALUE));
     TEST_ASSERT_EQUAL_UINT16(YamlTree::NONE, t.add(t.root(), "value", 5, YamlTree::Kind::VALUE));
     TEST_ASSERT_EQUAL_UINT16(YamlTree::NONE, t.add(t.root(), "a.b", 3, YamlTree::Kind::VALUE));
+    // A name with a dot goes in where the names are events, and child() finds it.
+    const YamlTree::Id dotted =
+        t.add(t.root(), "a.b", 3, YamlTree::Kind::VALUE, YamlTree::Names::EVENTS);
+    TEST_ASSERT_NOT_EQUAL(YamlTree::NONE, dotted);
+    TEST_ASSERT_EQUAL_UINT16(dotted, t.child(t.root(), "a.b", 3));
+    t.remove(dotted);
     // A list takes a new entry at its end. An entry removed moves the later ones down.
     const YamlTree::Id d = t.add(rig.at("list"), "ignored", 7, YamlTree::Kind::VALUE);
     TEST_ASSERT_TRUE(t.setText(d, "d"));

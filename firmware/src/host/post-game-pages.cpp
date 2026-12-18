@@ -1,5 +1,6 @@
 #include "host/post-game-pages.h"
 #include "game/card-games.h"
+#include "game/rules/interpreter/game-definition.h"
 #include "host/file-system-access.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
@@ -12,11 +13,35 @@ constexpr char GAMES_DIRECTORY[] = "/games";            // file-system.md: a gam
 constexpr char HIGH_SCORES_FILE[] = "highscores.yml";   // game-abstraction.md: a game's list
 constexpr char NAMES_FILE[] = "/names.yml";             // the names the players entered
 constexpr uint32_t MS_PER_S = 1000;
+constexpr int64_t NO_TIME_ENTRY = -1;   // a player without a time, which a list of times skips
+static_assert(HighScoreList::LISTS >= GameDefinition::SCORE_LISTS, "the file holds every list");
 static_assert(HighScoreList::PLACES == HighScoresView::PLACES, "the page shows the whole list");
 static_assert(HighScoreList::CATEGORIES == HighScoresView::RECORDS, "the page shows every record");
 static_assert(HighScoreList::PLAYERS == GameOverView::PLAYERS_MAX, "Game over shows every player");
 static_assert(KnownNames::CHOICES == ChooseNameView::NAMES_MAX, "the page shows every choice");
 static_assert(NAME_LETTERS == NameView::LETTERS_MAX, "the keyboard types a whole name");
+
+namespace {
+
+// A game's highscores.yml takes more room than RAM2 can spare, and its read waits for the card
+// anyway.
+EXTMEM char scoresText[PostGamePages::SCORES_BYTES];
+
+/// The keys of a game's lists, as the game gives them.
+class SetupKeys final : public ScoreKeys {
+public:
+    explicit SetupKeys(const Game& game) : game(game) { game.scoresKey(start, true); }
+
+    bool keeps(const char* key) const override { return game.keepsScores(key); }
+
+    const char* first() const override { return start; }
+
+private:
+    const Game& game;
+    char start[Game::SCORES_KEY_BYTES] = {};
+};
+
+}   // namespace
 
 PostGamePages::PostGamePages(GameHost& host, FileSystem& files, const FaultSource& card,
                              Leave leave, void* context)
@@ -30,6 +55,11 @@ void PostGamePages::begin(lv_obj_t* layerIn, lv_obj_t* aboveIn) {
 void PostGamePages::loadSaved(Game* const* games, size_t count) {
     savedGames = games;
     savedCount = uint8_t(count < MAX_GAMES ? count : MAX_GAMES);
+    for (uint8_t i = 0; i < savedCount; ++i) {
+        char key[HighScoreList::KEY_BYTES];
+        games[i]->scoresKey(key, false);
+        lists[i].clear(games[i]->scoreKind(), key);
+    }
     if (card.failed().parts != 0) {
         return;
     }
@@ -40,9 +70,14 @@ void PostGamePages::loadSaved(Game* const* games, size_t count) {
     for (uint8_t i = 0; i < savedCount; ++i) {
         char path[FILE_PATH_BYTES];
         snprintf(path, sizeof path, "%s/%s/%s", GAMES_DIRECTORY, games[i]->id(), HIGH_SCORES_FILE);
-        listKnown[i] = readWhole(path, scoresText, sizeof scoresText, n) &&
-                       taken(path, n == 0 ? FileRead::READ : lists[i].read(scoresText, n));
+        listKnown[i] = readList(*games[i], path, lists[i]);
     }
+}
+
+bool PostGamePages::readList(const Game& game, const char* path, HighScoreList& out) {
+    size_t n = 0;
+    return readWhole(path, scoresText, sizeof scoresText, n) &&
+           taken(path, n == 0 ? FileRead::READ : out.read(scoresText, n, SetupKeys(game)));
 }
 
 int64_t PostGamePages::bestOf(const Game& game) const {
@@ -55,21 +90,23 @@ int64_t PostGamePages::bestOf(const Game& game) const {
 }
 
 bool PostGamePages::scoresOf(const Game& game, HighScoreList& out) {
+    char key[HighScoreList::KEY_BYTES];
+    game.scoresKey(key, false);
+    const ScoreKind kind = game.scoreKind();
     for (uint8_t k = 0; k < savedCount; ++k) {
-        if (savedGames[k] == &game) {
+        if (savedGames[k] == &game && strcmp(lists[k].key(), key) == 0 &&
+            lists[k].byTime() == (kind == ScoreKind::TIME)) {
             out = lists[k];
             return true;
         }
     }
-    out.clear();
-    if (card.failed().parts != 0) {
+    out.clear(kind, key);
+    if (card.failed().parts != 0 || kind == ScoreKind::NONE) {
         return true;
     }
     char path[FILE_PATH_BYTES];
     snprintf(path, sizeof path, "%s/%s/%s", GAMES_DIRECTORY, game.id(), HIGH_SCORES_FILE);
-    size_t n = 0;
-    return readWhole(path, scoresText, sizeof scoresText, n) &&
-           taken(path, n == 0 ? FileRead::READ : out.read(scoresText, n));
+    return readList(game, path, out);
 }
 
 bool PostGamePages::resetScores(const Game& game) {
@@ -122,19 +159,36 @@ bool PostGamePages::taken(const char* path, FileRead result) {
 }
 
 void PostGamePages::loadScores(const Game& game) {
-    if (strcmp(scoresId, game.id()) == 0) {
+    char key[HighScoreList::KEY_BYTES];
+    game.scoresKey(key, false);
+    const ScoreKind kind = game.scoreKind();
+    if (strcmp(scoresId, game.id()) == 0 && strcmp(scores.key(), key) == 0 && scoresKind == kind) {
         return;
     }
     snprintf(scoresId, sizeof scoresId, "%s", game.id());
     snprintf(scoresPath, sizeof scoresPath, "%s/%s/%s", GAMES_DIRECTORY, game.id(),
              HIGH_SCORES_FILE);
+    scoresKind = kind;
     listIndex = MAX_GAMES;
     for (uint8_t i = 0; i < savedCount; ++i) {
         if (savedGames[i] == &game) {
             listIndex = i;
         }
     }
-    scores = listIndex < MAX_GAMES ? lists[listIndex] : HighScoreList{};
+    if (listIndex < MAX_GAMES && strcmp(lists[listIndex].key(), key) == 0 &&
+        lists[listIndex].byTime() == (kind == ScoreKind::TIME)) {
+        scores = lists[listIndex];
+        scoresKnown = listKnown[listIndex];
+        return;
+    }
+    scores.clear(kind, key);
+    scoresKnown =
+        card.failed().parts == 0 && kind != ScoreKind::NONE && readList(game, scoresPath, scores);
+    // A game the pages keep in memory keeps the list of its picked setup.
+    if (listIndex < MAX_GAMES) {
+        lists[listIndex] = scores;
+        listKnown[listIndex] = scoresKnown;
+    }
 }
 
 void PostGamePages::shown(HostStage stage) {
@@ -162,14 +216,24 @@ void PostGamePages::start() {
         DEBUG_LOG("PostGamePages::start: the game that ended is none of the host's\n");
         return;
     }
+    // The picks may have changed since the launch, so the list is the one of the setup played.
+    loadScores(*ended);
     const uint8_t n = ended->players();
     players = n < HighScoreList::PLAYERS ? n : HighScoreList::PLAYERS;
     GameOverView::Player results[HighScoreList::PLAYERS];
+    int64_t values[HighScoreList::PLAYERS] = {};
     for (uint8_t p = 0; p < players; ++p) {
         endScores[p] = ended->score(p);
+        const uint32_t t = ended->time(p);
+        values[p] = scoresKind != ScoreKind::TIME ? endScores[p]
+                    : t == Game::NO_TIME          ? NO_TIME_ENTRY
+                                                  : int64_t(t);
     }
-    scores.enter(endScores, players, places);
-    for (uint8_t c = 0; c < ended->champions(); ++c) {
+    memset(places, 0, sizeof places);
+    if (scoresKind != ScoreKind::NONE) {
+        scores.enter(values, players, places);
+    }
+    for (uint8_t c = 0; scoresKind == ScoreKind::SCORE && c < ended->champions(); ++c) {
         int64_t values[HighScoreList::PLAYERS] = {};
         for (uint8_t p = 0; p < players; ++p) {
             values[p] = ended->championValue(c, p);
@@ -246,7 +310,8 @@ void PostGamePages::goOn() {
 }
 
 void PostGamePages::askName() {
-    if (asking >= players) {
+    // A setup that keeps no list asks for no names.
+    if (asking >= players || scoresKind == ScoreKind::NONE) {
         finishNames();
         return;
     }
@@ -360,21 +425,24 @@ void PostGamePages::named(const char* name) {
 
 void PostGamePages::finishNames() {
     // The lists last until power-off, also where the card does not take them.
-    const bool listSaved = listIndex < MAX_GAMES && listKnown[listIndex];
     if (listIndex < MAX_GAMES) {
         lists[listIndex] = scores;
     }
     step = HostStage::SAVING;
-    if (card.failed().parts != 0) {
+    if (card.failed().parts != 0 || scoresKind == ScoreKind::NONE) {
         return;
     }
+    // The file holds the lists of the other setups as well, so the list goes into the text the
+    // card holds now.
     size_t n = 0;
-    if (!listSaved) {
+    if (!scoresKnown) {
         DEBUG_LOG("PostGamePages: %s was not read, so it is not written\n", scoresPath);
-    } else if (scores.write(scoresText, sizeof scoresText, n)) {
+    } else if (!readWhole(scoresPath, scoresText, sizeof scoresText, n)) {
+        DEBUG_LOG("PostGamePages: %s cannot be read again, so it is not written\n", scoresPath);
+    } else if (scores.write(scoresText, n, SetupKeys(*ended), scoresText, sizeof scoresText, n)) {
         writeFile(scoresPath, scoresText, n, scoresRequest);
     } else {
-        logWarning("host", "%s takes more than %u bytes, so it is not saved", scoresPath,
+        logWarning("host", "%s cannot take the list in %u bytes, so it is not saved", scoresPath,
                    unsigned(sizeof scoresText));
     }
     if (!namesKnown) {

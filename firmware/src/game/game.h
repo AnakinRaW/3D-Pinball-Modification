@@ -243,6 +243,24 @@ public:
     /// Gets the list of high scores the picked setup keeps.
     virtual ScoreKind scoreKind() const { return ScoreKind::SCORE; }
 
+    /// The room for the key of a list of high scores with its end.
+    static constexpr size_t SCORES_KEY_BYTES = 96;   // a decision: three choices, three settings
+
+    /// Gets the key of the list of high scores a setup keeps: the picked choices of the options
+    /// that split the lists in their order, then the values of the settings that split them, such
+    /// as "challenge.hard rounds=3".
+    ///
+    /// @param out       Takes the key, empty for a game whose setups share one list.
+    /// @param defaults  True gets the key of the setup the game starts with, its first picks and
+    ///                  the defaults of its settings, false the key of the picked setup.
+    virtual void scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const {
+        (void)defaults;
+        out[0] = '\0';
+    }
+
+    /// Gets whether a setup of the game keeps a list of high scores under a key.
+    virtual bool keepsScores(const char* key) const { return key[0] == '\0'; }
+
     /// The time of a player who has not reached the goal.
     static constexpr uint32_t NO_TIME = UINT32_MAX;
 

@@ -27,9 +27,9 @@ public:
     static constexpr uint32_t GAME_OVER_MS = 3000;    // firmware model: t_game_over
     static constexpr uint32_t NAME_IDLE_MS = 30000;   // firmware model: t_name_idle
     static constexpr uint8_t PLAY_AGAIN_S = 15;       // firmware model: t_play_again
-    /// The room for a game's highscores.yml, a decision with room for five long names and the
-    /// champions with long titles.
-    static constexpr size_t SCORES_BYTES = 1024;
+    /// The room for a game's highscores.yml, a decision with room for every list a game keeps,
+    /// each with five long names and the champions with long titles.
+    static constexpr size_t SCORES_BYTES = 12288;
     /// The room for names.yml, a decision with room for every known name.
     static constexpr size_t NAMES_FILE_BYTES = 1024;
 
@@ -65,30 +65,41 @@ public:
     ///               buffers. It waits for the card.
     void loadSaved(Game* const* games, size_t count);
 
-    /// Takes the high scores loadSaved() read for a game, as the scores of the game that starts.
+    /// Takes the list of high scores the picked setup of a game keeps, as the list of the game
+    /// that starts.
+    ///
+    /// The list loadSaved() read serves where it is the setup's. Any other list is read from the
+    /// card and waited for, and a game that keeps it in memory keeps it there in place of the
+    /// list it had.
+    ///
+    /// @note  The main loop, since it may wait for the card.
     void loadScores(const Game& game);
 
     /// Gets the best score loadSaved() read for a game, 0 for a game it did not read.
     int64_t bestOf(const Game& game) const;
 
-    /// Gets a game's high scores with its champions, as the page of its statistics shows them.
+    /// Gets the high scores with the champions of a game's picked setup, as the page of its
+    /// statistics shows them.
     ///
-    /// A game loadSaved() read gives the list it keeps. Any other game's list is read from the
-    /// card and waited for.
+    /// A list the pages keep in memory serves where it is the setup's. Any other list is read
+    /// from the card and waited for.
     ///
     /// @param out  Takes the list, empty where the card holds none or cannot read it.
     /// @return     False where the card cannot read the list.
     /// @note       The main loop, while no game runs, since it may wait for the card.
     bool scoresOf(const Game& game, HighScoreList& out);
 
-    /// Empties a game's high scores with its champions and removes its highscores.yml from the
-    /// card. The names the players entered stay.
+    /// Empties every list of a game's high scores with its champions and removes its
+    /// highscores.yml from the card. The names the players entered stay.
     ///
     /// @return  False where the card keeps the file. The list is empty until power-off either way.
     /// @note    The main loop, while no game runs, since it waits for the card.
     bool resetScores(const Game& game);
 
-    /// Takes the game that has ended into its high scores and shows Game over.
+    /// Takes the game that has ended into the list its setup keeps and shows Game over.
+    ///
+    /// A list of times takes each player's time to the goal and no champions. A setup that keeps
+    /// no list asks for no names.
     void start();
 
     /// Gets whether the pages lead the players. They stop at Play again and at Games.
@@ -172,6 +183,13 @@ private:
     /// Stops the game and shows its high scores.
     void showHighScores();
 
+    /// Reads a game's list of the picked setup from the card into @p out, which clear() has set
+    /// to the setup, and waits for it.
+    ///
+    /// @return  False where the card fails the read, the file takes more than SCORES_BYTES or it
+    ///          is broken, so the file stays as it is.
+    bool readList(const Game& game, const char* path, HighScoreList& out);
+
     /// Reads a file of the card whole and waits for it.
     ///
     /// @param bytes  Set to the file's length, 0 for a missing file.
@@ -198,9 +216,11 @@ private:
     lv_obj_t* above = nullptr;
     bool leading = false;
     HostStage step = HostStage::GAME_OVER;
-    uint32_t stepMs = 0;              // millis() when the page showed, or the last key was typed
-    HighScoreList scores;             // the high scores of the game that started last
-    HighScoreList lists[MAX_GAMES];   // the high scores of each game loadSaved() took
+    uint32_t stepMs = 0;    // millis() when the page showed, or the last key was typed
+    HighScoreList scores;   // the high scores of the game that started last
+    ScoreKind scoresKind = ScoreKind::SCORE;   // the list its setup keeps
+    bool scoresKnown = false;         // its list read from the card, so it may be written there
+    HighScoreList lists[MAX_GAMES];   // the list of each game loadSaved() took, for its setup
     bool listKnown[MAX_GAMES] = {};   // the list read from the card, so it may be written there
     Game* const* savedGames = nullptr;
     uint8_t savedCount = 0;
@@ -211,7 +231,6 @@ private:
     char scoresPath[FILE_PATH_BYTES] = {};
     FileRequest scoresRequest;
     FileRequest namesRequest;
-    char scoresText[SCORES_BYTES] = {};
     char namesText[NAMES_FILE_BYTES] = {};
     Game* ended = nullptr;   // the game whose post-game the pages lead through
     uint8_t players = 0;     // its players

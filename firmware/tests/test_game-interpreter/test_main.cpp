@@ -54,6 +54,9 @@
 //                picked choices give the start values, the balls, the list and the card's figures,
 //                and the settings' file keeps them. A name of an option, a choice or a goal the
 //                game lacks is a mistake
+//   score-keys   the key of a setup's list names the choices and the settings' values that split
+//                the lists, a key fits only where a setup keeps a list under it, and keys past
+//                their room are a mistake
 //   balls        the store releases each ball, the first top lane launches it, a drain ends the
 //                ball unless a rule releases a further one, a second ball starts a multiball,
 //                and the scoop kicks its ball out after a rest unless a choice is open
@@ -1754,6 +1757,73 @@ static void testOptions() {
     TEST_ASSERT_FALSE(bad.showsCardLine(0));
 }
 
+static void defineScoreKeys(GameBuilder& g) {
+    g.variable("score");
+    g.goal("score >= 1000");
+    g.highScores(GameDefinition::Scores::NONE);
+    g.setting("rounds", "ROUNDS", 3, 1, 5);
+    g.setting("music", "MUSIC", {"calm", "loud"}).sharedScores();
+    g.setting("tilt", "TILT", {"soft", "strict"}, 1);
+    g.ballsFrom("rounds");
+    g.option("play", "GAME")
+        .choice("standard", "STANDARD")
+        .choice("challenge", "CHALLENGE")
+        .choiceHighScores(GameDefinition::Scores::TIME);
+    g.option("look", "LOOK", 0, true).choice("day", "DAY").choice("night", "NIGHT");
+    g.mode(ModeName{"base"}).priority(0).on(EventType::SCREEN_TAPPED, {"score += 1"});
+}
+
+static void defineLongKeys(GameBuilder& g) {
+    g.variable("score");
+    g.setting("a_setting_whose_name_runs_long", "LONG", 1, 1, 100000);
+    g.option("an_option_whose_name_runs_long_on_purpose", "LONG")
+        .choice("a_choice_whose_name_runs_long_as_well", "LONG")
+        .choice("short", "SHORT");
+    g.mode(ModeName{"base"}).priority(0).on(EventType::SCREEN_TAPPED, {"score += 1"});
+}
+
+static void testScoreKeys() {
+    static GameInterpreter game("score-keys", "keys", defineScoreKeys);
+    Mistakes report;
+    TEST_ASSERT_TRUE_MESSAGE(game.check(machine, report),
+                             report.seen.empty() ? "" : report.seen[0].c_str());
+    // The key names the picked choices of the options that split the lists, then the values of
+    // the settings that split them, an option's name for a setting of options.
+    char key[Game::SCORES_KEY_BYTES];
+    TEST_ASSERT_TRUE(game.changePick(0, 1));
+    TEST_ASSERT_TRUE(game.changePick(1, 1));
+    TEST_ASSERT_TRUE(game.changeSetting(0, 5));
+    TEST_ASSERT_TRUE(game.changeSetting(1, 1));
+    game.scoresKey(key, false);
+    TEST_ASSERT_EQUAL_STRING("play.challenge rounds=5 tilt=strict", key);
+    game.scoresKey(key, true);
+    TEST_ASSERT_EQUAL_STRING("play.standard rounds=3 tilt=strict", key);
+    // A key the game keeps a list under fits, each other key not.
+    TEST_ASSERT_TRUE(game.keepsScores("play.challenge rounds=5 tilt=strict"));
+    TEST_ASSERT_TRUE(game.keepsScores("play.challenge rounds=1 tilt=soft"));
+    const char* const others[] = {
+        "play.standard rounds=3 tilt=strict",   // the standard game keeps no list
+        "play.challenge rounds=6 tilt=strict",
+        "play.challenge rounds=05 tilt=strict",
+        "play.challenge rounds= tilt=strict",
+        "play.challenge rounds=5 tilt=loose",
+        "play.challenge rounds=5",
+        "play.challenge rounds=5 tilt=strict music=calm",
+        "play.challenge tilt=strict rounds=5",
+        "play.challenge look.day rounds=5 tilt=strict",
+        "",
+    };
+    for (const char* other : others) {
+        TEST_ASSERT_FALSE_MESSAGE(game.keepsScores(other), other);
+    }
+    // A game whose keys can take more than their room is a mistake.
+    static GameInterpreter longKeys("long-keys", "long", defineLongKeys);
+    Mistakes mistakes;
+    TEST_ASSERT_FALSE(longKeys.check(machine, mistakes));
+    TEST_ASSERT_TRUE(mistakes.holds(
+        "the options and settings name a list of high scores in 117 characters, more than 95"));
+}
+
 // A drain whose store holds both balls at first and releases one whenever no release runs, until
 // the test ends the release.
 struct StandInDrain : GameDrain {
@@ -2609,6 +2679,7 @@ int main() {
     RUN_TEST(testBonus);
     RUN_TEST(testSettings);
     RUN_TEST(testOptions);
+    RUN_TEST(testScoreKeys);
     RUN_TEST(testBalls);
     RUN_TEST(testGoal);
     RUN_TEST(testRulesheet);
