@@ -19,9 +19,9 @@ Game logic can still poll the channel state with `getState()`.
 
 ## Beams across the track
 
-A channel can also carry a beam across the track, such as the drain's, which a ball breaks. Its ball lowers the difference, and its build values show it with `ball_build` under `clear_build`. The driver then takes every comparison the other way round. The fault rule of [device faults](#device-faults) stays off for such a channel, since a dark emitter reads like a broken beam.
+A channel can also carry a beam across the track, such as the drain's, which a ball breaks. Its ball lowers the difference, so its entry in the config is marked `inverted` and holds `ball_build` under `clear_build`. The driver then takes every comparison the other way round. The fault rule of [device faults](#device-faults) stays off for such a channel, since a dark emitter reads like a broken beam.
 
-The channel marked drain reports a ball after one reading past its threshold. A ball falls through the drain faster than it rolls over a track sensor, and one reading spans three phases where two span five. Its release still takes two readings.
+The channel that serves the drain reports a ball after one reading past its threshold. A ball falls through the drain faster than it rolls over a track sensor, and one reading spans three phases where two span five. Its release still takes two readings.
 
 [`firmware/src/drivers/ir-sensing.h`](../../../firmware/src/drivers/ir-sensing.h) holds the driver. [`ir-phases.h`](../../../firmware/src/drivers/ir-phases.h) holds the counter and the bus it reads through, and [`ir-phase-plan.h`](../../../firmware/src/drivers/ir-phase-plan.h) the phase plan.
 
@@ -157,12 +157,12 @@ The build step's results stand in the [machine config](../components/config.md) 
 |---|---|---|
 | `channel` | the number the game uses for that sensor | 0 to 15, each channel once |
 | `clear_build` | the channel's value over a clear track, in converter steps | 0 to 1023 |
-| `ball_build` | the same with a ball on it | 0 to 1023, other than `clear_build` |
+| `ball_build` | the same with a ball on it | 0 to 1023, above `clear_build`, under it where `inverted` |
 | `order` | the channel's place in the read order | 0 to 15 |
-| `name` | the sensor's name on the display and in the Arcade, such as Scoop | text |
-| `drain` | marks the drain's beam, whose ball is reported after one reading | true or false, false by default |
+| `sensor` | the sensor the channel serves on the playfield | `drain`, `exit`, `scoop`, `top_lane_1` to `top_lane_3`, `ramp_1` to `ramp_3`, `inlane_1` to `inlane_4` or `orbit`, each sensor once |
+| `inverted` | a ball lowers the channel's value, as on a beam across the track | true or false, false by default |
 
-The main task hands the list over with `configure()`. Every entry registers its channel, and the driver reads the registered channels alone. An entry whose channel lies outside the range is left out, and so is a later entry of a channel an earlier one named. An entry whose `ball_build` equals its `clear_build` registers its channel without thresholds. That channel is read, reports no ball and fails its calibration at start-up. A second entry marked drain counts as an ordinary channel. `begin()` writes one warning to the log for each of the four mistakes. With an empty list `begin()` returns false, as it does until the build step has run once.
+The main task hands the list over with `configure()`. Every entry registers its channel, and the driver reads the registered channels alone. An entry whose channel lies outside the range is left out, and so is a later entry of a channel an earlier one named. An entry whose `ball_build` equals its `clear_build`, or lies on the side of it that `inverted` excludes, registers its channel without thresholds. That channel is read, reports no ball and fails its calibration at start-up. A later entry that names a sensor an earlier one named keeps its channel and serves no sensor. `begin()` writes one warning to the log for each of the five mistakes. With an empty list `begin()` returns false, as it does until the build step has run once.
 
 ## Start-up
 

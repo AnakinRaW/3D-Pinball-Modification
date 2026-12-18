@@ -90,7 +90,7 @@ Each check reports on a separate line, and any of them can fail the run:
 | figures named in prose | A figure the model marks as stated in prose appears somewhere in the section that mentions it |
 | every number accounted for | Every value inside a fenced block or a table, anywhere in the document, is a formula's result or a declared input as that quantity prints |
 | sections left out | Every section a model leaves out with `MODEL.skips` stands under its heading in a document the model reads |
-| figures in the drawings | A figure carried by an SVG `<text data-fig="...">` agrees with the model, and a figure in a text element that no `data-fig` names fails the run. One element may carry several figures, and the attribute then names them space separated. A figure of another model is anchored as `model:key`, such as `break-beam:r_e`, so a drawing that carries several subsystems' parts needs no `uses` in the model that owns it |
+| figures in the drawings | A figure carried by an SVG `<text data-fig="...">` agrees with the model, and a figure in a text element that no `data-fig` names fails the run. One element may carry several figures, and the attribute then names them space separated. A figure of another model is anchored as `model:key`, such as `display:r_b`, so a drawing that carries several subsystems' parts needs no `uses` in the model that owns it |
 | Teensy pins | Every marked pin agrees with [`docs/pin-assignment.md`](../docs/pin-assignment.md), the table gives no pin to two signals and no signal twice, and no number is called a Teensy pin without its marker |
 | what the pins can carry | The pin table's port, capability, timer and FlexIO rows are the ones the board's model gives. See [What the pins can carry](#what-the-pins-can-carry) |
 | what the allocation costs | Each of the two cost tables names every port, timer and FlexIO its part of the table takes and nothing else, lists every pin a taken port has no alternative for, and states the PWM pins and analog inputs it takes correctly |
@@ -115,12 +115,13 @@ Each check reports on a separate line, and any of them can fail the run:
 | shared budgets, one line each | What every model draws from a pool in the machine adds up under the one figure that supplies it: the current of the Teensy's 3V3 pin, RAM2, and the slots of the driver tick and of the device monitor. On the bench a subsystem runs alone, and its model checks that case |
 | every file read or left out | Every document and drawing under `docs/parts` and `docs/firmware` is read by a model or left out by one with `MODEL.ignores(path, why)`, and a model reads the whole of its document |
 | every link reaches its target | Every relative link in the documents reaches a file, and every anchor a heading of that file |
+| the Arcade's figures | [`arcade/config/figures.json`](arcade/config/figures.json) holds the figures that [`arcade/scripts/figures.py`](arcade/scripts/figures.py) names, as the models compute them. A run over every model checks it, and a run of one model leaves it out |
 
 A number a diff removed from a document is reported under **Worth knowing** wherever it still stands elsewhere in `docs/`, together with what the run covers but cannot gate. A failure names the file, the line and the two values, and the run ends by saying whether anything needs fixing.
 
 ## Writing the figures
 
-`--write` writes the model's figures into the document and the drawings, so a figure is typed in one place only. It also records the checksum of each cited datasheet that has none yet in [`docs/datasheets/SHA256SUMS`](../docs/datasheets/SHA256SUMS). A checksum already recorded stays, so a sheet that changed is still reported. It reports every edit, and it reports the figure it could not place instead of guessing. A figure that moved far is found on the line that still reads its value at `--base`. Where figures that print different values could each take the same lines, those lines stay as they are until a `label` in the model tells the figures apart. A label is a phrase that only the figure's line carries. A block in which a figure found no separate line is left unwritten. Those figures go in by hand. A second run then writes the rest. A drawing is written by its `data-fig` keys and needs no such care. A pin that moved in the pin table is carried into every place that marks it. The Qty cells of a part list are written from the boards' netlists.
+`--write` writes the model's figures into the document and the drawings, so a figure is typed in one place only. It also records the checksum of each cited datasheet that has none yet in [`docs/datasheets/SHA256SUMS`](../docs/datasheets/SHA256SUMS). A checksum already recorded stays, so a sheet that changed is still reported. It reports every edit, and it reports the figure it could not place instead of guessing. A figure that moved far is found on the line that still reads its value at `--base`. Where figures that print different values could each take the same lines, those lines stay as they are until a `label` in the model tells the figures apart. A label is a phrase that only the figure's line carries. A block in which a figure found no separate line is left unwritten. Those figures go in by hand. A second run then writes the rest. A drawing is written by its `data-fig` keys and needs no such care. A pin that moved in the pin table is carried into every place that marks it. The Qty cells of a part list are written from the boards' netlists. A run over every model writes the Arcade's `figures.json` as well.
 
 ## Datasheets
 
@@ -207,7 +208,7 @@ SENSE.contact("J-M.1", "J-M.4", what="the ball between the foil and shell 1")
 | `contact` | Something off the board that joins two of its pins at times, such as a ball bridging two wires |
 | `role` | What a pin does to a Teensy net where its inventory entry cannot say, as one of the wiring's `drives`, `pull`, `reads` or `contact` |
 | `roles` | The role of each pin of a part the inventory does not hold, in the inventory's words: `in`, `out`, `tri:N`, `od`, `odpull:P` for an open drain the part pulls up to the supply on its pin P, `supply`, `gnd`, `nc`, `through` for a line an adapter only passes on, `config`, `other` |
-| `listed_in` | The subsystem whose part list holds a part, where the board belongs to another subsystem, as the motherboard carries the break beam's R2 |
+| `listed_in` | The subsystem whose part list holds a part, where the board belongs to another subsystem, as the motherboard carries the display's R1 |
 
 A module's pins go by the names its inventory entry gives them, a repeated name taking `#2`, `#3` and on, so the Teensy's pin 32 is `A1.32` and its second GND `A1.GND#2`. A net that reaches a pin of the Teensy names the signal the pin table gives that pin.
 
@@ -257,4 +258,5 @@ A signal lists the pins that can carry it, alternatives in the order the pin car
 | `circuit.py` | Each board's netlist and its check against the part list and the wiring |
 | `write.py` | What `--write` puts into the documents and the drawings |
 | `listings.py` | What `--graph`, `--blind`, `--provenance` and `--groups` print |
+| `arcade.py` | The Arcade's `figures.json`, written and checked through the Arcade's script |
 | `cli.py` | The run itself: a block for each model, then the pins and the wiring |

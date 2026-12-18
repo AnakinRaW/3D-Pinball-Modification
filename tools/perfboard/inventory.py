@@ -284,13 +284,15 @@ PARTS.update({
         unverified="reference part with no holder; its 22.5 mm pin distance is 0.36 mm "
                    "off the grid's 22.86, so the holes need drilling out to 1.3 mm"),
     "header_male_90": dict(
-        kind="header_90", body_w=(2.50, 2.70), pin=(0.64, 0.64), row_to_face=(4.02, 4.22),
+        kind="header_90", body_w=(2.50, 2.70), pin=(0.64, 0.64), row_to_face=(1.25, 1.35),
         pin_out=(5.84, 6.04), color="#1a1a1a",
-        source="Header-male-RA-Sullins.pdf, drawing 11637 rev B: insulator 2.50, pins 0.64, "
-               "hole row 4.02 behind the insulator's front face, head 5.84 (code BA)",
-        placement="only at the board edge, the pins pointing off the board; the insulator "
-                  "stands beside the hole row toward the edge",
-        unverified="reference part; the angled headers in stock carry no maker"),
+        source="the headers in stock: the insulator sits on the hole row as a straight header's "
+               "does, so the hole row lies half its width behind its face, and the pins bend by "
+               "90 degrees above it; Header-male-RA-Sullins.pdf, drawing 11637 rev B: insulator "
+               "2.50, pins 0.64, head 5.84 (code BA)",
+        placement="only at the board edge, the pins pointing off the board",
+        unverified="the insulator's width and the bent pins' length come from the reference "
+                   "part; the angled headers in stock carry no maker"),
     "dip_socket": dict(
         kind="dip_socket", row=7.62, body_w=(10.11, 10.11),
         body_l={14: 17.75, 16: 20.27, 18: 22.81}, color="#1a1a1a",

@@ -1,6 +1,7 @@
-// Reports every ball that leaves play through the drain. An interrupt on the receiver's pin
-// publishes BALL_DRAINED the moment a ball breaks the IR beam across the drain, so no ball passes
-// unseen however busy the main loop is.
+// Reports every ball that leaves play through the drain. The beam across the drain sits on the IR
+// board's channel whose entry of ir.channels names the drain. The IR driver tells this driver every
+// break and every clear beam from the converters' interrupt, and this driver publishes BALL_DRAINED
+// there, so no ball passes unseen however busy the main loop is.
 //
 // The driver also reports the beam failed once it has stayed broken far longer than a passing
 // ball keeps it broken.
@@ -12,6 +13,8 @@
 #include "drivers/driver-base.h"
 #include "drivers/input-pull.h"
 
+class IrSensing;
+
 class BreakBeamDriver : public Driver {
 public:
     /// model/parts/break-beam/figures.py, t_dead: a beam clear for less than this between two
@@ -21,36 +24,45 @@ public:
     static constexpr uint32_t FAIL_MS = 5000;
     static constexpr uint8_t GATE = 0;   // the source of BALL_DRAINED, the build's one gate
 
-    /// Creates a driver that publishes into @p queue.
+    /// Creates a driver that takes the beam from @p ir and publishes into @p queue.
     ///
     /// @param queue  The event queue that begin() attaches BALL_DRAINED to.
-    explicit BreakBeamDriver(EventQueue& queue) : queue(queue) {}
+    /// @param ir     The IR driver whose channel for the drain carries the beam.
+    BreakBeamDriver(EventQueue& queue, IrSensing& ir) : queue(queue), ir(ir) {}
 
-    /// Sets the receiver's pin up as an input with hysteresis and without the Teensy's pull-up,
-    /// and publishes BALL_DRAINED from then on.
+    /// Listens to the IR channel for the drain and publishes BALL_DRAINED from then on.
     ///
     /// A break counts as a ball only after the beam has been clear for DEAD_US, so the flicker at
     /// the beam's edge as a ball enters or leaves gives one event. A second call returns what the
     /// first returned.
     ///
-    /// @return  False when the event queue takes no further queue, or when another break beam
-    ///          driver has begun, which holds the pin's interrupt.
-    /// @note    The main task calls it before the main loop.
+    /// @return  False when no entry of ir.channels with figures names the drain, when the event
+    /// queue takes no
+    ///          further queue, or when another break beam driver has begun, which holds the IR
+    ///          driver's one listener.
+    /// @note    The main task calls it before the main loop, after the IR driver's begin().
     bool begin() override;
 
-    /// Gets whether something blocks the beam, read from the pin at the call.
+    /// Gets whether something blocks the beam, as the IR driver's state of the channel gives it.
     ///
     /// @return  False before begin() and after a failed begin().
     /// @note    Any task or interrupt may call it.
     bool blocked() const;
 
-    /// Sets the Teensy's pull on the receiver's pin, so a computer fakes the beam on a Teensy with
-    /// nothing on the pin.
+    /// Gets the IR channel the beam sits on.
     ///
-    /// UP reads as a broken beam and DOWN as a clear one, and the pin's interrupt takes the change
-    /// as from the receiver. NONE sets the pin up as begin() does.
+    /// @param channel  Receives the channel's number.
+    /// @return         False before begin() and after a failed begin().
+    bool irChannel(uint8_t& channel) const;
+
+    /// Fakes the beam, so a computer drives it on a Teensy without the machine around it.
     ///
-    /// @return  False before begin() and after a failed begin().
+    /// UP fakes the channel's ball value and reads as a broken beam, DOWN fakes its clear value,
+    /// and NONE hands the channel its sensor's values again. The IR driver takes the faked value
+    /// through its thresholds as a sensor's.
+    ///
+    /// @return  False before begin(), after a failed begin(), and where the IR driver refuses the
+    ///          fake.
     /// @note    The main loop calls it.
     bool pull(InputPull pull);
 
@@ -65,22 +77,22 @@ private:
     /// the main loop. The queue holds twice that, a power of two
     static constexpr uint32_t QUEUE_DEPTH = 4;
 
-    /// Takes an edge of the receiver's output and publishes BALL_DRAINED for a new crossing.
+    /// Takes a change of the IR channel and publishes BALL_DRAINED for a new crossing.
     ///
-    /// @note  Runs in the pin interrupt.
-    void edge();
+    /// @note  Runs in the converters' interrupt.
+    static void onIr(void* self, bool ball, uint32_t nowUs);
 
-    /// Hands an edge to the driver that holds the pin's interrupt.
-    ///
-    /// @note  The pin interrupt calls it.
-    static void onEdge();
+    /// Takes a break or a clear beam at @p now.
+    void take(bool isBroken, uint32_t now);
 
     EventQueue& queue;
+    IrSensing& ir;
+    uint8_t beamChannel = 0;
     DriverEvent storage[QUEUE_DEPTH] = {};
     EventQueue::Producer* out = nullptr;
     bool begun = false;
     bool begunOk = false;
     volatile uint32_t clearedUs = 0;   // nowUs() when the beam last cleared
     volatile uint32_t brokenUs = 0;    // nowUs() when the beam last broke
-    volatile bool broken = false;      // the level the interrupt last read was HIGH
+    volatile bool broken = false;      // the last change the IR driver gave was a break
 };

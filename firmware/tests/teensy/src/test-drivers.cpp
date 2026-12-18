@@ -39,7 +39,7 @@ SolenoidDriver solenoids(events, driverTick);
 Lighting lighting;
 IrPhases irPhases;
 IrSensing irSensing(irPhases, events);
-BreakBeamDriver breakBeam(events);
+BreakBeamDriver breakBeam(events, irSensing);
 io::PortExpander expander(io::wireBus, driverTick);
 ContactDriver contacts(expander, events);
 HitTargets hitTargets(contacts);

@@ -581,9 +581,8 @@ static bool irBeginFails(Verdict& v) {
 
 // ---- the break beam driver
 
-static BreakBeamDriver beamFresh(events);    // before-begin: never begun
-using test::breakBeam;                       // begin-fails: begins first and holds the pin
-static BreakBeamDriver beamSecond(events);   // begin-fails: begins after the shared driver
+static BreakBeamDriver beamFresh(events, irFresh);     // before-begin: never begun
+static BreakBeamDriver beamNoDrain(events, irEmpty);   // begin-fails: no channel for the drain
 
 // Gets whether a break beam driver answers every call at once with empty data.
 static bool beamEmpty(BreakBeamDriver& beam, Verdict& v) {
@@ -601,13 +600,10 @@ static bool beamBeforeBegin(Verdict& v) {
 }
 
 static bool beamBeginFails(Verdict& v) {
-    if (!breakBeam.begin()) {
-        return v.want("true").saw("the first begin() false");
+    if (beamNoDrain.begin()) {
+        return v.want("false").saw("begin() true without a channel for the drain");
     }
-    if (beamSecond.begin()) {
-        return v.want("false").saw("begin() true with the pin held");
-    }
-    return beamEmpty(beamSecond, v);
+    return beamEmpty(beamNoDrain, v);
 }
 
 // ---- the controls driver
@@ -848,7 +844,7 @@ static const DriverCase DRIVERS[] = {
     // driver tick and fails when another audio driver holds the I²S2 port
     {"audio", audioBeforeBegin, nullptr, audioAtOnce, audioBeginFails},
     // the break beam driver takes no settings and starts no transfer. begin() needs no slot of the
-    // driver tick and fails when another break beam driver holds the pin
+    // driver tick and fails when the IR driver gives the drain no channel
     {"break-beam", beamBeforeBegin, nullptr, nullptr, beamBeginFails},
     // the controls driver takes no settings and starts no transfer
     {"controls", toggleBeforeBegin, nullptr, nullptr, toggleBeginFails},

@@ -390,7 +390,7 @@ static bool fullReady() {
     if (!fullBegun) {
         IrChannelEntry entries[IrSensing::CHANNELS];
         for (uint8_t c = 0; c < IrSensing::CHANNELS; ++c) {
-            entries[c] = {c, FULL_CLEAR, FULL_BALL, c, false};
+            entries[c] = {c, FULL_CLEAR, FULL_BALL, c, IrSensor::NONE, false};
         }
         full().configure(entries, IrSensing::CHANNELS);
         if (!full().begin()) {
@@ -525,7 +525,7 @@ static bool blankReady(IrSensing& driver, bool& begun) {
     }
     take(&driver);
     if (!begun) {
-        const IrChannelEntry blank = {CHANNEL, 0, 0, 0, false};
+        const IrChannelEntry blank = {CHANNEL, 0, 0, 0, IrSensor::NONE, false};
         driver.configure(&blank, 1);
         if (!driver.begin()) {
             test::fail("begin() false", "true");
@@ -669,7 +669,9 @@ static bool sharedReady() {
     }
     take(sensing);
     if (!sharedBegun) {
-        const IrChannelEntry entry = {CHANNEL, built.clearSteps, built.ballSteps, 0, false};
+        const IrChannelEntry entry = {CHANNEL,         built.clearSteps,
+                                      built.ballSteps, 0,
+                                      IrSensor::NONE,  built.ballSteps < built.clearSteps};
         sensing->configure(&entry, 1);
         if (!sensing->begin()) {
             test::fail("begin() false", "true");

@@ -104,7 +104,7 @@ with MODEL.block(section=IRQ):
         "its phase", group="IR ball sensing, starting a sensor reading")
     dec("prio_pins", 96, "", src="the one IRQ every pin interrupt shares, which the main task sets "
         "once",
-        group="Solenoids, break beam, controls and port expander, reacting to a contact, the beam, the switch or INT")
+        group="Solenoids, controls and port expander, reacting to a contact, the switch or INT")
     dec("prio_tick", 96, "", src="the driver tick, kPriority in driver-design.md",
         group="Rotary sensor, port expander, solenoids, servo, controls, device monitor, display and touch, their periodic work")
     dec("prio_i2c", 160, "", src="the I²C buses' LPI2C1 and LPI2C4 interrupts, which have no "
@@ -147,7 +147,8 @@ with MODEL.block(section=IRQ):
     dec("prio_display", 224, "", src="the display driver's FlexIO3 interrupt, which refills the "
         "bus and has no deadline, since a late refill only pauses the write strobe; "
         "docs/firmware/drivers/display.md", group="Display, sending a rectangle")
-    fig("prio_ir_spi", "", "prio_ir", group="IR ball sensing, taking each conversion's result")
+    fig("prio_ir_spi", "", "prio_ir",
+        group="IR ball sensing and the break beam, taking each conversion's result")
 
     # output_i2s2.cpp attaches its DMA interrupt without a priority, so it keeps the default
     fig("prio_dma", "", "prio_default",

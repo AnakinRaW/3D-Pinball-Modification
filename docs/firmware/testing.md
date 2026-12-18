@@ -423,7 +423,7 @@ The program `ir-sensing` checks the [IR driver](drivers/ir-sensing.md). Its benc
 | `short-block` | computer | Feed phases that end ahead of the last channel, during the calibration and afterwards | No such cycle enters the calibration. Afterwards the channels that were read keep reporting, and the channel left out keeps its state |
 | `fake` | computer | Fake a ball and then a clear track on a channel that reads its build values and on one that reads no light, hand the first its sensor again, and fake before `begin()` and on channels that are not read | A faked ball and its release come as from a sensor, after two values in a row, also on the channel that counts as failed. Its sensor's ball comes again once the fake is off, and every refused fake returns false |
 | `inverted` | computer | Start with an entry whose ball value lies under its clear value, break the beam, hold it past the fault time, hover between the thresholds and clear it, then start a second driver with the beam broken | The channel is no drain. The release lies a quarter of the gap above the threshold. Two readings under the threshold report the ball and reach the listener, the held beam fails nothing, and two readings above the release release it. The beam broken at the start keeps the scale 1 and fails nothing |
-| `drain` | computer | Start with two entries marked drain and one without figures marked drain, then send a ball through each marked channel | The first entry's channel is the drain. It reports a ball after one reading past its threshold and releases it after two. The second marked channel needs two readings, as an ordinary one does, and the log holds one warning for it. The entry without figures gives no drain |
+| `drain` | computer | Start with a scoop entry and two entries that name the drain, then send a ball through both drain entries' channels. Start further drivers with a drain entry without figures and with entries whose figures lie against their `inverted` | `channelOf()` gives each named sensor the first entry's channel. The drain's channel reports a ball after one reading past its threshold and releases it after two. The second channel that named the drain needs two readings, as an ordinary one does, and the log holds one warning for it. An entry without figures, or with figures against its `inverted`, gives its sensor no channel, and the log holds one warning for the figures against `inverted` |
 | `clock` | Teensy | Run the phases with sixteen inputs at every phase the driver runs, then stop them | Every phase gives one read block, the blocks find the emitters dark and lit in turn, no block starts before `t_first` or ends after its phase, no reading is left out, and the CLOCK pin is low once the phases stand |
 | `refusals` | Teensy | Start the phases before `begin()`, with no input, with an input past the last, with a first read outside the phase, with a phase longer than the counter holds, and a second time while they run | Each of those starts returns false, a start inside the ranges returns true, and the CLOCK pin is low at the end |
 | `read-window` | Teensy | Note when each conversion runs in its phase for ten minutes, while the lights send frames and the display plays a movie | No channel is read before `t_inv` or after its phase, and the driver logs no miss |
@@ -446,16 +446,16 @@ The program `break-beam` checks the [break beam driver](drivers/break-beam.md).
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
-| `no-queue` | computer | Begin a driver on an event queue that takes no further queue | `begin()` returns false, the log holds a warning that names the queue, the pin keeps no interrupt, and the driver answers with empty data |
-| `at-start` | computer | Begin with the beam broken, then let the [fault time](drivers/break-beam.md#device-faults) pass | The pin is an input with hysteresis and an interrupt on both edges, no `BALL_DRAINED` comes, and the beam fails once the fault time has passed since `begin()` |
-| `crossing` | computer | Break the beam after it was clear for a second, then clear it | The break gives one `BALL_DRAINED` from gate 0 with the time of the break, the clear gives none, and `blocked()` follows the pin |
-| `flicker` | computer | Clear the beam between two breaks for just under the [flicker window](drivers/break-beam.md#ball-sensing), then for exactly the window, then read a break twice | Only the break after the full window gives a second `BALL_DRAINED`, and the break read twice gives none |
-| `stays-broken` | computer | Keep the beam broken for just under the fault time with a flicker in between, then for the fault time, then clear it | The beam fails only once it has stayed broken for the fault time since the flicker, with code 0, and works again once clear |
+| `no-drain` | computer | Begin a driver whose IR driver gives the drain no channel | `begin()` returns false, the log holds a warning that names the missing entry, and the driver answers with empty data |
+| `no-queue` | computer | Begin a driver on an event queue that takes no further queue | `begin()` returns false, the log holds a warning that names the queue, and the driver answers with empty data |
+| `at-start` | computer | Begin with the beam broken, then let the [fault time](drivers/break-beam.md#device-faults) pass | The driver names the drain's channel in the log and in `irChannel()`, no `BALL_DRAINED` comes, and the beam fails once the fault time has passed since `begin()` |
+| `crossing` | computer | Break the beam for one reading after it was clear for a second, then clear it | The break gives one `BALL_DRAINED` from gate 0 with the time of that reading, the clear gives none, and `blocked()` follows the channel's state |
+| `flicker` | computer | Clear the beam between two breaks for less than the [flicker window](drivers/break-beam.md#ball-sensing), then for longer | Only the break after the longer clear gives a second `BALL_DRAINED` |
+| `stays-broken` | computer | Keep the beam broken with a flicker in between, then for the fault time, then clear it | The beam fails only once it has stayed broken for the fault time since the flicker, with code 0, and works again once clear |
 | `wrap` | computer | Run the flicker window and the fault time across the wrap of `nowUs()` | Both give the answers they give away from the wrap |
-| `pull` | computer | Switch the receiver pin's pull up, down and off after a clear beam, then ask a driver that has not begun | The pull-up reads as a broken beam and gives one `BALL_DRAINED`, the pull-down as a clear one, and the pin keeps its hysteresis and its interrupt. The driver that has not begun refuses |
-| `second-driver` | computer | Begin a second driver while the first holds the pin, and call it before and after | Its `begin()` returns false, the log holds a warning that names the held pin, `blocked()` is false and no part fails, and the first driver keeps its events |
-| `pad` | Teensy | Begin the driver | The pin's pad has hysteresis without pull-up or keeper, its interrupt is enabled on both edges, and `blocked()` follows the pin |
-| `pass` | bench | Pass a ball through the beam ten times, slowly and fast | The ten passes give ten `BALL_DRAINED` and no more, and `blocked()` is false once the ball is out |
+| `pull` | computer | Pull up, down and off after a clear beam, then ask a driver that has not begun | Up fakes the channel's ball value and gives one `BALL_DRAINED`, down its clear value, and off hands the channel its sensor's values again. The driver that has not begun refuses |
+| `second-driver` | computer | Begin a second driver on the same IR driver, and call it before and after | Its `begin()` returns false, the log holds a warning that names the held channel, `blocked()` is false and no part fails, and the first driver keeps its events |
+| `pass` | bench | On the small bench, measure the beam clear, with a ball and clear again, then pass a ball through it ten times, slowly and fast | The input that falls with the ball becomes the drain's channel, the ten passes give ten `BALL_DRAINED` and no more, and `blocked()` is false once the ball is out |
 | `failed` | bench | Hold a ball in the beam for longer than the [fault time](drivers/break-beam.md#device-faults), then take it out | The beam is reported failed within a second past the fault time, and recovered once it is clear |
 
 ### I²C bus
@@ -855,6 +855,31 @@ The program `hit-targets` checks the [hit targets component](components/hit-targ
 | `wrap` | computer | Hold a stand-up target closed from just before the wrap of `nowUs()` for longer than its range | The target fails from the hold time on and stays failed at every pass |
 | `idle` | Teensy | Begin with every contact open and run the main loop's passes for two seconds | No target is reported failed |
 | `stuck` | bench | Hold E-6 at GND for longer than the hold time, then let go | Bell 1 is reported failed as part 2 with code 0, between the hold time and one check of the monitor after its closure, and recovered once the wire lets go |
+
+### Drain
+
+The program `drain` checks the [drain component](components/drain.md). Its computer tests run the contact driver and the port expander on a fake I²C bus, a configured IR driver that names the drain's and the exit's channels, and the servo's fake, which notes its target. A test runs the main loop's passes.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `at-start` | computer | Begin the contact driver with the front foil closed, hand the component a closure before its first update, then run the first pass | Neither the closure nor the first pass gives an event, and `stored()` gives 1 |
+| `stored` | computer | Close the front foil, then the back foil, rock the back ball off its foil and back, then close both foils of an empty store in one read | Each ball gives `BALL_STORED` with the balls stored and the time of its closure, the rocking ball gives nothing, and the two balls in one read give two events, 1 and 2 |
+| `release` | computer | Release from an empty store, then from a full one, release again while it runs, let the exit see the ball and let the separator return, then release the last ball and store a new one | The empty store refuses. The release moves the separator to its end position, a second release is refused, and the exit's ball gives `BALL_RELEASED` with the balls left and moves the separator back. The release lasts until the separator's travel has passed, and the new ball counts as the first |
+| `release-failed` | computer | Release a ball the exit never sees | `RELEASE_FAILED` comes at the separator's travel plus the roll time and moves the separator back, and a later exit ball gives nothing |
+| `other-events` | computer | Feed `BALL_DRAINED`, the beam's and an idle exit's readings, another sensor's ball, a hit target's closure and a coil's hit | `BALL_DRAINED` goes through with source and payload 0, the readings of the beam and the exit give nothing, and the other events go on |
+| `lamp` | computer | Light the drain lamp | Its LED lights alone |
+
+### Scoop
+
+The program `scoop` checks the [scoop component](components/scoop.md). Its computer tests run the IR driver on a fake IrPhases and the solenoid driver on the fake pins and timer, on lamps whose frames a fake lighting driver keeps.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `ball` | computer | Put a ball over the scoop's channel, let it rest, then take it away | The ball gives `BALL_IN_SCOOP`, `holding()` and `heldMs()` follow the IR driver's state, and the release gives `BALL_LEFT_SCOOP` with the milliseconds it rested |
+| `other-events` | computer | Put a ball over another sensor's channel, then feed a coil's hit with the scoop channel's number | Both events go on without a pinball event |
+| `no-channel` | computer | Start an IR driver whose entry for the channel names no sensor, and put a ball over it | Every event goes on, and no ball rests in the scoop |
+| `fire` | computer | Fire before the solenoid driver has begun, then after, twice in a row and once after the cool-down | The driver that has not begun pulls nothing. The scoop's coil pulls once, the second call is refused, and the call after the cool-down pulls again. No other coil pulls |
+| `lamp` | computer | Light the scoop lamp | Its LED lights alone |
 
 ### Sounds
 

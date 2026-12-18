@@ -10,7 +10,9 @@ constexpr char IR_CHANNEL[] = "channel";
 constexpr char IR_CLEAR_BUILD[] = "clear_build";
 constexpr char IR_BALL_BUILD[] = "ball_build";
 constexpr char IR_ORDER[] = "order";
-constexpr char IR_DRAIN[] = "drain";
+constexpr char IR_SENSOR[] = "sensor";
+constexpr char IR_INVERTED[] = "inverted";
+constexpr size_t SENSOR_NAME_BYTES = 16;   // the longest sensor name, "top_lane_1", with room
 
 SolenoidDriver::Settings solenoidSettings(const Config& config) {
     static constexpr const char* KEYS[SolenoidDriver::COILS] = {
@@ -99,8 +101,11 @@ uint8_t irChannels(const Config& config, IrChannelEntry (&entries)[IrSensing::CH
         e.ballBuild = entryNumber(config, list, i, IR_BALL_BUILD, 0, IrPhases::FULL_SCALE);
         e.order = uint8_t(entryNumber(config, list, i, IR_ORDER, i, UINT8_MAX));
         char key[KEY_BYTES];
-        snprintf(key, sizeof key, "%s.%u.%s", list, unsigned(i), IR_DRAIN);
-        e.drain = config.get(key, false);
+        char name[SENSOR_NAME_BYTES];
+        snprintf(key, sizeof key, "%s.%u.%s", list, unsigned(i), IR_SENSOR);
+        e.sensor = config.text(key, name, sizeof name) ? irSensorNamed(name) : IrSensor::NONE;
+        snprintf(key, sizeof key, "%s.%u.%s", list, unsigned(i), IR_INVERTED);
+        e.inverted = config.get(key, false);
     }
     return n;
 }

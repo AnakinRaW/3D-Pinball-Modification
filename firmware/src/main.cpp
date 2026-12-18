@@ -13,10 +13,12 @@
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/bumpers.h"
+#include "components/drain.h"
 #include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
 #include "components/controls.h"
 #include "components/screen.h"
+#include "components/scoop.h"
 #include "components/video-player.h"
 #include "core/device-monitor.h"
 #include "core/event-queue.h"
@@ -127,7 +129,6 @@ static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
 static RotatingSeaLion seaLion;
 static Bumpers bumpers(lamps);
 static VideoPlayer videoPlayer(screen, files, sounds);
-static BreakBeamDriver breakBeam(events);
 static io::PortExpander expander(io::wireBus, driverTick);
 static ToggleSwitch toggleSwitch(expander, events, driverTick);
 static FlipperButtons flipperButtons(expander, events, driverTick);
@@ -143,7 +144,12 @@ static IrPhases irPhases(IrReader::TEENSY_ADC);
 static IrPhases irPhases;
 #endif
 static IrSensing irSensing(irPhases, events);
+static BreakBeamDriver breakBeam(events, irSensing);
 static IrRecorder irRecorder(irSensing, config);
+// The drain's store foils share the port expander with the hit targets' contacts.
+static ContactDriver contacts(expander, events);
+static Drain drain(servo, contacts, irSensing, lamps);
+static Scoop scoop(solenoids, irSensing, lamps);
 
 /// Turns the backlight off, which the display board holds on while its pin floats. The Teensy
 /// core's start-up runs the hook after it has set its timers up and before it waits for USB, so the
@@ -206,8 +212,8 @@ DMAMEM static ReplayRecorder replays(storage, replayBuffer, sizeof replayBuffer,
 
 // The light shows of the modes of the game read last. Its constructor runs at the start.
 EXTMEM static GameLights gameLights(lamps);
-static Machine machine{screen,      sounds,      lamps,   videoPlayer, files,   seaLion,
-                       viewFiles(), &gameLights, nullptr, nullptr,     &replays};
+static Machine machine{screen,      sounds,      lamps,  videoPlayer, files,   seaLion,
+                       viewFiles(), &gameLights, &drain, &scoop,      &replays};
 static FilmCoils filmCoils(BOOT_FILM_COILS, BOOT_FILM_COIL_COUNT, fireFilmCoil);
 // The host's show player holds its steps in RAM2. Its constructor runs at the start.
 DMAMEM static HostLights hostLights(lamps);
@@ -397,6 +403,12 @@ static void runMainTask(void*) {
     if (!flipperButtons.begin()) {
         logWarning("main", "the flipper buttons do not begin, so no game sees a press");
     }
+    if (!contacts.begin()) {
+        logWarning("main", "the contacts do not begin, so the drain counts no stored ball");
+    }
+    if (!deviceMonitor.watch(Device::CONTACTS, contacts)) {
+        logWarning("main", "the device monitor does not watch the contacts");
+    }
     servo.configure(servoSettings(config));
     if (!servo.begin()) {
         logWarning("main", "the servo does not begin, so the drain's seesaw stays where it is");
@@ -475,7 +487,7 @@ static void runMainTask(void*) {
     // The components take a driver event in this order, and the first that takes it ends the
     // offer.
     if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion) ||
-        !host.add(bumpers)) {
+        !host.add(bumpers) || !host.add(drain) || !host.add(scoop)) {
         logWarning("main", "the game host does not take every component");
     }
     snprintf(firmwareName, sizeof firmwareName, "%s %s %s", FIRMWARE_VERSION, FIRMWARE_BUILD,

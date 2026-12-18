@@ -4,15 +4,17 @@
 
 ir:
   channels:
-    - { channel: 0, clear_build: 180, ball_build: 720, order: 0 }
-    - { channel: 1, clear_build: 175, ball_build: 705, order: 1 }
-    - { channel: 2, clear_build: 190, ball_build: 730, order: 2 }
-    - { channel: 3, clear_build: 185, ball_build: 715, order: 3 }
-    - { channel: 4, clear_build: 170, ball_build: 700, order: 4 }
-    - { channel: 5, clear_build: 182, ball_build: 722, order: 5 }
-    - { channel: 6, clear_build: 178, ball_build: 710, order: 6 }
-    - { channel: 7, clear_build: 188, ball_build: 725, order: 7 }
-    - { channel: 8, clear_build: 176, ball_build: 708, order: 8 }
-    - { channel: 9, clear_build: 184, ball_build: 718, order: 9 }
-    - { channel: 10, clear_build: 172, ball_build: 702, order: 10 }
-    - { channel: 11, clear_build: 186, ball_build: 728, order: 11 }
+    - { channel: 0, clear_build: 180, ball_build: 720, order: 0, sensor: orbit }
+    - { channel: 1, clear_build: 175, ball_build: 705, order: 1, sensor: scoop }
+    - { channel: 2, clear_build: 190, ball_build: 730, order: 2, sensor: top_lane_1 }
+    - { channel: 3, clear_build: 185, ball_build: 715, order: 3, sensor: top_lane_2 }
+    - { channel: 4, clear_build: 170, ball_build: 700, order: 4, sensor: top_lane_3 }
+    - { channel: 5, clear_build: 182, ball_build: 722, order: 5, sensor: inlane_1 }
+    - { channel: 6, clear_build: 178, ball_build: 710, order: 6, sensor: inlane_2 }
+    - { channel: 7, clear_build: 188, ball_build: 725, order: 7, sensor: inlane_3 }
+    - { channel: 8, clear_build: 176, ball_build: 708, order: 8, sensor: inlane_4 }
+    - { channel: 9, clear_build: 184, ball_build: 718, order: 9, sensor: ramp_1 }
+    - { channel: 10, clear_build: 172, ball_build: 702, order: 10, sensor: ramp_2 }
+    - { channel: 11, clear_build: 186, ball_build: 728, order: 11, sensor: ramp_3 }
+    - { channel: 12, clear_build: 181, ball_build: 716, order: 12, sensor: exit }
+    - { channel: 15, clear_build: 795, ball_build: 7, order: 13, sensor: drain, inverted: true }

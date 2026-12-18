@@ -9,6 +9,7 @@ import sys
 from .checks import (pass_anchored, pass_curves, pass_datasheets, pass_designators,
                      pass_direction, pass_drawings, pass_extremes, pass_invariants, pass_mutate,
                      pass_code, pass_orphans, pass_sources, pass_stale, pass_sums, write_sums)
+from .arcade import run_arcade
 from .circuit import pass_circuits, pass_schematics, write_part_list
 from .coverage import run_coverage
 from .document import NEVER, headings, parse_document
@@ -385,6 +386,9 @@ def main(argv=None):
     print()
     if run_coverage(paths):
         failed.append("the files")
+    print()
+    if run_arcade(args.write):
+        failed.append("the Arcade's figures")
     if not args.mutate and not args.write:
         rep = Report()
         pass_stale(args.base, rep)
@@ -395,5 +399,6 @@ def main(argv=None):
     if failed:
         print("Something to fix in " + ", ".join(failed) + ".")
         return 1
-    print(f"Nothing to fix in {len(paths)} models, the pin table, the wiring and the files.")
+    print(f"Nothing to fix in {len(paths)} models, the pin table, the wiring, the files and the "
+          f"Arcade's figures.")
     return 0

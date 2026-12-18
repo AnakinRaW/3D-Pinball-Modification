@@ -9,20 +9,21 @@ strips:
   lights-ceiling: ceiling
 
 # Each placement that is a device: the driver that serves it, its channel there, and the
-# firmware component a game talks to.
+# firmware component a game talks to. An IR sensor gives its name in ir.channels in place of a
+# channel, and the machine config gives the channel. The ball store holds the exit's sensor.
 devices:
-  ir-orbit-top:          { driver: IR sensing, channel: 0, component: Tracks }
-  ir-scoop:              { driver: IR sensing, channel: 1, component: Scoop }
-  ir-top-lane-1:         { driver: IR sensing, channel: 2, component: Top lanes }
-  ir-top-lane-2:         { driver: IR sensing, channel: 3, component: Top lanes }
-  ir-top-lane-3:         { driver: IR sensing, channel: 4, component: Top lanes }
-  ir-inlane-left-outer:  { driver: IR sensing, channel: 5, component: Inlanes }
-  ir-inlane-left-inner:  { driver: IR sensing, channel: 6, component: Inlanes }
-  ir-inlane-right-inner: { driver: IR sensing, channel: 7, component: Inlanes }
-  ir-inlane-right-outer: { driver: IR sensing, channel: 8, component: Inlanes }
-  ir-ramp-green:         { driver: IR sensing, channel: 9, component: Tracks }
-  ir-ramp-blue:          { driver: IR sensing, channel: 10, component: Tracks }
-  ir-ramp-red:           { driver: IR sensing, channel: 11, component: Tracks }
+  ir-orbit-top:          { driver: IR sensing, sensor: orbit, component: Tracks }
+  ir-scoop:              { driver: IR sensing, sensor: scoop, component: Scoop }
+  ir-top-lane-1:         { driver: IR sensing, sensor: top_lane_1, component: Top lanes }
+  ir-top-lane-2:         { driver: IR sensing, sensor: top_lane_2, component: Top lanes }
+  ir-top-lane-3:         { driver: IR sensing, sensor: top_lane_3, component: Top lanes }
+  ir-inlane-left-outer:  { driver: IR sensing, sensor: inlane_1, component: Inlanes }
+  ir-inlane-left-inner:  { driver: IR sensing, sensor: inlane_2, component: Inlanes }
+  ir-inlane-right-inner: { driver: IR sensing, sensor: inlane_3, component: Inlanes }
+  ir-inlane-right-outer: { driver: IR sensing, sensor: inlane_4, component: Inlanes }
+  ir-ramp-green:         { driver: IR sensing, sensor: ramp_1, component: Tracks }
+  ir-ramp-blue:          { driver: IR sensing, sensor: ramp_2, component: Tracks }
+  ir-ramp-red:           { driver: IR sensing, sensor: ramp_3, component: Tracks }
   bumper-1:              { driver: Solenoid, channel: 0, component: Bumpers }
   bumper-2:              { driver: Solenoid, channel: 1, component: Bumpers }
   bumper-3:              { driver: Solenoid, channel: 2, component: Bumpers }
@@ -32,8 +33,8 @@ devices:
   target-left:           { driver: Contacts, channel: 2, component: Targets }
   target-right:          { driver: Contacts, channel: 3, component: Targets }
   sea-lion:                  { driver: Magnetic rotary sensor, component: Rotating sea lion }
-  drain:                 { driver: Break beam, component: Drain }
-  drain-ball-store:      { driver: Servo, component: Drain }
+  drain:                 { driver: Break beam, sensor: drain, component: Drain }
+  drain-ball-store:      { driver: Servo, sensor: exit, component: Drain }
   display:               { driver: Display and touch, component: Screen }
   flipper-button-left:   { driver: Flipper buttons, channel: 0, component: Screen }
   flipper-button-right:  { driver: Flipper buttons, channel: 1, component: Screen }

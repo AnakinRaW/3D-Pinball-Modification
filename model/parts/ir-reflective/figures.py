@@ -47,6 +47,7 @@ PI = Q(3.141592653589793)
 # -- decisions: the values this design picked ---------------------------------
 dec("n_channels", 16, "", src="sixteen positions, the case every figure is derived at")
 dec("n_stock", 3, "", src="the three sensors the stock machine fits")
+dec("n_drain", 1, "", src="the break beam at the drain, whose carrier board sits on channel 16")
 dec("n_eight", 8, "", src="eight positions, one converter fitted")
 MODEL.uses("t_monitor", of="firmware")
 dec("t_channel_fail", 1, "s", src="how long a channel's difference may stay under half its clear "
@@ -437,6 +438,10 @@ with MODEL.block("I_LED", section=BASE):
         moves="+v_out_max -vf_opb_min -r_led_opb")
     fig("i_led_least", "mA", "u_r_least / r_led", moves="+v_out_min -vf_qre_max -r_led")
 
+    # the break beam's emitter on channel 16: its sheet gives no least forward voltage, so the most
+    # current is taken with none left
+    fig("i_led_worst_drain", "mA", "v_out_max / r_led", "up", moves="+v_out_max -r_led")
+
 with MODEL.block(section=BASE):
     # Taken on a new board, where nothing sits between the collector and the rail. The three stock
     # channels draw less through the 1.585 kΩ of each, so counting every channel at this figure is the
@@ -445,9 +450,10 @@ with MODEL.block(section=BASE):
     fig("i_adc_one", "mA", "i_adc_idd + i_adc_vref", group="I_ADC")
     fig("i_adc_both", "mA", "2 * i_adc_one", group="I_ADC")
     fig("i_bus", "mA",
-        "(n_channels.raw - n_stock.raw - n_opb.raw) * i_led_worst + n_stock.raw * i_led_worst_sharp"
-        " + n_opb.raw * i_led_worst_opb",
-        moves="+n_channels +v_out_max +n_stock +n_opb -r_led -r_led_sharp -r_led_opb",
+        "(n_channels.raw - n_stock.raw - n_opb.raw - n_drain.raw) * i_led_worst "
+        "+ n_stock.raw * i_led_worst_sharp + n_opb.raw * i_led_worst_opb "
+        "+ n_drain.raw * i_led_worst_drain",
+        moves="+n_channels +v_out_max +n_stock +n_opb +n_drain -r_led -r_led_sharp -r_led_opb",
         group="I_BUS")
 with MODEL.block("I_TOT", section=BASE):
     fig("i_tot", "mA", "i_bus + n_channels.raw * i_c + i_adc_both + i_iso_s2",
@@ -824,9 +830,10 @@ fig("r_dout_max", "kΩ", "r_dout_pu_lo * dout_share_max / ((1 - dout_share_max) 
 # R39: at its low end the reference ripple a full-scale reading carries stays under its
 # ceiling, and at its high end the converters behind it, with the phase-start droop, stay
 # above their floor.
+# derate cancels: C6 and the capacitance that sets the burst rate derate alike
 fig("r_ref_min", "Ω", "psm_burst_ripple * Q(2 ** bits.raw) / (ripple_steps_max.raw * v_ref_min * "
     "2 * PI * c_ref * derate.raw * burst_freq_low * (1 - kit_tol))", "up",
-    moves="+psm_burst_ripple +bits +kit_tol -ripple_steps_max -c_ref -derate -burst_freq_low",
+    moves="+psm_burst_ripple +bits +kit_tol -ripple_steps_max -c_ref -burst_freq_low",
     stated=False)
 fig("r_ref_max", "Ω", "(v_out_min - droop_20k - vdd_floor) / (i_adc_both * (1 + kit_tol))", "down",
     moves="+v_mod_nom -vdd_floor -i_adc_idd -kit_tol", stated=False)

@@ -1,10 +1,10 @@
-<svg data-boards="motherboard:main" viewBox="0 0 2900 3210" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+<svg data-boards="motherboard:main" viewBox="0 0 2900 3166" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
   <defs>
     <pattern id="holes" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="12" cy="12" r="2.4" fill="#dcd7cb"/>
     </pattern>
   </defs>
-  <rect x="0" y="0" width="2900" height="3210" fill="#ffffff"/>
+  <rect x="0" y="0" width="2900" height="3166" fill="#ffffff"/>
   <text x="30" y="34" font-size="20" font-weight="700" fill="#1a1a1a">Teensy motherboard on a perfboard</text>
   <text x="30" y="56" font-size="13" fill="#666">The GND rail along the top edge, the 3V3 rail along the bottom edge, every connector at the board edge with its pins on one side</text>
   <rect x="30" y="70" width="2840" height="2860" rx="10" fill="#f4f2ec" stroke="#1a1a1a" stroke-width="2.5"/>
@@ -99,9 +99,9 @@
   <circle cx="1240" cy="2144" r="6" fill="#1f4fd1"/>
   <text x="1254" y="2148" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Solenoid trigger 4">30</text>
   <text x="1228" y="2136" text-anchor="end" font-size="11" font-weight="700" fill="#1f4fd1">trigger 4</text>
-  <circle cx="1240" cy="2208" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="1254" y="2212" font-size="12" font-weight="700" fill="#1f7a33" data-pin="Receiver output of the ball drain gate">31</text>
-  <text x="1228" y="2200" text-anchor="end" font-size="11" font-weight="700" fill="#1f7a33">receiver</text>
+  <circle cx="1240" cy="2208" r="6" fill="#9a9a9a"/>
+  <text x="1254" y="2212" font-size="12" font-weight="700" fill="#8a8a8a">31</text>
+  <text x="1228" y="2212" text-anchor="end" font-size="11" font-weight="700" fill="#8a8a8a">free</text>
   <circle cx="1240" cy="2272" r="6" fill="#1f4fd1"/>
   <text x="1254" y="2276" font-size="12" font-weight="700" fill="#1f4fd1" data-pin="Backlight">5</text>
   <text x="1228" y="2264" text-anchor="end" font-size="11" font-weight="700" fill="#1f4fd1">backlight</text>
@@ -196,22 +196,6 @@
   <circle cx="420" cy="380" r="4" fill="#c0392b"/>
   <text x="454" y="372" font-size="11.5" font-weight="700" fill="#c0392b" data-fig="lighting:v_rail">5 V ahead of D1</text>
   <text x="1440" y="372" font-size="11.5" font-weight="700" fill="#c0392b">VIN</text>
-  <rect x="900" y="150" width="210" height="120" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-MB-EMITTER"/>
-  <text x="912" y="172" font-size="13" font-weight="700" fill="#333333">Break beam, emitter</text>
-  <circle cx="1110" cy="205" r="6" fill="#1a1a1a"/>
-  <text x="1096" y="209" text-anchor="end" font-size="11.5" font-weight="700" fill="#1a1a1a">GND</text>
-  <circle cx="1110" cy="245" r="6" fill="#c0392b"/>
-  <text x="1096" y="249" text-anchor="end" font-size="11.5" font-weight="700" fill="#c0392b">feed</text>
-  <line x1="1116" y1="205" x2="1160" y2="205" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-EMITTER.1"/>
-  <line x1="1160" y1="205" x2="1160" y2="110" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
-  <circle cx="1160" cy="110" r="4" fill="#1a1a1a"/>
-  <line x1="1116" y1="245" x2="1140" y2="245" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="FEED" data-ends="J-MB-EMITTER.2"/>
-  <line x1="1140" y1="245" x2="1140" y2="296" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="FEED" data-ends="R2.2"/>
-  <rect x="1127" y="296" width="26" height="60" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R2"/>
-  <text x="1124" y="322" text-anchor="end" font-size="13" font-weight="700" fill="#1a1a1a">R2</text>
-  <text x="1124" y="340" text-anchor="end" font-size="13" font-weight="700" fill="#1a1a1a" data-fig="break-beam:r_e">220 Ω</text>
-  <line x1="1140" y1="356" x2="1140" y2="380" stroke="#c0392b" stroke-width="2.5" stroke-linecap="square" data-net="VIN" data-ends="R2.1"/>
-  <circle cx="1140" cy="380" r="4" fill="#c0392b"/>
   <line x1="1526" y1="864" x2="1548" y2="864" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="A1.GND"/>
   <line x1="1548" y1="864" x2="1548" y2="110" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="1548" cy="110" r="4" fill="#1a1a1a"/>
@@ -364,7 +348,7 @@
   <text x="2414" y="854" font-size="12" font-weight="700" fill="#8a6d0b">3V3</text>
   <circle cx="2400" cy="880" r="6" fill="#1a1a1a"/>
   <text x="2414" y="884" font-size="12" font-weight="700" fill="#1a1a1a">GND</text>
-  <line x1="2660" y1="110" x2="2660" y2="2500" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
+  <line x1="2660" y1="110" x2="2660" y2="2320" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <circle cx="2660" cy="110" r="4" fill="#1a1a1a"/>
   <rect x="2400" y="150" width="220" height="170" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-MB-DISP-A"/>
   <text x="2412" y="167" font-size="12" font-weight="700" fill="#333333">Display bus A</text>
@@ -610,35 +594,8 @@
   <line x1="2394" y1="2272" x2="2380" y2="2272" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-SENSE-TEENSY.1"/>
   <line x1="2380" y1="2272" x2="2380" y2="2320" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
   <line x1="2380" y1="2320" x2="2660" y2="2320" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
-  <circle cx="2660" cy="2320" r="4" fill="#1a1a1a"/>
   <line x1="1526" y1="2272" x2="1556" y2="2272" stroke="#9a9a9a" stroke-width="2.5" stroke-linecap="square" stroke-dasharray="4 3" data-part="A1"/>
   <text x="1562" y="2276" font-size="11" font-weight="700" fill="#8a8a8a">MCLK, not wired</text>
-  <rect x="2400" y="2380" width="220" height="94" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-MB-RECEIVER"/>
-  <text x="2412" y="2402" font-size="13" font-weight="700" fill="#333333">Break beam, receiver</text>
-  <circle cx="2400" cy="2430" r="6" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <text x="2414" y="2434" font-size="12" font-weight="700" fill="#1f7a33">receiver</text>
-  <text x="2608" y="2434" text-anchor="end" font-size="11" fill="#777" data-pin="Receiver output of the ball drain gate">pin 31</text>
-  <circle cx="2400" cy="2458" r="6" fill="#1a1a1a"/>
-  <text x="2414" y="2462" font-size="12" font-weight="700" fill="#1a1a1a">GND</text>
-  <line x1="2694" y1="2350" x2="2370" y2="2350" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2370" y1="2350" x2="2370" y2="2430" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2370" y1="2430" x2="2394" y2="2430" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2694" y1="2350" x2="2370" y2="2350" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2370" y1="2350" x2="2370" y2="2430" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2370" y1="2430" x2="2394" y2="2430" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER" data-ends="J-MB-RECEIVER.2"/>
-  <circle cx="2370" cy="2400" r="4" fill="#3cbf4e" stroke="#23862f" stroke-width="1.5"/>
-  <line x1="2370" y1="2400" x2="2340" y2="2400" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2370" y1="2400" x2="2340" y2="2400" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER" data-ends="R3.1"/>
-  <rect x="2270" y="2390" width="70" height="20" fill="#fff" stroke="#1a1a1a" stroke-width="2" data-part="R3"/>
-  <text x="2305" y="2384" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a">R3</text>
-  <text x="2305" y="2404" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a" data-fig="break-beam:r_pu">100 kΩ</text>
-  <line x1="2270" y1="2400" x2="2250" y2="2400" stroke="#9a7d0a" stroke-width="5.0" stroke-linecap="square" data-net="3V3"/>
-  <line x1="2270" y1="2400" x2="2250" y2="2400" stroke="#f1c40f" stroke-width="2.5" stroke-linecap="square" data-net="3V3" data-ends="R3.2"/>
-  <circle cx="2250" cy="2400" r="4" fill="#f1c40f" stroke="#9a7d0a" stroke-width="1.5"/>
-  <line x1="2394" y1="2458" x2="2380" y2="2458" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND" data-ends="J-MB-RECEIVER.1"/>
-  <line x1="2380" y1="2458" x2="2380" y2="2500" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
-  <line x1="2380" y1="2500" x2="2660" y2="2500" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="square" data-net="GND"/>
-  <circle cx="2660" cy="2500" r="4" fill="#1a1a1a"/>
   <line x1="1234" y1="1568" x2="988" y2="1568" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="MOSI" data-ends="A1.11"/>
   <line x1="988" y1="1568" x2="988" y2="2812" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="MOSI"/>
   <line x1="1234" y1="1632" x2="1002" y2="1632" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="MISO"/>
@@ -676,14 +633,6 @@
   <line x1="2680" y1="660" x2="2386" y2="660" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT-R1"/>
   <line x1="2386" y1="660" x2="2386" y2="562" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT-R1"/>
   <line x1="2386" y1="562" x2="2394" y2="562" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="BACKLIGHT-R1" data-ends="J-MB-DISP-B.1"/>
-  <line x1="1234" y1="2208" x2="1086" y2="2208" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="1086" y1="2208" x2="1086" y2="2714" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="1234" y1="2208" x2="1086" y2="2208" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER" data-ends="A1.31"/>
-  <line x1="1086" y1="2208" x2="1086" y2="2714" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="1086" y1="2714" x2="2694" y2="2714" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2694" y1="2714" x2="2694" y2="2350" stroke="#23862f" stroke-width="5.0" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="1086" y1="2714" x2="2694" y2="2714" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
-  <line x1="2694" y1="2714" x2="2694" y2="2350" stroke="#3cbf4e" stroke-width="2.5" stroke-linecap="square" data-net="RECEIVER"/>
   <line x1="1072" y1="2728" x2="2708" y2="2728" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4"/>
   <line x1="2708" y1="2728" x2="2708" y2="1930" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="TRIGGER4"/>
   <line x1="1058" y1="2742" x2="2750" y2="2742" stroke="#1f4fd1" stroke-width="2.5" stroke-linecap="square" data-net="DISP-DC"/>
@@ -772,20 +721,12 @@
   <text x="230" y="3094" font-size="11.5" fill="#444" data-fig="display:r_b">1.2 kΩ resistor</text>
   <text x="560" y="3094" font-size="11.5" fill="#444">1</text>
   <text x="620" y="3094" font-size="11.5" fill="#444">display</text>
-  <text x="30" y="3116" font-size="11.5" fill="#444">R2</text>
-  <text x="230" y="3116" font-size="11.5" fill="#444" data-fig="break-beam:r_e">220 Ω resistor</text>
+  <text x="30" y="3116" font-size="11.5" fill="#444">R4</text>
+  <text x="230" y="3116" font-size="11.5" fill="#444" data-fig="audio:r_gain">100 kΩ resistor</text>
   <text x="560" y="3116" font-size="11.5" fill="#444">1</text>
-  <text x="620" y="3116" font-size="11.5" fill="#444">break beam</text>
-  <text x="30" y="3138" font-size="11.5" fill="#444">R3</text>
-  <text x="230" y="3138" font-size="11.5" fill="#444" data-fig="break-beam:r_pu">100 kΩ resistor</text>
+  <text x="620" y="3116" font-size="11.5" fill="#444">audio</text>
+  <text x="30" y="3138" font-size="11.5" fill="#444">R8</text>
+  <text x="230" y="3138" font-size="11.5" fill="#444" data-fig="display:r_pd_b">100 kΩ resistor</text>
   <text x="560" y="3138" font-size="11.5" fill="#444">1</text>
-  <text x="620" y="3138" font-size="11.5" fill="#444">break beam</text>
-  <text x="30" y="3160" font-size="11.5" fill="#444">R4</text>
-  <text x="230" y="3160" font-size="11.5" fill="#444" data-fig="audio:r_gain">100 kΩ resistor</text>
-  <text x="560" y="3160" font-size="11.5" fill="#444">1</text>
-  <text x="620" y="3160" font-size="11.5" fill="#444">audio</text>
-  <text x="30" y="3182" font-size="11.5" fill="#444">R8</text>
-  <text x="230" y="3182" font-size="11.5" fill="#444" data-fig="display:r_pd_b">100 kΩ resistor</text>
-  <text x="560" y="3182" font-size="11.5" fill="#444">1</text>
-  <text x="620" y="3182" font-size="11.5" fill="#444">display</text>
+  <text x="620" y="3138" font-size="11.5" fill="#444">display</text>
 </svg>

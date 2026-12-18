@@ -16,7 +16,7 @@ The Python tools need Python 3 and its standard library only, with no build step
 
 ## figcheck
 
-Each subsystem that derives figures holds its inputs and formulas in `model/parts/<subsystem>/figures.py`. figcheck evaluates every model and compares the documents and drawings each one names against the result. It then checks the Teensy pins and the wiring across all models.
+Each subsystem that derives figures holds its inputs and formulas in `model/parts/<subsystem>/figures.py`. figcheck evaluates every model and compares the documents and drawings each one names against the result. It then checks the Teensy pins and the wiring across all models, and the figures the Arcade reads from them in `arcade/config/figures.json`.
 
 ```
 python tools/figcheck.py --sheets                                  every model, then the pins
@@ -29,7 +29,7 @@ Each check reports on one line. Any of them can fail the run. A failure names th
 |---|---|
 | `--sheets` | Looks every datasheet reading up in the PDF it cites |
 | `--mutate` | Moves every figure the documents state and requires the run to report it |
-| `--write` | Writes the model's figures into the documents and the drawings, and records the checksum of each cited datasheet that has none yet |
+| `--write` | Writes the model's figures into the documents and the drawings, records the checksum of each cited datasheet that has none yet, and writes the Arcade's `figures.json` in a run over every model |
 | `--graph <key>` | One quantity in full: its value, its source, its formula, everything it rests on and everything it feeds |
 | `--provenance` | Every input with its kind, its value and its source |
 | `--groups` | The block groups and value tokens the markdown parser found |
