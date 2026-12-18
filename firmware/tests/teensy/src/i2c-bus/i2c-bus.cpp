@@ -5,6 +5,8 @@
 //                 of the rotary sensor after it works
 //   probe         the address alone gets an answer from the rotary sensor and none from an empty
 //                 address on Wire
+//   held-low      SDA held at GND makes the reads of the rotary sensor end with an error or wait,
+//                 and the reads work again once SDA is free (a person holds the wire at the bench)
 //   wire2-probe   the address alone gets an answer from the controller and none from an empty
 //                 address
 //   wire2-turns   two transfers to the controller, one requested every tick and one after each
@@ -43,6 +45,9 @@ constexpr uint32_t REQUESTS = 3;     // wire2-repeat: the requests during one ru
 constexpr uint32_t HELD_LOW = LPI2C_MSR_PLTF;
 constexpr uint32_t STEP_TIMEOUT_MS = 60000;   // wire2-held-low: the time for each step
 constexpr uint32_t WORKING_MS = 500;          // reads without an error that count as working
+/// held-low: no read ending for this long counts as a read waiting for the bus, many times the
+/// 5 ms tick that asks for a read
+constexpr uint32_t STALL_MS = 100;
 constexpr uint32_t LIMIT_S = 10;
 constexpr uint32_t HELD_LOW_LIMIT_S = 150;
 constexpr uint32_t TURNS_SOAK_LIMIT_S = 75;
@@ -59,13 +64,30 @@ static volatile uint32_t bRuns = 0;
 static volatile uint32_t failures = 0;
 static volatile uint32_t lastErrors = 0;
 static volatile bool turning = false;
-static volatile bool holding = false;      // wire2-held-low: its tick asks for reads
-static volatile uint32_t seenErrors = 0;   // every error flag a read ended with
-static volatile uint32_t lastOkMs = 0;     // millis() at the end of the last working read
+static volatile bool holding = false;        // wire2-held-low: its tick asks for reads
+static volatile uint32_t seenErrors = 0;     // every error flag a read ended with
+static volatile uint32_t lastOkMs = 0;       // millis() at the end of the last working read
+static volatile bool angleHolding = false;   // held-low: its tick asks for reads of the sensor
+static volatile uint32_t angleRuns = 0;
+static volatile uint32_t angleFailures = 0;
+static volatile uint32_t angleErrors = 0;   // every error flag a read of the sensor ended with
+static volatile uint32_t angleOkMs = 0;     // millis() at the end of the last working read
+static volatile uint32_t angleEndMs = 0;    // millis() at the end of the last read
 
 static io::I2cTransfer probeRotary(ROTARY_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer probeWireEmpty(WIRE_EMPTY_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer readAngle(ROTARY_ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES, {});
+static io::I2cTransfer tickAngle(ROTARY_ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES,
+                                 [](uint32_t errors) {
+                                     angleRuns = angleRuns + 1;
+                                     angleEndMs = millis();
+                                     if (errors != 0) {
+                                         angleFailures = angleFailures + 1;
+                                         angleErrors = angleErrors | errors;
+                                     } else {
+                                         angleOkMs = millis();
+                                     }
+                                 });
 static io::I2cTransfer probeTouch(TOUCH_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer probeEmpty(EMPTY_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer readMode(TOUCH_ADDRESS, &DEVICE_MODE, 1, &modeByte, 1, [](uint32_t errors) {
@@ -113,6 +135,69 @@ static void testProbe() {
     if (answered != 0 || (empty & NO_ANSWER) == 0) {
         snprintf(seen, sizeof seen, "0x%lx and 0x%lx", answered, empty);
         test::fail(seen, "0 and the missing answer");
+        return;
+    }
+    test::pass();
+}
+
+// held-low: reads the rotary sensor every tick while a person holds SDA at GND and lets it go
+// again. A read that SDA catches mid-byte loses its arbitration, and a read that waits for the bus
+// stalls until SDA is free, so either counts as the line being held.
+static void testHeldLow() {
+    char seen[96];
+    io::wireBus.attach(tickAngle);
+    if (!driverTick.attach(
+            [] {
+                if (angleHolding) {
+                    io::wireBus.request(tickAngle);
+                }
+            },
+            DriverTick::PERIOD_US)) {
+        test::fail("the driver tick refused", "attached");
+        return;
+    }
+    angleErrors = 0;
+    angleHolding = true;
+    delay(SETTLE_MS);
+    test::step("hold a wire from GND to pin 18, SDA on Wire, for about a second, then take it "
+               "away");
+    // The line counts as held once a read failed or no read has ended for STALL_MS.
+    uint32_t t0 = millis();
+    bool held = false;
+    uint32_t longestStallMs = 0;
+    while (!held && millis() - t0 < STEP_TIMEOUT_MS) {
+        const uint32_t stallMs = millis() - angleEndMs;
+        longestStallMs = stallMs > longestStallMs ? stallMs : longestStallMs;
+        held = angleFailures != 0 || stallMs >= STALL_MS;
+        delay(1);
+    }
+    if (!held) {
+        angleHolding = false;
+        test::fail("every read worked", "a read failed or waiting while SDA is held");
+        return;
+    }
+    // The reads work again once none has failed for WORKING_MS while reads keep working.
+    uint32_t lastFailures = angleFailures;
+    uint32_t steadySince = millis();
+    bool working = false;
+    t0 = millis();
+    while (!working && millis() - t0 < STEP_TIMEOUT_MS) {
+        const uint32_t stallMs = millis() - angleEndMs;
+        longestStallMs = stallMs > longestStallMs ? stallMs : longestStallMs;
+        if (angleFailures != lastFailures) {
+            lastFailures = angleFailures;
+            steadySince = millis();
+        }
+        working = millis() - steadySince >= WORKING_MS && millis() - angleOkMs < WORKING_MS;
+        delay(1);
+    }
+    angleHolding = false;
+    Serial.printf("error flags 0x%lx, %lu of %lu reads failed, the longest wait %lu ms\n",
+                  angleErrors, angleFailures, angleRuns, longestStallMs);
+    if (!working) {
+        snprintf(seen, sizeof seen, "%lu failed reads, no working read after SDA was free",
+                 angleFailures);
+        test::fail(seen, "reads working again");
         return;
     }
     test::pass();
@@ -216,7 +301,7 @@ static void testWaitTimeout() {
 }
 
 // wire2-held-low: reads every tick while a person holds SCL at GND and lets it go again.
-static void testHeldLow() {
+static void testWire2HeldLow() {
     char seen[96];
     io::wire2Bus.attach(readTouch);
     if (!driverTick.attach(
@@ -268,11 +353,12 @@ static void testHeldLow() {
 static const Test TESTS[] = {
     {"i2c-bus.no-answer", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testNoAnswer, nullptr},
     {"i2c-bus.probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testProbe, nullptr},
+    {"i2c-bus.held-low", RunsOn::BENCH, HELD_LOW_LIMIT_S, HELD_LOW_LIMIT_S, testHeldLow, nullptr},
     {"i2c-bus.wire2-probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWire2Probe, nullptr},
     {"i2c-bus.wire2-turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testTurns, nullptr},
     {"i2c-bus.wire2-repeat", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRepeat, nullptr},
     {"i2c-bus.wire2-wait-timeout", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWaitTimeout, nullptr},
-    {"i2c-bus.wire2-held-low", RunsOn::BENCH, HELD_LOW_LIMIT_S, HELD_LOW_LIMIT_S, testHeldLow,
+    {"i2c-bus.wire2-held-low", RunsOn::BENCH, HELD_LOW_LIMIT_S, HELD_LOW_LIMIT_S, testWire2HeldLow,
      nullptr},
 };
 

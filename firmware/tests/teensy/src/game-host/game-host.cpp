@@ -28,9 +28,12 @@
 //   card-pulled  a pulled card stops the music and the film while the game counts on, fails
 //                every request at once and counts as failed until it is back. It then reads again,
 //                and the storage task leaves a quarter of its stack untouched (asks at the bench)
+//   fault-list   a rotary sensor unplugged during a game lights its tile in the menu's warning
+//                lights red, and green once it is back, while the game runs on (asks at the bench)
 //
 // Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
-// pin-assignment.md gives them, and the card with the boot film at its root. card-lights first
+// pin-assignment.md gives them, and the card with the boot film at its root. fault-list needs the
+// rotary sensor on Wire. card-lights first
 // sends black to every LED a chain can hold, then lights LEDs 0 to 2 of chain A dimly in red, green
 // and blue a second apart, then all three dark. No other LED lights. The tests write their
 // pictures, their music and their film to /games/tests/ and their config to /tests/game-host/.
@@ -51,6 +54,7 @@
 #include "core/clock.h"
 #include "core/event-queue.h"
 #include "drivers/display.h"
+#include "drivers/magnetic-rotary.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
 #include "game/card-games.h"
@@ -235,6 +239,7 @@ using test::backlight;
 using test::display;
 using test::files;
 using test::lighting;
+using test::rotary;
 using test::screen;
 using test::seaLion;
 using test::sounds;
@@ -842,6 +847,85 @@ static void testCardPulled() {
     }
 }
 
+// Gets whether RED still runs. The menu over it leaves the game running.
+static bool redRuns() {
+    return host.game() == &red && host.phase() != GameHost::Phase::STOPPED;
+}
+
+// Runs the main loop while a person looks at the menu, and reports whether RED ran throughout.
+static bool watchMenu(const char* text) {
+    test::step(text);
+    bool ran = true;
+    const uint32_t t0 = millis();
+    while (millis() - t0 < STEPS_MS / 8) {
+        pump(0);
+        ran = ran && redRuns();
+    }
+    return ran;
+}
+
+static void testFaultList() {
+    if (!ready() || !playRed()) {
+        return;
+    }
+    if (!rotary.begin()) {
+        test::skip("the rotary sensor does not answer");
+        return;
+    }
+    static bool watched = false;
+    if (!watched) {
+        watched = deviceMonitor.watch(Device::ROTARY_SENSOR, rotary);
+    }
+    if (!watched) {
+        test::fail("the monitor refused the rotary driver", "it watches it");
+        return;
+    }
+    pump(WATCH_MS);
+    if (host.failedDevices().anyFailed(Device::ROTARY_SENSOR)) {
+        test::fail("the rotary sensor counts as failed while plugged in", "working");
+        return;
+    }
+    test::step("pull the rotary sensor's cable");
+    bool ran = true;
+    if (!pumpUntil(
+            [&ran] {
+                ran = ran && redRuns();
+                return host.failedDevices().anyFailed(Device::ROTARY_SENSOR);
+            },
+            STEPS_MS)) {
+        test::fail("the rotary sensor does not count as failed", "failed once unplugged");
+        return;
+    }
+    ran = watchMenu("swipe the menu in, look at the tile Sea lion sensor among the warning lights, "
+                    "then close the menu") &&
+          ran;
+    const test::Answer failedShown = test::ask("did the tile Sea lion sensor show red?", ASK_MS);
+    test::step("plug the rotary sensor's cable back in");
+    if (!pumpUntil(
+            [&ran] {
+                ran = ran && redRuns();
+                return !host.failedDevices().anyFailed(Device::ROTARY_SENSOR);
+            },
+            STEPS_MS)) {
+        test::fail("the rotary sensor stays failed", "working once it is back");
+        return;
+    }
+    ran = watchMenu("swipe the menu in again, look at the tile Sea lion sensor, then close the "
+                    "menu") &&
+          ran;
+    const test::Answer workingShown = test::ask(
+        "did the tile Sea lion sensor show green, and did the number count on throughout?", ASK_MS);
+    if (failedShown != test::Answer::YES) {
+        test::fail("the person saw no red tile", "the tile red while the sensor is unplugged");
+    } else if (workingShown != test::Answer::YES) {
+        test::fail("the person saw something else", "the tile green, the count on throughout");
+    } else if (!ran) {
+        test::fail("RED stopped", "the game runs throughout");
+    } else {
+        test::pass();
+    }
+}
+
 // Runs a game without the host for @p ms: the game's pass, then the lamps and the screen, as the
 // firmware's main loop runs them.
 static void runGame(Game& g, uint32_t ms) {
@@ -1227,6 +1311,7 @@ static const Test TESTS[] = {
      nullptr},
     {"game-host.timing", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testTiming, nullptr},
     {"game-host.card-pulled", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardPulled, nullptr},
+    {"game-host.fault-list", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testFaultList, nullptr},
 };
 
 extern const Program GAME_HOST = {TESTS, sizeof TESTS / sizeof TESTS[0]};
