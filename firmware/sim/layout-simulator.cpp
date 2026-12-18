@@ -395,9 +395,36 @@ val layoutSchema(bool host) {
     return schema;
 }
 
+// Sets the slide of a game outside the firmware that the scene game-slide shows, by the game's id
+// and the slide's name such as "comet-run/jackpot", and the values its labels show in braces, an
+// object of numbers and texts by their names. The slide is the one the loader read last from the
+// game's folder.
+void layoutSlide(std::string name, val values) {
+    const val keys = val::global("Object").call<val>("keys", values);
+    const size_t count = keys["length"].as<size_t>();
+    std::vector<std::string> names(count);
+    std::vector<std::string> texts(count);
+    std::vector<GalleryValue> given(count);
+    for (size_t i = 0; i < count; ++i) {
+        names[i] = keys[i].as<std::string>();
+        const val v = values[names[i]];
+        given[i].name = names[i].c_str();
+        if (v.isNumber()) {
+            given[i].number = static_cast<int32_t>(v.as<double>());
+            given[i].text = nullptr;
+        } else {
+            texts[i] = v.as<std::string>();
+            given[i].text = texts[i].c_str();
+            given[i].number = 0;
+        }
+    }
+    gallerySlide(name.c_str(), given.data(), count);
+}
+
 }   // namespace
 
 EMSCRIPTEN_BINDINGS(layouts) {
+    emscripten::function("layoutSlide", &layoutSlide);
     emscripten::function("layoutNames", &layoutNames);
     emscripten::function("layoutText", &layoutText);
     emscripten::function("layoutValues", &layoutValues);
