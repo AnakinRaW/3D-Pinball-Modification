@@ -33,11 +33,15 @@ export interface IrChannel {
   clear_build: number;
   ball_build: number;
   order: number;
+  sensor?: string;
+  inverted?: boolean;
 }
 
 export interface Device {
   driver: string;
   channel?: number;
+  // the IR sensor's name in ir.channels, whose entry gives its channel
+  sensor?: string;
   component: string;
 }
 
@@ -251,13 +255,27 @@ export function configProblems(config: MachineConfig): string[] {
   }
   problems.push(...placeLamps(config).problems);
   const channels = new Set<number>();
+  const sensors = new Set<string>();
   for (const c of config.irChannels) {
     if (c.channel < 0 || c.channel > 15 || channels.has(c.channel)) problems.push(`ir.channels: channel ${c.channel} is invalid or repeated`);
     channels.add(c.channel);
-    if (!(c.clear_build >= 0 && c.clear_build < c.ball_build && c.ball_build <= 1023))
-      problems.push(`ir.channels: channel ${c.channel} needs 0 <= clear_build < ball_build <= 1023`);
+    if (c.sensor !== undefined) {
+      if (sensors.has(c.sensor)) problems.push(`ir.channels: channel ${c.channel} names the sensor ${c.sensor} a second time`);
+      sensors.add(c.sensor);
+    }
+    // A ball lowers an inverted channel's value and raises any other's.
+    const [low, high, order] = c.inverted
+      ? [c.ball_build, c.clear_build, "ball_build < clear_build"]
+      : [c.clear_build, c.ball_build, "clear_build < ball_build"];
+    if (!(low >= 0 && low < high && high <= 1023))
+      problems.push(`ir.channels: channel ${c.channel} needs 0 <= ${order} <= 1023`);
   }
   return problems;
+}
+
+// The entry of ir.channels that names a sensor, the first where several do, as the IR driver takes it.
+export function irChannelOf(config: MachineConfig, sensor: string): IrChannel | undefined {
+  return config.irChannels.find((c) => c.sensor === sensor);
 }
 
 // The hardware from the machine config, the map and the Arcade's config, which adds the values the

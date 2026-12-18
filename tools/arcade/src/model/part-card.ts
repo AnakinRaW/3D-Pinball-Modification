@@ -1,5 +1,5 @@
 // The technical card of a part of the drawing.
-import type { Hardware } from "./config";
+import { irChannelOf, type Hardware } from "./config";
 import type { Feature } from "./features";
 import { lampsOn, shortName, stripName, type Item, type Playfield, type Strip } from "./playfield";
 
@@ -54,9 +54,14 @@ export function card(pf: Playfield, hw: Hardware, features: Feature[], id: strin
         fields.push(["Driver", dev.driver]);
         if (dev.channel !== undefined) fields.push(["Channel", String(dev.channel)]);
         fields.push(["Component", dev.component]);
-        if (dev.driver === "IR sensing") {
-          const c = hw.config.irChannels.find((x) => x.channel === dev.channel);
-          if (c) fields.push(["Calibration", `clear ${c.clear_build}, ball ${c.ball_build}, order ${c.order}`]);
+        if (dev.sensor !== undefined) {
+          const c = irChannelOf(hw.config, dev.sensor);
+          fields.push(["IR sensor", dev.sensor]);
+          fields.push(["IR channel", c ? String(c.channel) : "none in ir.channels"]);
+          if (c) {
+            const inverted = c.inverted ? ", inverted" : "";
+            fields.push(["Calibration", `clear ${c.clear_build}, ball ${c.ball_build}, order ${c.order}${inverted}`]);
+          }
         }
         if (dev.driver === "Solenoid" && dev.channel !== undefined) {
           const ms = hw.config.pullMs[dev.channel];
