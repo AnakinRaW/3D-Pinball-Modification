@@ -493,7 +493,7 @@ The program `magnetic-rotary` checks the [rotary sensor driver](drivers/magnetic
 | `reads` | Teensy | Begin the driver with the sensor and the magnet in place and leave the rod alone for two seconds. The test skips where the sensor does not answer or sees no magnet | `begin()` returns true, the sensor does not fail, and neither an event nor a movement of the dead band comes |
 | `magnet` | bench | Set the magnet in front of the sensor. A driver begun without it begins again after a restart | `magnet()` reports a magnet, neither too weak nor too strong |
 | `turns` | bench | Turn the rod three whole turns clockwise, seen from above, then three back | `position()` rises by three turns, then falls back to the start, each within an eighth of a turn |
-| `dead-band` | bench | Rock the sea lion within the rod's play for ten seconds, then turn it by a few degrees | The rocking gives no event, and the turn gives `ROTOR_MOVED` and then one `ROTOR_STOPPED` with the position it rests at |
+| `rocking` | bench | Once the rod rests, rock the sea lion within the rod's play for ten seconds, then turn it about half a turn, the driver's events going through the [rotating sea lion component](components/rotating-sea-lion.md) | The rocking gives no `SEA_LION_SHOT`, and the turn gives one |
 | `unplugged` | bench | Disconnect the sensor while the program runs, then connect it again | The sensor is reported failed with error flags as its code, and recovered once connected, while the program keeps running |
 | `missing-at-start` | bench | Begin the driver with the sensor connected, then pull the sensor's cable, restart the Teensy and begin the driver again, then plug the cable back in | `begin()` returns false, and the device monitor's first check reports the sensor failed with error flags as its code |
 
@@ -839,6 +839,8 @@ The program `rotating-sea-lion` checks the [rotating sea lion component](compone
 | `turns` | computer | Feed shots that complete turns both ways, then call `reset()` | `completedTurn()` and `turns()` follow the shots, and `reset()` clears the turns and the progress toward the next one |
 | `reset-moving` | computer | Call `reset()` while the sea lion moves, let it come to rest, then shoot it once more | The movement that `reset()` came into gives no `SEA_LION_SHOT`, and the next shot counts from its rest |
 | `other-events` | computer | Feed `ROTOR_MOVED` and events of other drivers | `ROTOR_MOVED` is taken without a pinball event, and every other event is left to the next component |
+| `rocking` | computer | Without `setShot()`, feed movements far out and back that rest a few degrees apart, then a rest just short of the default angle, then half a turn | Only the half turn gives `SEA_LION_SHOT` |
+| `pieces` | computer | Feed a slow turn that rests three times short of the set angle on the way, then a further short rest and a quarter turn | The third rest gives one `SEA_LION_SHOT` with the angle of all three pieces, and the quarter turn one with the angle from there |
 | `vibration` | machine | Nudge the machine while the bumpers fire, and turn the sea lion by less than the set angle | No `SEA_LION_SHOT` comes |
 | `ball` | machine | Shoot balls at the sea lion | Each shot that turns the sea lion past the set angle gives one `SEA_LION_SHOT` in the direction it turned |
 

@@ -11,7 +11,7 @@ It detects the rotation of the sea lion on the rotating assembly in the middle o
 
 ## Grove AS5600 rotary sensor
 
-The Grove AS5600 is a small board from Seeed that carries the AS5600. The AS5600 is a chip that measures the angle of a magnet turning in front of it. The Teensy reads the angle over I²C at the AS5600's full resolution of 12 bits. That resolution divides a turn into 4096 steps. The module's direction switch stands on CW. The count then rises with a clockwise turn seen from above.
+The Grove AS5600 is a small board from Seeed that carries the AS5600. The AS5600 is a chip that measures the angle of a magnet turning in front of it. The Teensy reads the angle over I²C at the AS5600's full resolution of 12 bits. That resolution divides a turn into 4096 steps. The module's direction switch stands on CCW. The count then rises with a clockwise turn seen from above.
 
 ## Magnet and mount
 
@@ -39,7 +39,7 @@ VCC comes from the Teensy's 3V3.
 
 ## Firmware
 
-The driver reads the rod's angle every 5 ms without waiting on the bus. It reports the rod's position counted from where the rod stood at start-up. To keep jitter out, the driver publishes a new position to the event queue only once it differs from the last reported one by at least 12 steps. 4096 steps are 360°. Once the rod has not moved that far for 20 ms, the driver publishes one event saying the rod stands still. [`docs/firmware/drivers/magnetic-rotary.md`](../../firmware/drivers/magnetic-rotary.md) describes the driver.
+The driver reads the rod's angle every 5 ms without waiting on the bus. It reports the rod's position counted from where the rod stood at start-up. 4096 steps are 360°. The driver publishes a new position to the event queue each time it differs from the last reported one by 1.1° (12 steps). Once the rod has not moved that far for 20 ms, the driver publishes one event saying the rod stands still. Rocking within the rod's play moves the reading by 20° and more, since the rod moves sideways as well and the magnet's field shifts across the sensor. The sea lion still comes to rest within 10.2° of where it rested before, measured by hand at the bench, so a shot is told from rocking by where the sea lion comes to rest. [`docs/firmware/drivers/magnetic-rotary.md`](../../firmware/drivers/magnetic-rotary.md) describes the driver.
 
 The [rotating sea lion component](../../firmware/components/rotating-sea-lion.md) builds on the driver and provides the higher-level functions a game queries.
 

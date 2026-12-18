@@ -8,9 +8,8 @@
 //              (a person sets the magnet)
 //   turns      three turns clockwise and three back move position() by three turns each way (a
 //              person turns the rod at the bench)
-//   dead-band  rocking the sea lion within the rod's play gives no event, and a turn of a few
-//              degrees gives ROTOR_MOVED and one ROTOR_STOPPED at the rest (a person at the
-//              bench)
+//   rocking    once the rod rests, rocking the sea lion within its play gives the rotating sea
+//              lion component no shot, and half a turn gives one (a person at the bench)
 //   unplugged  the sensor's cable pulled and plugged back: the sensor is reported failed with error
 //              flags, and recovered (a person at the bench)
 //   missing-at-start  the sensor answers, then the Teensy restarts with the cable pulled:
@@ -24,6 +23,7 @@
 #include <Arduino.h>
 #include "core/clock.h"
 #include "core/device-monitor.h"
+#include "components/rotating-sea-lion.h"
 #include "core/event-queue.h"
 #include "drivers/magnetic-rotary.h"
 #include "test-drivers.h"
@@ -36,7 +36,9 @@ constexpr int32_t TURNS = 3;
 /// how far from a whole turn a person stops the rod, an estimate
 constexpr int32_t STOP_STEPS = Rotary::STEPS / 8;
 constexpr uint32_t ROCK_MS = 10000;
-constexpr uint32_t QUIET_MS = 1000;   // dead-band: no event after the rest
+/// rocking: no event for this long counts as a rest before the rocking
+constexpr uint32_t QUIET_MS = 1000;
+constexpr int32_t DEGREES_PER_TURN = 360;
 constexpr uint32_t STEP_TIMEOUT_MS = 60000;
 /// a person answers in their own time, and an hour stands for that
 constexpr uint32_t ANSWER_MS = 3600000;
@@ -116,17 +118,6 @@ static bool nextEvent(DriverEvent& e, uint32_t timeoutMs) {
         delay(1);
     }
     return false;
-}
-
-static const char* nameOf(DriverEventType t) {
-    switch (t) {
-    case DriverEventType::ROTOR_MOVED:
-        return "ROTOR_MOVED";
-    case DriverEventType::ROTOR_STOPPED:
-        return "ROTOR_STOPPED";
-    default:
-        return "another event";
-    }
 }
 
 static void testReads() {
@@ -239,61 +230,94 @@ static void resumeTurns() {
     }
 }
 
-static void checkDeadBand() {
+// Waits until the rod has given no event for QUIET_MS, so that a movement left from the test
+// before, or a hand still on the sea lion, does not count as rocking.
+static bool settled() {
+    test::step("let go of the sea lion and leave it still");
+    const uint32_t t0 = millis();
+    DriverEvent e;
+    while (millis() - t0 < STEP_TIMEOUT_MS) {
+        if (!nextEvent(e, QUIET_MS)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Hands the driver's next event to the sea lion component, and gets whether it made a shot and
+// that shot's angle.
+static bool shotOf(RotatingSeaLion& lion, const DriverEvent& e, int32_t& degrees) {
+    PinballEvents out;
+    lion.translate(e, out);
+    if (out.count == 0) {
+        return false;
+    }
+    degrees = int32_t(payload<EventType::SEA_LION_SHOT>(out.events[0]));
+    return true;
+}
+
+static void checkRocking() {
     char seen[64];
     char text[96];
     events.read(taken, EVENTS);
+    if (!settled()) {
+        test::fail("the rod kept moving", "a rest before the rocking");
+        return;
+    }
+    RotatingSeaLion lion;
+    lion.begin(rotary.position());
+    const int32_t start = rotary.position();
     snprintf(text, sizeof text,
              "rock the sea lion back and forth within the rod's play for %lu s without turning it",
              ROCK_MS / 1000);
     test::step(text);
+    // The rocking may move the reading and give events. It must not give a shot.
+    int32_t farthest = 0;
+    uint32_t rests = 0;
     DriverEvent e;
-    if (nextEvent(e, ROCK_MS)) {
-        snprintf(seen, sizeof seen, "%s while rocking", nameOf(e.type));
-        test::fail(seen, "no event");
-        return;
-    }
-    test::step("turn the sea lion by a few degrees, then let it rest");
-    if (!nextEvent(e, STEP_TIMEOUT_MS) || e.type != DriverEventType::ROTOR_MOVED) {
-        test::fail("no ROTOR_MOVED", "ROTOR_MOVED");
-        return;
-    }
-    do {
-        if (!nextEvent(e, STEP_TIMEOUT_MS)) {
-            test::fail("no ROTOR_STOPPED", "ROTOR_STOPPED");
+    int32_t degrees = 0;
+    const uint32_t t0 = millis();
+    while (millis() - t0 < ROCK_MS) {
+        if (!nextEvent(e, ROCK_MS - (millis() - t0))) {
+            break;
+        }
+        if (e.type == DriverEventType::ROTOR_STOPPED) {
+            const int32_t off = int32_t(payload<DriverEventType::ROTOR_STOPPED>(e)) - start;
+            farthest = max(farthest, off < 0 ? -off : off);
+            rests = rests + 1;
+        }
+        if (shotOf(lion, e, degrees)) {
+            snprintf(seen, sizeof seen, "a shot of %ld degrees while rocking", long(degrees));
+            test::fail(seen, "no shot");
             return;
         }
-    } while (e.type == DriverEventType::ROTOR_MOVED);
-    if (e.type != DriverEventType::ROTOR_STOPPED) {
-        test::fail(nameOf(e.type), "ROTOR_STOPPED");
-        return;
     }
-    const int32_t rest = int32_t(payload<DriverEventType::ROTOR_STOPPED>(e));
-    DriverEvent after;
-    if (nextEvent(after, QUIET_MS)) {
-        snprintf(seen, sizeof seen, "%s after ROTOR_STOPPED", nameOf(after.type));
-        test::fail(seen, "no further event");
-        return;
+    Serial.printf("rocking: %lu rests, the farthest %.1f degrees from the rest before\n", rests,
+                  double(farthest) * DEGREES_PER_TURN / Rotary::STEPS);
+    test::step("turn the sea lion by about half a turn, then let it rest");
+    const uint32_t t1 = millis();
+    while (millis() - t1 < STEP_TIMEOUT_MS) {
+        if (!nextEvent(e, STEP_TIMEOUT_MS)) {
+            break;
+        }
+        if (shotOf(lion, e, degrees)) {
+            Serial.printf("the turn: a shot of %ld degrees\n", long(degrees));
+            test::pass();
+            return;
+        }
     }
-    const int32_t off = rotary.position() - rest;
-    Serial.printf("ROTOR_STOPPED at %ld, position() %ld\n", long(rest), long(rotary.position()));
-    if (off >= Rotary::DEAD_STEPS || off <= -Rotary::DEAD_STEPS) {
-        snprintf(seen, sizeof seen, "position() %ld steps from the rest", long(off));
-        test::fail(seen, "within DEAD_STEPS");
-        return;
-    }
-    test::pass();
+    test::fail("no shot", "a shot of about 180 degrees");
 }
 
-static void testDeadBand() {
+static void testRocking() {
     if (magnetReady()) {
-        checkDeadBand();
+        checkRocking();
     }
 }
 
-static void resumeDeadBand() {
+static void resumeRocking() {
     if (magnetSeen()) {
-        checkDeadBand();
+        checkRocking();
     }
 }
 
@@ -384,8 +408,8 @@ static const Test TESTS[] = {
     {"magnetic-rotary.magnet", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMagnet,
      resumeMagnet},
     {"magnetic-rotary.turns", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testTurns, resumeTurns},
-    {"magnetic-rotary.dead-band", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testDeadBand,
-     resumeDeadBand},
+    {"magnetic-rotary.rocking", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testRocking,
+     resumeRocking},
     {"magnetic-rotary.unplugged", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testUnplugged,
      nullptr},
     {"magnetic-rotary.missing-at-start", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMissing,
