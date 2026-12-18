@@ -10,6 +10,7 @@
 // host took, with what the virtual mode scored and the ball track of virtual play. A run plays back on a fresh instance: the machine starts with the run's config, the
 // host starts the run's game, and the event feed publishes every recorded event at its time.
 import { computed, signal } from "@preact/signals";
+import { folderFiles, folderGames } from "../../../../model/folder-games";
 import { FIRMWARE_GAMES } from "../../../../model/games";
 import { sources } from "../../../../sources";
 import { nowUs, spanUs, type LoggedEvent } from "../../../../sim/feed";
@@ -121,6 +122,11 @@ async function boot(config: string): Promise<SimulateModule | Power> {
   if (!m.setUp(config) || !m.screenBegin()) return "failed";
   // The film, the sounds and the games lie on the card before the host reads them.
   await Promise.all([BOOT_FILM, ...MACHINE_SOUNDS, ...GAME_FILES].map((f) => putOnCard(m, f)));
+  // The games of the folders the browser opened lie on the card as their folders hold them.
+  for (const g of folderGames.value) {
+    if (!g.handle || g.locked) continue;
+    for (const f of await folderFiles(g.handle).catch(() => [])) m.cardFile(`/games/${g.id}/${f.path}`, f.bytes);
+  }
   loadLayouts(m);
   m.screenScene(HOST_SCENE);
   return m;

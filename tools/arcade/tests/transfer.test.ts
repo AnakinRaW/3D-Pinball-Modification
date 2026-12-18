@@ -1,54 +1,9 @@
 // Copies between a fake folder of the computer and the fake maintenance program's card.
 import { describe, expect, it } from "vitest";
 import { CardLink } from "../src/link/card-link";
-import { copyFromCard, copyToCard, type LocalDir, type LocalFile, type LocalHandle } from "../src/link/transfer";
+import { copyFromCard, copyToCard, type LocalHandle } from "../src/link/transfer";
+import { localDir, type Tree } from "./fake-folder";
 import { bytes, FakeProgram, text } from "./fake-program";
-
-// A folder of the computer in memory: a file is its bytes, a folder its entries by name.
-type Tree = { [name: string]: Uint8Array | Tree };
-
-function localDir(name: string, tree: Tree): LocalDir {
-  const handle = (n: string): LocalHandle => {
-    const v = tree[n];
-    return v instanceof Uint8Array ? localFile(n, tree) : localDir(n, v);
-  };
-  return {
-    kind: "directory",
-    name,
-    async *values() {
-      for (const n of Object.keys(tree)) yield handle(n);
-    },
-    async getDirectoryHandle(n, options) {
-      if (!(n in tree) && options?.create) tree[n] = {};
-      const v = tree[n];
-      if (!v || v instanceof Uint8Array) throw new Error(`${n} is no folder`);
-      return localDir(n, v);
-    },
-    async getFileHandle(n, options) {
-      if (!(n in tree) && options?.create) tree[n] = new Uint8Array(0);
-      return localFile(n, tree);
-    },
-  };
-}
-
-function localFile(name: string, parent: Tree): LocalFile {
-  return {
-    kind: "file",
-    name,
-    getFile: async () => new Blob([(parent[name] as Uint8Array).slice().buffer]),
-    createWritable: async () => {
-      let data = new Uint8Array(0);
-      return {
-        write: async (d: Uint8Array) => {
-          data = d.slice();
-        },
-        close: async () => {
-          parent[name] = data;
-        },
-      };
-    },
-  };
-}
 
 const none = () => {};
 

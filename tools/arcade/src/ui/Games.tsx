@@ -1,13 +1,16 @@
-// The games of the three sources: the memory card, the firmware and the repository. The card's games
-// come from the machine over USB while the pinball firmware is connected, or from a card the browser
-// opens. The Games view shows the picked game as the machine's launch card beside a line-up of every
-// game as the card the machine shows for it, in the look of the machine's screens, and installs a game
-// of the repository on the machine or brings it up to the repository's version. The firmware's loader
+// The games of the sources: the memory card, the firmware, the repository, the folders of the computer
+// the browser opened and the loader test. The card's games come from the machine over USB while the
+// pinball firmware is connected, or from a card the browser opens. The Games view shows the picked
+// game as the machine's launch card beside a line-up of every game as the card the machine shows for
+// it, in the look of the machine's screens, and installs a game of the repository or of a folder on
+// the machine or brings it up to that version. The firmware's loader
 // reads each game's files in WebAssembly, so the launch card lists the mistakes the machine would find and
 // opens the rules explorer with the game's rule card. The studio lists the games to pick the game it edits.
 import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { joinPath, upload } from "../link/card-link";
+import type { LocalDir } from "../link/transfer";
+import { addFolderGames, folderFiles, forgetFolderGame, gamesInFolder, unlockFolderGame } from "../model/folder-games";
 import { installOf, readCardGames, readMachineGames, type DirectoryHandle, type GameEntry, type GameSource } from "../model/games";
 import { checkGame, loadGameCheck, mistakesOf, problemLine, type GameCheck } from "../sim/game-check";
 import { sources } from "../sources";
@@ -46,22 +49,26 @@ async function loadMachineGames(state: State) {
   if (c) state.cardGames.value = await readMachineGames(c.link);
 }
 
-// Copies every file of a repository game to /games/<id>/ on the machine, each through a part file,
-// then reads the machine's games again.
+// Gets every file of a game of the repository or of a folder, by its path inside the game's folder.
+async function filesOf(game: GameEntry): Promise<{ path: string; bytes: () => Promise<Uint8Array> }[]> {
+  if (game.handle) return (await folderFiles(game.handle)).map((f) => ({ path: f.path, bytes: async () => f.bytes }));
+  const prefix = `games/${game.id}/`;
+  return Object.entries(sources.repoGameFiles)
+    .map(([path, url]) => ({ rel: path.replace(/^(\.\.\/)+/, ""), url }))
+    .filter((f) => f.rel.startsWith(prefix))
+    .map((f) => ({ path: f.rel.slice(prefix.length), bytes: async () => new Uint8Array(await (await fetch(f.url)).arrayBuffer()) }));
+}
+
+// Copies every file of a game of the repository or of a folder to /games/<id>/ on the machine, each
+// through a part file, then reads the machine's games again.
 async function install(state: State, game: GameEntry) {
   const c = connection.value;
   if (!c || installing.value) return;
   installing.value = true;
   installed.value = null;
-  const prefix = `games/${game.id}/`;
   try {
-    const files = Object.entries(sources.repoGameFiles)
-      .map(([path, url]) => ({ rel: path.replace(/^(\.\.\/)+/, ""), url }))
-      .filter((f) => f.rel.startsWith(prefix));
-    for (const f of files) {
-      const bytes = new Uint8Array(await (await fetch(f.url)).arrayBuffer());
-      await upload(c.link, joinPath(`/games/${game.id}`, f.rel.slice(prefix.length)), bytes);
-    }
+    const files = await filesOf(game);
+    for (const f of files) await upload(c.link, joinPath(`/games/${game.id}`, f.path), await f.bytes());
     installed.value = { key: game.key, text: `${files.length} files on the machine`, failed: false };
     await loadMachineGames(state);
   } catch (e) {
@@ -75,12 +82,42 @@ const SOURCES: { source: GameSource; label: string }[] = [
   { source: "card", label: "Memory card" },
   { source: "firmware", label: "Firmware" },
   { source: "repo", label: "Repository" },
+  { source: "folder", label: "Folders" },
   { source: "test", label: "Tests" },
 ];
 
 // the browser's folder picker, which Chrome and Edge offer
 type Picker = () => Promise<DirectoryHandle>;
 const picker = (): Picker | undefined => (globalThis as { showDirectoryPicker?: Picker }).showDirectoryPicker;
+
+// the browser's folder picker with access to write, which a game of a folder needs
+type FolderPicker = (options: { mode: "readwrite" }) => Promise<LocalDir>;
+export const folderPicker = (): FolderPicker | undefined => (globalThis as { showDirectoryPicker?: FolderPicker }).showDirectoryPicker;
+// the folder the last Open… found no game in, by its name
+const emptyFolder = signal<string | null>(null);
+
+// Opens a folder of the computer with its games, and picks the first of them.
+async function openFolder(state: State) {
+  const pick = folderPicker();
+  if (!pick) return;
+  let folder: LocalDir;
+  try {
+    folder = await pick({ mode: "readwrite" });
+  } catch {
+    return; // the picker was closed without a folder
+  }
+  const games = await gamesInFolder(folder);
+  emptyFolder.value = games.length ? null : folder.name;
+  if (!games.length) return;
+  addFolderGames(games);
+  state.selectedGame.value = games[0]!.key;
+}
+
+// Picks a game, and asks for access to its folder where the browser forgot it since the last visit.
+export function pickGame(state: State, game: GameEntry): void {
+  state.selectedGame.value = game.key;
+  if (game.locked) void unlockFolderGame(game);
+}
 
 async function openCard(state: State) {
   const pick = picker();
@@ -128,6 +165,12 @@ export function GameList({ state, compact = false, onPick }: { state: State; com
                   Open…
                 </button>
               )}
+              {source === "folder" && (
+                <button class="small" data-action="open-folder" disabled={!folderPicker()} onClick={() => void openFolder(state)}>
+                  Open…
+                </button>
+              )}
+              {source === "folder" && emptyFolder.value && <span class="game-error" data-empty-folder>no game.yml in {emptyFolder.value}</span>}
             </h3>
             {mine.length === 0 ? (
               <p class="muted none">No games</p>
@@ -139,7 +182,7 @@ export function GameList({ state, compact = false, onPick }: { state: State; com
                     class={`game-tile${g.key === selected ? " selected" : ""}`}
                     data-game={g.key}
                     onClick={() => {
-                      state.selectedGame.value = g.key;
+                      pickGame(state, g);
                       onPick?.();
                     }}
                   >
@@ -170,6 +213,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "card", label: "Memory card" },
   { value: "firmware", label: "Firmware" },
   { value: "repo", label: "Repository" },
+  { value: "folder", label: "Folders" },
   { value: "test", label: "Tests" },
 ];
 
@@ -215,6 +259,15 @@ export function GamesView({ model, state }: { model: Model; state: State }) {
             );
           })}
         </nav>
+        {emptyFolder.value && (
+          <span class="game-error" data-empty-folder>
+            no game.yml in {emptyFolder.value}
+          </span>
+        )}
+        <button class="open-card plate" data-action="open-folder" disabled={!folderPicker()} onClick={() => void openFolder(state)}>
+          <span class="glyph" data-glyph="folder" aria-hidden="true" />
+          Open game folder
+        </button>
         <button class="open-card plate gold" data-action="open-card" disabled={!picker()} onClick={() => void openCard(state)}>
           <span class="glyph" data-glyph="card" aria-hidden="true" />
           Open memory card
@@ -236,7 +289,7 @@ export function GamesView({ model, state }: { model: Model; state: State }) {
                   class="cover"
                   data-game={g.key}
                   style={{ "--hue": String(gameHue(g)) }}
-                  onClick={() => (state.selectedGame.value = g.key)}
+                  onClick={() => pickGame(state, g)}
                 >
                   <GameThumb game={g} />
                   <span class="cover-info">
@@ -254,14 +307,14 @@ export function GamesView({ model, state }: { model: Model; state: State }) {
   );
 }
 
-const SOURCE_NAMES: Record<GameSource, string> = { card: "Memory card", firmware: "Firmware", repo: "Repository", test: "Tests" };
+const SOURCE_NAMES: Record<GameSource, string> = { card: "Memory card", firmware: "Firmware", repo: "Repository", folder: "Folder", test: "Tests" };
 
-// The install of a game on the machine: for a game of the repository, or for a game on the machine
-// the repository holds a newer version of.
+// The install of a game on the machine: for a game of the repository or of a folder, or for a game on
+// the machine the repository holds a newer version of.
 function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
   const games = state.games.value;
-  const repo = game.source === "repo" ? game : games.find((g) => g.source === "repo" && g.id === game.id);
-  if (!repo || game.source === "firmware") return null;
+  const repo = game.source === "repo" || game.source === "folder" ? game : games.find((g) => g.source === "repo" && g.id === game.id);
+  if (!repo || game.source === "firmware" || game.locked) return null;
   const machine = games.find((g) => g.source === "card" && g.id === game.id);
   const need = installOf(repo, machine);
   const c = connection.value;
@@ -279,7 +332,7 @@ function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
           onClick={() => void install(state, repo)}
         >
           <span class="glyph" data-glyph="upload" aria-hidden="true" />
-          {need === "install" ? "Install on the machine" : `Update on the machine to ${repo.version ?? "the repository's version"}`}
+          {need === "install" ? "Install on the machine" : `Update on the machine to ${repo.version ?? "this version"}`}
         </button>
       )}
       {done && <span class={done.failed ? "errors" : "muted"}> {done.text}</span>}
@@ -288,11 +341,12 @@ function MachineInstall({ game, state }: { game: GameEntry; state: State }) {
 }
 
 // Gets why the play view cannot play a game, or null where it can: the simulated machine holds the
-// firmware's games, the repository's and the loader test's, which lie on its card, and starts none
-// with a mistake.
+// firmware's games, the repository's, the folders' and the loader test's, which lie on its card, and
+// starts none with a mistake.
 function unplayable(state: State, game: GameEntry, problems: number): string | null {
   if (game.source === "firmware") return null;
-  if (game.source === "test") return problems > 0 ? "The game holds mistakes" : null;
+  if (game.locked) return "No access to the folder";
+  if (game.source === "test" || game.source === "folder") return problems > 0 ? "The game holds mistakes" : null;
   if (!state.games.value.some((g) => g.source === "repo" && g.id === game.id)) return "Not in the repository";
   return problems > 0 ? "The game holds mistakes" : null;
 }
@@ -386,6 +440,19 @@ function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; s
           </button>
         </div>
         <MachineInstall game={game} state={state} />
+        {game.source === "folder" && (
+          <div class="hero-actions">
+            {game.locked && (
+              <button class="plate" data-action="unlock-folder" onClick={() => void unlockFolderGame(game)}>
+                <span class="glyph" data-glyph="folder" aria-hidden="true" />
+                Open {game.id}
+              </button>
+            )}
+            <button class="hero-forget" data-action="forget-folder" onClick={() => forgetFolderGame(game.key)}>
+              Remove from the list
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

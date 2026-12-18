@@ -10,6 +10,8 @@ import { createState, loadModel, type State } from "../src/state";
 import { clampView, prepareSvg, zoomAt } from "../src/ui/Drawing";
 import { studio } from "../src/ui/studio/tabs/lights/Lights";
 import { focus, tab as studioTab } from "../src/ui/studio/state";
+import { createWorkspace, workspace } from "../src/ui/studio/tabs/rules/workspace";
+import { filesOpen, pickedFile } from "../src/ui/studio/files/files-state";
 import { panels, PANEL_MAX_PX, PANEL_MIN_PX } from "../src/ui/Splitter";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { FIGURES as f } from "../src/model/current";
@@ -119,6 +121,7 @@ describe("the Games view", () => {
       "card",
       "firmware",
       "repo",
+      "folder",
       "test",
     ]);
     expect(chips.map((c) => c.querySelector(".count")!.textContent)).toEqual([
@@ -126,6 +129,7 @@ describe("the Games view", () => {
       "0",
       String(firmware),
       "1",
+      "0",
       "1",
     ]);
     expect(root.querySelectorAll(".cover").length).toBe(firmware + 2);
@@ -471,10 +475,30 @@ describe.runIf(built)("the studio", () => {
     expect(tabs.map((t) => t.disabled)).toEqual([false, false, false, false, false]);
   });
 
+  it("keeps the game's files below the left column and the picked one over the stage in every tab", async () => {
+    await open();
+    act(() => {
+      createWorkspace("comet", { "game.yml": "title: Comet\n" });
+      workspace.value = { ...workspace.value!, assets: ["audio/hit.wav"] };
+      filesOpen.value = true;
+    });
+    click($('[data-file="audio/hit.wav"]'));
+    for (const key of ["rules", "screens", "lights", "sounds", "simulate"]) {
+      click($(`[data-studio-tab="${key}"]`));
+      expect($(".studio-left > .files-drawer [data-file='game.yml']")).not.toBeNull();
+      expect($(".studio-main > [data-preview='audio/hit.wav']")).not.toBeNull();
+    }
+    act(() => {
+      pickedFile.value = null;
+      workspace.value = null;
+    });
+    expect($(".files-drawer")).toBeNull();
+  });
+
   it("shows a placeholder on the tabs still to be built, and the focus once a mode is picked", async () => {
     await open();
-    click($('[data-studio-tab="rules"]'));
-    expect($("[data-placeholder] h2")!.textContent).toBe("Rules");
+    click($('[data-studio-tab="sounds"]'));
+    expect($("[data-placeholder] h2")!.textContent).toBe("Sounds");
     expect($("[data-focus]")).toBeNull();
     act(() => {
       focus.value = "jackpot";

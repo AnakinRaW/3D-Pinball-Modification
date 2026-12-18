@@ -1177,6 +1177,9 @@ button.plate:focus-visible,
 .glyph[data-glyph="card"]::before {
   content: "\f7c2";
 }
+.glyph[data-glyph="folder"]::before {
+  content: "\f07c";
+}
 .glyph[data-glyph="upload"]::before {
   content: "\f093";
 }
@@ -1620,6 +1623,22 @@ button.plate:focus-visible,
 .badge.repo {
   background: #3fa66b;
   color: #06140c;
+}
+.badge.folder {
+  background: #7d5bd6;
+  color: #fff;
+}
+/* the quiet way to take a folder's game out of the list */
+.hero-forget {
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.hero-forget:hover {
+  color: #fff;
 }
 /* the line-up: every game as the card the machine shows for it */
 .cover-grid {
@@ -4493,6 +4512,14 @@ button.link-pill:hover:not(:disabled) {
 }
 .file-media canvas {
   background: #000;
+}
+/* a whole sound's wave, in the accent's color */
+.file-media canvas.file-wave {
+  width: 100%;
+  height: 120px;
+  color: var(--accent);
+  background: var(--panel);
+  image-rendering: auto;
 }
 .file-figures {
   display: grid;
