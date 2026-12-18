@@ -123,6 +123,9 @@ public:
     /// between the clear value and the ball value under the detection threshold, so a ball that
     /// settles on the sensor and rocks there is not released
     static constexpr float RELEASE_SHARE = 0.25f;
+    /// Readings the phases leave out are warned of at once and then at most once in this time,
+    /// so a phase too short for its block does not crowd the 16 warnings the screen shows.
+    static constexpr uint32_t MISSED_WARNING_MS = 60000;
 
     /// Creates a driver that reads through @p phases and publishes into @p queue.
     ///
@@ -293,6 +296,14 @@ public:
     /// first.
     uint32_t missed() const { return phases.missed(); }
 
+    /// Writes a warning to the log when the phases left readings out since the last warning.
+    ///
+    /// The first readings left out are warned of at once, later ones at most once in
+    /// MISSED_WARNING_MS. A warning gives how many readings were left out since the one before.
+    ///
+    /// @note  The main task, in every pass of the main loop. It never waits.
+    void update();
+
     /// Gets the registered channels in their read order.
     ///
     /// @param numbers  Takes the channels' numbers, the channel read first first.
@@ -360,6 +371,9 @@ private:
     EventQueue::Producer* out = nullptr;
     bool begun = false;
     bool begunOk = false;
+    uint32_t missedWarned = 0;   // the readings left out up to the last warning
+    uint32_t warnedMs = 0;       // when the last warning was written
+    bool warned = false;         // a warning was written since the start
 
     Slot slots[CHANNELS] = {};
     uint8_t count = 0;                // the registered channels

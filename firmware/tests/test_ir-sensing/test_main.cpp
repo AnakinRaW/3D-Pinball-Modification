@@ -895,6 +895,46 @@ static void testShortBlock() {
     TEST_ASSERT_EQUAL_UINT32(4, rig.driver.missed());
 }
 
+static void testMissedWarning() {
+    constexpr uint32_t FIRST = 7;         // readings left out before the first warning
+    constexpr uint32_t LATER = 13;        // readings left out within the minute after it
+    constexpr uint32_t START_MS = 1000;   // the time of the first warning
+    Rig rig;
+    const IrChannelEntry entries[] = {entry(0)};
+    rig.driver.configure(entries, 1);
+    GPT2_CNT = T0_US;
+    TEST_ASSERT_TRUE(rig.driver.begin());
+    fakeMillis = START_MS;
+    // The lines begin() wrote reach the file first.
+    logged("");
+    const size_t before = logA.content.size();
+    // Nothing left out writes nothing.
+    rig.driver.update();
+    logged("");
+    TEST_ASSERT_EQUAL_size_t(before, logA.content.size());
+    // The first readings left out are warned of at once.
+    rig.phases.missedCount = FIRST;
+    rig.driver.update();
+    TEST_ASSERT_TRUE(
+        logged(" W ir the phases left out 7 readings, since their phase ended first\n"));
+    // Further ones wait for the minute to pass, then come as one warning with their count.
+    rig.phases.missedCount = FIRST + LATER;
+    fakeMillis = START_MS + IrSensing::MISSED_WARNING_MS - 1;
+    rig.driver.update();
+    TEST_ASSERT_FALSE(logged(" W ir the phases left out 13 readings"));
+    fakeMillis = START_MS + IrSensing::MISSED_WARNING_MS;
+    rig.driver.update();
+    TEST_ASSERT_TRUE(
+        logged(" W ir the phases left out 13 readings, since their phase ended first\n"));
+    // Once a minute has passed with nothing further left out, nothing is written.
+    const size_t after = logA.content.size();
+    fakeMillis = START_MS + 3 * IrSensing::MISSED_WARNING_MS;
+    rig.driver.update();
+    logged("");
+    TEST_ASSERT_EQUAL_size_t(after, logA.content.size());
+    fakeMillis = 0;
+}
+
 static void testFake() {
     constexpr uint8_t SEEN = 3;    // a channel whose sensor reads its build values
     constexpr uint8_t BLIND = 9;   // a channel whose sensor gives no light at all
@@ -976,6 +1016,7 @@ int main() {
     RUN_TEST(testSurveyStart);
     RUN_TEST(testLatest);
     RUN_TEST(testShortBlock);
+    RUN_TEST(testMissedWarning);
     RUN_TEST(testFake);
     return UNITY_END();
 }
