@@ -115,12 +115,13 @@ Each check reports on a separate line, and any of them can fail the run:
 | shared budgets, one line each | What every model draws from a pool in the machine adds up under the one figure that supplies it: the current of the Teensy's 3V3 pin, RAM2, and the slots of the driver tick and of the device monitor. On the bench a subsystem runs alone, and its model checks that case |
 | every file read or left out | Every document and drawing under `docs/parts` and `docs/firmware` is read by a model or left out by one with `MODEL.ignores(path, why)`, and a model reads the whole of its document |
 | every link reaches its target | Every relative link in the documents reaches a file, and every anchor a heading of that file |
+| the Arcade's figures | [`arcade/config/figures.json`](arcade/config/figures.json) holds the figures that [`arcade/scripts/figures.py`](arcade/scripts/figures.py) names, as the models compute them. A run over every model checks it, and a run of one model leaves it out |
 
 A number a diff removed from a document is reported under **Worth knowing** wherever it still stands elsewhere in `docs/`, together with what the run covers but cannot gate. A failure names the file, the line and the two values, and the run ends by saying whether anything needs fixing.
 
 ## Writing the figures
 
-`--write` writes the model's figures into the document and the drawings, so a figure is typed in one place only. It also records the checksum of each cited datasheet that has none yet in [`docs/datasheets/SHA256SUMS`](../docs/datasheets/SHA256SUMS). A checksum already recorded stays, so a sheet that changed is still reported. It reports every edit, and it reports the figure it could not place instead of guessing. A figure that moved far is found on the line that still reads its value at `--base`. Where figures that print different values could each take the same lines, those lines stay as they are until a `label` in the model tells the figures apart. A label is a phrase that only the figure's line carries. A block in which a figure found no separate line is left unwritten. Those figures go in by hand. A second run then writes the rest. A drawing is written by its `data-fig` keys and needs no such care. A pin that moved in the pin table is carried into every place that marks it. The Qty cells of a part list are written from the boards' netlists.
+`--write` writes the model's figures into the document and the drawings, so a figure is typed in one place only. It also records the checksum of each cited datasheet that has none yet in [`docs/datasheets/SHA256SUMS`](../docs/datasheets/SHA256SUMS). A checksum already recorded stays, so a sheet that changed is still reported. It reports every edit, and it reports the figure it could not place instead of guessing. A figure that moved far is found on the line that still reads its value at `--base`. Where figures that print different values could each take the same lines, those lines stay as they are until a `label` in the model tells the figures apart. A label is a phrase that only the figure's line carries. A block in which a figure found no separate line is left unwritten. Those figures go in by hand. A second run then writes the rest. A drawing is written by its `data-fig` keys and needs no such care. A pin that moved in the pin table is carried into every place that marks it. The Qty cells of a part list are written from the boards' netlists. A run over every model writes the Arcade's `figures.json` as well.
 
 ## Datasheets
 
@@ -257,4 +258,5 @@ A signal lists the pins that can carry it, alternatives in the order the pin car
 | `circuit.py` | Each board's netlist and its check against the part list and the wiring |
 | `write.py` | What `--write` puts into the documents and the drawings |
 | `listings.py` | What `--graph`, `--blind`, `--provenance` and `--groups` print |
+| `arcade.py` | The Arcade's `figures.json`, written and checked through the Arcade's script |
 | `cli.py` | The run itself: a block for each model, then the pins and the wiring |

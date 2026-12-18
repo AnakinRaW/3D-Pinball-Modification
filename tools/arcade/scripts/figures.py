@@ -5,6 +5,8 @@ models into tools/arcade/config/figures.json.
     python tools/arcade/scripts/figures.py           write the file
     python tools/arcade/scripts/figures.py --check   exit with 1 where the file differs
 
+figcheck runs the same: --write writes the file, and a run over every model fails where it differs.
+
 Each figure is evaluated by the model that declares it and written in the unit the app reads it in,
 so every number the app shows comes from a model.
 """
@@ -85,11 +87,16 @@ def collect() -> dict:
     return out
 
 
+def render() -> str:
+    """The file's text as the models give it."""
+    return json.dumps(collect(), indent=2, ensure_ascii=False) + "\n"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="exit with 1 where the file differs")
     args = ap.parse_args()
-    text = json.dumps(collect(), indent=2, ensure_ascii=False) + "\n"
+    text = render()
     if args.check:
         same = OUT.is_file() and OUT.read_text(encoding="utf-8") == text
         print(f"{OUT.relative_to(ROOT).as_posix()} {'matches the models' if same else 'differs from the models'}")

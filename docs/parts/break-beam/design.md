@@ -47,7 +47,7 @@ The carrier board lies across the stock machine's niches on either side of the d
 
 ```
 EMITTER   the IR board's rail with the bus on,
-          at least                                 3.159 V
+          at least                                 3.158 V
           the emitter's forward voltage at 20 mA,
           at most                                  1.6 V
           the drop across the LED switch at the
