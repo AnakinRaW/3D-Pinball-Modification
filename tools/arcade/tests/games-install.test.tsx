@@ -115,18 +115,22 @@ describe("the install on the machine", () => {
 
 describe("the Play of the Games view", () => {
   const model = loadModel(sources);
+  const firmware = FIRMWARE_GAMES[0];
   let root: HTMLElement;
+
+  beforeEach(() => {
+    root = document.createElement("div");
+    document.body.appendChild(root);
+  });
 
   afterEach(() => {
     render(null, root);
     root.remove();
   });
 
-  it("opens a game the firmware carries or the repository holds in the play view, and no game of the card alone", () => {
-    const firmware = FIRMWARE_GAMES[0];
+  // The firmware lists its games only once "npm run wasm" has built its module.
+  it.skipIf(!firmware)("opens a game the firmware carries or the repository holds in the play view, and no game of the card alone", () => {
     if (!firmware) return;
-    root = document.createElement("div");
-    document.body.appendChild(root);
     const state = createState({ ...model, repoGames: gamesFromFiles("repo", { "games/star/game.yml": "name: Star Hunt\n" }) });
     state.cardGames.value = gamesFromFiles("card", { "games/moon/game.yml": "name: Moon\n" });
     state.view.value = "games";
