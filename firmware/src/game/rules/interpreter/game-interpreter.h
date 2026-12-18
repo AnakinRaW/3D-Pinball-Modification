@@ -532,6 +532,10 @@ private:
     void declareObjects(FileReport& report);
     void declareButtons(Machine& machine, FileReport& report);
     void declareSettings(FileReport& report);
+    /// Checks the options with their choices, the goals and the lists of high scores.
+    void declareOptions(FileReport& report);
+    /// Checks every setup, each combination of choices: its goal, its balls and its list.
+    void checkSetups(FileReport& report);
 
     /// Names the events the action lines raise, each by the first line that raises it.
     void declareRaised(FileReport& report);

@@ -63,6 +63,17 @@ struct GameDefinition {
     static constexpr uint8_t CARD_LINES = 8;   // a decision: an apron card's lines
     /// The balls each player plays unless the game sets them.
     static constexpr uint8_t BALLS = 3;   // a decision: as most pinball machines
+    /// The balls of a game that plays until its goal, balls: unlimited.
+    static constexpr uint8_t UNLIMITED = 0;
+    /// The options of a game, its modes picked before it starts.
+    static constexpr uint8_t OPTIONS = 3;   // a decision: one row of chips each on the setup page
+    /// The fewest and the most choices of an option.
+    static constexpr uint8_t CHOICES_MIN = 2;
+    static constexpr uint8_t CHOICES = 4;   // a decision: four chips fill a row
+    /// The start values the choices give the variables, together.
+    static constexpr uint8_t PRESETS = 32;   // a decision: a few for each choice
+    /// The most lists of high scores a game keeps, one for each setup that keeps one.
+    static constexpr uint8_t SCORE_LISTS = 16;   // a decision: the lists the card keeps for a game
     /// The mode that stands for the game, for an object no mode holds.
     static constexpr uint8_t GAME = UINT8_MAX;
 
@@ -161,6 +172,13 @@ struct GameDefinition {
         uint32_t periodMs = 0;             // one blink or pulse, 0 for the default
     };
 
+    /// The list of high scores a setup keeps.
+    enum class Scores : uint8_t {
+        SCORE,   // the higher score wins
+        TIME,    // the shorter time to the goal wins
+        NONE,    // no list
+    };
+
     /// A setting, which the operator sets on the game's page of the host's settings.
     struct Setting {
         const char* name = nullptr;
@@ -168,7 +186,50 @@ struct GameDefinition {
         int32_t start = 0;             // the default, an option's number where it has options
         int32_t min = 0;               // a number's range, the options' numbers for options
         int32_t max = 0;
-        Texts options;   // the options' names, none for a number
+        Texts options;         // the options' names, none for a number
+        bool shared = false;   // scores: shared, its values share one list of high scores
+        EntryPlace at;
+    };
+
+    /// What ends a player's game early: a condition that wins it, a time that ends it, or both.
+    struct Goal {
+        bool named = false;            // the game or the choice names a goal
+        const char* reach = nullptr;   // the condition that wins, nullptr for none
+        uint32_t withinMs = 0;         // the time a player's game lasts, 0 for none
+        bool pauseOnDrain = false;     // pause: drain, the clock stands from a drain to a launch
+        EntryPlace at;
+    };
+
+    /// A start value a choice gives a variable for the game.
+    struct Preset {
+        const char* variable = nullptr;
+        int64_t value = 0;
+        EntryPlace at;
+    };
+
+    /// A choice of an option: what the setup page shows of it and what it changes.
+    struct Choice {
+        const char* name = nullptr;
+        const char* label = nullptr;   // the chip's text, in capitals
+        const char* about = nullptr;   // one sentence, nullptr for none
+        uint8_t firstPreset = 0;       // its start values in presets
+        uint8_t presetCount = 0;
+        bool setsBalls = false;
+        uint8_t balls = 0;   // the balls of each player where it sets them, or UNLIMITED
+        Goal goal;           // replaces the game's goal where it is named
+        bool setsScores = false;
+        Scores scores = Scores::SCORE;   // the list where it sets one
+        EntryPlace at;
+    };
+
+    /// An option: a mode of the game the player picks before the game, one choice of several.
+    struct Option {
+        const char* name = nullptr;
+        const char* label = nullptr;   // the row's text on the setup page
+        uint8_t start = 0;             // the default choice's number
+        bool shared = false;           // scores: shared, its choices share one list
+        Choice choices[CHOICES];
+        uint8_t choiceCount = 0;
         EntryPlace at;
     };
 
@@ -179,6 +240,7 @@ struct GameDefinition {
         const char* text = nullptr;
         Texts shots;
         const char* explore = nullptr;   // nullptr for none
+        const char* when = nullptr;      // the condition that shows the line, nullptr for always
         EntryPlace at;
     };
 
@@ -189,10 +251,16 @@ struct GameDefinition {
     /// game in C++.
     const char* file = "";
     uint8_t players = 1;                  // the most players the game takes
-    uint8_t balls = BALLS;                // the balls each player plays
+    uint8_t balls = BALLS;                // the balls each player plays, or UNLIMITED
     const char* ballsSetting = nullptr;   // the setting that gives the balls, nullptr for balls
+    Goal goal;                            // the goal unless a picked choice names one
+    Scores scores = Scores::SCORE;        // the list unless a picked choice names one
     Setting settings[SETTINGS];
     uint8_t settingCount = 0;
+    Option options[OPTIONS];
+    uint8_t optionCount = 0;
+    Preset presets[PRESETS];
+    uint8_t presetCount = 0;
     Variable variables[VariableStore::VARIABLES];
     uint8_t variableCount = 0;
     Phase intro;

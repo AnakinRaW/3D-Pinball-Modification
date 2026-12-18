@@ -447,7 +447,7 @@ static void testCheck() {
         "\"lamp nowhere red\": word unknown to the command",
         "\"sound\": argument missing",
         "players 5 outside 1 to 4",
-        "balls 0",
+        "balls unlimited without a goal",
     };
     for (const char* text : expected) {
         TEST_ASSERT_TRUE_MESSAGE(report.holds(text), text);

@@ -64,6 +64,10 @@ public:
     static constexpr const char* FLIPPER_NAMES[] = {"left", "right"};
     /// The names of an award list's orders, in the order of AwardList::Order.
     static constexpr const char* ORDER_NAMES[] = {"listed", "shuffled", "weighted"};
+    /// The names of the lists of high scores, in the order of GameDefinition::Scores.
+    static constexpr const char* SCORES_NAMES[] = {"score", "time", "none"};
+    /// The value of balls that plays until the goal.
+    static constexpr const char* UNLIMITED = "unlimited";
 
     /// Gets the keys at the top of game.yml, as one SECTION.
     static const Key& gameFile();

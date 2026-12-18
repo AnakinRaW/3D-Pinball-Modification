@@ -1007,6 +1007,7 @@ bool GameInterpreter::build(Machine& on, FileReport& report) {
     declareObjects(report);
     declareButtons(on, report);
     declareSettings(report);
+    declareOptions(report);
     declareRaised(report);
     makeObjects(on, report);
     resolveModes(on, report);
@@ -1047,9 +1048,6 @@ void GameInterpreter::declareVariables(FileReport& report) {
     if (definition.players < 1 || definition.players > MAX_PLAYERS) {
         problem(report, EntryPlace{definition.file, 0, 0}, "players %u outside 1 to %u",
                 unsigned(definition.players), unsigned(MAX_PLAYERS));
-    }
-    if (definition.balls < 1) {
-        problem(report, EntryPlace{definition.file, 0, 0}, "balls 0");
     }
     for (uint8_t i = 0; i < definition.variableCount; ++i) {
         const GameDefinition::Variable& v = definition.variables[i];
@@ -1196,6 +1194,206 @@ void GameInterpreter::declareSettings(FileReport& report) {
     if (s.options.count > 0 || s.min < 1 || s.max > UINT8_MAX) {
         problem(report, at, "balls: setting \"%s\" holds no count of balls", s.name);
         ballsSetting = UINT8_MAX;
+    }
+}
+
+void GameInterpreter::declareOptions(FileReport& report) {
+    const GameDefinition& d = definition;
+    const auto checkGoal = [&](const GameDefinition::Goal& goal) {
+        if (goal.named && goal.reach == nullptr && goal.withinMs == 0) {
+            problem(report, goal.at, "goal: reach or within missing");
+        }
+    };
+    checkGoal(d.goal);
+    for (uint8_t i = 0; i < d.settingCount; ++i) {
+        if (i == ballsSetting && d.settings[i].shared) {
+            problem(report, d.settings[i].at,
+                    "setting \"%s\" gives the balls and takes no scores: shared",
+                    d.settings[i].name);
+        }
+    }
+    for (uint8_t i = 0; i < d.optionCount; ++i) {
+        const GameDefinition::Option& o = d.options[i];
+        for (uint8_t k = 0; k < i; ++k) {
+            if (strcmp(d.options[k].name, o.name) == 0) {
+                problem(report, o.at, "option \"%s\" declared twice", o.name);
+            }
+        }
+        if (o.choiceCount < GameDefinition::CHOICES_MIN) {
+            problem(report, o.at, "option \"%s\": %u to %u choices expected", o.name,
+                    unsigned(GameDefinition::CHOICES_MIN), unsigned(GameDefinition::CHOICES));
+        } else if (o.start >= o.choiceCount) {
+            problem(report, o.at, "option \"%s\": default %u is no choice", o.name,
+                    unsigned(o.start));
+        }
+        for (uint8_t c = 0; c < o.choiceCount; ++c) {
+            const GameDefinition::Choice& choice = o.choices[c];
+            for (uint8_t k = 0; k < c; ++k) {
+                if (strcmp(o.choices[k].name, choice.name) == 0) {
+                    problem(report, choice.at, "option \"%s\": choice \"%s\" declared twice",
+                            o.name, choice.name);
+                }
+            }
+            checkGoal(choice.goal);
+            if (choice.setsBalls && d.ballsSetting != nullptr) {
+                problem(report, choice.at,
+                        "choice \"%s\": sets balls, which the setting \"%s\" gives", choice.name,
+                        d.ballsSetting);
+            }
+            if (choice.setsBalls && o.shared) {
+                problem(report, choice.at,
+                        "choice \"%s\": sets balls in an option with scores: shared", choice.name);
+            }
+            for (uint8_t p = 0; p < choice.presetCount; ++p) {
+                const GameDefinition::Preset& preset = d.presets[choice.firstPreset + p];
+                const GameDefinition::Variable* v = nullptr;
+                for (uint8_t k = 0; k < d.variableCount && v == nullptr; ++k) {
+                    v = strcmp(d.variables[k].name, preset.variable) == 0 ? &d.variables[k]
+                                                                          : nullptr;
+                }
+                if (v == nullptr) {
+                    problem(report, preset.at, "choice \"%s\": variable \"%s\" unknown",
+                            choice.name, preset.variable);
+                } else if (v->scope == Scope::MACHINE) {
+                    problem(report, preset.at,
+                            "choice \"%s\": \"%s\" is a machine variable, which outlives the game",
+                            choice.name, preset.variable);
+                } else if (v->size > 1) {
+                    problem(report, preset.at, "choice \"%s\": \"%s\" is a list", choice.name,
+                            preset.variable);
+                }
+            }
+        }
+    }
+    // Two choices of one setup must not both decide its goal, its list, its balls or a start
+    // value.
+    for (uint8_t i = 0; i < d.optionCount; ++i) {
+        for (uint8_t k = 0; k < i; ++k) {
+            for (uint8_t c = 0; c < d.options[i].choiceCount; ++c) {
+                for (uint8_t e = 0; e < d.options[k].choiceCount; ++e) {
+                    const GameDefinition::Choice& late = d.options[i].choices[c];
+                    const GameDefinition::Choice& early = d.options[k].choices[e];
+                    if (late.goal.named && early.goal.named) {
+                        problem(report, late.at, "choices \"%s\" and \"%s\" both name a goal",
+                                early.name, late.name);
+                    }
+                    if (late.setsScores && early.setsScores && late.scores != early.scores) {
+                        problem(report, late.at,
+                                "choices \"%s\" and \"%s\" name different lists of high scores",
+                                early.name, late.name);
+                    }
+                    if (late.setsBalls && early.setsBalls) {
+                        problem(report, late.at, "choices \"%s\" and \"%s\" both set balls",
+                                early.name, late.name);
+                    }
+                    for (uint8_t p = 0; p < late.presetCount; ++p) {
+                        const GameDefinition::Preset& a = d.presets[late.firstPreset + p];
+                        for (uint8_t q = 0; q < early.presetCount; ++q) {
+                            if (strcmp(a.variable, d.presets[early.firstPreset + q].variable) ==
+                                0) {
+                                problem(report, a.at, "choices \"%s\" and \"%s\" both set \"%s\"",
+                                        early.name, late.name, a.variable);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    checkSetups(report);
+}
+
+void GameInterpreter::checkSetups(FileReport& report) {
+    using Scores = GameDefinition::Scores;
+    const GameDefinition& d = definition;
+    constexpr uint8_t SETUPS = 64;   // CHOICES to the power of OPTIONS
+    static_assert(SETUPS >=
+                      GameDefinition::CHOICES * GameDefinition::CHOICES * GameDefinition::CHOICES,
+                  "every setup has room");
+    // A mistake is reported once for the entry that causes it: the game's, 0, or a choice's.
+    constexpr uint8_t TOP = 0;
+    uint32_t timeReported = 0;
+    uint32_t ballsReported = 0;
+    uint8_t keys[SETUPS] = {};
+    uint8_t lists = 0;
+    uint8_t pick[GameDefinition::OPTIONS] = {};
+    for (;;) {
+        const GameDefinition::Goal* goal = &d.goal;
+        Scores scores = d.scores;
+        uint8_t scoresFrom = TOP;
+        uint8_t balls = d.ballsSetting != nullptr ? GameDefinition::BALLS : d.balls;
+        uint8_t ballsFrom = TOP;
+        uint8_t key = 0;
+        uint8_t weight = 1;
+        for (uint8_t i = 0; i < d.optionCount; ++i) {
+            const GameDefinition::Option& o = d.options[i];
+            if (o.choiceCount == 0) {
+                continue;
+            }
+            const GameDefinition::Choice& c = o.choices[pick[i]];
+            const uint8_t from = uint8_t(1 + i * GameDefinition::CHOICES + pick[i]);
+            goal = c.goal.named ? &c.goal : goal;
+            if (c.setsScores) {
+                scores = c.scores;
+                scoresFrom = from;
+            }
+            if (c.setsBalls) {
+                balls = c.balls;
+                ballsFrom = from;
+            }
+            if (!o.shared) {
+                key = uint8_t(key + pick[i] * weight);
+            }
+            weight = uint8_t(weight * GameDefinition::CHOICES);
+        }
+        const auto where = [&](uint8_t from) {
+            const uint8_t i = uint8_t((from - 1) / GameDefinition::CHOICES);
+            return from == TOP ? EntryPlace{d.file, 0, 0}
+                               : d.options[i].choices[(from - 1) % GameDefinition::CHOICES].at;
+        };
+        if (scores == Scores::TIME && (!goal->named || goal->reach == nullptr) &&
+            (timeReported & (1U << scoresFrom)) == 0) {
+            timeReported |= 1U << scoresFrom;
+            problem(report, where(scoresFrom), "high_scores time without a goal to reach");
+        }
+        if (balls == GameDefinition::UNLIMITED && !goal->named &&
+            (ballsReported & (1U << ballsFrom)) == 0) {
+            ballsReported |= 1U << ballsFrom;
+            problem(report, where(ballsFrom), "balls unlimited without a goal");
+        }
+        bool known = false;
+        for (uint8_t k = 0; k < lists && !known; ++k) {
+            known = keys[k] == key;
+        }
+        if (scores != Scores::NONE && !known) {
+            keys[lists++] = key;
+        }
+        // The next setup, as an odometer counts.
+        uint8_t i = 0;
+        for (; i < d.optionCount; ++i) {
+            if (++pick[i] < d.options[i].choiceCount) {
+                break;
+            }
+            pick[i] = 0;
+        }
+        if (i == d.optionCount) {
+            break;
+        }
+    }
+    // Each value of a setting that does not share its list splits every list.
+    uint32_t count = lists;
+    for (uint8_t i = 0; i < d.settingCount && count > 0 && count <= GameDefinition::SCORE_LISTS;
+         ++i) {
+        const GameDefinition::Setting& s = d.settings[i];
+        if (!s.shared) {
+            const int64_t values = int64_t(s.max) - int64_t(s.min) + 1;
+            count = values > GameDefinition::SCORE_LISTS ? GameDefinition::SCORE_LISTS + 1
+                                                         : count * uint32_t(values);
+        }
+    }
+    if (count > GameDefinition::SCORE_LISTS) {
+        problem(report, EntryPlace{d.file, 0, 0}, "more than %u lists of high scores",
+                unsigned(GameDefinition::SCORE_LISTS));
     }
 }
 

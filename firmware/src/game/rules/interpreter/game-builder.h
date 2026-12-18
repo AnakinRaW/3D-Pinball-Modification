@@ -161,7 +161,8 @@ public:
     /// Sets the most players the game takes, from 1 to four.
     GameBuilder& players(uint8_t count);
 
-    /// Sets the balls each player plays.
+    /// Sets the balls each player plays, GameDefinition::UNLIMITED for a game that plays until its
+    /// goal.
     GameBuilder& balls(uint8_t count);
 
     /// Declares a variable.
@@ -192,7 +193,9 @@ public:
     ///
     /// @param title  The feature in capitals, such as "TAP".
     /// @param text   One sentence on it.
-    GameBuilder& card(const char* title, const char* text);
+    /// @param when   The condition on the picked options that shows the line, such as
+    ///               "option.play.challenge", nullptr for always.
+    GameBuilder& card(const char* title, const char* text, const char* when = nullptr);
 
     /// Runs action lines when the intro begins, and ends the intro once a condition holds.
     ///
@@ -225,6 +228,48 @@ public:
     /// Takes the balls of each player from a setting.
     GameBuilder& ballsFrom(const char* setting);
 
+    /// Lets every value of the setting declared last share one list of high scores, as a setting
+    /// that cannot change the score.
+    GameBuilder& sharedScores();
+
+    /// Sets the goal that ends a player's game before the last ball.
+    ///
+    /// @param reach         The condition that wins the game for the player, such as
+    ///                      "score >= 1000", nullptr for none.
+    /// @param withinMs      The time the player's game lasts, 0 for none.
+    /// @param pauseOnDrain  Stops the player's clock from a drain until the next launch.
+    GameBuilder& goal(const char* reach, uint32_t withinMs = 0, bool pauseOnDrain = false);
+
+    /// Sets the list of high scores the game keeps, GameDefinition::Scores::SCORE unless set.
+    GameBuilder& highScores(GameDefinition::Scores kind);
+
+    /// Declares an option, a mode of the game the player picks before the game. Its choices
+    /// follow with choice().
+    ///
+    /// @param start   The default choice's number, counted from 0.
+    /// @param shared  Lets its choices share one list of high scores.
+    GameBuilder& option(const char* name, const char* label, uint8_t start = 0,
+                        bool shared = false);
+
+    /// Adds a choice to the option declared last.
+    ///
+    /// @param label  The chip's text on the setup page, in capitals.
+    /// @param about  One sentence on the choice, nullptr for none.
+    GameBuilder& choice(const char* name, const char* label, const char* about = nullptr);
+
+    /// Gives a variable a start value in the choice declared last.
+    GameBuilder& choiceSets(const char* variable, int64_t value);
+
+    /// Sets the balls of each player in the choice declared last, GameDefinition::UNLIMITED for a
+    /// game that plays until its goal.
+    GameBuilder& choiceBalls(uint8_t count);
+
+    /// Gives the choice declared last a goal in place of the game's, as goal() does.
+    GameBuilder& choiceGoal(const char* reach, uint32_t withinMs = 0, bool pauseOnDrain = false);
+
+    /// Sets the list of high scores the choice declared last keeps, in place of the game's.
+    GameBuilder& choiceHighScores(GameDefinition::Scores kind);
+
     /// Declares a combo, a run of shots each hit within @p windowMs of the one before.
     ///
     /// @param ordered  True counts the shots in their order, round and round. False counts any of
@@ -254,6 +299,9 @@ private:
 
     /// Notes the first table found full.
     void full(const char* table);
+
+    /// Gets the choice declared last, nullptr for none.
+    GameDefinition::Choice* lastChoice();
 
     EntryPlace place() const { return EntryPlace{file, 0, 0}; }
 

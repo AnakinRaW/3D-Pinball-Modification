@@ -11,7 +11,11 @@ void GameDefinition::clear() {
     players = 1;
     balls = BALLS;
     ballsSetting = nullptr;
+    goal = Goal{};
+    scores = Scores::SCORE;
     settingCount = 0;
+    optionCount = 0;
+    presetCount = 0;
     variableCount = 0;
     intro = Phase{};
     postGame = Phase{};
@@ -195,12 +199,13 @@ GameBuilder& GameBuilder::title(const char* text) {
     return *this;
 }
 
-GameBuilder& GameBuilder::card(const char* title, const char* text) {
+GameBuilder& GameBuilder::card(const char* title, const char* text, const char* when) {
     if (definition.cardCount < GameDefinition::CARD_LINES) {
         GameDefinition::CardLine& line = definition.card[definition.cardCount];
         line = GameDefinition::CardLine{};
         line.title = title;
         line.text = text;
+        line.when = when;
         line.at = place();
         definition.cardCount = uint8_t(definition.cardCount + 1);
     }
@@ -283,6 +288,100 @@ GameBuilder& GameBuilder::setting(const char* name, const char* label,
 
 GameBuilder& GameBuilder::ballsFrom(const char* setting) {
     definition.ballsSetting = setting;
+    return *this;
+}
+
+GameBuilder& GameBuilder::sharedScores() {
+    if (definition.settingCount > 0) {
+        definition.settings[definition.settingCount - 1].shared = true;
+    }
+    return *this;
+}
+
+GameBuilder& GameBuilder::goal(const char* reach, uint32_t withinMs, bool pauseOnDrain) {
+    definition.goal = GameDefinition::Goal{true, reach, withinMs, pauseOnDrain, place()};
+    return *this;
+}
+
+GameBuilder& GameBuilder::highScores(GameDefinition::Scores kind) {
+    definition.scores = kind;
+    return *this;
+}
+
+GameBuilder& GameBuilder::option(const char* name, const char* label, uint8_t start, bool shared) {
+    if (definition.optionCount >= GameDefinition::OPTIONS) {
+        full("options");
+        return *this;
+    }
+    GameDefinition::Option& o = definition.options[definition.optionCount++];
+    o = GameDefinition::Option{};
+    o.name = name;
+    o.label = label;
+    o.start = start;
+    o.shared = shared;
+    o.at = place();
+    return *this;
+}
+
+GameBuilder& GameBuilder::choice(const char* name, const char* label, const char* about) {
+    GameDefinition::Option* o =
+        definition.optionCount > 0 ? &definition.options[definition.optionCount - 1] : nullptr;
+    if (o == nullptr || o->choiceCount >= GameDefinition::CHOICES) {
+        full("choices");
+        return *this;
+    }
+    GameDefinition::Choice& c = o->choices[o->choiceCount++];
+    c = GameDefinition::Choice{};
+    c.name = name;
+    c.label = label;
+    c.about = about;
+    c.firstPreset = definition.presetCount;
+    c.at = place();
+    return *this;
+}
+
+GameDefinition::Choice* GameBuilder::lastChoice() {
+    if (definition.optionCount == 0) {
+        return nullptr;
+    }
+    GameDefinition::Option& o = definition.options[definition.optionCount - 1];
+    return o.choiceCount > 0 ? &o.choices[o.choiceCount - 1] : nullptr;
+}
+
+GameBuilder& GameBuilder::choiceSets(const char* variable, int64_t value) {
+    GameDefinition::Choice* c = lastChoice();
+    if (c == nullptr || definition.presetCount >= GameDefinition::PRESETS) {
+        full("presets");
+        return *this;
+    }
+    definition.presets[definition.presetCount++] = GameDefinition::Preset{variable, value, place()};
+    c->presetCount = uint8_t(c->presetCount + 1);
+    return *this;
+}
+
+GameBuilder& GameBuilder::choiceBalls(uint8_t count) {
+    GameDefinition::Choice* c = lastChoice();
+    if (c != nullptr) {
+        c->setsBalls = true;
+        c->balls = count;
+    }
+    return *this;
+}
+
+GameBuilder& GameBuilder::choiceGoal(const char* reach, uint32_t withinMs, bool pauseOnDrain) {
+    GameDefinition::Choice* c = lastChoice();
+    if (c != nullptr) {
+        c->goal = GameDefinition::Goal{true, reach, withinMs, pauseOnDrain, place()};
+    }
+    return *this;
+}
+
+GameBuilder& GameBuilder::choiceHighScores(GameDefinition::Scores kind) {
+    GameDefinition::Choice* c = lastChoice();
+    if (c != nullptr) {
+        c->setsScores = true;
+        c->scores = kind;
+    }
     return *this;
 }
 

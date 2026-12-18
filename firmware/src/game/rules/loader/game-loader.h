@@ -63,14 +63,15 @@ public:
     /// Reads the game in /games/<id> into a definition, in place of what it held.
     ///
     /// game.yml holds format, version, title, players, balls, variables, champions, intro,
-    /// post_game, shots and groups. Each file modes/<name>.yml holds the mode <name>. A key the
-    /// firmware does not read, a value of the wrong kind, a game without game.yml or its title, a
-    /// format other than FORMAT and a file larger than FILE_BYTES are mistakes. A file in modes/
-    /// whose name does not end in .yml is passed over. The slides the modes name are read through
-    /// SlideFiles::readGame(), in place of the slides of the game read before. Each mode's light
-    /// show is read from lights/ into a player of GameLights, in place of the light shows of the
-    /// game read before. A light show the card lacks stays unread. A light show with a mistake
-    /// and the light shows past GameLights::SHOWS are mistakes.
+    /// post_game, shots, groups, combos, settings, goal, high_scores, options and card. Each file
+    /// modes/<name>.yml holds the mode <name>. A key the firmware does not read, a value of the
+    /// wrong kind, a game without game.yml or its title, a format other than FORMAT and a file
+    /// larger than FILE_BYTES are mistakes. A file in modes/ whose name does not end in .yml is
+    /// passed over. The slides the modes name are read through SlideFiles::readGame(), in place of
+    /// the slides of the game read before. Each mode's light show is read from lights/ into a
+    /// player of GameLights, in place of the light shows of the game read before. A light show the
+    /// card lacks stays unread. A light show with a mistake and the light shows past
+    /// GameLights::SHOWS are mistakes.
     ///
     /// @param id          The game's folder, such as "star-hunt".
     /// @param definition  Takes the game. It points into the loader's room until the next load.
@@ -122,6 +123,16 @@ private:
     void readGroups(YamlTree::Id at);
     void readCombos(YamlTree::Id at);
     void readSettings(YamlTree::Id at);
+    void readOptions(YamlTree::Id at);
+    /// Reads the choices of an option, @p at its key choices.
+    void readOptionChoices(YamlTree::Id at, GameDefinition::Option& option);
+    /// Reads the start values of a choice, @p at its key set.
+    void readPresets(YamlTree::Id at, GameDefinition::Choice& choice);
+    void readGoal(YamlTree::Id at, GameDefinition::Goal& goal);
+    /// Reads the name of a list of high scores.
+    bool readScores(YamlTree::Id at, GameDefinition::Scores& out);
+    /// Reads scores: shared.
+    bool readShared(YamlTree::Id at);
     void readCard(YamlTree::Id at);
     /// Checks the shots and the mode the rule card's lines name, once the modes are read.
     void checkCard();
