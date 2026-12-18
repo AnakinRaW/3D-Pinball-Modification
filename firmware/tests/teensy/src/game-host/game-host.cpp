@@ -1,8 +1,10 @@
 // The game-host program of docs/firmware/testing.md. Its tests run the game host and the host's
-// screens on the Teensy with three test games: RED and GREEN show a full-screen picture of their
+// screens on the Teensy with four test games: RED and GREEN show a full-screen picture of their
 // color, SHOW plays music and a small film, and each counts up a number on the overlay while it
-// runs.
+// runs. SAVE reads a file in start() and writes it in end().
 //
+//   saved-data   a test game writes a file in end(), and after a restart it reads what it wrote
+//                in start()
 //   boot-film    the boot film plays once with its sound, and without its files the host is ready
 //                at once (asks at the bench)
 //   switch       a game switched to while the first one's picture loads shows its picture whole,
@@ -32,6 +34,7 @@
 // sends black to every LED a chain can hold, then lights LEDs 0 to 2 of chain A dimly in red, green
 // and blue a second apart, then all three dark. No other LED lights. The tests write their
 // pictures, their music and their film to /games/tests/ and their config to /tests/game-host/.
+// saved-data needs the card alone.
 
 #include <Arduino.h>
 // FastLED takes Arduino's macros, which arduino_freertos.h behind <mutex> in config.h hides, so the
@@ -222,6 +225,11 @@ constexpr uint32_t EVENT_EVERY_MS = 20;   // a tap or a switch every 20 ms, far 
 constexpr uint32_t TOGGLE_EVERY = 5;      // every fifth event moves the toggle switch
 constexpr uint32_t US_PER_MS = 1000;
 constexpr size_t TIMES_CHARS = 160;
+// saved-data: the file the test game saves in its directory, and its text
+constexpr char SAVED_FILE[] = "saved.txt";
+constexpr char SAVED_PATH[] = "/games/tests/saved.txt";
+constexpr char SAVED_TEXT[] = "written in end()";
+constexpr size_t SAVED_CHARS = 32;   // more than SAVED_TEXT holds
 
 using test::backlight;
 using test::display;
@@ -328,6 +336,63 @@ private:
     uint32_t countedMs = 0;
 };
 
+/// A test game that reads its file in start() and writes SAVED_TEXT into it in end(). Its play
+/// ends at once.
+class SaveGame : public Game {
+public:
+    const char* id() const override { return media::GAME; }
+    const char* title() const override { return "SAVE"; }
+    uint8_t players() const override { return 1; }
+    int64_t score(uint8_t) const override { return 0; }
+    void start(Machine& m) override {
+        machine = &m;
+        phase = Phase::INTRO;
+        memset(readText, 0, sizeof readText);
+        m.files.open(SAVED_FILE).read(0, readText, sizeof readText - 1, readRequest);
+    }
+    void play() override { phase = Phase::PLAY; }
+    void end() override {
+        phase = Phase::POST_GAME;
+        machine->files.open(SAVED_FILE).rewrite(SAVED_TEXT, strlen(SAVED_TEXT), writeRequest);
+        wrote = true;
+    }
+    void stop() override { phase = Phase::STOPPED; }
+    void event(const PinballEvent&) override {}
+    void update(uint32_t) override {}
+    bool done() const override {
+        switch (phase) {
+        case Phase::INTRO:
+            return readRequest.ended();
+        case Phase::PLAY:
+            return true;
+        case Phase::POST_GAME:
+            return writeRequest.ended();
+        default:
+            return false;
+        }
+    }
+
+    /// Gets whether the read of start() has ended.
+    bool readEnded() const { return readRequest.ended(); }
+    /// Gets the status of the read of start().
+    FileStatus readStatus() const { return readRequest.status(); }
+    /// Gets what the read of start() brought, ended by a zero.
+    const char* text() const { return readText; }
+    /// Gets whether the write of end() has ended.
+    bool writeEnded() const { return wrote && writeRequest.ended(); }
+    /// Gets the status of the write of end().
+    FileStatus writeStatus() const { return writeRequest.status(); }
+
+private:
+    enum class Phase : uint8_t { STOPPED, INTRO, PLAY, POST_GAME };
+    Machine* machine = nullptr;
+    Phase phase = Phase::STOPPED;
+    FileRequest readRequest;
+    FileRequest writeRequest;
+    bool wrote = false;
+    char readText[SAVED_CHARS];
+};
+
 // The program's objects lie in the PSRAM, since the firmware's code fills RAM1. Each has a
 // constructor that runs at the start.
 EXTMEM ColorGame red("RED", "host-red.img");
@@ -342,6 +407,11 @@ Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles(),
 EXTMEM GameHost host(machine, {});
 // A host of its own, which begins with the boot film as the firmware's does
 EXTMEM GameHost filmHost(machine, {});
+// saved-data: the game that saves, and the host that runs it alone. SAVE stays in RAM1, where it
+// arrives whole.
+SaveGame saver;
+Game* const saveGames[] = {&saver};
+EXTMEM GameHost saveHost(machine, {});
 EXTMEM Config hostConfig(files, CONFIG_PATH);
 // The test's config read anew, as the next start reads it
 EXTMEM Config configAgain(files, CONFIG_PATH);
@@ -377,8 +447,8 @@ static bool writeColor(const char* name, uint16_t color) {
 }
 
 // Begins the card, the display, the touch, the screen and the host once, and writes the pictures.
-// Skips the test without a card or without the display module.
-static bool ready() {
+// Skips the test without a card, and without the display module where @p module asks for it.
+static bool ready(bool module = true) {
     static bool begun = false;
     if (!storage.begin()) {
         test::skip("no card in the socket");
@@ -408,7 +478,7 @@ static bool ready() {
         host.begin(games, sizeof games / sizeof games[0], false, false);
         begun = true;
     }
-    if (!touch.present()) {
+    if (module && !touch.present()) {
         test::skip("no display module answers: its touch controller is silent");
         return false;
     }
@@ -504,6 +574,80 @@ static bool pumpFilm(uint32_t ms) {
         screen.render();
     }
     return filmHost.ready();
+}
+
+// Runs the main loop for the saving game's host alone until @p done() is true or @p ms has passed.
+template <typename Done> static bool pumpSave(Done done, uint32_t ms) {
+    const uint32_t t0 = millis();
+    while (!done() && millis() - t0 < ms) {
+        DriverEvent e[EVENTS];
+        const uint32_t n = events.read(e, EVENTS);
+        for (uint32_t i = 0; i < n; ++i) {
+            saveHost.dispatch(e[i]);
+        }
+        saveHost.update(nowUs());
+        screen.render();
+    }
+    return done();
+}
+
+// Begins the saving game's host, which starts SAVE at once and holds it in Post-game.
+static void beginSaveHost() {
+    host.stop();
+    saveHost.holdPostGame(true);
+    saveHost.begin(saveGames, sizeof saveGames / sizeof saveGames[0], false, true);
+}
+
+// Removes SAVE's file and waits for it. A missing file fails the removal and leaves the card as
+// it is.
+static void removeSaved() {
+    FileRequest r;
+    FileSystemAccess::openFull(files, SAVED_PATH).remove(r);
+    r.wait();
+}
+
+static void testSavedData() {
+    if (!ready(false)) {
+        return;
+    }
+    // The file goes first, so the file start() reads after the restart comes from end().
+    removeSaved();
+    beginSaveHost();
+    const bool wrote = pumpSave([] { return saver.writeEnded(); }, LOAD_MS);
+    saveHost.stop();
+    if (!wrote) {
+        test::fail("SAVE never ended its write", "end() writes the file");
+        return;
+    }
+    if (saver.text()[0] != '\0') {
+        test::fail(saver.text(), "no file before end() wrote it");
+        return;
+    }
+    if (saver.writeStatus() != FileStatus::SUCCEEDED) {
+        test::fail("the write of end() failed", "SUCCEEDED");
+        return;
+    }
+    test::restart();
+}
+
+static void resumeSavedData() {
+    if (!ready(false)) {
+        return;
+    }
+    beginSaveHost();
+    const bool read = pumpSave([] { return saver.readEnded(); }, LOAD_MS);
+    saveHost.stop();
+    // The card keeps no file of the test.
+    removeSaved();
+    if (!read || saver.readStatus() != FileStatus::SUCCEEDED) {
+        test::fail("the read of start() failed", "SUCCEEDED");
+        return;
+    }
+    if (strcmp(saver.text(), SAVED_TEXT) != 0) {
+        test::fail(saver.text(), SAVED_TEXT);
+        return;
+    }
+    test::pass();
 }
 
 static void testBootFilm() {
@@ -1068,6 +1212,8 @@ static void testTiming() {
 }
 
 static const Test TESTS[] = {
+    {"game-host.saved-data", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testSavedData,
+     resumeSavedData},
     {"game-host.boot-film", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBootFilm, nullptr},
     {"game-host.switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testSwitch, nullptr},
     {"game-host.menu", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMenu, nullptr},

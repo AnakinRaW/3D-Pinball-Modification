@@ -1,6 +1,10 @@
 // Tests on the Teensy whether the I²C bus runs its transfers in turn and reports their errors, on
-// Wire2 with the display module's touch controller.
+// Wire with the rotary sensor and on Wire2 with the display module's touch controller.
 //
+//   no-answer     a transfer to an empty address on Wire ends with the missing answer, and a read
+//                 of the rotary sensor after it works
+//   probe         the address alone gets an answer from the rotary sensor and none from an empty
+//                 address on Wire
 //   wire2-probe   the address alone gets an answer from the controller and none from an empty
 //                 address
 //   wire2-turns   two transfers to the controller, one requested every tick and one after each
@@ -11,13 +15,19 @@
 //   wire2-held-low  SCL held at GND ends the reads with the line held low as their error, and
 //                 the reads work again once SCL is free (a person holds the wire at the bench)
 //
-// Wiring: the touch controller on Wire2 through the level converter, as pin-assignment.md gives it.
+// Wiring: the rotary sensor on Wire and the touch controller on Wire2 through the level converter,
+// as pin-assignment.md gives them.
 
 #include <Arduino.h>
 #include "drivers/driver-base.h"
 #include "io/i2c-bus.h"
 #include "test-harness.h"
 
+constexpr uint8_t ROTARY_ADDRESS = 0x36;   // AS5600 datasheet: the slave address
+/// No device on Wire answers there: the port expanders take 0x20 and 0x21, the AS5600 0x36.
+constexpr uint8_t WIRE_EMPTY_ADDRESS = 0x37;
+constexpr uint8_t RAW_ANGLE = 0x0C;   // AS5600 datasheet, register map: RAW ANGLE's high byte
+constexpr uint8_t ANGLE_BYTES = 2;
 constexpr uint8_t TOUCH_ADDRESS = 0x38;   // design.md: the CST026
 constexpr uint8_t EMPTY_ADDRESS = 0x39;   // no device on Wire2 answers there
 constexpr uint8_t TD_STATUS = 0x02;       // FT6x06 register map: the number of touches
@@ -41,6 +51,7 @@ constexpr uint32_t TIMEOUT_SLACK_US = 1000;
 
 static uint8_t touchBytes[TOUCH_BYTES];
 static uint8_t modeByte;
+static uint8_t angleBytes[ANGLE_BYTES];
 
 static volatile uint32_t aRequests = 0;
 static volatile uint32_t aRuns = 0;
@@ -52,6 +63,9 @@ static volatile bool holding = false;      // wire2-held-low: its tick asks for 
 static volatile uint32_t seenErrors = 0;   // every error flag a read ended with
 static volatile uint32_t lastOkMs = 0;     // millis() at the end of the last working read
 
+static io::I2cTransfer probeRotary(ROTARY_ADDRESS, nullptr, 0, nullptr, 0, {});
+static io::I2cTransfer probeWireEmpty(WIRE_EMPTY_ADDRESS, nullptr, 0, nullptr, 0, {});
+static io::I2cTransfer readAngle(ROTARY_ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES, {});
 static io::I2cTransfer probeTouch(TOUCH_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer probeEmpty(EMPTY_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer readMode(TOUCH_ADDRESS, &DEVICE_MODE, 1, &modeByte, 1, [](uint32_t errors) {
@@ -76,7 +90,35 @@ static io::I2cTransfer readTouch(TOUCH_ADDRESS, &TD_STATUS, 1, touchBytes, TOUCH
                                      }
                                  });
 
+static void testNoAnswer() {
+    char seen[64];
+    const uint32_t empty = io::wireBus.requestAndWait(probeWireEmpty);
+    const uint32_t angle = io::wireBus.requestAndWait(readAngle);
+    Serial.printf("0x%02x: errors 0x%lx; angle read: errors 0x%lx\n", WIRE_EMPTY_ADDRESS, empty,
+                  angle);
+    if ((empty & NO_ANSWER) == 0 || angle != 0) {
+        snprintf(seen, sizeof seen, "0x%lx and 0x%lx", empty, angle);
+        test::fail(seen, "the missing answer and 0");
+        return;
+    }
+    test::pass();
+}
+
 static void testProbe() {
+    char seen[64];
+    const uint32_t answered = io::wireBus.requestAndWait(probeRotary);
+    const uint32_t empty = io::wireBus.requestAndWait(probeWireEmpty);
+    Serial.printf("0x%02x: errors 0x%lx; 0x%02x: errors 0x%lx\n", ROTARY_ADDRESS, answered,
+                  WIRE_EMPTY_ADDRESS, empty);
+    if (answered != 0 || (empty & NO_ANSWER) == 0) {
+        snprintf(seen, sizeof seen, "0x%lx and 0x%lx", answered, empty);
+        test::fail(seen, "0 and the missing answer");
+        return;
+    }
+    test::pass();
+}
+
+static void testWire2Probe() {
     char seen[64];
     const uint32_t answered = io::wire2Bus.requestAndWait(probeTouch);
     const uint32_t empty = io::wire2Bus.requestAndWait(probeEmpty);
@@ -224,7 +266,9 @@ static void testHeldLow() {
 }
 
 static const Test TESTS[] = {
-    {"i2c-bus.wire2-probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testProbe, nullptr},
+    {"i2c-bus.no-answer", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testNoAnswer, nullptr},
+    {"i2c-bus.probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testProbe, nullptr},
+    {"i2c-bus.wire2-probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWire2Probe, nullptr},
     {"i2c-bus.wire2-turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testTurns, nullptr},
     {"i2c-bus.wire2-repeat", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRepeat, nullptr},
     {"i2c-bus.wire2-wait-timeout", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWaitTimeout, nullptr},
