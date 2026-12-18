@@ -33,10 +33,16 @@ describe.skipIf(!built)("checkConfig", () => {
     expect(check("- 1\n- 2\n")[0].broken).toBe(true);
   });
 
-  it("names a key that stands twice without calling the file broken", () => {
+  it("calls a file with a key that stands twice broken, as YAML forbids it", () => {
     const problems = check("servo:\n  end_deg: 40\n  end_deg: 35\n");
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toMatchObject({ line: 3, broken: false });
+    expect(problems[0]).toMatchObject({ line: 3, broken: true });
+  });
+
+  it("names a key with a dot without calling the file broken", () => {
+    const problems = check("servo:\n  \"end.deg\": 40\n  start_deg: 5\n");
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ line: 2, broken: false });
   });
 
   it("calls a file past the largest size broken", () => {

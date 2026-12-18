@@ -37,10 +37,11 @@
 // drives the pin while the Teensy is off. The sensor's emitter pulses in infrared while a test
 // runs.
 //
-// build keeps its two values and the bench in RAM2, which a restart leaves as it is, so the tests
-// after it find them until the power goes.
+// build keeps its two values and the bench in the EEPROM, so the tests after it find them across
+// restarts, until build runs again.
 
 #include <Arduino.h>
+#include <EEPROM.h>
 #include <stdio.h>
 #include <new>
 // FastLED's fl/gfx/colorutils.h turns warnings off twice and back on once, so without
@@ -96,7 +97,8 @@ constexpr uint16_t FULL_BALL = 100;
 constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr uint32_t STEP_TIMEOUT_MS = 120000;
 constexpr uint32_t ASK_MS = 120000;
-constexpr uint32_t BUILT_MAGIC = 0x49524231;   // marks the build values in RAM2 as written
+constexpr uint32_t BUILT_MAGIC = 0x49524231;   // marks the build values in the EEPROM as written
+constexpr int BUILT_AT = 64;                   // their address in the EEPROM, clear of ir-view's
 constexpr float CLEAR_OVER_NOISE = 1.5f;       // ir-sensing.md, Build step: clear against noise
 constexpr float BALL_RISE = 2.0f;              // build: a ball lies on the sensor from this rise on
 constexpr float STABLE_SHARE = 0.05f;          // build: two surveys this close count as settled
@@ -116,14 +118,14 @@ using test::lighting;
 using test::screen;
 using test::videoPlayer;
 
-/// The build values of the bench's sensor, which a restart leaves in RAM2.
-struct alignas(32) BuiltValues {
+/// The build values of the bench's sensor, which the EEPROM keeps over a restart.
+struct BuiltValues {
     uint32_t magic;
     uint16_t clearSteps;
     uint16_t ballSteps;
     bool small;   // the small bench: the sensor straight on the Teensy, without a converter
 };
-DMAMEM static BuiltValues built;
+static BuiltValues built;
 
 // The small bench reads through the Teensy's ADC. A driver keeps the phases it was made with, so
 // that bench needs phases and drivers of its own kind here.
@@ -655,8 +657,9 @@ static bool surveyUntil(IrSensing& driver, float level, bool above, IrSurvey& re
 // Begins the shared driver once with the build values of the bench's channel, and has the device
 // monitor watch it. Skips the test without build values.
 static bool sharedReady() {
+    EEPROM.get(BUILT_AT, built);
     if (built.magic != BUILT_MAGIC) {
-        test::skip("no build values in RAM2, so ir-sensing.build has to run first");
+        test::skip("no build values in the EEPROM, so ir-sensing.build has to run first");
         return false;
     }
     sensing = built.small ? &smallSensing() : &irSensing;
@@ -772,8 +775,18 @@ static void testBuild() {
         return;
     }
     built = {BUILT_MAGIC, uint16_t(clearSteps), uint16_t(ballSteps), small};
-    // The values have to stand in RAM2 itself before a restart, which drops the cache.
-    arm_dcache_flush(&built, sizeof built);
+    EEPROM.put(BUILT_AT, built);
+    BuiltValues written = {};
+    EEPROM.get(BUILT_AT, written);
+    if (written.magic != BUILT_MAGIC || written.clearSteps != built.clearSteps ||
+        written.ballSteps != built.ballSteps || written.small != built.small) {
+        snprintf(seen, sizeof seen, "clear_build %u, ball_build %u read back", written.clearSteps,
+                 written.ballSteps);
+        snprintf(wanted, sizeof wanted, "clear_build %u, ball_build %u", built.clearSteps,
+                 built.ballSteps);
+        test::fail(seen, wanted);
+        return;
+    }
     test::step("take the ball off the track");
     IrSurvey after = {};
     if (!surveyUntil(driver, (clear.mean + ball.mean) / 2.0f, false, after)) {
@@ -781,6 +794,24 @@ static void testBuild() {
     }
     Serial.printf("build values: clear_build %u, ball_build %u\n", built.clearSteps,
                   built.ballSteps);
+    test::restart();
+}
+
+// Fails the test unless build values come back from the EEPROM after the restart, marked as
+// written and inside the range build accepts.
+static void resumeBuild() {
+    EEPROM.get(BUILT_AT, built);
+    if (built.magic != BUILT_MAGIC || built.clearSteps < 1 ||
+        built.ballSteps > IrPhases::FULL_SCALE || built.ballSteps <= built.clearSteps) {
+        snprintf(seen, sizeof seen, "magic %08lx, clear_build %u, ball_build %u",
+                 static_cast<unsigned long>(built.magic), built.clearSteps, built.ballSteps);
+        snprintf(wanted, sizeof wanted, "magic %08lx and the values build wrote",
+                 static_cast<unsigned long>(BUILT_MAGIC));
+        test::fail(seen, wanted);
+        return;
+    }
+    Serial.printf("build values after the restart: clear_build %u, ball_build %u\n",
+                  built.clearSteps, built.ballSteps);
     test::pass();
 }
 
@@ -1010,7 +1041,7 @@ static const Test TESTS[] = {
     {"ir-sensing.overhead", RunsOn::TEENSY, LOAD_LIMIT_S, LOAD_SOAK_LIMIT_S, testOverhead, nullptr},
     {"ir-sensing.small-clock", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testSmallClock, nullptr},
     {"ir-sensing.small-signal", RunsOn::BENCH, LIMIT_S, LIMIT_S, testSmallSignal, nullptr},
-    {"ir-sensing.build", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBuild, nullptr},
+    {"ir-sensing.build", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBuild, resumeBuild},
     {"ir-sensing.pass", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testPass, nullptr},
     {"ir-sensing.dwell", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testDwell, nullptr},
     {"ir-sensing.room-light", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testRoomLight, nullptr},

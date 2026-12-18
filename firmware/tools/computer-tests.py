@@ -151,12 +151,15 @@ def main():
     for name in names:
         pending.put(name)
 
-    # The runs would otherwise install the libraries into the shared folder at the same time.
+    # The runs would otherwise install the libraries into the shared folder at the same time. The
+    # pre scripts of platformio.ini would also write the fonts and the generated headers into
+    # firmware/src at the same time. Four runs that converted the fonts at once left them broken.
+    # The target idedata installs the libraries and runs the pre scripts once, without compiling.
     start = time.monotonic()
-    install = subprocess.run([sys.executable, "-m", "platformio", "pkg", "install", "-e", ENV],
-                             cwd=ROOT, capture_output=True, text=True)
-    if install.returncode != 0:
-        sys.stderr.write(install.stdout + install.stderr)
+    prepare = subprocess.run([sys.executable, "-m", "platformio", "run", "-e", ENV,
+                              "-t", "idedata"], cwd=ROOT, capture_output=True, text=True)
+    if prepare.returncode != 0:
+        sys.stderr.write(prepare.stdout + prepare.stderr)
         return 2
 
     print(f"{len(names)} programs on {workers} workers, {compile_jobs} compiler jobs each",
