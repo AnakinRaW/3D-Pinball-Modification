@@ -93,7 +93,6 @@ function metrics(p, m) {
     chip(m.fitOK, 'Block fits the phase, jitter included', f0(m.tbud + m.guard) + ' of ' + f0(p.T) + ' µs'),
     chip(m.signOK, 'Every read is past its sign inversion', f0(m.worst.t) + ' vs ' + f0(m.worst.tz) + ' µs'),
     chip(m.readOK, 'Pass delivers enough readings', m.reads + ' of ' + p.k),
-    chip(m.perfOK, 'Read performance carries a wrong τ', f0(m.swFirst * 100) + ' of ' + f0(IRTM.PERF_MIN * 100) + ' %'),
     chip(m.swFirst >= IRTM.AIM_F ? true : null, 'Settling reaches the target', f0(m.swFirst * 100) + ' of ' + f0(IRTM.AIM_F * 100) + ' %'),
     chip(m.acqNeed <= m.acqWin, 'Converter acquires in its window', f1(m.acqNeed) + ' of ' + f1(m.acqWin) + ' µs'),
     chip(m.relOK, 'Release threshold clears the clear track', f1(m.chans.length ? Math.min(...m.chans.map(c => c.relS - c.clrS)) : 0) + ' of ' + f1(2 * m.noise) + ' steps'),

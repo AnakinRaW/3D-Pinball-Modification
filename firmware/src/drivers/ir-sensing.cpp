@@ -460,6 +460,19 @@ bool IrSensing::calibration(uint8_t channel, IrCalibration& result) const {
     return true;
 }
 
+void IrSensing::update() {
+    const uint32_t missedNow = phases.missed();
+    const uint32_t now = millis();
+    if (missedNow == missedWarned || (warned && now - warnedMs < MISSED_WARNING_MS)) {
+        return;
+    }
+    logWarning("ir", "the phases left out %" PRIu32 " readings, since their phase ended first",
+               missedNow - missedWarned);
+    missedWarned = missedNow;
+    warnedMs = now;
+    warned = true;
+}
+
 void IrSensing::onPhase(void* self, bool lit, const uint16_t* readings, uint8_t read) {
     static_cast<IrSensing*>(self)->takePhase(lit, readings, read);
 }
