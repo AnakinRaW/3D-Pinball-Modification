@@ -68,7 +68,7 @@ constexpr uint16_t IR_CLEAR = 20;   // a ball sensor's value over a clear track
 // Two ball sensors, of which channel 9 is recorded.
 constexpr char CONFIG[] = R"(ir:
   channels:
-    - {channel: 4, order: 0, name: Scoop}
+    - {channel: 4, order: 0, sensor: scoop}
     - {channel: 9, clear_build: 20, ball_build: 100, order: 1}
 )";
 

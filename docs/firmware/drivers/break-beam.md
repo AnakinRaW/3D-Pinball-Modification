@@ -4,9 +4,9 @@ The driver watches the break beam sensor at the ball drain and publishes an even
 
 ## Ball Sensing
 
-The beam sits on the IR board's channel that the machine config marks `drain`, which the [IR driver](ir-sensing.md) reads. The IR driver hands every change of that channel's state to this driver from the converters' interrupt, and this driver publishes the event there. The drain's channel reports a ball after one reading past its threshold. This driver reports a break only when the beam had been clear for at least 10 ms before it, so the flicker at the beam's edge as a ball enters or leaves counts as one crossing.
+The beam sits on the IR board's channel whose entry in the machine config names the sensor `drain`, which the [IR driver](ir-sensing.md) reads. The IR driver hands every change of that channel's state to this driver from the converters' interrupt, and this driver publishes the event there. The drain's channel reports a ball after one reading past its threshold. This driver reports a break only when the beam had been clear for at least 10 ms before it, so the flicker at the beam's edge as a ball enters or leaves counts as one crossing.
 
-Without an entry marked `drain` the driver does not begin, and no drained ball is seen.
+Without an entry that names `drain` the driver does not begin, and no drained ball is seen.
 
 ## Driver events
 

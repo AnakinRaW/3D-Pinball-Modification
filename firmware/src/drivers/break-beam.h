@@ -1,7 +1,7 @@
 // Reports every ball that leaves play through the drain. The beam across the drain sits on the IR
-// board's channel that ir.channels marks drain. The IR driver tells this driver every break and
-// every clear beam from the converters' interrupt, and this driver publishes BALL_DRAINED there,
-// so no ball passes unseen however busy the main loop is.
+// board's channel whose entry of ir.channels names the drain. The IR driver tells this driver every
+// break and every clear beam from the converters' interrupt, and this driver publishes BALL_DRAINED
+// there, so no ball passes unseen however busy the main loop is.
 //
 // The driver also reports the beam failed once it has stayed broken far longer than a passing
 // ball keeps it broken.
@@ -27,16 +27,17 @@ public:
     /// Creates a driver that takes the beam from @p ir and publishes into @p queue.
     ///
     /// @param queue  The event queue that begin() attaches BALL_DRAINED to.
-    /// @param ir     The IR driver whose channel marked drain carries the beam.
+    /// @param ir     The IR driver whose channel for the drain carries the beam.
     BreakBeamDriver(EventQueue& queue, IrSensing& ir) : queue(queue), ir(ir) {}
 
-    /// Listens to the IR channel marked drain and publishes BALL_DRAINED from then on.
+    /// Listens to the IR channel for the drain and publishes BALL_DRAINED from then on.
     ///
     /// A break counts as a ball only after the beam has been clear for DEAD_US, so the flicker at
     /// the beam's edge as a ball enters or leaves gives one event. A second call returns what the
     /// first returned.
     ///
-    /// @return  False when no entry of ir.channels is marked drain, when the event queue takes no
+    /// @return  False when no entry of ir.channels with figures names the drain, when the event
+    /// queue takes no
     ///          further queue, or when another break beam driver has begun, which holds the IR
     ///          driver's one listener.
     /// @note    The main task calls it before the main loop, after the IR driver's begin().

@@ -11,12 +11,20 @@ constexpr const char* CHANNEL = "channel";   // the fields of an entry of ir.cha
 constexpr const char* CLEAR_BUILD = "clear_build";
 constexpr const char* BALL_BUILD = "ball_build";
 constexpr const char* ORDER = "order";
-constexpr const char* NAME = "name";
+constexpr const char* SENSOR = "sensor";
 constexpr uint32_t CYCLE_PHASES = 2;   // a lit phase and a dark one give a channel its value
 constexpr uint32_t US_PER_MS = 1000;
 constexpr int32_t PERCENT = 100;
 constexpr int32_t RUNNING_MAX = PERCENT - 1;   // a measurement shows 100 only once it arrived
 constexpr const char* RESTART_FIRST = "Restart the machine first.";
+constexpr size_t SENSOR_NAME_CHARS = 16;   // the longest name ir.channels gives, with room
+/// What the operator test calls each sensor, in the order of IrSensor. NONE has no title.
+constexpr const char* SENSOR_TITLES[] = {
+    "",       "Drain",  "Exit",     "Scoop",    "Top lane 1", "Top lane 2", "Top lane 3", "Ramp 1",
+    "Ramp 2", "Ramp 3", "Inlane 1", "Inlane 2", "Inlane 3",   "Inlane 4",   "Orbit",
+};
+static_assert(sizeof SENSOR_TITLES / sizeof SENSOR_TITLES[0] == size_t(IrSensor::COUNT),
+              "every sensor has a title");
 }   // namespace
 
 static_assert(SensorRecording::SENSORS == IrSensing::CHANNELS, "a sensor for each channel");
@@ -35,10 +43,11 @@ void IrRecorder::begin() {
         }
         const uint8_t c = uint8_t(*channel);
         entryOf[c] = uint8_t(i);
-        snprintf(at, sizeof at, "%s.%u.%s", ConfigKey::IR_CHANNELS, unsigned(i), NAME);
-        if (!config.text(at, names[c], NAME_CHARS)) {
-            names[c][0] = '\0';
-        }
+        snprintf(at, sizeof at, "%s.%u.%s", ConfigKey::IR_CHANNELS, unsigned(i), SENSOR);
+        char name[SENSOR_NAME_CHARS];
+        const IrSensor sensor =
+            config.text(at, name, sizeof name) ? irSensorNamed(name) : IrSensor::NONE;
+        snprintf(names[c], NAME_CHARS, "%s", SENSOR_TITLES[size_t(sensor)]);
     }
 }
 

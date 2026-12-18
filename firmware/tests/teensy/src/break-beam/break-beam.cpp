@@ -12,8 +12,8 @@
 //
 // The first test that runs measures the beam: clear, with a ball in it and clear again, as a
 // person sets it up. The input whose value falls with the ball is the beam, and its two values
-// become its build values. An IR driver with that entry marked drain then carries the break beam
-// driver. Both are made here, since the shared ones read the converters. The firmware's device
+// become its build values. An IR driver with that entry naming the drain then carries the break
+// beam driver. Both are made here, since the shared ones read the converters. The firmware's device
 // monitor watches the break beam driver, and both drivers publish into the firmware's event queue.
 
 #include <Arduino.h>
@@ -127,7 +127,8 @@ static bool ready() {
     }
     measured = true;
     IrSensing& surveyor = *new (surveyorRoom) IrSensing(smallPhases, events);
-    const IrChannelEntry blank[INPUTS] = {{0, 0, 0, 0, false}, {1, 0, 0, 1, false}};
+    const IrChannelEntry blank[INPUTS] = {{0, 0, 0, 0, IrSensor::NONE, false},
+                                          {1, 0, 0, 1, IrSensor::NONE, false}};
     surveyor.configure(blank, INPUTS);
     if (!surveyor.begin()) {
         test::fail("the surveyor's begin() false", "true");
@@ -159,8 +160,8 @@ static bool ready() {
                   hundredths(clear[input]), hundredths(ball));
     smallPhases.end();
     IrSensing& sensing = *new (sensingRoom) IrSensing(smallPhases, events);
-    const IrChannelEntry entry = {input, uint16_t(lroundf(clear[input])), uint16_t(lroundf(ball)),
-                                  0, true};
+    const IrChannelEntry entry = {
+        input, uint16_t(lroundf(clear[input])), uint16_t(lroundf(ball)), 0, IrSensor::DRAIN, true};
     sensing.configure(&entry, 1);
     if (!sensing.begin()) {
         test::fail("the IR driver's begin() false", "true");

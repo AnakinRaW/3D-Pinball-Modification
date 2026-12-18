@@ -19,8 +19,8 @@ FLASHMEM bool BreakBeamDriver::begin() {
         return false;
     }
     uint8_t channel = 0;
-    if (!ir.drain(channel)) {
-        logWarning("break-beam", "no entry of ir.channels is marked drain");
+    if (!ir.channelOf(IrSensor::DRAIN, channel)) {
+        logWarning("break-beam", "no entry of ir.channels names the drain");
         return false;
     }
     if (!queue.attach(storage, QUEUE_DEPTH, out)) {

@@ -158,8 +158,12 @@ void setup() {
     // An entry without build values registers the channel, which is then read and surveyed.
     IrChannelEntry entries[COUNT] = {};
     for (uint8_t i = 0; i < COUNT; ++i) {
-        entries[i] = {CHANNELS[i], hasValues ? built.clearSteps[i] : uint16_t(0),
-                      hasValues ? built.ballSteps[i] : uint16_t(0), i, CHANNELS[i] == DRAIN};
+        const uint16_t clear = hasValues ? built.clearSteps[i] : uint16_t(0);
+        const uint16_t ball = hasValues ? built.ballSteps[i] : uint16_t(0);
+        // The drain's beam is inverted: a ball lowers its value.
+        entries[i] = {
+            CHANNELS[i], clear, ball, i, CHANNELS[i] == DRAIN ? IrSensor::DRAIN : IrSensor::NONE,
+            ball < clear};
     }
     driver.configure(entries, COUNT);
     if (!driver.begin()) {

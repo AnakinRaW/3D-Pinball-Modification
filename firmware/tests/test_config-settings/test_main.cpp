@@ -311,8 +311,10 @@ static void testValues() {
             "  speed_deg_s: 80\n"
             "ir:\n"
             "  channels:\n"
-            "    - { channel: 3, clear_build: 180, ball_build: 720, order: 1 }\n"
-            "    - { channel: 11, clear_build: 0, ball_build: 1023, order: 0, drain: true }\n");
+            "    - { channel: 3, clear_build: 180, ball_build: 720, order: 1, sensor: scoop }\n"
+            "    - { channel: 11, clear_build: 1023, ball_build: 0, order: 0, sensor: drain,\n"
+            "        inverted: true }\n"
+            "    - { channel: 5, clear_build: 20, ball_build: 90, order: 2 }\n");
     const SolenoidDriver::Settings coils = solenoidSettings(rig.config);
     const uint32_t wantMs[COILS] = {5, 20, 35, 50};
     TEST_ASSERT_EQUAL_UINT32_ARRAY(wantMs, coils.pullMs, COILS);
@@ -330,17 +332,22 @@ static void testValues() {
     TEST_ASSERT_EQUAL_UINT8(45, servo.endDeg);
     TEST_ASSERT_EQUAL_UINT32(80, servo.speedDegS);
     IrChannelEntry ir[IrSensing::CHANNELS];
-    TEST_ASSERT_EQUAL_UINT8(2, irChannels(rig.config, ir));
+    TEST_ASSERT_EQUAL_UINT8(3, irChannels(rig.config, ir));
     TEST_ASSERT_EQUAL_UINT8(3, ir[0].channel);
     TEST_ASSERT_EQUAL_UINT16(180, ir[0].clearBuild);
     TEST_ASSERT_EQUAL_UINT16(720, ir[0].ballBuild);
     TEST_ASSERT_EQUAL_UINT8(1, ir[0].order);
-    TEST_ASSERT_FALSE(ir[0].drain);
+    TEST_ASSERT_TRUE(ir[0].sensor == IrSensor::SCOOP);
+    TEST_ASSERT_FALSE(ir[0].inverted);
     TEST_ASSERT_EQUAL_UINT8(11, ir[1].channel);
-    TEST_ASSERT_EQUAL_UINT16(0, ir[1].clearBuild);
-    TEST_ASSERT_EQUAL_UINT16(1023, ir[1].ballBuild);
+    TEST_ASSERT_EQUAL_UINT16(1023, ir[1].clearBuild);
+    TEST_ASSERT_EQUAL_UINT16(0, ir[1].ballBuild);
     TEST_ASSERT_EQUAL_UINT8(0, ir[1].order);
-    TEST_ASSERT_TRUE(ir[1].drain);
+    TEST_ASSERT_TRUE(ir[1].sensor == IrSensor::DRAIN);
+    TEST_ASSERT_TRUE(ir[1].inverted);
+    // An entry without a sensor serves none and is not inverted.
+    TEST_ASSERT_TRUE(ir[2].sensor == IrSensor::NONE);
+    TEST_ASSERT_FALSE(ir[2].inverted);
 }
 
 static void testClamp() {

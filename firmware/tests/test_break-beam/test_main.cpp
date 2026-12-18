@@ -3,7 +3,7 @@
 // a fake IrPhases reads a reflective sensor and the beam, and a test feeds it the beam's values
 // phase by phase, as the converters' interrupt would.
 //
-//   no-drain       a driver whose IR driver marks no channel drain fails to begin and warns
+//   no-drain       a driver whose IR driver gives the drain no channel fails to begin and warns
 //   no-queue       a driver whose event queue takes no further queue fails to begin and warns
 //   at-start       begin() takes the drain's channel, and a beam broken at the start fails 5 s
 //                  later
@@ -86,8 +86,8 @@ static bool logged(const char* line) {
     return logA.content.find(line) != std::string::npos;
 }
 
-// An IR driver on a fake IrPhases: a reflective sensor on SENSOR and, where drain is set, the beam
-// on IR_BEAM.
+// An IR driver on a fake IrPhases: a reflective sensor on SENSOR and the beam on IR_BEAM, which
+// serves the drain where drain is set.
 struct IrBench {
     EventQueue events;
     IrPhases phases;
@@ -101,8 +101,9 @@ struct IrBench {
         }
         value[IR_BEAM] = IR_LIT;
         phases.onIdle = [this] { cycle(); };
-        const IrChannelEntry entries[] = {{SENSOR, SENSOR_CLEAR, SENSOR_BALL, 0, false},
-                                          {IR_BEAM, IR_LIT, IR_CUT, 1, drain}};
+        const IrChannelEntry entries[] = {
+            {SENSOR, SENSOR_CLEAR, SENSOR_BALL, 0, IrSensor::SCOOP, false},
+            {IR_BEAM, IR_LIT, IR_CUT, 1, drain ? IrSensor::DRAIN : IrSensor::NONE, true}};
         ir.configure(entries, 2);
     }
 
@@ -161,7 +162,7 @@ static void testNoDrain() {
     BreakBeamDriver none(queue, plain.ir);
     GPT2_CNT = T0_US;
     TEST_ASSERT_FALSE(none.begin());
-    TEST_ASSERT_TRUE(logged(" W break-beam no entry of ir.channels is marked drain\n"));
+    TEST_ASSERT_TRUE(logged(" W break-beam no entry of ir.channels names the drain\n"));
     uint8_t channel = 0;
     TEST_ASSERT_FALSE(none.irChannel(channel));
     TEST_ASSERT_FALSE(none.blocked());
