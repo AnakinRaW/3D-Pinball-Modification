@@ -44,9 +44,9 @@ D         a ball's dwell over a sensor            = 3 ms, estimated from the sto
 k         readings in a row a hit has to survive  = 2
 f_SPI     the rate the ADCs tick                  = 1.35 MHz
 t_conv    one channel, 24 ticks, three bytes      = 17.78 µs
-t_ovh     the firmware's cost per channel     = 2 µs, reserved, assumed
-t_inv     the earliest a channel may be read, τ · ln 2 = 48.5 µs
-jit       reserve kept at the end of the phase     = 10 µs, a placeholder
+t_ovh     the firmware's cost per channel     = 2 µs reserved, 0.95 µs measured under load
+t_inv     the earliest a channel may be read          = 77 µs, the slowest sensor's half step, measured
+jit       reserve kept at the end of the phase     = 10 µs, unused under load, where blocks ended by 570 µs
 N         channels registered with the driver
 t_budget  N · (t_conv + t_ovh), up to the next 10 µs    how long reading every channel takes
 t_first   T − t_budget − jit                     when sensor reading has to start
@@ -67,7 +67,7 @@ Between the two bounds, a longer phase leaves the sensors more time to settle an
 ```
 T_max     = 3 ms / 5, down to the next 10 µs               = 600 µs
 t_budget  = 16 · (17.78 µs + 2 µs), up to the next 10 µs   = 320 µs
-range       320 µs + 48.5 µs + 10 µs ≤ 600 µs              holds, so sixteen channels fit
+range       320 µs + 77 µs + 10 µs ≤ 600 µs                holds, so sixteen channels fit
 T         = 600 µs, the longest phase in that range
 t_first   = 600 µs − 320 µs − 10 µs                        = 270 µs
 ```
@@ -91,7 +91,7 @@ At sixteen channels, the conversions hold the sensors' SPI bus for 320 µs of ev
 
 ### Reading sensor values
 
-The MCP3008 limits the SPI clock to **1.35 MHz**. One conversion takes 24 clocks at that rate, 17.78 µs. On top of its clock time, each conversion costs 2 µs for the chip's timing and for interrupting on completion.
+The MCP3008 limits the SPI clock to **1.35 MHz**. One conversion takes 24 clocks at that rate, 17.78 µs. On top of its clock time, the driver reserves 2 µs per conversion for the chip's timing and for interrupting on completion.
 
 LPSPI4 is the SPI bus of the converters, and the driver feeds it directly. LPSPI4's receive interrupt takes each conversion's reply and starts the next conversion. Once FreeRTOS has started, the driver sets that interrupt to the IR's priority in [`general-design.md`](../general-design.md#interrupts). The SPI library's asynchronous transfer attaches its DMA interrupt without a priority and gives the driver no access to that DMA channel. Its interrupt would therefore keep the priority that starting FreeRTOS gives every interrupt.
 
@@ -99,10 +99,7 @@ Every conversion runs as a separate transfer. The MCP3008 samples only when it i
 
 The driver starts a conversion only while `t_conv + t_ovh` still fits in what is left of the phase. The channels after the first one that does not fit go unread. The evaluation runs regardless.
 
-> [!WARNING]
-> ### TODO: measure `t_ovh`
->
-> Read all `N` channels, time the block with `ARM_DWT_CYCCNT`, and take `t_ovh = block / N − t_conv`. Measure under load and keep the maximum over a long run. The constraint is `t_ovh <= (T − jit − t_inv) / N − t_conv`.
+The driver times every read block with `ARM_DWT_CYCCNT`. `t_ovh` is the longest block under load divided by `N`, less `t_conv`. It has to stay within `(T − jit − t_inv) / N − t_conv`. Measured under load, it comes to 0.95 µs, inside the 2 µs the driver reserves.
 
 ## Calibration
 

@@ -168,7 +168,7 @@ A ball status change is reported once two readings in a row cross the same thres
 
 The driver is a state machine that a timer ticks. The tick keeps the measurement independent of the main loop and has to come on time.
 
-Every channel is read as late in the phase as it can be. The sensor is still settling after the LED switches, so a later reading carries more signal. The driver knows how many channels are fitted. At initialization it places the read block so that the block ends with the phase and does not extend into the next one. The block also must not start before `τ · ln 2` into the phase. τ is the settling time constant of the sensor. Before that instant a channel still carries more of the previous phase than of this one.
+Every channel is read as late in the phase as it can be. The sensor is still settling after the LED switches, so a later reading carries more signal. The driver knows how many channels are fitted. At initialization it places the read block so that the block ends with the phase and does not extend into the next one. The block also must not start before every sensor has passed half of its step after the LED switches. Before that instant a channel still carries more of the previous phase than of this one. The slowest sensor on the bench passes it 77 µs into the phase.
 
 The stock machine limits how long a phase may be. Its emitter pulses with a measured 3 ms period. It needs both halves of that period to tell a ball from ambient light. A ball it catches therefore stays over the sensor for at least one full period.
 
@@ -363,12 +363,6 @@ The QRE1113 keeps 220 Ω, where its jump stands far above the noise. The OPB608A
 #### The new sensor boards get no collector resistor
 
 This design reads the node with a converter where the stock board drives a transistor base, so the 1.585 kΩ has no job here. The three boards from the stock machine keep theirs. They give up roughly 25 % of read performance and in exchange already fit in the machine.
-
-## TODOs
-
-On the finished system:
-
-- Time the firmware's per-conversion overhead; the phase allows 15.9 µs per channel at sixteen channels.
 
 ## Appendix: derivations
 
@@ -639,14 +633,15 @@ frame           an SPI port moves whole bytes, and section 6.1
 per conversion  24 clocks / 1.35 MHz                     = 17.78 µs
 block           N × 17.78 µs, at N = 16                  =  284 µs
                                 at N = 8                 =  142 µs
-budget          plus 2 µs per conversion for the firmware's own
-                overhead, which docs/firmware/drivers/ir-sensing.md
-                puts to a measurement                    =  320 µs at N = 16
+budget          plus 2 µs per conversion reserved for the
+                firmware's overhead, measured at 0.95 µs
+                under load                               =  320 µs at N = 16
 phase           600 µs, from the dwell, below
 first read      phase − budget − 10 µs of start jitter   =  270 µs at N = 16
-                τ · ln 2 = 48.5 µs is the ceiling on the sign
-                inversion, so the phase a board needs is
-                t_budget + 48.5 µs, which holds to N = 27 at this phase
+                the slowest sensor passes half its step 77 µs
+                after its LED switches, measured, so the phase a
+                board needs is t_budget + 77 µs, which holds to
+                N = 25 at this phase
 ```
 
 The datasheet's throughput figures pair 3.6 MHz with 200 ksps and 1.35 MHz with 75 ksps, so a conversion takes 18 clocks. That is the converter's ceiling with no clock wasted. A byte-oriented port spends 24.
@@ -695,6 +690,8 @@ Settling          τ at the fitted pull-down, measured       =   70 µs
 ### τ is measured, and Figure 6 is what it confirms
 
 The two readings of the datasheet stand a factor of 3.4 apart. Scaling the 100 µs maximum at 1 kΩ linearly with the load gives 214 µs. Figure 6 plots response time against load resistance on log axes. It rises from 52 µs at 1 kΩ to 94 µs at 10 kΩ, a factor of 1.8 where the linear scaling takes a factor of ten. Carrying the same maximum along that shape gives 62 µs at the 71 µs the curve reads there. A falling edge at the node with a ball on the track puts τ at 53 µs, so Figure 6 holds and the linear scaling does not. Every figure below takes 70 µs, the reading rounded up to the next ten.
+
+A sweep of the read instant through the phase measured each sensor kind at the 4.7 kΩ pull-down. The ball rested in a hole above the sensor, as it does in the machine. The slowest edge, a QRE1113 switching off, took τ = 62 µs, so the 70 µs covers every kind. The OPB608A follows no single τ. It reads no change for the first 30 µs after its LED switches on and passes half of its step only at 77 µs, later than τ · ln 2 puts that instant. The phase's lower bound therefore takes the 77 µs.
 
 ### The swing is the periodic one, not a single step
 
@@ -796,12 +793,12 @@ gate    upper                t = Q_g × 2R / 3.3 V ≤ 221 µs, the first
                              100 nA × 1 MΩ = 100 mV
 
 600 µs lower                 the block has to end with the phase and start
-phase                        past the sign inversion, which τ · ln 2 caps
-                             at                                           = 48.5 µs
-                             t_budget plus that, at N = 16                =  379 µs
+phase                        past the half step of the slowest sensor,
+                             measured at                                  = 77 µs
+                             t_budget plus that, at N = 16                =  407 µs
                              t_budget rounds up to the next 10 µs, so the
-                             firmware holds while 16 · (17.78 + overhead) ≤ 540 µs:
-                             t_ovh                                        ≤ 15.9 µs
+                             firmware holds while 16 · (17.78 + overhead) ≤ 510 µs:
+                             t_ovh                                        ≤ 14.0 µs
         upper                a value spans three phases, the dark before
                              the lit and the dark of the cycle after, and
                              two consecutive values share the middle one,
