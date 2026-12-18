@@ -855,6 +855,31 @@ The program `hit-targets` checks the [hit targets component](components/hit-targ
 | `idle` | Teensy | Begin with every contact open and run the main loop's passes for two seconds | No target is reported failed |
 | `stuck` | bench | Hold E-6 at GND for longer than the hold time, then let go | Bell 1 is reported failed as part 2 with code 0, between the hold time and one check of the monitor after its closure, and recovered once the wire lets go |
 
+### Drain
+
+The program `drain` checks the [drain component](components/drain.md). Its computer tests run the contact driver and the port expander on a fake I²C bus, a configured IR driver that names the drain's and the exit's channels, and the servo's fake, which notes its target. A test runs the main loop's passes.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `at-start` | computer | Begin the contact driver with the front foil closed, hand the component a closure before its first update, then run the first pass | Neither the closure nor the first pass gives an event, and `stored()` gives 1 |
+| `stored` | computer | Close the front foil, then the back foil, rock the back ball off its foil and back, then close both foils of an empty store in one read | Each ball gives `BALL_STORED` with the balls stored and the time of its closure, the rocking ball gives nothing, and the two balls in one read give two events, 1 and 2 |
+| `release` | computer | Release from an empty store, then from a full one, release again while it runs, let the exit see the ball and let the separator return, then release the last ball and store a new one | The empty store refuses. The release moves the separator to its end position, a second release is refused, and the exit's ball gives `BALL_RELEASED` with the balls left and moves the separator back. The release lasts until the separator's travel has passed, and the new ball counts as the first |
+| `release-failed` | computer | Release a ball the exit never sees | `RELEASE_FAILED` comes at the separator's travel plus the roll time and moves the separator back, and a later exit ball gives nothing |
+| `other-events` | computer | Feed `BALL_DRAINED`, the beam's and an idle exit's readings, another sensor's ball, a hit target's closure and a coil's hit | `BALL_DRAINED` goes through with source and payload 0, the readings of the beam and the exit give nothing, and the other events go on |
+| `lamp` | computer | Light the drain lamp | Its LED lights alone |
+
+### Scoop
+
+The program `scoop` checks the [scoop component](components/scoop.md). Its computer tests run the IR driver on a fake IrPhases and the solenoid driver on the fake pins and timer, on lamps whose frames a fake lighting driver keeps.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `ball` | computer | Put a ball over the scoop's channel, let it rest, then take it away | The ball gives `BALL_IN_SCOOP`, `holding()` and `heldMs()` follow the IR driver's state, and the release gives `BALL_LEFT_SCOOP` with the milliseconds it rested |
+| `other-events` | computer | Put a ball over another sensor's channel, then feed a coil's hit with the scoop channel's number | Both events go on without a pinball event |
+| `no-channel` | computer | Start an IR driver whose entry for the channel names no sensor, and put a ball over it | Every event goes on, and no ball rests in the scoop |
+| `fire` | computer | Fire before the solenoid driver has begun, then after, twice in a row and once after the cool-down | The driver that has not begun pulls nothing. The scoop's coil pulls once, the second call is refused, and the call after the cool-down pulls again. No other coil pulls |
+| `lamp` | computer | Light the scoop lamp | Its LED lights alone |
+
 ### Sounds
 
 The program `sounds` checks the [sounds component](components/sounds.md). Its computer tests run it on a fake audio driver, whose channels are the driver's channels and play from a fake card. Its `Teensy` and `bench` tests run it on the audio driver, and its `Teensy` test listens through a tap behind the master gain, as the [audio](#audio) program does.

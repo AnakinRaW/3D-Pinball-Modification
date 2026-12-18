@@ -13,7 +13,7 @@ The game wants to ...
 
 ## Ball in the scoop
 
-The IR channel sees a ball resting in the scoop and reports it while it rests there.
+The IR channel whose entry in `ir.channels` names the sensor `scoop` sees a ball resting in the scoop and reports it while it rests there. Without such an entry the component sees no ball.
 
 ![Scoop with a resting ball and with its coil fired](scoop.svg)
 
@@ -23,31 +23,19 @@ The IR channel sees a ball resting in the scoop and reports it while it rests th
 
 `fire()` pulls the scoop's coil once. The coil's armature throws the ball out of the scoop. Gravity returns the armature. `fire()` pulls the coil whether a ball rests in the scoop or not, so a game can also fire it for show. It returns false while the coil is still on or cooling down, as the [solenoid driver](../drivers/solenoid.md#solenoid-protection) sets out.
 
-A ball that leaves the scoop raises `BallLeftScoop`. A ball still resting after a pull has not been thrown out. A game that wants it out fires again.
+A ball that leaves the scoop raises `BALL_LEFT_SCOOP`. A ball still resting after a pull has not been thrown out. A game that wants it out fires again.
 
 ## Scoop lamp
 
-`lamp(mode)` gives the game the scoop lamp, as the [lamps component](lamps.md#overlapping-effects) hands out every lamp.
+`lamp(layer)` gives the game the scoop lamp, as the [lamps component](lamps.md#overlapping-effects) hands out every lamp.
 
 ## Pinball events
 
 | Event | When | Payload |
 |---|---|---|
-| `BallInScoop` | the IR channel reports a ball arriving | none |
-| `BallLeftScoop` | the IR channel reports the ball gone | how long it stayed, in milliseconds |
+| `BALL_IN_SCOOP` | the IR channel reports a ball arriving | none |
+| `BALL_LEFT_SCOOP` | the IR channel reports the ball gone | how long it stayed, in milliseconds |
 
 ## Interface
 
-```cpp
-// the scoop with its IR channel, its unsensed coil and its lamp
-class Scoop : public Component {
-public:
-    // turns the channel's BALL_DETECTED into BallInScoop and its BALL_RELEASED into BallLeftScoop
-    bool     translate(const DriverEvent& in, PinballEvents& out) override;
-
-    bool     holding() const;     // gets whether a ball rests in the scoop
-    uint32_t heldMs() const;      // gets how long the ball has rested there, in milliseconds; 0 without one
-    bool     fire();              // pulls the coil once; false while it is still on or cooling down
-    Lamp     lamp(Layer layer);   // gets the scoop lamp for a mode's layer
-};
-```
+The interface stands in [`scoop.h`](../../../firmware/src/components/scoop.h).
