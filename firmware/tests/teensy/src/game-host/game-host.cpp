@@ -852,16 +852,34 @@ static bool redRuns() {
     return host.game() == &red && host.phase() != GameHost::Phase::STOPPED;
 }
 
-// Runs the main loop while a person looks at the menu, and reports whether RED ran throughout.
-static bool watchMenu(const char* text) {
+// Gets whether the game shows with neither the menu nor a page over it.
+static bool atGame() {
+    return screens.stage() == HostScreens::Stage::PLAYING && !screens.menuOpen();
+}
+
+// Runs the main loop while a person opens the menu and closes it again, so a question after it
+// finds no touch waiting. Notes in @p ran whether RED ran throughout.
+//
+// @return  False when the menu did not open, or the game did not show again, within STEPS_MS.
+static bool watchMenu(const char* text, bool& ran) {
     test::step(text);
-    bool ran = true;
-    const uint32_t t0 = millis();
-    while (millis() - t0 < STEPS_MS / 8) {
-        pump(0);
-        ran = ran && redRuns();
+    const auto watch = [&ran](bool open) {
+        return pumpUntil(
+            [&ran, open] {
+                ran = ran && redRuns();
+                return atGame() != open;
+            },
+            STEPS_MS);
+    };
+    if (!watch(true)) {
+        test::fail("the menu did not open", "the menu over the game");
+        return false;
     }
-    return ran;
+    if (!watch(false)) {
+        test::fail("the game did not show again", "the menu closed");
+        return false;
+    }
+    return true;
 }
 
 static void testFaultList() {
@@ -896,9 +914,11 @@ static void testFaultList() {
         test::fail("the rotary sensor does not count as failed", "failed once unplugged");
         return;
     }
-    ran = watchMenu("swipe the menu in, look at the tile Sea lion sensor among the warning lights, "
-                    "then close the menu") &&
-          ran;
+    if (!watchMenu("swipe the menu in, look at the tile Sea lion sensor among the warning lights, "
+                   "then close everything until the game shows again",
+                   ran)) {
+        return;
+    }
     const test::Answer failedShown = test::ask("did the tile Sea lion sensor show red?", ASK_MS);
     test::step("plug the rotary sensor's cable back in");
     if (!pumpUntil(
@@ -910,9 +930,11 @@ static void testFaultList() {
         test::fail("the rotary sensor stays failed", "working once it is back");
         return;
     }
-    ran = watchMenu("swipe the menu in again, look at the tile Sea lion sensor, then close the "
-                    "menu") &&
-          ran;
+    if (!watchMenu("swipe the menu in again, look at the tile Sea lion sensor, then close "
+                   "everything until the game shows again",
+                   ran)) {
+        return;
+    }
     const test::Answer workingShown = test::ask(
         "did the tile Sea lion sensor show green, and did the number count on throughout?", ASK_MS);
     if (failedShown != test::Answer::YES) {
