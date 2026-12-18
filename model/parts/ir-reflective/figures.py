@@ -301,6 +301,16 @@ for _k, _v in [("noise_qre_220", 0.5), ("noise_qre_100", 0.8), ("noise_opb_100",
                ("noise_sharp_100", 0.4)]:
     msr(_k, _v, "steps", src=_BENCH, group=_BG, section=_BG, stated="loose")
 
+# The noise of one value on the clear track under a flickering room light, read through the
+# converters. The start-up calibration measures it again on every start.
+_START = "At start-up"
+_ROOM = ("bench, a QRE1113 with 100 Ω on U1 CH0 in 1000 µs phases, 4 s runs, the emitter's "
+         "dark readings giving the room light and the driver's value its spread, the largest "
+         "of the runs without movement")
+msr("sigma_room", 0.52, "steps", src=_ROOM, group=_START, section=_START, stated="loose")
+msr("flicker_room", 10, "%", src=_ROOM + ", the 100 Hz amplitude against the mean room light",
+    group=_START, section=_START, stated="loose")
+
 # -- datasheet: onsemi QRE1113 ----------------------------------------------
 ds("vf_qre_typ", 1.2, "V", src="QRE1113 onsemi, V_F typical at I_F = 20 mA", sheet=QRE)
 ds("vf_qre_max", 1.6, "V", src="QRE1113 onsemi, V_F maximum at I_F = 20 mA", sheet=QRE)
@@ -1191,6 +1201,8 @@ _I("the board fits the module", "i_tot < i_module")
 _I("the measured firmware overhead fits what the phase allows",
    "t_ovh_measured <= knob_t_ovh_ceiling")
 _I("the overhead the firmware reserves covers the measured one", "t_ovh_measured <= t_ovh")
+_I("under a flickering room light the QRE1113's jump keeps the multiple of the noise the "
+   "calibration needs", "jump_qre_100 / sigma_room >= clear_over_noise_min")
 _I("one converter's channels fit the Teensy's 3V3 pin on the bench", "i_tot_bench < i_teensy_3v3")
 _I("every emitter survives the maximum its ambient allows",
    "i_led_worst < i_f_max_qre_at_t_a and i_led_worst_sharp < i_f_max_at_t_a "
