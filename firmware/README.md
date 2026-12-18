@@ -9,7 +9,6 @@ The firmware runs on the Teensy 4.1. Its design stands in [`docs/firmware/`](../
 | `tests/` | The tests of the firmware's code, with every Teensy test in the test image `tests/teensy/`. |
 | `bench/` | The measurement programs behind the bench figures. |
 | `tools/` | The build scripts and the sketches that prepare the bench. |
-| [`gist/`](gist/) | Code notes for the drivers and components. |
 
 ## Building
 
