@@ -7,6 +7,7 @@ import { GameList } from "../../../Games";
 import { focus } from "../../state";
 import { checked } from "./check";
 import { FlowView } from "./FlowView";
+import { EventsView } from "./EventsView";
 import { makingGame, stageView, type StageView } from "./rules-state";
 
 // the mode whose handlers the right panel shows, by its name
@@ -14,6 +15,7 @@ export const firmwareMode = signal<string | null>(null);
 
 const VIEWS: [StageView, string][] = [
   ["flow", "Flow"],
+  ["events", "Events"],
   ["card", "Card"],
 ];
 
@@ -61,7 +63,7 @@ export function FirmwareStage({ state }: { state: State }) {
     );
   }
   const rules = rulesOf();
-  const view = stageView.value === "card" ? "card" : "flow";
+  const view = stageView.value === "card" || stageView.value === "events" ? stageView.value : "flow";
   return (
     <div class="stage rules-stage" data-view={view}>
       <div class="rules-stagebar">
@@ -74,6 +76,7 @@ export function FirmwareStage({ state }: { state: State }) {
         </span>
       </div>
       {view === "flow" && <FlowView />}
+      {view === "events" && <EventsView />}
       {view === "card" && (
         <div class="rules-card">
           {(rules?.card ?? []).map((l, i) => (

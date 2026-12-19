@@ -352,6 +352,7 @@ val rulesOf(const GameDefinition& d) {
             l.set("take", h.take);
             l.set("afterMs", h.afterMs);
             l.set("actions", texts(d, h.actions));
+            l.set("at", place(h.at));
             handlers.call<void>("push", l);
         }
         e.set("handlers", handlers);

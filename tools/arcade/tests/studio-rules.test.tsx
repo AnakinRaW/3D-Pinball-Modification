@@ -279,6 +279,50 @@ describe("the Rules tab", () => {
       expect($(".rules-node.base")).not.toBeNull();
     });
 
+    it("lists the events several modes take and shows the picked event's modes by priority, a covered one marked", async () => {
+      await newGame("Comet Run", "empty");
+      const w = workspace.value!;
+      act(() => {
+        workspace.value = {
+          ...w,
+          files: {
+            ...w.files,
+            "modes/save.yml": "priority: 90\nstart_on: [ball_released]\ntimeout: 10s\non:\n  ball_drained: {do: ball.add, take: true}\n",
+            "modes/shield.yml": "priority: 40\nstart_on: [ball_released]\non:\n  ball_drained: score += 1\n",
+          },
+        };
+      });
+      await settle();
+      click($('[data-view="events"]'));
+      expect(stageView.value).toBe("events");
+      const names = $$(".rules-ev-name").map((b) => b.getAttribute("data-event"));
+      expect(names).toEqual(expect.arrayContaining(["ball_drained", "ball_released"]));
+      click($('.rules-ev-name[data-event="ball_drained"]'));
+      expect($(".rules-ev-stack")!.getAttribute("data-event")).toBe("ball_drained");
+      expect($$(".rules-ev-row").map((r) => r.getAttribute("data-cell"))).toEqual(["save|ball_drained", "shield|ball_drained"]);
+      expect($('[data-cell="shield|ball_drained"]')!.classList.contains("covered")).toBe(true);
+      expect($('[data-cell="shield|ball_drained"] [data-covered-by]')!.getAttribute("data-covered-by")).toBe("save");
+      expect($('[data-cell="save|ball_drained"]')!.classList.contains("warning")).toBe(true);
+      click($('[data-cell="shield|ball_drained"]'));
+      expect(openPath.value).toBe("modes/shield.yml");
+      expect(jump.value).toMatchObject({ path: "modes/shield.yml", line: 4 });
+      click($('.rules-ev-name[data-event="ball_released"]'));
+      expect($('[data-cell="save|ball_released"] .rules-ev-entry.start')).not.toBeNull();
+      click($('.rules-ev-name[data-event="ball_drained"]'));
+      expect($('[data-cell="save|ball_drained"] .rules-ev-actions')!.textContent).toBe("Adds a ball");
+      expect($('[data-cell="shield|ball_drained"] .rules-ev-actions')!.textContent).toBe("Adds to Score");
+      expect($('[data-cell="shield|ball_drained"] .rules-ev-entry')!.getAttribute("title")).toBe("score += 1");
+      const sharedCount = $$(".rules-ev-name").length;
+      click($('[data-action="events-all"]'));
+      expect($$(".rules-ev-name").length).toBeGreaterThan(sharedCount);
+      type($('[data-filter="events"]') as HTMLInputElement, "drain");
+      expect($$(".rules-ev-name").map((b) => b.getAttribute("data-event"))).toEqual(["ball_drained"]);
+      expect($('.rules-ev-name[data-event="ball_drained"] .rules-ev-label')!.textContent).toBe("Ball drained");
+      expect($('.rules-ev-name[data-event="ball_drained"]')!.getAttribute("title")).toBe("ball_drained");
+      type($('[data-filter="events"]') as HTMLInputElement, "ball drained");
+      expect($$(".rules-ev-name").map((b) => b.getAttribute("data-event"))).toEqual(["ball_drained"]);
+    });
+
     it("opens a mode's part of the Flow and goes back, and brings forward the paths through a mode", async () => {
       await newGame("Comet Run", "empty");
       const w = workspace.value!;
@@ -308,6 +352,22 @@ describe("the Rules tab", () => {
       click($('[data-crumb="all"]'));
       expect(drill.value).toEqual([]);
       expect($('[data-node="lone"]')).not.toBeNull();
+
+      type($('[data-filter="flow"]') as HTMLInputElement, "lon");
+      expect($('[data-figure="flow-hits"]')!.textContent).toBe("1/1");
+      expect($('[data-node="lone"]')!.classList.contains("faded")).toBe(false);
+      expect($('[data-node="lone"]')!.classList.contains("hit")).toBe(true);
+      expect($('[data-node="comet"]')!.classList.contains("faded")).toBe(true);
+      type($('[data-filter="flow"]') as HTMLInputElement, "o");
+      const hits = $('[data-figure="flow-hits"]')!.textContent!;
+      expect(hits.startsWith("1/")).toBe(true);
+      click($('[data-action="find-next"]'));
+      expect($('[data-figure="flow-hits"]')!.textContent).toBe(`2/${hits.slice(2)}`);
+      type($('[data-filter="flow"]') as HTMLInputElement, "zzz");
+      expect($('[data-figure="flow-hits"]')!.textContent).toBe("0");
+      click($('[data-action="find-clear"]'));
+      expect($('[data-figure="flow-hits"]')).toBeNull();
+      expect($('[data-node="comet"]')!.classList.contains("faded")).toBe(false);
     });
 
     it("counts a mistake in the bar, marks the mode in the tree and opens it at its place", async () => {

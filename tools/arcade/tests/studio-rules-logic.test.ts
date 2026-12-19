@@ -17,9 +17,11 @@ import { sources } from "../src/sources";
 import { loadModel } from "../src/state";
 import { cardLines } from "../src/ui/studio/tabs/rules/CardView";
 import { accept, accepted, acceptKey, applyFix, checked, counts, fixOf, loadAccepted, markOf, quotedOf, runCheck, severityOf, type Finding } from "../src/ui/studio/tabs/rules/check";
-import { bare, countId, curveOf, flowOf, litId, modeId, narrowTo, opensPart, pathThrough, type Flow } from "../src/ui/studio/tabs/rules/flow";
-import { fitView, zoomAt } from "../src/ui/studio/tabs/rules/FlowView";
+import { bare, countId, curveOf, flowOf, litId, modeId, narrowTo, opensPart, pathThrough, searchFlow, type Flow } from "../src/ui/studio/tabs/rules/flow";
+import { centerOn, fitView, zoomAt } from "../src/ui/studio/tabs/rules/FlowView";
 import { namesFor } from "../src/ui/studio/tabs/rules/Combo";
+import { cellKey, eventOf, eventsMatching, eventSummary, keyEvents, matrixOf, SELF, stackOf } from "../src/ui/studio/tabs/rules/matrix";
+import { actionWords, eventTitle, titlesOf, wordsOf } from "../src/ui/studio/tabs/rules/event-names";
 import { iconOf } from "../src/ui/studio/tabs/rules/GameForm";
 import { eventsOf, namesOf, optionsAt } from "../src/ui/studio/tabs/rules/names";
 import { folderOf, freeModeName, newGameFiles, RECIPES, recipeFiles, recipeText } from "../src/ui/studio/tabs/rules/recipes";
@@ -309,6 +311,23 @@ describe("the Flow", () => {
     expect(zoomAt({ s: 1, x: 0, y: 0 }, 100, 0, 0).s).toBe(3);
   });
 
+  it("finds the modes and steps whose name, title or owner holds a text, left to right, and centers one", () => {
+    expect(searchFlow(chain, "  ")).toBeNull();
+    expect(searchFlow(chain, "")).toBeNull();
+    const one = searchFlow(chain, "B")!;
+    expect(one.hits.map((h) => h.id)).toContain(modeId("b"));
+    expect(one.hits.map((h) => h.x)).toEqual([...one.hits.map((h) => h.x)].sort((a, b) => a - b));
+    expect(searchFlow(chain, "nothing such")!.hits).toEqual([]);
+    const titled = searchFlow(chain, "Bridge", (m) => (m === "c" ? "Bridge" : m))!;
+    expect(titled.hits.map((h) => h.id)).toEqual([modeId("c")]);
+    const box = { id: "x", x: 100, y: 50, w: 40, h: 20 };
+    const v = centerOn({ s: 0.5, x: 0, y: 0 }, box, 800, 600);
+    expect(v.s).toBe(0.8);
+    expect(v.x + (box.x + box.w / 2) * v.s).toBe(400);
+    expect(v.y + (box.y + box.h / 2) * v.s).toBe(300);
+    expect(centerOn({ s: 2, x: 0, y: 0 }, box, 800, 600).s).toBe(2);
+  });
+
   it("strips the source and the condition of an event", () => {
     expect(bare("ramp_passed:2")).toBe("ramp_passed");
     expect(bare("shot.scoop.collected {score > 5}")).toBe("shot.scoop.collected");
@@ -334,12 +353,33 @@ describe("the Flow", () => {
       expect(errorsOf(r.problems)).toEqual([]);
       const flow = flowOf(r.rules!);
       expect(flow.steps.map((s) => s.id)).toEqual(expect.arrayContaining([countId("comet", "comet_hits"), litId("scoop")]));
-      expect(flow.edges).toContainEqual({ from: modeId("comet"), to: modeId("final"), label: "completed" });
+      expect(flow.edges).toContainEqual(expect.objectContaining({ from: modeId("comet"), to: modeId("final"), label: "completed" }));
       const boxes = [...flow.nodes, ...flow.steps];
       for (const a of boxes)
         for (const b of boxes)
           if (a !== b) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
       for (const e of flow.edges) expect(curveOf(flow, e)).not.toBeNull();
+    });
+
+    it("lays a game out in layers, a ball's start left of the play and its end right of it, most edges routed from their element", () => {
+      const r = module!.checkGame("nebula-run", nebula);
+      const flow = flowOf(r.rules!);
+      const boxes = [...flow.nodes, ...flow.steps];
+      const play = boxes.filter((b) => !("column" in b) || b.column === "play");
+      const left = Math.min(...play.map((b) => b.x));
+      const right = Math.max(...play.map((b) => b.x + b.w));
+      for (const n of flow.nodes.filter((n) => n.column === "start")) expect(n.x + n.w).toBeLessThanOrEqual(left);
+      for (const n of flow.nodes.filter((n) => n.column === "end")) expect(n.x).toBeGreaterThanOrEqual(right);
+      const byId = new Map(boxes.map((b) => [b.id, b]));
+      const routed = flow.edges.filter((e) => e.points);
+      expect(routed.length).toBeGreaterThan(flow.edges.length / 2);
+      for (const e of flow.edges) expect(curveOf(flow, e)).not.toBeNull();
+      for (const e of routed) {
+        const [fx, fy] = e.points![0]!;
+        const a = byId.get(e.from)!;
+        expect(fx >= a.x - 1 && fx <= a.x + a.w + 1 && fy >= a.y - 1 && fy <= a.y + a.h + 1).toBe(true);
+      }
+      expect(new Set(boxes.map((b) => Math.round(b.x + b.w / 2))).size).toBeLessThanOrEqual(11);
     });
 
     it("draws a game of the loader test and narrows it to a line of its card", () => {
@@ -498,6 +538,83 @@ describe("the fields that take a name", () => {
     expect(namesFor(names, null)).toEqual(names);
     expect(namesFor(names, "drain")).toEqual(["drain_hit", "ball_drained"]);
     expect(namesFor(names, "RAMP")).toEqual(["ramp_passed"]);
+  });
+});
+
+describe("what each event does in each mode", () => {
+  it("names an event in words from the game's titles, the machine's parts and the ID's words", () => {
+    const files = {
+      "game.yml": "shots:\n  red: {event: \"ramp_passed:3\", title: Red ramp}\n  hole: {event: ball_in_scoop}\n",
+      "modes/town.yml": "priority: 55\ntitle: Town Dungeon\n",
+    };
+    const rules = { objects: [{ kind: "shot", name: "hole", event: "ball_in_scoop" }], modes: [] } as unknown as GameRules;
+    const t = titlesOf(rules, files);
+    expect(eventTitle("shot.red.collected", t)).toBe("Red ramp collected");
+    expect(eventTitle("shot.hole.hit", t)).toBe("Scoop hit");
+    expect(eventTitle("shot.nowhere.hit", t)).toBe("Nowhere hit");
+    expect(eventTitle("mode.town.completed", t)).toBe("Town Dungeon completed");
+    expect(eventTitle(`mode.${SELF}.started`, t)).toBe("Mode started");
+    expect(eventTitle("group.top_lanes.collected", t)).toBe("Top lanes collected");
+    expect(eventTitle("timer.strike.done", t)).toBe("Strike timer done");
+    expect(eventTitle("ramp_passed:3", t)).toBe("Red ramp passed");
+    expect(eventTitle("bumper_hit:2", t)).toBe("Bumper 2 hit");
+    expect(eventTitle("ball_drained", t)).toBe("Ball drained");
+    expect(eventTitle("flipper_pressed:1", t)).toBe("Flipper pressed 1");
+    expect(eventTitle("ball.ended", t)).toBe("Ball ended");
+    expect(wordsOf("top_lanes")).toBe("Top lanes");
+    expect(actionWords("score += 3000000 + 500000 * dragon_level[hero]", t)).toBe("Adds to Score");
+    expect(actionWords("dragon_level[hero] = min(10, dragon_level[hero] + 1)", t)).toBe("Sets Dragon level");
+    expect(actionWords("shields -= 1", t)).toBe("Takes from Shields");
+    expect(actionWords("start town", t)).toBe("Starts Town Dungeon");
+    expect(actionWords("start quests (find(quest_done, 0))", t)).toBe("Starts Quests");
+    expect(actionWords("light red green", t)).toBe("Lights Red ramp");
+    expect(actionWords("complete", t)).toBe("Completes");
+    expect(actionWords("award loot", t)).toBe("Awards Loot");
+    expect(actionWords("raise ramp_passed:3", t)).toBe("Raises Red ramp passed");
+    expect(actionWords("timer.add level (8s)", t)).toBe("Adds time to Level");
+    expect(actionWords("extra_ball", t)).toBe("Extra ball");
+    expect(actionWords("wobble x", t)).toBe("Wobble");
+    expect(eventTitle("shot.red.hit", titlesOf(null, null))).toBe("Red hit");
+  });
+
+  it("splits a handler's key into its events, keeping a | inside a condition", () => {
+    expect(keyEvents("(ramp_passed | orbit_passed{a | b})")).toEqual(["ramp_passed", "orbit_passed{a | b}"]);
+    expect(eventOf("shot.scoop.collected{balls.in_play == 1}", "chest")).toEqual({ event: "shot.scoop.collected", condition: "balls.in_play == 1" });
+    expect(eventOf("mode.chest.started", "chest").event).toBe(`mode.${SELF}.started`);
+    expect(eventOf("mode.comet.completed", "chest").event).toBe("mode.comet.completed");
+  });
+
+  it.runIf(built)("puts a game's modes by priority against its events, with starts, takes, covered cells and warnings", () => {
+    const cavern = readFolder(resolve("../../firmware/tests/test_game-loader/cavern-guild"));
+    const r = module!.checkGame("cavern-guild", cavern);
+    const m = matrixOf(r.rules!, r.problems, cavern);
+    const priorities = m.modes.map((x) => x.priority);
+    expect(priorities).toEqual([...priorities].sort((a, b) => b - a));
+    const takers = m.events.map((e) => m.modes.filter((x) => m.cells.has(cellKey(x.name, e))).length);
+    expect(takers).toEqual([...takers].sort((a, b) => b - a));
+    const save = m.cells.get(cellKey("ball_save", "ball_drained"))!;
+    expect(save.entries[0]).toMatchObject({ kind: "handler", take: true, at: { file: "modes/ball_save.yml", line: 9 } });
+    expect(save.findings.map((f) => f.line)).toContain(9);
+    expect(m.cells.get(cellKey("crawl_save", "ball_drained"))!.coveredBy).toEqual(["ball_save"]);
+    expect(m.cells.get(cellKey("ritual", "ball_drained"))!.coveredBy).toEqual(expect.arrayContaining(["ball_save", "crawl_save", "shield"]));
+    const start = m.cells.get(cellKey("ball_save", "ball_released"))!.entries[0]!;
+    expect(start).toMatchObject({ kind: "start", condition: "saved == 0", at: { file: "modes/ball_save.yml", line: 4 } });
+    expect(eventsMatching(m, "DRAIN")).toEqual(expect.arrayContaining(["ball_drained"]));
+    expect(eventsMatching(m, "drain").every((e) => e.includes("drain"))).toBe(true);
+    const sharedOnly = eventsMatching(m, "", true);
+    expect(sharedOnly).toContain("ball_drained");
+    expect(sharedOnly.length).toBeLessThan(m.events.length / 2);
+    expect(sharedOnly.some((e) => e.startsWith(`mode.${SELF}.`))).toBe(false);
+    expect(eventsMatching(m, "", false)).toEqual(m.events);
+    const t = titlesOf(r.rules!, cavern);
+    expect(eventsMatching(m, "red ramp", false, (e) => eventTitle(e, t))).toEqual(expect.arrayContaining(["shot.red.collected"]));
+    const stack = stackOf(m, "ball_drained");
+    expect(stack.map((c) => c.mode).slice(0, 2)).toEqual(["ball_save", "crawl_save"]);
+    expect(stack.every((c) => c.event === "ball_drained")).toBe(true);
+    const sum = eventSummary(m, "ball_drained");
+    expect(sum.modes).toBe(stack.length);
+    expect(sum.covered).toBeGreaterThanOrEqual(3);
+    expect(sum.findings.length).toBeGreaterThan(0);
   });
 });
 

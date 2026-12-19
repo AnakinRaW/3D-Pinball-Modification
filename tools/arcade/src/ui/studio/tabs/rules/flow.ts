@@ -2,7 +2,9 @@
 // step lies between modes: a count toward a target, which a counter, an accrual or a sequence keeps,
 // or a shot a handler lights. An edge leads from what raises an event to what takes it: a lit shot's
 // collection to the mode it starts, a mode's completion to the counter that counts it, a counter's
-// target to the mode its handler starts. The base mode runs below everything as a band.
+// target to the mode its handler starts. The base mode runs below everything as a band. dagre lays
+// the play out in layers and orders each layer so that few edges cross.
+import dagre from "@dagrejs/dagre";
 import type { GameRules, RuleMode, RuleObject } from "../../../../sim/game-check";
 
 export type Column = "start" | "play" | "end";
@@ -36,6 +38,7 @@ export interface FlowEdge {
   from: string;
   to: string;
   label: string | null; // the end of a mode that leads on, such as completed
+  points?: [number, number][]; // the way the layout routes it, around the elements between its ends
 }
 
 export interface Flow {
@@ -48,11 +51,20 @@ export interface Flow {
   columns: { column: Column; x: number; w: number }[];
 }
 
+// a mode or a step of the Flow a search finds, with its box
+export interface FlowHit {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 // the sizes the Flow draws at, in its own pixels
 export const SIZE = {
   node: { w: 150, h: 38, startH: 56 },
   step: { h: 30, char: 7, pad: 52 },
-  gap: { x: 34, y: 24 },
+  gap: { x: 34, y: 24, edge: 12, layer: 24 },
   column: { start: 190, end: 150 },
   top: 40,
   base: 44,
@@ -174,8 +186,16 @@ function columnOf(m: RuleMode): Column {
   return "play";
 }
 
-// Lays the Flow out: the columns of a ball's start and end at the sides, and between them the play
-// in layers, each element one layer right of the furthest element that leads to it.
+// the anchors that hold the modes of a ball's start in the first layer and those of its end in the last
+const ANCHOR = { start: "@start", end: "@end" };
+// how strongly an anchor pulls its modes, against the pull of an ordinary edge
+const ANCHOR_WEIGHT = 8;
+
+// Lays the Flow out with dagre in layers from left to right, so few edges cross: the modes of a ball's
+// start in the first layer, those of its end in the last, and the play between them. An anchor before
+// the first layer leads to each start mode and, one layer further, to each element of the play that
+// nothing leads to. Each end mode and each element of the play that leads nowhere leads to an anchor
+// after the last layer in the same way.
 function layout(rules: GameRules, base: RuleMode | null, steps: FlowStep[], edges: FlowEdge[]): Flow {
   const nodes: FlowNode[] = rules.modes
     .filter((m) => m !== base)
@@ -186,51 +206,82 @@ function layout(rules: GameRules, base: RuleMode | null, steps: FlowStep[], edge
       const shownStart = column === "play" ? null : start;
       return { id: modeId(m.name), mode: m.name, priority: m.priority, start: shownStart, column, x: 0, y: 0, w: SIZE.node.w, h: shownStart ? SIZE.node.startH : SIZE.node.h };
     });
-  const play: (FlowNode | FlowStep)[] = [...steps, ...nodes.filter((n) => n.column === "play")];
-  const inPlay = new Set(play.map((p) => p.id));
-  // the layer of each element of the play, from the longest way that leads to it
-  const layer = new Map<string, number>(play.map((p) => [p.id, 0]));
-  for (let pass = 0; pass < play.length; pass++) {
-    let moved = false;
-    for (const e of edges) {
-      if (!inPlay.has(e.from) || !inPlay.has(e.to)) continue;
-      const next = layer.get(e.from)! + 1;
-      if (next > layer.get(e.to)! && next < play.length) {
-        layer.set(e.to, next);
-        moved = true;
-      }
+  const all: (FlowNode | FlowStep)[] = [...nodes, ...steps];
+  const columnOfId = new Map<string, Column>(all.map((b) => [b.id, "column" in b ? b.column : "play"]));
+  const laid = edges.filter((e) => columnOfId.has(e.from) && columnOfId.has(e.to) && e.from !== e.to);
+  // An edge into a mode of a ball's start, or out of a mode of its end, runs against the layers and
+  // is laid out turned around, so it adds no layer. Of two edges between the same elements the
+  // first is laid out.
+  const against = (e: FlowEdge) => columnOfId.get(e.to) === "start" || columnOfId.get(e.from) === "end";
+  const graphOf = (back: Set<FlowEdge>) => {
+    const g = new dagre.graphlib.Graph({ multigraph: false });
+    // The greedy breaking of cycles turns the fewest edges around, which keeps the layers few.
+    g.setGraph({ rankdir: "LR", acyclicer: "greedy", nodesep: SIZE.gap.y, ranksep: SIZE.gap.layer, edgesep: SIZE.gap.edge, marginx: 0, marginy: 0 });
+    g.setDefaultEdgeLabel(() => ({}));
+    for (const b of all) g.setNode(b.id, { width: b.w, height: b.h });
+    for (const e of laid) {
+      if (back.has(e)) continue;
+      const [a, b] = against(e) ? [e.to, e.from] : [e.from, e.to];
+      if (!g.hasEdge(a, b) && !g.hasEdge(b, a)) g.setEdge(a, b, {});
     }
-    if (!moved) break;
-  }
-  const layers: (FlowNode | FlowStep)[][] = [];
-  for (const p of play) (layers[layer.get(p.id)!] ??= []).push(p);
-  const startX = 0;
-  let x = SIZE.column.start + SIZE.gap.x;
-  let bottom = SIZE.top;
-  for (const l of layers.filter(Boolean)) {
-    let y = SIZE.top + SIZE.gap.y;
-    const w = Math.max(...l.map((p) => p.w));
-    for (const p of l) {
-      p.x = x + (w - p.w) / 2;
-      p.y = y;
-      y += p.h + SIZE.gap.y * 2;
+    if (!all.length) return g;
+    g.setNode(ANCHOR.start, { width: 0, height: 0 });
+    g.setNode(ANCHOR.end, { width: 0, height: 0 });
+    const into = new Set(laid.filter((e) => !back.has(e)).map((e) => e.to));
+    const out = new Set(laid.filter((e) => !back.has(e)).map((e) => e.from));
+    for (const b of all) {
+      const column = columnOfId.get(b.id);
+      if (column === "start") g.setEdge(ANCHOR.start, b.id, { minlen: 1, weight: ANCHOR_WEIGHT });
+      else if (!into.has(b.id)) g.setEdge(ANCHOR.start, b.id, { minlen: 2, weight: 0 });
+      if (column === "end") g.setEdge(b.id, ANCHOR.end, { minlen: 1, weight: ANCHOR_WEIGHT });
+      else if (!out.has(b.id)) g.setEdge(b.id, ANCHOR.end, { minlen: 2, weight: 0 });
     }
-    bottom = Math.max(bottom, y);
-    x += w + SIZE.gap.x;
-  }
-  const playEnd = Math.max(x, SIZE.column.start + SIZE.gap.x + 200);
-  const stack = (column: Column, left: number) => {
-    let y = SIZE.top + SIZE.gap.y;
-    for (const n of nodes.filter((n) => n.column === column)) {
-      n.x = left;
-      n.y = y;
-      y += n.h + SIZE.gap.y * 2;
-    }
-    bottom = Math.max(bottom, y);
+    dagre.layout(g);
+    return g;
   };
-  stack("start", startX + (SIZE.column.start - SIZE.node.w) / 2);
-  stack("end", playEnd + (SIZE.column.end - SIZE.node.w) / 2);
-  const width = playEnd + SIZE.column.end;
+  // A first layout finds the edges that close a cycle: those of the play that lead back to an
+  // element in their layer or before it. The layout is made again without them, so they route no
+  // long way around the layers. They are drawn as a plain curve.
+  const first = graphOf(new Set());
+  const xOf = (id: string) => first.node(id)?.x ?? 0;
+  const back = new Set(laid.filter((e) => !against(e) && xOf(e.from) >= xOf(e.to)));
+  const g = back.size ? graphOf(back) : first;
+  // the layout's left edge, past the start anchor, and its top
+  const real = all.map((b) => g.node(b.id)).filter((n) => n?.x !== undefined);
+  const minX = real.length ? Math.min(...real.map((n) => n.x! - n.width / 2)) : 0;
+  const minY = real.length ? Math.min(...real.map((n) => n.y! - n.height / 2)) : 0;
+  const top = SIZE.top + SIZE.gap.y;
+  const shift = (x: number, y: number): [number, number] => [x - minX + SIZE.gap.x, y - minY + top];
+  let right = SIZE.gap.x;
+  let bottom = SIZE.top;
+  for (const b of all) {
+    const n = g.node(b.id);
+    const [x, y] = shift(n.x ?? 0, n.y ?? 0);
+    b.x = x - b.w / 2;
+    b.y = y - b.h / 2;
+    right = Math.max(right, b.x + b.w);
+    bottom = Math.max(bottom, b.y + b.h + SIZE.gap.y);
+  }
+  for (const e of laid) {
+    e.points = undefined;
+    if (back.has(e)) continue;
+    const turned = !g.hasEdge(e.from, e.to);
+    const at = turned ? g.edge(e.to, e.from) : g.edge(e.from, e.to);
+    if (!at?.points?.length) continue;
+    const points = at.points.map((q: { x: number; y: number }) => shift(q.x, q.y));
+    e.points = turned ? points.reverse() : points;
+  }
+  const width = right + SIZE.gap.x;
+  // a column's band reaches halfway to the play's nearest element
+  const play = all.filter((b) => columnOfId.get(b.id) === "play");
+  const starts = nodes.filter((n) => n.column === "start");
+  const ends = nodes.filter((n) => n.column === "end");
+  const startEdge = starts.length ? Math.max(...starts.map((n) => n.x + n.w)) : 0;
+  const endEdge = ends.length ? Math.min(...ends.map((n) => n.x)) : width;
+  const playLeft = play.length ? Math.min(...play.map((b) => b.x)) : startEdge;
+  const playRight = play.length ? Math.max(...play.map((b) => b.x + b.w)) : endEdge;
+  const startCut = starts.length ? (startEdge + Math.max(startEdge, playLeft)) / 2 : 0;
+  const endCut = ends.length ? (endEdge + Math.min(endEdge, playRight)) / 2 : width;
   return {
     nodes,
     steps,
@@ -239,9 +290,9 @@ function layout(rules: GameRules, base: RuleMode | null, steps: FlowStep[], edge
     width,
     height: bottom + SIZE.base + SIZE.gap.y,
     columns: [
-      { column: "start", x: 0, w: SIZE.column.start },
-      { column: "play", x: SIZE.column.start, w: playEnd - SIZE.column.start },
-      { column: "end", x: playEnd, w: SIZE.column.end },
+      ...(starts.length ? [{ column: "start" as const, x: 0, w: startCut }] : []),
+      { column: "play" as const, x: startCut, w: Math.max(0, endCut - startCut) },
+      ...(ends.length ? [{ column: "end" as const, x: endCut, w: width - endCut }] : []),
     ],
   };
 }
@@ -284,7 +335,34 @@ export function narrowTo(flow: Flow, explore: string | null, shots: string[]): S
 
 // Gets the edges of a Flow as curves between the sides of their ends: across from left to right,
 // and down from the bottom to the top where the target lies below its source.
+// Gets the point halfway along a way of straight segments.
+function midOf(p: [number, number][]): [number, number] {
+  const lengths = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i]![0], q[1] - p[i]![1]));
+  let rest = lengths.reduce((a, b) => a + b, 0) / 2;
+  for (let i = 0; i < lengths.length; i++) {
+    if (rest <= lengths[i]! && lengths[i]! > 0) {
+      const t = rest / lengths[i]!;
+      return [p[i]![0] + (p[i + 1]![0] - p[i]![0]) * t, p[i]![1] + (p[i + 1]![1] - p[i]![1]) * t];
+    }
+    rest -= lengths[i]!;
+  }
+  return p[0]!;
+}
+
 export function curveOf(flow: Flow, e: FlowEdge): { d: string; mid: [number, number] } | null {
+  // a way the layout routed bends smoothly through its points, each corner rounded to the middles of
+  // the segments beside it
+  if (e.points && e.points.length >= 2) {
+    const p = e.points;
+    let d = `M${p[0]![0]},${p[0]![1]}`;
+    for (let i = 1; i < p.length - 1; i++) {
+      const [x, y] = p[i]!;
+      const [nx, ny] = p[i + 1]!;
+      d += ` Q${x},${y} ${(x + nx) / 2},${(y + ny) / 2}`;
+    }
+    d += ` L${p[p.length - 1]![0]},${p[p.length - 1]![1]}`;
+    return { d, mid: midOf(p) };
+  }
   const all = new Map<string, { x: number; y: number; w: number; h: number }>([...flow.nodes, ...flow.steps].map((n) => [n.id, n]));
   const a = all.get(e.from);
   const b = all.get(e.to);
@@ -343,3 +421,19 @@ export function pathThrough(flow: Flow, seed: { node: string } | { edge: string 
 // Gets whether a mode leads to another element of the Flow or is led to, so that its part of the
 // Flow can open alone.
 export const opensPart = (flow: Flow, mode: string) => flow.edges.some((e) => e.from === modeId(mode) || e.to === modeId(mode));
+
+// Gets the modes and steps of a Flow whose name, title, start or owner holds a text, case ignored,
+// from left to right, and the edges between two of them or whose label holds the text. Without a
+// text it gets null.
+export function searchFlow(flow: Flow, text: string, titleOf: (mode: string) => string = (m) => m): { hits: FlowHit[]; edges: Set<string> } | null {
+  const q = text.trim().toLowerCase();
+  if (!q) return null;
+  const has = (...words: (string | null)[]) => words.some((w) => w?.toLowerCase().includes(q));
+  const hits: FlowHit[] = [
+    ...flow.nodes.filter((n) => has(n.mode, titleOf(n.mode), n.start)).map((n) => ({ id: n.id, x: n.x, y: n.y, w: n.w, h: n.h })),
+    ...flow.steps.filter((s) => has(s.name, s.owner)).map((s) => ({ id: s.id, x: s.x, y: s.y, w: s.w, h: SIZE.step.h })),
+  ].sort((a, b) => a.x - b.x || a.y - b.y);
+  const ids = new Set(hits.map((h) => h.id));
+  const edges = new Set(flow.edges.filter((e) => has(e.label) || (ids.has(e.from) && ids.has(e.to))).map((e) => `${e.from}>${e.to}`));
+  return { hits, edges };
+}

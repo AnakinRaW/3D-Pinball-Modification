@@ -2,6 +2,7 @@
 // on the stage, and the open file on the right as a form or as its YAML text. Every file opens as
 // text at any time, and the form and the text edit the same file. The bar of the studio carries the
 // check's count of mistakes and warnings and Save while the copy differs from the repository's.
+import { EventsView } from "./EventsView";
 import { FirmwareSide, FirmwareStage, FirmwareTree } from "./FirmwareRules";
 import "./rules.css";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -140,6 +141,7 @@ export function RulesTree() {
 
 const VIEWS: [StageView, string][] = [
   ["flow", "Flow"],
+  ["events", "Events"],
   ["playfield", "Playfield"],
   ["card", "Card"],
 ];
@@ -168,6 +170,7 @@ export function RulesStage(panel: Panel) {
       </div>
       {view === "flow" && <TraceScrubber />}
       {view === "flow" && <FlowView />}
+      {view === "events" && <EventsView />}
       {view === "playfield" && <ShotsView {...panel} />}
       {view === "card" && <CardView />}
     </div>

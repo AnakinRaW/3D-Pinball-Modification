@@ -3,12 +3,14 @@
 // base mode runs below as a band. A feature of the rule card or a mode's part narrows the Flow, and
 // the check's marks stand on the modes. A click on a mode opens its file, a click on a step its line,
 // and either brings forward the paths through it. The Flow zooms with a pinch or Ctrl and the wheel,
-// and moves with the wheel, two fingers or a drag.
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+// and moves with the wheel, two fingers or a drag. The search fades what it does not find and brings
+// each find into the middle in turn.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { focus } from "../../state";
 import { checked, shown } from "./check";
 import { cardLines } from "./CardView";
-import { curveOf, flowOf, narrowTo, opensPart, pathThrough, SIZE, type Flow, type FlowStep } from "./flow";
+import { titlesOf } from "./event-names";
+import { curveOf, flowOf, narrowTo, opensPart, pathThrough, searchFlow, SIZE, type Flow, type FlowHit, type FlowStep } from "./flow";
 import { Mark } from "./Mark";
 import { drill, feature, openAt, openFile, openPath } from "./rules-state";
 import { moment } from "./trace-state";
@@ -99,6 +101,12 @@ export function zoomAt(v: View, factor: number, px: number, py: number): View {
   return { s, x: px - (px - v.x) * k, y: py - (py - v.y) * k };
 }
 
+// Gets the view that brings a box into the middle of a stage, at a scale whose words still read.
+export function centerOn(v: View, box: FlowHit, w: number, h: number): View {
+  const s = Math.max(v.s, READ_SCALE);
+  return { s, x: w / 2 - (box.x + box.w / 2) * s, y: h / 2 - (box.y + box.h / 2) * s };
+}
+
 // The modes whose part is open, as links back to the whole Flow and to each part before.
 function Crumbs() {
   const list = drill.value;
@@ -124,6 +132,10 @@ export function FlowView() {
   // the paths brought forward, from a click on an element or an edge
   const [path, setPath] = useState<{ ids: Set<string>; edges: Set<string> } | null>(null);
   const press = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
+  // the search's text and the find in the middle
+  const [query, setQuery] = useState("");
+  const [at, setAt] = useState(0);
+  const findBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const el = host.current;
     if (!el) return;
@@ -143,9 +155,20 @@ export function FlowView() {
       });
     };
     el.addEventListener("wheel", wheel, { passive: false });
+    // Ctrl+F searches the Flow, unless a text field or the editor holds the keys
+    const find = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "f") return;
+      const t = document.activeElement;
+      if (t && t !== findBox.current && (t.closest("input, textarea, select, .cm-editor") || (t as HTMLElement).isContentEditable)) return;
+      e.preventDefault();
+      findBox.current?.focus();
+      findBox.current?.select();
+    };
+    window.addEventListener("keydown", find);
     return () => {
       o?.disconnect();
       el.removeEventListener("wheel", wheel);
+      window.removeEventListener("keydown", find);
     };
   }, []);
   const whole = currentFlow();
@@ -160,6 +183,9 @@ export function FlowView() {
   const rules = checked.value?.rules;
   const flow = keep && rules ? flowOf(rules, keep) : whole;
   const now = moment.value;
+  const files = workspace.value?.files ?? null;
+  const titles = useMemo(() => titlesOf(rules ?? null, files), [rules, files]);
+  const found = flow ? searchFlow(flow, query, titles.mode) : null;
   // A new part, feature or game fits the Flow into the stage again, and an edit keeps the view.
   const shownKey = `${workspace.value?.key ?? ""}|${feature.value}|${drill.value.join(">")}`;
   useLayoutEffect(() => {
@@ -169,7 +195,27 @@ export function FlowView() {
   if (!flow) return <div class="rules-flow" ref={host} />;
   const v = view ?? { s: 1, x: FIT_PAD, y: FIT_PAD };
   const baseY = flow.height - SIZE.base - 4;
-  const faded = (id: string) => (path && !path.ids.has(id) ? " faded" : "");
+  // a path brought forward fades the rest, else a search fades what it does not find
+  const fadesNode = (id: string) => (path ? !path.ids.has(id) : !!found && !found.hits.some((h) => h.id === id));
+  const fadesEdge = (key: string) => (path ? !path.edges.has(key) : !!found && !found.edges.has(key));
+  const faded = (id: string) => (fadesNode(id) ? " faded" : "");
+  const current = found?.hits.length ? found.hits[at % found.hits.length]! : null;
+  const hit = (id: string) => (!path && current?.id === id ? " hit" : "");
+  const goTo = (h: FlowHit | null | undefined) => h && size.w && setView((x) => centerOn(x ?? v, h, size.w, size.h));
+  const search = (text: string) => {
+    setQuery(text);
+    setAt(0);
+    setPath(null);
+    goTo(searchFlow(flow, text, titles.mode)?.hits[0]);
+  };
+  const step = (by: number) => {
+    const n = found?.hits.length ?? 0;
+    if (!n) return;
+    const k = (((at + by) % n) + n) % n;
+    setAt(k);
+    setPath(null);
+    goTo(found!.hits[k]);
+  };
   const bring = (seed: { node: string } | { edge: string }) => setPath(pathThrough(flow, seed));
   const zoomBy = (f: number) => setView((x) => (x ? zoomAt(x, f, size.w / 2, size.h / 2) : x));
   return (
@@ -177,7 +223,7 @@ export function FlowView() {
       class="rules-flow"
       ref={host}
       onPointerDown={(e) => {
-        if ((e.target as Element).closest("button, .rules-zoom, .rules-crumbs, .rules-hit")) return;
+        if ((e.target as Element).closest("button, .rules-zoom, .rules-crumbs, .rules-find, .rules-hit")) return;
         press.current = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y, moved: false };
         (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
       }}
@@ -198,6 +244,35 @@ export function FlowView() {
       }}
     >
       <Crumbs />
+      <div class="rules-find">
+        <input
+          ref={findBox}
+          data-filter="flow"
+          value={query}
+          placeholder="Search"
+          onInput={(e) => search((e.currentTarget as HTMLInputElement).value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") step(e.shiftKey ? -1 : 1);
+            else if (e.key === "Escape") search("");
+          }}
+        />
+        {found && (
+          <>
+            <span class={`count${found.hits.length ? "" : " none"}`} data-figure="flow-hits">
+              {found.hits.length ? `${(at % found.hits.length) + 1}/${found.hits.length}` : "0"}
+            </span>
+            <button data-action="find-prev" onClick={() => step(-1)}>
+              ‹
+            </button>
+            <button data-action="find-next" onClick={() => step(1)}>
+              ›
+            </button>
+            <button data-action="find-clear" onClick={() => search("")}>
+              ×
+            </button>
+          </>
+        )}
+      </div>
       <div class="rules-zoom">
         <button data-action="zoom-out" onClick={() => zoomBy(1 / ZOOM_STEP)}>
           −
@@ -235,7 +310,7 @@ export function FlowView() {
             const dim = !!now && e.from.startsWith("mode:") && now.ended.has(e.from.slice(5));
             const on = path?.edges.has(key);
             return (
-              <g key={i} class={path && !on ? "faded" : on ? "on" : ""}>
+              <g key={i} class={fadesEdge(key) ? "faded" : on ? "on" : ""}>
                 <path d={c.d} class={`rules-wire${dim ? " dim" : ""}`} marker-end={`url(#rules-arrow-${dim ? "dim" : "blue"})`} data-edge={key} />
                 <path d={c.d} class="rules-hit" data-hit={key} onClick={() => bring({ edge: key })} />
               </g>
@@ -246,7 +321,7 @@ export function FlowView() {
           const c = e.label ? curveOf(flow, e) : null;
           const key = `${e.from}>${e.to}`;
           return c ? (
-            <span key={i} class={`rules-elabel${path && !path.edges.has(key) ? " faded" : ""}`} style={{ left: `${c.mid[0] + 26}px`, top: `${c.mid[1]}px` }}>
+            <span key={i} class={`rules-elabel${fadesEdge(key) ? " faded" : ""}`} style={{ left: `${c.mid[0] + (e.points ? 0 : 26)}px`, top: `${c.mid[1]}px` }}>
               {e.label}
             </span>
           ) : null;
@@ -262,7 +337,7 @@ export function FlowView() {
             <button
               key={n.id}
               data-mode={n.mode}
-              class={`rules-node${openPath.value === file ? " selected" : ""}${mark ? ` ${mark}` : ""}${state}${part ? " opens" : ""}${n.mode === opened ? " opened" : ""}${faded(n.id)}`}
+              class={`rules-node${openPath.value === file ? " selected" : ""}${mark ? ` ${mark}` : ""}${state}${part ? " opens" : ""}${n.mode === opened ? " opened" : ""}${faded(n.id)}${hit(n.id)}`}
               data-node={n.mode}
               style={{ left: `${n.x}px`, top: `${n.y}px`, width: `${n.w}px`, height: `${n.h}px` }}
               onClick={() => {
@@ -298,7 +373,7 @@ export function FlowView() {
           return (
             <button
               key={s.id}
-              class={`rules-step ${s.kind}${faded(s.id)}`}
+              class={`rules-step ${s.kind}${faded(s.id)}${hit(s.id)}`}
               data-step={s.id}
               style={{ left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px` }}
               onClick={() => {
