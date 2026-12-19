@@ -28,7 +28,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | J-MB-SERVO | 1 | pin header | The servo's signal |
 | Port expander board | J-PE-TEENSY, both ends | 5 | XH header | The board's lines to the Teensy, with its 3V3 and GND |
 | Second port expander board | J-PE2-TEENSY, both ends | 5 | XH header | The board's lines to the Teensy, with its 3V3 and GND |
-| IR sensing | input of the D24V5F3 | 2 | soldered | The module has no reverse-voltage protection. VIN, GND and VOUT sit in one row |
+| IR sensing | J-IR-PWR at the IR board | 2 | XH header | The power board's 5 V for the D24V5F3, which has no reverse-voltage protection. The latch keeps the pair the right way round |
 | | the D24V5F3 on the IR board | 4 | socket header | The module stays pluggable. On the bench the Teensy's 3V3 feeds the socket in its place |
 | | J-IR-TEENSY at the Teensy motherboard | 5 and 3 | XH header | The board's lines to the Teensy, with the Teensy's 3V3 and GND, in two housings |
 | | J-IR-TEENSY at the isolator board | 8 | pin header | The cable ends in one Dupont housing, with each line on the pin of the same number as at the motherboard |
@@ -71,7 +71,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Poles | Screw terminal | XH header | Pin header or socket header | Counterpart to a stock or module plug |
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
-| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 11 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR) | 5 (J-PE-SWITCH, J-PE-SPARE, J-C1 to J-C3) | the toggle switch |
+| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 12 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-IR-PWR) | 5 (J-PE-SWITCH, J-PE-SPARE, J-C1 to J-C3) | the toggle switch |
 | 3 | | 7 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, up to 16 J-S, J-S16 at the carrier board, 4 lighting data, J-PE-STORE, the servo plug | |
 | 4 | | 1 (J-MB-ROTARY) | 4 (J-PE-STANDUP, J-PE-BELLS, J-PE2-FLIPPER, the D24V5F3's socket) | the rotary sensor's Grove plug |
 | 5 | | 9 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-IR-TEENSY's first housing, J-MB-DISP-B, J-DISP-1) | | |

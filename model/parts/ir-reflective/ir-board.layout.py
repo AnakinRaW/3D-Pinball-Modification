@@ -21,7 +21,7 @@ def mirror(c, right):
 # Each band holds eight channels built alike, each three rows below the one before, so every
 # header has pin 1 at its lower end. From the edge inward: the LED bus, ground,
 # 3V3, the row of the resistor ends, the header. Each 220 ohm lies from the bus to its LED pin
-# across ground and 3V3; each 4.7 kohm stands at its signal pin with its ground lead bent over
+# across ground and 3V3; each 4.7 kohm lies beside it, from ground to its signal pin across
 # 3V3. The left band sits one row lower than the right one, so the converters' supply pins
 # come close enough for C6.
 BAND = {False: (2, 9, 16, 23), True: (1, 8, 15, 22)}
@@ -36,7 +36,7 @@ def channel(right, m):
 
 
 def band(right):
-    bus, gnd, v33, ends, hdr = (mirror(c, right) for c in (2, 3, 5, 6, 8))
+    bus, gnd, v33, ends, hdr = (mirror(c, right) for c in (1, 3, 5, 7, 8))
     step = 1 if not right else -1
     for r in BAND[right]:
         for l, m, s in ((r, r + 1, r + 2), (r + 3, r + 4, r + 5)):
@@ -44,16 +44,12 @@ def band(right):
             L.part(f"J-S{n}", "header_male", [h(s, hdr), h(m, hdr), h(l, hdr)],
                    title=f"J-S{n}")
             L.part(f"R{n}", "resistor", [h(l, bus), h(l, ends)])
-            L.part(f"R{16 + n}", "resistor", [h(m, ends), h(m, ends - 2 * step)],
-                   standing=True)
-            L.tin(h(m, ends - 2 * step), h(m, gnd))
-            L.tin(h(m, ends), h(m, ends + step))
-            L.tin(h(m, ends + step), h(m, hdr))
+            L.part(f"R{16 + n}", "resistor", [h(m, ends), h(m, gnd)])
+            L.tin(h(m, ends), h(m, hdr))
             L.bare(h(s, hdr), h(s, v33))
-            L.tin(h(l, ends), h(l, ends + step))
-            L.tin(h(l, ends + step), h(l, hdr))
+            L.tin(h(l, ends), h(l, hdr))
     first, last = BAND[right][0], BAND[right][-1] + 5
-    L.bare(h(0, bus), h(last, bus))                      # the LED bus, up to the top edge
+    L.bare(h(1, bus), h(last, bus))                      # the LED bus in the outer column
     L.bare(h(1 if not right else first + 1, gnd), h(last - 1 if not right else 28, gnd))
     L.bare(h(first + 2, v33), h(29, v33))                # 3V3, down to the bottom edge
 
@@ -61,6 +57,10 @@ def band(right):
 band(False)
 band(True)
 L.bare(h(0, 2), h(0, 41))                               # the LED bus along the top edge
+L.tin(h(1, 1), h(1, 2))                                 # the bands' buses onto it, past the corners
+L.tin(h(1, 2), h(0, 2))
+L.tin(h(1, 42), h(1, 41))
+L.tin(h(1, 41), h(0, 41))
 L.bare(h(29, 5), h(29, 38))                             # 3V3 along the bottom edge
 
 # ---- the converters, their control pins facing each other --------------------------------
@@ -93,7 +93,7 @@ L.bare(h(1, 29), h(3, 29))                              # the gate down past Q1'
 L.part("R35", "resistor", [h(3, 29), h(7, 29)])
 L.tin(h(3, 29), h(3, 28))
 L.part("R33", "resistor", [h(3, 24), h(3, 28)])
-L.bare(h(1, 27), h(26, 27))                             # ground from Q1's source down to the regulator
+L.bare(h(1, 27), h(28, 27))                             # ground from Q1's source down to J-IR-PWR
 L.tin(h(7, 29), h(7, 28))                               # R35's ground lead onto the trunk
 L.tin(h(7, 28), h(7, 27))
 L.tin(h(9, 25), h(9, 26))                               # U2's DGND onto the trunk
@@ -164,27 +164,24 @@ L.bare(h(7, 25), h(4, 25))                              # CLOCK up to R33
 L.tin(h(4, 25), h(4, 24))
 L.tin(h(4, 24), h(3, 24))
 
-# ---- bottom edge: the regulator on the 3V3 rail, C5 and R39 beside it ---------------------
-# The power board's 5 V plugs onto the module's VIN and GND from above, so VIN's contact stays bare.
-L.part("J-D24V5F3", "header_female", [h(27, 30), h(27, 29), h(27, 28), h(27, 27)],
-       title="J-D24V5F3", sub="D24V5F3 socket")
-L.tin(h(27, 27), h(28, 27))                             # VOUT straight onto the 3V3 rail
-L.tin(h(28, 27), h(29, 27))
-L.tin(h(27, 28), h(26, 28))                             # the module's GND up to the trunk
-L.tin(h(26, 28), h(26, 27))                             # and on to the ground trunk
-L.part("C5", "ceramic_fg11", [h(25, 26), h(25, 27)])   # its ground lead on the trunk
-L.bare(h(25, 26), h(27, 26))                            # down to the module's VOUT
-L.tin(h(27, 26), h(27, 27))
-L.part("R39", "resistor", [h(27, 24), h(23, 24)])
-L.tin(h(27, 24), h(28, 24))
-L.bare(h(14, 24), h(23, 24))                            # 3V3_ADC up to C6 and U2
+# ---- the regulator above J-IR-PWR, C5 and R39 at its VOUT ---------------------------------
+L.part("J-D24V5F3", "header_female", [h(25, 25), h(25, 26), h(25, 27), h(25, 28)],
+       title="J-D24V5F3", sub="D24V5F3 socket")        # its GND on the ground trunk
+L.bare(h(25, 28), h(29, 28))                            # VOUT down to the 3V3 rail
+L.part("C5", "ceramic_fg11", [h(23, 28), h(23, 27)])   # its ground lead on the trunk
+L.tin(h(23, 28), h(24, 28))
+L.tin(h(24, 28), h(25, 28))
+L.part("R39", "resistor", [h(26, 28), h(26, 24)])
+L.bare(h(14, 24), h(26, 24))                            # 3V3_ADC up to C6 and U2
+L.part("J-IR-PWR", "jst_xh", [h(28, 27), h(28, 26)], front=(0, -1), title="J-IR-PWR")
+L.bare(h(25, 26), h(28, 26))                            # 5 V from J-IR-PWR up to the module's VIN
 L.limit("C5.1", "J-D24V5F3.4", 10, fig="place_local")
 L.limit("R39.1", "J-D24V5F3.4", 10, fig="place_local")
 
 # ---- insulated wires ---------------------------------------------------------------------
 L.tin(h(28, 39), h(28, 40))
-L.wire(h(28, 39), h(25, 28), via=[h(28, 31), h(25, 31)])   # the right band's ground to the trunk
-L.tin(h(25, 28), h(25, 27))
+L.wire(h(28, 39), h(22, 28), via=[h(28, 31), h(22, 31)])   # the right band's ground to the trunk
+L.tin(h(22, 28), h(22, 27))
 L.tin(h(6, 19), h(6, 20))
 L.wire(h(6, 20), h(16, 26), via=[h(6, 26)])             # 3V3_ADC from U1 above J-IR-ISO/b to U2
 L.tin(h(16, 26), h(16, 25))

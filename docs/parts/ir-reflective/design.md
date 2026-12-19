@@ -243,9 +243,9 @@ The stock machine gives every channel a separate LED driver transistor. This boa
 
 #### To the power distribution
 
-The D24V5F3 plugs into a socket on the board and takes the power board's 5 V on its VIN pin, so the socket's VIN contact carries no copper. SHDN stays open, since the module pulls it to VIN.
+The D24V5F3 plugs into a socket on the board. J-IR-PWR takes the power board's 5 V and feeds the socket's VIN contact. SHDN stays open, since the module pulls it to VIN.
 
-> The D24V5F3 has no reverse-voltage protection. A plug one pin off puts 5 V on the 3V3 rail. The marked plug is checked against the module's pin names before power goes on.
+> The D24V5F3 has no reverse-voltage protection. Turned round in its socket, the module takes 5 V on its GND pin. Its pin names are checked against the socket's before power goes on.
 
 VOUT powers the IR board and U3's side 2: in the machine from the D24V5F3, on the bench from the Teensy's 3V3 pin. Side 1 takes the Teensy's 3.3 V, so it can never drive MISO above the Teensy's rail. Side 1 costs the Teensy up to 10.3 mA. On the bench both supplies leave that one pin: 159 mA at eight channels against the 250 mA it allows.
 
@@ -331,7 +331,7 @@ The two boards need these parts beyond the Teensy 4.1 and the sensor boards.
 | 1 | Connector, 8-pin | | **J-IR-TEENSY** to the Teensy, on the isolator board |
 | 1 | Connector, 11-pin | | **J-IR-ISO** between the two boards, in housings of 6 and 5 pins on each board |
 | 1 | Socket header, 4-pin | | For the D24V5F3 |
-| 1 | Stacking header, 4-pin | | Soldered into the D24V5F3, so the power board's 5 V cable plugs onto its VIN and GND from above |
+| 1 | XH header, 2-pin | | **J-IR-PWR**, the power board's 5 V |
 | up to 16 | Connector, 3-pin | | **J-S1 … J-S16**, one per sensor board |
 
 

@@ -16,9 +16,8 @@ lines to U2's.
 Connector pin orders: J-IR-TEENSY and J-IR-ISO carry the same signal on the same pin at both ends,
 so each cable runs pin n to pin n. Each J-Sn carries 3V3 on pin 1, the channel on pin 2 and the LED
 cathode on pin 3, the sensor board's pin order. J-D24V5F3, the module's
-socket, carries SHDN, VIN, GND and VOUT on pins 1 to 4, in the module's order. The power board's
-5 V cable plugs onto the module's VIN and GND from above, through a stacking header, so the
-socket's VIN contact carries no copper.
+socket, carries SHDN, VIN, GND and VOUT on pins 1 to 4, in the module's order. J-IR-PWR takes the
+power board's 5 V, with GND on pin 1 and 5 V on pin 2, and feeds the socket's VIN contact.
 
 A resistor drawn lying has pin 1 on its left, one drawn standing pin 1 at its top; a capacitor
 has pin 1 at its supply plate.
@@ -38,6 +37,7 @@ ISO_S2 = ("ISO7761-TI.pdf (SLLSER1H) page 5, Table 4-1: OUTA to OUTE are outputs
 MAIN = SCHEMATIC.board("main", "IR board")
 MAIN.part("J-IR-ISO", "header_male", pins=11)
 MAIN.part("J-D24V5F3", "header_female", pins=4, title="D24V5F3 socket")
+MAIN.part("J-IR-PWR", "jst_xh", pins=2)
 MAIN.part("U1", "mcp3008_p", type="MCP3008")
 MAIN.part("U2", "mcp3008_p", type="MCP3008")
 MAIN.part("Q1", "to220", type="IRL540N")
@@ -72,13 +72,12 @@ MAIN.net("LED-BUS", *(f"R{n}.1" for n in range(1, 17)), "Q1.D", color="white", l
 
 # supply
 MAIN.unconnected("J-D24V5F3.1", why="SHDN stays open, since the module pulls it to VIN, design.md")
-MAIN.unconnected("J-D24V5F3.2", why="VIN takes the power board's 5 V on the module itself, the "
-                 "cable plugged onto the module's stacking header from above, design.md")
+MAIN.net("5V", "J-IR-PWR.2", "J-D24V5F3.2", color="red", label="5 V", rail="5V")
 MAIN.net("3V3", "J-D24V5F3.4", "C5.1", "R39.1", "J-IR-ISO.6",
          *(f"J-S{n}.1" for n in range(1, 17)), color="yellow", label="3V3", rail="3V3")
 MAIN.net("3V3_ADC", "R39.2", "C6.1", "C1.1", "C2.1", "U1.15", "U1.16", "U2.15", "U2.16",
          color="yellow", label="3V3_ADC", rail="3V3_ADC")
-MAIN.net("GND", "J-D24V5F3.3", "J-IR-ISO.1", "Q1.S", "R35.2",
+MAIN.net("GND", "J-IR-PWR.1", "J-D24V5F3.3", "J-IR-ISO.1", "Q1.S", "R35.2",
          "C1.2", "C2.2", "C5.2", "C6.2", "U1.9", "U1.14", "U2.9", "U2.14",
          *(f"R{16 + n}.2" for n in range(1, 17)), color="black", label="GND", rail="gnd")
 

@@ -76,12 +76,14 @@ INSULATED_MIN = 10.0          # mm; shorter, the insulation melts back while sol
 # kind: axial, radial, to220, header, socket, terminal
 PARTS = {
     "resistor": dict(
-        kind="axial", body_l=(6.3, 6.8), body_d=(2.4, 2.6), lead_d=(0.37, 0.37),
+        kind="axial", body_l=(6.3, 6.8), body_d=(2.21, 2.21), lead_d=(0.37, 0.37),
         color="#d8c49a",
         source="CFR-Yageo.pdf, Dimensions table, style CFR-25 (normal size, 0.25 W); the justPi "
-               "kit JUS-19729 names no size, so the larger of the two 0.25 W bodies is taken, "
-               "at its maximum. The lead is measured on the kit's resistors: 0.37 mm, so two "
-               "leads fit one hole"),
+               "kit JUS-19729 names no size, so the length of the larger of the two 0.25 W "
+               "bodies is taken, at its maximum. The diameter is measured on the kit's "
+               "resistors at an end cap, the thickest point: 2.21 mm, so two resistors lie "
+               "side by side in neighboring rows. The lead is measured as well: 0.37 mm, so "
+               "two leads fit one hole"),
     "diode_do41": dict(
         kind="axial", body_l=(4.7, 5.2), body_d=(2.35, 2.70), lead_d=(0.79, 0.86),
         color="#1a1a1a", band="#c8c8c8",
