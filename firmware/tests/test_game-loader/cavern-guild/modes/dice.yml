@@ -1,6 +1,6 @@
 priority: 46
 title: Dice Game
-about: Every spinner turn pays 25,000 times the die. Other shots raise the die to 20 and add time.
+about: Every sea lion turn pays 25,000 times the die. Other shots raise the die to 20 and add time.
 timeout: 30s
 on:
   mode.dice.started: dice = 1

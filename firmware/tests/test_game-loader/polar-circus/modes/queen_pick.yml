@@ -52,8 +52,8 @@ on:
     - "start queen"
     - "stop"
   "mode.queen_pick.started{queen_used[7] == 0}":
-    - "light whirlpool red"
-  "shot.whirlpool.collected":
+    - "light sea_lion red"
+  "shot.sea_lion.collected":
     - "queen_used[7] = 1"
     - "queen_from = 7"
     - "start queen"

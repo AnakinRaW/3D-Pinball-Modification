@@ -1,9 +1,9 @@
 priority: 61
 title: Celebration
-about: The orbit, the ramps and the spinner pay 500,000 for each dragon jackpot. All of them light a super jackpot worth four.
+about: The orbit, the ramps and the sea lion pay 500,000 for each dragon jackpot. All of them light a super jackpot worth four.
 stop_on: [multiball.ended]
 on:
   mode.celebration.started: light ring white
   group.ring.collected: score += 500000 * sum(jp_level)
-  group.ring.cleared: light spinner rainbow
-  shot.spinner.collected: [score += 2000000 * sum(jp_level), light ring white]
+  group.ring.cleared: light sea_lion rainbow
+  shot.sea_lion.collected: [score += 2000000 * sum(jp_level), light ring white]

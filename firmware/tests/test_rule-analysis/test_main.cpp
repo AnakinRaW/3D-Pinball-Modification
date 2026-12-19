@@ -12,6 +12,9 @@
 //               a higher mode always covers but no slide of a mode that starts on a picked option,
 //               and a shot more modes light than it holds
 //   balls       a ball save that never ends and an extra ball every ball
+//   shot-marks  a shot more modes light than it holds warns only where that many run together
+//   apart       two modes whose starts rule out each other never run together, directly or
+//               through the mode whose handler starts one
 //   card        a card line whose shot no mode lights, one that explores a mode that never
 //               starts and one that names nothing
 //   options     an option that changes nothing, unless a line reads it, two choices of one
@@ -20,6 +23,8 @@
 //               that no slide shows the time of
 //   shared      an option and a setting with scores: shared that change the score, and one
 //               that cannot
+//   machine-shots  a shot and a group the machine offers raise no warning in a game that
+//               leaves them alone, and a shot of the game that takes a machine shot's event does
 //   overflow    a run whose events fill the queue reports it once with the first seed
 //   ball-limit  a ball that never ends is reported at its time limit with its modes
 //   number      a variable that reaches the range of a 64-bit number is reported
@@ -261,8 +266,10 @@ static YamlTree::Entry entries[GameLoader::TREE_ENTRIES];
 static char treeText[GameLoader::TREE_TEXT_BYTES];
 static char fileRoom[GameLoader::FILE_BYTES];
 static char textRoom[GameLoader::TEXT_BYTES];
+// The machine's shots, which testMachineShots() fills and empties.
+static MachineShots machineShots;
 static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles(),
-                         &lights);
+                         &lights, &machineShots);
 static RuleAnalysis analysis;
 
 using GameFiles = std::map<std::string, std::string>;
@@ -505,6 +512,44 @@ const GameFiles EXTRA_BALL = {
     {"modes/base.yml",
      "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n  ball.ended: extra_ball\n"},
 };
+// shot-marks: a game whose shot "lane" is lit by modes that run apart from the play, by a group
+// of modes and, where asked, by the bonus mode.
+static GameFiles shotMarks(int apart, int grouped, bool bonus) {
+    GameFiles files = {
+        {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\nshots:\n  lane: {event: "
+                     "\"top_lane_passed:1\"}\n"},
+        {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n  "
+                           "shot.lane.collected: score += 1\n"},
+    };
+    for (int i = 0; i < apart + grouped; ++i) {
+        const std::string name = (i < apart ? "m" : "g") + std::to_string(i);
+        files["modes/" + name + ".yml"] = "priority: " + std::to_string(10 + i) +
+                                          (i < apart ? "" : "\ngroup: quests") +
+                                          "\nstart_on: [screen_held]\ntimeout: 5s\non:\n  mode." +
+                                          name + ".started: light lane\n";
+    }
+    if (bonus) {
+        files["modes/bonus.yml"] =
+            "priority: 90\nkind: bonus\ntimeout: 3s\non:\n  mode.bonus.started: light lane\n";
+    }
+    return files;
+}
+// apart: a game whose modes a, b and, where given, c take the starts given, b and c at priority
+// 10 and a at the priority given with the further handlers given.
+static GameFiles apartGame(int aPriority, const std::string& a, const std::string& b,
+                           const std::string& c = "", const std::string& aHandlers = "") {
+    const std::string tail = "timeout: 5s\non:\n  bumper_hit: score += 1\n";
+    GameFiles files = {
+        {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\n"},
+        {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n"},
+        {"modes/a.yml", "priority: " + std::to_string(aPriority) + "\n" + a + tail + aHandlers},
+        {"modes/b.yml", "priority: 10\n" + b + tail},
+    };
+    if (!c.empty()) {
+        files["modes/c.yml"] = "priority: 10\n" + c + tail;
+    }
+    return files;
+}
 // card
 const GameFiles CARD = {
     {"game.yml",
@@ -694,6 +739,46 @@ static void testBalls() {
                 "\"ball.ended\" gives an extra ball every ball without a condition");
 }
 
+static void testShotMarks() {
+    // Seven modes, one of a group of three and the bonus mode light the shot, but the bonus mode
+    // runs only while no other of them runs, so eight marks at most stand on it at a time.
+    TEST_ASSERT_EQUAL(0, analyse("apart", shotMarks(7, 3, true)).holding("shot \"lane\""));
+    expectHolds(analyse("stacked", shotMarks(8, 2, true)),
+                "game.yml:6:3: shot \"lane\": 9 modes light it, and it holds the lights of 8");
+}
+
+static void testApart() {
+    const char* both = "modes \"a\", \"b\" share priority 10";
+    // Each start rules out the other mode, in either of the two forms.
+    TEST_ASSERT_EQUAL(0, analyse("mutual", apartGame(10,
+                                                     "start_on: [\"screen_held{not "
+                                                     "mode.b.running and score > 0}\"]\n",
+                                                     "start_on: [\"toggle_switched{mode.a.running "
+                                                     "== 0}\"]\n"))
+                             .holding(both));
+    expectHolds(
+        analyse("one-way", apartGame(10, "start_on: [\"screen_held{not mode.b.running}\"]\n",
+                                     "start_on: [toggle_switched]\n")),
+        both);
+    expectHolds(analyse("either", apartGame(10,
+                                            "start_on: [\"screen_held{not mode.b.running or "
+                                            "score > 5}\"]\n",
+                                            "start_on: [\"toggle_switched{not "
+                                            "mode.a.running}\"]\n")),
+                both);
+    // c starts in a handler of a, which never runs with b, so b and c run apart as well.
+    const std::string a = "start_on: [\"screen_held{not mode.b.running}\"]\n";
+    const std::string b = "start_on: [\"toggle_switched{not mode.a.running and not "
+                          "mode.c.running}\"]\n";
+    const char* sides = "modes \"b\", \"c\" share priority 10";
+    TEST_ASSERT_EQUAL(
+        0,
+        analyse("chain", apartGame(20, a, b, "\n", "  mode.a.started: start c\n")).holding(sides));
+    expectHolds(analyse("chain-later", apartGame(20, a, b, "\n",
+                                                 "  mode.a.started:\n    - after 1s: [start c]\n")),
+                sides);
+}
+
 static void testCard() {
     const Problems report = analyse("card", CARD);
     expectHolds(report, "game.yml:8:5: card line \"LANE\": no mode lights \"lane\"");
@@ -733,6 +818,28 @@ static void testShared() {
     expectHolds(report, "setting \"bonus\" has scores: shared, and \"score += points * "
                         "setting.bonus\" reads it, which the score depends on [setting bonus]");
     TEST_ASSERT_EQUAL(0, report.holding("setting \"music\" has scores"));
+}
+
+// machine-shots
+const GameFiles TWIN = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\nshots:\n  lane: {event: "
+                 "\"top_lane_passed:1\"}\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: light lane\n  "
+                       "shot.lane.collected: score += 1\n"},
+};
+
+static void testMachineShots() {
+    static const char* const LANES[] = {"lane_1"};
+    machineShots.clear();
+    machineShots.shots[0] = MachineShots::Shot{"lane_1", "top_lane_passed:1", "top_lane_1"};
+    machineShots.shotCount = 1;
+    machineShots.groups[0] = MachineShots::Group{"top_lanes", LANES, 1};
+    machineShots.groupCount = 1;
+    // A game that leaves the machine's shot and group alone gets no warning for them.
+    TEST_ASSERT_EQUAL(0, analyse("clean", CLEAN).seen.size());
+    expectHolds(analyse("twin", TWIN),
+                "game.yml:6:3: shot \"lane\": the machine's shot \"lane_1\" takes its event");
+    machineShots.clear();
 }
 
 static void testOverflow() {
@@ -861,10 +968,13 @@ int main() {
     RUN_TEST(testLoops);
     RUN_TEST(testStacking);
     RUN_TEST(testBalls);
+    RUN_TEST(testShotMarks);
+    RUN_TEST(testApart);
     RUN_TEST(testCard);
     RUN_TEST(testOptions);
     RUN_TEST(testGoals);
     RUN_TEST(testShared);
+    RUN_TEST(testMachineShots);
     RUN_TEST(testOverflow);
     RUN_TEST(testBallLimit);
     RUN_TEST(testNumber);

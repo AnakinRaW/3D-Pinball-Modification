@@ -80,7 +80,9 @@ constexpr Key PHASE_KEYS[] = {
     plain("done_when", Value::TEXT, "The condition that ends the phase."),
 };
 constexpr Key SHOT_KEYS[] = {
-    plain("event", Value::TEXT, "The event that hits the shot, such as top_lane_passed:1.", true),
+    plain("event", Value::TEXT,
+          "The event that hits the shot, such as top_lane_passed:1. A shot the machine lacks needs "
+          "one."),
     plain("lamp", Value::TEXT, "The lamp that marks the shot."),
     plain("stay", Value::FLAG, "Whether the shot stays lit once hit."),
     plain("period", Value::DURATION,
@@ -91,8 +93,11 @@ constexpr Key SHOT_KEYS[] = {
     choice("from", GameKeys::FLIPPER_NAMES, "The flipper the shot's arrow starts at."),
     plain("path", Value::TEXTS, "The placements the shot's arrow passes on its way."),
 };
-constexpr Key SHOT = section("", SHOT_KEYS, "A place on the playfield the player aims at.");
-constexpr Key GROUP = plain("", Value::TEXTS, "The shots of the group.");
+constexpr Key SHOT = section("", SHOT_KEYS,
+                             "A place on the playfield the player aims at. A shot of the machine's "
+                             "takes the keys given here and keeps its others.");
+constexpr Key GROUP =
+    plain("", Value::TEXTS, "The shots of the group, in place of the machine's group of the name.");
 constexpr Key COMBO_KEYS[] = {
     plain("shots", Value::TEXTS, "The shots of the combo.", true),
     plain("within", Value::DURATION, "The time the next shot of a run has.", true),
@@ -170,8 +175,8 @@ constexpr Key GAME_KEYS[] = {
     named("champions", CHAMPION, "A title for the best value of a variable, by its name."),
     section("intro", PHASE_KEYS, "What runs before Play."),
     section("post_game", PHASE_KEYS, "What runs after Play."),
-    named("shots", SHOT, "The shots by their names."),
-    named("groups", GROUP, "Groups of shots by their names."),
+    named("shots", SHOT, "The game's shots by their names, beside the machine's."),
+    named("groups", GROUP, "Groups of shots by their names, beside the machine's."),
     named("combos", COMBO, "Combos by their names."),
     named("settings", SETTING, "The settings by their names."),
     GOAL,

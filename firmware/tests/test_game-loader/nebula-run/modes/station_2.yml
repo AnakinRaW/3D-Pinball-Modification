@@ -4,7 +4,7 @@ title: Shield Gate
 about: Four lit shots open the gate. The same four again bring it down.
 done_when: step >= 2
 accruals:
-  gate: {events: [shot.green.collected, shot.red.collected, shot.spinner.collected, shot.orbit.collected], repeat: true}
+  gate: {events: [shot.green.collected, shot.red.collected, shot.sea_lion.collected, shot.orbit.collected], repeat: true}
 on:
   mode.station_2.started: [step = 0, light sectors blue]
   accrual.gate.advanced: score += 750000

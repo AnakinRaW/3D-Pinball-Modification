@@ -56,6 +56,7 @@ ConfigService configService(configCard);
 FileSystem configFiles(configService);
 Config config(configFiles);
 LampConfig lampConfig;   // the lamps' settings, which point into it
+MachineShots machineShots;   // the shots the machine config offers every game
 
 constexpr uint32_t US_PER_MS = 1000;   // one pass of the main loop advances the clock by 1 ms
 
@@ -162,6 +163,7 @@ bool setUp(std::string yaml) {
     }
     config.begin();
     lampSettings(config, lampConfig);
+    machineShotSettings(config, machineShots);
     lightingSetup = lightingSettings(config, lampConfig.settings);
     lighting.configure(lightingSetup);
     if (!lighting.begin()) {
@@ -373,6 +375,10 @@ Config& simulatorConfig() {
 
 Lamps& simulatorLamps() {
     return lamps;
+}
+
+const MachineShots& simulatorShots() {
+    return machineShots;
 }
 
 EMSCRIPTEN_BINDINGS(simulator) {

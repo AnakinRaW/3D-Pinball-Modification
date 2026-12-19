@@ -5,11 +5,11 @@ timeout: 90s
 lamps:
   ambient: rainbow
 counters:
-  destroyed: {events: [shot.green.hit, shot.blue.hit, shot.red.hit, shot.whirlpool.hit], target: 5}
+  destroyed: {events: [shot.green.hit, shot.blue.hit, shot.red.hit, shot.sea_lion.hit], target: 5}
 steps:
   - {text: "Each season's show, the parade, the rival multiball, the league and the gala give a token.", shots: []}
   - {text: "All five tokens light the scoop. It starts the finale with a second ball.", shots: [scoop]}
-  - {text: "Destroy the tokens: each ramp and each sea lion spin destroys one, {destroyed.target} in all.", shots: [ramps, whirlpool], object: destroyed}
+  - {text: "Destroy the tokens: each ramp and each sea lion spin destroys one, {destroyed.target} in all.", shots: [ramps, sea_lion], object: destroyed}
   - {text: "Every destroyed token pays 25,000,000 for the rest of the finale's {finale.timeout}.", shots: []}
 on:
   mode.finale.started: ball.add

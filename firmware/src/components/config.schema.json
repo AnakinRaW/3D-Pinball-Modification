@@ -335,6 +335,38 @@
         }
       }
     },
+    "shots": {
+      "type": "object",
+      "description": "The shots the machine offers every game, by their names. A game names them in its rules and overrides any key of one in its shots.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "event": { "type": "string", "description": "The event that hits the shot, such as top_lane_passed:1." },
+          "lamp": { "type": "string", "description": "The lamp of lamps that marks the shot." },
+          "title": { "type": "string", "description": "The shot's name for a player, such as Sea lion." },
+          "place": { "type": "string", "description": "The part of the playfield's drawing the shot's arrow ends at." },
+          "from": {
+            "type": ["string", "null"],
+            "enum": ["left", "right", null],
+            "description": "The flipper the shot's arrow starts at."
+          },
+          "path": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The parts of the drawing the shot's arrow passes on its way."
+          }
+        }
+      }
+    },
+    "shot_groups": {
+      "type": "object",
+      "description": "Groups of the machine's shots that a game may take by their names, override or leave alone.",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string" }
+      }
+    },
     "touch": {
       "type": "object",
       "additionalProperties": false,

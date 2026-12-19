@@ -8,12 +8,12 @@ counters:
   cube_lock: {events: ["sequence.cube_trip.done{not mode.cube_mb.running and balls.in_play == 1}"], target: setting.cube_locks, repeat: true}
   modes: {events: [mode.crawl.started, mode.cube_mb.started, mode.dragon_mb.started, mode.quests.started], target: 3, repeat: true}
 accruals:
-  belongings: {events: [shot.green.hit, shot.blue.hit, shot.red.hit, shot.scoop.hit, shot.spinner.hit, shot.orbit.hit, ramp_passed, top_lane_passed], repeat: true}
-  charge: {events: [shot.in_1.hit, shot.in_2.hit, shot.in_3.hit, shot.in_4.hit], repeat: true}
-  crawl_keys: {events: [shot.bank_l.hit, shot.bank_r.hit], repeat: true}
+  belongings: {events: [shot.green.hit, shot.blue.hit, shot.red.hit, shot.scoop.hit, shot.sea_lion.hit, shot.orbit.hit, ramp_passed, top_lane_passed], repeat: true}
+  charge: {events: [shot.inlane_1.hit, shot.inlane_2.hit, shot.inlane_3.hit, shot.inlane_4.hit], repeat: true}
+  crawl_keys: {events: [shot.target_left.hit, shot.target_right.hit], repeat: true}
 sequences:
   cube_trip: {events: [shot.orbit.hit, shot.green.hit], within: 8s, ordered: true, repeat: true}
-  secret: {events: [shot.bank_l.hit, shot.bank_r.hit], within: 20s, ordered: true, repeat: true}
+  secret: {events: [shot.target_left.hit, shot.target_right.hit], within: 20s, ordered: true, repeat: true}
 lamps:
   shooter_1: {color: red, when: "counter.letters.count >= 1 or mode.dragon_lit.running"}
   shooter_2: {color: red, when: "counter.letters.count >= 2 or mode.dragon_lit.running"}
@@ -29,7 +29,7 @@ lamps:
 on:
   shot.green.hit | shot.blue.hit | shot.red.hit: [score += 50000, gold += 2]
   shot.scoop.hit: [score += 75000, gold += 3]
-  shot.spinner.hit: [score += 1000 * abs(event.value) / 36, gold += 1]
+  shot.sea_lion.hit: [score += 1000 * abs(event.value) / 36, gold += 1]
   shot.orbit.hit: [score += 40000, gold += 2]
   accrual.belongings.done: score += 100000
   "target_hit{balls.in_play == 1}": ["gems += random(1, 3)", raise gem_check]

@@ -32,6 +32,8 @@ host:
   boot_film: true
 ```
 
+The sections `shots` and `shot_groups` hold the shots the machine offers every game, which [game files](../game-files.md#shots) gives. Each shot takes its event, its lamp, its title and its place in the drawing. The parts of the drawing a click in the Arcade stands for stay in the Arcade's map, since they would take further entries from the 512 the config keeps.
+
 ## The file
 
 The file's top holds sections, such as `servo:`. A section holds named entries. A list holds entries counted from 0. Each entry is a value, a section or a list.

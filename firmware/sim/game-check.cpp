@@ -224,6 +224,7 @@ val object(const GameDefinition& d, const GameDefinition::Object& o) {
     out.set("toLine", text(o.toLine));
     out.set("repeat", o.repeat);
     out.set("flag", o.flag);
+    out.set("machine", o.machine);
     out.set("event", text(o.event));
     out.set("lamp", text(o.lamp));
     out.set("order", std::string(GameKeys::ORDER_NAMES[uint8_t(o.order)]));
@@ -450,7 +451,7 @@ Machine& gameMachine() {
 val checkGame(std::string id, val gameFiles) {
     Machine& machine = gameMachine();
     static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles(),
-                             machine.lights);
+                             machine.lights, &simulatorShots());
     static const bool mounted = service.mount();
     (void)mounted;
     card.files.clear();

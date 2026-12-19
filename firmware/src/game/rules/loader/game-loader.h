@@ -14,6 +14,7 @@
 #include "components/yaml-tree.h"
 #include "game/rules/interpreter/game-definition.h"
 #include "game/rules/loader/game-keys.h"
+#include "game/rules/loader/machine-shots.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -54,8 +55,11 @@ public:
     ///                the firmware carries for the game's id.
     /// @param lights  Takes the light shows the modes name. Without it, a mode that names a light
     ///                show finds none.
+    /// @param shots   The shots and the shot groups the machine offers every game, read at each
+    ///                load. Without it, a game holds only the shots its game.yml declares.
     GameLoader(const FileSystem& files, const Rooms& rooms, CardWait* wait = nullptr,
-               SlideFiles* slides = nullptr, GameLights* lights = nullptr);
+               SlideFiles* slides = nullptr, GameLights* lights = nullptr,
+               const MachineShots* shots = nullptr);
 
     GameLoader(const GameLoader&) = delete;
     GameLoader& operator=(const GameLoader&) = delete;
@@ -63,7 +67,10 @@ public:
     /// Reads the game in /games/<id> into a definition, in place of what it held.
     ///
     /// game.yml holds format, version, title, players, balls, variables, champions, intro,
-    /// post_game, shots, groups, combos, settings, goal, high_scores, options and card. Each file
+    /// post_game, shots, groups, combos, settings, goal, high_scores, options and card. The
+    /// definition holds the machine's shots and groups as well. A shot of game.yml with the name
+    /// of one of the machine's overrides the keys it names, and a group of game.yml with the name
+    /// of one of the machine's takes its place. Each file
     /// modes/<name>.yml holds the mode <name>. A key the firmware does not read, a value of the
     /// wrong kind, a game without game.yml or its title, a format other than FORMAT and a file
     /// larger than FILE_BYTES are mistakes. A file in modes/ whose name does not end in .yml is
@@ -113,6 +120,11 @@ private:
     void readModes();
     void readSlides();
     void readLights();
+
+    /// Puts the machine's shots and groups into the definition, before game.yml overrides them.
+    void addMachineShots();
+    /// Gets the shot or the group of the machine's of a name, nullptr for none.
+    GameDefinition::Object* machineObject(RuleKind kind, const char* name);
 
     // The entries of game.yml.
     void readGame();
@@ -238,6 +250,7 @@ private:
     CardWait* wait;
     SlideFiles* slides;
     GameLights* lights;
+    const MachineShots* machineShots;
     YamlTree tree;
     TreeReport treeReport{*this};
     GameDefinition* definition = nullptr;

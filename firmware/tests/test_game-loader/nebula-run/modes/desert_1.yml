@@ -3,7 +3,7 @@ group: desert
 title: Pod Run
 about: Five shots, each once, in any order.
 accruals:
-  pod: {events: [shot.green.collected, shot.blue.collected, shot.red.collected, shot.spinner.collected, shot.orbit.collected]}
+  pod: {events: [shot.green.collected, shot.blue.collected, shot.red.collected, shot.sea_lion.collected, shot.orbit.collected]}
 on:
   mode.desert_1.started: light chain_shots amber
   accrual.pod.advanced: score += 1000000 * event.value

@@ -9,5 +9,5 @@ on:
   shot.sea_lion.hit: [score += spin_points, spins += 1]
   counter.spin_count.done: light scoop
   group.top_lanes.cleared: [score += 5000, stars += 1, light top_lanes]
-  shot.blue_ramp.hit: score += ramp_points
+  shot.blue.hit: score += ramp_points
   shot.scoop.collected: start rescue

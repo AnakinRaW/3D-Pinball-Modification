@@ -15,4 +15,4 @@ on:
   shot.blue.hit: {do: score += rival_value, take: true}
   shot.red.hit: {do: score += rival_value, take: true}
   shot.scoop.hit: {do: score += 5000000, take: true}
-  shot.whirlpool.hit: {do: score += 5000000, take: true}
+  shot.sea_lion.hit: {do: score += 5000000, take: true}

@@ -43,39 +43,20 @@ champions:
 intro:
   do: played += 1
 
-shots:
-  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane}
-  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane}
-  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane}
-  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, from: right}
-  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, from: left}
-  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, from: left}
-  scoop: {event: ball_in_scoop, lamp: scoop, place: ball-scoop, title: Scoop, from: right}
-  spinner: {event: sea_lion_shot, lamp: arrow_left_outer, place: sea-lion, title: Spinner, from: right}
-  orbit: {event: orbit_passed, title: Orbit}
-  target_l: {event: "target_hit:1", lamp: target_left, title: Left target}
-  target_r: {event: "target_hit:2", lamp: target_right, title: Right target}
-  in_1: {event: "inlane_passed:1", lamp: inlane_left_outer, title: Left outer inlane}
-  in_2: {event: "inlane_passed:2", lamp: inlane_left_inner, title: Left inner inlane}
-  in_3: {event: "inlane_passed:3", lamp: inlane_right_inner, title: Right inner inlane}
-  in_4: {event: "inlane_passed:4", lamp: inlane_right_outer, title: Right outer inlane}
 
 groups:
-  top_lanes: [lane_1, lane_2, lane_3]
-  majors: [green, blue, red, scoop, spinner, orbit]
-  x_shots: [green, blue, red, spinner]
-  ramps: [green, blue, red]
-  chain_shots: [green, blue, red, spinner, orbit]
-  inlanes: [in_1, in_2, in_3, in_4]
-  sectors: [green, red, spinner, orbit]
-  route: [green, spinner, red, orbit]
+  majors: [green, blue, red, scoop, sea_lion, orbit]
+  x_shots: [green, blue, red, sea_lion]
+  chain_shots: [green, blue, red, sea_lion, orbit]
+  sectors: [green, red, sea_lion, orbit]
+  route: [green, sea_lion, red, orbit]
 
 card:
   - {title: PILOTS, text: "Pick a pilot before the first launch. Each pilot changes one rule.", explore: pilot_pick}
-  - {title: SIGNAL, text: "Five signal letters at the top lanes and targets give the next signal award.", shots: [top_lanes, target_l, target_r]}
+  - {title: SIGNAL, text: "Five signal letters at the top lanes and targets give the next signal award.", shots: [top_lanes, target_left, target_right]}
   - {title: MULTIPLIERS, text: "Bells raise the multiplier of the lit shot. It falls back when the bells rest.", shots: [x_shots], explore: xmult}
   - {title: SECTORS, text: "Three hits on a sector shot qualify its missions at the scoop.", shots: [sectors, scoop], explore: sector_pick}
-  - {title: FIGHTERS, text: "The right target collects fighters. Enough of them start the fighter hurry-up.", shots: [target_r], explore: fighter_hurry}
-  - {title: JUMP, text: "All four inlanes light the jump hurry-up at the spinner. Two start the jump multiball.", shots: [inlanes, spinner], explore: jump_hurry}
-  - {title: TRAINING, text: "Both targets and both bells within 30 seconds raise the trainer level.", shots: [target_l, target_r]}
+  - {title: FIGHTERS, text: "The right target collects fighters. Enough of them start the fighter hurry-up.", shots: [target_right], explore: fighter_hurry}
+  - {title: JUMP, text: "All four inlanes light the jump hurry-up at the sea lion. Two start the jump multiball.", shots: [inlanes, sea_lion], explore: jump_hurry}
+  - {title: TRAINING, text: "Both targets and both bells within 30 seconds raise the trainer level.", shots: [target_left, target_right]}
   - {title: CORE, text: "Every final, the duel, the bounty, 100 fighters and the top trainer level light the core multiball.", shots: [green], explore: core}

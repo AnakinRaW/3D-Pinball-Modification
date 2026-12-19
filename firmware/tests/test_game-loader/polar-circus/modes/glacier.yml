@@ -3,9 +3,9 @@ title: "Glacier Battle"
 about: "Every shot but the whirlpool is a jackpot. Jackpots light a letter jackpot at the whirlpool."
 stop_on: [multiball.ended]
 steps:
-  - {text: "Five whirlpool turns light the glacier battle at the green ramp.", shots: [whirlpool, green]}
+  - {text: "Five whirlpool turns light the glacier battle at the green ramp.", shots: [sea_lion, green]}
   - {text: "Jackpots score 500,000 and grow by 250,000.", shots: [main]}
-  - {text: "Jackpots light the letter jackpot at the whirlpool: one for the first letter, then two, three and four.", shots: [whirlpool]}
+  - {text: "Jackpots light the letter jackpot at the whirlpool: one for the first letter, then two, three and four.", shots: [sea_lion]}
   - {text: "Four letters light the super jackpot at the left lane, the sum of all jackpots.", shots: [lane_1]}
 on:
   "mode.glacier.started":
@@ -16,7 +16,7 @@ on:
     - "glacier_need = 1"
     - "glacier_n = 0"
     - "light main blue"
-    - "unlight whirlpool"
+    - "unlight sea_lion"
   "shot.lane_1.collected{glacier_letters < 4}":
     - "score += glacier_jp * (1 + crew_tried[0] + crew_done[0])"
     - "glacier_sum += glacier_jp * (1 + crew_tried[0] + crew_done[0])"
@@ -66,17 +66,17 @@ on:
     - "glacier_need = 1"
     - "glacier_jp += 500000"
     - "light main blue"
-    - "unlight whirlpool"
+    - "unlight sea_lion"
   "glacier_check{glacier_n >= glacier_need and glacier_letters < 4}":
-    - "light whirlpool amber"
-  "shot.whirlpool.collected{glacier_letters < 4}":
+    - "light sea_lion amber"
+  "shot.sea_lion.collected{glacier_letters < 4}":
     - "score += glacier_sum"
     - "glacier_letters += 1"
     - "glacier_need += 1"
     - "glacier_n = 0"
     - "glacier_jp = 500000"
     - "light main blue"
-    - "unlight whirlpool"
+    - "unlight sea_lion"
     - "raise glacier_check"
   "glacier_check{glacier_letters >= 4}":
     - "unlight main"

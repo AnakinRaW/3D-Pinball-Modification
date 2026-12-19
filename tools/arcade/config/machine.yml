@@ -40,6 +40,25 @@ devices:
   flipper-button-right:  { driver: Flipper buttons, channel: 1, component: Screen }
   speaker:               { driver: Audio, component: Sounds }
 
+# The further parts of the drawing a click on which stands for a shot of the machine config, beside
+# the part its place names.
+shots:
+  lane_1: [top-lane-guide-1, ir-top-lane-1, lamp-top-lane-1]
+  lane_2: [top-lane-guide-2, ir-top-lane-2, lamp-top-lane-2]
+  lane_3: [top-lane-guide-3, ir-top-lane-3, lamp-top-lane-3]
+  green: [ramp-orbit-left, ramp-orbit-right, ir-ramp-green, lamp-arrow-left-inner]
+  blue: [ramp-blue, ir-ramp-blue, lamp-arrow-center]
+  red: [wire-ramp, ir-ramp-red, lamp-arrow-right]
+  scoop: [diffuser-scoop, ir-scoop, lamp-scoop]
+  sea_lion: [lamp-arrow-left-outer]
+  orbit: [orbit-wall, ramp-kicker]
+  target_left: [diffuser-target-left, lamp-target-left]
+  target_right: [diffuser-target-right, lamp-target-right]
+  inlane_1: [ir-inlane-left-outer, lamp-inlane-left-outer]
+  inlane_2: [ir-inlane-left-inner, lamp-inlane-left-inner]
+  inlane_3: [ir-inlane-right-inner, lamp-inlane-right-inner]
+  inlane_4: [ir-inlane-right-outer, lamp-inlane-right-outer]
+
 # The ramps the switch bar over the drawing hides, so the lamps under them show: each with its name on
 # the machine and the color of its pill.
 ramps:

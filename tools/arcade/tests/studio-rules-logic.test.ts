@@ -459,7 +459,17 @@ describe("the editor's views of a file", () => {
       { title: "COMETS", text: "Hit the ramps", explore: "comet", shots: ["scoop"] },
       { title: "BONUS", text: "x", explore: null, shots: [] },
     ]);
-    expect(shotsOf(game)).toEqual([{ name: "scoop", event: "ball_in_scoop", lamp: "scoop", place: undefined }]);
+    // the machine's scoop with the lamp game.yml overrides, the machine's orbit a mode names, and a shot
+    // game.yml adds
+    const files = {
+      "game.yml": game.replace("lamp: scoop}", "lamp: arrow_center}\n  bonus: {event: \"screen_tapped:1\"}"),
+      "modes/base.yml": "on:\n  shot.orbit.hit: score += 1\n",
+    };
+    expect(shotsOf(files)).toEqual([
+      { name: "scoop", title: "Scoop", event: "ball_in_scoop", lamp: "arrow_center", place: "ball-scoop", machine: true, entry: true },
+      { name: "orbit", title: "Orbit", event: "orbit_passed", lamp: undefined, place: "ir-orbit-top", machine: true, entry: false },
+      { name: "bonus", title: undefined, event: "screen_tapped:1", lamp: undefined, place: undefined, machine: false, entry: true },
+    ]);
     const marks = modeMarks("start_on: [shot.scoop.collected]\nlamps:\n  target_right: {color: red, effect: blink}\non:\n  mode.a.started: light ramps amber blink\n");
     expect([...marks.lit]).toEqual([["ramps", "amber blink"]]);
     expect([...marks.lamps]).toEqual([["target_right", "red blink"]]);

@@ -4,7 +4,7 @@ start_on: [play.started]
 title: Academy
 about: Play the seasons, win the league and collect the five tokens.
 counters:
-  spins: {events: shot.whirlpool.hit, target: 3, repeat: true}
+  spins: {events: shot.sea_lion.hit, target: 3, repeat: true}
   flags: {events: [shot.blue.hit, shot.red.hit], target: 4, repeat: true}
   prize_call: {events: shot.scoop.hit, target: 2, repeat: true}
   rival_call: {events: shot.lane_3.hit, target: 3, repeat: true}
