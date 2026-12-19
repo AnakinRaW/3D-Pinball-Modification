@@ -14,7 +14,7 @@ import { Mark } from "./Mark";
 import { CardView } from "./CardView";
 import { FlowView } from "./FlowView";
 import { TraceScrubber } from "../trace/Trace";
-import { GameForm, hasForm } from "./GameForm";
+import { GameForm, hasForm, OPTION_SECTIONS } from "./GameForm";
 import { GameText } from "./GameText";
 import { ShotsView } from "./ShotsView";
 import { freeModeName, RECIPES, recipeFiles, type Recipe } from "./recipes";
@@ -104,15 +104,19 @@ export function RulesTree() {
   const modes = [...modePaths(w.files)].map(([name, p]) => ({ name, path: p, pill: modePill(w.files[p] ?? "") }));
   // the modes by priority, the bonus at the end
   modes.sort((a, b) => (a.pill === "B" ? 1 : b.pill === "B" ? -1 : Number(b.pill) - Number(a.pill) || a.name.localeCompare(b.name)));
+  const options = keysOf(game, ["options"]);
   const atGame = path === "game.yml";
+  const inOptions = atGame && OPTION_SECTIONS.includes(String(entry[0]));
   return (
     <aside class="list studio-controls rules-tree">
       <div class="rules-head">Game</div>
-      {row("Rule card", "card", atGame && entry[0] !== "shots" && entry[0] !== "variables" && entry[0] !== "settings", inGame("card"), of("card"))}
+      {row("Rule card", "card", atGame && entry[0] !== "shots" && entry[0] !== "variables" && entry[0] !== "settings" && !inOptions, inGame("card"), of("card"))}
       {row("Shots", "shots", atGame && entry[0] === "shots" && entry.length === 1, inGame("shots"), of("shots", "groups"))}
       {shots.map((s) => row(s, `shot:${s}`, atGame && entry[0] === "shots" && entry[1] === s, () => openFile("game.yml", ["shots", s]), [], true))}
       {row("Variables", "vars", atGame && entry[0] === "variables", inGame("variables"), of("variables"))}
       {row("Settings", "settings", atGame && entry[0] === "settings", inGame("settings"), of("settings"))}
+      {row("Options", "options", inOptions && entry.length === 1, inGame("options"), of(...OPTION_SECTIONS))}
+      {options.map((o) => row(o, `option:${o}`, inOptions && entry[1] === o, () => openFile("game.yml", ["options", o]), [], true))}
       <div class="rules-head">Modes</div>
       {modes.map((m) =>
         row(

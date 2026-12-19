@@ -258,6 +258,13 @@ describe("the names the text editor completes", () => {
     expect(events).toEqual(expect.arrayContaining(["ramp_passed:3", "play.started", "mode.comet.completed", "mode.missions.started", "counter.hits.done", "shot.scoop.collected", "comet_lit"]));
   });
 
+  it("offers goal.reached only to a game whose top or one of whose choices names a goal", () => {
+    expect(eventsOf(n)).not.toContain("goal.reached");
+    const race = { ...rules, options: [{ name: "play", choices: [{ name: "race", goal: { reach: "score >= 50" } }] }] } as unknown as GameRules;
+    expect(eventsOf(namesOf(race, { slides: [], audio: [], lights: [] }, []))).toContain("goal.reached");
+    expect(eventsOf(namesOf({ ...rules, goal: { reach: "score >= 50" } } as unknown as GameRules, { slides: [], audio: [], lights: [] }, []))).toContain("goal.reached");
+  });
+
   it("offers events under on: and in start_on, commands on an action line and their arguments after it", () => {
     expect(at("modes/a.yml", "on:\n  ramp_")).toContain("ramp_passed:2");
     expect(at("modes/a.yml", "start_on: [ball_")).toContain("ball_in_scoop");

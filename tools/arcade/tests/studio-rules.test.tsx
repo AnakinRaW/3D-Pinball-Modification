@@ -190,6 +190,46 @@ describe("the Rules tab", () => {
     expect(valueOf(workspace.value!.files["modes/ball_save.yml"]!, ["priority"])).toBe(90);
   });
 
+  it("edits the options with their choices, the goal and the list of high scores in the form", async () => {
+    await newGame("Comet Run", "empty");
+    click($('[data-row="options"]'));
+    click($('[data-file-view="form"]'));
+    const game = () => workspace.value!.files["game.yml"]!;
+    const field = (box: Element | null, label: string) => [...box!.querySelectorAll(".rules-form > label")].find((l) => l.textContent === label)!.nextElementSibling;
+    // a goal written into an empty game and taken away again leaves no goal behind
+    type(field($("[data-goal]"), "Reach"), "score >= 50", "focusout");
+    expect(valueOf(game(), ["goal"])).toEqual({ reach: "score >= 50" });
+    type(field($("[data-goal]"), "Reach"), "", "focusout");
+    expect(valueOf(game(), ["goal"])).toBeUndefined();
+    type($('[data-field="high_scores"]'), "time", "change");
+    expect(valueOf(game(), ["high_scores"])).toBe("time");
+    click($('[data-action="add-option"]'));
+    expect(rows()).toContain("option:option_1");
+    expect(Object.keys(valueOf(game(), ["options", "option_1", "choices"]) as object)).toEqual(["a", "b"]);
+    expect(($('[data-choice="a"] [data-action="remove-choice"]') as HTMLButtonElement).disabled).toBe(true);
+    click($('[data-action="add-choice"]'));
+    expect(Object.keys(valueOf(game(), ["options", "option_1", "choices"]) as object)).toEqual(["a", "b", "choice_1"]);
+    const race = $('[data-choice="b"]');
+    type(field(race, "Set"), "points = 20, bonus = 3", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "b", "set"])).toEqual({ points: 20, bonus: 3 });
+    type(field($('[data-choice="b"]'), "Balls"), "unlimited", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "b", "set"])).toEqual({ points: 20, bonus: 3, balls: "unlimited" });
+    type(field($('[data-choice="b"]'), "Set"), "points = 30", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "b", "set"])).toEqual({ balls: "unlimited", points: 30 });
+    type(field($('[data-choice="a"]'), "Balls"), "2", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "a", "set"])).toEqual({ balls: 2 });
+    type(field($('[data-choice="a"]'), "Balls"), "", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "a", "set"])).toBeUndefined();
+    type($('[data-option="option_1"] [data-field="default"]'), "b", "change");
+    expect(valueOf(game(), ["options", "option_1", "default"])).toBe("b");
+    type($('[data-option="option_1"] [data-field="default"]'), "a", "change");
+    expect(valueOf(game(), ["options", "option_1", "default"])).toBeUndefined();
+    click($('[data-option="option_1"] [data-field="shared"]'));
+    expect(valueOf(game(), ["options", "option_1", "scores"])).toBe("shared");
+    click($('[data-option="option_1"] [data-action="remove-option"]'));
+    expect(valueOf(game(), ["options", "option_1"])).toBeUndefined();
+  });
+
   it("makes a shot of a part clicked on the drawing", async () => {
     await newGame("Comet Run", "empty");
     click($('[data-view="playfield"]'));

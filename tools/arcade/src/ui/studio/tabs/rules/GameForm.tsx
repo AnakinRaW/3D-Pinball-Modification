@@ -1,5 +1,6 @@
 // A file of the game as a form, the second view of the same text. game.yml shows the section the tree
-// picked: the game's numbers with the rule card, a shot, the variables or the settings. A mode's file
+// picked: the game's numbers with the rule card, a shot, the variables, the settings or the options
+// with the goal and the list of high scores. A mode's file
 // shows its keys and its handlers, each event with its actions, and + action picks a sound, a shot to
 // light, a mode to start or an event to raise from lists. Every field writes into the text at once.
 import { Combo, namesFor } from "./Combo";
@@ -11,6 +12,9 @@ import { eventsOf } from "./names";
 import { names, openEntry, openFile } from "./rules-state";
 import { filesIn, setFile, workspace } from "./workspace";
 import { addAction, handlersOf, keysOf, setAction, setIn, valueOf, type EntryPath } from "./yaml-edit";
+
+// the sections of game.yml the tree's Options opens
+export const OPTION_SECTIONS = ["options", "goal", "high_scores"];
 
 // Gets whether a file has a form: game.yml and the modes.
 export const hasForm = (path: string) => path === "game.yml" || /^modes\/[^/]+\.yml$/.test(path);
@@ -108,6 +112,9 @@ function GameNumbers({ text }: { text: string }) {
             </Field>
             <Field label="Explore">
               <Combo value={l.explore ?? ""} options={modes} onSet={(v) => edit("game.yml", ["card", i, "explore"], v)} />
+            </Field>
+            <Field label="When">
+              <Input code value={String(valueOf(text, ["card", i, "when"]) ?? "")} onSet={(v) => edit("game.yml", ["card", i, "when"], v)} />
             </Field>
           </div>
         </div>
@@ -221,6 +228,194 @@ function Settings({ text }: { text: string }) {
         ];
       })}
     </div>
+  );
+}
+
+// game-keys.h: the lists of high scores a game or a choice names, and the most options and choices
+const SCORE_LISTS = ["score", "time", "none"];
+const OPTIONS_MAX = 3;
+const CHOICES_MAX = 4;
+
+// The variables a choice sets, written as the form shows them, such as "points = 20, bonus = 3". The
+// balls under set have a field of their own in the form, so the text leaves them out.
+const BALLS = "balls";
+const setText = (set: unknown) =>
+  set && typeof set === "object"
+    ? Object.entries(set as Record<string, unknown>)
+        .filter(([k]) => k !== BALLS)
+        .map(([k, v]) => `${k} = ${String(v)}`)
+        .join(", ")
+    : "";
+function setOf(text: string, balls: unknown): Record<string, number | string> | undefined {
+  const out: Record<string, number | string> = balls === undefined ? {} : { [BALLS]: balls as number | string };
+  for (const part of text.split(",")) {
+    const m = /^\s*([A-Za-z_]\w*)\s*[=:]\s*(.+?)\s*$/.exec(part);
+    if (m) out[m[1]!] = numberOr(m[2]!);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+// The goal at a place of game.yml: the top one or a choice's. A goal left with no key is removed.
+function GoalFields({ text, at }: { text: string; at: EntryPath }) {
+  const goal = (valueOf(text, at) ?? {}) as Record<string, unknown>;
+  const set = (key: string, value: unknown) => {
+    const left = Object.keys(goal).filter((k) => k !== key && goal[k] !== undefined);
+    edit("game.yml", left.length || (value !== undefined && value !== "") ? [...at, key] : at, value);
+  };
+  return (
+    <>
+      <Field label="Reach">
+        <Input code value={String(goal.reach ?? "")} onSet={(v) => set("reach", v)} />
+      </Field>
+      <Field label="Within">
+        <Input code value={String(goal.within ?? "")} onSet={(v) => set("within", v)} />
+      </Field>
+      <Field label="Clock">
+        <label class="rules-check">
+          <input type="checkbox" data-field="pause" checked={goal.pause === "drain"} onChange={(e) => set("pause", (e.target as HTMLInputElement).checked ? "drain" : undefined)} />
+          stops from a drain
+        </label>
+      </Field>
+    </>
+  );
+}
+
+// a select of the lists of high scores, with an empty entry where a choice takes the game's
+function ScoresSelect({ value, at, inherit }: { value: unknown; at: EntryPath; inherit: boolean }) {
+  return (
+    <select class="rules-in" data-field="high_scores" value={value === undefined ? "" : String(value)} onChange={(e) => edit("game.yml", at, (e.target as HTMLSelectElement).value)}>
+      {inherit && <option value="">the game's</option>}
+      {SCORE_LISTS.map((s) => (
+        <option key={s}>{s}</option>
+      ))}
+    </select>
+  );
+}
+
+// a free name for a new entry of a map, such as option_2
+function freeKey(taken: string[], stem: string): string {
+  let i = 1;
+  while (taken.includes(`${stem}_${i}`)) i++;
+  return `${stem}_${i}`;
+}
+
+function ChoiceForm({ text, option, name }: { text: string; option: string; name: string }) {
+  const at = ["options", option, "choices", name];
+  const c = (valueOf(text, at) ?? {}) as Record<string, unknown>;
+  const choices = keysOf(text, ["options", option, "choices"]);
+  const set = (c.set && typeof c.set === "object" ? c.set : {}) as Record<string, unknown>;
+  // balls and the variables share set, which is removed once it holds nothing
+  const setBalls = (v: string) => {
+    const left = Object.keys(set).filter((k) => k !== BALLS);
+    edit("game.yml", left.length || v.trim() !== "" ? [...at, "set", BALLS] : [...at, "set"], v.trim() === "" ? undefined : numberOr(v));
+  };
+  return (
+    <div class="rules-choice" data-choice={name}>
+      <div class="rules-choicehead">
+        <span class="code">{name}</span>
+        <span class="grow" />
+        <button class="rules-link" data-action="remove-choice" disabled={choices.length <= 2} onClick={() => edit("game.yml", at, undefined)}>
+          remove
+        </button>
+      </div>
+      <div class="rules-form">
+        <Field label="Label">
+          <Input value={String(c.label ?? "")} onSet={(v) => edit("game.yml", [...at, "label"], v)} />
+        </Field>
+        <Field label="About">
+          <Input value={String(c.about ?? "")} onSet={(v) => edit("game.yml", [...at, "about"], v)} />
+        </Field>
+        <Field label="Balls">
+          <Input code value={String(set[BALLS] ?? "")} onSet={setBalls} />
+        </Field>
+        <Field label="High scores">
+          <ScoresSelect value={c.high_scores} at={[...at, "high_scores"]} inherit />
+        </Field>
+        <Field label="Set">
+          <Input code value={setText(c.set)} onSet={(v) => edit("game.yml", [...at, "set"], setOf(v, set[BALLS]))} />
+        </Field>
+        <GoalFields text={text} at={[...at, "goal"]} />
+      </div>
+    </div>
+  );
+}
+
+function OptionForm({ text, name, picked }: { text: string; name: string; picked: boolean }) {
+  const at = ["options", name];
+  const o = (valueOf(text, at) ?? {}) as Record<string, unknown>;
+  const choices = keysOf(text, [...at, "choices"]);
+  const addChoice = () => {
+    const key = freeKey(choices, "choice");
+    edit("game.yml", [...at, "choices", key], { label: key.toUpperCase().replace("_", " ") });
+  };
+  return (
+    <div class={`rules-handler${picked ? " selected" : ""}`} data-option={name} onClick={() => !picked && (openEntry.value = ["options", name])}>
+      <div class="rules-choicehead">
+        <span class="code">{name}</span>
+        <span class="grow" />
+        <button class="rules-link" data-action="remove-option" onClick={() => edit("game.yml", at, undefined)}>
+          remove
+        </button>
+      </div>
+      <div class="rules-form">
+        <Field label="Label">
+          <Input value={String(o.label ?? "")} onSet={(v) => edit("game.yml", [...at, "label"], v)} />
+        </Field>
+        <Field label="Default">
+          <select class="rules-in" data-field="default" value={String(o.default ?? choices[0] ?? "")} onChange={(e) => {
+            const v = (e.target as HTMLSelectElement).value;
+            edit("game.yml", [...at, "default"], v === choices[0] ? undefined : v);
+          }}>
+            {choices.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Scores">
+          <label class="rules-check">
+            <input type="checkbox" data-field="shared" checked={o.scores === "shared"} onChange={(e) => edit("game.yml", [...at, "scores"], (e.target as HTMLInputElement).checked ? "shared" : undefined)} />
+            shared by its choices
+          </label>
+        </Field>
+      </div>
+      {choices.map((c) => (
+        <ChoiceForm key={c} text={text} option={name} name={c} />
+      ))}
+      <button class="small" data-action="add-choice" disabled={choices.length >= CHOICES_MAX} onClick={addChoice}>
+        + Choice
+      </button>
+    </div>
+  );
+}
+
+// The options of game.yml with the game's goal and its list of high scores.
+function Options({ text }: { text: string }) {
+  const options = keysOf(text, ["options"]);
+  const entry = openEntry.value;
+  const add = () => {
+    const key = freeKey(options, "option");
+    edit("game.yml", ["options", key], { label: key.toUpperCase().replace("_", " "), choices: { a: { label: "A" }, b: { label: "B" } } });
+    openEntry.value = ["options", key];
+  };
+  return (
+    <>
+      <div class="rules-form">
+        <Field label="High scores">
+          <ScoresSelect value={valueOf(text, ["high_scores"]) ?? "score"} at={["high_scores"]} inherit={false} />
+        </Field>
+      </div>
+      <h4>Goal</h4>
+      <div class="rules-form" data-goal>
+        <GoalFields text={text} at={["goal"]} />
+      </div>
+      <h4>Options</h4>
+      {options.map((o) => (
+        <OptionForm key={o} text={text} name={o} picked={entry[0] === "options" && entry[1] === o} />
+      ))}
+      <button class="small" data-action="add-option" disabled={options.length >= OPTIONS_MAX} onClick={add}>
+        + Option
+      </button>
+    </>
   );
 }
 
@@ -430,6 +625,8 @@ export function GameForm({ path }: { path: string }) {
         <Variables text={text} />
       ) : entry[0] === "settings" ? (
         <Settings text={text} />
+      ) : OPTION_SECTIONS.includes(String(entry[0])) ? (
+        <Options text={text} />
       ) : (
         <GameNumbers text={text} />
       )}

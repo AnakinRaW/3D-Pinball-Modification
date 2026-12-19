@@ -6,7 +6,8 @@
 }
 .studio-bar .grow,
 .rules-stagebar .grow,
-.rules-filehead .grow {
+.rules-filehead .grow,
+.rules-choicehead .grow {
   flex: 1;
 }
 .studio-bar .studio-games {
@@ -837,6 +838,33 @@
 }
 .rules-handler.selected {
   border-color: var(--accent);
+}
+/* an option with its choices, each choice a box inside it */
+.rules-choicehead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.rules-link:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.rules-choice {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin: 0 8px 8px;
+}
+.rules-handler > button.small {
+  margin: 0 8px 8px;
+}
+.rules-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
 }
 .rules-handler .when {
   display: flex;

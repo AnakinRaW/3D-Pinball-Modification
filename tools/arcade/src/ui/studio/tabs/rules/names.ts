@@ -29,6 +29,8 @@ export const OBJECT_EVENTS: Record<string, string[]> = {
   combo: ["advanced", "broken"],
   choice: ["picked"],
 };
+// game-interpreter.cpp: the event of a player who reached the goal
+const GOAL_EVENT = "goal.reached";
 const MODE_EVENTS = ["started", "completed", "failed", "ended"];
 
 // game-interpreter.cpp: the commands of an action line, and what their first argument names
@@ -81,6 +83,7 @@ export interface GameNames {
   slides: string[];
   audio: string[];
   lights: string[];
+  goal: boolean; // whether the game or one of its choices names a goal, which raises goal.reached
 }
 
 // the cabinet's strips, as game-files.md names them
@@ -106,6 +109,7 @@ export function namesOf(rules: GameRules | null, files: { slides: string[]; audi
     slides: files.slides,
     audio: files.audio,
     lights: files.lights,
+    goal: !!rules?.goal || (rules?.options ?? []).some((o) => o.choices.some((c) => c.goal)),
   };
 }
 
@@ -117,6 +121,7 @@ export function eventsOf(n: GameNames): string[] {
     for (let i = 1; i <= parts; i++) out.push(`${name}:${i}`);
   }
   out.push(...GAME_EVENTS);
+  if (n.goal) out.push(GOAL_EVENT);
   for (const m of [...n.modes, ...n.groups]) out.push(...MODE_EVENTS.map((e) => `mode.${m}.${e}`));
   for (const o of n.objects) out.push(...(OBJECT_EVENTS[o.kind] ?? []).map((e) => `${o.kind}.${o.name}.${e}`));
   out.push(...n.raised);

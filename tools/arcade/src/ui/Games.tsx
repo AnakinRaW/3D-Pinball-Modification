@@ -2,7 +2,8 @@
 // the browser opened and the loader test. The card's games come from the machine over USB while the
 // pinball firmware is connected, or from a card the browser opens. The Games view shows the picked
 // game as the machine's launch card beside a line-up of every game as the card the machine shows for
-// it, in the look of the machine's screens, and installs a game of the repository or of a folder on
+// it, in the look of the machine's screens, with the options of a game and the lists of high scores
+// a game of the card keeps, and installs a game of the repository or of a folder on
 // the machine or brings it up to that version. The firmware's loader
 // reads each game's files in WebAssembly, so the launch card lists the mistakes the machine would find and
 // opens the rules explorer with the game's rule card. The studio lists the games to pick the game it edits.
@@ -12,7 +13,8 @@ import { joinPath, upload } from "../link/card-link";
 import type { LocalDir } from "../link/transfer";
 import { addFolderGames, folderFiles, forgetFolderGame, gamesInFolder, unlockFolderGame } from "../model/folder-games";
 import { installOf, readCardGames, readMachineGames, type DirectoryHandle, type GameEntry, type GameSource } from "../model/games";
-import { checkGame, loadGameCheck, mistakesOf, problemLine, type GameCheck } from "../sim/game-check";
+import { entryValue, readHighScores } from "../model/high-scores";
+import { checkGame, loadGameCheck, mistakesOf, problemLine, type GameCheck, type GameRules } from "../sim/game-check";
 import { sources } from "../sources";
 import type { Model, State } from "../state";
 import { connection } from "./machine/connection";
@@ -357,6 +359,55 @@ function play(state: State, game: GameEntry): void {
   state.view.value = "play";
 }
 
+// the entries each list of high scores shows on the launch card
+const SCORES_SHOWN = 5;
+// the file of the card's game that holds its lists of high scores
+const HIGH_SCORES_FILE = "highscores.yml";
+
+// The options a player picks before the game, each with its choices and the one that stands first.
+function GameOptions({ rules }: { rules: GameRules | null | undefined }) {
+  if (!rules?.options.length) return null;
+  return (
+    <div class="hero-options">
+      {rules.options.map((o) => (
+        <div key={o.name} class="hero-option" data-option={o.name}>
+          <span class="hero-option-label">{o.label}</span>
+          <span class="chips">
+            {o.choices.map((c, i) => (
+              <span key={c.name} class={`chip${i === o.start ? " on" : ""}`} data-choice={c.name} title={c.about ?? undefined}>
+                {c.label}
+              </span>
+            ))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// The lists of high scores a game of the card keeps, one for each setup it was played in.
+function HighScores({ game }: { game: GameEntry }) {
+  const lists = readHighScores(game.files?.[HIGH_SCORES_FILE]).filter((l) => l.entries.length > 0);
+  if (lists.length === 0) return null;
+  return (
+    <div class="hero-scores">
+      {lists.map((l) => (
+        <div key={l.setup} class="hero-score-list" data-setup={l.setup}>
+          {l.setup && <span class="hero-option-label">{l.setup}</span>}
+          <ol>
+            {l.entries.slice(0, SCORES_SHOWN).map((e, i) => (
+              <li key={i}>
+                <span>{e.name}</span>
+                <span class="hero-score">{entryValue(l, e)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // The picked game as the machine's launch card, or the way to a card while no game is found. In the
 // line-up the launch card stands as the picked game's card.
 function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; state: State; inLineUp?: boolean }) {
@@ -410,6 +461,8 @@ function GameHero({ game, state, inLineUp = false }: { game: GameEntry | null; s
             </div>
           )
         )}
+        <GameOptions rules={check?.rules} />
+        <HighScores game={game} />
         {problems.length > 0 && (
           <ul class="errors game-problems">
             {problems.slice(0, PROBLEMS_SHOWN).map((p, i) => (
