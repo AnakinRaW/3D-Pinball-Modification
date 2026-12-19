@@ -449,6 +449,7 @@ uint16_t RuleAnalysis::analyse(GameInterpreter& on, const GameFile* gameFiles, s
     readGoals();
     readObjects();
     reachAll();
+    findApart();
     reportReach();
     reportConditions();
     reportSources();
@@ -2612,8 +2613,209 @@ void RuleAnalysis::reportLoops() {
 
 // --- Stacking ---------------------------------------------------------------------------------
 
+namespace {
+
+bool nameCharacter(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+           c == '.';
+}
+
+bool space(char c) {
+    return c == ' ' || c == '\t';
+}
+
+/// Gets whether @p word stands at @p at in a text, with no letter of a name beside it.
+bool wordAt(const char* text, size_t length, size_t at, const char* word) {
+    const size_t w = strlen(word);
+    return at + w <= length && strncmp(text + at, word, w) == 0 &&
+           (at == 0 || !nameCharacter(text[at - 1])) &&
+           (at + w == length || !nameCharacter(text[at + w]));
+}
+
+void trim(const char*& text, size_t& length) {
+    while (length > 0 && space(*text)) {
+        ++text;
+        --length;
+    }
+    while (length > 0 && space(text[length - 1])) {
+        --length;
+    }
+}
+
+}   // namespace
+
+uint8_t RuleAnalysis::runningMode(const char* text, size_t length) const {
+    trim(text, length);
+    constexpr char PREFIX[] = "mode.";
+    constexpr char SUFFIX[] = ".running";
+    const size_t prefix = sizeof PREFIX - 1;
+    const size_t suffix = sizeof SUFFIX - 1;
+    if (length <= prefix + suffix || strncmp(text, PREFIX, prefix) != 0 ||
+        strncmp(text + length - suffix, SUFFIX, suffix) != 0) {
+        return UINT8_MAX;
+    }
+    const char* name = text + prefix;
+    const size_t nameLength = length - prefix - suffix;
+    for (size_t i = 0; i < nameLength; ++i) {
+        if (!nameCharacter(name[i]) || name[i] == '.') {
+            return UINT8_MAX;
+        }
+    }
+    return game->findMode(name, nameLength);
+}
+
+uint64_t RuleAnalysis::guardsOf(uint16_t at) const {
+    if (at >= lineCount) {
+        return 0;
+    }
+    const char* text = lines[at].text;
+    const size_t length = lines[at].length;
+    uint64_t guards = 0;
+    size_t from = 0;
+    int depth = 0;
+    for (size_t i = 0; i <= length; ++i) {
+        if (i < length) {
+            const char c = text[i];
+            depth += c == '(' || c == '[' || c == '{' ? 1 : 0;
+            depth -= c == ')' || c == ']' || c == '}' ? 1 : 0;
+            if (depth != 0) {
+                continue;
+            }
+            // An "or" lets the condition hold through its other side, so no part guards it.
+            if (wordAt(text, length, i, "or")) {
+                return 0;
+            }
+            if (!wordAt(text, length, i, "and")) {
+                continue;
+            }
+        }
+        const char* part = text + from;
+        size_t partLength = i - from;
+        trim(part, partLength);
+        uint8_t m = UINT8_MAX;
+        if (wordAt(part, partLength, 0, "not")) {
+            m = runningMode(part + 3, partLength - 3);
+        } else {
+            const char* equal = static_cast<const char*>(memchr(part, '=', partLength));
+            const size_t left = equal == nullptr ? 0 : size_t(equal - part);
+            if (equal != nullptr && left + 1 < partLength && equal[1] == '=') {
+                const char* value = equal + 2;
+                size_t valueLength = partLength - left - 2;
+                trim(value, valueLength);
+                m = valueLength == 1 && value[0] == '0' ? runningMode(part, left) : UINT8_MAX;
+            }
+        }
+        guards |= m < game->modeCount ? uint64_t(1) << m : 0;
+        from = i + 3;
+        i += 2;
+    }
+    return guards;
+}
+
+uint64_t RuleAnalysis::startedBy(const Line& line, bool& known) const {
+    if (!is(line, "start")) {
+        return 0;
+    }
+    const uint8_t m = wordMode(line);
+    if (m != UINT8_MAX) {
+        return uint64_t(1) << m;
+    }
+    const uint8_t g = wordGroup(line);
+    if (g == UINT8_MAX) {
+        known = false;
+        return 0;
+    }
+    int64_t place = -1;
+    const bool fixed = constantArgument(line, 1, place);
+    uint64_t modes = 0;
+    for (uint8_t k = 0; k < game->modeCount; ++k) {
+        if (game->leaderOf(k) == g && (!fixed || game->placeInGroup(k) == place)) {
+            modes |= uint64_t(1) << k;
+        }
+    }
+    return modes;
+}
+
+uint64_t RuleAnalysis::neverStartsDuring(uint8_t mode, const uint64_t* startsIn) const {
+    const GameInterpreter::ModeRun& run = game->modes[mode];
+    // A mode of the play runs from its start, and the bonus mode starts at each ball's end.
+    if (!reached[mode] || run.base || run.runsPlay || run.bonus) {
+        return 0;
+    }
+    // A start keeps the mode from starting during the modes its condition rules out, and a line
+    // of a mode during the modes that never run with that one. A line before it in the mode's
+    // handlers may start one of them, so the modes its own mode starts never count.
+    uint64_t never = ~uint64_t(0);
+    bool starts = run.startCount > 0;
+    for (uint8_t k = 0; k < run.startCount; ++k) {
+        never &= guardsOf(startWhen[mode][k]);
+    }
+    bool known = true;
+    for (uint16_t i = 0; i < lineCount; ++i) {
+        const Line& l = lines[i];
+        if (!l.action || (startedBy(l, known) >> mode & 1U) == 0) {
+            continue;
+        }
+        if (l.owner != Owner::HANDLER) {
+            return 0;
+        }
+        const GameDefinition::Handler& dh = d->handlers[l.of];
+        // A delayed step runs once its time is up, whatever its condition and its mode do then.
+        if (dh.afterMs > 0) {
+            return 0;
+        }
+        uint64_t guards = ~uint64_t(0);
+        for (uint16_t h = 0; h < handlersRead; ++h) {
+            if (defOf[h] == l.of) {
+                guards &= guardsOf(handlerWhen[h]) | guardsOf(handlerAlso[h]);
+            }
+        }
+        never &= (guards | apart[dh.mode]) & ~startsIn[dh.mode];
+        starts = true;
+    }
+    return starts ? never & ~(uint64_t(1) << mode) : 0;
+}
+
+void RuleAnalysis::findApart() {
+    memset(apart, 0, sizeof apart);
+    // The modes each mode's lines start. A start the analysis cannot follow leaves no pair apart.
+    uint64_t startsIn[GameDefinition::MODES] = {};
+    bool known = true;
+    for (uint16_t i = 0; i < lineCount; ++i) {
+        const Line& l = lines[i];
+        const uint64_t modes = l.action ? startedBy(l, known) : 0;
+        if (l.owner == Owner::HANDLER && d->handlers[l.of].mode < game->modeCount) {
+            startsIn[d->handlers[l.of].mode] |= modes;
+        }
+    }
+    if (!known) {
+        return;
+    }
+    // Two modes run apart where neither starts while the other runs. A pair found apart can keep
+    // the modes that its modes start apart from a third, so the search runs until a pass finds
+    // no pair.
+    bool grew = true;
+    while (grew) {
+        grew = false;
+        uint64_t never[GameDefinition::MODES] = {};
+        for (uint8_t m = 0; m < game->modeCount; ++m) {
+            never[m] = neverStartsDuring(m, startsIn);
+        }
+        for (uint8_t a = 0; a < game->modeCount; ++a) {
+            for (uint8_t b = uint8_t(a + 1); b < game->modeCount; ++b) {
+                if ((never[a] >> b & 1U) != 0 && (never[b] >> a & 1U) != 0 &&
+                    (apart[a] >> b & 1U) == 0) {
+                    apart[a] |= uint64_t(1) << b;
+                    apart[b] |= uint64_t(1) << a;
+                    grew = true;
+                }
+            }
+        }
+    }
+}
+
 bool RuleAnalysis::canRunTogether(uint8_t a, uint8_t b) const {
-    if (a == b || !reached[a] || !reached[b]) {
+    if (a == b || !reached[a] || !reached[b] || (apart[a] >> b & 1U) != 0) {
         return false;
     }
     const GameInterpreter::ModeRun& ra = game->modes[a];
@@ -2693,6 +2895,40 @@ void RuleAnalysis::reportTakes() {
     }
 }
 
+namespace {
+
+/// The size of the largest set among @p candidates whose modes can all run together, where bit b of
+/// @p together[a] says that modes a and b can. The search branches on one mode at a time, takes it
+/// or leaves it, and drops a branch that cannot beat the largest set found. An explicit stack holds
+/// the open branches, one for each mode taken on the way down.
+uint8_t largestTogether(const uint64_t* together, uint64_t candidates) {
+    struct Branch {
+        uint8_t size;
+        uint64_t open;
+    };
+    Branch stack[GameDefinition::MODES + 1];
+    uint8_t depth = 0;
+    stack[depth++] = {0, candidates};
+    uint8_t best = 0;
+    while (depth > 0) {
+        const Branch b = stack[--depth];
+        if (b.size + __builtin_popcountll(b.open) <= best) {
+            continue;
+        }
+        if (b.open == 0) {
+            best = b.size;
+            continue;
+        }
+        const uint8_t m = uint8_t(__builtin_ctzll(b.open));
+        const uint64_t rest = b.open & ~(uint64_t(1) << m);
+        stack[depth++] = {b.size, rest};
+        stack[depth++] = {uint8_t(b.size + 1), rest & together[m]};
+    }
+    return best;
+}
+
+}   // namespace
+
 void RuleAnalysis::reportStacking() {
     reportTakes();
     // The modes of one priority that can run with another of it, in one warning a priority.
@@ -2764,16 +3000,21 @@ void RuleAnalysis::reportStacking() {
         if (d->objects[s].kind != RuleKind::SHOT) {
             continue;
         }
-        // The modes of a group never run together, so a group counts as one mode.
-        uint8_t count = 0;
-        for (uint8_t m = 0; m < game->modeCount; ++m) {
-            const uint8_t lead = game->leaderOf(m);
-            bool counted = false;
-            for (uint8_t k = 0; lead != UINT8_MAX && k < m && !counted; ++k) {
-                counted = game->leaderOf(k) == lead && has(litBy[s], k);
+        // The shot holds the marks of the modes that run at one time, so the count is the largest
+        // set of its modes that can all run together. The modes of a group never run together,
+        // so a group counts as one mode.
+        uint64_t lit = 0;
+        uint64_t together[GameDefinition::MODES] = {};
+        for (uint8_t a = 0; a < game->modeCount; ++a) {
+            if (!has(litBy[s], a) || !reached[a]) {
+                continue;
             }
-            count = uint8_t(count + (has(litBy[s], m) && reached[m] && !counted ? 1 : 0));
+            lit |= uint64_t(1) << a;
+            for (uint8_t b = 0; b < game->modeCount; ++b) {
+                together[a] |= canRunTogether(a, b) ? uint64_t(1) << b : 0;
+            }
         }
+        const uint8_t count = largestTogether(together, lit);
         if (count > Shot::MARKS_MAX) {
             warn(d->objects[s].at, objectEntry(s),
                  "shot \"%s\": %u modes light it, and it holds the lights of %u",
