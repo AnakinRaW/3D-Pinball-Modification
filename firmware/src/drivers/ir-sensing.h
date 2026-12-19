@@ -127,6 +127,16 @@ public:
     /// so a phase too short for its block does not crowd the 16 warnings the screen shows.
     static constexpr uint32_t MISSED_WARNING_MS = 60000;
 
+    /// The flags of failed()'s code, one for each reason a channel fails. A channel lacks build
+    /// values in its entry.
+    static constexpr uint32_t NO_BUILD_VALUES = 1u << 0;
+    /// A channel read near neither of its build values at begin().
+    static constexpr uint32_t FAR_FROM_BUILD = 1u << 1;
+    /// A channel's clear and ball values lay too close for its thresholds at every phase.
+    static constexpr uint32_t NO_ROOM = 1u << 2;
+    /// A channel's value has stayed low, so its emitter gives no light.
+    static constexpr uint32_t DARK = 1u << 3;
+
     /// Creates a driver that reads through @p phases and publishes into @p queue.
     ///
     /// @param phases  Runs the phases and reads the converters.
@@ -187,8 +197,9 @@ public:
     /// A channel fails for good at begin() as that function states. A channel also fails while
     /// its value has stayed under the share FAULT_SHARE of its clear value for FAULT_MS, since a
     /// ball only raises the value, and works again once the value is back. An inverted channel
-    /// reads a dark emitter as a ball, so this rule leaves it out. The code is always 0.
-    /// No channel is reported after a failed begin().
+    /// reads a dark emitter as a ball, so this rule leaves it out. The code holds the flag of each
+    /// reason a channel fails for, NO_BUILD_VALUES, FAR_FROM_BUILD, NO_ROOM and DARK. No channel
+    /// is reported after a failed begin().
     Fault failed() const override;
 
     /// Gets what the calibration set a channel to.
@@ -393,6 +404,7 @@ private:
     float noiseSteps = 0;
     IrCalibration calibrations[CHANNELS] = {};   // by place
     PartMask failedAtStart = 0;                  // by channel number
+    uint32_t causesAtStart = 0;                  // the flags of failed()'s code from begin()
     uint32_t cycleUs = 0;                        // a lit and a dark phase
     uint32_t faultCycles = 0;                    // FAULT_MS in cycles
 

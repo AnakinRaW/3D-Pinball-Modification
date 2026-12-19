@@ -43,7 +43,7 @@ The views in [`firmware/src/host/views/`](../../firmware/src/host/views/) draw t
 - The background is the film's sunburst: rays of crimson and violet that fan out from one point. It turns slowly as in the boot film. A switch in Settings stops it. It stands still while a game runs. The host saves the choice. By default the sunburst turns.
 - Tabs stand at the right of the header's band as gold-rimmed pills. The tab shown is gold, and a tab with a new entry behind it carries a lit bulb.
 - A rule card is a cream card with a red rim, like the card on a machine's apron. Each line carries a gold dot, the feature in bold red and one sentence below it. The lines carry no numbers, since the features of a card have no order. The info button that opens it is a gold disc with an i.
-- A list that scrolls shows no scroll bar. A fade to night with a gold arrow at the list's foot shows that more lies below. One at its top shows that more lies above.
+- A list that scrolls shows that more lies beyond its edge in one of two ways, which its layout file picks with `scroll`. A fade to night with a gold arrow at the list's foot shows that more lies below, and one at its top that more lies above. A thin gold bar at the right edge shows where the list stands and how much more there is.
 
 ## Decisions
 

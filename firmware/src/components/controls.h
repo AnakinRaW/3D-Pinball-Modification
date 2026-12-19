@@ -317,14 +317,28 @@ lv_obj_t* levelTrack(lv_obj_t* level);
 /// Sets a level's value without telling the listeners.
 void setLevel(lv_obj_t* level, int32_t value);
 
-/// Creates a list that a finger scrolls up and down, with no scroll bar. A night fade with a gold
-/// arrow at its top and at its foot shows that more lies beyond, each while something lies beyond
-/// that edge.
+/// How a scrolling object shows that more lies beyond its edge.
+enum class ScrollCue : uint8_t {
+    ARROWS,   // a night fade with a gold arrow at each edge while something lies beyond it
+    BAR,      // a thin gold bar at the right edge that always stands
+};
+
+/// Lets a finger scroll an object up and down and shows that more lies beyond its edge.
+///
+/// @param o    An object of a fixed height. Its parent takes ARROWS' fades right after @p o, as
+///             floating objects that keep to @p o's box.
+/// @param cue  How the object shows that more lies beyond. BAR widens the right padding by the
+///             bar and a gap, so no line runs under the bar.
+void scrolls(lv_obj_t* o, ScrollCue cue);
+
+/// Creates a list that a finger scrolls up and down.
 ///
 /// @param y       The list's top in @p parent.
 /// @param height  The list's height, down to the foot of @p parent for the rest of a page.
+/// @param cue     How the list shows that more lies beyond its top or its foot.
 /// @return        The list, which stacks what the caller adds to it, LIST_GAP_PX apart.
-lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height);
+lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height,
+                     ScrollCue cue = ScrollCue::ARROWS);
 
 /// Shows or hides a list that scrollList() created, together with its fades.
 ///

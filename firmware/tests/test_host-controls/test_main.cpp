@@ -24,6 +24,7 @@
 //   hidden-list  a hidden list hides its fades with it
 //   fit-text  a long button text takes the smaller font, then breaks between its words inside
 //             the rim, in the smallest font where a word is too wide
+//   scroll-bar  a list with the bar scrolls beside a bar that always stands, without fades
 //   animated  the sunburst turns while the background is animated and stands still otherwise
 //   stage     the rays, a curtain, the valance, the lettering, a tag, a key and a score line take
 //             their sizes and let the touch through, but for the key, and a tag pads its text on
@@ -650,6 +651,31 @@ void testHiddenList() {
     TEST_ASSERT_TRUE(lv_obj_is_hidden(foot));
 }
 
+// scroll bar: a list with the bar scrolls beside a thin bar that always stands, adds no fades,
+// and keeps its lines off the bar.
+void testScrollBar() {
+    Rig rig;
+    lv_obj_t* list = controls::scrollList(rig.parent, 40, 120, controls::ScrollCue::BAR);
+    lv_obj_t* after = controls::bulb(rig.parent, controls::Light::LIT);
+    for (int i = 0; i < 8; ++i) {
+        controls::row(list, "Inlane 1", "Recorded", 200, controls::TARGET_PX);
+    }
+    settle();
+    TEST_ASSERT_EQUAL_PTR(after, lv_obj_get_sibling(list, 1));
+    TEST_ASSERT_EQUAL(LV_SCROLLBAR_MODE_ON, lv_obj_get_scrollbar_mode(list));
+    TEST_ASSERT_GREATER_THAN(0, lv_obj_get_scroll_bottom(list));
+    lv_area_t bar;
+    lv_area_t row;
+    lv_obj_get_scrollbar_area(list, &row, &bar);
+    TEST_ASSERT_GREATER_THAN(0, lv_area_get_width(&bar));
+    lv_obj_get_coords(lv_obj_get_child(list, 0), &row);
+    TEST_ASSERT_LESS_THAN(bar.x1, row.x2);
+    // hiding and showing it leaves the object after it alone
+    controls::showList(list, false);
+    controls::showList(list, true);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(after));
+}
+
 // animated: the sunburst turns while the background is animated and stands still otherwise.
 void testAnimated() {
     Rig rig;
@@ -912,6 +938,7 @@ int main() {
     RUN_TEST(testScrollList);
     RUN_TEST(testHiddenList);
     RUN_TEST(testFitText);
+    RUN_TEST(testScrollBar);
     RUN_TEST(testAnimated);
     RUN_TEST(testStage);
     RUN_TEST(testFonts);

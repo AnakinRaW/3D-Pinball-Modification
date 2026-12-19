@@ -116,7 +116,7 @@ void EventInjector::pull(const char* rest) {
     }
     if (!input->pull(pull)) {
         DEBUG_LOG("EventInjector: the driver of %s refused the pull\n", input->name);
-        answer("FAIL the driver has not begun");
+        answer("FAIL the driver refused the pull");
         return;
     }
     answer("OK");

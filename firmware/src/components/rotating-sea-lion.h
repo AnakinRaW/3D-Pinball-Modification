@@ -1,7 +1,7 @@
 // Tells the game when a ball shot turns the sea lion, by how much and in which direction, and
 // counts the sea lion's full turns. The component reads the rest positions the magnetic rotary
-// sensor driver reports, so the machine's vibration and a nudge short of the set angle count for
-// nothing.
+// sensor driver reports, so the machine's vibration, the rod's play and a nudge short of the set
+// angle count for nothing.
 //
 // Design: docs/firmware/components/rotating-sea-lion.md.
 #pragma once
@@ -9,10 +9,11 @@
 
 class RotatingSeaLion : public Component {
 public:
-    /// The angle a shot needs until setShot() sets one: every movement of a whole degree counts.
-    static constexpr uint16_t SHOT_DEG = 0;
+    /// The angle a shot needs until setShot() sets one. Rocking within the rod's play moves the
+    /// reading far, but leaves the rod resting near where it rested before.
+    static constexpr uint16_t SHOT_DEG = 30;   // magnetic-rotary model: a_shot
 
-    /// Sets the rest position the first movement starts from.
+    /// Sets the rest position the first shot is measured from.
     ///
     /// @param position  The driver's position() at the start, in the driver's steps.
     /// @note            The host calls it after the driver's begin() and before the first event.
@@ -21,9 +22,10 @@ public:
     /// Takes the sensor's events and turns each ROTOR_STOPPED whose movement reached the set angle
     /// into SEA_LION_SHOT.
     ///
-    /// The shot's angle is the difference between this rest position and the one before, rounded
-    /// to whole degrees. A movement short of the set angle makes no event and adds nothing to the
-    /// turns, and ROTOR_MOVED makes no event either.
+    /// The shot's angle is the difference between this rest position and the one the last shot
+    /// ended at, or the start, rounded to whole degrees. A rest short of the set angle from there
+    /// makes no event, adds nothing to the turns and keeps that reference, so movements in pieces
+    /// add up. ROTOR_MOVED makes no event either.
     ///
     /// @return  True for ROTOR_MOVED and ROTOR_STOPPED, false for any other event.
     bool translate(const DriverEvent& in, PinballEvents& out) override;
@@ -55,7 +57,7 @@ public:
 
 private:
     uint16_t shotDeg = SHOT_DEG;
-    uint32_t rest = 0;           // the driver's position the sea lion last came to rest at
+    uint32_t rest = 0;           // the rest the last shot ended at, the next shot's reference
     int32_t turnedSteps = 0;     // the angle of all shots since reset(), in the driver's steps
     bool moving = false;         // a ROTOR_MOVED has come since the last rest
     bool dropMovement = false;   // reset() came during the movement in progress

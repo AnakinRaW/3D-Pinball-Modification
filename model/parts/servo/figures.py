@@ -24,6 +24,10 @@ with MODEL.block("PULSE", section=PULSE):
        "end of the travel")
     ds("t_max", 2500, "µs", sheet=SERVO, src="Pulse Width Range, the long end, the other end of "
        "the travel")
+    ds("a_sweep", 180, "°", sheet=SERVO, stated=False, src="SPECIFICATION list, Operating Angle: "
+       "180°±10°, the nominal travel between the two pulses")
+    ds("a_sweep_tol", 10, "°", sheet=SERVO, stated=False, src="Operating Angle, the tolerance of "
+       "that travel")
     dec("n_duty", 4096, "steps", src="PWMServoT4's write() sets the pulse through analogWrite() at "
         "12-bit resolution, 4096 steps to the frame, as PJRC's PWMServo.cpp does, firmware/src/drivers/pwm-servo-t4.cpp")
     ds("t_min_default", 544, "µs", stated=False, src="PWMServo.h, the pulse for 0 degrees "

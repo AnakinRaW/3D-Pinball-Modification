@@ -66,9 +66,17 @@ with MODEL.block("READ", section=READ):
     dec("n_still", 4, "", src="the ticks the position has to stay within n_dead after a movement "
         "before the driver reports the rod still, an estimate that keeps a sea lion coasting out of a "
         "spin from counting as stopped", stated=False)
+    msr("n_play", 228, "steps", src="the sea lion rocked by hand within the rod's play at rest, "
+        "the rod moving sideways as well as turning, as it does in the machine: a rocking took "
+        "the reading 228 steps from the rest in a bench run of the Teensy test image, and harder "
+        "rocking takes it farther", stated=False)
+    msr("n_rest_shift", 116, "steps", src="magnetic-rotary.rocking of the Teensy test image, ten "
+        "seconds of hard rocking by hand, the rod moving sideways as well: the farthest rest from the "
+        "rest before, 10.2 degrees, the larger of two runs", stated=False)
     dec("n_dead", 12, "steps", src="how far the position has to lie from the last published one "
-        "before the driver reports again, chosen at about one degree to ride out the rod's play "
-        "and the machine's vibration, which nothing in the repository measures", stated=False)
+        "before the driver reports again, and the band it has to stay in to count as resting, "
+        "about one degree, so that a sea lion coasting out of a spin is not taken for resting",
+        stated=False)
 
     # START and STOP take about one clock period each, hence the two.
     fig("t_read", "µs", "(n_bytes * n_bits_byte + 2) / f_scl", "up",
@@ -90,6 +98,16 @@ with MODEL.block("READ", section=READ):
 
 # How long the rod has to rest before the driver reports it still.
 fig("t_still", "ms", "n_still * t_tick", moves="+n_still +t_tick", stated=False)
+
+# The step counts as angles, the way the documents state them.
+dec("a_turn", 360, "°", src="a whole turn", stated=False)
+fig("a_play", "°", "n_play / n_steps * a_turn", moves="+n_play -n_steps +a_turn", stated=False)
+fig("a_rest_shift", "°", "n_rest_shift / n_steps * a_turn",
+    moves="+n_rest_shift -n_steps +a_turn", stated=False)
+fig("a_dead", "°", "n_dead / n_steps * a_turn", moves="+n_dead -n_steps +a_turn", stated=False)
+# The rotating sea lion component tells a shot from rocking by the angle between two rests.
+dec("a_shot", 30, "°", src="the angle a shot needs until the game sets one, several times the "
+    "rest shift of rocking and a small part of the turn a ball gives the sea lion", stated=False)
 
 # -- the magnet ---------------------------------------------------------------
 dec("d_magnet", 6, "mm", src="the 6 x 2.5 mm N35 disc magnet of the build, the diameter the "
@@ -117,6 +135,7 @@ _I("a rising edge on the bus stays inside the Standard-mode limit", "t_r < t_r_s
 _I("a read ends well inside its tick", "t_read < t_tick")
 _I("the Teensy's rail sits in the AS5600's 3.3 V window", "vdd_min < v_3v3 < vdd_max")
 _I("the report threshold stays a small part of a turn", "n_dead < n_steps")
+_I("rocking within the rod's play gives no shot", "a_rest_shift < a_shot")
 
 for _text, _why in [
     ("0.25 mm", "how far the rod's axis may sit from the package center with a 6 mm magnet, "
@@ -157,3 +176,5 @@ for _key, _name, _unit in (("n_steps", "STEPS", "steps"),
                            ("n_still", "STILL_READS", ""),
                            ("t_fail", "FAIL_MS", "ms")):
     MODEL.in_code(_key, file=ROTARY_H, name=_name, unit=_unit)
+MODEL.in_code("a_shot", file="firmware/src/components/rotating-sea-lion.h", name="SHOT_DEG",
+              unit="°")

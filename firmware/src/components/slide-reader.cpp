@@ -138,6 +138,13 @@ static_assert(paired(PROPERTIES, PROPERTY_VALUES), "a property for each name");
 constexpr const char* EASES[] = {"linear", "in", "out", "in_out"};
 constexpr Ease EASE_VALUES[] = {Ease::LINEAR, Ease::IN, Ease::OUT, Ease::IN_OUT};
 static_assert(paired(EASES, EASE_VALUES), "an ease for each name");
+constexpr const char* SCROLLS[] = {"none", "arrows", "bar"};
+constexpr WidgetScroll SCROLL_VALUES[] = {WidgetScroll::NONE, WidgetScroll::ARROWS,
+                                          WidgetScroll::BAR};
+static_assert(paired(SCROLLS, SCROLL_VALUES), "a scroll for each name");
+constexpr const char* LIST_SCROLLS[] = {"arrows", "bar"};
+constexpr WidgetScroll LIST_SCROLL_VALUES[] = {WidgetScroll::ARROWS, WidgetScroll::BAR};
+static_assert(paired(LIST_SCROLLS, LIST_SCROLL_VALUES), "a scroll for each name");
 constexpr const char* SIDES[] = {"left", "right"};   // 1 stands at the right end
 constexpr const char* BORDER_SIDES[] = {"full", "left", "right", "top", "bottom"};
 constexpr lv_border_side_t BORDER_SIDE_VALUES[] = {LV_BORDER_SIDE_FULL, LV_BORDER_SIDE_LEFT,
@@ -399,6 +406,16 @@ constexpr Key DOTS =
 constexpr Key SCROLL =
     flagKey("scroll", put<&SlideWidget::scroll>,
             "Keeps the text on one line and moves it to and fro where it is wider than the width.");
+constexpr Key STACK_SCROLL = choiceKey(
+    "scroll", SCROLLS, pick<&SlideWidget::scrolls, SCROLL_VALUES>,
+    "Lets a finger scroll the widgets that do not fit. none keeps them all in sight. arrows "
+    "fades an edge with more beyond it and sets an arrow there. bar sets a thin gold bar at the "
+    "right. A stack without a height grows with its widgets until the widget around it that "
+    "grows with its content would leave the screen.");
+constexpr Key LIST_SCROLL =
+    choiceKey("scroll", LIST_SCROLLS, pick<&SlideWidget::scrolls, LIST_SCROLL_VALUES>,
+              "How the list shows that more lies beyond. arrows fades an edge with more beyond "
+              "it and sets an arrow there. bar sets a thin gold bar at the right.");
 constexpr Key GLOW = numberKey("glow", 0, GLOW_MAX, put<&SlideWidget::glow>,
                                "Pixels of glow around the edges. 0 draws none.");
 constexpr Key GLOW_COLOR =
@@ -457,8 +474,10 @@ constexpr const Key* ANIMATION_KEYS[] = {&FRAMES, &FRAME_MS, &LOOP};
 constexpr const Key* RECT_KEYS[] = {
     &COLOR,      &OPACITY,      &RADIUS,   &BORDER_COLOR, &BORDER_WIDTH, &CLICKABLE, &GLOW,
     &GLOW_COLOR, &GLOW_OPACITY, &GRADIENT, &BORDER_SIDE,  &PADDING,      &WIDGETS};
-constexpr const Key* STACK_KEYS[] = {&FLOW,    &COLUMNS, &GAP,   &ROW_GAP,
-                                     &PADDING, &MAIN,    &CROSS, &WIDGETS};
+constexpr const Key* STACK_KEYS[] = {&FLOW, &COLUMNS, &GAP,     &ROW_GAP,     &PADDING,
+                                     &MAIN, &CROSS,   &WIDGETS, &STACK_SCROLL};
+constexpr const Key* PLAQUE_KEYS[] = {&FLOW,    &COLUMNS, &GAP,   &ROW_GAP,
+                                      &PADDING, &MAIN,    &CROSS, &WIDGETS};
 constexpr const Key* BUTTON_KEYS[] = {&TEXT, &PLAQUE, &RECOLOR};
 constexpr const Key* CARD_KEYS[] = {&TITLE, &TONE, &WIDGETS};
 constexpr const Key* BULB_KEYS[] = {&LIGHT};
@@ -468,7 +487,7 @@ constexpr const Key* HEADER_KEYS[] = {&BAND_TITLE, &CENTERED, &COLOR, &WIDGETS};
 constexpr const Key* HEADER_BUTTON_KEYS[] = {&SIDE,      &SYMBOL, &TEXT,   &FONT,
                                              &FONT_SIZE, &COLOR,  &WIDGETS};
 constexpr const Key* TILE_KEYS[] = {&TONE, &WIDGETS};
-constexpr const Key* SCROLL_LIST_KEYS[] = {&WIDGETS};
+constexpr const Key* SCROLL_LIST_KEYS[] = {&WIDGETS, &LIST_SCROLL};
 constexpr const Key* ROW_KEYS[] = {&ROW_TITLE, &DETAIL, &COLOR, &ICON, &ICON_COLOR, &WIDGETS};
 constexpr const Key* TOGGLE_KEYS[] = {&TEXT, &ON};
 constexpr const Key* LEVEL_KEYS[] = {&TEXT, &FILL, &LEVEL_VALUE};
@@ -514,7 +533,7 @@ constexpr Kind KINDS[] = {
      false, "A button 44 px wide at an end of the header's band."},
     {"tile", WidgetKind::TILE, TILE_KEYS, countOf(TILE_KEYS), false,
      "A velvet plaque rimmed in its tone's color, holding widgets."},
-    {"plaque", WidgetKind::PLAQUE, STACK_KEYS, countOf(STACK_KEYS), false,
+    {"plaque", WidgetKind::PLAQUE, PLAQUE_KEYS, countOf(PLAQUE_KEYS), false,
      "A list row's velvet plaque. It lines its widgets up as a stack does."},
     {"scroll_list", WidgetKind::SCROLL_LIST, SCROLL_LIST_KEYS, countOf(SCROLL_LIST_KEYS), false,
      "A list a finger scrolls, from y down by its height."},

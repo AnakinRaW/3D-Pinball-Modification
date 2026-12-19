@@ -2,11 +2,14 @@
 // Follow is pressed. The firmware names the replay it writes and how many of its bytes hold the game so
 // far. Those bytes come from the card and play to their end at once, so the simulated machine stands
 // where the machine stands. From there each entry the firmware sends feeds the module live, a little
-// behind the machine. A game that starts while Follow runs is joined the same way.
-import { signal } from "@preact/signals";
+// behind the machine. A game that starts while Follow runs is joined the same way. A Teensy that
+// restarts, or that a tool's upload had, forgets the watch, so Follow asks again once the card
+// service answers on the new connection.
+import { effect, signal } from "@preact/signals";
 import { laterUs } from "../../sim/feed";
 import { LiveClock, liveCommands, readLiveLine } from "../../sim/live";
 import { isDriverEvent, parseRecording, type RunEntry } from "../../sim/recording";
+import type { Connection } from "../../link/web-serial";
 import { connection, sendLine, watchLines } from "../machine/connection";
 import { machine, paused, playRun, position, replay } from "../studio/tabs/simulate/simulate-state";
 
@@ -32,6 +35,8 @@ let waiting: RunEntry[] = [];
 // the clock of the game followed, and the latest time a driver event was fed at
 let clock = new LiveClock();
 let fedAt = 0;
+// the connection the watch was asked on
+let watchedOn: Connection | null = null;
 
 const set = (state: LiveState, text = "") => (live.value = { state, text });
 
@@ -39,6 +44,7 @@ const set = (state: LiveState, text = "") => (live.value = { state, text });
 export function startFollow(): void {
   if (stopWatching || !connection.value) return;
   stopWatching = watchLines((line) => take(line.text));
+  watchedOn = connection.value;
   set("joining", "Asking the machine");
   void sendLine(liveCommands.watch);
 }
@@ -58,6 +64,19 @@ export function stopFollow(): void {
 }
 
 export const following = () => stopWatching !== null;
+
+// Asks the machine again while Follow runs once the connection is new, and waits while there is
+// none. The join that ran on the old connection drops its result.
+effect(() => {
+  const c = connection.value;
+  if (!stopWatching || c === watchedOn) return;
+  watchedOn = c;
+  ++joins;
+  waiting = [];
+  if (!c) return void set("joining", "Waiting for the Teensy to return");
+  set("joining", "Asking the machine");
+  void sendLine(liveCommands.watch);
+});
 
 // Takes a line from the Teensy.
 function take(text: string): void {

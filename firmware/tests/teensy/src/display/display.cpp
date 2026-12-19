@@ -1,5 +1,9 @@
 // Tests on the Teensy whether the display driver sends its rectangles and restarts the panel.
 //
+//   start          the screen is white until the panel is set up and then turns black, after a
+//                  restart while the panel shows a picture and after power-up (asks at the bench)
+//   restart        the picture returns once the module's 5 V comes back after half a second
+//                  without it, and the Teensy keeps running (asks at the bench)
 //   picture        color bars, ramps and the words TOP LEFT look right (asks at the bench)
 //   edges          each rectangle shows its top row at the top and its bottom row at the bottom,
 //                  and takes no pixel from the rectangle before (asks at the bench)
@@ -33,6 +37,8 @@
 #include <FastLED.h>
 #pragma GCC diagnostic pop
 #include "core/clock.h"
+#include "core/device-monitor.h"
+#include "core/event-queue.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
 #include "drivers/touch.h"
@@ -136,6 +142,12 @@ constexpr uint32_t LIGHTING_QUICK_MS = 3000;
 constexpr uint32_t LIGHTING_SOAK_MS = 30000;
 // picture
 constexpr uint32_t ASK_TIMEOUT_MS = 120000;
+// start: the blue screen shows this long before the Teensy restarts, so a person sees it
+constexpr uint32_t BLUE_MS = 5000;
+// restart: the time for each step at the bench, and how long the picture may take to return after
+// the module's 5 V is back, from testing.md
+constexpr uint32_t LOST_TIMEOUT_MS = 80000;
+constexpr uint32_t BACK_MAX_MS = 2000;
 constexpr uint8_t GLYPH_W = 5;   // the letters of TOP LEFT, five columns of seven rows each
 constexpr uint8_t GLYPH_H = 7;
 constexpr uint8_t GLYPH_SCALE = 4;
@@ -151,6 +163,7 @@ constexpr uint32_t QUICK_LIMIT_S = 20;
 constexpr uint32_t REFILLS_SOAK_LIMIT_S = 90;
 constexpr uint32_t ASK_LIMIT_S = 150;
 constexpr uint32_t RESTARTS_LIMIT_S = 200;
+constexpr uint32_t POWER_LIMIT_S = 300;
 
 using test::display;
 using test::touch;
@@ -237,6 +250,135 @@ static bool showColor(uint16_t color) {
     fill(frame, FRAME_BYTES, color);
     const uint32_t before = doneCount;
     return display.send(0, 0, W, H, frame, onDone) && waitDone(before + 1);
+}
+
+// ---- start
+
+// Asks whether the panel came up as it should after a start, and reports PASS or FAIL.
+static void askStart(const char* question) {
+    if (!ready()) {
+        return;
+    }
+    const test::Answer a = test::ask(question, ASK_TIMEOUT_MS);
+    if (a != test::Answer::YES) {
+        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
+        return;
+    }
+    test::pass();
+}
+
+static void testStart() {
+    test::step("watch the screen: it turns blue for five seconds, then the Teensy restarts");
+    if (!ready() || !showColor(BLUE)) {
+        if (begun) {
+            test::fail("the blue screen did not go out", "sent");
+        }
+        return;
+    }
+    delay(BLUE_MS);
+    // The reset status keeps every reset since it was last cleared, so after clearing it the
+    // restart alone shows.
+    SRC_SRSR = SRC_SRSR;
+    test::restart();
+}
+
+// The restart that testStart() asked for shows as a software reset. A power-up clears the status,
+// so a start without it is the power-up.
+static void resumeStart() {
+    if ((SRC_SRSR & SRC_SRSR_LOCKUP_SYSRESETREQ) == 0) {
+        askStart("Was the screen white from power-up until it turned black, with no garbage?");
+        return;
+    }
+    if (!ready()) {
+        return;
+    }
+    const test::Answer a = test::ask(
+        "Did the screen go from blue to black without garbage? A white screen between is right.",
+        ASK_TIMEOUT_MS);
+    if (a != test::Answer::YES) {
+        test::fail(a == test::Answer::NO ? "answered no after the restart" : "no answer", "yes");
+        return;
+    }
+    test::step(
+        "pull the Teensy's USB cable, plug it back in after two seconds and watch the screen");
+    test::restartComing();
+    for (;;) {
+        delay(1);
+    }
+}
+
+// ---- restart
+
+// Gets whether an event is the device monitor's report about the touch controller.
+static bool isTouchFault(const DriverEvent& e) {
+    const bool fault =
+        e.type == DriverEventType::DEVICE_FAILED || e.type == DriverEventType::DEVICE_RECOVERED;
+    return fault && faultDevice(e.source) == Device::TOUCH;
+}
+
+// Waits for the device monitor's next event about the touch controller.
+static bool nextTouchFault(DriverEvent& e) {
+    const uint32_t t0 = millis();
+    while (millis() - t0 < LOST_TIMEOUT_MS) {
+        if (events.read(&e, 1) == 1 && isTouchFault(e)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void testRestart() {
+    char seen[96];
+    char wanted[64];
+    if (!ready()) {
+        return;
+    }
+    // The module's supervisor resets the panel and the touch controller together, so the
+    // controller's return tells that the panel needs its setup again, as the host restarts it.
+    if (!deviceMonitor.watches(Device::TOUCH) && !deviceMonitor.watch(Device::TOUCH, touch)) {
+        test::fail("the monitor refused the touch driver", "it watches it");
+        return;
+    }
+    if (!showColor(MAGENTA)) {
+        test::fail("the magenta screen did not go out", "sent");
+        return;
+    }
+    test::step("pull the 5 V lead from the display module's Vin for half a second, then plug it "
+               "back in");
+    DriverEvent e;
+    if (!nextTouchFault(e) || e.type != DriverEventType::DEVICE_FAILED) {
+        test::fail("no DEVICE_FAILED for the touch controller", "DEVICE_FAILED");
+        return;
+    }
+    if (!nextTouchFault(e) || e.type != DriverEventType::DEVICE_RECOVERED) {
+        test::fail("no DEVICE_RECOVERED after the 5 V came back", "DEVICE_RECOVERED");
+        return;
+    }
+    const uint32_t t0 = millis();
+    display.restart();
+    while (display.restarting() && millis() - t0 < RESTART_TIMEOUT_MS) {
+    }
+    if (display.restarting() || !showColor(MAGENTA)) {
+        test::fail("the panel did not come back or the magenta screen did not go out",
+                   "the panel back and the screen sent");
+        return;
+    }
+    const uint32_t backMs = millis() - t0;
+    Serial.printf("the picture went out again %lu ms after the controller answered\n", backMs);
+    if (backMs > BACK_MAX_MS) {
+        snprintf(seen, sizeof seen, "%lu ms", backMs);
+        snprintf(wanted, sizeof wanted, "%lu ms at most", BACK_MAX_MS);
+        test::fail(seen, wanted);
+        return;
+    }
+    const test::Answer a =
+        test::ask("Did the magenta screen come back within two seconds of plugging the lead in?",
+                  ASK_TIMEOUT_MS);
+    if (a != test::Answer::YES) {
+        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
+        return;
+    }
+    test::pass();
 }
 
 // ---- picture
@@ -895,6 +1037,8 @@ static void testWithLighting() {
 }
 
 static const Test TESTS[] = {
+    {"display.start", RunsOn::BENCH, ASK_LIMIT_S, ASK_LIMIT_S, testStart, resumeStart},
+    {"display.restart", RunsOn::BENCH, POWER_LIMIT_S, POWER_LIMIT_S, testRestart, nullptr},
     {"display.picture", RunsOn::BENCH, ASK_LIMIT_S, ASK_LIMIT_S, testPicture, nullptr},
     {"display.edges", RunsOn::BENCH, ASK_LIMIT_S, ASK_LIMIT_S, testEdges, nullptr},
     {"display.rectangles", RunsOn::TEENSY, QUICK_LIMIT_S, QUICK_LIMIT_S, testRectangles, nullptr},

@@ -33,6 +33,9 @@ public:
 
 class I2cBus {
 public:
+    /// The error flags of a transfer that requestAndWait() gave up on, as the real bus gives them.
+    static constexpr uint32_t TIMED_OUT = 0x80000000;
+
     void attach(I2cTransfer& t) {
         if (!t.attached && attachedCount < ATTACHED) {
             attached[attachedCount++] = &t;

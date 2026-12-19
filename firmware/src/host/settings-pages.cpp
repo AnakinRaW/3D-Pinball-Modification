@@ -5,6 +5,7 @@
 #include "game/rules/interpreter/game-definition.h"
 #include "game/rules/interpreter/rule-figures.h"
 #include "host/device-tiles.h"
+#include "host/fault-causes.h"
 #include "host/post-game-pages.h"
 #include "host/sounds-access.h"
 #include "logging/debug-log.h"
@@ -926,6 +927,7 @@ void SettingsPages::StatusPage::openTile(uint8_t tile) {
     char title[LINE_BYTES];
     capitals(deviceTiles::name(tile), title, sizeof title);
     char lines[2][FAULT_LINE_BYTES] = {};
+    char details[2][FAULT_LINE_BYTES] = {};
     NoticeView::Notice n;
     n.tone = controls::Tone::FAULT;
     n.title = title;
@@ -948,11 +950,20 @@ void SettingsPages::StatusPage::openTile(uint8_t tile) {
             at = w > 0 ? at + size_t(w) : at;
             partCount = uint8_t(partCount + 1);
         });
-        snprintf(lines[n.count], FAULT_LINE_BYTES, "%s: part%s %s failed, error code %lu",
-                 deviceName(d), partCount == 1 ? "" : "s", parts,
-                 static_cast<unsigned long>(failed.code(d)));
-        n.lines[n.count] = {controls::Light::FAILED, true, lines[n.count],
-                            "The game goes on without it."};
+        snprintf(lines[n.count], FAULT_LINE_BYTES, "%s: part%s %s failed", deviceName(d),
+                 partCount == 1 ? "" : "s", parts);
+        // The cause comes first, and the driver's code follows it for a search in its sources.
+        char cause[FAULT_CAUSE_BYTES];
+        const uint32_t code = failed.code(d);
+        faultCause(d, code, cause);
+        if (code != 0) {
+            snprintf(details[n.count], FAULT_LINE_BYTES,
+                     "%s, error %lu. The game goes on without it.", cause,
+                     static_cast<unsigned long>(code));
+        } else {
+            snprintf(details[n.count], FAULT_LINE_BYTES, "%s. The game goes on without it.", cause);
+        }
+        n.lines[n.count] = {controls::Light::FAILED, true, lines[n.count], details[n.count]};
         n.count = uint8_t(n.count + 1);
     }
     n.modal = true;

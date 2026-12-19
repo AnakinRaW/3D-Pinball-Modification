@@ -424,7 +424,7 @@ static void testLogLine() {
     logger.update();
     const std::string& log = first.content;
     const char* const lines[] = {
-        " W rotary the AS5600 does not answer, error flags 0x400\n",
+        " W rotary the AS5600 does not answer, error 1024\n",
         " W rotary the driver tick refused the rotary reads\n",
         " W rotary the event queue refused the rotor events\n",
         " W rotary the AS5600 sees no magnet, so the sea lion reports nothing\n",

@@ -109,11 +109,13 @@
 #include "components/sounds.h"
 #include "components/video-player.h"
 #include "core/device-monitor.h"
+#include "drivers/ir-sensing.h"
 #include "drivers/magnetic-rotary.h"
 #include "game/card-games.h"
 #include "game/free-play.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "game/mode-stack.h"
+#include "host/fault-causes.h"
 #include "host/file-system-access.h"
 #include "host/film-coils.h"
 #include "host/game-host.h"
@@ -2381,6 +2383,47 @@ static bool showsText(lv_obj_t* obj, const char* text) {
     return false;
 }
 
+static void testFaultCauses() {
+    char cause[FAULT_CAUSE_BYTES];
+    // RM LPI2C, MSR: NDF is bit 10 and PLTF bit 13.
+    constexpr uint32_t NO_ANSWER = 1u << 10;
+    constexpr uint32_t HELD_LOW = 1u << 13;
+    TEST_ASSERT_TRUE(faultCause(Device::TOGGLE_SWITCH, NO_ANSWER, cause));
+    TEST_ASSERT_EQUAL_STRING("No answer from the expander", cause);
+    // A line held low keeps every chip from answering, so it ranks first.
+    TEST_ASSERT_TRUE(faultCause(Device::ROTARY_SENSOR, HELD_LOW | NO_ANSWER, cause));
+    TEST_ASSERT_EQUAL_STRING("A bus line stays low", cause);
+    TEST_ASSERT_TRUE(
+        faultCause(Device::IR_SENSING, IrSensing::FAR_FROM_BUILD | IrSensing::DARK, cause));
+    TEST_ASSERT_EQUAL_STRING("Sensor far from build values", cause);
+    TEST_ASSERT_TRUE(faultCause(Device::BREAK_BEAM, 0, cause));
+    TEST_ASSERT_EQUAL_STRING("The beam stays broken", cause);
+    // Every device with no flag and with each flag alone gets a whole cause.
+    for (uint8_t d = 0; d < uint8_t(Device::COUNT); ++d) {
+        for (uint8_t bit = 0; bit <= 32; ++bit) {
+            const uint32_t code = bit == 32 ? 0 : 1u << bit;
+            TEST_ASSERT_TRUE(faultCause(Device(d), code, cause));
+            TEST_ASSERT_GREATER_THAN(0, strlen(cause));
+        }
+    }
+    // The start report names the cause first.
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    card.files["/games/x/game.yml"] = "title: X";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 1, false, false);
+    host.dispatch(driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::TOGGLE_SWITCH, 0),
+                              NO_ANSWER));
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::REPORT);
+    TEST_ASSERT_TRUE(showsText(ScreenAccess::hostLayer(screen),
+                               "No answer from the expander. The game goes on without it."));
+    screens.answer(true);
+    card.files.erase("/games/x/game.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 static void testConfigReport() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -3053,6 +3096,7 @@ int main() {
     RUN_TEST(testRestart);
     RUN_TEST(testOutOfMemory);
     RUN_TEST(testStartReport);
+    RUN_TEST(testFaultCauses);
     RUN_TEST(testConfigReport);
     RUN_TEST(testStatus);
     RUN_TEST(testPostGame);

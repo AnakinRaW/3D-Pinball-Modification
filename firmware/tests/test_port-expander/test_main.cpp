@@ -226,7 +226,7 @@ static void testAbsent() {
     TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, dead.errors(1));
     TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
     TEST_ASSERT_NULL(fakeTimers.running);
-    TEST_ASSERT_TRUE(warned("expander", "no MCP23008 answers, error flags 0x400"));
+    TEST_ASSERT_TRUE(warned("expander", "no MCP23008 answers, error 1024"));
     TEST_ASSERT_TRUE(warned("expander", "the set-up failed, so pins 0x0030 stay unattached"));
 }
 
@@ -329,7 +329,7 @@ static void testFirstReadFails() {
     TEST_ASSERT_TRUE(flaky.fitted(1));
     TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, flaky.errors(0));
     TEST_ASSERT_TRUE(
-        warned("expander", "the first read of the MCP23008 at 0x20 failed, error flags 0x400"));
+        warned("expander", "the first read of the MCP23008 at 0x20 failed, error 1024"));
     TEST_ASSERT_TRUE(warned("expander", "the driver tick refused the port expander's reads"));
 }
 
