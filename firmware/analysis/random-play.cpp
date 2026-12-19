@@ -4,6 +4,7 @@
 #include "analysis/rule-analysis.h"
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace {
@@ -102,6 +103,10 @@ uint16_t RandomPlay::play(uint16_t runs, uint32_t seed, PlayReport& report) {
     for (Spread& s : spreads) {
         s = Spread{};
     }
+    goalNamed = game.pickedGoal() != nullptr;
+    goalGameCount = 0;
+    goalReachCount = 0;
+    goalTimeCount = 0;
     GameDrain* drain = machine.drain;
     GameScoop* scoop = machine.scoop;
     GameJournal* journal = machine.journal;
@@ -135,8 +140,34 @@ uint16_t RandomPlay::play(uint16_t runs, uint32_t seed, PlayReport& report) {
         problem.entry = f.entry;
         report.found(problem, true, f.seed);
     }
+    qsort(goalTimes, goalTimeCount, sizeof goalTimes[0], [](const void* a, const void* b) {
+        const uint32_t x = *static_cast<const uint32_t*>(a);
+        const uint32_t y = *static_cast<const uint32_t*>(b);
+        return x < y ? -1 : (x > y ? 1 : 0);
+    });
     reportCoverage(runs, report);
     return runs;
+}
+
+uint32_t RandomPlay::goalMedianMs() const {
+    return goalTimeCount == 0 ? Game::NO_TIME : goalTimes[(goalTimeCount - 1) / 2];
+}
+
+void RandomPlay::noteGoal() {
+    if (!goalNamed) {
+        return;
+    }
+    for (uint8_t p = 0; p < game.players(); ++p) {
+        ++goalGameCount;
+        const uint32_t ms = game.time(p);
+        if (ms == Game::NO_TIME) {
+            continue;
+        }
+        ++goalReachCount;
+        if (goalTimeCount < RUNS_MAX) {
+            goalTimes[goalTimeCount++] = ms;
+        }
+    }
 }
 
 void RandomPlay::playOne(uint32_t seed) {
@@ -209,6 +240,7 @@ void RandomPlay::playOne(uint32_t seed) {
             }
         }
         notePlayed();
+        noteGoal();
         if (!stopped) {
             game.end();
             since = nowMs;
@@ -623,6 +655,12 @@ void RandomPlay::found(PlayReport& report, const EntryPlace& at, const char* ent
 
 void RandomPlay::reportCoverage(uint16_t runs, PlayReport& report) {
     const GameDefinition& d = game.definition;
+    const GameDefinition::Goal* goal = game.pickedGoal();
+    if (runs > 0 && goal != nullptr && goal->reach != nullptr && goalReachCount == 0) {
+        snprintf(text, sizeof text, "the goal \"%s\" held in none of %u runs", goal->reach,
+                 unsigned(runs));
+        found(report, goal->at, "goal", false, 0);
+    }
     for (uint16_t i = 0; i < d.handlerCount; ++i) {
         if (d.handlers[i].mode < d.modeCount && handlerTally[i] == 0) {
             snprintf(text, sizeof text, "handler \"%s\" never ran in %u runs",

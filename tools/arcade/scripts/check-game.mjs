@@ -3,10 +3,14 @@
 // a mistake goes through the rule analysis as well. It prints every mistake as
 // "file:line:column: text", then every warning as "file:line:column: warning: text", and exits with
 // 1 where it finds a mistake, or a warning with --strict. --play <runs> plays the game that many
-// times with random events as well, from the seed --seed gives or 1, and prints each warning of a
-// run with the seed that repeats it, then the score each mode paid.
+// times with random events as well, from the seed --seed gives or 1, once for every combination of
+// its options' choices, and prints each warning of a run with the seed and the setup that repeat
+// it. For each setup it prints how often the goal held and the middle of the times to it, then the
+// score each mode paid. --choose plays one setup, such as play=challenge,difficulty=hard, whose
+// names are options or settings.
 //
 //   npm run check-game -- <folder> [--config <config.yml>] [--strict] [--play <runs>] [--seed <n>]
+//                          [--choose <name=value,...>]
 //
 // The folder is the game's, such as firmware/tests/test_game-loader/star-hunt, and its name is the game's id. The lamps a game
 // names are those of the machine config, firmware/src/resources/config.yml unless --config names
@@ -33,8 +37,16 @@ const option = (flag) => {
 };
 const runs = Number(option("--play") ?? 0);
 const seed = Number(option("--seed") ?? 1);
+const chosen = option("--choose");
 if (!Number.isInteger(runs) || runs < 0) fail("--play takes a number of runs");
 if (!Number.isInteger(seed) || seed < 0) fail("--seed takes a whole number");
+// The setup --choose names, as {name: value}.
+const pick = {};
+for (const part of (chosen ?? "").split(",").filter((p) => p !== "")) {
+  const [name, value, ...rest] = part.split("=");
+  if (!name || value === undefined || rest.length > 0) fail("--choose takes name=value pairs, such as play=challenge,difficulty=hard");
+  pick[name] = value;
+}
 const at = args.indexOf("--config");
 const config = at >= 0 ? args.splice(at, 2)[1] : join(here, "..", "..", "..", "firmware", "src", "resources", "config.yml");
 if (args.length !== 1) fail("name one game folder, such as firmware/tests/test_game-loader/star-hunt");
@@ -60,28 +72,64 @@ const { default: createSimulator } = await import(pathToFileURL(join(wasm, "simu
 // The module's debug lines stay out of the report.
 const simulator = await createSimulator({ wasmBinary: readFileSync(join(wasm, "simulator.wasm")), print: () => {}, printErr: () => {} });
 if (!simulator.setUp(readFileSync(config, "utf8"))) fail(`the machine config ${config} sets up no lamps`);
-const { title, problems } = simulator.checkGame(basename(folder), files);
-let spread = [];
+const { title, problems, rules } = simulator.checkGame(basename(folder), files);
+const count = (n, what) => (n === 0 ? `no ${what}s` : `${n} ${what}${n === 1 ? "" : "s"}`);
+// A time to the goal as the slides show it: minutes, seconds and tenths.
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}.${Math.floor((ms % 1000) / 100)}`;
+// Every combination of the options' choices, or the one --choose names.
+const setups = (options) =>
+  options.reduce((list, o) => list.flatMap((s) => o.choices.map((c) => ({ ...s, [o.name]: c.name }))), [{}]);
+const named = (setup) => Object.entries(setup).map(([k, v]) => `${k}=${v}`).join(",");
+const report = [];
 let played = 0;
+let setupCount = 0;
 if (runs > 0 && !problems.some((p) => p.severity === "mistake")) {
-  const result = simulator.playGame(basename(folder), files, runs, seed);
-  played = result.runs;
-  spread = result.spread;
-  problems.push(...result.problems);
+  const list = chosen !== undefined ? [pick] : setups(rules?.options ?? []);
+  // A finding of the coverage, such as a handler that never ran, holds for the game only where
+  // every setup made it.
+  const coverage = new Map();
+  for (const setup of list) {
+    const result = simulator.playSetup(basename(folder), files, runs, seed, setup);
+    if (result.runs === 0) {
+      problems.push(...result.problems);
+      break;
+    }
+    played += result.runs;
+    setupCount += 1;
+    const label = named(setup);
+    for (const p of result.problems) {
+      if (p.seed === null && p.entry !== "goal") {
+        const key = `${p.file}:${p.line}:${p.column}:${p.text}`;
+        coverage.set(key, { p, times: (coverage.get(key)?.times ?? 0) + 1 });
+      } else {
+        problems.push({ ...p, setup: label });
+      }
+    }
+    const lines = [];
+    if (result.goal) {
+      const { games, reached, medianMs } = result.goal;
+      lines.push(`goal held in ${reached} of ${count(games, "game")}${medianMs === null ? "" : `, ${clock(medianMs)} in the middle`}`);
+    }
+    for (const s of result.spread.filter((s) => s.runs > 0)) {
+      lines.push(`score of ${s.mode}: ${Math.round(s.mean)} on average, ${s.low} to ${s.high}, in ${count(s.runs, "run")}`);
+    }
+    report.push(...(label === "" ? lines : [`${label}:`, ...lines.map((l) => `  ${l}`)]));
+  }
+  for (const { p, times } of coverage.values()) if (times === setupCount) problems.push(p);
 }
 const line = (p) => {
   const where = p.line > 0 ? `${p.file}:${p.line}:${p.column}` : p.file;
-  const seed = p.seed === null || p.seed === undefined ? "" : ` (seed ${p.seed})`;
-  return `${where}: ${p.severity === "warning" ? "warning: " : ""}${p.text}${seed}`;
+  const setup = p.setup ? `${p.seed === null || p.seed === undefined ? "" : " "}with ${p.setup}` : "";
+  const seed = p.seed === null || p.seed === undefined ? "" : `seed ${p.seed}`;
+  const why = seed || setup ? ` (${seed}${setup})` : "";
+  return `${where}: ${p.severity === "warning" ? "warning: " : ""}${p.text}${why}`;
 };
 const mistakes = problems.filter((p) => p.severity !== "warning");
 const warnings = problems.filter((p) => p.severity === "warning");
 for (const p of [...mistakes, ...warnings]) console.log(line(p));
 const name = title || basename(folder);
-const count = (n, what) => (n === 0 ? `no ${what}s` : `${n} ${what}${n === 1 ? "" : "s"}`);
-for (const s of spread.filter((s) => s.runs > 0)) {
-  console.log(`score of ${s.mode}: ${Math.round(s.mean)} on average, ${s.low} to ${s.high}, in ${count(s.runs, "run")}`);
-}
-const playedText = played > 0 ? `, ${count(played, "run")} played` : "";
+for (const l of report) console.log(l);
+const setupText = setupCount > 1 ? ` in ${setupCount} setups` : "";
+const playedText = played > 0 ? `, ${count(played, "run")} played${setupText}` : "";
 console.log(`${name}: ${count(mistakes.length, "mistake")}, ${count(warnings.length, "warning")}${playedText}`);
 process.exit(mistakes.length > 0 || (strict && warnings.length > 0) ? 1 : 0);

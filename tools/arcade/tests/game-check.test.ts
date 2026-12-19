@@ -24,6 +24,15 @@ const freePlayFiles = {
   "modes/play.yml": readFileSync(join(freePlay, "modes/play.yml"), "utf8"),
 };
 
+// a game with a goal and an option of two choices, the second keeping a list of times
+const raceFiles = {
+  "game.yml":
+    "format: 1\ntitle: Race\nvariables:\n  score: 0\n  points: 10\nsettings:\n  bonus: {label: Bonus, default: 1, min: 1, max: 3}\n" +
+    "goal:\n  reach: score >= 50\noptions:\n  play:\n    label: GAME\n    choices:\n      standard: {label: STANDARD}\n" +
+    '      race: {label: RACE, about: "Reach 50 points.", high_scores: time, set: {points: 20}}\n',
+  "modes/base.yml": "priority: 0\nruns: play\non:\n  bumper_hit: score += points * setting.bonus\n",
+};
+
 describe.skipIf(!built)("checkGame", () => {
   it("reads a sound game with its title and its rules", () => {
     const r = module!.checkGame("free-play", freePlayFiles);
@@ -103,6 +112,37 @@ describe.skipIf(!built)("checkGame", () => {
     for (const p of a.problems) expect(p.severity).toBe("warning");
   });
 
+  it("gives a game's goal, its list and its options with what each choice sets", () => {
+    const r = module!.checkGame("race", raceFiles);
+    expect(mistakesOf(r)).toEqual([]);
+    expect(r.rules!.goal).toMatchObject({ reach: "score >= 50", withinMs: 0, pauseOnDrain: false });
+    expect(r.rules!.scores).toBe("score");
+    expect(r.rules!.options.map((o) => [o.name, o.label, o.start, o.choices.map((c) => c.name)])).toEqual([["play", "GAME", 0, ["standard", "race"]]]);
+    expect(r.rules!.options[0].choices[1]).toMatchObject({ label: "RACE", about: "Reach 50 points.", scores: "time", balls: null, goal: null, set: [{ variable: "points", value: 20 }] });
+    expect(r.rules!.settings[0].shared).toBe(false);
+  });
+
+  it("plays the setup it is given and counts the games that reached its goal", () => {
+    const standard = module!.playSetup("race", raceFiles, 5, 1, null);
+    expect(standard.setup).toEqual({ options: { play: "standard" }, settings: { bonus: 1 } });
+    const race = module!.playSetup("race", raceFiles, 5, 1, { play: "race", bonus: "3" });
+    expect(race.runs).toBe(5);
+    expect(race.setup).toEqual({ options: { play: "race" }, settings: { bonus: 3 } });
+    expect(race.goal!.games).toBe(5);
+    expect(race.goal!.reached).toBeGreaterThan(0);
+    expect(race.goal!.medianMs).toBeGreaterThan(0);
+    expect(module!.playGame("free-play", freePlayFiles, 2, 1).goal).toBeNull();
+    for (const [choose, text] of [
+      [{ play: "sprint" }, 'option "play" has no choice "sprint"'],
+      [{ bonus: "9" }, 'setting "bonus" takes no value "9"'],
+      [{ speed: "fast" }, 'the game has no option and no setting "speed"'],
+    ] as const) {
+      const r = module!.playSetup("race", raceFiles, 5, 1, choose);
+      expect(r.runs).toBe(0);
+      expect(r.problems).toMatchObject([{ file: "game.yml", line: 0, severity: "mistake", text }]);
+    }
+  });
+
   it("plays no run of a game with a mistake", () => {
     const r = module!.playGame("broken", { "game.yml": "format: 1\ntitle: Broken\nplayers: 9\n" }, 5, 1);
     expect(r.runs).toBe(0);
@@ -148,7 +188,18 @@ describe.skipIf(!built)("checkGame", () => {
     const played = execFileSync("node", ["scripts/check-game.mjs", freePlay, "--play", "3", "--seed", "4"], { encoding: "utf8" });
     expect(played).toContain("3 runs played");
     expect(played).toMatch(/^score of play: /m);
-  }, 20_000);
+    const race = join(dir, "race");
+    mkdirSync(join(race, "modes"), { recursive: true });
+    for (const [path, text] of Object.entries(raceFiles)) writeFileSync(join(race, path), text);
+    const every = execFileSync("node", ["scripts/check-game.mjs", race, "--play", "4"], { encoding: "utf8" });
+    expect(every).toMatch(/^play=standard:\n {2}goal held in \d+ of 4 games/m);
+    expect(every).toMatch(/^play=race:\n {2}goal held in \d+ of 4 games(, \d+:\d\d\.\d in the middle)?\n {2}score of base: /m);
+    expect(every).toContain("8 runs played in 2 setups");
+    const one = execFileSync("node", ["scripts/check-game.mjs", race, "--play", "4", "--choose", "play=race,bonus=2"], { encoding: "utf8" });
+    expect(one).toMatch(/^play=race,bonus=2:$/m);
+    expect(one).toContain("4 runs played");
+    expect(one).not.toContain("play=standard");
+  }, 30_000);
 });
 
 if (!built) it.skip("the game check needs npm run wasm", () => {});

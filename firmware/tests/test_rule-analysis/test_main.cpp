@@ -14,10 +14,18 @@
 //   balls       a ball save that never ends and an extra ball every ball
 //   card        a card line whose shot no mode lights, one that explores a mode that never
 //               starts and one that names nothing
+//   options     an option that changes nothing, unless a line reads it, two choices of one
+//               option that play the same game, and a condition on a choice's start value
+//   goals       a goal whose condition reads only what nothing changes, and a list of times
+//               that no slide shows the time of
+//   shared      an option and a setting with scores: shared that change the score, and one
+//               that cannot
 //   overflow    a run whose events fill the queue reports it once with the first seed
 //   ball-limit  a ball that never ends is reported at its time limit with its modes
 //   number      a variable that reaches the range of a 64-bit number is reported
 //   coverage    the handlers, the modes and the awards that never ran are reported without a seed
+//   goal-runs   the runs count the games that reached the goal with the middle of their times,
+//               and a goal that no run reached is reported without a seed
 //   handler-place  a handler of the interpreter gives the place of its key in the files
 //   watch       a watcher of the rules sees the games after a check by playing, not its runs
 //   repeat      a run gives the same outcome from its seed, alone or after other runs, and the
@@ -507,6 +515,70 @@ const GameFiles CARD = {
      "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n  shot.lane.hit: score += 1\n"},
     {"modes/side.yml", "priority: 10\non:\n  screen_held: score += 1\n"},
 };
+// option-nothing
+const GameFiles OPTION_NOTHING = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\noptions:\n  look:\n    label: "
+                 "LOOK\n    choices:\n      plain: {label: PLAIN}\n      fancy: {label: FANCY}\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n"},
+};
+// option-read
+const GameFiles OPTION_READ = {
+    *OPTION_NOTHING.begin(),
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n  "
+                       "screen_held{option.look.fancy}: score += 1\n"},
+};
+// same-choices
+const GameFiles SAME_CHOICES = {
+    {"game.yml",
+     "format: 1\ntitle: T\nvariables:\n  score: 0\n  points: 10\noptions:\n  level:\n    "
+     "label: LEVEL\n    choices:\n      easy: {label: EASY, set: {points: 20}}\n      normal: "
+     "{label: NORMAL, set: {points: 20}}\n      hard: {label: HARD, set: {points: 5}}\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += points\n"},
+};
+// preset-condition
+const GameFiles PRESET_CONDITION = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\n  points: 10\noptions:\n  "
+                 "level:\n    label: LEVEL\n    choices:\n      easy: {label: EASY}\n      hard: "
+                 "{label: HARD, set: {points: 5}}\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped{points == 5}: score += 1\n  "
+                       "screen_held{points == 7}: score += 2\n"},
+};
+// goal-still
+const GameFiles GOAL_STILL = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\n  lanes: 0\ngoal:\n  reach: "
+                 "lanes >= 3\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n"},
+};
+// time-list
+const GameFiles TIME_LIST = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\ngoal:\n  reach: score >= "
+                 "100\noptions:\n  play:\n    label: GAME\n    choices:\n      standard: "
+                 "{label: STANDARD}\n      race: {label: RACE, high_scores: time}\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n"},
+};
+// shared
+const GameFiles SHARED = {
+    {"game.yml",
+     "format: 1\ntitle: T\nvariables:\n  score: 0\n  points: 10\nsettings:\n  music: {label: "
+     "Music, default: \"on\", options: [\"off\", \"on\"], scores: shared}\n  bonus: {label: "
+     "Bonus, default: 1, min: 1, max: 3, scores: shared}\noptions:\n  speed:\n    label: "
+     "SPEED\n    scores: shared\n    choices:\n      slow: {label: SLOW, set: {points: 5}}\n"
+     "      fast: {label: FAST, set: {points: 20}}\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += points * "
+                       "setting.bonus\n  screen_held{setting.music == 1}: raise tune\n  tune: "
+                       "points += 0\n"},
+};
+// goal-runs
+const GameFiles GOAL_RUNS = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\ngoal:\n  reach: score >= 50\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  bumper_hit: score += 10\n"},
+};
+// goal-never
+const GameFiles GOAL_NEVER = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\ngoal:\n  reach: score >= "
+                 "1000000000\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  bumper_hit: score += 10\n"},
+};
 // overflow
 const GameFiles OVERFLOW = {
     {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\n"},
@@ -551,6 +623,8 @@ static void testClean() {
     TEST_ASSERT_EQUAL(0, found.seen.size());
     TEST_ASSERT_EQUAL_UINT16(RUNS, runs->modeRuns(0));
     TEST_ASSERT_TRUE(runs->spread(0).high > 0);
+    TEST_ASSERT_FALSE(runs->hasGoal());
+    TEST_ASSERT_EQUAL_UINT32(0, runs->goalGames());
 }
 
 static void testReach() {
@@ -627,6 +701,40 @@ static void testCard() {
     expectHolds(report, "game.yml:10:5: card line \"NONE\" names no mode and no shot");
 }
 
+static void testOptions() {
+    expectHolds(analyse("nothing", OPTION_NOTHING),
+                "game.yml:6:3: option \"look\" changes nothing: its choices set nothing, name no "
+                "goal and no list, and nothing reads it [option look]");
+    TEST_ASSERT_EQUAL(0, analyse("read", OPTION_READ).holding("changes nothing"));
+    const Problems same = analyse("same", SAME_CHOICES);
+    expectHolds(same, "game.yml:11:7: option \"level\": choices \"easy\" and \"normal\" play "
+                      "the same game [choice level/normal], also game.yml:10:7");
+    TEST_ASSERT_EQUAL(1, same.holding("play the same game"));
+    // A variable that a choice gives another start value changes with the setup.
+    TEST_ASSERT_EQUAL(0, same.holding("variable \"points\""));
+    const Problems preset = analyse("preset", PRESET_CONDITION);
+    expectHolds(preset, "\"points == 7\" never holds");
+    TEST_ASSERT_EQUAL(1, preset.holding("never holds"));
+}
+
+static void testGoals() {
+    expectHolds(analyse("still", GOAL_STILL),
+                "game.yml:6:1: goal \"lanes >= 3\" reads only \"lanes\", which nothing changes");
+    const Problems times = analyse("times", TIME_LIST);
+    expectHolds(times, "game.yml:12:7: choice \"race\" keeps a list of times, and no slide shows "
+                       "goal.time [choice play/race]");
+    TEST_ASSERT_EQUAL(0, times.holding("reads only"));
+}
+
+static void testShared() {
+    const Problems report = analyse("shared", SHARED);
+    expectHolds(report, "option \"speed\" has scores: shared, and its choice \"slow\" sets "
+                        "\"points\", which the score depends on [option speed]");
+    expectHolds(report, "setting \"bonus\" has scores: shared, and \"score += points * "
+                        "setting.bonus\" reads it, which the score depends on [setting bonus]");
+    TEST_ASSERT_EQUAL(0, report.holding("setting \"music\" has scores"));
+}
+
 static void testOverflow() {
     analyse("overflow", OVERFLOW);
     RandomPlay* runs = nullptr;
@@ -672,6 +780,25 @@ static void testCoverage() {
         -1, awards.with("award 1 of \"prizes\" never went out in 20 runs [awards prizes]").second);
     TEST_ASSERT_EQUAL_UINT16(RUNS, runs->awardRuns(0, 0));
     TEST_ASSERT_EQUAL_UINT16(0, runs->awardRuns(0, 1));
+}
+
+static void testGoalRuns() {
+    analyse("goal", GOAL_RUNS);
+    RandomPlay* runs = nullptr;
+    const Findings reached = play(RUNS, 1, runs);
+    TEST_ASSERT_TRUE(runs->hasGoal());
+    TEST_ASSERT_EQUAL_UINT32(RUNS, runs->goalGames());
+    TEST_ASSERT_TRUE(runs->goalReached() > 0);
+    TEST_ASSERT_TRUE(runs->goalReached() <= RUNS);
+    TEST_ASSERT_TRUE(runs->goalMedianMs() != Game::NO_TIME);
+    TEST_ASSERT_EQUAL(-2, reached.with("held in none").second);
+    analyse("never", GOAL_NEVER);
+    const Findings never = play(RUNS, 1, runs);
+    TEST_ASSERT_EQUAL_UINT32(0, runs->goalReached());
+    TEST_ASSERT_EQUAL_UINT32(Game::NO_TIME, runs->goalMedianMs());
+    const auto none = never.with("the goal \"score >= 1000000000\" held in none of 20 runs [goal]");
+    TEST_ASSERT_EQUAL_INT64(-1, none.second);
+    TEST_ASSERT_EQUAL_STRING("game.yml:5:1", none.first.substr(0, strlen("game.yml:5:1")).c_str());
 }
 
 static void testRepeat() {
@@ -735,10 +862,14 @@ int main() {
     RUN_TEST(testStacking);
     RUN_TEST(testBalls);
     RUN_TEST(testCard);
+    RUN_TEST(testOptions);
+    RUN_TEST(testGoals);
+    RUN_TEST(testShared);
     RUN_TEST(testOverflow);
     RUN_TEST(testBallLimit);
     RUN_TEST(testNumber);
     RUN_TEST(testCoverage);
+    RUN_TEST(testGoalRuns);
     RUN_TEST(testHandlerPlace);
     RUN_TEST(testWatch);
     RUN_TEST(testRepeat);

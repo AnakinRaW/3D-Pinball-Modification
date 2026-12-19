@@ -30,8 +30,8 @@ async function until(ready: () => boolean, ms = 4000) {
   for (let i = 0; i < ms / 20 && !ready(); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
 }
 
-const BALLS: RuleSetting = { name: "rounds", label: "Balls", start: 3, min: 1, max: 5, options: [] };
-const LEVEL: RuleSetting = { name: "level", label: "Difficulty", start: 0, min: 0, max: 1, options: ["easy", "hard"] };
+const BALLS: RuleSetting = { name: "rounds", label: "Balls", start: 3, min: 1, max: 5, options: [], shared: false };
+const LEVEL: RuleSetting = { name: "level", label: "Difficulty", start: 0, min: 0, max: 1, options: ["easy", "hard"], shared: false };
 
 beforeEach(() => {
   root = document.createElement("div");

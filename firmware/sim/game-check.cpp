@@ -26,6 +26,7 @@
 #include "game/rules/loader/game-keys.h"
 #include "game/rules/loader/game-loader.h"
 #include "host/file-system-access.h"
+#include "host/replay-recorder.h"
 #include "host/views/view-files.h"
 #include "simulator.h"
 
@@ -238,12 +239,74 @@ val object(const GameDefinition& d, const GameDefinition::Object& o) {
     return out;
 }
 
-/// Gets a definition as the Arcade draws it: the game's numbers, its variables, its settings, its
-/// phases, its objects that no mode holds, and its modes with their lamps, objects and handlers.
+/// Gets a goal, null where none is named.
+val goalOf(const GameDefinition::Goal& g) {
+    if (!g.named) {
+        return val::null();
+    }
+    val out = val::object();
+    out.set("reach", text(g.reach));
+    out.set("withinMs", g.withinMs);
+    out.set("pauseOnDrain", g.pauseOnDrain);
+    out.set("at", place(g.at));
+    return out;
+}
+
+/// Gets the name of a kind of list of high scores, as game.yml writes it.
+val scoresOf(ScoreKind kind) {
+    return val(std::string(GameKeys::SCORES_NAMES[uint8_t(kind)]));
+}
+
+/// Gets the options with their choices: what each shows and what each sets.
+val optionsOf(const GameDefinition& d) {
+    val options = val::array();
+    for (uint8_t o = 0; o < d.optionCount; ++o) {
+        const GameDefinition::Option& option = d.options[o];
+        val e = val::object();
+        e.set("name", text(option.name));
+        e.set("label", text(option.label));
+        e.set("start", option.start);
+        e.set("shared", option.shared);
+        e.set("at", place(option.at));
+        val choices = val::array();
+        for (uint8_t c = 0; c < option.choiceCount; ++c) {
+            const GameDefinition::Choice& choice = option.choices[c];
+            val ch = val::object();
+            ch.set("name", text(choice.name));
+            ch.set("label", text(choice.label));
+            ch.set("about", text(choice.about));
+            ch.set("balls", choice.setsBalls ? val(choice.balls) : val::null());
+            ch.set("goal", goalOf(choice.goal));
+            ch.set("scores", choice.setsScores ? scoresOf(choice.scores) : val::null());
+            val set = val::array();
+            for (uint8_t k = 0; k < choice.presetCount; ++k) {
+                const GameDefinition::Preset& p = d.presets[choice.firstPreset + k];
+                val v = val::object();
+                v.set("variable", text(p.variable));
+                v.set("value", double(p.value));
+                set.call<void>("push", v);
+            }
+            ch.set("set", set);
+            ch.set("at", place(choice.at));
+            choices.call<void>("push", ch);
+        }
+        e.set("choices", choices);
+        options.call<void>("push", e);
+    }
+    return options;
+}
+
+/// Gets a definition as the Arcade draws it: the game's numbers, its goal, its options, its
+/// variables, its settings, its phases, its objects that no mode holds, and its modes with their
+/// lamps, objects and handlers.
 val rulesOf(const GameDefinition& d) {
     val out = val::object();
     out.set("players", d.players);
     out.set("balls", d.balls);
+    out.set("ballsSetting", text(d.ballsSetting));
+    out.set("goal", goalOf(d.goal));
+    out.set("scores", scoresOf(d.scores));
+    out.set("options", optionsOf(d));
     val variables = val::array();
     for (uint8_t i = 0; i < d.variableCount; ++i) {
         const GameDefinition::Variable& v = d.variables[i];
@@ -275,6 +338,7 @@ val rulesOf(const GameDefinition& d) {
         e.set("min", s.min);
         e.set("max", s.max);
         e.set("options", texts(d, s.options));
+        e.set("shared", s.shared);
         settings.call<void>("push", e);
     }
     out.set("settings", settings);
@@ -286,6 +350,7 @@ val rulesOf(const GameDefinition& d) {
         e.set("text", text(c.text));
         e.set("shots", texts(d, c.shots));
         e.set("explore", text(c.explore));
+        e.set("when", text(c.when));
         e.set("at", place(c.at));
         card.call<void>("push", e);
     }
@@ -443,16 +508,79 @@ struct PlayList final : PlayReport {
     val list = val::array();
 };
 
-/// Reads and checks a game as checkGame() does, then plays it @p runs times with random events.
+/// Picks the choices and the setting values a setup names, every other at its default.
 ///
-/// @param runs  Up to RandomPlay::RUNS_MAX.
-/// @param seed  The first run's seed. The runs after it take the seeds that follow.
-/// @return      {problems, runs, handlers, modes, awards, spread}: the warnings of the runs, each
-///              with the seed that repeats it or null for one of every run, the runs played, the
-///              runs each handler, mode and award ran in, and the score each mode paid in the runs
-///              it ran in. problems holds the check's mistakes alone where it found one, and runs
-///              is 0.
-val playGame(std::string id, val gameFiles, uint32_t runs, uint32_t seed) {
+/// @param choose  {name: value}: an option's name with a choice's name, or a setting's name with
+///                one of its options or a number in its range. null or undefined for the defaults.
+/// @return        "" where every name and value fits the game, otherwise what does not.
+std::string chooseSetup(GameInterpreter& game, const val& choose) {
+    if (choose.isNull() || choose.isUndefined()) {
+        return "";
+    }
+    const GameDefinition& d = *game.rules();
+    const val keys = val::global("Object").call<val>("keys", choose);
+    const uint32_t count = keys["length"].as<uint32_t>();
+    for (uint32_t i = 0; i < count; ++i) {
+        const std::string key = keys[i].as<std::string>();
+        const std::string value = choose[key].call<std::string>("toString");
+        bool known = false;
+        for (uint8_t o = 0; o < d.optionCount && !known; ++o) {
+            const GameDefinition::Option& option = d.options[o];
+            if (key != option.name) {
+                continue;
+            }
+            known = true;
+            uint8_t c = 0;
+            while (c < option.choiceCount && value != option.choices[c].name) {
+                ++c;
+            }
+            if (c == option.choiceCount || !game.changePick(o, c)) {
+                return "option \"" + key + "\" has no choice \"" + value + "\"";
+            }
+        }
+        for (uint8_t s = 0; s < d.settingCount && !known; ++s) {
+            const GameDefinition::Setting& setting = d.settings[s];
+            if (key != setting.name) {
+                continue;
+            }
+            known = true;
+            int32_t number = 0;
+            bool fits = false;
+            if (setting.options.count > 0) {
+                for (uint16_t k = 0; k < setting.options.count && !fits; ++k) {
+                    fits = value == d.texts[setting.options.first + k];
+                    number = int32_t(k);
+                }
+            } else {
+                char* end = nullptr;
+                number = int32_t(strtol(value.c_str(), &end, DECIMAL));
+                fits = !value.empty() && *end == '\0';
+            }
+            if (!fits || !game.changeSetting(s, number)) {
+                return "setting \"" + key + "\" takes no value \"" + value + "\"";
+            }
+        }
+        if (!known) {
+            return "the game has no option and no setting \"" + key + "\"";
+        }
+    }
+    return "";
+}
+
+/// Reads and checks a game as checkGame() does, picks a setup, then plays it @p runs times with
+/// random events.
+///
+/// @param runs    Up to RandomPlay::RUNS_MAX.
+/// @param seed    The first run's seed. The runs after it take the seeds that follow.
+/// @param choose  The setup, as chooseSetup() takes it, null for the defaults.
+/// @return        {problems, runs, handlers, modes, awards, spread, setup, goal}: the warnings of
+///                the runs, each with the seed that repeats it or null for one of every run, the
+///                runs played, the runs each handler, mode and award ran in, the score each mode
+///                paid in the runs it ran in, the setup played as a replay's header names it, and
+///                {games, reached, medianMs} of the goal, null where the setup names none.
+///                medianMs is null where no game reached the goal. problems holds the check's
+///                mistakes alone where it found one, or the setup's mistake, and runs is 0.
+val playSetup(std::string id, val gameFiles, uint32_t runs, uint32_t seed, val choose) {
     const val checked = checkGame(id, gameFiles);
     val out = val::object();
     const val problems = checked["problems"];
@@ -463,6 +591,15 @@ val playGame(std::string id, val gameFiles, uint32_t runs, uint32_t seed) {
             out.set("runs", 0);
             return out;
         }
+    }
+    const std::string wrong = chooseSetup(*engine, choose);
+    if (!wrong.empty()) {
+        val list = val::array();
+        list.call<void>("push", problemOf(FileProblem{"game.yml", 0, 0, wrong.c_str()}, "mistake",
+                                          val::null()));
+        out.set("problems", list);
+        out.set("runs", 0);
+        return out;
     }
     static FakeClock clock;
     static RandomPlay* play = nullptr;
@@ -523,7 +660,27 @@ val playGame(std::string id, val gameFiles, uint32_t runs, uint32_t seed) {
     out.set("modes", modes);
     out.set("awards", awards);
     out.set("spread", spread);
+    char setup[ReplayRecorder::SETUP_BYTES];
+    size_t setupBytes = 0;
+    out.set("setup", ReplayRecorder::setup(*engine, setup, sizeof setup, setupBytes)
+                         ? val::global("JSON").call<val>("parse", std::string(setup, setupBytes))
+                         : val::null());
+    if (!play->hasGoal()) {
+        out.set("goal", val::null());
+    } else {
+        val goal = val::object();
+        goal.set("games", play->goalGames());
+        goal.set("reached", play->goalReached());
+        const uint32_t median = play->goalMedianMs();
+        goal.set("medianMs", median == Game::NO_TIME ? val::null() : val(median));
+        out.set("goal", goal);
+    }
     return out;
+}
+
+/// Plays a game with its default setup, as playSetup() does.
+val playGame(std::string id, val gameFiles, uint32_t runs, uint32_t seed) {
+    return playSetup(std::move(id), std::move(gameFiles), runs, seed, val::null());
 }
 
 /// Gets the rules of a game the firmware carries, null for an id it lacks.
@@ -542,4 +699,5 @@ EMSCRIPTEN_BINDINGS(game_check) {
     emscripten::function("checkGame", &checkGame);
     emscripten::function("firmwareRules", &firmwareRules);
     emscripten::function("playGame", &playGame);
+    emscripten::function("playSetup", &playSetup);
 }

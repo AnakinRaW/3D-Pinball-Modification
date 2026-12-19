@@ -1,7 +1,8 @@
 // Plays a checked game many times with random events and reports what the rule analysis cannot
 // decide: a queue of events that overflowed, a ball or a game that does not end, a variable that
 // stopped at the range of a 64-bit number, and the handlers, the modes and the awards that never
-// ran in any run. It also counts how often each of them ran and what score each mode paid.
+// ran in any run. It also counts how often each of them ran, what score each mode paid, and how
+// often the goal of the picked setup held, with the middle of the times to it.
 //
 // The outcome of a game follows from its events, their times and its seed alone, so a run is
 // repeated exactly from its seed. The events follow the machine: a ball comes from the drain's
@@ -97,6 +98,23 @@ public:
     /// Gets what a mode of the definition paid.
     const Spread& spread(uint8_t mode) const { return spreads[mode]; }
 
+    /// Gets whether the setup the last call played names a goal.
+    bool hasGoal() const { return goalNamed; }
+
+    /// Gets how many games of a player the runs played with the goal of the picked setup.
+    ///
+    /// @return  0 where the picked setup names no goal.
+    uint32_t goalGames() const { return goalGameCount; }
+
+    /// Gets in how many games of a player the goal's condition held.
+    uint32_t goalReached() const { return goalReachCount; }
+
+    /// Gets the middle of the times to the goal, of the games in which it held.
+    ///
+    /// @return  Game::NO_TIME where it held in none. With an even count, the earlier of the two
+    ///          middle times.
+    uint32_t goalMedianMs() const;
+
 private:
     /// A step the playfield takes later, such as a ball that reaches the store.
     enum class Due : uint8_t { NONE, RELEASED, LAUNCHED, DRAINED, STORED, LEFT_SCOOP };
@@ -179,6 +197,9 @@ private:
     void found(PlayReport& report, const EntryPlace& at, const char* entry, bool seeded,
                uint32_t seed);
     void reportCoverage(uint16_t runs, PlayReport& report);
+    /// Counts the games of each player of a run with a goal, and keeps the time of each that
+    /// reached it.
+    void noteGoal();
 
     GameInterpreter& game;
     Machine& machine;
@@ -218,6 +239,12 @@ private:
     int64_t gained[GameDefinition::MODES + 1] = {};
     int64_t lastScore = 0;
     Spread spreads[GameDefinition::MODES + 1];
+    bool goalNamed = false;
+    uint32_t goalGameCount = 0;
+    uint32_t goalReachCount = 0;
+    // The times to the goal, in order once play() returns.
+    uint32_t goalTimes[RUNS_MAX] = {};
+    uint16_t goalTimeCount = 0;
     int64_t machineValues[VariableStore::MACHINE_SLOTS] = {};
     Finding findings[FINDINGS];
     uint8_t findingCount = 0;
