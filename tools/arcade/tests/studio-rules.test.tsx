@@ -230,6 +230,33 @@ describe("the Rules tab", () => {
     expect(valueOf(game(), ["options", "option_1"])).toBeUndefined();
   });
 
+  it("adds a setting in the form and changes its values between a range and options", async () => {
+    await newGame("Comet Run", "empty");
+    click($('[data-row="settings"]'));
+    click($('[data-file-view="form"]'));
+    const game = () => workspace.value!.files["game.yml"]!;
+    const field = (box: Element | null, label: string) => [...box!.querySelectorAll(".rules-form > label")].find((l) => l.textContent === label)!.nextElementSibling;
+    click($('[data-action="add-setting"]'));
+    expect(valueOf(game(), ["settings", "setting_1"])).toEqual({ label: "SETTING 1", default: 1, min: 1, max: 5 });
+    const box = () => $('[data-setting="setting_1"]');
+    type(field(box(), "Max"), "9", "focusout");
+    expect(valueOf(game(), ["settings", "setting_1", "max"])).toBe(9);
+    type(box()!.querySelector('[data-field="kind"]'), "options", "change");
+    expect(valueOf(game(), ["settings", "setting_1"])).toEqual({ label: "SETTING 1", default: "a", options: ["a", "b"] });
+    // a default the new options lack moves to the first of them
+    type(field(box(), "Options"), "off, low, high", "focusout");
+    expect(valueOf(game(), ["settings", "setting_1", "options"])).toEqual(["off", "low", "high"]);
+    expect(valueOf(game(), ["settings", "setting_1", "default"])).toBe("off");
+    type(box()!.querySelector('[data-field="default"]'), "high", "change");
+    expect(valueOf(game(), ["settings", "setting_1", "default"])).toBe("high");
+    click(box()!.querySelector('[data-field="shared"]'));
+    expect(valueOf(game(), ["settings", "setting_1", "scores"])).toBe("shared");
+    type(box()!.querySelector('[data-field="kind"]'), "range", "change");
+    expect(valueOf(game(), ["settings", "setting_1"])).toEqual({ label: "SETTING 1", scores: "shared", default: 1, min: 1, max: 5 });
+    click(box()!.querySelector('[data-action="remove-setting"]'));
+    expect(valueOf(game(), ["settings", "setting_1"])).toBeUndefined();
+  });
+
   it("makes a shot of a part clicked on the drawing", async () => {
     await newGame("Comet Run", "empty");
     click($('[data-view="playfield"]'));

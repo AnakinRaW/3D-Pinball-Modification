@@ -210,24 +210,102 @@ function Variables({ text }: { text: string }) {
   );
 }
 
+// game-definition.h: the most settings a game offers, one page of the host
+const SETTINGS_MAX = 8;
+
+// the options of a setting written as the form shows them, such as "off, low, high"
+const listText = (list: unknown) => (Array.isArray(list) ? list.map(String).join(", ") : "");
+const listOf = (text: string) => text.split(",").map((s) => s.trim()).filter(Boolean);
+
+// A setting: its label and default, a range of whole numbers or a list of options, and whether its
+// values share one list of high scores.
+function SettingForm({ text, name }: { text: string; name: string }) {
+  const at = ["settings", name];
+  const s = (valueOf(text, at) ?? {}) as Record<string, unknown>;
+  const options = Array.isArray(s.options) ? s.options.map(String) : null;
+  // A setting changes kind as a whole, so its default stands among what the new kind offers.
+  const setKind = (kind: string) => {
+    const keep = { label: s.label, ...(s.scores === undefined ? {} : { scores: s.scores }) };
+    edit("game.yml", at, kind === "options" ? { ...keep, default: "a", options: ["a", "b"] } : { ...keep, default: 1, min: 1, max: 5 });
+  };
+  const setOptions = (v: string) => {
+    const list = listOf(v);
+    if (list.length === 0) return;
+    let next = setIn(text, [...at, "options"], list);
+    if (!list.includes(String(s.default))) next = setIn(next, [...at, "default"], list[0]);
+    setFile("game.yml", next);
+  };
+  return (
+    <div class="rules-handler" data-setting={name}>
+      <div class="rules-choicehead">
+        <span class="code">{name}</span>
+        <span class="grow" />
+        <button class="rules-link" data-action="remove-setting" onClick={() => edit("game.yml", at, undefined)}>
+          remove
+        </button>
+      </div>
+      <div class="rules-form">
+        <Field label="Label">
+          <Input value={String(s.label ?? "")} onSet={(v) => edit("game.yml", [...at, "label"], v)} />
+        </Field>
+        <Field label="Values">
+          <select class="rules-in" data-field="kind" value={options ? "options" : "range"} onChange={(e) => setKind((e.target as HTMLSelectElement).value)}>
+            <option value="range">a range</option>
+            <option value="options">options</option>
+          </select>
+        </Field>
+        {options ? (
+          <>
+            <Field label="Options">
+              <Input code value={listText(s.options)} onSet={setOptions} />
+            </Field>
+            <Field label="Default">
+              <select class="rules-in" data-field="default" value={String(s.default ?? "")} onChange={(e) => edit("game.yml", [...at, "default"], (e.target as HTMLSelectElement).value)}>
+                {options.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field label="Min">
+              <Input code value={String(s.min ?? "")} onSet={(v) => edit("game.yml", [...at, "min"], numberOr(v))} />
+            </Field>
+            <Field label="Max">
+              <Input code value={String(s.max ?? "")} onSet={(v) => edit("game.yml", [...at, "max"], numberOr(v))} />
+            </Field>
+            <Field label="Default">
+              <Input code value={String(s.default ?? "")} onSet={(v) => edit("game.yml", [...at, "default"], numberOr(v))} />
+            </Field>
+          </>
+        )}
+        <Field label="Scores">
+          <label class="rules-check">
+            <input type="checkbox" data-field="shared" checked={s.scores === "shared"} onChange={(e) => edit("game.yml", [...at, "scores"], (e.target as HTMLInputElement).checked ? "shared" : undefined)} />
+            shared by its values
+          </label>
+        </Field>
+      </div>
+    </div>
+  );
+}
+
 function Settings({ text }: { text: string }) {
   const settings = keysOf(text, ["settings"]);
+  const add = () => {
+    const key = freeKey(settings, "setting");
+    edit("game.yml", ["settings", key], { label: key.toUpperCase().replace("_", " "), default: 1, min: 1, max: 5 });
+  };
   return (
-    <div class="rules-form three">
-      <label>Name</label>
-      <label>Label</label>
-      <label>Default</label>
-      {settings.map((s) => {
-        const o = (valueOf(text, ["settings", s]) ?? {}) as Record<string, unknown>;
-        return [
-          <span key={`${s}-n`} class="code">
-            {s}
-          </span>,
-          <Input key={`${s}-l`} value={String(o.label ?? "")} onSet={(v) => edit("game.yml", ["settings", s, "label"], v)} />,
-          <Input key={`${s}-d`} code value={String(o.default ?? "")} onSet={(v) => edit("game.yml", ["settings", s, "default"], numberOr(v))} />,
-        ];
-      })}
-    </div>
+    <>
+      {settings.map((s) => (
+        <SettingForm key={s} text={text} name={s} />
+      ))}
+      <button class="small" data-action="add-setting" disabled={settings.length >= SETTINGS_MAX} onClick={add}>
+        + Setting
+      </button>
+    </>
   );
 }
 
