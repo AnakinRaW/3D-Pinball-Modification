@@ -2650,7 +2650,8 @@ static void flipperHold() {
 
 // flipper-hold: in the game choice a hold of both flipper buttons moves the focus from the ring
 // onto the buttons below it without pressing Play, the flipper buttons then step between those
-// buttons and a press of both presses one, and a further hold leads back to the ring.
+// buttons and a press of both presses one, and a further hold leads back to the ring. Each of the
+// buttons carries the focus's ring outside its rim, where the ring shows on a gold button.
 void testFlipperHold() {
     Rig rig;
     GamesView v;
@@ -2665,11 +2666,15 @@ void testFlipperHold() {
     flipperHold();
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     TEST_ASSERT_EQUAL_PTR(rules, flipperFocused(play));
+    TEST_ASSERT_GREATER_THAN_INT32(0, lv_obj_get_style_outline_pad(rules, LV_PART_MAIN));
     // The buttons stand from left to right: the setup, Play and the info button.
     flipperTap(FlipperFocus::LEFT);
     TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
+    TEST_ASSERT_GREATER_THAN_INT32(0, lv_obj_get_style_outline_pad(play, LV_PART_MAIN));
     flipperTap(FlipperFocus::LEFT);
-    TEST_ASSERT_EQUAL_PTR(v.built().object("setup"), flipperFocused(play));
+    lv_obj_t* setup = v.built().object("setup");
+    TEST_ASSERT_EQUAL_PTR(setup, flipperFocused(play));
+    TEST_ASSERT_GREATER_THAN_INT32(0, lv_obj_get_style_outline_pad(setup, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_UINT8(0, v.shown());
     flipperBoth();
     TEST_ASSERT_EQUAL_INT32(GamesView::SETUP, last.action);
