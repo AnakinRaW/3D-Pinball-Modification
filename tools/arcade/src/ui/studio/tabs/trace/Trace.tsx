@@ -45,14 +45,20 @@ function targets(): Map<string, number> {
   return out;
 }
 
-// Shows a step in the Rules tab, with the file of its first handler open at the handler's key.
+// Shows a step in the Rules tab, with the file of its first handler open at the handler's key. A
+// game without files in the Studio, such as the firmware's, has no Rules to show, so its step is
+// picked in the list.
 export function openStep(index: number): void {
   const step = steps.value[index];
   const h = step?.handlers[0];
+  if (!workspace.value) {
+    showStep(index, {}, "", new Map());
+    return;
+  }
   if (h) openAt(h.file, h.line);
   tab.value = "rules";
   stageView.value = "flow";
-  showStep(index, workspace.value?.files ?? {}, h?.file ?? openPath.value, targets());
+  showStep(index, workspace.value.files, h?.file ?? openPath.value, targets());
 }
 
 const last = (list: TraceStep[]) => list.at(-1)?.state ?? null;

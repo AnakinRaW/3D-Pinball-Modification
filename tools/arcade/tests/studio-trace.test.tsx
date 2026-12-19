@@ -226,6 +226,19 @@ describe("the trace's panels", () => {
     expect(fired.value?.lit).toEqual([]);
   });
 
+  it("picks a step of a game without files in the list, since Rules has nothing of it to show", () => {
+    workspace.value = null;
+    tab.value = "simulate";
+    act(() => {
+      machine.value = traced(STEPS) as never;
+      collect(machine.value);
+      render(<TraceList />, root);
+    });
+    act(() => root.querySelector<HTMLButtonElement>('[data-step="0"]')!.click());
+    expect([tab.value, pickedStep.value]).toEqual(["simulate", 0]);
+    expect(root.querySelector('[data-step="0"]')!.classList.contains("on")).toBe(true);
+  });
+
   it("shows the players, the modes with their time left, the values watched, the start and the saved runs", () => {
     const game = { id: "comet-run", key: "repo:comet-run", title: "Comet Run" };
     const panel = { model: {} as Model, state: { game: signal(game) } as unknown as State };
