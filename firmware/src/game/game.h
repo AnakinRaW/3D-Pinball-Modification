@@ -21,6 +21,7 @@ struct GameSetting {
     const char* label = nullptr;
     int32_t min = 0;   // a number's range, the options' numbers for options
     int32_t max = 0;
+    int32_t start = 0;                      // the default, an option's number for options
     const char* const* options = nullptr;   // the options' names, nullptr for a number
 };
 
@@ -29,6 +30,7 @@ struct GameOption {
     const char* name = nullptr;
     const char* label = nullptr;
     uint8_t choices = 0;   // from 2 to 4
+    uint8_t start = 0;     // the choice the game starts with, counted from 0
 };
 
 /// A choice of an option as the setup page shows it.

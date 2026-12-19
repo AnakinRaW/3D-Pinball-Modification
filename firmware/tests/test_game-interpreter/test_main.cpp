@@ -1589,6 +1589,7 @@ static void testSettings() {
     TEST_ASSERT_TRUE(game.setting(1, level));
     TEST_ASSERT_EQUAL_STRING("Difficulty", level.label);
     TEST_ASSERT_EQUAL_INT32(2, level.max);
+    TEST_ASSERT_EQUAL_INT32(1, level.start);
     TEST_ASSERT_EQUAL_STRING("hard", level.options[2]);
     TEST_ASSERT_FALSE(game.setting(2, level));
     // The file gives the values it holds. A name the game lacks and a value outside its range
@@ -1689,6 +1690,9 @@ static void testOptions() {
     TEST_ASSERT_EQUAL_UINT8(0, game.pick(0));
     TEST_ASSERT_EQUAL_UINT8(1, game.pick(1));
     TEST_ASSERT_EQUAL_UINT8(0, game.pick(2));
+    GameOption difficulty;
+    TEST_ASSERT_TRUE(game.option(1, difficulty));
+    TEST_ASSERT_EQUAL_UINT8(1, difficulty.start);
     TEST_ASSERT_FALSE(game.changePick(1, 3));
     TEST_ASSERT_FALSE(game.changePick(2, 0));
     TEST_ASSERT_EQUAL_UINT8(1, game.pick(1));

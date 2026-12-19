@@ -103,6 +103,24 @@ public:
     /// @note  libyaml takes its buffers from the heap for the parse.
     FileRead read(const char* yaml, size_t bytes, const ScoreKeys& keys);
 
+    /// A list a file of highscores.yml holds.
+    struct Listed {
+        char key[KEY_BYTES] = {};   // the setup's key
+        bool time = false;          // the list keeps times
+    };
+
+    /// Gets the lists the text of highscores.yml holds under a key the game still keeps, in the
+    /// file's order.
+    ///
+    /// A file of one list holds the list of the setup @p keys names first.
+    ///
+    /// @param out    Takes the lists, at most @p room.
+    /// @return       How many lists @p out took, 0 for a broken file and where the heap has no room
+    ///               for its parse.
+    /// @note         libyaml takes its buffers from the heap for the parse.
+    static uint8_t listsIn(const char* yaml, size_t bytes, const ScoreKeys& keys, Listed* out,
+                           uint8_t room);
+
     /// Writes the list into the text of highscores.yml under its key, with the file's other lists.
     ///
     /// A list whose key is empty makes the file a file of one list. Any other list goes into the

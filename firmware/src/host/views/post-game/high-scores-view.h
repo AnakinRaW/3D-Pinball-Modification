@@ -43,7 +43,8 @@ public:
         bool fresh = false;   // taken in this game, so it is lit
     };
 
-    /// @param game     The game's name, in capitals.
+    /// @param game     The name the band shows in capitals: the list's name, or the game's name
+    ///                 for a game whose setups share one list.
     /// @param entries  The list's places, best first.
     /// @param count    The places in use, up to PLACES.
     /// @param records  The champions' records, shown behind the tab CHAMPIONS. Without records
@@ -51,9 +52,10 @@ public:
     /// @param held     The records in use, up to RECORDS.
     /// @param others   A line of the players' scores for a game whose scores all missed the list,
     ///                 nullptr otherwise.
+    /// @param times    The list keeps times in milliseconds, the shortest first.
     /// @param seconds  The countdown's seconds to Play again.
     void build(lv_obj_t* parent, const char* game, const Entry* entries, uint8_t count,
-               const Record* records, uint8_t held, const char* others, uint8_t seconds,
+               const Record* records, uint8_t held, const char* others, bool times, uint8_t seconds,
                Pressed pressed, void* context);
 
     /// Shows the countdown's seconds on Play again.
@@ -85,6 +87,7 @@ private:
         const Record* records = nullptr;
         uint8_t held = 0;
         const char* others = nullptr;
+        bool times = false;
     };
 
     /// Counts the places of the list entries.

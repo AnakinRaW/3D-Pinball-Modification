@@ -1530,6 +1530,7 @@ bool GameInterpreter::option(uint8_t i, GameOption& out) const {
     out.name = o.name;
     out.label = o.label;
     out.choices = o.choiceCount;
+    out.start = o.start;
     return true;
 }
 
@@ -1932,6 +1933,7 @@ bool GameInterpreter::setting(uint8_t i, GameSetting& out) const {
     out.label = s.label;
     out.min = s.min;
     out.max = s.max;
+    out.start = s.start;
     out.options = s.options.count > 0 ? definition.texts + s.options.first : nullptr;
     return true;
 }

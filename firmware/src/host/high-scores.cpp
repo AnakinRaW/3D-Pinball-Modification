@@ -230,6 +230,38 @@ FileRead HighScoreList::read(const char* yaml, size_t bytes, const ScoreKeys& ke
     return FileRead::READ;
 }
 
+uint8_t HighScoreList::listsIn(const char* yaml, size_t bytes, const ScoreKeys& keys, Listed* out,
+                               uint8_t room) {
+    if (room == 0 || parseScores(yaml, bytes) != FileRead::READ) {
+        return 0;
+    }
+    const YamlTree::Id lists = childOf(tree.root(), LISTS_KEY);
+    if (lists == YamlTree::NONE) {
+        if (childOf(tree.root(), SCORES_KEY) == YamlTree::NONE) {
+            return 0;
+        }
+        out[0] = Listed{};
+        snprintf(out[0].key, sizeof out[0].key, "%s", keys.first());
+        return 1;
+    }
+    if (tree.kind(lists) != YamlTree::Kind::SECTION) {
+        return 0;
+    }
+    uint8_t n = 0;
+    for (YamlTree::Id s = tree.first(lists); s != YamlTree::NONE && n < room; s = tree.next(s)) {
+        const char* key = tree.name(s);
+        if (key == nullptr || strlen(key) >= KEY_BYTES || !keys.keeps(key)) {
+            continue;
+        }
+        const char* order = valueOf(s, ORDER_KEY);
+        out[n] = Listed{};
+        snprintf(out[n].key, sizeof out[n].key, "%s", key);
+        out[n].time = order != nullptr && strcmp(order, TIME_ORDER) == 0;
+        n = uint8_t(n + 1);
+    }
+    return n;
+}
+
 void HighScoreList::readSection(YamlTree::Id section, const char* entriesKey) {
     const char* order = valueOf(section, ORDER_KEY);
     if ((order != nullptr && strcmp(order, TIME_ORDER) == 0) != time) {
@@ -308,7 +340,8 @@ bool HighScoreList::write(const char* file, size_t fileBytes, const ScoreKeys& k
     }
     YamlTree::Id lists = childOf(tree.root(), LISTS_KEY);
     if (lists != YamlTree::NONE && tree.kind(lists) == YamlTree::Kind::SECTION) {
-        // The file keeps the lists under the keys the game still keeps, but the one this list replaces.
+        // The file keeps the lists under the keys the game still keeps, but the one this list
+        // replaces.
         for (YamlTree::Id e = tree.first(tree.root()); e != YamlTree::NONE;) {
             const YamlTree::Id next = tree.next(e);
             if (e != lists) {

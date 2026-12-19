@@ -52,4 +52,6 @@ A ball that has not ended after 10 minutes, a game after an hour, and an intro o
 
 The player of the checks by playing is a stand-in. Its rates are decisions, not measurements, so a mode that needs a skilled player can show as never run, and a ball save that restarts often can reach the ball's limit. A finding of a run is a place to look.
 
+The checks by playing play the setup a game starts with, the default choice of each [option](game-files.md#options). A mode that only another setup starts therefore shows as never run.
+
 The analysis gives up on a constant condition past 8 values of a variable and counts it as one that can hold.

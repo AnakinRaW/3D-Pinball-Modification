@@ -16,6 +16,7 @@
 #include "drivers/driver-base.h"
 #include "drivers/storage-service.h"
 #include "host/device-tiles.h"
+#include "host/game-pages.h"
 #include "host/game-host.h"
 #include "host/high-scores.h"
 #include "host/host-stage.h"
@@ -23,6 +24,7 @@
 #include "host/post-game-pages.h"
 #include "host/screen-access.h"
 #include "host/settings-pages.h"
+#include "host/setup-texts.h"
 #include "host/views/in-game/edge-menu-view.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
@@ -199,6 +201,12 @@ public:
     ///              opens the running game's card.
     void openRules(uint8_t card = UINT8_MAX);
 
+    /// Opens a game's setup, as the button beside its card in the game choice does. A game
+    /// without options opens nothing.
+    ///
+    /// @param card  The game's card in the game choice, counted from 0.
+    void openSetup(uint8_t card);
+
     /// Opens the warning lights, as the Status tile in Menu and the menu's Status row do. From
     /// the menu, the page stands over the running game.
     void openStatus();
@@ -307,6 +315,9 @@ public:
     /// shows.
     const SettingsPages& settingsPages() const { return settings; }
 
+    /// Gets the pages of a game outside its play, its setup and its lists of high scores.
+    GamePages& gamePages() { return gamePagesHeld; }
+
     /// Gets the names the players have entered.
     const KnownNames& knownNames() const { return postGame.knownNames(); }
 
@@ -369,6 +380,15 @@ private:
 
     /// Shows again what lay beneath the pages once the last of them has closed.
     static void resumeBeneath(void* context);
+    /// Fills a card's line of the modes, its bulb, its setup button and its best from the game's
+    /// picks and its list, after reading its picks from the card.
+    void summarize(uint8_t card);
+    /// Fills the card of @p game anew, after its picks, its settings or its list changed.
+    void refreshCard(const Game& game);
+    /// Starts a game from its setup, as Play there does.
+    static void setupPlay(Game& game, void* context);
+    /// Fills the card of a game whose picks or settings changed.
+    static void setupChanged(Game& game, void* context);
 
     /// Leads on from the high scores, to the same game again or to the game choice.
     static void leftScores(bool again, void* context);
@@ -393,6 +413,7 @@ private:
     PageStack pages;
     SettingsPages settings;
     PostGamePages postGame;
+    GamePages gamePagesHeld;
     TestEntry* test = nullptr;   // the operator test, nullptr without one
     Restart restartCause = Restart::NONE;
     bool reported = false;       // the start report has had its turn
@@ -411,6 +432,7 @@ private:
     uint8_t cardCount = 0;
     uint8_t shownCard = 0;                // the card in the middle of the game choice
     char ids[MAX_GAMES][ID_BYTES] = {};   // the card's game ids, in capitals
+    char modes[MAX_GAMES][setupTexts::TEXT_BYTES] = {};   // each card's modes picked away
     char listing[LISTING_BYTES] = {};
     FileWriter directory;
     FileRequest request;

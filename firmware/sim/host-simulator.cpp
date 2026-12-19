@@ -178,6 +178,10 @@ const char* stageName(HostStage s) {
         return "game-settings";
     case HostStage::RULES:
         return "rules";
+    case HostStage::SETUP:
+        return "setup";
+    case HostStage::SCORE_LISTS:
+        return "score-lists";
     }
     return "";
 }

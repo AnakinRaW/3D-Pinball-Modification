@@ -110,9 +110,42 @@ The loader checks every name in the card and the steps, so a broken name is a mi
 
 A game can offer settings the player changes on the touch screen, such as the balls for each player or a competition mode. `settings` names each setting with its label, its default and its range or its options. The host shows them on the game's page of its settings and keeps them in `/games/<id>/settings.yml`. A rule reads a setting as `setting.<name>`. `balls` in `game.yml` can name one as well.
 
+Each value of a setting keeps a separate list of high scores, since a game with three balls is harder than one with six. A setting that cannot change the score, such as the music, names `scores: shared`, and its values share one list.
+
+## Options
+
+A game can offer up to three options, the modes the player picks before the game. The host shows them on the game's setup page, which the button beside Play opens. `options` names each option with its label and two to four `choices`. The first choice stands until the player picks another, unless `default` names another. Each choice has a label in capitals and an `about` sentence, which the setup page shows for the focused choice. A picked choice stays until it is changed back. It stands in `/games/<id>/settings.yml` beside the settings. An option names `scores: shared` as a setting does.
+
+A choice changes the game through `set`, `goal` and `high_scores`. `set` gives variables the start value they take for this game, and `balls` the balls of each player. A machine variable takes no value from a choice, since it outlives the game. Where a setting gives the balls, no choice sets them. `balls` can be `unlimited`, in `game.yml` as in a choice, which plays until the goal and stands only with one.
+
+The rules read a choice as `option.<option>.<choice>`, which is 1 while that choice is picked, and an option as `option.<option>`, the picked choice's number counted from 0. A change that a choice cannot set is a rule on that condition, such as a mode that starts on `play.started{option.play.challenge}`. A line of the rule card can name a condition on the options under `when`, and it shows only while the condition holds.
+
+## Goal
+
+`goal` ends a player's game before the last ball. `reach` is a condition. Once it holds, the player has won, the game raises `goal.reached`, and the player leaves the turns. `within` is a time, after which the player's game ends, as in a timed game. A goal stands at the top of `game.yml` or in a choice, and a choice's goal takes the place of the top one.
+
+Each player has a clock. It starts at the player's first `ball.launched`, so the wait in the plunger lane costs nothing. It runs on through drains and ball saves. `pause: drain` stops it from a drain until the next launch. The clock stands while another player is up and stops at the time of the event that made the goal hold. It takes its time from the events, so a replay reaches the same time. It holds 30 minutes at most, as a timer does. `goal.time` reads the player's clock in milliseconds, and `goal.reached` whether the player has reached the goal. A label shows the clock as `{goal.time:time}`, written as 0:42.7.
+
+A player who reaches the goal ends the turn at once. Every mode without `runs: play` stops, and the ball in play drains without reaching the rules. A player whose balls run out first keeps no time.
+
+## High scores
+
+`high_scores` names the list a game keeps: `score`, where the higher score wins, `time`, where the shorter time to the goal wins, or `none`, which keeps no list and asks for no names. The top of `game.yml` sets it for the game, and a choice overrides it. `score` stands where nothing names it. `time` needs a goal to reach.
+
+A setup is the picked choices together with the settings' values. Scores of different setups never share a list, so the host keeps one list for each setup, unless an option or a setting names `scores: shared`. The lists stand in `/games/<id>/highscores.yml` under `lists`, each under its setup's key. The key joins the picked choices in the order of the options, such as `play.challenge`, then the settings' values, such as `rounds=3`, separated by spaces. A game without options and without a setting that splits its lists keeps one list at the file's top.
+
+```yaml
+lists:
+  play.challenge level.hard:
+    order: time
+    entries:
+      - {name: MAXI, time: 48200}
+      - {name: LEA, time: 65300}
+```
+
 ## Loading and checking
 
-The loader reads all files of a game and checks them before the game starts: every key, every lamp against the config, every name, every file the game names and every expression. A game with one error does not start. Every error carries the file, the line and the column, such as `modes/lanes.yml:7:42: lamp "top-lane-4" unknown`. A key that only a newer firmware reads reports that the game needs a newer firmware. The host loads every game at start-up, so a broken game shows its error on its card before anyone picks it. A game assembled in C++ passes the same check at the same moment. The classes produce a JSON Schema that lists every entry with its keys and their types. The schema checks the keys of the files. The grammar checks the text of a line.
+The loader reads all files of a game and checks them before the game starts: every key, every lamp against the config, every name, every file the game names and every expression. It checks every setup as well. Two choices of one setup may not set the same goal, list, balls or variable, a list of times needs a goal to reach, unlimited balls need a goal, and a game keeps 16 lists at most. A game with one error does not start. Every error carries the file, the line and the column, such as `modes/lanes.yml:7:42: lamp "top-lane-4" unknown`. A key that only a newer firmware reads reports that the game needs a newer firmware. The host loads every game at start-up, so a broken game shows its error on its card before anyone picks it. A game assembled in C++ passes the same check at the same moment. The classes produce a JSON Schema that lists every entry with its keys and their types. The schema checks the keys of the files. The grammar checks the text of a line.
 
 ## Example
 

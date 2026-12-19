@@ -8,6 +8,7 @@
 #include "drivers/driver-base.h"
 #include "host/game-host.h"
 #include "host/high-scores.h"
+#include "host/setup-texts.h"
 #include "host/host-stage.h"
 #include "host/views/post-game/choose-name-view.h"
 #include "host/views/post-game/high-scores-view.h"
@@ -88,6 +89,22 @@ public:
     /// @return     False where the card cannot read the list.
     /// @note       The main loop, while no game runs, since it may wait for the card.
     bool scoresOf(const Game& game, HighScoreList& out);
+    /// Gets a list of a game's high scores by its key, as scoresOf() gets the list of the picked
+    /// setup.
+    ///
+    /// @param key   The list's key, as Game::scoresKey() writes it.
+    /// @param time  The list keeps times.
+    /// @param out   Takes the list, empty where the card holds none or cannot read it.
+    /// @return      False where the card cannot read the list.
+    /// @note        The main loop, while no game runs, since it may wait for the card.
+    bool scoresOf(const Game& game, const char* key, bool time, HighScoreList& out);
+    /// Gets the lists a game's highscores.yml holds under a key the game still keeps, in the
+    /// file's order, and waits for the card.
+    ///
+    /// @param out  Takes the lists, at most @p room.
+    /// @return     How many lists @p out took, 0 without a card, for a missing or broken file.
+    /// @note       The main loop, while no game runs, since it waits for the card.
+    uint8_t listsOf(const Game& game, HighScoreList::Listed* out, uint8_t room);
 
     /// Empties every list of a game's high scores with its champions and removes its
     /// highscores.yml from the card. The names the players entered stay.
@@ -99,7 +116,8 @@ public:
     /// Takes the game that has ended into the list its setup keeps and shows Game over.
     ///
     /// A list of times takes each player's time to the goal and no champions. A setup that keeps
-    /// no list asks for no names.
+    /// no list asks for no names: its Game over offers Games and Play again with the countdown to
+    /// Play again.
     void start();
 
     /// Gets whether the pages lead the players. They stop at Play again and at Games.
@@ -109,13 +127,15 @@ public:
     HostStage stage() const { return step; }
 
     /// Moves the pages on: Game over's wait, the wait for a name, the wait for the game's
-    /// post-game phase and the countdown to Play again.
+    /// post-game phase and the countdown to Play again, on the high scores or on Game over of a
+    /// setup without a list.
     void update();
 
     /// Closes every page.
     void close();
 
-    /// Leads from Game over to the first player's name, as a tap on Game over does.
+    /// Leads from Game over to the first player's name, as a tap on Game over does. Game over of a
+    /// setup without a list stays.
     void goOn();
 
     /// Takes a known name for the player the name entry asks.
@@ -144,7 +164,7 @@ public:
     /// Gets whether the high scores show the champions in place of the list.
     bool championsShown() const { return scoresPage.championsShown(); }
 
-    /// Leaves the high scores, as Play again and Games do.
+    /// Leaves the high scores, or Game over of a setup without a list, as Play again and Games do.
     ///
     /// @param again  True starts the same game again, false shows the game choice.
     void afterScores(bool again);
@@ -182,6 +202,9 @@ private:
 
     /// Stops the game and shows its high scores.
     void showHighScores();
+    /// Counts down to Play again from the time @p elapsed since the page showed, and plays again
+    /// at its end.
+    void countDown(uint32_t elapsed);
 
     /// Reads a game's list of the picked setup from the card into @p out, which clear() has set
     /// to the setup, and waits for it.
@@ -236,13 +259,15 @@ private:
     uint8_t players = 0;     // its players
     uint8_t asking = 0;      // the player the name entry asks, counted from 0
     int64_t endScores[HighScoreList::PLAYERS] = {};
-    uint8_t places[HighScoreList::PLAYERS] = {};           // each player's place, 0 for none
+    uint32_t endTimes[HighScoreList::PLAYERS] = {};   // each player's time, Game::NO_TIME for none
+    uint8_t places[HighScoreList::PLAYERS] = {};      // each player's place, 0 for none
     char given[HighScoreList::PLAYERS][NAME_BYTES] = {};   // each name taken, "" for a skip
     const char* choices[KnownNames::CHOICES] = {};
     uint8_t choiceCount = 0;
     uint8_t secondsShown = 0;   // the countdown's seconds Play again shows
     char gameName[LINE_BYTES] = {};
     char othersText[LINE_BYTES] = {};
+    char listText[setupTexts::TEXT_BYTES] = {};   // the name of the list the game played for
     GameOverView gameOver;
     ChooseNameView choosePage;
     NameView namePage;

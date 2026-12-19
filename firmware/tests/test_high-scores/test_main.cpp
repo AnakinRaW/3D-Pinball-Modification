@@ -23,6 +23,9 @@
 //   setting-key   a key with a setting's value reads back, and a list of one key makes a file of
 //                 one list again
 //   full-file     every list a game keeps, each full, fits the room the pages give the file
+//   lists-in      a file names its lists in order with their kind, leaves out a key the game no
+//                 longer keeps and stops at the room, a file of one list names the first setup's,
+//                 and a broken file names none
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -511,6 +514,29 @@ static void testFullFile() {
     TEST_ASSERT_EQUAL_UINT8(HighScoreList::PLACES, back.count());
 }
 
+static void testListsIn() {
+    const std::string file = "lists:\n"
+                             "  challenge.hard:\n    order: time\n    entries:\n"
+                             "      - {name: ANNA, time: 65300}\n"
+                             "  challenge.wild:\n    entries:\n      - {name: OMA, score: 900}\n"
+                             "  challenge.easy:\n    entries:\n      - {name: OPA, score: 10}\n";
+    HighScoreList::Listed out[HighScoreList::LISTS];
+    TEST_ASSERT_EQUAL_UINT8(
+        2, HighScoreList::listsIn(file.data(), file.size(), challenge, out, HighScoreList::LISTS));
+    TEST_ASSERT_EQUAL_STRING("challenge.hard", out[0].key);
+    TEST_ASSERT_TRUE(out[0].time);
+    TEST_ASSERT_EQUAL_STRING("challenge.easy", out[1].key);
+    TEST_ASSERT_FALSE(out[1].time);
+    TEST_ASSERT_EQUAL_UINT8(1, HighScoreList::listsIn(file.data(), file.size(), challenge, out, 1));
+    const std::string one = "scores:\n  - {name: ANNA, score: 800}\n";
+    TEST_ASSERT_EQUAL_UINT8(
+        1, HighScoreList::listsIn(one.data(), one.size(), challenge, out, HighScoreList::LISTS));
+    TEST_ASSERT_EQUAL_STRING("challenge.easy", out[0].key);
+    const char broken[] = "lists: []\n";
+    TEST_ASSERT_EQUAL_UINT8(
+        0, HighScoreList::listsIn(broken, strlen(broken), challenge, out, HighScoreList::LISTS));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testPlaces);
@@ -527,5 +553,6 @@ int main() {
     RUN_TEST(testStaleKeys);
     RUN_TEST(testSettingKey);
     RUN_TEST(testFullFile);
+    RUN_TEST(testListsIn);
     return UNITY_END();
 }

@@ -19,8 +19,10 @@ void GameSettingsView::build(lv_obj_t* parent, const char* name, const Setting* 
     settings = list;
     count = n < ROWS ? n : ROWS;
     shown = &statistics;
-    for (lv_obj_t*& row : rows) {
-        row = nullptr;
+    for (uint8_t i = 0; i < ROWS; ++i) {
+        rows[i] = nullptr;
+        bulbs[i] = nullptr;
+        changed[i] = i < count && list[i].changed;
     }
     buildLayout(slide, root, *layout, ACTIONS);
     shown = nullptr;
@@ -28,11 +30,28 @@ void GameSettingsView::build(lv_obj_t* parent, const char* name, const Setting* 
     showStats(stats);
 }
 
-void GameSettingsView::show(uint8_t i, const char* value) {
+void GameSettingsView::show(uint8_t i, const char* value, bool away) {
     if (!isOpen() || i >= count || rows[i] == nullptr) {
         return;
     }
     controls::setDetail(rows[i], value, color::MUTED);
+    changed[i] = away;
+    if (bulbs[i] != nullptr) {
+        lv_obj_set_hidden(bulbs[i], !away);
+    }
+    showDefaults();
+}
+
+void GameSettingsView::showDefaults() {
+    lv_obj_t* defaults = slide.object("defaults");
+    if (!isOpen() || defaults == nullptr) {
+        return;
+    }
+    bool any = false;
+    for (uint8_t i = 0; i < count; ++i) {
+        any = any || changed[i];
+    }
+    lv_obj_set_hidden(defaults, statsOn || !any);
 }
 
 void GameSettingsView::showStats(bool stats) {
@@ -43,11 +62,12 @@ void GameSettingsView::showStats(bool stats) {
         return;
     }
     statsOn = stats || count == 0;
-    lv_obj_set_hidden(list, statsOn);
-    lv_obj_set_hidden(values, !statsOn);
+    controls::showList(list, !statsOn);
+    controls::showList(values, statsOn);
     lv_obj_set_hidden(reset, !statsOn);
     lightTab("face_settings", "text_settings", !statsOn);
     lightTab("face_stats", "text_stats", statsOn);
+    showDefaults();
 }
 
 void GameSettingsView::lightTab(const char* face, const char* text, bool lit) {
@@ -97,6 +117,8 @@ void GameSettingsView::adjust(SlideWidget& w, uint16_t item) {
         w.text = settings[item].label;
         w.detail = settings[item].value;
         w.color = color::MUTED;
+    } else if (w.is("changed") && item < count) {
+        w.hidden = !settings[item].changed;
     } else if (w.is("empty")) {
         w.skip = shown == nullptr || shown->entryCount > 0;
     } else if (shown == nullptr) {
@@ -107,7 +129,7 @@ void GameSettingsView::adjust(SlideWidget& w, uint16_t item) {
     } else if (w.is("holder") && item < shown->entryCount) {
         w.text = shown->entries[item].name;
     } else if (w.is("score") && item < shown->entryCount) {
-        View::score(shown->entries[item].score, digits);
+        View::entry(shown->entries[item].score, shown->times, digits);
         w.text = digits;
     } else if (w.is("record_title") && item < shown->recordCount) {
         w.text = shown->records[item].title;
@@ -127,5 +149,6 @@ void GameSettingsView::adjust(SlideWidget& w, uint16_t item) {
 void GameSettingsView::itemBuilt(const char* list, uint16_t item) {
     if (strcmp(list, "settings") == 0 && item < count) {
         rows[item] = slide.object("setting");
+        bulbs[item] = slide.object("changed");
     }
 }

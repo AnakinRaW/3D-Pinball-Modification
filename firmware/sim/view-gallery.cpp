@@ -24,6 +24,8 @@
 #include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
 #include "host/views/rule-card-view.h"
+#include "host/views/score-lists-view.h"
+#include "host/views/setup-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/extras-view.h"
@@ -136,6 +138,8 @@ bool freePlayFourStarted = false;
 SettingsView settings;
 GameListView gameList;
 RuleCardView ruleCard;
+SetupView setupView;
+ScoreListsView scoreLists;
 GameSettingsView gameSettings;
 ExtrasView extras;
 LevelsView levels;
@@ -277,7 +281,12 @@ void noCard(lv_obj_t* parent) {
 }
 
 void launchCard(lv_obj_t* parent) {
-    launch.build(parent, "CLASSIC", 1352330);
+    LaunchCardView::Card c;
+    c.name = "CLASSIC";
+    c.modes = "1000 CHALLENGE \u00B7 HARD";
+    c.caption = "BEST TIME";
+    c.best = "1:05.3";
+    launch.build(parent, c);
     noteBuilt("launch-card-view", launch.built());
     every(LAUNCH_MS, [](lv_timer_t*) {
         depth = 0;
@@ -288,19 +297,43 @@ void launchCard(lv_obj_t* parent) {
 // -- the host
 // --------------------------------------------------------------------------------------
 
+/// Gets a card of the game choice.
+GamesView::Game card(const char* name, int64_t best, bool times, const char* modes, bool custom,
+                     bool setup) {
+    GamesView::Game g;
+    g.name = name;
+    g.highScore = best;
+    g.ranked = best > 0;
+    g.times = times;
+    g.modes = modes;
+    g.custom = custom;
+    g.setup = setup;
+    return g;
+}
+
+/// Gets the card of a game the loader rejected.
+GamesView::Game broken(const char* name, const char* at, const char* error) {
+    GamesView::Game g;
+    g.name = name;
+    g.broken = true;
+    g.errorAt = at;
+    g.error = error;
+    return g;
+}
+
 const GamesView::Game GAMES[] = {
-    {"CLASSIC", 1352330, nullptr, false, "", ""},
-    {"CROC RIDE", 0, nullptr, true, "game.yml line 42", "Unknown lamp \"scop\""},
-    {"SPACE RUN", 845200, nullptr, false, "", ""},
+    card("CLASSIC", 65300, true, "1000 CHALLENGE \u00B7 HARD", true, true),
+    broken("CROC RIDE", "game.yml line 42", "Unknown lamp \"scop\""),
+    card("SPACE RUN", 845200, false, "", false, false),
 };
 /// The games' directories under /games on the card, in the order of GAMES
 const char* const GAME_IDS[] = {"classic", "croc-ride", "space-run"};
 static_assert(sizeof(GAME_IDS) / sizeof(GAME_IDS[0]) == sizeof(GAMES) / sizeof(GAMES[0]),
               "every game has its directory");
-const Step GAMES_STEPS[] = {
-    {"PLAY", TO_LAUNCH}, {"SETTINGS", "settings"},  {"STATUS", "warning-lights"},
-    {"SHOWN", nullptr},  {"PREVIEW", PLAY_PREVIEW}, {"MUTE", nullptr},
-    {"RULES", "rules"}};
+const Step GAMES_STEPS[] = {{"PLAY", TO_LAUNCH},          {"SETTINGS", "settings"},
+                            {"STATUS", "warning-lights"}, {"SHOWN", nullptr},
+                            {"PREVIEW", PLAY_PREVIEW},    {"MUTE", nullptr},
+                            {"RULES", "rules"},           {"SETUP", "setup"}};
 
 void playPreview(int32_t index) {
     lv_obj_t* viewport = games.preview();
@@ -427,11 +460,9 @@ const Step SETTINGS_STEPS[] = {{"BACK", BACK},         {"SOUND", "sound"},
                                {"SERVICE", "service"}, {"SETTINGS", "extras"},
                                {"GAMES", "game-list"}};
 const Step GAME_LIST_STEPS[] = {{"BACK", BACK}, {"GAME", "game-settings"}};
-const Step GAME_SETTINGS_STEPS[] = {{"BACK", BACK},
-                                    {"SETTING", nullptr},
-                                    {"SETTINGS", nullptr},
-                                    {"STATS", nullptr},
-                                    {"RESET STATS", "reset-stats"}};
+const Step GAME_SETTINGS_STEPS[] = {
+    {"BACK", BACK},     {"SETTING", nullptr},           {"SETTINGS", nullptr},
+    {"STATS", nullptr}, {"RESET STATS", "reset-stats"}, {"DEFAULTS", nullptr}};
 const Step RESET_STEPS[] = {{"RESET", "game-stats-reset"}, {"CANCEL", BACK}};
 
 // Made-up games of Game settings, each with what its page holds.
@@ -468,6 +499,8 @@ GallerySetting gallerySettings[] = {
     {"Difficulty", LEVEL_VALUES, 3, 1},
     {"Ball save", SAVE_VALUES, 3, 1},
 };
+// The values the settings start with, which DEFAULTS brings back.
+const uint8_t GALLERY_DEFAULTS[] = {2, 1, 1};
 GameSettingsView::Setting settingRows[3];
 
 void gameSettingsPressed(uint8_t action, int32_t value, void* context) {
@@ -475,14 +508,21 @@ void gameSettingsPressed(uint8_t action, int32_t value, void* context) {
     if (action == GameSettingsView::SETTING && value >= 0 && value < 3) {
         GallerySetting& s = gallerySettings[value];
         s.value = uint8_t((s.value + 1) % s.count);
-        gameSettings.show(uint8_t(value), s.values[s.value]);
+        gameSettings.show(uint8_t(value), s.values[s.value], s.value != GALLERY_DEFAULTS[value]);
+    } else if (action == GameSettingsView::DEFAULTS) {
+        for (uint8_t i = 0; i < 3; ++i) {
+            GallerySetting& s = gallerySettings[i];
+            s.value = GALLERY_DEFAULTS[i];
+            gameSettings.show(i, s.values[s.value], false);
+        }
     }
 }
 
 void gameSettingsPage(lv_obj_t* parent) {
     for (uint8_t i = 0; i < 3; ++i) {
         settingRows[i] = {gallerySettings[i].label,
-                          gallerySettings[i].values[gallerySettings[i].value]};
+                          gallerySettings[i].values[gallerySettings[i].value],
+                          gallerySettings[i].value != GALLERY_DEFAULTS[i]};
     }
     GameSettingsView::Stats stats;
     stats.entries = GALLERY_ENTRIES;
@@ -612,7 +652,7 @@ const RuleCardView::Line GALLERY_RULES[] = {
     {"SEA LION", "Every spin scores 1,000. Five spins light the scoop."},
     {"SCOOP", "Starts the lit mission."},
     {"MISSIONS", "Finish three missions to light STAR HUNT."}};
-const Step RULES_STEPS[] = {{"BACK", BACK}};
+const Step RULES_STEPS[] = {{"BACK", BACK}, {"HIGH SCORES", "score-lists"}};
 
 void rulesPage(lv_obj_t* parent, bool inGame) {
     RuleCardView::Card c;
@@ -620,8 +660,91 @@ void rulesPage(lv_obj_t* parent, bool inGame) {
     c.lines = GALLERY_RULES;
     c.count = sizeof GALLERY_RULES / sizeof GALLERY_RULES[0];
     c.inGame = inGame;
+    c.lists = true;
     ruleCard.build(parent, c, pressed, const_cast<Step*>(RULES_STEPS));
     noteBuilt("rule-card-view", ruleCard.built());
+}
+
+// A made-up game's options, as its setup shows them.
+const SetupView::Choice GALLERY_MODES[] = {
+    {"CLASSIC", "Score as much as you can in three balls."},
+    {"1000 CHALLENGE", "Reach 1,000 points as fast as you can."},
+    {"SURVIVAL", "One ball. Every drain ends the game."}};
+const SetupView::Choice GALLERY_LEVELS[] = {{"EASY", "Wide outlanes and a long ball save."},
+                                            {"NORMAL", "The machine as it stands."},
+                                            {"HARD", "No ball save and faster timers."}};
+SetupView::Option galleryOptions[2];
+uint8_t galleryPicks[2] = {1, 2};
+const Step SETUP_STEPS[] = {{"BACK", BACK},      {"RESET", nullptr},  {"PLAY", TO_LAUNCH},
+                            {"CHIP 1", nullptr}, {"CHIP 2", nullptr}, {"CHIP 3", nullptr},
+                            {"CHIP 4", nullptr}};
+
+void setupPage(lv_obj_t* parent);
+
+void setupPressed(uint8_t action, int32_t value, void* context) {
+    pressed(action, value, context);
+    if (action == SetupView::RESET) {
+        galleryPicks[0] = 0;
+        galleryPicks[1] = 1;
+    } else if (action >= SetupView::PICK_0 && value >= 0 && value < 2) {
+        galleryPicks[value] = uint8_t(action - SetupView::PICK_0);
+    } else {
+        return;
+    }
+    replace("setup");
+}
+
+void setupPage(lv_obj_t* parent) {
+    const SetupView::Choice* const choices[] = {GALLERY_MODES, GALLERY_LEVELS};
+    const char* const labels[] = {"MODE", "DIFFICULTY"};
+    for (uint8_t o = 0; o < 2; ++o) {
+        galleryOptions[o] = SetupView::Option{};
+        galleryOptions[o].label = labels[o];
+        for (uint8_t c = 0; c < 3; ++c) {
+            galleryOptions[o].choices[c] = choices[o][c];
+        }
+        galleryOptions[o].count = 3;
+        galleryOptions[o].picked = galleryPicks[o];
+    }
+    SetupView::Setup s;
+    s.game = "CLASSIC";
+    s.options = galleryOptions;
+    s.count = 2;
+    s.changed = galleryPicks[0] != 0 || galleryPicks[1] != 1;
+    s.bestLabel = galleryPicks[0] == 1 ? "BEST TIME" : "HIGH SCORE";
+    s.best = galleryPicks[0] == 1 ? "1:05.3" : "1,352,330";
+    s.about = choices[0][galleryPicks[0]].about;
+    setupView.build(parent, s, setupPressed, const_cast<Step*>(SETUP_STEPS));
+    noteBuilt("setup-view", setupView.built());
+}
+
+// A made-up game's lists of high scores, as the trophy on its rule card shows them.
+const ScoreListsView::Entry GALLERY_TIMES[] = {
+    {"ANNA", 65300}, {"BEN", 71840}, {"CLARA", 88020}, {"BEN", 93400}};
+const ScoreListsView::Entry GALLERY_SCORES[] = {
+    {"ANNA", 1352330}, {"MAXI", 1288450}, {"LEA", 980120}, {"JULE", 744600}, {"TOM", 512090}};
+uint8_t galleryList = 0;
+const Step LISTS_STEPS[] = {
+    {"BACK", BACK}, {"STATS", "game-stats"}, {"PREVIOUS", nullptr}, {"NEXT", nullptr}};
+
+void listsPressed(uint8_t action, int32_t value, void* context) {
+    pressed(action, value, context);
+    if (action == ScoreListsView::PREVIOUS || action == ScoreListsView::NEXT) {
+        galleryList = uint8_t((galleryList + 1) % 2);
+        replace("score-lists");
+    }
+}
+
+void scoreListsPage(lv_obj_t* parent) {
+    ScoreListsView::List l;
+    l.game = "CLASSIC";
+    l.times = galleryList == 0;
+    l.name = l.times ? "1000 CHALLENGE \u00B7 HARD" : "CLASSIC \u00B7 NORMAL";
+    l.entries = l.times ? GALLERY_TIMES : GALLERY_SCORES;
+    l.count = l.times ? 4 : 5;
+    l.stepping = true;
+    scoreLists.build(parent, l, listsPressed, const_cast<Step*>(LISTS_STEPS));
+    noteBuilt("score-lists-view", scoreLists.built());
 }
 
 void menuScene(lv_obj_t* parent) {
@@ -673,7 +796,11 @@ template <uint8_t N> void showGameOver(lv_obj_t* parent, const NameFor (&players
     for (uint8_t i = 0; i < N; ++i) {
         results[i] = {players[i].score, players[i].place};
     }
-    gameOver.build(parent, results, N, pressed, const_cast<Step*>(OVER_STEPS));
+    GameOverView::Result r;
+    r.players = results;
+    r.count = N;
+    r.list = "CLASSIC \u00B7 NORMAL";
+    gameOver.build(parent, r, pressed, const_cast<Step*>(OVER_STEPS));
     noteBuilt("game-over-view", gameOver.built());
 }
 
@@ -695,6 +822,36 @@ void gameOverSingleBest(lv_obj_t* parent) {
 
 void gameOverSingleMissed(lv_obj_t* parent) {
     showGameOver(parent, ONE_MISSED);
+}
+
+const Step OVER_NO_LIST_STEPS[] = {
+    {"GO ON", nullptr}, {"GAMES", TO_GAMES}, {"PLAY AGAIN", TO_LAUNCH}};
+
+/// Shows Game over of a race to the goal, where the second player missed it.
+void gameOverTimes(lv_obj_t* parent) {
+    ended = BEST_OF_TWO;
+    endedCount = 2;
+    asking = 0;
+    const GameOverView::Player results[] = {{1000, 1, 65300}, {720, 0}};
+    GameOverView::Result r;
+    r.players = results;
+    r.count = 2;
+    r.times = true;
+    r.list = "1000 CHALLENGE \u00B7 HARD";
+    gameOver.build(parent, r, pressed, const_cast<Step*>(OVER_STEPS));
+    noteBuilt("game-over-view", gameOver.built());
+}
+
+/// Shows Game over of a setup that keeps no list, with its buttons in place of the names.
+void gameOverNoList(lv_obj_t* parent) {
+    const GameOverView::Player results[] = {{845200, 0}, {512090, 0}};
+    GameOverView::Result r;
+    r.players = results;
+    r.count = 2;
+    r.kept = false;
+    r.seconds = COUNTDOWN_S;
+    gameOver.build(parent, r, pressed, const_cast<Step*>(OVER_NO_LIST_STEPS));
+    noteBuilt("game-over-view", gameOver.built());
 }
 
 void chooseNamePage(lv_obj_t* parent) {
@@ -728,8 +885,8 @@ void highScoresPage(lv_obj_t* parent) {
                                              {"TOM", 512090, false}};
     const HighScoresView::Record records[] = {{"Sea Lion Spinner", "MAXI", 23, true},
                                               {"Bumper Basher", "ANNA", 1204, false}};
-    highScores.build(parent, "CLASSIC", entries, 5, records, 2, nullptr, COUNTDOWN_S, pressed,
-                     const_cast<Step*>(SCORES_STEPS));
+    highScores.build(parent, "CLASSIC \u00B7 NORMAL", entries, 5, records, 2, nullptr, false,
+                     COUNTDOWN_S, pressed, const_cast<Step*>(SCORES_STEPS));
     noteBuilt("high-scores-view", highScores.built());
     every(COUNTDOWN_MS, countDown);
 }
@@ -1195,6 +1352,8 @@ const Entry SCENES[] = {
      [](lv_obj_t* p) { gameChoice(p, 1); },
      false},
     {{"rules", "Rule card", "games"}, [](lv_obj_t* p) { rulesPage(p, false); }, false},
+    {{"setup", "A game's setup", "games"}, setupPage, false},
+    {{"score-lists", "A game's high scores", "games"}, scoreListsPage, false},
     {{"curtain", "Curtain", "games"}, curtainScene, false},
     {{"curtain-closed", "Curtain, closed", "games"}, curtainClosed, false},
     {{"settings", "Menu", "settings"}, settingsPage, false},
@@ -1222,6 +1381,10 @@ const Entry SCENES[] = {
      false},
     {{"game-over-single-missed", "Game over, one player off the list", "post-game"},
      gameOverSingleMissed,
+     false},
+    {{"game-over-times", "Game over, a list of times", "post-game"}, gameOverTimes, false},
+    {{"game-over-no-list", "Game over, a setup without a list", "post-game"},
+     gameOverNoList,
      false},
     {{"choose-name", "Choose a name", "post-game"}, chooseNamePage, false},
     {{"name", "Name", "post-game"}, namePage, false},

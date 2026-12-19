@@ -1,6 +1,7 @@
 # A game's page of GameSettingsView under the game's name, with the tabs SETTINGS and STATS in a
 # band below the header. SETTINGS lists the game's settings in a list that scrolls, and a tap on a
-# row moves the setting to its next value. STATS lists the places of the game's high scores, its
+# row moves the setting to its next value. A lit bulb marks a setting away from its default, and
+# the button at the header's right returns every setting to its default. STATS lists the places of the game's high scores, its
 # champions and the values it keeps across its games, with Reset stats below. The class builds each
 # repeated row once for each item of its list, shows one of the two lists, lights the tab that
 # shows, and skips the tabs for a game without settings, which shows STATS alone.
@@ -11,6 +12,7 @@ widgets:
     name: header
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
+      - {type: header_button, name: defaults, side: right, symbol: reset, font: text_bold, hidden: true, on_press: defaults}
   - type: rect
     name: tab_settings
     on_press: settings_tab
@@ -61,7 +63,14 @@ widgets:
     y: 80
     height: 160
     widgets:
-      - {type: row, name: setting, repeat: settings, width: 100%, height: 44, on_press: setting}
+      - type: row
+        name: setting
+        repeat: settings
+        width: 100%
+        height: 44
+        on_press: setting
+        widgets:
+          - {type: bulb, name: changed, light: lit, width: 8, h_align: right, v_align: center, margin: [0, 0, 32, 0]}
   - type: scroll_list
     name: stats
     hidden: true

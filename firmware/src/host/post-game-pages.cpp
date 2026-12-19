@@ -93,20 +93,46 @@ bool PostGamePages::scoresOf(const Game& game, HighScoreList& out) {
     char key[HighScoreList::KEY_BYTES];
     game.scoresKey(key, false);
     const ScoreKind kind = game.scoreKind();
+    if (kind == ScoreKind::NONE) {
+        out.clear(kind, key);
+        return true;
+    }
+    return scoresOf(game, key, kind == ScoreKind::TIME, out);
+}
+
+bool PostGamePages::scoresOf(const Game& game, const char* key, bool time, HighScoreList& out) {
     for (uint8_t k = 0; k < savedCount; ++k) {
         if (savedGames[k] == &game && strcmp(lists[k].key(), key) == 0 &&
-            lists[k].byTime() == (kind == ScoreKind::TIME)) {
+            lists[k].byTime() == time) {
             out = lists[k];
             return true;
         }
     }
-    out.clear(kind, key);
-    if (card.failed().parts != 0 || kind == ScoreKind::NONE) {
+    if (strcmp(scoresId, game.id()) == 0 && strcmp(scores.key(), key) == 0 &&
+        scores.byTime() == time) {
+        out = scores;
+        return true;
+    }
+    out.clear(time ? ScoreKind::TIME : ScoreKind::SCORE, key);
+    if (card.failed().parts != 0) {
         return true;
     }
     char path[FILE_PATH_BYTES];
     snprintf(path, sizeof path, "%s/%s/%s", GAMES_DIRECTORY, game.id(), HIGH_SCORES_FILE);
     return readList(game, path, out);
+}
+
+uint8_t PostGamePages::listsOf(const Game& game, HighScoreList::Listed* out, uint8_t room) {
+    if (card.failed().parts != 0) {
+        return 0;
+    }
+    char path[FILE_PATH_BYTES];
+    snprintf(path, sizeof path, "%s/%s/%s", GAMES_DIRECTORY, game.id(), HIGH_SCORES_FILE);
+    size_t n = 0;
+    if (!readWhole(path, scoresText, sizeof scoresText, n) || n == 0) {
+        return 0;
+    }
+    return HighScoreList::listsIn(scoresText, n, SetupKeys(game), out, room);
 }
 
 bool PostGamePages::resetScores(const Game& game) {
@@ -225,6 +251,7 @@ void PostGamePages::start() {
     for (uint8_t p = 0; p < players; ++p) {
         endScores[p] = ended->score(p);
         const uint32_t t = ended->time(p);
+        endTimes[p] = t;
         values[p] = scoresKind != ScoreKind::TIME ? endScores[p]
                     : t == Game::NO_TIME          ? NO_TIME_ENTRY
                                                   : int64_t(t);
@@ -241,10 +268,20 @@ void PostGamePages::start() {
         scores.enterChampion(ended->championTitle(c), values, players);
     }
     for (uint8_t p = 0; p < players; ++p) {
-        results[p] = {endScores[p] > 0 ? endScores[p] : 0, places[p]};
+        const uint32_t t = scoresKind == ScoreKind::TIME ? endTimes[p] : GameOverView::NO_TIME;
+        results[p] = {endScores[p] > 0 ? endScores[p] : 0, places[p], t};
     }
+    setupTexts::listName(*ended, scores.key(), listText);
+    GameOverView::Result result;
+    result.players = results;
+    result.count = players;
+    result.times = scoresKind == ScoreKind::TIME;
+    result.kept = scoresKind != ScoreKind::NONE;
+    result.list = listText;
+    result.seconds = PLAY_AGAIN_S;
+    secondsShown = PLAY_AGAIN_S;
     logInfo("host", "%s is over", ended->id());
-    gameOver.build(layer, results, players, overPressed, this);
+    gameOver.build(layer, result, overPressed, this);
     asking = 0;
     for (char* g : given) {
         g[0] = '\0';
@@ -260,7 +297,9 @@ void PostGamePages::update() {
     const uint32_t elapsed = millis() - stepMs;
     switch (step) {
     case HostStage::GAME_OVER:
-        if (elapsed >= GAME_OVER_MS) {
+        if (scoresKind == ScoreKind::NONE) {
+            countDown(elapsed);
+        } else if (elapsed >= GAME_OVER_MS) {
             goOn();
         }
         return;
@@ -276,20 +315,24 @@ void PostGamePages::update() {
             showHighScores();
         }
         return;
-    case HostStage::HIGH_SCORES: {
-        if (elapsed >= PLAY_AGAIN_S * MS_PER_S) {
-            afterScores(true);
-            return;
-        }
-        const auto left = uint8_t(PLAY_AGAIN_S - elapsed / MS_PER_S);
-        if (left != secondsShown) {
-            secondsShown = left;
-            scoresPage.setCountdown(left);
-        }
+    case HostStage::HIGH_SCORES:
+        countDown(elapsed);
         return;
-    }
     default:
         return;
+    }
+}
+
+void PostGamePages::countDown(uint32_t elapsed) {
+    if (elapsed >= PLAY_AGAIN_S * MS_PER_S) {
+        afterScores(true);
+        return;
+    }
+    const auto left = uint8_t(PLAY_AGAIN_S - elapsed / MS_PER_S);
+    if (left != secondsShown) {
+        secondsShown = left;
+        scoresPage.setCountdown(left);
+        gameOver.setCountdown(left);
     }
 }
 
@@ -302,7 +345,7 @@ void PostGamePages::close() {
 }
 
 void PostGamePages::goOn() {
-    if (!leading || step != HostStage::GAME_OVER) {
+    if (!leading || step != HostStage::GAME_OVER || scoresKind == ScoreKind::NONE) {
         return;
     }
     gameOver.close();
@@ -484,24 +527,34 @@ void PostGamePages::showHighScores() {
     if (!placed) {
         size_t at = 0;
         othersText[0] = '\0';
+        const bool times = scores.byTime();
         for (uint8_t p = 0; p < players && at < sizeof othersText; ++p) {
             char digits[View::SCORE_CHARS];
-            View::score(endScores[p], digits);
+            if (!times) {
+                View::score(endScores[p], digits);
+            } else if (endTimes[p] == Game::NO_TIME) {
+                snprintf(digits, sizeof digits, "NO TIME");
+            } else {
+                View::entry(endTimes[p], true, digits);
+            }
+            const char* own = times ? "Your time %s" : "Your score %s";
             const int w = players == 1
-                              ? snprintf(othersText, sizeof othersText, "Your score %s", digits)
+                              ? snprintf(othersText, sizeof othersText, own, digits)
                               : snprintf(othersText + at, sizeof othersText - at, "%sP%u %s",
                                          p == 0 ? "" : "   ", unsigned(p + 1), digits);
             at += w > 0 ? size_t(w) : 0;
         }
         others = othersText;
     }
+    // The band names the list the game played for, or the game where its setups share one list.
+    const char* band = listText[0] != '\0' ? listText : ended->title();
     size_t i = 0;
-    for (const char* c = ended->title(); *c != '\0' && i + 1 < sizeof gameName; ++c, ++i) {
+    for (const char* c = band; *c != '\0' && i + 1 < sizeof gameName; ++c, ++i) {
         gameName[i] = char(toupper(static_cast<unsigned char>(*c)));
     }
     gameName[i] = '\0';
     scoresPage.build(layer, gameName, rows, scores.count(), records, scores.champions(), others,
-                     PLAY_AGAIN_S, scoresPressed, this);
+                     scores.byTime(), PLAY_AGAIN_S, scoresPressed, this);
     secondsShown = PLAY_AGAIN_S;
     shown(HostStage::HIGH_SCORES);
 }
@@ -516,8 +569,14 @@ void PostGamePages::showChampions(bool champions) {
 }
 
 void PostGamePages::afterScores(bool again) {
-    if (!leading || step != HostStage::HIGH_SCORES) {
+    const bool over = step == HostStage::GAME_OVER && scoresKind == ScoreKind::NONE;
+    if (!leading || (step != HostStage::HIGH_SCORES && !over)) {
         return;
+    }
+    if (over) {
+        // Game over of a setup without a list leaves the game's post-game phase early.
+        host.stop();
+        controls::holdTurning(false);
     }
     // The high scores stay on the screen until close(), behind the curtain that closes over them.
     leading = false;
@@ -527,9 +586,13 @@ void PostGamePages::afterScores(bool again) {
 }
 
 void PostGamePages::overPressed(uint8_t action, int32_t value, void* context) {
-    (void)action;
     (void)value;
-    static_cast<PostGamePages*>(context)->goOn();
+    PostGamePages* self = static_cast<PostGamePages*>(context);
+    if (action == GameOverView::GO_ON) {
+        self->goOn();
+    } else {
+        self->afterScores(action == GameOverView::PLAY_AGAIN);
+    }
 }
 
 void PostGamePages::choosePressed(uint8_t action, int32_t value, void* context) {

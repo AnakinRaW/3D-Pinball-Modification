@@ -6,6 +6,7 @@
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 #include <stdint.h>
+#include <stdio.h>
 
 namespace {
 
@@ -156,6 +157,17 @@ const char* View::placeName(uint8_t place) {
 
 void View::score(int64_t score, char (&out)[SCORE_CHARS]) {
     writeScore(score, out);
+}
+
+void View::entry(int64_t value, bool time, char (&out)[SCORE_CHARS]) {
+    if (!time) {
+        writeScore(value, out);
+        return;
+    }
+    char clock[CLOCK_TEXT_CHARS];
+    const int64_t longest = UINT32_MAX;
+    writeClockTime(uint32_t(value < 0 ? 0 : (value > longest ? longest : value)), clock);
+    snprintf(out, sizeof out, "%s", clock);
 }
 
 View::~View() {

@@ -1,9 +1,9 @@
 # The rule card of RuleCardView under the header RULES: a cream card in a list that scrolls, with the
 # game's title, its balls and its players on top and a line behind a gold dot for each feature below,
 # without numbers, since the features have no order. The class builds the line once for each line of
-# the card, shows the empty
-# line for a game without a card, and skips the back button over a running game, where the close
-# button at the right edge leads back into the game.
+# the card, shows the empty line for a game without a card, and skips the back button over a running
+# game, where the close button at the right edge leads back into the game. Outside a game the trophy
+# at the right edge opens the game's high scores.
 widgets:
   - type: sunburst_background
     dim: true
@@ -12,6 +12,7 @@ widgets:
     widgets:
       - {type: header_button, name: back, symbol: left, on_press: back}
       - {type: header_button, name: close, side: right, text: "", on_press: back}
+      - {type: header_button, name: lists, side: right, symbol: trophy, font: text_bold, on_press: lists}
   - type: scroll_list
     y: 46
     height: 194

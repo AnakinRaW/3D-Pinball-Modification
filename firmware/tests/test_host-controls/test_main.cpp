@@ -21,6 +21,9 @@
 //   toggle    a switch row turns on and off at each tap and tells its listeners
 //   scroll-list  a list that holds more than it shows scrolls, with a fade at the edge more lies
 //             beyond
+//   hidden-list  a hidden list hides its fades with it
+//   fit-text  a long button text takes the smaller font, then breaks between its words inside
+//             the rim, in the smallest font where a word is too wide
 //   animated  the sunburst turns while the background is animated and stands still otherwise
 //   stage     the rays, a curtain, the valance, the lettering, a tag, a key and a score line take
 //             their sizes and let the touch through, but for the key, and a tag pads its text on
@@ -577,6 +580,76 @@ void testScrollList() {
     TEST_ASSERT_TRUE(lv_obj_is_hidden(foot));
 }
 
+// fit-text: a button's text that reaches the rim takes the smaller font, one that still reaches it
+// breaks into centered lines between its words, and a word too wide for the smaller font takes the
+// smallest.
+void testFitText() {
+    Rig rig;
+    constexpr int32_t WIDTH = 96;
+    const auto widthOf = [](const char* text, const lv_font_t* font) {
+        lv_point_t size;
+        lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        return size.x;
+    };
+    const auto make = [&](const char* text, int32_t width) {
+        lv_obj_t* b = controls::button(rig.parent, controls::Plaque::GOLD, text, width);
+        controls::fitText(b);
+        return b;
+    };
+    lv_obj_t* fits = make("EASY", WIDTH);
+    // just wide enough for SURVIVAL in the smaller font
+    lv_obj_t* smaller =
+        make("SURVIVAL", widthOf("SURVIVAL", &archivo_black_12) + controls::TEXT_ROOM_PX);
+    // just wide enough for the word BALLS in the smaller font
+    lv_obj_t* lines =
+        make("1000 BALLS", widthOf("BALLS", &archivo_black_12) + controls::TEXT_ROOM_PX);
+    // a pixel too narrow for the word CHALLENGE in the smaller font
+    const int32_t narrow = widthOf("CHALLENGE", &archivo_black_12) - 1 + controls::TEXT_ROOM_PX;
+    lv_obj_t* smallest = make("1000 CHALLENGE", narrow);
+    controls::fitText(nullptr);
+    settle();
+    const auto fontOf = [](lv_obj_t* b) {
+        return lv_obj_get_style_text_font(controls::buttonLabel(b), LV_PART_MAIN);
+    };
+    TEST_ASSERT_TRUE(fontOf(fits) != &archivo_black_12 && fontOf(fits) != &archivo_black_9);
+    TEST_ASSERT_EQUAL_PTR(&archivo_black_12, fontOf(smaller));
+    TEST_ASSERT_EQUAL_PTR(&archivo_black_12, fontOf(lines));
+    TEST_ASSERT_EQUAL_PTR(&archivo_black_9, fontOf(smallest));
+    for (lv_obj_t* b : {lines, smallest}) {
+        lv_obj_t* l = controls::buttonLabel(b);
+        TEST_ASSERT_TRUE(lv_obj_get_width(l) <= lv_obj_get_width(b) - controls::TEXT_ROOM_PX);
+        TEST_ASSERT_TRUE(lv_obj_get_height(l) > lv_font_get_line_height(fontOf(b)));
+        TEST_ASSERT_TRUE(lv_obj_get_height(l) <= lv_obj_get_height(b));
+        TEST_ASSERT_EQUAL_INT(LV_TEXT_ALIGN_CENTER, lv_obj_get_style_text_align(l, LV_PART_MAIN));
+    }
+    // the two words stand on two lines, so no word broke
+    TEST_ASSERT_EQUAL_INT32(2 * lv_font_get_line_height(&archivo_black_9),
+                            lv_obj_get_height(controls::buttonLabel(smallest)));
+}
+
+// hidden-list: a hidden list hides its fades with it, also when it was hidden before its layout,
+// and shows the fade again once it is shown.
+void testHiddenList() {
+    Rig rig;
+    lv_obj_t* list = controls::scrollList(rig.parent, 40, 120);
+    for (int i = 0; i < 8; ++i) {
+        controls::row(list, "Inlane 1", "Recorded", 300, controls::TARGET_PX);
+    }
+    lv_obj_set_hidden(list, true);
+    settle();
+    lv_obj_t* top = lv_obj_get_sibling(list, 1);
+    lv_obj_t* foot = lv_obj_get_sibling(list, 2);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(top));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(foot));
+    controls::showList(list, true);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(list));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(top));
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(foot));
+    controls::showList(list, false);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(list));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(foot));
+}
+
 // animated: the sunburst turns while the background is animated and stands still otherwise.
 void testAnimated() {
     Rig rig;
@@ -837,6 +910,8 @@ int main() {
     RUN_TEST(testLevel);
     RUN_TEST(testToggle);
     RUN_TEST(testScrollList);
+    RUN_TEST(testHiddenList);
+    RUN_TEST(testFitText);
     RUN_TEST(testAnimated);
     RUN_TEST(testStage);
     RUN_TEST(testFonts);

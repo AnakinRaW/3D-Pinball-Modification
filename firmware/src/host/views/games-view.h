@@ -23,24 +23,29 @@ public:
     static constexpr int32_t PREVIEW_HEIGHT = 64;
 
     /// What the player can press.
-    enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE, RULES };
+    enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE, RULES, SETUP };
     /// The names on_press takes for the actions, nullptr for an action no press reports.
     static constexpr const char* ACTIONS[] = {"play",  "settings", "status", nullptr,
-                                              nullptr, "mute",     "rules"};
+                                              nullptr, "mute",     "rules",  "setup"};
     /// The widgets the view needs in its layout file.
     static constexpr const char* WIDGETS[] = {"ring",  "status", "settings", "mute",
-                                              "pages", "play",   "rules"};
+                                              "pages", "play",   "rules",    "setup"};
     /// The widget the cards stand in, which names the layout file of a card with content.
     static constexpr const char* RING = "ring";
     /// The widgets the view needs in the layout file of a card.
     static constexpr const char* CARD_WIDGETS[] = {
-        "card",  "cover",       "picture",    "rays",     "name", "caption",
-        "score", "broken_name", "error_bulb", "error_at", "error"};
+        "card", "cover", "picture", "rays",        "modes",      "custom",   "band",
+        "name", "best",  "score",   "broken_name", "error_bulb", "error_at", "error"};
 
     /// A game's card.
     struct Game {
-        const char* name = "";   // in capitals
-        int64_t highScore = 0;
+        const char* name = "";         // in capitals
+        int64_t highScore = 0;         // the best of the list the game's setup plays for
+        bool ranked = false;           // the list holds an entry, so the card shows the best
+        bool times = false;            // the list keeps times, the shortest first
+        const char* modes = "";        // the modes picked away from the game's start, "" for none
+        bool custom = false;           // a setting stands away from its default
+        bool setup = false;            // the game offers options, so the setup button shows
         const void* cover = nullptr;   // the cover picture for lv_image_set_src(), nullptr for none
         bool broken = false;           // the loader rejected the game's game.yml
         const char* errorAt = "";      // where, such as "game.yml line 42"
@@ -54,8 +59,14 @@ public:
     /// @param count    The games, at least 1. The built-in game is the first.
     /// @param fault    A device is failed, so the status bulb shows.
     /// @param muted    The sound is muted, so the speaker shows crossed out.
+    /// The flipper buttons turn the ring, and both pressed briefly press Play. Both held
+    /// FlipperFocus::HOLD_MS move the focus off the ring onto the info button, where one button
+    /// moves it along the setup button, Play and the info button. Both held again send it back to
+    /// the ring.
+    ///
     /// @param pressed  Runs with PLAY and the game's index, RULES with the index for the info
-    ///                 button beside Play, SETTINGS for the gear, MUTE for the
+    ///                 button right of Play, SETUP with the index for the setup button left of
+    ///                 it, SETTINGS for the gear, MUTE for the
     ///                 speaker, STATUS for the status bulb, SHOWN with the index once another card
     ///                 stands in the middle, and PREVIEW with the index once a card that can start
     ///                 has stood PREVIEW_MS in the middle, once for each time it comes there.
@@ -85,6 +96,10 @@ public:
 
     /// Gets the index of the card in the middle.
     uint8_t shown() const { return index; }
+
+    /// Gets whether the flipper buttons turn the ring, false while they move the focus along the
+    /// buttons below it.
+    bool onRing() const { return ringFocus; }
 
     /// Gets the cover of the card in the middle, PREVIEW_WIDTH × PREVIEW_HEIGHT, the viewport for
     /// its game's preview.
@@ -151,6 +166,7 @@ private:
     static void touched(lv_event_t* e);
     static void tapped(lv_event_t* e);
     static void stepped(lv_event_t* e);
+    static void held(lv_event_t* e);
     static void turned(lv_anim_t* a);
     static void waited(lv_anim_t* a);
 
@@ -172,4 +188,7 @@ private:
     lv_obj_t* pages = nullptr;
     lv_obj_t* muteSymbol = nullptr;
     lv_obj_t* play = nullptr;
+    lv_obj_t* setupButton = nullptr;
+    lv_obj_t* rules = nullptr;
+    bool ringFocus = true;   // the flipper buttons turn the ring
 };
