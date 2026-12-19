@@ -23,7 +23,7 @@ The findings fall into these groups, each with the file, line and column of the 
 | Reachability | a mode that never starts, a handler that never runs, a condition that never holds or holds at a mode's start, an intro or a post-game that never ends |
 | Unused parts | an object, a variable, a setting, a group or a file that nothing names or reads, a raised event that nobody hears, a group of modes with one mode |
 | Loops | events that raise each other in one moment, with the conditions that may end the loop, and a mode that ends as it starts |
-| Stacking | an event a higher mode takes from a lower one, modes of one priority that run together, a lamp or a slide that a higher mode always covers, a shot more modes light than it holds, a mode that ends before the event it raised |
+| Stacking | an event a higher mode takes from a lower one, modes of one priority that run together, a lamp or a slide that a higher mode always covers, a shot that more modes light at the same time than it keeps lights for, a mode that ends before the event it raised |
 | Players and balls | a ball save that never ends, an extra ball at every ball |
 | Event sources | a source after a colon that the machine or the object never gives, and a constant place outside a group |
 | Rule card | a line whose shot no mode lights, whose mode never starts, or that names nothing |
