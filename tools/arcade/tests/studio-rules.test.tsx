@@ -19,7 +19,7 @@ import { accepted, checked } from "../src/ui/studio/tabs/rules/check";
 import { addingShot, checker, drill, fileView, jump, openPath, stageView } from "../src/ui/studio/tabs/rules/rules-state";
 import { Combo } from "../src/ui/studio/tabs/rules/Combo";
 import { panels } from "../src/ui/Splitter";
-import { workspace } from "../src/ui/studio/tabs/rules/workspace";
+import { setFile, workspace } from "../src/ui/studio/tabs/rules/workspace";
 import { valueOf } from "../src/ui/studio/tabs/rules/yaml-edit";
 
 // jsdom lays nothing out, so the text editor measures ranges without rectangles
@@ -255,6 +255,30 @@ describe("the Rules tab", () => {
     expect(valueOf(game(), ["settings", "setting_1"])).toEqual({ label: "SETTING 1", scores: "shared", default: 1, min: 1, max: 5 });
     click(box()!.querySelector('[data-action="remove-setting"]'));
     expect(valueOf(game(), ["settings", "setting_1"])).toBeUndefined();
+  });
+
+  it.runIf(built)("plays every combination of the options' choices on the stage's Setups, a row for each", async () => {
+    await newGame("Comet Run", "empty");
+    act(() => {
+      setFile(
+        "game.yml",
+        "format: 1\ntitle: Comet Run\nvariables: {score: 0, points: 10}\ngoal:\n  reach: score >= 50\noptions:\n  play:\n    label: GAME\n    choices:\n" +
+          "      standard: {label: STANDARD}\n      race: {label: RACE, about: Faster., high_scores: time, set: {points: 20}}\n",
+      );
+      setFile("modes/base.yml", "priority: 0\nruns: play\non:\n  bumper_hit: score += points\n");
+    });
+    await settle();
+    click($('.rules-stagebar [data-view="setups"]'));
+    type($('[data-field="runs"]'), "20", "change");
+    click($('[data-action="play-setups"]'));
+    for (let i = 0; i < 200 && $$(".rules-setups-table tbody tr").length < 2; i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+    const rows = $$(".rules-setups-table tbody tr");
+    expect(rows.map((r) => r.getAttribute("data-setup"))).toEqual(["STANDARD", "RACE"]);
+    for (const r of rows) expect(r.querySelector("[data-goal]")!.textContent).toMatch(/^\d+ of \d+$/);
+    expect($$(".rules-setups-table th").map((t) => t.textContent)).toContain("base");
+    // a change to the files fades the rows until the next play
+    act(() => setFile("modes/base.yml", "priority: 0\nruns: play\non:\n  bumper_hit: score += points * 2\n"));
+    expect($(".rules-setups-table.stale")).not.toBeNull();
   });
 
   it("makes a shot of a part clicked on the drawing", async () => {

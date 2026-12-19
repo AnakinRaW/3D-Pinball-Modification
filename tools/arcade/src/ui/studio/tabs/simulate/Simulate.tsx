@@ -2,7 +2,8 @@
 // on a part raises what that part's driver reports, and the firmware's host leads the display as on
 // the machine. The machine shows what the firmware does: the lamps, the coils that pull, the sensors
 // that fired and the sea lion's turn. The ball of virtual play rolls on it, played with the keys. The
-// right panel holds the power switch, the run with its clock, the ball and the toggle switch.
+// right panel holds the power switch, the setup the game starts in, the run with its clock, the ball
+// and the toggle switch.
 import { useEffect } from "preact/hooks";
 import { ROTOR_STEPS } from "../../../../sim/host";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../../../../sim/screen";
@@ -14,6 +15,7 @@ import { ScreenPanel } from "../screens/ScreenPanel";
 import { BallPanel } from "./BallPanel";
 import { shown } from "./ball-state";
 import { RunPanel } from "./RunPanel";
+import { SetupPanel } from "./SetupPanel";
 import { busy, clickPart, flashed, flipToggle, machine, paused, pickChanged, position, power, powerOff, powerOn, pulled, replay, rotor, runMachine, screenShown, speed, stage, toggle } from "./simulate-state";
 import "./simulate.css";
 
@@ -152,6 +154,7 @@ export function SimulateSide({ model, state }: { model: Model; state: State }) {
           <dd data-testid="simulate-game">{game ? `${game.title}${simulated(model, game) ? "" : " · not in the repository"}` : "–"}</dd>
         </dl>
       </section>
+      <SetupPanel state={state} />
       <RunPanel model={model} state={state} />
       <BallPanel model={model} />
       <section class="card simulate-inputs">

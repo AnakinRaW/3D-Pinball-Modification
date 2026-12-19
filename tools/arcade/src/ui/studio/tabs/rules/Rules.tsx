@@ -1,7 +1,8 @@
-// The Rules tab: the game as a tree on the left, its Flow, its shots on the playfield or its rule card
-// on the stage, and the open file on the right as a form or as its YAML text. Every file opens as
-// text at any time, and the form and the text edit the same file. The bar of the studio carries the
-// check's count of mistakes and warnings and Save while the copy differs from the repository's.
+// The Rules tab: the game as a tree on the left, its Flow, its events, its shots on the playfield, its
+// rule card or its setups played on the stage, and the open file on the right as a form or as its YAML
+// text. Every file opens as text at any time, and the form and the text edit the same file. The bar of
+// the studio carries the check's count of mistakes and warnings and Save while the copy differs from
+// the repository's.
 import { EventsView } from "./EventsView";
 import { FirmwareSide, FirmwareStage, FirmwareTree } from "./FirmwareRules";
 import "./rules.css";
@@ -16,6 +17,7 @@ import { FlowView } from "./FlowView";
 import { TraceScrubber } from "../trace/Trace";
 import { GameForm, hasForm, OPTION_SECTIONS } from "./GameForm";
 import { GameText } from "./GameText";
+import { SetupsView } from "./SetupsView";
 import { ShotsView } from "./ShotsView";
 import { freeModeName, RECIPES, recipeFiles, type Recipe } from "./recipes";
 import { addingShot, fileView, openAt, openEntry, openFile, openPath, stageView, type StageView } from "./rules-state";
@@ -148,6 +150,7 @@ const VIEWS: [StageView, string][] = [
   ["events", "Events"],
   ["playfield", "Playfield"],
   ["card", "Card"],
+  ["setups", "Setups"],
 ];
 
 export function RulesStage(panel: Panel) {
@@ -177,6 +180,7 @@ export function RulesStage(panel: Panel) {
       {view === "events" && <EventsView />}
       {view === "playfield" && <ShotsView {...panel} />}
       {view === "card" && <CardView />}
+      {view === "setups" && <SetupsView />}
     </div>
   );
 }

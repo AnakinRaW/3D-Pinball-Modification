@@ -15,6 +15,8 @@ import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../src/sim/screen";
 import { sources } from "../src/sources";
 import { isDriverEvent, type Recording } from "../src/sim/recording";
 import { createState, loadModel, type State } from "../src/state";
+import type { GameRules } from "../src/sim/game-check";
+import { checked } from "../src/ui/studio/tabs/rules/check";
 import { SimulateSide, SimulateStage } from "../src/ui/studio/tabs/simulate/Simulate";
 import { ball, ballOff, ballOn, moving, plungerPull, rollUnpowered, shown } from "../src/ui/studio/tabs/simulate/ball-state";
 import {
@@ -28,6 +30,7 @@ import {
   machine,
   noteVirtual,
   pickChanged,
+  pickSetup,
   power,
   powerOff,
   powerOn,
@@ -39,6 +42,7 @@ import {
   rotor,
   runMachine,
   seek,
+  setups,
   stage,
   screenShown,
   toggle,
@@ -63,6 +67,7 @@ function fakeHost() {
     driverEvent: vi.fn((_type: string, _source: number, _value: number) => true),
     hostStage: () => "choice",
     screenPlay: vi.fn((_id: string) => true),
+    cardFile: vi.fn((_path: string, _bytes: Uint8Array) => true),
     nowMs: () => 0,
     pulls: [] as { coil: number; ms: number; pullMs: number }[],
     coilPulls() {
@@ -129,6 +134,70 @@ describe("the game picked at the top left", () => {
     stage.value = "choice";
     launchPicked(asSimulate(m), picked("repo:classic", "repo"));
     expect(m.screenPlay.mock.calls).toEqual([["classic"]]);
+  });
+});
+
+describe("the setup the picked game starts in", () => {
+  const rules = {
+    options: [{ name: "play", label: "GAME", start: 0, choices: [{ name: "standard", label: "STANDARD" }, { name: "race", label: "RACE" }] }],
+    settings: [
+      { name: "rounds", label: "ROUNDS", start: 3, min: 1, max: 5, options: [] },
+      { name: "music", label: "MUSIC", start: 1, min: 0, max: 1, options: ["off", "on"] },
+    ],
+  } as unknown as GameRules;
+  const state = createState(model);
+  let root: HTMLElement;
+
+  beforeEach(() => {
+    root = document.createElement("div");
+    document.body.appendChild(root);
+    pickChanged();
+    stage.value = "choice";
+    setups.value = new Map();
+  });
+
+  afterEach(() => {
+    act(() => render(null, root));
+    root.remove();
+    checked.value = null;
+    setups.value = new Map();
+  });
+
+  it("goes into the game's settings file on the card before the start, and a new setup starts the game again", () => {
+    const m = fakeHost();
+    const game = { value: { key: "repo:race", id: "race", source: "repo", title: "Race" } };
+    launchPicked(asSimulate(m), { game } as unknown as Pick<State, "game">);
+    expect(m.cardFile).not.toHaveBeenCalled();
+    pickSetup("repo:race", { options: { play: "race" }, settings: { rounds: 2, music: "off" } });
+    launchPicked(asSimulate(m), { game } as unknown as Pick<State, "game">);
+    expect(m.cardFile.mock.calls.map(([path, bytes]) => [path, new TextDecoder().decode(bytes)])).toEqual([
+      ["/games/race/settings.yml", "rounds: 2\nmusic: off\noptions:\n  play: race\n"],
+    ]);
+    expect(m.screenPlay.mock.calls).toEqual([["race"], ["race"]]);
+  });
+
+  it("offers each option's choices and each setting's values, the defaults first picked", () => {
+    act(() => {
+      state.madeGames.value = [{ key: "repo:race", id: "race", source: "repo", path: "", title: "Race", sections: [], text: "" }];
+      state.selectedGame.value = "repo:race";
+      checked.value = { title: "Race", problems: [], rules } as never;
+      render(<SimulateSide model={model} state={state} />, root);
+    });
+    const option = root.querySelector('[data-option="play"]') as HTMLSelectElement;
+    const rounds = root.querySelector('[data-setting="rounds"]') as HTMLSelectElement;
+    const music = root.querySelector('[data-setting="music"]') as HTMLSelectElement;
+    expect([...option.options].map((o) => o.textContent)).toEqual(["STANDARD", "RACE"]);
+    expect([option.value, rounds.value, music.value]).toEqual(["standard", "3", "on"]);
+    expect([...rounds.options].map((o) => o.value)).toEqual(["1", "2", "3", "4", "5"]);
+    act(() => {
+      option.value = "race";
+      option.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    act(() => {
+      rounds.value = "5";
+      rounds.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(setups.value.get("repo:race")).toEqual({ options: { play: "race" }, settings: { rounds: 5, music: "on" } });
   });
 });
 

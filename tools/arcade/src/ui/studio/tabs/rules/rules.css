@@ -1259,3 +1259,45 @@
 .rules-ev-actions {
   overflow-wrap: anywhere;
 }
+
+/* the setups played: a row for each combination of the options' choices */
+.rules-setups {
+  padding: 12px;
+  overflow: auto;
+  min-height: 0;
+}
+.rules-setups-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.rules-setups-bar .rules-in {
+  width: auto;
+}
+.rules-setups-busy {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rules-setups-table {
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rules-setups-table th,
+.rules-setups-table td {
+  padding: 5px 12px 5px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.rules-setups-table th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.rules-setups-table .num {
+  text-align: right;
+}
+.rules-setups-table.stale {
+  opacity: 0.5;
+}
