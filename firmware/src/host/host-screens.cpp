@@ -1,5 +1,6 @@
 #include "host/host-screens.h"
 #include "game/card-games.h"
+#include "host/fault-causes.h"
 #include "host/file-system-access.h"
 #include "host/sounds-access.h"
 #include "logging/debug-log.h"
@@ -682,9 +683,10 @@ bool HostScreens::showReport() {
             continue;
         }
         const Device d = deviceTiles::firstFailed(f, t);
-        snprintf(details[n.count], sizeof details[n.count],
-                 "Error code %lu. The game goes on without it.",
-                 static_cast<unsigned long>(f.code(d)));
+        char cause[FAULT_CAUSE_BYTES];
+        faultCause(d, f.code(d), cause);
+        snprintf(details[n.count], sizeof details[n.count], "%s. The game goes on without it.",
+                 cause);
         n.lines[n.count] = {controls::Light::FAILED, true, deviceTiles::name(t), details[n.count]};
         n.count = uint8_t(n.count + 1);
         named = uint8_t(named + 1);

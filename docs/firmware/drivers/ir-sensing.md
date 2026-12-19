@@ -185,4 +185,4 @@ A channel whose clear difference is small against its noise can miss a lost emit
 
 At start-up, the calibration expects every channel to read close to its clear value, or close to its ball value when a ball lies on it. A channel that reads neither counts as failed until the next start and reports no ball until then, since its thresholds rest on figures it no longer reads.
 
-[`failed()`](../error-handling.md#device-faults) reports one bit per channel and no error code.
+[`failed()`](../error-handling.md#device-faults) reports one bit per channel. Its error code holds a flag for each reason a channel failed for: no build values, a value near neither build value, thresholds without room and an emitter without light. The start report names the reason from it.

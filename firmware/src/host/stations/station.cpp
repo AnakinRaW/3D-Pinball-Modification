@@ -2,6 +2,7 @@
 #include "host/operator-test.h"
 #include "host/stations/station.h"
 #include "host/device-tiles.h"
+#include "host/fault-causes.h"
 #include <Arduino.h>
 #include <stdio.h>
 
@@ -44,10 +45,10 @@ void Station::showState() {
         return;
     }
     const Device d = deviceTiles::firstFailed(failed, tile_);
-    char line[TestView::TEXT_CHARS];
-    snprintf(line, sizeof line, "%s failed, code %lu", deviceName(d),
-             static_cast<unsigned long>(failed.code(d)));
-    view.setText("fault", line);
+    static_assert(FAULT_CAUSE_BYTES <= TestView::TEXT_CHARS, "a station's line holds a cause");
+    char cause[FAULT_CAUSE_BYTES];
+    faultCause(d, failed.code(d), cause);
+    view.setText("fault", cause);
 }
 
 void Station::pressed(uint8_t action, int32_t value, void* context) {

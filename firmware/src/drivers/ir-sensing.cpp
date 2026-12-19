@@ -157,6 +157,7 @@ bool IrSensing::begin() {
             }
             calibrations[at].failed = true;
             failedAtStart = PartMask(failedAtStart | (1u << slots[at].number));
+            causesAtStart |= NO_ROOM;
             if (channels++ == 0) {
                 first = slots[at].number;
             }
@@ -218,6 +219,7 @@ uint16_t IrSensing::calibrate() {
     const double margin = irReleaseMargin(plan.phaseUs);
     uint8_t noiseAt = NONE;
     failedAtStart = 0;
+    causesAtStart = 0;
     for (uint8_t at = 0; at < count; ++at) {
         const Slot& slot = slots[at];
         IrCalibration& c = calibrations[at];
@@ -225,6 +227,7 @@ uint16_t IrSensing::calibrate() {
         if (!slot.built) {
             c.failed = true;
             failedAtStart = PartMask(failedAtStart | (1u << slot.number));
+            causesAtStart |= NO_BUILD_VALUES;
             continue;
         }
         // The channel calibrates against the build value it reads nearer to, as a ratio: under
@@ -240,6 +243,7 @@ uint16_t IrSensing::calibrate() {
         if (scale < 1.0 / double(NEAR_FACTOR) || scale > double(NEAR_FACTOR)) {
             c.failed = true;
             failedAtStart = PartMask(failedAtStart | (1u << slot.number));
+            causesAtStart |= FAR_FROM_BUILD;
             scale = 1.0;
         } else if (nearClear && noiseAt == NONE) {
             noiseAt = at;
@@ -352,7 +356,8 @@ Fault IrSensing::failed() const {
     if (!begunOk) {
         return {};
     }
-    return {PartMask(failedAtStart | lowMask), 0};
+    const PartMask low = lowMask;
+    return {PartMask(failedAtStart | low), causesAtStart | (low != 0 ? DARK : 0)};
 }
 
 bool IrSensing::latest(uint8_t channel, float& value) const {
