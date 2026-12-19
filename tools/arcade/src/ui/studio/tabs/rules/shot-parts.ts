@@ -20,7 +20,7 @@ const SHOTS = [
   shot("red", "Red ramp", "ramp_passed:3", "arrow_right", "arrow-right", ["wire-ramp", "ir-ramp-red", "lamp-arrow-right"]),
   shot("spinner", "Spinner", "sea_lion_shot", "arrow_left_outer", "sea-lion", ["spinner", "lamp-arrow-left-outer"]),
   shot("scoop", "Scoop", "ball_in_scoop", "scoop", "ball-scoop", ["diffuser-scoop", "ir-scoop", "lamp-scoop"]),
-  shot("orbit", "Orbit", "orbit_passed", null, "orbit-wall", ["ir-orbit-top", "ramp-kicker"]),
+  shot("orbit", "Orbit", "orbit_passed", null, "ir-orbit-top", ["orbit-wall", "ramp-kicker"]),
   ...[1, 2, 3].map((i) =>
     shot(`lane_${i}`, `Top lane ${i}`, `top_lane_passed:${i}`, `top_lane_${i}`, `diffuser-top-lane-${i}`, [`top-lane-guide-${i}`, `ir-top-lane-${i}`, `lamp-top-lane-${i}`]),
   ),
@@ -36,6 +36,22 @@ const SHOTS = [
   shot("bell_top", "Top bell", "bell_hit:1", null, "bell-top", []),
   shot("bell_right", "Right bell", "bell_hit:2", null, "bell-right", []),
 ];
+
+// Gets every part of the machine the ball aims at, as the shot a click on it makes.
+export const machineShots = (): ShotPart[] => SHOTS.map((s) => s.shot);
+
+// Gets the first line of a game's modes whose text names an event, such as a handler's key: the
+// event with its source, or the event without one, which takes every source.
+export function useOfEvent(files: Record<string, string>, event: string): { path: string; line: number } | null {
+  const [name, source] = event.split(":");
+  // the event without a source stands before anything but a word or a source, such as a key's colon
+  const re = new RegExp(`\\b${name}(?:${source ? `:${source}\\b|` : ""}(?!\\w|:\\w))`);
+  for (const path of Object.keys(files).filter((p) => /^modes\/[^/]+\.yml$/.test(p)).sort()) {
+    const i = files[path]!.split("\n").findIndex((l) => !/^\s*#/.test(l) && re.test(l));
+    if (i >= 0) return { path, line: i + 1 };
+  }
+  return null;
+}
 
 // Gets the shot a part of the drawing stands for, null for a part the ball does not aim at.
 export function shotOfPart(id: string): ShotPart | null {

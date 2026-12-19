@@ -118,6 +118,41 @@
 .rules-mark {
   margin-left: auto;
   font-size: 12px;
+  cursor: pointer;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+.rules-mark:hover {
+  background: var(--line);
+}
+/* the list of a mark's findings, over everything beside the pointer */
+.rules-tip {
+  position: fixed;
+  z-index: 50;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+.rules-tip-line {
+  display: flex;
+  flex-direction: column;
+  padding-left: 8px;
+  border-left: 3px solid var(--editor-warning);
+}
+.rules-tip-line.error {
+  border-left-color: var(--editor-error);
 }
 .rules-mark.error {
   color: var(--editor-error);
@@ -340,12 +375,104 @@
 .rules-flow {
   position: relative;
   flex: 1;
-  overflow: auto;
-  padding: 0 12px 12px;
+  min-height: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+.rules-flow:active {
+  cursor: grabbing;
 }
 .rules-flow-inner {
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: 0;
   transform-origin: 0 0;
+}
+/* the zoom's buttons and the open part's links, over the Flow */
+.rules-zoom,
+.rules-crumbs {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bar);
+  cursor: default;
+}
+.rules-zoom {
+  right: 10px;
+  bottom: 10px;
+}
+.rules-crumbs {
+  left: 10px;
+  top: 8px;
+}
+.rules-zoom button,
+.rules-crumbs button {
+  border: 0;
+  background: none;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 12.5px;
+}
+.rules-zoom button:hover,
+.rules-crumbs button:hover {
+  background: var(--line);
+}
+.rules-zoom [data-figure="zoom"] {
+  min-width: 56px;
+  font-family: Consolas, monospace;
+}
+.rules-crumbs button.on {
+  font-weight: 600;
+  color: var(--accent);
+}
+/* everything off the paths brought forward */
+.rules-node.faded,
+.rules-step.faded,
+.rules-elabel.faded,
+.rules-wires g.faded {
+  opacity: 0.12;
+}
+.rules-wires g.on .rules-wire {
+  stroke-width: 2.6;
+}
+/* the wide, unseen line that takes a click on a wire */
+.rules-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+/* a mode whose part of the Flow opens, and the mode whose part is open */
+.rules-node.opens {
+  padding-right: 26px;
+}
+.rules-open {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--line);
+  border-radius: 0 9px 9px 0;
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 700;
+}
+.rules-open:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.rules-node.opened {
+  border-color: var(--accent);
+  border-width: 2px;
 }
 .rules-colhead {
   position: absolute;
@@ -444,6 +571,8 @@
   opacity: 0.35;
 }
 .rules-badge {
+  cursor: pointer;
+  z-index: 5;
   position: absolute;
   top: -9px;
   right: -9px;
@@ -551,6 +680,23 @@
 }
 .rules-shot.faded {
   opacity: 0.25;
+}
+/* a part no shot names: dashed where a mode takes its event, faint where nothing does */
+.rules-shot.part .ring {
+  stroke-dasharray: 2 1.5;
+}
+.rules-shot.part.free {
+  opacity: 0.3;
+}
+.rules-shot.part.free .ring {
+  stroke: var(--faint);
+}
+.rules-shot.part.takes .ring {
+  stroke-width: 1.6;
+  stroke: var(--editor-warning);
+}
+.rules-shot.part.takes text {
+  fill: #ffb02e;
 }
 
 /* the right panel */
@@ -811,4 +957,74 @@
   border-color: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
+}
+
+/* a game of the firmware, read only: a mode's handlers, each event with its actions */
+.rules-handlers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+}
+.rules-action {
+  padding-left: 14px;
+  font-size: 12.5px;
+}
+/* no game picked: the games and + New game on the stage */
+.rules-choose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+  overflow: auto;
+}
+.rules-choose .game-list {
+  width: min(560px, 100%);
+}
+
+/* the list below a field that takes a name, over everything */
+.rules-combo {
+  position: fixed;
+  z-index: 60;
+  max-height: 240px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bar);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+.rules-combo-item {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 4px 8px;
+  border-radius: 5px;
+  text-align: left;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.rules-combo-item.hi {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.rules-combo-item.on {
+  color: var(--accent);
+}
+/* the names a new action picks from, with the field that narrows them */
+.rules-pick {
+  gap: 4px;
+}
+.rules-pick-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow: auto;
 }

@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tab } from "../state";
 import { workspace, type Workspace } from "../tabs/rules/workspace";
-import { markOf, shown } from "../tabs/rules/check";
+import { shown } from "../tabs/rules/check";
+import { Mark } from "../tabs/rules/Mark";
 import { fileView, openFile } from "../tabs/rules/rules-state";
 import { slideNameOf } from "../tabs/screens/game-slides";
 import { hasLayouts, showLayout } from "../tabs/screens/layouts";
@@ -15,7 +16,7 @@ import { sizeOfVideo } from "../../../media/video";
 import { MediaView, type MediaFile } from "../../viewer/MediaView";
 import { PictureView } from "../../viewer/PictureView";
 import { assetBytes, assetsChanged, assetUrl, madeSize, removeAsset } from "./game-assets";
-import { dismiss, dropFiles, dropped, filesOpen, pickedFile, showFiles, treeOf } from "./files-state";
+import { dismiss, dropFiles, dropped, filesHeight, filesOpen, foldedFolders, foldFolder, pickedFile, setFilesHeight, showFiles, treeOf } from "./files-state";
 import "./files.css";
 
 const TEXT = /\.(?:yml|lights)$/;
@@ -63,6 +64,30 @@ export function useFileDrop(): [boolean, DropHandlers] {
   ];
 }
 
+// the room the left panel's list keeps above the drawer, px
+const LIST_MIN_PX = 120;
+
+// The top edge of the unfolded drawer, which a drag moves up and down.
+function HeightBar() {
+  const start = (e: MouseEvent) => {
+    e.preventDefault();
+    const drawer = (e.currentTarget as HTMLElement).parentElement!;
+    const room = (drawer.parentElement?.clientHeight || window.innerHeight) - LIST_MIN_PX;
+    const y0 = e.clientY;
+    const h0 = filesHeight.value;
+    const move = (m: MouseEvent) => setFilesHeight(h0 - (m.clientY - y0), room);
+    const end = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", end);
+      document.body.classList.remove("dragging-rows");
+    };
+    document.body.classList.add("dragging-rows");
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
+  };
+  return <div class="files-height" data-splitter="files" role="separator" aria-orientation="horizontal" onMouseDown={start} />;
+}
+
 export function FilesDrawer() {
   const input = useRef<HTMLInputElement>(null);
   const w = workspace.value;
@@ -71,21 +96,22 @@ export function FilesDrawer() {
   const paths = [...new Set([...Object.keys(w.files), ...w.assets])];
   const { top, folders } = treeOf(paths);
   const problems = shown.value;
-  const row = (path: string, label: string, sub: boolean) => {
-    const mark = TEXT.test(path) ? markOf(problems, path) : null;
-    return (
-      <button
-        key={path}
-        class={`files-row${pickedFile.value === path ? " selected" : ""}${sub ? " sub" : ""}${mark ? ` ${mark}` : ""}`}
-        data-file={path}
-        onClick={() => (TEXT.test(path) ? openText(w, path) : (pickedFile.value = path))}
-      >
-        {label}
-      </button>
-    );
-  };
+  const marksOf = (path: string) => (TEXT.test(path) ? problems.filter((p) => p.file === path) : []);
+  const row = (path: string, label: string, sub: boolean) => (
+    <button
+      key={path}
+      class={`files-row${pickedFile.value === path ? " selected" : ""}${sub ? " sub" : ""}`}
+      data-file={path}
+      onClick={() => (TEXT.test(path) ? openText(w, path) : (pickedFile.value = path))}
+    >
+      <span class="grow">{label}</span>
+      <Mark list={marksOf(path)} />
+    </button>
+  );
+  const folded = foldedFolders.value;
   return (
-    <section class={`files-drawer${open ? " open" : ""}`}>
+    <section class={`files-drawer${open ? " open" : ""}`} style={open ? { height: `${filesHeight.value}px` } : undefined}>
+      {open && <HeightBar />}
       <div class="files-bar">
         <button class="files-toggle" data-action="toggle-files" aria-expanded={open} onClick={() => showFiles(!open)}>
           <span class="chevron">{open ? "▾" : "▸"}</span> Files <span class="num">{paths.length}</span>
@@ -124,8 +150,12 @@ export function FilesDrawer() {
           {top.map((p) => row(p, p, false))}
           {folders.map(([folder, files]) => (
             <div key={folder} class="files-folder" data-folder={folder}>
-              <div class="files-head">{folder}/</div>
-              {files.map((p) => row(p, p.slice(folder.length + 1), true))}
+              <button class="files-head" data-action="fold-folder" aria-expanded={!folded.includes(folder)} onClick={() => foldFolder(folder)}>
+                <span class="chevron">{folded.includes(folder) ? "▸" : "▾"}</span>
+                <span class="grow">{folder}/</span>
+                {folded.includes(folder) && <Mark list={files.flatMap(marksOf)} />}
+              </button>
+              {!folded.includes(folder) && files.map((p) => row(p, p.slice(folder.length + 1), true))}
             </div>
           ))}
         </div>

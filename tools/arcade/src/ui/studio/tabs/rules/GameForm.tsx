@@ -2,6 +2,7 @@
 // picked: the game's numbers with the rule card, a shot, the variables or the settings. A mode's file
 // shows its keys and its handlers, each event with its actions, and + action picks a sound, a shot to
 // light, a mode to start or an event to raise from lists. Every field writes into the text at once.
+import { Combo, namesFor } from "./Combo";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { convertMedia } from "../../../../media/media";
 import { assetUrl, putAsset } from "../../files/game-assets";
@@ -75,16 +76,6 @@ function edit(path: string, at: EntryPath, value: unknown) {
   if (text !== undefined) setFile(path, setIn(text, at, value === "" ? undefined : value));
 }
 
-function EventList() {
-  return (
-    <datalist id="rules-events">
-      {eventsOf(names.value).map((e) => (
-        <option key={e} value={e} />
-      ))}
-    </datalist>
-  );
-}
-
 function GameNumbers({ text }: { text: string }) {
   const lines = cardLines(text);
   const picked = openEntry.value[0] === "card" ? openEntry.value[1] : null;
@@ -116,14 +107,7 @@ function GameNumbers({ text }: { text: string }) {
               <Input value={l.text} onSet={(v) => edit("game.yml", ["card", i, "text"], v)} />
             </Field>
             <Field label="Explore">
-              <select class="rules-in" value={l.explore ?? ""} onChange={(e) => edit("game.yml", ["card", i, "explore"], (e.target as HTMLSelectElement).value)}>
-                <option value="" />
-                {modes.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+              <Combo value={l.explore ?? ""} options={modes} onSet={(v) => edit("game.yml", ["card", i, "explore"], v)} />
             </Field>
           </div>
         </div>
@@ -162,22 +146,14 @@ function ShotForm({ text, name }: { text: string; name: string }) {
         <Input value={String(shot.title ?? "")} onSet={(v) => edit("game.yml", ["shots", name, "title"], v)} />
       </Field>
       <Field label="Event">
-        <Input code list="rules-events" value={String(shot.event ?? "")} onSet={(v) => edit("game.yml", ["shots", name, "event"], v)} />
+        <Combo code value={String(shot.event ?? "")} options={eventsOf(names.value)} onSet={(v) => edit("game.yml", ["shots", name, "event"], v)} />
       </Field>
       <Field label="Lamp">
-        <select class="rules-in code" value={String(shot.lamp ?? "")} onChange={(e) => edit("game.yml", ["shots", name, "lamp"], (e.target as HTMLSelectElement).value)}>
-          <option value="" />
-          {lamps.map((l) => (
-            <option key={l} value={l}>
-              {l}
-            </option>
-          ))}
-        </select>
+        <Combo code value={String(shot.lamp ?? "")} options={lamps} onSet={(v) => edit("game.yml", ["shots", name, "lamp"], v)} />
       </Field>
       <Field label="Group">
-        <Input value={inGroups.join(", ")} onSet={setGroups} />
+        <Combo multi value={inGroups.join(", ")} options={Object.keys(groups)} onSet={setGroups} />
       </Field>
-      <EventList />
     </div>
   );
 }
@@ -261,6 +237,7 @@ const PICKS: { key: Pick; label: string; action: string }[] = [
 // The menu of + action: the kinds of action, and for a kind with a list the names to pick from.
 function ActionMenu({ path, event, onClose }: { path: string; event: string; onClose: () => void }) {
   const [kind, setKind] = useState<Pick | null>(null);
+  const [filter, setFilter] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -284,7 +261,10 @@ function ActionMenu({ path, event, onClose }: { path: string; event: string; onC
   };
   const pick = (k: Pick) => {
     if (!lists[k]) add(PICKS.find((p) => p.key === k)!.action);
-    else setKind(k);
+    else {
+      setKind(k);
+      setFilter("");
+    }
   };
   const actionOf = (k: Pick, name: string) =>
     k === "variable" ? `${name} += 1000` : k === "sound" ? `sound ${name}` : k === "light" ? `light ${name} amber` : k === "mode" ? `start ${name}` : `raise ${name}`;
@@ -310,8 +290,10 @@ function ActionMenu({ path, event, onClose }: { path: string; event: string; onC
         })}
       </div>
       {kind && (
-        <div class="rules-pop" data-menu={kind}>
-          {lists[kind]!.map((name) => {
+        <div class="rules-pop rules-pick" data-menu={kind}>
+          <input class="rules-in code" data-filter value={filter} autoFocus onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
+          <div class="rules-pick-list">
+          {namesFor(lists[kind]!, filter.trim()).map((name) => {
             const url = kind === "sound" ? soundUrl(name) : null;
             return (
               <div key={name} class="rules-item-row">
@@ -326,6 +308,7 @@ function ActionMenu({ path, event, onClose }: { path: string; event: string; onC
               </div>
             );
           })}
+          </div>
           {kind === "sound" && (
             <>
               <div class="rules-sep" />
@@ -367,26 +350,16 @@ function ModeForm({ path, text }: { path: string; text: string }) {
           <Input value={String(valueOf(text, ["title"]) ?? "")} onSet={(v) => edit(path, ["title"], v)} />
         </Field>
         <Field label="Start on">
-          <Input code list="rules-events" value={list(valueOf(text, ["start_on"])).join(", ")} onSet={(v) => edit(path, ["start_on"], v.split(/\s*,\s*/).filter(Boolean))} />
+          <Combo multi code value={list(valueOf(text, ["start_on"])).join(", ")} options={eventsOf(n)} onSet={(v) => edit(path, ["start_on"], v.split(/\s*,\s*/).filter(Boolean))} />
         </Field>
         <Field label="Timeout">
           <Input code value={String(valueOf(text, ["timeout"]) ?? "")} onSet={(v) => edit(path, ["timeout"], v)} />
         </Field>
         <Field label="Slide">
-          <select class="rules-in code" value={String(valueOf(text, ["slide"]) ?? "")} onChange={(e) => edit(path, ["slide"], (e.target as HTMLSelectElement).value)}>
-            <option value="" />
-            {n.slides.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+          <Combo code value={String(valueOf(text, ["slide"]) ?? "")} options={n.slides} onSet={(v) => edit(path, ["slide"], v)} />
         </Field>
         <Field label="Lights">
-          <select class="rules-in code" value={String(valueOf(text, ["lights"]) ?? "")} onChange={(e) => edit(path, ["lights"], (e.target as HTMLSelectElement).value)}>
-            <option value="" />
-            {n.lights.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+          <Combo code value={String(valueOf(text, ["lights"]) ?? "")} options={n.lights} onSet={(v) => edit(path, ["lights"], v)} />
         </Field>
       </div>
       <h4>Handlers</h4>
@@ -419,7 +392,7 @@ function ModeForm({ path, text }: { path: string; text: string }) {
         </div>
       ))}
       <div class="rules-newhandler">
-        <input class="rules-in code" list="rules-events" value={newEvent} onInput={(e) => setNewEvent((e.target as HTMLInputElement).value)} />
+        <Combo code value={newEvent} options={eventsOf(n)} onSet={setNewEvent} />
         <button
           class="small"
           data-action="add-handler"
@@ -433,7 +406,6 @@ function ModeForm({ path, text }: { path: string; text: string }) {
           + Handler
         </button>
       </div>
-      <EventList />
     </>
   );
 }

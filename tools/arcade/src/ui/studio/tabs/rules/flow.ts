@@ -302,3 +302,44 @@ export function curveOf(flow: Flow, e: FlowEdge): { d: string; mid: [number, num
   const mx = (x1 + x2) / 2;
   return { d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`, mid: [mx, (y1 + y2) / 2] };
 }
+
+// Gets the paths through an element or an edge of a Flow: what leads to it back to the modes before,
+// and what follows from it up to the modes after. A path runs on through a count or a lit shot and
+// ends at a mode, so a mode brings forward its neighbors and no more. An edge is named "from>to".
+export function pathThrough(flow: Flow, seed: { node: string } | { edge: string }): { ids: Set<string>; edges: Set<string> } {
+  const ids = new Set<string>();
+  const edges = new Set<string>();
+  const isMode = (id: string) => id.startsWith("mode:");
+  const walk = (start: string, forward: boolean, fromStart: boolean) => {
+    const todo = [start];
+    const seen = new Set(todo);
+    while (todo.length) {
+      const id = todo.pop()!;
+      ids.add(id);
+      if (isMode(id) && (id !== start || !fromStart)) continue;
+      for (const e of flow.edges) {
+        const [a, b] = forward ? [e.from, e.to] : [e.to, e.from];
+        if (a !== id) continue;
+        edges.add(`${e.from}>${e.to}`);
+        if (!seen.has(b)) {
+          seen.add(b);
+          todo.push(b);
+        }
+      }
+    }
+  };
+  if ("node" in seed) {
+    walk(seed.node, false, true);
+    walk(seed.node, true, true);
+  } else {
+    const [from, to] = seed.edge.split(">");
+    edges.add(seed.edge);
+    walk(from!, false, false);
+    walk(to!, true, false);
+  }
+  return { ids, edges };
+}
+
+// Gets whether a mode leads to another element of the Flow or is led to, so that its part of the
+// Flow can open alone.
+export const opensPart = (flow: Flow, mode: string) => flow.edges.some((e) => e.from === modeId(mode) || e.to === modeId(mode));

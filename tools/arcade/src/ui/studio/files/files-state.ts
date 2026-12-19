@@ -36,6 +36,46 @@ export function showFiles(open: boolean): void {
   }
 }
 
+const FOLDERS_KEY = "pinball-arcade-studio-folders";
+const HEIGHT_KEY = "pinball-arcade-studio-files-height";
+// the drawer's height a first unfolding takes, and the least it keeps, px
+export const FILES_HEIGHT_PX = 260;
+export const FILES_MIN_PX = 90;
+
+function stored<T>(key: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : (JSON.parse(v) as T);
+  } catch {
+    return fallback;
+  }
+}
+
+function keep(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // a browser without storage keeps the choice until the page reloads
+  }
+}
+
+// the folders folded, by their path, which this browser remembers
+export const foldedFolders = signal<string[]>(stored(FOLDERS_KEY, []));
+
+export function foldFolder(folder: string): void {
+  const list = foldedFolders.value;
+  foldedFolders.value = list.includes(folder) ? list.filter((f) => f !== folder) : [...list, folder];
+  keep(FOLDERS_KEY, foldedFolders.value);
+}
+
+// the unfolded drawer's height, px, which a drag on its top edge sets
+export const filesHeight = signal<number>(stored(HEIGHT_KEY, FILES_HEIGHT_PX));
+
+export function setFilesHeight(px: number, room: number): void {
+  filesHeight.value = Math.round(Math.max(FILES_MIN_PX, Math.min(Math.max(FILES_MIN_PX, room), px)));
+  keep(HEIGHT_KEY, filesHeight.value);
+}
+
 let next = 0;
 const update = (id: number, change: Partial<Dropped>) => (dropped.value = dropped.value.map((d) => (d.id === id ? { ...d, ...change } : d)));
 

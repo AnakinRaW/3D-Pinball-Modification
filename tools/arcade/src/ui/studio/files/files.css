@@ -3,6 +3,19 @@
 .studio-main {
   position: relative;
 }
+/* the stage and the right panel swapped: the right panel's file in the middle, the stage at the right */
+.studio-main.swapped > :nth-child(3) {
+  grid-column: 5;
+  grid-row: 1;
+}
+.studio-main.swapped > .side {
+  grid-column: 3;
+  grid-row: 1;
+}
+.studio-swap.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .studio-main.over {
   outline: 2px dashed var(--accent);
   outline-offset: -4px;
@@ -19,13 +32,30 @@
   min-height: 0;
 }
 .files-drawer {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  max-height: 55%;
   padding: 8px 16px 10px;
   border-top: 1px solid var(--line);
+}
+/* the drawer's top edge, which a drag moves */
+.files-height {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  height: 8px;
+  cursor: row-resize;
+  z-index: 5;
+}
+.files-height:hover {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+body.dragging-rows {
+  cursor: row-resize;
+  user-select: none;
 }
 .files-bar {
   display: flex;
@@ -49,6 +79,7 @@
   font-variant-numeric: tabular-nums;
 }
 .files-tree {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -57,14 +88,31 @@
   overflow: auto;
 }
 .files-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  text-align: left;
+  cursor: pointer;
   margin: 10px 0 2px;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.06em;
   color: var(--muted);
 }
+.files-head .grow,
+.files-row .grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .files-row {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
   padding: 3px 8px;
   border: 1px solid transparent;
@@ -85,12 +133,6 @@
 .files-row.selected {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-.files-row.error {
-  color: var(--editor-error);
-}
-.files-row.warning {
-  color: var(--editor-warning);
 }
 .files-dropped {
   display: flex;

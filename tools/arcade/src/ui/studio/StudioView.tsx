@@ -4,17 +4,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Model, State } from "../../state";
 import { GameList, GameThumb } from "../Games";
-import { panels, Splitter } from "../Splitter";
+import { panels, Splitter, swapPanels } from "../Splitter";
 import { FilePreview, FilesDrawer, useFileDrop } from "./files/Files";
 import { focus, tab } from "./state";
 import { TABS, tabOf } from "./tabs";
 import { NewGame } from "./tabs/rules/NewGame";
 import { RulesBar } from "./tabs/rules/Rules";
-import { followGame } from "./tabs/rules/rules-state";
+import { followGame, makingGame } from "./tabs/rules/rules-state";
 
 function StudioBar({ state }: { state: State }) {
   const [open, setOpen] = useState(false);
-  const [making, setMaking] = useState(false);
   const header = useRef<HTMLDivElement>(null);
   // A press anywhere outside the picker closes it.
   useEffect(() => {
@@ -41,7 +40,7 @@ function StudioBar({ state }: { state: State }) {
               data-action="new-game"
               onClick={() => {
                 setOpen(false);
-                setMaking(true);
+                makingGame.value = true;
               }}
             >
               + New game
@@ -73,7 +72,10 @@ function StudioBar({ state }: { state: State }) {
       )}
       <span class="grow" />
       <RulesBar />
-      {making && <NewGame state={state} onClose={() => setMaking(false)} />}
+      <button class={`small studio-swap${panels.value.swapped ? " on" : ""}`} data-action="swap-panels" title="Swap the stage and the right panel" onClick={swapPanels}>
+        ⇄
+      </button>
+      {makingGame.value && <NewGame state={state} onClose={() => (makingGame.value = false)} />}
     </div>
   );
 }
@@ -88,7 +90,7 @@ export function StudioView({ model, state }: { model: Model; state: State }) {
     <div class="studio-view">
       <StudioBar state={state} />
       <main
-        class={`features-view resizable studio-main${over ? " over" : ""}`}
+        class={`features-view resizable studio-main${over ? " over" : ""}${panels.value.swapped ? " swapped" : ""}`}
         data-tab={t.key}
         style={{ gridTemplateColumns: `${panels.value.left}px 6px minmax(0, 1fr) 6px ${panels.value.right}px` }}
         {...drop}

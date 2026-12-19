@@ -2,12 +2,14 @@
 // on the stage, and the open file on the right as a form or as its YAML text. Every file opens as
 // text at any time, and the form and the text edit the same file. The bar of the studio carries the
 // check's count of mistakes and warnings and Save while the copy differs from the repository's.
+import { FirmwareSide, FirmwareStage, FirmwareTree } from "./FirmwareRules";
 import "./rules.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Panel } from "../../tabs";
 import { focus } from "../../state";
 import { useUndoKeys } from "../../undo-keys";
-import { counts, markOf, severityOf, shown, type Severity } from "./check";
+import { counts, severityOf, shown, type Finding, type Severity } from "./check";
+import { Mark } from "./Mark";
 import { CardView } from "./CardView";
 import { FlowView } from "./FlowView";
 import { TraceScrubber } from "../trace/Trace";
@@ -28,9 +30,6 @@ export function sectionOfLine(text: string, line: number): string | null {
   }
   return null;
 }
-
-const Mark = ({ s }: { s: Severity | null }) =>
-  s === "error" ? <span class="rules-mark error">✖</span> : s === "warning" ? <span class="rules-mark warning">▲</span> : null;
 
 // the mode's priority as its file gives it, and B for the bonus
 export function modePill(text: string): string {
@@ -80,27 +79,26 @@ export function RulesTree() {
     return () => document.removeEventListener("pointerdown", close);
   }, [menu]);
   const w = workspace.value;
-  if (!w) return <aside class="list studio-controls rules-tree" />;
+  if (!w) return <FirmwareTree />;
   const problems = shown.value;
   const game = w.files["game.yml"] ?? "";
   const path = openPath.value;
   const entry = openEntry.value;
-  // the marks of game.yml's problems, by the section each stands in
-  const sections = new Map<string, Severity>();
+  // game.yml's problems by the section each stands in
+  const sections = new Map<string, Finding[]>();
   for (const p of problems.filter((p) => p.file === "game.yml")) {
     const s = sectionOfLine(game, p.line) ?? "card";
-    if (sections.get(s) !== "error") sections.set(s, severityOf(p));
+    sections.set(s, [...(sections.get(s) ?? []), p]);
   }
-  const row = (label: preact.ComponentChildren, key: string, on: boolean, click: () => void, mark: Severity | null = null, sub = false) => (
+  const of = (...keys: string[]) => keys.flatMap((k) => sections.get(k) ?? []);
+  // A row keeps the stage's view, so a shot picked in the Flow stays in the Flow.
+  const row = (label: preact.ComponentChildren, key: string, on: boolean, click: () => void, marks: Finding[] = [], sub = false) => (
     <button key={key} class={`rules-row${on ? " selected" : ""}${sub ? " sub" : ""}`} data-row={key} onClick={click}>
       {label}
-      <Mark s={mark} />
+      <Mark list={marks} />
     </button>
   );
-  const inGame = (section: string, view?: StageView) => () => {
-    openFile("game.yml", [section]);
-    if (view) stageView.value = view;
-  };
+  const inGame = (section: string) => () => openFile("game.yml", [section]);
   const shots = keysOf(game, ["shots"]);
   const modes = [...modePaths(w.files)].map(([name, p]) => ({ name, path: p, pill: modePill(w.files[p] ?? "") }));
   // the modes by priority, the bonus at the end
@@ -109,16 +107,11 @@ export function RulesTree() {
   return (
     <aside class="list studio-controls rules-tree">
       <div class="rules-head">Game</div>
-      {row("Rule card", "card", atGame && entry[0] !== "shots" && entry[0] !== "variables" && entry[0] !== "settings", inGame("card", "card"), sections.get("card") ?? null)}
-      {row("Shots", "shots", atGame && entry[0] === "shots" && entry.length === 1, inGame("shots", "playfield"), sections.get("shots") ?? sections.get("groups") ?? null)}
-      {shots.map((s) =>
-        row(s, `shot:${s}`, atGame && entry[0] === "shots" && entry[1] === s, () => {
-          openFile("game.yml", ["shots", s]);
-          stageView.value = "playfield";
-        }, null, true),
-      )}
-      {row("Variables", "vars", atGame && entry[0] === "variables", inGame("variables"), sections.get("variables") ?? null)}
-      {row("Settings", "settings", atGame && entry[0] === "settings", inGame("settings"), sections.get("settings") ?? null)}
+      {row("Rule card", "card", atGame && entry[0] !== "shots" && entry[0] !== "variables" && entry[0] !== "settings", inGame("card"), of("card"))}
+      {row("Shots", "shots", atGame && entry[0] === "shots" && entry.length === 1, inGame("shots"), of("shots", "groups"))}
+      {shots.map((s) => row(s, `shot:${s}`, atGame && entry[0] === "shots" && entry[1] === s, () => openFile("game.yml", ["shots", s]), [], true))}
+      {row("Variables", "vars", atGame && entry[0] === "variables", inGame("variables"), of("variables"))}
+      {row("Settings", "settings", atGame && entry[0] === "settings", inGame("settings"), of("settings"))}
       <div class="rules-head">Modes</div>
       {modes.map((m) =>
         row(
@@ -132,7 +125,7 @@ export function RulesTree() {
             openFile(m.path);
             focus.value = m.name;
           },
-          markOf(problems, m.path),
+          problems.filter((p) => p.file === m.path),
         ),
       )}
       <div class="rules-add" ref={menuRef}>
@@ -153,7 +146,7 @@ const VIEWS: [StageView, string][] = [
 
 export function RulesStage(panel: Panel) {
   const w = workspace.value;
-  if (!w) return <div class="stage rules-stage" />;
+  if (!w) return <FirmwareStage state={panel.state} />;
   const view = stageView.value;
   return (
     <div class="stage rules-stage" data-view={view}>
@@ -183,7 +176,7 @@ export function RulesStage(panel: Panel) {
 
 export function RulesSide() {
   const w = workspace.value;
-  if (!w) return null;
+  if (!w) return <FirmwareSide />;
   const path = openPath.value;
   const formable = hasForm(path);
   const mode = formable ? fileView.value : "text";

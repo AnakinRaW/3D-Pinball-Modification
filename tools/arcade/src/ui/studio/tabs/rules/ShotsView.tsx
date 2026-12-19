@@ -1,11 +1,13 @@
 // The game's shots on the playfield. Each shot of game.yml stands as a ring at its place with its
 // name. With + Shot on, a click on a part the ball aims at makes a shot, whose event and lamp come
 // from the machine. While a mode's file is open, the rings show what the mode does: the shots it
-// lights in amber with their color and effect, and the shot whose collection starts it in blue.
+// lights in amber with their color and effect, and the shot whose collection starts it in blue. Every
+// other part the ball aims at stands as well: dashed where a mode takes its event without a shot, such
+// as a bumper or a bell, which a click opens at that line, and faint where the game leaves it alone.
 import { Drawing } from "../../../Drawing";
 import type { Panel } from "../../tabs";
-import { addingShot, fileView, openEntry, openFile, openPath } from "./rules-state";
-import { pointOf, shotOfPart } from "./shot-parts";
+import { addingShot, fileView, openAt, openEntry, openFile, openPath } from "./rules-state";
+import { machineShots, pointOf, shotOfPart, useOfEvent } from "./shot-parts";
 import { setFile, workspace } from "./workspace";
 import { bare } from "./flow";
 import { handlersOf, keysOf, setIn, valueOf } from "./yaml-edit";
@@ -18,6 +20,7 @@ interface ShotEntry {
 }
 
 const RING = 11; // mm, a shot's ring
+const PART_RING = 7; // mm, the ring of a part no shot names
 const LABEL = 8; // mm, the text of its name
 
 // Gets the shots of game.yml by their names.
@@ -98,10 +101,36 @@ export function ShotsView({ model, state }: Panel) {
       openFile("game.yml", ["shots", hit.name]);
       return true;
     }
+    const use = found ? useOfEvent(w.files, found.event) : null;
+    if (use) {
+      openAt(use.path, use.line);
+      return true;
+    }
     return false;
   };
+  // the parts no shot of the game names, with the line of a mode that takes their event
+  const named = new Set(shots.map((s) => s.event));
+  const open = path.startsWith("modes/") ? { [path]: w.files[path] ?? "" } : null;
+  const parts = machineShots()
+    .filter((p) => !named.has(p.event))
+    .map((p) => ({ part: p, use: useOfEvent(w.files, p.event), here: open ? useOfEvent(open, p.event) : null }));
   const marks = (
     <g class="rules-shots">
+      {parts.map(({ part, use, here }) => {
+        const at = pointOf(model.pf, { place: part.place });
+        if (!at) return null;
+        const cls = here ? "takes" : use && !mode ? "event" : "free";
+        return (
+          <g key={part.event} class={`rules-shot part ${cls}`} data-part-shot={part.event}>
+            <circle class="ring" cx={at[0]} cy={at[1]} r={PART_RING} />
+            {cls !== "free" && (
+              <text x={at[0]} y={at[1] - PART_RING - 3} font-size={LABEL * 0.85} text-anchor="middle">
+                {part.event}
+              </text>
+            )}
+          </g>
+        );
+      })}
       {shots.map((s) => {
         const at = pointOf(model.pf, s);
         if (!at) return null;

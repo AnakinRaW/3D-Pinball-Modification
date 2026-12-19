@@ -12,7 +12,8 @@ import { tab } from "../src/ui/studio/state";
 import { fileView, openPath } from "../src/ui/studio/tabs/rules/rules-state";
 import { createWorkspace, setFile, workspace } from "../src/ui/studio/tabs/rules/workspace";
 import { assetBytes, putAsset, removeAsset } from "../src/ui/studio/files/game-assets";
-import { dropFiles, dropped, filesOpen, pickedFile, showFiles, treeOf } from "../src/ui/studio/files/files-state";
+import { dropFiles, dropped, filesHeight, filesOpen, FILES_MIN_PX, foldedFolders, pickedFile, showFiles, treeOf } from "../src/ui/studio/files/files-state";
+import { checked } from "../src/ui/studio/tabs/rules/check";
 import { FilePreview, FilesDrawer } from "../src/ui/studio/files/Files";
 
 const memory = () => {
@@ -43,6 +44,8 @@ afterEach(() => {
   pickedFile.value = null;
   dropped.value = [];
   filesOpen.value = false;
+  foldedFolders.value = [];
+  checked.value = null;
   vi.unstubAllGlobals();
 });
 
@@ -155,6 +158,34 @@ describe("the files of the studio", () => {
     expect([$("[data-file]"), localStorage.getItem("pinball-arcade-studio-files")]).toEqual([null, "closed"]);
     await act(() => dropFiles([new File(["x"], "notes.txt")]));
     expect($(".files-dropped.error")).not.toBeNull();
+  });
+
+  it("marks a file's warnings beside its name, folds a folder with its marks on it, and takes a height", () => {
+    checked.value = { title: "Comet", problems: [{ file: "modes/a.yml", line: 1, column: 1, text: "mode a never ends", severity: "warning", entry: null, also: null, seed: null }], rules: null } as never;
+    show();
+    const row = $('[data-file="modes/a.yml"]')!;
+    expect(row.classList.contains("warning")).toBe(false);
+    expect(row.querySelector('[data-mark="warning"]')).not.toBeNull();
+    act(() => ($('[data-folder="modes"] [data-action="fold-folder"]') as HTMLElement).click());
+    expect($('[data-file="modes/a.yml"]')).toBeNull();
+    expect($('[data-folder="modes"] [data-mark="warning"]')).not.toBeNull();
+    expect(localStorage.getItem("pinball-arcade-studio-folders")).toBe('["modes"]');
+    act(() => ($('[data-folder="modes"] [data-action="fold-folder"]') as HTMLElement).click());
+    expect($('[data-file="modes/a.yml"]')).not.toBeNull();
+    const before = filesHeight.value;
+    act(() => {
+      $('[data-splitter="files"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientY: 500 }));
+      window.dispatchEvent(new MouseEvent("mousemove", { clientY: 440 }));
+      window.dispatchEvent(new MouseEvent("mouseup", {}));
+    });
+    expect(filesHeight.value).toBe(before + 60);
+    expect((root.querySelector(".files-drawer") as HTMLElement).style.height).toBe(`${before + 60}px`);
+    act(() => {
+      $('[data-splitter="files"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientY: 0 }));
+      window.dispatchEvent(new MouseEvent("mousemove", { clientY: 5000 }));
+      window.dispatchEvent(new MouseEvent("mouseup", {}));
+    });
+    expect(filesHeight.value).toBe(FILES_MIN_PX);
   });
 
   it("opens a mode in Rules as its form, any other text there as text, and lists a dropped file it could not take in red", async () => {

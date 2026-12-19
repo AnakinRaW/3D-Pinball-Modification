@@ -17,12 +17,14 @@ import { sources } from "../src/sources";
 import { loadModel } from "../src/state";
 import { cardLines } from "../src/ui/studio/tabs/rules/CardView";
 import { accept, accepted, acceptKey, applyFix, checked, counts, fixOf, loadAccepted, markOf, quotedOf, runCheck, severityOf, type Finding } from "../src/ui/studio/tabs/rules/check";
-import { bare, countId, curveOf, flowOf, litId, modeId, narrowTo } from "../src/ui/studio/tabs/rules/flow";
+import { bare, countId, curveOf, flowOf, litId, modeId, narrowTo, opensPart, pathThrough, type Flow } from "../src/ui/studio/tabs/rules/flow";
+import { fitView, zoomAt } from "../src/ui/studio/tabs/rules/FlowView";
+import { namesFor } from "../src/ui/studio/tabs/rules/Combo";
 import { iconOf } from "../src/ui/studio/tabs/rules/GameForm";
 import { eventsOf, namesOf, optionsAt } from "../src/ui/studio/tabs/rules/names";
 import { folderOf, freeModeName, newGameFiles, RECIPES, recipeFiles, recipeText } from "../src/ui/studio/tabs/rules/recipes";
 import { modePill, sectionOfLine } from "../src/ui/studio/tabs/rules/Rules";
-import { partOfEvent, pointOf, shotOfPart } from "../src/ui/studio/tabs/rules/shot-parts";
+import { machineShots, partOfEvent, pointOf, shotOfPart, useOfEvent } from "../src/ui/studio/tabs/rules/shot-parts";
 import { modeMarks, shotsOf } from "../src/ui/studio/tabs/rules/ShotsView";
 import {
   changedPaths,
@@ -269,6 +271,44 @@ describe("the names the text editor completes", () => {
 });
 
 describe("the Flow", () => {
+  // a chain a > b > c with a branch b > d, and e apart
+  const box = { x: 0, y: 0, w: 10, h: 10 };
+  const chain: Flow = {
+    nodes: ["a", "b", "c", "d", "e"].map((m) => ({ id: modeId(m), mode: m, priority: 10, start: null, column: "play" as const, ...box })),
+    steps: [],
+    edges: [
+      { from: modeId("a"), to: modeId("b"), label: null },
+      { from: modeId("b"), to: modeId("c"), label: null },
+      { from: modeId("b"), to: modeId("d"), label: null },
+    ],
+    base: null,
+    width: 400,
+    height: 200,
+    columns: [],
+  };
+
+  it("brings forward the paths through an element or an edge, and nothing beside them", () => {
+    const viaB = pathThrough(chain, { node: modeId("b") });
+    expect([...viaB.ids].sort()).toEqual([modeId("a"), modeId("b"), modeId("c"), modeId("d")]);
+    const viaEdge = pathThrough(chain, { edge: `${modeId("b")}>${modeId("c")}` });
+    expect([...viaEdge.ids].sort()).toEqual([modeId("b"), modeId("c")]);
+    expect(pathThrough(chain, { node: modeId("a") }).ids.has(modeId("c"))).toBe(false);
+    expect(viaEdge.edges.has(`${modeId("b")}>${modeId("d")}`)).toBe(false);
+    expect(opensPart(chain, "b")).toBe(true);
+    expect(opensPart(chain, "e")).toBe(false);
+  });
+
+  it("fits the Flow into the stage and zooms around the point under the pointer", () => {
+    const fit = fitView(chain, 832, 600);
+    expect(fit.s).toBe(1.25);
+    expect(fit.x).toBe((832 - 400 * 1.25) / 2);
+    expect(fitView(chain, 232, 600).s).toBe(0.8);
+    expect(fitView(chain, 232, 600, true).s).toBeCloseTo(0.5);
+    const z = zoomAt({ s: 1, x: 10, y: 20 }, 2, 110, 120);
+    expect(z).toEqual({ s: 2, x: -90, y: -80 });
+    expect(zoomAt({ s: 1, x: 0, y: 0 }, 100, 0, 0).s).toBe(3);
+  });
+
   it("strips the source and the condition of an event", () => {
     expect(bare("ramp_passed:2")).toBe("ramp_passed");
     expect(bare("shot.scoop.collected {score > 5}")).toBe("shot.scoop.collected");
@@ -449,5 +489,33 @@ describe("the dev server's writer of a game's files", () => {
     expect(existsSync(join(folder, "comet/modes/a.yml"))).toBe(false);
     expect((await post(folder, "/game-files/comet/notes.txt", "x")).status).toBe(404);
     expect((await post(folder, "/game-files/comet/game.yml", "", "GET")).handled).toBe(false);
+  });
+});
+
+describe("the fields that take a name", () => {
+  it("lists every name before the typing, then those holding the text, those starting with it first", () => {
+    const names = ["ball_drained", "ramp_passed", "drain_hit", "ball.ended"];
+    expect(namesFor(names, null)).toEqual(names);
+    expect(namesFor(names, "drain")).toEqual(["drain_hit", "ball_drained"]);
+    expect(namesFor(names, "RAMP")).toEqual(["ramp_passed"]);
+  });
+});
+
+describe("the machine's parts on the playfield", () => {
+  const pf = loadModel(sources).pf;
+
+  it("places the orbit on its sensor, and every bumper and bell on its part", () => {
+    expect(pointOf(pf, { event: "orbit_passed" })).toEqual((pf.items.get("ir-orbit-top") as { point: number[] }).point);
+    for (const event of ["bumper_hit:1", "bumper_hit:2", "bumper_hit:3", "bell_hit:1", "bell_hit:2"]) {
+      const part = machineShots().find((s) => s.event === event)!;
+      expect(pointOf(pf, { place: part.place })).not.toBeNull();
+    }
+  });
+
+  it("finds the first line of a mode that takes an event, by its source or by every source", () => {
+    const files = { "game.yml": "bumper_hit: 1\n", "modes/a.yml": "# bumper_hit:2\non:\n  bumper_hit:2: score += 10\n", "modes/b.yml": "on:\n  bumper_hit: score += 1\n" };
+    expect(useOfEvent(files, "bumper_hit:2")).toEqual({ path: "modes/a.yml", line: 3 });
+    expect(useOfEvent(files, "bumper_hit:3")).toEqual({ path: "modes/b.yml", line: 2 });
+    expect(useOfEvent(files, "bell_hit:1")).toBeNull();
   });
 });

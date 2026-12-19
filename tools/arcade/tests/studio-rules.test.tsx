@@ -16,7 +16,9 @@ import { createState, loadModel, type State } from "../src/state";
 import { focus, tab } from "../src/ui/studio/state";
 import { StudioView } from "../src/ui/studio/StudioView";
 import { accepted, checked } from "../src/ui/studio/tabs/rules/check";
-import { addingShot, checker, fileView, jump, openPath, stageView } from "../src/ui/studio/tabs/rules/rules-state";
+import { addingShot, checker, drill, fileView, jump, openPath, stageView } from "../src/ui/studio/tabs/rules/rules-state";
+import { Combo } from "../src/ui/studio/tabs/rules/Combo";
+import { panels } from "../src/ui/Splitter";
 import { workspace } from "../src/ui/studio/tabs/rules/workspace";
 import { valueOf } from "../src/ui/studio/tabs/rules/yaml-edit";
 
@@ -72,6 +74,7 @@ afterEach(() => {
   accepted.value = new Set();
   focus.value = null;
   addingShot.value = false;
+  drill.value = [];
   vi.unstubAllGlobals();
 });
 
@@ -102,6 +105,28 @@ const newGame = async (title: string, start: "empty" | "starter") => {
 const rows = () => $$(".rules-row").map((r) => r.getAttribute("data-row"));
 
 describe("the Rules tab", () => {
+  it("offers the games and + New game on the stage while no game is picked", () => {
+    act(() => void (state.selectedGame.value = null));
+    expect($('[data-view="choose"] .game-list')).not.toBeNull();
+    click($('[data-action="new-game-stage"]'));
+    expect($('[data-dialog="new-game"]')).not.toBeNull();
+  });
+
+  it.runIf(built)("shows a game of the firmware read only: its modes, the Flow, the card and a mode's handlers", async () => {
+    act(() => void (state.selectedGame.value = "firmware:free-play"));
+    await settle();
+    expect(workspace.value).toBeNull();
+    expect($("[data-read-only]")).not.toBeNull();
+    const modes = rows().filter((r) => r!.startsWith("mode:"));
+    expect(modes.length).toBeGreaterThan(0);
+    click($(`[data-row="${modes[0]}"]`));
+    expect($(".rules-stage .rules-flow")).not.toBeNull();
+    expect($(`[data-mode="${modes[0]!.slice(5)}"]`)).not.toBeNull();
+    click($('.rules-stagebar [data-view="card"]'));
+    expect($(".rules-stage .rules-card")).not.toBeNull();
+    expect($('[data-action="add-mode"]')).toBeNull();
+  });
+
   it("makes a new game from the starter, writes it into the repository and lists its modes by priority", async () => {
     await newGame("Comet Run", "starter");
     expect($('[data-dialog="new-game"]')).toBeNull();
@@ -177,6 +202,63 @@ describe("the Rules tab", () => {
     expect(rows()).toContain("shot:blue");
   });
 
+  it("keeps the stage's view when the tree opens a shot", async () => {
+    await newGame("Comet Run", "empty");
+    const w = workspace.value!;
+    act(() => {
+      workspace.value = { ...w, files: { ...w.files, "game.yml": `${w.files["game.yml"]}shots:\n  blue: {event: "ramp_passed:2"}\n` } };
+      stageView.value = "flow";
+    });
+    click($('[data-row="shot:blue"]'));
+    expect(stageView.value).toBe("flow");
+    expect(openPath.value).toBe("game.yml");
+  });
+
+  it("swaps the stage and the right panel, which the browser remembers", () => {
+    const before = panels.value.swapped;
+    click($('[data-action="swap-panels"]'));
+    expect(panels.value.swapped).toBe(!before);
+    expect($(".studio-main")!.classList.contains("swapped")).toBe(!before);
+    expect(localStorage.getItem("pinball-arcade-studio-panels")).toContain(`"swapped":${!before}`);
+    click($('[data-action="swap-panels"]'));
+    expect(panels.value.swapped).toBe(before);
+  });
+
+  it("marks on the playfield the parts whose event a mode takes without a shot, and opens that line", async () => {
+    await newGame("Comet Run", "empty");
+    const w = workspace.value!;
+    act(() => {
+      workspace.value = { ...w, files: { ...w.files, "modes/pops.yml": "priority: 20\nstart_on: [ball_released]\non:\n  bell_hit: score += 10\n" } };
+    });
+    click($('[data-view="playfield"]'));
+    expect($('[data-part-shot="bell_hit:2"]')?.classList.contains("event")).toBe(true);
+    expect($('[data-part-shot="orbit_passed"]')?.classList.contains("free")).toBe(true);
+    click($('[id="bell-right"]') ?? $('[data-part="bell-right"]'));
+    expect(openPath.value).toBe("modes/pops.yml");
+    expect(jump.value).toMatchObject({ path: "modes/pops.yml", line: 4 });
+  });
+
+  it("lists the names a field takes, narrows them while typing and completes the last of several", () => {
+    const set = vi.fn();
+    act(() => render(<Combo multi value="ball_released" options={["ball_drained", "ramp_passed", "drain_hit"]} onSet={set} />, root));
+    const input = $("[data-combo]") as HTMLInputElement;
+    act(() => {
+      input.focus();
+    });
+    expect($$("[data-combo-list] [data-name]").map((b) => b.getAttribute("data-name"))).toEqual(["ball_drained", "ramp_passed", "drain_hit"]);
+    type(input, "ball_released, drain");
+    expect($$("[data-combo-list] [data-name]").map((b) => b.getAttribute("data-name"))).toEqual(["drain_hit", "ball_drained"]);
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledWith("ball_released, ball_drained");
+    expect($("[data-combo-list]")).toBeNull();
+  });
+
   it("shows the card's lines with the mode that builds them, and the lines no mode builds", async () => {
     await newGame("Comet Run", "starter");
     const w = workspace.value!;
@@ -197,6 +279,37 @@ describe("the Rules tab", () => {
       expect($(".rules-node.base")).not.toBeNull();
     });
 
+    it("opens a mode's part of the Flow and goes back, and brings forward the paths through a mode", async () => {
+      await newGame("Comet Run", "empty");
+      const w = workspace.value!;
+      act(() => {
+        workspace.value = {
+          ...w,
+          files: {
+            ...w.files,
+            "modes/comet.yml": "priority: 30\nstart_on: [ball_released]\non:\n  ramp_passed: complete\n",
+            "modes/final.yml": "priority: 60\nstart_on: [mode.comet.completed]\non:\n  ramp_passed: complete\n",
+            "modes/lone.yml": "priority: 40\nstart_on: [scoop_hit]\non:\n  ramp_passed: score += 1\n",
+          },
+        };
+      });
+      await settle();
+      stageView.value = "flow";
+      await act(async () => {});
+      expect($('[data-open="comet"]')).not.toBeNull();
+      expect($('[data-open="lone"]')).toBeNull();
+      click($('[data-node="final"]'));
+      expect($('[data-node="comet"]')!.classList.contains("faded")).toBe(false);
+      expect($('[data-node="lone"]')!.classList.contains("faded")).toBe(true);
+      click($('[data-open="final"]'));
+      expect(drill.value).toEqual(["final"]);
+      expect($$(".rules-node:not(.base)").map((n) => n.getAttribute("data-node")).sort()).toEqual(["comet", "final"]);
+      expect($('[data-node="final"]')!.classList.contains("opened")).toBe(true);
+      click($('[data-crumb="all"]'));
+      expect(drill.value).toEqual([]);
+      expect($('[data-node="lone"]')).not.toBeNull();
+    });
+
     it("counts a mistake in the bar, marks the mode in the tree and opens it at its place", async () => {
       await newGame("Comet Run", "starter");
       await settle();
@@ -209,6 +322,14 @@ describe("the Rules tab", () => {
 
       expect($(".rules-probs")!.getAttribute("data-problems")).toBe("1/0");
       expect($('[data-row="mode:bonus"] .rules-mark.error')).not.toBeNull();
+      act(() => {
+        $('[data-row="mode:bonus"] .rules-mark')!.dispatchEvent(new MouseEvent("mouseenter"));
+      });
+      expect($("[data-tip]")?.textContent).toContain("modes/bonus.yml:5");
+      openPath.value = "game.yml";
+      click($('[data-row="mode:bonus"] .rules-mark'));
+      expect(openPath.value).toBe("modes/bonus.yml");
+      expect(jump.value).toMatchObject({ path: "modes/bonus.yml", line: 5 });
       click($(".rules-probs .e"));
       expect(openPath.value).toBe("modes/bonus.yml");
       expect(jump.value).toMatchObject({ path: "modes/bonus.yml", line: 5 });

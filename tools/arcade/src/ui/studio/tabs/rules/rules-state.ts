@@ -6,7 +6,7 @@ import { computed, effect, signal } from "@preact/signals";
 import type { LocalDir } from "../../../../link/transfer";
 import { addFolderGames } from "../../../../model/folder-games";
 import { readGame, type GameEntry } from "../../../../model/games";
-import { loadGameCheck, type GameCheckModule } from "../../../../sim/game-check";
+import { checkGame, loadGameCheck, type GameCheckModule } from "../../../../sim/game-check";
 import { sources } from "../../../../sources";
 import type { Model, State } from "../../../../state";
 import { focus } from "../../state";
@@ -22,6 +22,10 @@ export const openPath = signal("game.yml");
 // the entry picked in the open file, such as ["shots", "blue"], which the form shows and the text marks
 export const openEntry = signal<EntryPath>([]);
 export const stageView = signal<StageView>("card");
+// the dialog of a new game is open
+export const makingGame = signal(false);
+// the modes whose part of the Flow is open, the last one shown, empty for the whole Flow
+export const drill = signal<string[]>([]);
 export const fileView = signal<FileView>("text");
 // the line of the rule card that narrows the Flow, by its place, null for the whole game
 export const feature = signal<number | null>(null);
@@ -89,14 +93,17 @@ export function followGame(model: Model, state: State, delayMs = 150): () => voi
   const stopOpen = effect(() => {
     const game = state.game.value;
     // the effect follows the game alone, so a working copy made in place of the picked game stays
+    // A game of the firmware has no files, and Rules shows the rules it carries.
     if (!game || game.source === "firmware" || game.locked) {
       if (workspace.peek()) workspace.value = null;
-      checked.value = null;
+      const m = checker.value;
+      checked.value = game?.source === "firmware" && m ? checkGame(m, game) : null;
       return;
     }
     if (workspace.peek()?.key === game.key) return;
     openWorkspace(game, assetsOf(game));
     accepted.value = loadAccepted(game.id);
+    drill.value = [];
     focus.value = null;
     openFile("game.yml");
     feature.value = null;

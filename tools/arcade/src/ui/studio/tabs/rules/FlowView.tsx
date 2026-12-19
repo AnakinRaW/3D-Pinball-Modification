@@ -1,19 +1,32 @@
 // The Flow on the stage: the modes as nodes in the columns of a ball's start, the play and a ball's
 // end, the steps between them as pills, and the edges from what raises an event to what takes it. The
-// base mode runs below as a band. A feature of the rule card narrows the Flow to its part, and the
-// check's marks stand on the modes. A click on a mode opens its file, a click on a step its line.
-import { useEffect, useRef, useState } from "preact/hooks";
+// base mode runs below as a band. A feature of the rule card or a mode's part narrows the Flow, and
+// the check's marks stand on the modes. A click on a mode opens its file, a click on a step its line,
+// and either brings forward the paths through it. The Flow zooms with a pinch or Ctrl and the wheel,
+// and moves with the wheel, two fingers or a drag.
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { focus } from "../../state";
-import { markOf, shown } from "./check";
+import { checked, shown } from "./check";
 import { cardLines } from "./CardView";
-import { curveOf, flowOf, narrowTo, SIZE, type Flow, type FlowStep } from "./flow";
-import { checked } from "./check";
-import { feature, openAt, openFile, openPath } from "./rules-state";
+import { curveOf, flowOf, narrowTo, opensPart, pathThrough, SIZE, type Flow, type FlowStep } from "./flow";
+import { Mark } from "./Mark";
+import { drill, feature, openAt, openFile, openPath } from "./rules-state";
 import { moment } from "./trace-state";
 import { workspace } from "./workspace";
 
-// the smallest scale the Flow is drawn at
-const MIN_SCALE = 0.8;
+// the scales the Flow zooms between, the largest one a fit takes, and the least a new Flow opens at,
+// whose words still read
+const MIN_SCALE = 0.2;
+const MAX_SCALE = 3;
+const FIT_MAX = 1.25;
+const READ_SCALE = 0.8;
+// the factor a button's zoom step takes, and the zoom a pixel of the wheel's travel gives
+const ZOOM_STEP = 1.25;
+const WHEEL_ZOOM = 0.01;
+// the room a fit leaves around the Flow, px
+const FIT_PAD = 16;
+// the travel of a press, px, that makes it a drag instead of a click
+const DRAG_PX = 4;
 
 // the last Flow that could be drawn, which stands while a mistake keeps the loader from reading the rules
 let lastFlow: Flow | null = null;
@@ -41,11 +54,21 @@ function Chips() {
   if (lines.length === 0) return null;
   return (
     <span class="rules-chips">
-      <button class={`rules-feat${feature.value === null ? " on" : ""}`} onClick={() => (feature.value = null)}>
+      <button
+        class={`rules-feat${feature.value === null ? " on" : ""}`}
+        onClick={() => {
+          feature.value = null;
+          drill.value = [];
+        }}
+      >
         All
       </button>
       {lines.map((l, i) => (
-        <button key={i} class={`rules-feat${feature.value === i ? " on" : ""}`} data-feature={i} onClick={() => (feature.value = feature.value === i ? null : i)}>
+        <button key={i} class={`rules-feat${feature.value === i ? " on" : ""}`} data-feature={i} onClick={() => {
+            feature.value = feature.value === i ? null : i;
+            drill.value = [];
+          }}
+        >
           {l.title}
         </button>
       ))}
@@ -53,35 +76,144 @@ function Chips() {
   );
 }
 
+interface View {
+  s: number;
+  x: number;
+  y: number;
+}
+
+const clamp = (s: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+
+// Gets the view a Flow opens at in a stage of a size: across the stage's width, at a scale whose words
+// still read, centered where it fits. whole fits the height as well, at any scale.
+export function fitView(flow: Flow, w: number, h: number, whole = false): View {
+  const across = (w - FIT_PAD * 2) / flow.width;
+  const s = clamp(whole ? Math.min(FIT_MAX, across, (h - FIT_PAD * 2) / flow.height) : Math.min(FIT_MAX, Math.max(READ_SCALE, across)));
+  return { s, x: Math.max(FIT_PAD, (w - flow.width * s) / 2), y: FIT_PAD };
+}
+
+// Gets the view zoomed by a factor around a point of the stage, which stays where it is.
+export function zoomAt(v: View, factor: number, px: number, py: number): View {
+  const s = clamp(v.s * factor);
+  const k = s / v.s;
+  return { s, x: px - (px - v.x) * k, y: py - (py - v.y) * k };
+}
+
+// The modes whose part is open, as links back to the whole Flow and to each part before.
+function Crumbs() {
+  const list = drill.value;
+  if (!list.length) return null;
+  return (
+    <div class="rules-crumbs" data-crumbs>
+      <button data-crumb="all" onClick={() => (drill.value = [])}>
+        ← All
+      </button>
+      {list.map((m, i) => (
+        <button key={i} data-crumb={m} class={i === list.length - 1 ? "on" : ""} onClick={() => (drill.value = list.slice(0, i + 1))}>
+          › {m}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function FlowView() {
   const host = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [view, setView] = useState<View | null>(null);
+  // the paths brought forward, from a click on an element or an edge
+  const [path, setPath] = useState<{ ids: Set<string>; edges: Set<string> } | null>(null);
+  const press = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const measure = () => setWidth(el.clientWidth);
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
     measure();
     const o = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     o?.observe(el);
-    return () => o?.disconnect();
+    // A pinch on a trackpad arrives as the wheel with Ctrl, and zooms. The wheel alone moves the Flow,
+    // as two fingers on a trackpad do.
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      setView((v) => {
+        if (!v) return v;
+        if (e.ctrlKey || e.metaKey) return zoomAt(v, Math.exp(-e.deltaY * WHEEL_ZOOM), e.clientX - r.left, e.clientY - r.top);
+        return { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY };
+      });
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      o?.disconnect();
+      el.removeEventListener("wheel", wheel);
+    };
   }, []);
   const whole = currentFlow();
   const problems = shown.value;
   const lines = cardLines(workspace.value?.files["game.yml"] ?? "");
   const line = feature.value === null ? null : lines[feature.value];
-  // a feature of the card lays out the part of the Flow that builds it
-  const keep = whole && line ? narrowTo(whole, line.explore, line.shots) : null;
+  // the mode whose part is open, while the whole Flow still holds it
+  const opened = drill.value.at(-1) ?? null;
+  const inWhole = !!opened && !!whole?.nodes.some((n) => n.mode === opened);
+  // a feature of the card or a mode's part lays out the part of the Flow that builds it
+  const keep = whole && inWhole ? narrowTo(whole, opened, []) : whole && line ? narrowTo(whole, line.explore, line.shots) : null;
   const rules = checked.value?.rules;
   const flow = keep && rules ? flowOf(rules, keep) : whole;
   const now = moment.value;
-  // the Flow fits the stage's width down to a size whose words still read, and scrolls beyond it
-  const scale = flow && width ? Math.max(MIN_SCALE, Math.min(1.25, (width - 8) / flow.width)) : 1;
+  // A new part, feature or game fits the Flow into the stage again, and an edit keeps the view.
+  const shownKey = `${workspace.value?.key ?? ""}|${feature.value}|${drill.value.join(">")}`;
+  useLayoutEffect(() => {
+    if (flow && size.w > 0 && size.h > 0) setView(fitView(flow, size.w, size.h));
+    setPath(null);
+  }, [shownKey, size.w > 0 && size.h > 0, !!flow]);
   if (!flow) return <div class="rules-flow" ref={host} />;
+  const v = view ?? { s: 1, x: FIT_PAD, y: FIT_PAD };
   const baseY = flow.height - SIZE.base - 4;
+  const faded = (id: string) => (path && !path.ids.has(id) ? " faded" : "");
+  const bring = (seed: { node: string } | { edge: string }) => setPath(pathThrough(flow, seed));
+  const zoomBy = (f: number) => setView((x) => (x ? zoomAt(x, f, size.w / 2, size.h / 2) : x));
   return (
-    <div class="rules-flow" ref={host}>
-      <div style={{ width: `${flow.width * scale}px`, height: `${flow.height * scale}px` }}>
-      <div class="rules-flow-inner" style={{ width: `${flow.width}px`, height: `${flow.height}px`, transform: `scale(${scale})` }}>
+    <div
+      class="rules-flow"
+      ref={host}
+      onPointerDown={(e) => {
+        if ((e.target as Element).closest("button, .rules-zoom, .rules-crumbs, .rules-hit")) return;
+        press.current = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y, moved: false };
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const p = press.current;
+        if (!p) return;
+        const dx = e.clientX - p.x;
+        const dy = e.clientY - p.y;
+        if (!p.moved && Math.hypot(dx, dy) < DRAG_PX) return;
+        p.moved = true;
+        setView((x) => (x ? { ...x, x: p.vx + dx, y: p.vy + dy } : x));
+      }}
+      onPointerUp={() => {
+        const p = press.current;
+        press.current = null;
+        // a click on the empty stage lets the paths go back
+        if (p && !p.moved) setPath(null);
+      }}
+    >
+      <Crumbs />
+      <div class="rules-zoom">
+        <button data-action="zoom-out" onClick={() => zoomBy(1 / ZOOM_STEP)}>
+          −
+        </button>
+        <button data-action="zoom-fit" data-figure="zoom" onClick={() => size.w && setView(fitView(flow, size.w, size.h, true))}>
+          {Math.round(v.s * 100)} %
+        </button>
+        <button data-action="zoom-in" onClick={() => zoomBy(ZOOM_STEP)}>
+          +
+        </button>
+      </div>
+      <div
+        class="rules-flow-inner"
+        data-scale={v.s.toFixed(3)}
+        style={{ width: `${flow.width}px`, height: `${flow.height}px`, transform: `translate(${v.x}px, ${v.y}px) scale(${v.s})` }}
+      >
         {flow.columns.map((c) => (
           <div key={c.column} class="rules-colhead" style={{ left: `${c.x}px`, width: `${c.w}px` }}>
             {c.column === "start" ? "Ball start" : c.column === "play" ? "Play" : "Ball end"}
@@ -98,41 +230,66 @@ export function FlowView() {
           {flow.edges.map((e, i) => {
             const c = curveOf(flow, e);
             if (!c) return null;
+            const key = `${e.from}>${e.to}`;
             // a wire out of a mode that ended in the traced moment fades with it
-            const faded = !!now && e.from.startsWith("mode:") && now.ended.has(e.from.slice(5));
-            return <path key={i} d={c.d} class={`rules-wire${faded ? " dim" : ""}`} marker-end={`url(#rules-arrow-${faded ? "dim" : "blue"})`} data-edge={`${e.from}>${e.to}`} />;
+            const dim = !!now && e.from.startsWith("mode:") && now.ended.has(e.from.slice(5));
+            const on = path?.edges.has(key);
+            return (
+              <g key={i} class={path && !on ? "faded" : on ? "on" : ""}>
+                <path d={c.d} class={`rules-wire${dim ? " dim" : ""}`} marker-end={`url(#rules-arrow-${dim ? "dim" : "blue"})`} data-edge={key} />
+                <path d={c.d} class="rules-hit" data-hit={key} onClick={() => bring({ edge: key })} />
+              </g>
+            );
           })}
         </svg>
         {flow.edges.map((e, i) => {
           const c = e.label ? curveOf(flow, e) : null;
+          const key = `${e.from}>${e.to}`;
           return c ? (
-            <span key={i} class="rules-elabel" style={{ left: `${c.mid[0] + 26}px`, top: `${c.mid[1]}px` }}>
+            <span key={i} class={`rules-elabel${path && !path.edges.has(key) ? " faded" : ""}`} style={{ left: `${c.mid[0] + 26}px`, top: `${c.mid[1]}px` }}>
               {e.label}
             </span>
           ) : null;
         })}
         {flow.nodes.map((n) => {
-          const path = `modes/${n.mode}.yml`;
-          const mark = markOf(problems, path);
+          const file = `modes/${n.mode}.yml`;
+          const marks = problems.filter((p) => p.file === file);
+          const mark = marks.length ? (marks.some((p) => p.severity !== "warning") ? "error" : "warning") : null;
           const state = now?.running.has(n.mode) ? " run" : now?.ended.has(n.mode) ? " ended" : "";
+          // a mode that leads on or is led to opens its part, unless that part is the one open
+          const part = whole && n.mode !== opened && opensPart(whole, n.mode);
           return (
             <button
               key={n.id}
               data-mode={n.mode}
-              class={`rules-node${openPath.value === path ? " selected" : ""}${mark ? ` ${mark}` : ""}${state}`}
+              class={`rules-node${openPath.value === file ? " selected" : ""}${mark ? ` ${mark}` : ""}${state}${part ? " opens" : ""}${n.mode === opened ? " opened" : ""}${faded(n.id)}`}
               data-node={n.mode}
               style={{ left: `${n.x}px`, top: `${n.y}px`, width: `${n.w}px`, height: `${n.h}px` }}
               onClick={() => {
-                openFile(path);
+                openFile(file);
                 focus.value = n.mode;
+                bring({ node: n.id });
               }}
+              onDblClick={() => part && (drill.value = [...drill.value, n.mode])}
             >
-              {mark && <span class={`rules-badge ${mark}`}>{mark === "error" ? "✖" : "▲"}</span>}
+              <Mark list={marks} cls="rules-badge" />
               <span class="t">
                 <span class="rules-pr">{n.priority}</span>
                 {n.mode}
               </span>
               {n.start && <span class="rules-ev">{n.start}</span>}
+              {part && (
+                <span
+                  class="rules-open"
+                  data-open={n.mode}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    drill.value = [...drill.value, n.mode];
+                  }}
+                >
+                  ›
+                </span>
+              )}
             </button>
           );
         })}
@@ -141,10 +298,13 @@ export function FlowView() {
           return (
             <button
               key={s.id}
-              class={`rules-step ${s.kind}`}
+              class={`rules-step ${s.kind}${faded(s.id)}`}
               data-step={s.id}
               style={{ left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px` }}
-              onClick={() => openStep(s)}
+              onClick={() => {
+                openStep(s);
+                bring({ node: s.id });
+              }}
             >
               {s.kind === "count" ? (
                 <>
@@ -159,21 +319,22 @@ export function FlowView() {
         })}
         {flow.base && (
           <button
-            class={`rules-node base${openPath.value === `modes/${flow.base}.yml` ? " selected" : ""}${markOf(problems, `modes/${flow.base}.yml`) ? ` ${markOf(problems, `modes/${flow.base}.yml`)}` : ""}`}
+            class={`rules-node base${openPath.value === `modes/${flow.base}.yml` ? " selected" : ""}`}
             data-node={flow.base}
             style={{ left: "0px", top: `${baseY}px`, width: `${flow.width}px`, height: `${SIZE.base}px` }}
             onClick={() => {
               openFile(`modes/${flow.base}.yml`);
               focus.value = flow.base;
+              setPath(null);
             }}
           >
+            <Mark list={problems.filter((p) => p.file === `modes/${flow.base}.yml`)} cls="rules-badge" />
             <span class="t">
               <span class="rules-pr">0</span>
               {flow.base}
             </span>
           </button>
         )}
-      </div>
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ import { studio } from "../src/ui/studio/tabs/lights/Lights";
 import { focus, tab as studioTab } from "../src/ui/studio/state";
 import { createWorkspace, workspace } from "../src/ui/studio/tabs/rules/workspace";
 import { filesOpen, pickedFile } from "../src/ui/studio/files/files-state";
-import { panels, PANEL_MAX_PX, PANEL_MIN_PX } from "../src/ui/Splitter";
+import { panelMaxPx, panels, PANEL_MIN_PX } from "../src/ui/Splitter";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { FIGURES as f } from "../src/model/current";
 import { FIRMWARE_GAMES, gamesFromFiles } from "../src/model/games";
@@ -553,7 +553,7 @@ describe.runIf(built)("the studio", () => {
       window.dispatchEvent(new MouseEvent("mousemove", { clientX: 360 }));
       window.dispatchEvent(new MouseEvent("mouseup", {}));
     });
-    expect(panels.value.left).toBe(Math.min(PANEL_MAX_PX, before + 60));
+    expect(panels.value.left).toBe(Math.min(panelMaxPx("left"), before + 60));
     expect(
       ($(".features-view") as HTMLElement).style.gridTemplateColumns,
     ).toContain(`${panels.value.left}px`);

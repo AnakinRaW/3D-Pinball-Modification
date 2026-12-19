@@ -1,33 +1,53 @@
 // The widths of the studio's side panels, which a drag on the bar between a panel and the drawing
-// changes. This browser remembers them.
+// changes, and whether the stage and the right panel swap their places. This browser remembers them.
 import { signal } from "@preact/signals";
 
 export const PANEL_MIN_PX = 220;
-export const PANEL_MAX_PX = 560;
+// the width the middle column keeps while a side panel grows, and the two bars beside it
+export const MIDDLE_MIN_PX = 320;
+const BARS_PX = 12;
 const KEY = "pinball-arcade-studio-panels";
 
-function stored(): { left: number; right: number } {
+interface Panels {
+  left: number;
+  right: number;
+  swapped: boolean;
+}
+
+function stored(): Panels {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (v && typeof v.left === "number" && typeof v.right === "number") return v;
+    if (v && typeof v.left === "number" && typeof v.right === "number") return { left: v.left, right: v.right, swapped: v.swapped === true };
   } catch {
     // no storage, or nothing stored
   }
-  return { left: 300, right: 380 };
+  return { left: 300, right: 380, swapped: false };
 }
 
-export const panels = signal(stored());
+export const panels = signal<Panels>(stored());
 
-const fit = (px: number) => Math.round(Math.min(PANEL_MAX_PX, Math.max(PANEL_MIN_PX, px)));
-
-// Sets a panel's width, held between PANEL_MIN_PX and PANEL_MAX_PX, and remembers both widths.
-export function setPanel(side: "left" | "right", px: number) {
-  panels.value = { ...panels.value, [side]: fit(px) };
+function remember() {
   try {
     localStorage.setItem(KEY, JSON.stringify(panels.value));
   } catch {
     // a browser without storage keeps the widths until the page reloads
   }
+}
+
+// Gets the widest a side panel grows: what the window leaves beside the other panel and the middle.
+export const panelMaxPx = (side: "left" | "right") =>
+  Math.max(PANEL_MIN_PX, window.innerWidth - panels.value[side === "left" ? "right" : "left"] - MIDDLE_MIN_PX - BARS_PX);
+
+// Sets a panel's width, held between PANEL_MIN_PX and panelMaxPx(), and remembers both widths.
+export function setPanel(side: "left" | "right", px: number) {
+  panels.value = { ...panels.value, [side]: Math.round(Math.min(panelMaxPx(side), Math.max(PANEL_MIN_PX, px))) };
+  remember();
+}
+
+// Swaps the stage and the right panel, so the right panel's file takes the middle.
+export function swapPanels() {
+  panels.value = { ...panels.value, swapped: !panels.value.swapped };
+  remember();
 }
 
 // The bar between a side panel and the drawing. A drag moves it, a double click restores the panel's
