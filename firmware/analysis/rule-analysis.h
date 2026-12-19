@@ -267,6 +267,23 @@ private:
 
     // The stacking, the balls and the card.
     bool canRunTogether(uint8_t a, uint8_t b) const;
+    /// Finds the pairs of modes whose starts keep each from starting while the other runs.
+    void findApart();
+    /// Gets the modes during whose run @p mode cannot start, a bit for each mode.
+    uint64_t neverStartsDuring(uint8_t mode, const uint64_t* startsIn) const;
+    /// Gets the modes a line starts, a bit for each mode, none for a line that starts none.
+    ///
+    /// @param known  Turns false where the line starts a mode the analysis cannot name.
+    uint64_t startedBy(const Line& line, bool& known) const;
+    /// Gets the mode whose run a part of a condition reads as "mode.<name>.running", UINT8_MAX
+    /// for any other text.
+    uint8_t runningMode(const char* text, size_t length) const;
+    /// Gets the modes during whose run a condition cannot hold, a bit for each mode.
+    ///
+    /// @return  The modes that one of its parts joined by "and" reads as "not mode.<name>.running"
+    ///          or "mode.<name>.running == 0", none for UINT16_MAX or a condition with an "or" at
+    ///          its top.
+    uint64_t guardsOf(uint16_t line) const;
     bool alwaysRuns(uint8_t mode);
     uint8_t priority(uint8_t mode) const;
     bool needs(uint8_t mode, EventId id, char* what, size_t room);
@@ -324,6 +341,7 @@ private:
     bool awarded[GameDefinition::OBJECTS + GameDefinition::MODES] = {};
     bool hurried[GameDefinition::OBJECTS + GameDefinition::MODES] = {};
     uint8_t litBy[GameDefinition::OBJECTS + GameDefinition::MODES][MODE_BYTES] = {};
+    uint64_t apart[GameDefinition::MODES] = {};         // a bit for each mode it never runs with
     bool written[VariableStore::VARIABLES] = {};        // a line that runs or a hurry-up changes it
     bool unknownWrite[VariableStore::VARIABLES] = {};   // to a value the analysis cannot list
     bool raisesRaised[GameInterpreter::RAISED] = {};
