@@ -10,6 +10,10 @@
 //   reset-moving  a movement that reset() came into counts for nothing, and its rest starts the
 //                 next one
 //   other-events  ROTOR_MOVED is taken without an event, and any other event goes on
+//   rocking       without setShot(), rests short of 30° from the start give no shot, also when
+//                 the reading moved far between them, and a turn past it gives one
+//   pieces        rests short of the set angle keep the reference, so a slow turn in pieces adds
+//                 up to one shot with its whole angle
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -24,6 +28,7 @@ constexpr uint32_t T_US = 1234567;      // the time of the events
 constexpr uint16_t SHOT_DEG = 30;       // shot: the set angle
 constexpr uint32_t AT_SHOT = 341;       // shot: 29.97°, which rounds to the set angle
 constexpr uint32_t SHORT = 335;         // shot: 29.44°, which rounds below it
+constexpr uint32_t PIECE = 114;         // pieces: 10.02°, a third of the set angle
 constexpr int32_t START = 5000;         // first-rest: the driver's position at the start
 constexpr int32_t BEFORE_WRAP = -100;   // first-rest: a start just below the positions' wrap
 
@@ -71,6 +76,39 @@ static void testShot() {
     noShot(lion, at += SHORT);
 }
 
+static void testRocking() {
+    RotatingSeaLion lion;
+    lion.begin(0);
+    PinballEvents out;
+    // The rod's play moves the reading by up to a quarter turn and back, and it rests a few steps
+    // off each time.
+    const int32_t rests[] = {12, -26, 49, -36, 24};
+    for (const int32_t r : rests) {
+        TEST_ASSERT_TRUE(
+            lion.translate(event(DriverEventType::ROTOR_MOVED, uint32_t(r) + QUARTER), out));
+        TEST_ASSERT_EQUAL(0, out.count);
+        noShot(lion, uint32_t(r));
+    }
+    // A rest just short of the default angle from the start gives no shot, half a turn one.
+    TEST_ASSERT_EQUAL_UINT16(SHOT_DEG, RotatingSeaLion::SHOT_DEG);
+    noShot(lion, SHORT);
+    shot(lion, HALF, 180);
+}
+
+static void testPieces() {
+    RotatingSeaLion lion;
+    lion.begin(0);
+    lion.setShot(SHOT_DEG);
+    // A slow turn rests three times on the way. The pieces short of the set angle add up, and the
+    // shot carries the whole angle from the last shot.
+    noShot(lion, PIECE);
+    noShot(lion, 2 * PIECE);
+    shot(lion, 3 * PIECE, 30);
+    noShot(lion, 3 * PIECE + PIECE);
+    shot(lion, 3 * PIECE + QUARTER, 90);
+    TEST_ASSERT_EQUAL_INT32(0, lion.turns());
+}
+
 static void testFirstRest() {
     RotatingSeaLion lion;
     lion.begin(START);
@@ -106,8 +144,7 @@ static void testTurns() {
     // A movement short of the set angle adds nothing to the turns.
     lion.setShot(SHOT_DEG);
     rest(lion, at += SHORT);
-    rest(lion, at += SHORT);
-    rest(lion, at += SHORT);
+    rest(lion, at -= SHORT);
     TEST_ASSERT_EQUAL_INT32(1, lion.turns());
 
     // reset() clears the turns and the progress toward the next, so three quarters complete none.
@@ -162,5 +199,7 @@ int main() {
     RUN_TEST(testTurns);
     RUN_TEST(testResetMoving);
     RUN_TEST(testOtherEvents);
+    RUN_TEST(testRocking);
+    RUN_TEST(testPieces);
     return UNITY_END();
 }

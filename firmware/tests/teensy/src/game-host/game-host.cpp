@@ -1,8 +1,10 @@
 // The game-host program of docs/firmware/testing.md. Its tests run the game host and the host's
-// screens on the Teensy with three test games: RED and GREEN show a full-screen picture of their
+// screens on the Teensy with four test games: RED and GREEN show a full-screen picture of their
 // color, SHOW plays music and a small film, and each counts up a number on the overlay while it
-// runs.
+// runs. SAVE reads a file in start() and writes it in end().
 //
+//   saved-data   a test game writes a file in end(), and after a restart it reads what it wrote
+//                in start()
 //   boot-film    the boot film plays once with its sound, and without its files the host is ready
 //                at once (asks at the bench)
 //   switch       a game switched to while the first one's picture loads shows its picture whole,
@@ -26,12 +28,16 @@
 //   card-pulled  a pulled card stops the music and the film while the game counts on, fails
 //                every request at once and counts as failed until it is back. It then reads again,
 //                and the storage task leaves a quarter of its stack untouched (asks at the bench)
+//   fault-list   a rotary sensor unplugged during a game lights its tile in the menu's warning
+//                lights red, and green once it is back, while the game runs on (asks at the bench)
 //
 // Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
-// pin-assignment.md gives them, and the card with the boot film at its root. card-lights first
+// pin-assignment.md gives them, and the card with the boot film at its root. fault-list needs the
+// rotary sensor on Wire. card-lights first
 // sends black to every LED a chain can hold, then lights LEDs 0 to 2 of chain A dimly in red, green
 // and blue a second apart, then all three dark. No other LED lights. The tests write their
 // pictures, their music and their film to /games/tests/ and their config to /tests/game-host/.
+// saved-data needs the card alone.
 
 #include <Arduino.h>
 // FastLED takes Arduino's macros, which arduino_freertos.h behind <mutex> in config.h hides, so the
@@ -48,6 +54,7 @@
 #include "core/clock.h"
 #include "core/event-queue.h"
 #include "drivers/display.h"
+#include "drivers/magnetic-rotary.h"
 #include "drivers/storage.h"
 #include "drivers/touch.h"
 #include "game/card-games.h"
@@ -222,11 +229,17 @@ constexpr uint32_t EVENT_EVERY_MS = 20;   // a tap or a switch every 20 ms, far 
 constexpr uint32_t TOGGLE_EVERY = 5;      // every fifth event moves the toggle switch
 constexpr uint32_t US_PER_MS = 1000;
 constexpr size_t TIMES_CHARS = 160;
+// saved-data: the file the test game saves in its directory, and its text
+constexpr char SAVED_FILE[] = "saved.txt";
+constexpr char SAVED_PATH[] = "/games/tests/saved.txt";
+constexpr char SAVED_TEXT[] = "written in end()";
+constexpr size_t SAVED_CHARS = 32;   // more than SAVED_TEXT holds
 
 using test::backlight;
 using test::display;
 using test::files;
 using test::lighting;
+using test::rotary;
 using test::screen;
 using test::seaLion;
 using test::sounds;
@@ -328,6 +341,63 @@ private:
     uint32_t countedMs = 0;
 };
 
+/// A test game that reads its file in start() and writes SAVED_TEXT into it in end(). Its play
+/// ends at once.
+class SaveGame : public Game {
+public:
+    const char* id() const override { return media::GAME; }
+    const char* title() const override { return "SAVE"; }
+    uint8_t players() const override { return 1; }
+    int64_t score(uint8_t) const override { return 0; }
+    void start(Machine& m) override {
+        machine = &m;
+        phase = Phase::INTRO;
+        memset(readText, 0, sizeof readText);
+        m.files.open(SAVED_FILE).read(0, readText, sizeof readText - 1, readRequest);
+    }
+    void play() override { phase = Phase::PLAY; }
+    void end() override {
+        phase = Phase::POST_GAME;
+        machine->files.open(SAVED_FILE).rewrite(SAVED_TEXT, strlen(SAVED_TEXT), writeRequest);
+        wrote = true;
+    }
+    void stop() override { phase = Phase::STOPPED; }
+    void event(const PinballEvent&) override {}
+    void update(uint32_t) override {}
+    bool done() const override {
+        switch (phase) {
+        case Phase::INTRO:
+            return readRequest.ended();
+        case Phase::PLAY:
+            return true;
+        case Phase::POST_GAME:
+            return writeRequest.ended();
+        default:
+            return false;
+        }
+    }
+
+    /// Gets whether the read of start() has ended.
+    bool readEnded() const { return readRequest.ended(); }
+    /// Gets the status of the read of start().
+    FileStatus readStatus() const { return readRequest.status(); }
+    /// Gets what the read of start() brought, ended by a zero.
+    const char* text() const { return readText; }
+    /// Gets whether the write of end() has ended.
+    bool writeEnded() const { return wrote && writeRequest.ended(); }
+    /// Gets the status of the write of end().
+    FileStatus writeStatus() const { return writeRequest.status(); }
+
+private:
+    enum class Phase : uint8_t { STOPPED, INTRO, PLAY, POST_GAME };
+    Machine* machine = nullptr;
+    Phase phase = Phase::STOPPED;
+    FileRequest readRequest;
+    FileRequest writeRequest;
+    bool wrote = false;
+    char readText[SAVED_CHARS];
+};
+
 // The program's objects lie in the PSRAM, since the firmware's code fills RAM1. Each has a
 // constructor that runs at the start.
 EXTMEM ColorGame red("RED", "host-red.img");
@@ -342,6 +412,11 @@ Machine machine{screen, sounds, lamps, videoPlayer, files, seaLion, viewFiles(),
 EXTMEM GameHost host(machine, {});
 // A host of its own, which begins with the boot film as the firmware's does
 EXTMEM GameHost filmHost(machine, {});
+// saved-data: the game that saves, and the host that runs it alone. SAVE stays in RAM1, where it
+// arrives whole.
+SaveGame saver;
+Game* const saveGames[] = {&saver};
+EXTMEM GameHost saveHost(machine, {});
 EXTMEM Config hostConfig(files, CONFIG_PATH);
 // The test's config read anew, as the next start reads it
 EXTMEM Config configAgain(files, CONFIG_PATH);
@@ -377,8 +452,8 @@ static bool writeColor(const char* name, uint16_t color) {
 }
 
 // Begins the card, the display, the touch, the screen and the host once, and writes the pictures.
-// Skips the test without a card or without the display module.
-static bool ready() {
+// Skips the test without a card, and without the display module where @p module asks for it.
+static bool ready(bool module = true) {
     static bool begun = false;
     if (!storage.begin()) {
         test::skip("no card in the socket");
@@ -408,7 +483,7 @@ static bool ready() {
         host.begin(games, sizeof games / sizeof games[0], false, false);
         begun = true;
     }
-    if (!touch.present()) {
+    if (module && !touch.present()) {
         test::skip("no display module answers: its touch controller is silent");
         return false;
     }
@@ -504,6 +579,80 @@ static bool pumpFilm(uint32_t ms) {
         screen.render();
     }
     return filmHost.ready();
+}
+
+// Runs the main loop for the saving game's host alone until @p done() is true or @p ms has passed.
+template <typename Done> static bool pumpSave(Done done, uint32_t ms) {
+    const uint32_t t0 = millis();
+    while (!done() && millis() - t0 < ms) {
+        DriverEvent e[EVENTS];
+        const uint32_t n = events.read(e, EVENTS);
+        for (uint32_t i = 0; i < n; ++i) {
+            saveHost.dispatch(e[i]);
+        }
+        saveHost.update(nowUs());
+        screen.render();
+    }
+    return done();
+}
+
+// Begins the saving game's host, which starts SAVE at once and holds it in Post-game.
+static void beginSaveHost() {
+    host.stop();
+    saveHost.holdPostGame(true);
+    saveHost.begin(saveGames, sizeof saveGames / sizeof saveGames[0], false, true);
+}
+
+// Removes SAVE's file and waits for it. A missing file fails the removal and leaves the card as
+// it is.
+static void removeSaved() {
+    FileRequest r;
+    FileSystemAccess::openFull(files, SAVED_PATH).remove(r);
+    r.wait();
+}
+
+static void testSavedData() {
+    if (!ready(false)) {
+        return;
+    }
+    // The file goes first, so the file start() reads after the restart comes from end().
+    removeSaved();
+    beginSaveHost();
+    const bool wrote = pumpSave([] { return saver.writeEnded(); }, LOAD_MS);
+    saveHost.stop();
+    if (!wrote) {
+        test::fail("SAVE never ended its write", "end() writes the file");
+        return;
+    }
+    if (saver.text()[0] != '\0') {
+        test::fail(saver.text(), "no file before end() wrote it");
+        return;
+    }
+    if (saver.writeStatus() != FileStatus::SUCCEEDED) {
+        test::fail("the write of end() failed", "SUCCEEDED");
+        return;
+    }
+    test::restart();
+}
+
+static void resumeSavedData() {
+    if (!ready(false)) {
+        return;
+    }
+    beginSaveHost();
+    const bool read = pumpSave([] { return saver.readEnded(); }, LOAD_MS);
+    saveHost.stop();
+    // The card keeps no file of the test.
+    removeSaved();
+    if (!read || saver.readStatus() != FileStatus::SUCCEEDED) {
+        test::fail("the read of start() failed", "SUCCEEDED");
+        return;
+    }
+    if (strcmp(saver.text(), SAVED_TEXT) != 0) {
+        test::fail(saver.text(), SAVED_TEXT);
+        return;
+    }
+    test::pass();
 }
 
 static void testBootFilm() {
@@ -693,6 +842,107 @@ static void testCardPulled() {
         char seen[NUMBER_CHARS * 2];
         snprintf(seen, sizeof seen, "%lu stack bytes left", static_cast<unsigned long>(left));
         test::fail(seen, "a quarter of the storage task's stack");
+    } else {
+        test::pass();
+    }
+}
+
+// Gets whether RED still runs. The menu over it leaves the game running.
+static bool redRuns() {
+    return host.game() == &red && host.phase() != GameHost::Phase::STOPPED;
+}
+
+// Gets whether the game shows with neither the menu nor a page over it.
+static bool atGame() {
+    return screens.stage() == HostScreens::Stage::PLAYING && !screens.menuOpen();
+}
+
+// Runs the main loop while a person opens the menu and closes it again, so a question after it
+// finds no touch waiting. Notes in @p ran whether RED ran throughout.
+//
+// @return  False when the menu did not open, or the game did not show again, within STEPS_MS.
+static bool watchMenu(const char* text, bool& ran) {
+    test::step(text);
+    const auto watch = [&ran](bool open) {
+        return pumpUntil(
+            [&ran, open] {
+                ran = ran && redRuns();
+                return atGame() != open;
+            },
+            STEPS_MS);
+    };
+    if (!watch(true)) {
+        test::fail("the menu did not open", "the menu over the game");
+        return false;
+    }
+    if (!watch(false)) {
+        test::fail("the game did not show again", "the menu closed");
+        return false;
+    }
+    return true;
+}
+
+static void testFaultList() {
+    if (!ready() || !playRed()) {
+        return;
+    }
+    if (!rotary.begin()) {
+        test::skip("the rotary sensor does not answer");
+        return;
+    }
+    static bool watched = false;
+    if (!watched) {
+        watched = deviceMonitor.watch(Device::ROTARY_SENSOR, rotary);
+    }
+    if (!watched) {
+        test::fail("the monitor refused the rotary driver", "it watches it");
+        return;
+    }
+    pump(WATCH_MS);
+    if (host.failedDevices().anyFailed(Device::ROTARY_SENSOR)) {
+        test::fail("the rotary sensor counts as failed while plugged in", "working");
+        return;
+    }
+    test::step("pull the rotary sensor's cable");
+    bool ran = true;
+    if (!pumpUntil(
+            [&ran] {
+                ran = ran && redRuns();
+                return host.failedDevices().anyFailed(Device::ROTARY_SENSOR);
+            },
+            STEPS_MS)) {
+        test::fail("the rotary sensor does not count as failed", "failed once unplugged");
+        return;
+    }
+    if (!watchMenu("swipe the menu in, look at the tile Sea lion sensor among the warning lights, "
+                   "then close everything until the game shows again",
+                   ran)) {
+        return;
+    }
+    const test::Answer failedShown = test::ask("did the tile Sea lion sensor show red?", ASK_MS);
+    test::step("plug the rotary sensor's cable back in");
+    if (!pumpUntil(
+            [&ran] {
+                ran = ran && redRuns();
+                return !host.failedDevices().anyFailed(Device::ROTARY_SENSOR);
+            },
+            STEPS_MS)) {
+        test::fail("the rotary sensor stays failed", "working once it is back");
+        return;
+    }
+    if (!watchMenu("swipe the menu in again, look at the tile Sea lion sensor, then close "
+                   "everything until the game shows again",
+                   ran)) {
+        return;
+    }
+    const test::Answer workingShown = test::ask(
+        "did the tile Sea lion sensor show green, and did the number count on throughout?", ASK_MS);
+    if (failedShown != test::Answer::YES) {
+        test::fail("the person saw no red tile", "the tile red while the sensor is unplugged");
+    } else if (workingShown != test::Answer::YES) {
+        test::fail("the person saw something else", "the tile green, the count on throughout");
+    } else if (!ran) {
+        test::fail("RED stopped", "the game runs throughout");
     } else {
         test::pass();
     }
@@ -1068,6 +1318,8 @@ static void testTiming() {
 }
 
 static const Test TESTS[] = {
+    {"game-host.saved-data", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testSavedData,
+     resumeSavedData},
     {"game-host.boot-film", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testBootFilm, nullptr},
     {"game-host.switch", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testSwitch, nullptr},
     {"game-host.menu", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testMenu, nullptr},
@@ -1081,6 +1333,7 @@ static const Test TESTS[] = {
      nullptr},
     {"game-host.timing", RunsOn::TEENSY, BENCH_LIMIT_S, BENCH_LIMIT_S, testTiming, nullptr},
     {"game-host.card-pulled", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testCardPulled, nullptr},
+    {"game-host.fault-list", RunsOn::BENCH, BENCH_LIMIT_S, BENCH_LIMIT_S, testFaultList, nullptr},
 };
 
 extern const Program GAME_HOST = {TESTS, sizeof TESTS / sizeof TESTS[0]};

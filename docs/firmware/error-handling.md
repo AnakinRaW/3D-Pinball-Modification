@@ -10,6 +10,8 @@ The main task registers each watched driver with the monitor right after the dri
 
 For every part whose bit changed, the monitor publishes `DEVICE_FAILED` or `DEVICE_RECOVERED` into its queue in the event queue. The event's source packs the device and the part. The device is an entry of [`Device`](driver-design.md#devices). The payload of `DEVICE_FAILED` is the driver's error code, and `DEVICE_RECOVERED` has no payload. When the queue is full, the part keeps the state it was last reported in. The next check tries again. The monitor's queue lies in RAM2.
 
+The screens name a failed device's cause in plain words, which [`firmware/src/host/fault-causes.h`](../../firmware/src/host/fault-causes.h) reads from the driver's error code. Only the list of failed devices shows the code, after the cause.
+
 [`firmware/src/core/device-monitor.h`](../../firmware/src/core/device-monitor.h) holds the monitor.
 
 ## Watchdog

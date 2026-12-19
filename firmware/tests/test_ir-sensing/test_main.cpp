@@ -257,6 +257,7 @@ static void testEntries() {
                             "1 entries, first entry 2\n"));
     // The channel without figures counts as failed, and the others calibrate.
     TEST_ASSERT_EQUAL_HEX16(1u << 7, rig.driver.failed().parts);
+    TEST_ASSERT_EQUAL_HEX32(IrSensing::NO_BUILD_VALUES, rig.driver.failed().code);
     IrCalibration c = {};
     TEST_ASSERT_TRUE(rig.driver.calibration(7, c));
     TEST_ASSERT_TRUE(c.failed);
@@ -382,6 +383,7 @@ static void testCalibration() {
         TEST_ASSERT_FLOAT_WITHIN(CLOSE, THRESHOLD - releaseBack(c, noise), c.release);
     }
     TEST_ASSERT_EQUAL_HEX16((1u << 2) | (1u << 3), rig.driver.failed().parts);
+    TEST_ASSERT_EQUAL_HEX32(IrSensing::FAR_FROM_BUILD, rig.driver.failed().code);
     TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
     // A failed channel reports no ball, whatever it reads, while a calibrated one does.
     rig.value[1] = 18;   // the calibrated channel reads clear
@@ -427,6 +429,7 @@ static void testMargin() {
     TEST_ASSERT_TRUE(rig.phases.running);
     TEST_ASSERT_EQUAL_UINT32(STOCK_US, rig.driver.phase().phaseUs);
     TEST_ASSERT_EQUAL_HEX16(1u, rig.driver.failed().parts);
+    TEST_ASSERT_EQUAL_HEX32(IrSensing::NO_ROOM, rig.driver.failed().code);
     IrCalibration c = {};
     TEST_ASSERT_TRUE(rig.driver.calibration(0, c));
     TEST_ASSERT_TRUE(c.failed);
@@ -591,7 +594,7 @@ static void testEmitterLost() {
     TEST_ASSERT_EQUAL_HEX16(0, rig.driver.failed().parts);
     rig.run(1);
     TEST_ASSERT_EQUAL_HEX16(1u << 6, rig.driver.failed().parts);
-    TEST_ASSERT_EQUAL_UINT32(0, rig.driver.failed().code);
+    TEST_ASSERT_EQUAL_HEX32(IrSensing::DARK, rig.driver.failed().code);
     rig.run(faultCycles);
     TEST_ASSERT_EQUAL_HEX16(1u << 6, rig.driver.failed().parts);
     // The first good value ends the fault. The other channel never failed, and no ball came.

@@ -129,6 +129,8 @@ constexpr int32_t PROGRESS_PX = 14;
 constexpr int32_t LIST_INSET_PX = 6;   // a list's lines from the screen's sides
 constexpr int32_t CUE_PX = 36;         // a list's fade at an edge with more beyond it
 constexpr int32_t CUE_ARROW_PX = 2;    // the cue's arrow from the list's edge
+constexpr int32_t SCROLLBAR_PX = 3;    // a decision: a thin bar at a list's right edge
+constexpr int32_t BAR_ROOM_PX = 8;     // a decision: the bar and a gap that keeps it off the text
 // a switch row's switch: its track and the steel knob inside it
 constexpr int32_t SWITCH_WIDTH_PX = 40;
 constexpr int32_t SWITCH_HEIGHT_PX = 22;
@@ -921,28 +923,30 @@ void setLevel(lv_obj_t* level, int32_t value) {
 }
 
 // A list's fades stand right after it among its parent's children: the top fade, then the foot's.
+// They float, so they keep to the list's box wherever a stack puts it.
 static void showCues(lv_event_t* e) {
     lv_obj_t* list = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    lv_obj_set_hidden(lv_obj_get_sibling(list, 1), lv_obj_get_scroll_top(list) <= 0);
-    lv_obj_set_hidden(lv_obj_get_sibling(list, HALF), lv_obj_get_scroll_bottom(list) <= 0);
+    lv_obj_t* top = lv_obj_get_sibling(list, 1);
+    lv_obj_t* foot = lv_obj_get_sibling(list, HALF);
+    const int32_t x = lv_obj_get_x(list);
+    const int32_t y = lv_obj_get_y(list);
+    const int32_t width = lv_obj_get_width(list);
+    lv_obj_set_pos(top, x, y);
+    lv_obj_set_pos(foot, x, y + lv_obj_get_height(list) - CUE_PX);
+    lv_obj_set_width(top, width);
+    lv_obj_set_width(foot, width);
+    lv_obj_set_hidden(top, lv_obj_get_scroll_top(list) <= 0);
+    lv_obj_set_hidden(foot, lv_obj_get_scroll_bottom(list) <= 0);
 }
 
-lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height) {
-    // The list takes the touch, so a finger scrolls it.
-    lv_obj_t* list = inside(parent, lv_obj_create);
-    lv_obj_remove_style_all(list);
-    lv_obj_set_pos(list, 0, y);
-    lv_obj_set_size(list, lv_pct(WHOLE_PERCENT), height);
-    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(list, LIST_GAP_PX, 0);
-    lv_obj_set_style_pad_hor(list, LIST_INSET_PX, 0);
-    lv_obj_set_style_pad_bottom(list, LIST_GAP_PX, 0);
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+static void addFades(lv_obj_t* list) {
+    lv_obj_t* parent = lv_obj_get_parent(list);
+    const int32_t at = lv_obj_get_index(list);
     for (const bool top : {true, false}) {
         lv_obj_t* fade = bare(parent);
-        lv_obj_set_size(fade, lv_pct(WHOLE_PERCENT), CUE_PX);
-        lv_obj_set_pos(fade, 0, top ? y : y + height - CUE_PX);
+        lv_obj_set_floating(fade, true);
+        lv_obj_move_to_index(fade, at + (top ? 1 : HALF));
+        lv_obj_set_height(fade, CUE_PX);
         lv_obj_set_clickable(fade, false);
         lv_obj_set_style_bg_opa(fade, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(fade, rgb(color::NIGHT), 0);
@@ -959,6 +963,42 @@ lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height) {
     }
     lv_obj_add_event_cb(list, showCues, LV_EVENT_SCROLL, nullptr);
     lv_obj_add_event_cb(list, showCues, LV_EVENT_LAYOUT_CHANGED, nullptr);
+    lv_obj_add_event_cb(list, showCues, LV_EVENT_SIZE_CHANGED, nullptr);
+    lv_obj_send_event(list, LV_EVENT_LAYOUT_CHANGED, nullptr);
+}
+
+void scrolls(lv_obj_t* o, ScrollCue cue) {
+    lv_obj_set_scrollable(o, true);
+    // The object takes the touch, so a finger scrolls it.
+    lv_obj_set_clickable(o, true);
+    lv_obj_set_scroll_dir(o, LV_DIR_VER);
+    if (cue == ScrollCue::ARROWS) {
+        lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_OFF);
+        addFades(o);
+        return;
+    }
+    // A bar that always stands shows that more lies below, and how much.
+    lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_ON);
+    lv_obj_set_style_width(o, SCROLLBAR_PX, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(o, SCROLLBAR_PX, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(o, rgb(color::GOLD), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_SCROLLBAR);
+    lv_obj_set_style_pad_right(o, lv_obj_get_style_pad_right(o, LV_PART_MAIN) + BAR_ROOM_PX, 0);
+}
+
+lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height, ScrollCue cue) {
+    lv_obj_t* list = inside(parent, lv_obj_create);
+    if (list == nullptr) {
+        return nullptr;
+    }
+    lv_obj_remove_style_all(list);
+    lv_obj_set_pos(list, 0, y);
+    lv_obj_set_size(list, lv_pct(WHOLE_PERCENT), height);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, LIST_GAP_PX, 0);
+    lv_obj_set_style_pad_hor(list, LIST_INSET_PX, 0);
+    lv_obj_set_style_pad_bottom(list, LIST_GAP_PX, 0);
+    scrolls(list, cue);
     return list;
 }
 

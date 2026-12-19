@@ -1,5 +1,6 @@
 #include "host/host-screens.h"
 #include "game/card-games.h"
+#include "host/fault-causes.h"
 #include "host/file-system-access.h"
 #include "host/sounds-access.h"
 #include "logging/debug-log.h"
@@ -59,7 +60,39 @@ HostScreens::Stage HostScreens::stage() const {
     return current;
 }
 
+#if defined(DEBUG)
+// The stages' names for the debug line, in the order of HostStage.
+static const char* const STAGE_NAMES[] = {
+    "WAITING", "LISTING",     "NO_CARD",   "CHOICE",       "CLOSING",   "LAUNCHING",
+    "PLAYING", "ENDING",      "RETURNING", "SETTINGS",     "LEVELS",    "EXTRAS",
+    "SERVICE", "CALIBRATING", "SENSORS",   "RECORDING",    "RESTARTED", "OUT_OF_MEMORY",
+    "REPORT",  "STATUS",      "WARNINGS",  "GAME_OVER",    "CHOOSING",  "NAMING",
+    "SAVING",  "HIGH_SCORES", "TEST_MENU", "TEST_STATION", "GAME_LIST", "GAME_SETTINGS",
+    "RULES",
+};
+static_assert(sizeof(STAGE_NAMES) / sizeof(STAGE_NAMES[0]) == size_t(HostStage::RULES) + 1,
+              "a name for each stage");
+
+void HostScreens::logStage() {
+    const Stage s = stage();
+    const bool open = menuOpen();
+    const uint8_t card = s == Stage::CHOICE && shownCard < cardCount ? shownCard : 0xFF;
+    if (uint8_t(s) == loggedStage && open == loggedMenu && card == loggedCard) {
+        return;
+    }
+    loggedStage = uint8_t(s);
+    loggedMenu = open;
+    loggedCard = card;
+    DEBUG_LOG("host: the screen is %s%s%s%s\n", STAGE_NAMES[uint8_t(s)],
+              open ? " with the menu open" : "", card != 0xFF ? " showing " : "",
+              card != 0xFF ? cards[card].name : "");
+}
+#endif
+
 void HostScreens::update() {
+#if defined(DEBUG)
+    logStage();
+#endif
     if (Presses::starved() != starvedSeen) {
         starvedSeen = Presses::starved();
         outOfMemory();
@@ -650,9 +683,10 @@ bool HostScreens::showReport() {
             continue;
         }
         const Device d = deviceTiles::firstFailed(f, t);
-        snprintf(details[n.count], sizeof details[n.count],
-                 "Error code %lu. The game goes on without it.",
-                 static_cast<unsigned long>(f.code(d)));
+        char cause[FAULT_CAUSE_BYTES];
+        faultCause(d, f.code(d), cause);
+        snprintf(details[n.count], sizeof details[n.count], "%s. The game goes on without it.",
+                 cause);
         n.lines[n.count] = {controls::Light::FAILED, true, deviceTiles::name(t), details[n.count]};
         n.count = uint8_t(n.count + 1);
         named = uint8_t(named + 1);

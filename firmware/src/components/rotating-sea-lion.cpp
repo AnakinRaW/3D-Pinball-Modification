@@ -32,17 +32,20 @@ bool RotatingSeaLion::translate(const DriverEvent& in, PinballEvents& out) {
     const uint32_t position = payload<DriverEventType::ROTOR_STOPPED>(in);
     // The positions wrap at 32 bits, so the difference taken as a signed number is the movement.
     const int32_t steps = int32_t(position - rest);
-    rest = position;
     moving = false;
     if (dropMovement) {
         dropMovement = false;
+        rest = position;
         return true;
     }
     const int32_t degrees = degreesOf(steps);
     const int32_t size = degrees < 0 ? -degrees : degrees;
+    // A rest short of the set angle keeps the reference, so rocking that returns counts for
+    // nothing and a slow turn in pieces adds up to one shot.
     if (degrees == 0 || size < int32_t(shotDeg)) {
         return true;
     }
+    rest = position;
     const int32_t before = turns();
     turnedSteps = turnedSteps + steps;
     const int32_t after = turns();

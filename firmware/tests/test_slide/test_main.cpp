@@ -1271,6 +1271,58 @@ void testMenu() {
                       lv_obj_get_style_border_side(slide.object("rim"), LV_PART_MAIN));
 }
 
+// scroll: a stack of a height scrolls at once with its arrows, a stack that grows with its
+// widgets gives up what its card would stand past the screen and scrolls with the bar, and one
+// that fits keeps still.
+void testScroll() {
+    Context context;
+    Rig rig;
+    TEST_ASSERT_TRUE(read("widgets:\n"
+                          "  - type: stack\n"
+                          "    name: fixed\n"
+                          "    width: 100\n"
+                          "    height: 60\n"
+                          "    scroll: arrows\n"
+                          "    widgets:\n"
+                          "      - {type: rect, width: 40, height: 50}\n"
+                          "      - {type: rect, width: 40, height: 50}\n"
+                          "  - {type: stack, name: fits, x: 200, scroll: bar, widgets: [{type: "
+                          "rect, width: 10, height: 10}]}\n"
+                          "  - type: card\n"
+                          "    name: card\n"
+                          "    width: 200\n"
+                          "    h_align: center\n"
+                          "    v_align: center\n"
+                          "    widgets:\n"
+                          "      - type: stack\n"
+                          "        name: grows\n"
+                          "        width: 100%\n"
+                          "        scroll: bar\n"
+                          "        widgets:\n"
+                          "          - {type: rect, width: 40, height: 300}\n"));
+    slide.build(rig.parent, layout, context);
+    run(STEP_MS);
+    lv_obj_t* fixed = slide.object("fixed");
+    TEST_ASSERT_TRUE(lv_obj_is_scrollable(fixed));
+    TEST_ASSERT_EQUAL_INT32(60, lv_obj_get_height(fixed));
+    TEST_ASSERT_EQUAL(LV_SCROLLBAR_MODE_OFF, lv_obj_get_scrollbar_mode(fixed));
+    // The fades float right after the stack on its box, the foot's showing what lies below.
+    lv_obj_t* top = lv_obj_get_sibling(fixed, 1);
+    lv_obj_t* foot = lv_obj_get_sibling(fixed, 2);
+    TEST_ASSERT_TRUE(lv_obj_is_floating(top) && lv_obj_is_floating(foot));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(top));
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(foot));
+    TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_width(foot));
+    TEST_ASSERT_FALSE(lv_obj_is_scrollable(slide.object("fits")));
+    // The card keeps a gap to the screen's top and foot, and the stack scrolls with the bar.
+    lv_obj_t* grows = slide.object("grows");
+    TEST_ASSERT_EQUAL_INT32(H - 2 * controls::GAP_PX, lv_obj_get_height(slide.object("card")));
+    TEST_ASSERT_TRUE(lv_obj_is_scrollable(grows));
+    TEST_ASSERT_EQUAL(LV_SCROLLBAR_MODE_ON, lv_obj_get_scrollbar_mode(grows));
+    TEST_ASSERT_GREATER_THAN(0, lv_obj_get_scroll_bottom(grows));
+    lv_obj_clean(rig.parent);
+}
+
 // repeat: a widget with repeat builds with its widgets once for each item its context counts, in
 // order, an item skips what its context leaves out, and an empty list builds no entry.
 void testRepeat() {
@@ -1975,6 +2027,7 @@ int main() {
     RUN_TEST(testTransitions);
     RUN_TEST(testTransitionMistakes);
     RUN_TEST(testControls);
+    RUN_TEST(testScroll);
     RUN_TEST(testRepeat);
     RUN_TEST(testWatch);
     RUN_TEST(testSteps);

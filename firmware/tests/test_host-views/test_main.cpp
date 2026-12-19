@@ -349,10 +349,44 @@ void testNoticeObjects() {
     TEST_ASSERT_EQUAL_INT32(NoticeView::DIALOG_PX, lv_obj_get_width(card));
     TEST_ASSERT_NOT_NULL(v.built().object("primary"));
     TEST_ASSERT_NULL(v.built().object("secondary"));
-    // the body holds the one line and the buttons
+    // the body holds the list of the one line and the buttons
     TEST_ASSERT_EQUAL_UINT32(2, lv_obj_get_child_count(v.built().object("body")));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_obj_get_child_count(v.built().object("list")));
+    // a card that fits the screen keeps its lines still
+    TEST_ASSERT_FALSE(lv_obj_is_scrollable(v.built().object("list")));
     TEST_ASSERT_NOT_NULL(v.built().object("title"));
     TEST_ASSERT_NULL(v.built().object("detail"));
+}
+
+void testNoticeScrolls() {
+    Rig rig;
+    NoticeView v;
+    NoticeView::Notice n;
+    n.title = "START REPORT";
+    const char* detail = "A detail long enough to wrap over several lines of the card, so three "
+                         "of them make the card taller than the screen";
+    for (uint8_t i = 0; i < NoticeView::LINES_MAX; ++i) {
+        n.lines[i] = {controls::Light::FAILED, true, "A device failed at the start", detail};
+    }
+    n.count = NoticeView::LINES_MAX;
+    n.secondary = "DETAILS";
+    v.build(rig.parent, n, pressed, nullptr);
+    run();
+    lv_obj_t* list = v.built().object("list");
+    TEST_ASSERT_TRUE(lv_obj_is_scrollable(list));
+    TEST_ASSERT_GREATER_THAN_INT32(0, lv_obj_get_scroll_bottom(list));
+    // the card and both buttons stay on the screen
+    lv_area_t card;
+    lv_area_t screen;
+    lv_obj_get_coords(v.built().object("card"), &card);
+    lv_obj_get_coords(rig.parent, &screen);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT32(screen.y1, card.y1);
+    TEST_ASSERT_LESS_OR_EQUAL_INT32(screen.y2, card.y2);
+    for (const char* name : {"primary", "secondary"}) {
+        lv_area_t button;
+        lv_obj_get_coords(v.built().object(name), &button);
+        TEST_ASSERT_LESS_OR_EQUAL_INT32(screen.y2, button.y2);
+    }
 }
 
 // Takes LVGL's heap whole, so the next object finds no room, and gives it back when it goes.
@@ -489,6 +523,7 @@ static const std::string NOTICE = "widgets:\n"
                                   "          - type: stack\n"
                                   "            name: body\n"
                                   "            widgets:\n"
+                                  "              - {type: stack, name: list, scroll: bar}\n"
                                   "              - type: stack\n"
                                   "                name: buttons\n"
                                   "                widgets:\n"
@@ -496,7 +531,7 @@ static const std::string NOTICE = "widgets:\n"
                                   "primary}\n"
                                   "                  - {type: button, name: secondary, on_press: "
                                   "secondary}\n";
-constexpr uint16_t NOTICE_WIDGETS = 7;
+constexpr uint16_t NOTICE_WIDGETS = 8;
 
 // Gets a text with the first appearance of what replaced by with.
 static std::string changed(const std::string& text, const char* what, const char* with) {
@@ -607,7 +642,7 @@ void testReplace() {
     LayoutProblems problems;
     TEST_ASSERT_FALSE(store.replace("notice-view", wobbles.data(), wobbles.size(), problems));
     TEST_ASSERT_EQUAL_UINT32(1, problems.count);
-    TEST_ASSERT_EQUAL_UINT16(15, problems.line);
+    TEST_ASSERT_EQUAL_UINT16(16, problems.line);
     TEST_ASSERT_NOT_NULL(strstr(problems.text, "notice-view.yml: wobble"));
     TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
     // An on_press that names none of the view's actions is reported with its line, and so is the
@@ -617,7 +652,7 @@ void testReplace() {
     TEST_ASSERT_FALSE(store.replace("notice-view", shut.data(), shut.size(), actions));
     TEST_ASSERT_EQUAL_UINT32(2, actions.count);
     TEST_ASSERT_NOT_NULL(strstr(actions.text, "notice-view.yml: on_press \"shut\" is none of"));
-    TEST_ASSERT_EQUAL_UINT16(15, actions.line);
+    TEST_ASSERT_EQUAL_UINT16(16, actions.line);
     TEST_ASSERT_NOT_NULL(strstr(actions.all.c_str(), "the view's action primary"));
     TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
     // A text without the card and its widgets names each widget it lacks, and the carried layout
@@ -625,7 +660,7 @@ void testReplace() {
     const std::string bare = NOTICE.substr(0, NOTICE.find("    widgets:"));
     LayoutProblems lacking;
     TEST_ASSERT_FALSE(store.replace("notice-view", bare.data(), bare.size(), lacking));
-    TEST_ASSERT_EQUAL_UINT32(7, lacking.count);
+    TEST_ASSERT_EQUAL_UINT32(8, lacking.count);
     TEST_ASSERT_NOT_NULL(strstr(lacking.text, "the view needs a widget named card"));
     TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
     TEST_ASSERT_FALSE(store.replace("no-view", bare.data(), bare.size(), problems));
@@ -737,7 +772,7 @@ void testCardLayouts() {
     LayoutProblems problems;
     TEST_ASSERT_FALSE(store.begin(files, problems));
     TEST_ASSERT_EQUAL_UINT32(1, problems.count);
-    TEST_ASSERT_EQUAL_UINT16(15, problems.line);
+    TEST_ASSERT_EQUAL_UINT16(16, problems.line);
     TEST_ASSERT_NOT_NULL(strstr(problems.text, "/views/notice-view.yml: wobble"));
     TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
     // A file without the view's buttons names them, and the firmware's layout stands.
@@ -2295,6 +2330,7 @@ int main() {
     RUN_TEST(testCaption);
     RUN_TEST(testNotice);
     RUN_TEST(testNoticeObjects);
+    RUN_TEST(testNoticeScrolls);
     RUN_TEST(testStarved);
     RUN_TEST(testGone);
     RUN_TEST(testLayouts);

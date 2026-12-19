@@ -111,7 +111,7 @@ bool PortExpander::setUp() {
         any = any || chip.fitted;
     }
     if (!any) {
-        logWarning("expander", "no MCP23008 answers, error flags 0x%" PRIx32, chips[0].lastErrors);
+        logWarning("expander", "no MCP23008 answers, error %" PRIu32, chips[0].lastErrors);
         return false;
     }
     for (uint8_t i = 0; i < CHIPS; ++i) {
@@ -131,7 +131,7 @@ bool PortExpander::setUp() {
         const uint32_t errors = bus.requestAndWait(chips[i].read);
         if (errors != 0) {
             logWarning("expander",
-                       "the first read of the MCP23008 at 0x%02x failed, error flags 0x%" PRIx32,
+                       "the first read of the MCP23008 at 0x%02x failed, error %" PRIu32,
                        unsigned(ADDRESSES[i]), errors);
         }
     }

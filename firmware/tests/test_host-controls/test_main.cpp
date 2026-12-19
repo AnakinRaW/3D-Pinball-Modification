@@ -576,6 +576,27 @@ void testScrollList() {
     TEST_ASSERT_TRUE(lv_obj_is_hidden(foot));
 }
 
+// scroll bar: a list with the bar scrolls beside a thin bar that always stands, adds no fades,
+// and keeps its lines off the bar.
+void testScrollBar() {
+    Rig rig;
+    lv_obj_t* list = controls::scrollList(rig.parent, 40, 120, controls::ScrollCue::BAR);
+    lv_obj_t* after = controls::bulb(rig.parent, controls::Light::LIT);
+    for (int i = 0; i < 8; ++i) {
+        controls::row(list, "Inlane 1", "Recorded", 200, controls::TARGET_PX);
+    }
+    settle();
+    TEST_ASSERT_EQUAL_PTR(after, lv_obj_get_sibling(list, 1));
+    TEST_ASSERT_EQUAL(LV_SCROLLBAR_MODE_ON, lv_obj_get_scrollbar_mode(list));
+    TEST_ASSERT_GREATER_THAN(0, lv_obj_get_scroll_bottom(list));
+    lv_area_t bar;
+    lv_area_t row;
+    lv_obj_get_scrollbar_area(list, &row, &bar);
+    TEST_ASSERT_GREATER_THAN(0, lv_area_get_width(&bar));
+    lv_obj_get_coords(lv_obj_get_child(list, 0), &row);
+    TEST_ASSERT_LESS_THAN(bar.x1, row.x2);
+}
+
 // animated: the sunburst turns while the background is animated and stands still otherwise.
 void testAnimated() {
     Rig rig;
@@ -821,6 +842,7 @@ int main() {
     RUN_TEST(testLevel);
     RUN_TEST(testToggle);
     RUN_TEST(testScrollList);
+    RUN_TEST(testScrollBar);
     RUN_TEST(testAnimated);
     RUN_TEST(testStage);
     RUN_TEST(testFonts);

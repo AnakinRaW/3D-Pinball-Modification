@@ -11,9 +11,9 @@ The driver reports how far the sea lion rod turns. It reads the AS5600 that [`do
 | Timestamp | `nowUs()` at the end of the read that saw the movement, or the standstill |
 | Payload | The position in steps since `begin()`, rising in the direction the module's DIR switch counts up. It is a `uint32_t` that wraps, so a receiver compares two positions as `(int32_t)(a - b)`. A turn has 4096 steps |
 
-The driver publishes the position once it lies 12 steps from the one it last published, which is about 1°. A resting sea lion therefore stays silent, even when the machine's vibration rocks it within the rod's play. If the queue is full, the driver sends the event after the next read instead, with the position it has by then. No movement goes missing, because every event carries the whole position and not only the steps since the previous event.
+The driver publishes the position once it lies 1.1° (12 steps) from the one it last published. A resting sea lion that rocks within the rod's play gives these events too. The rod moves sideways as well as turning, and the magnet's field shifting across the sensor reads as a turn of 20° and more. The [rotating sea lion component](../components/rotating-sea-lion.md) tells rocking from a shot by where the sea lion comes to rest. If the queue is full, the driver sends the event after the next read instead, with the position it has by then. No movement goes missing, because every event carries the whole position and not only the steps since the previous event.
 
-After a movement, the driver publishes `ROTOR_STOPPED` once the position has stayed within those 12 steps for 4 ticks, which take 20 ms. The event carries the position the rod came to rest at.
+After a movement, the driver publishes `ROTOR_STOPPED` once the position has stayed within those 1.1° for 4 ticks, which take 20 ms. The band is that narrow so that a sea lion coasting out of a spin is not taken for resting. The event carries the position the rod came to rest at.
 
 `position()` gives the same count whenever the game wants it.
 

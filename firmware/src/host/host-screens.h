@@ -382,6 +382,14 @@ private:
     uint8_t cardOf(const Game* game) const;
     static void noticePressed(uint8_t action, int32_t value, void* context);
     static void menuChosen(EdgeMenuView::Item item, void* context);
+#if defined(DEBUG)
+    /// Names the screen in a debug line once it changed, so a computer that feeds the machine's
+    /// events follows it.
+    void logStage();
+    uint8_t loggedStage = 0xFF;   // the stage of the last line, 0xFF before the first
+    bool loggedMenu = false;      // the menu was open at the last line
+    uint8_t loggedCard = 0xFF;    // the game choice's card at the last line
+#endif
 
     GameHost& host;
     Screen& screen;

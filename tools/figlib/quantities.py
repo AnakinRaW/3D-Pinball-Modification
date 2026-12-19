@@ -57,6 +57,8 @@ _family(DIMLESS, [("%", 0.01), ("×", 1.0), ("steps", 1.0), ("step", 1.0),
                   ("τ_adc", 1.0), ("τ", 1.0), ("clocks", 1.0), ("clock", 1.0),
                   ("dB", 1.0), ("bits", 1.0), ("bytes", 1.0), ("KB", 1024.0), ("MB", 1048576.0),
                   ("samples", 1.0), ("sectors", 1.0), ("sector", 1.0), ("", 1.0)])
+# an angle in degrees, a plain number like a sensor's steps
+_family(DIMLESS, [("\u00b0", 1.0)])
 
 DIM_NAMES = {DIMLESS: "1", _V: "V", _A: "A", _S: "s", _K: "°C", _OHM: "Ω",
              _WATT: "W", _FARAD: "F", _HENRY: "H", _HZ: "Hz", _COUL: "C",
