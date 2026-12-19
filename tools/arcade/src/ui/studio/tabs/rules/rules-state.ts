@@ -123,15 +123,15 @@ export function followGame(model: Model, state: State, delayMs = 150): () => voi
 // folder at once, and the bar picks it.
 export async function makeGame(state: State, id: string, files: Record<string, string>, fetcher: typeof fetch = fetch, folder?: LocalDir): Promise<string> {
   if (folder) {
-    const entry: GameEntry = { ...readGame("folder", id, `${folder.name}/game.yml`, files["game.yml"] ?? "", files), handle: folder, assets: [] };
-    addFolderGames([entry]);
-    state.selectedGame.value = entry.key;
+    const [entry] = await addFolderGames([{ ...readGame("folder", id, `${folder.name}/game.yml`, files["game.yml"] ?? "", files), handle: folder, assets: [] }]);
+    state.selectedGame.value = entry!.key;
+    createWorkspace(id, files, folder, entry!.key);
   } else {
     const entry = readGame("repo", id, `games/${id}/game.yml`, files["game.yml"] ?? "", files);
     state.madeGames.value = [...state.madeGames.value.filter((g) => g.key !== entry.key), entry];
     state.selectedGame.value = entry.key;
+    createWorkspace(id, files);
   }
-  createWorkspace(id, files, folder);
   accepted.value = loadAccepted(id);
   openFile("game.yml");
   stageView.value = "card";

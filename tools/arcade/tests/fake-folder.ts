@@ -11,12 +11,15 @@ export type Tree = { [name: string]: Uint8Array | Tree };
 const isFile = (v: Uint8Array | Tree | undefined): v is Uint8Array => v !== undefined && ArrayBuffer.isView(v);
 const missing = (name: string) => Object.assign(new Error(`${name} is missing`), { name: "NotFoundError" });
 
+// the folder each handle names, so two handles of one folder are the same entry
+const folders = new WeakMap<LocalDir, Tree>();
+
 export function localDir(name: string, tree: Tree, access: { state: PermissionState } = { state: "granted" }): LocalDir {
   const handle = (n: string): LocalHandle => {
     const v = tree[n];
     return isFile(v) ? localFile(n, tree) : localDir(n, v!, access);
   };
-  return {
+  const dir: LocalDir = {
     kind: "directory",
     name,
     async *values() {
@@ -40,7 +43,10 @@ export function localDir(name: string, tree: Tree, access: { state: PermissionSt
     },
     queryPermission: async () => access.state,
     requestPermission: async () => access.state,
+    isSameEntry: async (other) => folders.get(other) === tree,
   };
+  folders.set(dir, tree);
+  return dir;
 }
 
 export function localFile(name: string, parent: Tree): LocalFile {

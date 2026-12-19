@@ -11,7 +11,7 @@
 // host starts the run's game, and the event feed publishes every recorded event at its time.
 import { computed, signal } from "@preact/signals";
 import { folderFiles, folderGames } from "../../../../model/folder-games";
-import { FIRMWARE_GAMES } from "../../../../model/games";
+import { FIRMWARE_GAMES, type GameEntry } from "../../../../model/games";
 import { sources } from "../../../../sources";
 import { nowUs, spanUs, type LoggedEvent } from "../../../../sim/feed";
 import { COIL_PARTS, ROTOR_STEPS, partEvent } from "../../../../sim/host";
@@ -46,6 +46,33 @@ const GAME_FILES: CardFile[] = [
     return inTests && !FIRMWARE_GAMES.some((f) => f.id === inTests[2]) ? [{ path: `/games/${inTests[1]}`, url }] : [];
   }),
 ];
+
+// the longest id the host keeps, CardGame::ID_BYTES without its terminating zero
+const ID_LENGTH = 31;
+
+// Gets the folder of the card each game of a folder lies in, by the game's key. A game takes its id
+// where no game on the card has it yet, and otherwise its id with "-2", "-3" and on, so no game
+// covers the files of another.
+export function cardFolders(taken: Iterable<string>, games: GameEntry[]): Map<string, string> {
+  const used = new Set(taken);
+  const out = new Map<string, string>();
+  for (const g of games) {
+    let id = g.id;
+    for (let n = 2; used.has(id); n++) id = `${g.id.slice(0, ID_LENGTH - String(n).length - 1)}-${n}`;
+    used.add(id);
+    out.set(g.key, id);
+  }
+  return out;
+}
+
+// the ids the card holds a game of before the folders' games join it: the firmware's, the
+// repository's and the loader test's
+const CARD_IDS = new Set([...FIRMWARE_GAMES.map((g) => g.id), ...GAME_FILES.map((f) => f.path.split("/")[2]!)]);
+// the card's folder of each game of a folder, as the last start put it there
+let folderIds = new Map<string, string>();
+
+// Gets the id the simulated card holds a game under.
+export const cardIdOf = (game: GameEntry): string => folderIds.get(game.key) ?? game.id;
 
 // how long a part whose sensor fired stays lit in the views, in ms of simulated time
 export const FLASH_MS = 150;
@@ -123,9 +150,10 @@ async function boot(config: string): Promise<SimulateModule | Power> {
   // The film, the sounds and the games lie on the card before the host reads them.
   await Promise.all([BOOT_FILM, ...MACHINE_SOUNDS, ...GAME_FILES].map((f) => putOnCard(m, f)));
   // The games of the folders the browser opened lie on the card as their folders hold them.
-  for (const g of folderGames.value) {
-    if (!g.handle || g.locked) continue;
-    for (const f of await folderFiles(g.handle).catch(() => [])) m.cardFile(`/games/${g.id}/${f.path}`, f.bytes);
+  const games = folderGames.value.filter((g) => g.handle && !g.locked);
+  folderIds = cardFolders(CARD_IDS, games);
+  for (const g of games) {
+    for (const f of await folderFiles(g.handle!).catch(() => [])) m.cardFile(`/games/${folderIds.get(g.key)}/${f.path}`, f.bytes);
   }
   loadLayouts(m);
   m.screenScene(HOST_SCENE);
@@ -322,7 +350,7 @@ export function launchPicked(m: SimulateModule, state: Pick<State, "game">): voi
   const game = state.game.value;
   if (replay.value || stage.value !== "choice" || !game || launched === game.key) return;
   launched = game.key;
-  m.screenPlay(game.id);
+  m.screenPlay(cardIdOf(game));
 }
 
 // Lets the game picked next start from the game choice.

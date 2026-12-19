@@ -7,8 +7,12 @@ import { signal } from "@preact/signals";
 import { localEntries, type LocalDir } from "../link/transfer";
 import { readGame, type GameEntry } from "./games";
 
-// the games of the opened folders, by their keys "folder:<folder name>"
+// the games of the opened folders, by their keys "folder:<slot>". A slot is the folder's name, and
+// the name with "#2", "#3" and on for a further folder of the same name elsewhere on the disk.
 export const folderGames = signal<GameEntry[]>([]);
+
+const PREFIX = "folder:";
+const slotOf = (key: string) => key.slice(PREFIX.length);
 
 const TEXT_FILE = /\.(?:yml|lights)$/;
 const THUMBNAIL = /^thumbnail\.(?:png|jpe?g|webp)$/i;
@@ -117,18 +121,49 @@ export async function folderFiles(game: LocalDir): Promise<{ path: string; bytes
   return out;
 }
 
-// Puts games into the list, each in place of the one of its key, and keeps their folders.
-export function addFolderGames(games: GameEntry[]): void {
-  const keys = new Set(games.map((g) => g.key));
-  folderGames.value = [...folderGames.value.filter((g) => !keys.has(g.key)), ...games].sort((a, b) => a.id.localeCompare(b.id));
-  for (const g of games) if (g.handle) void remember(g.handle);
+// Gets whether two handles name the same folder of the disk.
+async function sameFolder(a: LocalDir, b: LocalDir): Promise<boolean> {
+  if (a === b) return true;
+  return (await a.isSameEntry?.(b).catch(() => false)) ?? false;
+}
+
+// Puts games into the list and keeps their folders. A game whose folder the list holds already takes
+// that game's place and key, and a game of another folder of the same name takes a free slot. Gets
+// the games with the keys they took.
+export async function addFolderGames(games: GameEntry[]): Promise<GameEntry[]> {
+  const list = [...folderGames.value];
+  const placed: GameEntry[] = [];
+  for (const game of games) {
+    let at = -1;
+    for (let i = 0; i < list.length && at < 0; i++) if (game.handle && list[i]!.handle && (await sameFolder(list[i]!.handle!, game.handle))) at = i;
+    if (at >= 0) {
+      const entry = { ...game, key: list[at]!.key };
+      list[at] = entry;
+      placed.push(entry);
+      continue;
+    }
+    const taken = new Set(list.map((g) => g.key));
+    let slot = game.id;
+    for (let n = 2; taken.has(PREFIX + slot); n++) slot = `${game.id}#${n}`;
+    const entry = { ...game, key: PREFIX + slot };
+    list.push(entry);
+    placed.push(entry);
+  }
+  place(list);
+  for (const g of placed) if (g.handle) void remember(slotOf(g.key), g.handle);
+  return placed;
+}
+
+// Sets the list, in the order of the games' ids.
+function place(games: GameEntry[]): void {
+  folderGames.value = [...games].sort((a, b) => a.id.localeCompare(b.id) || a.key.localeCompare(b.key));
 }
 
 // Takes a game out of the list, and its folder out of the browser's keeping. Its files stay.
 export function forgetFolderGame(key: string): void {
   const game = folderGames.value.find((g) => g.key === key);
   folderGames.value = folderGames.value.filter((g) => g.key !== key);
-  if (game) void forget(game.id);
+  if (game) void forget(slotOf(key));
 }
 
 // Reads a game whose folder the browser asks access for again, once access is given. The call has
@@ -139,19 +174,19 @@ export async function unlockFolderGame(game: GameEntry): Promise<GameEntry | nul
   const allowed = folder.requestPermission ? await folder.requestPermission({ mode: "readwrite" }) : "granted";
   if (allowed !== "granted") return null;
   const read = await readFolderGame(folder);
-  if (read) addFolderGames([read]);
-  return read;
+  return read ? (await addFolderGames([read]))[0]! : null;
 }
 
 // Lists the games of the folders the browser kept: read where access stands, and locked otherwise.
 export async function loadFolderGames(): Promise<void> {
   const games: GameEntry[] = [];
-  for (const folder of await remembered()) {
+  for (const [slot, folder] of await remembered()) {
     const state = folder.queryPermission ? await folder.queryPermission({ mode: "readwrite" }) : "granted";
     const read = state === "granted" ? await readFolderGame(folder).catch(() => null) : null;
-    games.push(read ?? { ...readGame("folder", folder.name, `${folder.name}/game.yml`, ""), title: folder.name, sections: [], handle: folder, locked: true });
+    const game = read ?? { ...readGame("folder", folder.name, `${folder.name}/game.yml`, ""), title: folder.name, sections: [], handle: folder, locked: true };
+    games.push({ ...game, key: PREFIX + slot });
   }
-  if (games.length) addFolderGames(games);
+  if (games.length) place([...folderGames.value.filter((g) => !games.some((k) => k.key === g.key)), ...games]);
 }
 
 // The browser's keeping of the folders' handles, in IndexedDB, which a page without it goes without.
@@ -178,6 +213,11 @@ async function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => 
   });
 }
 
-const remember = (folder: LocalDir) => run("readwrite", (s) => s.put(folder, folder.name));
-const forget = (name: string) => run("readwrite", (s) => s.delete(name));
-const remembered = async () => (await run("readonly", (s) => s.getAll() as IDBRequest<LocalDir[]>)) ?? [];
+const remember = (slot: string, folder: LocalDir) => run("readwrite", (s) => s.put(folder, slot));
+const forget = (slot: string) => run("readwrite", (s) => s.delete(slot));
+// the kept folders with their slots, which IndexedDB hands back in the same order
+async function remembered(): Promise<[string, LocalDir][]> {
+  const slots = (await run("readonly", (s) => s.getAllKeys() as IDBRequest<string[]>)) ?? [];
+  const folders = (await run("readonly", (s) => s.getAll() as IDBRequest<LocalDir[]>)) ?? [];
+  return slots.map((slot, i) => [slot, folders[i]!]);
+}

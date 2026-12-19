@@ -7,7 +7,8 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CardLink } from "../src/link/card-link";
-import { addFolderGames, folderGames, gamesInFolder, readFolderFile, removeFolderFile, writeFolderFile } from "../src/model/folder-games";
+import { addFolderGames, folderGames, forgetFolderGame, gamesInFolder, readFolderFile, removeFolderFile, writeFolderFile } from "../src/model/folder-games";
+import { cardFolders } from "../src/ui/studio/tabs/simulate/simulate-state";
 import { readGame } from "../src/model/games";
 import { sources } from "../src/sources";
 import { createState, loadModel, type State } from "../src/state";
@@ -66,6 +67,35 @@ const click = (el: Element | null) =>
 async function until(ready: () => boolean) {
   for (let i = 0; i < 100 && !ready(); i++) await act(() => new Promise((r) => setTimeout(r, 10)));
 }
+
+describe("folders of the same name", () => {
+  const comet = () => ({ "game.yml": ym("name: Comet\n") });
+
+  it("stand in the list as two games, and a folder opened again keeps its place", async () => {
+    const home = comet();
+    const usb = comet();
+    await addFolderGames(await gamesInFolder(localDir("comet", home)));
+    await addFolderGames(await gamesInFolder(localDir("comet", usb)));
+    expect(folderGames.value.map((g) => g.key)).toEqual(["folder:comet", "folder:comet#2"]);
+    home["game.yml"] = ym("name: Comet at home\n");
+    const [again] = await addFolderGames(await gamesInFolder(localDir("comet", home)));
+    expect([again!.key, folderGames.value.length, folderGames.value[0]!.title]).toEqual(["folder:comet", 2, "Comet at home"]);
+    forgetFolderGame("folder:comet#2");
+    expect(folderGames.value.map((g) => g.key)).toEqual(["folder:comet"]);
+  });
+
+  it("lie on the simulated card in folders of their own, beside a game of the repository of the same id", () => {
+    const game = (key: string, id: string) => ({ ...readGame("folder", id, `${id}/game.yml`, ""), key });
+    const ids = cardFolders(["comet", "classic"], [game("folder:comet", "comet"), game("folder:comet#2", "comet"), game("folder:moon", "moon")]);
+    expect([...ids]).toEqual([
+      ["folder:comet", "comet-2"],
+      ["folder:comet#2", "comet-3"],
+      ["folder:moon", "moon"],
+    ]);
+    const long = "x".repeat(31);
+    expect(cardFolders([long], [game("folder:long", long)]).get("folder:long")).toBe(`${"x".repeat(29)}-2`);
+  });
+});
 
 describe("a game's folder", () => {
   it("is one game where it holds a game.yml, with its texts, its other files and its thumbnail", async () => {
@@ -157,7 +187,7 @@ describe("a game of a folder in the studio", () => {
   it("reads a file the folder holds from the folder", async () => {
     const tree: Tree = { "game.yml": ym("name: Moon\n"), audio: { "hit.wav": ym("RIFF") } };
     const [game] = await gamesInFolder(localDir("moon", tree));
-    addFolderGames([game!]);
+    await addFolderGames([game!]);
     state.selectedGame.value = game!.key;
     studio();
     await until(() => workspace.value?.key === "folder:moon");
@@ -187,7 +217,7 @@ describe("the games of folders in the list", () => {
   it("asks for access to a folder again before it reads the game", async () => {
     const access = { state: "prompt" as PermissionState };
     const folder = localDir("comet", { "game.yml": ym("name: Comet\n") }, access);
-    addFolderGames([{ ...readGame("folder", "comet", "comet/game.yml", ""), handle: folder, locked: true }]);
+    await addFolderGames([{ ...readGame("folder", "comet", "comet/game.yml", ""), handle: folder, locked: true }]);
     state.selectedGame.value = "folder:comet";
     games();
     expect(($('[data-action="play"]') as HTMLButtonElement).title).toBe("No access to the folder");
@@ -202,7 +232,7 @@ describe("the games of folders in the list", () => {
 
   it("installs a game of a folder on the machine with every file of its folder", async () => {
     const tree: Tree = { "game.yml": ym("name: Comet\nversion: 1.0.0\n"), audio: { "hit.wav": ym("RIFF") } };
-    addFolderGames(await gamesInFolder(localDir("comet", tree)));
+    await addFolderGames(await gamesInFolder(localDir("comet", tree)));
     const program = new FakeProgram();
     await act(() => {
       connection.value = { link: new CardLink(program), close: async () => {} };

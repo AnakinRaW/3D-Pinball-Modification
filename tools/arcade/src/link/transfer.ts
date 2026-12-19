@@ -19,6 +19,8 @@ export interface LocalDir {
   // whether the page may still read and write the folder, which a reload asks again
   queryPermission?(options: { mode: "readwrite" }): Promise<PermissionState>;
   requestPermission?(options: { mode: "readwrite" }): Promise<PermissionState>;
+  // whether another handle names the same folder of the disk
+  isSameEntry?(other: LocalDir): Promise<boolean>;
 }
 export type LocalHandle = LocalFile | LocalDir;
 

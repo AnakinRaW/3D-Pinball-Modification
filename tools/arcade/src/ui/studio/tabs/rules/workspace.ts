@@ -79,10 +79,11 @@ export function openWorkspace(game: GameEntry, assets: string[] = []): Workspace
   return w;
 }
 
-// Starts a new game of the repository, or of the folder given, from its files, none of them saved yet.
-export function createWorkspace(id: string, files: Record<string, string>, folder?: LocalDir): Workspace {
+// Starts a new game of the repository, or of the folder given under the game's key, from its files,
+// none of them saved yet.
+export function createWorkspace(id: string, files: Record<string, string>, folder?: LocalDir, key = `folder:${id}`): Workspace {
   const w: Workspace = folder
-    ? { key: `folder:${id}`, id, repo: false, folder, files: { ...files }, saved: {}, assets: [] }
+    ? { key, id, repo: false, folder, files: { ...files }, saved: {}, assets: [] }
     : { key: `repo:${id}`, id, repo: true, files: { ...files }, saved: {}, assets: [] };
   workspace.value = w;
   writeFailed.value = null;

@@ -109,8 +109,8 @@ async function openFolder(state: State) {
   const games = await gamesInFolder(folder);
   emptyFolder.value = games.length ? null : folder.name;
   if (!games.length) return;
-  addFolderGames(games);
-  state.selectedGame.value = games[0]!.key;
+  const placed = await addFolderGames(games);
+  state.selectedGame.value = placed[0]!.key;
 }
 
 // Picks a game, and asks for access to its folder where the browser forgot it since the last visit.
