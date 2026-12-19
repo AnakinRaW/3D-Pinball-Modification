@@ -39,11 +39,13 @@ BITS_PER_PIXEL = "4"       # 16 levels of coverage, LVGL's smooth edges
 SYMBOLS = "lv_font_montserrat_14"   # LVGL's font with its symbols
 
 # the icons beyond LVGL's symbols: the light bulb for the playfield's lamps, the sun for the
-# ambient light and the crossed-out speaker for muted sound, at the size of LVGL's symbols
+# ambient light, the crossed-out speaker for muted sound, the trophy of the high scores, the
+# sliders of a game's setup, the arrow of a reset and the bars of the statistics, at the size of
+# LVGL's symbols
 ICONS = "host_icons_14"
 ICON_SOURCE = "fa-solid-900.ttf"
 ICON_SIZE = 14
-ICON_CHARACTERS = "0xF0EB,0xF185,0xF6A9"
+ICON_CHARACTERS = "0xF0EB,0xF185,0xF6A9,0xF091,0xF1DE,0xF2EA,0xE473"
 
 # the font's name in C, its file in firmware/fonts/, its size in pixels and its characters
 _ARCHIVO = "archivo-black-latin-400-normal.woff"

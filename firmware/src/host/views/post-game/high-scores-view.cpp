@@ -11,15 +11,16 @@ constexpr lv_opa_t TAB_OPACITY = 230;   // an unlit tab's coal, as high-scores-v
 }   // namespace
 
 void HighScoresView::build(lv_obj_t* parent, const char* game, const Entry* list, uint8_t n,
-                           const Record* records, uint8_t held, const char* others, uint8_t seconds,
-                           Pressed pressed, void* context) {
+                           const Record* records, uint8_t held, const char* others, bool times,
+                           uint8_t seconds, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     again = nullptr;
     const SlideLayout* layout = viewFiles().find("high-scores-view");
     if (layout == nullptr) {
         return;
     }
-    shown = {game, list, n < PLACES ? n : PLACES, records, held < RECORDS ? held : RECORDS, others};
+    shown = {game,   list, n < PLACES ? n : PLACES, records, held < RECORDS ? held : RECORDS,
+             others, times};
     buildLayout(slide, root, *layout, ACTIONS);
     again = slide.object("again");
     setCountdown(seconds);
@@ -86,7 +87,7 @@ void HighScoresView::adjust(SlideWidget& w, uint16_t item) {
     } else if (w.is("holder")) {
         w.text = e.name;
     } else if (w.is("score")) {
-        View::score(e.score, digits);
+        View::entry(e.score, shown.times, digits);
         w.text = digits;
     }
 }

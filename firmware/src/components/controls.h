@@ -21,9 +21,13 @@ constexpr int32_t DRAG_SLOP_PX = 10;     // a finger moved this far drags, short
 constexpr int32_t TARGET_PX = 44;   // host-screens.md, Controls: the least touch target
 /// The icons beyond LVGL's symbols, which every font of the screens finds in host_icons_14, in
 /// UTF-8 like LVGL's symbols
-constexpr char ICON_BULB[] = "\xEF\x83\xAB";    // U+F0EB, the playfield's lamps
-constexpr char ICON_SUN[] = "\xEF\x86\x85";     // U+F185, the ambient light
-constexpr char ICON_MUTED[] = "\xEF\x9A\xA9";   // U+F6A9, the crossed-out speaker of muted sound
+constexpr char ICON_BULB[] = "\xEF\x83\xAB";      // U+F0EB, the playfield's lamps
+constexpr char ICON_SUN[] = "\xEF\x86\x85";       // U+F185, the ambient light
+constexpr char ICON_MUTED[] = "\xEF\x9A\xA9";     // U+F6A9, the crossed-out speaker of muted sound
+constexpr char ICON_TROPHY[] = "\xEF\x82\x91";    // U+F091, the high scores
+constexpr char ICON_SLIDERS[] = "\xEF\x87\x9E";   // U+F1DE, a game's setup
+constexpr char ICON_RESET[] = "\xEF\x8B\xAA";     // U+F2EA, the return to the defaults
+constexpr char ICON_STATS[] = "\xEE\x91\xB3";     // U+E473, the statistics
 
 constexpr int32_t GAP_PX = 4;         // host-screens.md, Controls: between two buttons
 constexpr int32_t HEADER_PX = 34;     // host-screens.md, Controls: the header's band
@@ -144,6 +148,18 @@ lv_obj_t* button(lv_obj_t* parent, Plaque plaque, const char* text, int32_t widt
 
 /// Gets the label of a button that button() or headerButton() created.
 lv_obj_t* buttonLabel(lv_obj_t* button);
+
+/// Fits a button's text inside its plaque's rim.
+///
+/// A text that reaches the rim takes the font a size smaller. A text that still reaches it
+/// breaks into centered lines between its words, in the smallest font where a word would reach
+/// the rim in the smaller one. A text that fits stays as it is.
+///
+/// @param button  A button that button() created, at its final width. Nothing happens for a
+///                null pointer.
+void fitText(lv_obj_t* button);
+
+constexpr int32_t TEXT_ROOM_PX = 16;   // a button's rim and the room inside it, both sides
 
 /// Creates the header: the frame's red band across @p parent's width with its title in
 /// Archivo Black, over a strip of marquee bulbs, lit and unlit in turn.
@@ -323,6 +339,11 @@ void scrolls(lv_obj_t* o, ScrollCue cue);
 /// @return        The list, which stacks what the caller adds to it, LIST_GAP_PX apart.
 lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height,
                      ScrollCue cue = ScrollCue::ARROWS);
+
+/// Shows or hides a list that scrollList() created, together with its fades.
+///
+/// @note A list hidden with lv_obj_set_hidden() alone leaves its fades standing.
+void showList(lv_obj_t* list, bool shown);
 
 constexpr int32_t LIST_GAP_PX = 4;   // between two lines of a list
 

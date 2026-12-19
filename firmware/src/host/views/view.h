@@ -110,6 +110,12 @@ public:
     /// A score below 0 is written as 0.
     static void score(int64_t value, char (&out)[SCORE_CHARS]);
 
+    /// Writes the value of a list's entry: a score as score() writes it, or a time in minutes,
+    /// seconds and tenths, as "0:48.2".
+    ///
+    /// @param time  True writes @p value as a time in milliseconds, a time below 0 as 0:00.0.
+    static void entry(int64_t value, bool time, char (&out)[SCORE_CHARS]);
+
     /// Gets a place's short name, "1ST" to "5TH", or "" for a place outside the list.
     static const char* placeName(uint8_t place);
 

@@ -312,16 +312,21 @@ void GameHost::startLaunched() {
     for (int64_t& s : recordedScores) {
         s = 0;
     }
+    // The game's directory is guarded before the game reads its first file.
+    if (links.guard != nullptr) {
+        snprintf(directory, sizeof directory, "/games/%s",
+                 running->id());   // file-system.md: paths
+        links.guard(directory);
+    }
+    // The settings take the values the operator saved for the game, which its replay names.
+    if (!running->readSettings(machine.files, nullptr)) {
+        logWarning("host", "%s: the settings could not be read", running->id());
+    }
     const uint32_t now = nowUs();
     if (links.recorder != nullptr) {
         links.recorder->started(*running, gameSeed, now);
     }
-    // The game's directory is guarded before the game reads its first file.
     enter(Phase::INTRO, now);
-    // The settings take the values the operator saved for the game.
-    if (!running->readSettings(machine.files, nullptr)) {
-        logWarning("host", "%s: the settings could not be read", running->id());
-    }
     running->start(machine);
 }
 
@@ -352,13 +357,8 @@ void GameHost::enter(Phase next, uint32_t now) {
     if (links.arm != nullptr && wasPlay != (next == Phase::PLAY)) {
         links.arm(next == Phase::PLAY);
     }
-    if (links.guard == nullptr || wasRunning == (next != Phase::STOPPED)) {
-        return;
-    }
-    if (next == Phase::STOPPED) {
+    // The start guards the game's directory before it reads the settings.
+    if (links.guard != nullptr && wasRunning && next == Phase::STOPPED) {
         links.guard(nullptr);
-        return;
     }
-    snprintf(directory, sizeof directory, "/games/%s", running->id());   // file-system.md: paths
-    links.guard(directory);
 }

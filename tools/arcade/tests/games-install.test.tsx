@@ -2,7 +2,8 @@
 // A game's version, and the install of a repository game on the machine over the fake card
 // service: a game the machine lacks is installed, an older one is updated, a current one is left. Play
 // opens a game the firmware carries in the play view. The launch card lists the mistakes the
-// firmware's loader finds and opens the rules explorer on what it reads.
+// firmware's loader finds and opens the rules explorer on what it reads. It shows the options of a game
+// and the lists of high scores a game of the card keeps.
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { existsSync, readFileSync } from "node:fs";
@@ -195,5 +196,27 @@ describe.skipIf(!existsSync(wasm))("the check of the Games view", () => {
     await act(() => (root.querySelector("[data-action=close-rules]") as HTMLButtonElement).click());
     expect(root.querySelector("[data-explorer]")).toBeNull();
     expect(root.querySelector('[data-hero="repo:sound"]')).not.toBeNull();
+  });
+
+  it("shows the options of a game with the choice that stands first, and the lists of high scores of a game of the card", async () => {
+    const state = createState(model);
+    state.cardGames.value = gamesFromFiles("card", {
+      "games/race/game.yml":
+        "format: 1\ntitle: Race\nvariables: {score: 0}\ngoal:\n  reach: score >= 50\noptions:\n  play:\n    label: GAME\n    default: race\n    choices:\n" +
+        '      standard: {label: STANDARD}\n      race: {label: RACE, about: "Reach 50 points.", high_scores: time}\n',
+      "games/race/modes/base.yml": "priority: 0\non:\n  bumper_hit: score += 10\n",
+      "games/race/highscores.yml": "lists:\n  play.race:\n    order: time\n    entries:\n      - {name: MAXI, time: 48200}\n      - {name: LEA, time: 65300}\n",
+    });
+    await act(() => {
+      state.selectedGame.value = "card:race";
+    });
+    await act(() => render(<GamesView model={model} state={state} />, root));
+    await until(() => root.querySelector('[data-option="play"]') !== null);
+    const choices = [...root.querySelectorAll('[data-option="play"] .chip')];
+    expect(choices.map((c) => c.textContent)).toEqual(["STANDARD", "RACE"]);
+    expect(choices.map((c) => c.classList.contains("on"))).toEqual([false, true]);
+    expect(choices[1]!.getAttribute("title")).toBe("Reach 50 points.");
+    const list = root.querySelector('[data-setup="play.race"]')!;
+    expect([...list.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["MAXI0:48.2", "LEA1:05.3"]);
   });
 });

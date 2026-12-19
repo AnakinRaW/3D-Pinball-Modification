@@ -7,6 +7,7 @@
 #include "components/file-report.h"
 #include "game/machine.h"
 #include "game/pinball-event.h"
+#include "game/score-kind.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -20,7 +21,23 @@ struct GameSetting {
     const char* label = nullptr;
     int32_t min = 0;   // a number's range, the options' numbers for options
     int32_t max = 0;
+    int32_t start = 0;                      // the default, an option's number for options
     const char* const* options = nullptr;   // the options' names, nullptr for a number
+};
+
+/// An option of a game as the setup page shows it: a mode the player picks before the game.
+struct GameOption {
+    const char* name = nullptr;
+    const char* label = nullptr;
+    uint8_t choices = 0;   // from 2 to 4
+    uint8_t start = 0;     // the choice the game starts with, counted from 0
+};
+
+/// A choice of an option as the setup page shows it.
+struct GameChoice {
+    const char* name = nullptr;
+    const char* label = nullptr;   // in capitals
+    const char* about = nullptr;   // one sentence, nullptr for none
 };
 
 /// A value a game keeps across its games, as the host's page of its statistics shows it.
@@ -165,7 +182,7 @@ public:
         return false;
     }
 
-    /// Reads the settings' values from the game's directory on the card.
+    /// Reads the settings' values and the picked choices from the game's directory on the card.
     ///
     /// @param wait  Runs while the file waits for the card.
     /// @return      False where the card cannot read them, which leaves the defaults.
@@ -176,13 +193,90 @@ public:
         return true;
     }
 
-    /// Writes the settings' values into the game's directory on the card.
+    /// Writes the settings' values and the picked choices into the game's directory on the card.
     ///
     /// @return  False where the card cannot write them.
     /// @note    The main loop, while no game runs, since it waits for the card.
     virtual bool writeSettings(const FileSystem& files, CardWait* wait) {
         (void)files;
         (void)wait;
+        return true;
+    }
+
+    /// Gets how many options the setup page offers.
+    virtual uint8_t optionCount() const { return 0; }
+
+    /// Gets an option the setup page shows.
+    ///
+    /// @param i  Counted from 0, below optionCount().
+    /// @return   False where @p i is past the options.
+    virtual bool option(uint8_t i, GameOption& out) const {
+        (void)i;
+        (void)out;
+        return false;
+    }
+
+    /// Gets a choice of an option.
+    ///
+    /// @return  False where @p option or @p choice is past the game's.
+    virtual bool choice(uint8_t option, uint8_t choice, GameChoice& out) const {
+        (void)option;
+        (void)choice;
+        (void)out;
+        return false;
+    }
+
+    /// Gets the picked choice of an option, counted from 0.
+    virtual uint8_t pick(uint8_t option) const {
+        (void)option;
+        return 0;
+    }
+
+    /// Picks a choice of an option for the games to come, until readSettings() or a restart.
+    /// writeSettings() keeps it with the settings.
+    ///
+    /// @return  False where @p option or @p choice is past the game's.
+    virtual bool changePick(uint8_t option, uint8_t choice) {
+        (void)option;
+        (void)choice;
+        return false;
+    }
+
+    /// Gets the list of high scores the picked setup keeps.
+    virtual ScoreKind scoreKind() const { return ScoreKind::SCORE; }
+
+    /// The room for the key of a list of high scores with its end.
+    static constexpr size_t SCORES_KEY_BYTES = 96;   // a decision: three choices, three settings
+
+    /// Gets the key of the list of high scores a setup keeps: the picked choices of the options
+    /// that split the lists in their order, then the values of the settings that split them, such
+    /// as "challenge.hard rounds=3".
+    ///
+    /// @param out       Takes the key, empty for a game whose setups share one list.
+    /// @param defaults  True gets the key of the setup the game starts with, its first picks and
+    ///                  the defaults of its settings, false the key of the picked setup.
+    virtual void scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const {
+        (void)defaults;
+        out[0] = '\0';
+    }
+
+    /// Gets whether a setup of the game keeps a list of high scores under a key.
+    virtual bool keepsScores(const char* key) const { return key[0] == '\0'; }
+
+    /// The time of a player who has not reached the goal.
+    static constexpr uint32_t NO_TIME = UINT32_MAX;
+
+    /// Gets the time a player took to reach the goal of the game, in milliseconds.
+    ///
+    /// @return  NO_TIME where the player has not reached it or the game names no goal.
+    virtual uint32_t time(uint8_t player) const {
+        (void)player;
+        return NO_TIME;
+    }
+
+    /// Gets whether a line of the rule card shows for the picked options.
+    virtual bool showsCardLine(uint8_t line) const {
+        (void)line;
         return true;
     }
 

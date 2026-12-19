@@ -8,6 +8,7 @@ constexpr uint32_t US_PER_MS = 1000;
 constexpr uint32_t BOTH_US = FlipperFocus::BOTH_MS * US_PER_MS;
 constexpr uint32_t REPEAT_DELAY_US = FlipperFocus::REPEAT_DELAY_MS * US_PER_MS;
 constexpr uint32_t REPEAT_US = FlipperFocus::REPEAT_MS * US_PER_MS;
+constexpr uint32_t HOLD_US = FlipperFocus::HOLD_MS * US_PER_MS;
 constexpr int32_t RING_PX = 2;   // a decision: the ring's width
 constexpr int32_t GAP_PX = 1;    // a decision: the gap between a control and its ring
 /// The user flag of LVGL's object that marks a control taking the focus where the first flipper
@@ -20,6 +21,7 @@ lv_group_t* group = nullptr;   // every control offered, until it is deleted
 lv_style_t ring;
 bool styled = false;
 uint32_t stepCode = 0;   // LVGL's code of the step event, 0 before the first call
+uint32_t holdCode = 0;   // LVGL's code of the hold event, 0 before the first call
 
 lv_group_t* focusGroup() {
     if (group == nullptr) {
@@ -171,12 +173,35 @@ lv_event_code_t FlipperFocus::stepEvent() {
     return lv_event_code_t(stepCode);
 }
 
+lv_event_code_t FlipperFocus::holdEvent() {
+    if (holdCode == 0) {
+        holdCode = lv_event_register_id();
+    }
+    return lv_event_code_t(holdCode);
+}
+
+void FlipperFocus::focus(lv_obj_t* control) {
+    if (group == nullptr || control == nullptr || lv_obj_get_group(control) != group) {
+        DEBUG_LOG("FlipperFocus::focus: the control takes no focus\n");
+        return;
+    }
+    // The ring shows where the focused control carries it.
+    lv_obj_t* f = lv_group_get_focused(group);
+    if (f != nullptr && lv_obj_has_state(f, LV_STATE_FOCUS_KEY)) {
+        lv_obj_remove_state(f, LV_STATE_FOCUS_KEY);
+        focusOn(control);
+    } else {
+        lv_group_focus_obj(control);
+    }
+}
+
 bool FlipperFocus::begin(lv_obj_t* hostLayer) {
     if (keypad != nullptr) {
         return true;
     }
     host = hostLayer;
     stepEvent();
+    holdEvent();
     keypad = lv_indev_create();
     if (keypad == nullptr || focusGroup() == nullptr) {
         logWarning("screen", "LVGL has no memory for the flipper buttons' input, so they reach "
@@ -234,6 +259,8 @@ bool FlipperFocus::press(uint8_t button, bool down, uint32_t timeUs) {
         pending = NONE;
         repeating = NONE;
         both = true;
+        bothUs = timeUs;
+        holdSent = false;
         key(true);
         return false;
     }
@@ -257,6 +284,22 @@ bool FlipperFocus::press(uint8_t button, bool down, uint32_t timeUs) {
 }
 
 void FlipperFocus::update(uint32_t nowUs) {
+    if (both && keyDown && !holdSent && !before(nowUs, bothUs + HOLD_US)) {
+        holdSent = true;
+        lv_obj_t* f = lv_group_get_focused(group);
+        Hold hold{false};
+        if (f != nullptr) {
+            lv_obj_send_event(f, holdEvent(), &hold);
+        }
+        if (hold.taken) {
+            // The press ends without a release, so it presses nothing.
+            if (f != nullptr) {
+                lv_obj_send_event(f, LV_EVENT_PRESS_LOST, nullptr);
+            }
+            lv_indev_wait_release(keypad);
+        }
+        return;
+    }
     if (pending != NONE && !before(nowUs, pendingUs + BOTH_US)) {
         const uint8_t b = pending;
         pending = NONE;

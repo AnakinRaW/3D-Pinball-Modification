@@ -1,7 +1,7 @@
 // The firmware's loader and the interpreter's check as a WebAssembly module, which read a game's files
 // as the machine reads a game of the card: every mistake with its file, its line and its column, and
 // the rules the files hold. A game without a mistake goes through the rule analysis, whose findings
-// are warnings, and playGame() plays it with random events. The lamps a game names are those of the
+// are warnings, and playGame() plays it with random events, playSetup() with a setup it names. The lamps a game names are those of the
 // machine config.
 import type { GameEntry } from "../model/games";
 import { loadSimulator } from "./lights";
@@ -27,6 +27,8 @@ export interface GamePlay {
   modes?: { name: string; runs: number }[];
   awards?: { list: string; award: number; runs: number }[];
   spread?: { mode: string; runs: number; mean: number; low: number; high: number }[]; // the score a mode paid in the runs it ran in
+  setup?: { options: Record<string, string>; settings: Record<string, string | number> } | null; // the setup played, as a replay's header names it
+  goal?: { games: number; reached: number; medianMs: number | null } | null; // the games of a player and those that reached the goal, null without a goal
 }
 
 // where an entry stands in the game's files
@@ -115,6 +117,34 @@ export interface RuleSetting {
   min: number;
   max: number;
   options: string[];
+  shared: boolean; // scores: shared, its values share one list of high scores
+}
+
+// what ends a player's game early: a condition that wins it, a time that ends it, or both
+export interface RuleGoal {
+  reach: string | null;
+  withinMs: number; // 0 for none
+  pauseOnDrain: boolean;
+  at: RulePlace;
+}
+
+// a mode of the game the player picks before the game, one choice of several
+export interface RuleOption {
+  name: string;
+  label: string;
+  start: number; // the default choice's number
+  shared: boolean; // scores: shared, its choices share one list of high scores
+  at: RulePlace;
+  choices: {
+    name: string;
+    label: string;
+    about: string | null;
+    balls: number | null; // the balls it sets, 0 for unlimited, null where it sets none
+    goal: RuleGoal | null;
+    scores: "score" | "time" | "none" | null; // the list it sets, null where it sets none
+    set: { variable: string; value: number }[];
+    at: RulePlace;
+  }[];
 }
 
 export interface RulePhase {
@@ -129,13 +159,18 @@ export interface RuleCardLine {
   text: string | null;
   shots: string[];
   explore: string | null;
+  when: string | null; // the condition on the picked options that shows the line, null for always
   at: RulePlace;
 }
 
 // a game's rules as the firmware reads them
 export interface GameRules {
   players: number;
-  balls: number;
+  balls: number; // 0 for unlimited
+  ballsSetting: string | null; // the setting that gives the balls
+  goal: RuleGoal | null;
+  scores: "score" | "time" | "none"; // the list unless a picked choice names one
+  options: RuleOption[];
   variables: RuleVariable[];
   settings: RuleSetting[];
   card: RuleCardLine[];
@@ -157,6 +192,8 @@ export interface GameCheckModule {
   checkGame(id: string, files: Record<string, string>): GameCheck;
   firmwareRules(id: string): GameRules | null;
   playGame(id: string, files: Record<string, string>, runs: number, seed: number): GamePlay;
+  // choose names options with a choice and settings with a value, the others keep their defaults
+  playSetup(id: string, files: Record<string, string>, runs: number, seed: number, choose: Record<string, string> | null): GamePlay;
 }
 
 // the module, loaded and set up with the machine config once

@@ -23,7 +23,8 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     sliding = false;
     finger = {};
     middleCover = nullptr;
-    ring = pages = muteSymbol = play = nullptr;
+    ring = pages = muteSymbol = play = setupButton = rules = nullptr;
+    ringFocus = true;
     const SlideLayout* layout = viewFiles().find("games-view");
     if (layout == nullptr || contentOf("games-view", RING) == nullptr) {
         return;
@@ -36,13 +37,21 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
     setMuted(muted);
     pages = slide.object("pages");
     play = slide.object("play");
+    setupButton = slide.object("setup");
+    rules = slide.object("rules");
     if (play != nullptr) {
-        FlipperFocus::offer(play, true);
         lv_obj_add_event_cb(play, stepped, FlipperFocus::stepEvent(), this);
     }
-    // The flipper buttons reach Play alone. The header's buttons and the rule card wait for a
-    // touch.
-    static const char* const touchOnly[] = {"status", "settings", "mute", "rules"};
+    // A hold of both flipper buttons moves the focus between the ring and the buttons below it.
+    lv_obj_t* const below[] = {play, setupButton, rules};
+    for (lv_obj_t* b : below) {
+        if (b != nullptr) {
+            FlipperFocus::offer(b, b == play);
+            lv_obj_add_event_cb(b, held, FlipperFocus::holdEvent(), this);
+        }
+    }
+    // The header's buttons wait for a touch.
+    static const char* const touchOnly[] = {"status", "settings", "mute"};
     for (const char* name : touchOnly) {
         FlipperFocus::withdraw(slide.object(name));
     }
@@ -50,7 +59,7 @@ void GamesView::build(lv_obj_t* parent, const Game* list, uint8_t n, uint8_t fir
 }
 
 void GamesView::pressed(uint8_t action, int32_t value) {
-    report(action, action == PLAY || action == RULES ? int32_t(index) : value);
+    report(action, action == PLAY || action == RULES || action == SETUP ? int32_t(index) : value);
 }
 
 // The status bulb shows while a device is failed, and the pager has a bulb for each game.
@@ -74,20 +83,25 @@ uint16_t GamesView::Cards::items(const char* list) {
 void GamesView::Cards::adjust(SlideWidget& w, uint16_t item) {
     turnTo(item);
     const bool broken = game->broken;
+    const bool best = !broken && game->ranked;
     if (w.is("card")) {
         w.tone = broken ? controls::Tone::FAULT : controls::Tone::NOTE;
     } else if (w.is("picture")) {
         w.skip = game->cover == nullptr;
     } else if (w.is("rays")) {
         w.skip = game->cover != nullptr;
+    } else if (w.is("modes")) {
+        w.skip = broken || game->modes[0] == '\0';
+        w.text = game->modes;
+    } else if (w.is("custom")) {
+        w.skip = broken || !game->custom;
     } else if (w.is("name")) {
         w.skip = broken;
         w.text = game->name;
-    } else if (w.is("caption")) {
-        w.skip = broken;
+    } else if (w.is("best")) {
+        w.skip = !best;
     } else if (w.is("score")) {
-        w.skip = broken;
-        View::score(game->highScore, digits);
+        View::entry(game->highScore, game->times, digits);
         w.text = digits;
     } else if (w.is("broken_name")) {
         w.skip = !broken;
@@ -152,6 +166,9 @@ void GamesView::place() {
     measure();
     lv_obj_set_x(ring, restX);
     lv_obj_set_state(play, LV_STATE_DISABLED, games[index].broken);
+    if (setupButton != nullptr) {
+        lv_obj_set_hidden(setupButton, !games[index].setup || games[index].broken);
+    }
     controls::setPage(pages, index);
     awaitPreview();
 }
@@ -300,12 +317,26 @@ void GamesView::touched(lv_event_t* e) {
     }
 }
 
-// A flipper press turns the ring, from the last game on to the first, and the focus stays on Play.
+// On the ring a flipper press turns it, from the last game on to the first, and the focus stays on
+// Play. Off the ring it moves the focus along the buttons.
 void GamesView::stepped(lv_event_t* e) {
     auto* v = static_cast<GamesView*>(lv_event_get_user_data(e));
     auto* s = static_cast<FlipperFocus::Step*>(lv_event_get_param(e));
+    if (!v->ringFocus) {
+        return;
+    }
     s->taken = true;
     v->step(s->forward);
+}
+
+// A hold of both flipper buttons moves the focus from the ring onto the info button, and from the
+// buttons back onto the ring, where it stands on Play.
+void GamesView::held(lv_event_t* e) {
+    auto* v = static_cast<GamesView*>(lv_event_get_user_data(e));
+    auto* h = static_cast<FlipperFocus::Hold*>(lv_event_get_param(e));
+    h->taken = true;
+    v->ringFocus = !v->ringFocus;
+    FlipperFocus::focus(v->ringFocus ? v->play : v->rules);
 }
 
 // A tap on a neighbor turns the ring toward it.

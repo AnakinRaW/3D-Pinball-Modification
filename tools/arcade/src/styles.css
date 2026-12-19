@@ -1570,6 +1570,39 @@ button.plate:focus-visible,
   border-color: rgb(232 192 74 / 0.3);
   color: var(--cream);
 }
+/* the options of the launch card's game, and the lists of high scores a game of the card keeps */
+.hero-options,
+.hero-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.hero-option-label {
+  display: block;
+  margin-bottom: 3px;
+  color: rgb(255 244 214 / 0.72);
+  font-family: var(--digit-font);
+}
+.game-hero .chip.on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.hero-score-list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--digit-font);
+}
+.hero-score-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--cream);
+}
+.hero-score {
+  color: var(--gold);
+}
 .machine-install {
   margin: 0;
   font-size: 12px;

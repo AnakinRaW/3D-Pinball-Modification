@@ -54,6 +54,8 @@ constexpr Key listOf(const char* name, const Key& entry, const char* about) {
 }
 
 constexpr const char* RUNS[] = {"play"};
+constexpr const char* SHARED[] = {"shared"};
+constexpr const char* PAUSES[] = {"drain"};
 constexpr const char* ONCE[] = {"game"};
 constexpr const char* KINDS[] = {"bonus"};
 
@@ -106,14 +108,52 @@ constexpr Key SETTING_KEYS[] = {
     whole("min", Value::WHOLE, -BIGGEST, BIGGEST, "The smallest number it takes."),
     whole("max", Value::WHOLE, -BIGGEST, BIGGEST, "The largest number it takes."),
     plain("options", Value::TEXTS, "The names it takes, which the rules read by their number."),
+    choice("scores", SHARED,
+           "Its values share one list of high scores, as a setting that cannot change the score."),
 };
 constexpr Key SETTING = section("", SETTING_KEYS, "A setting the operator sets on the host.");
+
+constexpr Key GOAL_KEYS[] = {
+    plain("reach", Value::TEXT,
+          "The condition that wins the game for a player, who then leaves play, such as "
+          "score >= 1000."),
+    plain("within", Value::DURATION, "The time a player's game lasts, as in a timed game."),
+    choice("pause", PAUSES, "Stops the player's clock from a drain until the next launch."),
+};
+constexpr Key GOAL = section("goal", GOAL_KEYS, "What ends a player's game before the last ball.");
+constexpr Key PRESET =
+    whole("", Value::WHOLE_OR_NAME, -BIGGEST, BIGGEST,
+          "The value a variable starts at in this game, or the balls of each player, unlimited "
+          "for a game that plays until its goal.");
+constexpr Key OPTION_CHOICE_KEYS[] = {
+    plain("label", Value::TEXT, "The choice's name on the setup page, in capitals.", true),
+    plain("about", Value::TEXT, "One sentence the setup page shows for the choice."),
+    named("set", PRESET, "The start values of variables, and balls, for the game."),
+    GOAL,
+    choice("high_scores", GameKeys::SCORES_NAMES,
+           "The list of high scores the choice keeps, in place of the game's."),
+};
+constexpr Key OPTION_CHOICE =
+    section("", OPTION_CHOICE_KEYS, "A choice of the option and what it changes.");
+constexpr Key OPTION_KEYS[] = {
+    plain("label", Value::TEXT, "The option's name on the setup page, in capitals.", true),
+    plain("default", Value::TEXT, "The choice picked until another is, the first where none."),
+    named("choices", OPTION_CHOICE, "The two to four choices by their names."),
+    choice("scores", SHARED,
+           "Its choices share one list of high scores, as an option that cannot change the "
+           "score."),
+};
+constexpr Key OPTION =
+    section("", OPTION_KEYS, "A mode of the game, picked on the setup page before the game.");
 
 constexpr Key CARD_LINE_KEYS[] = {
     plain("title", Value::TEXT, "The feature the line explains, in capitals.", true),
     plain("text", Value::TEXT, "One sentence on the feature.", true),
     plain("shots", Value::TEXTS, "The shots or groups whose badges the line places."),
     plain("explore", Value::TEXT, "The mode whose steps the Arcade explains under the line."),
+    plain("when", Value::TEXT,
+          "The condition on the picked options that shows the line, such as "
+          "option.play.challenge."),
 };
 constexpr Key CARD_LINE = section("", CARD_LINE_KEYS, "A line of the rule card.");
 
@@ -124,7 +164,8 @@ constexpr Key GAME_KEYS[] = {
     plain("title", Value::TEXT, "The game's name on its card.", true),
     whole("players", Value::WHOLE, 1, Game::MAX_PLAYERS, "The players that may play at once."),
     whole("balls", Value::WHOLE_OR_NAME, 1, BALLS_MAX,
-          "The balls of each player, or the setting that gives them."),
+          "The balls of each player, the setting that gives them, or unlimited for a game that "
+          "plays until its goal."),
     named("variables", VARIABLE, "The game's variables by their names."),
     named("champions", CHAMPION, "A title for the best value of a variable, by its name."),
     section("intro", PHASE_KEYS, "What runs before Play."),
@@ -133,6 +174,10 @@ constexpr Key GAME_KEYS[] = {
     named("groups", GROUP, "Groups of shots by their names."),
     named("combos", COMBO, "Combos by their names."),
     named("settings", SETTING, "The settings by their names."),
+    GOAL,
+    choice("high_scores", GameKeys::SCORES_NAMES,
+           "The list of high scores the game keeps, score where none is named."),
+    named("options", OPTION, "The game's modes picked before the game, by their names."),
     listOf("card", CARD_LINE, "The lines of the rule card in their order."),
 };
 constexpr Key GAME_FILE = section("", GAME_KEYS, "A game's game.yml.");

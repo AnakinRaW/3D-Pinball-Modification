@@ -1,6 +1,6 @@
 # Replays
 
-The host records every game into a replay file on the SD card, which the [Arcade](../../tools/arcade/) plays back on the firmware's code. A game's outcome depends only on its events, their times and its seed, as [game files](game-files.md#time) sets out. [`replay-recorder.h`](../../firmware/src/host/replay-recorder.h) holds the recorder's interface.
+The host records every game into a replay file on the SD card, which the [Arcade](../../tools/arcade/) plays back on the firmware's code. A game's outcome depends only on its setup, its events, their times and its seed, as [game files](game-files.md#time) sets out. [`replay-recorder.h`](../../firmware/src/host/replay-recorder.h) holds the recorder's interface.
 
 ## Format
 
@@ -12,6 +12,7 @@ A replay is a run file of the Arcade, `*.run.json`, with one JSON entry to a lin
 | `firmware` | The firmware's version, its kind of build and its commit, such as `0.1.0 release f1ac42a` |
 | `config` | The machine config's text at the game's start |
 | `game` | The game's id |
+| `setup` | The picked choice of each option and the value of each setting, which a playback writes into the game's settings file before the game starts |
 | `seed` | The seed the host drew from the processor's random number generator |
 | `events` | The driver events and the game's records, in the order the host took them |
 | `lengthUs` | The time from the game's start to its stop in µs |

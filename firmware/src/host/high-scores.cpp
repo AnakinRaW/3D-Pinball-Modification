@@ -1,16 +1,22 @@
 #include "host/high-scores.h"
 #include "components/yaml-tree.h"
 #include "logging/debug-log.h"
+#include <Arduino.h>
 #include <stdio.h>
 #include <string.h>
 
 namespace {
 
 constexpr char SCORES_KEY[] = "scores";
+constexpr char LISTS_KEY[] = "lists";
+constexpr char ENTRIES_KEY[] = "entries";
+constexpr char ORDER_KEY[] = "order";
+constexpr char TIME_ORDER[] = "time";   // the order of a list of times
 constexpr char NAMES_KEY[] = "names";
 constexpr char LAST_KEY[] = "last";
 constexpr char NAME_KEY[] = "name";
 constexpr char SCORE_KEY[] = "score";
+constexpr char TIME_KEY[] = "time";
 constexpr char COUNT_KEY[] = "count";
 constexpr char CHAMPIONS_KEY[] = "champions";
 constexpr char TITLE_KEY[] = "title";
@@ -25,23 +31,28 @@ constexpr size_t NAMES_TEXT_BYTES =
     sizeof NAMES_KEY + sizeof LAST_KEY +
     KnownNames::NAMES * (sizeof NAME_KEY + sizeof COUNT_KEY + NAME_BYTES + NUMBER_BYTES) +
     KnownNames::PLAYERS * NAME_BYTES;
-// highscores.yml holds its top, the list, three entries per place, the list of champions and four
-// entries per champion.
-constexpr uint16_t SCORES_ENTRIES =
-    2 + 3 * HighScoreList::PLACES + 1 + 4 * HighScoreList::CATEGORIES;
-constexpr size_t SCORES_TEXT_BYTES =
-    sizeof SCORES_KEY +
+// A list under its key holds the key's section, its order, the list of entries, three entries per
+// place, the list of champions and four entries per champion.
+constexpr uint16_t LIST_ENTRIES = 3 + 3 * HighScoreList::PLACES + 1 + 4 * HighScoreList::CATEGORIES;
+static_assert(sizeof SCORE_KEY >= sizeof TIME_KEY, "a score's name takes the most room");
+constexpr size_t LIST_TEXT_BYTES =
+    HighScoreList::KEY_BYTES + sizeof ORDER_KEY + sizeof TIME_ORDER + sizeof ENTRIES_KEY +
     HighScoreList::PLACES * (sizeof NAME_KEY + sizeof SCORE_KEY + NAME_BYTES + VALUE_BYTES) +
     sizeof CHAMPIONS_KEY +
     HighScoreList::CATEGORIES * (sizeof TITLE_KEY + HighScoreList::TITLE_BYTES + sizeof NAME_KEY +
                                  NAME_BYTES + sizeof VALUE_KEY + VALUE_BYTES);
+// highscores.yml holds its top, the section of lists and every list, or one list at its top.
+constexpr uint16_t SCORES_ENTRIES = 2 + HighScoreList::LISTS * LIST_ENTRIES;
+constexpr size_t SCORES_TEXT_BYTES = sizeof LISTS_KEY + HighScoreList::LISTS * LIST_TEXT_BYTES;
 // The tree takes the larger of both files.
 constexpr uint16_t TREE_ENTRIES = NAMES_ENTRIES > SCORES_ENTRIES ? NAMES_ENTRIES : SCORES_ENTRIES;
 constexpr size_t TREE_TEXT_BYTES =
     NAMES_TEXT_BYTES > SCORES_TEXT_BYTES ? NAMES_TEXT_BYTES : SCORES_TEXT_BYTES;
 
-YamlTree::Entry treeEntries[TREE_ENTRIES];
-char treeText[TREE_TEXT_BYTES];
+// The lists of a game take more room than RAM2 can spare, and a file's read waits for the card
+// anyway.
+EXTMEM YamlTree::Entry treeEntries[TREE_ENTRIES];
+EXTMEM char treeText[TREE_TEXT_BYTES];
 // The main loop reads and writes one file at a time, so both files share the tree.
 YamlTree tree(treeEntries, TREE_ENTRIES, treeText, sizeof treeText);
 
@@ -119,6 +130,20 @@ FileRead parseList(const char* yaml, size_t bytes, const char* key, YamlTree::Id
     return FileRead::READ;
 }
 
+/// Parses the text of highscores.yml into the tree, whose names may be a list's key with a dot.
+FileRead parseScores(const char* yaml, size_t bytes) {
+    HeapCheck check;
+    if (!tree.parse(yaml, bytes, check, YamlTree::Names::EVENTS)) {
+        return check.noHeap ? FileRead::NO_HEAP : FileRead::BROKEN;
+    }
+    return FileRead::READ;
+}
+
+/// Gets an entry of a section by its name, NONE where there is none.
+YamlTree::Id childOf(YamlTree::Id section, const char* name) {
+    return tree.child(section, name, strlen(name));
+}
+
 /// Gets the text of a value under a section, nullptr where there is no such value.
 const char* valueOf(YamlTree::Id section, const char* name) {
     if (tree.kind(section) != YamlTree::Kind::SECTION) {
@@ -172,28 +197,95 @@ void HighScoreList::clear() {
     categories = 0;
 }
 
-FileRead HighScoreList::read(const char* yaml, size_t bytes) {
+void HighScoreList::clear(ScoreKind kind, const char* key) {
     clear();
-    YamlTree::Id list = YamlTree::NONE;
-    const FileRead result = parseList(yaml, bytes, SCORES_KEY, list);
+    time = kind == ScoreKind::TIME;
+    snprintf(setup, sizeof setup, "%s", key);
+}
+
+FileRead HighScoreList::read(const char* yaml, size_t bytes, const ScoreKeys& keys) {
+    clear();
+    const FileRead result = parseScores(yaml, bytes);
     if (result != FileRead::READ) {
         return result;
     }
+    const YamlTree::Id lists = childOf(tree.root(), LISTS_KEY);
+    if (lists != YamlTree::NONE) {
+        if (tree.kind(lists) != YamlTree::Kind::SECTION) {
+            return FileRead::BROKEN;
+        }
+        const YamlTree::Id s = setup[0] == '\0' ? YamlTree::NONE : childOf(lists, setup);
+        if (s != YamlTree::NONE) {
+            readSection(s, ENTRIES_KEY);
+        }
+        return FileRead::READ;
+    }
+    const YamlTree::Id scores = childOf(tree.root(), SCORES_KEY);
+    if (scores == YamlTree::NONE || tree.kind(scores) != YamlTree::Kind::LIST) {
+        return FileRead::BROKEN;
+    }
+    if (strcmp(setup, keys.first()) == 0) {
+        readSection(tree.root(), SCORES_KEY);
+    }
+    return FileRead::READ;
+}
+
+uint8_t HighScoreList::listsIn(const char* yaml, size_t bytes, const ScoreKeys& keys, Listed* out,
+                               uint8_t room) {
+    if (room == 0 || parseScores(yaml, bytes) != FileRead::READ) {
+        return 0;
+    }
+    const YamlTree::Id lists = childOf(tree.root(), LISTS_KEY);
+    if (lists == YamlTree::NONE) {
+        if (childOf(tree.root(), SCORES_KEY) == YamlTree::NONE) {
+            return 0;
+        }
+        out[0] = Listed{};
+        snprintf(out[0].key, sizeof out[0].key, "%s", keys.first());
+        return 1;
+    }
+    if (tree.kind(lists) != YamlTree::Kind::SECTION) {
+        return 0;
+    }
+    uint8_t n = 0;
+    for (YamlTree::Id s = tree.first(lists); s != YamlTree::NONE && n < room; s = tree.next(s)) {
+        const char* key = tree.name(s);
+        if (key == nullptr || strlen(key) >= KEY_BYTES || !keys.keeps(key)) {
+            continue;
+        }
+        const char* order = valueOf(s, ORDER_KEY);
+        out[n] = Listed{};
+        snprintf(out[n].key, sizeof out[n].key, "%s", key);
+        out[n].time = order != nullptr && strcmp(order, TIME_ORDER) == 0;
+        n = uint8_t(n + 1);
+    }
+    return n;
+}
+
+void HighScoreList::readSection(YamlTree::Id section, const char* entriesKey) {
+    const char* order = valueOf(section, ORDER_KEY);
+    if ((order != nullptr && strcmp(order, TIME_ORDER) == 0) != time) {
+        DEBUG_LOG("HighScoreList::read: the list of %s keeps another order, so it reads empty\n",
+                  setup);
+        return;
+    }
+    const YamlTree::Id list = childOf(section, entriesKey);
+    if (list == YamlTree::NONE || tree.kind(list) != YamlTree::Kind::LIST) {
+        return;
+    }
+    const char* valueKey = time ? TIME_KEY : SCORE_KEY;
     for (YamlTree::Id e = tree.first(list); e != YamlTree::NONE; e = tree.next(e)) {
         const char* name = valueOf(e, NAME_KEY);
-        const char* digits = valueOf(e, SCORE_KEY);
-        int64_t score = 0;
-        if (name == nullptr || digits == nullptr || !readValue(digits, score) ||
+        const char* digits = valueOf(e, valueKey);
+        int64_t value = 0;
+        if (name == nullptr || digits == nullptr || !readValue(digits, value) ||
             (!isName(name) && strcmp(name, SKIPPED) != 0)) {
             DEBUG_LOG("HighScoreList::read: an entry on line %u left out\n",
                       unsigned(tree.line(e)));
             continue;
         }
-        // Each entry goes below the ones at least as high, so the list stands sorted.
-        uint8_t at = used;
-        while (at > 0 && entries[at - 1].score < score) {
-            --at;
-        }
+        // Each entry goes below the ones at least as good, so the list stands sorted.
+        const uint8_t at = placeOf(value);
         if (at >= PLACES) {
             continue;
         }
@@ -203,15 +295,16 @@ FileRead HighScoreList::read(const char* yaml, size_t bytes) {
         }
         entries[at] = Entry{};
         copyName(entries[at].name, name);
-        entries[at].score = score;
+        entries[at].score = value;
         used = used < PLACES ? uint8_t(used + 1) : used;
     }
-    readChampions();
-    return FileRead::READ;
+    if (!time) {
+        readChampions(section);
+    }
 }
 
-void HighScoreList::readChampions() {
-    const YamlTree::Id list = tree.find(CHAMPIONS_KEY);
+void HighScoreList::readChampions(YamlTree::Id section) {
+    const YamlTree::Id list = childOf(section, CHAMPIONS_KEY);
     if (list == YamlTree::NONE || tree.kind(list) != YamlTree::Kind::LIST) {
         return;
     }
@@ -236,27 +329,89 @@ void HighScoreList::readChampions() {
     }
 }
 
-bool HighScoreList::write(char* out, size_t room, size_t& bytes) const {
+bool HighScoreList::write(const char* file, size_t fileBytes, const ScoreKeys& keys, char* out,
+                          size_t room, size_t& bytes) const {
     tree.clear();
+    if (setup[0] == '\0') {
+        return writeSection(tree.root(), SCORES_KEY) && tree.write(out, room, bytes);
+    }
+    if (fileBytes > 0 && parseScores(file, fileBytes) != FileRead::READ) {
+        return false;
+    }
+    YamlTree::Id lists = childOf(tree.root(), LISTS_KEY);
+    if (lists != YamlTree::NONE && tree.kind(lists) == YamlTree::Kind::SECTION) {
+        // The file keeps the lists under the keys the game still keeps, but the one this list
+        // replaces.
+        for (YamlTree::Id e = tree.first(tree.root()); e != YamlTree::NONE;) {
+            const YamlTree::Id next = tree.next(e);
+            if (e != lists) {
+                tree.remove(e);
+            }
+            e = next;
+        }
+        for (YamlTree::Id e = tree.first(lists); e != YamlTree::NONE;) {
+            const YamlTree::Id next = tree.next(e);
+            if (strcmp(tree.name(e), setup) == 0 || !keys.keeps(tree.name(e))) {
+                DEBUG_LOG("HighScoreList::write: the list of %s left out\n", tree.name(e));
+                tree.remove(e);
+            }
+            e = next;
+        }
+    } else {
+        // A file of one list holds the list of the first setup, which moves under its key.
+        const char* first = keys.first();
+        const YamlTree::Id scores = childOf(tree.root(), SCORES_KEY);
+        const bool moves = lists == YamlTree::NONE && scores != YamlTree::NONE &&
+                           tree.kind(scores) == YamlTree::Kind::LIST && first[0] != '\0' &&
+                           strcmp(first, setup) != 0 && keys.keeps(first);
+        HighScoreList old;
+        old.clear(ScoreKind::SCORE, first);
+        if (moves) {
+            old.readSection(tree.root(), SCORES_KEY);
+        }
+        tree.clear();
+        lists = tree.add(tree.root(), LISTS_KEY, strlen(LISTS_KEY), YamlTree::Kind::SECTION);
+        if (lists == YamlTree::NONE) {
+            return false;
+        }
+        if (old.used > 0 || old.categories > 0) {
+            const YamlTree::Id s = tree.add(lists, first, strlen(first), YamlTree::Kind::SECTION,
+                                            YamlTree::Names::EVENTS);
+            if (s == YamlTree::NONE || !old.writeSection(s, ENTRIES_KEY)) {
+                return false;
+            }
+        }
+    }
+    const YamlTree::Id s =
+        tree.add(lists, setup, strlen(setup), YamlTree::Kind::SECTION, YamlTree::Names::EVENTS);
+    return s != YamlTree::NONE && writeSection(s, ENTRIES_KEY) && tree.write(out, room, bytes);
+}
+
+bool HighScoreList::writeSection(YamlTree::Id section, const char* entriesKey) const {
+    if (time) {
+        const YamlTree::Id o =
+            tree.add(section, ORDER_KEY, strlen(ORDER_KEY), YamlTree::Kind::VALUE);
+        if (o == YamlTree::NONE || !tree.setText(o, TIME_ORDER)) {
+            return false;
+        }
+    }
     const YamlTree::Id list =
-        tree.add(tree.root(), SCORES_KEY, strlen(SCORES_KEY), YamlTree::Kind::LIST);
+        tree.add(section, entriesKey, strlen(entriesKey), YamlTree::Kind::LIST);
     if (list == YamlTree::NONE) {
         return false;
     }
     for (uint8_t i = 0; i < used; ++i) {
-        if (!addPair(list, entries[i].name, SCORE_KEY, uint64_t(entries[i].score))) {
+        if (!addPair(list, entries[i].name, time ? TIME_KEY : SCORE_KEY,
+                     uint64_t(entries[i].score))) {
             return false;
         }
     }
-    if (categories > 0 && !writeChampions()) {
-        return false;
-    }
-    return tree.write(out, room, bytes);
+    return categories == 0 || writeChampions(section);
 }
 
-bool HighScoreList::writeChampions() const {
+bool HighScoreList::writeChampions(YamlTree::Id section) const {
     const YamlTree::Id list =
-        tree.add(tree.root(), CHAMPIONS_KEY, strlen(CHAMPIONS_KEY), YamlTree::Kind::LIST);
+        tree.add(section, CHAMPIONS_KEY, strlen(CHAMPIONS_KEY), YamlTree::Kind::LIST);
     if (list == YamlTree::NONE) {
         return false;
     }
@@ -279,6 +434,14 @@ bool HighScoreList::writeChampions() const {
     return true;
 }
 
+uint8_t HighScoreList::placeOf(int64_t value) const {
+    uint8_t at = used;
+    while (at > 0 && (time ? entries[at - 1].score > value : entries[at - 1].score < value)) {
+        --at;
+    }
+    return at;
+}
+
 void HighScoreList::enter(const int64_t* scores, uint8_t count, uint8_t* places) {
     // owner[i] is the player of a fresh entry plus 1, and 0 for an earlier entry.
     uint8_t owner[PLACES] = {};
@@ -291,14 +454,11 @@ void HighScoreList::enter(const int64_t* scores, uint8_t count, uint8_t* places)
     const uint8_t n = count < PLAYERS ? count : PLAYERS;
     for (uint8_t p = 0; p < n; ++p) {
         places[p] = 0;
-        if (scores[p] <= 0) {
+        const int64_t value = scores[p];
+        if (time ? value < 0 : value <= 0) {
             continue;
         }
-        const int64_t score = scores[p];
-        uint8_t at = used;
-        while (at > 0 && entries[at - 1].score < score) {
-            --at;
-        }
+        const uint8_t at = placeOf(value);
         if (at >= PLACES) {
             continue;
         }
@@ -309,7 +469,7 @@ void HighScoreList::enter(const int64_t* scores, uint8_t count, uint8_t* places)
         }
         entries[at] = Entry{};
         copyName(entries[at].name, SKIPPED);
-        entries[at].score = score;
+        entries[at].score = value;
         entries[at].fresh = true;
         owner[at] = uint8_t(p + 1);
         used = used < PLACES ? uint8_t(used + 1) : used;
@@ -330,6 +490,10 @@ void HighScoreList::name(uint8_t place, const char* name) {
 }
 
 bool HighScoreList::enterChampion(const char* title, const int64_t* values, uint8_t count) {
+    if (time) {
+        DEBUG_LOG("HighScoreList::enterChampion: a list of times keeps no champions\n");
+        return false;
+    }
     if (!isTitle(title)) {
         DEBUG_LOG("HighScoreList::enterChampion: the title %s is too long\n", title);
         return false;

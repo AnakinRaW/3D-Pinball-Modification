@@ -354,6 +354,9 @@ static void testFollow() {
                              lines.back().substr(0, sizeof "REPLAY END " - 1).c_str());
     TEST_ASSERT_TRUE(followed.ended);
     TEST_ASSERT_EQUAL_STRING(rig.file(rig.recorder.path()).c_str(), followed.text.c_str());
+    // The first bytes hold the header with the game's setup.
+    TEST_ASSERT_TRUE(followed.text.find("\"setup\": {\"options\":{},\"settings\":{}}") !=
+                     std::string::npos);
 }
 
 static void testNextGame() {

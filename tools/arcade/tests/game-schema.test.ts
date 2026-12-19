@@ -1,5 +1,6 @@
 // The JSON Schema of a game's files from the firmware's WebAssembly module, built by "npm run wasm":
-// it takes free play written as files and refuses what the firmware's loader refuses.
+// it takes free play and a game with options written as files, and refuses what the firmware's
+// loader refuses.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
@@ -49,6 +50,32 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(game({ ...base, variables: { prices: { value: [250, 500, 750] } } })).toBe(true);
     expect(game({ ...base, variables: { prices: { value: [250, "much"] } } })).toBe(false);
     expect(game({ ...base, shots: { left: { lamp: "lane_1" } } })).toBe(false); // event missing
+    const options = {
+      ...base,
+      balls: 3,
+      high_scores: "none",
+      settings: { music: { label: "Music", default: "on", options: ["off", "on"], scores: "shared" } },
+      goal: { reach: "score >= 1000" },
+      options: {
+        play: {
+          label: "GAME",
+          choices: {
+            standard: { label: "STANDARD", about: "Reach 1000 points." },
+            challenge: { label: "1000 CHALLENGE", high_scores: "time", goal: { reach: "score >= 1000", within: "3min", pause: "drain" } },
+          },
+        },
+        difficulty: { label: "DIFFICULTY", default: "normal", scores: "shared", choices: { easy: { label: "EASY", set: { balls: 5, save_s: 10 } }, normal: { label: "NORMAL" } } },
+      },
+      card: [{ title: "RACE", text: "Beat the clock.", when: "option.play.challenge" }],
+    };
+    expect(game(options), JSON.stringify(game.errors)).toBe(true);
+    expect(game({ ...base, balls: "unlimited", goal: { within: "2min" } })).toBe(true);
+    expect(game({ ...base, high_scores: "best" })).toBe(false);
+    expect(game({ ...base, goal: { reach: "score >= 10", pause: "tilt" } })).toBe(false);
+    expect(game({ ...base, goal: { win: "score >= 10" } })).toBe(false);
+    expect(game({ ...base, options: { play: { choices: { a: { label: "A" } } } } })).toBe(false); // label missing
+    expect(game({ ...base, options: { play: { label: "GAME", choices: { a: { title: "A" } } } } })).toBe(false);
+    expect(game({ ...base, options: { play: { label: "GAME", scores: "own", choices: { a: { label: "A" } } } } })).toBe(false);
 
     expect(mode({ priority: 10, timers: { hurry: "20s", clock: { time: 1500, tick: "1s" } } })).toBe(true);
     expect(mode({ timers: { clock: { tick: "1s" } } })).toBe(false); // time missing

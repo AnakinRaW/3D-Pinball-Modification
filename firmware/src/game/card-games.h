@@ -58,6 +58,17 @@ public:
     bool readSettings(const FileSystem& files, CardWait* wait) override;
 
     bool writeSettings(const FileSystem& files, CardWait* wait) override;
+    /// Gets the options the check found, also while another game of the card is bound.
+    uint8_t optionCount() const override;
+    bool option(uint8_t i, GameOption& out) const override;
+    bool choice(uint8_t option, uint8_t choice, GameChoice& out) const override;
+    uint8_t pick(uint8_t option) const override;
+    bool changePick(uint8_t option, uint8_t choice) override;
+    ScoreKind scoreKind() const override;
+    void scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const override;
+    bool keepsScores(const char* key) const override;
+    uint32_t time(uint8_t player) const override;
+    bool showsCardLine(uint8_t line) const override;
     /// Gets the values readStats() read, none while another game of the card is bound.
     uint8_t statCount() const override;
     bool stat(uint8_t i, GameStat& out) const override;
@@ -106,6 +117,7 @@ private:
     bool checked = false;
     bool sound = false;     // the files read and the check passed
     uint8_t settings = 0;   // the settings the check found, kept for when another game is bound
+    uint8_t options = 0;    // the options the check found, kept as the settings
     FileProblem first = {};
     char firstFile[FILE_BYTES] = {};
     char firstText[GameInterpreter::MISTAKE_BYTES] = {};

@@ -1,4 +1,5 @@
 #include "host/settings-pages.h"
+#include "host/game-pages.h"
 #include "components/config-keys.h"
 #include "core/version.h"
 #include "game/rules/interpreter/game-definition.h"
@@ -113,6 +114,39 @@ void SettingsPages::openGame(uint8_t i) {
     stack.push(gamePage);
 }
 
+void SettingsPages::openStats(Game& game) {
+    settingsGame = &game;
+    if (game.settingCount() > 0 && !game.readSettings(host.files(), nullptr)) {
+        logWarning("host", "%s: the settings could not be read", game.id());
+    }
+    if (!game.readStats(host.files(), nullptr)) {
+        logWarning("host", "%s: the statistics could not be read", game.id());
+    }
+    gamePage.onStats = true;
+    stack.push(gamePage);
+}
+
+void SettingsPages::defaultSettings() {
+    if (settingsGame == nullptr || stack.top() != &gamePage) {
+        return;
+    }
+    for (uint8_t i = 0; i < settingsGame->settingCount(); ++i) {
+        GameSetting s;
+        if (settingsGame->setting(i, s)) {
+            settingsGame->changeSetting(i, s.start);
+        }
+    }
+    if (!settingsGame->writeSettings(host.files(), nullptr)) {
+        logWarning("host", "%s: the settings could not be written", settingsGame->id());
+    }
+    for (uint8_t i = 0; i < settingsGame->settingCount(); ++i) {
+        gamePage.show(i);
+    }
+    if (changedFn != nullptr) {
+        changedFn(*settingsGame, changedContext);
+    }
+}
+
 void SettingsPages::askReset() {
     if (settingsGame != nullptr && stack.top() == &gamePage) {
         gamePage.ask();
@@ -147,6 +181,9 @@ void SettingsPages::stepSetting(uint8_t i) {
         logWarning("host", "%s: the settings could not be written", settingsGame->id());
     }
     gamePage.show(i);
+    if (changedFn != nullptr) {
+        changedFn(*settingsGame, changedContext);
+    }
 }
 
 void SettingsPages::openRules(Game* game) {
@@ -468,6 +505,7 @@ void SettingsPages::GameSettingsPage::takeStats() {
     stats.entries = entries;
     stats.records = records;
     stats.values = kept;
+    stats.times = list.byTime();
 }
 
 void SettingsPages::GameSettingsPage::ask() {
@@ -519,7 +557,8 @@ void SettingsPages::GameSettingsPage::show(uint8_t i) {
     } else {
         snprintf(values[i], VALUE_BYTES, "%ld", long(value));
     }
-    view.show(i, values[i]);
+    rows[i].changed = value != s.start;
+    view.show(i, values[i], rows[i].changed);
 }
 
 void SettingsPages::GameSettingsPage::pressed(uint8_t action, int32_t value, void* context) {
@@ -530,6 +569,8 @@ void SettingsPages::GameSettingsPage::pressed(uint8_t action, int32_t value, voi
         owner.stepSetting(uint8_t(value));
     } else if (action == GameSettingsView::RESET) {
         owner.askReset();
+    } else if (action == GameSettingsView::DEFAULTS) {
+        owner.defaultSettings();
     }
 }
 
@@ -555,8 +596,18 @@ void SettingsPages::RulesPage::open(lv_obj_t* layer) {
     for (uint8_t i = 0; d != nullptr && i < d->settingCount; ++i) {
         settings[i] = game->settingValue(i);
     }
-    for (uint8_t i = 0; i < count && i < RuleCardView::LINES; ++i) {
-        const GameDefinition::CardLine& line = d->card[i];
+    uint8_t picks[GameDefinition::OPTIONS] = {};
+    for (uint8_t i = 0; d != nullptr && i < d->optionCount; ++i) {
+        picks[i] = game->pick(i);
+    }
+    c.count = 0;
+    // A line whose condition fails for the picked options stays off the card.
+    for (uint8_t k = 0; k < count && c.count < RuleCardView::LINES; ++k) {
+        if (!game->showsCardLine(k)) {
+            continue;
+        }
+        const uint8_t i = c.count;
+        const GameDefinition::CardLine& line = d->card[k];
         uint8_t explored = GameDefinition::GAME;
         for (uint8_t m = 0; m < d->modeCount && line.explore != nullptr; ++m) {
             if (strcmp(d->modes[m].name, line.explore) == 0) {
@@ -564,13 +615,14 @@ void SettingsPages::RulesPage::open(lv_obj_t* layer) {
                 break;
             }
         }
-        fillFigures(*d, settings, explored, line.text != nullptr ? line.text : "", texts[i],
+        fillFigures(*d, settings, picks, explored, line.text != nullptr ? line.text : "", texts[i],
                     sizeof texts[i]);
         lines[i] = {line.title, texts[i]};
         c.count = uint8_t(i + 1);
     }
     c.lines = lines;
     c.inGame = owner.host.game() != nullptr;
+    c.lists = owner.gamePages != nullptr;
     view.build(layer, c, pressed, this);
 }
 
@@ -579,6 +631,10 @@ void SettingsPages::RulesPage::pressed(uint8_t action, int32_t value, void* cont
     RulesPage* self = static_cast<RulesPage*>(context);
     if (action == RuleCardView::BACK) {
         self->owner.stack.pop();
+    } else if (action == RuleCardView::LISTS && self->owner.gamePages != nullptr &&
+               self->game != nullptr && self->owner.host.game() == nullptr) {
+        // The rule card's game is the game the lists show, which no game runs over.
+        self->owner.gamePages->openLists(*const_cast<Game*>(self->game));
     }
 }
 

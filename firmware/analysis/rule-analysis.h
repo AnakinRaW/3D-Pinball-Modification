@@ -1,9 +1,10 @@
 // Reads a game's rules as a whole, after the interpreter's check has passed, and warns of what the
 // check of each file cannot see: a mode that never starts, a handler that never runs, a condition
 // that never holds, a part nothing uses, a loop of events that fills the queue, a mode whose events
-// a higher mode takes, a ball or a game that never ends, an event's source that never comes and a
-// line of the rule card that points nowhere. Every warning carries the file, the line and the
-// column of the entry it names, and the game still starts.
+// a higher mode takes, a ball or a game that never ends, an event's source that never comes, a
+// line of the rule card that points nowhere, an option that changes nothing, a goal that cannot
+// change and a list of high scores that the game's setup leaves unfair. Every warning carries the
+// file, the line and the column of the entry it names, and the game still starts.
 //
 // The analysis builds one graph from the definition. An event is a node, with what raises it and
 // what listens to it. Starting from the machine's events and the modes the game starts, it adds
@@ -123,6 +124,8 @@ private:
         uint8_t objectsRead[OBJECT_BYTES] = {};
         uint8_t modesRead[MODE_BYTES] = {};
         uint8_t settingsRead = 0;   // a bit for each setting
+        uint8_t optionsRead = 0;    // a bit for each option whose picked choice it reads
+        uint16_t choicesRead = 0;   // a bit for each choice it asks after, option by option
         EntryPlace at;
     };
 
@@ -174,6 +177,7 @@ private:
     // The lines.
     void prepareScratch();
     void readLines();
+    void readGoals();
     void readObjects();
     uint16_t addLine(const char* text, size_t length, uint8_t mode, bool action, Owner owner,
                      uint16_t of, const EntryPlace& at);
@@ -276,6 +280,17 @@ private:
     void reportBalls();
     void reportCard();
 
+    // The options, the goals and the lists of high scores.
+    bool optionRead(uint8_t option) const;
+    bool choiceRead(uint8_t option, uint8_t choice) const;
+    bool sameChoices(const GameDefinition::Choice& a, const GameDefinition::Choice& b) const;
+    void scoreInputs(bool* inputs) const;
+    void reportOptions();
+    /// Reports a goal's condition that reads only what nothing changes.
+    void reportStill(uint16_t at, const Entry& entry);
+    void reportGoals();
+    void reportShared();
+
     static bool has(const uint8_t* bits, uint16_t i) { return (bits[i / 8] >> (i % 8) & 1U) != 0; }
     static void set(uint8_t* bits, uint16_t i) {
         bits[i / 8] = uint8_t(bits[i / 8] | (1U << (i % 8)));
@@ -305,6 +320,8 @@ private:
     uint16_t stopWhen[GameDefinition::MODES + 1][GameInterpreter::START_EVENTS] = {};
     uint16_t doneWhen[GameDefinition::MODES + 1] = {};
     uint16_t phaseDone[2] = {};
+    uint16_t goalWhen = UINT16_MAX;   // the line of the game's goal, UINT16_MAX for none
+    uint16_t choiceGoalWhen[GameDefinition::OPTIONS][GameDefinition::CHOICES] = {};
     uint16_t lampWhen[GameDefinition::MODE_LAMPS] = {};
     uint16_t awardWhen[GameDefinition::OBJECTS][AwardList::AWARDS_MAX] = {};
     EventMatch objectEvents[GameDefinition::OBJECTS][OBJECT_EVENTS] = {};

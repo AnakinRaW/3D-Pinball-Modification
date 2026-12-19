@@ -24,6 +24,11 @@
 //                 values the game plays with, the settings' values given or their defaults
 //   large-game    Polar Circus, the rules of two games in one, passes its check against the
 //                 machine config the firmware carries, runs both of its base modes and scores
+//   options       a game's options with their choices, its goal, its list of high scores, a
+//                 shared setting and a card line's condition land in the definition, and pass
+//                 the check
+//   option-mistakes  each mistake of the options, the goals and the lists of high scores is
+//                 reported with the file, the line and the column
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -53,6 +58,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <unity.h>
@@ -655,7 +661,8 @@ static void testMistakes() {
 // Walks a key and the keys below it, and counts each that has no description.
 static uint32_t undescribed(const GameKeys::Key& key, uint8_t depth) {
     uint32_t missing = key.about == nullptr || key.about[0] == '\0' ? 1 : 0;
-    // The tables nest three deep at most: a file, a named section and its entry's keys.
+    // The tables nest six deep at most: a file, the options, an option, its choices, a choice and
+    // its start values.
     if (depth == 0) {
         return missing;
     }
@@ -701,7 +708,23 @@ static void testKeys() {
     TEST_ASSERT_TRUE(GameKeys::find(*GameKeys::entry(mode, "steps"), "text")->required);
     TEST_ASSERT_EQUAL(Value::CHOICE,
                       GameKeys::find(*GameKeys::entry(game, "shots"), "from")->value);
-    TEST_ASSERT_EQUAL_UINT32(0, undescribed(game, 3));
+    // An option's choices name their goal and their start values.
+    const GameKeys::Key* option = GameKeys::entry(game, "options");
+    TEST_ASSERT_NOT_NULL(option);
+    TEST_ASSERT_TRUE(GameKeys::find(*option, "label")->required);
+    const GameKeys::Key* choice = GameKeys::entry(*option, "choices");
+    TEST_ASSERT_NOT_NULL(choice);
+    TEST_ASSERT_EQUAL(Value::SECTION, GameKeys::find(*choice, "goal")->value);
+    TEST_ASSERT_EQUAL(Value::WHOLE_OR_NAME, GameKeys::entry(*choice, "set")->value);
+    TEST_ASSERT_EQUAL(Value::CHOICE, GameKeys::find(game, "high_scores")->value);
+    TEST_ASSERT_EQUAL_UINT8(3, GameKeys::find(game, "high_scores")->choiceCount);
+    TEST_ASSERT_EQUAL(Value::DURATION,
+                      GameKeys::find(*GameKeys::find(game, "goal"), "within")->value);
+    TEST_ASSERT_EQUAL(Value::CHOICE,
+                      GameKeys::find(*GameKeys::entry(game, "settings"), "scores")->value);
+    TEST_ASSERT_EQUAL(Value::TEXT, GameKeys::find(*GameKeys::entry(game, "card"), "when")->value);
+    // The options nest deepest: an option's choice's start value.
+    TEST_ASSERT_EQUAL_UINT32(0, undescribed(game, 6));
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(mode, 3));
     TEST_ASSERT_EQUAL_UINT32(0, undescribed(GameKeys::handler(), 1));
 }
@@ -999,7 +1022,7 @@ static std::string filled(uint8_t line, const int32_t* settings) {
             mode = m;
         }
     }
-    fillFigures(definition, settings, mode, definition.card[line].text, out, sizeof out);
+    fillFigures(definition, settings, nullptr, mode, definition.card[line].text, out, sizeof out);
     return out;
 }
 
@@ -1146,6 +1169,243 @@ static void testLargeGame() {
     card.files.erase(Config::PATH);
 }
 
+// Reads a game from the card for the interpreter, and keeps the loader's mistakes.
+struct CardSource : GameSource {
+    const char* id = "";
+    std::vector<std::string> seen;
+
+    void fill(GameDefinition& d) override {
+        Mistakes report;
+        loader.load(id, d, report);
+        seen = report.seen;
+    }
+};
+
+// Reads a game from the card and checks it, and gives the mistakes of the loader and the check.
+static std::vector<std::string> checked(const char* id) {
+    CardSource source;
+    source.id = id;
+    const auto game = std::make_unique<GameInterpreter>(id, id, source);
+    Mistakes report;
+    game->check(machine, report);
+    std::vector<std::string> seen = source.seen;
+    seen.insert(seen.end(), report.seen.begin(), report.seen.end());
+    return seen;
+}
+
+// The concept's CLASSIC, with a timed choice besides the challenge.
+static const char CLASSIC[] =
+    "format: 1\n"
+    "title: CLASSIC\n"
+    "players: 4\n"
+    "balls: 3\n"
+    "high_scores: none\n"
+    "settings:\n"
+    "  music: {label: Music, default: \"on\", options: [\"off\", \"on\"], scores: shared}\n"
+    "goal:\n"
+    "  reach: score >= 1000\n"
+    "variables:\n"
+    "  score: 0\n"
+    "  ramp_points: 100\n"
+    "  save_s: 6\n"
+    "options:\n"
+    "  play:\n"
+    "    label: GAME\n"
+    "    choices:\n"
+    "      standard: {label: STANDARD, about: \"Reach 1000 points.\"}\n"
+    "      challenge: {label: 1000 CHALLENGE, about: \"The clock counts.\", high_scores: time}\n"
+    "      timed: {label: 3 MINUTES, goal: {within: 3min, pause: drain}}\n"
+    "  difficulty:\n"
+    "    label: DIFFICULTY\n"
+    "    default: normal\n"
+    "    choices:\n"
+    "      easy: {label: EASY, set: {balls: 5, save_s: 10}}\n"
+    "      normal: {label: NORMAL, set: {balls: 3, save_s: 6}}\n"
+    "      hard: {label: HARD, set: {balls: 2, save_s: 0, ramp_points: 50}}\n"
+    "card:\n"
+    "  - {title: CHALLENGE, text: \"Reach 1000 against the clock.\","
+    " when: option.play.challenge}\n";
+
+static void testOptions() {
+    using Scores = GameDefinition::Scores;
+    put("classic", {{"game.yml", CLASSIC}, {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    TEST_ASSERT_TRUE(load("classic", true).empty());
+    const GameDefinition& d = definition;
+    TEST_ASSERT_TRUE(d.goal.named);
+    TEST_ASSERT_EQUAL_STRING("score >= 1000", d.goal.reach);
+    TEST_ASSERT_EQUAL_UINT32(0, d.goal.withinMs);
+    TEST_ASSERT_EQUAL(Scores::NONE, d.scores);
+    TEST_ASSERT_TRUE(d.settings[0].shared);
+    TEST_ASSERT_EQUAL_STRING("option.play.challenge", d.card[0].when);
+    TEST_ASSERT_EQUAL_UINT8(2, d.optionCount);
+    const GameDefinition::Option& play = d.options[0];
+    TEST_ASSERT_EQUAL_STRING("play", play.name);
+    TEST_ASSERT_EQUAL_STRING("GAME", play.label);
+    TEST_ASSERT_EQUAL_UINT8(0, play.start);
+    TEST_ASSERT_FALSE(play.shared);
+    TEST_ASSERT_EQUAL_UINT8(3, play.choiceCount);
+    TEST_ASSERT_EQUAL_STRING("standard", play.choices[0].name);
+    TEST_ASSERT_EQUAL_STRING("Reach 1000 points.", play.choices[0].about);
+    TEST_ASSERT_FALSE(play.choices[0].setsScores);
+    TEST_ASSERT_FALSE(play.choices[0].goal.named);
+    TEST_ASSERT_EQUAL_STRING("1000 CHALLENGE", play.choices[1].label);
+    TEST_ASSERT_TRUE(play.choices[1].setsScores);
+    TEST_ASSERT_EQUAL(Scores::TIME, play.choices[1].scores);
+    const GameDefinition::Goal& timed = play.choices[2].goal;
+    TEST_ASSERT_TRUE(timed.named);
+    TEST_ASSERT_NULL(timed.reach);
+    TEST_ASSERT_EQUAL_UINT32(180000, timed.withinMs);
+    TEST_ASSERT_TRUE(timed.pauseOnDrain);
+    TEST_ASSERT_NULL(play.choices[2].about);
+    const GameDefinition::Option& difficulty = d.options[1];
+    TEST_ASSERT_EQUAL_UINT8(1, difficulty.start);
+    const GameDefinition::Choice& hard = difficulty.choices[2];
+    TEST_ASSERT_TRUE(hard.setsBalls);
+    TEST_ASSERT_EQUAL_UINT8(2, hard.balls);
+    TEST_ASSERT_EQUAL_UINT8(2, hard.presetCount);
+    TEST_ASSERT_EQUAL_STRING("save_s", d.presets[hard.firstPreset].variable);
+    TEST_ASSERT_EQUAL_INT64(0, d.presets[hard.firstPreset].value);
+    TEST_ASSERT_EQUAL_STRING("ramp_points", d.presets[hard.firstPreset + 1].variable);
+    TEST_ASSERT_EQUAL_INT64(50, d.presets[hard.firstPreset + 1].value);
+    TEST_ASSERT_EQUAL_STRING("game.yml", d.presets[hard.firstPreset + 1].at.file);
+    TEST_ASSERT_EQUAL_UINT16(27, d.presets[hard.firstPreset + 1].at.line);
+    TEST_ASSERT_EQUAL_UINT8(1, difficulty.choices[0].presetCount);
+    TEST_ASSERT_EQUAL_INT64(10, d.presets[difficulty.choices[0].firstPreset].value);
+    TEST_ASSERT_EQUAL_UINT8(4, d.presetCount);
+    // The setups pass the check: the challenge keeps a time list at each difficulty.
+    std::vector<std::string> seen = checked("classic");
+    TEST_ASSERT_TRUE_MESSAGE(seen.empty(), seen.empty() ? "" : seen[0].c_str());
+    // A game without options plays until its goal on unlimited balls.
+    put("marathon", {{"game.yml", "format: 1\n"
+                                  "title: Marathon\n"
+                                  "balls: unlimited\n"
+                                  "goal: {within: 10min}\n"
+                                  "variables: {score: 0}\n"},
+                     {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    seen = checked("marathon");
+    TEST_ASSERT_TRUE_MESSAGE(seen.empty(), seen.empty() ? "" : seen[0].c_str());
+    TEST_ASSERT_TRUE(load("marathon", true).empty());
+    TEST_ASSERT_EQUAL_UINT8(GameDefinition::UNLIMITED, definition.balls);
+    TEST_ASSERT_EQUAL(Scores::SCORE, definition.scores);
+    TEST_ASSERT_EQUAL_UINT8(0, definition.optionCount);
+}
+
+static void testOptionMistakes() {
+    put("options-wrong",
+        {{"game.yml", "format: 1\n"
+                      "title: Wrong\n"
+                      "high_scores: best\n"
+                      "goal: {pause: always}\n"
+                      "settings:\n"
+                      "  music: {label: Music, default: \"on\", options: [\"off\", \"on\"],"
+                      " scores: mine}\n"
+                      "variables: {score: 0}\n"
+                      "options:\n"
+                      "  play:\n"
+                      "    default: fast\n"
+                      "    choices:\n"
+                      "      slow: {about: Slow.}\n"
+                      "      odd: {label: ODD, set: {balls: many, score: x}, tone: high,"
+                      " high_scores: best}\n"
+                      "  lone: {label: LONE, choices: {one: {label: ONE}}}\n"
+                      "  wide:\n"
+                      "    label: WIDE\n"
+                      "    choices: {a: {label: A}, b: {label: B}, c: {label: C}, d: {label: D},"
+                      " e: {label: E}}\n"
+                      "  more: {label: MORE, choices: {a: {label: A}, b: {label: B}}}\n"},
+         {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    // Each mistake is reported once, the loader's first, then those of the check.
+    const char* const wrong[] = {
+        "game.yml:3:1: high_scores \"best\" unknown, score, time or none expected",
+        "game.yml:4:8: pause \"always\" unknown, drain expected",
+        "game.yml:6:64: scores \"mine\" unknown, shared expected",
+        "game.yml:12:7: choice \"slow\": label missing",
+        "game.yml:13:31: \"many\": a whole number from 1 to 255 expected",
+        "game.yml:13:44: \"x\": a whole number from -9223372036854775807 to 9223372036854775807 "
+        "expected",
+        "game.yml:13:55: key \"tone\" unknown",
+        "game.yml:13:67: high_scores \"best\" unknown, score, time or none expected",
+        "game.yml:9:3: option \"play\": label missing",
+        "game.yml:10:5: option \"play\": default \"fast\" is no choice",
+        "game.yml:17:75: option \"wide\": more than 4 choices",
+        "game.yml:18:3: options: more than 3",
+        "game.yml:4:1: goal: reach or within missing",
+        "game.yml:14:3: option \"lone\": 2 to 4 choices expected",
+    };
+    std::vector<std::string> seen = checked("options-wrong");
+    TEST_ASSERT_EQUAL_size_t(sizeof wrong / sizeof wrong[0], seen.size());
+    for (size_t i = 0; i < seen.size(); ++i) {
+        TEST_ASSERT_EQUAL_STRING(wrong[i], seen[i].c_str());
+    }
+    put("setups-wrong",
+        {{"game.yml", "format: 1\n"
+                      "title: Setups\n"
+                      "balls: rounds\n"
+                      "settings:\n"
+                      "  rounds: {label: Balls, default: 3, min: 1, max: 5, scores: shared}\n"
+                      "variables:\n"
+                      "  score: 0\n"
+                      "  plays: {value: 0, scope: machine}\n"
+                      "  heroes: {value: [1, 2]}\n"
+                      "options:\n"
+                      "  play:\n"
+                      "    label: GAME\n"
+                      "    choices:\n"
+                      "      race: {label: RACE, high_scores: time, goal: {within: 2min}}\n"
+                      "      endless: {label: ENDLESS, set: {balls: unlimited}}\n"
+                      "  level:\n"
+                      "    label: LEVEL\n"
+                      "    scores: shared\n"
+                      "    choices:\n"
+                      "      easy: {label: EASY, set: {ghost: 1, plays: 2, heroes: 3, balls: 4}}\n"
+                      "      hard: {label: HARD, goal: {reach: score > 5}, high_scores: score,"
+                      " set: {score: 1}}\n"
+                      "  speed:\n"
+                      "    label: SPEED\n"
+                      "    choices:\n"
+                      "      slow: {label: SLOW, set: {score: 2}}\n"
+                      "      fast: {label: FAST}\n"},
+         {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    // A mistake of a whole setup is reported at the entry that causes it.
+    const char* const setups[] = {
+        "game.yml:5:3: setting \"rounds\" gives the balls and takes no scores: shared",
+        "game.yml:15:7: choice \"endless\": sets balls, which the setting \"rounds\" gives",
+        "game.yml:20:7: choice \"easy\": sets balls, which the setting \"rounds\" gives",
+        "game.yml:20:7: choice \"easy\": sets balls in an option with scores: shared",
+        "game.yml:20:33: choice \"easy\": variable \"ghost\" unknown",
+        "game.yml:20:43: choice \"easy\": \"plays\" is a machine variable, which outlives the game",
+        "game.yml:20:53: choice \"easy\": \"heroes\" is a list",
+        "game.yml:20:7: choices \"endless\" and \"easy\" both set balls",
+        "game.yml:21:7: choices \"race\" and \"hard\" both name a goal",
+        "game.yml:21:7: choices \"race\" and \"hard\" name different lists of high scores",
+        "game.yml:25:33: choices \"hard\" and \"slow\" both set \"score\"",
+        "game.yml:14:7: high_scores time without a goal to reach",
+    };
+    seen = checked("setups-wrong");
+    TEST_ASSERT_EQUAL_size_t(sizeof setups / sizeof setups[0], seen.size());
+    for (size_t i = 0; i < seen.size(); ++i) {
+        TEST_ASSERT_EQUAL_STRING(setups[i], seen[i].c_str());
+    }
+    put("lists-wrong",
+        {{"game.yml", "format: 1\n"
+                      "title: Lists\n"
+                      "settings:\n"
+                      "  laps: {label: Laps, default: 3, min: 1, max: 5}\n"
+                      "  music: {label: Music, default: 1, min: 0, max: 99, scores: shared}\n"
+                      "variables: {score: 0}\n"
+                      "options:\n"
+                      "  level:\n"
+                      "    label: LEVEL\n"
+                      "    choices: {a: {label: A}, b: {label: B}, c: {label: C},"
+                      " d: {label: D, set: {balls: unlimited}}}\n"},
+         {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    // Four levels at five laps keep 20 lists. The music shares its list.
+    seen = checked("lists-wrong");
+    TEST_ASSERT_EQUAL_size_t(2, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:10:60: balls unlimited without a goal", seen[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("game.yml:0:0: more than 16 lists of high scores", seen[1].c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testRead);
@@ -1159,5 +1419,7 @@ int main() {
     RUN_TEST(testReplay);
     RUN_TEST(testCardFigures);
     RUN_TEST(testLargeGame);
+    RUN_TEST(testOptions);
+    RUN_TEST(testOptionMistakes);
     return UNITY_END();
 }

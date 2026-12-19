@@ -1,6 +1,7 @@
 #include "rule-analysis.h"
 #include "components/slide-files.h"
 #include "game/rules/expressions/expression.h"
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,13 +62,14 @@ constexpr uint8_t GROUP_ENDED = 9;
 constexpr uint8_t MODE_EVENTS = 10;
 
 /// The events of Play the interpreter raises after play.started, in the order of their ids.
-constexpr const char* PLAY_EVENTS[] = {"play.started", "ball.ended", "ball.launched",
-                                       "multiball.started", "multiball.ended"};
+constexpr const char* PLAY_EVENTS[] = {"play.started",      "ball.ended",      "ball.launched",
+                                       "multiball.started", "multiball.ended", "goal.reached"};
 constexpr uint8_t PLAY_STARTED = 0;
 constexpr uint8_t BALL_ENDED = 1;
 constexpr uint8_t BALL_LAUNCHED = 2;
 constexpr uint8_t MULTIBALL_STARTED = 3;
 constexpr uint8_t MULTIBALL_ENDED = 4;
+constexpr uint8_t GOAL_REACHED = 5;
 
 /// The sources each pinball event comes from on this machine, in the order of the event types.
 /// A low above its high stands for any source, as a track's or a video's mode gives it.
@@ -100,6 +102,9 @@ constexpr SourceRange PINBALL_SOURCES[] = {
 };
 static_assert(sizeof PINBALL_SOURCES / sizeof PINBALL_SOURCES[0] == PINBALL_EVENT_TYPES,
               "a range for every pinball event");
+static_assert(GameDefinition::OPTIONS <= sizeof(uint8_t) * CHAR_BIT &&
+                  GameDefinition::OPTIONS * GameDefinition::CHOICES <= sizeof(uint16_t) * CHAR_BIT,
+              "a bit for every option and every choice of a line");
 
 /// The folders whose files an entry names, each with its slash.
 constexpr const char* NAMED_FOLDERS[] = {"slides/", "audio/",    "video/",
@@ -352,6 +357,12 @@ private:
         case Kind::SETTING:
             line.settingsRead = uint8_t(line.settingsRead | (1U << s.of));
             return;
+        case Kind::OPTION_CHOICE:
+            line.optionsRead = uint8_t(line.optionsRead | (1U << s.of));
+            break;
+        case Kind::OPTION_PICKED:
+            line.choicesRead = uint16_t(line.choicesRead | (1U << s.of));
+            break;
         case Kind::MODE_RUNNING:
         case Kind::MODE_PLAYED:
         case Kind::MODE_COMPLETED:
@@ -435,6 +446,7 @@ uint16_t RuleAnalysis::analyse(GameInterpreter& on, const GameFile* gameFiles, s
     memset(raisesRaised, 0, sizeof raisesRaised);
     prepareScratch();
     readLines();
+    readGoals();
     readObjects();
     reachAll();
     reportReach();
@@ -446,6 +458,9 @@ uint16_t RuleAnalysis::analyse(GameInterpreter& on, const GameFile* gameFiles, s
     reportStacking();
     reportBalls();
     reportCard();
+    reportOptions();
+    reportGoals();
+    reportShared();
     return warningCount;
 }
 
@@ -678,6 +693,36 @@ void RuleAnalysis::readLines() {
     }
 }
 
+void RuleAnalysis::readGoals() {
+    // The goals and the conditions of the rule card read the picked choices, so they count among
+    // the lines that read an option.
+    const GameDefinition::Goal& g = d->goal;
+    goalWhen = g.reach == nullptr ? UINT16_MAX
+                                  : addLine(g.reach, strlen(g.reach), GameDefinition::GAME, false,
+                                            Owner::CONDITION, 0, g.at);
+    for (uint8_t o = 0; o < GameDefinition::OPTIONS; ++o) {
+        for (uint8_t c = 0; c < GameDefinition::CHOICES; ++c) {
+            choiceGoalWhen[o][c] = UINT16_MAX;
+        }
+    }
+    for (uint8_t o = 0; o < d->optionCount; ++o) {
+        for (uint8_t c = 0; c < d->options[o].choiceCount; ++c) {
+            const GameDefinition::Goal& cg = d->options[o].choices[c].goal;
+            if (cg.reach != nullptr) {
+                choiceGoalWhen[o][c] = addLine(cg.reach, strlen(cg.reach), GameDefinition::GAME,
+                                               false, Owner::CONDITION, 0, cg.at);
+            }
+        }
+    }
+    for (uint8_t i = 0; i < d->cardCount; ++i) {
+        const GameDefinition::CardLine& line = d->card[i];
+        if (line.when != nullptr) {
+            addLine(line.when, strlen(line.when), GameDefinition::GAME, false, Owner::CONDITION, i,
+                    line.at);
+        }
+    }
+}
+
 void RuleAnalysis::readObjects() {
     for (uint8_t i = 0; i < d->objectCount; ++i) {
         const GameDefinition::Object& o = d->objects[i];
@@ -900,6 +945,21 @@ bool RuleAnalysis::constantValues(uint8_t variable, int64_t* values, uint8_t& co
         return false;
     }
     values[count++] = v.start;
+    // A choice of an option gives the variable another start value for its game.
+    for (uint8_t i = 0; i < d->presetCount; ++i) {
+        const GameDefinition::Preset& p = d->presets[i];
+        bool known = strcmp(p.variable, v.name) != 0;
+        for (uint8_t k = 0; k < count && !known; ++k) {
+            known = values[k] == p.value;
+        }
+        if (known) {
+            continue;
+        }
+        if (count >= VALUES_MAX) {
+            return false;
+        }
+        values[count++] = p.value;
+    }
     if (v.size > 1 || !written[variable]) {
         return true;
     }
@@ -1362,6 +1422,16 @@ void RuleAnalysis::raiseObjects() {
     if (ballAdds) {
         allow(EventId(GameInterpreter::FIRST_RAISED + MULTIBALL_STARTED));
         allow(EventId(GameInterpreter::FIRST_RAISED + MULTIBALL_ENDED));
+    }
+    // A goal with a condition may hold in any game whose setup names it.
+    bool reachable = d->goal.reach != nullptr;
+    for (uint8_t o = 0; o < d->optionCount; ++o) {
+        for (uint8_t c = 0; c < d->options[o].choiceCount; ++c) {
+            reachable = reachable || d->options[o].choices[c].goal.reach != nullptr;
+        }
+    }
+    if (reachable) {
+        allow(EventId(GameInterpreter::FIRST_RAISED + GOAL_REACHED));
     }
 }
 
@@ -2020,6 +2090,13 @@ void RuleAnalysis::reportVariables() {
             }
         }
     }
+    // A choice that gives a variable another start value changes it for its game.
+    for (uint8_t i = 0; i < d->presetCount; ++i) {
+        const uint8_t v = game->store.find(d->presets[i].variable, strlen(d->presets[i].variable));
+        if (v != VariableStore::NONE) {
+            changes[v] = true;
+        }
+    }
     for (uint8_t v = 0; v < d->variableCount; ++v) {
         const GameDefinition::Variable& var = d->variables[v];
         if (var.times != nullptr) {
@@ -2557,8 +2634,14 @@ bool RuleAnalysis::canRunTogether(uint8_t a, uint8_t b) const {
 
 bool RuleAnalysis::alwaysRuns(uint8_t mode) {
     const GameInterpreter::ModeRun& run = game->modes[mode];
-    return run.base || (run.runsPlay && reached[mode] && !fails(mode) && !completed[mode] &&
-                        (doneWhen[mode] == UINT16_MAX || truth(doneWhen[mode]) == Truth::NEVER));
+    // A mode whose every start takes a condition, such as a picked option, may never start.
+    bool starts = run.startCount == 0;
+    for (uint8_t i = 0; i < run.startCount; ++i) {
+        starts = starts || run.startWhen[i] == UINT16_MAX;
+    }
+    return run.base ||
+           (run.runsPlay && starts && reached[mode] && !fails(mode) && !completed[mode] &&
+            (doneWhen[mode] == UINT16_MAX || truth(doneWhen[mode]) == Truth::NEVER));
 }
 
 uint8_t RuleAnalysis::priority(uint8_t mode) const {
@@ -2803,6 +2886,245 @@ void RuleAnalysis::reportCard() {
         } else if (line.shots.count == 0) {
             warn(line.at, Entry{"card", line.title}, "card line \"%s\" names no mode and no shot",
                  line.title);
+        }
+    }
+}
+
+// --- Options, goals and lists of high scores ---------------------------------------------------
+
+bool RuleAnalysis::optionRead(uint8_t option) const {
+    for (uint16_t i = 0; i < lineCount; ++i) {
+        if ((uint32_t(lines[i].optionsRead) >> option & 1U) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RuleAnalysis::choiceRead(uint8_t option, uint8_t choice) const {
+    const uint32_t bit = uint32_t(option) * GameDefinition::CHOICES + choice;
+    for (uint16_t i = 0; i < lineCount; ++i) {
+        if ((uint32_t(lines[i].choicesRead) >> bit & 1U) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RuleAnalysis::sameChoices(const GameDefinition::Choice& a,
+                               const GameDefinition::Choice& b) const {
+    const GameDefinition::Goal& ga = a.goal;
+    const GameDefinition::Goal& gb = b.goal;
+    const bool sameReach =
+        (ga.reach == nullptr && gb.reach == nullptr) ||
+        (ga.reach != nullptr && gb.reach != nullptr && strcmp(ga.reach, gb.reach) == 0);
+    if (a.presetCount != b.presetCount || a.setsBalls != b.setsBalls ||
+        (a.setsBalls && a.balls != b.balls) || a.setsScores != b.setsScores ||
+        (a.setsScores && a.scores != b.scores) || ga.named != gb.named || !sameReach ||
+        ga.withinMs != gb.withinMs || ga.pauseOnDrain != gb.pauseOnDrain) {
+        return false;
+    }
+    // Every start value of the one choice stands among the other's, so the two sets are equal.
+    for (uint8_t i = 0; i < a.presetCount; ++i) {
+        const GameDefinition::Preset& p = d->presets[a.firstPreset + i];
+        bool found = false;
+        for (uint8_t k = 0; k < b.presetCount && !found; ++k) {
+            const GameDefinition::Preset& q = d->presets[b.firstPreset + k];
+            found = strcmp(p.variable, q.variable) == 0 && p.value == q.value;
+        }
+        if (!found) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void RuleAnalysis::scoreInputs(bool* inputs) const {
+    const uint8_t score = game->store.find("score", strlen("score"));
+    if (score == VariableStore::NONE) {
+        return;
+    }
+    inputs[score] = true;
+    // A variable that a change of an input reads is an input as well, until a pass adds none.
+    bool grew = true;
+    while (grew) {
+        grew = false;
+        for (uint16_t i = 0; i < lineCount; ++i) {
+            const Line& l = lines[i];
+            if (l.target == VariableStore::NONE || !inputs[l.target]) {
+                continue;
+            }
+            for (uint8_t v = 0; v < d->variableCount; ++v) {
+                if (has(l.reads, v) && !inputs[v]) {
+                    inputs[v] = true;
+                    grew = true;
+                }
+            }
+        }
+    }
+}
+
+void RuleAnalysis::reportOptions() {
+    char name[NAME_BYTES];
+    for (uint8_t o = 0; o < d->optionCount; ++o) {
+        const GameDefinition::Option& option = d->options[o];
+        bool sets = false;
+        bool read = optionRead(o);
+        for (uint8_t c = 0; c < option.choiceCount; ++c) {
+            const GameDefinition::Choice& choice = option.choices[c];
+            sets = sets || choice.presetCount > 0 || choice.setsBalls || choice.goal.named ||
+                   choice.setsScores;
+            read = read || choiceRead(o, c);
+        }
+        snprintf(name, sizeof name, "option.%s", option.name);
+        if (!sets && !read && !namedInFiles(name, strlen(name), true)) {
+            warn(option.at, Entry{"option", option.name},
+                 "option \"%s\" changes nothing: its choices set nothing, name no goal and no "
+                 "list, and nothing reads it",
+                 option.name);
+            continue;
+        }
+        if (optionRead(o)) {
+            continue;
+        }
+        for (uint8_t a = 0; a < option.choiceCount; ++a) {
+            for (uint8_t b = uint8_t(a + 1); b < option.choiceCount; ++b) {
+                const GameDefinition::Choice& first = option.choices[a];
+                const GameDefinition::Choice& second = option.choices[b];
+                if (choiceRead(o, a) || choiceRead(o, b) || !sameChoices(first, second)) {
+                    continue;
+                }
+                also = first.at;
+                hasAlso = true;
+                warn(second.at, Entry{"choice", second.name, -1, option.name},
+                     "option \"%s\": choices \"%s\" and \"%s\" play the same game", option.name,
+                     first.name, second.name);
+            }
+        }
+    }
+}
+
+void RuleAnalysis::reportStill(uint16_t at, const Entry& entry) {
+    if (at == UINT16_MAX || !lines[at].compiled || lines[at].dynamic) {
+        return;
+    }
+    const Line& l = lines[at];
+    for (uint8_t v = 0; v < d->variableCount; ++v) {
+        if (has(l.reads, v) && (written[v] || unknownWrite[v])) {
+            return;
+        }
+    }
+    char names[TEXT_BYTES / 2];
+    unchanged(at, names, sizeof names);
+    warn(l.at, entry, "goal \"%.*s\" reads only %s, which nothing changes", int(l.length), l.text,
+         names);
+}
+
+void RuleAnalysis::reportGoals() {
+    for (uint8_t o = 0; o < d->optionCount; ++o) {
+        const GameDefinition::Option& option = d->options[o];
+        for (uint8_t c = 0; c < option.choiceCount; ++c) {
+            reportStill(choiceGoalWhen[o][c],
+                        Entry{"choice", option.choices[c].name, -1, option.name});
+        }
+    }
+    reportStill(goalWhen, Entry{"goal", "reach"});
+    // A list of times ranks the time to the goal, which a player sees on a slide alone.
+    const char* clock = "goal.time";
+    if (namedInFiles(clock, strlen(clock), false)) {
+        return;
+    }
+    if (d->scores == ScoreKind::TIME) {
+        warn(d->goal.named ? d->goal.at : EntryPlace{d->file, 0, 0}, Entry{"goal", "reach"},
+             "the game keeps a list of times, and no slide shows goal.time");
+        return;
+    }
+    for (uint8_t o = 0; o < d->optionCount; ++o) {
+        for (uint8_t c = 0; c < d->options[o].choiceCount; ++c) {
+            const GameDefinition::Choice& choice = d->options[o].choices[c];
+            if (choice.setsScores && choice.scores == ScoreKind::TIME) {
+                warn(choice.at, Entry{"choice", choice.name, -1, d->options[o].name},
+                     "choice \"%s\" keeps a list of times, and no slide shows goal.time",
+                     choice.name);
+                return;
+            }
+        }
+    }
+}
+
+void RuleAnalysis::reportShared() {
+    bool inputs[VariableStore::VARIABLES] = {};
+    scoreInputs(inputs);
+    for (uint8_t o = 0; o < d->optionCount; ++o) {
+        const GameDefinition::Option& option = d->options[o];
+        if (!option.shared) {
+            continue;
+        }
+        const Entry entry{"option", option.name};
+        bool told = false;
+        for (uint8_t c = 0; c < option.choiceCount && !told; ++c) {
+            const GameDefinition::Choice& choice = option.choices[c];
+            if (choice.setsBalls) {
+                warn(choice.at, entry,
+                     "option \"%s\" has scores: shared, and its choice \"%s\" sets the balls, "
+                     "which the score depends on",
+                     option.name, choice.name);
+                told = true;
+            }
+            for (uint8_t k = 0; k < choice.presetCount && !told; ++k) {
+                const GameDefinition::Preset& p = d->presets[choice.firstPreset + k];
+                const uint8_t v = game->store.find(p.variable, strlen(p.variable));
+                if (v != VariableStore::NONE && inputs[v]) {
+                    warn(p.at, entry,
+                         "option \"%s\" has scores: shared, and its choice \"%s\" sets \"%s\", "
+                         "which the score depends on",
+                         option.name, choice.name, p.variable);
+                    told = true;
+                }
+            }
+        }
+        const uint32_t choiceBits = ((1U << GameDefinition::CHOICES) - 1U)
+                                    << (uint32_t(o) * GameDefinition::CHOICES);
+        for (uint16_t i = 0; i < lineCount && !told; ++i) {
+            const Line& l = lines[i];
+            const bool reads = (uint32_t(l.optionsRead) >> o & 1U) != 0 ||
+                               (uint32_t(l.choicesRead) & choiceBits) != 0;
+            if (reads && l.target != VariableStore::NONE && inputs[l.target]) {
+                also = l.at;
+                hasAlso = true;
+                warn(option.at, entry,
+                     "option \"%s\" has scores: shared, and \"%.*s\" reads it, which the score "
+                     "depends on",
+                     option.name, int(l.length), l.text);
+                told = true;
+            }
+        }
+    }
+    for (uint8_t s = 0; s < d->settingCount; ++s) {
+        const GameDefinition::Setting& setting = d->settings[s];
+        if (!setting.shared) {
+            continue;
+        }
+        const Entry entry{"setting", setting.name};
+        if (game->ballsSetting == s) {
+            warn(setting.at, entry,
+                 "setting \"%s\" has scores: shared, and it gives the balls, which the score "
+                 "depends on",
+                 setting.name);
+            continue;
+        }
+        for (uint16_t i = 0; i < lineCount; ++i) {
+            const Line& l = lines[i];
+            if ((uint32_t(l.settingsRead) >> s & 1U) != 0 && l.target != VariableStore::NONE &&
+                inputs[l.target]) {
+                also = l.at;
+                hasAlso = true;
+                warn(setting.at, entry,
+                     "setting \"%s\" has scores: shared, and \"%.*s\" reads it, which the score "
+                     "depends on",
+                     setting.name, int(l.length), l.text);
+                break;
+            }
         }
     }
 }

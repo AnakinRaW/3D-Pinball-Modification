@@ -194,7 +194,9 @@ void GameLoader::readGame() {
         } else if (strcmp(key, "balls") == 0) {
             const char* text = valueOf(e);
             int64_t probe = 0;
-            if (text != nullptr && !readWhole(text, strlen(text), probe)) {
+            if (text != nullptr && strcmp(text, GameKeys::UNLIMITED) == 0) {
+                d.balls = GameDefinition::UNLIMITED;
+            } else if (text != nullptr && !readWhole(text, strlen(text), probe)) {
                 d.ballsSetting = keep(text);
             } else if (whole(e, k->min, k->max, number)) {
                 d.balls = uint8_t(number);
@@ -215,6 +217,12 @@ void GameLoader::readGame() {
             readCombos(e);
         } else if (strcmp(key, "settings") == 0) {
             readSettings(e);
+        } else if (strcmp(key, "goal") == 0) {
+            readGoal(e, d.goal);
+        } else if (strcmp(key, "high_scores") == 0) {
+            readScores(e, d.scores);
+        } else if (strcmp(key, "options") == 0) {
+            readOptions(e);
         } else if (strcmp(key, "card") == 0) {
             readCard(e);
         } else {
@@ -464,6 +472,8 @@ void GameLoader::readSettings(YamlTree::Id at) {
                 s.max = int32_t(number);
             } else if (strcmp(key, "options") == 0) {
                 s.options = keepList(k);
+            } else if (strcmp(key, "scores") == 0) {
+                s.shared = readShared(k);
             } else {
                 unknown(k);
             }
@@ -497,6 +507,198 @@ void GameLoader::readSettings(YamlTree::Id at) {
             s.start = int32_t(number);
         }
     }
+}
+
+void GameLoader::readOptions(YamlTree::Id at) {
+    if (!isSection(at)) {
+        return;
+    }
+    GameDefinition& d = *definition;
+    const GameKeys::Key& keys = *GameKeys::entry(GameKeys::gameFile(), "options");
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        if (!isSection(e)) {
+            continue;
+        }
+        if (d.optionCount >= GameDefinition::OPTIONS) {
+            problem(e, "options: more than %u", unsigned(GameDefinition::OPTIONS));
+            return;
+        }
+        GameDefinition::Option& o = d.options[d.optionCount++];
+        o = GameDefinition::Option{};
+        o.name = keep(tree.name(e));
+        o.at = place(e);
+        YamlTree::Id start = YamlTree::NONE;
+        for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
+            const GameKeys::Key* is = keyOf(k, keys);
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
+            if (strcmp(key, "label") == 0) {
+                const char* text = valueOf(k);
+                o.label = text != nullptr ? keep(text) : nullptr;
+            } else if (strcmp(key, "default") == 0) {
+                start = k;
+            } else if (strcmp(key, "choices") == 0) {
+                readOptionChoices(k, o);
+            } else if (strcmp(key, "scores") == 0) {
+                o.shared = readShared(k);
+            } else {
+                unknown(k);
+            }
+        }
+        if (o.label == nullptr) {
+            problem(e, "option \"%s\": label missing", o.name);
+        }
+        const char* text = start == YamlTree::NONE ? nullptr : valueOf(start);
+        if (text == nullptr) {
+            continue;
+        }
+        bool found = false;
+        for (uint8_t i = 0; i < o.choiceCount && !found; ++i) {
+            found = strcmp(o.choices[i].name, text) == 0;
+            o.start = i;
+        }
+        if (!found) {
+            o.start = 0;
+            problem(start, "option \"%s\": default \"%s\" is no choice", o.name, text);
+        }
+    }
+}
+
+void GameLoader::readOptionChoices(YamlTree::Id at, GameDefinition::Option& option) {
+    if (!isSection(at)) {
+        return;
+    }
+    const GameKeys::Key& keys =
+        *GameKeys::entry(*GameKeys::entry(GameKeys::gameFile(), "options"), "choices");
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        if (!isSection(e)) {
+            continue;
+        }
+        if (option.choiceCount >= GameDefinition::CHOICES) {
+            problem(e, "option \"%s\": more than %u choices", option.name,
+                    unsigned(GameDefinition::CHOICES));
+            return;
+        }
+        GameDefinition::Choice& c = option.choices[option.choiceCount++];
+        c = GameDefinition::Choice{};
+        c.name = keep(tree.name(e));
+        c.at = place(e);
+        c.firstPreset = definition->presetCount;
+        for (YamlTree::Id k = tree.first(e); k != YamlTree::NONE; k = tree.next(k)) {
+            const GameKeys::Key* is = keyOf(k, keys);
+            if (is == nullptr) {
+                continue;
+            }
+            const char* key = is->name;
+            const char* text = nullptr;
+            if (strcmp(key, "label") == 0) {
+                text = valueOf(k);
+                c.label = text != nullptr ? keep(text) : nullptr;
+            } else if (strcmp(key, "about") == 0) {
+                text = valueOf(k);
+                c.about = text != nullptr ? keep(text) : nullptr;
+            } else if (strcmp(key, "set") == 0) {
+                readPresets(k, c);
+            } else if (strcmp(key, "goal") == 0) {
+                readGoal(k, c.goal);
+            } else if (strcmp(key, "high_scores") == 0) {
+                c.setsScores = readScores(k, c.scores);
+            } else {
+                unknown(k);
+            }
+        }
+        if (c.label == nullptr) {
+            problem(e, "choice \"%s\": label missing", c.name);
+        }
+    }
+}
+
+void GameLoader::readPresets(YamlTree::Id at, GameDefinition::Choice& choice) {
+    if (!isSection(at)) {
+        return;
+    }
+    GameDefinition& d = *definition;
+    const GameKeys::Key* balls = GameKeys::find(GameKeys::gameFile(), "balls");
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        const char* name = tree.name(e);
+        int64_t number = 0;
+        if (strcmp(name, "balls") == 0) {
+            // The balls of each player, a count or unlimited.
+            const char* text = valueOf(e);
+            if (text != nullptr && strcmp(text, GameKeys::UNLIMITED) == 0) {
+                choice.setsBalls = true;
+                choice.balls = GameDefinition::UNLIMITED;
+            } else if (text != nullptr && whole(e, balls->min, balls->max, number)) {
+                choice.setsBalls = true;
+                choice.balls = uint8_t(number);
+            }
+            continue;
+        }
+        if (!whole(e, -BIGGEST, BIGGEST, number)) {
+            continue;
+        }
+        if (d.presetCount >= GameDefinition::PRESETS) {
+            full("presets");
+            return;
+        }
+        d.presets[d.presetCount++] = GameDefinition::Preset{keep(name), number, place(e)};
+        choice.presetCount = uint8_t(choice.presetCount + 1);
+    }
+}
+
+void GameLoader::readGoal(YamlTree::Id at, GameDefinition::Goal& goal) {
+    if (!isSection(at)) {
+        return;
+    }
+    goal = GameDefinition::Goal{};
+    goal.named = true;
+    goal.at = place(at);
+    for (YamlTree::Id k = tree.first(at); k != YamlTree::NONE; k = tree.next(k)) {
+        const GameKeys::Key* is = keyOf(k, *GameKeys::find(GameKeys::gameFile(), "goal"));
+        if (is == nullptr) {
+            continue;
+        }
+        const char* key = is->name;
+        const char* text = nullptr;
+        if (strcmp(key, "reach") == 0) {
+            text = valueOf(k);
+            goal.reach = text != nullptr ? keep(text) : nullptr;
+        } else if (strcmp(key, "within") == 0) {
+            duration(k, goal.withinMs);
+        } else if (strcmp(key, "pause") == 0) {
+            text = valueOf(k);
+            goal.pauseOnDrain = text != nullptr && strcmp(text, "drain") == 0;
+            if (text != nullptr && !goal.pauseOnDrain) {
+                problem(k, "pause \"%s\" unknown, drain expected", text);
+            }
+        } else {
+            unknown(k);
+        }
+    }
+}
+
+bool GameLoader::readScores(YamlTree::Id at, GameDefinition::Scores& out) {
+    const char* text = valueOf(at);
+    uint8_t kind = 0;
+    if (text == nullptr) {
+        return false;
+    }
+    if (!lookUp(text, GameKeys::SCORES_NAMES, kind)) {
+        problem(at, "high_scores \"%s\" unknown, score, time or none expected", text);
+        return false;
+    }
+    out = GameDefinition::Scores(kind);
+    return true;
+}
+
+bool GameLoader::readShared(YamlTree::Id at) {
+    const char* text = valueOf(at);
+    if (text != nullptr && strcmp(text, "shared") != 0) {
+        problem(at, "scores \"%s\" unknown, shared expected", text);
+    }
+    return text != nullptr && strcmp(text, "shared") == 0;
 }
 
 void GameLoader::readCombos(YamlTree::Id at) {
@@ -801,6 +1003,9 @@ void GameLoader::readCard(YamlTree::Id at) {
             } else if (strcmp(is->name, "explore") == 0) {
                 text = valueOf(k);
                 line.explore = text != nullptr ? keep(text) : nullptr;
+            } else if (strcmp(is->name, "when") == 0) {
+                text = valueOf(k);
+                line.when = text != nullptr ? keep(text) : nullptr;
             } else {
                 unknown(k);
             }

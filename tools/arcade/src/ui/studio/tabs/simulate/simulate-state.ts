@@ -18,7 +18,7 @@ import { COIL_PARTS, ROTOR_STEPS, partEvent } from "../../../../sim/host";
 import type { LayoutModule } from "../../../../sim/layouts";
 import { drawingColors, fillSkipped, loadLights, readChains } from "../../../../sim/lights";
 import type { LiveClock } from "../../../../sim/live";
-import { drawSeed, type BallPlace, type Recording, type VirtualFeature } from "../../../../sim/recording";
+import { drawSeed, readSetup, settingsText, type BallPlace, type Recording, type RunSetup, type VirtualFeature } from "../../../../sim/recording";
 import { CHUNK_MS, GAME_STAGES, Recorder, ballAt, runFast, runToGame, startPlayback, virtualSum, type RunModule } from "../../../../sim/run";
 import { putOnCard, type CardFile } from "../../../../sim/screen";
 import type { SoundModule } from "../../../../sim/sound";
@@ -255,7 +255,7 @@ export async function playRun(run: Recording, atUs = 0): Promise<string | null> 
       return m === "missing" ? "the module is not built" : "the machine did not start";
     }
     takeOn(m, run.config);
-    const startUs = runToGame(m, run.game, run.seed);
+    const startUs = runToGame(m, run.game, run.seed, run.setup);
     if (startUs === null) return `the machine does not start ${run.game}`;
     wasInGame = true;
     if (!startPlayback(m, run, startUs)) return `the machine holds no game ${run.game}`;
@@ -344,12 +344,25 @@ export function noteBall(place: BallPlace | null): void {
   if (recorder && m) recorder.sample(place, nowUs(m));
 }
 
+// the setup Simulate starts each game in, by the game's key; a game without one plays the settings
+// its card holds
+export const setups = signal<Map<string, RunSetup>>(new Map());
+
+// Sets the setup a game starts in, from its next start.
+export function pickSetup(key: string, setup: RunSetup): void {
+  setups.value = new Map(setups.value).set(key, setup);
+  pickChanged();
+}
+
 // Starts the game picked at the top left from the game choice, once for each visit of the choice
-// after a start or a new pick, so the choice stays where the player returns to it.
+// after a start or a new pick, so the choice stays where the player returns to it. A setup picked
+// for the game goes into its settings file on the card first.
 export function launchPicked(m: SimulateModule, state: Pick<State, "game">): void {
   const game = state.game.value;
   if (replay.value || stage.value !== "choice" || !game || launched === game.key) return;
   launched = game.key;
+  const setup = setups.value.get(game.key);
+  if (setup) m.cardFile(`/games/${cardIdOf(game)}/settings.yml`, new TextEncoder().encode(settingsText(setup)));
   m.screenPlay(cardIdOf(game));
 }
 
@@ -426,7 +439,7 @@ export function runMachine(m: SimulateModule, ms: number, model: Model, state: P
       // the events of the boot and of the pass that started the game stay out of the run
       follow(m, m.dispatched().events);
       finishRun();
-      recorder = new Recorder({ firmware: m.firmwareVersion(), config: startedConfig, game: m.hostGame(), seed: nextSeed }, nowUs(m));
+      recorder = new Recorder({ firmware: m.firmwareVersion(), config: startedConfig, game: m.hostGame(), setup: readSetup(m.hostSetup()), seed: nextSeed }, nowUs(m));
       recording.value = { startUs: recorder.startUs, events: 0 };
       virtualScore.value = 0;
     }

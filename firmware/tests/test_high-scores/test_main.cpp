@@ -14,15 +14,57 @@
 //   champions     the best value of a game takes a category's record where it beats it, and the
 //                 player who took it names it
 //   champions-file the list reads back its champions, and leaves out a broken champion
+//   times         a list of times keeps the shortest first, an equal time below the earlier one,
+//                 no player without a time and no champions
+//   times-file    a list of times reads back under its key, and reads empty in the other order
+//   old-file      a file of one list is the list of the first setup, which a write moves under
+//                 its key
+//   stale-keys    a write keeps the lists under the keys the game keeps and drops the others
+//   setting-key   a key with a setting's value reads back, and a list of one key makes a file of
+//                 one list again
+//   full-file     every list a game keeps, each full, fits the room the pages give the file
+//   lists-in      a file names its lists in order with their kind, leaves out a key the game no
+//                 longer keeps and stops at the room, a file of one list names the first setup's,
+//                 and a broken file names none
 //
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "host/high-scores.h"
+#include "host/post-game-pages.h"
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
+#include <string>
 #include <unity.h>
 
 constexpr size_t TEXT_BYTES = 1024;   // room for either file's text
+
+/// The keys of a game that keeps a list under each key it names, the first setup's first.
+class Keys final : public ScoreKeys {
+public:
+    template <size_t N> explicit Keys(const char* const (&kept)[N]) : kept(kept), count(N) {}
+
+    bool keeps(const char* key) const override {
+        for (size_t i = 0; i < count; ++i) {
+            if (strcmp(kept[i], key) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    const char* first() const override { return kept[0]; }
+
+private:
+    const char* const* kept;
+    size_t count;
+};
+
+constexpr const char* SHARED_KEYS[] = {""};
+const Keys shared(SHARED_KEYS);
+// A game whose option challenge splits the lists. Its standard game keeps none.
+constexpr const char* CHALLENGE_KEYS[] = {"challenge.easy", "challenge.hard"};
+const Keys challenge(CHALLENGE_KEYS);
 
 void setUp() {}
 void tearDown() {}
@@ -85,9 +127,9 @@ static void testListFile() {
     list.name(places[2], "MAXI");
     char text[TEXT_BYTES];
     size_t n = 0;
-    TEST_ASSERT_TRUE(list.write(text, sizeof text, n));
+    TEST_ASSERT_TRUE(list.write(nullptr, 0, shared, text, sizeof text, n));
     HighScoreList back;
-    TEST_ASSERT_TRUE(back.read(text, n) == FileRead::READ);
+    TEST_ASSERT_TRUE(back.read(text, n, shared) == FileRead::READ);
     TEST_ASSERT_EQUAL_UINT8(3, back.count());
     TEST_ASSERT_EQUAL_STRING("ANNA", back.entry(0).name);
     TEST_ASSERT_EQUAL_STRING("MAXI", back.entry(1).name);
@@ -98,14 +140,14 @@ static void testListFile() {
     // An unsorted file comes back sorted, and an entry without a score is left out.
     const char unsorted[] = "scores:\n  - {name: TOM, score: 5}\n  - {name: LEA}\n"
                             "  - {name: JULE, score: 80}\n";
-    TEST_ASSERT_TRUE(back.read(unsorted, strlen(unsorted)) == FileRead::READ);
+    TEST_ASSERT_TRUE(back.read(unsorted, strlen(unsorted), shared) == FileRead::READ);
     TEST_ASSERT_EQUAL_UINT8(2, back.count());
     TEST_ASSERT_EQUAL_STRING("JULE", back.entry(0).name);
     const char broken[] = "scores: [\n";
-    TEST_ASSERT_TRUE(back.read(broken, strlen(broken)) == FileRead::BROKEN);
+    TEST_ASSERT_TRUE(back.read(broken, strlen(broken), shared) == FileRead::BROKEN);
     TEST_ASSERT_EQUAL_UINT8(0, back.count());
     const char foreign[] = "names: []\n";
-    TEST_ASSERT_TRUE(back.read(foreign, strlen(foreign)) == FileRead::BROKEN);
+    TEST_ASSERT_TRUE(back.read(foreign, strlen(foreign), shared) == FileRead::BROKEN);
 }
 
 static void testChoices() {
@@ -243,9 +285,9 @@ static void testChampionsFile() {
     list.nameChampions(0, "ANNA");
     char text[TEXT_BYTES];
     size_t n = 0;
-    TEST_ASSERT_TRUE(list.write(text, sizeof text, n));
+    TEST_ASSERT_TRUE(list.write(nullptr, 0, shared, text, sizeof text, n));
     HighScoreList back;
-    TEST_ASSERT_TRUE(back.read(text, n) == FileRead::READ);
+    TEST_ASSERT_TRUE(back.read(text, n, shared) == FileRead::READ);
     TEST_ASSERT_EQUAL_UINT8(1, back.count());
     TEST_ASSERT_EQUAL_UINT8(2, back.champions());
     TEST_ASSERT_EQUAL_STRING("Loop Master", back.champion(0).title);
@@ -256,7 +298,7 @@ static void testChampionsFile() {
     TEST_ASSERT_TRUE(back.champion(1).value == 14);
     // A file without champions reads, and a broken champion is left out.
     const char plain[] = "scores:\n  - {name: TOM, score: 5}\n";
-    TEST_ASSERT_TRUE(back.read(plain, strlen(plain)) == FileRead::READ);
+    TEST_ASSERT_TRUE(back.read(plain, strlen(plain), shared) == FileRead::READ);
     TEST_ASSERT_EQUAL_UINT8(0, back.champions());
     const char mixed[] = "scores: []\nchampions:\n"
                          "  - {title: Loop Master, name: LEA, value: 0}\n"
@@ -265,10 +307,234 @@ static void testChampionsFile() {
                          "  - {name: LEA, value: 3}\n"
                          "  - {title: Loop Master, name: \"???\", value: 3}\n"
                          "  - {title: Loop Master, name: TOM, value: 4}\n";
-    TEST_ASSERT_TRUE(back.read(mixed, strlen(mixed)) == FileRead::READ);
+    TEST_ASSERT_TRUE(back.read(mixed, strlen(mixed), shared) == FileRead::READ);
     TEST_ASSERT_EQUAL_UINT8(1, back.champions());
     TEST_ASSERT_EQUAL_STRING(HighScoreList::SKIPPED, back.champion(0).name);
     TEST_ASSERT_TRUE(back.champion(0).value == 3);
+}
+
+static void testTimes() {
+    HighScoreList list;
+    list.clear(ScoreKind::TIME, "challenge.hard");
+    TEST_ASSERT_TRUE(list.byTime());
+    const int64_t first[] = {65300, -1, 48200};
+    uint8_t places[HighScoreList::PLAYERS] = {};
+    list.enter(first, 3, places);
+    TEST_ASSERT_EQUAL_UINT8(2, places[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, places[1]);
+    TEST_ASSERT_EQUAL_UINT8(1, places[2]);
+    TEST_ASSERT_TRUE(list.best() == 48200);
+    // An equal time stands below the earlier one, and a time of 0 counts.
+    const int64_t second[] = {48200, 0};
+    list.enter(second, 2, places);
+    TEST_ASSERT_EQUAL_UINT8(3, places[0]);
+    TEST_ASSERT_EQUAL_UINT8(1, places[1]);
+    TEST_ASSERT_FALSE(list.entry(1).fresh);
+    TEST_ASSERT_TRUE(list.entry(2).fresh);
+    TEST_ASSERT_TRUE(list.entry(3).score == 65300);
+    const int64_t loops[] = {9};
+    TEST_ASSERT_FALSE(list.enterChampion("Loop Master", loops, 1));
+    TEST_ASSERT_EQUAL_UINT8(0, list.champions());
+    // clear() keeps the key and the order.
+    list.clear();
+    TEST_ASSERT_TRUE(list.byTime());
+    TEST_ASSERT_EQUAL_STRING("challenge.hard", list.key());
+}
+
+static void testTimesFile() {
+    HighScoreList list;
+    list.clear(ScoreKind::TIME, "challenge.hard");
+    const int64_t times[] = {65300, 48200};
+    uint8_t places[HighScoreList::PLAYERS] = {};
+    list.enter(times, 2, places);
+    list.name(places[1], "MAXI");
+    list.name(places[0], "LEA");
+    char text[TEXT_BYTES];
+    size_t n = 0;
+    TEST_ASSERT_TRUE(list.write(nullptr, 0, challenge, text, sizeof text, n));
+    const std::string written(text, n);
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, written.find("order: time"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, written.find("time: 48200"));
+    HighScoreList back;
+    back.clear(ScoreKind::TIME, "challenge.hard");
+    TEST_ASSERT_TRUE(back.read(text, n, challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(2, back.count());
+    TEST_ASSERT_EQUAL_STRING("MAXI", back.entry(0).name);
+    TEST_ASSERT_TRUE(back.entry(1).score == 65300);
+    // The same key kept in the other order reads empty, and so does a key the file lacks.
+    back.clear(ScoreKind::SCORE, "challenge.hard");
+    TEST_ASSERT_TRUE(back.read(text, n, challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(0, back.count());
+    back.clear(ScoreKind::TIME, "challenge.easy");
+    TEST_ASSERT_TRUE(back.read(text, n, challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(0, back.count());
+}
+
+static void testOldFile() {
+    const std::string old = "scores:\n  - {name: ANNA, score: 800}\n"
+                            "champions:\n  - {title: Loop Master, name: ANNA, value: 4}\n";
+    // The list of one file is the list of the first setup.
+    HighScoreList list;
+    list.clear(ScoreKind::SCORE, "challenge.easy");
+    TEST_ASSERT_TRUE(list.read(old.data(), old.size(), challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(1, list.count());
+    TEST_ASSERT_EQUAL_UINT8(1, list.champions());
+    list.clear(ScoreKind::SCORE, "challenge.hard");
+    TEST_ASSERT_TRUE(list.read(old.data(), old.size(), challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(0, list.count());
+    // A write of another setup's list moves it under the first setup's key.
+    const int64_t scores[] = {500};
+    uint8_t places[HighScoreList::PLAYERS] = {};
+    list.enter(scores, 1, places);
+    list.name(1, "TOM");
+    char text[TEXT_BYTES];
+    memcpy(text, old.data(), old.size());
+    size_t n = 0;
+    TEST_ASSERT_TRUE(list.write(text, old.size(), challenge, text, sizeof text, n));
+    HighScoreList back;
+    back.clear(ScoreKind::SCORE, "challenge.easy");
+    TEST_ASSERT_TRUE(back.read(text, n, challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(1, back.count());
+    TEST_ASSERT_EQUAL_STRING("ANNA", back.entry(0).name);
+    TEST_ASSERT_EQUAL_STRING("Loop Master", back.champion(0).title);
+    back.clear(ScoreKind::SCORE, "challenge.hard");
+    TEST_ASSERT_TRUE(back.read(text, n, challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(1, back.count());
+    TEST_ASSERT_EQUAL_STRING("TOM", back.entry(0).name);
+    // A list of the first setup replaces the list of the file of one list.
+    list.clear(ScoreKind::SCORE, "challenge.easy");
+    list.enter(scores, 1, places);
+    TEST_ASSERT_TRUE(list.write(old.data(), old.size(), challenge, text, sizeof text, n));
+    back.clear(ScoreKind::SCORE, "challenge.easy");
+    TEST_ASSERT_TRUE(back.read(text, n, challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(1, back.count());
+    TEST_ASSERT_TRUE(back.entry(0).score == 500);
+}
+
+static void testStaleKeys() {
+    const std::string file = "lists:\n"
+                             "  challenge.easy:\n    entries:\n      - {name: ANNA, score: 800}\n"
+                             "  challenge.wild:\n    entries:\n      - {name: OMA, score: 900}\n"
+                             "  challenge.hard:\n    entries:\n      - {name: OPA, score: 10}\n"
+                             "scores: []\n";
+    HighScoreList list;
+    list.clear(ScoreKind::SCORE, "challenge.hard");
+    TEST_ASSERT_TRUE(list.read(file.data(), file.size(), challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_STRING("OPA", list.entry(0).name);
+    const int64_t scores[] = {700};
+    uint8_t places[HighScoreList::PLAYERS] = {};
+    list.enter(scores, 1, places);
+    char text[TEXT_BYTES];
+    size_t n = 0;
+    TEST_ASSERT_TRUE(list.write(file.data(), file.size(), challenge, text, sizeof text, n));
+    const std::string written(text, n);
+    TEST_ASSERT_EQUAL(std::string::npos, written.find("wild"));
+    TEST_ASSERT_EQUAL(std::string::npos, written.find("scores"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, written.find("ANNA"));
+    HighScoreList back;
+    back.clear(ScoreKind::SCORE, "challenge.hard");
+    TEST_ASSERT_TRUE(back.read(text, n, challenge) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(2, back.count());
+    TEST_ASSERT_TRUE(back.best() == 700);
+    // A file whose lists are no section is broken.
+    const char broken[] = "lists: []\n";
+    TEST_ASSERT_TRUE(back.read(broken, strlen(broken), challenge) == FileRead::BROKEN);
+}
+
+static void testSettingKey() {
+    constexpr const char* KEYS[] = {"challenge.hard rounds=3", "challenge.hard rounds=5"};
+    const Keys rounds(KEYS);
+    HighScoreList list;
+    list.clear(ScoreKind::SCORE, KEYS[1]);
+    const int64_t scores[] = {4200};
+    uint8_t places[HighScoreList::PLAYERS] = {};
+    list.enter(scores, 1, places);
+    char text[TEXT_BYTES];
+    size_t n = 0;
+    TEST_ASSERT_TRUE(list.write(nullptr, 0, rounds, text, sizeof text, n));
+    HighScoreList back;
+    back.clear(ScoreKind::SCORE, KEYS[1]);
+    TEST_ASSERT_TRUE(back.read(text, n, rounds) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(1, back.count());
+    back.clear(ScoreKind::SCORE, KEYS[0]);
+    TEST_ASSERT_TRUE(back.read(text, n, rounds) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(0, back.count());
+    // A game whose setups share one list reads none from a file of lists and writes one list.
+    HighScoreList one;
+    one.clear(ScoreKind::SCORE, "");
+    TEST_ASSERT_TRUE(one.read(text, n, shared) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(0, one.count());
+    one.enter(scores, 1, places);
+    TEST_ASSERT_TRUE(one.write(text, n, shared, text, sizeof text, n));
+    const std::string written(text, n);
+    TEST_ASSERT_EQUAL(std::string::npos, written.find("lists"));
+    TEST_ASSERT_EQUAL(0, written.find("scores:"));
+}
+
+static void testFullFile() {
+    // Every list a game keeps holds five long names, the largest values and every champion, under
+    // the longest key.
+    static char keys[HighScoreList::LISTS][HighScoreList::KEY_BYTES];
+    static const char* kept[HighScoreList::LISTS];
+    for (uint8_t k = 0; k < HighScoreList::LISTS; ++k) {
+        memset(keys[k], 'a', HighScoreList::KEY_BYTES - 1);
+        keys[k][HighScoreList::KEY_BYTES - 1] = '\0';
+        snprintf(keys[k], 4, "%02u.", unsigned(k));
+        keys[k][3] = 'a';
+        kept[k] = keys[k];
+    }
+    const Keys every(kept);
+    static char text[PostGamePages::SCORES_BYTES];
+    size_t n = 0;
+    for (uint8_t k = 0; k < HighScoreList::LISTS; ++k) {
+        HighScoreList list;
+        list.clear(ScoreKind::SCORE, keys[k]);
+        const int64_t scores[] = {INT64_MAX, INT64_MAX, INT64_MAX, INT64_MAX};
+        uint8_t places[HighScoreList::PLAYERS] = {};
+        list.enter(scores, HighScoreList::PLAYERS, places);
+        list.enter(scores, 1, places);
+        for (uint8_t p = 1; p <= HighScoreList::PLACES; ++p) {
+            list.name(p, "ABCDEFGHIJ");
+        }
+        char title[] = "TWENTY CHARACTERS 0A";
+        for (uint8_t c = 0; c < HighScoreList::CATEGORIES; ++c) {
+            title[sizeof title - 2] = char('A' + c);
+            list.enterChampion(title, scores, 1);
+        }
+        list.nameChampions(0, "ABCDEFGHIJ");
+        TEST_ASSERT_TRUE(list.write(text, n, every, text, sizeof text, n));
+    }
+    HighScoreList back;
+    back.clear(ScoreKind::SCORE, keys[HighScoreList::LISTS - 1]);
+    TEST_ASSERT_TRUE(back.read(text, n, every) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(HighScoreList::PLACES, back.count());
+    TEST_ASSERT_EQUAL_UINT8(HighScoreList::CATEGORIES, back.champions());
+    back.clear(ScoreKind::SCORE, keys[0]);
+    TEST_ASSERT_TRUE(back.read(text, n, every) == FileRead::READ);
+    TEST_ASSERT_EQUAL_UINT8(HighScoreList::PLACES, back.count());
+}
+
+static void testListsIn() {
+    const std::string file = "lists:\n"
+                             "  challenge.hard:\n    order: time\n    entries:\n"
+                             "      - {name: ANNA, time: 65300}\n"
+                             "  challenge.wild:\n    entries:\n      - {name: OMA, score: 900}\n"
+                             "  challenge.easy:\n    entries:\n      - {name: OPA, score: 10}\n";
+    HighScoreList::Listed out[HighScoreList::LISTS];
+    TEST_ASSERT_EQUAL_UINT8(
+        2, HighScoreList::listsIn(file.data(), file.size(), challenge, out, HighScoreList::LISTS));
+    TEST_ASSERT_EQUAL_STRING("challenge.hard", out[0].key);
+    TEST_ASSERT_TRUE(out[0].time);
+    TEST_ASSERT_EQUAL_STRING("challenge.easy", out[1].key);
+    TEST_ASSERT_FALSE(out[1].time);
+    TEST_ASSERT_EQUAL_UINT8(1, HighScoreList::listsIn(file.data(), file.size(), challenge, out, 1));
+    const std::string one = "scores:\n  - {name: ANNA, score: 800}\n";
+    TEST_ASSERT_EQUAL_UINT8(
+        1, HighScoreList::listsIn(one.data(), one.size(), challenge, out, HighScoreList::LISTS));
+    TEST_ASSERT_EQUAL_STRING("challenge.easy", out[0].key);
+    const char broken[] = "lists: []\n";
+    TEST_ASSERT_EQUAL_UINT8(
+        0, HighScoreList::listsIn(broken, strlen(broken), challenge, out, HighScoreList::LISTS));
 }
 
 int main() {
@@ -281,5 +547,12 @@ int main() {
     RUN_TEST(testNamesFile);
     RUN_TEST(testChampions);
     RUN_TEST(testChampionsFile);
+    RUN_TEST(testTimes);
+    RUN_TEST(testTimesFile);
+    RUN_TEST(testOldFile);
+    RUN_TEST(testStaleKeys);
+    RUN_TEST(testSettingKey);
+    RUN_TEST(testFullFile);
+    RUN_TEST(testListsIn);
     return UNITY_END();
 }

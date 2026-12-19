@@ -36,6 +36,7 @@
 #include <stdint.h>
 
 class PostGamePages;
+class GamePages;
 
 class SettingsPages {
 public:
@@ -98,6 +99,27 @@ public:
     /// @param i  Counted from 0, below the game's settings. Any other is refused.
     void stepSetting(uint8_t i);
 
+    /// Returns every setting of the game the page shows to its default and writes the settings to
+    /// the card.
+    void defaultSettings();
+    /// Opens a game's page of Game settings on STATS, as the button of the statistics on its high
+    /// scores does, after reading its settings and its statistics from the card.
+    ///
+    /// @note  It waits for the card, which the main loop may while no game runs.
+    void openStats(Game& game);
+    /// Runs when a game's settings change, so the game choice shows the game anew.
+    using Changed = void (*)(Game& game, void* context);
+    /// Takes the function that runs after every change of a game's settings.
+    ///
+    /// @note  The host screens call it before begin().
+    void onChange(Changed changed, void* context) {
+        changedFn = changed;
+        changedContext = context;
+    }
+    /// Takes the pages of a game outside its play, which the rule card's trophy leads to.
+    ///
+    /// @note  The host screens call it before begin().
+    void useGamePages(GamePages& pages) { gamePages = &pages; }
     /// Asks in a dialog over the game's page whether its statistics are reset, as Reset stats
     /// does.
     void askReset();
@@ -472,6 +494,9 @@ private:
     uint8_t rowCount = 0;
     char gamesText[LINE_BYTES] = {};   // the count of the games on the menu's row
     PostGamePages* scores = nullptr;
+    GamePages* gamePages = nullptr;
+    Changed changedFn = nullptr;
+    void* changedContext = nullptr;
     CalibratePage calibratePage;
     SensorsPage sensorsPage;
     RecordPage recordPage;

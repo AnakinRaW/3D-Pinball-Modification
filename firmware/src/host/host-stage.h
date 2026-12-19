@@ -37,4 +37,6 @@ enum class HostStage : uint8_t {
     GAME_LIST,       // the games of Game settings, reached from the menu
     GAME_SETTINGS,   // a game's settings and stats, reached from the games of Game settings
     RULES,           // a game's rule card, reached from the game choice or the menu
+    SETUP,           // a game's options before it starts, reached from the game choice
+    SCORE_LISTS,     // a game's lists of high scores, reached from its rule card
 };

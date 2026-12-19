@@ -1,4 +1,4 @@
-// A recorded run of one game: the firmware build, the machine config, the game, its seed and every
+// A recorded run of one game: the firmware build, the machine config, the game, its setup, its seed and every
 // driver event the host took, each at its time since the game started, with the game's records among
 // them. A fresh module with the same
 // config, the same game and the same events at the same times shows the same lamps, screens and
@@ -73,12 +73,53 @@ const PLACE_KEYS = ["x", "y", "z", "left", "right"] as const;
 export const VIRTUAL_FEATURES = ["spinner"] as const;
 export type VirtualFeature = (typeof VIRTUAL_FEATURES)[number];
 
+// The setup a game played with: the picked choice of each option and the value of each setting, an
+// option's name for a setting with options and a whole number for any other, each under its name.
+export interface RunSetup {
+  options: Record<string, string>;
+  settings: Record<string, string | number>;
+}
+
+// Gets whether a value reads as a setup.
+export function isSetup(v: unknown): v is RunSetup {
+  const s = v as Partial<RunSetup> | null;
+  const map = (m: unknown, ok: (x: unknown) => boolean) =>
+    !!m && typeof m === "object" && !Array.isArray(m) && Object.values(m).every(ok);
+  return (
+    !!s &&
+    typeof s === "object" &&
+    map(s.options, (x) => typeof x === "string") &&
+    map(s.settings, (x) => typeof x === "string" || Number.isInteger(x))
+  );
+}
+
+// Reads the setup the module gives as JSON, undefined for none or for text that reads as none.
+export function readSetup(text: string): RunSetup | undefined {
+  if (!text) return undefined;
+  try {
+    const setup: unknown = JSON.parse(text);
+    return isSetup(setup) ? setup : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Writes a setup as the game's settings file, /games/<id>/settings.yml, which the host reads at the
+// game's start: each setting as "name: value", then the picked choices under "options:".
+export function settingsText(setup: RunSetup): string {
+  const lines = Object.entries(setup.settings).map(([name, value]) => `${name}: ${value}`);
+  const options = Object.entries(setup.options);
+  if (options.length) lines.push("options:", ...options.map(([name, choice]) => `  ${name}: ${choice}`));
+  return lines.length ? `${lines.join("\n")}\n` : "";
+}
+
 export interface Recording {
   format: typeof RUN_FORMAT;
   version: typeof RUN_VERSION;
   firmware: string; // the firmware's version, build and commit the run ran on, such as "0.1.0 release f1ac42a"
   config: string; // the machine config's text
   game: string; // the game's id, such as "free-play"
+  setup?: RunSetup; // the setup the game played with; a run without one plays the settings the card holds
   seed: number; // the seed of the game's generator, a 32-bit unsigned number
   events: RunEntry[]; // in the order the host took them
   lengthUs: number; // how long the run lasted after the game started
@@ -88,7 +129,7 @@ export interface Recording {
 }
 
 // the header's fields in the order the file holds them
-const HEAD_KEYS = ["format", "version", "firmware", "config", "game", "seed"] as const;
+const HEAD_KEYS = ["format", "version", "firmware", "config", "game", "setup", "seed"] as const;
 
 // Draws a seed for a new run.
 export function drawSeed(): number {
@@ -146,6 +187,7 @@ export function parseRecording(text: string): { run: Recording } | { error: stri
   if (r.version !== RUN_VERSION) return { error: `version ${String(r.version)}, this Arcade reads version ${RUN_VERSION}` };
   for (const key of ["firmware", "config", "game"] as const)
     if (typeof r[key] !== "string") return { error: `${key} is not text` };
+  if (r.setup !== undefined && !isSetup(r.setup)) return { error: "setup is not {options, settings}" };
   if (!isCount(r.seed)) return { error: "seed is not a 32-bit unsigned number" };
   if (!isCount(r.lengthUs, Number.MAX_SAFE_INTEGER)) return { error: "lengthUs is not a count" };
   if (!Array.isArray(r.events)) return { error: "events is not a list" };
@@ -185,7 +227,7 @@ export function parseRecording(text: string): { run: Recording } | { error: stri
 export function serializeRecording(run: Recording): string {
   const lines = (list: object[]) => (list.length ? `[\n${list.map((e) => `    ${JSON.stringify(e)}`).join(",\n")}\n  ]` : "[]");
   const field = (k: string, v: string) => `  ${JSON.stringify(k)}: ${v}`;
-  const fields = HEAD_KEYS.map((k) => field(k, JSON.stringify(run[k])));
+  const fields = HEAD_KEYS.filter((k) => run[k] !== undefined).map((k) => field(k, JSON.stringify(run[k])));
   fields.push(field("events", lines(run.events)), field("lengthUs", JSON.stringify(run.lengthUs)));
   if (run.ball || run.virtual.length) fields.push(field("virtual", lines(run.virtual)));
   if (run.ball) fields.push(field("ball", lines(run.ball)));

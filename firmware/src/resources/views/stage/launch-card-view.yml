@@ -1,6 +1,7 @@
-# The launch card of LaunchCardView: the game's name in gold lettering and its high score between
-# the open curtains, with the swipe for the menu named below. The class fills the name and the
-# score.
+# The launch card of LaunchCardView: the game's name in gold lettering between the open curtains,
+# the modes picked away from the game's start below it and the best of the list the setup plays
+# for, with the swipe for the menu named below. The class fills the texts, skips the modes where
+# none differ and the box where the setup keeps no list, and moves the box below the modes.
 widgets:
   - {type: sunburst_background, dim: false}
   - {type: curtain, width: 34}
@@ -8,7 +9,9 @@ widgets:
   - {type: valance}
   - {type: label, text: NOW PLAYING, font: display, size: 12, color: gold, letter_space: 3, h_align: center, margin: [0, 58, 0, 0]}
   - {type: lettering, name: name, font: display, size: 40, outline: 2, h_align: center, margin: [0, 74, 0, 0]}
+  - {type: label, name: modes, font: display, size: 9, color: cream, letter_space: 1, width: 228, dots: true, text_align: center, h_align: center, margin: [0, 121, 0, 0]}
   - type: rect
+    name: best
     x: 70
     y: 136
     width: 180
@@ -19,7 +22,7 @@ widgets:
     border_width: 2
     border_color: gold
     widgets:
-      - {type: label, text: HIGH SCORE, font: display, size: 9, color: gold, letter_space: 2, h_align: center, margin: [0, 3, 0, 0]}
+      - {type: label, name: caption, font: display, size: 9, color: gold, letter_space: 2, h_align: center, margin: [0, 3, 0, 0]}
       - {type: label, name: score, font: mono, size: 20, color: cyan, h_align: center, margin: [0, 13, 0, 0]}
   # the line stays between the curtains, in two lines where one does not fit
   - type: label

@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Replay",
-  "description": "A game recorded on the machine or in the Arcade's virtual play, as a *.run.json file. The game's outcome depends only on its events, their times and its seed.",
+  "description": "A game recorded on the machine or in the Arcade's virtual play, as a *.run.json file. The game's outcome depends only on its setup, its events, their times and its seed.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "firmware", "config", "game", "seed", "events", "lengthUs"],
+  "required": ["format", "version", "firmware", "config", "game", "setup", "seed", "events", "lengthUs"],
   "properties": {
     "format": { "const": "pinball-run" },
     "version": { "const": 1, "description": "The format's version." },
@@ -14,6 +14,24 @@
     },
     "config": { "type": "string", "description": "The machine config's text at the game's start." },
     "game": { "type": "string", "description": "The game's id, such as \"free-play\"." },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["options", "settings"],
+      "description": "The setup the game played with, which a playback writes into the game's settings file before the game starts.",
+      "properties": {
+        "options": {
+          "type": "object",
+          "description": "The name of the picked choice under the name of each option.",
+          "additionalProperties": { "type": "string" }
+        },
+        "settings": {
+          "type": "object",
+          "description": "The value under the name of each setting: an option's name for a setting with options, a whole number for any other.",
+          "additionalProperties": { "oneOf": [{ "type": "string" }, { "type": "integer" }] }
+        }
+      }
+    },
     "seed": { "$ref": "#/$defs/word", "description": "The seed of the game's random number generator." },
     "events": {
       "type": "array",

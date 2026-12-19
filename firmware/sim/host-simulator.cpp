@@ -27,6 +27,7 @@
 #include "host/game-host.h"
 #include "host/host-lights.h"
 #include "host/host-screens.h"
+#include "host/replay-recorder.h"
 #include "logging/debug-log.h"
 #include "simulator.h"
 #include "video-simulator.h"
@@ -181,6 +182,10 @@ const char* stageName(HostStage s) {
         return "game-settings";
     case HostStage::RULES:
         return "rules";
+    case HostStage::SETUP:
+        return "setup";
+    case HostStage::SCORE_LISTS:
+        return "score-lists";
     }
     return "";
 }
@@ -442,6 +447,18 @@ std::string hostGame() {
     return host == nullptr || host->game() == nullptr ? "" : host->game()->id();
 }
 
+// Gets the setup the game the host started last plays with, as a replay's header names it, and ""
+// before the first.
+std::string hostSetup() {
+    if (host == nullptr || host->game() == nullptr) {
+        return "";
+    }
+    char text[ReplayRecorder::SETUP_BYTES];
+    size_t bytes = 0;
+    return ReplayRecorder::setup(*host->game(), text, sizeof text, bytes) ? std::string(text, bytes)
+                                                                          : "";
+}
+
 // Gets the firmware's version, build and commit the module was compiled from, such as
 // "0.1.0 release f1ac42a".
 std::string firmwareVersion() {
@@ -483,4 +500,5 @@ EMSCRIPTEN_BINDINGS(host) {
     emscripten::function("firmwareVersion", &firmwareVersion);
     emscripten::function("hostSeed", &hostSeed);
     emscripten::function("hostGame", &hostGame);
+    emscripten::function("hostSetup", &hostSetup);
 }

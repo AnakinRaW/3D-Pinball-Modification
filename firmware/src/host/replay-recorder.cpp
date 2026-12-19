@@ -577,6 +577,46 @@ uint64_t ReplayRecorder::gameUs() {
     return active ? since(nowUs()) : 0;
 }
 
+bool ReplayRecorder::setup(const Game& game, char* out, size_t room, size_t& bytes) {
+    bytes = 0;
+    alignas(std::max_align_t) uint8_t memory[JSON_BYTES];
+    FixedPool pool(memory, sizeof memory);
+    JsonDocument doc(&pool);
+    // The names live as long as the game, so the document refers to them in place.
+    JsonObject options = doc["options"].to<JsonObject>();
+    for (uint8_t i = 0; i < game.optionCount(); ++i) {
+        GameOption o;
+        GameChoice c;
+        if (game.option(i, o) && game.choice(i, game.pick(i), c)) {
+            options[JsonString(o.name, true)] = JsonString(c.name, true);
+        }
+    }
+    JsonObject settings = doc["settings"].to<JsonObject>();
+    for (uint8_t i = 0; i < game.settingCount(); ++i) {
+        GameSetting s;
+        if (!game.setting(i, s)) {
+            continue;
+        }
+        const int32_t value = game.settingValue(i);
+        if (s.options != nullptr && value >= s.min && value <= s.max) {
+            settings[JsonString(s.name, true)] = JsonString(s.options[value], true);
+        } else {
+            settings[JsonString(s.name, true)] = value;
+        }
+    }
+    if (doc.overflowed()) {
+        DEBUG_LOG("ReplayRecorder::setup: %s overflows ArduinoJson's pool\n", game.id());
+        return false;
+    }
+    const size_t n = measureJson(doc);
+    if (n + 1 > room) {
+        DEBUG_LOG("ReplayRecorder::setup: %s needs %u bytes\n", game.id(), unsigned(n + 1));
+        return false;
+    }
+    bytes = serializeJson(doc, out, room);
+    return true;
+}
+
 bool ReplayRecorder::header(const Game& game, uint32_t seed) {
     size_t bytes = 0;
     // The text keeps a byte for the 0 that ends it, since the config writes none and the buffer
@@ -601,9 +641,22 @@ bool ReplayRecorder::header(const Game& game, uint32_t seed) {
            appendJsonText(appender, json, sizeof json, configRoom > 0 ? configText : "") &&
            appendText(appender, ",\n  \"game\": ") &&
            appendJsonText(appender, json, sizeof json, game.id()) &&
+           appendText(appender, ",\n  \"setup\": ") && appendSetup(game) &&
            appendText(appender, ",\n  \"seed\": ") &&
            appendJson(appender, json, sizeof json, seed) &&
            appendText(appender, ",\n  \"events\": [\n");
+}
+
+bool ReplayRecorder::appendSetup(const Game& game) {
+    char text[SETUP_BYTES];
+    size_t bytes = 0;
+    if (!setup(game, text, sizeof text, bytes)) {
+        logWarning(WHO, "%s names no setup, it takes more than %u bytes", current,
+                   unsigned(sizeof text));
+        // The replay still opens, with the setup of a game without options or settings.
+        bytes = size_t(snprintf(text, sizeof text, "{\"options\":{},\"settings\":{}}"));
+    }
+    return appender.append(text, bytes);
 }
 
 void ReplayRecorder::close(uint64_t at) {

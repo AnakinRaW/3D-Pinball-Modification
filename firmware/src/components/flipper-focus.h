@@ -1,9 +1,10 @@
 // Lets the two flipper buttons work the screen's controls beside touch, so the host's pages, its
 // keyboard and a game's choice need no finger. A press of the left button moves the focus to the
 // control before, a press of the right button to the next one, in reading order and around from the
-// last to the first. A press of both at once presses the focused control as a tap does. The focused
-// control shows a ring in the bulb's color from the first flipper press on, and the next touch
-// hides the ring again.
+// last to the first. A press of both at once presses the focused control as a tap does. Both held
+// longer hand the focused control a hold, which a control may take in place of the press, such as
+// the game choice's Play to move the focus off its ring. The focused control shows a ring in the
+// bulb's color from the first flipper press on, and the next touch hides the ring again.
 //
 // The focus moves through LVGL's group of focusable objects, and a press of both reaches the
 // focused control through LVGL's keypad input, so a control's handlers run as for a touch.
@@ -23,6 +24,8 @@ public:
     static constexpr uint32_t BOTH_MS = 120;
     static constexpr uint32_t REPEAT_DELAY_MS = 500;   // a decision: a held button moves again
     static constexpr uint32_t REPEAT_MS = 200;         // a decision: and then this often
+    /// A decision: a press of both held this long hands the focused control a hold.
+    static constexpr uint32_t HOLD_MS = 800;
     /// The most controls one step weighs, a decision: the bindings of the host's views, the minus
     /// and plus of every slider on a page and a game's buttons.
     static constexpr uint8_t CONTROLS = 96;
@@ -34,6 +37,11 @@ public:
         bool forward;    // the right button: toward the next control
         bool entering;   // the focus arrives at the control, from the control before it
         bool taken;      // the control used the step to leave the focus where it is
+    };
+
+    /// What a control gets with holdEvent() once both buttons have been held HOLD_MS.
+    struct Hold {
+        bool taken;   // the control used the hold, so the press of both presses nothing
     };
 
     FlipperFocus() = default;
@@ -66,6 +74,20 @@ public:
     /// to gets it with entering true.
     static lv_event_code_t stepEvent();
 
+    /// Gets the code of LVGL's event that hands the focused control a Hold as the event's
+    /// parameter, once both buttons have been held HOLD_MS.
+    ///
+    /// A control that sets taken leaves the press of both without a press: the control loses its
+    /// pressed look, and the release of the buttons presses nothing.
+    static lv_event_code_t holdEvent();
+
+    /// Gives @p control the focus, with the ring where the ring shows, such as for a view that
+    /// moves the focus on a hold.
+    ///
+    /// @note  The main task calls it, such as from the handler of a hold. A control that offer()
+    ///        did not offer is left alone.
+    static void focus(lv_obj_t* control);
+
     /// Creates LVGL's keypad input that presses the focused control.
     ///
     /// A second call does nothing.
@@ -90,7 +112,7 @@ public:
     bool press(uint8_t button, bool down, uint32_t timeUs);
 
     /// Moves the focus for a press held past BOTH_MS, and again every REPEAT_MS once it is held
-    /// REPEAT_DELAY_MS.
+    /// REPEAT_DELAY_MS. Hands the focused control a hold once both buttons are held HOLD_MS.
     ///
     /// @param nowUs  The time of this pass, as nowUs() gives it.
     void update(uint32_t nowUs);
@@ -148,6 +170,8 @@ private:
     bool held[BUTTONS] = {};     // the button is down
     bool toGame[BUTTONS] = {};   // the button's press went to the game
     bool both = false;           // a press of both is held
+    uint32_t bothUs = 0;         // when it came down
+    bool holdSent = false;       // the focused control got the hold of this press of both
     uint8_t pending = NONE;      // the button whose press waits for its partner
     uint32_t pendingUs = 0;      // when it came down
     uint8_t repeating = NONE;    // the held button that moves the focus again

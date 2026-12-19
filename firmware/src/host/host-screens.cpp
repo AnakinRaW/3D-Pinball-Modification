@@ -18,6 +18,12 @@ constexpr size_t DIRECTORY_LINE_MIN = 5;   // storage.md: "D 0 x", a listing's s
 constexpr uint8_t REPORT_DEVICES = 2;      // the failed devices the start report names one by one
 constexpr char THEME[] = "theme.wav";      // the game choice's music in /audio/
 constexpr Layer THEME_LAYER = {0, 0};      // the game choice's music, alone while no game runs
+constexpr char SCORE_CAPTION[] = "HIGH SCORE";   // the launch card's box over a list of scores
+constexpr char TIME_CAPTION[] = "BEST TIME";     // and over a list of times
+constexpr char EMPTY_BEST[] = "NONE YET";        // a list without an entry
+
+// The list a card's best comes from, read while the cards fill.
+static HighScoreList summaryList;
 
 /// Copies @p from into @p to in capitals, cut to fit.
 static void capitals(const char* from, char* to, size_t room) {
@@ -32,7 +38,8 @@ HostScreens::HostScreens(GameHost& host, Screen& screen, FileSystem& files, cons
                          Config& config, Sounds& sounds, Touch& touch, Backlight& backlight)
     : host(host), screen(screen), files(files), card(card), config(config), sounds(sounds),
       pages(resumeBeneath, this), settings(pages, host, config, sounds, touch, backlight, menu),
-      postGame(host, files, card, leftScores, this) {}
+      postGame(host, files, card, leftScores, this),
+      gamePagesHeld(pages, host, postGame, setupPlay, setupChanged, this) {}
 
 HostScreens::~HostScreens() = default;
 
@@ -44,6 +51,9 @@ void HostScreens::begin() {
     pages.begin(layer, curtain.root());
     postGame.begin(layer, curtain.root());
     settings.useScores(postGame);
+    settings.useGamePages(gamePagesHeld);
+    settings.onChange(setupChanged, this);
+    gamePagesHeld.useSettings(settings);
     stageMs = millis();
     settings.begin();
     // A game that has ended waits in its post-game phase until every player has a name.
@@ -252,7 +262,6 @@ void HostScreens::fillCards() {
         Game* g = host.allGames()[i];
         cards[n] = GamesView::Game{};
         cards[n].name = g->title();
-        cards[n].highScore = postGame.bestOf(*g);
         cardGame[n] = g;
         if (const FileProblem* p = g->mistake()) {
             cards[n].broken = true;
@@ -260,6 +269,7 @@ void HostScreens::fillCards() {
             cards[n].error = p->text;
             cardGame[n] = nullptr;
         }
+        summarize(n);
         n = uint8_t(n + 1);
     }
     for (uint8_t i = 0; i < listedIds && n < MAX_GAMES; ++i) {
@@ -282,24 +292,79 @@ void HostScreens::fillCards() {
             cards[n].error = NOT_LISTED;
         } else {
             cards[n].name = g->title();
-            cards[n].highScore = postGame.bestOf(*g);
             if (const FileProblem* p = g->mistake()) {
                 cards[n].broken = true;
                 cards[n].errorAt = p->file;
                 cards[n].error = p->text;
                 cardGame[n] = nullptr;
             }
+            // A card game is bound to the interpreter only until the next is offered.
+            summarize(n);
         }
         n = uint8_t(n + 1);
     }
     cardCount = n;
 }
 
+void HostScreens::summarize(uint8_t k) {
+    Game* g = cardGame[k];
+    GamesView::Game& c = cards[k];
+    modes[k][0] = '\0';
+    c.modes = modes[k];
+    if (g == nullptr) {
+        return;
+    }
+    if (!g->readSettings(files, nullptr)) {
+        logWarning("host", "%s: the picked options could not be read", g->id());
+    }
+    setupTexts::changedChoices(*g, modes[k]);
+    c.custom = setupTexts::settingsChanged(*g);
+    c.setup = g->optionCount() > 0;
+    const ScoreKind kind = g->scoreKind();
+    c.times = kind == ScoreKind::TIME;
+    c.ranked = false;
+    c.highScore = 0;
+    if (kind != ScoreKind::NONE && postGame.scoresOf(*g, summaryList) && summaryList.count() > 0) {
+        c.ranked = true;
+        c.highScore = summaryList.best();
+    }
+}
+
+void HostScreens::refreshCard(const Game& game) {
+    for (uint8_t k = 0; k < cardCount; ++k) {
+        if (cardGame[k] == &game) {
+            summarize(k);
+        }
+    }
+}
+
+void HostScreens::setupPlay(Game& game, void* context) {
+    HostScreens* self = static_cast<HostScreens*>(context);
+    if (self->current != Stage::CHOICE) {
+        return;
+    }
+    self->pages.clear();
+    self->starting = &game;
+    self->closeCurtain(game.title(), Stage::CLOSING);
+    self->host.lightFlicker();
+}
+
+void HostScreens::setupChanged(Game& game, void* context) {
+    HostScreens* self = static_cast<HostScreens*>(context);
+    // A running game keeps the interpreter, which the card's summary would bind to another game.
+    if (self->host.game() == nullptr) {
+        self->refreshCard(game);
+    }
+}
+
 void HostScreens::showChoice() {
     logInfo("host", "the game choice shows %u games", unsigned(cardCount));
-    games.build(ScreenAccess::hostLayer(screen), cards, cardCount, 0, anyFailed(), settings.muted(),
-                gamesPressed, this);
-    shownCard = 0;
+    // The choice opens on the card it showed last, such as the game just played.
+    if (shownCard >= cardCount) {
+        shownCard = 0;
+    }
+    games.build(ScreenAccess::hostLayer(screen), cards, cardCount, shownCard, anyFailed(),
+                settings.muted(), gamesPressed, this);
     lv_obj_move_foreground(curtain.root());
     current = Stage::CHOICE;
     theme(true);
@@ -314,6 +379,10 @@ void HostScreens::play(uint8_t index) {
         return;
     }
     starting = cardGame[index];
+    // The card game's picks decide the list the launch card shows, so they are read first.
+    if (!starting->readSettings(files, nullptr)) {
+        logWarning("host", "%s: the picked options could not be read", starting->id());
+    }
     closeCurtain(starting->title(), Stage::CLOSING);
     // The lamps flicker in gold until the launch behind the curtain clears them.
     host.lightFlicker();
@@ -405,7 +474,22 @@ void HostScreens::behindCurtain() {
     toast.close();
     menu.close();
     if (current == Stage::CLOSING) {
-        launchCard.build(layer, starting->title(), postGame.highScores().best());
+        const HighScoreList& list = postGame.highScores();
+        const ScoreKind kind = starting->scoreKind();
+        char best[View::SCORE_CHARS];
+        if (list.count() == 0) {
+            snprintf(best, sizeof best, "%s", EMPTY_BEST);
+        } else {
+            View::entry(list.best(), list.byTime(), best);
+        }
+        LaunchCardView::Card launch;
+        launch.name = starting->title();
+        launch.modes = cards[cardOf(starting)].modes;
+        launch.caption = kind == ScoreKind::TIME    ? TIME_CAPTION
+                         : kind == ScoreKind::SCORE ? SCORE_CAPTION
+                                                    : "";
+        launch.best = best;
+        launchCard.build(layer, launch);
         // The launch silences every sound, the game choice's music with them.
         host.launch(*starting);
         theme(false);
@@ -532,6 +616,15 @@ void HostScreens::openRules(uint8_t card) {
         menu.close();
         settings.openRules(nullptr);
     }
+}
+
+void HostScreens::openSetup(uint8_t card) {
+    if (stage() != Stage::CHOICE || card >= cardCount || cardGame[card] == nullptr ||
+        !cards[card].setup) {
+        return;
+    }
+    games.close();
+    gamePagesHeld.openSetup(*cardGame[card]);
 }
 
 void HostScreens::openStatus() {
@@ -745,11 +838,7 @@ bool HostScreens::showReport() {
 void HostScreens::leftScores(bool again, void* context) {
     HostScreens* self = static_cast<HostScreens*>(context);
     Game* ended = self->postGame.endedGame();
-    for (uint8_t k = 0; k < self->cardCount; ++k) {
-        if (self->cardGame[k] == ended) {
-            self->cards[k].highScore = self->postGame.highScores().best();
-        }
-    }
+    self->refreshCard(*ended);
     if (again) {
         self->starting = ended;
         self->closeCurtain(ended->title(), Stage::CLOSING);
@@ -768,6 +857,8 @@ void HostScreens::gamesPressed(uint8_t action, int32_t value, void* context) {
         self->openSettings();
     } else if (action == GamesView::RULES && value >= 0) {
         self->openRules(uint8_t(value));
+    } else if (action == GamesView::SETUP && value >= 0) {
+        self->openSetup(uint8_t(value));
     } else if (action == GamesView::MUTE) {
         self->toggleMute();
     }

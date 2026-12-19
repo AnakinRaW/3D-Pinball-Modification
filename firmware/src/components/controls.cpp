@@ -2,6 +2,7 @@
 #include "components/flipper-focus.h"
 #include <initializer_list>
 #include <math.h>
+#include <string.h>
 
 namespace controls {
 
@@ -405,6 +406,61 @@ lv_obj_t* header(lv_obj_t* parent, const char* title, bool centered) {
 // button() and headerButton() create the label as the button's first child.
 lv_obj_t* buttonLabel(lv_obj_t* button) {
     return lv_obj_get_child(button, 0);
+}
+
+// The longest word a button's text measures for a break between words.
+constexpr size_t WORD_BYTES = 32;
+
+static int32_t textWidth(const char* text, const lv_font_t* font) {
+    lv_point_t size;
+    lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return size.x;
+}
+
+// A word longer than WORD_BYTES fits no button.
+static bool wordsFit(const char* text, const lv_font_t* font, int32_t room) {
+    char word[WORD_BYTES];
+    while (*text != '\0') {
+        const size_t length = strcspn(text, " ");
+        if (length >= WORD_BYTES) {
+            return false;
+        }
+        memcpy(word, text, length);
+        word[length] = '\0';
+        if (textWidth(word, font) > room) {
+            return false;
+        }
+        text += length;
+        text += strspn(text, " ");
+    }
+    return true;
+}
+
+void fitText(lv_obj_t* button) {
+    lv_obj_t* l = button != nullptr ? buttonLabel(button) : nullptr;
+    // A button or a label that found no room in LVGL's heap has no text to fit.
+    if (l == nullptr) {
+        return;
+    }
+    const char* text = lv_label_get_text(l);
+    const int32_t room = lv_obj_get_style_width(button, LV_PART_MAIN) - TEXT_ROOM_PX;
+    if (textWidth(text, lv_obj_get_style_text_font(l, LV_PART_MAIN)) <= room) {
+        return;
+    }
+    // The font goes onto the button, so a change of the plaque's state keeps it.
+    if (textWidth(text, &archivo_black_12) <= room) {
+        lv_obj_set_style_text_font(button, &archivo_black_12, 0);
+        return;
+    }
+    // Lines break between words only, so a word too wide for the smaller font takes the
+    // smallest, which the setup's option names use as well.
+    const lv_font_t* font =
+        wordsFit(text, &archivo_black_12, room) ? &archivo_black_12 : &archivo_black_9;
+    lv_obj_set_style_text_font(button, font, 0);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(l, room);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(l);
 }
 
 // header() creates the band as the header's first child, and the title as the band's.
@@ -923,9 +979,9 @@ void setLevel(lv_obj_t* level, int32_t value) {
 }
 
 // A list's fades stand right after it among its parent's children: the top fade, then the foot's.
-// They float, so they keep to the list's box wherever a stack puts it.
-static void showCues(lv_event_t* e) {
-    lv_obj_t* list = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+// They float, so they keep to the list's box wherever a stack puts it. They are its siblings, so a
+// hidden list hides them here.
+static void placeCues(lv_obj_t* list) {
     lv_obj_t* top = lv_obj_get_sibling(list, 1);
     lv_obj_t* foot = lv_obj_get_sibling(list, HALF);
     const int32_t x = lv_obj_get_x(list);
@@ -935,8 +991,13 @@ static void showCues(lv_event_t* e) {
     lv_obj_set_pos(foot, x, y + lv_obj_get_height(list) - CUE_PX);
     lv_obj_set_width(top, width);
     lv_obj_set_width(foot, width);
-    lv_obj_set_hidden(top, lv_obj_get_scroll_top(list) <= 0);
-    lv_obj_set_hidden(foot, lv_obj_get_scroll_bottom(list) <= 0);
+    const bool hidden = lv_obj_is_hidden(list);
+    lv_obj_set_hidden(top, hidden || lv_obj_get_scroll_top(list) <= 0);
+    lv_obj_set_hidden(foot, hidden || lv_obj_get_scroll_bottom(list) <= 0);
+}
+
+static void showCues(lv_event_t* e) {
+    placeCues(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
 }
 
 static void addFades(lv_obj_t* list) {
@@ -1000,6 +1061,16 @@ lv_obj_t* scrollList(lv_obj_t* parent, int32_t y, int32_t height, ScrollCue cue)
     lv_obj_set_style_pad_bottom(list, LIST_GAP_PX, 0);
     scrolls(list, cue);
     return list;
+}
+
+void showList(lv_obj_t* list, bool shown) {
+    lv_obj_set_hidden(list, !shown);
+    // A list hidden while its rows were laid out shows its fades only once it is laid out again.
+    lv_obj_update_layout(list);
+    // Only a list with arrows has fades beside it, and it keeps its scroll bar off.
+    if (lv_obj_get_scrollbar_mode(list) == LV_SCROLLBAR_MODE_OFF) {
+        placeCues(list);
+    }
 }
 
 lv_obj_t* progress(lv_obj_t* parent, int32_t width) {

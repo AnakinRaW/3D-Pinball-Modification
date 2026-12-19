@@ -12,12 +12,12 @@
 class RuleCardView : public View {
 public:
     /// What the player can press.
-    enum Action : uint8_t { BACK };
+    enum Action : uint8_t { BACK, LISTS };
     /// The names on_press takes for the actions.
-    static constexpr const char* ACTIONS[] = {"back"};
+    static constexpr const char* ACTIONS[] = {"back", "lists"};
     /// The widgets the view needs in its layout file.
-    static constexpr const char* WIDGETS[] = {"back", "close", "heading", "empty",
-                                              "line", "title", "text"};
+    static constexpr const char* WIDGETS[] = {"back",  "close", "lists", "heading",
+                                              "empty", "line",  "title", "text"};
     /// The most lines the card shows.
     static constexpr uint8_t LINES = 8;   // a decision: as many as a game's card holds
 
@@ -33,11 +33,14 @@ public:
         const Line* lines = nullptr;
         uint8_t count = 0;
         bool inGame = false;   // the card stands over a running game and closes at the right edge
+        bool lists = false;    // the trophy opens the game's high scores
     };
 
     /// Builds the card into @p parent.
     ///
-    /// The view keeps @p card while build() runs.
+    /// The view keeps @p card while build() runs. The trophy stands only outside a game.
+    ///
+    /// @param pressed  Runs with BACK, and with LISTS for the trophy.
     void build(lv_obj_t* parent, const Card& card, Pressed pressed, void* context);
 
     /// Gets the objects of the last build, one for each widget of rule-card-view.yml, those of a

@@ -15,7 +15,7 @@ import { namesOf, type GameNames } from "./names";
 import { createWorkspace, filesIn, openWorkspace, saveWorkspace, workspace } from "./workspace";
 import type { EntryPath } from "./yaml-edit";
 
-export type StageView = "flow" | "events" | "playfield" | "card";
+export type StageView = "flow" | "events" | "playfield" | "card" | "setups";
 export type FileView = "form" | "text";
 
 export const openPath = signal("game.yml");

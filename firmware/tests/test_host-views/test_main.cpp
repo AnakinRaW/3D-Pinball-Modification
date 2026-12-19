@@ -26,19 +26,32 @@
 //                    with its item, a switch with its state and a level with its value, and the
 //                    binding goes with the widget
 //   launch card      the launch card names the game and its high score
+//   launch card setup  the launch card names the picked modes above the best, and shows no box
+//                    for a setup without a list
 //   curtain          the curtain closes on its plaque and opens again, then hides
 //   game over        Game over lists the players by score with the winner first, shows a new high
 //                    score, gives a single player the score large, and goes on at a tap
+//   game over times  a list of times ranks and shows the times and NO TIME, and a setup without a
+//                    list offers Games and Play again with the countdown
 //   games            the game choice reports Play, the gear and the status bulb, turns its ring of
 //                    cards from the last game to the first, and keeps Play off for a broken game
+//   games setup      a card shows its best as a time, the picked modes and a changed setting, and
+//                    the setup button shows for a game with options and reports it
+//   setup            the setup shows the options, the picked choices and the best, its chips and
+//                    buttons report, and a focused chip shows its sentence
+//   score lists      the page shows a list's places as times or scores, its arrows only beside
+//                    further lists, and its buttons report
 //   settings         the menu's tiles and rows report their pages and Status glows red for a fault
 //   game-settings    Game settings lists the games and reports one, and a game's page lists its
 //                    settings with their values, reports a tap and shows a value anew
 //   game-stats       STATS shows the high scores, the champions and the kept values, its tabs
 //                    switch the lists, and a game without settings shows STATS alone
+//   game settings defaults  a changed setting lights its bulb and shows the button of the
+//                    defaults, which reports
 //   rule-card        the rule card shows its heading and its lines without numbers, reports back
 //                    from the left edge, over a game from the right edge, and a game without a
 //                    card shows the empty line
+//   rule card lists  the trophy shows outside a game where the lists are offered, and reports
 //   extras           the switches of Settings report and show their state
 //   levels           the levels show and report their values, each from 0 to 100 %
 //   three-levels     a page of three levels keeps each on the screen apart from the header and
@@ -67,6 +80,9 @@
 //                    tile with a station reports
 //   flipper games    the flipper buttons turn the game choice's ring while the focus stays on
 //                    Play, and start the game in the middle
+//   flipper hold     a hold of both flipper buttons moves the game choice's focus between the
+//                    ring and the buttons below it and presses nothing
+//   flipper hold untaken  a hold on a control that takes none presses it at the release
 //   flipper keys     the flipper buttons reach a key of the keyboard and type its letter
 //   flipper levels   the flipper buttons reach a slider's plus and raise its level
 //
@@ -98,6 +114,8 @@
 #include "host/views/post-game/name-view.h"
 #include "host/views/notice-view.h"
 #include "host/views/rule-card-view.h"
+#include "host/views/score-lists-view.h"
+#include "host/views/setup-view.h"
 #include "host/views/service/calibrate-touch-view.h"
 #include "host/views/settings/levels-view.h"
 #include "host/views/settings/extras-view.h"
@@ -1066,10 +1084,15 @@ void testPresses() {
 void testLaunchCard() {
     Rig rig;
     LaunchCardView v;
-    v.build(rig.parent, "CLASSIC", 1352330);
+    LaunchCardView::Card c;
+    c.name = "CLASSIC";
+    c.caption = "HIGH SCORE";
+    c.best = "1,352,330";
+    v.build(rig.parent, c);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "NOW PLAYING"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,352,330"));
+    TEST_ASSERT_NULL(v.built().object("modes"));
     // the swipe line stays between the curtains at both sides
     lv_obj_t* swipe = find(v.root(), "SWIPE IN FROM THE RIGHT");
     TEST_ASSERT_NOT_NULL(swipe);
@@ -1127,6 +1150,14 @@ static uint32_t countText(lv_obj_t* obj, const char* text) {
     return n;
 }
 
+// Gets the result of a game with a list of scores.
+static GameOverView::Result overOf(const GameOverView::Player* players, uint8_t count) {
+    GameOverView::Result r;
+    r.players = players;
+    r.count = count;
+    return r;
+}
+
 // game over: Game over lists several players by their scores with the winner first and marks
 // each score that made the game's list TOP 5, shows a new high score, gives a single player the
 // score large, marked or not, and goes on at a tap.
@@ -1134,7 +1165,7 @@ void testGameOver() {
     Rig rig;
     GameOverView v;
     const GameOverView::Player players[] = {{980120, 3}, {1288450, 2}, {212300, 0}};
-    v.build(rig.parent, players, 3, pressed, nullptr);
+    v.build(rig.parent, overOf(players, 3), pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "WINNER"));
     // the two scores in the list are marked, with no place that would stand beside WINNER
@@ -1176,7 +1207,7 @@ void testGameOver() {
     lv_obj_get_coords(lv_obj_get_child(v.root(), 4), &title);
     TEST_ASSERT_TRUE(title.y1 >= valance.y2 + TITLE_GAP_PX);
     const GameOverView::Player four[] = {{400, 0}, {300, 0}, {200, 0}, {100, 0}};
-    v.build(rig.parent, four, 4, pressed, nullptr);
+    v.build(rig.parent, overOf(four, 4), pressed, nullptr);
     run();
     lv_area_t lowest;
     lv_area_t footer;
@@ -1186,14 +1217,14 @@ void testGameOver() {
     TEST_ASSERT_TRUE(footer.y2 < H);
 
     const GameOverView::Player best[] = {{1402760, 1}, {655300, 0}};
-    v.build(rig.parent, best, 2, pressed, nullptr);
+    v.build(rig.parent, overOf(best, 2), pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "NEW HIGH SCORE"));
     TEST_ASSERT_EQUAL_UINT32(1, countText(v.root(), "TOP 5"));
 
     // a score of ten characters ends before the winner's TOP 5
     const GameOverView::Player wide[] = {{12345670, 2}, {980120, 0}};
-    v.build(rig.parent, wide, 2, pressed, nullptr);
+    v.build(rig.parent, overOf(wide, 2), pressed, nullptr);
     run();
     lv_area_t digits;
     lv_area_t top;
@@ -1202,7 +1233,7 @@ void testGameOver() {
     TEST_ASSERT_TRUE(digits.x2 < top.x1);
 
     const GameOverView::Player single[] = {{744600, 4}};
-    v.build(rig.parent, single, 1, pressed, nullptr);
+    v.build(rig.parent, overOf(single, 1), pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "YOUR SCORE"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "744,600"));
@@ -1215,17 +1246,36 @@ void testGameOver() {
 
     // a single best score shows the banner alone, and a score off the list no mark
     const GameOverView::Player singleBest[] = {{1402760, 1}};
-    v.build(rig.parent, singleBest, 1, pressed, nullptr);
+    v.build(rig.parent, overOf(singleBest, 1), pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "NEW HIGH SCORE"));
     TEST_ASSERT_NULL(find(v.root(), "TOP 5"));
     const GameOverView::Player singleMissed[] = {{212300, 0}};
-    v.build(rig.parent, singleMissed, 1, pressed, nullptr);
+    v.build(rig.parent, overOf(singleMissed, 1), pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "212,300"));
     TEST_ASSERT_NULL(find(v.root(), "NEW HIGH SCORE"));
     TEST_ASSERT_NULL(find(v.root(), "TOP 5"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "your name"));
+}
+
+// Gets a card of the game choice whose list holds @p best, or no entry for 0.
+static GamesView::Game gameCard(const char* name, int64_t best) {
+    GamesView::Game g;
+    g.name = name;
+    g.highScore = best;
+    g.ranked = best > 0;
+    return g;
+}
+
+// Gets the card of a game the loader rejected.
+static GamesView::Game brokenCard(const char* name, const char* at, const char* error) {
+    GamesView::Game g;
+    g.name = name;
+    g.broken = true;
+    g.errorAt = at;
+    g.error = error;
+    return g;
 }
 
 // games: the game choice reports Play, the gear, the speaker and the status bulb, turns its ring of
@@ -1234,9 +1284,9 @@ void testGameOver() {
 void testGames() {
     Rig rig;
     GamesView v;
-    const GamesView::Game games[] = {{"CLASSIC", 1352330, nullptr, false, "", ""},
-                                     {"CROC RIDE", 0, nullptr, true, "game.yml line 42", "Unknown"},
-                                     {"SPACE RUN", 845200, nullptr, false, "", ""}};
+    const GamesView::Game games[] = {gameCard("CLASSIC", 1352330),
+                                     brokenCard("CROC RIDE", "game.yml line 42", "Unknown"),
+                                     gameCard("SPACE RUN", 845200)};
     v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
     run();
     // The ring holds five cards, and the cards' objects name the last one built into it.
@@ -1336,9 +1386,9 @@ void testGames() {
 void testGamesPreview() {
     Rig rig;
     GamesView v;
-    const GamesView::Game games[] = {{"CLASSIC", 1352330, nullptr, false, "", ""},
-                                     {"CROC RIDE", 0, nullptr, true, "game.yml line 42", "Unknown"},
-                                     {"SPACE RUN", 845200, nullptr, false, "", ""}};
+    const GamesView::Game games[] = {gameCard("CLASSIC", 1352330),
+                                     brokenCard("CROC RIDE", "game.yml line 42", "Unknown"),
+                                     gameCard("SPACE RUN", 845200)};
     v.build(rig.parent, games, 3, 0, false, false, pressed, nullptr);
     presses = 0;
     run(GamesView::PREVIEW_MS - REFRESH_MS);
@@ -1496,7 +1546,7 @@ void testGameSettings() {
     tapText(v.root(), "Difficulty");
     TEST_ASSERT_EQUAL_INT32(GameSettingsView::SETTING, last.action);
     TEST_ASSERT_EQUAL_INT32(1, last.value);
-    v.show(1, "hard");
+    v.show(1, "hard", false);
     TEST_ASSERT_NOT_NULL(find(v.root(), "hard"));
     TEST_ASSERT_NULL(find(v.root(), "normal"));
     // the rows come from game-settings-view.yml, and its row gives the objects of the last
@@ -2070,9 +2120,8 @@ static lv_obj_t* touchedAt(int32_t x, int32_t y) {
 void testFlipperGames() {
     Rig rig;
     GamesView v;
-    const GamesView::Game games[] = {{"CLASSIC", 1352330, nullptr, false, "", ""},
-                                     {"CROC RIDE", 0, nullptr, false, "", ""},
-                                     {"SPACE RUN", 845200, nullptr, false, "", ""}};
+    const GamesView::Game games[] = {gameCard("CLASSIC", 1352330), gameCard("CROC RIDE", 0),
+                                     gameCard("SPACE RUN", 845200)};
     v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
     run();
     lv_obj_t* play = v.built().object("play");
@@ -2093,8 +2142,8 @@ void testFlipperGames() {
         TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
         TEST_ASSERT_EQUAL_UINT8(shown, v.shown());
     }
-    // The header's buttons and the info button take no focus.
-    static const char* const touchOnly[] = {"status", "settings", "mute", "rules"};
+    // The header's buttons take no focus.
+    static const char* const touchOnly[] = {"status", "settings", "mute"};
     for (const char* name : touchOnly) {
         lv_obj_t* o = v.built().object(name);
         TEST_ASSERT_TRUE(o == nullptr || lv_obj_get_group(o) == nullptr);
@@ -2154,7 +2203,7 @@ void testHighScores() {
         {"ANNA", 1352330, false}, {"MAXI", 1288450, true}, {"LEA", 980120, true}};
     const HighScoresView::Record records[] = {{"Sea Lion Spinner", "JULE", 23, true},
                                               {"Bumper Basher", "ANNA", 5000000000, false}};
-    v.build(rig.parent, "CLASSIC", entries, 3, records, 2, nullptr, 15, pressed, nullptr);
+    v.build(rig.parent, "CLASSIC", entries, 3, records, 2, nullptr, false, 15, pressed, nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,288,450"));
     // the lines stand 27 px apart from 46 px, and the layout's line names the last
@@ -2216,7 +2265,8 @@ void testHighScores() {
     TEST_ASSERT_FALSE(lv_obj_is_hidden(table));
     // the players' scores stand below a list none of them made, and a game without records keeps
     // the list
-    v.build(rig.parent, "CLASSIC", entries, 3, nullptr, 0, "P1 TOM 212,300", 15, pressed, nullptr);
+    v.build(rig.parent, "CLASSIC", entries, 3, nullptr, 0, "P1 TOM 212,300", false, 15, pressed,
+            nullptr);
     run();
     TEST_ASSERT_NOT_NULL(find(v.root(), "P1 TOM 212,300"));
     // the lines then stand 24 px apart
@@ -2229,7 +2279,7 @@ void testHighScores() {
     TEST_ASSERT_FALSE(v.championsShown());
     // A list without an entry of this game carries no bulb on its tab.
     const HighScoresView::Entry earlier[] = {{"ANNA", 1352330, false}};
-    v.build(rig.parent, "CLASSIC", earlier, 1, records, 2, nullptr, 15, pressed, nullptr);
+    v.build(rig.parent, "CLASSIC", earlier, 1, records, 2, nullptr, false, 15, pressed, nullptr);
     run();
     TEST_ASSERT_NULL(v.built().object("new_list"));
     TEST_ASSERT_NOT_NULL(v.built().object("new_champions"));
@@ -2323,6 +2373,332 @@ void testTestMenu() {
     TEST_ASSERT_EQUAL_INT32(TestMenuView::BACK, last.action);
 }
 
+// launch card setup: the launch card names the modes picked away from the game's start, keeps the
+// box below them, and shows no box for a setup without a list.
+void testLaunchCardSetup() {
+    Rig rig;
+    LaunchCardView v;
+    LaunchCardView::Card c;
+    c.name = "CLASSIC";
+    c.modes = "1000 CHALLENGE";
+    c.caption = "BEST TIME";
+    c.best = "1:05.3";
+    v.build(rig.parent, c);
+    run();
+    lv_obj_t* modes = find(v.root(), "1000 CHALLENGE");
+    TEST_ASSERT_NOT_NULL(modes);
+    TEST_ASSERT_NOT_NULL(find(v.root(), "BEST TIME"));
+    lv_area_t line;
+    lv_area_t box;
+    lv_obj_get_coords(modes, &line);
+    lv_obj_get_coords(v.built().object("best"), &box);
+    TEST_ASSERT_TRUE(line.y2 < box.y1);
+    c.modes = "";
+    c.caption = "";
+    v.build(rig.parent, c);
+    run();
+    TEST_ASSERT_NULL(v.built().object("best"));
+    TEST_ASSERT_NULL(v.built().object("modes"));
+}
+
+// game over times: a list of times ranks a time before no time, shows each time, the score dimmed
+// with NO TIME for a player without one and the list's name where no banner stands; a setup
+// without a list shows Games and Play again with the countdown, which report, and no footer.
+void testGameOverTimes() {
+    Rig rig;
+    GameOverView v;
+    const GameOverView::Player players[] = {{720, 0}, {1000, 1, 65300}};
+    GameOverView::Result r;
+    r.players = players;
+    r.count = 2;
+    r.times = true;
+    r.list = "1000 CHALLENGE";
+    v.build(rig.parent, r, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "NEW BEST TIME"));
+    TEST_ASSERT_NULL(v.built().object("list"));
+    lv_area_t first;
+    lv_area_t second;
+    lv_obj_get_coords(find(v.root(), "1:05.3"), &first);
+    lv_obj_get_coords(find(v.root(), "720"), &second);
+    TEST_ASSERT_TRUE(first.y1 < second.y1);
+    TEST_ASSERT_EQUAL_UINT32(1, countText(v.root(), "NO TIME"));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::MUTED,
+                            hex(lv_obj_get_style_text_color(find(v.root(), "720"), LV_PART_MAIN)));
+    // a single player without a time reads NO TIME large, and the list's name stands above
+    const GameOverView::Player missed[] = {{720, 0}};
+    r.players = missed;
+    r.count = 1;
+    v.build(rig.parent, r, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "NO TIME"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "720"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1000 CHALLENGE"));
+
+    const GameOverView::Player unlisted[] = {{845200, 0}, {512090, 0}};
+    GameOverView::Result none;
+    none.players = unlisted;
+    none.count = 2;
+    none.kept = false;
+    none.seconds = 15;
+    v.build(rig.parent, none, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(find(v.root(), "your names"));
+    TEST_ASSERT_NULL(find(v.root(), "TOP 5"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "15#"));
+    v.setCountdown(4);
+    TEST_ASSERT_NOT_NULL(find(v.root(), " 4#"));
+    tapText(v.root(), "GAMES");
+    TEST_ASSERT_EQUAL_INT32(GameOverView::GAMES, last.action);
+    tapText(v.root(), "PLAY AGAIN");
+    TEST_ASSERT_EQUAL_INT32(GameOverView::PLAY_AGAIN, last.action);
+}
+
+// games setup: a card shows the best of its list as a time or a score, nothing for an empty list,
+// the modes picked away from the start and a bulb for a changed setting, and the setup button
+// shows only for a game with options and reports the game in the middle.
+void testGamesSetup() {
+    Rig rig;
+    GamesView v;
+    GamesView::Game games[] = {gameCard("CLASSIC", 65300), gameCard("SPACE RUN", 845200)};
+    games[0].times = true;
+    games[0].modes = "1000 CHALLENGE";
+    games[0].custom = true;
+    games[0].setup = true;
+    games[1].ranked = false;
+    v.build(rig.parent, games, 2, 0, false, false, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1:05.3"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1000 CHALLENGE"));
+    TEST_ASSERT_NULL(find(v.root(), "845,200"));
+    const uint32_t gears = countText(v.root(), LV_SYMBOL_SETTINGS);
+    lv_obj_t* setup = v.built().object("setup");
+    TEST_ASSERT_NOT_NULL(setup);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(setup));
+    tap(setup);
+    TEST_ASSERT_EQUAL_INT32(GamesView::SETUP, last.action);
+    TEST_ASSERT_EQUAL_INT32(0, last.value);
+    games[0].custom = false;
+    v.build(rig.parent, games, 2, 1, false, false, pressed, nullptr);
+    run();
+    TEST_ASSERT_TRUE(countText(v.root(), LV_SYMBOL_SETTINGS) < gears);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(v.built().object("setup")));
+}
+
+// setup: the setup names the game, its options with their choices, the picked one in gold, and
+// the best of the list the picks play for; a chip reports its option and choice, a focused chip
+// shows its sentence, Reset shows only for changed picks, and Play and back report.
+void testSetup() {
+    Rig rig;
+    SetupView v;
+    SetupView::Option options[2];
+    const char* const modes[] = {"CLASSIC", "1000 CHALLENGE", "SURVIVAL"};
+    const char* const levels[] = {"EASY", "HARD"};
+    options[0].label = "MODE";
+    for (uint8_t c = 0; c < 3; ++c) {
+        options[0].choices[c] = {modes[c], "A sentence."};
+    }
+    options[0].choices[2].about = "One ball.";
+    options[0].count = 3;
+    options[0].picked = 1;
+    options[1].label = "DIFFICULTY";
+    options[1].choices[0] = {levels[0], ""};
+    options[1].choices[1] = {levels[1], ""};
+    options[1].count = 2;
+    SetupView::Setup s;
+    s.game = "CLASSIC";
+    s.options = options;
+    s.count = 2;
+    s.changed = true;
+    s.bestLabel = "BEST TIME";
+    s.best = "1:05.3";
+    s.about = "A sentence.";
+    v.build(rig.parent, s, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "DIFFICULTY"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "SURVIVAL"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "BEST TIME"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1:05.3"));
+    TEST_ASSERT_NULL(v.chip(1, 2));
+    // the chips of a row share its width
+    TEST_ASSERT_TRUE(lv_obj_get_width(v.chip(1, 0)) > lv_obj_get_width(v.chip(0, 0)));
+    // a long choice stays inside its chip's rim, and a short one keeps the plaque's font
+    lv_obj_t* longText = controls::buttonLabel(v.chip(0, 1));
+    TEST_ASSERT_TRUE(lv_obj_get_width(longText) <=
+                     lv_obj_get_width(v.chip(0, 1)) - controls::TEXT_ROOM_PX);
+    TEST_ASSERT_TRUE(
+        lv_obj_get_style_text_font(controls::buttonLabel(v.chip(0, 0)), LV_PART_MAIN) !=
+        lv_obj_get_style_text_font(longText, LV_PART_MAIN));
+    tap(v.chip(0, 2));
+    TEST_ASSERT_EQUAL_INT32(SetupView::PICK_2, last.action);
+    TEST_ASSERT_EQUAL_INT32(0, last.value);
+    tap(v.chip(1, 1));
+    TEST_ASSERT_EQUAL_INT32(SetupView::PICK_1, last.action);
+    TEST_ASSERT_EQUAL_INT32(1, last.value);
+    lv_obj_send_event(v.chip(0, 2), LV_EVENT_FOCUSED, nullptr);
+    TEST_ASSERT_NOT_NULL(find(v.root(), "One ball."));
+    tap(v.built().object("reset"));
+    TEST_ASSERT_EQUAL_INT32(SetupView::RESET, last.action);
+    tapText(v.root(), "PLAY");
+    TEST_ASSERT_EQUAL_INT32(SetupView::PLAY, last.action);
+    tapText(v.root(), LV_SYMBOL_LEFT);
+    TEST_ASSERT_EQUAL_INT32(SetupView::BACK, last.action);
+    s.changed = false;
+    s.kept = false;
+    s.best = "NOT KEPT";
+    v.build(rig.parent, s, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(v.built().object("reset"));
+    TEST_ASSERT_EQUAL_HEX32(controls::color::MUTED, hex(lv_obj_get_style_text_color(
+                                                        find(v.root(), "NOT KEPT"), LV_PART_MAIN)));
+}
+
+// score lists: the page names the game and the list, shows its places as scores or times, the
+// arrows only where further lists wait and the empty line for a list without an entry, and its
+// buttons report.
+void testScoreLists() {
+    Rig rig;
+    ScoreListsView v;
+    const ScoreListsView::Entry entries[] = {{"ANNA", 65300}, {"BEN", 71840}};
+    ScoreListsView::List l;
+    l.game = "CLASSIC";
+    l.name = "1000 CHALLENGE";
+    l.entries = entries;
+    l.count = 2;
+    l.times = true;
+    l.stepping = true;
+    v.build(rig.parent, l, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "CLASSIC"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1000 CHALLENGE"));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1:11.8"));
+    TEST_ASSERT_NULL(v.built().object("empty"));
+    tap(v.built().object("next"));
+    TEST_ASSERT_EQUAL_INT32(ScoreListsView::NEXT, last.action);
+    tap(v.built().object("previous"));
+    TEST_ASSERT_EQUAL_INT32(ScoreListsView::PREVIOUS, last.action);
+    tap(v.built().object("stats"));
+    TEST_ASSERT_EQUAL_INT32(ScoreListsView::STATS, last.action);
+    tapText(v.root(), LV_SYMBOL_LEFT);
+    TEST_ASSERT_EQUAL_INT32(ScoreListsView::BACK, last.action);
+    l.count = 0;
+    l.stepping = false;
+    l.times = false;
+    v.build(rig.parent, l, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(v.built().object("empty"));
+    TEST_ASSERT_NULL(v.built().object("next"));
+}
+
+// rule card lists: the trophy stands outside a game where the card offers the lists and
+// reports, and never over a game.
+void testRuleCardLists() {
+    Rig rig;
+    RuleCardView v;
+    RuleCardView::Card c;
+    c.heading = "STAR HUNT";
+    c.lists = true;
+    v.build(rig.parent, c, pressed, nullptr);
+    run();
+    tap(v.built().object("lists"));
+    TEST_ASSERT_EQUAL_INT32(RuleCardView::LISTS, last.action);
+    c.inGame = true;
+    v.build(rig.parent, c, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(v.built().object("lists"));
+    c.inGame = false;
+    c.lists = false;
+    v.build(rig.parent, c, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(v.built().object("lists"));
+}
+
+// game settings defaults: a setting away from its default lights its bulb, the header shows the
+// button of the defaults while one does, which reports, and hides it once none does.
+void testGameSettingsDefaults() {
+    Rig rig;
+    GameSettingsView v;
+    const GameSettingsView::Setting rows[] = {{"Balls", "3", false}, {"Difficulty", "hard", true}};
+    v.build(rig.parent, "STAR HUNT", rows, 2, GameSettingsView::Stats{}, false, pressed, nullptr);
+    run();
+    lv_obj_t* defaults = v.built().object("defaults");
+    TEST_ASSERT_NOT_NULL(defaults);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(defaults));
+    lv_obj_t* bulb = v.built().object("changed");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(bulb));
+    tap(defaults);
+    TEST_ASSERT_EQUAL_INT32(GameSettingsView::DEFAULTS, last.action);
+    v.show(1, "normal", false);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(bulb));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(defaults));
+}
+
+// A press of both flipper buttons held HOLD_MS.
+static void flipperHold() {
+    flipperUs += 1000000;
+    const uint32_t holdUs = (FlipperFocus::HOLD_MS + 1) * 1000;
+    TEST_ASSERT_FALSE(flippers.press(FlipperFocus::RIGHT, true, flipperUs));
+    TEST_ASSERT_FALSE(flippers.press(FlipperFocus::LEFT, true, flipperUs + 1000));
+    run();
+    flippers.update(flipperUs + holdUs);
+    run();
+    TEST_ASSERT_FALSE(flippers.press(FlipperFocus::RIGHT, false, flipperUs + holdUs + 1000));
+    TEST_ASSERT_FALSE(flippers.press(FlipperFocus::LEFT, false, flipperUs + holdUs + 2000));
+    flippers.settle();
+    run();
+}
+
+// flipper-hold: in the game choice a hold of both flipper buttons moves the focus from the ring
+// onto the buttons below it without pressing Play, the flipper buttons then step between those
+// buttons and a press of both presses one, and a further hold leads back to the ring.
+void testFlipperHold() {
+    Rig rig;
+    GamesView v;
+    GamesView::Game games[] = {gameCard("CLASSIC", 1352330), gameCard("SPACE RUN", 845200)};
+    games[0].setup = true;
+    v.build(rig.parent, games, 2, 0, false, false, pressed, nullptr);
+    run();
+    lv_obj_t* play = v.built().object("play");
+    lv_obj_t* rules = v.built().object("rules");
+    flipperStart();
+    presses = 0;
+    flipperHold();
+    TEST_ASSERT_EQUAL_UINT32(0, presses);
+    TEST_ASSERT_EQUAL_PTR(rules, flipperFocused(play));
+    // The buttons stand from left to right: the setup, Play and the info button.
+    flipperTap(FlipperFocus::LEFT);
+    TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
+    flipperTap(FlipperFocus::LEFT);
+    TEST_ASSERT_EQUAL_PTR(v.built().object("setup"), flipperFocused(play));
+    TEST_ASSERT_EQUAL_UINT8(0, v.shown());
+    flipperBoth();
+    TEST_ASSERT_EQUAL_INT32(GamesView::SETUP, last.action);
+    flipperHold();
+    TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
+    flipperTap(FlipperFocus::RIGHT);
+    run(GamesView::SLIDE_MS + REFRESH_MS);
+    TEST_ASSERT_EQUAL_UINT8(1, v.shown());
+}
+
+// flipper-hold-untaken: a hold of both flipper buttons on a control that takes no hold presses it
+// at the release, as a press of both does.
+void testFlipperHoldUntaken() {
+    Rig rig;
+    NameView v;
+    v.build(rig.parent, NameFor{1, 1, 1288450, 1}, pressed, nullptr);
+    run();
+    flipperStart();
+    // The first press shows the ring on a key.
+    flipperTap(FlipperFocus::RIGHT);
+    last = {};
+    flipperHold();
+    const int32_t held = last.action;
+    TEST_ASSERT_TRUE(held >= 0);
+    last = {};
+    flipperBoth();
+    TEST_ASSERT_EQUAL_INT32(held, last.action);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testScore);
@@ -2345,14 +2721,21 @@ int main() {
     RUN_TEST(testCardSlides);
     RUN_TEST(testPresses);
     RUN_TEST(testLaunchCard);
+    RUN_TEST(testLaunchCardSetup);
     RUN_TEST(testCurtain);
     RUN_TEST(testGameOver);
+    RUN_TEST(testGameOverTimes);
     RUN_TEST(testGames);
+    RUN_TEST(testGamesSetup);
+    RUN_TEST(testSetup);
+    RUN_TEST(testScoreLists);
     RUN_TEST(testGamesPreview);
     RUN_TEST(testSettings);
     RUN_TEST(testGameSettings);
+    RUN_TEST(testGameSettingsDefaults);
     RUN_TEST(testGameStats);
     RUN_TEST(testRuleCard);
+    RUN_TEST(testRuleCardLists);
     RUN_TEST(testExtras);
     RUN_TEST(testLevels);
     RUN_TEST(testThreeLevels);
@@ -2367,6 +2750,8 @@ int main() {
     RUN_TEST(testChooseName);
     RUN_TEST(testName);
     RUN_TEST(testFlipperGames);
+    RUN_TEST(testFlipperHold);
+    RUN_TEST(testFlipperHoldUntaken);
     RUN_TEST(testFlipperKeys);
     RUN_TEST(testFlipperLevels);
     RUN_TEST(testHighScores);

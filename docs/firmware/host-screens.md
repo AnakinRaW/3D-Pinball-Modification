@@ -61,6 +61,16 @@ The high scores show the champions only on a tab, since a page that turned by it
 
 A name an earlier player of the same game took is no choice for the next, since one person plays one player.
 
+A game's options stand on a setup page behind the button beside Play, which offers only the modes picked before a game. The settings stay on the game's page in the menu, since they change the game's default behavior and its details. Play starts the game as it is set up, so a game with defaults starts with one press.
+
+The game choice's card shows the picked modes that differ from the defaults and a small gear where a setting differs, so a changed game shows before it starts. A setting away from its default carries a lit bulb on the game's page in the menu. Reset on the setup page and the button of the defaults on the game's page each show only while something differs.
+
+The best of a setup's list stands on the card as one small line with a trophy. All of a game's lists open from the trophy in the rule card's header without starting the game, one list at a time and the picked setup's first.
+
+Game over carries Games and Play again where the setup keeps no list, since no page of high scores follows to offer them.
+
+Both flipper buttons held move the focus from the ring of the game choice to the buttons below it, and held again back to the ring. A brief press of both counts once both are let go, so a hold never starts a game.
+
 Reading the host's layouts at start-up has a budget of 200 ms. The code of libyaml and of the tree stays in the flash. Moving it into ITCM would shorten the parsing by 23.5 ms and take a further 32 KB of RAM1, which costs more than the start-up time is worth.
 
 Ball sensors are recorded again one at a time. A sensor's readings depend on its place in the order the [IR sensing driver](drivers/ir-sensing.md#build-step) reads them, so a recording keeps that order and leaves every other sensor's values valid. The Arcade sets the order from the values of every sensor. The sensors it moves count as to be recorded again after the restart.

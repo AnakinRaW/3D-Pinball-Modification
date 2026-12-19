@@ -62,9 +62,19 @@
 //                tap moves a setting on and writes the game's file
 //   reset-stats  STATS shows a game's high scores and its kept values, and the reset asks first,
 //                then empties both and removes their files while the names stay
+//   setup-texts  a card names the picked choices away from the start, a changed setting, and a
+//                list by its choices and settings in capitals
+//   setup        the setup opens for a game with options, a pick writes the picks and shows the
+//                best of its list, Reset brings back the start, the card and the launch card name
+//                the picked mode and its best, and Play starts the game
+//   score-lists  the rule card's trophy opens the game's lists, the picked setup's first, the
+//                arrows step around them, and the statistics lead to the game's page on STATS
+//   setting-defaults  the button of the defaults brings every setting back, writes the file and
+//                hides itself
 //   rules        the info button on the game choice opens the game's rule card with its balls from
-//                the settings on the card, and the menu's opens the running game's over the game,
-//                each leading back where it came from
+//                the settings on the card, the lines of the picked choices and their start values,
+//                and the menu's opens the running game's over the game, each leading back where it
+//                came from
 //   touch-calibration  a finger that rests on each mark long enough takes it at its average
 //                reading, a short or a moving touch does not, and the four marks give the edges
 //   service      Service names the firmware and the config, saves the lights adapter, and its
@@ -83,6 +93,9 @@
 //   scores-files the high scores and the names come from the card at the start, a broken list
 //                stays as it is there, and without a card the built-in game keeps its list in
 //                memory
+//   setup-lists  each setup keeps its list in the game's file, the list of an older file is the
+//                first setup's, a list of times takes the times and no champions, and a setup
+//                without a list asks for no names
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -109,6 +122,7 @@
 #include "host/host-lights.h"
 #include "components/config-keys.h"
 #include "host/host-screens.h"
+#include "host/setup-texts.h"
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
 #include "host/video-player-access.h"
@@ -319,6 +333,12 @@ public:
         }
     }
     void seed(uint32_t value) override { note("seed " + std::to_string(value)); }
+    bool readSettings(const FileSystem&, CardWait*) override {
+        if (notesSettings) {
+            note("settings");
+        }
+        return true;
+    }
     void play() override { note("play"); }
     void end() override { note("end"); }
     void stop() override { note("stop"); }
@@ -328,6 +348,14 @@ public:
     void update(uint32_t) override { updates = updates + 1; }
     bool done() const override { return finished; }
     const FileProblem* mistake() const override { return broken ? &problem : nullptr; }
+    ScoreKind scoreKind() const override { return kind; }
+    void scoresKey(char (&out)[SCORES_KEY_BYTES], bool defaults) const override {
+        snprintf(out, sizeof out, "%s", defaults ? firstKey.c_str() : setupKey.c_str());
+    }
+    bool keepsScores(const char* key) const override {
+        return std::find(kept.begin(), kept.end(), key) != kept.end();
+    }
+    uint32_t time(uint8_t player) const override { return times[player]; }
 
     // Forgets what the last test set.
     void reset() {
@@ -342,9 +370,16 @@ public:
         categories = 0;
         std::fill(loops, loops + MAX_PLAYERS, 0);
         broken = false;
+        kind = ScoreKind::SCORE;
+        setupKey.clear();
+        firstKey.clear();
+        kept = {""};
+        std::fill(times, times + MAX_PLAYERS, NO_TIME);
+        notesSettings = false;
     }
 
     bool finished = false;
+    bool notesSettings = false;   // readSettings() notes its call
     uint8_t playerCount = 1;
     uint8_t turn = 0;       // the player whose turn it is
     bool mayJoin = false;   // what joinable() gives
@@ -356,6 +391,11 @@ public:
     uint32_t updates = 0;
     bool broken = false;   // mistake() gives problem
     FileProblem problem = {"b", 0, 0, "mode \"x\" declared twice"};
+    ScoreKind kind = ScoreKind::SCORE;      // the list the picked setup keeps
+    std::string setupKey;                   // the picked setup's key
+    std::string firstKey;                   // the key of the setup the game starts with
+    std::vector<std::string> kept = {""};   // the keys the setups keep a list under
+    uint32_t times[MAX_PLAYERS] = {NO_TIME, NO_TIME, NO_TIME, NO_TIME};
 
 private:
     void note(const std::string& what) { calls.push_back(std::string(name) + " " + what); }
@@ -785,6 +825,9 @@ static void testRecorder() {
     FakeRecorder recorder;
     nextSeed = 0;
     GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, &recorder, drawSeed});
+    // The recorder starts once the settings are read, so the replay names the setup they give.
+    gameA.notesSettings = true;
+    gameB.notesSettings = true;
     TEST_ASSERT_EQUAL_UINT32(0, host.seed());
     host.begin(games, 2, false);
     host.dispatch(driverEvent(DriverEventType::BALL_DRAINED));
@@ -802,10 +845,10 @@ static void testRecorder() {
     const std::string play = std::to_string(int(GameHost::Phase::PLAY));
     const std::string stopped = std::to_string(int(GameHost::Phase::STOPPED));
     const std::string drained = std::to_string(int(DriverEventType::BALL_DRAINED));
-    assertCalls({"a seed 1", "record start a 1", "record phase " + intro, "a start settled",
-                 "record event " + drained, "record score 0 50", "record phase " + play, "a play",
-                 "a stop", "record phase " + stopped, "b seed 2", "record start b 2",
-                 "record phase " + intro, "b start settled"});
+    assertCalls({"a seed 1", "a settings", "record start a 1", "record phase " + intro,
+                 "a start settled", "record event " + drained, "record score 0 50",
+                 "record phase " + play, "a play", "a stop", "record phase " + stopped, "b seed 2",
+                 "b settings", "record start b 2", "record phase " + intro, "b start settled"});
 }
 
 static void testFilmFirst() {
@@ -1353,7 +1396,7 @@ static void passUntil(GameHost& host, HostScreens& screens, HostScreens::Stage s
         pass(host);
         screens.update();
     }
-    TEST_ASSERT_TRUE(screens.stage() == stage);
+    TEST_ASSERT_EQUAL_INT(int(stage), int(screens.stage()));
 }
 
 static void testChoice() {
@@ -1843,8 +1886,15 @@ static void testGameSettings() {
 
 static void defineCarded(GameBuilder& g) {
     g.players(4).setting("rounds", "Balls", 3, 1, 5).ballsFrom("rounds");
-    g.card("TAP", "Every tap scores.").card("HOLD", "A held finger ends the ball.");
-    g.variable("score");
+    g.option("play", "GAME")
+        .choice("standard", "STANDARD")
+        .choice("timed", "TIMED")
+        .choiceSets("points", 20)
+        .choiceGoal(nullptr, 60000);
+    g.card("TAP", "Every tap scores {points}.")
+        .card("HOLD", "A held finger ends the ball.")
+        .card("CLOCK", "The game ends after a minute.", "option.play.timed");
+    g.variable("score").variable("points", 10);
     g.mode(ModeName{"base"}).priority(0);
 }
 
@@ -1852,20 +1902,28 @@ static void testRules() {
     static GameInterpreter carded("carded", "Carded", defineCarded);
     Game* const games[] = {&carded, &gameA};
     CardFault inserted;
-    card.files["/games/carded/settings.yml"] = "rounds: 5\n";
+    card.files["/games/carded/settings.yml"] = "rounds: 5\noptions:\n  play: timed\n";
     GameHost host(machine, {});
     HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
     host.begin(games, 2, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
     lv_obj_t* layer = ScreenAccess::hostLayer(screen);
-    // The card names the balls the setting on the card gives.
+    // The card names the balls the setting on the card gives, the lines of the picked choice and
+    // the start values it gives.
     screens.openRules(0);
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::RULES);
     TEST_ASSERT_NOT_NULL(withText(layer, "CARDED \u00B7 5 BALLS \u00B7 1 TO 4 PLAYERS"));
     TEST_ASSERT_NOT_NULL(withText(layer, "A held finger ends the ball."));
+    TEST_ASSERT_NOT_NULL(withText(layer, "Every tap scores 20."));
+    TEST_ASSERT_NOT_NULL(withText(layer, "The game ends after a minute."));
     screens.back();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    card.files["/games/carded/settings.yml"] = "rounds: 5\n";
+    screens.openRules(0);
+    TEST_ASSERT_NOT_NULL(withText(layer, "Every tap scores 10."));
+    TEST_ASSERT_NULL(withText(layer, "The game ends after a minute."));
+    screens.back();
     // A game without a card shows its title and the empty line, over the running game.
     screens.play(1);
     passUntil(host, screens, HostScreens::Stage::PLAYING);
@@ -2130,6 +2188,29 @@ struct FakeRecording : SensorRecording {
 };
 
 // Presses the row or the button whose label reads @p text, and runs a pass.
+// Gets whether an object or one of its parents is hidden.
+static bool hiddenUp(lv_obj_t* obj) {
+    for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
+        if (lv_obj_is_hidden(obj)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Presses the label with a text on the uppermost page that holds one.
+static void pressTop(GameHost& host, HostScreens& screens, const char* text) {
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    lv_obj_t* label = nullptr;
+    for (uint32_t i = lv_obj_get_child_count(layer); i > 0 && label == nullptr; --i) {
+        label = withText(lv_obj_get_child(layer, int32_t(i - 1)), text);
+    }
+    TEST_ASSERT_NOT_NULL_MESSAGE(label, text);
+    lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, nullptr);
+    pass(host);
+    screens.update();
+}
+
 static void pressText(GameHost& host, HostScreens& screens, const char* text) {
     lv_obj_t* label = withText(ScreenAccess::hostLayer(screen), text);
     TEST_ASSERT_NOT_NULL_MESSAGE(label, text);
@@ -2689,6 +2770,276 @@ static void testScoresFiles() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static void testSetupLists() {
+    // The card holds the list of a game before it had options, which counts as the first
+    // setup's.
+    card.files["/games/a/highscores.yml"] = "scores:\n  - {name: ANNA, score: 800}\n";
+    gameA.reset();
+    gameA.firstKey = "challenge.easy";
+    gameA.setupKey = "challenge.easy";
+    gameA.kept = {"challenge.easy", "challenge.hard"};
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    screens.loadSaved(games, 1);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_EQUAL_UINT32(800, screens.highScores().best());
+    // A setup picked since keeps a list of times, which takes no champions and no player without
+    // a time.
+    gameA.setupKey = "challenge.hard";
+    gameA.kind = ScoreKind::TIME;
+    gameA.times[0] = 48200;
+    gameA.categories = 1;
+    gameA.loops[0] = 7;
+    endGame(host, screens, {10, 20});
+    screens.goOn();
+    screens.enterName("MAXI");
+    screens.skipName();
+    passUntil(host, screens, HostScreens::Stage::HIGH_SCORES);
+    const HighScoreList& list = screens.highScores();
+    TEST_ASSERT_TRUE(list.byTime());
+    TEST_ASSERT_EQUAL_UINT8(1, list.count());
+    TEST_ASSERT_EQUAL_STRING("MAXI", list.entry(0).name);
+    TEST_ASSERT_TRUE(list.entry(0).score == 48200);
+    TEST_ASSERT_EQUAL_UINT8(0, list.champions());
+    pass(host);
+    const std::string saved = card.files["/games/a/highscores.yml"];
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("lists:"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("ANNA"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, saved.find("time: 48200"));
+    // A setup that keeps no list asks for no names, writes nothing and offers Games and Play
+    // again on Game over.
+    gameA.kind = ScoreKind::NONE;
+    gameA.finished = false;
+    screens.afterScores(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    endGame(host, screens, {300});
+    screens.goOn();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_OVER);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    TEST_ASSERT_NOT_NULL(withText(layer, "GAMES"));
+    TEST_ASSERT_EQUAL_UINT8(0, screens.highScores().count());
+    TEST_ASSERT_EQUAL_STRING(saved.c_str(), card.files["/games/a/highscores.yml"].c_str());
+    gameA.finished = false;
+    screens.afterScores(true);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    // The first setup gets its list back from the card, and Games on Game over of a setup without
+    // a list leads to the game choice.
+    endGame(host, screens, {300});
+    screens.afterScores(false);
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    gameA.kind = ScoreKind::SCORE;
+    gameA.setupKey = "challenge.easy";
+    gameA.finished = false;
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_EQUAL_UINT32(800, screens.highScores().best());
+    gameA.reset();
+    card.files.erase("/games/a/highscores.yml");
+    card.files.erase("/names.yml");
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void defineRace(GameBuilder& g) {
+    g.players(2).setting("rounds", "Balls", 3, 3, 5).ballsFrom("rounds");
+    g.option("play", "MODE")
+        .choice("classic", "CLASSIC", "Score as much as you can.")
+        .choice("race", "RACE", "Reach 100 points first.")
+        .choiceGoal("score >= 100")
+        .choiceHighScores(ScoreKind::TIME)
+        .choice("free", "FREE", "Play without a list.")
+        .choiceHighScores(ScoreKind::NONE);
+    // The levels share one list, so the game keeps six lists.
+    g.option("level", "LEVEL", 1, true)
+        .choice("easy", "EASY")
+        .choice("normal", "NORMAL")
+        .choice("hard", "HARD");
+    g.variable("score");
+    g.mode(ModeName{"base"}).priority(0);
+}
+
+// Gets the game with options, its picks and its setting back at the start.
+static GameInterpreter& raceGame() {
+    static GameInterpreter race("race", "Rally", defineRace);
+    race.changePick(0, 0);
+    race.changePick(1, 1);
+    race.changeSetting(0, 3);
+    return race;
+}
+
+// Removes every file of the race from the card, so the card lists no further game.
+static void forgetRace() {
+    for (auto f = card.files.begin(); f != card.files.end();) {
+        f = f->first.rfind("/games/race/", 0) == 0 ? card.files.erase(f) : std::next(f);
+    }
+}
+
+// The keys of the race's lists at three balls.
+constexpr char CLASSIC_KEY[] = "play.classic rounds=3";
+constexpr char RACE_KEY[] = "play.race rounds=3";
+
+static void testSetupTexts() {
+    GameInterpreter& race = raceGame();
+    const FileProblem* problem = race.mistake();
+    TEST_ASSERT_NULL_MESSAGE(problem, problem != nullptr ? problem->text : "");
+    char out[setupTexts::TEXT_BYTES];
+    setupTexts::changedChoices(race, out);
+    TEST_ASSERT_EQUAL_STRING("", out);
+    TEST_ASSERT_FALSE(setupTexts::settingsChanged(race));
+    char key[Game::SCORES_KEY_BYTES];
+    race.scoresKey(key, false);
+    TEST_ASSERT_EQUAL_STRING(CLASSIC_KEY, key);
+    race.changePick(0, 1);
+    race.changePick(1, 2);
+    setupTexts::changedChoices(race, out);
+    TEST_ASSERT_EQUAL_STRING("RACE \u00B7 HARD", out);
+    race.changeSetting(0, 5);
+    TEST_ASSERT_TRUE(setupTexts::settingsChanged(race));
+    race.scoresKey(key, false);
+    setupTexts::listName(race, key, out);
+    TEST_ASSERT_EQUAL_STRING("RACE \u00B7 BALLS 5", out);
+    setupTexts::listName(race, "", out);
+    TEST_ASSERT_EQUAL_STRING("", out);
+    setupTexts::listName(race, "play.gone", out);
+    TEST_ASSERT_EQUAL_STRING("PLAY.GONE", out);
+    raceGame();
+}
+
+static void testSetup() {
+    GameInterpreter& race = raceGame();
+    Game* const games[] = {&race, &gameA};
+    CardFault inserted;
+    forgetRace();
+    card.files["/games/race/highscores.yml"] = std::string("lists:\n  ") + RACE_KEY +
+                                               ":\n    order: time\n    entries:\n"
+                                               "      - {name: ANNA, time: 65300}\n";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    // A game without options opens no setup.
+    screens.openSetup(1);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    TEST_ASSERT_TRUE(screens.gameCard(0).setup);
+    TEST_ASSERT_FALSE(screens.gameCard(1).setup);
+    screens.openSetup(0);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SETUP);
+    TEST_ASSERT_EQUAL_PTR(&race, screens.gamePages().shownGame());
+    TEST_ASSERT_NOT_NULL(withText(layer, "Score as much as you can."));
+    TEST_ASSERT_NOT_NULL(withText(layer, "NONE YET"));
+    // A pick writes the picks to the card and shows the best of the list it plays for.
+    pressText(host, screens, "RACE");
+    TEST_ASSERT_EQUAL_UINT8(1, race.pick(0));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos,
+                          card.files["/games/race/settings.yml"].find("play: race"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "BEST TIME"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "1:05.3"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "Reach 100 points first."));
+    pressText(host, screens, "FREE");
+    TEST_ASSERT_NOT_NULL(withText(layer, "NOT KEPT"));
+    // Reset brings every option back to the choice the game starts with.
+    pressText(host, screens, controls::ICON_RESET);
+    TEST_ASSERT_EQUAL_UINT8(0, race.pick(0));
+    TEST_ASSERT_EQUAL_UINT8(1, race.pick(1));
+    TEST_ASSERT_NULL(withText(layer, controls::ICON_RESET));
+    pressText(host, screens, "RACE");
+    // The game choice's card names the picked mode and shows the best of its list.
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    TEST_ASSERT_NOT_NULL(withText(layer, "RACE"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "1:05.3"));
+    // Play on the setup starts the game, and the launch card names the mode and the best time.
+    screens.openSetup(0);
+    pressText(host, screens, "PLAY");
+    passUntil(host, screens, HostScreens::Stage::LAUNCHING);
+    TEST_ASSERT_TRUE(host.game() == &race);
+    TEST_ASSERT_NOT_NULL(withText(layer, "RACE"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "BEST TIME"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "1:05.3"));
+    host.stop();
+    raceGame();
+    forgetRace();
+    lv_obj_clean(layer);
+}
+
+static void testScoreLists() {
+    GameInterpreter& race = raceGame();
+    Game* const games[] = {&race, &gameA};
+    CardFault inserted;
+    card.files["/games/race/highscores.yml"] =
+        std::string("lists:\n  ") + RACE_KEY +
+        ":\n    order: time\n    entries:\n      - {name: ANNA, time: 65300}\n  " + CLASSIC_KEY +
+        ":\n    entries:\n      - {name: BEN, score: 4200}\n  play.gone:\n    entries: []\n";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    // The trophy on the rule card opens the lists, the picked setup's first.
+    screens.openRules(0);
+    pressText(host, screens, controls::ICON_TROPHY);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SCORE_LISTS);
+    TEST_ASSERT_EQUAL_UINT8(2, screens.gamePages().listCount());
+    TEST_ASSERT_NOT_NULL(withText(layer, "CLASSIC \u00B7 BALLS 3"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "4,200"));
+    // The arrow steps to the race's list of times and around to the first.
+    pressTop(host, screens, LV_SYMBOL_RIGHT);
+    TEST_ASSERT_EQUAL_UINT8(1, screens.gamePages().listShown());
+    TEST_ASSERT_NOT_NULL(withText(layer, "RACE \u00B7 BALLS 3"));
+    TEST_ASSERT_NOT_NULL(withText(layer, "1:05.3"));
+    pressTop(host, screens, LV_SYMBOL_RIGHT);
+    TEST_ASSERT_EQUAL_UINT8(0, screens.gamePages().listShown());
+    // The statistics lead to the game's page on STATS, and back returns through the pages.
+    pressText(host, screens, controls::ICON_STATS);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_SETTINGS);
+    TEST_ASSERT_EQUAL_PTR(&race, screens.settingsPages().shownGame());
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::SCORE_LISTS);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::RULES);
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    forgetRace();
+    lv_obj_clean(layer);
+}
+
+static void testSettingDefaults() {
+    GameInterpreter& race = raceGame();
+    Game* const games[] = {&race, &gameA};
+    CardFault inserted;
+    card.files["/games/race/settings.yml"] = "rounds: 5\n";
+    GameHost host(machine, {});
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 2, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    screens.openSettings();
+    screens.openGameList();
+    screens.openGame(0);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::GAME_SETTINGS);
+    TEST_ASSERT_NOT_NULL(withText(layer, controls::ICON_RESET));
+    // The defaults bring the balls back to three and write them.
+    pressText(host, screens, controls::ICON_RESET);
+    TEST_ASSERT_EQUAL_INT32(3, race.settingValue(0));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos,
+                          card.files["/games/race/settings.yml"].find("rounds: 3"));
+    TEST_ASSERT_TRUE(hiddenUp(withText(layer, controls::ICON_RESET)));
+    screens.back();
+    screens.back();
+    screens.back();
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    raceGame();
+    forgetRace();
+    lv_obj_clean(layer);
+}
+
 // A device that reports nothing, which lets the device monitor watch it.
 struct QuietSource : FaultSource {
     Fault failed() const override { return {}; }
@@ -2735,6 +3086,10 @@ int main() {
     RUN_TEST(testGameSettings);
     RUN_TEST(testResetStats);
     RUN_TEST(testRules);
+    RUN_TEST(testSetupTexts);
+    RUN_TEST(testSetup);
+    RUN_TEST(testScoreLists);
+    RUN_TEST(testSettingDefaults);
     RUN_TEST(testTouchCalibration);
     RUN_TEST(testService);
     RUN_TEST(testRecord);
@@ -2747,6 +3102,7 @@ int main() {
     RUN_TEST(testPostGame);
     RUN_TEST(testChampions);
     RUN_TEST(testScoresFiles);
+    RUN_TEST(testSetupLists);
     // Every read lands before the program ends, so no request waits in its destructor.
     VideoPlayerAccess::reset(player);
     ScreenAccess::reset(screen);

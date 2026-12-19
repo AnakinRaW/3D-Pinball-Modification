@@ -154,9 +154,9 @@ static_assert(paired(BORDER_SIDES, BORDER_SIDE_VALUES), "a border side for each 
 constexpr const char* FILLS[] = {"sound", "light"};
 constexpr controls::Fill FILL_VALUES[] = {controls::Fill::SOUND, controls::Fill::LIGHT};
 static_assert(paired(FILLS, FILL_VALUES), "a fill for each name");
-constexpr const char* SYMBOLS[] = {"none",    "left",   "right",  "up",   "down",
-                                   "warning", "close",  "ok",     "home", "settings",
-                                   "volume",  "charge", "sd_card"};
+constexpr const char* SYMBOLS[] = {"none",    "left",   "right",   "up",       "down",   "warning",
+                                   "close",   "ok",     "home",    "settings", "volume", "charge",
+                                   "sd_card", "trophy", "sliders", "reset",    "stats"};
 constexpr const char* SYMBOL_TEXTS[] = {"",
                                         LV_SYMBOL_LEFT,
                                         LV_SYMBOL_RIGHT,
@@ -169,7 +169,11 @@ constexpr const char* SYMBOL_TEXTS[] = {"",
                                         LV_SYMBOL_SETTINGS,
                                         LV_SYMBOL_VOLUME_MAX,
                                         LV_SYMBOL_CHARGE,
-                                        LV_SYMBOL_SD_CARD};
+                                        LV_SYMBOL_SD_CARD,
+                                        controls::ICON_TROPHY,
+                                        controls::ICON_SLIDERS,
+                                        controls::ICON_RESET,
+                                        controls::ICON_STATS};
 static_assert(paired(SYMBOLS, SYMBOL_TEXTS), "a symbol's text for each of its names");
 
 /// Sets a stack's flow. A grid takes one column at least.

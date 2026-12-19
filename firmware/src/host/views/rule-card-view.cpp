@@ -23,6 +23,8 @@ void RuleCardView::adjust(SlideWidget& w, uint16_t item) {
         w.skip = card->inGame;
     } else if (w.is("close")) {
         w.skip = !card->inGame;
+    } else if (w.is("lists")) {
+        w.skip = card->inGame || !card->lists;
     } else if (w.is("heading")) {
         w.text = card->heading;
     } else if (w.is("empty")) {

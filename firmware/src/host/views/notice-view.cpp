@@ -2,26 +2,6 @@
 #include "host/views/view-files.h"
 #include <string.h>
 
-namespace {
-constexpr int32_t TEXT_ROOM_PX = 16;   // a button's rim and the room inside it, both sides
-
-/// Sets a button's text a size smaller where it would reach the plaque's rim, as the storyboard
-/// does for KEEP PLAYING.
-void fit(lv_obj_t* button) {
-    lv_obj_t* l = controls::buttonLabel(button);
-    // A button or a label that found no room in LVGL's heap has no text to fit.
-    if (l == nullptr) {
-        return;
-    }
-    lv_point_t size;
-    lv_text_get_size(&size, lv_label_get_text(l), lv_obj_get_style_text_font(l, LV_PART_MAIN), 0, 0,
-                     LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    if (size.x > lv_obj_get_style_width(button, LV_PART_MAIN) - TEXT_ROOM_PX) {
-        lv_obj_set_style_text_font(button, &archivo_black_12, 0);
-    }
-}
-}   // namespace
-
 void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, void* context) {
     lv_obj_t* root = create(parent, true, pressed, context);
     const SlideLayout* layout = viewFiles().find("notice-view");
@@ -37,9 +17,9 @@ void NoticeView::build(lv_obj_t* parent, const Notice& notice, Pressed pressed, 
     shown = &notice;
     buildLayout(slide, root, *layout, ACTIONS);
     if (notice.secondary != nullptr) {
-        fit(slide.object("secondary"));
+        controls::fitText(slide.object("secondary"));
     }
-    fit(slide.object("primary"));
+    controls::fitText(slide.object("primary"));
 }
 
 uint16_t NoticeView::items(const char* list) {

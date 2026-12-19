@@ -19,7 +19,7 @@ import { accepted, checked } from "../src/ui/studio/tabs/rules/check";
 import { addingShot, checker, drill, fileView, jump, openPath, stageView } from "../src/ui/studio/tabs/rules/rules-state";
 import { Combo } from "../src/ui/studio/tabs/rules/Combo";
 import { panels } from "../src/ui/Splitter";
-import { workspace } from "../src/ui/studio/tabs/rules/workspace";
+import { setFile, workspace } from "../src/ui/studio/tabs/rules/workspace";
 import { valueOf } from "../src/ui/studio/tabs/rules/yaml-edit";
 
 // jsdom lays nothing out, so the text editor measures ranges without rectangles
@@ -188,6 +188,97 @@ describe("the Rules tab", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
     });
     expect(valueOf(workspace.value!.files["modes/ball_save.yml"]!, ["priority"])).toBe(90);
+  });
+
+  it("edits the options with their choices, the goal and the list of high scores in the form", async () => {
+    await newGame("Comet Run", "empty");
+    click($('[data-row="options"]'));
+    click($('[data-file-view="form"]'));
+    const game = () => workspace.value!.files["game.yml"]!;
+    const field = (box: Element | null, label: string) => [...box!.querySelectorAll(".rules-form > label")].find((l) => l.textContent === label)!.nextElementSibling;
+    // a goal written into an empty game and taken away again leaves no goal behind
+    type(field($("[data-goal]"), "Reach"), "score >= 50", "focusout");
+    expect(valueOf(game(), ["goal"])).toEqual({ reach: "score >= 50" });
+    type(field($("[data-goal]"), "Reach"), "", "focusout");
+    expect(valueOf(game(), ["goal"])).toBeUndefined();
+    type($('[data-field="high_scores"]'), "time", "change");
+    expect(valueOf(game(), ["high_scores"])).toBe("time");
+    click($('[data-action="add-option"]'));
+    expect(rows()).toContain("option:option_1");
+    expect(Object.keys(valueOf(game(), ["options", "option_1", "choices"]) as object)).toEqual(["a", "b"]);
+    expect(($('[data-choice="a"] [data-action="remove-choice"]') as HTMLButtonElement).disabled).toBe(true);
+    click($('[data-action="add-choice"]'));
+    expect(Object.keys(valueOf(game(), ["options", "option_1", "choices"]) as object)).toEqual(["a", "b", "choice_1"]);
+    const race = $('[data-choice="b"]');
+    type(field(race, "Set"), "points = 20, bonus = 3", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "b", "set"])).toEqual({ points: 20, bonus: 3 });
+    type(field($('[data-choice="b"]'), "Balls"), "unlimited", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "b", "set"])).toEqual({ points: 20, bonus: 3, balls: "unlimited" });
+    type(field($('[data-choice="b"]'), "Set"), "points = 30", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "b", "set"])).toEqual({ balls: "unlimited", points: 30 });
+    type(field($('[data-choice="a"]'), "Balls"), "2", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "a", "set"])).toEqual({ balls: 2 });
+    type(field($('[data-choice="a"]'), "Balls"), "", "focusout");
+    expect(valueOf(game(), ["options", "option_1", "choices", "a", "set"])).toBeUndefined();
+    type($('[data-option="option_1"] [data-field="default"]'), "b", "change");
+    expect(valueOf(game(), ["options", "option_1", "default"])).toBe("b");
+    type($('[data-option="option_1"] [data-field="default"]'), "a", "change");
+    expect(valueOf(game(), ["options", "option_1", "default"])).toBeUndefined();
+    click($('[data-option="option_1"] [data-field="shared"]'));
+    expect(valueOf(game(), ["options", "option_1", "scores"])).toBe("shared");
+    click($('[data-option="option_1"] [data-action="remove-option"]'));
+    expect(valueOf(game(), ["options", "option_1"])).toBeUndefined();
+  });
+
+  it("adds a setting in the form and changes its values between a range and options", async () => {
+    await newGame("Comet Run", "empty");
+    click($('[data-row="settings"]'));
+    click($('[data-file-view="form"]'));
+    const game = () => workspace.value!.files["game.yml"]!;
+    const field = (box: Element | null, label: string) => [...box!.querySelectorAll(".rules-form > label")].find((l) => l.textContent === label)!.nextElementSibling;
+    click($('[data-action="add-setting"]'));
+    expect(valueOf(game(), ["settings", "setting_1"])).toEqual({ label: "SETTING 1", default: 1, min: 1, max: 5 });
+    const box = () => $('[data-setting="setting_1"]');
+    type(field(box(), "Max"), "9", "focusout");
+    expect(valueOf(game(), ["settings", "setting_1", "max"])).toBe(9);
+    type(box()!.querySelector('[data-field="kind"]'), "options", "change");
+    expect(valueOf(game(), ["settings", "setting_1"])).toEqual({ label: "SETTING 1", default: "a", options: ["a", "b"] });
+    // a default the new options lack moves to the first of them
+    type(field(box(), "Options"), "off, low, high", "focusout");
+    expect(valueOf(game(), ["settings", "setting_1", "options"])).toEqual(["off", "low", "high"]);
+    expect(valueOf(game(), ["settings", "setting_1", "default"])).toBe("off");
+    type(box()!.querySelector('[data-field="default"]'), "high", "change");
+    expect(valueOf(game(), ["settings", "setting_1", "default"])).toBe("high");
+    click(box()!.querySelector('[data-field="shared"]'));
+    expect(valueOf(game(), ["settings", "setting_1", "scores"])).toBe("shared");
+    type(box()!.querySelector('[data-field="kind"]'), "range", "change");
+    expect(valueOf(game(), ["settings", "setting_1"])).toEqual({ label: "SETTING 1", scores: "shared", default: 1, min: 1, max: 5 });
+    click(box()!.querySelector('[data-action="remove-setting"]'));
+    expect(valueOf(game(), ["settings", "setting_1"])).toBeUndefined();
+  });
+
+  it.runIf(built)("plays every combination of the options' choices on the stage's Setups, a row for each", async () => {
+    await newGame("Comet Run", "empty");
+    act(() => {
+      setFile(
+        "game.yml",
+        "format: 1\ntitle: Comet Run\nvariables: {score: 0, points: 10}\ngoal:\n  reach: score >= 50\noptions:\n  play:\n    label: GAME\n    choices:\n" +
+          "      standard: {label: STANDARD}\n      race: {label: RACE, about: Faster., high_scores: time, set: {points: 20}}\n",
+      );
+      setFile("modes/base.yml", "priority: 0\nruns: play\non:\n  bumper_hit: score += points\n");
+    });
+    await settle();
+    click($('.rules-stagebar [data-view="setups"]'));
+    type($('[data-field="runs"]'), "20", "change");
+    click($('[data-action="play-setups"]'));
+    for (let i = 0; i < 200 && $$(".rules-setups-table tbody tr").length < 2; i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+    const rows = $$(".rules-setups-table tbody tr");
+    expect(rows.map((r) => r.getAttribute("data-setup"))).toEqual(["STANDARD", "RACE"]);
+    for (const r of rows) expect(r.querySelector("[data-goal]")!.textContent).toMatch(/^\d+ of \d+$/);
+    expect($$(".rules-setups-table th").map((t) => t.textContent)).toContain("base");
+    // a change to the files fades the rows until the next play
+    act(() => setFile("modes/base.yml", "priority: 0\nruns: play\non:\n  bumper_hit: score += points * 2\n"));
+    expect($(".rules-setups-table.stale")).not.toBeNull();
   });
 
   it("makes a shot of a part clicked on the drawing", async () => {

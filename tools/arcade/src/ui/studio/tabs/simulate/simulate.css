@@ -53,6 +53,9 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+.simulate-pick {
+  width: 100%;
+}
 .simulate-transport,
 .simulate-files {
   display: flex;

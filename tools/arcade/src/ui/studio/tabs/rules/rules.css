@@ -6,7 +6,8 @@
 }
 .studio-bar .grow,
 .rules-stagebar .grow,
-.rules-filehead .grow {
+.rules-filehead .grow,
+.rules-choicehead .grow {
   flex: 1;
 }
 .studio-bar .studio-games {
@@ -838,6 +839,33 @@
 .rules-handler.selected {
   border-color: var(--accent);
 }
+/* an option with its choices, each choice a box inside it */
+.rules-choicehead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.rules-link:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.rules-choice {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin: 0 8px 8px;
+}
+.rules-handler > button.small {
+  margin: 0 8px 8px;
+}
+.rules-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
 .rules-handler .when {
   display: flex;
   align-items: center;
@@ -1230,4 +1258,46 @@
 }
 .rules-ev-actions {
   overflow-wrap: anywhere;
+}
+
+/* the setups played: a row for each combination of the options' choices */
+.rules-setups {
+  padding: 12px;
+  overflow: auto;
+  min-height: 0;
+}
+.rules-setups-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.rules-setups-bar .rules-in {
+  width: auto;
+}
+.rules-setups-busy {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rules-setups-table {
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rules-setups-table th,
+.rules-setups-table td {
+  padding: 5px 12px 5px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.rules-setups-table th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.rules-setups-table .num {
+  text-align: right;
+}
+.rules-setups-table.stale {
+  opacity: 0.5;
 }
