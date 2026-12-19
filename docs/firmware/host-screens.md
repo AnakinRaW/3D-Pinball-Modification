@@ -69,7 +69,7 @@ The best of a setup's list stands on the card as one small line with a trophy. A
 
 Game over carries Games and Play again where the setup keeps no list, since no page of high scores follows to offer them.
 
-Both flipper buttons held for 0.8 s move the focus from the ring of the game choice to the buttons below it, and held again back to the ring. A brief press of both counts once both are let go, so a hold never starts a game.
+Both flipper buttons held move the focus from the ring of the game choice to the buttons below it, and held again back to the ring. A brief press of both counts once both are let go, so a hold never starts a game.
 
 Reading the host's layouts at start-up has a budget of 200 ms. The code of libyaml and of the tree stays in the flash. Moving it into ITCM would shorten the parsing by 23.5 ms and take a further 32 KB of RAM1, which costs more than the start-up time is worth.
 
