@@ -74,6 +74,7 @@ SECTIONS
 		*host-lights.cpp.o(.rodata*) *:host-lights.cpp.o(.rodata*)
 		*config.cpp.o(.rodata*) *:config.cpp.o(.rodata*)
 		*game-keys.cpp.o(.rodata*) *:game-keys.cpp.o(.rodata*)   /* the keys of a game's files */
+		*src?host?views?*.o(.rodata*)   /* the views' tables, read while a screen is built */
 		*(.rodata.str1* .rodata.*.str1*)   /* every string literal */
 		*archivo_black_*.c.o(.rodata*) *host_icons_*.c.o(.rodata*)   /* the host's fonts */
 		*jetbrains_mono_*.c.o(.rodata*) *montserrat_*.c.o(.rodata*)
