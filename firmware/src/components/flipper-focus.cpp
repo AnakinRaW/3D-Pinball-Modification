@@ -409,6 +409,26 @@ lv_obj_t* FlipperFocus::preferredOf(lv_obj_t* const* controls, uint8_t count) {
     return nullptr;
 }
 
+// Gets the text of the first label inside a control for a debug line, "" for a control without
+// one and for none.
+static const char* textOf(lv_obj_t* control) {
+    const char* text = "";
+    if (control == nullptr) {
+        return text;
+    }
+    lv_obj_tree_walk(
+        control,
+        [](lv_obj_t* o, void* user) {
+            if (!lv_obj_check_type(o, &lv_label_class)) {
+                return LV_OBJ_TREE_WALK_NEXT;
+            }
+            *static_cast<const char**>(user) = lv_label_get_text(o);
+            return LV_OBJ_TREE_WALK_END;
+        },
+        static_cast<void*>(&text));
+    return text;
+}
+
 void FlipperFocus::focusOn(lv_obj_t* control) {
     // A ring that its parent would cut, as at the header's edge or at a list's, lies inside the
     // control's rim instead.
@@ -418,6 +438,7 @@ void FlipperFocus::focusOn(lv_obj_t* control) {
     lv_group_focus_obj(control);
     lv_obj_add_state(control, LV_STATE_FOCUS_KEY);
     lv_obj_scroll_to_view_recursive(control, LV_ANIM_ON);
+    DEBUG_LOG("flipper focus: on \"%s\"\n", textOf(control));
 }
 
 void FlipperFocus::move(bool forward) {
@@ -486,6 +507,9 @@ void FlipperFocus::key(bool down) {
         }
     }
     keyDown = down;
+    if (down) {
+        DEBUG_LOG("flipper focus: presses \"%s\"\n", textOf(lv_group_get_focused(group)));
+    }
     // The keypad input holds the group only while it reads, so a focus that LVGL moves by
     // itself, when the focused control is deleted, shows no ring.
     lv_indev_set_group(keypad, group);

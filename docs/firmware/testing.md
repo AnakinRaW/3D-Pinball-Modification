@@ -1037,7 +1037,8 @@ The program `host-views` checks the [host's screens](host-screens.md), each fill
 | `place` | computer | Name the places from 0 to one past the list | Each place of the list gets its short name, such as 3RD, and a place outside it gets none |
 | `caption` | computer | Write the caption for a player of several in the list, one outside it and a single player | Each shows the score in cyan. Only a player of several is named, and only a score in the list names its place |
 | `notice` | computer | Build the report of the faults at start and press both buttons, then a modal card and tap beside it | The card shows its title and lines, each button reports its action, and the modal card dims the page and keeps the tap beside it |
-| `notice-objects` | computer | Build a notice with one line, no detail and no secondary button, then ask for the objects of its widgets by name | The card's object has the notice's width, the primary button and the line's title have an object, the body holds one line, and the secondary button and the empty detail have none |
+| `notice-objects` | computer | Build a notice with one line, no detail and no secondary button, then ask for the objects of its widgets by name | The card's object has the notice's width, the primary button and the line's title have an object, the body holds the list of one line, which stays still, and the secondary button and the empty detail have none |
+| `notice-scrolls` | computer | Build a notice of three lines whose details wrap over several lines | The list of lines scrolls, and the card and both buttons stay on the screen |
 | `starved` | computer | Build a notice with LVGL's heap taken whole, then again with room, bind a control with the heap taken whole, delete it, then close the notice | The build without room counts once as starved and the build with room does not. The control stays unbound and takes no binding. The closed notice has no objects left |
 | `gone` | computer | Build a notice into a parent, then let the notice go before the parent | The notice's bindings are free again and the parent holds no object of it |
 | `layouts` | computer | Read every layout file and every game's slide the firmware carries, each view's file with its view's contract | Each reads without a mistake. A name the firmware carries no file of finds none |
@@ -1423,7 +1424,7 @@ The program `replay-recorder` checks the [replay recorder](../../firmware/src/ho
 
 ### Event injector
 
-The program `event-injector` checks the [event injector](../../firmware/src/host/event-injector.h), through which a computer fakes the machine's sensors in a debug build, with the firmware's event queue and a fake USB port.
+The program `event-injector` checks the [event injector](../../firmware/src/host/event-injector.h), through which a computer fakes the machine's sensors in a debug build, with the firmware's event queue and a fake USB port, and on the Teensy with the real drivers.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
@@ -1431,8 +1432,8 @@ The program `event-injector` checks the [event injector](../../firmware/src/host
 | `refused` | computer | Send an unknown type, a source past 255, a payload past 32 bits, a missing value, a further value, a negative number, a number with a letter and an empty line | Each answers `EVENT FAIL` and the queue stays empty |
 | `no-queue` | computer | Begin the injector on an event queue that takes no further queue, then send an event | `begin()` returns false and the event answers that there is no queue |
 | `full` | computer | Send one event more than the injector's queue holds | The last answers that the queue is full, and the queue holds the others |
-| `pull` | computer | Pull two inputs up, down and off, then name an unknown input, an unknown pull and a missing pull, then let the input refuse | Each pull reaches the named input and answers `EVENT OK`. The others answer `EVENT FAIL`, the refusal that the driver has not begun |
-| `bench` | bench | On a Teensy with a card and nothing else, start a game with flipper presses, pull the drain beam, a sense line and an IR channel, and follow it in the Arcade | Each press, drain, hit and ball on the IR channel shows in the Arcade's live replay |
+| `pull` | computer | Pull two inputs up, down and off, then name an unknown input, an unknown pull and a missing pull, then let the input refuse | Each pull reaches the named input and answers `EVENT OK`. The others and the refused pull answer `EVENT FAIL` |
+| `pulls` | Teensy | On a Teensy with nothing on the drain beam's pin, the first sense line and the coils' trigger pins, send a flipper press, pull the drain beam, the sense line and an IR channel with build values up and down, then each off, then pull an IR channel without an entry | Each line answers `EVENT OK`. The press gives one `FLIPPER_BUTTON`, the beam's pull-up one `BALL_DRAINED`, the sense line's one `SOLENOID_HIT`, and the IR channel one `BALL_DETECTED` and on its pull-down one `BALL_RELEASED`. The other pulls give no event, and the channel without an entry answers `EVENT FAIL` |
 
 ### Replay watch
 

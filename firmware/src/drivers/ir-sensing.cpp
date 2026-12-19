@@ -368,13 +368,17 @@ bool IrSensing::latest(uint8_t channel, float& value) const {
 }
 
 FLASHMEM bool IrSensing::fake(uint8_t channel, IrFake level) {
-    if (!begunOk || channel >= CHANNELS || placeOf[channel] == NONE) {
-        DEBUG_LOG("ir: channel %u is not read, so it takes no fake", channel);
+    if (!begunOk) {
+        DEBUG_LOG("ir: the driver has not begun, so channel %u takes no fake\n", channel);
+        return false;
+    }
+    if (channel >= CHANNELS || placeOf[channel] == NONE) {
+        DEBUG_LOG("ir: channel %u is not read, so it takes no fake\n", channel);
         return false;
     }
     const uint8_t at = placeOf[channel];
     if (!slots[at].built) {
-        DEBUG_LOG("ir: channel %u has no build values, so it takes no fake", channel);
+        DEBUG_LOG("ir: channel %u has no build values, so it takes no fake\n", channel);
         return false;
     }
     const uint32_t bit = 1u << at;

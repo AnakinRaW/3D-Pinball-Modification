@@ -313,7 +313,7 @@ describe.runIf(built)("the Replays view", () => {
     expect(rows("card")).toHaveLength(1);
   }, 60_000);
 
-  it("follows the game the machine runs from the bytes of its replay so far, then from each entry, and starts over from an entry it would play late", async () => {
+  it("follows the game the machine runs from the bytes of its replay so far, then from each entry, starts over from an entry it would play late and asks again on a new connection", async () => {
     await link();
     const sent: string[] = [];
     port.value = { link: connection.value!.link, send: async (t: string) => void sent.push(t) } as unknown as TeensyPort;
@@ -367,6 +367,21 @@ describe.runIf(built)("the Replays view", () => {
     expect($("[data-testid=replays-live-state]")!.textContent).toBe("No game is being recorded");
     say("REPLAY FAIL unknown command");
     expect($("[data-testid=replays-live-state]")!.textContent).toBe("unknown command");
+
+    // a Teensy that restarts forgets the watch, so Follow waits and asks again on the new connection
+    const cardLink = connection.value!.link;
+    await act(() => {
+      connection.value = null;
+    });
+    expect($("[data-testid=replays-live-state]")!.textContent).toBe("Waiting for the Teensy to return");
+    const asked = sent.length;
+    await act(() => {
+      connection.value = { link: cardLink, close: async () => {} };
+    });
+    expect(sent.slice(asked)).toEqual(["REPLAY WATCH"]);
+    expect(live.value.state).toBe("joining");
+    say(`REPLAY FILE ${path} ${bytesSoFar}`);
+    await until(() => live.value.state === "live");
 
     await act(async () => ($("[data-action=replays-live]") as HTMLButtonElement).click());
     expect(sent.at(-1)).toBe("REPLAY STOP");

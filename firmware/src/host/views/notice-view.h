@@ -21,8 +21,8 @@ public:
     /// The names on_press takes for the actions.
     static constexpr const char* ACTIONS[] = {"primary", "secondary"};
     /// The widgets the view needs in its layout file.
-    static constexpr const char* WIDGETS[] = {"background", "backdrop", "card",     "body",
-                                              "buttons",    "primary",  "secondary"};
+    static constexpr const char* WIDGETS[] = {"background", "backdrop", "card",    "body",
+                                              "list",       "buttons",  "primary", "secondary"};
 
     /// A line of the card.
     struct Line {
@@ -66,6 +66,10 @@ private:
 
     /// Fills the card, its lines and its buttons with the notice.
     void adjust(SlideWidget& w, uint16_t item) override;
+
+    /// Shortens the list of lines by what the card would stand past the screen and lets a finger
+    /// scroll them, so the buttons stay on the screen.
+    void fitLines(lv_obj_t* root);
 
     Slide slide;
     const Notice* shown = nullptr;   // read while build() builds

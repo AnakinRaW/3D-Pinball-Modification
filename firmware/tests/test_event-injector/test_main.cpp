@@ -160,7 +160,7 @@ static void testPull() {
     }
     takes = false;
     rig.injector.command("EVENT PULL beam up");
-    TEST_ASSERT_EQUAL_STRING("EVENT FAIL the driver has not begun", rig.port.last().c_str());
+    TEST_ASSERT_EQUAL_STRING("EVENT FAIL the driver refused the pull", rig.port.last().c_str());
     TEST_ASSERT_EQUAL(3, pulls);
     TEST_ASSERT_EQUAL_UINT32(0, rig.events());
 }

@@ -2,7 +2,8 @@
 # detail, and one or two buttons below. The class builds the line once for each line of the list
 # lines and fills the named widgets. It skips those a notice leaves out: the sunburst background
 # under a modal card, a bulb a line leaves out, an empty detail and a missing secondary button. A
-# card that is not modal keeps a clear backdrop.
+# card that is not modal keeps a clear backdrop. Lines that would make the card taller than the
+# screen get the room the screen leaves them and scroll.
 widgets:
   - type: sunburst_background
     name: background
@@ -26,31 +27,36 @@ widgets:
             gap: 10
             widgets:
               - type: stack
-                name: line
-                repeat: lines
-                flow: row
+                name: list
                 width: 100%
-                gap: 8
-                overflow: visible
+                gap: 10
                 widgets:
-                  - {type: bulb, name: bulb, margin: [0, 3, 0, 0]}
                   - type: stack
+                    name: line
+                    repeat: lines
+                    flow: row
                     width: 100%
-                    grow: 1
+                    gap: 8
+                    overflow: visible
                     widgets:
-                      - type: label
-                        name: title
-                        color: cream
+                      - {type: bulb, name: bulb, margin: [0, 3, 0, 0]}
+                      - type: stack
                         width: 100%
-                        wrap: true
-                        recolor: true
-                      - type: label
-                        name: detail
-                        font: text
-                        color: muted
-                        width: 100%
-                        wrap: true
-                        recolor: true
+                        grow: 1
+                        widgets:
+                          - type: label
+                            name: title
+                            color: cream
+                            width: 100%
+                            wrap: true
+                            recolor: true
+                          - type: label
+                            name: detail
+                            font: text
+                            color: muted
+                            width: 100%
+                            wrap: true
+                            recolor: true
               - type: stack
                 name: buttons
                 flow: row
