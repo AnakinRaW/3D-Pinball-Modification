@@ -3,6 +3,9 @@
 //
 //   no-answer     a transfer to an empty address on Wire ends with the missing answer, and a read
 //                 of the rotary sensor after it works
+//   turns         a read of the rotary sensor every tick and a read of the port expander after
+//                 each one ends, each run once per request, and the sensor's read never waits
+//                 for more than one read of the expander
 //   probe         the address alone gets an answer from the rotary sensor and none from an empty
 //                 address on Wire
 //   held-low      SDA held at GND makes the reads of the rotary sensor end with an error or wait,
@@ -17,8 +20,8 @@
 //   wire2-held-low  SCL held at GND ends the reads with the line held low as their error, and
 //                 the reads work again once SCL is free (a person holds the wire at the bench)
 //
-// Wiring: the rotary sensor on Wire and the touch controller on Wire2 through the level converter,
-// as pin-assignment.md gives them.
+// Wiring: the rotary sensor and either port expander on Wire, and the touch controller on Wire2
+// through the level converter, as pin-assignment.md gives them. turns skips without the expander.
 
 #include <Arduino.h>
 #include "drivers/driver-base.h"
@@ -30,6 +33,9 @@ constexpr uint8_t ROTARY_ADDRESS = 0x36;   // AS5600 datasheet: the slave addres
 constexpr uint8_t WIRE_EMPTY_ADDRESS = 0x37;
 constexpr uint8_t RAW_ANGLE = 0x0C;   // AS5600 datasheet, register map: RAW ANGLE's high byte
 constexpr uint8_t ANGLE_BYTES = 2;
+/// port-expander design: A0 to A2 at GND for the first chip, A0 at VDD for the second
+constexpr uint8_t EXPANDER_ADDRESSES[] = {0x20, 0x21};
+constexpr uint8_t GPIO_REGISTER = 0x09;   // DS20001919F, Table 1-2: GPIO
 constexpr uint8_t TOUCH_ADDRESS = 0x38;   // design.md: the CST026
 constexpr uint8_t EMPTY_ADDRESS = 0x39;   // no device on Wire2 answers there
 constexpr uint8_t TD_STATUS = 0x02;       // FT6x06 register map: the number of touches
@@ -51,6 +57,9 @@ constexpr uint32_t STALL_MS = 100;
 constexpr uint32_t LIMIT_S = 10;
 constexpr uint32_t HELD_LOW_LIMIT_S = 150;
 constexpr uint32_t TURNS_SOAK_LIMIT_S = 75;
+constexpr uint32_t ALONE_READS = 20;   // turns: the reads each chip's read is timed over alone
+/// turns: what a wait may take past one read of each chip, a decision for the interrupt's start
+constexpr uint32_t TURN_SLACK_US = 100;
 /// wire2-wait-timeout: the latest a wait may end past WAIT_US, a decision far above a loop's pass
 constexpr uint32_t TIMEOUT_SLACK_US = 1000;
 
@@ -74,6 +83,51 @@ static volatile uint32_t angleErrors = 0;   // every error flag a read of the se
 static volatile uint32_t angleOkMs = 0;     // millis() at the end of the last working read
 static volatile uint32_t angleEndMs = 0;    // millis() at the end of the last read
 
+static uint8_t gpioByte;
+static volatile bool wireTurning = false;    // turns: the tick and the expander's end ask again
+static volatile uint32_t turnRequests = 0;   // turns: the sensor's requests
+static volatile uint32_t turnRuns = 0;       // turns: the sensor's runs
+static volatile uint32_t expanderRequests = 0;
+static volatile uint32_t expanderRuns = 0;
+static volatile uint32_t turnFailures = 0;
+static volatile uint32_t turnErrors = 0;
+static volatile uint32_t requestedUs = 0;     // turns: micros() at the sensor's last request
+static volatile uint32_t longestWaitUs = 0;   // turns: the longest from a request to its end
+
+static io::I2cTransfer* expander = nullptr;   // turns: the read of the expander that answered
+static uint8_t expanderAddress = 0;
+
+static void expanderDone(uint32_t errors) {
+    expanderRuns = expanderRuns + 1;
+    if (errors != 0) {
+        turnFailures = turnFailures + 1;
+        turnErrors = turnErrors | errors;
+    }
+    if (wireTurning) {
+        expanderRequests = expanderRequests + 1;
+        io::wireBus.request(*expander);
+    }
+}
+
+static io::I2cTransfer readExpanders[] = {
+    {EXPANDER_ADDRESSES[0], &GPIO_REGISTER, 1, &gpioByte, 1, expanderDone},
+    {EXPANDER_ADDRESSES[1], &GPIO_REGISTER, 1, &gpioByte, 1, expanderDone},
+};
+static io::I2cTransfer probeExpanders[] = {
+    {EXPANDER_ADDRESSES[0], nullptr, 0, nullptr, 0, {}},
+    {EXPANDER_ADDRESSES[1], nullptr, 0, nullptr, 0, {}},
+};
+static io::I2cTransfer turnAngle(ROTARY_ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES,
+                                 [](uint32_t errors) {
+                                     turnRuns = turnRuns + 1;
+                                     const uint32_t waitedUs = micros() - requestedUs;
+                                     longestWaitUs =
+                                         waitedUs > longestWaitUs ? waitedUs : longestWaitUs;
+                                     if (errors != 0) {
+                                         turnFailures = turnFailures + 1;
+                                         turnErrors = turnErrors | errors;
+                                     }
+                                 });
 static io::I2cTransfer probeRotary(ROTARY_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer probeWireEmpty(WIRE_EMPTY_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer readAngle(ROTARY_ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES, {});
@@ -135,6 +189,90 @@ static void testProbe() {
     if (answered != 0 || (empty & NO_ANSWER) == 0) {
         snprintf(seen, sizeof seen, "0x%lx and 0x%lx", answered, empty);
         test::fail(seen, "0 and the missing answer");
+        return;
+    }
+    test::pass();
+}
+
+/// Gets the longest of ALONE_READS reads of a transfer that has the bus alone, in microseconds.
+static uint32_t longestAloneUs(io::I2cTransfer& t) {
+    uint32_t longest = 0;
+    for (uint32_t i = 0; i < ALONE_READS; ++i) {
+        const uint32_t startedUs = micros();
+        if (io::wireBus.requestAndWait(t) != 0) {
+            return 0;
+        }
+        const uint32_t tookUs = micros() - startedUs;
+        longest = tookUs > longest ? tookUs : longest;
+    }
+    return longest;
+}
+
+// turns: the expander's read asks again each time it ends, so the bus always has it waiting, and
+// the tick asks for the sensor's read between. The bus takes the transfers in turn, so the
+// sensor's read waits for one read of the expander at most.
+static void testWireTurns() {
+    char seen[128];
+    expander = nullptr;
+    for (size_t i = 0; i < sizeof readExpanders / sizeof readExpanders[0]; ++i) {
+        if (expander == nullptr && io::wireBus.requestAndWait(probeExpanders[i]) == 0) {
+            expander = &readExpanders[i];
+            expanderAddress = EXPANDER_ADDRESSES[i];
+        }
+    }
+    if (expander == nullptr) {
+        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire");
+        return;
+    }
+    if (io::wireBus.requestAndWait(probeRotary) != 0) {
+        test::skip("no AS5600 answers on Wire");
+        return;
+    }
+    io::wireBus.attach(turnAngle);
+    io::wireBus.attach(*expander);
+    const uint32_t angleUs = longestAloneUs(turnAngle);
+    const uint32_t expanderUs = longestAloneUs(*expander);
+    if (angleUs == 0 || expanderUs == 0) {
+        test::fail("a read alone failed", "both reads alone work");
+        return;
+    }
+    turnFailures = 0;
+    turnRuns = 0;
+    expanderRuns = 0;
+    longestWaitUs = 0;
+    wireTurning = true;
+    if (!driverTick.attach(
+            [] {
+                if (wireTurning) {
+                    turnRequests = turnRequests + 1;
+                    requestedUs = micros();
+                    io::wireBus.request(turnAngle);
+                }
+            },
+            DriverTick::PERIOD_US)) {
+        wireTurning = false;
+        test::fail("the driver tick refused", "attached");
+        return;
+    }
+    expanderRequests = 1;
+    io::wireBus.request(*expander);
+    delay(test::durationMs(TURNS_QUICK_MS, TURNS_SOAK_MS));
+    wireTurning = false;
+    delay(SETTLE_MS);
+    const uint32_t boundUs = angleUs + expanderUs + TURN_SLACK_US;
+    Serial.printf("sensor: %lu requests, %lu runs, alone %lu us, longest wait %lu us; expander at "
+                  "0x%02x: %lu requests, %lu runs, alone %lu us; %lu failed, errors %lu\n",
+                  turnRequests, turnRuns, angleUs, longestWaitUs, expanderAddress, expanderRequests,
+                  expanderRuns, expanderUs, turnFailures, turnErrors);
+    if (turnFailures != 0 || turnRuns != turnRequests || expanderRuns != expanderRequests) {
+        snprintf(seen, sizeof seen, "%lu and %lu requests, %lu and %lu runs, %lu failed",
+                 turnRequests, expanderRequests, turnRuns, expanderRuns, turnFailures);
+        test::fail(seen, "one run per request, none failed");
+        return;
+    }
+    if (longestWaitUs > boundUs) {
+        snprintf(seen, sizeof seen, "a wait of %lu us past %lu us", longestWaitUs, boundUs);
+        test::fail(seen, "one read of the expander and the sensor's own at most");
         return;
     }
     test::pass();
@@ -353,6 +491,7 @@ static void testWire2HeldLow() {
 static const Test TESTS[] = {
     {"i2c-bus.no-answer", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testNoAnswer, nullptr},
     {"i2c-bus.probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testProbe, nullptr},
+    {"i2c-bus.turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testWireTurns, nullptr},
     {"i2c-bus.held-low", RunsOn::BENCH, HELD_LOW_LIMIT_S, HELD_LOW_LIMIT_S, testHeldLow, nullptr},
     {"i2c-bus.wire2-probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWire2Probe, nullptr},
     {"i2c-bus.wire2-turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testTurns, nullptr},
