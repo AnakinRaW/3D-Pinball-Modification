@@ -134,9 +134,9 @@ constexpr char SLIDE_MODE[] = "priority: 0\n"
                               "on:\n"
                               "  screen_tapped: score += 10\n"
                               "  screen_held: ball.end\n";
-constexpr char SLIDE_TEXT[] = "widgets:\n"
-                              "  - {type: label, name: title, text: CARD SLIDE, y: -30}\n"
-                              "  - {type: label, name: score, text: \"Score {score}\", y: 30}\n";
+constexpr char SLIDE_TEXT[] = "page:\n"
+                              "  - label: {name: title, text: CARD SLIDE, y: -30}\n"
+                              "  - label: {name: score, text: \"Score {score}\", y: 30}\n";
 constexpr char SLIDE_TITLE[] = "CARD SLIDE";
 constexpr char SLIDE_SCORE[] = "Score 10";   // after one tap of 10 points
 constexpr size_t WALK_OBJECTS = 256;         // far more objects than the screen holds
@@ -215,10 +215,10 @@ constexpr char TIMING_JACKPOT[] = "priority: 30\n"
                                   "  jackpot: {from: 50000, to: 10000, over: 20s}\n"
                                   "on:\n"
                                   "  screen_tapped: score += jackpot\n";
-constexpr char TIMING_SLIDE[] = "widgets:\n"
-                                "  - {type: label, name: score, text: \"Score {score}\", y: -40}\n"
-                                "  - {type: label, name: bonus, text: \"Bonus {bonus}\", y: 0}\n"
-                                "  - {type: label, name: times, text: \"{multiplier} x\", y: 40}\n";
+constexpr char TIMING_SLIDE[] = "page:\n"
+                                "  - label: {name: score, text: \"Score {score}\", y: -40}\n"
+                                "  - label: {name: bonus, text: \"Bonus {bonus}\", y: 0}\n"
+                                "  - label: {name: times, text: \"{multiplier} x\", y: 40}\n";
 // a decision: a tenth of the lamps' frame of 10 ms, which the game shares with the screen and
 // the lamps
 constexpr uint32_t EVENT_BUDGET_US = 1000;

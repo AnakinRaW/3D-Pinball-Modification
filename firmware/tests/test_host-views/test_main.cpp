@@ -530,24 +530,24 @@ void testContracts() {
 }
 
 // A notice with every widget its view needs and nothing else. Its primary button stands on line 15.
-static const std::string NOTICE = "widgets:\n"
-                                  "  - {type: sunburst_background, name: background}\n"
-                                  "  - type: backdrop\n"
-                                  "    name: backdrop\n"
-                                  "    widgets:\n"
-                                  "      - type: card\n"
-                                  "        name: card\n"
-                                  "        widgets:\n"
-                                  "          - type: stack\n"
-                                  "            name: body\n"
-                                  "            widgets:\n"
-                                  "              - {type: stack, name: list, scroll: bar}\n"
-                                  "              - type: stack\n"
-                                  "                name: buttons\n"
-                                  "                widgets:\n"
-                                  "                  - {type: button, name: primary, on_press: "
+static const std::string NOTICE = "page:\n"
+                                  "  - sunburst_background: {name: background}\n"
+                                  "  - backdrop:\n"
+                                  "      name: backdrop\n"
+                                  "      children:\n"
+                                  "        - card:\n"
+                                  "            name: card\n"
+                                  "            children:\n"
+                                  "              - stack:\n"
+                                  "                  name: body\n"
+                                  "                  children:\n"
+                                  "                    - stack: {name: list, scroll: bar}\n"
+                                  "                    - stack:\n"
+                                  "                        name: buttons\n"
+                                  "                        children:\n"
+                                  "                          - button: {name: primary, on_press: "
                                   "primary}\n"
-                                  "                  - {type: button, name: secondary, on_press: "
+                                  "                          - button: {name: secondary, on_press: "
                                   "secondary}\n";
 constexpr uint16_t NOTICE_WIDGETS = 8;
 
@@ -675,7 +675,7 @@ void testReplace() {
     TEST_ASSERT_EQUAL_UINT16(NOTICE_WIDGETS, store.find("notice-view")->size());
     // A text without the card and its widgets names each widget it lacks, and the carried layout
     // stands.
-    const std::string bare = NOTICE.substr(0, NOTICE.find("    widgets:"));
+    const std::string bare = NOTICE.substr(0, NOTICE.find("      children:"));
     LayoutProblems lacking;
     TEST_ASSERT_FALSE(store.replace("notice-view", bare.data(), bare.size(), lacking));
     TEST_ASSERT_EQUAL_UINT32(8, lacking.count);
@@ -801,7 +801,7 @@ void testCardLayouts() {
     TEST_ASSERT_NOT_NULL(strstr(lacking.text, "the view needs a widget named primary"));
     TEST_ASSERT_EQUAL_UINT16(carriedWidgets, store.find("notice-view")->size());
     // A file past the limit is not read, and the firmware's layout stands.
-    card.files[PATH] = "widgets: []\n" + std::string(SlideFiles::CARD_FILE_BYTES, '#');
+    card.files[PATH] = "page: []\n" + std::string(SlideFiles::CARD_FILE_BYTES, '#');
     LayoutProblems large;
     TEST_ASSERT_FALSE(store.begin(files, large));
     TEST_ASSERT_EQUAL_UINT32(0, large.count);
@@ -895,7 +895,7 @@ void testCardTemplates() {
     TEST_ASSERT_FALSE(slide.empty());
     // A slide that names a template only the card holds takes its widgets.
     card.files["/games/free-play/slides/play.yml"] =
-        changed(slide, "{type: players}", "{type: players, template: wide}");
+        changed(slide, "players: {}", "players: {template: wide}");
     card.files["/games/free-play/templates/wide.yml"] = changed(players, "width: 64", "width: 70");
     LayoutProblems none;
     TEST_ASSERT_TRUE_MESSAGE(store.begin(files, none), none.text);
@@ -909,7 +909,7 @@ void testCardTemplates() {
     TEST_ASSERT_EQUAL_INT32(72, store.find("free-play/play")->named("player_1")->width);
     // A template with a mistake is reported with its path, and the firmware's template stands.
     card.files["/games/free-play/templates/players.yml"] =
-        changed(players, "        radius: 6\n", "        radius: 6\n        wobble: 3\n");
+        changed(players, "          radius: 6\n", "          radius: 6\n          wobble: 3\n");
     LayoutProblems problems;
     TEST_ASSERT_FALSE(store.begin(files, problems));
     TEST_ASSERT_EQUAL_UINT32(1, problems.count);
@@ -919,7 +919,7 @@ void testCardTemplates() {
     // stands.
     card.files.clear();
     card.files["/games/free-play/slides/play.yml"] =
-        changed(slide, "{type: players}", "{type: players, template: gone}");
+        changed(slide, "players: {}", "players: {template: gone}");
     LayoutProblems missing;
     TEST_ASSERT_FALSE(store.begin(files, missing));
     TEST_ASSERT_EQUAL_UINT32(1, missing.count);
@@ -949,8 +949,8 @@ void testCardSlides() {
     TEST_ASSERT_TRUE_MESSAGE(store.begin(files, none), none.text);
     // A slide that names the game's template, a name twice, and a slide the card lacks.
     card.files["/games/star/slides/board.yml"] =
-        "widgets:\n  - {type: label, name: score, text: \"{score}\"}\n"
-        "  - {type: players, template: wide}\n";
+        "page:\n  - label: {name: score, text: \"{score}\"}\n"
+        "  - players: {template: wide}\n";
     card.files["/games/star/templates/wide.yml"] = changed(players, "width: 64", "width: 70");
     const char* const starNames[] = {"board", "board", "gone"};
     TEST_ASSERT_TRUE_MESSAGE(store.readGame(files, "star", starNames, 3, none), none.text);
@@ -959,7 +959,7 @@ void testCardSlides() {
     TEST_ASSERT_EQUAL_INT32(70, store.find("star/board")->named("player_1")->width);
     TEST_ASSERT_NULL(store.find("star/gone"));
     // The next game's slide with a mistake is reported with its file inside the game's folder.
-    card.files["/games/moon/slides/board.yml"] = "widgets:\n  - {type: label, wobble: 3}\n";
+    card.files["/games/moon/slides/board.yml"] = "page:\n  - label: {wobble: 3}\n";
     const char* const moonNames[] = {"board"};
     LayoutProblems problems;
     TEST_ASSERT_FALSE(store.readGame(files, "moon", moonNames, 1, problems));
@@ -972,7 +972,7 @@ void testCardSlides() {
     // A game whose modes name more slides than the room holds reports the first past it.
     const char* const many[] = {"s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"};
     for (const char* name : many) {
-        card.files[std::string("/games/many/slides/") + name + ".yml"] = "widgets: []\n";
+        card.files[std::string("/games/many/slides/") + name + ".yml"] = "page: []\n";
     }
     static_assert(sizeof many / sizeof many[0] == SlideFiles::CARD_SLIDES + 1);
     LayoutProblems full;
@@ -1014,19 +1014,19 @@ static char pressText[512];
 // item, a switch with its state and a level with its value. The binding leaves the widget's user
 // data alone and goes with the widget, and a full table binds nothing more.
 void testPresses() {
-    const char* yaml = "widgets:\n"
-                       "  - {type: button, name: button, text: GO, on_press: go, width: 80}\n"
-                       "  - {type: label, name: label, text: TAP, on_press: go, x: 120}\n"
-                       "  - type: stack\n"
-                       "    name: list\n"
-                       "    flow: row\n"
-                       "    y: 60\n"
-                       "    widgets:\n"
-                       "      - {type: rect, name: item, repeat: items, width: 40, height: 40, "
+    const char* yaml = "page:\n"
+                       "  - button: {name: button, text: GO, on_press: go, width: 80}\n"
+                       "  - label: {name: label, text: TAP, on_press: go, x: 120}\n"
+                       "  - stack:\n"
+                       "      name: list\n"
+                       "      flow: row\n"
+                       "      y: 60\n"
+                       "      children:\n"
+                       "        - rect: {name: item, repeat: items, width: 40, height: 40, "
                        "on_press: go}\n"
-                       "  - {type: toggle, name: toggle, text: Switch, on: true, on_press: flip, "
+                       "  - toggle: {name: toggle, text: Switch, on: true, on_press: flip, "
                        "y: 110, width: 200}\n"
-                       "  - {type: level, name: level, on_press: move, y: 160, width: 300}\n";
+                       "  - level: {name: level, on_press: move, y: 160, width: 300}\n";
     YamlTree tree(pressEntries, 128, pressTreeText, sizeof pressTreeText);
     SlideLayout layout(pressWidgets, 16, pressText, sizeof pressText);
     QuietTree quiet;

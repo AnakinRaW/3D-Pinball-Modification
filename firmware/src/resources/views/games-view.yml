@@ -4,50 +4,50 @@
 # the pager's bulbs, the speaker and Play for the game in the middle. The setup button left of
 # Play opens the setup of the game in the middle and stands only for a game with options. The info
 # button right of Play opens the rule card of the game in the middle.
-widgets:
-  - type: sunburst_background
-    dim: true
-  - {type: stack, name: ring, flow: row, gap: 8, y: 46, height: 134, content: game-card}
-  - type: header
-    name: header
-    title: PINBALL
-    color: neon_title
-    widgets:
-      - type: header_button
-        name: status
-        on_press: status
-        side: left
-        widgets:
-          - {type: bulb, light: failed, width: 16, h_align: center, v_align: center}
-      - {type: header_button, name: settings, side: right, symbol: settings, on_press: settings}
-      - {type: header_button, name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0], on_press: mute}
-  - {type: pager, name: pages, h_align: center, margin: [0, 184, 0, 0]}
-  - type: rect
-    name: setup
-    on_press: setup
-    clickable: true
-    x: 36
-    y: 194
-    width: 44
-    height: 44
-    radius: 22
-    color: velvet
-    border_width: 2
-    border_color: gold
-    widgets:
-      - {type: label, symbol: sliders, font: text_bold, color: gold, h_align: center, v_align: center}
-  - {type: button, name: play, plaque: gold, text: PLAY, width: 140, h_align: center, margin: [0, 194, 0, 0], on_press: play}
-  - type: rect
-    name: rules
-    on_press: rules
-    clickable: true
-    x: 240
-    y: 194
-    width: 44
-    height: 44
-    radius: 22
-    color: gold
-    border_width: 2
-    border_color: gold_dark
-    widgets:
-      - {type: label, text: i, font: display, size: 20, color: on_gold, h_align: center, v_align: center}
+page:
+  - sunburst_background:
+      dim: true
+  - stack: {name: ring, flow: row, gap: 8, y: 46, height: 134, content: game-card}
+  - header:
+      name: header
+      title: PINBALL
+      color: neon_title
+      children:
+        - header_button:
+            name: status
+            on_press: status
+            side: left
+            children:
+              - bulb: {light: failed, width: 16, h_align: center, v_align: center}
+        - header_button: {name: settings, side: right, symbol: settings, on_press: settings}
+        - header_button: {name: mute, side: right, symbol: volume, font: text_bold, h_align: right, v_align: center, margin: [0, 0, 44, 0], on_press: mute}
+  - pager: {name: pages, h_align: center, margin: [0, 184, 0, 0]}
+  - rect:
+      name: setup
+      on_press: setup
+      clickable: true
+      x: 36
+      y: 194
+      width: 44
+      height: 44
+      radius: 22
+      color: velvet
+      border_width: 2
+      border_color: gold
+      children:
+        - label: {symbol: sliders, font: text_bold, color: gold, h_align: center, v_align: center}
+  - button: {name: play, plaque: gold, text: PLAY, width: 140, h_align: center, margin: [0, 194, 0, 0], on_press: play}
+  - rect:
+      name: rules
+      on_press: rules
+      clickable: true
+      x: 240
+      y: 194
+      width: 44
+      height: 44
+      radius: 22
+      color: gold
+      border_width: 2
+      border_color: gold_dark
+      children:
+        - label: {text: i, font: display, size: 20, color: on_gold, h_align: center, v_align: center}

@@ -1,6 +1,6 @@
 // Edits of a layout file as changes to its text: a key of a widget set or taken out, a widget added
 // or taken out. Each edit touches only the lines it changes, so the file keeps its comments, its
-// order and the flow style of a short widget such as "{type: bulb, name: bulb_0}".
+// order and the flow style of a short widget such as "bulb: {name: bulb_0}".
 import { isMap, isScalar, isSeq, parseDocument, stringify, type Pair, type YAMLMap, type YAMLSeq } from "yaml";
 
 // a change to the text: the characters from `from` to `to` give way to `insert`
@@ -11,15 +11,16 @@ export interface Change {
 }
 
 // a widget of the file, in the order the slide reader numbers the widgets: each widget, then the
-// widgets inside it
+// widgets inside it. A widget is a mapping of one key, its kind, which holds the widget's keys.
 export interface WidgetNode {
   index: number;
   depth: number;
   type: string;
   name: string;
   parent: number | null;
-  map: YAMLMap;
-  list: YAMLSeq;
+  item: YAMLMap; // the mapping of one key, the entry of the list
+  map: YAMLMap | null; // the widget's keys, null where its kind holds nothing
+  list: YAMLSeq | null; // the list it stands in, null for a template's widget
 }
 
 // a value of a key: a text, a number, a flag, or the numbers of a margin or a padding
@@ -47,33 +48,33 @@ const column = (text: string, at: number) => at - lineStart(text, at);
 // where a node's text ends, before the line breaks and the spaces after it
 const contentEnd = (text: string, end: number) => text.slice(0, end).trimEnd().length;
 
-// Gets the widgets of a file, none where the file is no YAML.
+// Gets the widgets of a file, those under page or the one under template, none where the file is
+// no YAML.
 export function widgetsOf(text: string): WidgetNode[] {
   const doc = parseDocument(text);
   if (doc.errors.length || !isMap(doc.contents)) return [];
   const out: WidgetNode[] = [];
-  const walk = (list: YAMLSeq, depth: number, parent: number | null) => {
-    for (const item of list.items) {
-      if (!isMap(item)) continue;
-      const scalar = (key: string) => {
-        const v = pairOf(item, key)?.value;
-        return isScalar(v) ? String(v.value) : "";
-      };
-      const node: WidgetNode = { index: out.length, depth, type: scalar("type"), name: scalar("name"), parent, map: item, list };
-      out.push(node);
-      const inner = pairOf(item, "widgets")?.value;
-      if (isSeq(inner)) walk(inner, depth + 1, node.index);
-    }
+  const visit = (item: unknown, list: YAMLSeq | null, depth: number, parent: number | null) => {
+    if (!isMap(item) || item.items.length !== 1) return;
+    const pair = item.items[0] as Pair;
+    const map = isMap(pair.value) ? pair.value : null;
+    const name = map && pairOf(map, "name")?.value;
+    const node: WidgetNode = { index: out.length, depth, type: keyOf(pair), name: isScalar(name) ? String(name.value) : "", parent, item, map, list };
+    out.push(node);
+    const inner = map && pairOf(map, "children")?.value;
+    if (isSeq(inner)) for (const c of inner.items) visit(c, inner, depth + 1, node.index);
   };
-  const top = pairOf(doc.contents, "widgets")?.value;
-  if (isSeq(top)) walk(top, 0, null);
+  const page = pairOf(doc.contents, "page")?.value;
+  if (isSeq(page)) for (const c of page.items) visit(c, page, 0, null);
+  const template = pairOf(doc.contents, "template")?.value;
+  if (template) visit(template, null, 0, null);
   return out;
 }
 
 // Gets the value of a key of a widget, undefined where the widget does not set it.
 export function valueOf(text: string, index: number, key: string): Value | undefined {
   const w = widgetsOf(text)[index];
-  const v = w && pairOf(w.map, key)?.value;
+  const v = w?.map ? pairOf(w.map, key)?.value : undefined;
   if (isSeq(v)) return v.items.map((i) => (isScalar(i) ? Number(i.value) : NaN));
   return isScalar(v) ? (v.value as Value) : undefined;
 }
@@ -87,12 +88,21 @@ function written(value: Value, flow: boolean): string {
 }
 
 // Sets a key of a widget, or takes it out where value is undefined. Returns null where the edit
-// cannot be made in place: no such widget, a key that holds widgets or an animation, or the key a
-// list item opens with.
+// cannot be made in place: no such widget, or a key that holds widgets or an animation.
 export function setKey(text: string, index: number, key: string, value: Value | undefined): Change | null {
   const w = widgetsOf(text)[index];
   if (!w) return null;
   const map = w.map;
+  if (!map) {
+    // a kind that holds nothing takes its first key as a flow mapping
+    if (value === undefined) return null;
+    const kind = w.item.items[0] as Pair;
+    if (!isScalar(kind.key) || !kind.key.range) return null;
+    const colon = text.indexOf(":", kind.key.range[1]);
+    const v = kind.value as { range?: [number, number, number] } | null;
+    const end = v?.range ? v.range[1] : colon + 1;
+    return { from: colon + 1, to: end, insert: ` {${key}: ${written(value, true)}}` };
+  }
   const pair = pairOf(map, key);
   const flow = !!map.flow;
   if (pair) {
@@ -110,9 +120,8 @@ export function setKey(text: string, index: number, key: string, value: Value | 
         return { from: before.range![1], to: v.range[1], insert: "" };
       }
       const after = items[at + 1]?.key as { range?: [number, number, number] } | undefined;
-      return after?.range ? { from: pair.key.range[0], to: after.range[0], insert: "" } : null;
+      return { from: pair.key.range[0], to: after?.range ? after.range[0] : v.range[1], insert: "" };
     }
-    if (at === 0) return null;
     const from = lineStart(text, pair.key.range[0]);
     const to = Math.min(lineEnd(text, v.range[1]) + 1, text.length);
     return { from, to, insert: "" };
@@ -127,7 +136,7 @@ export function setKey(text: string, index: number, key: string, value: Value | 
   const indent = " ".repeat(column(text, map.range![0]));
   const line = `${key}: ${written(value, false)}`;
   // a scalar key goes before the widgets and the animation, which close a widget
-  const nested = items.find((p) => !isScalar(p.value) && !(isSeq(p.value) && p.value.flow) && p !== items[0]);
+  const nested = items.find((p) => !isScalar(p.value) && !(isSeq(p.value) && p.value.flow));
   if (nested && isScalar(nested.key) && nested.key.range) {
     const at = lineStart(text, nested.key.range[0]);
     return { from: at, to: at, insert: `${indent}${line}\n` };
@@ -137,15 +146,15 @@ export function setKey(text: string, index: number, key: string, value: Value | 
 }
 
 // Adds a widget of a kind. With `inside` it goes at the end of the widgets of the widget at
-// `index`, otherwise after that widget in its list, and at the end of the file's widgets where
+// `index`, otherwise after that widget in its list, and at the end of the page's widgets where
 // index is null. Returns the change and the new widget's place, null where the list cannot take it
-// in place, such as a flow list.
+// in place, such as a flow list or a template's one widget.
 export function addWidget(text: string, kind: string, index: number | null, inside: boolean): { change: Change; index: number } | null {
   const widgets = widgetsOf(text);
-  const line = `- type: ${kind}`;
+  const line = `- ${kind}: {}`;
   let change: Change | null = null;
-  const after = (list: YAMLSeq, item: YAMLMap | undefined): Change | null => {
-    if (list.flow || !item?.range) return null;
+  const after = (list: YAMLSeq | null, item: YAMLMap | undefined): Change | null => {
+    if (!list || list.flow || !item?.range) return null;
     const dash = text.lastIndexOf("-", item.range[0]);
     const indent = " ".repeat(column(text, dash));
     const end = lineEnd(text, contentEnd(text, item.range[1]));
@@ -153,46 +162,54 @@ export function addWidget(text: string, kind: string, index: number | null, insi
   };
   if (index === null) {
     const last = widgets.filter((w) => w.depth === 0).pop();
-    if (last) change = after(last.list, last.map);
-    else if (!/^widgets:/m.test(text)) {
+    if (last) change = after(last.list, last.item);
+    else if (!/^(page|template):/m.test(text)) {
       const end = contentEnd(text, text.length);
-      change = { from: end, to: end, insert: `${end ? "\n" : ""}widgets:\n  ${line}` };
+      change = { from: end, to: end, insert: `${end ? "\n" : ""}page:\n  ${line}` };
     }
   } else {
     const w = widgets[index];
     if (!w) return null;
     if (inside) {
-      const inner = pairOf(w.map, "widgets")?.value;
+      const inner = w.map ? pairOf(w.map, "children")?.value : undefined;
+      const key = (w.item.items[0] as Pair).key as { range?: [number, number, number] };
+      // the widget's keys stand two columns right of its kind
+      const indent = " ".repeat(column(text, key.range![0]) + 2);
+      const children = `\n${indent}children:\n${indent}  ${line}`;
       if (isSeq(inner) && inner.items.length) {
         const last = widgets.filter((x) => x.parent === index).pop();
-        change = last ? after(inner, last.map) : null;
-      } else if (!inner && !w.map.flow) {
-        const indent = " ".repeat(column(text, w.map.range![0]));
+        change = last ? after(inner, last.item) : null;
+      } else if (!inner && w.map && !w.map.flow) {
         const end = lineEnd(text, contentEnd(text, w.map.range![1]));
-        change = { from: end, to: end, insert: `\n${indent}widgets:\n${indent}  ${line}` };
+        change = { from: end, to: end, insert: `\n${" ".repeat(column(text, w.map.range![0]))}children:\n${" ".repeat(column(text, w.map.range![0]))}  ${line}` };
+      } else if (!inner && (!w.map || !w.map.items.length)) {
+        // a kind that holds nothing, or an empty flow mapping, opens a block of its keys
+        const colon = text.indexOf(":", key.range![1]);
+        const end = w.map?.range ? w.map.range[1] : lineEnd(text, colon);
+        change = { from: colon + 1, to: contentEnd(text, end), insert: children };
       }
     } else {
-      change = after(w.list, w.map);
+      change = after(w.list, w.item);
     }
   }
   if (!change) return null;
   const next = applyChange(text, change);
-  const at = change.from + change.insert.lastIndexOf("type:");
-  const found = widgetsOf(next).find((x) => x.map.range![0] === at);
+  const at = change.from + change.insert.lastIndexOf(`- ${kind}:`) + 2;
+  const found = widgetsOf(next).find((x) => x.item.range![0] === at);
   return found ? { change, index: found.index } : null;
 }
 
 // Takes a widget out with the widgets inside it. A list it leaves empty goes with its key.
 export function removeWidget(text: string, index: number): Change | null {
   const w = widgetsOf(text)[index];
-  if (!w?.map.range || w.list.flow) return null;
-  const dash = text.lastIndexOf("-", w.map.range[0]);
-  const end = Math.min(lineEnd(text, contentEnd(text, w.map.range[1])) + 1, text.length);
+  if (!w?.item.range || !w.list || w.list.flow) return null;
+  const dash = text.lastIndexOf("-", w.item.range[0]);
+  const end = Math.min(lineEnd(text, contentEnd(text, w.item.range[1])) + 1, text.length);
   if (w.list.items.length > 1) return { from: lineStart(text, dash), to: end, insert: "" };
   // the list's key goes as well, from its line to the end of its last widget
   const doc = parseDocument(text);
   const owner = w.parent === null ? (doc.contents as YAMLMap) : widgetsOf(text)[w.parent].map;
-  const pair = pairOf(owner, "widgets");
+  const pair = owner && pairOf(owner, w.parent === null ? "page" : "children");
   if (!pair || !isScalar(pair.key) || !pair.key.range) return null;
   return { from: lineStart(text, pair.key.range[0]), to: end, insert: "" };
 }

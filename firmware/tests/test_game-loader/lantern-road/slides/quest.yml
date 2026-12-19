@@ -1,8 +1,8 @@
-widgets:
-  - {type: label, text: PICK A QUEST, font: display, size: 12, color: gold, h_align: center, y: 14}
-  - {type: button, name: riders, text: RIDERS, h_align: center, y: 44}
-  - {type: button, name: wizard, text: TOWER, h_align: center, y: 78}
-  - {type: button, name: wolves, text: WOLVES, h_align: center, y: 112}
-  - {type: button, name: trees, text: FOREST, h_align: center, y: 146}
-  - {type: button, name: spider, text: SPIDER, h_align: center, y: 180}
-  - {type: button, name: king, text: SHADOW, h_align: center, y: 214}
+page:
+  - label: {text: PICK A QUEST, font: display, size: 12, color: gold, h_align: center, y: 14}
+  - button: {name: riders, text: RIDERS, h_align: center, y: 44}
+  - button: {name: wizard, text: TOWER, h_align: center, y: 78}
+  - button: {name: wolves, text: WOLVES, h_align: center, y: 112}
+  - button: {name: trees, text: FOREST, h_align: center, y: 146}
+  - button: {name: spider, text: SPIDER, h_align: center, y: 180}
+  - button: {name: king, text: SHADOW, h_align: center, y: 214}

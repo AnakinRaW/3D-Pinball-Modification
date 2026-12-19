@@ -5,6 +5,8 @@
 //              with their depth and its end
 //   mistakes   each mistake of a file is reported once with its line and column, and the rest of
 //              the file reads
+//   roots      a page holds its widgets under page and a template its widget under template, and
+//              a widget is one kind with its keys
 //   room       a widget past the layout's room and a text past its room for text are each reported
 //   frame-room  an animation's frames take places in the room for text, and a frame past it is
 //              reported
@@ -227,65 +229,65 @@ void tearDown() {}
 // read: every kind of widget reads with its keys, and the widgets inside a widget follow it with
 // their depth and its end.
 void testRead() {
-    const char* yaml = "widgets:\n"
-                       "  - type: rect\n"
-                       "    name: box\n"
-                       "    x: -10\n"
-                       "    y: 20\n"
-                       "    width: 50%\n"
-                       "    height: content\n"
-                       "    h_align: right\n"
-                       "    v_align: bottom\n"
-                       "    margin: [1, 2, 3, 4]\n"
-                       "    color: velvet\n"
-                       "    opacity: 128\n"
-                       "    radius: 6\n"
-                       "    border_color: frame\n"
-                       "    border_width: 2\n"
-                       "    clickable: true\n"
-                       "    widgets:\n"
-                       "      - type: stack\n"
-                       "        flow: row_wrap\n"
-                       "        gap: 4\n"
-                       "        padding: [3, 1, 5, 2]\n"
-                       "        main: space_between\n"
-                       "        cross: end\n"
-                       "        widgets:\n"
-                       "          - type: label\n"
-                       "            text: Score {score}\n"
-                       "            font: display\n"
-                       "            size: 20\n"
-                       "            color: gold\n"
-                       "            wrap: true\n"
-                       "            recolor: true\n"
-                       "            text_align: center\n"
-                       "            margin: [0, 3]\n"
-                       "            grow: 1\n"
-                       "            overflow: visible\n"
-                       "            hidden: true\n"
-                       "  - type: animation\n"
-                       "    frames: [a.bin, b.bin]\n"
-                       "    frame_ms: 80\n"
-                       "    loop: false\n"
-                       "    animate: {property: opacity, from: 0, to: 255, ms: 300, delay: 50, "
+    const char* yaml = "page:\n"
+                       "  - rect:\n"
+                       "      name: box\n"
+                       "      x: -10\n"
+                       "      y: 20\n"
+                       "      width: 50%\n"
+                       "      height: content\n"
+                       "      h_align: right\n"
+                       "      v_align: bottom\n"
+                       "      margin: [1, 2, 3, 4]\n"
+                       "      color: velvet\n"
+                       "      opacity: 128\n"
+                       "      radius: 6\n"
+                       "      border_color: frame\n"
+                       "      border_width: 2\n"
+                       "      clickable: true\n"
+                       "      children:\n"
+                       "        - stack:\n"
+                       "            flow: row_wrap\n"
+                       "            gap: 4\n"
+                       "            padding: [3, 1, 5, 2]\n"
+                       "            main: space_between\n"
+                       "            cross: end\n"
+                       "            children:\n"
+                       "              - label:\n"
+                       "                  text: Score {score}\n"
+                       "                  font: display\n"
+                       "                  size: 20\n"
+                       "                  color: gold\n"
+                       "                  wrap: true\n"
+                       "                  recolor: true\n"
+                       "                  text_align: center\n"
+                       "                  margin: [0, 3]\n"
+                       "                  grow: 1\n"
+                       "                  overflow: visible\n"
+                       "                  hidden: true\n"
+                       "  - animation:\n"
+                       "      frames: [a.bin, b.bin]\n"
+                       "      frame_ms: 80\n"
+                       "      loop: false\n"
+                       "      animate: {property: opacity, from: 0, to: 255, ms: 300, delay: 50, "
                        "back: true, repeat: true}\n"
-                       "  - {type: image, file: logo.bin}\n"
-                       "  - {type: video, file: loop, loop: false}\n"
-                       "  - {type: button, plaque: violet, text: NO, width: 120, on_press: no}\n"
-                       "  - {type: card, tone: warning, title: HEADS UP, width: 200}\n"
-                       "  - {type: bulb, light: unconfirmed}\n"
-                       "  - {type: sunburst_background, dim: false}\n"
-                       "  - {type: backdrop, shade: false}\n"
-                       "  - type: header\n"
-                       "    title: STATUS\n"
-                       "    centered: false\n"
-                       "    widgets:\n"
-                       "      - {type: header_button, side: right, symbol: warning, text: \"3\", "
+                       "  - image: {file: logo.bin}\n"
+                       "  - video: {file: loop, loop: false}\n"
+                       "  - button: {plaque: violet, text: NO, width: 120, on_press: no}\n"
+                       "  - card: {tone: warning, title: HEADS UP, width: 200}\n"
+                       "  - bulb: {light: unconfirmed}\n"
+                       "  - sunburst_background: {dim: false}\n"
+                       "  - backdrop: {shade: false}\n"
+                       "  - header:\n"
+                       "      title: STATUS\n"
+                       "      centered: false\n"
+                       "      children:\n"
+                       "        - header_button: {side: right, symbol: warning, text: \"3\", "
                        "color: amber}\n"
-                       "      - {type: header_button}\n"
-                       "  - {type: tile, tone: fault, repeat: tiles, floating: true}\n"
-                       "  - {type: plaque, padding: 30}\n"
-                       "  - {type: scroll_list, height: 194}\n";
+                       "        - header_button: {}\n"
+                       "  - tile: {tone: fault, repeat: tiles, floating: true}\n"
+                       "  - plaque: {padding: 30}\n"
+                       "  - scroll_list: {height: 194}\n";
     TEST_ASSERT_TRUE(read(yaml));
     TEST_ASSERT_EQUAL_UINT8(0, problems.count);
     TEST_ASSERT_EQUAL_UINT16(17, layout.size());
@@ -405,39 +407,39 @@ void testRead() {
 // mistakes: each mistake of a file is reported once with its line and column, and the rest of the
 // file reads.
 void testMistakes() {
-    const char* yaml = "widgets:\n"                        // 1
-                       "  - type: label\n"                 // 2
-                       "    size: 3\n"                     // 3
-                       "    x: 9999\n"                     // 4
-                       "    h_align: middle\n"             // 5
-                       "    color: pink\n"                 // 6
-                       "    font: comic\n"                 // 7
-                       "    width: 50px\n"                 // 8
-                       "    wrap: maybe\n"                 // 9
-                       "  - type: sunburst_background\n"   // 10
-                       "  - type: rect\n"                  // 11
-                       "    on_press: go\n"                // 12
-                       "  - type: wheel\n"                 // 13
-                       "  - name: nameless\n"              // 14
-                       "  - type: label\n"                 // 15
-                       "    text: fine\n"                  // 16
-                       "    animate: {to: 3}\n"            // 17
-                       "title: none\n";                    // 18
+    const char* yaml = "page:\n"                         // 1
+                       "  - label:\n"                    // 2
+                       "      size: 3\n"                 // 3
+                       "      x: 9999\n"                 // 4
+                       "      h_align: middle\n"         // 5
+                       "      color: pink\n"             // 6
+                       "      font: comic\n"             // 7
+                       "      width: 50px\n"             // 8
+                       "      wrap: maybe\n"             // 9
+                       "  - sunburst_background: {}\n"   // 10
+                       "  - rect:\n"                     // 11
+                       "      on_press: go\n"            // 12
+                       "  - wheel: {}\n"                 // 13
+                       "  - name: nameless\n"            // 14
+                       "  - label:\n"                    // 15
+                       "      text: fine\n"              // 16
+                       "      animate: {to: 3}\n"        // 17
+                       "title: none\n";                  // 18
     TEST_ASSERT_FALSE(read(yaml, SlideReader::Format::SLIDE));
     TEST_ASSERT_EQUAL_UINT8(12, problems.count);
-    expectProblem(0, 18, 1, "title: unknown key of a slide");
-    expectProblem(1, 4, 5, "x takes a whole number from -640 to 640");
-    expectProblem(2, 5, 5, "h_align \"middle\" unknown");
-    expectProblem(3, 6, 5, "color \"pink\" is none of the palette's");
-    expectProblem(4, 8, 5, "width takes pixels");
-    expectProblem(5, 9, 5, "wrap is true or false");
+    expectProblem(0, 18, 1, "a page holds its widgets under page");
+    expectProblem(1, 4, 7, "x takes a whole number from -640 to 640");
+    expectProblem(2, 5, 7, "h_align \"middle\" unknown");
+    expectProblem(3, 6, 7, "color \"pink\" is none of the palette's");
+    expectProblem(4, 8, 7, "width takes pixels");
+    expectProblem(5, 9, 7, "wrap is true or false");
     // the font is read once the widget's keys are, so its mistake follows theirs
-    expectProblem(6, 7, 5, "font \"comic\" is none of display, mono, text and text_bold");
+    expectProblem(6, 7, 7, "font \"comic\" is none of display, mono, text and text_bold");
     expectProblem(7, 10, 5, "sunburst_background belongs to a host's layout");
-    expectProblem(8, 12, 5, "on_press belongs to a host's layout");
-    expectProblem(9, 13, 5, "type \"wheel\" is no kind of widget");
-    expectProblem(10, 14, 0, "is no kind of widget");
-    expectProblem(11, 17, 5, "an animation needs property and ms");
+    expectProblem(8, 12, 7, "on_press belongs to a host's layout");
+    expectProblem(9, 13, 5, "wheel is no kind of widget");
+    expectProblem(10, 14, 5, "name is no kind of widget");
+    expectProblem(11, 17, 7, "an animation needs property and ms");
     // the label, the rect and the second label read, each with what was right in it
     TEST_ASSERT_EQUAL_UINT16(3, layout.size());
     TEST_ASSERT_EQUAL(WidgetKind::LABEL, layout[0].kind);
@@ -449,14 +451,14 @@ void testMistakes() {
 
     // A header button outside a header, a list and a touch mark in a game's slide and a pager
     // without bulbs are each reported.
-    TEST_ASSERT_FALSE(read("widgets:\n"
-                           "  - {type: header_button}\n"
-                           "  - {type: tile, repeat: tiles}\n"
-                           "  - {type: touch_mark}\n"
-                           "  - {type: pager, pages: 0}\n",
+    TEST_ASSERT_FALSE(read("page:\n"
+                           "  - header_button: {}\n"
+                           "  - tile: {repeat: tiles}\n"
+                           "  - touch_mark: {}\n"
+                           "  - pager: {pages: 0}\n",
                            SlideReader::Format::SLIDE));
     TEST_ASSERT_EQUAL_UINT8(4, problems.count);
-    expectProblem(0, 2, 0, "a header_button stands in a header's widgets");
+    expectProblem(0, 2, 0, "a header_button stands among a header's children");
     expectProblem(1, 3, 0, "repeat belongs to a host's layout");
     expectProblem(2, 4, 0, "touch_mark belongs to a host's layout");
     expectProblem(3, 5, 0, "pages takes a whole number from 1 to 16");
@@ -465,15 +467,72 @@ void testMistakes() {
     TEST_ASSERT_EQUAL_UINT8(1, layout[1].pages);
 }
 
+// roots: a page holds its widgets under page and a template its widget under template, and a
+// widget is one kind with its keys.
+void testRoots() {
+    TEST_ASSERT_TRUE(read("page:\n  - rect:\n  - label: {text: a}\n", SlideReader::Format::SLIDE));
+    TEST_ASSERT_EQUAL_UINT16(2, layout.size());
+    TEST_ASSERT_EQUAL(WidgetKind::RECT, layout[0].kind);
+    TEST_ASSERT_EQUAL_STRING("a", layout[1].text);
+    TEST_ASSERT_TRUE(read("template:\n  stack:\n    children:\n      - label: {text: a}\n",
+                          SlideReader::Format::TEMPLATE));
+    TEST_ASSERT_EQUAL_UINT16(2, layout.size());
+    TEST_ASSERT_EQUAL_UINT16(2, layout[0].end);
+    TEST_ASSERT_EQUAL_UINT8(1, layout[1].depth);
+
+    // Each root a format does not take is reported once at its line.
+    struct Root {
+        const char* yaml;
+        SlideReader::Format format;
+        const char* text;
+    };
+    const Root roots[] = {
+        {"widgets:\n  - label: {}\n", SlideReader::Format::SLIDE, "under page"},
+        {"template:\n  label: {}\n", SlideReader::Format::HOST, "under page"},
+        {"page:\n  - label: {}\n", SlideReader::Format::TEMPLATE, "under template"},
+        {"widgets:\n  - label: {}\n", SlideReader::Format::TEMPLATE, "under template"},
+    };
+    for (const Root& r : roots) {
+        TEST_ASSERT_FALSE_MESSAGE(read(r.yaml, r.format), r.yaml);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, problems.count, r.yaml);
+        expectProblem(0, 1, 1, r.text);
+        TEST_ASSERT_EQUAL_UINT16(0, layout.size());
+    }
+    TEST_ASSERT_FALSE(read("page: {label: {}}\n", SlideReader::Format::SLIDE));
+    TEST_ASSERT_EQUAL_UINT8(1, problems.count);
+    expectProblem(0, 1, 1, "page is a list of widgets");
+
+    // A widget of two kinds, of a value, of keys that are no section and of a list are each
+    // reported, and the widgets that are right read.
+    TEST_ASSERT_FALSE(read("page:\n"                   // 1
+                           "  - label: {text: a}\n"    // 2
+                           "    rect: {}\n"            // 3
+                           "  - label\n"               // 4
+                           "  - label: big\n"          // 5
+                           "  - rect: [1, 2]\n"        // 6
+                           "  - label: {text: b}\n",   // 7
+                           SlideReader::Format::SLIDE));
+    TEST_ASSERT_EQUAL_UINT8(4, problems.count);
+    expectProblem(0, 2, 5, "a widget is one kind with its keys");
+    expectProblem(1, 4, 5, "a widget is one kind with its keys");
+    expectProblem(2, 5, 5, "a label holds a section of keys");
+    expectProblem(3, 6, 5, "a rect holds a section of keys");
+    TEST_ASSERT_EQUAL_UINT16(1, layout.size());
+    TEST_ASSERT_EQUAL_STRING("b", layout[0].text);
+    TEST_ASSERT_FALSE(read("template:\n  - label: {}\n", SlideReader::Format::TEMPLATE));
+    TEST_ASSERT_EQUAL_UINT8(1, problems.count);
+    expectProblem(0, 1, 0, "a widget is one kind with its keys");
+}
+
 // room: a widget past the layout's room and a text past its room for text are each reported.
 void testRoom() {
     SlideWidget small[2];
     char smallText[12];
     SlideLayout tight(small, 2, smallText, sizeof smallText);
-    const char* yaml = "widgets:\n"
-                       "  - {type: label, text: short}\n"
-                       "  - {type: label, text: far too long}\n"
-                       "  - {type: label, text: x}\n";
+    const char* yaml = "page:\n"
+                       "  - label: {text: short}\n"
+                       "  - label: {text: far too long}\n"
+                       "  - label: {text: x}\n";
     TEST_ASSERT_FALSE(read(yaml, SlideReader::Format::SLIDE, tight));
     TEST_ASSERT_EQUAL_UINT8(2, problems.count);
     expectProblem(0, 3, 0, "no room for the text");
@@ -492,8 +551,8 @@ void testFrameRoom() {
     constexpr size_t TWO = 2 * (sizeof "a.bin" + PLACE);
     alignas(const char*) char text[(TWO + PLACE - 1) / PLACE * PLACE];
     SlideLayout tight(one, 1, text, sizeof text);
-    TEST_ASSERT_FALSE(read("widgets:\n"
-                           "  - {type: animation, frames: [a.bin, b.bin, c.bin], frame_ms: 100}\n",
+    TEST_ASSERT_FALSE(read("page:\n"
+                           "  - animation: {frames: [a.bin, b.bin, c.bin], frame_ms: 100}\n",
                            SlideReader::Format::SLIDE, tight));
     TEST_ASSERT_EQUAL_UINT8(1, problems.count);
     expectProblem(0, 2, 0, "no room for the frame \"c.bin\"");
@@ -510,10 +569,10 @@ void testMoveWidgets() {
     SlideWidget room[5];
     char text[16];
     SlideLayout moving(&room[2], 3, text, sizeof text);
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: label, text: a}\n"
-                          "  - {type: label, text: b}\n"
-                          "  - {type: label, text: c}\n",
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - label: {text: a}\n"
+                          "  - label: {text: b}\n"
+                          "  - label: {text: c}\n",
                           SlideReader::Format::SLIDE, moving));
     moving.moveWidgets(&room[0]);
     TEST_ASSERT_EQUAL_UINT16(3, moving.size());
@@ -528,14 +587,14 @@ void testMoveWidgets() {
 void testDepth() {
     static char yaml[FILE_BYTES];
     size_t at = 0;
-    at += size_t(snprintf(yaml + at, sizeof yaml - at, "widgets: "));
+    at += size_t(snprintf(yaml + at, sizeof yaml - at, "page: "));
     const uint8_t levels = SlideReader::DEPTH + 1;
     for (uint8_t i = 0; i < levels; ++i) {
-        at += size_t(snprintf(yaml + at, sizeof yaml - at, "[{type: stack, name: s%u%s",
-                              unsigned(i), i + 1 < levels ? ", widgets: " : ""));
+        at += size_t(snprintf(yaml + at, sizeof yaml - at, "[{stack: {name: s%u%s", unsigned(i),
+                              i + 1 < levels ? ", children: " : ""));
     }
     for (uint8_t i = 0; i < levels; ++i) {
-        at += size_t(snprintf(yaml + at, sizeof yaml - at, "}]"));
+        at += size_t(snprintf(yaml + at, sizeof yaml - at, "}}]"));
     }
     snprintf(yaml + at, sizeof yaml - at, "\n");
     read(yaml);
@@ -546,33 +605,32 @@ void testDepth() {
     TEST_ASSERT_EQUAL_UINT16(SlideReader::DEPTH, layout[0].end);
 }
 
-const char* const BUILD =
-    "widgets:\n"
-    "  - type: rect\n"
-    "    name: box\n"
-    "    x: 10\n"
-    "    y: 20\n"
-    "    width: 100\n"
-    "    height: 50\n"
-    "    color: velvet\n"
-    "    widgets:\n"
-    "      - type: label\n"
-    "        name: caption\n"
-    "        text: HELLO\n"
-    "        font: display\n"
-    "        size: 20\n"
-    "        color: gold\n"
-    "        h_align: center\n"
-    "        v_align: center\n"
-    "  - type: stack\n"
-    "    name: column\n"
-    "    gap: 4\n"
-    "    y: 100\n"
-    "    width: 200\n"
-    "    widgets:\n"
-    "      - {type: rect, name: a, width: 20, height: 10}\n"
-    "      - {type: rect, name: b, width: 20, height: 10, margin: [0, 3, 0, 0]}\n"
-    "  - {type: label, name: ghost, text: x, hidden: true}\n";
+const char* const BUILD = "page:\n"
+                          "  - rect:\n"
+                          "      name: box\n"
+                          "      x: 10\n"
+                          "      y: 20\n"
+                          "      width: 100\n"
+                          "      height: 50\n"
+                          "      color: velvet\n"
+                          "      children:\n"
+                          "        - label:\n"
+                          "            name: caption\n"
+                          "            text: HELLO\n"
+                          "            font: display\n"
+                          "            size: 20\n"
+                          "            color: gold\n"
+                          "            h_align: center\n"
+                          "            v_align: center\n"
+                          "  - stack:\n"
+                          "      name: column\n"
+                          "      gap: 4\n"
+                          "      y: 100\n"
+                          "      width: 200\n"
+                          "      children:\n"
+                          "        - rect: {name: a, width: 20, height: 10}\n"
+                          "        - rect: {name: b, width: 20, height: 10, margin: [0, 3, 0, 0]}\n"
+                          "  - label: {name: ghost, text: x, hidden: true}\n";
 
 // build: the widgets become objects in their places and parents, a stack lines its widgets up, a
 // hidden widget is built hidden, and each object is found by its name.
@@ -687,11 +745,11 @@ void testAdjust() {
 void testValues() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: label, name: score, text: \"Score {score} pts\"}\n"
-                          "  - {type: label, name: player, text: \"{player} plays\"}\n"
-                          "  - {type: label, name: none, text: \"{nothing}\"}\n"
-                          "  - {type: label, name: share, text: \"100% of {score}%\"}\n"));
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - label: {name: score, text: \"Score {score} pts\"}\n"
+                          "  - label: {name: player, text: \"{player} plays\"}\n"
+                          "  - label: {name: none, text: \"{nothing}\"}\n"
+                          "  - label: {name: share, text: \"100% of {score}%\"}\n"));
     slide.build(rig.parent, layout, context);
     TEST_ASSERT_EQUAL_STRING("Score 12 pts", lv_label_get_text(slide.object("score")));
     TEST_ASSERT_EQUAL_STRING("ADA plays", lv_label_get_text(slide.object("player")));
@@ -709,12 +767,12 @@ void testValues() {
 void testPictures() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: image, name: logo, file: logo.bin}\n"
-                          "  - {type: image, name: gone, file: missing.bin}\n"
-                          "  - {type: animation, name: spin, frames: [f0.bin, f1.bin, f2.bin], "
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - image: {name: logo, file: logo.bin}\n"
+                          "  - image: {name: gone, file: missing.bin}\n"
+                          "  - animation: {name: spin, frames: [f0.bin, f1.bin, f2.bin], "
                           "frame_ms: 100}\n"
-                          "  - {type: video, name: film, file: intro, loop: false, width: 160, "
+                          "  - video: {name: film, file: intro, loop: false, width: 160, "
                           "height: 120}\n"));
     slide.build(rig.parent, layout, context);
     TEST_ASSERT_EQUAL_UINT8(5, context.pictureCount);
@@ -741,8 +799,8 @@ void testPictures() {
 void testAnimate() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: rect, name: mover, width: 10, height: 10, "
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - rect: {name: mover, width: 10, height: 10, "
                           "animate: {property: x, from: 0, to: 100, ms: 200}}\n"));
     slide.build(rig.parent, layout, context);
     lv_obj_t* mover = slide.object("mover");
@@ -757,10 +815,10 @@ void testAnimate() {
 void testEase() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: rect, name: in, width: 10, height: 10, "
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - rect: {name: in, width: 10, height: 10, "
                           "animate: {property: x, from: 0, to: 100, ms: 200, ease: in}}\n"
-                          "  - {type: rect, name: out, width: 10, height: 10, "
+                          "  - rect: {name: out, width: 10, height: 10, "
                           "animate: {property: x, from: 0, to: 100, ms: 200, ease: out}}\n"));
     TEST_ASSERT_TRUE(layout[0].animate.ease == Ease::IN);
     TEST_ASSERT_TRUE(layout[1].animate.ease == Ease::OUT);
@@ -798,9 +856,9 @@ struct FullHeap {
 void testMissed() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: rect, name: a, width: 10, height: 10}\n"
-                          "  - {type: label, name: b, text: B}\n"));
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - rect: {name: a, width: 10, height: 10}\n"
+                          "  - label: {name: b, text: B}\n"));
     TEST_ASSERT_EQUAL_UINT16(0, slide.build(nullptr, layout, context));
     TEST_ASSERT_EQUAL_UINT16(2, slide.missed());
     TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, context));
@@ -825,27 +883,27 @@ static void countDone(void* user) {
 void testTransitions() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - type: rect\n"
-                          "    name: door\n"
-                          "    width: 10\n"
-                          "    height: 10\n"
-                          "    x: 4\n"
-                          "    transitions:\n"
-                          "      close: {property: x, to: 100, ms: 200}\n"
-                          "      open: {property: x, from: 50, to: 0, ms: 100, delay: 100}\n"
-                          "  - type: rect\n"
-                          "    name: lamp\n"
-                          "    transitions:\n"
-                          "      close: {property: opacity, to: 0, ms: 100}\n"
-                          "  - type: rect\n"
-                          "    name: flap\n"
-                          "    width: 10\n"
-                          "    height: 10\n"
-                          "    transitions:\n"
-                          "      swing:\n"
-                          "        - {property: width, to: 30, ms: 100}\n"
-                          "        - {property: height, to: 40, ms: 100}\n"));
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - rect:\n"
+                          "      name: door\n"
+                          "      width: 10\n"
+                          "      height: 10\n"
+                          "      x: 4\n"
+                          "      transitions:\n"
+                          "        close: {property: x, to: 100, ms: 200}\n"
+                          "        open: {property: x, from: 50, to: 0, ms: 100, delay: 100}\n"
+                          "  - rect:\n"
+                          "      name: lamp\n"
+                          "      transitions:\n"
+                          "        close: {property: opacity, to: 0, ms: 100}\n"
+                          "  - rect:\n"
+                          "      name: flap\n"
+                          "      width: 10\n"
+                          "      height: 10\n"
+                          "      transitions:\n"
+                          "        swing:\n"
+                          "          - {property: width, to: 30, ms: 100}\n"
+                          "          - {property: height, to: 40, ms: 100}\n"));
     TEST_ASSERT_EQUAL_UINT8(5, layout.transitionTotal());
     TEST_ASSERT_EQUAL_STRING("close", layout.transition(0).name);
     TEST_ASSERT_EQUAL_UINT16(0, layout.transition(1).widget);
@@ -918,20 +976,20 @@ void testTransitions() {
 // transition mistakes: transitions in a game's slide, transitions that are not a section, a
 // transition without its time and one past the layout's room are each reported.
 void testTransitionMistakes() {
-    TEST_ASSERT_FALSE(read("widgets:\n"
-                           "  - type: rect\n"
-                           "    transitions:\n"
-                           "      close: {property: x, to: 1, ms: 9}\n",
+    TEST_ASSERT_FALSE(read("page:\n"
+                           "  - rect:\n"
+                           "      transitions:\n"
+                           "        close: {property: x, to: 1, ms: 9}\n",
                            SlideReader::Format::SLIDE));
     TEST_ASSERT_EQUAL_UINT8(1, problems.count);
-    expectProblem(0, 3, 5, "transitions belongs to a host's layout");
-    TEST_ASSERT_FALSE(read("widgets:\n"
-                           "  - type: rect\n"
-                           "    transitions: 3\n"
-                           "  - type: rect\n"
-                           "    transitions:\n"
-                           "      close: {property: x, to: 1}\n"
-                           "      open: {property: x, to: 1, ms: 9}\n"));
+    expectProblem(0, 3, 7, "transitions belongs to a host's layout");
+    TEST_ASSERT_FALSE(read("page:\n"
+                           "  - rect:\n"
+                           "      transitions: 3\n"
+                           "  - rect:\n"
+                           "      transitions:\n"
+                           "        close: {property: x, to: 1}\n"
+                           "        open: {property: x, to: 1, ms: 9}\n"));
     TEST_ASSERT_EQUAL_UINT8(2, problems.count);
     expectProblem(0, 3, 0, "transitions is a section");
     expectProblem(1, 6, 0, "an animation needs property and ms");
@@ -940,11 +998,11 @@ void testTransitionMistakes() {
     char text[64];
     SlideTransition one[1];
     SlideLayout small(room, 2, text, sizeof text, one, 1);
-    TEST_ASSERT_FALSE(read("widgets:\n"
-                           "  - type: rect\n"
-                           "    transitions:\n"
-                           "      close: {property: x, to: 1, ms: 9}\n"
-                           "      open: {property: x, to: 1, ms: 9}\n",
+    TEST_ASSERT_FALSE(read("page:\n"
+                           "  - rect:\n"
+                           "      transitions:\n"
+                           "        close: {property: x, to: 1, ms: 9}\n"
+                           "        open: {property: x, to: 1, ms: 9}\n",
                            SlideReader::Format::HOST, small));
     TEST_ASSERT_EQUAL_UINT8(1, problems.count);
     expectProblem(0, 5, 0, "no room for the transition open");
@@ -955,23 +1013,23 @@ void testTransitionMistakes() {
 void testControls() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: sunburst_background, name: background, dim: false}\n"
-                          "  - type: backdrop\n"
-                          "    name: cover\n"
-                          "    shade: false\n"
-                          "    widgets:\n"
-                          "      - type: card\n"
-                          "        name: card\n"
-                          "        tone: fault\n"
-                          "        title: TWO FAULTS\n"
-                          "        width: 200\n"
-                          "        height: 120\n"
-                          "        h_align: center\n"
-                          "        v_align: center\n"
-                          "        widgets:\n"
-                          "          - {type: bulb, name: bulb, light: failed, x: 8, y: 40}\n"
-                          "          - {type: button, name: yes, plaque: red, text: YES, "
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - sunburst_background: {name: background, dim: false}\n"
+                          "  - backdrop:\n"
+                          "      name: cover\n"
+                          "      shade: false\n"
+                          "      children:\n"
+                          "        - card:\n"
+                          "            name: card\n"
+                          "            tone: fault\n"
+                          "            title: TWO FAULTS\n"
+                          "            width: 200\n"
+                          "            height: 120\n"
+                          "            h_align: center\n"
+                          "            v_align: center\n"
+                          "            children:\n"
+                          "              - bulb: {name: bulb, light: failed, x: 8, y: 40}\n"
+                          "              - button: {name: yes, plaque: red, text: YES, "
                           "width: 90, h_align: center, v_align: bottom, margin: [0, 0, 0, 8]}\n"));
     TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
     run(STEP_MS);
@@ -1007,16 +1065,16 @@ void testControls() {
 void testInputs() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read(
-        "widgets:\n"
-        "  - {type: row, name: row, title: Scoop, detail: Not recorded, color: amber, width: 300}\n"
-        "  - {type: row, name: plain, title: Service, detail: Set up, width: 300, height: 50}\n"
-        "  - {type: toggle, name: switch, text: Boot film, on: true, width: 300}\n"
-        "  - {type: level, name: level, text: MUSIC, fill: light, value: 40, width: 300}\n"
-        "  - {type: progress, name: bar, value: 30, width: 200}\n"
-        "  - {type: pager, name: pager, pages: 4, shown: 2}\n"
-        "  - {type: label, name: icon, symbol: volume, text: Sound, scale: 200}\n"
-        "  - {type: touch_mark, name: mark}\n"));
+    TEST_ASSERT_TRUE(
+        read("page:\n"
+             "  - row: {name: row, title: Scoop, detail: Not recorded, color: amber, width: 300}\n"
+             "  - row: {name: plain, title: Service, detail: Set up, width: 300, height: 50}\n"
+             "  - toggle: {name: switch, text: Boot film, on: true, width: 300}\n"
+             "  - level: {name: level, text: MUSIC, fill: light, value: 40, width: 300}\n"
+             "  - progress: {name: bar, value: 30, width: 200}\n"
+             "  - pager: {name: pager, pages: 4, shown: 2}\n"
+             "  - label: {name: icon, symbol: volume, text: Sound, scale: 200}\n"
+             "  - touch_mark: {name: mark}\n"));
     TEST_ASSERT_EQUAL_UINT16(8, slide.build(rig.parent, layout, context));
     run(STEP_MS);
     lv_obj_t* row = slide.object("row");
@@ -1085,19 +1143,19 @@ struct Items : Context {
     }
 };
 
-const char* const REPEAT = "widgets:\n"
-                           "  - type: stack\n"
-                           "    name: column\n"
-                           "    widgets:\n"
-                           "      - type: rect\n"
-                           "        name: entry\n"
-                           "        repeat: items\n"
-                           "        width: 40\n"
-                           "        height: 10\n"
-                           "        widgets:\n"
-                           "          - {type: label, name: caption}\n"
-                           "          - {type: label, name: extra, text: more}\n"
-                           "  - {type: label, name: after, text: end}\n";
+const char* const REPEAT = "page:\n"
+                           "  - stack:\n"
+                           "      name: column\n"
+                           "      children:\n"
+                           "        - rect:\n"
+                           "            name: entry\n"
+                           "            repeat: items\n"
+                           "            width: 40\n"
+                           "            height: 10\n"
+                           "            children:\n"
+                           "              - label: {name: caption}\n"
+                           "              - label: {name: extra, text: more}\n"
+                           "  - label: {name: after, text: end}\n";
 
 // keys: a key stands in its size with its letter and lights where it is lit, a stack's rows stand
 // their row gap apart, a score line takes the velvet of a page or the dark of the stage, a label
@@ -1107,24 +1165,24 @@ void testKeys() {
     Context context;
     Rig rig;
     TEST_ASSERT_TRUE(
-        read("widgets:\n"
-             "  - type: stack\n"
-             "    flow: row_wrap\n"
-             "    width: 100\n"
-             "    gap: 2\n"
-             "    row_gap: 5\n"
-             "    widgets:\n"
-             "      - {type: key, name: key, text: A, lit: true, width: 44, height: 30}\n"
-             "      - {type: key, name: other, text: B, width: 44}\n"
-             "      - {type: key, name: third, text: C, width: 44}\n"
-             "  - {type: score_line, name: line, width: 200, y: 120}\n"
-             "  - {type: score_line, name: stage, dark: true, width: 200, y: 150}\n"
-             "  - {type: label, name: dotted, text: A long name, width: 30, dots: true, "
+        read("page:\n"
+             "  - stack:\n"
+             "      flow: row_wrap\n"
+             "      width: 100\n"
+             "      gap: 2\n"
+             "      row_gap: 5\n"
+             "      children:\n"
+             "        - key: {name: key, text: A, lit: true, width: 44, height: 30}\n"
+             "        - key: {name: other, text: B, width: 44}\n"
+             "        - key: {name: third, text: C, width: 44}\n"
+             "  - score_line: {name: line, width: 200, y: 120}\n"
+             "  - score_line: {name: stage, dark: true, width: 200, y: 150}\n"
+             "  - label: {name: dotted, text: A long name, width: 30, dots: true, "
              "letter_space: 3}\n"
-             "  - {type: label, name: scrolling, text: A long name, width: 30, scroll: true}\n"
-             "  - {type: rect, name: cursor, width: 10, height: 20, glow: 6, "
+             "  - label: {name: scrolling, text: A long name, width: 30, scroll: true}\n"
+             "  - rect: {name: cursor, width: 10, height: 20, glow: 6, "
              "glow_color: bulb}\n"
-             "  - {type: button, name: again, plaque: gold, text: AGAIN, recolor: true, "
+             "  - button: {name: again, plaque: gold, text: AGAIN, recolor: true, "
              "width: 100}\n"));
     TEST_ASSERT_EQUAL_UINT16(10, slide.build(rig.parent, layout, context));
     run(STEP_MS);
@@ -1165,15 +1223,15 @@ void testKeys() {
 void testStage() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: curtain, name: curtain, width: 34, glow: 6, glow_color: "
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - curtain: {name: curtain, width: 34, glow: 6, glow_color: "
                           "black, glow_opacity: 153}\n"
-                          "  - {type: valance, name: valance}\n"
-                          "  - {type: lettering, name: lettering, text: CLASSIC, font: "
+                          "  - valance: {name: valance}\n"
+                          "  - lettering: {name: lettering, text: CLASSIC, font: "
                           "display, size: 40, outline: 2}\n"
-                          "  - {type: tag, name: tag, text: WINNER, font: display, size: 12, "
+                          "  - tag: {name: tag, text: WINNER, font: display, size: 12, "
                           "padding: [6, 1, 4, 2]}\n"
-                          "  - {type: rect, name: board, width: 128, height: 48, color: "
+                          "  - rect: {name: board, width: 128, height: 48, color: "
                           "gold_light, gradient: gold_dark}\n"));
     TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
     run(STEP_MS);
@@ -1211,31 +1269,31 @@ void testMenu() {
     Context context;
     Rig rig;
     TEST_ASSERT_TRUE(
-        read("widgets:\n"
-             "  - type: header\n"
-             "    name: header\n"
-             "    title: PINBALL\n"
-             "    color: neon_title\n"
-             "    widgets:\n"
-             "      - type: header_button\n"
-             "        name: button\n"
-             "        symbol: volume\n"
-             "        font: text_bold\n"
-             "        widgets:\n"
-             "          - {type: bulb, name: inside, width: 16, h_align: center, v_align: center}\n"
-             "      - {type: header_button, name: plain, side: right, symbol: settings}\n"
-             "  - {type: row, name: icon, title: Sound, symbol: volume, icon_color: ramp, width: "
+        read("page:\n"
+             "  - header:\n"
+             "      name: header\n"
+             "      title: PINBALL\n"
+             "      color: neon_title\n"
+             "      children:\n"
+             "        - header_button:\n"
+             "            name: button\n"
+             "            symbol: volume\n"
+             "            font: text_bold\n"
+             "            children:\n"
+             "              - bulb: {name: inside, width: 16, h_align: center, v_align: center}\n"
+             "        - header_button: {name: plain, side: right, symbol: settings}\n"
+             "  - row: {name: icon, title: Sound, symbol: volume, icon_color: ramp, width: "
              "194, y: 48}\n"
-             "  - type: row\n"
-             "    name: room\n"
-             "    title: Status\n"
-             "    symbol: none\n"
-             "    width: 194\n"
-             "    y: 96\n"
-             "    widgets:\n"
-             "      - {type: bulb, name: room_bulb, v_align: center, margin: [12, 0, 0, 0]}\n"
-             "  - {type: row, name: plain_row, title: Plain, width: 194, y: 144}\n"
-             "  - {type: rect, name: rim, width: 40, height: 40, border_width: 2, border_side: "
+             "  - row:\n"
+             "      name: room\n"
+             "      title: Status\n"
+             "      symbol: none\n"
+             "      width: 194\n"
+             "      y: 96\n"
+             "      children:\n"
+             "        - bulb: {name: room_bulb, v_align: center, margin: [12, 0, 0, 0]}\n"
+             "  - row: {name: plain_row, title: Plain, width: 194, y: 144}\n"
+             "  - rect: {name: rim, width: 40, height: 40, border_width: 2, border_side: "
              "left}\n"));
     TEST_ASSERT_EQUAL_UINT16(9, slide.build(rig.parent, layout, context));
     run(STEP_MS);
@@ -1277,29 +1335,29 @@ void testMenu() {
 void testScroll() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - type: stack\n"
-                          "    name: fixed\n"
-                          "    width: 100\n"
-                          "    height: 60\n"
-                          "    scroll: arrows\n"
-                          "    widgets:\n"
-                          "      - {type: rect, width: 40, height: 50}\n"
-                          "      - {type: rect, width: 40, height: 50}\n"
-                          "  - {type: stack, name: fits, x: 200, scroll: bar, widgets: [{type: "
-                          "rect, width: 10, height: 10}]}\n"
-                          "  - type: card\n"
-                          "    name: card\n"
-                          "    width: 200\n"
-                          "    h_align: center\n"
-                          "    v_align: center\n"
-                          "    widgets:\n"
-                          "      - type: stack\n"
-                          "        name: grows\n"
-                          "        width: 100%\n"
-                          "        scroll: bar\n"
-                          "        widgets:\n"
-                          "          - {type: rect, width: 40, height: 300}\n"));
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - stack:\n"
+                          "      name: fixed\n"
+                          "      width: 100\n"
+                          "      height: 60\n"
+                          "      scroll: arrows\n"
+                          "      children:\n"
+                          "        - rect: {width: 40, height: 50}\n"
+                          "        - rect: {width: 40, height: 50}\n"
+                          "  - stack: {name: fits, x: 200, scroll: bar, children: [{rect: "
+                          "{width: 10, height: 10}}]}\n"
+                          "  - card:\n"
+                          "      name: card\n"
+                          "      width: 200\n"
+                          "      h_align: center\n"
+                          "      v_align: center\n"
+                          "      children:\n"
+                          "        - stack:\n"
+                          "            name: grows\n"
+                          "            width: 100%\n"
+                          "            scroll: bar\n"
+                          "            children:\n"
+                          "              - rect: {width: 40, height: 300}\n"));
     slide.build(rig.parent, layout, context);
     run(STEP_MS);
     lv_obj_t* fixed = slide.object("fixed");
@@ -1454,26 +1512,26 @@ void testPage() {
     Context context;
     Rig rig;
     TEST_ASSERT_TRUE(
-        read("widgets:\n"
-             "  - type: header\n"
-             "    name: header\n"
-             "    title: STATUS\n"
-             "    centered: false\n"
-             "    widgets:\n"
-             "      - {type: header_button, name: back, symbol: left}\n"
-             "      - {type: header_button, name: count, side: right, symbol: warning, "
+        read("page:\n"
+             "  - header:\n"
+             "      name: header\n"
+             "      title: STATUS\n"
+             "      centered: false\n"
+             "      children:\n"
+             "        - header_button: {name: back, symbol: left}\n"
+             "        - header_button: {name: count, side: right, symbol: warning, "
              "text: \"3\", color: amber}\n"
-             "      - {type: label, name: total, text: \"8\", h_align: center, v_align: center}\n"
-             "  - {type: tile, name: tile, tone: fault, width: 100, height: 44, y: 50}\n"
-             "  - type: plaque\n"
-             "    name: plaque\n"
-             "    y: 100\n"
-             "    width: 200\n"
-             "    padding: [30, 0, 0, 0]\n"
-             "    widgets:\n"
-             "      - {type: bulb, name: bulb, floating: true, x: 4, y: 2}\n"
-             "      - {type: label, name: line, text: Config}\n"
-             "  - {type: scroll_list, name: list, y: 46, height: 194}\n"));
+             "        - label: {name: total, text: \"8\", h_align: center, v_align: center}\n"
+             "  - tile: {name: tile, tone: fault, width: 100, height: 44, y: 50}\n"
+             "  - plaque:\n"
+             "      name: plaque\n"
+             "      y: 100\n"
+             "      width: 200\n"
+             "      padding: [30, 0, 0, 0]\n"
+             "      children:\n"
+             "        - bulb: {name: bulb, floating: true, x: 4, y: 2}\n"
+             "        - label: {name: line, text: Config}\n"
+             "  - scroll_list: {name: list, y: 46, height: 194}\n"));
     TEST_ASSERT_EQUAL_UINT16(9, slide.build(rig.parent, layout, context));
     run(STEP_MS);
     lv_obj_t* band = lv_obj_get_child(slide.object("header"), 0);
@@ -1520,15 +1578,15 @@ void testPage() {
 // a widget without either the standard font, or LVGL's font of the symbols for a header button and
 // a label of a symbol alone. A size its font does not come in is reported with the sizes it does.
 void testFonts() {
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: label, font: display, size: 30}\n"
-                          "  - {type: label, font: mono}\n"
-                          "  - {type: label, size: 16}\n"
-                          "  - {type: label, text: plain}\n"
-                          "  - {type: label, symbol: left}\n"
-                          "  - {type: label, symbol: left, font: text}\n"
-                          "  - {type: tag, font: display, size: 9}\n"
-                          "  - {type: lettering, font: display}\n"));
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - label: {font: display, size: 30}\n"
+                          "  - label: {font: mono}\n"
+                          "  - label: {size: 16}\n"
+                          "  - label: {text: plain}\n"
+                          "  - label: {symbol: left}\n"
+                          "  - label: {symbol: left, font: text}\n"
+                          "  - tag: {font: display, size: 9}\n"
+                          "  - lettering: {font: display}\n"));
     TEST_ASSERT_EQUAL_PTR(&archivo_black_30, layout[0].font);
     TEST_ASSERT_EQUAL_PTR(&jetbrains_mono_bold_16, layout[1].font);
     TEST_ASSERT_EQUAL_PTR(&montserrat_bold_16, layout[2].font);
@@ -1538,10 +1596,10 @@ void testFonts() {
     TEST_ASSERT_EQUAL_PTR(&archivo_black_9, layout[6].font);
     TEST_ASSERT_EQUAL_PTR(&archivo_black_14, layout[7].font);
 
-    TEST_ASSERT_FALSE(read("widgets:\n"
-                           "  - {type: label, font: mono, size: 14}\n"
-                           "  - {type: label, size: 9}\n"
-                           "  - {type: label, font: text, size: big}\n"));
+    TEST_ASSERT_FALSE(read("page:\n"
+                           "  - label: {font: mono, size: 14}\n"
+                           "  - label: {size: 9}\n"
+                           "  - label: {font: text, size: big}\n"));
     TEST_ASSERT_EQUAL_UINT8(3, problems.count);
     expectProblem(0, 2, 0, "size of mono is one of 12, 16, 20");
     expectProblem(1, 2 + 1, 0, "size of text_bold is one of 12, 14, 16");
@@ -1554,19 +1612,19 @@ void testFonts() {
 // takes, and an alignment inside a stack's flow are each reported, while a floating widget and a
 // grid's cell align.
 void testLayoutMistakes() {
-    TEST_ASSERT_FALSE(read("widgets:\n"                                                 // 1
-                           "  - {type: rect, margin: [1, 2, 3]}\n"                      // 2
-                           "  - {type: rect, padding: [1, x]}\n"                        // 3
-                           "  - {type: stack, columns: 2}\n"                            // 4
-                           "  - {type: stack, flow: grid, columns: 7}\n"                // 5
-                           "  - type: stack\n"                                          // 6
-                           "    widgets:\n"                                             // 7
-                           "      - {type: rect, h_align: center}\n"                    // 8
-                           "      - {type: rect, v_align: stretch, floating: true}\n"   // 9
-                           "  - type: stack\n"                                          // 10
-                           "    flow: grid\n"                                           // 11
-                           "    widgets:\n"                                             // 12
-                           "      - {type: rect, h_align: stretch}\n"));                // 13
+    TEST_ASSERT_FALSE(read("page:\n"                                                // 1
+                           "  - rect: {margin: [1, 2, 3]}\n"                        // 2
+                           "  - rect: {padding: [1, x]}\n"                          // 3
+                           "  - stack: {columns: 2}\n"                              // 4
+                           "  - stack: {flow: grid, columns: 7}\n"                  // 5
+                           "  - stack:\n"                                           // 6
+                           "      children:\n"                                      // 7
+                           "        - rect: {h_align: center}\n"                    // 8
+                           "        - rect: {v_align: stretch, floating: true}\n"   // 9
+                           "  - stack:\n"                                           // 10
+                           "      flow: grid\n"                                     // 11
+                           "      children:\n"                                      // 12
+                           "        - rect: {h_align: stretch}\n"));                // 13
     TEST_ASSERT_EQUAL_UINT8(5, problems.count);
     expectProblem(0, 2, 0,
                   "margin is one number, [left and right, top and bottom] or four numbers");
@@ -1587,32 +1645,31 @@ void testLayoutMistakes() {
 void testPlacement() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(
-        read("widgets:\n"
-             "  - type: rect\n"
-             "    width: 200\n"
-             "    height: 100\n"
-             "    padding: 10\n"
-             "    widgets:\n"
-             "      - {type: rect, name: corner, width: 20, height: 10, h_align: right, "
-             "v_align: bottom, margin: [0, 0, 5, 6]}\n"
-             "      - {type: rect, name: middle, width: 20, height: 10, h_align: "
-             "center, margin: [10, 4, 0, 0]}\n"
-             "      - {type: rect, name: wide, height: 10, h_align: stretch, margin: "
-             "[3, 0, 7, 0]}\n"
-             "      - {type: rect, name: full, height: 10, h_align: stretch, y: 50}\n"
-             "  - type: stack\n"
-             "    flow: grid\n"
-             "    columns: 2\n"
-             "    gap: 4\n"
-             "    width: 100\n"
-             "    y: 120\n"
-             "    widgets:\n"
-             "      - {type: rect, name: first, height: 10, h_align: stretch}\n"
-             "      - {type: rect, name: aside, width: 5, height: 5, floating: true}\n"
-             "      - {type: rect, name: second, width: 20, height: 10, h_align: right}\n"
-             "      - {type: rect, name: third, width: 20, height: 10, margin: [2, 0, 0, "
-             "0]}\n"));
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - rect:\n"
+                          "      width: 200\n"
+                          "      height: 100\n"
+                          "      padding: 10\n"
+                          "      children:\n"
+                          "        - rect: {name: corner, width: 20, height: 10, h_align: right, "
+                          "v_align: bottom, margin: [0, 0, 5, 6]}\n"
+                          "        - rect: {name: middle, width: 20, height: 10, h_align: "
+                          "center, margin: [10, 4, 0, 0]}\n"
+                          "        - rect: {name: wide, height: 10, h_align: stretch, margin: "
+                          "[3, 0, 7, 0]}\n"
+                          "        - rect: {name: full, height: 10, h_align: stretch, y: 50}\n"
+                          "  - stack:\n"
+                          "      flow: grid\n"
+                          "      columns: 2\n"
+                          "      gap: 4\n"
+                          "      width: 100\n"
+                          "      y: 120\n"
+                          "      children:\n"
+                          "        - rect: {name: first, height: 10, h_align: stretch}\n"
+                          "        - rect: {name: aside, width: 5, height: 5, floating: true}\n"
+                          "        - rect: {name: second, width: 20, height: 10, h_align: right}\n"
+                          "        - rect: {name: third, width: 20, height: 10, margin: [2, 0, 0, "
+                          "0]}\n"));
     slide.build(rig.parent, layout, context);
     run(STEP_MS);
     const auto at = [](const char* name) {
@@ -1704,16 +1761,16 @@ static bool readContracted(const char* yaml) {
 // contract: a host's layout read with its view's contract reports a widget it lacks, an action no
 // widget names and an on_press that names none of the actions, and a layout that meets it reads.
 void testContract() {
-    const char* lacking = "widgets:\n"
-                          "  - {type: button, name: button, on_press: go}\n"
-                          "  - {type: label, name: other, on_press: stop}\n";
+    const char* lacking = "page:\n"
+                          "  - button: {name: button, on_press: go}\n"
+                          "  - label: {name: other, on_press: stop}\n";
     TEST_ASSERT_FALSE(readContracted(lacking));
     TEST_ASSERT_EQUAL_UINT8(1, problems.count);
     expectProblem(0, 1, 0, "the view needs a widget named title");
     TEST_ASSERT_FALSE(SlideReader::meets(layout, CONTRACT));
-    const char* halting = "widgets:\n"
-                          "  - {type: button, name: button, on_press: go}\n"
-                          "  - {type: label, name: title, on_press: halt}\n";
+    const char* halting = "page:\n"
+                          "  - button: {name: button, on_press: go}\n"
+                          "  - label: {name: title, on_press: halt}\n";
     TEST_ASSERT_FALSE(readContracted(halting));
     TEST_ASSERT_EQUAL_UINT8(2, problems.count);
     expectProblem(0, 3, 0, "on_press \"halt\" is none of the view's actions");
@@ -1722,9 +1779,9 @@ void testContract() {
     // Without a contract, on_press takes any name.
     TEST_ASSERT_TRUE(read(halting));
     TEST_ASSERT_EQUAL_UINT8(0, problems.count);
-    const char* meeting = "widgets:\n"
-                          "  - {type: button, name: button, on_press: go}\n"
-                          "  - {type: label, name: title, on_press: stop}\n";
+    const char* meeting = "page:\n"
+                          "  - button: {name: button, on_press: go}\n"
+                          "  - label: {name: title, on_press: stop}\n";
     TEST_ASSERT_TRUE(readContracted(meeting));
     TEST_ASSERT_EQUAL_UINT8(0, problems.count);
     TEST_ASSERT_EQUAL_STRING("stop", layout.named("title")->onPress);
@@ -1754,29 +1811,29 @@ static bool readBoxed(const char* yaml) {
 // without it, a content on another widget and a file that does not fit are mistakes, and the
 // layout then does not meet the contract.
 void testContent() {
-    const char* boxed = "widgets:\n"
-                        "  - {type: button, name: button, on_press: go}\n"
-                        "  - {type: label, name: title, on_press: stop}\n"
-                        "  - {type: rect, name: box, content: box-file}\n";
+    const char* boxed = "page:\n"
+                        "  - button: {name: button, on_press: go}\n"
+                        "  - label: {name: title, on_press: stop}\n"
+                        "  - rect: {name: box, content: box-file}\n";
     TEST_ASSERT_TRUE(readBoxed(boxed));
     TEST_ASSERT_EQUAL_UINT8(0, problems.count);
     TEST_ASSERT_EQUAL_STRING("box-file", layout.named("box")->content);
     TEST_ASSERT_TRUE(SlideReader::meets(layout, BOXED));
     TEST_ASSERT_NOT_NULL(SlideReader::contentOf(BOXED, "box"));
     TEST_ASSERT_NULL(SlideReader::contentOf(BOXED, "title"));
-    const char* empty = "widgets:\n"
-                        "  - {type: button, name: button, on_press: go}\n"
-                        "  - {type: label, name: title, on_press: stop, content: box-file}\n"
-                        "  - {type: rect, name: box}\n";
+    const char* empty = "page:\n"
+                        "  - button: {name: button, on_press: go}\n"
+                        "  - label: {name: title, on_press: stop, content: box-file}\n"
+                        "  - rect: {name: box}\n";
     TEST_ASSERT_FALSE(readBoxed(empty));
     TEST_ASSERT_EQUAL_UINT8(2, problems.count);
     expectProblem(0, 3, 0, "the view builds no file inside title");
     expectProblem(1, 1, 0, "the view builds a file inside box, which names it with content");
     TEST_ASSERT_FALSE(SlideReader::meets(layout, BOXED));
-    const char* wrong = "widgets:\n"
-                        "  - {type: button, name: button, on_press: go}\n"
-                        "  - {type: label, name: title, on_press: stop}\n"
-                        "  - {type: rect, name: box, content: other-file}\n";
+    const char* wrong = "page:\n"
+                        "  - button: {name: button, on_press: go}\n"
+                        "  - label: {name: title, on_press: stop}\n"
+                        "  - rect: {name: box, content: other-file}\n";
     TEST_ASSERT_FALSE(readBoxed(wrong));
     TEST_ASSERT_EQUAL_UINT8(1, problems.count);
     expectProblem(0, 4, 0, "content \"other-file\" holds nothing the view fills inside box");
@@ -1812,9 +1869,8 @@ struct Pressables : SlidePresses {
 void testCompass() {
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(
-        read("widgets:\n"
-             "  - {type: compass, name: needle, width: 90, value: 1275, x: 10, y: 20}\n"));
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - compass: {name: needle, width: 90, value: 1275, x: 10, y: 20}\n"));
     TEST_ASSERT_EQUAL_UINT16(1, slide.build(rig.parent, layout, context));
     run(STEP_MS);
     lv_obj_t* c = slide.object("needle");
@@ -1823,7 +1879,7 @@ void testCompass() {
     TEST_ASSERT_EQUAL_INT32(90, lv_obj_get_height(c));
     TEST_ASSERT_EQUAL_INT32(1275, controls::compassAngle(c));
     // an angle of a whole turn or more is a mistake
-    TEST_ASSERT_FALSE(read("widgets:\n  - {type: compass, value: 3600}\n"));
+    TEST_ASSERT_FALSE(read("page:\n  - compass: {value: 3600}\n"));
 }
 
 // A context that finds one widget in the state turn.
@@ -1840,16 +1896,16 @@ struct Turning : Context {
 void testStates() {
     Turning context;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - type: rect\n"
-                          "    name: slot\n"
-                          "    width: 40\n"
-                          "    height: 20\n"
-                          "    color: coal\n"
-                          "    states:\n"
-                          "      turn: {color: bulb, border_width: 2}\n"
-                          "    widgets:\n"
-                          "      - {type: label, name: number, text: P1, color: gold, states: "
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - rect:\n"
+                          "      name: slot\n"
+                          "      width: 40\n"
+                          "      height: 20\n"
+                          "      color: coal\n"
+                          "      states:\n"
+                          "        turn: {color: bulb, border_width: 2}\n"
+                          "      children:\n"
+                          "        - label: {name: number, text: P1, color: gold, states: "
                           "{turn: {color: cream}}}\n",
                           SlideReader::Format::SLIDE));
     TEST_ASSERT_EQUAL_UINT16(4, layout.size());
@@ -1880,12 +1936,12 @@ void testStates() {
                             hex(lv_obj_get_style_bg_color(slide.object("slot"), LV_PART_MAIN)));
     TEST_ASSERT_EQUAL_HEX32(controls::color::CREAM,
                             hex(lv_obj_get_style_text_color(slide.object("number"), LV_PART_MAIN)));
-    TEST_ASSERT_FALSE(read("widgets:\n  - {type: rect, states: {glowing: {color: bulb}}}\n",
-                           SlideReader::Format::SLIDE));
-    TEST_ASSERT_FALSE(read("widgets:\n  - {type: rect, states: {turn: {text: A}}}\n",
-                           SlideReader::Format::SLIDE));
-    TEST_ASSERT_FALSE(read("widgets:\n  - {type: rect, states: {turn: {name: other}}}\n",
-                           SlideReader::Format::SLIDE));
+    TEST_ASSERT_FALSE(
+        read("page:\n  - rect: {states: {glowing: {color: bulb}}}\n", SlideReader::Format::SLIDE));
+    TEST_ASSERT_FALSE(
+        read("page:\n  - rect: {states: {turn: {text: A}}}\n", SlideReader::Format::SLIDE));
+    TEST_ASSERT_FALSE(
+        read("page:\n  - rect: {states: {turn: {name: other}}}\n", SlideReader::Format::SLIDE));
 }
 
 // The templates of a test, the strip of players among them.
@@ -1910,35 +1966,34 @@ static bool readTemplated(const char* yaml, TestTemplates& templates,
 
 // templates: a control of a slide takes the widgets of its template in its place, with its keys
 // over the template's top widget and the template's states. A template the slide names that does
-// not exist, states on the control, a control in a template, a template of two widgets at its top
+// not exist, states on the control, a control in a template, a template of two kinds at its top
 // and a template with an animation are mistakes.
 void testTemplates() {
     // The slide keeps pointers into the template's texts, so the templates stay.
     static TestTemplates templates;
     Context context;
     Rig rig;
-    TEST_ASSERT_TRUE(
-        read("widgets:\n"
-             "  - type: stack\n"
-             "    name: players\n"
-             "    flow: row\n"
-             "    gap: 3\n"
-             "    widgets:\n"
-             "      - type: rect\n"
-             "        name: player_1\n"
-             "        width: 30\n"
-             "        height: 20\n"
-             "        states:\n"
-             "          turn: {color: bulb}\n"
-             "        widgets:\n"
-             "          - {type: label, name: score_1, text: \"{score_1}\"}\n"
-             "      - {type: rect, name: join, clickable: true, width: 30, height: 44}\n",
-             SlideReader::Format::TEMPLATE, templates.strip));
+    TEST_ASSERT_TRUE(read("template:\n"
+                          "  stack:\n"
+                          "    name: players\n"
+                          "    flow: row\n"
+                          "    gap: 3\n"
+                          "    children:\n"
+                          "      - rect:\n"
+                          "          name: player_1\n"
+                          "          width: 30\n"
+                          "          height: 20\n"
+                          "          states:\n"
+                          "            turn: {color: bulb}\n"
+                          "          children:\n"
+                          "            - label: {name: score_1, text: \"{score_1}\"}\n"
+                          "      - rect: {name: join, clickable: true, width: 30, height: 44}\n",
+                          SlideReader::Format::TEMPLATE, templates.strip));
     TEST_ASSERT_EQUAL_UINT16(5, templates.strip.size());
 
-    TEST_ASSERT_TRUE(readTemplated("widgets:\n"
-                                   "  - {type: label, text: A}\n"
-                                   "  - {type: players, h_align: right, y: 10}\n",
+    TEST_ASSERT_TRUE(readTemplated("page:\n"
+                                   "  - label: {text: A}\n"
+                                   "  - players: {h_align: right, y: 10}\n",
                                    templates));
     TEST_ASSERT_EQUAL_UINT16(6, layout.size());
     const SlideWidget* strip = layout.named(players::STRIP);
@@ -1959,37 +2014,36 @@ void testTemplates() {
     TEST_ASSERT_EQUAL_INT32(10, lv_obj_get_y(s));
     TEST_ASSERT_EQUAL_INT32(44, lv_obj_get_height(slide.object(players::JOIN)));
 
-    TEST_ASSERT_FALSE(readTemplated("widgets:\n  - {type: players, template: other}\n", templates));
-    TEST_ASSERT_FALSE(
-        readTemplated("widgets:\n  - {type: players, states: {turn: {x: 2}}}\n", templates));
-    TEST_ASSERT_FALSE(read("widgets:\n  - {type: players}\n", SlideReader::Format::SLIDE));
-    TEST_ASSERT_FALSE(readTemplated("widgets:\n  - type: stack\n    widgets:\n"
-                                    "      - {type: players}\n",
+    TEST_ASSERT_FALSE(readTemplated("page:\n  - players: {template: other}\n", templates));
+    TEST_ASSERT_FALSE(readTemplated("page:\n  - players: {states: {turn: {x: 2}}}\n", templates));
+    TEST_ASSERT_FALSE(read("page:\n  - players: {}\n", SlideReader::Format::SLIDE));
+    TEST_ASSERT_FALSE(readTemplated("template:\n  stack:\n    children:\n"
+                                    "      - players: {}\n",
                                     templates, SlideReader::Format::TEMPLATE));
-    TEST_ASSERT_FALSE(
-        read("widgets:\n  - {type: rect}\n  - {type: rect}\n", SlideReader::Format::TEMPLATE));
-    TEST_ASSERT_FALSE(read("widgets:\n"
-                           "  - type: rect\n"
-                           "    widgets:\n"
-                           "      - {type: animation, frames: [a.bin], frame_ms: 10}\n",
+    TEST_ASSERT_FALSE(read("template:\n  rect: {}\n  label: {}\n", SlideReader::Format::TEMPLATE));
+    expectProblem(0, 1, 0, "a widget is one kind with its keys");
+    TEST_ASSERT_FALSE(read("template:\n"
+                           "  rect:\n"
+                           "    children:\n"
+                           "      - animation: {frames: [a.bin], frame_ms: 10}\n",
                            SlideReader::Format::TEMPLATE));
 }
 
 void testPressable() {
     TwoItems items;
     Rig rig;
-    TEST_ASSERT_TRUE(read("widgets:\n"
-                          "  - {type: button, name: top, on_press: go}\n"
-                          "  - type: stack\n"
-                          "    name: column\n"
-                          "    widgets:\n"
-                          "      - type: rect\n"
-                          "        name: entry\n"
-                          "        repeat: entries\n"
-                          "        on_press: pick\n"
-                          "        widgets:\n"
-                          "          - {type: label, name: inner, text: A, on_press: tap}\n"
-                          "  - {type: label, name: plain, text: B}\n"));
+    TEST_ASSERT_TRUE(read("page:\n"
+                          "  - button: {name: top, on_press: go}\n"
+                          "  - stack:\n"
+                          "      name: column\n"
+                          "      children:\n"
+                          "        - rect:\n"
+                          "            name: entry\n"
+                          "            repeat: entries\n"
+                          "            on_press: pick\n"
+                          "            children:\n"
+                          "              - label: {name: inner, text: A, on_press: tap}\n"
+                          "  - label: {name: plain, text: B}\n"));
     Pressables presses;
     slide.build(rig.parent, layout, items, &presses);
     TEST_ASSERT_EQUAL_UINT8(5, presses.count);
@@ -2012,6 +2066,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testRead);
     RUN_TEST(testMistakes);
+    RUN_TEST(testRoots);
     RUN_TEST(testRoom);
     RUN_TEST(testFrameRoom);
     RUN_TEST(testMoveWidgets);

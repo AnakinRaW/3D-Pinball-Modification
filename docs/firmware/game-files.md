@@ -88,9 +88,20 @@ A combo is a run of shots, each hit within a set time of the one before. `combos
 
 ## Screen
 
-A slide lists widgets such as labels, pictures and videos, each with its place on the screen. A slide can also hold the [host's controls](host-screens.md#controls), such as its buttons and cards. A widget names its color from the [host's palette](host-screens.md#colors), such as `gold`. A label names one of the host's fonts. A label shows variables in braces, such as `"{score}"`, and follows their changes. A mode names its slide by the file, such as `slide: jackpot.yml`, and the loader takes it from `slides/`. The overlay `slides/overlay.yml` stays over every slide. The background `slides/background.yml` lies behind every slide. A slide is transparent where it has no widget, so the background shows through there. A game takes touches as `screen_tapped` and `screen_held`. A swipe from the right edge belongs to the [host](game-abstraction.md#what-the-host-expects-of-a-game).
+A slide lists widgets such as labels, pictures and videos, each with its place on the screen. The file holds them under `page`. A widget names its kind as its key and holds its keys below that, and a widget that holds further widgets lists them under `children`:
 
-The widget `players` shows the players with their scores and + PLAYER, which adds a player as `player.add` does. It takes its widgets from a template, a file in the slide format, which the key `template` names. The firmware carries [`templates/players.yml`](../../firmware/src/resources/templates/players.yml) and [`templates/players-turn.yml`](../../firmware/src/resources/templates/players-turn.yml). A game's `templates/<name>.yml` replaces the firmware's template of that name or adds a new one. The names and values a template uses stand in [`players-widget.h`](../../firmware/src/components/players-widget.h). A widget's `states` lists the keys that change in a state, such as `turn`.
+```yaml
+page:
+  - label: {text: "{score}", font: display, color: gold}
+  - stack:
+      flow: row
+      children:
+        - players: {template: players-turn}
+```
+
+A slide can also hold the [host's controls](host-screens.md#controls), such as its buttons and cards. A widget names its color from the [host's palette](host-screens.md#colors), such as `gold`. A label names one of the host's fonts. A label shows variables in braces, such as `"{score}"`, and follows their changes. A mode names its slide by the file, such as `slide: jackpot.yml`, and the loader takes it from `slides/`. The overlay `slides/overlay.yml` stays over every slide. The background `slides/background.yml` lies behind every slide. A slide is transparent where it has no widget, so the background shows through there. A game takes touches as `screen_tapped` and `screen_held`. A swipe from the right edge belongs to the [host](game-abstraction.md#what-the-host-expects-of-a-game).
+
+The widget `players` shows the players with their scores and + PLAYER, which adds a player as `player.add` does. It takes its widgets from a template, which the key `template` names, as in the example above. A template file holds one widget under `template` in place of the list under `page`. The firmware carries [`templates/players.yml`](../../firmware/src/resources/templates/players.yml) and [`templates/players-turn.yml`](../../firmware/src/resources/templates/players-turn.yml). A game's `templates/<name>.yml` replaces the firmware's template of that name or adds a new one. The names and values a template uses stand in [`players-widget.h`](../../firmware/src/components/players-widget.h). A widget's `states` lists the keys that change in a state, such as `turn`.
 
 The player works the screen by touch or with the flipper buttons. A button raises `button.<name>.pressed` when the player presses it. A slide can hold a choice, a row of options the player picks from, such as the next mode. While the choice is open, the flipper buttons move the [focus](components/screen.md#flipper-buttons) over its options. A press of both picks the focused option as a tap does. An option shows a text or a picture. A condition can hold an option back. The choice raises `choice.<name>.picked` with the option the player picked as its source and its value, counted from 0. Once its time has run out, it picks its default option. A game that lets the player choose holds the ball in the scoop until the choice is made.
 

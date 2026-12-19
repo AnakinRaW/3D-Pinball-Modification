@@ -1,5 +1,5 @@
-widgets:
-  - {type: label, text: "STAKE {dice_stake} GOLD", font: display, size: 12, color: gold, h_align: center, y: 30}
-  - {type: button, name: higher, text: HIGHER, h_align: center, y: 90}
-  - {type: button, name: lower, text: LOWER, h_align: center, y: 140}
-  - {type: button, name: walk, text: WALK AWAY, h_align: center, y: 190}
+page:
+  - label: {text: "STAKE {dice_stake} GOLD", font: display, size: 12, color: gold, h_align: center, y: 30}
+  - button: {name: higher, text: HIGHER, h_align: center, y: 90}
+  - button: {name: lower, text: LOWER, h_align: center, y: 140}
+  - button: {name: walk, text: WALK AWAY, h_align: center, y: 190}
