@@ -250,6 +250,8 @@ private:
     bool lineNames(uint8_t object) const;
     bool cardNames(const char* word) const;
     void reportObjects();
+    /// Warns where a shot of the game takes the event of a shot the machine offers.
+    void reportTwin(uint8_t shot);
     void reportVariables();
     void reportUnused();
     void reportFiles();

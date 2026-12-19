@@ -14,7 +14,7 @@ sequences:
   league_super: {events: [counter.league_j.done, shot.scoop.hit], within: 30s}
 steps:
   - {text: "The first green ramp of a game starts tryouts. {trials.target} ramps raise the rank up to 4.", shots: [green], object: trials}
-  - {text: "Tryouts done, or three sea lion spins, start a match of {match.timeout}. The blue ramp wins it.", shots: [whirlpool, blue], object: caught}
+  - {text: "Tryouts done, or three sea lion spins, start a match of {match.timeout}. The blue ramp wins it.", shots: [sea_lion, blue], object: caught}
   - {text: "Three won matches start the league multiball with a second ball.", shots: [scoop]}
   - {text: "Each ramp is a jackpot. {league_j.target} jackpots light the super jackpot at the scoop.", shots: [ramps], object: league_j}
   - {text: "The super jackpot within {league_super.time} pays 8,000,000 times the rank and the league token.", shots: [scoop], object: league_super}

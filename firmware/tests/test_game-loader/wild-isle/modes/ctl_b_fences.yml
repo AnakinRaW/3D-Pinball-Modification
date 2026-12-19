@@ -1,10 +1,10 @@
 priority: 42
 title: Fences
-about: Four orbits or spinner shots in thirty seconds close the fences.
+about: Four orbits or sea lion shots in thirty seconds close the fences.
 group: ctl
 timeout: 30s
 counters:
-  fences: {events: [shot.orbit.hit, shot.spinner.hit], target: 4}
+  fences: {events: [shot.orbit.hit, shot.sea_lion.hit], target: 4}
 on:
   mode.ctl_b_fences.started: light orbit blue
   counter.fences.counted: score += 200000 * event.value

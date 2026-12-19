@@ -46,28 +46,11 @@ champions:
 intro:
   do: played += 1
 
-shots:
-  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane}
-  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane}
-  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane}
-  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, from: right}
-  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, from: left}
-  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, from: left}
-  scoop: {event: ball_in_scoop, lamp: scoop, place: ball-scoop, title: Scoop, from: right}
-  spinner: {event: sea_lion_shot, lamp: arrow_left_outer, place: sea-lion, title: Spinner, from: right}
-  orbit: {event: orbit_passed, title: Orbit}
-  chest_l: {event: "target_hit:1", lamp: target_left, title: Left target}
-  chest_r: {event: "target_hit:2", lamp: target_right, title: Right target}
-  in_1: {event: "inlane_passed:1", lamp: inlane_left_outer, title: Left outer inlane}
-  in_2: {event: "inlane_passed:2", lamp: inlane_left_inner, title: Left inner inlane}
-  in_3: {event: "inlane_passed:3", lamp: inlane_right_inner, title: Right inner inlane}
-  in_4: {event: "inlane_passed:4", lamp: inlane_right_outer, title: Right outer inlane}
 
 groups:
-  top_lanes: [lane_1, lane_2, lane_3]
-  skulls: [green, blue, red, spinner, orbit]
-  majors: [green, blue, red, scoop, spinner, orbit]
-  chest: [chest_l, chest_r]
+  skulls: [green, blue, red, sea_lion, orbit]
+  majors: [green, blue, red, scoop, sea_lion, orbit]
+  chest: [target_left, target_right]
 
 combos:
   t_gb: {shots: [green, blue], within: 3s, ordered: true}
@@ -75,12 +58,12 @@ combos:
   t_go: {shots: [green, orbit], within: 3s, ordered: true}
   t_bg: {shots: [blue, green], within: 3s, ordered: true}
   t_br: {shots: [blue, red], within: 3s, ordered: true}
-  t_bs: {shots: [blue, spinner], within: 3s, ordered: true}
+  t_bs: {shots: [blue, sea_lion], within: 3s, ordered: true}
   t_rg: {shots: [red, green], within: 3s, ordered: true}
   t_rb: {shots: [red, blue], within: 3s, ordered: true}
   t_ro: {shots: [red, orbit], within: 3s, ordered: true}
-  t_sg: {shots: [spinner, green], within: 3s, ordered: true}
-  t_so: {shots: [spinner, orbit], within: 3s, ordered: true}
+  t_sg: {shots: [sea_lion, green], within: 3s, ordered: true}
+  t_so: {shots: [sea_lion, orbit], within: 3s, ordered: true}
   t_og: {shots: [orbit, green], within: 3s, ordered: true}
 
 card:

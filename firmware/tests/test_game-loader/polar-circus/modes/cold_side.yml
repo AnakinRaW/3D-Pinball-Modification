@@ -39,7 +39,7 @@ on:
     - "cold_awards += 1"
     - "light_random main amber"
     - "raise cold_side_check"
-  "shot.whirlpool.collected":
+  "shot.sea_lion.collected":
     - "score += queen_total / 20 * (1 + mode.queen.running)"
     - "cold_awards += 1"
     - "light_random main amber"

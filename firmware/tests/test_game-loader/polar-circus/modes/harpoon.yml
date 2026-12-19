@@ -38,7 +38,7 @@ on:
     - "harpoon_x2[6] = 1"
     - "stop"
   "mode.harpoon.started{harpoon_x2[7] == 0}":
-    - "light whirlpool white"
-  "shot.whirlpool.collected":
+    - "light sea_lion white"
+  "shot.sea_lion.collected":
     - "harpoon_x2[7] = 1"
     - "stop"

@@ -1,36 +1,38 @@
-// The game's shots on the playfield. Each shot of game.yml stands as a ring at its place with its
-// name. With + Shot on, a click on a part the ball aims at makes a shot, whose event and lamp come
-// from the machine. While a mode's file is open, the rings show what the mode does: the shots it
+// The game's shots on the playfield. Each machine shot the game names and each shot of game.yml stands
+// as a ring at its place with its name. With + Shot on, a click on a part the ball aims at opens the
+// entry of the machine's shot there in game.yml, which overrides its keys. While a mode's file is open, the rings show what the mode does: the shots it
 // lights in amber with their color and effect, and the shot whose collection starts it in blue. Every
 // other part the ball aims at stands as well: dashed where a mode takes its event without a shot, such
 // as a bumper or a bell, which a click opens at that line, and faint where the game leaves it alone.
 import { Drawing } from "../../../Drawing";
 import type { Panel } from "../../tabs";
 import { addingShot, fileView, openAt, openEntry, openFile, openPath } from "./rules-state";
-import { machineShots, pointOf, shotOfPart, useOfEvent } from "./shot-parts";
+import { gameShots, machineShots, pointOf, shotOfPart, useOfEvent, type GameShot } from "./shot-parts";
 import { setFile, workspace } from "./workspace";
 import { bare } from "./flow";
 import { handlersOf, keysOf, setIn, valueOf } from "./yaml-edit";
-
-interface ShotEntry {
-  name: string;
-  event?: string;
-  lamp?: string;
-  place?: string;
-}
 
 const RING = 11; // mm, a shot's ring
 const PART_RING = 7; // mm, the ring of a part no shot names
 const LABEL = 8; // mm, the text of its name
 
-// Gets the shots of game.yml by their names.
-export function shotsOf(gameYml: string): ShotEntry[] {
-  return keysOf(gameYml, ["shots"]).map((name) => {
+// Gets the shots of a game: the machine's it names, with what game.yml overrides, and those game.yml
+// adds.
+export function shotsOf(files: Record<string, string>): GameShot[] {
+  const gameYml = files["game.yml"] ?? "";
+  const entryOf = (name: string) => {
     const v = valueOf(gameYml, ["shots", name]);
-    const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-    const text = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : undefined);
-    return { name, event: text("event"), lamp: text("lamp"), place: text("place") };
-  });
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  };
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : typeof v === "string" ? [v] : []);
+  const shotsIn = (v: unknown) => (Array.isArray(v) ? v.map((x) => list((x as Record<string, unknown> | null)?.shots)) : []);
+  const groups = valueOf(gameYml, ["groups"]);
+  const lists = [
+    ...Object.values(groups && typeof groups === "object" ? (groups as Record<string, unknown>) : {}).map(list),
+    ...shotsIn(valueOf(gameYml, ["card"])),
+    ...Object.entries(files).flatMap(([p, t]) => (p.startsWith("modes/") ? shotsIn(valueOf(t, ["steps"])) : [])),
+  ];
+  return gameShots(files, entryOf, keysOf(gameYml, ["shots"]), lists);
 }
 
 // Gets the shots and groups a mode lights, with the light's words, the lamps its lamps key keeps lit
@@ -59,18 +61,10 @@ export function modeMarks(modeYml: string): { lit: Map<string, string>; lamps: M
   return { lit, lamps, starts };
 }
 
-// Gets the first free name of a new shot.
-function freeShot(base: string, taken: string[]): string {
-  for (let i = 1; ; i++) {
-    const name = i === 1 ? base : `${base}_${i}`;
-    if (!taken.includes(name)) return name;
-  }
-}
-
 export function ShotsView({ model, state }: Panel) {
   const w = workspace.value!;
   const game = w.files["game.yml"] ?? "";
-  const shots = shotsOf(game);
+  const shots = shotsOf(w.files);
   const path = openPath.value;
   const picked = path === "game.yml" && openEntry.value[0] === "shots" ? (openEntry.value[1] as string | undefined) : undefined;
   const mode = path.startsWith("modes/") ? modeMarks(w.files[path] ?? "") : null;
@@ -87,21 +81,19 @@ export function ShotsView({ model, state }: Panel) {
     const found = shotOfPart(id);
     if (addingShot.value) {
       if (!found) return true;
-      const name = freeShot(found.name, shots.map((s) => s.name));
-      const entry: Record<string, string> = { event: found.event, title: found.title };
-      if (found.lamp) entry.lamp = found.lamp;
-      setFile("game.yml", setIn(game, ["shots", name], entry));
-      openFile("game.yml", ["shots", name]);
+      if (!keysOf(game, ["shots"]).includes(found.name)) setFile("game.yml", setIn(game, ["shots", found.name], { title: found.title }));
+      openFile("game.yml", ["shots", found.name]);
       fileView.value = "form";
       addingShot.value = false;
       return true;
     }
-    const hit = found ? shots.find((s) => s.event === found.event) : undefined;
+    const hit = found ? shots.find((s) => s.event === found.event && s.entry) : undefined;
     if (hit) {
       openFile("game.yml", ["shots", hit.name]);
       return true;
     }
-    const use = found ? useOfEvent(w.files, found.event) : null;
+    // a machine shot the game names without an entry opens at the first line that names it
+    const use = found ? (useOfEvent(w.files, found.event) ?? (shots.some((s) => s.name === found.name) ? useOfEvent(w.files, found.name) : null)) : null;
     if (use) {
       openAt(use.path, use.line);
       return true;

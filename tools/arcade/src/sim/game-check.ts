@@ -52,6 +52,7 @@ export interface RuleObject {
   toLine: string | null; // a hurry-up's end value as an expression
   repeat: boolean;
   flag: boolean; // a sequence's or a combo's order, a shot that stays lit
+  machine: boolean; // a shot or a group the machine config offers
   event: string | null; // the event that hits a shot, a choice's default option
   lamp: string | null;
   order: "listed" | "shuffled" | "weighted";

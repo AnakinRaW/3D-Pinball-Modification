@@ -84,6 +84,34 @@ solenoid:
     "1": 50
     "2": 50
     "3": 100
+# The places on the playfield a player aims at, which every game takes by their names.
+shots:
+  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane, place: diffuser-top-lane-1}
+  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane, place: diffuser-top-lane-2}
+  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane, place: diffuser-top-lane-3}
+  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, place: arrow-left-inner, from: right}
+  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, place: arrow-center, from: left}
+  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, place: arrow-right, from: left}
+  scoop: {event: ball_in_scoop, lamp: scoop, title: Scoop, place: ball-scoop, from: right}
+  sea_lion: {event: sea_lion_shot, lamp: arrow_left_outer, title: Sea lion, place: sea-lion, from: right}
+  orbit: {event: orbit_passed, title: Orbit, place: ir-orbit-top}
+  target_left: {event: "target_hit:1", lamp: target_left, title: Left target, place: target-left}
+  target_right: {event: "target_hit:2", lamp: target_right, title: Right target, place: target-right}
+  inlane_1: {event: "inlane_passed:1", lamp: inlane_left_outer, title: Left outer inlane, place: diffuser-inlane-left-outer}
+  inlane_2: {event: "inlane_passed:2", lamp: inlane_left_inner, title: Left inner inlane, place: diffuser-inlane-left-inner}
+  inlane_3: {event: "inlane_passed:3", lamp: inlane_right_inner, title: Right inner inlane, place: diffuser-inlane-right-inner}
+  inlane_4: {event: "inlane_passed:4", lamp: inlane_right_outer, title: Right outer inlane, place: diffuser-inlane-right-outer}
+  bumper_1: {event: "bumper_hit:1", title: Bumper 1, place: bumper-1}
+  bumper_2: {event: "bumper_hit:2", title: Bumper 2, place: bumper-2}
+  bumper_3: {event: "bumper_hit:3", title: Bumper 3, place: bumper-3}
+  bell_top: {event: "bell_hit:1", title: Top bell, place: bell-top}
+  bell_right: {event: "bell_hit:2", title: Right bell, place: bell-right}
+# A suggestion of groups, which a game takes by their names, overrides or leaves alone.
+shot_groups:
+  top_lanes: [lane_1, lane_2, lane_3]
+  ramps: [green, blue, red]
+  targets: [target_left, target_right]
+  inlanes: [inlane_1, inlane_2, inlane_3, inlane_4]
 touch:
   left_edge: 327
   right_edge: 1

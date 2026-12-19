@@ -1,11 +1,11 @@
 priority: 60
 group: final
 title: Desert Final
-about: Alternate the green ramp and the spinner over nine shots. Targets raise every award.
+about: Alternate the green ramp and the sea lion over nine shots. Targets raise every award.
 stop_on: [multiball.ended]
 done_when: step >= 9
 on:
   mode.final_c.started: [step = 0, rescue_value = 1000000, ball.add, light green amber]
-  "shot.green.collected{step % 2 == 0}": [step += 1, score += rescue_value, light spinner amber]
-  "shot.spinner.collected{step % 2 == 1}": [step += 1, score += rescue_value, light green amber]
+  "shot.green.collected{step % 2 == 0}": [step += 1, score += rescue_value, light sea_lion amber]
+  "shot.sea_lion.collected{step % 2 == 1}": [step += 1, score += rescue_value, light green amber]
   target_hit: rescue_value += 250000

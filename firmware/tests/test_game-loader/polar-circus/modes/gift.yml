@@ -23,39 +23,39 @@ on:
     - "score += 3000000"
     - "gift_stage = 2"
     - "unlight main"
-    - "light whirlpool"
+    - "light sea_lion"
   "shot.lane_2.collected{gift_stage == 1}":
     - "score += 3000000"
     - "gift_stage = 2"
     - "unlight main"
-    - "light whirlpool"
+    - "light sea_lion"
   "shot.lane_3.collected{gift_stage == 1}":
     - "score += 3000000"
     - "gift_stage = 2"
     - "unlight main"
-    - "light whirlpool"
+    - "light sea_lion"
   "shot.green.collected{gift_stage == 1}":
     - "score += 3000000"
     - "gift_stage = 2"
     - "unlight main"
-    - "light whirlpool"
+    - "light sea_lion"
   "shot.blue.collected{gift_stage == 1}":
     - "score += 3000000"
     - "gift_stage = 2"
     - "unlight main"
-    - "light whirlpool"
+    - "light sea_lion"
   "shot.red.collected{gift_stage == 1}":
     - "score += 3000000"
     - "gift_stage = 2"
     - "unlight main"
-    - "light whirlpool"
+    - "light sea_lion"
   "shot.scoop.collected{gift_stage == 1}":
     - "score += 3000000"
     - "gift_stage = 2"
     - "unlight main"
-    - "light whirlpool"
+    - "light sea_lion"
   "sea_lion_shot{gift_stage == 1}":
     - "rove main"
-  "shot.whirlpool.collected{gift_stage == 2}":
+  "shot.sea_lion.collected{gift_stage == 2}":
     - "score += 5000000"
     - "gift_stage = 3"
