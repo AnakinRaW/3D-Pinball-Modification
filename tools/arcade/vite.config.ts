@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import preact from "@preact/preset-vite";
+import { gameFiles } from "./server/game-files.ts";
 import { layoutFiles } from "./server/layout-files.ts";
 import { ledPlaces } from "./server/led-places.ts";
 import { lightFiles } from "./server/light-files.ts";
@@ -20,7 +21,7 @@ function commit(): string {
 }
 
 export default defineConfig({
-  plugins: [preact(), teensyRelay(), layoutFiles(join(repoRoot, "firmware/src/resources")), lightFiles(join(repoRoot, "tools/arcade/lights")), ledPlaces(join(repoRoot, "tools/arcade/config/led-places.json"))],
+  plugins: [preact(), teensyRelay(), layoutFiles(join(repoRoot, "firmware/src/resources")), lightFiles(join(repoRoot, "tools/arcade/lights")), ledPlaces(join(repoRoot, "tools/arcade/config/led-places.json")), gameFiles(join(repoRoot, "games"))],
   define: { __COMMIT__: JSON.stringify(commit()) },
   // relative paths, so the built page opens from any folder
   base: "./",

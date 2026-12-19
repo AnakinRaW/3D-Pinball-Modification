@@ -108,6 +108,7 @@ add_executable(simulator
     screen-simulator.cpp
     video-simulator.cpp
     host-simulator.cpp
+    rule-trace.cpp
     fastled-platform.cpp
     ${HOST_SOURCES}
     ${FIRMWARE}/src/game/card-games.cpp

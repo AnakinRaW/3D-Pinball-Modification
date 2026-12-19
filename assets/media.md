@@ -2,6 +2,8 @@
 
 A game's files lie in its directory `/games/<id>/` on the SD card. The machine's boot film lies at the card's root, as `/video/intro.rgb` with its sound `/audio/intro.wav`. The game choice's music `/audio/theme.wav` and the sample of the effects' level `/audio/bumper.wav` lie there as well, converted from `assets/sounds/zirkusmarsch-edm.wav` and mixed from the first hit of `assets/sounds/sfx/sfx-bumper-11.wav` and a glockenspiel chime, as the intro's soundtrack sounds its third bumper. All four are resources of [`firmware/card-resources.json`](../firmware/card-resources.json), so `uploadcard` and the Arcade copy them once and again only after a new render.
 
+The Arcade's Studio makes the same files from a picture, a sound or a video dropped onto it, with every format the browser decodes. It scales a picture or a video larger than the screen down into it with its proportions kept.
+
 ## Pictures
 
 A picture is in full color and at most 320 × 240 pixels, the size of the screen. Any picture may be partly transparent. A picture can lie anywhere in the game's directory.

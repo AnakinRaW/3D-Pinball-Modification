@@ -1,0 +1,216 @@
+/* The trace of the simulated machine's rules: the game and the runs in Simulate's left panel, the list
+   of steps beside the machine's controls, and the scrubber over the Rules tab's Flow. */
+
+.trace-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+}
+.trace-game {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.trace-game h3 {
+  margin: 12px 0 4px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.trace-game h3:first-child {
+  margin-top: 0;
+}
+.trace-game .mono,
+.trace-list .mono,
+.trace-scrubber .mono {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+.trace-game .num,
+.trace-list .num {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.trace-game .amber,
+.trace-list .amber {
+  color: var(--editor-warning);
+}
+.trace-game .grow,
+.trace-list .grow {
+  flex: 1;
+}
+.trace-game .muted,
+.trace-list .muted {
+  color: var(--muted);
+}
+
+.trace-rows,
+.trace-modes,
+.trace-runs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.trace-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.trace-rows li.on {
+  color: var(--text);
+  font-weight: 600;
+}
+.trace-x {
+  border: 0;
+  background: none;
+  padding: 0 4px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.trace-modes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.trace-fields {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 6px 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.trace-fields input {
+  min-width: 0;
+}
+.trace-game .primary {
+  align-self: flex-start;
+  margin-top: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.trace-game .primary:disabled {
+  opacity: 0.45;
+}
+
+.trace-runs li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.trace-runs .link {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 3px 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.trace-mark {
+  width: 14px;
+  text-align: center;
+}
+.trace-mark.same {
+  color: #3fb27f;
+}
+.trace-mark.differs {
+  color: var(--editor-warning);
+}
+.trace-save {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.trace-save input {
+  flex: 1;
+  min-width: 0;
+}
+.trace-game [data-action="rerun"] {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.trace-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+}
+.trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trace-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.trace-step.on {
+  border-color: var(--editor-warning);
+  background: color-mix(in srgb, var(--editor-warning) 10%, var(--panel));
+}
+.trace-step.from {
+  cursor: default;
+}
+.trace-head,
+.trace-handler {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.trace-scrubber {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--editor-warning);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.trace-arrow {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bar);
+  color: var(--text);
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 11px;
+}
+.trace-arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.trace-scrubber input[type="range"] {
+  flex: 1;
+  accent-color: var(--editor-warning);
+}

@@ -641,7 +641,8 @@ describe.runIf(built)("the firmware's screen in the browser", () => {
 
   it("draws every view of the host, each its own picture", () => {
     const seen = new Map<string, string>();
-    for (const { key } of m.screenScenes()) {
+    // the scene of a game's slide shows nothing until the Studio hands it a slide
+    for (const { key } of m.screenScenes().filter((s) => s.key !== "game-slide")) {
       expect(m.screenScene(key), key).toBe(true);
       m.step(2 * REFRESH_MS);
       const shown = m.screenEvents().filter((e) => e.type === "scene");

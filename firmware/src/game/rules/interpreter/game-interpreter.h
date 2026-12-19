@@ -314,6 +314,7 @@ private:
     friend class InterpretedMode;
     friend class RuleAnalysis;
     friend class RandomPlay;
+    friend class RuleTrace;
 
     /// The fields of an event the expressions read: source, value, x and y.
     static constexpr uint8_t FIELDS = 4;

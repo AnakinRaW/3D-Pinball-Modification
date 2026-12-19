@@ -1,13 +1,14 @@
-// Plays a sound or a video of the card while its file still arrives over the link. A clock runs the
+// Plays a sound or a video while its file still arrives, over the link from the card or whole from a
+// game's folder. A clock runs the
 // playback. It stops where the received bytes end and goes on once enough more have come. A WAV
 // file's samples go to Web Audio in short blocks as they arrive, and a video's frames are raw
 // RGB565 with the high byte first, 25 frames a second, as the firmware's video player reads them.
 
-// the firmware's video rate, its FRAME_RATE_HZ
-export const FRAME_RATE = 25;
-// the screen's size, which a fullscreen video takes
-export const SCREEN_WIDTH = 320;
-export const SCREEN_HEIGHT = 240;
+import { parseWav, type WavFormat } from "../../media/sound";
+import { VIDEO_FPS } from "../../media/video";
+import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../../sim/screen";
+
+export { parseWav, type WavFormat };
 // the seconds of sound handed to Web Audio at once
 export const BLOCK_S = 0.25;
 // how far ahead of the playhead the sound is handed over
@@ -111,43 +112,6 @@ export class ArrivalRate {
     const s = (this.now() - this.firstAt) / 1000;
     return s > 0 ? (bytes - this.firstBytes) / s : 0;
   }
-}
-
-// The layout of a WAV file: its channels, its rate, its bits a sample and where its samples lie.
-export interface WavFormat {
-  channels: number;
-  rate: number;
-  bits: number;
-  dataAt: number;
-  dataBytes: number;
-}
-
-const ascii = (b: Uint8Array, at: number) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]);
-
-// Reads the layout of a WAV file from its first `have` bytes. Gets null while the header has not
-// arrived whole, and fails for a file that is no PCM WAV of 8 or 16 bits.
-export function parseWav(bytes: Uint8Array, have = bytes.length): WavFormat | null {
-  if (have < 12) return null;
-  if (ascii(bytes, 0) !== "RIFF" || ascii(bytes, 8) !== "WAVE") throw new Error("no WAV file");
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let fmt: Omit<WavFormat, "dataAt" | "dataBytes"> | null = null;
-  for (let at = 12; at + 8 <= have;) {
-    const id = ascii(bytes, at);
-    const size = view.getUint32(at + 4, true);
-    if (id === "fmt ") {
-      if (at + 8 + 16 > have) return null;
-      const code = view.getUint16(at + 8, true);
-      const bits = view.getUint16(at + 22, true);
-      if (code !== 1 || (bits !== 8 && bits !== 16)) throw new Error(`WAV of format ${code} with ${bits} bits`);
-      fmt = { channels: view.getUint16(at + 10, true), rate: view.getUint32(at + 12, true), bits };
-    } else if (id === "data") {
-      if (!fmt) throw new Error("WAV without its format");
-      return { ...fmt, dataAt: at + 8, dataBytes: Math.min(size, bytes.length - at - 8) };
-    }
-    // A chunk of odd size carries a pad byte.
-    at += 8 + size + (size & 1);
-  }
-  return null;
 }
 
 const frameBytesOf = (f: WavFormat) => f.channels * (f.bits / 8);
@@ -256,17 +220,17 @@ export class FrameTrack {
   }
 
   duration(): number {
-    return this.frames() / FRAME_RATE;
+    return this.frames() / VIDEO_FPS;
   }
 
   // Gets the seconds of whole frames in the first `have` bytes.
   arrived(have: number): number {
-    return Math.min(this.frames(), Math.floor(have / Math.max(1, this.frameBytes))) / FRAME_RATE;
+    return Math.min(this.frames(), Math.floor(have / Math.max(1, this.frameBytes))) / VIDEO_FPS;
   }
 
   // Gets the frame due at a position, held inside the video.
   frameAt(seconds: number): number {
-    return Math.max(0, Math.min(this.frames() - 1, Math.floor(seconds * FRAME_RATE + 1e-6)));
+    return Math.max(0, Math.min(this.frames() - 1, Math.floor(seconds * VIDEO_FPS + 1e-6)));
   }
 
   frame(index: number): Uint8Array {

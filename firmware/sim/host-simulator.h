@@ -8,6 +8,8 @@
 #include "core/event-queue.h"
 #include "drivers/touch.h"
 
+class GameInterpreter;
+
 /// Starts the host's high scores and names, the host and its screens, as main.cpp does. The boot
 /// film plays first where the config's host.boot_film says so.
 ///
@@ -45,3 +47,6 @@ bool hostPlay(const char* id);
 ///
 /// @note  Before hostBegin() it does nothing.
 void hostPass();
+
+/// Gets the interpreter that runs the host's game, nullptr while no game runs.
+GameInterpreter* hostInterpreter();

@@ -1,7 +1,7 @@
-// A picture of the screen from the card, drawn at twice its size over a checkerboard that shows
+// A picture of the screen, of the card or of a game's folder, drawn at twice its size over a checkerboard that shows
 // its transparency, with its size and color format.
 import { useEffect, useRef } from "preact/hooks";
-import { decodeLvglImage, type Picture } from "./lvgl-image";
+import { decodeLvglImage, type Picture } from "../../media/lvgl-image";
 
 export function PictureView({ bytes }: { bytes: Uint8Array }) {
   const canvas = useRef<HTMLCanvasElement>(null);
