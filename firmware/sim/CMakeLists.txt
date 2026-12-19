@@ -29,7 +29,7 @@ set(FASTLED_SRC ${fastled_SOURCE_DIR}/src)
 # LVGL at the version platformio.ini pins, with the firmware's lv_conf.h
 FetchContent_Declare(lvgl
     GIT_REPOSITORY https://github.com/lvgl/lvgl.git
-    GIT_TAG v9.6.0
+    GIT_TAG v9.6.1
     GIT_SHALLOW TRUE
     # the simulator lists LVGL's files itself, so LVGL's CMakeLists stays unread
     SOURCE_SUBDIR none)
