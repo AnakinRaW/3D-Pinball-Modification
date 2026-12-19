@@ -682,9 +682,25 @@ lv_obj_t* createRect(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
     return o;
 }
 
+/// Gets the cue of a stack or a list that scrolls.
+controls::ScrollCue cueOf(const SlideWidget& w) {
+    return w.scrolls == WidgetScroll::BAR ? controls::ScrollCue::BAR : controls::ScrollCue::ARROWS;
+}
+
+/// Gets whether a stack scrolls.
+bool stackScrolls(const SlideWidget& w) {
+    return w.kind == WidgetKind::STACK &&
+           (w.scrolls == WidgetScroll::ARROWS || w.scrolls == WidgetScroll::BAR);
+}
+
 lv_obj_t* createStack(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
     lv_obj_t* o = inert(parent);
     lineUp(o, w);
+    // A stack of a fixed height scrolls at once. One that grows with its widgets scrolls once
+    // the build has ended and its holder would leave the screen.
+    if (o != nullptr && stackScrolls(w) && w.height != LV_SIZE_CONTENT) {
+        controls::scrolls(o, cueOf(w));
+    }
     return o;
 }
 
@@ -745,7 +761,7 @@ lv_obj_t* createTile(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
 
 lv_obj_t* createScrollList(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w,
                            SlideContext&) {
-    return controls::scrollList(parent, w.y, w.height);
+    return controls::scrollList(parent, w.y, w.height, cueOf(w));
 }
 
 lv_obj_t* createRow(lv_obj_t* parent, const SlideLayout&, const SlideWidget& w, SlideContext&) {
@@ -929,6 +945,39 @@ void Slide::place(lv_obj_t* o, const SlideWidget& w) {
     }
 }
 
+void Slide::fitScrolls(lv_obj_t* root) {
+    if (built == nullptr || objects == nullptr || root == nullptr) {
+        return;
+    }
+    const SlideLayout& all = *built;
+    for (uint16_t i = 0; i < places; ++i) {
+        const SlideWidget& w = all[i];
+        lv_obj_t* stack = objects[i];
+        if (stack == nullptr || !stackScrolls(w) || w.height != LV_SIZE_CONTENT ||
+            w.repeat[0] != '\0') {
+            continue;
+        }
+        // The outermost widget around the stack that grows with its content keeps a gap to the
+        // screen's top and foot, so the stack gives up the excess and scrolls.
+        lv_obj_update_layout(root);
+        lv_obj_t* holder = stack;
+        for (lv_obj_t* a = lv_obj_get_parent(stack); a != nullptr && a != root;
+             a = lv_obj_get_parent(a)) {
+            if (lv_obj_get_style_height(a, LV_PART_MAIN) == LV_SIZE_CONTENT) {
+                holder = a;
+            }
+        }
+        const int32_t excess =
+            lv_obj_get_height(holder) + controls::GAP_PX * controls::HALF - lv_obj_get_height(root);
+        if (excess <= 0) {
+            continue;
+        }
+        lv_obj_set_height(stack, lv_obj_get_height(stack) - excess);
+        controls::scrolls(stack, cueOf(w));
+        lv_obj_update_layout(root);
+    }
+}
+
 lv_obj_t* Slide::create(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
                         SlideContext& context) {
     lv_obj_t* o = BUILDS[uint8_t(w.kind)].create(parent, layout, w, context);
@@ -1031,6 +1080,8 @@ bool SlideBuild::step(uint32_t budgetUs) {
         DEBUG_LOG("SlideBuild::step: the slide forgot its objects, so the build ends\n");
         depth = 0;
     }
+    // The build that ends in this step fits its scrolling stacks once.
+    const bool running = depth > 0;
     const uint32_t startedUs = nowUs();
     uint32_t widgetUs = startedUs;
     const SlideLayout& all = *layout;
@@ -1096,6 +1147,9 @@ bool SlideBuild::step(uint32_t budgetUs) {
         if (depth > 0 && now - startedUs + slowestUs > budgetUs) {
             return false;
         }
+    }
+    if (running) {
+        target->fitScrolls(frames[0].parent);
     }
     return true;
 }

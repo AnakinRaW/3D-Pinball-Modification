@@ -52,6 +52,10 @@ enum class WidgetKind : uint8_t {
 /// How many kinds of widget there are, PLAYERS being the last.
 constexpr uint8_t WIDGET_KINDS = uint8_t(WidgetKind::PLAYERS) + 1;
 
+/// Whether a stack or a list scrolls and how it shows that more lies beyond its edge. KIND keeps
+/// what the widget's kind does: a stack keeps every widget in sight, and a list shows arrows.
+enum class WidgetScroll : uint8_t { KIND, NONE, ARROWS, BAR };
+
 /// Where a widget stands along one axis of its parent: at the start, which is the left or the top
 /// edge, in the middle, at the end, which is the right or the bottom edge, or across the whole
 /// parent.
@@ -140,6 +144,7 @@ struct SlideWidget {
     int32_t letterSpace = 0;   // a label's room between two letters
     bool dots = false;         // a label cuts its text at its width with dots
     bool scroll = false;       // a label moves a text wider than itself to and fro on one line
+    WidgetScroll scrolls = WidgetScroll::KIND;   // a stack or a list scrolls
     int32_t radius = 0;
     uint32_t borderColor = controls::color::GOLD;
     int32_t borderWidth = 0;
@@ -476,6 +481,7 @@ private:
     lv_obj_t* create(lv_obj_t* parent, const SlideLayout& layout, const SlideWidget& w,
                      SlideContext& context);
     void place(lv_obj_t* o, const SlideWidget& w);
+    void fitScrolls(lv_obj_t* root);
     static void animate(lv_obj_t* o, const WidgetAnimation& a);
     static bool start(lv_obj_t* o, const WidgetAnimation& a, int32_t from, lv_anim_t& anim);
     static void ended(lv_anim_t* a);
