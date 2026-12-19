@@ -1,0 +1,1233 @@
+/* The Rules tab: the tree, the stage's views, the open file as a form or as text, and the check's
+   marks, red for a mistake and amber for a warning wherever they stand. */
+.features-view[data-tab="rules"] .side {
+  padding: 0;
+  overflow: hidden;
+}
+.studio-bar .grow,
+.rules-stagebar .grow,
+.rules-filehead .grow {
+  flex: 1;
+}
+.studio-bar .studio-games {
+  position: absolute;
+  top: 100%;
+  left: 16px;
+  z-index: 20;
+  width: 420px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--bar);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.studio-bar .studio-games .game-list {
+  position: static;
+  width: auto;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  margin-top: 8px;
+}
+
+/* the bar's count of problems and Save */
+.rules-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rules-failed {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--editor-error);
+}
+.rules-probs {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 3px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.rules-probs > * {
+  padding: 2px 10px;
+  border-radius: 12px;
+  border: 0;
+  font-size: 13px;
+}
+.rules-probs .ok {
+  color: #5fd38d;
+}
+.rules-probs .e {
+  color: var(--editor-error);
+  background: color-mix(in srgb, var(--editor-error) 18%, transparent);
+}
+.rules-probs .w {
+  color: var(--editor-warning);
+  background: color-mix(in srgb, var(--editor-warning) 16%, transparent);
+}
+
+/* the tree */
+.rules-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 16px;
+  overflow-y: auto;
+}
+.rules-head {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  margin: 16px 0 8px;
+}
+.rules-head:first-child {
+  margin-top: 0;
+}
+.rules-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 13.5px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  width: 100%;
+}
+.rules-row:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.rules-row.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.rules-row.sub {
+  padding-left: 24px;
+  color: var(--muted);
+}
+.rules-mark {
+  margin-left: auto;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+.rules-mark:hover {
+  background: var(--line);
+}
+/* the list of a mark's findings, over everything beside the pointer */
+.rules-tip {
+  position: fixed;
+  z-index: 50;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+.rules-tip-line {
+  display: flex;
+  flex-direction: column;
+  padding-left: 8px;
+  border-left: 3px solid var(--editor-warning);
+}
+.rules-tip-line.error {
+  border-left-color: var(--editor-error);
+}
+.rules-mark.error {
+  color: var(--editor-error);
+}
+.rules-mark.warning {
+  color: var(--editor-warning);
+}
+.rules-pr {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--line);
+  border-radius: 4px;
+  padding: 0 5px;
+  min-width: 24px;
+  text-align: center;
+}
+.rules-add {
+  position: relative;
+  margin-top: 8px;
+}
+
+/* menus */
+.rules-pop {
+  position: absolute;
+  z-index: 30;
+  min-width: 170px;
+  background: var(--bar);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+}
+.rules-add > .rules-pop {
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+}
+.rules-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+  width: 100%;
+}
+.rules-item:hover,
+.rules-item.on {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.rules-item.code {
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+}
+.rules-item-row {
+  display: flex;
+  align-items: center;
+}
+.rules-play {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+.rules-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 5px 2px;
+}
+.rules-menus {
+  position: absolute;
+  z-index: 30;
+  right: 0;
+  top: 100%;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.rules-menus .rules-pop {
+  position: static;
+}
+
+/* the stage */
+.rules-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--stage);
+  display: flex;
+  flex-direction: column;
+}
+.rules-stagebar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  flex: none;
+  z-index: 5;
+}
+.rules-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.rules-seg button {
+  border: 0;
+  border-radius: 0;
+  padding: 5px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: none;
+}
+.rules-seg button.on {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: var(--text);
+}
+.rules-seg.small button {
+  padding: 3px 11px;
+  font-size: 12px;
+}
+.rules-stagebar button.small.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.rules-chips {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.rules-feat {
+  padding: 3px 11px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel);
+}
+.rules-feat.on {
+  border-color: var(--editor-warning);
+  color: var(--editor-warning);
+  background: color-mix(in srgb, var(--editor-warning) 14%, transparent);
+}
+
+/* the rule card */
+.rules-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 14px;
+  overflow-y: auto;
+}
+.rules-cline {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px 14px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.rules-cline.selected {
+  border-color: var(--accent);
+}
+.rules-cline .n {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--badge);
+  color: var(--on-badge);
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rules-cline b {
+  letter-spacing: 0.06em;
+  font-size: 14px;
+}
+.rules-cline p {
+  margin: 4px 0 8px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.rules-cline .links {
+  display: flex;
+  gap: 6px;
+}
+.rules-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--line);
+  border: 0;
+  border-radius: 4px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text);
+}
+.rules-nb {
+  font-size: 12px;
+  color: var(--editor-warning);
+  border: 1px dashed color-mix(in srgb, var(--editor-warning) 60%, transparent);
+  border-radius: 4px;
+  padding: 0 7px;
+  line-height: 20px;
+}
+
+/* the Flow */
+.rules-flow {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+.rules-flow:active {
+  cursor: grabbing;
+}
+.rules-flow-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+/* the zoom's buttons and the open part's links, over the Flow */
+.rules-zoom,
+.rules-crumbs {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bar);
+  cursor: default;
+}
+.rules-zoom {
+  right: 10px;
+  bottom: 10px;
+}
+.rules-find {
+  position: absolute;
+  z-index: 10;
+  right: 10px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 3px 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bar);
+  cursor: default;
+}
+.rules-find input {
+  width: 170px;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  outline: none;
+}
+.rules-find .count {
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 28px;
+  text-align: right;
+}
+.rules-find .count.none {
+  color: #d6453d;
+}
+.rules-find button {
+  border: 0;
+  background: none;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+.rules-node.hit,
+.rules-step.hit {
+  outline: 2px solid #e0a31c;
+  outline-offset: 2px;
+}
+.rules-crumbs {
+  left: 10px;
+  top: 8px;
+}
+.rules-zoom button,
+.rules-crumbs button {
+  border: 0;
+  background: none;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 12.5px;
+}
+.rules-zoom button:hover,
+.rules-crumbs button:hover {
+  background: var(--line);
+}
+.rules-zoom [data-figure="zoom"] {
+  min-width: 56px;
+  font-family: Consolas, monospace;
+}
+.rules-crumbs button.on {
+  font-weight: 600;
+  color: var(--accent);
+}
+/* everything off the paths brought forward */
+.rules-node.faded,
+.rules-step.faded,
+.rules-elabel.faded,
+.rules-wires g.faded {
+  opacity: 0.12;
+}
+.rules-wires g.on .rules-wire {
+  stroke-width: 2.6;
+}
+/* the wide, unseen line that takes a click on a wire */
+.rules-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+/* a mode whose part of the Flow opens, and the mode whose part is open */
+.rules-node.opens {
+  padding-right: 26px;
+}
+.rules-open {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--line);
+  border-radius: 0 9px 9px 0;
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 700;
+}
+.rules-open:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.rules-node.opened {
+  border-color: var(--accent);
+  border-width: 2px;
+}
+.rules-colhead {
+  position: absolute;
+  top: 0;
+  height: 22px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--faint);
+  text-transform: uppercase;
+  border-bottom: 1px dashed var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rules-wires {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  z-index: 2;
+  pointer-events: none;
+}
+.rules-wire {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+.rules-wire.dim {
+  stroke: var(--faint);
+  opacity: 0.5;
+}
+.rules-head-blue {
+  fill: var(--accent);
+}
+.rules-head-dim {
+  fill: var(--faint);
+}
+.rules-elabel {
+  position: absolute;
+  z-index: 4;
+  font-family: Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--accent);
+  background: var(--bar);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 17px;
+  transform: translate(-50%, -50%);
+}
+.rules-node {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+}
+.rules-node .t {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.rules-node.base {
+  flex-direction: row;
+  align-items: center;
+}
+.rules-node.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.rules-node.error {
+  border-color: var(--editor-error);
+}
+.rules-node.warning {
+  border-style: dashed;
+  border-color: var(--editor-warning);
+}
+.rules-node.run {
+  border-color: var(--editor-warning);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--editor-warning) 30%, transparent), 0 0 26px color-mix(in srgb, var(--editor-warning) 25%, transparent);
+}
+.rules-node.ended {
+  opacity: 0.45;
+}
+.rules-node.dim,
+.rules-step.dim {
+  opacity: 0.35;
+}
+.rules-badge {
+  cursor: pointer;
+  z-index: 5;
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #14080a;
+}
+.rules-badge.error {
+  background: var(--editor-error);
+}
+.rules-badge.warning {
+  background: var(--editor-warning);
+}
+.rules-ev {
+  display: inline-flex;
+  align-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 0 6px;
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.rules-step {
+  position: absolute;
+  z-index: 3;
+  height: 30px;
+  border-radius: 15px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--bar);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.rules-step.lit {
+  border-color: color-mix(in srgb, var(--editor-warning) 60%, var(--line));
+  color: var(--editor-warning);
+}
+.rules-step .own {
+  color: var(--faint);
+  font-size: 11px;
+}
+.rules-step .prog {
+  font-family: Consolas, monospace;
+  color: var(--editor-warning);
+}
+
+/* the playfield */
+.rules-playfield {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.rules-playfield > * {
+  flex: 1;
+  min-width: 0;
+}
+.rules-playfield.adding {
+  cursor: crosshair;
+}
+.rules-shot {
+  pointer-events: none;
+}
+.rules-shot .ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+.rules-shot .halo {
+  fill: var(--accent);
+  opacity: 0.18;
+}
+.rules-shot text {
+  fill: #e6e8ee;
+  paint-order: stroke;
+  stroke: #101318;
+  stroke-width: 1.2;
+}
+.rules-shot.picked .ring {
+  stroke-width: 1.6;
+}
+.rules-shot.lit .ring {
+  stroke: var(--editor-warning);
+  stroke-dasharray: 2 1.5;
+}
+.rules-shot.lit .halo {
+  fill: var(--editor-warning);
+}
+.rules-shot.lit text {
+  fill: #ffb02e;
+}
+.rules-shot.faded {
+  opacity: 0.25;
+}
+/* a part no shot names: dashed where a mode takes its event, faint where nothing does */
+.rules-shot.part .ring {
+  stroke-dasharray: 2 1.5;
+}
+.rules-shot.part.free {
+  opacity: 0.3;
+}
+.rules-shot.part.free .ring {
+  stroke: var(--faint);
+}
+.rules-shot.part.takes .ring {
+  stroke-width: 1.6;
+  stroke: var(--editor-warning);
+}
+.rules-shot.part.takes text {
+  fill: #ffb02e;
+}
+
+/* the right panel */
+.rules-side {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px;
+  gap: 12px;
+}
+.rules-filehead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rules-name {
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  color: var(--muted);
+}
+.rules-text {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rules-text .cm-tooltip-lint {
+  white-space: pre-line;
+}
+.rules-fired {
+  background: color-mix(in srgb, var(--editor-warning) 14%, transparent) !important;
+}
+.rules-ival {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  color: #1a1205;
+  background: var(--editor-warning);
+  border-radius: 3px;
+  padding: 0 5px;
+  margin-left: 10px;
+  white-space: nowrap;
+}
+.rules-formview {
+  overflow-y: auto;
+  flex: 1;
+}
+.rules-formview h4 {
+  font-size: 15px;
+  margin: 16px 0 8px;
+}
+.rules-form {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 7px 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.rules-form.three {
+  grid-template-columns: 1fr 1fr 1fr;
+  margin-bottom: 8px;
+}
+.rules-form label {
+  color: var(--muted);
+}
+.rules-in {
+  background: var(--bar);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 8px;
+  min-height: 27px;
+  font-size: 13px;
+  color: var(--text);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.rules-in.code,
+.rules-form .code,
+.rules-act {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 12.5px;
+}
+.rules-in.muted {
+  color: var(--muted);
+}
+.rules-in.taken {
+  border-color: var(--editor-error);
+}
+.rules-handler {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  margin-bottom: 8px;
+  padding-bottom: 2px;
+}
+.rules-handler .rules-form {
+  padding: 8px;
+}
+.rules-handler.selected {
+  border-color: var(--accent);
+}
+.rules-handler .when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.rules-handler .kw {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  font-weight: 600;
+}
+.rules-handler .do {
+  padding: 4px 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rules-handler .act {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.rules-act {
+  flex: 1;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.rules-act:hover,
+.rules-act:focus {
+  border-color: var(--line);
+  background: var(--bar);
+}
+.rules-ic {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  flex: none;
+}
+.rules-ic.score {
+  background: #1d2a44;
+  color: #8db8ff;
+}
+.rules-ic.sound {
+  background: #2b1d3d;
+  color: #d7a8ff;
+}
+.rules-ic.light {
+  background: #33280f;
+  color: #ffb02e;
+}
+.rules-ic.mode {
+  background: #3a1d22;
+  color: #ff9aa0;
+}
+.rules-ic.other {
+  background: var(--line);
+  color: var(--muted);
+}
+.rules-link {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  padding: 2px 0;
+  text-align: left;
+  font-size: 12.5px;
+}
+.rules-handler .rules-add {
+  margin-top: 0;
+}
+.rules-newhandler {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.rules-newhandler input {
+  flex: 1;
+}
+
+/* the dialog of a new game */
+.rules-shade {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 6, 9, 0.62);
+  z-index: 40;
+}
+.rules-dialog {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 170px;
+  transform: translateX(-50%);
+  width: 640px;
+  background: var(--bar);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  padding: 22px;
+}
+.rules-dialog h3 {
+  margin: 0 0 16px;
+  font-size: 19px;
+}
+.rules-dialog .rules-head {
+  margin-top: 18px;
+}
+.rules-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.rules-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.rules-tile.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.rules-tile span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.rules-tile select {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  padding: 0;
+}
+.rules-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+.rules-buttons .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* a game of the firmware, read only: a mode's handlers, each event with its actions */
+.rules-handlers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+}
+.rules-action {
+  padding-left: 14px;
+  font-size: 12.5px;
+}
+/* no game picked: the games and + New game on the stage */
+.rules-choose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+  overflow: auto;
+}
+.rules-choose .game-list {
+  width: min(560px, 100%);
+}
+
+/* the list below a field that takes a name, over everything */
+.rules-combo {
+  position: fixed;
+  z-index: 60;
+  max-height: 240px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bar);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+.rules-combo-item {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 4px 8px;
+  border-radius: 5px;
+  text-align: left;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.rules-combo-item.hi {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.rules-combo-item.on {
+  color: var(--accent);
+}
+/* the names a new action picks from, with the field that narrows them */
+.rules-pick {
+  gap: 4px;
+}
+.rules-pick-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow: auto;
+}
+
+/* the events: the list of events on the left, the picked event's modes by priority on the right */
+.rules-events {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 0 14px 14px;
+}
+.rules-ev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.rules-ev-filter {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+.rules-ev-list > :not(.rules-ev-names) {
+  flex: none;
+}
+.rules-ev-list .rules-seg {
+  align-self: flex-start;
+}
+.rules-ev-names {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.rules-ev-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  padding: 5px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.rules-ev-name .grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rules-ev-label {
+  font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 12.5px;
+}
+.rules-ev-id {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.rules-ev-name.on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.rules-ev-count {
+  font-size: 10.5px;
+  min-width: 18px;
+  text-align: center;
+  border-radius: 999px;
+  background: var(--bar);
+  color: var(--muted);
+}
+.rules-ev-covers {
+  font-size: 10.5px;
+  color: #b27512;
+}
+.rules-ev-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.rules-ev-title {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 4px 2px;
+}
+.rules-ev-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  cursor: pointer;
+  font-size: 12px;
+}
+.rules-ev-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.rules-ev-row.focused {
+  border-color: var(--accent);
+}
+.rules-ev-row.warning {
+  background: color-mix(in srgb, #d99a1e 14%, var(--panel));
+}
+.rules-ev-row.error {
+  background: color-mix(in srgb, #d6453d 14%, var(--panel));
+}
+.rules-ev-mode {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.rules-ev-mode .rules-mark {
+  margin-left: auto;
+}
+.rules-ev-row.covered .rules-ev-entry {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.rules-ev-cover {
+  font-size: 11px;
+  color: #b27512;
+}
+.rules-ev-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+  line-height: 17px;
+}
+.rules-ev-entry + .rules-ev-entry {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px dashed var(--line);
+}
+.rules-ev-kind {
+  font-size: 10px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.rules-ev-kind.if {
+  color: var(--muted);
+  border-color: var(--line);
+}
+.rules-ev-kind.take {
+  color: #b27512;
+  border-color: color-mix(in srgb, #b27512 45%, transparent);
+}
+.rules-ev-after {
+  color: var(--muted);
+  font-size: 11px;
+}
+.rules-ev-actions {
+  overflow-wrap: anywhere;
+}

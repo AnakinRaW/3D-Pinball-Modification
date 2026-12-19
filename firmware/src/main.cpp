@@ -526,6 +526,7 @@ static void runMainTask(void*) {
         statusLines.update();
         commands.update();
         cardService.update();
+        irSensing.update();
         irRecorder.update();
         logger.update();
         replays.update();

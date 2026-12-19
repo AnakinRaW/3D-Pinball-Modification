@@ -1,13 +1,15 @@
 // The games the Arcade lists: each is a folder with a game.yml, on the memory card as /games/<id>/,
 // in the repository as games/<id>/, among the loader test's games as
-// firmware/tests/test_game-loader/<id>/, or built into the firmware. This file reads the folders' text
+// firmware/tests/test_game-loader/<id>/, in a folder of the computer the browser opened, or built into
+// the firmware. This file reads the folders' text
 // files, and each game.yml far enough to name the game, its version and its top-level sections. The
 // firmware's loader reads the rules from the text files in game-check.ts. A picture named
 // thumbnail.png, .jpg or .webp beside the game.yml is the game's thumbnail.
 import { parse } from "yaml";
 import { joinPath, listTree, type CardLink } from "../link/card-link";
+import type { LocalDir } from "../link/transfer";
 
-export type GameSource = "card" | "repo" | "test" | "firmware";
+export type GameSource = "card" | "repo" | "test" | "folder" | "firmware";
 
 export interface GameEntry {
   key: string; // source and id, unique across the sources
@@ -21,6 +23,9 @@ export interface GameEntry {
   files?: Record<string, string>; // the game's text files by their paths inside its folder, such as "modes/base.yml"
   thumbnail?: string; // the URL of the game's thumbnail
   error?: string; // why the file could not be read
+  handle?: LocalDir; // the folder of a game of a folder, which its files are read from and written into
+  assets?: string[]; // the paths of a game of a folder's other files, such as audio/comet.wav
+  locked?: boolean; // whether the browser asks for access to the game's folder again before it reads it
 }
 
 // the games built into the firmware, as "npm run wasm" lists them from the firmware's module, and

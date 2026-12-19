@@ -97,14 +97,7 @@ const IRTM = (function () {
   const START = 10;                              // microseconds the read block's start is quantized to
   const BALL_MM = 9;                             // the ball crosses a sensor over its own diameter
 
-  // The signal follows tau exponentially, so how hard a wrong tau hits depends on where the read sits
-  // on that curve. At half the swing an error in tau costs the same fraction of the signal: 30 % out
-  // on tau, 30 % off the signal. Below half it amplifies, 31 % of swing turning a 30 % error into 42 %
-  // and 10 % turning it into 90 %. Above half it damps, 90 % of swing giving back only 11 %.
-  // tau is not measured here, and the two candidates for it stand a factor of 3.5 apart, so the floor
-  // is a requirement rather than a preference. It comes out once tau is measured on the built board.
-  const PERF_MIN = 0.50;
-  // The floor keeps a wrong tau from swallowing the signal. The target is where a wrong tau starts
+  // The signal follows tau exponentially. The settling target is where a wrong tau starts
   // giving back less than it takes: at 70 % of swing a 30 % error in tau costs 13 % of the signal,
   // against 30 % at half. Above the target the curve is flat enough that more phase buys little, and
   // phase is what the ball speed is paid in, so the target is a threshold and not a preference.
@@ -272,7 +265,7 @@ const IRTM = (function () {
       mgWeak: worst.mg / (worst.spread || 1),
       snr: snrOf(steps, noise), falseEvery, goodMargin, thinMargin, cycle, reads, vHit, vSpare,
       signOK: chans.every(c => c.t > c.tz), fitOK: tfirst > 0, readOK: reads >= p.k,
-      perfOK: worst.f >= PERF_MIN, dHyst, relOK: chans.every(c => c.relOK),
+      dHyst, relOK: chans.every(c => c.relOK),
       rangeOK: head > 0, icOK: chans.every(c => c.icSat <= c.icMax),
       // C_PIN 7 pF sits at the pad and C_SAMPLE 20 pF behind the switch, so the source charges
       // both: Rmax x 27 pF plus the switch's 1 kOhm x 20 pF, and ten bits need ln(1024) of that.
@@ -282,7 +275,7 @@ const IRTM = (function () {
   }
 
   // A configuration is usable when every one of these holds. Anything that fails one is not ranked.
-  const usable = m => m.fitOK && m.signOK && m.readOK && m.perfOK && m.relOK;
+  const usable = m => m.fitOK && m.signOK && m.readOK && m.relOK;
 
   // The firmware picks four things. Two of them are searched here. The read order is fixed at strongest
   // first, and where the threshold sits between the two readings is fixed at the midpoint: a shift buys
@@ -484,10 +477,7 @@ const IRTM = (function () {
         blockFitsPhase: m.fitOK,
         everyReadPastSignInversion: m.signOK,
         passDeliversEnoughReadings: m.readOK,
-        readPerformanceClearsTauFloor: m.perfOK,
         releaseThresholdClearsClearTrack: m.relOK,
-        readPerformanceFloorPercent: PERF_MIN * 100,
-        readPerformanceFloorFrom: 'below half the swing the read sits on the steep part of the settling curve and multiplies an error in tau instead of following it. tau is not measured, and its two candidates stand a factor of 3.5 apart. The floor comes out once tau is measured on the built board',
         converterAcquiresInWindow: m.acqNeed <= m.acqWin,
         channelStaysInRange: m.rangeOK,
         tightestChannel: m.tight.name,
@@ -500,9 +490,6 @@ const IRTM = (function () {
       },
       unknowns: [
         'which converter and which of its eight inputs each named sensor is wired to',
-        't_ovh measured on the finished system with ARM_DWT_CYCCNT, not on a bare Teensy',
-        'the worst-case latency from the phase timer firing to the first conversion starting, which is what startJitterGuardMicros has to cover',
-        'tau measured per fitted sensor, read once settled and once at the read instant',
         'what a ball and a clear track actually return, per fitted sensor',
         'the rail step between the lit and dark phase, measured on the built board',
         'the dwell, from the envelope width on a stock sensor at plunger speed'
@@ -511,7 +498,7 @@ const IRTM = (function () {
   }
 
   return {
-    GOOD_S, THIN_S, SELF, SCENES, START, BALL_MM, PERF_MIN, AIM_F, PULLDOWNS, SENSORS,
+    GOOD_S, THIN_S, SELF, SCENES, START, BALL_MM, AIM_F, PULLDOWNS, SENSORS,
     sensorOf, qtail, marginFor, every, snrOf,
     tauOf, newChannels, chOrder, model, usable, betterThan,
     phaseWindow, bestPullDown, propose, sweep, usableRange, exportDoc

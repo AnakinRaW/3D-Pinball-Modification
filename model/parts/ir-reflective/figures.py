@@ -140,9 +140,18 @@ asm("contact_r", 20, "mΩ", src="one 2.54 mm pin in its socket contact")
 asm("f_c_pess", 20, "kHz", src="pessimistic reading of the module's crossover, against the 75 kHz "
     "of the FN8373.2 worked example")
 asm("f_c_worst", 10, "kHz", src="the crossover the module's own capacitance is quoted at")
-asm("t_ovh", 2, "µs", src="reserved per conversion for the firmware's own overhead")
+asm("t_ovh", 2, "µs", src="reserved per conversion for the firmware's overhead")
+msr("t_ovh_measured", 0.95, "µs", group="budget", section=READ, stated=True,
+    src="bench, the test image's ir-sensing.overhead for 10 s while a video ran to the display "
+    "driver and the lights sent dark frames on chain A at about 90 per second: the longest of "
+    "16 667 read blocks of sixteen conversions took 299 653 ns, 18.73 µs per conversion against "
+    "the 17.78 µs of its clocks")
 asm("t_jitter", 10, "µs", src="reserve kept at the end of the phase, sized by the worst case for a "
     "trigger that fires late")
+msr("block_end_latest", 570, "µs", src="bench, the test image's ir-sensing.read-window for "
+    "10 s while a video ran to the display driver and the lights sent dark frames on chain A at "
+    "about 90 per second: 16 665 read blocks of sixteen conversions, read from 270 to 570 µs of "
+    "the 600 µs phase, the end rounded up, none past its phase")
 asm("stray_dout", 15, "pF", src="stray at the ADC-DOUT net")
 asm("c_iso_lead", 40, "pF", src="the two ADC-DOUT leads of J-IR-ISO between the IR board and the "
     "isolator board, taken generously for Dupont leads of up to 20 cm; not measured")
@@ -175,6 +184,20 @@ msr("r_col", 1.585, "kΩ", src="the collector load on the stock P33 sensor board
     "meter, research/Rokr/2_ir-reflective-sensor-p33.md")
 msr("dark_reading", 3.8, "mV", src="bench, measurement B at the installed position with the "
     "emitter dark and the track clear, research/Rokr/2_ir-reflective-sensor-p33.md")
+_TAU_MEASURED = "τ is measured, and Figure 6 is what it confirms"
+_SWEEP = ("bench, the read instant swept through 1000 µs phases on U1 CH0 at the 4.7 kΩ "
+          "pull-down, each sensor in a hole with the ball resting above it as in the "
+          "machine, 200 lit and 200 dark readings averaged per instant")
+msr("t_half_slowest", 77, "µs", group="first read", section=READ, stated=True,
+    src=_SWEEP + ": the OPB608A, the slowest sensor, passed half its step 72 and 77 µs after "
+    "the LED switched on in two runs. QRE1113 passed it at 54 and 71 µs and the stock "
+    "GP2S700HCP board at 28 µs. The time holds the edge of Q1's gate")
+msr("tau_bench_max", 62, "µs", group=_TAU_MEASURED, stated="loose",
+    src=_SWEEP + ": the slowest τ any edge took, a QRE1113 switching off. The other edges "
+    "took 29 to 47 µs")
+msr("t_dead_opb", 30, "µs", group=_TAU_MEASURED, stated="loose",
+    src=_SWEEP + ": the OPB608A reads no change for the first 30 µs after its LED switches "
+    "on, in both runs")
 msr("tau_sensor", 70, "µs", src="bench, falling edge at the 4.7 kΩ pull-down with a ball on the "
     "track: 53 µs read, plus the 20 % the reading may be off by, rounded up to the next ten "
     "because a larger τ is the safe side")
@@ -277,6 +300,16 @@ for _k, _v in [("jump_qre_220", 119), ("jump_qre_100", 241), ("jump_opb_100", 44
 for _k, _v in [("noise_qre_220", 0.5), ("noise_qre_100", 0.8), ("noise_opb_100", 0.45),
                ("noise_sharp_100", 0.4)]:
     msr(_k, _v, "steps", src=_BENCH, group=_BG, section=_BG, stated="loose")
+
+# The noise of one value on the clear track under a flickering room light, read through the
+# converters. The start-up calibration measures it again on every start.
+_START = "At start-up"
+_ROOM = ("bench, a QRE1113 with 100 Ω on U1 CH0 in 1000 µs phases, 4 s runs, the emitter's "
+         "dark readings giving the room light and the driver's value its spread, the largest "
+         "of the runs without movement")
+msr("sigma_room", 0.52, "steps", src=_ROOM, group=_START, section=_START, stated="loose")
+msr("flicker_room", 10, "%", src=_ROOM + ", the 100 Hz amplitude against the mean room light",
+    group=_START, section=_START, stated="loose")
 
 # -- datasheet: onsemi QRE1113 ----------------------------------------------
 ds("vf_qre_typ", 1.2, "V", src="QRE1113 onsemi, V_F typical at I_F = 20 mA", sheet=QRE)
@@ -746,12 +779,12 @@ with MODEL.block(section=READ):
 with MODEL.block("first read", section=READ):
     fig("first_read_16", "µs", "t_phase - budget_16 - t_jitter",
         moves="+t_phase +f_clk -n_channels -t_ovh -t_jitter")
-    fig("tau_ln2", "µs", "tau_sensor * ln(Q(2)).raw", moves="+tau_sensor")
 
-def _channels_the_phase_holds(t_phase, t_conversion, t_ovh, tau_ln2, t_jitter, budget_grain):
+def _channels_the_phase_holds(t_phase, t_conversion, t_ovh, t_half_slowest, t_jitter,
+                              budget_grain):
     grain, n = budget_grain.to("µs"), 1
     while ceil_to((n + 1) * (t_conversion + t_ovh), "µs", grain) \
-            + tau_ln2 + t_jitter <= t_phase:
+            + t_half_slowest + t_jitter <= t_phase:
         n += 1
     return Q(n)
 fig("channels_the_phase_holds", "", _channels_the_phase_holds, stated=False)
@@ -1015,8 +1048,8 @@ with MODEL.block("100 kΩ lower", section=KNOB):
     fig("knob_gate_at_10k", "V", "v_mod_nom * r_gate_pd_mid / (r_gate_pd_mid + r_gate)")
     fig("knob_gate_leakage", "mV", "i_gss * r_leak_test")
 with MODEL.block("phase", section=KNOB):
-    fig("knob_phase_lower", "µs", "budget_16 + tau_ln2 + t_jitter", "up",
-        moves="+n_channels +t_ovh +tau_sensor -f_clk", label="t_budget plus")
+    fig("knob_phase_lower", "µs", "budget_16 + t_half_slowest + t_jitter", "up",
+        moves="+n_channels +t_ovh +t_half_slowest -f_clk", label="t_budget plus")
     fig("phases_per_two_values", "", "2 * k_confirm.raw + 1", moves="+k_confirm", stated=False)
     fig("v_hit", "m/s", "ball_diameter / (phases_per_two_values * t_phase)",
         moves="+ball_diameter -t_phase -k_confirm", stated=False)
@@ -1031,10 +1064,10 @@ with MODEL.block("phase", section=KNOB):
     fig("t_qt_span", "ms", "qt_range * qt_prescale / f_bus", "down",
         moves="+qt_range +qt_prescale -f_bus", stated=False)
     fig("knob_firmware_bound", "µs",
-        "floor_to(t_phase - tau_ln2 - t_jitter, 'µs', budget_grain.to('µs'))",
+        "floor_to(t_phase - t_half_slowest - t_jitter, 'µs', budget_grain.to('µs'))",
         "down")
     fig("knob_t_ovh_ceiling", "µs", "knob_firmware_bound / n_channels.raw - t_conversion", "down",
-        moves="+t_phase +f_clk -n_channels -tau_sensor", label="t_ovh")
+        moves="+t_phase +f_clk -n_channels -t_half_slowest", label="t_ovh")
     fig("knob_five_at_750", "ms", "phases_per_two_values * phase_alt")
 
 with MODEL.block("100 Ω", section=KNOB):
@@ -1165,6 +1198,11 @@ _I("the three emitter cases are ordered", "i_led_least < i_led_nominal < i_led_w
 _I("the rail brackets its nominal", "v_out_min < v_mod_nom < v_out_max")
 _I("the reference brackets, and sits under the rail", "v_ref_min < v_ref_max < v_out_max")
 _I("the board fits the module", "i_tot < i_module")
+_I("the measured firmware overhead fits what the phase allows",
+   "t_ovh_measured <= knob_t_ovh_ceiling")
+_I("the overhead the firmware reserves covers the measured one", "t_ovh_measured <= t_ovh")
+_I("under a flickering room light the QRE1113's jump keeps the multiple of the noise the "
+   "calibration needs", "jump_qre_100 / sigma_room >= clear_over_noise_min")
 _I("one converter's channels fit the Teensy's 3V3 pin on the bench", "i_tot_bench < i_teensy_3v3")
 _I("every emitter survives the maximum its ambient allows",
    "i_led_worst < i_f_max_qre_at_t_a and i_led_worst_sharp < i_f_max_at_t_a "
@@ -1178,7 +1216,13 @@ _I("signal and measured ambient together stay inside what the node can hold",
 _I("the swing is a fraction of the settled signal", "0 < swing_sensor.raw < 1")
 _I("the acquisition window covers what ten bits need", "window_in_tau > tau_needed")
 _I("the first read sits past the sign inversion", "first_read_16 > sign_inversion")
+_I("the first read sits past the half step of the slowest sensor measured",
+   "first_read_16 > t_half_slowest")
+_I("every sensor measured settles faster than the τ the firmware takes",
+   "tau_bench_max <= tau_sensor")
 _I("the phase clears its lower bound", "knob_phase_lower <= t_phase")
+_I("under load the read block ends ahead of the reserve kept at the phase's end",
+   "block_end_latest <= t_phase - t_jitter")
 _I("QuadTimer3's counter spans the longest phase the driver may run",
    "t_phase < t_qt_span and t_phase_fallback < t_qt_span")
 _I("a DOUT bit is home inside the half period", "dout_round_trip < half_period")
@@ -1287,7 +1331,7 @@ _PLAN_H = "firmware/src/drivers/ir-phase-plan.h"
 for _key, _name, _unit in (("dwell", "DWELL_MS", "ms"), ("k_confirm", "CONFIRMATIONS", ""),
                            ("k_confirm_drain", "DRAIN_CONFIRMATIONS", ""),
                            ("f_clk", "SPI_HZ", "Hz"), ("clocks_frame", "FRAME_CLOCKS", "clocks"),
-                           ("t_ovh", "OVERHEAD_US", "µs"), ("tau_sensor", "SENSOR_TAU_US", "µs"),
+                           ("t_ovh", "OVERHEAD_US", "µs"), ("t_half_slowest", "SETTLE_US", "µs"),
                            ("t_jitter", "JITTER_US", "µs"), ("budget_grain", "GRAIN_US", "µs"),
                            ("t_phase_fallback", "STOCK_PHASE_US", "µs")):
     MODEL.in_code(_key, file=_PLAN_H, name=_name, unit=_unit)

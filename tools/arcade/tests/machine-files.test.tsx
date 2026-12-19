@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CardLink } from "../src/link/card-link";
 import { MachineView, open } from "../src/ui/machine/Machine";
 import { connection, status } from "../src/ui/machine/connection";
-import { muted } from "../src/ui/machine/pages/Files/MediaView";
+import { muted } from "../src/ui/viewer/MediaView";
 import { closeFile } from "../src/ui/machine/pages/Files/opened";
 import { lightsOptions } from "../src/sim/lights";
 import { bytes, FakeProgram, text, type FakeOptions } from "./fake-program";

@@ -1,13 +1,13 @@
-// A sound or a video of the card, played while its file still arrives. Playback starts by itself
-// once the link brings the rest before the playhead needs it. A video plays with its sound, as the
-// machine pairs them, and takes its frame size from the two fields beside it. Mute silences the
-// sound and holds for every file opened after it.
+// A sound or a video, of the card while its file still arrives or of a game's folder whole. Playback
+// starts by itself once the link brings the rest before the playhead needs it. A video plays with its
+// sound, as the machine pairs them, and takes its frame size from the two fields beside it. A whole
+// sound shows its wave. Mute silences the sound and holds for every file opened after it.
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { rgb565ToRgba } from "../../../../sim/screen";
-import { opened, type OpenFile } from "./opened";
+import { wavPeaks } from "../../media/sound";
+import { VIDEO_FPS } from "../../media/video";
+import { rgb565ToRgba } from "../../sim/screen";
 import {
-  FRAME_RATE,
   FrameTrack,
   PlayClock,
   SoundTrack,
@@ -19,7 +19,18 @@ import {
 } from "./player";
 
 // how often the player looks at the clock, the length of a frame
-const TICK_MS = 1000 / FRAME_RATE;
+const TICK_MS = 1000 / VIDEO_FPS;
+
+// a sound or a video as it arrives: its bytes so far and how fast the rest comes
+export interface MediaFile {
+  path: string;
+  kind: string; // "audio" or "video"
+  bytes: number; // the file's size
+  buffer: Uint8Array | null; // the file, filled as it arrives; null before its size came
+  arrived: number; // the bytes of it received
+  rate: number; // the bytes a second the link brings
+  sound: Uint8Array | null; // the whole sound of a video, null for none
+}
 
 // whether the sound plays silent
 export const muted = signal(false);
@@ -36,14 +47,24 @@ interface Playback {
 }
 
 // Gets the sound of a file: the file itself for a sound, the paired file for a video.
-function soundBytes(file: OpenFile): Uint8Array | null {
+function soundBytes(file: MediaFile): Uint8Array | null {
   return file.kind === "audio" ? file.buffer : file.sound;
 }
 
-export function MediaView({ file }: { file: OpenFile }) {
+// `latest` gives the file as it stands now, while its bytes still arrive. `frameSize` is a video's
+// size where the caller knows it better than the file's length tells.
+export function MediaView({
+  file,
+  latest = () => file,
+  frameSize,
+}: {
+  file: MediaFile;
+  latest?: () => MediaFile | null;
+  frameSize?: { width: number; height: number } | null;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const playback = useRef<Playback | null>(null);
-  const [size, setSize] = useState(() => guessFrameSize(file.bytes));
+  const [size, setSize] = useState(() => frameSize ?? guessFrameSize(file.bytes));
   const [error, setError] = useState("");
   const [, redraw] = useState(0);
   const video = file.kind === "video";
@@ -65,7 +86,7 @@ export function MediaView({ file }: { file: OpenFile }) {
     };
     playback.current = p;
     const tick = () => {
-      const f = opened.peek();
+      const f = latest();
       if (!f || f.path !== file.path) return;
       try {
         if (sound && !p.sound) {
@@ -95,7 +116,7 @@ export function MediaView({ file }: { file: OpenFile }) {
       );
       if (!p.started) {
         const playBytesPerS = p.frames
-          ? p.frames.frameBytes * FRAME_RATE
+          ? p.frames.frameBytes * VIDEO_FPS
           : p.sound!.format.rate * p.sound!.format.channels * (p.sound!.format.bits / 8);
         if (startsNow(have, f.buffer?.length ?? 0, f.rate, playBytesPerS)) {
           p.started = true;
@@ -105,7 +126,7 @@ export function MediaView({ file }: { file: OpenFile }) {
       }
       if (p.clock.follow(arrived, duration)) p.sound?.stop();
       p.sound?.handOver(p.clock, soundHave);
-      if (p.frames && canvas.current) draw(p, canvas.current);
+      if (p.frames && canvas.current) draw(p, canvas.current, f.arrived);
       redraw((n) => n + 1);
     };
     const timer = setInterval(tick, TICK_MS);
@@ -172,6 +193,7 @@ export function MediaView({ file }: { file: OpenFile }) {
   return (
     <div class={`file-media${video ? " video" : ""}`} data-view={file.kind}>
       {video && <canvas ref={canvas} width={size.width} height={size.height} style={{ width: `${size.width * 2}px` }} />}
+      {!video && buffer && file.arrived >= buffer.length && <Wave bytes={buffer} />}
       <div class="file-transport">
         <button class="small" data-action="play" disabled={!p} onClick={toggle}>
           {p && (p.clock.playing || p.clock.stalled) ? "Pause" : "Play"}
@@ -182,7 +204,7 @@ export function MediaView({ file }: { file: OpenFile }) {
           data-field="position"
           min={0}
           max={duration || 1}
-          step={1 / FRAME_RATE}
+          step={1 / VIDEO_FPS}
           value={position}
           style={{ "--arrived": `${(share * 100).toFixed(1)}%` }}
           onInput={(e) => seek(Number((e.target as HTMLInputElement).value))}
@@ -224,15 +246,30 @@ export function MediaView({ file }: { file: OpenFile }) {
 }
 
 // Draws the frame due on the clock where it has arrived and differs from the one shown.
-function draw(p: Playback, c: HTMLCanvasElement) {
+function draw(p: Playback, c: HTMLCanvasElement, arrived: number) {
   const frames = p.frames!;
-  const f = opened.peek();
   const index = frames.frameAt(p.clock.position());
-  if (index === p.shown || !f || (index + 1) * frames.frameBytes > f.arrived) return;
+  if (index === p.shown || (index + 1) * frames.frameBytes > arrived) return;
   const g = c.getContext("2d");
   if (!g) return;
   const image = g.createImageData(frames.width, frames.height);
   rgb565ToRgba(frames.frame(index), image.data);
   g.putImageData(image, 0, 0);
   p.shown = index;
+}
+
+// A whole sound's wave: the loudest sample below and above zero in each column.
+function Wave({ bytes }: { bytes: Uint8Array }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const g = c?.getContext("2d");
+    if (!c || !g) return;
+    const peaks = wavPeaks(bytes, c.width);
+    g.clearRect(0, 0, c.width, c.height);
+    g.fillStyle = getComputedStyle(c).color;
+    const mid = c.height / 2;
+    peaks.forEach(([lo, hi], x) => g.fillRect(x, mid - hi * mid, 1, Math.max(1, (hi - lo) * mid)));
+  }, [bytes]);
+  return <canvas ref={ref} class="file-wave" data-view="wave" width={640} height={120} />;
 }

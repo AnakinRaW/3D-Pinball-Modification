@@ -67,6 +67,7 @@ export interface RuleHandler {
   take: boolean;
   afterMs: number;
   actions: string[];
+  at: RulePlace; // where the handler's key stands
 }
 
 export interface RuleMode {

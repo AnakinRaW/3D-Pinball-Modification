@@ -5,6 +5,7 @@
 #include "view-gallery.h"
 #include <initializer_list>
 #include <map>
+#include <string>
 #include <stdio.h>
 #include <string.h>
 #include <vector>
@@ -34,6 +35,7 @@
 #include "host/views/service/record-sensor-view.h"
 #include "host/views/service/sensors-view.h"
 #include "host/views/service/service-view.h"
+#include "host/views/view-files.h"
 #include "host/views/settings/settings-view.h"
 #include "host/views/stage/curtain-view.h"
 #include "host/views/post-game/game-over-view.h"
@@ -394,6 +396,76 @@ lv_obj_t* blackBehind(lv_obj_t* parent) {
     lv_obj_set_style_bg_color(back, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(back, LV_OPA_COVER, 0);
     return back;
+}
+
+/// The values of the slide that the scene game-slide shows, each a subject its label follows.
+class SlideValues : public SlideContext {
+public:
+    /// Takes new values. A label built before keeps its text until the next build.
+    void set(const GalleryValue* values, size_t count) {
+        clear();
+        for (size_t i = 0; i < count && used < MAX; ++i) {
+            lv_subject_t* subject = lv_subject_create(
+                values[i].text != nullptr ? LV_SUBJECT_TYPE_STRING : LV_SUBJECT_TYPE_INT);
+            if (subject == nullptr) {
+                break;
+            }
+            Value& v = held[used++];
+            v.subject = subject;
+            snprintf(v.name, sizeof v.name, "%s", values[i].name);
+            if (values[i].text != nullptr) {
+                v.text[0] = '\0';
+                lv_subject_set_string_buffer_static(subject, v.text, nullptr, sizeof v.text);
+                lv_subject_copy_string(subject, values[i].text);
+            } else {
+                lv_subject_set_int(subject, values[i].number);
+            }
+        }
+    }
+
+    lv_subject_t* value(const char* name) override {
+        for (size_t i = 0; i < used; ++i) {
+            if (strcmp(held[i].name, name) == 0) {
+                return held[i].subject;
+            }
+        }
+        return nullptr;
+    }
+
+private:
+    static constexpr size_t MAX = 64;          // a decision: more than a slide's labels name
+    static constexpr size_t NAME_BYTES = 48;   // a decision: a variable's or a timer's name
+    static constexpr size_t TEXT_BYTES = 64;   // a decision: a value shown as text
+    struct Value {
+        char name[NAME_BYTES];
+        char text[TEXT_BYTES];
+        lv_subject_t* subject;
+    };
+
+    void clear() {
+        for (size_t i = 0; i < used; ++i) {
+            lv_subject_delete(held[i].subject);
+        }
+        used = 0;
+    }
+
+    Value held[MAX] = {};
+    size_t used = 0;
+};
+
+std::string slideShown;   // the layout the scene game-slide shows, "" for none
+SlideValues slideValues;
+Slide slideBuilt;
+
+/// Shows the slide of a game outside the firmware that gallerySlide() set, on black.
+void gameSlideScene(lv_obj_t* parent) {
+    lv_obj_t* back = blackBehind(parent);
+    const SlideLayout* layout = slideShown.empty() ? nullptr : viewFiles().find(slideShown.c_str());
+    if (layout == nullptr) {
+        return;
+    }
+    slideBuilt.build(back, *layout, slideValues, nullptr);
+    noteBuilt(slideShown.c_str(), slideBuilt);
 }
 
 /// Shows free play's slide during the first player's turn, where + PLAYER adds a player.
@@ -1414,6 +1486,7 @@ const Entry SCENES[] = {
     {{"test-toggle", "Toggle", "test"}, toggleTestPage, false},
     {{"free-play", "Free play", "games"}, freePlayScene, false},
     {{"free-play-four", "Free play with four players", "games"}, freePlayFourScene, false},
+    {{"game-slide", "A game's slide", "games"}, gameSlideScene, false},
 };
 constexpr size_t SCENE_COUNT = sizeof(SCENES) / sizeof(SCENES[0]);
 GalleryScene table[SCENE_COUNT];
@@ -1485,6 +1558,11 @@ const char* galleryBuild(const char* key, lv_obj_t* parent, bool picked) {
 bool galleryInGame(const char* key) {
     const Entry* e = find(key);
     return e != nullptr && e->inGame;
+}
+
+void gallerySlide(const char* layout, const GalleryValue* values, size_t count) {
+    slideShown = layout;
+    slideValues.set(values, count);
 }
 
 void galleryOpen(const char* key) {
