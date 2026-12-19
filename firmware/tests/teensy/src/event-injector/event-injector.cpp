@@ -93,7 +93,7 @@ static bool ready() {
         test::fail("the break beam's or the solenoids' begin() false", "true");
         return false;
     }
-    const IrChannelEntry entry = {IR_CHANNEL, IR_CLEAR, IR_BALL, 0, false};
+    const IrChannelEntry entry = {IR_CHANNEL, IR_CLEAR, IR_BALL, 0, IrSensor::NONE, false};
     irSensing.configure(&entry, 1);
     if (!irSensing.begin()) {
         test::fail("the IR sensing's begin() false", "true");
