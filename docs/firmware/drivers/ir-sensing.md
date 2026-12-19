@@ -19,9 +19,9 @@ Game logic can still poll the channel state with `getState()`.
 
 ## Beams across the track
 
-A channel can also carry a beam across the track, such as the drain's, which a ball breaks. Its ball lowers the difference, and its build values show it with `ball_build` under `clear_build`. The driver then takes every comparison the other way round. The fault rule of [device faults](#device-faults) stays off for such a channel, since a dark emitter reads like a broken beam.
+A channel can also carry a beam across the track, such as the drain's, which a ball breaks. Its ball lowers the difference, so its entry in the config is marked `inverted` and holds `ball_build` under `clear_build`. The driver then takes every comparison the other way round. The fault rule of [device faults](#device-faults) stays off for such a channel, since a dark emitter reads like a broken beam.
 
-The channel marked drain reports a ball after one reading past its threshold. A ball falls through the drain faster than it rolls over a track sensor, and one reading spans three phases where two span five. Its release still takes two readings.
+The channel that serves the drain reports a ball after one reading past its threshold. A ball falls through the drain faster than it rolls over a track sensor, and one reading spans three phases where two span five. Its release still takes two readings.
 
 [`firmware/src/drivers/ir-sensing.h`](../../../firmware/src/drivers/ir-sensing.h) holds the driver. [`ir-phases.h`](../../../firmware/src/drivers/ir-phases.h) holds the counter and the bus it reads through, and [`ir-phase-plan.h`](../../../firmware/src/drivers/ir-phase-plan.h) the phase plan.
 
@@ -44,9 +44,9 @@ D         a ball's dwell over a sensor            = 3 ms, estimated from the sto
 k         readings in a row a hit has to survive  = 2
 f_SPI     the rate the ADCs tick                  = 1.35 MHz
 t_conv    one channel, 24 ticks, three bytes      = 17.78 µs
-t_ovh     the firmware's cost per channel     = 2 µs, reserved, assumed
-t_inv     the earliest a channel may be read, τ · ln 2 = 48.5 µs
-jit       reserve kept at the end of the phase     = 10 µs, a placeholder
+t_ovh     the firmware's cost per channel     = 2 µs reserved, 0.95 µs measured under load
+t_inv     the earliest a channel may be read          = 77 µs, the slowest sensor's half step, measured
+jit       reserve kept at the end of the phase     = 10 µs, unused under load, where blocks ended by 570 µs
 N         channels registered with the driver
 t_budget  N · (t_conv + t_ovh), up to the next 10 µs    how long reading every channel takes
 t_first   T − t_budget − jit                     when sensor reading has to start
@@ -67,7 +67,7 @@ Between the two bounds, a longer phase leaves the sensors more time to settle an
 ```
 T_max     = 3 ms / 5, down to the next 10 µs               = 600 µs
 t_budget  = 16 · (17.78 µs + 2 µs), up to the next 10 µs   = 320 µs
-range       320 µs + 48.5 µs + 10 µs ≤ 600 µs              holds, so sixteen channels fit
+range       320 µs + 77 µs + 10 µs ≤ 600 µs                holds, so sixteen channels fit
 T         = 600 µs, the longest phase in that range
 t_first   = 600 µs − 320 µs − 10 µs                        = 270 µs
 ```
@@ -91,7 +91,7 @@ At sixteen channels, the conversions hold the sensors' SPI bus for 320 µs of ev
 
 ### Reading sensor values
 
-The MCP3008 limits the SPI clock to **1.35 MHz**. One conversion takes 24 clocks at that rate, 17.78 µs. On top of its clock time, each conversion costs 2 µs for the chip's timing and for interrupting on completion.
+The MCP3008 limits the SPI clock to **1.35 MHz**. One conversion takes 24 clocks at that rate, 17.78 µs. On top of its clock time, the driver reserves 2 µs per conversion for the chip's timing and for interrupting on completion.
 
 LPSPI4 is the SPI bus of the converters, and the driver feeds it directly. LPSPI4's receive interrupt takes each conversion's reply and starts the next conversion. Once FreeRTOS has started, the driver sets that interrupt to the IR's priority in [`general-design.md`](../general-design.md#interrupts). The SPI library's asynchronous transfer attaches its DMA interrupt without a priority and gives the driver no access to that DMA channel. Its interrupt would therefore keep the priority that starting FreeRTOS gives every interrupt.
 
@@ -99,10 +99,7 @@ Every conversion runs as a separate transfer. The MCP3008 samples only when it i
 
 The driver starts a conversion only while `t_conv + t_ovh` still fits in what is left of the phase. The channels after the first one that does not fit go unread. The evaluation runs regardless.
 
-> [!WARNING]
-> ### TODO: measure `t_ovh`
->
-> Read all `N` channels, time the block with `ARM_DWT_CYCCNT`, and take `t_ovh = block / N − t_conv`. Measure under load and keep the maximum over a long run. The constraint is `t_ovh <= (T − jit − t_inv) / N − t_conv`.
+The driver times every read block with `ARM_DWT_CYCCNT`. `t_ovh` is the longest block under load divided by `N`, less `t_conv`. It has to stay within `(T − jit − t_inv) / N − t_conv`. Measured under load, it comes to 0.95 µs, inside the 2 µs the driver reserves.
 
 ## Calibration
 
@@ -140,12 +137,9 @@ The calibration sets each channel by these rules:
 
 At calibration, a channel that misses the margin condition restarts the driver with a longer phase. With a longer phase `ball − clear` grows while `m_r` falls. In exchange, the fastest ball the driver detects gets slower. If a channel still misses the margin condition, a second restart falls back to 1.5 ms, the phase the stock machine runs. There is no third attempt. A channel that still fails is reported.
 
-The startup calibration also reads the noise floor. The same two hundred readings take a quarter of a second and estimate σ on one clear channel to within 5 %. A σ 10 % low would turn one false release a year into one every ten days. The measured σ sets only `release`, because a phase tuned to it would fit the machine to the room it booted in.
+The startup calibration also reads the noise floor. The same two hundred readings take a quarter of a second and estimate σ on one clear channel to within 5 %. A σ 10 % low would turn one false release a year into one every ten days. The measured σ sets `release` and enters the margin condition above, which only ever lengthens the phase.
 
-> [!WARNING]
-> ### TODO: measure σ on the finished board
->
-> The σ in [`channel-model`](../../parts/ir-reflective/channel-model/index.html) is an estimate, so the phase and the margin condition rest on one. The start-up calibration measures σ on every boot, but uses it only for `release`. Nothing carries it back into the model. Run the calibration once on the finished board with the lighting subsystem running and the room lit by a flickering LED lamp rather than by daylight. Put the σ it reports into `channel-model`.
+Under a room light flickering by 10 %, one value of a QRE1113 with 100 Ω carried a noise of 0.52 steps at most, read through the converters.
 
 A ball lying on a channel at power-up needs no special handling. That channel reads about five times its clear value. Drift moves a reading only by tens of percent. The calibration therefore tells the two cases apart and scales against `ball_build`.
 
@@ -157,12 +151,12 @@ The build step's results stand in the [machine config](../components/config.md) 
 |---|---|---|
 | `channel` | the number the game uses for that sensor | 0 to 15, each channel once |
 | `clear_build` | the channel's value over a clear track, in converter steps | 0 to 1023 |
-| `ball_build` | the same with a ball on it | 0 to 1023, other than `clear_build` |
+| `ball_build` | the same with a ball on it | 0 to 1023, above `clear_build`, under it where `inverted` |
 | `order` | the channel's place in the read order | 0 to 15 |
-| `name` | the sensor's name on the display and in the Arcade, such as Scoop | text |
-| `drain` | marks the drain's beam, whose ball is reported after one reading | true or false, false by default |
+| `sensor` | the sensor the channel serves on the playfield | `drain`, `exit`, `scoop`, `top_lane_1` to `top_lane_3`, `ramp_1` to `ramp_3`, `inlane_1` to `inlane_4` or `orbit`, each sensor once |
+| `inverted` | a ball lowers the channel's value, as on a beam across the track | true or false, false by default |
 
-The main task hands the list over with `configure()`. Every entry registers its channel, and the driver reads the registered channels alone. An entry whose channel lies outside the range is left out, and so is a later entry of a channel an earlier one named. An entry whose `ball_build` equals its `clear_build` registers its channel without thresholds. That channel is read, reports no ball and fails its calibration at start-up. A second entry marked drain counts as an ordinary channel. `begin()` writes one warning to the log for each of the four mistakes. With an empty list `begin()` returns false, as it does until the build step has run once.
+The main task hands the list over with `configure()`. Every entry registers its channel, and the driver reads the registered channels alone. An entry whose channel lies outside the range is left out, and so is a later entry of a channel an earlier one named. An entry whose `ball_build` equals its `clear_build`, or lies on the side of it that `inverted` excludes, registers its channel without thresholds. That channel is read, reports no ball and fails its calibration at start-up. A later entry that names a sensor an earlier one named keeps its channel and serves no sensor. `begin()` writes one warning to the log for each of the five mistakes. With an empty list `begin()` returns false, as it does until the build step has run once.
 
 ## Start-up
 

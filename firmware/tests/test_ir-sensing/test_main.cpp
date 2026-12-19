@@ -13,6 +13,7 @@
 //   settling        a ball that rocks on the sensor by less than a quarter of the gap stays
 //   emitter-lost    a value under half the clear value for the fault time fails the channel
 //   inverted        a channel whose ball lowers its value detects, releases and tells a listener
+//   drain           the drain's channel takes one reading, and each sensor has one channel
 //   survey          survey() gives every channel's mean and noise while the balls are reported
 //   survey-start    startSurvey() and takeSurvey() give the same without waiting, or fail late
 //   latest          latest() gives each registered channel's value of the last cycle
@@ -41,7 +42,7 @@ constexpr uint32_t PHASE_US = 600;   // ir-sensing.md, Phase length: T at the dw
 constexpr uint32_t ONE_READING_US = 1000;
 constexpr uint32_t STOCK_US = 1500;
 constexpr uint32_t CYCLE_US = 2 * PHASE_US;
-constexpr uint8_t FIRST_REFUSED = 28;   // ir-reflective design: the phase holds 27 channels
+constexpr uint8_t FIRST_REFUSED = 26;   // ir-reflective design: the phase holds 25 channels
 constexpr float CLOSE = 0.01f;          // steps, the tolerance of a calibrated figure
 constexpr size_t LOG_BYTES = 4096;
 constexpr uint32_t FILL_DEPTH = 2;   // begin-fails: each queue that fills the event queue
@@ -160,7 +161,7 @@ struct Rig {
 };
 
 static IrChannelEntry entry(uint8_t channel, uint8_t order = 0) {
-    return {channel, CLEAR, BALL, order, false};
+    return {channel, CLEAR, BALL, order, IrSensor::NONE, false};
 }
 
 // Gets the share of a normal distribution more than sigmas above its mean.
@@ -232,12 +233,12 @@ static void testReleaseMargin() {
 static void testEntries() {
     Rig rig;
     const IrChannelEntry entries[] = {
-        {3, CLEAR, BALL, 1, false},    // good, read second
-        {5, CLEAR, BALL, 0, false},    // good, read first
-        {7, CLEAR, CLEAR, 2, false},   // its ball value equals its clear value
-        {9, CLEAR, BALL, 3, false},    // good
-        {9, 30, 300, 4, false},        // the same channel again
-        {20, CLEAR, BALL, 5, false},   // no channel of the machine
+        {3, CLEAR, BALL, 1, IrSensor::NONE, false},    // good, read second
+        {5, CLEAR, BALL, 0, IrSensor::NONE, false},    // good, read first
+        {7, CLEAR, CLEAR, 2, IrSensor::NONE, false},   // its ball value equals its clear value
+        {9, CLEAR, BALL, 3, IrSensor::NONE, false},    // good
+        {9, 30, 300, 4, IrSensor::NONE, false},        // the same channel again
+        {20, CLEAR, BALL, 5, IrSensor::NONE, false},   // no channel of the machine
     };
     uint8_t numbers[IrSensing::CHANNELS] = {};
     TEST_ASSERT_EQUAL_UINT8(0, rig.driver.channels(numbers));
@@ -415,7 +416,8 @@ static void testCalibration() {
 static void testMargin() {
     // The noise leaves the thresholds too little room at every phase.
     Rig rig;
-    const IrChannelEntry stock = {0, 14, 65, 0, false};   // a stock sensor: 25.5 steps of room
+    const IrChannelEntry stock = {0,    14, 65, 0, IrSensor::NONE,
+                                  false};   // a stock sensor: 25.5 steps of room
     rig.driver.configure(&stock, 1);
     rig.value[0] = 14;
     rig.wobble[0] = 6;
@@ -442,7 +444,7 @@ static void testMargin() {
     const uint16_t gap = uint16_t(std::lround(needShort + needLong));   // twice the room
     TEST_ASSERT_TRUE(gap / 2.0 < needShort && gap / 2.0 >= needLong);
     Rig once;
-    const IrChannelEntry wide = {0, 100, uint16_t(100 + gap), 0, false};
+    const IrChannelEntry wide = {0, 100, uint16_t(100 + gap), 0, IrSensor::NONE, false};
     once.driver.configure(&wide, 1);
     once.value[0] = 100;
     once.wobble[0] = uint16_t(noise);
@@ -618,11 +620,11 @@ static void testInverted() {
     constexpr uint16_t LIT = 100;   // the beam reaches the receiver
     constexpr uint16_t CUT = 20;    // a ball breaks it
     Rig rig;
-    const IrChannelEntry entries[] = {entry(0, 0), {BEAM, LIT, CUT, 1, false}};
+    const IrChannelEntry entries[] = {entry(0, 0), {BEAM, LIT, CUT, 1, IrSensor::NONE, true}};
     rig.driver.configure(entries, 2);
-    // An inverted channel not marked drain is no drain.
+    // An inverted channel that serves no sensor is no drain.
     uint8_t found = 0;
-    TEST_ASSERT_FALSE(rig.driver.drain(found));
+    TEST_ASSERT_FALSE(rig.driver.channelOf(IrSensor::DRAIN, found));
     rig.value[BEAM] = LIT;
     GPT2_CNT = T0_US;
     TEST_ASSERT_TRUE(rig.driver.begin());
@@ -675,19 +677,32 @@ static void testDrain() {
     constexpr uint16_t LIT = 100;   // the beam reaches the receiver
     constexpr uint16_t CUT = 20;    // a ball breaks it
     Rig rig;
-    // The second entry marked drain counts as an ordinary channel.
-    const IrChannelEntry entries[] = {
-        entry(0, 0), {BEAM, LIT, CUT, 1, true}, {4, LIT, CUT, 2, true}};
+    // The second entry that names the drain serves no sensor.
+    const IrChannelEntry entries[] = {{0, CLEAR, BALL, 0, IrSensor::SCOOP, false},
+                                      {BEAM, LIT, CUT, 1, IrSensor::DRAIN, true},
+                                      {4, LIT, CUT, 2, IrSensor::DRAIN, true}};
     rig.driver.configure(entries, 3);
     uint8_t found = 0;
-    TEST_ASSERT_TRUE(rig.driver.drain(found));
+    TEST_ASSERT_TRUE(rig.driver.channelOf(IrSensor::DRAIN, found));
     TEST_ASSERT_EQUAL_UINT8(BEAM, found);
+    TEST_ASSERT_TRUE(rig.driver.channelOf(IrSensor::SCOOP, found));
+    TEST_ASSERT_EQUAL_UINT8(0, found);
+    TEST_ASSERT_FALSE(rig.driver.channelOf(IrSensor::EXIT, found));
+    TEST_ASSERT_FALSE(rig.driver.channelOf(IrSensor::NONE, found));
+    // Each name of ir.channels gives its sensor, any other name none.
+    for (uint8_t i = 1; i < uint8_t(IrSensor::COUNT); ++i) {
+        TEST_ASSERT_EQUAL_UINT8(i, uint8_t(irSensorNamed(IR_SENSOR_NAMES[i])));
+    }
+    TEST_ASSERT_TRUE(irSensorNamed("") == IrSensor::NONE);
+    TEST_ASSERT_TRUE(irSensorNamed("Scoop") == IrSensor::NONE);
+    TEST_ASSERT_TRUE(irSensorNamed(nullptr) == IrSensor::NONE);
     rig.value[BEAM] = LIT;
     rig.value[4] = LIT;
     GPT2_CNT = T0_US;
     TEST_ASSERT_TRUE(rig.driver.begin());
     TEST_ASSERT_TRUE(
-        logged(" W ir ir.channels marks the drain in 2 entries, first extra entry 2\n"));
+        logged(" W ir ir.channels names a sensor an earlier entry named in 1 entries, first "
+               "entry 2\n"));
     Heard heard;
     TEST_ASSERT_TRUE(rig.driver.listen(BEAM, hear, &heard));
 
@@ -703,7 +718,7 @@ static void testDrain() {
     rig.hold(BEAM, LIT, 1);
     TEST_ASSERT_EQUAL_UINT32(1, rig.taken());
     TEST_ASSERT_TRUE(rig.out[0].type == DriverEventType::BALL_RELEASED);
-    // The other channel marked drain takes two readings.
+    // The other channel that named the drain takes two readings.
     rig.hold(4, CUT, 1);
     TEST_ASSERT_EQUAL_UINT32(0, rig.taken());
     rig.hold(4, CUT, 1);
@@ -711,9 +726,26 @@ static void testDrain() {
 
     // A drain entry without figures gives no drain.
     Rig unbuilt;
-    const IrChannelEntry bare[] = {entry(0, 0), {BEAM, LIT, LIT, 1, true}};
+    const IrChannelEntry bare[] = {entry(0, 0), {BEAM, LIT, LIT, 1, IrSensor::DRAIN, true}};
     unbuilt.driver.configure(bare, 2);
-    TEST_ASSERT_FALSE(unbuilt.driver.drain(found));
+    TEST_ASSERT_FALSE(unbuilt.driver.channelOf(IrSensor::DRAIN, found));
+
+    // An entry whose figures lie against its inverted field has none, the one way round and the
+    // other, and the log holds one warning for both.
+    Rig contrary;
+    const IrChannelEntry against[] = {entry(0, 0),
+                                      {BEAM, CUT, LIT, 1, IrSensor::DRAIN, true},
+                                      {4, LIT, CUT, 2, IrSensor::EXIT, false}};
+    contrary.driver.configure(against, 3);
+    TEST_ASSERT_FALSE(contrary.driver.channelOf(IrSensor::DRAIN, found));
+    TEST_ASSERT_FALSE(contrary.driver.channelOf(IrSensor::EXIT, found));
+    GPT2_CNT = T0_US;
+    TEST_ASSERT_TRUE(contrary.driver.begin());
+    TEST_ASSERT_TRUE(logged(" W ir ir.channels gives a ball value on the wrong side of the clear "
+                            "value for the entry's inverted in 2 entries, first entry 1\n"));
+    IrCalibration c = {};
+    TEST_ASSERT_TRUE(contrary.driver.calibration(BEAM, c));
+    TEST_ASSERT_TRUE(c.failed);
 }
 
 static void testSurvey() {
@@ -791,7 +823,7 @@ static void testSurveyStart() {
 static void testLatest() {
     Rig rig;
     // Channel 3 comes without figures, so it is read and has no thresholds.
-    const IrChannelEntry entries[] = {entry(0, 0), {3, 0, 0, 1, false}};
+    const IrChannelEntry entries[] = {entry(0, 0), {3, 0, 0, 1, IrSensor::NONE, false}};
     float value = -1.0f;
     rig.driver.configure(entries, 2);
     TEST_ASSERT_FALSE(rig.driver.latest(0, value));
@@ -864,6 +896,46 @@ static void testShortBlock() {
     // The driver hands on how many readings the phases left out.
     rig.phases.missedCount = 4;
     TEST_ASSERT_EQUAL_UINT32(4, rig.driver.missed());
+}
+
+static void testMissedWarning() {
+    constexpr uint32_t FIRST = 7;         // readings left out before the first warning
+    constexpr uint32_t LATER = 13;        // readings left out within the minute after it
+    constexpr uint32_t START_MS = 1000;   // the time of the first warning
+    Rig rig;
+    const IrChannelEntry entries[] = {entry(0)};
+    rig.driver.configure(entries, 1);
+    GPT2_CNT = T0_US;
+    TEST_ASSERT_TRUE(rig.driver.begin());
+    fakeMillis = START_MS;
+    // The lines begin() wrote reach the file first.
+    logged("");
+    const size_t before = logA.content.size();
+    // Nothing left out writes nothing.
+    rig.driver.update();
+    logged("");
+    TEST_ASSERT_EQUAL_size_t(before, logA.content.size());
+    // The first readings left out are warned of at once.
+    rig.phases.missedCount = FIRST;
+    rig.driver.update();
+    TEST_ASSERT_TRUE(
+        logged(" W ir the phases left out 7 readings, since their phase ended first\n"));
+    // Further ones wait for the minute to pass, then come as one warning with their count.
+    rig.phases.missedCount = FIRST + LATER;
+    fakeMillis = START_MS + IrSensing::MISSED_WARNING_MS - 1;
+    rig.driver.update();
+    TEST_ASSERT_FALSE(logged(" W ir the phases left out 13 readings"));
+    fakeMillis = START_MS + IrSensing::MISSED_WARNING_MS;
+    rig.driver.update();
+    TEST_ASSERT_TRUE(
+        logged(" W ir the phases left out 13 readings, since their phase ended first\n"));
+    // Once a minute has passed with nothing further left out, nothing is written.
+    const size_t after = logA.content.size();
+    fakeMillis = START_MS + 3 * IrSensing::MISSED_WARNING_MS;
+    rig.driver.update();
+    logged("");
+    TEST_ASSERT_EQUAL_size_t(after, logA.content.size());
+    fakeMillis = 0;
 }
 
 static void testFake() {
@@ -947,6 +1019,7 @@ int main() {
     RUN_TEST(testSurveyStart);
     RUN_TEST(testLatest);
     RUN_TEST(testShortBlock);
+    RUN_TEST(testMissedWarning);
     RUN_TEST(testFake);
     return UNITY_END();
 }

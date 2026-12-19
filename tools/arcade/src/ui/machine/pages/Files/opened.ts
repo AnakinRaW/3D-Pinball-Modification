@@ -3,7 +3,7 @@
 import { signal } from "@preact/signals";
 import { joinPath, type CardEntry, type CardLink } from "../../../../link/card-link";
 import { fileKind, readsAsText, SNIFF_BYTES, videoSound, type FileKind } from "./kinds";
-import { ArrivalRate } from "./player";
+import { ArrivalRate } from "../../../viewer/player";
 
 // how often the page draws the arrival of a file, at most
 export const DRAW_MS = 100;

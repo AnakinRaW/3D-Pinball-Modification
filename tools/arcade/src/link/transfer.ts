@@ -15,6 +15,12 @@ export interface LocalDir {
   values(): AsyncIterable<LocalFile | LocalDir>;
   getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<LocalDir>;
   getFileHandle(name: string, options?: { create?: boolean }): Promise<LocalFile>;
+  removeEntry?(name: string): Promise<void>;
+  // whether the page may still read and write the folder, which a reload asks again
+  queryPermission?(options: { mode: "readwrite" }): Promise<PermissionState>;
+  requestPermission?(options: { mode: "readwrite" }): Promise<PermissionState>;
+  // whether another handle names the same folder of the disk
+  isSameEntry?(other: LocalDir): Promise<boolean>;
 }
 export type LocalHandle = LocalFile | LocalDir;
 

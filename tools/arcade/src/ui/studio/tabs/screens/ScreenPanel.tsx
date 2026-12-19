@@ -26,7 +26,8 @@ import type { LayoutBox } from "../../../../sim/layouts";
 import { setKey, valueOf } from "./layout-edit";
 import { LayoutText, revealPicked } from "./LayoutEditor";
 import { gameOfLayout, LAYOUT_SCENES } from "../../../../sim/layouts";
-import { boxes, codeScene, commitLayout, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, playTransition, previewLayout, showCodeScene, showLayout, showsLayout, transitionsOf, type EditorModule } from "./layouts";
+import { boxes, codeScene, commitLayout, followFocus, hasLayouts, layoutName, layoutTexts, loadLayouts, picked, playTransition, previewLayout, scenesOf, showCodeScene, showLayout, showsLayout, transitionsOf, type EditorModule } from "./layouts";
+import { GAME_SLIDE_SCENE } from "./game-slides";
 import { scene, scenes, screensPlaying } from "./screen-state";
 
 const EVENTS_SHOWN = 14;
@@ -365,7 +366,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, m: ScreenModule): void
 // The scenes the open layout file builds, each a button that shows the file filled with the content
 // the host gives it in that scene. The file holds the form and none of the content.
 function PreviewStates({ module }: { module: EditorModule }) {
-  const keys = codeScene.value === null ? (LAYOUT_SCENES[layoutName.value] ?? []) : [codeScene.value];
+  const keys = codeScene.value === null ? scenesOf(layoutName.value).filter((k) => k !== GAME_SLIDE_SCENE) : [codeScene.value];
   return (
     <div class="screen-preview-row">
       <span>Sample content</span>
@@ -449,10 +450,12 @@ export function ScreenPanel({ module, mode = "simulate" }: { module: ScreenModul
   const gallery = mode !== "simulate";
   useEffect(() => {
     if (!hasScreen(module)) return;
+    let stopFocus = () => {};
     setBegun(module.screenBegin());
     // In Simulate the firmware's host leads the screen, so the gallery stays out of it.
     if (gallery) {
-      scenes.value = module.screenScenes();
+      // The scene of a game's slide shows the slide the editor opens, and no page of the gallery.
+      scenes.value = module.screenScenes().filter((s) => s.key !== GAME_SLIDE_SCENE);
       // The previews reach the card while the game choice shows, and a card that turns to its game
       // after they have landed plays one.
       for (const file of PREVIEW_FILES) void putOnCard(module, file);
@@ -462,6 +465,8 @@ export function ScreenPanel({ module, mode = "simulate" }: { module: ScreenModul
       // file where the screen still shows that one.
       if (codeScene.value !== null && scene.value !== codeScene.value) codeScene.value = null;
       if (mode === "edit" && hasLayouts(module) && codeScene.value === null) showLayout(module, layoutName.value, false);
+      // The mode in focus opens its slide.
+      if (mode === "edit" && hasLayouts(module)) stopFocus = followFocus(module);
       void showScene(module, scene.value);
     }
     input.current = new TouchInput(module);
@@ -499,6 +504,7 @@ export function ScreenPanel({ module, mode = "simulate" }: { module: ScreenModul
     };
     frame = requestAnimationFrame(tick);
     return () => {
+      stopFocus();
       cancelAnimationFrame(frame);
       // a finger still down when the studio leaves the screen lifts
       input.current?.release();

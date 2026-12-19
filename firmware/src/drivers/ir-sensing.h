@@ -15,13 +15,50 @@
 #include "drivers/ir-phase-plan.h"
 #include "drivers/ir-phases.h"
 
+/// The sensor a channel serves on the playfield, which an entry of ir.channels names. The pinball
+/// events number the top lanes, the ramps and the inlanes from the left, and so do these.
+enum class IrSensor : uint8_t {
+    NONE,    // the entry names no sensor
+    DRAIN,   // the break beam across the drain, which a ball crosses quickly
+    EXIT,    // past the ball separator, at the entry to the plunger lane
+    SCOOP,   // the scoop's resting ball
+    TOP_LANE_1,
+    TOP_LANE_2,
+    TOP_LANE_3,
+    RAMP_1,   // the green ramp
+    RAMP_2,   // the blue ramp
+    RAMP_3,   // the red ramp
+    INLANE_1,
+    INLANE_2,
+    INLANE_3,
+    INLANE_4,
+    ORBIT,
+    COUNT,   // one past the last sensor
+};
+
+/// The names ir.channels gives the sensors, in the order of IrSensor, such as "top_lane_1" for
+/// TOP_LANE_1. NONE has the empty name.
+inline constexpr const char* IR_SENSOR_NAMES[] = {
+    "",       "drain",  "exit",     "scoop",    "top_lane_1", "top_lane_2", "top_lane_3", "ramp_1",
+    "ramp_2", "ramp_3", "inlane_1", "inlane_2", "inlane_3",   "inlane_4",   "orbit",
+};
+static_assert(sizeof IR_SENSOR_NAMES / sizeof IR_SENSOR_NAMES[0] == size_t(IrSensor::COUNT),
+              "every sensor has a name");
+
+/// Gets the sensor ir.channels names.
+///
+/// @param name  The name, such as "scoop".
+/// @return      NONE for nullptr and for a name no sensor has.
+IrSensor irSensorNamed(const char* name);
+
 /// One channel as the build step measured it, an entry of ir.channels.
 struct IrChannelEntry {
     uint8_t channel;       // the number the game uses for the sensor, under IrSensing::CHANNELS
     uint16_t clearBuild;   // the channel's value over a clear track, in converter steps
-    uint16_t ballBuild;    // the same with a ball on it, above clearBuild
+    uint16_t ballBuild;    // the same with a ball on it, under clearBuild where inverted
     uint8_t order;         // the channel's place in the read order, the lowest read first
-    bool drain;            // the channel watches the drain, which a ball can cross quickly
+    IrSensor sensor;       // the sensor the channel serves
+    bool inverted;         // a ball lowers the channel's value, as a beam across the track
 };
 
 /// What a channel last reported.
@@ -86,6 +123,9 @@ public:
     /// between the clear value and the ball value under the detection threshold, so a ball that
     /// settles on the sensor and rocks there is not released
     static constexpr float RELEASE_SHARE = 0.25f;
+    /// Readings the phases leave out are warned of at once and then at most once in this time,
+    /// so a phase too short for its block does not crowd the 16 warnings the screen shows.
+    static constexpr uint32_t MISSED_WARNING_MS = 60000;
 
     /// The flags of failed()'s code, one for each reason a channel fails. A channel lacks build
     /// values in its entry.
@@ -111,14 +151,14 @@ public:
     ///
     /// Every entry registers its channel, and the channels are read in the order of their order
     /// fields. An entry whose channel lies outside the range is left out, and so is a later entry
-    /// of a channel an earlier one named. An entry whose ballBuild lies under its clearBuild is
-    /// an inverted channel, such as a beam across the track that a ball breaks: a ball lowers its
-    /// value. An entry whose ballBuild equals its clearBuild, or whose figures lie above
-    /// IrPhases::FULL_SCALE, registers its channel without figures: the channel is read and
-    /// counts as failed, and it reports no ball. The entry marked drain reports a ball after a
-    /// single reading past its threshold, so a fast ball through the drain is seen. A further
-    /// entry marked drain counts as an ordinary channel. begin() writes one warning for each of
-    /// the four mistakes.
+    /// of a channel an earlier one named. On an inverted entry a ball lowers the value, so its
+    /// ballBuild lies under its clearBuild, and on any other entry above it. An entry whose
+    /// figures lie the other way round, equal each other or lie above IrPhases::FULL_SCALE
+    /// registers its channel without figures: the channel is read and counts as failed, and it
+    /// reports no ball. A later entry that names a sensor an earlier one named keeps its channel
+    /// and serves no sensor. The DRAIN entry's channel reports a ball after a single reading past
+    /// its threshold, so a fast ball through the drain is seen. begin() writes one warning for
+    /// each of the five mistakes.
     ///
     /// @param entries  The entries of ir.channels. They are copied.
     /// @param count    How many entries @p entries holds.
@@ -246,12 +286,13 @@ public:
     /// @note           The main task calls it. @p fn runs in the converters' interrupt.
     bool listen(uint8_t channel, Listener fn, void* owner);
 
-    /// Gets the channel that watches the drain.
+    /// Gets the channel that serves a sensor.
     ///
+    /// @param sensor   The sensor. NONE has no channel.
     /// @param channel  Receives the channel's number.
-    /// @return         False when no registered channel with figures is marked drain.
+    /// @return         False when no registered channel with figures serves @p sensor.
     /// @note           Any task. It gives the same before and after begin().
-    bool drain(uint8_t& channel) const;
+    bool channelOf(IrSensor sensor, uint8_t& channel) const;
 
     /// Gets the phase the driver runs since begin().
     IrPhasePlan phase() const { return plan; }
@@ -265,6 +306,14 @@ public:
     /// Gets how many readings the phases left out since begin(), because their phase ended
     /// first.
     uint32_t missed() const { return phases.missed(); }
+
+    /// Writes a warning to the log when the phases left readings out since the last warning.
+    ///
+    /// The first readings left out are warned of at once, later ones at most once in
+    /// MISSED_WARNING_MS. A warning gives how many readings were left out since the one before.
+    ///
+    /// @note  The main task, in every pass of the main loop. It never waits.
+    void update();
 
     /// Gets the registered channels in their read order.
     ///
@@ -285,7 +334,7 @@ private:
         uint8_t order;         // its order field
         bool built;            // the entry held figures that keep the rules
         bool inverted;         // a ball lowers the value
-        bool drain;            // a single reading past the threshold reports a ball
+        IrSensor sensor;       // DRAIN reports a ball after a single reading past the threshold
         uint16_t clearBuild;   // in steps
         uint16_t ballBuild;    // in steps
     };
@@ -333,6 +382,9 @@ private:
     EventQueue::Producer* out = nullptr;
     bool begun = false;
     bool begunOk = false;
+    uint32_t missedWarned = 0;   // the readings left out up to the last warning
+    uint32_t warnedMs = 0;       // when the last warning was written
+    bool warned = false;         // a warning was written since the start
 
     Slot slots[CHANNELS] = {};
     uint8_t count = 0;                // the registered channels
@@ -343,8 +395,10 @@ private:
     uint8_t firstRepeated = 0;
     uint8_t unbuilt = 0;   // entries whose figures break the rules
     uint8_t firstUnbuilt = 0;
-    uint8_t drains = 0;   // entries marked drain
-    uint8_t firstExtraDrain = 0;
+    uint8_t contrary = 0;   // entries whose figures lie against their inverted field
+    uint8_t firstContrary = 0;
+    uint8_t named = 0;   // entries that name a sensor an earlier entry named
+    uint8_t firstNamed = 0;
 
     IrPhasePlan plan = {};
     float noiseSteps = 0;

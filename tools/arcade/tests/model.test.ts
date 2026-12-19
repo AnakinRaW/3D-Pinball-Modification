@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { configProblems, drawingLampId, lampSpans, loadConfig, placeLamps } from "../src/model/config";
+import { configProblems, drawingLampId, irChannelOf, lampSpans, loadConfig, placeLamps } from "../src/model/config";
 import { schemaProblems } from "../src/model/config-schema";
 import { LABEL_FONT, placeLabels, planHighlight, type Ring } from "../src/model/highlight";
 import { card, resolveItem } from "../src/model/part-card";
@@ -149,6 +149,20 @@ describe("config", () => {
     expect(configProblems(hw.config)).toEqual([]);
   });
 
+  it("takes an inverted IR channel's figures the other way round and each sensor once", () => {
+    const channels = [
+      { channel: 14, clear_build: 800, ball_build: 10, order: 0, sensor: "drain", inverted: true },
+      { channel: 13, clear_build: 10, ball_build: 800, order: 1, sensor: "drain", inverted: true },
+      { channel: 12, clear_build: 800, ball_build: 10, order: 2, sensor: "scoop" },
+    ];
+    const problems = configProblems({ ...hw.config, irChannels: channels });
+    expect(problems).toEqual([
+      "ir.channels: channel 13 names the sensor drain a second time",
+      "ir.channels: channel 13 needs 0 <= ball_build < clear_build <= 1023",
+      "ir.channels: channel 12 needs 0 <= clear_build < ball_build <= 1023",
+    ]);
+  });
+
   it("gives each strip the LEDs and the hidden stretches the drawing has", () => {
     for (const [strip, group] of Object.entries(hw.map.strips)) {
       const s = pf.strips.find((x) => x.id === strip)!;
@@ -218,12 +232,17 @@ describe("config", () => {
     ]);
   });
 
-  it("maps devices to parts of the drawing, and IR channels to channels the config calibrates", () => {
-    const channels = hw.config.irChannels.map((c) => c.channel);
+  it("maps devices to parts of the drawing, and each IR sensor to an entry of the config", () => {
+    const named = new Set<string>();
     for (const [id, dev] of Object.entries(hw.map.devices)) {
       expect(pf.items.has(id), id).toBe(true);
-      if (dev.driver === "IR sensing") expect(channels, id).toContain(dev.channel);
+      if (dev.driver === "IR sensing") expect(dev.sensor, id).toBeDefined();
+      if (dev.sensor === undefined) continue;
+      expect(irChannelOf(hw.config, dev.sensor), id).toBeDefined();
+      expect(named.has(dev.sensor), id).toBe(false);
+      named.add(dev.sensor);
     }
+    expect(named).toEqual(new Set(hw.config.irChannels.map((c) => c.sensor)));
   });
 
 });
@@ -319,12 +338,21 @@ describe("part card", () => {
     expect(f.LEDs).toBe(String(hw.spans.get("lamp-scoop")!.leds[0]));
   });
 
-  it("shows an IR sensor's channel and calibration", () => {
+  it("shows an IR sensor's name, the channel the config gives it and its calibration", () => {
     const c = card(pf, hw, model.features.placed, "ir-top-lane-2")!;
     const f = Object.fromEntries(c.fields);
     expect(f.Driver).toBe("IR sensing");
-    expect(f.Channel).toBe(String(hw.map.devices["ir-top-lane-2"].channel));
-    expect(f.Calibration).toMatch(/^clear \d+, ball \d+/);
+    expect(f["IR sensor"]).toBe("top_lane_2");
+    expect(f["IR channel"]).toBe(String(irChannelOf(hw.config, "top_lane_2")!.channel));
+    expect(f.Calibration).toMatch(/^clear \d+, ball \d+, order \d+$/);
+    // The drain's beam is inverted, and a sensor without an entry has no channel.
+    const drain = Object.fromEntries(card(pf, hw, [], "drain")!.fields);
+    expect(drain["IR sensor"]).toBe("drain");
+    expect(drain.Calibration).toMatch(/, inverted$/);
+    const bare = { ...hw, config: { ...hw.config, irChannels: [] } };
+    const none = Object.fromEntries(card(pf, bare, [], "ir-scoop")!.fields);
+    expect(none["IR channel"]).toBe("none in ir.channels");
+    expect(none.Calibration).toBeUndefined();
   });
 
   it("shows a hidden strip LED as dark and counts the strip's lamps past a hidden stretch", () => {

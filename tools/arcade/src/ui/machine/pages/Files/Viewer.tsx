@@ -1,9 +1,9 @@
 // The open file of the card beside the list: its name, how much of it has arrived and how fast,
 // and the file itself in the view its kind opens in.
 import { formatBytes } from "../../../../link/card-link";
-import { MediaView } from "./MediaView";
+import { MediaView } from "../../../viewer/MediaView";
 import { closeFile, opened } from "./opened";
-import { PictureView } from "./PictureView";
+import { PictureView } from "../../../viewer/PictureView";
 import { TextView } from "./TextView";
 
 export function Viewer() {
@@ -38,7 +38,7 @@ export function Viewer() {
         )}
         {streams && file.buffer && file.arrived > 0 ? (
           // A sound or a video plays what arrived before a failed get.
-          <MediaView file={file} />
+          <MediaView file={file} latest={() => opened.peek()} />
         ) : file.error || !file.done ? null : file.kind === "text" && file.buffer ? (
           <TextView path={file.path} name={file.name} bytes={file.buffer} />
         ) : file.kind === "picture" && file.buffer ? (

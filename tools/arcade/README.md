@@ -24,9 +24,9 @@ Without Emscripten the app starts with the module it has.
 | View | Shows |
 |---|---|
 | Features | The features of the root README on the machine |
-| Games | The games of the memory card, the firmware and `games/`, with their rules and their mistakes, and a game to play in 3D |
+| Games | The games of the memory card, the firmware, `games/` and any folder the browser opens, with their rules and their mistakes, and a game to play in 3D |
 | Machine | The real machine over USB in Chrome or Edge: its status, its config, the card's files opened and played in place, its logs and the serial monitor |
-| Studio | A game being made, in the tabs Rules, Screens, Lights, Sounds and Simulate, which [`src/ui/studio/CLAUDE.md`](src/ui/studio/CLAUDE.md) lists |
+| Studio | A game being made, in the tabs Rules, Screens, Lights, Sounds and Simulate with the game's files below each, which [`src/ui/studio/CLAUDE.md`](src/ui/studio/CLAUDE.md) lists |
 
 ## Commands
 
@@ -37,7 +37,7 @@ Without Emscripten the app starts with the module it has.
 | `npm test` | Runs the Vitest tests. Without the module the firmware's tests are skipped |
 | `npm run build` | Checks the types and writes the app to `dist/` |
 | `npm run check-game -- <folder>` | Prints every mistake the firmware's loader finds in a game's folder and every warning of the rule analysis, and exits with 1 where it finds a mistake. `--strict` fails on a warning, `--play <runs>` plays the game with random events |
-| `python scripts/figures.py` | Writes the currents of the models into `config/figures.json` |
+| `python scripts/figures.py` | Writes the currents of the models into `config/figures.json`, as `python tools/figcheck.py --write` does in the repository's root |
 | `python scripts/servo-drawing.py <servo.glb>` | Traces the servo's drawing from its CAD model |
 
 ## Relay
@@ -75,6 +75,7 @@ curl -s --data-binary "rate 100" http://localhost:5173/teensy/send
 | `src/model/` | The sources read, the config's schema, the lamps on their chains and the current |
 | `src/link/` | The Teensy's port over Web Serial and the link to the firmware's card service |
 | `src/sim/` | The WebAssembly module and what reads it |
+| `src/media/` | The pictures, sounds and videos of a game, made in the browser from files it decodes |
 | `src/three/` | The machine in 3D |
 | `src/ui/` | The views, with a `CLAUDE.md` for the Machine view's pages and the studio's tabs |
 | `server/` | The dev server's relay and the writers of the files the Studio saves |

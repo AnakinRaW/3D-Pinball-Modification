@@ -58,8 +58,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | A3 on the display board | 2 × 10 | socket header | A3 stays pluggable |
 | | the flat flex cable, A3 to A4 | 20 | the FPC boards' sockets | The display comes off at A3's socket |
 | | A4 to the module's 8-bit header | 20 | soldered | No header fits behind the module |
-| Break beam | at the emitter and the receiver | 2 each | soldered | The bare parts sit in the niches |
-| | at the Teensy motherboard | 2 each | XH header | One plug for the emitter, with the feed behind R2 and GND. One for the receiver, with its output and GND |
+| Break beam | J-S16 at the carrier board | 3 | angled pin header | The carrier board is channel 16's sensor board, so its cable is wired like every J-S. The emitter and the receiver are soldered to the board |
 | Controls | toggle switch | 2 | the stock plug's counterpart at the switch, J-PE-SWITCH's housing at the port expander board | J-PE-SWITCH carries E-3 and GND. A switch has no polarity |
 | | J-PE2-FLIPPER, at the second port expander board | 4 | pin header | The two flipper buttons' lines into U2's E pins, each with a GND pin beside it |
 | Contacts | J-PE-STORE, at the port expander board | 3 | pin header | The two floor foils' lines into the port expander's E pins and the wall foil's GND |
@@ -72,8 +71,8 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Poles | Screw terminal | XH header | Pin header or socket header | Counterpart to a stock or module plug |
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
-| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 13 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-MB-EMITTER, J-MB-RECEIVER) | 5 (J-PE-SWITCH, J-PE-SPARE, J-C1 to J-C3) | the toggle switch |
-| 3 | | 7 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, up to 16 J-S, 4 lighting data, J-PE-STORE, the servo plug | |
+| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 11 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR) | 5 (J-PE-SWITCH, J-PE-SPARE, J-C1 to J-C3) | the toggle switch |
+| 3 | | 7 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, up to 16 J-S, J-S16 at the carrier board, 4 lighting data, J-PE-STORE, the servo plug | |
 | 4 | | 1 (J-MB-ROTARY) | 4 (J-PE-STANDUP, J-PE-BELLS, J-PE2-FLIPPER, the D24V5F3's socket) | the rotary sensor's Grove plug |
 | 5 | | 9 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-IR-TEENSY's first housing, J-MB-DISP-B, J-DISP-1) | | |
 | 6 | | 2 (J-MB-DISP-A, J-DISP-3) | 4 socket headers, two for the Adafruit 757 and two for the DFR0954 | |
@@ -90,7 +89,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Red | 5 V, also behind a diode or a resistor, as VIN behind D1, the emitter behind R2 and GAIN behind R4 | VIN only |
 | Yellow | 3.3 V supply, also behind a resistor, as the Teensy's 3V3, the IR board's rail and the foil behind R91 | 3V3 |
 | Blue | 3.3 V logic going out from the Teensy, also behind a series resistor or the isolator | an output |
-| Green | 3.3 V signals coming in, such as a sense, a contact, the receiver, an IR channel, MISO or INT | an input. Each one reads 0 V against GND with the supply on before the Teensy is first plugged in |
+| Green | 3.3 V signals coming in, such as a sense, a contact, an IR channel, MISO or INT | an input. Each one reads 0 V against GND with the supply on before the Teensy is first plugged in |
 | White | I²C at 3.3 V, and every line behind a level shifter or a driver, as the lighting data, the servo pulse, the display module's I²C, the coil drains, the LED bus and the speaker | the pins of `Wire` and `Wire2` only |
 
 | Where | Colors |

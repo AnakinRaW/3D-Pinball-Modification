@@ -2,6 +2,7 @@
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <algorithm>
+#include <new>
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -18,6 +19,7 @@
 #include "game/card-games.h"
 #include "game/game-lights.h"
 #include "game/game.h"
+#include "game/rules/interpreter/game-interpreter.h"
 #include "game/rules/loader/game-loader.h"
 #include "host/boot-film-coils.h"
 #include "host/film-coils.h"
@@ -28,6 +30,7 @@
 #include "logging/debug-log.h"
 #include "simulator.h"
 #include "video-simulator.h"
+#include "rule-trace.h"
 
 using emscripten::val;
 
@@ -304,8 +307,26 @@ void hostPass() {
     if (host == nullptr) {
         return;
     }
+    traceFollow(hostInterpreter(), nowUs());
     host->update(nowUs());
+    traceFollow(hostInterpreter(), nowUs());
     screens->update();
+}
+
+GameInterpreter* hostInterpreter() {
+    const Game* game = host == nullptr ? nullptr : host->game();
+    if (game == nullptr) {
+        return nullptr;
+    }
+    // Every game of the firmware is an interpreter.
+    for (size_t i = 0; i < GAME_COUNT; ++i) {
+        if (GAMES[i] == game) {
+            return static_cast<GameInterpreter*>(GAMES[i]);
+        }
+    }
+    // A game of the card gives its rules only while the card's interpreter runs it.
+    return game->rules() != nullptr ? std::launder(reinterpret_cast<GameInterpreter*>(cardEngine.room))
+                                    : nullptr;
 }
 
 namespace {

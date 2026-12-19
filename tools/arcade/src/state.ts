@@ -4,6 +4,7 @@ import { loadHardware, type Hardware } from "./model/config";
 import { schemaProblems } from "./model/config-schema";
 import { loadFeatures, type Feature, type Features } from "./model/features";
 import { FIRMWARE_GAMES, gamesFromFiles, type GameEntry } from "./model/games";
+import { folderGames } from "./model/folder-games";
 import { planHighlight, type Highlight } from "./model/highlight";
 import { loadPlaces, type Places } from "./model/led-places";
 import { loadPlayfield, type Item, type Playfield, type Point } from "./model/playfield";
@@ -69,13 +70,23 @@ export function createState(model: Model) {
   const placeMarks = signal<{ leds: Point[]; anchors: Point[]; picked: number } | null>(null);
   // the drawing's point under the last click on the machine in 3D in the studio, a new array each click
   const pointed = signal<Point | null>(null);
-  // the games of a memory card the browser opened, and every game of the three sources
+  // the games of a memory card the browser opened, and every game of the sources, those of the
+  // folders the browser opened from folder-games.ts
   const cardGames = signal<GameEntry[]>([]);
-  const games = computed(() => [...model.repoGames, ...model.testGames, ...FIRMWARE_GAMES, ...cardGames.value]);
+  // the games the studio made since the page loaded, which the repository's list holds from the next load on
+  const madeGames = signal<GameEntry[]>([]);
+  const games = computed(() => [
+    ...model.repoGames,
+    ...madeGames.value.filter((g) => !model.repoGames.some((r) => r.key === g.key)),
+    ...folderGames.value,
+    ...model.testGames,
+    ...FIRMWARE_GAMES,
+    ...cardGames.value,
+  ]);
   // the game the explorer and the studio show, by its key
   const selectedGame = signal<string | null>(null);
   const game = computed(() => games.value.find((g) => g.key === selectedGame.value) ?? null);
-  return { selected, inspected, feature, highlight, view, glow, picked, hiddenRamps, threeD, places, placeMarks, pointed, cardGames, games, selectedGame, game };
+  return { selected, inspected, feature, highlight, view, glow, picked, hiddenRamps, threeD, places, placeMarks, pointed, cardGames, madeGames, games, selectedGame, game };
 }
 
 export type State = ReturnType<typeof createState>;

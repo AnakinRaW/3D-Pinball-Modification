@@ -25,7 +25,7 @@ Two foil contacts and one IR channel watch the store.
 |---|---|---|---|
 | `front` | foil contact on E-1 | on the track floor between the seesaw's two fingers | a ball waiting at the front |
 | `back` | foil contact on E-2 | on the track floor behind the rear finger | a second ball in the store |
-| `exit` | IR channel | under the track past the seesaw, at the entry to the plunger lane | a released ball that has passed the seesaw |
+| `exit` | IR channel whose entry in `ir.channels` names the sensor `exit` | under the track past the seesaw, at the entry to the plunger lane | a released ball that has passed the seesaw |
 
 A ball closes `front` or `back` by tying its floor foil to the wall foil at GND. The [ball store's hardware](../../parts/contacts/design.md#drain-ball-store) describes the foils.
 
@@ -35,46 +35,29 @@ A ball closes `front` or `back` by tying its floor foil to the wall foil at GND.
 
 `release()` releases one ball. It moves the servo to its end position and waits for the `exit` channel to report the ball. The servo then returns to its start position, and the release ends once it has arrived there.
 
-The release fails when `exit` reports no ball within the servo's travel time at the config's speed plus 2 s for the ball to roll. The servo then returns to its start position, and the component reports `ReleaseFailed`. Whether to try again is the game's decision. `stored()` still tells where the balls are.
+The release fails when `exit` reports no ball within the servo's travel time at the config's speed plus 2 s for the ball to roll. The servo then returns to its start position, and the component reports `RELEASE_FAILED`. Whether to try again is the game's decision. `stored()` still tells where the balls are.
 
 The component checks in its `update()` whether the time is up. The [host](../game-abstraction.md#playfield-components) calls `update()` once per pass of the main loop.
 
 `release()` refuses while a release is running and while the store is empty.
 
-`BallStored` is raised once for each ball that arrives in the store. The balls that lie in the store when the main loop begins raise none. The main loop begins after the [start-up](../general-design.md#main-program) with every coil's first pull. A ball that rolls from `back` up to `front` takes up to 2 s for it. On the way it crosses the rear finger's slot between the two foils. While it is there, `stored()` reads one ball less. The ball raises no `BallStored` when it reaches `front`. Two balls that drain together and cross the break beam as one `Drained` still raise two `BallStored`.
+`BALL_STORED` is raised once for each ball that arrives in the store. The balls that lie in the store when the main loop begins raise none. The main loop begins after the [start-up](../general-design.md#main-program) with every coil's first pull. A ball that rolls from `back` up to `front` takes up to 2 s for it. On the way it crosses the rear finger's slot between the two foils. While it is there, `stored()` reads one ball less. The ball raises no `BALL_STORED` when it reaches `front`. Two balls that drain together and cross the break beam as one `BALL_DRAINED` still raise two `BALL_STORED`.
 
 ## Drain lamp
 
-`lamp(mode)` gives the game the drain lamp, as the [lamps component](lamps.md#overlapping-effects) hands out every lamp.
+`lamp(layer)` gives the game the drain lamp, as the [lamps component](lamps.md#overlapping-effects) hands out every lamp.
 
 ## Pinball events
 
 | Event | When | Payload |
 |---|---|---|
-| `Drained` | the break beam reports a ball leaving play | none |
-| `BallStored` | a ball has arrived in the store | the balls in the store |
-| `BallReleased` | `exit` reports the released ball | the balls left in the store |
-| `ReleaseFailed` | `exit` has reported no ball in time | none |
+| `BALL_DRAINED` | the break beam reports a ball leaving play | none |
+| `BALL_STORED` | a ball has arrived in the store | the balls in the store |
+| `BALL_RELEASED` | `exit` reports the released ball | the balls left in the store |
+| `RELEASE_FAILED` | `exit` has reported no ball in time | none |
 
 Device faults stay with the host, as for every component. A beam that stays broken or a failed servo is therefore no event of this component.
 
 ## Interface
 
-```cpp
-// the drain with its break beam, the ball store, the ball separator and the drain lamp
-class Drain : public Component {
-public:
-    // turns BALL_DRAINED into Drained, the store's contact closures into BallStored, and the exit's
-    // IR event during a release into BallReleased
-    bool    translate(const DriverEvent& in, PinballEvents& out) override;
-
-    // sets the counted number in the first pass of the main loop, ends a release once the servo is
-    // back, and makes ReleaseFailed once exit has reported no ball in time
-    bool    update(uint32_t now, PinballEvents& out) override;
-
-    uint8_t stored() const;       // gets the balls the store holds, read from front and back
-    bool    release();            // releases one ball; false while a release runs or the store is empty
-    bool    releasing() const;    // gets whether a release runs, the servo's return to its start position included
-    Lamp    lamp(Layer layer);   // gets the drain lamp for a mode's layer
-};
-```
+The interface stands in [`drain.h`](../../../firmware/src/components/drain.h).

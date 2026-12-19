@@ -221,12 +221,32 @@ jobs:
       - name: Install PlatformIO
         run: python -m pip install platformio
 
+      # The cache keeps the build folders of firmware/tools/computer-tests.py's workers with their
+      # object files and SCons's signatures. SCons compares the content of every source and every
+      # header it includes, and the command line that compiles it. A file where one of them changed
+      # compiles again. The compiler and the system headers lie outside that comparison. SCons also
+      # takes a header that a fake in firmware/tests/fakes replaces from firmware/src, where GCC
+      # takes the fake, so a changed fake compiles nothing again. The key therefore names the
+      # toolchain and the fakes. A change to either starts from an empty cache. Every run saves a
+      # new entry. A run restores the newest entry made with the same toolchain and fakes.
+      - name: Name the toolchain for the cache key
+        id: toolchain
+        run: echo "hash=$({ gcc --version; g++ --version; ld --version; dpkg-query -W libc6-dev; } | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/pb/*/computer-tests
+          key: computer-tests-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('firmware/tests/fakes/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: computer-tests-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('firmware/tests/fakes/**') }}-
+
       # the tests that need no hardware, from the first test_ folder in firmware/tests on; the
-      # Teensy tests stand beside them in the test image firmware/tests/teensy and run on the bench
+      # Teensy tests stand beside them in the test image firmware/tests/teensy and run on the bench.
+      # computer-tests.py runs one program on each of the runner's cores and exits with 1 when one
+      # fails. Its report holds the suites of every program as pio test writes them.
       - name: Test
         run: |
           if compgen -G "firmware/tests/test_*" > /dev/null; then
-            python -m platformio test -e computer --json-output-path "${{ runner.temp }}/computer-tests.json"
+            python firmware/tools/computer-tests.py --jobs "$(nproc)" --json-output-path "${{ runner.temp }}/computer-tests.json"
           fi
 
       # Fails when a test in the code has no row in testing.md or runs somewhere other than its row

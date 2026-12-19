@@ -4,6 +4,6 @@ import { signal } from "@preact/signals";
 
 export type TabKey = "rules" | "screens" | "lights" | "sounds" | "simulate";
 
-export const tab = signal<TabKey>("lights");
+export const tab = signal<TabKey>("rules");
 // the mode in focus, by its key in the game's files, or null for the whole game
 export const focus = signal<string | null>(null);

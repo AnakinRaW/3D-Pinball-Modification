@@ -35,7 +35,6 @@ with MODEL.block("LOADS", section=LOADS):
     MODEL.uses("i_amp", of="audio")
     MODEL.uses("i_teensy_40", of="teensy-4.1")
     MODEL.uses("i_teensy_3v3", of="teensy-4.1")
-    MODEL.uses("i_f_max", of="break-beam")
     MODEL.uses("i_tot", of="ir-reflective")
     MODEL.uses("i_disp", of="display")
 MODEL.uses("v_in_mod_min", of="display", group="FLOORS", section=FLOORS, stated=True)
@@ -211,13 +210,12 @@ with MODEL.block("INPUT", section=INPUT):
 # -- derived: the loads -------------------------------------------------------
 with MODEL.block("LOADS", section=LOADS):
     # The Teensy's regulator is linear, so whatever the 3V3 pin delivers comes out of VIN.
-    # The break beam's emitter takes its current from VIN behind D1 as well.
-    fig("i_teensy_vin", "mA", "i_teensy_40 + i_teensy_3v3 + i_f_max",
-        moves="+i_teensy_40 +i_teensy_3v3 +i_f_max")
+    fig("i_teensy_vin", "mA", "i_teensy_40 + i_teensy_3v3",
+        moves="+i_teensy_40 +i_teensy_3v3")
 
     # J-MAIN feeds the Teensy motherboard, where the amplifier module sits beside the Teensy.
     fig("i_main", "mA", "i_teensy_vin + i_amp", "up",
-        moves="+i_teensy_40 +i_teensy_3v3 +i_f_max +i_amp")
+        moves="+i_teensy_40 +i_teensy_3v3 +i_amp")
 
     # The D24V5F3 at the IR board takes its input over J-IR's pair. Its input current
     # at its lowest input voltage bounds the pair's drop, and the module's input behind that

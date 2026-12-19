@@ -792,7 +792,8 @@ def check_schematic(model, path, rep) -> int:
         nets.update(b.nets)
         pins_of.update({ref: part.pins for ref, part in b.parts.items()})
         free |= set(b.open)
-    pin_net = {p: n.name for n in nets.values() for p in n.pins}
+    # two boards may name a net alike, as both ends of a cable do, so the pins come from each board
+    pin_net = {p: n.name for b in boards for n in b.nets.values() for p in n.pins}
     found = [f"data-boards names {n}, which no model declares" for n in missing]
 
     for pts in bare:

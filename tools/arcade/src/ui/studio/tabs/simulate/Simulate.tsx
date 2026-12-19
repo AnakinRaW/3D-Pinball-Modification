@@ -120,10 +120,12 @@ export function SimulateStage({ model, state }: { model: Model; state: State }) 
   );
 }
 
-// Gets whether the simulated machine holds a game: the firmware's games, the repository's and the
-// loader test's, which lie on its card.
+// Gets whether the simulated machine holds a game: the firmware's games, the repository's, the
+// loader test's and those of the folders the browser may read, which lie on its card.
 const simulated = (model: Model, game: GameEntry) =>
-  game.source === "firmware" || [...model.repoGames, ...model.testGames].some((g) => g.id === game.id);
+  game.source === "firmware" ||
+  (game.source === "folder" && !game.locked) ||
+  [...model.repoGames, ...model.testGames].some((g) => g.id === game.id);
 
 export function SimulateSide({ model, state }: { model: Model; state: State }) {
   const p = power.value;

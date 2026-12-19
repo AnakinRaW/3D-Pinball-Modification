@@ -5,6 +5,7 @@
 #include "logging/logger.h"
 #include <inttypes.h>
 #include <math.h>
+#include <string.h>
 
 namespace {
 
@@ -24,6 +25,15 @@ constexpr double HALF = 0.5;
 
 }   // namespace
 
+IrSensor irSensorNamed(const char* name) {
+    for (uint8_t i = 1; name != nullptr && i < uint8_t(IrSensor::COUNT); ++i) {
+        if (strcmp(IR_SENSOR_NAMES[i], name) == 0) {
+            return IrSensor(i);
+        }
+    }
+    return IrSensor::NONE;
+}
+
 void IrSensing::configure(const IrChannelEntry* entries, uint8_t n) {
     if (begun) {
         return;
@@ -32,7 +42,9 @@ void IrSensing::configure(const IrChannelEntry* entries, uint8_t n) {
     outOfRange = 0;
     repeated = 0;
     unbuilt = 0;
-    drains = 0;
+    contrary = 0;
+    named = 0;
+    uint32_t sensorsNamed = 0;   // bit n for the sensor IrSensor(n)
     for (uint8_t& place : placeOf) {
         place = NONE;
     }
@@ -50,15 +62,26 @@ void IrSensing::configure(const IrChannelEntry* entries, uint8_t n) {
             }
             continue;
         }
-        const bool built = e.ballBuild != e.clearBuild && e.ballBuild <= IrPhases::FULL_SCALE &&
-                           e.clearBuild <= IrPhases::FULL_SCALE;
-        if (!built && unbuilt++ == 0) {
+        const bool figures = e.ballBuild != e.clearBuild && e.ballBuild <= IrPhases::FULL_SCALE &&
+                             e.clearBuild <= IrPhases::FULL_SCALE;
+        if (!figures && unbuilt++ == 0) {
             firstUnbuilt = i;
         }
-        const bool drain = e.drain && drains++ == 0;
-        if (e.drain && !drain && drains == 2) {
-            firstExtraDrain = i;
+        // An inverted channel's ball lowers its value, any other channel's ball raises it.
+        const bool along = (e.ballBuild < e.clearBuild) == e.inverted;
+        if (figures && !along && contrary++ == 0) {
+            firstContrary = i;
         }
+        const bool built = figures && along;
+        IrSensor sensor = e.sensor < IrSensor::COUNT ? e.sensor : IrSensor::NONE;
+        const uint32_t sensorBit = 1u << uint32_t(sensor);
+        if (sensor != IrSensor::NONE && (sensorsNamed & sensorBit) != 0) {
+            if (named++ == 0) {
+                firstNamed = i;
+            }
+            sensor = IrSensor::NONE;
+        }
+        sensorsNamed |= sensorBit;
         // The slot goes in behind every slot of the same or a lower order, so the slots stay in
         // the read order.
         uint8_t at = count;
@@ -66,8 +89,7 @@ void IrSensing::configure(const IrChannelEntry* entries, uint8_t n) {
             slots[at] = slots[at - 1];
             --at;
         }
-        slots[at] = {e.channel, e.order,      built,      e.ballBuild < e.clearBuild,
-                     drain,     e.clearBuild, e.ballBuild};
+        slots[at] = {e.channel, e.order, built, e.inverted, sensor, e.clearBuild, e.ballBuild};
         placeOf[e.channel] = at;
         ++count;
     }
@@ -91,9 +113,17 @@ void IrSensing::reportEntries() const {
                    "first entry %u",
                    unbuilt, firstUnbuilt);
     }
-    if (drains > 1) {
-        logWarning("ir", "ir.channels marks the drain in %u entries, first extra entry %u", drains,
-                   firstExtraDrain);
+    if (contrary != 0) {
+        logWarning("ir",
+                   "ir.channels gives a ball value on the wrong side of the clear value for the "
+                   "entry's inverted in %u entries, first entry %u",
+                   contrary, firstContrary);
+    }
+    if (named != 0) {
+        logWarning("ir",
+                   "ir.channels names a sensor an earlier entry named in %u entries, first "
+                   "entry %u",
+                   named, firstNamed);
     }
 }
 
@@ -414,9 +444,9 @@ FLASHMEM bool IrSensing::listen(uint8_t channel, Listener fn, void* owner) {
     return true;
 }
 
-bool IrSensing::drain(uint8_t& channel) const {
-    for (uint8_t at = 0; at < count; ++at) {
-        if (slots[at].built && slots[at].drain) {
+bool IrSensing::channelOf(IrSensor sensor, uint8_t& channel) const {
+    for (uint8_t at = 0; sensor != IrSensor::NONE && at < count; ++at) {
+        if (slots[at].built && slots[at].sensor == sensor) {
             channel = slots[at].number;
             return true;
         }
@@ -437,6 +467,19 @@ bool IrSensing::calibration(uint8_t channel, IrCalibration& result) const {
     }
     result = calibrations[placeOf[channel]];
     return true;
+}
+
+void IrSensing::update() {
+    const uint32_t missedNow = phases.missed();
+    const uint32_t now = millis();
+    if (missedNow == missedWarned || (warned && now - warnedMs < MISSED_WARNING_MS)) {
+        return;
+    }
+    logWarning("ir", "the phases left out %" PRIu32 " readings, since their phase ended first",
+               missedNow - missedWarned);
+    missedWarned = missedNow;
+    warnedMs = now;
+    warned = true;
 }
 
 void IrSensing::onPhase(void* self, bool lit, const uint16_t* readings, uint8_t read) {
@@ -508,8 +551,9 @@ void IrSensing::detect(uint8_t at, int32_t value, uint32_t now) {
                           : (ball ? value < releaseHalf[at] : value > thresholdHalf[at]);
     if (!past) {
         inARow[at] = 0;
-    } else if (++inARow[at] >=
-               (slots[at].drain && !ball ? ir::DRAIN_CONFIRMATIONS : ir::CONFIRMATIONS)) {
+    } else if (++inARow[at] >= (slots[at].sensor == IrSensor::DRAIN && !ball
+                                    ? ir::DRAIN_CONFIRMATIONS
+                                    : ir::CONFIRMATIONS)) {
         inARow[at] = 0;
         const uint64_t heldMs = uint64_t(cycles - changedCycle[at]) * cycleUs / US_PER_MS;
         states[at] = uint8_t(ball ? IrState::CLEAR : IrState::BALL);

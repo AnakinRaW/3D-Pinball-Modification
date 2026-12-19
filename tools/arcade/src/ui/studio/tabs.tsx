@@ -9,6 +9,8 @@ import { ScreenScenes, ScreenPanel } from "./tabs/screens/ScreenPanel";
 import { screensPlaying } from "./tabs/screens/screen-state";
 import { LightsFiles, LightsSide, LightsStage, studio } from "./tabs/lights/Lights";
 import { SimulateSide, SimulateStage } from "./tabs/simulate/Simulate";
+import { RulesSide, RulesStage, RulesTree } from "./tabs/rules/Rules";
+import { TraceLeft, TraceList } from "./tabs/trace/Trace";
 import type { TabKey } from "./state";
 
 export interface Panel {
@@ -30,7 +32,9 @@ export const TABS: Tab[] = [
   {
     key: "rules",
     label: "Rules",
-    stage: todo("Rules", "The game as a tree, the modes stacked by priority, and each file as a form with its YAML"),
+    left: RulesTree,
+    stage: RulesStage,
+    side: RulesSide,
   },
   {
     key: "screens",
@@ -59,11 +63,22 @@ export const TABS: Tab[] = [
   {
     key: "simulate",
     label: "Simulate",
-    // The simulated machine runs the firmware's host and its screens as on the machine, until the
-    // game runtime joins them.
+    // The simulated machine runs the firmware's host and its screens as on the machine, and the
+    // trace of its rules stands around them.
+    left: TraceLeft,
     stage: SimulateStage,
-    side: SimulateSide,
+    side: SimulateWithTrace,
   },
 ];
+
+// Simulate's right panel: the trace above the machine's controls.
+function SimulateWithTrace(panel: Panel) {
+  return (
+    <div class="trace-side">
+      <TraceList />
+      <SimulateSide {...panel} />
+    </div>
+  );
+}
 
 export const tabOf = (key: TabKey): Tab => TABS.find((t) => t.key === key) ?? TABS[0];

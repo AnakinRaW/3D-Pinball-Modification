@@ -320,8 +320,16 @@
               "clear_build": { "type": ["integer", "null"], "minimum": 0, "maximum": 1023 },
               "ball_build": { "type": ["integer", "null"], "minimum": 0, "maximum": 1023 },
               "order": { "type": "integer", "minimum": 0, "maximum": 15 },
-              "drain": { "type": "boolean" },
-              "name": { "type": "string" }
+              "sensor": {
+                "type": "string",
+                "enum": ["drain", "exit", "scoop", "top_lane_1", "top_lane_2", "top_lane_3", "ramp_1", "ramp_2", "ramp_3", "inlane_1", "inlane_2", "inlane_3", "inlane_4", "orbit"],
+                "description": "The sensor the channel serves. No two entries name the same sensor."
+              },
+              "inverted": {
+                "type": "boolean",
+                "default": false,
+                "description": "A ball lowers the channel's value, as on a beam across the track, so its ball_build lies under its clear_build."
+              }
             }
           }
         }

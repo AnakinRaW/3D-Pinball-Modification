@@ -16,23 +16,22 @@ constexpr uint32_t DRAIN_CONFIRMATIONS = 1;   // ir-reflective model: k_confirm_
 constexpr uint32_t SPI_HZ = 1350000;          // ir-reflective model: f_clk
 constexpr uint32_t FRAME_CLOCKS = 24;         // ir-reflective model: clocks_frame
 constexpr uint32_t OVERHEAD_US = 2;           // ir-reflective model: t_ovh
-constexpr uint32_t SENSOR_TAU_US = 70;        // ir-reflective model: tau_sensor
+constexpr uint32_t SETTLE_US = 77;            // ir-reflective model: t_half_slowest
 constexpr uint32_t JITTER_US = 10;            // ir-reflective model: t_jitter
 constexpr uint32_t GRAIN_US = 10;             // ir-reflective model: budget_grain
 constexpr uint32_t STOCK_PHASE_US = 1500;     // ir-reflective model: t_phase_fallback
 
 constexpr uint64_t NS_PER_S = 1000000000;
 constexpr uint32_t NS_PER_US = 1000;
-constexpr uint32_t LN2_PPM = 693147;   // ln 2 in millionths
-constexpr uint32_t PPM = 1000000;
 
 /// The time one conversion takes with the firmware's share, rounded up to a nanosecond.
 constexpr uint32_t SLOT_NS =
     (FRAME_CLOCKS * NS_PER_S + SPI_HZ - 1) / SPI_HZ + OVERHEAD_US * NS_PER_US;
 
-/// The earliest a channel may be read in a phase: the sensor's time constant times ln 2, after
-/// which its output carries more of this phase than of the last.
-constexpr uint32_t SETTLE_NS = uint64_t(SENSOR_TAU_US) * NS_PER_US * LN2_PPM / PPM;
+/// The earliest a channel may be read in a phase: by then the slowest sensor has passed half of
+/// its step after the emitters switched, so its output carries more of this phase than of the
+/// last.
+constexpr uint32_t SETTLE_NS = SETTLE_US * NS_PER_US;
 
 }   // namespace ir
 

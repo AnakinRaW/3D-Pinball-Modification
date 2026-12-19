@@ -68,7 +68,7 @@ constexpr uint16_t IR_CLEAR = 20;   // a ball sensor's value over a clear track
 // Two ball sensors, of which channel 9 is recorded.
 constexpr char CONFIG[] = R"(ir:
   channels:
-    - {channel: 4, order: 0, name: Scoop}
+    - {channel: 4, order: 0, sensor: scoop}
     - {channel: 9, clear_build: 20, ball_build: 100, order: 1}
 )";
 
@@ -184,11 +184,11 @@ static SolenoidDriver coils(queue, tick);
 static ServoDriver servo;
 static io::I2cBus bus;
 static MagneticRotaryDriver rotary(bus, queue, tick);
-static BreakBeamDriver beam(queue);
 static io::PortExpander expander(bus, tick);
 static ToggleSwitch toggle(expander, queue, tick);
 static IrPhases phases;
 static IrSensing irSensing(phases, queue);
+static BreakBeamDriver beam(queue, irSensing);
 static IrRecorder irRecorder(irSensing, config);
 static uint16_t irValue[IrSensing::CHANNELS];   // what each ball sensor reads over the room's light
 static size_t irStarts = 0;                     // the phases' starts fed so far

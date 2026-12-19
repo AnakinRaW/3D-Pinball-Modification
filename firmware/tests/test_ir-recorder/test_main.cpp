@@ -38,9 +38,9 @@ constexpr int32_t PERCENT = 100;
 // Three sensors: two recorded, of which channel 5's values fit no longer, and one without values.
 constexpr char CONFIG[] = R"(ir:
   channels:
-    - {channel: 2, clear_build: 20, ball_build: 100, order: 0, name: Top lane 1}
+    - {channel: 2, clear_build: 20, ball_build: 100, order: 0, sensor: top_lane_1}
     - {channel: 5, clear_build: 200, ball_build: 400, order: 1}
-    - {channel: 7, order: 2, name: Scoop}
+    - {channel: 7, order: 2, sensor: scoop}
 )";
 
 // A card in memory that holds each file as a string.
@@ -204,7 +204,7 @@ static void testSensors() {
     TEST_ASSERT_EQUAL_UINT8(2, sensors[0].channel);
     TEST_ASSERT_EQUAL_STRING("Top lane 1", sensors[0].name);
     TEST_ASSERT_TRUE(sensors[0].recorded == SensorRecording::Recorded::YES);
-    // Channel 5 has no name, and its values lie far from what it reads.
+    // Channel 5 serves no sensor, and its values lie far from what it reads.
     TEST_ASSERT_EQUAL_UINT8(5, sensors[1].channel);
     TEST_ASSERT_EQUAL_STRING("Sensor 5", sensors[1].name);
     TEST_ASSERT_TRUE(sensors[1].recorded == SensorRecording::Recorded::AGAIN);

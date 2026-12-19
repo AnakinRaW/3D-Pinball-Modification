@@ -2,7 +2,7 @@
 
 The Teensy motherboard carries the Teensy and the DFR0954 amplifier module. It hands the Teensy's rails on to the subsystems. The port expander sits on the port expander board, which a cable joins to the motherboard.
 
-The Teensy has two 3V3 pins and three GND pins. Six subsystems run from the Teensy's 3V3. Seven cables and the contacts carry the Teensy's ground. The board gives the 3V3 and the ground a rail each.
+The Teensy has two 3V3 pins and three GND pins. Five subsystems run from the Teensy's 3V3. Cables to the boards and to the rotary sensor carry the Teensy's ground, as do the contacts. The board gives the 3V3 and the ground a rail each.
 
 ## Circuit
 
@@ -17,7 +17,7 @@ The Teensy runs from this 5 V or from USB alone. Its trace between VUSB and VIN 
 - D1 is a 1N5819 between the incoming 5 V and VIN. While the machine is off, it keeps USB from feeding the power board.
 - D2 is a 1N5819 soldered onto the Teensy, from the VUSB hole beside its USB socket to its VIN pin or pad. It keeps the power board from feeding the USB.
 
-The DFR0954 takes its 5 V ahead of D1, so it stays off on USB alone. The node behind D1 feeds both the Teensy's VIN and R2 of the break beam.
+The DFR0954 takes its 5 V ahead of D1, so it stays off on USB alone. The node behind D1 feeds the Teensy's VIN.
 
 ### 3V3 rail
 
@@ -27,22 +27,17 @@ The 3V3 rail starts at the Teensy's two 3V3 pins and feeds these subsystems.
 |---|---|
 | [IR sensing](../ir-reflective/design.md) | the isolator's Teensy side |
 | [Solenoids](../solenoid/design.md) | the foil |
-| [Break beam](../break-beam/design.md) | R3, the receiver's pull-up |
 | [Magnetic rotary sensor](../magnetic-rotary/design.md) | the module |
 | [Display](../display/design.md) | the touch converter's LV side, over the touch cable |
 | [Port expander](../port-expander/design.md) | U1 and the bus pull-ups R5 and R6 |
 
 ### GND rail
 
-The GND rail joins the Teensy's three GND pins, the DFR0954's GND and the incoming GND. These take their ground from it: the IR isolator board, the solenoid sense board, the port expander board, the rotary sensor, the display bus, and the break beam's emitter and receiver. The contacts and the toggle switch take theirs from the port expander board.
+The GND rail joins the Teensy's three GND pins, the DFR0954's GND and the incoming GND. These take their ground from it: the IR isolator board, the solenoid sense board, the port expander board, the rotary sensor, and the display bus. The contacts and the toggle switch take theirs from the port expander board.
 
 ### Display
 
 The display bus leaves the board in three housings, one for each group of the Teensy's pins it uses. Pin [5](../../pin-assignment.md "Backlight") reaches its backlight line through R1. R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
-
-### Break beam
-
-R2 feeds the break beam's emitter from the supply behind D1. R3 pulls pin [31](../../pin-assignment.md "Receiver output of the ball drain gate") up to the 3V3 rail. The [break-beam design](../break-beam/design.md) sets both values.
 
 ### Audio
 
@@ -74,8 +69,6 @@ Each part on the board is listed and counted by the subsystem it serves.
 | 1 | Microchip MCP23008-E/P, PDIP-18 | U2, on the second port expander board | [port expander](../port-expander/design.md#part-list) |
 | 2 | 1N5819 Schottky diode, DO-41 | D1, D2 | [power](../power/design.md) |
 | 1 | 1.2 kΩ resistor | R1 | [display](../display/design.md#part-list) |
-| 1 | 220 Ω resistor | R2 | [break beam](../break-beam/design.md#part-list) |
-| 1 | 100 kΩ resistor | R3 | [break beam](../break-beam/design.md#part-list) |
 | 1 | 100 kΩ resistor | R4 | [audio](../audio/design.md#part-list) |
 | 1 | 100 kΩ resistor | R8 | [display](../display/design.md#part-list) |
 | 3 | 4.7 kΩ resistor | R5, R6, R7, on the port expander board | [port expander](../port-expander/design.md#part-list) |

@@ -566,13 +566,14 @@ def header_90(pins, S, out_dir):
     ys = [y for _, y in pins]
     half = PITCH * S / 2
     if ox != 0:      # pins point along x, the row runs along y
-        xa = min(xs) + ox * (face - thick) if ox > 0 else min(xs) - face
-        out.append(f'<rect x="{min(xa, xa + ox * thick):.1f}" y="{min(ys) - half:.1f}" '
+        # the insulator spans from its back face to its front face, `face` out from the holes
+        xa = min(xs) + face - thick if ox > 0 else min(xs) - face
+        out.append(f'<rect x="{xa:.1f}" y="{min(ys) - half:.1f}" '
                    f'width="{thick:.1f}" height="{max(ys) - min(ys) + 2 * half:.1f}" rx="2" '
                    f'fill="{p["color"]}" stroke="#4d4d4d" stroke-width="1"/>')
     else:
-        ya = min(ys) + oy * (face - thick) if oy > 0 else min(ys) - face
-        out.append(f'<rect x="{min(xs) - half:.1f}" y="{min(ya, ya + oy * thick):.1f}" '
+        ya = min(ys) + face - thick if oy > 0 else min(ys) - face
+        out.append(f'<rect x="{min(xs) - half:.1f}" y="{ya:.1f}" '
                    f'width="{max(xs) - min(xs) + 2 * half:.1f}" height="{thick:.1f}" rx="2" '
                    f'fill="{p["color"]}" stroke="#4d4d4d" stroke-width="1"/>')
     return out

@@ -2,11 +2,11 @@
 // pictures decoded, and the player that plays a sound or a video while its file arrives.
 import { describe, expect, it } from "vitest";
 import { fileKind, isYaml, readsAsText, videoSound } from "../src/ui/machine/pages/Files/kinds";
-import { decodeLvglImage, FORMATS, HEADER_BYTES } from "../src/ui/machine/pages/Files/lvgl-image";
+import { decodeLvglImage, FORMATS, HEADER_BYTES } from "../src/media/lvgl-image";
+import { VIDEO_FPS } from "../src/media/video";
 import {
   ArrivalRate,
   BLOCK_S,
-  FRAME_RATE,
   FrameTrack,
   LEAD_S,
   PlayClock,
@@ -20,7 +20,7 @@ import {
   samplesOf,
   startsNow,
   type AudioOut,
-} from "../src/ui/machine/pages/Files/player";
+} from "../src/ui/viewer/player";
 
 // Gets a picture file as tools/picture.py writes it, its pixels given row by row.
 function picture(format: number, width: number, height: number, body: number[]): Uint8Array {
@@ -253,9 +253,9 @@ describe("the sound's hand-over", () => {
 describe("the video's frames", () => {
   it("counts whole frames, their seconds that arrived, and the frame due", () => {
     const frames = new FrameTrack(new Uint8Array(4 * 2 * 2 * 3 + 5), 4, 2);
-    expect([frames.frameBytes, frames.frames(), frames.duration()]).toEqual([16, 3, 3 / FRAME_RATE]);
-    expect(frames.arrived(16 * 2 + 3)).toBe(2 / FRAME_RATE);
-    expect(frames.frameAt(1.5 / FRAME_RATE)).toBe(1);
+    expect([frames.frameBytes, frames.frames(), frames.duration()]).toEqual([16, 3, 3 / VIDEO_FPS]);
+    expect(frames.arrived(16 * 2 + 3)).toBe(2 / VIDEO_FPS);
+    expect(frames.frameAt(1.5 / VIDEO_FPS)).toBe(1);
     expect(frames.frameAt(99)).toBe(2);
     expect(frames.frame(1).length).toBe(16);
   });

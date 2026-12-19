@@ -77,3 +77,21 @@ bool galleryPlay(const char* layout, const char* transition);
 
 /// Stops what the scene shown runs, such as a countdown, before its objects go.
 void galleryLeave();
+
+/// A value a slide's label shows in braces: a number, or a text where @p text is not nullptr.
+struct GalleryValue {
+    const char* name;
+    const char* text;
+    int32_t number;
+};
+
+/// Sets the slide of a game outside the firmware that the scene game-slide shows, and the values
+/// its labels show in braces.
+///
+/// The scene shows the layout the slide files give for @p layout, which the loader read from the
+/// game's folder, and shows nothing where they give none. A name without a value shows nothing in
+/// its label.
+///
+/// @param layout  The game's id and the slide's name, such as "comet-run/jackpot".
+/// @param values  The values, which the gallery copies.
+void gallerySlide(const char* layout, const GalleryValue* values, size_t count);

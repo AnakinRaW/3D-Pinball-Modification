@@ -32,7 +32,7 @@ The checker reports each as an error.
 | H4 | A board may be cut, with one straight cut |
 | H5 | A hole carries one net, and one lead or one wire end |
 | H6 | Tin joins two neighboring holes only, never diagonally |
-| H7 | A bare wire runs straight along a row or column and joins every hole it passes. On the top it runs under no part |
+| H7 | A bare wire runs straight along a row or column and joins every hole it passes. It runs under no part on its side of the board |
 | H8 | Two bare runs never cross, on either side. A crossing takes a part's body or an insulated wire |
 | H9 | An insulated wire joins two points, has no branch, is at least 10 mm long, and runs over no part, over no lead's solder joint and over no other wire's end. Each end goes through a hole that holds no lead and that no bare run crosses, tinned to the copper it joins, since a wire end cannot be soldered onto a run. The tin leads away from the wire or sideways, never under the wire's way, since the iron melts the insulation there. The checker misses this case, so every wire end is checked by hand after a layout change. A wire marked `short=True` may be shorter where a straight route is worth the risk to its insulation; the check lists it as a note |
 | H10 | A link is bare wire through two holes; every hole it spans is free or on the link's net |
@@ -99,6 +99,7 @@ L.offboard("A2", "on a cable from J3")                     # a netlist part that
 L.unfitted("Q1", joins=("D", "S"), why="...")             # an optional part left out, a wire in its place
 L.part("X1", "terminal_5mm", ["B28", "D28"], entry=(1, 0)) # entry: the way the wires come in from
 L.part("J3", "jst_xh", ["A3", "A2"], front=(0, 1))         # front: the way the latch faces
+L.part("D3", "am4457f3c", ["D3", "C3"], under=True, facing=-1)  # a sensor soldered from below
 L.part("J2", "pads", ["B>", "C>"])                         # edge pads: C< left of column 1, C> right
 L.piece("J4", "a", "header_male", ["A3", "A4"], pins=[2, 1])  # one housing of a header in pieces
 L.bare("A1", "A5"); L.tin("A5", "A6"); L.link("C3", "C7"); L.wire("J4", "J24", via=["I4"])
