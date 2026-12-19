@@ -6,52 +6,52 @@
 # card's tone and its texts. It shows the cover picture where the game has one and the rays
 # otherwise, dims the neighbors and a broken cover, and skips the line of the best where the setup
 # keeps no list or its list is empty.
-widgets:
-  - type: card
-    name: card
-    repeat: cards
-    width: 224
-    height: 134
-    widgets:
-      - type: rect
-        name: cover
-        width: 100%
-        height: 64
-        opacity: 0
-        widgets:
-          - {type: image, name: picture, h_align: center, v_align: center}
-          - {type: sunburst_background, name: rays, dim: false}
-      - {type: tag, name: modes, font: display, size: 9, padding: [6, 0], h_align: center, margin: [0, 8, 0, 0]}
-      - type: rect
-        name: custom
-        width: 22
-        height: 22
-        radius: 11
-        color: velvet
-        border_width: 1
-        border_color: gold
-        h_align: right
-        margin: [0, 5, 6, 0]
-        widgets:
-          - {type: label, symbol: settings, color: gold, h_align: center, v_align: center}
-      - type: rect
-        name: band
-        width: 100%
-        height: 66
-        v_align: bottom
-        opacity: 0
-        widgets:
-          - {type: lettering, name: name, font: display, size: 20, outline: 1, h_align: center, margin: [0, 2, 0, 0]}
-          - type: stack
-            name: best
-            flow: row
-            gap: 5
-            h_align: center
-            margin: [0, 32, 0, 0]
-            widgets:
-              - {type: label, symbol: trophy, font: text_bold, size: 12, color: gold}
-              - {type: label, name: score, font: mono, size: 12, color: cyan}
-          - {type: label, name: broken_name, font: display, size: 20, color: gray, h_align: center, margin: [0, 2, 0, 0]}
-          - {type: bulb, name: error_bulb, light: failed, width: 12, x: 10, y: 32}
-          - {type: label, name: error_at, font: text_bold, size: 12, color: fault_text, width: 188, dots: true, x: 28, y: 28}
-          - {type: label, name: error, font: text, color: muted, width: 188, dots: true, x: 28, y: 42}
+page:
+  - card:
+      name: card
+      repeat: cards
+      width: 224
+      height: 134
+      children:
+        - rect:
+            name: cover
+            width: 100%
+            height: 64
+            opacity: 0
+            children:
+              - image: {name: picture, h_align: center, v_align: center}
+              - sunburst_background: {name: rays, dim: false}
+        - tag: {name: modes, font: display, size: 9, padding: [6, 0], h_align: center, margin: [0, 8, 0, 0]}
+        - rect:
+            name: custom
+            width: 22
+            height: 22
+            radius: 11
+            color: velvet
+            border_width: 1
+            border_color: gold
+            h_align: right
+            margin: [0, 5, 6, 0]
+            children:
+              - label: {symbol: settings, color: gold, h_align: center, v_align: center}
+        - rect:
+            name: band
+            width: 100%
+            height: 66
+            v_align: bottom
+            opacity: 0
+            children:
+              - lettering: {name: name, font: display, size: 20, outline: 1, h_align: center, margin: [0, 2, 0, 0]}
+              - stack:
+                  name: best
+                  flow: row
+                  gap: 5
+                  h_align: center
+                  margin: [0, 32, 0, 0]
+                  children:
+                    - label: {symbol: trophy, font: text_bold, size: 12, color: gold}
+                    - label: {name: score, font: mono, size: 12, color: cyan}
+              - label: {name: broken_name, font: display, size: 20, color: gray, h_align: center, margin: [0, 2, 0, 0]}
+              - bulb: {name: error_bulb, light: failed, width: 12, x: 10, y: 32}
+              - label: {name: error_at, font: text_bold, size: 12, color: fault_text, width: 188, dots: true, x: 28, y: 28}
+              - label: {name: error, font: text, color: muted, width: 188, dots: true, x: 28, y: 42}

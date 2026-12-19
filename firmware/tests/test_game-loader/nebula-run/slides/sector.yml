@@ -1,7 +1,7 @@
-widgets:
-  - {type: label, text: PICK A SECTOR, font: display, size: 12, color: gold, h_align: center, y: 20}
-  - {type: button, name: ice, text: ICE, h_align: center, y: 55}
-  - {type: button, name: forest, text: FOREST, h_align: center, y: 95}
-  - {type: button, name: desert, text: DESERT, h_align: center, y: 135}
-  - {type: button, name: station, text: STATION, h_align: center, y: 175}
-  - {type: button, name: pass, text: PASS, h_align: center, y: 215}
+page:
+  - label: {text: PICK A SECTOR, font: display, size: 12, color: gold, h_align: center, y: 20}
+  - button: {name: ice, text: ICE, h_align: center, y: 55}
+  - button: {name: forest, text: FOREST, h_align: center, y: 95}
+  - button: {name: desert, text: DESERT, h_align: center, y: 135}
+  - button: {name: station, text: STATION, h_align: center, y: 175}
+  - button: {name: pass, text: PASS, h_align: center, y: 215}

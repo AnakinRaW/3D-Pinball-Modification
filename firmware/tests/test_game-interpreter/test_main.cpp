@@ -1153,10 +1153,10 @@ static void defineBadChoice(GameBuilder& g) {
 
 // Reads the slide of the game pick from the card, with three buttons.
 static void putPickSlide() {
-    card.files["/games/pick/slides/pick.yml"] = "widgets:\n"
-                                                "  - {type: button, name: ramp, text: RAMP}\n"
-                                                "  - {type: button, name: orbit, text: ORBIT}\n"
-                                                "  - {type: button, name: scoop, text: SCOOP}\n";
+    card.files["/games/pick/slides/pick.yml"] = "page:\n"
+                                                "  - button: {name: ramp, text: RAMP}\n"
+                                                "  - button: {name: orbit, text: ORBIT}\n"
+                                                "  - button: {name: scoop, text: SCOOP}\n";
     const char* const names[] = {"pick"};
     Mistakes report;
     TEST_ASSERT_TRUE_MESSAGE(machine.slides.readGame(files, "pick", names, 1, report),
@@ -1394,7 +1394,7 @@ static void defineSlideVideo(GameBuilder& g) {
 }
 
 static void testSlideVideo() {
-    card.files["/games/clip/slides/clip.yml"] = "widgets:\n  - {type: video, name: film, file: "
+    card.files["/games/clip/slides/clip.yml"] = "page:\n  - video: {name: film, file: "
                                                 "clip, loop: true, width: 160, height: 120}\n";
     const char* const names[] = {"clip"};
     Mistakes report;
@@ -1674,7 +1674,7 @@ static void defineBadOptions(GameBuilder& g) {
 
 static void testOptions() {
     card.files["/games/options/slides/clock.yml"] =
-        "widgets:\n  - {type: label, name: clock, text: \"{goal.time:time}\"}\n";
+        "page:\n  - label: {name: clock, text: \"{goal.time:time}\"}\n";
     const char* const names[] = {"clock"};
     Mistakes slides;
     TEST_ASSERT_TRUE(machine.slides.readGame(files, "options", names, 1, slides));

@@ -82,7 +82,7 @@ describe("videos", () => {
   });
 
   it("takes a video's size from its slide, else from its length", () => {
-    expect(sizeOfVideo("video/clip.rgb", frameBytes(100, 50) * 3, ["- {type: video, file: clip.rgb, width: 100, height: 50}"])).toEqual({ width: 100, height: 50 });
+    expect(sizeOfVideo("video/clip.rgb", frameBytes(100, 50) * 3, ["- video: {file: clip.rgb, width: 100, height: 50}"])).toEqual({ width: 100, height: 50 });
     expect(sizeOfVideo("video/clip.rgb", frameBytes(320, 240) * 2)).toEqual({ width: 320, height: 240 });
     expect(sizeOfVideo("video/preview.rgb", frameBytes(220, 64))).toEqual({ width: 220, height: 64 });
     expect(sizeOfVideo("video/clip.rgb", frameBytes(320, 180) * 7)).toEqual({ width: 320, height: 180 });

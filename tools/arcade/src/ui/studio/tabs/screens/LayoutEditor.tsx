@@ -34,7 +34,7 @@ import { layoutMarks } from "./layout-marks";
 import { editorColors } from "../../../editor-colors";
 import { editorPx, useEditorZoom } from "../../editor-zoom";
 import { useUndoKeys } from "../../undo-keys";
-import { CODE_SCENES, gameOfLayout } from "../../../../sim/layouts";
+import { CODE_SCENES, gameOfLayout, type LayoutFormat } from "../../../../sim/layouts";
 import { scenes } from "./screen-state";
 import type { State } from "../../../../state";
 import {
@@ -59,14 +59,20 @@ import {
 } from "./layouts";
 
 let editor: EditorView | null = null;
-const schemas = new WeakMap<EditorModule, LayoutSchema>();
+const schemas = new WeakMap<EditorModule, Map<LayoutFormat, LayoutSchema>>();
 
-// Gets the schema of a host's layout from the module's slide reader, read once.
-export function schemaOf(module: EditorModule): LayoutSchema {
-  let schema = schemas.get(module);
+// Gets the format of a layout file by its name: a template's, or a host's layout, whose schema
+// takes a game's slide as well.
+export const formatOf = (name: string): LayoutFormat => (name.startsWith("templates/") || name.includes("/templates/") ? "template" : "host");
+
+// Gets the schema of a file of the open layout's format from the module's slide reader, read once.
+export function schemaOf(module: EditorModule, format: LayoutFormat = formatOf(layoutName.value)): LayoutSchema {
+  let byFormat = schemas.get(module);
+  if (!byFormat) schemas.set(module, (byFormat = new Map()));
+  let schema = byFormat.get(format);
   if (!schema) {
-    schema = module.layoutSchema(true) as LayoutSchema;
-    schemas.set(module, schema);
+    schema = module.layoutSchema(format) as LayoutSchema;
+    byFormat.set(format, schema);
   }
   return schema;
 }
@@ -93,8 +99,8 @@ const diagnosticsFor = (module: EditorModule, name: string) => (view: EditorView
 // Puts the cursor on the picked widget's first line, so the text shows what the panel edits.
 export function revealPicked(): void {
   const w = picked.value === null ? undefined : widgetsOf(textOf())[picked.value];
-  if (!editor || !w?.map.range) return;
-  const at = Math.min(w.map.range[0], editor.state.doc.length);
+  if (!editor || !w?.item.range) return;
+  const at = Math.min(w.item.range[0], editor.state.doc.length);
   editor.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
 }
 
@@ -105,8 +111,8 @@ export function widgetAt(text: string, pos: number): number | null {
   const lineTo = end < 0 ? text.length : end;
   let found: number | null = null;
   for (const w of widgetsOf(text)) {
-    const range = w.map.range;
-    // a widget's first line starts with the "- " before its first key
+    const range = w.item.range;
+    // a widget's first line starts with the "- " before its kind
     if (range && range[0] <= lineTo && lineFrom < range[1]) found = w.index;
   }
   return found;
@@ -145,7 +151,7 @@ export function LayoutText({ module, hidden = false }: { module: EditorModule; h
             },
           };
         }),
-        layoutMarks(choicesByKey(schemaOf(module)), colorKeys(schemaOf(module)), module.layoutColors()),
+        layoutMarks(choicesByKey(schemaOf(module)), colorKeys(schemaOf(module)), module.layoutColors(), new Set(kindsOf(schemaOf(module)))),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) applyLayout(module, name, u.state.doc.toString());
           // a click or a cursor move onto a widget's lines picks the widget on the screen

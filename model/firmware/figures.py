@@ -198,9 +198,10 @@ dec("n_config_entries", 512, "", src="the sections, list entries and values the 
 dec("config_text", 8, "KB", src="the names and the values of the config's tree together, each "
     "with its end, Config::TEXT_BYTES in firmware/src/components/config.h, a decision: they take "
     "less than the file they come from")
-dec("n_config_levels", 16, "", src="the levels of a YAML tree, its top included, YamlTree::LEVELS "
+dec("n_config_levels", 23, "", src="the levels of a YAML tree, its top included, YamlTree::LEVELS "
     "in firmware/src/components/yaml-tree.h, a decision: the deepest key of the config passes "
-    "four names, and a game's file nests its rules deeper")
+    "four names, a game's file nests its rules deeper, and a layout takes three levels for each "
+    "widget it nests")
 dec("n_config_decimals", 6, "", src="the decimal places of a value set() writes, DECIMALS in "
     "firmware/src/components/config.cpp, a decision: finer than any setting needs")
 dec("n_config_digits", 12, "", src="the digits before the point of a value set() takes, "

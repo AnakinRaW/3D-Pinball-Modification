@@ -757,8 +757,8 @@ static void testRoom() {
 }
 
 static void testSlides() {
-    const std::string slide = "widgets:\n"
-                              "  - {type: label, name: score, text: \"{score}\"}\n";
+    const std::string slide = "page:\n"
+                              "  - label: {name: score, text: \"{score}\"}\n";
     put("shown", {
                      {"game.yml", "format: 1\ntitle: Shown\nvariables: {score: 0}\n"},
                      {"modes/base.yml", "priority: 0\nslide: board.yml\n"},
@@ -774,11 +774,11 @@ static void testSlides() {
                        {"game.yml", "format: 1\ntitle: Unshown\nvariables: {score: 0}\n"},
                        {"modes/base.yml", "priority: 0\nslide: board.yml\n"},
                        {"modes/gone.yml", "priority: 10\nslide: gone.yml\n"},
-                       {"slides/board.yml", "widgets:\n  - {type: label, colour: red}\n"},
+                       {"slides/board.yml", "page:\n  - label: {colour: red}\n"},
                    });
     const std::vector<std::string> seen = load("unshown", false);
     TEST_ASSERT_EQUAL_size_t(1, seen.size());
-    TEST_ASSERT_EQUAL_STRING("slides/board.yml:2:19", seen[0].substr(0, 21).c_str());
+    TEST_ASSERT_EQUAL_STRING("slides/board.yml:2:13", seen[0].substr(0, 21).c_str());
     // The earlier game's slide gave its place back.
     TEST_ASSERT_NULL(viewFiles().find("shown/board"));
     TEST_ASSERT_NULL(viewFiles().find("unshown/gone"));

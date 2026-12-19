@@ -117,7 +117,7 @@ val bare(const SlideReader::Key& key) {
         o.set("items", typed("string"));
         return o;
     }
-    case Value::WIDGETS:
+    case Value::CHILDREN:
         return ref("widgets");
     case Value::ANIMATION:
         return ref("animation");
@@ -291,9 +291,11 @@ val layoutColors() {
     return out;
 }
 
-// Gets the JSON Schema of a host's layout, or of a game's slide where host is false, from the
-// slide reader's tables.
-val layoutSchema(bool host) {
+// Gets the JSON Schema of a file from the slide reader's tables. The format is "host" for a host's
+// layout, "slide" for a game's slide and "template" for a template.
+val layoutSchema(std::string format) {
+    const bool host = format == "host";
+    const bool templated = format == "template";
     size_t kindCount = 0;
     size_t commonCount = 0;
     size_t animationCount = 0;
@@ -309,31 +311,30 @@ val layoutSchema(bool host) {
         animationKeys.push_back(&animation[i]);
     }
     val defs = val::object();
-    val kindNames = val::array();
-    // A widget's type picks the keys of its kind. Each kind is checked only where the type names
-    // it, so a file checks in one pass through its widgets, however deep they lie.
-    val kindChecks = val::array();
+    // A widget is an object of one property, named after its kind, which holds the kind's keys or
+    // nothing.
+    val kindRefs = val::object();
     for (size_t k = 0; k < kindCount; ++k) {
         const SlideReader::Kind& kind = kinds[k];
         if (kind.host && !host) {
             continue;
         }
         const std::string def = std::string("kind_") + kind.name;
-        kindNames.call<void>("push", text(kind.name));
-        val check = val::object();
-        check.set("if", with("properties", with("type", with("const", text(kind.name)))));
-        check.set("then", ref(def));
-        kindChecks.call<void>("push", check);
-        val properties = with("type", with("const", text(kind.name)));
+        kindRefs.set(kind.name, ref(def));
+        val properties = val::object();
         ::properties(properties, commonKeys.data(), commonKeys.size(), host);
         ::properties(properties, kind.keys, kind.keyCount, host);
-        val schema = typed("object");
+        val schema = val::object();
+        schema.set("type", list({text("object"), text("null")}));
         schema.set("description", text(kind.about));
-        schema.set("required", list({text("type")}));
         schema.set("additionalProperties", false);
         schema.set("properties", properties);
+        schema.set("allOf", list({ref("font_sizes")}));
         defs.set(def.c_str(), schema);
     }
+    // A font's sizes are checked inside each kind, so a file checks in one pass through its
+    // widgets, however deep they lie.
+    val kindChecks = val::array();
     // A font's sizes are those it comes in. A widget without a font takes the standard font's.
     val allSizes = val::array();
     std::vector<uint8_t> seen;
@@ -371,9 +372,10 @@ val layoutSchema(bool host) {
     val widgets = typed("array");
     widgets.set("items", ref("widget"));
     val widget = typed("object");
-    widget.set("required", list({text("type")}));
-    widget.set("properties", with("type", with("enum", kindNames)));
-    widget.set("allOf", kindChecks);
+    widget.set("minProperties", 1);
+    widget.set("maxProperties", 1);
+    widget.set("additionalProperties", false);
+    widget.set("properties", kindRefs);
     val animationProperties = val::object();
     properties(animationProperties, animationKeys.data(), animationKeys.size(), host);
     val animationSchema = typed("object");
@@ -382,6 +384,7 @@ val layoutSchema(bool host) {
     animationSchema.set("properties", animationProperties);
     defs.set("widgets", widgets);
     defs.set("widget", widget);
+    defs.set("font_sizes", with("allOf", kindChecks));
     defs.set("color", with("enum", names(SlideReader::colorName)));
     defs.set("font", with("enum", names(SlideReader::fontName)));
     defs.set("size", with("enum", allSizes));
@@ -389,8 +392,10 @@ val layoutSchema(bool host) {
     val schema = typed("object");
     schema.set("$schema", text("https://json-schema.org/draft/2020-12/schema"));
     schema.set("additionalProperties", false);
-    schema.set("required", list({text("widgets")}));
-    schema.set("properties", with("widgets", ref("widgets")));
+    // A page holds its widgets under page, a template its one widget under template.
+    const char* root = templated ? "template" : "page";
+    schema.set("required", list({text(root)}));
+    schema.set("properties", with(root, ref(templated ? "widget" : "widgets")));
     schema.set("$defs", defs);
     return schema;
 }

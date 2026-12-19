@@ -1,5 +1,5 @@
-widgets:
-  - {type: label, text: CONTROL ROOM, font: display, size: 12, h_align: center, y: 30}
-  - {type: button, name: power, text: POWER, h_align: center, y: 90}
-  - {type: button, name: fences, text: FENCES, h_align: center, y: 140}
-  - {type: button, name: gates, text: GATES, h_align: center, y: 190}
+page:
+  - label: {text: CONTROL ROOM, font: display, size: 12, h_align: center, y: 30}
+  - button: {name: power, text: POWER, h_align: center, y: 90}
+  - button: {name: fences, text: FENCES, h_align: center, y: 140}
+  - button: {name: gates, text: GATES, h_align: center, y: 190}

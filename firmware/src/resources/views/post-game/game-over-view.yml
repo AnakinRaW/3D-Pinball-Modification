@@ -5,47 +5,47 @@
 # lit, and the class builds the line once for each player of the list players, skipping on each
 # the widgets that do not apply. A player of a list of times without a time shows the score with
 # NO TIME. A setup that keeps no list asks for no names and shows Games and Play again instead.
-widgets:
-  - {type: sunburst_background, dim: false}
-  - {type: curtain, width: 26}
-  - {type: curtain, width: 26, x: 294}
-  - {type: valance}
-  - {type: lettering, text: GAME OVER, font: display, size: 30, outline: 2, h_align: center, margin: [0, 40, 0, 0]}
-  - {type: tag, name: banner, text: NEW HIGH SCORE, font: display, size: 12, padding: [6, 0], h_align: center, margin: [0, 82, 0, 0]}
-  - {type: label, name: list, font: display, size: 9, color: cream, letter_space: 1, width: 228, dots: true, text_align: center, h_align: center, margin: [0, 86, 0, 0]}
-  - type: rect
-    name: single
-    h_align: center
-    margin: [0, 114, 0, 0]
-    width: 180
-    height: 40
-    color: coal
-    opacity: 230
-    radius: 8
-    border_width: 2
-    border_color: gold
-    widgets:
-      - {type: label, name: single_caption, text: YOUR SCORE, font: display, size: 9, color: gold, letter_space: 2, h_align: center, margin: [0, 3, 0, 0]}
-      - {type: label, name: single_score, font: mono, size: 20, color: cyan, h_align: center, margin: [0, 13, 0, 0]}
-  - {type: tag, name: single_top, text: TOP 5, font: display, size: 12, padding: [6, 0], h_align: center, margin: [0, 162, 0, 0]}
-  - {type: label, name: footer_one, text: Tap to enter your name, font: text, color: muted, h_align: center, margin: [0, 218, 0, 0]}
-  - type: stack
-    x: 30
-    y: 106
-    gap: 2
-    widgets:
-      - type: score_line
-        name: line
-        repeat: players
-        dark: true
-        width: 260
-        widgets:
-          - {type: tag, name: winner, text: WINNER, font: display, size: 12, padding: [6, 0], v_align: center, margin: [5, 0, 0, 0]}
-          - {type: label, name: rank, font: display, size: 13, color: gold, v_align: center, margin: [13, 0, 0, 0]}
-          - {type: label, name: player, font: display, size: 13, v_align: center, margin: [83, 0, 0, 0]}
-          - {type: label, name: score, font: mono, color: cyan, v_align: center, margin: [109, 0, 0, 0]}
-          - {type: tag, name: top, text: TOP 5, font: display, size: 9, padding: [4, 0], h_align: right, v_align: center, margin: [0, 0, 6, 0]}
-          - {type: label, name: no_time, text: NO TIME, font: display, size: 9, color: muted, letter_space: 1, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
-  - {type: label, name: footer_all, text: Tap to enter your names, font: text, color: muted, h_align: center, margin: [0, 218, 0, 0]}
-  - {type: button, name: games, plaque: violet, text: GAMES, width: 112, x: 34, y: 186, on_press: games}
-  - {type: button, name: again, plaque: gold, width: 132, recolor: true, x: 154, y: 186, on_press: play_again}
+page:
+  - sunburst_background: {dim: false}
+  - curtain: {width: 26}
+  - curtain: {width: 26, x: 294}
+  - valance: {}
+  - lettering: {text: GAME OVER, font: display, size: 30, outline: 2, h_align: center, margin: [0, 40, 0, 0]}
+  - tag: {name: banner, text: NEW HIGH SCORE, font: display, size: 12, padding: [6, 0], h_align: center, margin: [0, 82, 0, 0]}
+  - label: {name: list, font: display, size: 9, color: cream, letter_space: 1, width: 228, dots: true, text_align: center, h_align: center, margin: [0, 86, 0, 0]}
+  - rect:
+      name: single
+      h_align: center
+      margin: [0, 114, 0, 0]
+      width: 180
+      height: 40
+      color: coal
+      opacity: 230
+      radius: 8
+      border_width: 2
+      border_color: gold
+      children:
+        - label: {name: single_caption, text: YOUR SCORE, font: display, size: 9, color: gold, letter_space: 2, h_align: center, margin: [0, 3, 0, 0]}
+        - label: {name: single_score, font: mono, size: 20, color: cyan, h_align: center, margin: [0, 13, 0, 0]}
+  - tag: {name: single_top, text: TOP 5, font: display, size: 12, padding: [6, 0], h_align: center, margin: [0, 162, 0, 0]}
+  - label: {name: footer_one, text: Tap to enter your name, font: text, color: muted, h_align: center, margin: [0, 218, 0, 0]}
+  - stack:
+      x: 30
+      y: 106
+      gap: 2
+      children:
+        - score_line:
+            name: line
+            repeat: players
+            dark: true
+            width: 260
+            children:
+              - tag: {name: winner, text: WINNER, font: display, size: 12, padding: [6, 0], v_align: center, margin: [5, 0, 0, 0]}
+              - label: {name: rank, font: display, size: 13, color: gold, v_align: center, margin: [13, 0, 0, 0]}
+              - label: {name: player, font: display, size: 13, v_align: center, margin: [83, 0, 0, 0]}
+              - label: {name: score, font: mono, color: cyan, v_align: center, margin: [109, 0, 0, 0]}
+              - tag: {name: top, text: TOP 5, font: display, size: 9, padding: [4, 0], h_align: right, v_align: center, margin: [0, 0, 6, 0]}
+              - label: {name: no_time, text: NO TIME, font: display, size: 9, color: muted, letter_space: 1, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
+  - label: {name: footer_all, text: Tap to enter your names, font: text, color: muted, h_align: center, margin: [0, 218, 0, 0]}
+  - button: {name: games, plaque: violet, text: GAMES, width: 112, x: 34, y: 186, on_press: games}
+  - button: {name: again, plaque: gold, width: 132, recolor: true, x: 154, y: 186, on_press: play_again}

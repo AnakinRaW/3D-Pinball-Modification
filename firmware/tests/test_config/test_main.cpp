@@ -475,8 +475,9 @@ static void testLimits() {
                 "\"a.b\": 2\n"
                 "anchor: &x 3\n"
                 "alias: *x\n"
-                "l1: {l2: {l3: {l4: {l5: {l6: {l7: {l8: {l9: {l10: {l11: {l12: {l13: {l14: {l15: "
-                "{l16: {l17: 1}, fine: 2}}}}}}}}}}}}}}}\n"
+                "l1: {l2: {l3: {l4: {l5: {l6: {l7: {l8: {l9: {l10: {l11: {l12: {l13: {l14: "
+                "{l15: {l16: {l17: {l18: {l19: {l20: {l21: {l22: {l23: {l24: 1}, fine: "
+                "2}}}}}}}}}}}}}}}}}}}}}}\n"
                 "kept: 5\n",
                 rules({numericRule("name_longer_than_twenty_three_characters"),
                        {"short", ConfigRuleKind::TEXT, 0, 0},
@@ -490,7 +491,7 @@ static void testLimits() {
         TEST_ASSERT_TRUE(lines.find("W config /config.yml:5:1: alias refers to an anchor, left "
                                     "out") != std::string::npos);
         TEST_ASSERT_TRUE(lines.find(":6:") != std::string::npos);
-        TEST_ASSERT_TRUE(lines.find("l16 lies deeper than 16 levels, left out") !=
+        TEST_ASSERT_TRUE(lines.find("l23 lies deeper than 23 levels, left out") !=
                          std::string::npos);
         // The section l1 is no key of the rules.
         TEST_ASSERT_TRUE(lines.find("W config /config.yml:6:1: l1: unknown key, skipped") !=
@@ -696,7 +697,8 @@ static void testSet() {
     TEST_ASSERT_FALSE(rig.config.set("list", 7));      // a list
     TEST_ASSERT_FALSE(rig.config.set("a.b.c", 7));     // under a value
     TEST_ASSERT_FALSE(rig.config.set("new.0.1", 7));   // a new list's entry past 0
-    TEST_ASSERT_FALSE(rig.config.set("b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b", 7));   // past the levels
+    // past the levels
+    TEST_ASSERT_FALSE(rig.config.set("b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b", 7));
     TEST_ASSERT_FALSE(rig.config.set("a..c", 7));
     TEST_ASSERT_FALSE(rig.config.set("v", Config::VALUE_LIMIT));
     TEST_ASSERT_FALSE(rig.config.set("v", -Config::VALUE_LIMIT));

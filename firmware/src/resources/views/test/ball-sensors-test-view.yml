@@ -2,32 +2,32 @@
 # order the IR driver reads them, with its bulb, its value in converter steps and its name. The
 # class builds the tile once for each sensor of the list sensors. A gold rim marks the chosen
 # sensor, and the tag shows while the Arcade measures.
-widgets:
-  - type: sunburst_background
-    dim: true
-  - type: header
-    title: BALL SENSORS
-    widgets:
-      - {type: header_button, name: back, symbol: left, on_press: back}
-  - {type: tag, name: measuring, text: MEASURING, font: display, size: 9, padding: [4, 0], x: 196, y: 11}
-  - {type: bulb, name: state, x: 294, y: 9}
-  - {type: label, text: "{fault}", font: text, color: fault_text, x: 8, y: 42}
-  - {type: label, text: "{note}", font: text, color: amber, x: 160, y: 42}
-  - type: stack
-    flow: row_wrap
-    y: 58
-    width: 320
-    padding: [6, 0]
-    gap: 4
-    widgets:
-      - type: tile
-        name: sensor
-        on_press: choose
-        repeat: sensors
-        width: 74
-        height: 40
-        widgets:
-          - {type: rect, name: chosen, width: 74, height: 40, opacity: 0, radius: 6, border_width: 2, border_color: gold}
-          - {type: bulb, name: light, x: 4, y: 3}
-          - {type: label, text: "{value}", font: mono, size: 12, color: cyan, x: 26, y: 4}
-          - {type: label, text: "{name}", font: text, size: 12, width: 68, x: 4, y: 22}
+page:
+  - sunburst_background:
+      dim: true
+  - header:
+      title: BALL SENSORS
+      children:
+        - header_button: {name: back, symbol: left, on_press: back}
+  - tag: {name: measuring, text: MEASURING, font: display, size: 9, padding: [4, 0], x: 196, y: 11}
+  - bulb: {name: state, x: 294, y: 9}
+  - label: {text: "{fault}", font: text, color: fault_text, x: 8, y: 42}
+  - label: {text: "{note}", font: text, color: amber, x: 160, y: 42}
+  - stack:
+      flow: row_wrap
+      y: 58
+      width: 320
+      padding: [6, 0]
+      gap: 4
+      children:
+        - tile:
+            name: sensor
+            on_press: choose
+            repeat: sensors
+            width: 74
+            height: 40
+            children:
+              - rect: {name: chosen, width: 74, height: 40, opacity: 0, radius: 6, border_width: 2, border_color: gold}
+              - bulb: {name: light, x: 4, y: 3}
+              - label: {text: "{value}", font: mono, size: 12, color: cyan, x: 26, y: 4}
+              - label: {text: "{name}", font: text, size: 12, width: 68, x: 4, y: 22}

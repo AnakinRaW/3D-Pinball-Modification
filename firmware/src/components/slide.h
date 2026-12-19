@@ -503,7 +503,7 @@ private:
 class SlideBuild {
 public:
     /// The deepest place of a widget in a layout, as the slide reader follows it.
-    static constexpr uint8_t DEPTH = (YamlTree::LEVELS - 1) / 2;
+    static constexpr uint8_t DEPTH = 7;   // a decision: one more than the deepest host layout
     /// The budget of a step that builds every widget left.
     static constexpr uint32_t WHOLE = UINT32_MAX;
 

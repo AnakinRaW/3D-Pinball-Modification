@@ -471,8 +471,8 @@ const GameFiles PICKED_SLIDE = {
      "priority: 0\nruns: play\nslide: base.yml\non:\n  screen_tapped: score += 10\n"},
     {"modes/clock.yml", "priority: 10\nruns: play\nstart_on:\n  - play.started{option.play.clock}\n"
                         "slide: clock.yml\n"},
-    {"slides/base.yml", "widgets:\n  - {type: label, text: \"{score}\"}\n"},
-    {"slides/clock.yml", "widgets:\n  - {type: label, text: \"{score}\"}\n"},
+    {"slides/base.yml", "page:\n  - label: {text: \"{score}\"}\n"},
+    {"slides/clock.yml", "page:\n  - label: {text: \"{score}\"}\n"},
 };
 // shot-crowded
 const GameFiles SHOT_CROWDED = {
