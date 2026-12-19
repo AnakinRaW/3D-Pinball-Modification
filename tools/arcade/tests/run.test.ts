@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { laterUs, nowUs, spanUs, type LoggedEvent } from "../src/sim/feed";
 import { lightsOptions, loadLights, readChains } from "../src/sim/lights";
-import { isDriverEvent, parseRecording, RUN_FORMAT, RUN_VERSION, serializeRecording, type Recording } from "../src/sim/recording";
+import { isDriverEvent, parseRecording, readSetup, RUN_FORMAT, RUN_VERSION, serializeRecording, settingsText, type Recording, type RunSetup } from "../src/sim/recording";
 import { ballAt, Recorder, runFast, runToGame, startPlayback, TRACK_PERIOD_US, virtualSum, type RunModule } from "../src/sim/run";
 import { sources } from "../src/sources";
 
@@ -79,6 +79,25 @@ describe("a run's file", () => {
     expect(keys(serializeRecording(run()))).toEqual([...head, "virtual"]);
     expect(keys(serializeRecording(run({ virtual: [], ball: [{ at: 0 }] })))).toEqual([...head, "virtual", "ball"]);
     expect(parseRecording(serializeRecording(run({ virtual: [] })))).toEqual({ run: run({ virtual: [] }) });
+  });
+
+  it("writes a run's setup after its game and reads it back, and names a setup that is none", () => {
+    const keys = (text: string) => [...text.matchAll(/^ {2}"(\w+)":/gm)].map((m) => m[1]);
+    const setup: RunSetup = { options: { play: "race" }, settings: { level: "hard", balls: 5 } };
+    const text = serializeRecording(run({ virtual: [], setup }));
+    expect(keys(text).slice(0, 7)).toEqual(["format", "version", "firmware", "config", "game", "setup", "seed"]);
+    expect(parseRecording(text)).toEqual({ run: run({ virtual: [], setup }) });
+    const broken = text.replace('"balls":5', '"balls":5.5');
+    expect(parseRecording(broken)).toEqual({ error: "setup is not {options, settings}" });
+    expect(readSetup(JSON.stringify(setup))).toEqual(setup);
+    expect([readSetup(""), readSetup("{"), readSetup('{"options":[]}')]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("writes a setup as the game's settings file, the settings first, then the picked choices", () => {
+    const setup: RunSetup = { options: { play: "race", level: "hard" }, settings: { balls: 5, music: "off" } };
+    expect(settingsText(setup)).toBe("balls: 5\nmusic: off\noptions:\n  play: race\n  level: hard\n");
+    expect(settingsText({ options: {}, settings: { balls: 3 } })).toBe("balls: 3\n");
+    expect(settingsText({ options: {}, settings: {} })).toBe("");
   });
 
   it("reads the replay the machine writes, whole and cut, and writes it back to the letter", () => {
@@ -220,6 +239,27 @@ const putLanes = (m: { cardFile(path: string, bytes: Uint8Array): void }) => {
   for (const [path, text] of Object.entries(LANES)) m.cardFile(`/games/lanes/${path}`, new TextEncoder().encode(text));
 };
 
+// a game of the card with an option and a setting, whose high choice makes a bumper hit score more
+const POINTS: Record<string, string> = {
+  "game.yml": [
+    "format: 1",
+    "title: Points",
+    "settings:",
+    "  level: {label: Level, default: easy, options: [easy, hard]}",
+    "variables: {score: 0, points: 10}",
+    "options:",
+    "  points:",
+    "    label: POINTS",
+    "    choices:",
+    "      low: {label: LOW}",
+    "      high: {label: HIGH, set: {points: 100}}",
+  ].join("\n"),
+  "modes/base.yml": ["priority: 0", "runs: play", "on:", "  bumper_hit: [score += points]"].join("\n"),
+};
+const putPoints = (m: { cardFile(path: string, bytes: Uint8Array): void }) => {
+  for (const [path, text] of Object.entries(POINTS)) m.cardFile(`/games/points/${path}`, new TextEncoder().encode(text));
+};
+
 describe.runIf(built)("the module's event feed", () => {
   const FILM = { path: "/video/intro.rgb", bytes: new Uint8Array(320 * 240 * 2 * 20) };
   const config = sources.configYml;
@@ -300,6 +340,20 @@ describe.runIf(built)("the module's event feed", () => {
     expect(again.finish(nowUs(b)).events).toEqual(recorded.events);
     expect(pixels(b)).toBe(pixels(a));
     expect(startPlayback(b, { ...read.run, game: "no-such-game" }, startB)).toBe(false);
+  });
+
+  it("starts a game with a run's setup, which the module gives back as a replay's header names it", async () => {
+    const setup: RunSetup = { options: { points: "high" }, settings: { level: "hard" } };
+    const a = await fresh();
+    putPoints(a);
+    expect(runToGame(a, "points", 1, setup)).not.toBeNull();
+    expect(a.hostGame()).toBe("points");
+    expect(readSetup(a.hostSetup())).toEqual(setup);
+    // a run without a setup plays the settings the card holds, here the defaults
+    const b = await fresh();
+    putPoints(b);
+    expect(runToGame(b, "points", 1)).not.toBeNull();
+    expect(readSetup(b.hostSetup())).toEqual({ options: { points: "low" }, settings: { level: "easy" } });
   });
 
   it("plays a run of a game of the card back with its seed to the same lamps", async () => {

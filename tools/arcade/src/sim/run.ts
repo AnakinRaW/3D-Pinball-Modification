@@ -10,7 +10,7 @@ import { FLIPPER_STROKE } from "./flippers";
 import type { HostModule } from "./host";
 import { laterUs, nowUs, spanUs, type FeedModule, type LoggedEvent } from "./feed";
 import type { LightsModule } from "./lights";
-import { isDriverEvent, RUN_FORMAT, RUN_VERSION, type BallPlace, type BallSample, type Recording, type RunEvent, type VirtualFeature, type VirtualRecord } from "./recording";
+import { isDriverEvent, RUN_FORMAT, RUN_VERSION, settingsText, type BallPlace, type BallSample, type Recording, type RunEvent, type RunSetup, type VirtualFeature, type VirtualRecord } from "./recording";
 
 export type RunModule = LightsModule & HostModule & FeedModule;
 
@@ -37,7 +37,7 @@ export class Recorder {
 
   // startUs: the module's time in µs at which the game started
   constructor(
-    private readonly head: { firmware: string; config: string; game: string; seed: number },
+    private readonly head: { firmware: string; config: string; game: string; setup?: RunSetup; seed: number },
     readonly startUs: number,
   ) {}
 
@@ -102,10 +102,12 @@ export function runFast(m: RunModule, ms: number, read?: (events: LoggedEvent[])
 export const GAME_STAGES = new Set(["launching", "playing"]);
 
 // Runs a fresh instance pass by pass until its host starts a game, starting the game given where
-// the game choice shows, with its draws from the seed given. Gets the module's time in µs of the
-// pass that started it, or null where no game started within GAME_WITHIN_MS.
-export function runToGame(m: RunModule, game: string, seed: number): number | null {
+// the game choice shows, with its draws from the seed given and the setup given in its settings file.
+// Gets the module's time in µs of the pass that started it, or null where no game started within
+// GAME_WITHIN_MS.
+export function runToGame(m: RunModule, game: string, seed: number, setup?: RunSetup): number | null {
   m.hostSeed(seed);
+  if (setup) m.cardFile(`/games/${game}/settings.yml`, new TextEncoder().encode(settingsText(setup)));
   for (let t = 0; t < GAME_WITHIN_MS; ++t) {
     if (m.hostStage() === "choice") m.screenPlay(game);
     m.step(1);

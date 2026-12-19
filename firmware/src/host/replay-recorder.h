@@ -1,8 +1,8 @@
 // Records every game the host runs into a replay file on the SD card, which the Arcade plays back
-// on the firmware's code. A replay names the firmware, the machine config, the game and its seed,
-// then holds every driver event the host dispatched with its time, and the game's phases, scores,
-// balls and modes between them. The file grows while the game runs, so a power cut loses about the
-// last second. The folder keeps the newest replays and drops the oldest.
+// on the firmware's code. A replay names the firmware, the machine config, the game, its setup and
+// its seed, then holds every driver event the host dispatched with its time, and the game's phases,
+// scores, balls and modes between them. The file grows while the game runs, so a power cut loses
+// about the last second. The folder keeps the newest replays and drops the oldest.
 //
 // Design: docs/firmware/replays.md.
 #pragma once
@@ -151,6 +151,24 @@ public:
     /// "Star Hunt II" gives "star-hunt-ii". "Über-Bällchen!" gives "ueber-baellchen".
     static bool name(const char* title, const char* id, char* out, size_t room);
 
+    /// The longest setup the header takes, as JSON.
+    static constexpr size_t SETUP_BYTES =
+        768;   // as SettingsFile::TEXT_BYTES: 8 settings, 3 options
+
+    /// Writes the setup a game plays with as a JSON object.
+    ///
+    /// The object holds "options", the name of the picked choice under the name of each option,
+    /// and "settings", the value under the name of each setting. A setting with options takes the
+    /// option's name, any other its number. A game without options or settings gives empty objects.
+    ///
+    /// @param out    Takes the text with its 0 byte.
+    /// @param bytes  Set to the text's length without the 0 byte.
+    /// @return       False where the text needs more than @p room bytes.
+    ///
+    /// A game with the option play on challenge and the setting balls at 3 gives
+    /// {"options":{"play":"challenge"},"settings":{"balls":3}}.
+    static bool setup(const Game& game, char* out, size_t room, size_t& bytes);
+
     /// Reads the number of a replay from its file name.
     ///
     /// @param file    A file name without its folder, such as "free-play-000042.run.json".
@@ -222,10 +240,15 @@ private:
     /// Hands an entry the buffer took to the listener, where one listens.
     void tell(const char* entry, size_t n);
 
-    /// Appends the header: the format, the firmware, the config, the game and the seed.
+    /// Appends the header: the format, the firmware, the config, the game, its setup and the seed.
     ///
     /// @return  False where a part of it found the buffer full.
     bool header(const Game& game, uint32_t seed);
+
+    /// Appends the game's setup, as setup() writes it.
+    ///
+    /// @return  False where it found the buffer full.
+    bool appendSetup(const Game& game);
 
     /// Appends the closing lines with the length and ends the recording.
     void close(uint64_t at);

@@ -42,6 +42,7 @@ export interface FeedModule {
   firmwareVersion(): string; // such as "0.1.0 release f1ac42a"
   hostSeed(seed: number): void; // the seed the game started next draws from
   hostGame(): string; // the id of the game the host started last, "" before the first
+  hostSetup(): string; // that game's setup as JSON, as a replay's header names it, "" before the first
 }
 
 export const US_PER_MS = 1000;

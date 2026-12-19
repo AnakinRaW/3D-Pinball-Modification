@@ -4,6 +4,7 @@
   "firmware": "1.0 debug abc1234",
   "config": "host:\n  title: \"a\\b\"\t\r\n",
   "game": "free-play",
+  "setup": {"options":{},"settings":{}},
   "seed": 1234,
   "events": [
     {"at":0,"record":"phase","phase":"intro"},

@@ -17,7 +17,7 @@ import { COIL_PARTS, ROTOR_STEPS, partEvent } from "../../../../sim/host";
 import type { LayoutModule } from "../../../../sim/layouts";
 import { drawingColors, fillSkipped, loadLights, readChains } from "../../../../sim/lights";
 import type { LiveClock } from "../../../../sim/live";
-import { drawSeed, type BallPlace, type Recording, type VirtualFeature } from "../../../../sim/recording";
+import { drawSeed, readSetup, type BallPlace, type Recording, type VirtualFeature } from "../../../../sim/recording";
 import { CHUNK_MS, GAME_STAGES, Recorder, ballAt, runFast, runToGame, startPlayback, virtualSum, type RunModule } from "../../../../sim/run";
 import { putOnCard, type CardFile } from "../../../../sim/screen";
 import type { SoundModule } from "../../../../sim/sound";
@@ -221,7 +221,7 @@ export async function playRun(run: Recording, atUs = 0): Promise<string | null> 
       return m === "missing" ? "the module is not built" : "the machine did not start";
     }
     takeOn(m, run.config);
-    const startUs = runToGame(m, run.game, run.seed);
+    const startUs = runToGame(m, run.game, run.seed, run.setup);
     if (startUs === null) return `the machine does not start ${run.game}`;
     wasInGame = true;
     if (!startPlayback(m, run, startUs)) return `the machine holds no game ${run.game}`;
@@ -392,7 +392,7 @@ export function runMachine(m: SimulateModule, ms: number, model: Model, state: P
       // the events of the boot and of the pass that started the game stay out of the run
       follow(m, m.dispatched().events);
       finishRun();
-      recorder = new Recorder({ firmware: m.firmwareVersion(), config: startedConfig, game: m.hostGame(), seed: nextSeed }, nowUs(m));
+      recorder = new Recorder({ firmware: m.firmwareVersion(), config: startedConfig, game: m.hostGame(), setup: readSetup(m.hostSetup()), seed: nextSeed }, nowUs(m));
       recording.value = { startUs: recorder.startUs, events: 0 };
       virtualScore.value = 0;
     }

@@ -8,6 +8,8 @@
 //   file        a game's replay holds the header, every event, phase, score, ball and mode with
 //               its time, and the closing lines with the length, as replay.run.json beside this
 //               file holds it
+//   setup       the header names the picked choices and the settings' values, and a setup that
+//               finds no room is refused
 //   schema      every field, driver event, record, phase and outcome the recorder writes is one the
 //               replay schema names, and the schema names every driver event type
 //   time       the time counts from the game's start beyond the clock's wrap, and an event stamped
@@ -183,6 +185,40 @@ public:
 private:
     const char* gameId;
     const char* gameTitle;
+};
+
+// A game with an option of two choices, a setting with options and a number setting, with the
+// second choice picked, the setting at its second option and the number at 5.
+class SetupGame : public TestGame {
+public:
+    SetupGame() : TestGame("race", "Race") {}
+
+    uint8_t optionCount() const override { return 1; }
+    bool option(uint8_t i, GameOption& out) const override {
+        out = {"play", "PLAY", 2, 0};
+        return i == 0;
+    }
+    bool choice(uint8_t option, uint8_t c, GameChoice& out) const override {
+        static constexpr const char* NAMES[] = {"classic", "race"};
+        if (option != 0 || c >= 2) {
+            return false;
+        }
+        out = {NAMES[c], NAMES[c], nullptr};
+        return true;
+    }
+    uint8_t pick(uint8_t) const override { return 1; }
+
+    uint8_t settingCount() const override { return 2; }
+    bool setting(uint8_t i, GameSetting& out) const override {
+        static constexpr const char* LEVELS[] = {"easy", "hard"};
+        if (i == 0) {
+            out = {"level", "Level", 0, 1, 0, LEVELS};
+        } else {
+            out = {"balls", "Balls", 1, 5, 3, nullptr};
+        }
+        return i < 2;
+    }
+    int32_t settingValue(uint8_t i) const override { return i == 0 ? 1 : 5; }
 };
 
 static uint8_t replayBuffer[ReplayRecorder::BUFFER_BYTES];
@@ -386,6 +422,32 @@ static void testFile() {
     TEST_ASSERT_FALSE(expected.empty());
     TEST_ASSERT_EQUAL_STRING(expected.c_str(), rig.file(rig.recorder.path()).c_str());
     TEST_ASSERT_EQUAL_UINT32(2, rig.recorder.nextNumber());
+}
+
+// setup: the header names the picked choice of each option and the value of each setting, an
+// option's name for a setting with options, and setup() refuses a text that finds no room.
+static void testSetup() {
+    const SetupGame game;
+    char text[ReplayRecorder::SETUP_BYTES];
+    size_t bytes = 0;
+    TEST_ASSERT_TRUE(ReplayRecorder::setup(game, text, sizeof text, bytes));
+    const char* expected = R"({"options":{"play":"race"},"settings":{"level":"hard","balls":5}})";
+    TEST_ASSERT_EQUAL_STRING(expected, text);
+    TEST_ASSERT_EQUAL_UINT32(strlen(expected), bytes);
+    TEST_ASSERT_FALSE(ReplayRecorder::setup(game, text, strlen(expected), bytes));
+
+    Rig rig;
+    rig.begin();
+    GPT2_CNT = 1000;
+    rig.recorder.started(game, 7, GPT2_CNT);
+    rig.recorder.entered(GameHost::Phase::STOPPED, GPT2_CNT);
+    rig.drain();
+    JsonDocument run;
+    TEST_ASSERT_TRUE(deserializeJson(run, rig.file(rig.recorder.path())) ==
+                     DeserializationError::Ok);
+    TEST_ASSERT_EQUAL_STRING("race", run["setup"]["options"]["play"].as<const char*>());
+    TEST_ASSERT_EQUAL_STRING("hard", run["setup"]["settings"]["level"].as<const char*>());
+    TEST_ASSERT_EQUAL_INT32(5, run["setup"]["settings"]["balls"].as<int32_t>());
 }
 
 static void testConfigEnd() {
@@ -848,6 +910,7 @@ int main() {
     RUN_TEST(testName);
     RUN_TEST(testNumber);
     RUN_TEST(testFile);
+    RUN_TEST(testSetup);
     RUN_TEST(testConfigEnd);
     RUN_TEST(testSchema);
     RUN_TEST(testTime);

@@ -1,6 +1,6 @@
 // The replay schema beside the firmware's recorder: it accepts the replay the recorder's test expects
 // and every run the Arcade writes, refuses a replay with an unknown event, a missing field, a record
-// without its fields or a negative score, and names the same events, records, phases and features as
+// without its fields, a negative score or a setup with a choice that is no name, and names the same events, records, phases and features as
 // the Arcade's reader.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -49,6 +49,8 @@ describe("the replay schema", () => {
     expect(validate(events({ at: 1, record: "phase", phase: "tilt" }))).toBe(false);
     const { seed: _, ...noSeed } = replay;
     expect(validate(noSeed)).toBe(false);
+    expect(validate({ ...replay, setup: { options: { play: 1 }, settings: {} } })).toBe(false);
+    expect(validate({ ...replay, setup: { options: {}, settings: { balls: 5, level: "hard" } } })).toBe(true);
     expect(validate({ ...replay, ball: [{ at: 0, x: 1 }] })).toBe(false);
   });
 

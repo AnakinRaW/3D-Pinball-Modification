@@ -56,7 +56,7 @@ A handler lists actions, one to a line. An action changes a variable with `=`, `
 
 ## Time
 
-The rules read the time from the events, and the timers run on that time. The outcome of a game therefore depends on the events and their times alone. With the generator's seed recorded, a replay reaches the same score.
+The rules read the time from the events, and the timers run on that time. The outcome of a game therefore depends on the events and their times alone. With the setup and the generator's seed recorded, a replay reaches the same score.
 
 ## Timers
 

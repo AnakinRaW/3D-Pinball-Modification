@@ -331,6 +331,12 @@ public:
         }
     }
     void seed(uint32_t value) override { note("seed " + std::to_string(value)); }
+    bool readSettings(const FileSystem&, CardWait*) override {
+        if (notesSettings) {
+            note("settings");
+        }
+        return true;
+    }
     void play() override { note("play"); }
     void end() override { note("end"); }
     void stop() override { note("stop"); }
@@ -367,9 +373,11 @@ public:
         firstKey.clear();
         kept = {""};
         std::fill(times, times + MAX_PLAYERS, NO_TIME);
+        notesSettings = false;
     }
 
     bool finished = false;
+    bool notesSettings = false;   // readSettings() notes its call
     uint8_t playerCount = 1;
     uint8_t turn = 0;       // the player whose turn it is
     bool mayJoin = false;   // what joinable() gives
@@ -815,6 +823,9 @@ static void testRecorder() {
     FakeRecorder recorder;
     nextSeed = 0;
     GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, &recorder, drawSeed});
+    // The recorder starts once the settings are read, so the replay names the setup they give.
+    gameA.notesSettings = true;
+    gameB.notesSettings = true;
     TEST_ASSERT_EQUAL_UINT32(0, host.seed());
     host.begin(games, 2, false);
     host.dispatch(driverEvent(DriverEventType::BALL_DRAINED));
@@ -832,10 +843,10 @@ static void testRecorder() {
     const std::string play = std::to_string(int(GameHost::Phase::PLAY));
     const std::string stopped = std::to_string(int(GameHost::Phase::STOPPED));
     const std::string drained = std::to_string(int(DriverEventType::BALL_DRAINED));
-    assertCalls({"a seed 1", "record start a 1", "record phase " + intro, "a start settled",
-                 "record event " + drained, "record score 0 50", "record phase " + play, "a play",
-                 "a stop", "record phase " + stopped, "b seed 2", "record start b 2",
-                 "record phase " + intro, "b start settled"});
+    assertCalls({"a seed 1", "a settings", "record start a 1", "record phase " + intro,
+                 "a start settled", "record event " + drained, "record score 0 50",
+                 "record phase " + play, "a play", "a stop", "record phase " + stopped, "b seed 2",
+                 "b settings", "record start b 2", "record phase " + intro, "b start settled"});
 }
 
 static void testFilmFirst() {
