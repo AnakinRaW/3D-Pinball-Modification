@@ -80,7 +80,7 @@ FLASHMEM bool MagneticRotaryDriver::begin() {
         // from the device monitor's first check on.
         lastErrors = errors;
         missing = true;
-        logWarning("rotary", "the AS5600 does not answer, error flags 0x%lx",
+        logWarning("rotary", "the AS5600 does not answer, error %lu",
                    static_cast<unsigned long>(errors));
         return false;
     }
