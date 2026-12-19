@@ -1,6 +1,6 @@
 priority: 33
 title: Throne Lit
-about: The spinner starts the throne multiball.
+about: The sea lion starts the throne multiball.
 on:
-  mode.throne_lit.started: light spinner green blink stay
-  "shot.spinner.collected{balls.in_play == 1 and not mode.ash.running}": [start throne, complete]
+  mode.throne_lit.started: light sea_lion green blink stay
+  "shot.sea_lion.collected{balls.in_play == 1 and not mode.ash.running}": [start throne, complete]

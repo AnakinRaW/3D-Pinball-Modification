@@ -289,7 +289,8 @@ describe("the Rules tab", () => {
     expect(part).not.toBeNull();
     click(part);
     const game = workspace.value!.files["game.yml"]!;
-    expect(valueOf(game, ["shots", "blue"])).toMatchObject({ event: "ramp_passed:2", lamp: "arrow_center" });
+    // the machine's blue ramp gets an entry, which overrides the keys it names
+    expect(valueOf(game, ["shots", "blue"])).toEqual({ title: "Blue ramp" });
     expect(rows()).toContain("shot:blue");
   });
 

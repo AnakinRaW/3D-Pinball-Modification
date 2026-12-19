@@ -10,6 +10,8 @@ import { assetUrl, putAsset } from "../../files/game-assets";
 import { cardLines } from "./CardView";
 import { eventsOf } from "./names";
 import { names, openEntry, openFile } from "./rules-state";
+import { machineShots } from "./shot-parts";
+import { shotsOf } from "./ShotsView";
 import { filesIn, setFile, workspace } from "./workspace";
 import { addAction, handlersOf, keysOf, setAction, setIn, valueOf, type EntryPath } from "./yaml-edit";
 
@@ -124,7 +126,10 @@ function GameNumbers({ text }: { text: string }) {
 }
 
 function ShotForm({ text, name }: { text: string; name: string }) {
-  const shot = (valueOf(text, ["shots", name]) ?? {}) as Record<string, unknown>;
+  // a machine shot shows its keys where game.yml overrides none
+  const machine = machineShots().find((s) => s.name === name);
+  const own = (valueOf(text, ["shots", name]) ?? {}) as Record<string, unknown>;
+  const shot: Record<string, unknown> = { title: machine?.title, event: machine?.event, lamp: machine?.lamp ?? undefined, ...own };
   const groups = (valueOf(text, ["groups"]) ?? {}) as Record<string, unknown>;
   const inGroups = Object.entries(groups).filter(([, list]) => Array.isArray(list) && list.includes(name)).map(([g]) => g);
   const lamps = names.value.lamps;
@@ -693,7 +698,7 @@ export function GameForm({ path }: { path: string }) {
         <ShotForm text={text} name={entry[1]} />
       ) : entry[0] === "shots" ? (
         <div class="rules-list">
-          {keysOf(text, ["shots"]).map((s) => (
+          {shotsOf(workspace.value?.files ?? {}).map(({ name: s }) => (
             <button key={s} class="rules-row" onClick={() => openFile("game.yml", ["shots", s])}>
               {s}
             </button>

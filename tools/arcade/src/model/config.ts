@@ -45,6 +45,17 @@ export interface Device {
   component: string;
 }
 
+// a shot of shots: a part of the playfield a ball aims at, which every game takes by its name
+export interface MachineShot {
+  name: string;
+  title: string;
+  event: string;
+  lamp: string | null;
+  place: string | null; // the drawing's part the shot's arrow ends at
+  from: "left" | "right" | null; // the flipper its arrow starts at
+  path: string[]; // the drawing's parts its arrow passes
+}
+
 export interface MachineConfig {
   adapterA: number;
   groups: Record<string, GroupSettings>;
@@ -52,6 +63,8 @@ export interface MachineConfig {
   lampGroups: LampGroup[];
   irChannels: IrChannel[];
   pullMs: number[];
+  shots: MachineShot[];
+  shotGroups: Record<string, string[]>; // shot_groups: the groups the config suggests
 }
 
 // a ramp the switch bar hides: its placement, its name on the machine and its pill's color
@@ -67,6 +80,7 @@ export interface MachineMap {
   covers: Record<string, string[]>; // cover part → the parts under it
   reveals: Record<string, string[]>; // part → the balls at rest shown with it
   ramps: Ramp[]; // the ramps the switch bar hides
+  shotParts: Record<string, string[]>; // a machine shot → the further parts a click on stands for it
 }
 
 // a playfield lamp the lamps component keeps: where its LEDs sit
@@ -128,6 +142,23 @@ export function loadConfig(text: string): MachineConfig {
   const lighting = (y.lighting ?? {}) as Yaml;
   const ir = (y.ir ?? {}) as Yaml;
   const solenoid = (y.solenoid ?? {}) as Yaml;
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const shots = Object.entries((y.shots ?? {}) as Record<string, unknown>).map(([name, raw]) => {
+    const s = (raw && typeof raw === "object" ? raw : {}) as Yaml;
+    const from = s.from === "left" || s.from === "right" ? s.from : null;
+    return {
+      name,
+      title: str(s.title) ?? name,
+      event: str(s.event) ?? "",
+      lamp: str(s.lamp),
+      place: str(s.place),
+      from,
+      path: Array.isArray(s.path) ? s.path.map(String) : [],
+    } satisfies MachineShot;
+  });
+  const shotGroups = Object.fromEntries(
+    Object.entries((y.shot_groups ?? {}) as Record<string, unknown>).map(([name, list]) => [name, Array.isArray(list) ? list.map(String) : []]),
+  );
   return {
     adapterA: Number(lighting.adapter_a ?? 3),
     groups,
@@ -135,6 +166,9 @@ export function loadConfig(text: string): MachineConfig {
     lampGroups,
     irChannels: ((ir.channels as IrChannel[]) ?? []).map((c) => ({ ...c })),
     pullMs: pullTimes(solenoid.pull_ms),
+    // a shot without an event is one the firmware leaves out
+    shots: shots.filter((s) => s.event),
+    shotGroups,
   };
 }
 
@@ -161,6 +195,7 @@ export function loadMachineMap(text: string): MachineMap {
       name: String(r?.name ?? id),
       color: String(r?.color ?? ""),
     })),
+    shotParts: (y.shots ?? {}) as Record<string, string[]>,
   };
 }
 

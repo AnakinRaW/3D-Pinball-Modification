@@ -4,7 +4,7 @@ title: Blade Duel
 about: Free three allies at the blue shots, then the orbit wins. The red shots add time. It carries over to the next ball.
 timeout: 45s
 accruals:
-  free: {events: [shot.spinner.hit, shot.blue.hit, shot.red.hit]}
+  free: {events: [shot.sea_lion.hit, shot.blue.hit, shot.red.hit]}
 lamps:
   arrow_left_outer: blue
   arrow_center: blue
@@ -16,4 +16,4 @@ on:
   accrual.free.advanced: [allies += 1, score += 3000000 * (1 + (pilot == 0))]
   accrual.free.done: light orbit white
   "shot.orbit.hit{allies >= 3}": [score += 15000000 * (1 + (pilot == 0)), complete]
-  shot.green.hit | shot.target_l.hit: timer.add duel 5s
+  shot.green.hit | shot.target_left.hit: timer.add duel 5s

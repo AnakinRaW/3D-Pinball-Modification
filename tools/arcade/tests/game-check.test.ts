@@ -81,7 +81,10 @@ describe.skipIf(!built)("checkGame", () => {
     });
     expect(mistakesOf(r)).toEqual([]);
     const rules = r.rules!;
-    expect(rules.objects.map((o) => `${o.kind}.${o.name}`)).toEqual(["shot.lane", "group.lanes"]);
+    expect(rules.objects.filter((o) => !o.machine).map((o) => `${o.kind}.${o.name}`)).toEqual(["shot.lane", "group.lanes"]);
+    // the machine config's shots and groups stand in every game
+    expect(rules.objects.find((o) => o.name === "sea_lion")).toMatchObject({ kind: "shot", event: "sea_lion_shot", machine: true });
+    expect(rules.objects.find((o) => o.name === "top_lanes")).toMatchObject({ kind: "group", texts: ["lane_1", "lane_2", "lane_3"], machine: true });
     const mode = (name: string) => rules.modes.find((m) => m.name === name)!;
     expect(mode("tally")).toMatchObject({ bonus: true, timeoutMs: 3000 });
     expect(mode("jackpot")).toMatchObject({ once: true, startOn: ["toggle_switched"], stopOn: ["screen_held"] });
@@ -208,6 +211,7 @@ describe("the rules view's words", () => {
   const object = (o: Partial<RuleObject>): RuleObject => ({
     kind: "timer",
     name: "t",
+    machine: false,
     ms: 0,
     tickMs: 0,
     from: 0,

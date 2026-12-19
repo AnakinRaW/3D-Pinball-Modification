@@ -13,6 +13,6 @@ on:
   timer.run.done: [jp_no = 0, light seven red]
   "counter.progress.done{battle == 2}": [unlight seven, light scoop rainbow]
   counter.progress.done: [battle += 1, jp_base += 12500]
-  "shot.scoop.hit{battle >= 3}": [score += 1500000 + 250000 * battle, battle = 4, "battles_won[1] = 1", gifts_lit += 1, light blue rainbow, light spinner rainbow]
-  "(shot.blue.hit | shot.spinner.hit){battle == 4}": [score += 2000000, battle = 5, timer.restart run, light green rainbow, light red rainbow]
+  "shot.scoop.hit{battle >= 3}": [score += 1500000 + 250000 * battle, battle = 4, "battles_won[1] = 1", gifts_lit += 1, light blue rainbow, light sea_lion rainbow]
+  "(shot.blue.hit | shot.sea_lion.hit){battle == 4}": [score += 2000000, battle = 5, timer.restart run, light green rainbow, light red rainbow]
   "ramp_passed{battle == 5 and timer.run.running}": [score += 2500000, battle = 6, start laps]

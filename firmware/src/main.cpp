@@ -44,6 +44,7 @@
 #include "game/card-games.h"
 #include "game/game-lights.h"
 #include "game/machine.h"
+#include "game/rules/loader/machine-shots.h"
 #include "host/boot-film-coils.h"
 #include "host/event-injector.h"
 #include "host/film-coils.h"
@@ -224,9 +225,11 @@ EXTMEM static char gameTreeText[GameLoader::TREE_TEXT_BYTES];
 EXTMEM static char gameFile[GameLoader::FILE_BYTES];
 EXTMEM static char gameText[GameLoader::TEXT_BYTES];
 EXTMEM static CardGames::Engine cardEngine;
+// The shots the machine config offers every game, which the loader reads at each load.
+EXTMEM static MachineShots machineShots;
 static ScreenWait cardWait(screen, watchdog);
 DMAMEM static GameLoader gameLoader(files, {gameEntries, gameTreeText, gameFile, gameText},
-                                    &cardWait, &viewFiles(), &gameLights);
+                                    &cardWait, &viewFiles(), &gameLights, &machineShots);
 DMAMEM static CardGames cardGames(machine, gameLoader, cardEngine);
 static GameHost host(machine, {armBumpers, guardCard, &hostLights, &filmCoils, &replays, drawSeed,
                                &cardGames});
@@ -341,6 +344,7 @@ static void runMainTask(void*) {
         backlight.setLevel(screenLevel(config));
     }
     solenoids.configure(solenoidSettings(config));
+    machineShotSettings(config, machineShots);
     // The heap still has room for libyaml's buffers, which the lamps' and the lighting's memory
     // splits up next.
     screens.loadSaved(GAMES, GAME_COUNT);

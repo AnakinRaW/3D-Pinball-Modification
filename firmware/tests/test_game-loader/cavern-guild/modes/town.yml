@@ -1,15 +1,15 @@
 priority: 55
 title: Town Dungeon
-about: Three phases, each opened by the amber arrow and the spinner. Green shots heal with potions between phases.
+about: Three phases, each opened by the amber arrow and the sea lion. Green shots heal with potions between phases.
 done_when: phase >= 9
 timers:
   arrow: 20s
 on:
   mode.town.started: [phase = 3, step = 0, light blue amber, timer.start arrow]
-  shot.blue.collected: [light spinner amber]
-  "shot.spinner.collected{step == 0}": [step = 1, monsters = 4, monster_hp = 25 + 5 * phase, start battle]
+  shot.blue.collected: [light sea_lion amber]
+  "shot.sea_lion.collected{step == 0}": [step = 1, monsters = 4, monster_hp = 25 + 5 * phase, start battle]
   "mode.battle.completed{step == 1}": [step = 0, phase += 2, chest_lit += 1, light green green, light blue amber, timer.restart arrow]
   "shot.green.collected{potions > 0}": [potions -= 1, party_hp = party_max]
   timer.arrow.done: [light blue amber, timer.restart arrow]
-  shot.bank_l.hit: [light blue amber, timer.restart arrow]
+  shot.target_left.hit: [light blue amber, timer.restart arrow]
   mode.battle.failed: stop

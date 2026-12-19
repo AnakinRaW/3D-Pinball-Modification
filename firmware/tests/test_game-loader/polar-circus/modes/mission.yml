@@ -6,7 +6,7 @@ hurry:
 timers:
   roam: {time: 1800s, tick: 5s}
 counters:
-  build: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.scoop.collected, shot.whirlpool.collected], target: 4}
+  build: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.scoop.collected, shot.sea_lion.collected], target: 4}
   turns: {events: sea_lion_shot, target: 10}
 done_when: crew_stage == 2
 steps:
@@ -110,10 +110,10 @@ on:
     - "light_random main blue"
   "shot.scoop.hit{not shot.scoop.lit and crew_stage == 0}":
     - "crew_value += 250000"
-  "shot.whirlpool.collected{crew_stage == 0}":
+  "shot.sea_lion.collected{crew_stage == 0}":
     - "score += crew_value * (1 + dbl[7]) * (100 + (hero == 3) * (han_pct - 100)) / 100"
     - "light_random main blue"
-  "shot.whirlpool.hit{not shot.whirlpool.lit and crew_stage == 0}":
+  "shot.sea_lion.hit{not shot.sea_lion.lit and crew_stage == 0}":
     - "crew_value += 250000"
   "shot.green.hit":
     - "tier = 1 + tier % 3"

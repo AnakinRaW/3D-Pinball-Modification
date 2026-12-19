@@ -10,11 +10,12 @@ constexpr char MODES_DIRECTORY[] = "modes";    // game-files.md: a mode's file
 constexpr char YAML_SUFFIX[] = ".yml";
 constexpr char LIGHTS_DIRECTORY[] = "lights";   // game-files.md: a game's light shows
 constexpr char LIGHTS_SUFFIX[] = ".lights";
-constexpr char MS_UNIT[] = "ms";         // game-files.md: a time in milliseconds
-constexpr char S_UNIT[] = "s";           // game-files.md: a time in seconds
-constexpr char MIN_UNIT[] = "min";       // game-files.md: a time in minutes
-constexpr uint32_t MS_PER_S = 1000;      // the milliseconds of a second
-constexpr uint32_t MS_PER_MIN = 60000;   // the milliseconds of a minute
+constexpr char MACHINE_FILE[] = "/config.yml";   // config.md: the machine config on the card
+constexpr char MS_UNIT[] = "ms";                 // game-files.md: a time in milliseconds
+constexpr char S_UNIT[] = "s";                   // game-files.md: a time in seconds
+constexpr char MIN_UNIT[] = "min";               // game-files.md: a time in minutes
+constexpr uint32_t MS_PER_S = 1000;              // the milliseconds of a second
+constexpr uint32_t MS_PER_MIN = 60000;           // the milliseconds of a minute
 constexpr int64_t BIGGEST = INT64_MAX;
 constexpr uint8_t DECIMAL = 10;
 /// A listing's line: "F <size> <name>" for a file, "D 0 <name>" for a directory.
@@ -92,8 +93,8 @@ bool readTime(const char* text, uint32_t& ms) {
 }   // namespace
 
 GameLoader::GameLoader(const FileSystem& files, const Rooms& rooms, CardWait* wait,
-                       SlideFiles* slides, GameLights* lights)
-    : files(files), rooms(rooms), wait(wait), slides(slides), lights(lights),
+                       SlideFiles* slides, GameLights* lights, const MachineShots* shots)
+    : files(files), rooms(rooms), wait(wait), slides(slides), lights(lights), machineShots(shots),
       tree(rooms.entries, TREE_ENTRIES, rooms.treeText, TREE_TEXT_BYTES) {}
 
 void GameLoader::TreeReport::found(const YamlTree::Problem& p) {
@@ -120,6 +121,8 @@ bool GameLoader::load(const char* id, GameDefinition& into, FileReport& to) {
         }
         return false;
     }
+    addMachineShots();
+    file = GAME_FILE;
     readGame();
     readModes();
     checkModeSteps();
@@ -165,6 +168,64 @@ bool GameLoader::readFile(const char* path, YamlTree::Names names, bool& missing
         return false;
     }
     return true;
+}
+
+void GameLoader::addMachineShots() {
+    if (machineShots == nullptr) {
+        return;
+    }
+    GameDefinition& d = *definition;
+    file = MACHINE_FILE;
+    const EntryPlace at{MACHINE_FILE, 0, 0};
+    for (uint8_t i = 0; i < machineShots->shotCount; ++i) {
+        const MachineShots::Shot& s = machineShots->shots[i];
+        if (d.objectCount >= GameDefinition::OBJECTS) {
+            full("objects");
+            break;
+        }
+        GameDefinition::Object& o = d.objects[d.objectCount++];
+        o = GameDefinition::Object{};
+        o.kind = RuleKind::SHOT;
+        o.name = keep(s.name);
+        o.event = keep(s.event);
+        o.lamp = s.lamp != nullptr ? keep(s.lamp) : nullptr;
+        o.machine = true;
+        o.at = at;
+    }
+    for (uint8_t i = 0; i < machineShots->groupCount; ++i) {
+        const MachineShots::Group& g = machineShots->groups[i];
+        if (d.objectCount >= GameDefinition::OBJECTS) {
+            full("objects");
+            break;
+        }
+        GameDefinition::Object& o = d.objects[d.objectCount++];
+        o = GameDefinition::Object{};
+        o.kind = RuleKind::GROUP;
+        o.name = keep(g.name);
+        o.machine = true;
+        o.at = at;
+        o.texts = GameDefinition::Texts{d.textCount, 0};
+        for (uint8_t k = 0; k < g.shotCount; ++k) {
+            if (d.textCount >= GameDefinition::TEXTS) {
+                full("texts");
+                break;
+            }
+            d.texts[d.textCount++] = keep(g.shots[k]);
+            o.texts.count = uint16_t(o.texts.count + 1);
+        }
+    }
+    file = GAME_FILE;
+}
+
+GameDefinition::Object* GameLoader::machineObject(RuleKind kind, const char* name) {
+    GameDefinition& d = *definition;
+    for (uint8_t i = 0; i < d.objectCount; ++i) {
+        GameDefinition::Object& o = d.objects[i];
+        if (o.machine && o.kind == kind && strcmp(o.name, name) == 0) {
+            return &o;
+        }
+    }
+    return nullptr;
 }
 
 void GameLoader::readGame() {
@@ -376,7 +437,13 @@ void GameLoader::readShots(YamlTree::Id at) {
         if (!isSection(e)) {
             continue;
         }
-        GameDefinition::Object* o = object(RuleKind::SHOT, e, GameDefinition::GAME);
+        // A shot of the machine's takes the keys the game names, and keeps the others.
+        GameDefinition::Object* o = machineObject(RuleKind::SHOT, tree.name(e));
+        if (o != nullptr) {
+            o->at = place(e);
+        } else {
+            o = object(RuleKind::SHOT, e, GameDefinition::GAME);
+        }
         if (o == nullptr) {
             return;
         }
@@ -423,7 +490,13 @@ void GameLoader::readGroups(YamlTree::Id at) {
         return;
     }
     for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
-        GameDefinition::Object* o = object(RuleKind::GROUP, e, GameDefinition::GAME);
+        // A group of the game takes the place of the machine's of its name.
+        GameDefinition::Object* o = machineObject(RuleKind::GROUP, tree.name(e));
+        if (o != nullptr) {
+            o->at = place(e);
+        } else {
+            o = object(RuleKind::GROUP, e, GameDefinition::GAME);
+        }
         if (o == nullptr) {
             return;
         }

@@ -10,4 +10,4 @@ lamps:
   target_right: {color: red, effect: blink, period: 250ms}
 on:
   counter.taps.done: [fighters_down += 1, score += fighter_value / 10, raise fighter_check]
-  shot.target_r.hit: [score += fighter_value, fighters_down += 3, raise fighter_check, complete]
+  shot.target_right.hit: [score += fighter_value, fighters_down += 3, raise fighter_check, complete]

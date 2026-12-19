@@ -2033,7 +2033,8 @@ void RuleAnalysis::reportObjects() {
                     inGroup || ((k == RuleKind::GROUP || k == RuleKind::COMBO) && groupHas(g, i));
             }
             const bool named = lineNames(i) || inGroup || cardNames(o.name);
-            if (!litByAny(i) && !named && !events && !objectRead(i)) {
+            // A shot the machine offers stays unused in a game that leaves it alone.
+            if (!o.machine && !litByAny(i) && !named && !events && !objectRead(i)) {
                 warn(o.at, objectEntry(i), "shot \"%s\": no mode lights it and nothing names it",
                      o.name);
             } else if (litByAny(i) && !events && !inGroup && !objectRead(i)) {
@@ -2041,10 +2042,11 @@ void RuleAnalysis::reportObjects() {
                      "shot \"%s\": modes light it, but nothing takes its hit or collection",
                      o.name);
             }
+            reportTwin(i);
             break;
         }
         case RuleKind::GROUP:
-            if (!events && !lineNames(i) && !objectRead(i) && !cardNames(o.name)) {
+            if (!o.machine && !events && !lineNames(i) && !objectRead(i) && !cardNames(o.name)) {
                 warn(o.at, objectEntry(i), "group \"%s\": nothing names it", o.name);
             }
             break;
@@ -2067,6 +2069,22 @@ void RuleAnalysis::reportObjects() {
             if (!starts) {
                 warn(o.at, objectEntry(i), "timer \"%s\": nothing starts it", o.name);
             }
+        }
+    }
+}
+
+void RuleAnalysis::reportTwin(uint8_t shot) {
+    const GameDefinition::Object& o = d->objects[shot];
+    if (o.machine || o.event == nullptr) {
+        return;
+    }
+    for (uint8_t i = 0; i < d->objectCount; ++i) {
+        const GameDefinition::Object& m = d->objects[i];
+        if (m.kind == RuleKind::SHOT && m.machine && m.event != nullptr &&
+            strcmp(m.event, o.event) == 0) {
+            warn(o.at, objectEntry(shot), "shot \"%s\": the machine's shot \"%s\" takes its event",
+                 o.name, m.name);
+            return;
         }
     }
 }

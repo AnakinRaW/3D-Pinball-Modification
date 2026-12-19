@@ -4,7 +4,7 @@
 // a shot's title, its place, its flipper and its path, and a mode's title, its sentence and its steps.
 import { parse } from "yaml";
 import type { GameRules, RuleMode, RuleObject } from "../sim/game-check";
-import { drawingLampId } from "./config";
+import { drawingLampId, type MachineShot } from "./config";
 import { fillBraces } from "./rule-steps";
 import type { Playfield, Point } from "./playfield";
 
@@ -57,15 +57,25 @@ function yamlOf(source: string | undefined): Yaml {
   }
 }
 
-// Reads the words of the shots from game.yml and of the modes from modes/, by the files' paths inside
-// the game's folder. A game the firmware carries has no files and no words.
-export function wordsOf(files: Record<string, string> | undefined): GameWords {
+// Reads the words of the shots from the machine config and game.yml, where an entry of a machine shot
+// overrides the keys it names, and of the modes from modes/, by the files' paths inside the game's
+// folder. A game the firmware carries has no files and no words.
+export function wordsOf(files: Record<string, string> | undefined, machine: MachineShot[]): GameWords {
   const words: GameWords = { shots: new Map(), modes: new Map() };
   if (!files) return words;
+  for (const s of machine) {
+    words.shots.set(s.name, { title: s.title, place: s.place ?? undefined, from: s.from ?? undefined, path: s.path });
+  }
   const shots = (yamlOf(files["game.yml"]).shots ?? {}) as Yaml;
   for (const [name, raw] of Object.entries(shots)) {
     const s = (raw && typeof raw === "object" ? raw : {}) as Yaml;
-    words.shots.set(name, { title: text(s.title), place: text(s.place), from: flipper(s.from), path: list(s.path) });
+    const was = words.shots.get(name);
+    words.shots.set(name, {
+      title: text(s.title) ?? was?.title,
+      place: text(s.place) ?? was?.place,
+      from: flipper(s.from) ?? was?.from,
+      path: s.path === undefined ? (was?.path ?? []) : list(s.path),
+    });
   }
   for (const [path, source] of Object.entries(files)) {
     const m = /^modes\/(.+)\.yml$/.exec(path);

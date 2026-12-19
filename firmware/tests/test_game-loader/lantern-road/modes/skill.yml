@@ -1,13 +1,13 @@
 priority: 40
 title: Skill Shot
-about: One of three skill shots is lit at the launch. A top lane raises the bonus multiplier, the spinner or the orbit score points.
+about: One of three skill shots is lit at the launch. A top lane raises the bonus multiplier, the sea lion or the orbit score points.
 start_on: [ball_released]
 timeout: 10s
 on:
   mode.skill.started: ["step = random(0, 2)"]
   "mode.skill.started{step == 0}": [light lane_2 white, rove top_lanes 700ms]
-  "mode.skill.started{step == 1}": light spinner white
+  "mode.skill.started{step == 1}": light sea_lion white
   "mode.skill.started{step == 2}": light orbit white
   group.top_lanes.collected: ["lane_x = min(10, lane_x + 5)", complete]
-  shot.spinner.collected: [score += 250000, complete]
+  shot.sea_lion.collected: [score += 250000, complete]
   shot.orbit.collected: [score += 1250000, complete]

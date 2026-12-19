@@ -35,27 +35,13 @@ variables:
 champions:
   resin: Resin Keeper
 
-shots:
-  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane}
-  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane}
-  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane}
-  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, from: right}
-  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, from: left}
-  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, from: left}
-  scoop: {event: ball_in_scoop, lamp: scoop, place: ball-scoop, title: Scoop, from: right}
-  spinner: {event: sea_lion_shot, lamp: arrow_left_outer, place: sea-lion, title: Spinner, from: right}
-  orbit: {event: orbit_passed, title: Orbit}
-  t_left: {event: "target_hit:1", lamp: target_left, title: Left target}
-  t_right: {event: "target_hit:2", lamp: target_right, title: Right target}
 
 groups:
-  top_lanes: [lane_1, lane_2, lane_3]
-  majors: [green, blue, red, scoop, spinner, orbit]
-  ramps: [green, blue, red]
+  majors: [green, blue, red, scoop, sea_lion, orbit]
   rescue: [green, blue, red, orbit]
 
 combos:
-  six_way: {shots: [green, blue, red, spinner, orbit, scoop], within: 4s, ordered: true}
+  six_way: {shots: [green, blue, red, sea_lion, orbit, scoop], within: 4s, ordered: true}
 
 card:
   - {title: SKILL, text: "Four shots in a row after the launch each raise the skill multiplier and add three seconds of ball save.", explore: skill}

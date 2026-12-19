@@ -138,6 +138,7 @@ struct GameDefinition {
         const char* toLine = nullptr;   // a hurry-up's end value as an expression
         bool repeat = false;            // a counter, an accrual and a sequence
         bool flag = false;              // a sequence's or a combo's order, a shot that stays lit
+        bool machine = false;           // a shot or a group the machine config offers
         const char* event = nullptr;    // the event that hits a shot, a choice's default option
         const char* lamp = nullptr;     // the lamp or group that marks a shot, nullptr for none
         AwardList::Order order = AwardList::Order::LISTED;

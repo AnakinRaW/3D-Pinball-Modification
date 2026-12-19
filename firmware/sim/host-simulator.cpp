@@ -206,7 +206,7 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
     static HostLights lights(simulatorLamps());
     // The games the browser put into /games on the card share one interpreter, as on the machine.
     static GameLoader loader(videoFiles(), {gameEntries, gameTreeText, gameFile, gameText}, nullptr,
-                             &viewFiles(), &gameLights);
+                             &viewFiles(), &gameLights, &simulatorShots());
     static CardGames cards(machine, loader, cardEngine);
     static GameHost made(machine, {arm, nullptr, &lights, &filmCoils, nullptr, drawSeed, &cards});
     static Backlight backlight;

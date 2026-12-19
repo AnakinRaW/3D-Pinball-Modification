@@ -51,7 +51,7 @@ export function RulesExplorer({
   rules: GameRules;
   onClose: () => void;
 }) {
-  const words = useMemo(() => wordsOf(game.files), [game]);
+  const words = useMemo(() => wordsOf(game.files, model.hw.config.shots), [game, model.hw.config.shots]);
   const card = useMemo(() => ruleCard(game.title, rules, words, model.pf), [game, rules, words, model.pf]);
   const [focus, setFocus] = useState<number | null>(null);
   const [explored, setExplored] = useState<string | null>(null);
