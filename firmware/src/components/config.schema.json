@@ -246,21 +246,21 @@
           "type": ["integer", "null"],
           "default": 0,
           "minimum": 0,
-          "maximum": 60,
+          "maximum": 80,
           "description": "The servo's angle in degrees at the seesaw's start position, where it rests between moves."
         },
         "end_deg": {
           "type": ["integer", "null"],
           "default": 40,
           "minimum": 0,
-          "maximum": 60,
+          "maximum": 80,
           "description": "The servo's angle in degrees at the seesaw's end position."
         },
         "speed_deg_s": {
           "type": ["integer", "null"],
           "default": 50,
           "minimum": 10,
-          "maximum": 200,
+          "maximum": 600,
           "description": "The speed in degrees per second at which the servo moves between its two positions."
         }
       }

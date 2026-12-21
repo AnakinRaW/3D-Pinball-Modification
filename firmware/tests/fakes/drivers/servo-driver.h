@@ -9,11 +9,11 @@ class ServoDriver : public Driver {
 public:
     enum class Position : uint8_t { START, END };
 
-    static constexpr uint8_t ANGLE_LIMIT_DEG = 60;
+    static constexpr uint8_t ANGLE_LIMIT_DEG = 80;
     static constexpr uint8_t START_DEG = 0;
     static constexpr uint32_t SPEED_DEG_S = 50;
     static constexpr uint32_t SPEED_MIN_DEG_S = 10;
-    static constexpr uint32_t SPEED_MAX_DEG_S = 200;
+    static constexpr uint32_t SPEED_MAX_DEG_S = 600;
 
     struct Settings {
         uint8_t startDeg = START_DEG;

@@ -18,9 +18,9 @@ The two angles stand in the [machine config](../components/config.md) in whole d
 
 | Key | Default | Range |
 |---|---|---|
-| `servo.start_deg` | 0 | 0 to 60 |
-| `servo.end_deg` | 40 | 0 to 60 |
-| `servo.speed_deg_s` | 50 | 10 to 200 |
+| `servo.start_deg` | 0 | 0 to 80 |
+| `servo.end_deg` | 40 | 0 to 80 |
+| `servo.speed_deg_s` | 50 | 10 to 600 |
 
 The main task hands the three values to `configure()` before `begin()`. A value outside its range counts as the nearer end.
 
