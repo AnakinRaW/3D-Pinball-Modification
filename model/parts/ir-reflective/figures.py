@@ -4,7 +4,8 @@ from figcheck import *
 MODEL = Model.at(__file__, "ir-reflective",
                  drawings=["ir-board-schematic.svg", "isolator-board-schematic.svg", "pulsed-schematic.svg",
                            "continuous-schematic.svg", "ir-board.svg",
-                           "isolator-board.svg"],
+                           "isolator-board.svg",
+                           "qre-pair-board.svg"],
                  documents=["../../firmware/drivers/ir-sensing.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("bench-measurement.de.md", "the bench record the measured inputs cite, which the "
@@ -47,7 +48,7 @@ PI = Q(3.141592653589793)
 # -- decisions: the values this design picked ---------------------------------
 dec("n_channels", 16, "", src="sixteen positions, the case every figure is derived at")
 dec("n_stock", 3, "", src="the three sensors the stock machine fits")
-dec("n_drain", 1, "", src="the break beam at the drain, whose carrier board sits on channel 16")
+dec("n_drain", 1, "", src="the break beam at the drain, whose carrier board plugs into J-IR-BEAM")
 dec("n_eight", 8, "", src="eight positions, one converter fitted")
 MODEL.uses("t_monitor", of="firmware")
 dec("t_channel_fail", 1, "s", src="how long a channel's difference may stay under half its clear "
@@ -74,8 +75,18 @@ dec("r_led", 220, "Ω", src="E12 value inside the knob bounds derived below: the
 dec("r_led_sharp", 100, "Ω", src="the three stock channels, set from the measured ball signal of "
     "27 converter steps at 220 Ω, research/Rokr/2_ir-reflective-sensor-p33.md: the 100 Ω of the "
     "resistor kit")
-dec("n_opb", 1, "", src="the scoop's sensor, an OPB608A on channel 4: its package fits the scoop, "
+dec("n_opb", 1, "", src="the scoop's sensor, an OPB608A: its package fits the scoop, "
     "where the ball lies close to the sensor")
+dec("n_exit", 1, "", src="the drain component's exit sensor, a QRE1113 under the track past the "
+    "seesaw")
+dec("r_led_exit", 68, "Ω", src="the exit channel, set on the built drain, where the track's hole "
+    "covers half the sensor's view: 30 at rest and 90 with a ball at 68 Ω, 20 and 50 at 100 Ω. The "
+    "68 Ω of the resistor kit")
+dec("n_pairs", 2, "", src="the inlanes' QRE pair boards, two QRE1113 on each: one for the left inlanes "
+    "and one for the right")
+dec("r_led_pair", 100, "Ω", src="one resistor for the two emitters of a pair board, whose cathodes "
+    "share one wire: about half the 220 Ω of a single one, so each emitter keeps about its "
+    "current. The 100 Ω of the resistor kit")
 dec("r_led_opb", 100, "Ω", src="the scoop's channel, set from the bench comparison: the OPB608A "
     "gave no ball signal at 220 Ω and 44 steps at 100 Ω. The 100 Ω of the resistor kit")
 dec("r_pd", 4.7, "kΩ", src="E12 value inside the knob bounds derived below: the 4.7 kΩ of the "
@@ -455,6 +466,18 @@ with MODEL.block("U_R", section=BASE):
     fig("u_r_least", "V", "v_out_min - vf_qre_max - _to_printed(v_ds_irl, 'mV', 0)",
         moves="+v_out_min -vf_qre_max -rds_irl_est")
     fig("u_r_most_sharp", "V", "v_out_max - vf75_10ma", moves="+v_out_max -vf75_10ma")
+    # the exit channel's QRE1113 behind its smaller resistor, on the same 75 °C reading
+    fig("vf_qre_most_exit", "V", "_vf_on(r_led_exit, v_out_max, [(vfq75_10ma_at, vfq75_10ma), "
+        "(vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)])",
+        moves="+vfq75_20ma +vfq75_50ma", stated=False)
+    fig("u_r_most_exit", "V", "v_out_max - vf_qre_most_exit", moves="+v_out_max -vfq75_20ma",
+        stated=False)
+    # two emitters share a pair's resistor, so each sees twice its value
+    fig("vf_qre_most_pair", "V", "_vf_on(2 * r_led_pair, v_out_max, [(vfq75_10ma_at, vfq75_10ma), "
+        "(vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)])",
+        moves="+vfq75_10ma +vfq75_20ma", stated=False)
+    fig("u_r_most_pair", "V", "v_out_max - vf_qre_most_pair", moves="+v_out_max -vfq75_10ma",
+        stated=False)
     # The OPB608A's V_F curves are typical. The lowest unit is taken to fall with
     # temperature as the typical one does at 20 mA between its 20 °C and 80 °C curves.
     fig("vf_opb_hot", "V", "vf_opb_min - (vfo20_20ma - vfo80_20ma)",
@@ -470,8 +493,13 @@ with MODEL.block("I_LED", section=BASE):
     fig("i_led_worst_opb", "mA", "u_r_most_opb / r_led_opb",
         moves="+v_out_max -vf_opb_min -r_led_opb")
     fig("i_led_least", "mA", "u_r_least / r_led", moves="+v_out_min -vf_qre_max -r_led")
+    fig("i_led_worst_exit", "mA", "u_r_most_exit / r_led_exit",
+        moves="+v_out_max -vfq75_20ma -r_led_exit")
+    # through a pair's resistor, both emitters together
+    fig("i_led_worst_pair", "mA", "u_r_most_pair / r_led_pair",
+        moves="+v_out_max -vfq75_10ma -r_led_pair")
 
-    # the break beam's emitter on channel 16: its sheet gives no least forward voltage, so the most
+    # the break beam's emitter: its sheet gives no least forward voltage, so the most
     # current is taken with none left
     fig("i_led_worst_drain", "mA", "v_out_max / r_led", "up", moves="+v_out_max -r_led")
 
@@ -483,18 +511,21 @@ with MODEL.block(section=BASE):
     fig("i_adc_one", "mA", "i_adc_idd + i_adc_vref", group="I_ADC")
     fig("i_adc_both", "mA", "2 * i_adc_one", group="I_ADC")
     fig("i_bus", "mA",
-        "(n_channels.raw - n_stock.raw - n_opb.raw - n_drain.raw) * i_led_worst "
+        "(n_channels.raw - n_stock.raw - n_opb.raw - n_drain.raw - n_exit.raw "
+        "- 2 * n_pairs.raw) * i_led_worst + n_pairs.raw * i_led_worst_pair "
         "+ n_stock.raw * i_led_worst_sharp + n_opb.raw * i_led_worst_opb "
-        "+ n_drain.raw * i_led_worst_drain",
-        moves="+n_channels +v_out_max +n_stock +n_opb +n_drain -r_led -r_led_sharp -r_led_opb",
+        "+ n_drain.raw * i_led_worst_drain + n_exit.raw * i_led_worst_exit",
+        moves="+n_channels +v_out_max +n_stock +n_opb +n_drain +n_exit +n_pairs -r_led "
+        "-r_led_sharp -r_led_opb -r_led_exit -r_led_pair",
         group="I_BUS")
 with MODEL.block("I_TOT", section=BASE):
     fig("i_tot", "mA", "i_bus + n_channels.raw * i_c + i_adc_both + i_iso_s2",
         moves="+i_led_worst +n_channels +i_adc_idd -r_led -r_led_sharp")
-    # channels 1 to 8, the three stock boards and the scoop's among them
+    # channels 1 to 8: two stock boards, the scoop's, the left inlanes' pair and the rest
     fig("i_tot_eight", "mA",
-        "(n_eight.raw - n_stock.raw - n_opb.raw) * i_led_worst + n_stock.raw * i_led_worst_sharp"
-        " + n_opb.raw * i_led_worst_opb + n_eight.raw * i_c + i_adc_one + i_iso_s2")
+        "(n_eight.raw - (n_stock.raw - 1) - n_opb.raw - 2) * i_led_worst + i_led_worst_pair"
+        " + (n_stock.raw - 1) * i_led_worst_sharp + n_opb.raw * i_led_worst_opb"
+        " + n_eight.raw * i_c + i_adc_one + i_iso_s2")
     # the bench feeds one converter's channels from the Teensy's 3V3 pin at most
     fig("i_tot_bench", "mA", "i_tot_eight + i_iso_s1", moves="+i_iso_s1 -r_led")
 
@@ -521,6 +552,11 @@ with MODEL.block("220 Ω", section=DISS):
 fig("p_r_led_sharp", "mW", "i_led_worst_sharp ** 2 * r_led_sharp", moves="+v_out_max -r_led_sharp",
     group="100 Ω", section=DISS)
 fig("p_r_led_sharp_pct", "%", "p_r_led_sharp / p_kit", group="100 Ω", section=DISS)
+fig("p_r_led_exit", "mW", "i_led_worst_exit ** 2 * r_led_exit", moves="+v_out_max -r_led_exit",
+    stated=False)
+fig("p_r_led_pair", "mW", "i_led_worst_pair ** 2 * r_led_pair", moves="+v_out_max -r_led_pair",
+    group="100 Ω", section=DISS)
+fig("p_r_led_pair_pct", "%", "p_r_led_pair / p_kit", group="100 Ω", section=DISS)
 fig("p_r_led_opb", "mW", "i_led_worst_opb ** 2 * r_led_opb", moves="+v_out_max -r_led_opb",
     group="100 Ω", section=DISS)
 fig("p_r_led_opb_pct", "%", "p_r_led_opb / p_kit", group="100 Ω", section=DISS)
@@ -794,7 +830,7 @@ fig("channels_the_phase_holds", "", _channels_the_phase_holds, stated=False)
 # The emitter resistors between the single-channel bound and the characterizing point.
 fig("r_led_min", "Ω", "r_min_single / (1 - kit_tol)", "up",
     moves="+v_out_max +kit_tol +t_a -p_led_qre", stated=False)
-fig("r_led_min_sharp", "Ω", "r_min_single_sharp / (1 - kit_tol)", "up",
+fig("r_led_min_stock", "Ω", "r_min_single_sharp / (1 - kit_tol)", "up",
     moves="+v_out_max +kit_tol +t_a -i_f_knee -vf75_50ma", stated=False)
 fig("r_led_min_opb", "Ω", "r_min_single_opb / (1 - kit_tol)", "up",
     moves="+v_out_max +kit_tol +t_a -p_led_opb", stated=False)
@@ -1108,7 +1144,7 @@ with MODEL.block(_PLACE, stated="loose"):
         "distance perfboard allows; no datasheet states one")
     asm("place_local", 10, "mm", src="how close a part sits to the node it serves, the module's socket, Q1's "
         "gate and the converters' VDD pins alike; no datasheet states one")
-    asm("place_channel", 35, "mm", src="how far a channel's pull-down may sit from its converter "
+    asm("place_channel", 70, "mm", src="how far a channel's pull-down may sit from its converter "
         "input, so the stub adds little to the source resistance")
 asm("ball_diameter", 9, "mm", src="the steel ball the EG01 kit supplies, taken as 9 mm; no "
     "measurement of it is recorded")
@@ -1206,7 +1242,9 @@ _I("under a flickering room light the QRE1113's jump keeps the multiple of the n
 _I("one converter's channels fit the Teensy's 3V3 pin on the bench", "i_tot_bench < i_teensy_3v3")
 _I("every emitter survives the maximum its ambient allows",
    "i_led_worst < i_f_max_qre_at_t_a and i_led_worst_sharp < i_f_max_at_t_a "
-   "and i_led_worst_opb < i_f_max_opb_at_t_a")
+   "and i_led_worst_opb < i_f_max_opb_at_t_a and i_led_worst_exit < i_f_max_qre_at_t_a")
+_I("one emitter of a pair survives the pair's whole current, however the two share it",
+   "i_led_worst_pair < i_f_max_qre_at_t_a")
 _I("the power ratings leave less than the continuous current ratings",
    "i_f_max_qre_at_t_a <= i_f_max_qre and i_f_max_opb_at_t_a <= i_f_max_opb")
 _I("the phototransistor survives its absolute maximum", "i_c < i_c_abs_max")
@@ -1227,11 +1265,13 @@ _I("QuadTimer3's counter spans the longest phase the driver may run",
    "t_phase < t_qt_span and t_phase_fallback < t_qt_span")
 _I("a DOUT bit is home inside the half period", "dout_round_trip < half_period")
 _I("every emitter resistor is above its sensor's single-channel bound",
-   "r_min_single < r_led and r_min_single_sharp < r_led_sharp and r_min_single_opb < r_led_opb")
+   "r_min_single < r_led and r_min_single_sharp < r_led_sharp and r_min_single_opb < r_led_opb "
+   "and r_min_single < r_led_exit and r_min_single < r_led_pair")
 _I("the stock boards' emitter resistor is below their characterizing point",
    "r_led_sharp < knob_r_upper")
 _I("every emitter resistor stays inside the kit's rating",
-   "p_r_led < p_kit and p_r_led_sharp < p_kit and p_r_led_opb < p_kit")
+   "p_r_led < p_kit and p_r_led_sharp < p_kit and p_r_led_opb < p_kit and p_r_led_exit < p_kit "
+   "and p_r_led_pair < p_kit")
 _I("Q1 stays inside its dissipation rating", "t_j_q1 < t_j_max")
 _I("the gate draws no more than the isolator output gives", "gate_i_peak <= i_out_iso")
 _I("the gate clears the worse of the two thresholds", "v_gate_min > vgs_th_irl_max")
@@ -1240,9 +1280,10 @@ _I("the rail with the bus on stays above the converter's floor",
    "v_out_min - droop_20k > vdd_floor")
 _I("the module's input stays above its minimum with every load drawing", "v_ir_end > v_mod_in_min")
 _I("the pull-down is under the acquisition wall", "r_pd < knob_pd_acq_wall")
-_I("R1 to R16 sit inside their window, at each value",
-   "r_led_min_sharp <= r_led_sharp <= r_led_max and r_led_min <= r_led "
-   "and r_led_min_opb <= r_led_opb")
+_I("the emitter resistors, R1 to R16, sit inside their window, at each value",
+   "r_led_min_stock <= r_led_sharp <= r_led_max and r_led_min <= r_led "
+   "and r_led_min_opb <= r_led_opb and r_led_min <= r_led_exit "
+   "and r_led_min <= r_led_pair")
 _I("R17 to R32 sit inside their window", "r_pd_min <= r_pd <= r_pd_max")
 _I("R33 sits inside its window", "r_gate_min <= r_gate <= r_gate_max")
 _I("R34 sits inside its window", "r_miso_min <= r_miso <= r_miso_max")

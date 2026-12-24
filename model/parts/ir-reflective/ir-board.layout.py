@@ -7,6 +7,7 @@ from layout import Layout, row_name
 L = Layout("30x42", title="IR board",
            netlist=("model/parts/ir-reflective/figures.py", "main"))
 L.figure("5 V", "v_in_machine")
+VARIANT = ("IR board", ["lying"])
 
 
 def h(r, c):
@@ -18,37 +19,45 @@ def mirror(c, right):
 
 
 # ---- the two sensor bands, one along each short edge ------------------------------------
-# Each band holds eight channels built alike, each three rows below the one before, so every
-# header has pin 1 at its lower end. From the edge inward: the LED bus, ground,
+# Each band holds eight channels, and every header has pin 1 at its lower end. From the edge inward: the LED bus, ground,
 # 3V3, the row of the resistor ends, the header. Each 220 ohm lies from the bus to its LED pin
 # across ground and 3V3; each 4.7 kohm lies beside it, from ground to its signal pin across
 # 3V3. The left band sits one row lower than the right one, so the converters' supply pins
 # come close enough for C6.
-BAND = {False: (2, 9, 16, 23), True: (1, 8, 15, 22)}
-M_ROWS = {right: [m for r in pairs for m in (r + 1, r + 4)] for right, pairs in BAND.items()}
-PIN_ROW = {False: dict(zip(M_ROWS[False], range(12, 20))),        # U1, pin 1 on top
-           True: dict(zip(M_ROWS[True], range(9, 17)))}           # U2, pin 1 at the bottom
+# The inlanes' two pair boards have a header of four pins, the left inlanes' in the left band. The
+# drain's exit takes the lowest place of the right band.
+TOP = {False: {1: 2, 2: 5, 3: 9, 4: 12, 5: 16, 6: 20, 7: 25},          # each header's top row,
+       True: {16: 1, 15: 4, 14: 8, 12: 12, 11: 18, 10: 22, 9: 25}}     # by its channel
+PAIR = {7: (8, 7), 12: (12, 13)}            # the channels on pins 3 and 4 of a pair's header
+# each header's sensor by its channel, J-IR- before it, as schematic.py's CHANNELS gives it
+NAMES = {1: "GREEN", 2: "FREE1", 3: "SCOOP", 4: "FREE2", 5: "ORBIT", 6: "BLUE", 7: "INLANE-L",
+         9: "EXIT", 10: "BEAM", 11: "CROC", 12: "INLANE-R", 14: "TOP1", 15: "TOP2", 16: "TOP3"}
+SIGNAL = {}                                 # the row of each channel's signal
 
 
-def channel(right, m):
-    y = PIN_ROW[right][m]
-    return y - 11 if not right else 8 + 17 - y
+def pin_row(n):
+    return 11 + n if n <= 8 else 25 - n     # U1 with pin 1 on top, U2 with pin 1 at the bottom
 
 
 def band(right):
     bus, gnd, v33, ends, hdr = (mirror(c, right) for c in (1, 3, 5, 7, 8))
-    step = 1 if not right else -1
-    for r in BAND[right]:
-        for l, m, s in ((r, r + 1, r + 2), (r + 3, r + 4, r + 5)):
-            n = channel(right, m)
-            L.part(f"J-S{n}", "header_male", [h(s, hdr), h(m, hdr), h(l, hdr)],
-                   title=f"J-S{n}")
-            L.part(f"R{n}", "resistor", [h(l, bus), h(l, ends)])
-            L.part(f"R{16 + n}", "resistor", [h(m, ends), h(m, gnd)])
+    for n, r in TOP[right].items():
+        if n in PAIR:
+            last, led, supply = r + 3, r + 3, r + 2
+            signals = {PAIR[n][0]: r + 1, PAIR[n][1]: r}
+        else:
+            last, led, supply = r + 2, r, r + 2
+            signals = {n: r + 1}
+        SIGNAL.update(signals)
+        L.part(f"J-IR-{NAMES[n]}", "header_male", [h(k, hdr) for k in range(last, r - 1, -1)],
+               title=NAMES[n])
+        L.part(f"R{n}", "resistor", [h(led, bus), h(led, ends)])
+        L.tin(h(led, ends), h(led, hdr))
+        L.bare(h(supply, hdr), h(supply, v33))
+        for ch, m in signals.items():
+            L.part(f"R{16 + ch}", "resistor", [h(m, ends), h(m, gnd)])
             L.tin(h(m, ends), h(m, hdr))
-            L.bare(h(s, hdr), h(s, v33))
-            L.tin(h(l, ends), h(l, hdr))
-    first, last = BAND[right][0], BAND[right][-1] + 5
+    first, last = (2, 28) if not right else (1, 27)
     L.bare(h(1, bus), h(last, bus))                      # the LED bus in the outer column
     L.bare(h(1 if not right else first + 1, gnd), h(last - 1 if not right else 28, gnd))
     L.bare(h(first + 2, v33), h(29, v33))                # 3V3, down to the bottom edge
@@ -69,20 +78,19 @@ L.part("U2", "mcp3008_p", pin1=h(16, 28), along=(0, -1))
 
 # lanes: each signal along its header row, then along a separate column to its pin row, and
 # into the pin; the inner lanes turn first
-TURN = {False: {13: 9, 10: 11, 6: 13, 3: 15, 17: 10, 20: 12, 24: 14, 27: 15},
-        True: {9: 34, 5: 32, 2: 30, 12: 35, 16: 33, 19: 31, 23: 30, 26: 29}}
+TURN = {False: {4: 9, 3: 11, 2: 13, 1: 15, 5: 10, 6: 12, 7: 14, 8: 15},
+        True: {14: 34, 15: 32, 16: 30, 13: 35, 12: 35, 11: 31, 10: 30, 9: 29}}
 for right, pin_col in ((False, 16), (True, 28)):
     hdr = mirror(8, right)
-    for m, x in TURN[right].items():
-        y = PIN_ROW[right][m]
+    for n, x in TURN[right].items():
+        m, y = SIGNAL[n], pin_row(n)
         if x != hdr:
             L.bare(h(m, hdr), h(m, x))
         if y != m:
             L.bare(h(m, x), h(y, x))
         L.bare(h(y, x), h(y, pin_col))
-        n = channel(right, m)
         adc, ch = ("U1", n) if not right else ("U2", n - 8)
-        L.limit(f"R{16 + n}.1", f"{adc}.{ch}", 35, fig="place_channel")
+        L.limit(f"R{16 + n}.1", f"{adc}.{ch}", 70, fig="place_channel")
 
 
 # ---- top: the LED switch and its gate resistors ------------------------------------------

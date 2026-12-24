@@ -4,19 +4,19 @@ A break-beam gate across the drain reports the ball leaving play. Its emitter is
 
 ## Circuit
 
-A carrier board above the drain holds the emitter D3 and the receiver Q1. It is the sensor board of channel 16 of the [IR board](../ir-reflective/design.md#ir-board). Its cable J-S16 carries the IR board's rail, the channel and the emitter's cathode, in the sensor boards' pin order.
+A carrier board above the drain holds the emitter D3 and the receiver Q1. It is the sensor board of channel 10 of the [IR board](../ir-reflective/design.md#ir-board). Its cable J-IR-BEAM carries the IR board's rail, the channel and the emitter's cathode, in the sensor boards' pin order.
 
 ![Break beam schematic](break-beam-schematic.svg)
 
 ### Signal
 
-The receiver sits between the IR board's rail and the channel node, which R32 with 4.7 kΩ pulls to ground. A clear beam lifts the node. A ball in the beam lets it fall to ground. The reading therefore runs opposite to the reflective channels, where a ball raises it.
+The receiver sits between the IR board's rail and the channel node, which R26 with 4.7 kΩ pulls to ground. A clear beam lifts the node. A ball in the beam lets it fall to ground. The reading therefore runs opposite to the reflective channels, where a ball raises it.
 
 The weakest receiver lifts the clear beam's reading by 46 steps at least. The IR channels accept a ball signal down to 11 steps. With the beam dark, the receiver's leakage leaves 0.15 steps at most.
 
 ### Supply
 
-The emitter's anode sits on the IR board's rail. Its cathode returns through R16 with 220 Ω to the LED bus, which the board's switch pulls to ground while a phase is lit. The emitter thus pulses with the reflective channels' emitters and carries 6.6 to 16.6 mA while lit.
+The emitter's anode sits on the IR board's rail. Its cathode returns through R10 with 220 Ω to the LED bus, which the board's switch pulls to ground while a phase is lit. The emitter thus pulses with the reflective channels' emitters and carries 6.6 to 16.6 mA while lit.
 
 ## Teensy pins
 
@@ -28,7 +28,7 @@ The [IR driver](../../firmware/drivers/ir-sensing.md) reads the channel in the s
 
 ## Mounting
 
-The carrier board lies across the stock machine's niches on either side of the drain. D3 and Q1 are soldered to it from below and hang into the niches, 3.9 cm apart with their lenses facing each other. Their leads are soldered on the top, which also carries J-S16's angled pin header.
+The carrier board lies across the stock machine's niches on either side of the drain. D3 and Q1 are soldered to it from below and hang into the niches, 3.9 cm apart with their lenses facing each other. Their leads are soldered on the top, which also carries J-IR-BEAM's angled pin header.
 
 ![Break beam carrier board](carrier-board.svg)
 
@@ -47,24 +47,24 @@ The carrier board lies across the stock machine's niches on either side of the d
 
 ```
 EMITTER   the IR board's rail with the bus on,
-          at least                                 3.158 V
+          at least                                 3.157 V
           the emitter's forward voltage at 20 mA,
           at most                                  1.6 V
           the drop across the LED switch at the
-          full bus                                 22 mV
-          across R16, at least                   = 1.53 V
-          R16                                      220 Ω
+          full bus                                 25 mV
+          across R10, at least                   = 1.53 V
+          R10                                      220 Ω
           its tolerance                            5 %
-          R16 at its most                        = 231 Ω
+          R10 at its most                        = 231 Ω
           the emitter's current, at least        = 6.6 mA
           the rail at its most                     3.449 V
-          R16 at its least                       = 209 Ω
+          R10 at its least                       = 209 Ω
           the emitter's current with no forward
           voltage left, at most                  = 16.6 mA
           the ambient the build assumes            40 °C
           what the emitter's derating allows
           there                                  = 40 mA
-RATINGS   R16's power, at most                   = 57 mW
+RATINGS   R10's power, at most                   = 57 mW
           its rating                              0.25 W
           the emitter's power, at most           = 14.3 mW
           what the emitter allows                  90 mW
@@ -90,15 +90,15 @@ LIT       the emitter's intensity at 20 mA, at
           and at 0.2 mW/cm²                        0.53 mA
           the light current at the irradiance
           above and 1 V, at least                = 0.034 mA
-READING   R32, the channel's pull-down             4.7 kΩ
-          R32 at its least                       = 4.465 kΩ
+READING   R26, the channel's pull-down             4.7 kΩ
+          R26 at its least                       = 4.465 kΩ
           what the light current lifts the node
-          by, at least                           = 0.155 V
+          by, at least                           = 0.154 V
           one converter step, at most              3.304 mV
           the clear beam's reading, at least     = 46 steps
           the receiver's dark current, at most     100 nA
-          R32 at its most                        = 4.935 kΩ
-          what it drops across R32, at most      = 0.5 mV
+          R26 at its most                        = 4.935 kΩ
+          what it drops across R26, at most      = 0.5 mV
           the dark beam's reading, at most       = 0.15 steps
           the least ball signal the IR channels
           accept                                   11 steps
@@ -121,4 +121,4 @@ BALL      the steel ball                           9 mm
 
 - [`datasheets/AM4457F3C-Kingbright.pdf`](../../datasheets/AM4457F3C-Kingbright.pdf), DSAQ0403 Rev. V.3A: the forward voltage and the radiant intensity at 20 mA, the intensity's rise with the current, the ratings and the derating curve
 - [`datasheets/TEKT5400S-Vishay.pdf`](../../datasheets/TEKT5400S-Vishay.pdf), 81569 Rev. 1.6: the light current and its curves, the dark current, the spectral sensitivity and the daylight filter
-- [`parts/ir-reflective/design.md`](../ir-reflective/design.md): the IR board's rail, R16, R32, the converter's step, the phase, the LED switch's drop, the resistor kit's rating, the ball, the fastest ball and the ambient the build assumes
+- [`parts/ir-reflective/design.md`](../ir-reflective/design.md): the IR board's rail, R10, R26, the converter's step, the phase, the LED switch's drop, the resistor kit's rating, the ball, the fastest ball and the ambient the build assumes

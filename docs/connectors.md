@@ -32,7 +32,8 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | the D24V5F3 on the IR board | 4 | socket header | The module stays pluggable. On the bench the Teensy's 3V3 feeds the socket in its place |
 | | J-IR-TEENSY at the Teensy motherboard | 5 and 3 | XH header | The board's lines to the Teensy, with the Teensy's 3V3 and GND, in two housings |
 | | J-IR-TEENSY at the isolator board | 8 | pin header | The cable ends in one Dupont housing, with each line on the pin of the same number as at the motherboard |
-| | J-S1 to J-S16 | 3 each | pin header | 3.3 V, with no Teensy pin behind it. The stock sensors' cables end in Dupont plugs. A new sensor board's cable is soldered at the sensor |
+| | the twelve sensor headers of one channel, such as J-IR-EXIT and J-IR-SCOOP | 3 each | pin header | 3.3 V, with no Teensy pin behind it. The stock sensors' cables end in Dupont plugs. A new sensor board's cable is soldered at the sensor |
+| | J-IR-INLANE-L and J-IR-INLANE-R, both ends | 4 each | pin header, angled at the QRE pair board | 3.3 V, with no Teensy pin behind it. One cable serves the two inlane sensors of a side |
 | Solenoids | J-COIL-PWR of the coil board | 2 | XH header | The coils' current |
 | | J-COIL-TEENSY of the coil board, both ends | 3 | XH header | The bumpers' three triggers |
 | | J-SCOOP-TRIG of the scoop board, both ends | 1 | pin header | The scoop's trigger |
@@ -58,7 +59,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | A3 on the display board | 2 × 10 | socket header | A3 stays pluggable |
 | | the flat flex cable, A3 to A4 | 20 | the FPC boards' sockets | The display comes off at A3's socket |
 | | A4 to the module's 8-bit header | 20 | soldered | No header fits behind the module |
-| Break beam | J-S16 at the carrier board | 3 | angled pin header | The carrier board is channel 16's sensor board, so its cable is wired like every J-S. The emitter and the receiver are soldered to the board |
+| Break beam | J-IR-BEAM at the carrier board | 3 | angled pin header | The carrier board is a sensor board of the IR board, so its cable is wired like every sensor's. The emitter and the receiver are soldered to the board |
 | Controls | toggle switch | 2 | the stock plug's counterpart at the switch, J-PE-SWITCH's housing at the port expander board | J-PE-SWITCH carries E-3 and GND. A switch has no polarity |
 | | J-PE2-FLIPPER, at the second port expander board | 4 | pin header | The two flipper buttons' lines into U2's E pins, each with a GND pin beside it |
 | Contacts | J-PE-STORE, at the port expander board | 3 | pin header | The two floor foils' lines into the port expander's E pins and the wall foil's GND |
@@ -72,8 +73,8 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
 | 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 12 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-IR-PWR) | 5 (J-PE-SWITCH, J-PE-SPARE, J-C1 to J-C3) | the toggle switch |
-| 3 | | 7 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, up to 16 J-S, J-S16 at the carrier board, 4 lighting data, J-PE-STORE, the servo plug | |
-| 4 | | 1 (J-MB-ROTARY) | 4 (J-PE-STANDUP, J-PE-BELLS, J-PE2-FLIPPER, the D24V5F3's socket) | the rotary sensor's Grove plug |
+| 3 | | 7 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, the IR board's 12 sensor headers of one channel, J-IR-BEAM at the carrier board, 4 lighting data, J-PE-STORE, the servo plug | |
+| 4 | | 1 (J-MB-ROTARY) | 8 (J-IR-INLANE-L and J-IR-INLANE-R at both ends, J-PE-STANDUP, J-PE-BELLS, J-PE2-FLIPPER, the D24V5F3's socket) | the rotary sensor's Grove plug |
 | 5 | | 9 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-IR-TEENSY's first housing, J-MB-DISP-B, J-DISP-1) | | |
 | 6 | | 2 (J-MB-DISP-A, J-DISP-3) | 4 socket headers, two for the Adafruit 757 and two for the DFR0954 | |
 | 8 | | | 1 (J-IR-TEENSY at the isolator board) | |
@@ -95,5 +96,6 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Where | Colors |
 |---|---|
 | A cable that comes with a part or from the stock machine, as the servo's, the speaker's and the coils' | the colors of that cable. Black there can carry a signal |
-| J-S1 to J-S16, the stock sensors' cables and a new sensor board's alike | red 3.3 V, black signal, yellow LED cathode |
+| The IR board's sensor headers of one channel, the stock sensors' cables and a new sensor board's alike | red 3.3 V, black signal, yellow LED cathode |
+| J-IR-INLANE-L and J-IR-INLANE-R | red 3.3 V, black and green for the signals on pins 3 and 4, yellow LED cathode |
 | Display board | white on both sides of the Adafruit 757. The touch cable brings a yellow 3.3 V. J-DISP-PWR brings a red 5 V and a black GND |

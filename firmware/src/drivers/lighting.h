@@ -43,7 +43,7 @@ public:
     /// ambient lights at AMBIENT_CEILING. begin() lowers the ambient brightness to what the cap
     /// leaves in FastLED's sum with every configured LED at full white.
     static constexpr Profile PROFILE_3A = {2, AMBIENT_CEILING, 255, 2000};
-    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2920};
+    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2900};
 
     /// What one LED of the strip draws at full value, in mW at 5 V and rounded up, from the
     /// currents measured in docs/research/Custom/sezo-ws2812b-strip.md.

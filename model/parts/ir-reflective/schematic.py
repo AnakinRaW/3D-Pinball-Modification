@@ -1,12 +1,18 @@
-"""The IR board and its isolator board, pin by pin. figures.py loads this file, and
+"""The IR board, its isolator board and the two QRE pair boards, pin by pin. figures.py loads this file, and
 the perfboard layouts, the KiCad export and the checks of docs/parts/ir-reflective/ read it from
 there.
 
-Channel n of sixteen takes Rn into the LED bus, R(16 + n) as its pull-down and J-Sn for its
-sensor board. U1 reads channels 1 to 8 on CH0 to CH7, U2 channels 9 to 16. The three sensor
-boards from the stock machine sit on channels 1 to 3, so R1 to R3 carry 100 Ω. The scoop's
-OPB608A sits on channel 4, so R4 carries 100 Ω as well.
-The break beam's carrier board sits on channel 16.
+Channel n of sixteen takes Rn into the LED bus and R(16 + n) as its pull-down. U1 reads channels 1
+to 8 on CH0 to CH7, U2 channels 9 to 16. CHANNELS names each channel's sensor, and the header takes
+that name, as J-IR-EXIT for the drain component's exit sensor. The free ones wait for a sensor.
+
+The three sensor boards from the stock machine sit on the green ramp, the blue ramp and the red ramp
+behind the crocodile, so their channels carry 100 Ω. The scoop's OPB608A takes 100 Ω as well, and
+the exit's QRE1113 68 Ω. The break beam's carrier board plugs into J-IR-BEAM.
+
+One QRE pair board carries the two inlane sensors of a side. Such a pair shares one header,
+J-IR-INLANE-L or J-IR-INLANE-R, and one emitter resistor of 100 Ω, R7 or R12. R8 and R13 do not
+exist.
 
 The isolator U3 sits on the isolator board beside the IR board, with J-IR-TEENSY, R34, R36, C3
 and C4. J-IR-ISO joins the two boards. SCK, MOSI and ADC-DOUT run in two leads each, one per
@@ -14,8 +20,9 @@ converter, and the isolator board joins each pair, so the IR board never joins U
 lines to U2's.
 
 Connector pin orders: J-IR-TEENSY and J-IR-ISO carry the same signal on the same pin at both ends,
-so each cable runs pin n to pin n. Each J-Sn carries 3V3 on pin 1, the channel on pin 2 and the LED
-cathode on pin 3, the sensor board's pin order. J-D24V5F3, the module's
+so each cable runs pin n to pin n. A sensor's header carries 3V3 on pin 1, the channel on pin 2 and the LED
+cathode on pin 3, the sensor board's pin order. A pair's header carries the common LED cathode on
+pin 1, 3V3 on pin 2, and the two channels on pins 3 and 4: 8 and 7 on J-IR-INLANE-L, 12 and 13 on J-IR-INLANE-R. J-D24V5F3, the module's
 socket, carries SHDN, VIN, GND and VOUT on pins 1 to 4, in the module's order. J-IR-PWR takes the
 power board's 5 V, with GND on pin 1 and 5 V on pin 2, and feeds the socket's VIN contact.
 
@@ -25,6 +32,11 @@ has pin 1 at its supply plate.
 from figcheck import TEENSY_RAIL, Schematic, drives
 
 SCHEMATIC = Schematic()
+
+# the sensor behind each header, by its channel, and for the inlanes' pairs by the lower one
+CHANNELS = {1: "GREEN", 2: "FREE1", 3: "SCOOP", 4: "FREE2", 5: "ORBIT", 6: "BLUE", 7: "INLANE-L",
+            9: "EXIT", 10: "BEAM", 11: "CROC", 12: "INLANE-R", 14: "TOP1", 15: "TOP2", 16: "TOP3"}
+J = {n: f"J-IR-{name}" for n, name in CHANNELS.items()}
 
 # U3, the ISO7761F, is not in the perfboard inventory: SLLSER1H page 5, Table 4-1, pin functions
 ISO_PINS = ("VCC1", "INA", "INB", "INC", "IND", "INE", "OUTF", "GND1",
@@ -60,26 +72,48 @@ MAIN.net("DOUT-B", "J-IR-ISO.10", "R38.1", color="green", label="ADC-DOUT")
 MAIN.net("DOUT-U1", "R37.2", "U1.12", color="green")
 MAIN.net("DOUT-U2", "R38.2", "U2.12", color="green")
 
-# sixteen channel positions, built alike
+# sixteen channel positions: twelve with a header each, and the inlanes' four in two pairs, whose
+# header carries the two channels on its pins 3 and 4
+PAIRS = {7: (8, 7), 12: (12, 13)}
+LED_R = {1: "r_led_sharp", 6: "r_led_sharp", 11: "r_led_sharp", 3: "r_led_opb", 9: "r_led_exit",
+         7: "r_led_pair", 12: "r_led_pair"}     # the other channels take r_led
 for n in range(1, 17):
-    MAIN.part(f"J-S{n}", "header_male", pins=3)
-    MAIN.part(f"R{n}", "resistor", value="r_led_sharp" if n <= 3 else "r_led_opb" if n == 4 else "r_led")
+    pair = n if n in PAIRS else n - 1 if n - 1 in PAIRS else None
     MAIN.part(f"R{16 + n}", "resistor", value="r_pd")
     adc, ch = ("U1", n) if n <= 8 else ("U2", n - 8)
-    MAIN.net(f"CH{n}", f"{adc}.{ch}", f"R{16 + n}.1", f"J-S{n}.2", color="green", label=f"CH{n}")
-    MAIN.net(f"LED{n}", f"J-S{n}.3", f"R{n}.2", color="white")
-MAIN.net("LED-BUS", *(f"R{n}.1" for n in range(1, 17)), "Q1.D", color="white", label="LED BUS")
+    pin = f"{J[n]}.2" if pair is None else f"{J[pair]}.{3 + PAIRS[pair].index(n)}"
+    MAIN.net(f"CH{n}", f"{adc}.{ch}", f"R{16 + n}.1", pin, color="green", label=f"CH{n}")
+    if n not in J:
+        continue
+    MAIN.part(J[n], "header_male", pins=3 if pair is None else 4)
+    MAIN.part(f"R{n}", "resistor", value=LED_R.get(n, "r_led"))
+    MAIN.net(f"LED{n}", f"{J[n]}.{1 if pair else 3}", f"R{n}.2", color="white")
+MAIN.net("LED-BUS", *(f"R{n}.1" for n in J), "Q1.D", color="white", label="LED BUS")
 
 # supply
 MAIN.unconnected("J-D24V5F3.1", why="SHDN stays open, since the module pulls it to VIN, design.md")
 MAIN.net("5V", "J-IR-PWR.2", "J-D24V5F3.2", color="red", label="5 V", rail="5V")
 MAIN.net("3V3", "J-D24V5F3.4", "C5.1", "R39.1", "J-IR-ISO.6",
-         *(f"J-S{n}.1" for n in range(1, 17)), color="yellow", label="3V3", rail="3V3")
+         *(f"{J[n]}.{2 if n in PAIRS else 1}" for n in J), color="yellow", label="3V3",
+         rail="3V3")
 MAIN.net("3V3_ADC", "R39.2", "C6.1", "C1.1", "C2.1", "U1.15", "U1.16", "U2.15", "U2.16",
          color="yellow", label="3V3_ADC", rail="3V3_ADC")
 MAIN.net("GND", "J-IR-PWR.1", "J-D24V5F3.3", "J-IR-ISO.1", "Q1.S", "R35.2",
          "C1.2", "C2.2", "C5.2", "C6.2", "U1.9", "U1.14", "U2.9", "U2.14",
          *(f"R{16 + n}.2" for n in range(1, 17)), color="black", label="GND", rail="gnd")
+
+# the inlanes' two QRE pair boards, built alike, each at the far end of its header's cable. A
+# QRE1113's pins 1 to 4 are the anode, the cathode, the collector and the emitter.
+for (low, (third, fourth)), side in zip(PAIRS.items(), ("left", "right")):
+    QRES = SCHEMATIC.board(f"pair{low}", f"QRE pair board, {side} inlanes")
+    QRES.part(J[low], "header_male_90", pins=4)
+    for ref in ("U4", "U5"):
+        QRES.part(ref, "qre1113", type="QRE1113")
+    QRES.net(f"LED{low}", f"{J[low]}.1", "U4.2", "U5.2", color="white")
+    QRES.net("3V3", f"{J[low]}.2", "U4.1", "U4.3", "U5.1", "U5.3", color="yellow", label="3V3",
+             rail="3V3")
+    QRES.net(f"CH{third}", f"{J[low]}.3", "U5.4", color="green", label=f"CH{third}")
+    QRES.net(f"CH{fourth}", f"{J[low]}.4", "U4.4", color="green", label=f"CH{fourth}")
 
 ISO = SCHEMATIC.board("iso", "IR isolator board")
 ISO.part("J-IR-TEENSY", "header_male", pins=8)
