@@ -5,6 +5,7 @@ not make the schematic's netlist; a warning is a house-style rule the layout lea
 could have kept it.
 """
 import math
+from draw import rows_side_by_side
 from inventory import PARTS, MODULES, PITCH, INSULATED_MIN, span_range
 from layout import run_holes
 
@@ -157,6 +158,8 @@ def footprint(L, p):
         return _rect_between(pts[0], pts[1], s["body_w"][1], s["body_t"][1])
     if k in ("reflective", "reflective_grid"):
         a, b = s["body_a"][1], s["body_b"][1]
+        if rows_side_by_side(pts, p.key):
+            a, b = b, a
         return (cx - b / 2, cy - a / 2, cx + b / 2, cy + a / 2)
     if k == "fuse_holder":
         return _rect_between(pts[0], pts[1], s["body_l"][1], s["body_w"][1])
@@ -241,10 +244,15 @@ def check(L):
     # seen on its printed face with the leads down, a TO-220 has pin 1 on the left, so its tab
     # always sits left of the way from pin 1 to pin 3. A TO-92 has pin 1 on the left of its flat
     # face, which therefore looks right of that way. The other side is the part's mirror image
-    # a part sits on the bottom only where a sensor has to face away from the top
+    # a part sits on the bottom only where a sensor has to face away from the top, or where a
+    # 90 degree header has to stay clear of the side the board's sensors face
+    sensors = ("side_led", "reflective", "reflective_grid")
+    faces_up = any(p.kind in sensors and not p.opt.get("under") for p in L.parts)
     for p in L.parts:
-        if p.opt.get("under") and p.kind not in ("side_led", "reflective", "reflective_grid"):
-            E.append(f"{p.ref} sits on the bottom, which only a sensor may")
+        if p.opt.get("under") and p.kind not in sensors and not (p.kind == "header_90"
+                                                                and faces_up):
+            E.append(f"{p.ref} sits on the bottom, which only a sensor may, or a 90 degree "
+                     f"header opposite the sensors")
     for p in L.parts:
         if p.kind == "to220" and p.opt.get("tab", 1) != 1:
             E.append(f"{p.ref} has its tab right of the way from pin 1 to pin 3, which only its "

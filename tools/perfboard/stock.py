@@ -8,6 +8,9 @@ it belongs to, as VARIANT = ("IR sensing", ["16 channels"]). Only one variant of
 built, so a variant takes no stock from the others: every combination of one variant per family,
 with every layout that names no variant, has to fit the stock alone. The counts shown are
 the largest any combination takes.
+
+A layout on the piece another layout's cut leaves names that layout as OFFCUT_OF, its path from
+the repository's root. It takes no perfboard, and one column between the two goes to the saw.
 """
 import itertools
 import pathlib
@@ -19,9 +22,10 @@ sys.path.insert(0, str(HERE))
 from inventory import BOARDS, TERMINALS, XH  # noqa: E402
 
 
-def takes(L):
-    """The perfboard, the screw terminals and the XH headers of one layout, as counts by kind."""
-    need = {("board", L.board.kind): 1}
+def takes(L, offcut=False):
+    """The perfboard, the screw terminals and the XH headers of one layout, as counts by kind. A
+    layout on an offcut takes no perfboard."""
+    need = {} if offcut else {("board", L.board.kind): 1}
     for p in L.parts:
         if p.kind in ("terminal", "xh"):
             need[(p.kind, len(p.holes))] = need.get((p.kind, len(p.holes)), 0) + 1
@@ -37,14 +41,22 @@ def main():
         B = L.board
         cut = f", cut to columns {B.cut[0]} to {B.cut[1]}" if B.cut else ""
         variant = mod.get("VARIANT")
+        source = mod.get("OFFCUT_OF")
         tag = ""
+        if source:
+            other = runpy.run_path(str(root / source))["LAYOUT"].board
+            kept = [set(range(b.c0, b.c1 + 1)) for b in (B, other)]
+            if (B.kind != other.kind or not other.cut
+                    or min(abs(x - y) for x in kept[0] for y in kept[1]) < 2):
+                sys.exit(f"{path.name} does not fit the piece {source} leaves")
+            tag = f"  from the offcut of {pathlib.Path(source).name}"
         if variant:
             family, names = variant
             for name in names:
-                families.setdefault(family, {}).setdefault(name, []).append(takes(L))
+                families.setdefault(family, {}).setdefault(name, []).append(takes(L, bool(source)))
             tag = f"  {family}: {', '.join(names)}"
         else:
-            always.append(takes(L))
+            always.append(takes(L, bool(source)))
         rows.append(f"  {path.relative_to(root).as_posix():55} {B.kind}{cut}{tag}")
 
     def total(needs):

@@ -195,12 +195,14 @@ class Merged:
 
 
 class Layout:
-    def __init__(self, board, title="", subtitle="", cut=None, netlist=None):
+    def __init__(self, board, title="", subtitle="", cut=None, netlist=None, upright=False):
         """netlist names the subsystem's model and the board in it, as
         ("model/parts/solenoid/figures.py", "sense"). Its nets then stand in for L.net, and the
-        check holds the parts placed here to the parts it declares."""
+        check holds the parts placed here to the parts it declares. upright draws the board as
+        it stands when built in, its last column at the top."""
         self.board = Board(board, cut)
         self.title, self.subtitle = title, subtitle
+        self.upright = upright
         self.parts = []
         self.bares, self.tins, self.links, self.wires = [], [], [], []
         self.nets = {}

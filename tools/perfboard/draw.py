@@ -474,6 +474,16 @@ def side_looker(a, b, S, key, facing):
             f'ry="{0.35 * S:.1f}" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1"{tr}/>']
 
 
+def rows_side_by_side(pins, key):
+    """True where the QRE1113's two rows of leads stand left and right of its body on the drawing.
+    Pins 1 and 4 leave one long side of the body and pins 2 and 3 the other, Case 100AQ, so the
+    body's long side then stands upright."""
+    if PARTS[key]["kind"] != "reflective":
+        return False
+    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = pins
+    return abs(x2 + x3 - x1 - x4) > abs(y2 + y3 - y1 - y4)
+
+
 def reflective(pins, S, key):
     """Reflective sensor looking up from the board: dark body, two windows, chamfer at pin 1."""
     p = PARTS[key]
@@ -482,13 +492,29 @@ def reflective(pins, S, key):
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
     a = p["body_a"][1] * S
     b = p["body_b"][1] * S
-    w, h = (b, a) if (max(xs) - min(xs)) >= (max(ys) - min(ys)) else (a, b)
+    upright = rows_side_by_side(pins, key)
+    if p["kind"] == "reflective":
+        w, h = (a, b) if upright else (b, a)
+    else:
+        w, h = (b, a) if (max(xs) - min(xs)) >= (max(ys) - min(ys)) else (a, b)
     out = [f'<rect x="{cx - w / 2:.1f}" y="{cy - h / 2:.1f}" width="{w:.1f}" height="{h:.1f}" '
            f'rx="1" fill="{p["color"]}" stroke="#4d4d4d" stroke-width="1"/>']
-    for dx in (-0.22, 0.22):
-        out.append(f'<circle cx="{cx + dx * w:.1f}" cy="{cy:.1f}" r="{0.18 * min(w, h):.1f}" '
+    for along in (-0.22, 0.22):
+        x, y = (cx, cy + along * h) if upright else (cx + along * w, cy)
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{0.18 * min(w, h):.1f}" '
                    'fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>')
     px, py = pins[0]
+    if p["kind"] == "reflective":
+        # the corner between the row of pins 1 and 4 and the end of pins 1 and 2 is chamfered
+        (x1, y1), (x2, y2), (x3, y3), (x4, y4) = pins
+        if upright:
+            sx, sy = (1 if x1 + x4 > x2 + x3 else -1), (1 if y1 + y2 > y3 + y4 else -1)
+        else:
+            sx, sy = (1 if x1 + x2 > x3 + x4 else -1), (1 if y1 + y4 > y2 + y3 else -1)
+        kx, ky, c = cx + sx * w / 2, cy + sy * h / 2, 0.7 * S
+        out.append(f'<path d="M{kx:.1f} {ky:.1f}h{-sx * c:.1f}L{kx:.1f} {ky - sy * c:.1f}Z" '
+                   'fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>')
+        return out
     out.append(f'<circle cx="{(px + cx) / 2:.1f}" cy="{(py + cy) / 2:.1f}" r="{0.3 * S:.1f}" '
                'fill="#8a8a8a"/>')
     return out

@@ -479,6 +479,8 @@ def joints(o, V):
 
 
 PIN_TEXT = {"-": "&#8722;"}
+# a reflective sensor's pins, by the names of its pinout
+SENSOR_PIN_TEXT = {"anode": "A", "cathode": "K", "collector": "C", "emitter": "E"}
 
 CONNECTOR_KINDS = ("header", "socket", "header_90", "terminal", "box_header", "xh")
 DUPONT_KINDS = ("header", "socket", "header_90")
@@ -661,6 +663,8 @@ def pin_labels(o, V):
             taken.add((round(x), round(y)))
             ink, halo = ("#ffffff", "#2a2a2a") if on_socket else ("#1a1a1a", "#ffffff")
             text = PIN_TEXT.get(pin, pin)
+            if p.kind in ("reflective", "reflective_grid"):
+                text = SENSOR_PIN_TEXT[pinout[int(pin) - 1]]
             # a name of two or more characters between two holes of one row stands smaller, so
             # it clears both rings
             size = 7.5 if sideways and len(text) > 1 else 9.5
@@ -1090,10 +1094,15 @@ def render(L, path, width=1700, mirror=False):
     pin_labels(o_bot, bot)
     adapter_names(o_bot, bot)
     connector_labels(o_bot, bot, frame_b)
-    end = tables(o_bot, L, max(frame_b[3] + 80, bot.ty1 + 40,
-                              getattr(bot, "label_y1", 0) + 40))
-    W = max(width, int(frame[2] + MARGIN_R))
-    H = int(end + 30)
+    if getattr(L, "upright", False):
+        o_top, o_bot, W, y = _stand_up(o_top, o_bot, width)
+        end = tables(o_bot, L, y + 60)
+        H = int(end + 30)
+    else:
+        end = tables(o_bot, L, max(frame_b[3] + 80, bot.ty1 + 40,
+                                  getattr(bot, "label_y1", 0) + 40))
+        W = max(width, int(frame[2] + MARGIN_R))
+        H = int(end + 30)
     head = [f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" '
             'font-family="Segoe UI, Arial, sans-serif">',
             f'<rect x="0" y="0" width="{W}" height="{H}" fill="#ffffff"/>',
@@ -1105,6 +1114,81 @@ def render(L, path, width=1700, mirror=False):
     import xml.etree.ElementTree as ET
     ET.fromstring(svg)                   # a drawing no viewer can open is never written
     open(path, "w", encoding="utf-8").write(svg)
+
+
+_NUM = r"(-?[0-9.]+)"
+
+
+def _extent(elems):
+    """The box the elements reach, from their coordinates and their texts' estimated widths."""
+    xs, ys = [], []
+    for e in elems:
+        for m in re.finditer(r'\b(c?x[12]?)="' + _NUM + '"', e):
+            xs.append(float(m.group(2)))
+        for m in re.finditer(r'\b(c?y[12]?)="' + _NUM + '"', e):
+            ys.append(float(m.group(2)))
+        w = re.search(r'width="' + _NUM + '"', e)
+        hgt = re.search(r'height="' + _NUM + '"', e)
+        x = re.search(r'\bx="' + _NUM + '"', e)
+        y = re.search(r'\by="' + _NUM + '"', e)
+        if w and hgt and x and y:
+            xs.append(float(x.group(1)) + float(w.group(1)))
+            ys.append(float(y.group(1)) + float(hgt.group(1)))
+        t = re.match(r'<text x="' + _NUM + '" y="' + _NUM + '"[^>]*font-size="' + _NUM
+                     + '"[^>]*>([^<]*)</text>', e)
+        if t:
+            half = len(t.group(4)) * float(t.group(3)) * 0.58 / 2 + 4
+            cx, cy = float(t.group(1)), float(t.group(2))
+            xs += [cx - half, cx + half]
+            ys += [cy - half, cy + half]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _upright(elems):
+    """The elements as they read once their side is turned a quarter turn counterclockwise: a
+    text turns back about its center and a label plate about its center with all its lines, so
+    every label stays level."""
+    out, plate_box_ = [], None
+    for e in elems:
+        t = re.match(r'<text x="' + _NUM + '" y="' + _NUM + '"[^>]*font-size="' + _NUM + '"', e)
+        if t:
+            x, y = float(t.group(1)), float(t.group(2)) - float(t.group(3)) * 0.36
+            if plate_box_ and plate_box_[0] <= x <= plate_box_[2] and plate_box_[1] <= y <= plate_box_[3]:
+                cx, cy = (plate_box_[0] + plate_box_[2]) / 2, (plate_box_[1] + plate_box_[3]) / 2
+            else:
+                plate_box_, cx, cy = None, x, y
+            e = re.sub(r' transform="rotate\([^)]*\)"', "", e)
+            out.append(e.replace("<text ", f'<text transform="rotate(90 {cx:.1f} {cy:.1f})" ', 1))
+            continue
+        if e.startswith("<rect") and 'rx="3" fill="#ffffff"' in e:
+            x, y = (float(re.search(k + '="' + _NUM + '"', e).group(1)) for k in (r"\bx", r"\by"))
+            w, hgt = (float(re.search(k + '="' + _NUM + '"', e).group(1)) for k in ("width", "height"))
+            plate_box_ = (x, y, x + w, y + hgt)
+            out.append(e.replace("<rect ", f'<rect transform="rotate(90 {x + w / 2:.1f} '
+                                           f'{y + hgt / 2:.1f})" ', 1))
+            continue
+        plate_box_ = None
+        out.append(e)
+    return out
+
+
+def _stand_up(o_top, o_bot, width):
+    """Both sides turned a quarter turn counterclockwise, so the last column stands at the top,
+    and set beside each other under their headings. Returns the two sides, the drawing's width
+    and the lowest point they reach."""
+    heads = ("Top side", "Bottom side, turned over")
+    sides, x, bottom = [], 30, 0
+    for o, head in zip((o_top, o_bot), heads):
+        body = [e for e in o if not (e.startswith("<text") and e.endswith(f">{head}</text>"))]
+        # the extent once turned: an element's width becomes its height and the other way round
+        x0, y0, x1, y1 = _extent(body)
+        tx, ty = x - y0, 110 + x1
+        sides.append([d.text(x, 96, head, size=16, anchor="start"),
+                      f'<g transform="translate({tx:.1f} {ty:.1f}) rotate(-90)">']
+                     + _upright(body) + ["</g>"])
+        bottom = max(bottom, 110 + (x1 - x0))
+        x += (y1 - y0) + 120
+    return sides[0], sides[1], max(width, int(x)), bottom
 
 
 def label_figs(L, svg):
