@@ -67,6 +67,7 @@ extern const Program START_UP;
 extern const Program GAME_HOST;
 extern const Program REPLAY_RECORDER;
 extern const Program EVENT_INJECTOR;
+extern const Program LIVE_LIGHTS;
 
 // the programs in the order their sections stand in testing.md
 static const Program* const PROGRAMS[] = {
@@ -79,7 +80,8 @@ static const Program* const PROGRAMS[] = {
     &BACKLIGHT,       &TOUCH_PROGRAM, &EVERY_DRIVER,    &CONFIG,
     &CARD_SERVICE,    &LAMPS,         &HIT_TARGETS,     &SOUNDS,
     &SCREEN,          &VIDEO_PLAYER,  &LOGGER,          &WATCHDOG,
-    &START_UP,        &GAME_HOST,     &REPLAY_RECORDER, &EVENT_INJECTOR};
+    &START_UP,        &GAME_HOST,     &REPLAY_RECORDER, &EVENT_INJECTOR,
+    &LIVE_LIGHTS};
 
 constexpr uint32_t LINE_BYTES = 256;         // the longest command line
 constexpr uint32_t MAX_WORDS = 16;           // words in one command line
@@ -216,6 +218,11 @@ void skip(const char* reason) {
 
 void step(const char* text) {
     Serial.printf("DO %s %s\n", current->name, text);
+}
+
+void frames(uint32_t count) {
+    drainDebugLog();
+    Serial.printf("FRAMES %s %lu\n", current->name, count);
 }
 
 Answer ask(const char* question, uint32_t timeoutMs) {

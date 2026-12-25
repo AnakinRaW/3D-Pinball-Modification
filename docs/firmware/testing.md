@@ -37,6 +37,7 @@ The test image prints its run to the serial port in these lines:
 | `DO <test> <step>` | A person carries out the step. The test waits until it sees the step done, and fails when it does not see it in time |
 | `ASK <test> <question>` | A person answers `y` or `n` over the serial port |
 | `CHECK <test> <tag> <count>` | The runner checks the debug lines of the tag that the test sent, numbered from 0, and answers `checked <good> <total> <lost>`: the lines that came whole and in order, every line of the tag, and the lines and notes the debug output's loss notices state |
+| `FRAMES <test> <count>` | The runner plays a computer with the live lights: it sends `LIGHTS LIVE`, then the count of numbered frames as fast as it can, then nothing more |
 | `PASS <test>` | The test has passed |
 | `FAIL <test> <seen> expected <wanted>` | The test has failed, with what it saw and what it expected |
 | `SKIP <test> <reason>` | The test could not run, such as for a part that is not connected |
@@ -1511,7 +1512,7 @@ The program `event-injector` checks the [event injector](../../firmware/src/host
 
 ### Live lights
 
-The program `live-lights` checks the [live lights](../../firmware/src/host/live-lights.h), through which a computer plays its colors on the LEDs, over the command input on a fake USB port and the fake lighting driver.
+The program `live-lights` checks the [live lights](../../firmware/src/host/live-lights.h), through which a computer plays its colors on the LEDs, over the command input. Its computer tests run on a fake USB port and the fake lighting driver. Its Teensy test runs on both real ones, with the runner as the computer.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
@@ -1523,6 +1524,7 @@ The program `live-lights` checks the [live lights](../../firmware/src/host/live-
 | `refused` | computer | Send a frame of another size whose bytes read like a command, frames without a usable size and an unknown command | Each answers `LIGHTS FAIL`, no LED changes and the computer keeps the lights |
 | `no-room` | computer | Let the port refuse the answer for a while | The answer leaves once, as soon as the port has room |
 | `no-leds` | computer | Ask on a machine without LEDs | The answer is `LIGHTS FAIL` |
+| `usb` | Teensy | Let the runner send 3000 frames of changing colors over USB as fast as it can, for two of the longest chains the lighting allows on the pins of chains E and F, where no LED is wired. Then let it fall silent | Every frame reaches the chains whole and in order, on average at least one a frame period. Once `SILENCE_US` has passed, the machine has the lights again and every LED is dark |
 
 ### Replay watch
 
