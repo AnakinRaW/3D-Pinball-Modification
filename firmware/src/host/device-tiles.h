@@ -45,7 +45,8 @@ bool failed(const FailedDevices& f, uint8_t tile);
 Device firstFailed(const FailedDevices& f, uint8_t tile);
 
 /// Gets what a tile shows: red where a device of it failed, green where its driver confirms that
-/// the device works, and the green ring otherwise.
+/// the device works, an unlit bulb where the machine lacks its devices, and the green ring
+/// otherwise.
 ///
 /// @param tile  Below COUNT. A tile past the last shows the green ring.
 controls::Light light(const FailedDevices& f, uint8_t tile);

@@ -1,5 +1,5 @@
 // The technical card of a part of the drawing.
-import { irChannelOf, type Hardware } from "./config";
+import { hitTargetOfPart, irChannelOf, type Hardware } from "./config";
 import type { Feature } from "./features";
 import { lampsOn, shortName, stripName, type Item, type Playfield, type Strip } from "./playfield";
 
@@ -62,6 +62,11 @@ export function card(pf: Playfield, hw: Hardware, features: Feature[], id: strin
             const inverted = c.inverted ? ", inverted" : "";
             fields.push(["Calibration", `clear ${c.clear_build}, ball ${c.ball_build}, order ${c.order}${inverted}`]);
           }
+        }
+        if (dev.driver === "Contacts") {
+          const t = hitTargetOfPart(hw.config, item.id);
+          fields.push(["Expander pin", t ? `E-${t.pin}` : "none in hit_targets"]);
+          if (t) fields.push(["Event", t.event]);
         }
         if (dev.driver === "Solenoid" && dev.channel !== undefined) {
           const ms = hw.config.pullMs[dev.channel];

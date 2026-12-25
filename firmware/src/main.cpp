@@ -10,10 +10,12 @@
 #include "components/config.h"
 #include "components/config-settings.h"
 #include "components/config-settings-lamps.h"
+#include "components/config-settings-targets.h"
 #include "components/file-system.h"
 #include "components/lamps.h"
 #include "components/bumpers.h"
 #include "components/drain.h"
+#include "components/hit-targets.h"
 #include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
 #include "components/controls.h"
@@ -149,6 +151,7 @@ static BreakBeamDriver breakBeam(events, irSensing);
 static IrRecorder irRecorder(irSensing, config);
 // The drain's store foils share the port expander with the hit targets' contacts.
 static ContactDriver contacts(expander, events);
+static HitTargets hitTargets(contacts);
 static Drain drain(servo, contacts, irSensing, lamps);
 static Scoop scoop(solenoids, irSensing, lamps);
 
@@ -398,20 +401,34 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::BREAK_BEAM, breakBeam)) {
         logWarning("main", "the device monitor does not watch the break beam");
     }
+    // The contacts take every pin of the port expander that no switch sits on.
+    const SwitchPins switches = switchPins(config);
+    toggleSwitch.configure(switches.toggle);
+    flipperButtons.configure(switches.flipperLeft, switches.flipperRight);
+    contacts.configure(switches);
     if (!toggleSwitch.begin()) {
         logWarning("main", "the toggle switch does not begin, so no game sees it flipped");
     }
-    if (!deviceMonitor.watch(Device::TOGGLE_SWITCH, toggleSwitch)) {
-        logWarning("main", "the device monitor does not watch the toggle switch");
+    // The switch reports no fault, so its tile shows only whether the machine has it.
+    if (!toggleSwitch.fitted()) {
+        deviceMonitor.leaveOut(Device::TOGGLE_SWITCH);
     }
     if (!flipperButtons.begin()) {
         logWarning("main", "the flipper buttons do not begin, so no game sees a press");
     }
     if (!contacts.begin()) {
-        logWarning("main", "the contacts do not begin, so the drain counts no stored ball");
+        logWarning("main", "the contacts do not begin, so no stored ball and no hit is seen");
+    }
+    if (contacts.fitted() == 0) {
+        deviceMonitor.leaveOut(Device::CONTACTS);
+        deviceMonitor.leaveOut(Device::HIT_TARGETS);
     }
     if (!deviceMonitor.watch(Device::CONTACTS, contacts)) {
         logWarning("main", "the device monitor does not watch the contacts");
+    }
+    hitTargets.configure(hitTargetSettings(config, switches));
+    if (!deviceMonitor.watch(Device::HIT_TARGETS, hitTargets)) {
+        logWarning("main", "the device monitor does not watch the hit targets");
     }
     servo.configure(servoSettings(config));
     if (!servo.begin()) {
@@ -432,7 +449,7 @@ static void runMainTask(void*) {
     // The operator test reaches the drivers, which the host's pages hand it nothing of.
     DMAMEM static OperatorTest operatorTest(host, {solenoids, servo, rotary, breakBeam,
                                                    toggleSwitch, irRecorder, lamps, sounds, files,
-                                                   config, usbPort, &logger});
+                                                   config, usbPort, &logger, &contacts});
     screens.useTest(operatorTest);
     screens.useRecording(irRecorder);
     if (!commands.add(OperatorTest::PREFIX, operatorTest)) {
@@ -441,7 +458,7 @@ static void runMainTask(void*) {
     // The status lines read the same drivers as the test.
     static StatusLines statusLines(host,
                                    {solenoids, servo, rotary, breakBeam, toggleSwitch, irRecorder,
-                                    lamps, sounds, files, config, usbPort, &logger});
+                                    lamps, sounds, files, config, usbPort, &logger, &contacts});
     if (!commands.add(StatusLines::PREFIX, statusLines)) {
         logWarning("main", "the status lines take no command from the computer");
     }
@@ -491,7 +508,7 @@ static void runMainTask(void*) {
     // The components take a driver event in this order, and the first that takes it ends the
     // offer.
     if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion) ||
-        !host.add(bumpers) || !host.add(drain) || !host.add(scoop)) {
+        !host.add(bumpers) || !host.add(hitTargets) || !host.add(drain) || !host.add(scoop)) {
         logWarning("main", "the game host does not take every component");
     }
     snprintf(firmwareName, sizeof firmwareName, "%s %s %s", FIRMWARE_VERSION, FIRMWARE_BUILD,

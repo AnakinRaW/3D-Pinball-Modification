@@ -84,6 +84,13 @@ size_t StatusLines::write(char* out, size_t bytes) const {
                        long(bench.lamps.playfieldBrightness() * float(PERCENT) + HALF),
                        long(bench.lamps.ambientBrightness() * float(PERCENT) + HALF));
     fits = fits && add(out, bytes, at, "\ttoggle=%u", unsigned(bench.toggle.position()));
+    fits = fits && add(out, bytes, at, "\tcontacts=%u",
+                       unsigned(bench.contacts != nullptr ? bench.contacts->closed() : 0));
+    fits =
+        fits &&
+        add(out, bytes, at, "\tclosures=%lu\tlast_closed=%u",
+            static_cast<unsigned long>(bench.contacts != nullptr ? bench.contacts->closures() : 0),
+            unsigned(bench.contacts != nullptr ? bench.contacts->lastClosed() : 0));
     fits =
         fits && add(out, bytes, at, "\tlost=%lu",
                     static_cast<unsigned long>(bench.logger != nullptr ? bench.logger->lost() : 0));

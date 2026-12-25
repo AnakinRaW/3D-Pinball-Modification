@@ -52,7 +52,11 @@ bool PortExpander::attach(uint16_t mask, Change fn) {
         setUpOk = setUp();
     }
     if (!setUpOk) {
-        logWarning("expander", "the set-up failed, so pins 0x%04x stay unattached", unsigned(mask));
+        // A build without a chip is no failure, so the line warns only where one answered.
+        if (chips[0].fitted || chips[1].fitted) {
+            logWarning("expander", "the set-up failed, so pins 0x%04x stay unattached",
+                       unsigned(mask));
+        }
         return false;
     }
     const uint32_t taken = uint32_t(mask) & uint32_t(held);
@@ -111,7 +115,7 @@ bool PortExpander::setUp() {
         any = any || chip.fitted;
     }
     if (!any) {
-        logWarning("expander", "no MCP23008 answers, error %" PRIu32, chips[0].lastErrors);
+        logInfo("expander", "no MCP23008 answers, error %" PRIu32, chips[0].lastErrors);
         return false;
     }
     for (uint8_t i = 0; i < CHIPS; ++i) {

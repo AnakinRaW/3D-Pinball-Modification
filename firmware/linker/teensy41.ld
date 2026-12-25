@@ -57,6 +57,7 @@ SECTIONS
 		*card-service.cpp.o(.text*) *:card-service.cpp.o(.text*)
 		*config-settings.cpp.o(.text*) *:config-settings.cpp.o(.text*)   /* the config's readers */
 		*config-settings-lamps.cpp.o(.text*) *:config-settings-lamps.cpp.o(.text*)
+		*config-settings-targets.cpp.o(.text*) *:config-settings-targets.cpp.o(.text*)
 		*src?main.cpp.o(.text.startup*)   /* the static objects' constructors */
 		*src?drivers?storage.cpp.o(.text.startup*)
 		*libc*.a:libc_a-strerror.o(.text*)   /* the C library's strerror() */

@@ -98,12 +98,14 @@ export function Coils({ labels, touched, pulls, name }: { labels: string[]; touc
 
 // A dot for every ball sensor in the read order, lit while a ball lies on it and red while it has
 // failed, with its channel under it. A state is 0 for a clear track, 1 for a ball, 2 for a failure.
-export function Sensors({ sensors, name }: { sensors: { channel: number; state: number }[]; name: string }) {
+// A sensor with a flash count flashes once for each count it takes, as a coil does at a pull.
+export function Sensors({ sensors, name }: { sensors: { channel: number; state: number; flash?: number }[]; name: string }) {
   const STATES = ["clear", "ball", "failed"];
   return (
     <div class="gauge-sensors" data-gauge={name}>
-      {sensors.map(({ channel, state }) => (
+      {sensors.map(({ channel, state, flash }) => (
         <span key={channel} class={`gauge-sensor ${STATES[state] ?? "clear"}`} data-sensor={channel} data-state={STATES[state] ?? "clear"}>
+          {flash !== undefined && <i key={flash} class="flash" data-hits={flash} />}
           {channel}
         </span>
       ))}

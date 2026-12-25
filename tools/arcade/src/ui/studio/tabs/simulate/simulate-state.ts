@@ -10,6 +10,7 @@
 // host took, with what the virtual mode scored and the ball track of virtual play. A run plays back on a fresh instance: the machine starts with the run's config, the
 // host starts the run's game, and the event feed publishes every recorded event at its time.
 import { computed, signal } from "@preact/signals";
+import { loadConfig, partOfContact, type MachineConfig } from "../../../../model/config";
 import { folderFiles, folderGames } from "../../../../model/folder-games";
 import { FIRMWARE_GAMES, type GameEntry } from "../../../../model/games";
 import { sources } from "../../../../sources";
@@ -131,8 +132,9 @@ let recorder: Recorder | null = null;
 // the seed the game the host starts next draws from, which its run records
 let nextSeed = 0;
 let wasInGame = false;
-// the machine config the machine started with
+// the machine config the machine started with, as text and as read
 let startedConfig = "";
+let machineConfig: MachineConfig | null = null;
 
 // Reads the layout files the Screens tab holds into the module, so the host draws the views as the
 // editor last left them.
@@ -182,6 +184,7 @@ function takeOn(m: SimulateModule, config: string): void {
   recording.value = null;
   wasInGame = false;
   startedConfig = config;
+  machineConfig = loadConfig(config);
   passHooks.gone?.();
   machine.value = m;
   stage.value = m.hostStage();
@@ -385,9 +388,11 @@ export function followCoils(m: SimulateModule): boolean {
   return changed;
 }
 
-// Gets the part of the drawing whose sensor sets off an event, or null for an event no part shows.
-export function eventPart(e: Pick<LoggedEvent, "type" | "source">): string | null {
+// Gets the part of the drawing whose sensor sets off an event, or null for an event no part shows. A
+// contact's closure shows on the part that config places its hit target on.
+export function eventPart(e: Pick<LoggedEvent, "type" | "source">, config: MachineConfig | null = null): string | null {
   if (e.type === "solenoidHit") return COIL_PARTS[e.source] ?? null;
+  if (e.type === "contactClosed") return config ? partOfContact(config, e.source) : null;
   if (e.type === "ballDrained") return "drain";
   if (e.type === "rotorMoved" || e.type === "rotorStopped") return "sea-lion";
   return null;
@@ -400,7 +405,7 @@ function follow(m: SimulateModule, events: LoggedEvent[]): void {
   const lit = new Map([...flashed.value].filter(([, until]) => until > now));
   for (const e of events) {
     if (e.type === "rotorMoved" || e.type === "rotorStopped") rotor.value = e.payload % ROTOR_STEPS;
-    const part = eventPart(e);
+    const part = eventPart(e, machineConfig);
     if (part) lit.set(part, Math.round(e.time / 1000) + FLASH_MS);
   }
   flashed.value = lit;
@@ -462,7 +467,7 @@ export function runMachine(m: SimulateModule, ms: number, model: Model, state: P
 // and while a run plays back, whose events come from the run.
 export function clickPart(id: string): boolean {
   const m = machine.value;
-  return !!m && !replay.value && partEvent(m, id, turns);
+  return !!m && !replay.value && partEvent(m, id, turns, machineConfig ?? undefined);
 }
 
 // Flips the toggle switch, which publishes the position it moved to.

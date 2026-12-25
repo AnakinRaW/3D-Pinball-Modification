@@ -123,6 +123,10 @@ add_executable(simulator
     ${FIRMWARE}/src/core/device-monitor.cpp
     ${FIRMWARE}/src/components/picture-memory.cpp
     ${FIRMWARE}/src/components/bumpers.cpp
+    ${FIRMWARE}/src/components/hit-targets.cpp
+    ${FIRMWARE}/src/components/config-settings-targets.cpp
+    ${FIRMWARE}/src/drivers/contacts.cpp
+    ${FIRMWARE}/src/io/port-expander.cpp
     ${FIRMWARE}/src/components/rotating-sea-lion.cpp
     ${FIRMWARE}/src/components/screen.cpp
     ${FIRMWARE}/src/components/flipper-focus.cpp

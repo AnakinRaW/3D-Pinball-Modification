@@ -84,6 +84,17 @@ solenoid:
     "1": 50
     "2": 50
     "3": 100
+# The pins of the expander boards, 3 for E-3. E-1 and E-2 belong to the drain's ball store, and
+# every other pin takes a switch or a hit target. A switch with the pin 0 is not in the machine.
+toggle_switch: {pin: 3}
+flipper_buttons: {left_pin: 9, right_pin: 10}
+# The contacts a ball hits. E-11 takes a target for tests on the bench.
+hit_targets:
+  - {pin: 4, event: "target_hit:1"}
+  - {pin: 5, event: "target_hit:2"}
+  - {pin: 6, event: "bell_hit:1"}
+  - {pin: 7, event: "bell_hit:2"}
+  - {pin: 11, event: "target_hit:3"}
 # The places on the playfield a player aims at, which every game takes by their names.
 shots:
   lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane, place: diffuser-top-lane-1}
@@ -106,6 +117,7 @@ shots:
   bumper_3: {event: "bumper_hit:3", title: Bumper 3, place: bumper-3}
   bell_top: {event: "bell_hit:1", title: Top bell, place: bell-top}
   bell_right: {event: "bell_hit:2", title: Right bell, place: bell-right}
+  target_test: {event: "target_hit:3", title: Test target}
 # A suggestion of groups, which a game takes by their names, overrides or leaves alone.
 shot_groups:
   top_lanes: [lane_1, lane_2, lane_3]

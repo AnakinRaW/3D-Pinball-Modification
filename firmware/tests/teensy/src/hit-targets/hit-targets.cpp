@@ -22,7 +22,8 @@
 #include "test-harness.h"
 
 constexpr uint8_t ADDRESS = 0x20;   // port-expander design: A0 to A2 at GND
-constexpr uint8_t BELL_1 = 2;       // hit-targets design: bell 1 on E-6 is part 2
+constexpr uint8_t BELL_1 = 2;       // hit-targets design: bell 1 on E-6 is the stock part 2
+constexpr uint8_t E6_SOURCE = 5;    // contacts design: E-6's source
 constexpr uint32_t IDLE_QUICK_MS = 2000;
 constexpr uint32_t IDLE_SOAK_MS = 60000;
 constexpr uint32_t STEP_TIMEOUT_MS = 120000;
@@ -79,8 +80,7 @@ static bool nextFault(DriverEvent& fault, uint32_t ms, uint32_t& closedUs) {
                 fault = e;
                 return true;
             }
-            if (e.type == DriverEventType::CONTACT_CLOSED &&
-                e.source == HitTargets::FIRST_SOURCE + BELL_1) {
+            if (e.type == DriverEventType::CONTACT_CLOSED && e.source == E6_SOURCE) {
                 closedUs = e.time;
             }
             PinballEvents out;
@@ -99,7 +99,8 @@ static void testIdle() {
     }
     if (contacts.closed() != 0) {
         char text[TEXT];
-        snprintf(text, sizeof text, "contacts 0x%02x closed at the start", contacts.closed());
+        snprintf(text, sizeof text, "contacts 0x%04x closed at the start",
+                 unsigned(contacts.closed()));
         test::skip(text);
         return;
     }

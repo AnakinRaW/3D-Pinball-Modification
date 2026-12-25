@@ -107,7 +107,8 @@ static void testAtRest() {
         return;
     }
     // The switch closes E-3 to ground in position 1.
-    const uint8_t fromGpio = (gpioByte & ToggleSwitch::PIN) == 0 ? 1 : 0;
+    const uint8_t fromGpio =
+        (gpioByte & io::PortExpander::maskOf(SwitchPins{}.toggle)) == 0 ? 1 : 0;
     if (toggleSwitch.position() != fromGpio) {
         char seen[TEXT];
         snprintf(seen, sizeof seen, "position() %u, GPIO 0x%02x", toggleSwitch.position(),

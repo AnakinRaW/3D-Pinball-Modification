@@ -21,6 +21,7 @@
 #include "components/file-system.h"
 #include "components/sounds.h"
 #include "drivers/break-beam.h"
+#include "drivers/contacts.h"
 #include "drivers/magnetic-rotary.h"
 #include "drivers/servo-driver.h"
 #include "drivers/solenoid-driver.h"
@@ -49,8 +50,9 @@ struct TestBench {
     Sounds& sounds;
     FileSystem& files;
     Config& config;
-    io::CommandPort& port;   // where the lines of "TEST WATCH" go
-    const Logger* logger;    // nullptr without a card
+    io::CommandPort& port;                     // where the lines of "TEST WATCH" go
+    const Logger* logger;                      // nullptr without a card
+    const ContactDriver* contacts = nullptr;   // the hit targets' contacts, nullptr for none
 };
 
 class OperatorTest final : public TestEntry, public DriverWatcher, public io::CommandHandler {

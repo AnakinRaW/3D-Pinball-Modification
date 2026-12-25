@@ -7,8 +7,8 @@
 //
 //   queue-full     begin() fails while the event queue takes no further queue, with a warning
 //   tick-full      begin() fails while the driver tick has no free slot, with a warning
-//   no-expander    begin() fails while no MCP23008 answers, with a warning, and part 0 stays
-//                  failed
+//   no-switch      without a pin or without an MCP23008 the machine has no switch: begin()
+//                  succeeds without a warning and nothing fails
 //   at-start       begin() takes E-3 and reports the resting position without an event
 //   flip           a flip gives one TOGGLE_SWITCHED on the next tick, with that tick's time
 //   bounce         edges within 50 ms of a report publish nothing, and a bounce that ends in the
@@ -16,11 +16,13 @@
 //   flip-back      a switch flipped back inside the window gets its resting position on the tick
 //                  that ends the window
 //   second-driver  a second driver finds E-3 held, warns and answers with position 0
+//   other-pin      a driver configured to another pin reports the switch there and leaves E-3
+//                  alone, and a pin past E-16 fails its begin()
 //
 // Bounce2 keeps its times in unsigned long, which holds 64 bits on the computer and 32 on the
 // Teensy, so the wrap of millis() takes the Teensy's arithmetic and no test here.
 //
-// One port expander holds INT for the whole program and at-start sets it up, so no-expander, which
+// One port expander holds INT for the whole program and at-start sets it up, so no-switch, which
 // needs INT free, runs before it.
 //
 // Run: pio test -e computer, which runs in CI as well.
@@ -35,9 +37,11 @@ constexpr uint8_t SECOND_EXPANDER = 0x21;   // port-expander design: a second ch
 constexpr uint8_t SET_UP_TRANSFERS = 5;
 constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t EVERY_PIN = 0xFF;
-constexpr uint8_t CLOSED = EVERY_PIN & ~ToggleSwitch::PIN;   // the switch pulls E-3 to ground
-constexpr uint8_t OPEN = EVERY_PIN;                          // the pull-up holds the open pin high
-constexpr uint8_t POSITION_CLOSED = 1;   // controls design: the contact closes in position 1
+constexpr uint8_t E3 = 0x04;                  // controls design: the switch's pin
+constexpr uint8_t E8 = 0x80;                  // the first chip's free pin
+constexpr uint8_t CLOSED = EVERY_PIN & ~E3;   // the switch pulls E-3 to ground
+constexpr uint8_t OPEN = EVERY_PIN;           // the pull-up holds the open pin high
+constexpr uint8_t POSITION_CLOSED = 1;        // controls design: the contact closes in position 1
 constexpr uint8_t POSITION_OPEN = 0;
 constexpr uint8_t READ_BYTES = 3;   // INTF, INTCAP and GPIO
 constexpr uint32_t NO_ANSWER = LPI2C_MSR_NDF;
@@ -180,22 +184,33 @@ static void testTickFull() {
     TEST_ASSERT_EQUAL_UINT32(1, warnings("the driver tick has no free slot"));
 }
 
-static void testNoExpander() {
+static void testNoSwitch() {
+    // Without a pin the driver asks the port expander for nothing.
+    EventQueue unusedQueue;
+    DriverTick unusedTicker;
+    ToggleSwitch none(expander, unusedQueue, unusedTicker);
+    none.configure(0);
+    TEST_ASSERT_TRUE(none.begin());
+    TEST_ASSERT_TRUE(none.begin());
+    TEST_ASSERT_FALSE(none.fitted());
+    TEST_ASSERT_EQUAL_UINT8(0, none.position());
+    TEST_ASSERT_EQUAL_UINT8(0, bus.waitedCount);
+
     io::I2cBus deadBus;
     DriverTick deadTicker;
     io::PortExpander dead(deadBus, deadTicker);
     EventQueue otherQueue;
-    ToggleSwitch refused(dead, otherQueue, deadTicker);
+    ToggleSwitch absent(dead, otherQueue, deadTicker);
     deadBus.waitErrors = NO_ANSWER;
-    TEST_ASSERT_FALSE(refused.begin());
-    TEST_ASSERT_FALSE(refused.begin());
-    TEST_ASSERT_EQUAL_UINT8(0, refused.position());
+    TEST_ASSERT_TRUE(absent.begin());
+    TEST_ASSERT_TRUE(absent.begin());
+    TEST_ASSERT_FALSE(absent.fitted());
+    TEST_ASSERT_EQUAL_UINT8(0, absent.position());
     TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
-    TEST_ASSERT_EQUAL_UINT32(1, warnings("no MCP23008 reads E-3, so no flip is seen"));
     TEST_ASSERT_EQUAL_UINT32(0, warnings("the port expander refused E-3"));
-    const Fault f = refused.failed();
-    TEST_ASSERT_EQUAL_UINT16(1, f.parts);
-    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, f.code);
+    TEST_ASSERT_TRUE(logA.content.find(" I controls no MCP23008 reads E-3, so there is no toggle "
+                                       "switch\n") != std::string::npos);
+    TEST_ASSERT_EQUAL_UINT16(0, absent.failed().parts);
 }
 
 static void testAtStart() {
@@ -203,7 +218,9 @@ static void testAtStart() {
     const uint8_t atStart[READ_BYTES] = {0, CLOSED, CLOSED};
     bus.waitIn = atStart;
     TEST_ASSERT_EQUAL_UINT8(0, toggle.position());
+    TEST_ASSERT_FALSE(toggle.fitted());
     TEST_ASSERT_TRUE(toggle.begin());
+    TEST_ASSERT_TRUE(toggle.fitted());
     bus.waitIn = nullptr;
     timer = fakeTimers.running;
     // A second call answers as the first and sets nothing up again.
@@ -309,6 +326,37 @@ static void testSecondDriver() {
     TEST_ASSERT_EQUAL_UINT8(POSITION_OPEN, toggle.position());
 }
 
+// The moved driver lives as long as the port expander it attaches to.
+static EventQueue movedQueue;
+static DriverTick movedTicker;
+static ToggleSwitch moved(expander, movedQueue, movedTicker);
+
+static void testOtherPin() {
+    EventQueue otherQueue;
+    DriverTick otherTicker;
+    ToggleSwitch nowhere(expander, otherQueue, otherTicker);
+    nowhere.configure(io::PortExpander::PINS + 1);
+    TEST_ASSERT_FALSE(nowhere.begin());
+
+    const uint32_t t = rest(UINT32_MAX / 2 + 10 * LONG_MS);
+    edge(t, OPEN);
+    moved.configure(8);
+    TEST_ASSERT_TRUE(moved.begin());
+    IntervalTimer* movedTimer = fakeTimers.running;
+    // The pin stays where begin() found it.
+    moved.configure(3);
+    TEST_ASSERT_EQUAL_UINT8(POSITION_OPEN, moved.position());
+    edge(t + LONG_MS, OPEN & ~E8);
+    movedTimer->fire();
+    TEST_ASSERT_EQUAL_UINT8(POSITION_CLOSED, moved.position());
+    TEST_ASSERT_EQUAL_UINT32(1, movedQueue.read(out, EVENTS));
+    assertSwitched(0, t + LONG_MS, POSITION_CLOSED);
+    // E-3 belongs to the first driver alone.
+    edge(t + 2 * LONG_MS, CLOSED & ~E8);
+    movedTimer->fire();
+    TEST_ASSERT_EQUAL_UINT32(0, movedQueue.read(out, EVENTS));
+}
+
 void setUp() {}
 void tearDown() {}
 
@@ -318,11 +366,12 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testQueueFull);
     RUN_TEST(testTickFull);
-    RUN_TEST(testNoExpander);
+    RUN_TEST(testNoSwitch);
     RUN_TEST(testAtStart);
     RUN_TEST(testFlip);
     RUN_TEST(testBounce);
     RUN_TEST(testFlipBack);
     RUN_TEST(testSecondDriver);
+    RUN_TEST(testOtherPin);
     return UNITY_END();
 }

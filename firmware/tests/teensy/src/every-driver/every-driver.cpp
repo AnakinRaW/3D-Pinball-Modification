@@ -462,11 +462,12 @@ static bool expanderBeginFails(Verdict& v) {
 
 // Gets whether a contact driver answers every call at once with empty data.
 static bool contactsEmpty(ContactDriver& contacts, Verdict& v) {
-    uint8_t closed = 1;
+    uint16_t closed = 1;
     const uint32_t us = timedUs([&] { closed = contacts.closed(); });
     if (closed != 0 || contacts.failed().parts != 0) {
         return v.want("nothing closed, no failed part")
-            .saw("closed 0x%02x, failed parts %u", closed, unsigned(contacts.failed().parts));
+            .saw("closed 0x%04x, failed parts %u", unsigned(closed),
+                 unsigned(contacts.failed().parts));
     }
     return atOnce(us, "closed()", v);
 }

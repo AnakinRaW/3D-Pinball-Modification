@@ -1,22 +1,24 @@
-// Reports every contact that a ball closes on the port expander's pins E-1, E-2 and E-4 to E-7:
-// the ball store's floor foils and the playfield's hit targets. The port expander keeps a copy of
-// its pins from the moment one changed, so even a ball that only grazes a contact is reported, with
-// the moment it touched.
+// Reports every contact that a ball closes on the port expander's pins: the ball store's floor
+// foils on E-1 and E-2, and the hit targets on any other pin that no switch of the machine takes.
+// The port expander keeps a copy of its pins from the moment one changed, so even a ball that
+// only grazes a contact is reported, with the moment it touched.
 //
-// The driver also reports the contacts failed when no MCP23008 reads their pins at the start, and
-// once the port expander has stopped answering.
+// The driver works with either MCP23008 alone, whose contacts it then reads, and a machine without
+// both has no contacts. It reports the contacts failed once a chip that answered at the start has
+// stopped answering.
 //
 // Design: docs/firmware/drivers/contacts.md.
 #pragma once
 #include <Arduino.h>
 #include "core/event-queue.h"
 #include "drivers/driver-base.h"
+#include "drivers/switch-pins.h"
 #include "io/port-expander.h"
 
 class ContactDriver : public Driver {
 public:
-    /// The bits of E-1, E-2 and E-4 to E-7. E-3 carries the toggle switch. E-8 is free.
-    static constexpr uint8_t PINS = 0x7B;   // motherboard design: the contacts' E pins
+    /// The bits of the ball store's floor foils on E-1 and E-2, which no configure() moves.
+    static constexpr uint16_t FOILS = 0x0003;   // drain design: the store's foils
     /// A contact open for less than this before it closes is bouncing.
     static constexpr uint32_t QUIET_US = 10000;   // contacts model: t_quiet
     /// No working read of the port expander for this long, and the contacts have failed.
@@ -24,42 +26,79 @@ public:
 
     /// Creates a driver that reads the contacts through @p expander.
     ///
-    /// @param expander  The port expander whose pins in PINS the contacts close.
+    /// It leaves the pins of a default SwitchPins to the switches until configure() names others.
+    ///
+    /// @param expander  The port expander whose pins the contacts close.
     /// @param queue     The event queue that begin() attaches CONTACT_CLOSED to.
     ContactDriver(io::PortExpander& expander, EventQueue& queue)
         : expander(expander), queue(queue) {}
 
-    /// Attaches the pins in PINS to the port expander and publishes CONTACT_CLOSED from then on.
+    /// Leaves the pins of @p switches to the switches, and takes every other pin for contacts.
+    ///
+    /// @param switches  The switches' pins. A pin of FOILS among them stays a contact.
+    /// @note            The main task calls it before begin(). A later call changes nothing.
+    void configure(const SwitchPins& switches);
+
+    /// Gets the pins that take a contact, bit n for E-(n+1).
+    uint16_t pins() const { return watched; }
+
+    /// Gets the pins a hit target may sit on, which are those of pins() without FOILS.
+    uint16_t targetPins() const { return uint16_t(watched & ~uint32_t(FOILS)); }
+
+    /// Gets the pins of pins() that an MCP23008 reads, bit n for E-(n+1).
+    ///
+    /// @return  0 before begin() and after a failed begin().
+    uint16_t fitted() const;
+
+    /// Attaches the pins of pins() to the port expander and publishes CONTACT_CLOSED from then on.
     ///
     /// A closure counts only after its contact has been open for QUIET_US, so a bouncing contact
     /// gives one event. A contact open at the call counts as open long enough. A second call
     /// returns what the first returned.
     ///
-    /// @return  False when the event queue takes no further queue, when no MCP23008 reads E-1 to
-    ///          E-8, or when the port expander refuses the pins. It refuses them when its set-up
+    /// A missing MCP23008 leaves its contacts open, and begin() returns true with one chip and
+    /// without any.
+    ///
+    /// @return  False when the event queue takes no further queue, or
+    ///          when the port expander refuses the pins. It refuses them when its set-up
     ///          found the driver tick full, and when another driver holds one of the pins.
     /// @note    The main task calls it before the main loop. It waits for the port expander's
     ///          set-up.
     bool begin() override;
 
-    /// Gets the pins whose contact is closed, bit 0 for E-1 up to bit 6 for E-7, as the port
-    /// expander's last working read found them.
+    /// Gets the pins of pins() whose contact is closed, bit n for E-(n+1), as the last working read
+    /// of their chip found them.
     ///
     /// @return  0 before begin() and after a failed begin().
     /// @note    Any task or interrupt may call it.
-    uint8_t closed() const;
+    uint16_t closed() const;
 
-    /// Gets part 0 as failed from a begin() that found no MCP23008 reading E-1 to E-8, or once no
-    /// read of the port expander has worked for FAIL_MS.
+    /// Gets how many closures the driver has found since begin(), each one it publishes or would
+    /// publish into a full queue, so a closure shorter than a read counts as well.
     ///
-    /// A missing chip keeps the part failed until the next start, with the I²C controller's error
-    /// flags of the set-up's write it left unanswered as the code. Otherwise the code holds the
-    /// flags of the last failed read, and the part works again with the next read that works.
+    /// @return  The count, which wraps at 2^32.
+    /// @note    Any task may call it.
+    uint32_t closures() const { return closureCount; }
+
+    /// Gets the pin of the last closure, n for E-(n+1).
+    ///
+    /// @return  0 before the first closure.
+    /// @note    Any task may call it.
+    uint8_t lastClosed() const { return lastPin; }
+
+    /// Gets part 0 as failed once no read of a fitted chip has worked for FAIL_MS.
+    ///
+    /// The code holds the I²C controller's error flags of the failing chip's last failed read. The
+    /// part works again once every fitted chip reads again.
     Fault failed() const override;
 
 private:
-    /// An estimate: two closures of each of the six contacts between two passes of the main loop,
-    /// rounded up to a power of two
+    /// Gets the pins that @p switches leave to the contacts, FOILS always among them.
+    static constexpr uint16_t freeOf(const SwitchPins& switches) {
+        return uint16_t(~uint32_t(switches.mask()) | FOILS);
+    }
+
+    /// An estimate: two closures of each of eight contacts between two passes of the main loop
     static constexpr uint32_t QUEUE_DEPTH = 16;
 
     /// Publishes CONTACT_CLOSED for every contact in @p changed that closed after QUIET_US open,
@@ -73,10 +112,12 @@ private:
 
     io::PortExpander& expander;
     EventQueue& queue;
+    uint16_t watched = freeOf(SwitchPins{});   // the pins that take a contact
     DriverEvent storage[QUEUE_DEPTH] = {};
     EventQueue::Producer* out = nullptr;
     bool begun = false;
     bool begunOk = false;
-    bool missing = false;   // no MCP23008 read the contacts' pins at begin()
     uint32_t openedUs[io::PortExpander::PINS] = {};   // nowUs() when each pin's contact last opened
+    volatile uint32_t closureCount = 0;               // the closures change() found
+    volatile uint8_t lastPin = 0;                     // the pin of the last of them
 };

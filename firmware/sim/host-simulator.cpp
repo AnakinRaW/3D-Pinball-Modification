@@ -10,11 +10,14 @@
 #include "components/config.h"
 #include "components/lamps.h"
 #include "components/bumpers.h"
+#include "components/config-settings-targets.h"
+#include "components/hit-targets.h"
 #include "components/rotating-sea-lion.h"
 #include "core/clock.h"
 #include "core/event-names.h"
 #include "core/firmware-commit.h"
 #include "core/version.h"
+#include "drivers/contacts.h"
 #include "drivers/solenoid-driver.h"
 #include "game/card-games.h"
 #include "game/game-lights.h"
@@ -226,6 +229,17 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
     static Bumpers bumpers(simulatorLamps());
     machine.bumpers = &bumpers;
     made.add(bumpers);
+    // The hit targets take the contacts' events the browser publishes. The contact driver never
+    // begins, so every contact reads open and no target sticks.
+    static io::I2cBus expanderBus;
+    static DriverTick expanderTick;
+    static io::PortExpander expander(expanderBus, expanderTick);
+    static ContactDriver contacts(expander, events);
+    const SwitchPins switches = switchPins(config);
+    contacts.configure(switches);
+    static HitTargets hitTargets(contacts);
+    hitTargets.configure(hitTargetSettings(config, switches));
+    made.add(hitTargets);
     made.begin(GAMES, GAME_COUNT, shown.bootFilm(), false);
     shown.begin();
     host = &made;
@@ -330,8 +344,9 @@ GameInterpreter* hostInterpreter() {
         }
     }
     // A game of the card gives its rules only while the card's interpreter runs it.
-    return game->rules() != nullptr ? std::launder(reinterpret_cast<GameInterpreter*>(cardEngine.room))
-                                    : nullptr;
+    return game->rules() != nullptr
+               ? std::launder(reinterpret_cast<GameInterpreter*>(cardEngine.room))
+               : nullptr;
 }
 
 namespace {
@@ -366,9 +381,10 @@ bool contactClosed(uint8_t solenoid) {
 }
 
 // Publishes an event of a playfield's driver, as the driver would on the machine: "ballDrained"
-// for the break beam, "toggleSwitched" with the position printed on the switch, and "rotorMoved"
-// and "rotorStopped" with the sea lion's position in steps since the start. Returns false for
-// another type, for a full queue and before the host runs.
+// for the break beam, "toggleSwitched" with the position printed on the switch, "rotorMoved" and
+// "rotorStopped" with the sea lion's position in steps since the start, and "contactClosed" with
+// the contact's pin on the port expander as the source, 0 for E-1. Returns false for another
+// type, for a full queue and before the host runs.
 bool driverEvent(std::string type, uint8_t source, uint32_t value) {
     if (drivers == nullptr) {
         return false;
@@ -385,6 +401,9 @@ bool driverEvent(std::string type, uint8_t source, uint32_t value) {
     }
     if (type == "rotorStopped") {
         return drivers->publish<DriverEventType::ROTOR_STOPPED>(now, source, value);
+    }
+    if (type == "contactClosed") {
+        return drivers->publish<DriverEventType::CONTACT_CLOSED>(now, source, NoPayload{});
     }
     DEBUG_LOG("simulator: no driver event %s\n", type.c_str());
     return false;

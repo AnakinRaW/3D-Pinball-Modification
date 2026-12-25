@@ -4412,6 +4412,17 @@ button.link-pill:hover:not(:disabled) {
   color: var(--muted);
   border: 1px solid var(--line);
 }
+.gauge-sensor {
+  position: relative;
+  overflow: hidden;
+}
+.gauge-sensor .flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  animation: coil-flash 0.45s ease-out;
+}
 .gauge-sensor.ball {
   background: var(--accent);
   color: var(--on-accent);

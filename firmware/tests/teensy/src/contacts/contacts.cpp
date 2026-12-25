@@ -1,8 +1,9 @@
 // Tests on the Teensy whether the contact driver reports the contacts a person closes on the port
-// expander's pins E-1, E-2 and E-4 to E-7, and reports the contacts failed while the bus is lost.
+// expander's pins that no switch takes, and reports the contacts failed while the bus is lost.
 //
 //   idle      with every contact open, no CONTACT_CLOSED comes and no part fails
-//   inputs    closing each contact once gives one CONTACT_CLOSED with its pin (asks at the bench)
+//   inputs    closing each contact on a fitted chip once gives one CONTACT_CLOSED with its pin
+//             (asks at the bench)
 //   bounce    ten taps on one contact give ten CONTACT_CLOSED (asks at the bench)
 //   bus-lost  SDA held at GND for longer than 1 s reports the contacts failed with error flags,
 //             and recovered once SDA is free (asks at the bench)
@@ -100,7 +101,8 @@ static void drain() {
 static bool allOpen() {
     if (contacts.closed() != 0) {
         char text[TEXT];
-        snprintf(text, sizeof text, "contacts 0x%02x closed at the start", contacts.closed());
+        snprintf(text, sizeof text, "contacts 0x%04x closed at the start",
+                 unsigned(contacts.closed()));
         test::skip(text);
         return false;
     }
@@ -122,7 +124,7 @@ static void testIdle() {
     const Fault f = contacts.failed();
     if (contacts.closed() != 0 || f.parts != 0) {
         char text[TEXT];
-        snprintf(text, sizeof text, "closed 0x%02x, failed parts %u", contacts.closed(),
+        snprintf(text, sizeof text, "closed 0x%04x, failed parts %u", unsigned(contacts.closed()),
                  unsigned(f.parts));
         test::fail(text, "nothing closed, no failed part");
         return;
@@ -136,8 +138,8 @@ static void testInputs() {
     }
     char text[TEXT];
     for (uint8_t i = 0; i < io::PortExpander::PINS; ++i) {
-        const uint8_t bit = uint8_t(1u << i);
-        if ((ContactDriver::PINS & bit) == 0) {
+        const uint16_t bit = uint16_t(1u << i);
+        if ((contacts.pins() & bit) == 0 || !expander.fittedFor(bit)) {
             continue;
         }
         drain();
@@ -150,14 +152,15 @@ static void testInputs() {
             return;
         }
         // A closure a person makes lasts longer than the read that reported it.
-        const uint8_t closedAfter = contacts.closed();
+        const uint16_t closedAfter = contacts.closed();
         const uint32_t t0 = millis();
         while (contacts.closed() != 0 && millis() - t0 < STEP_TIMEOUT_MS) {
             delay(1);
         }
         const uint32_t heldMs = millis() - t0;
         if (heldMs >= HELD_MS && (closedAfter & bit) == 0) {
-            snprintf(text, sizeof text, "closed() 0x%02x right after the event", closedAfter);
+            snprintf(text, sizeof text, "closed() 0x%04x right after the event",
+                     unsigned(closedAfter));
             test::fail(text, "the pin's bit set while closed");
             return;
         }

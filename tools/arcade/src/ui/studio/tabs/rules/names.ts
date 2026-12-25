@@ -2,9 +2,12 @@
 // handler, a start or a counter takes, the commands of an action line with their arguments, and the
 // files, lamps, modes and shots a key names. The names come from the firmware's tables, mirrored
 // here, from the rules the loader read and from the machine config's lamps.
+import { hitNumbers, loadConfig } from "../../../../model/config";
 import type { GameRules } from "../../../../sim/game-check";
+import { sources } from "../../../../sources";
 
-// pinball-event.h: PINBALL_EVENT_NAMES, and the events of a numbered part with the parts' count
+// pinball-event.h: PINBALL_EVENT_NAMES, and the events of a numbered part with the parts' count, the
+// bells' and the targets' as the stock machine has them
 export const PINBALL_EVENTS: [string, number][] = [
   ["music_ended", 0], ["movie_ended", 0], ["screen_tapped", 0], ["screen_held", 0], ["toggle_switched", 0],
   ["sea_lion_shot", 0], ["ball_drained", 0], ["ball_stored", 0], ["ball_released", 0], ["release_failed", 0],
@@ -116,8 +119,11 @@ export function namesOf(rules: GameRules | null, files: { slides: string[]; audi
 // Gets every event the game can name, pinball events with each part's source among them.
 export function eventsOf(n: GameNames): string[] {
   const out: string[] = [];
-  for (const [name, parts] of PINBALL_EVENTS) {
+  // the machine config names the bells and the targets
+  const hits: Record<string, number> = hitNumbers(loadConfig(sources.configYml));
+  for (const [name, stock] of PINBALL_EVENTS) {
     out.push(name);
+    const parts = hits[name] ?? stock;
     for (let i = 1; i <= parts; i++) out.push(`${name}:${i}`);
   }
   out.push(...GAME_EVENTS);

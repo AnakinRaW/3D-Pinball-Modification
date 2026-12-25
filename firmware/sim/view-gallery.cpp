@@ -259,7 +259,8 @@ void startReport(lv_obj_t* parent) {
                   "The beam stays broken. The game goes on without it."};
     n.lines[1] = {Light::FAILED, true, "Sea lion sensor",
                   "No answer from the angle sensor. The game goes on without it."};
-    n.lines[2] = {Light::WARNING, true, "3 warnings", "expander: no MCP23008 answers, error 1024"};
+    n.lines[2] = {Light::WARNING, true, "3 warnings",
+                  "expander: pins 0x0004 are held by another driver"};
     n.count = 3;
     n.secondary = "DETAILS";
     buildNotice(notice, parent, n, REPORT_STEPS);
@@ -1023,7 +1024,7 @@ const WarningLightsView::Tile TILES[] = {
     {"Solenoids", Light::WORKS},       {"Ball sensors", Light::FAILED},
     {"Targets & bells", Light::WORKS}, {"Separator", Light::UNCONFIRMED},
     {"Lights", Light::UNCONFIRMED},    {"Speaker", Light::UNCONFIRMED},
-    {"Memory card", Light::WORKS},     {"Toggle", Light::UNCONFIRMED},
+    {"Memory card", Light::WORKS},     {"Toggle", Light::UNLIT},
     {"Screen", Light::WORKS},
 };
 constexpr int32_t FAILED_TILE = 3;

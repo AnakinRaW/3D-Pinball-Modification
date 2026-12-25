@@ -10,7 +10,8 @@ strips:
 
 # Each placement that is a device: the driver that serves it, its channel there, and the
 # firmware component a game talks to. An IR sensor gives its name in ir.channels in place of a
-# channel, and the machine config gives the channel. The ball store holds the exit's sensor.
+# channel, and the machine config gives the channel. A hit target's pin comes from hit_targets in
+# the machine config, through the shot whose place the part is. The ball store holds the exit's sensor.
 devices:
   ir-orbit-top:          { driver: IR sensing, sensor: orbit, component: Tracks }
   ir-scoop:              { driver: IR sensing, sensor: scoop, component: Scoop }
@@ -28,10 +29,10 @@ devices:
   bumper-2:              { driver: Solenoid, channel: 1, component: Bumpers }
   bumper-3:              { driver: Solenoid, channel: 2, component: Bumpers }
   ball-scoop:            { driver: Solenoid, channel: 3, component: Scoop }
-  bell-top:              { driver: Contacts, channel: 0, component: Bells }
-  bell-right:            { driver: Contacts, channel: 1, component: Bells }
-  target-left:           { driver: Contacts, channel: 2, component: Targets }
-  target-right:          { driver: Contacts, channel: 3, component: Targets }
+  bell-top:              { driver: Contacts, component: Hit targets }
+  bell-right:            { driver: Contacts, component: Hit targets }
+  target-left:           { driver: Contacts, component: Hit targets }
+  target-right:          { driver: Contacts, component: Hit targets }
   sea-lion:                  { driver: Magnetic rotary sensor, component: Rotating sea lion }
   drain:                 { driver: Break beam, sensor: drain, component: Drain }
   drain-ball-store:      { driver: Servo, sensor: exit, component: Drain }

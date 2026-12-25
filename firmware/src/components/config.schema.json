@@ -335,6 +335,59 @@
         }
       }
     },
+    "toggle_switch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pin": {
+          "type": ["integer", "null"],
+          "default": 3,
+          "minimum": 0,
+          "maximum": 16,
+          "description": "The expander's pin the toggle switch closes to GND, 3 for E-3, and 0 where the machine has no toggle switch. E-1 and E-2 belong to the ball store. The toggle switch and the flipper buttons need three different pins."
+        }
+      }
+    },
+    "flipper_buttons": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "left_pin": {
+          "type": ["integer", "null"],
+          "default": 9,
+          "minimum": 0,
+          "maximum": 16,
+          "description": "The expander's pin the left flipper button closes to GND, 9 for E-9, and 0 where the machine has no flipper buttons."
+        },
+        "right_pin": {
+          "type": ["integer", "null"],
+          "default": 10,
+          "minimum": 0,
+          "maximum": 16,
+          "description": "The expander's pin the right flipper button closes to GND, 10 for E-10, and 0 where the machine has no flipper buttons."
+        }
+      }
+    },
+    "hit_targets": {
+      "type": "array",
+      "description": "The contacts on the expander board that a ball hits, each with the event a hit raises. Owned by the hit targets component. A missing or empty list gives the stock targets on E-4 to E-7.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pin": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 16,
+            "description": "The expander's pin the contact closes to GND, 11 for E-11. A target takes any pin of E-3 to E-16 that toggle_switch, flipper_buttons and the other entries leave free."
+          },
+          "event": {
+            "type": "string",
+            "description": "The event a hit raises: bell_hit or target_hit with the target's number, such as target_hit:3."
+          }
+        }
+      }
+    },
     "shots": {
       "type": "object",
       "description": "The shots the machine offers every game, by their names. A game names them in its rules and overrides any key of one in its shots.",
