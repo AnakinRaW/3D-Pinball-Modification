@@ -8,22 +8,20 @@
 //   bus-lost  SDA held at GND for longer than 1 s reports the contacts failed with error flags,
 //             and recovered once SDA is free (asks at the bench)
 //
-// Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it. A contact on
-// the bench is a wire from GND to its pin. A test without an answer at the MCP23008's address
-// skips. The driver publishes into the firmware's events, and the firmware's device monitor
-// watches it. Only this program reads them.
+// Wiring: either port expander board, or both, on Wire and on INT, as pin-assignment.md gives it. A
+// contact on the bench is a wire from GND to its pin. A test without an answer from either MCP23008
+// skips. The driver publishes into the firmware's events, and the firmware's device monitor watches
+// it. Only this program reads them.
 
 #include <Arduino.h>
 #include "core/clock.h"
 #include "core/device-monitor.h"
 #include "core/event-queue.h"
 #include "drivers/contacts.h"
-#include "io/i2c-bus.h"
 #include "io/port-expander.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
-constexpr uint8_t ADDRESS = 0x20;   // port-expander design: A0 to A2 at GND
 constexpr uint32_t IDLE_QUICK_MS = 2000;
 constexpr uint32_t IDLE_SOAK_MS = 60000;
 constexpr uint32_t TAPS = 10;
@@ -39,24 +37,20 @@ constexpr size_t TEXT = 96;
 
 using test::contacts;
 using test::expander;
-static io::I2cTransfer probe(ADDRESS, nullptr, 0, nullptr, 0, {});
-static bool begun = false;
 static bool watched = false;
 
-// Begins the driver once after the start, and skips or fails the test where that cannot work.
+// Begins the driver, which works once after the start, and skips or fails the test where that
+// cannot work.
 static bool ready() {
-    if (begun) {
-        return true;
-    }
-    if (io::wireBus.requestAndWait(probe) != 0) {
-        test::skip("no MCP23008 answers at 0x20 on Wire");
+    if (!contacts.begin()) {
+        test::fail("begin() false", "true");
         return false;
     }
-    begun = contacts.begin();
-    if (!begun) {
-        test::fail("begin() false", "true");
+    if (contacts.fitted() == 0) {
+        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire");
+        return false;
     }
-    return begun;
+    return true;
 }
 
 // Waits up to ms for the next CONTACT_CLOSED, and gets whether it came.
@@ -179,9 +173,15 @@ static void testBounce() {
         return;
     }
     drain();
+    // The first contact a chip reads: E-1, or E-11 on the second board alone.
+    uint8_t pin = 1;
+    while ((contacts.fitted() & io::PortExpander::maskOf(pin)) == 0) {
+        ++pin;
+    }
     char text[TEXT];
     snprintf(text, sizeof text,
-             "tap E-1 with the GND wire %lu times, some slowly, some as fast as possible", TAPS);
+             "tap E-%u with the GND wire %lu times, some slowly, some as fast as possible", pin,
+             TAPS);
     test::step(text);
     DriverEvent e;
     for (uint32_t i = 0; i < TAPS; ++i) {
@@ -221,7 +221,8 @@ static void testBusLost() {
         test::fail("no DEVICE_FAILED", "DEVICE_FAILED");
         return;
     }
-    const uint32_t sinceReadMs = (e.time - expander.lastReadUs()) / 1000;
+    const uint8_t chip = expander.fitted(0) ? 0 : 1;
+    const uint32_t sinceReadMs = (e.time - expander.lastReadUs(chip)) / 1000;
     if (payload<DriverEventType::DEVICE_FAILED>(e) == 0 || faultPart(e.source) != 0 ||
         sinceReadMs < ContactDriver::FAIL_MS ||
         sinceReadMs > ContactDriver::FAIL_MS + FAULT_SLACK_MS) {

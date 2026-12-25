@@ -681,7 +681,7 @@ The program `every-driver` checks the [rules every driver follows](driver-design
 | `before-begin` | Teensy | Call each driver's members before its `begin()` | Every call answers at once with false or empty data |
 | `out-of-range` | Teensy | Configure each driver with settings past both ends of their ranges, beside a twin configured at the nearer ends | Each driver behaves as its twin |
 | `at-once` | Teensy | Make every driver call that starts a long transfer or a move, such as a large read, a full light frame, a full screen or a sound | Each call returns while its transfer still runs, and a second light frame right after the first returns false at once |
-| `begin-fails` | Teensy | Take every slot of the driver tick, then call every driver's `begin()` | Each `begin()` that needs a slot returns false, and every later call of that driver answers at once with false or empty data |
+| `begin-fails` | Teensy | Take every slot of the driver tick, then call every driver's `begin()` | Each `begin()` that needs a slot returns false, and the contact driver's returns true where no MCP23008 answers. Every later call of a driver answers at once with false or empty data |
 
 ## Components
 
@@ -871,7 +871,7 @@ The program `hit-targets` checks the [hit targets component](components/hit-targ
 | `fitted` | computer | Ask for the events of the configured targets, for two others, and for a stock target of a contact driver that has not begun | Only the events of the configured targets count as fitted |
 | `moved-switch` | computer | Configure targets on E-3 and E-12 with the toggle switch moved to E-12 | Only the target on E-3 is taken |
 | `idle` | Teensy | Begin with every contact open and run the main loop's passes for two seconds | No target is reported failed |
-| `stuck` | bench | Hold E-6 at GND for longer than the hold time, then let go | Bell 1 is reported failed as part 2 with code 0, between the hold time and one check of the monitor after its closure, and recovered once the wire lets go |
+| `stuck` | bench | Hold bell 1's contact at GND for longer than the hold time, then let go. It sits on E-6, and on E-11 where the first MCP23008 does not answer | Bell 1 is reported failed as its part with code 0, between the hold time and one check of the monitor after its closure, and recovered once the wire lets go |
 
 ### Drain
 
