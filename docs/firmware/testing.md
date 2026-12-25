@@ -1509,6 +1509,21 @@ The program `event-injector` checks the [event injector](../../firmware/src/host
 | `pull` | computer | Pull two inputs up, down and off, then name an unknown input, an unknown pull and a missing pull, then let the input refuse | Each pull reaches the named input and answers `EVENT OK`. The others and the refused pull answer `EVENT FAIL` |
 | `pulls` | Teensy | On a Teensy with nothing on the drain beam's pin, the first sense line and the coils' trigger pins, send a flipper press, pull the drain beam, the sense line and an IR channel with build values up and down, then each off, then pull an IR channel without an entry | Each line answers `EVENT OK`. The press gives one `FLIPPER_BUTTON`, the beam's pull-up one `BALL_DRAINED`, the sense line's one `SOLENOID_HIT`, and the IR channel one `BALL_DETECTED` and on its pull-down one `BALL_RELEASED`. The other pulls give no event, and the channel without an entry answers `EVENT FAIL` |
 
+### Live lights
+
+The program `live-lights` checks the [live lights](../../firmware/src/host/live-lights.h), through which a computer plays its colors on the LEDs, over the command input on a fake USB port and the fake lighting driver.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `frame` | computer | Send `LIGHTS LIVE`, then frames whose bytes hold a line break | The answer names the cap and the LEDs of each chain, and each chain holds the colors of the last frame |
+| `repeat` | computer | Send one frame and let several frame periods pass | The driver gets the frame once each period, and nothing before `LIGHTS LIVE` |
+| `taken` | computer | Ask while a game has the lights, then go live and let a game start | The first request answers `LIGHTS FAIL`. The start answers one `LIGHTS END`, and the lights stay with the machine |
+| `silence` | computer | Go live, send a frame just before `SILENCE_US` has passed, then none | The frame starts the time anew, `LIGHTS END` comes once `SILENCE_US` has passed without one, and every LED is dark then |
+| `stop` | computer | Send `LIGHTS STOP` with a frame behind it | The machine has the lights, every LED is dark, and the late frame changes none |
+| `refused` | computer | Send a frame of another size whose bytes read like a command, frames without a usable size and an unknown command | Each answers `LIGHTS FAIL`, no LED changes and the computer keeps the lights |
+| `no-room` | computer | Let the port refuse the answer for a while | The answer leaves once, as soon as the port has room |
+| `no-leds` | computer | Ask on a machine without LEDs | The answer is `LIGHTS FAIL` |
+
 ### Replay watch
 
 The program `replay-watch` checks the [replay watch](../../firmware/src/host/replay-watch.h), through which the Arcade follows the running game, with the replay recorder on a fake card in memory and a fake USB port.

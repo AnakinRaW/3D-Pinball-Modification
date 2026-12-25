@@ -104,6 +104,8 @@ Every effect call returns its lamps, so `lasting(ms)` can follow it, as in `flas
 
 A show is a `.lights` file of timed steps. Each step starts an effect on lamps or on a strip. The steps lie on tracks. A higher track covers a lower one. Where an effect of a higher track ends, the lower track shows again as though it had run the whole time. The [show player](../../../firmware/src/components/show-player.h) plays a show on the layer of the mode that runs it. A lamp, a group or a strip the config does not know is an error with the file, the line and the column.
 
+A computer on the USB port plays its colors on the LEDs through the [live lights](../../../firmware/src/host/live-lights.h) while no game runs. The Arcade plays its light shows and its brightness calibration on the machine this way. The computer works out every effect, and the lighting driver still holds the LEDs under the adapter's cap.
+
 ## Brightness
 
 A game sets how bright the playfield lights and the ambient lights may be at most, each from 0 to 1. The value is a share of an LED's full brightness, so 0.5 gives half of it. Both start at 1. `clear()` sets them back to 1 between two games.
