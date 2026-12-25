@@ -4609,3 +4609,234 @@ button.link-pill:hover:not(:disabled) {
 .file-size-field input {
   width: 56px;
 }
+
+/* the Lamps page: the config's bar over the chains, the groups and the lamps of the open one, the
+   drawing with the wires, and the picked lamp */
+.lamps-page {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr) 350px;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.lamps-page h3 {
+  margin: 18px 0 8px;
+}
+.lamps-list ul,
+.lamps-list ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lamps-list .actions button:disabled {
+  opacity: 0.5;
+}
+.lamps-none {
+  grid-column: 1 / -1;
+  padding: 16px;
+  color: var(--muted);
+}
+.lamps-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.lamps-head button,
+.live-switch button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.live-switch button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.lamps-side .field input[type="text"],
+.lamps-gaps input {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font: inherit;
+  min-width: 0;
+}
+.lamps-head button.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.lamps-gaps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.lamps-gaps input {
+  width: 72px;
+}
+.lamps-gaps button {
+  margin-left: auto;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+.lamps-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.strip-leds circle {
+  fill: rgb(150 180 255 / 0.55);
+  stroke: #ffffff;
+  stroke-width: 0.4;
+  pointer-events: all;
+  cursor: pointer;
+}
+.strip-leds circle.gap {
+  fill: transparent;
+  stroke: #ff8a80;
+  stroke-width: 0.7;
+}
+.strip-leds circle.picked {
+  fill: #ffffff;
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+.lamps-wire li button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lamps-wire li button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.lamps-chains li,
+.lamps-wire li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lamps-chains li > button {
+  flex: 1;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.lamps-chains li > button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.lamps-chains i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+.lamps-chains select {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+.lamps-page button.chip {
+  cursor: pointer;
+}
+.lamps-page button.chip.on,
+.lamps-page button[data-action="wire"].on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.lamps-wire .muted {
+  display: inline-block;
+  min-width: 38px;
+}
+.lamps-wire .close {
+  flex: 0 0 auto;
+  width: auto;
+}
+.lamps-group-name {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font: inherit;
+}
+.lamps-page [data-action="three-d"] {
+  display: none;
+}
+.lamp-wires {
+  pointer-events: none;
+}
+.lamp-wires polyline {
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.lamp-wires .beside {
+  opacity: 0.4;
+}
+.lamp-wires .group {
+  stroke: var(--bulb);
+}
+.lamp-wires .picked {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+}
+.lamp-wires text {
+  fill: var(--plate-text);
+  stroke: var(--plate);
+  stroke-width: 1.1px;
+  paint-order: stroke;
+  font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+/* The switch that plays a page's lights on the connected machine. */
+.live-switch button {
+  width: 100%;
+  text-align: left;
+}
+.live-switch i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.live-switch button.asking i {
+  background: var(--bulb);
+}
+.live-switch button.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.live-switch button.on i {
+  background: #2fbf5b;
+}

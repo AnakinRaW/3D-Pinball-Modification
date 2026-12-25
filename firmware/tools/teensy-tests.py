@@ -4,7 +4,8 @@ The image holds every Teensy test. This runner asks it for its tests over USB se
 "run <test>" line per test and reads the lines of the testing document's Results section back.
 Every check is written into the test on the Teensy, so the runner judges nothing itself, except
 the debug lines a CHECK line asks it to check: those it counts, with the losses the debug
-output states, and answers with "checked". It
+output states, and answers with "checked". On a FRAMES line it plays the computer that has the
+machine's LEDs, takes them with LIGHTS LIVE and sends numbered frames of colors. It
 fails a test that ends in FAIL or ERROR, outlasts its limit, or loses the serial port, and it reads
 PJRC's CrashReport, which the image prints as CRASH lines after a crash. The time a person takes to
 answer an ASK line does not count toward the limit.
@@ -84,9 +85,19 @@ def check_lines(lines, tag, count):
             n = int(trace.group(2))
             good += n == good and int(trace.group(3)) == trace_payload(n)
     return min(good, count), total, lost
+
+
+def frame_bytes(n, total):
+    """The colors of live frame n, as test-harness.h gives them: its number in the first LED,
+    then a pattern that no two frames in a row share."""
+    return n.to_bytes(3, "big") + bytes((31 * n + 7 * i) % 251 for i in range(3, total))
+
+
 RECONNECT_TIMEOUT_S = 20     # a restart, or a crash report's wait of 8 s before it
 LIMIT_MARGIN_S = 5           # added to a test's limit for the USB round trips
 READ_TIMEOUT_S = 0.1
+LIVE_TIMEOUT_S = 5           # the live lights answer LIGHTS LIVE at once
+FRAME_TIMEOUT_S = 5          # a Teensy that takes no byte for so long hangs
 
 
 class PortLost(Exception):
@@ -138,6 +149,18 @@ class Link:
     def send(self, line):
         try:
             self.port.write((line + "\n").encode())
+        except (serial.SerialException, OSError) as e:
+            raise PortLost(str(e))
+
+    def send_frames(self, count, total):
+        """Sends count frames of total bytes for the live lights, as fast as the port takes them."""
+        try:
+            self.port.write_timeout = FRAME_TIMEOUT_S
+            for n in range(1, count + 1):
+                self.port.write(f"LIGHTS FRAME {total}\n".encode() + frame_bytes(n, total))
+            self.port.write_timeout = None
+        except serial.SerialTimeoutException:
+            raise Hang(f"the Teensy takes no frame for {FRAME_TIMEOUT_S} s")
         except (serial.SerialException, OSError) as e:
             raise PortLost(str(e))
 
@@ -297,9 +320,35 @@ class Runner:
                 _, tag, count = rest.split()
                 good, total, lost = check_lines(seen, tag, int(count))
                 link.send(f"checked {good} {total} {lost}")
+            elif word == "FRAMES":
+                try:
+                    self.play_frames(int(rest.split()[1]))
+                except PortLost:
+                    return self.lost(name, start, result)
             else:
                 seen.append(line)
                 print(f"      | {line}")
+
+    def play_frames(self, count):
+        """Takes the LEDs as the Arcade does and sends count frames for them.
+
+        Without the LEDs it sends none, and the test on the Teensy fails for the missing frames.
+        """
+        link = self.image.link
+        link.send("LIGHTS LIVE")
+        deadline = time.monotonic() + LIVE_TIMEOUT_S
+        while True:
+            line = link.read_line(deadline)
+            if line is None:
+                print("      | no answer to LIGHTS LIVE")
+                return
+            print(f"      | {line}")
+            if line.startswith("LIGHTS READY "):
+                break
+            if line.startswith("LIGHTS "):
+                return
+        # LIGHTS READY <cap> <LEDs of chain A> ... <of chain F>, three bytes for each LED
+        link.send_frames(count, 3 * sum(int(leds) for leds in line.split()[3:]))
 
     def wait_answer(self):
         """Waits for y or n typed at the keyboard, as long as the person takes."""

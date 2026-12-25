@@ -56,6 +56,8 @@ export const SECTIONS: Section[] = [
     works: notOther,
     page: page(() => import("./pages/Config").then((m) => ({ default: m.ConfigPage }))),
   },
+  // the config's lamps on the drawing
+  { key: "lamps", label: "Lamps", group: "SETTINGS", works: notOther, page: page(() => import("./pages/Lamps")) },
   {
     key: "game-settings",
     label: "Game settings",

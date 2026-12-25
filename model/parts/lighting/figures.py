@@ -1,6 +1,6 @@
 """The figures of the lighting's level shifter, data lines, supply and frames, as inputs plus
 formulas."""
-from math import floor, inf
+from math import ceil, floor, inf
 
 from figcheck import *
 
@@ -30,11 +30,77 @@ asm("len_sides_ceiling", 115.5, "cm", src="the strip the side panels and the dio
 asm("len_other_stock", 45, "cm", src="the strip the other stock positions take, a rough length")
 dec("hole_min", 6, "mm", src="the narrowest hole a new playfield light gets")
 dec("hole_max", 10, "mm", src="the widest hole a new playfield light gets")
-dec("n_leds", 241, "", src="every LED the light layout table plans")
-dec("n_perimeter", 158, "", src="the LEDs of the two perimeter chains, A and B, in the light layout table")
-dec("n_perimeter_lit_3a", 80, "", src="the perimeter LEDs the 3 A adapter lights, every second of A and "
-    "B, 40 each in the light layout table")
-dec("n_ceiling", 26, "", src="the LEDs of the ceiling chain, C, in the light layout table", stated=False)
+# The LEDs of each light, read from the machine config, so a changed layout moves every figure below.
+# The thinning with the 3 A adapter is the firmware's: Lighting::PROFILE_3A thins the perimeters, and
+# THINNED_LEDS and LED_STEP_3A in firmware/src/components/lamps.cpp thin a playfield light.
+_LAMPS = MODEL.config()["lamps"]
+_CONFIG = "firmware/src/resources/config.yml"
+_STRIPS = (("left", "perimeter_left", "Perimeter left"),
+           ("right", "perimeter_right", "Perimeter right"),
+           ("ceiling", "ceiling", "Diorama ceiling"))
+_SECTIONS = ("playfield_lower", "playfield_middle", "playfield_upper")
+_THINNED_LEDS, _LED_STEP_3A = 3, 2
+# the playfield's rows of the light layout table: a named group of the config, or one light
+_ROWS = (("stars", "Playfield score stars"), ("drain", "Drain"),
+         ("inlanes", "Inner and outer lane lights*"),
+         ("shooter", "Shooter Lane Lights (stock: P28)"), ("arrows", "Track Arrows"),
+         ("targets", "Targets*"), ("scoop", "Scoop*"), ("bumper_section", "Bumper section"),
+         ("top_lanes", "Top lane rollovers*"))
+
+
+def _visible(strip):
+    """How many LEDs of a strip lie outside its gaps, each a first LED and a count. A hidden
+    one draws its dark current alone, which i_idle and p_fixed charge for every LED."""
+    hidden = {led for first, count in strip.get("gaps", ()) for led in range(first, first + count)}
+    return sum(led not in hidden for led in range(strip["leds"]))
+
+
+def _lit(name, leds, rail):
+    """How many LEDs of a playfield light an adapter lights."""
+    if rail == "6a":
+        return len(leds)
+    named = [led for led in _listed(_LAMPS.get("leds_3a", {}).get(name, ())) if led in leds]
+    return len(named) or len(leds[::_LED_STEP_3A if len(leds) >= _THINNED_LEDS else 1])
+
+
+def _listed(leds):
+    return list(leds) if isinstance(leds, (list, tuple)) else [leds]
+
+
+_LIGHTS = {name: _listed(leds) for s in _SECTIONS for name, leds in _LAMPS[s]["lamps"].items()}
+_COLUMN, _COLUMN_3A = "LEDs", "Lit with 3 A"
+
+dec("n_perimeter_step", 2, "", src="the 3 A adapter lights every second visible perimeter LED, "
+    "PROFILE_3A in firmware/src/drivers/lighting.h", stated=False)
+for _key, _name, _row in _STRIPS:
+    with MODEL.block(_row, section="Light layout"):
+        dec(f"n_{_key}", _LAMPS[_name]["leds"], "", src=f"{_CONFIG}: lamps.{_name}.leds",
+            column=_COLUMN)
+        dec(f"n_{_key}_lit_6a", _visible(_LAMPS[_name]), "", src=f"{_CONFIG}: the LEDs of "
+            f"lamps.{_name} outside its gaps", stated=False)
+        if _key == "ceiling":
+            fig("n_ceiling_lit_3a", "", "n_ceiling_lit_6a", moves="+n_ceiling_lit_6a",
+                column=_COLUMN_3A, tol_units=0)
+        else:
+            fig(f"n_{_key}_lit_3a", "", f"Q.of(ceil(n_{_key}_lit_6a.raw / n_perimeter_step.raw), '')",
+                moves=f"+n_{_key}_lit_6a -n_perimeter_step", column=_COLUMN_3A, tol_units=0)
+for _key, _row in _ROWS:
+    _names = _LAMPS["groups"].get(_key, [_key])
+    for _rail, _column in (("6a", _COLUMN), ("3a", _COLUMN_3A)):
+        dec(f"n_{_key}_{_rail}", sum(_lit(n, _LIGHTS[n], _rail) for n in _names), "",
+            src=f"{_CONFIG}: the LEDs of {_key} the {_rail[0]} A adapter lights",
+            group=_row, section="Light layout", column=_column, stated=True)
+dec("n_playfield", sum(_LAMPS[s]["leds"] for s in _SECTIONS), "",
+    src=f"{_CONFIG}: the leds of lamps.playfield_lower, _middle and _upper", stated=False)
+
+fig("n_ambient", "", "n_left + n_right + n_ceiling", stated=False)
+for _rail in ("3a", "6a"):
+    fig(f"n_ambient_lit_{_rail}", "", f"n_left_lit_{_rail} + n_right_lit_{_rail} + "
+        f"n_ceiling_lit_{_rail}", stated=False)
+    fig(f"n_rows_{_rail}", "", " + ".join(f"n_{_key}_{_rail}" for _key, _ in _ROWS), stated=False)
+with MODEL.block("Total", section="Light layout"):
+    fig("n_leds", "", "n_ambient + n_playfield", column=_COLUMN, tol_units=0)
+    fig("n_lit_3a", "", "n_ambient_lit_3a + n_rows_3a", column=_COLUMN_3A, tol_units=0)
 # What the strip draws, measured on a piece cut from it. Each reading takes the whole piece, its
 # dark controllers included, so the dark reading comes off every other one.
 _BENCH = ("bench: a piece of two LEDs cut from the SEZO strip on a bench supply at 5.1 V, the "
@@ -109,12 +175,6 @@ fig("i_led_white", "mA", "i_red + i_green + i_blue", "up",
 fig("i_led_white_read", "mA", "(i_bench_white - i_bench_dark) / n_bench",
     moves="+i_bench_white -i_bench_dark -n_bench", stated=False)
 fig("i_idle", "A", "n_leds.raw * i_ctrl", "up", stated=False)
-
-# The ambient lights are the perimeters and the ceiling, the playfield lights the rest. The 3 A
-# adapter lights every second perimeter LED, the 6 A adapter all of them.
-fig("n_ambient", "", "n_perimeter + n_ceiling", stated=False)
-fig("n_playfield", "", "n_leds - n_ambient", stated=False)
-fig("n_ambient_lit_3a", "", "n_perimeter_lit_3a + n_ceiling", stated=False)
 
 # FastLED's power model takes whole milliwatts per color at full brightness. The rail's 5 V
 # turns the currents into them, rounded up so that the cap never lets more through than it states.
@@ -362,8 +422,48 @@ dec("scale_steps", 256, "", src="FastLED's scale8, which multiplies a value by (
     "FASTLED_SCALE8_FIXED is 1, src/platforms/shared/scale8.h of FastLED 3.10.8", stated=False)
 dec("playfield_max", 255, "", src="the playfield lights' brightness at most, full, since they stand "
     "for the game", group="Playfield lights, brightness at most", section=CEILING)
-dec("ambient_ceiling", 128, "", src="the most brightness the ambient lights need, a decision")
-fig("frac_playfield", "%", "(playfield_max + 1) / scale_steps", stated=False)
+dec("ambient_white_3a", 255, "", src="the most brightness of a white ambient LED with the 3 A "
+    "adapter, a decision: every second perimeter LED at 255 draws about what every one draws at 128",
+    stated=False)
+dec("ambient_white_6a", 128, "", src="the most brightness of a white ambient LED with the 6 A "
+    "adapter, a decision: no measurement covers how warm a perimeter strip gets in its trench "
+    "beyond that", stated=False)
+# The playfield's lights at full white, in steps of brightness summed over the lit LEDs. Each lit LED
+# shows its share of the playfield brightness, rounded to the nearest step: the even share of its
+# light, or the one lamps.led_shares gives. It counts here one step more, as scale8 lights a
+# brightness.
+def _share(name, lit):
+    share = _LAMPS.get("led_shares", {}).get(name, -1)
+    return min(share, 1) if share >= 0 else 1 / lit
+
+
+def _share_steps(n_lit, share, playfield_max):
+    return Q.of(n_lit.raw * (floor(playfield_max.raw * share.raw + 1 / 2) + 1), "")
+
+
+_SHARES = {_rail: {} for _rail in ("3a", "6a")}
+for _name, _leds in _LIGHTS.items():
+    for _rail, _shares in _SHARES.items():
+        _n = _lit(_name, _leds, _rail)
+        _s = _share(_name, _n)
+        _shares[_s] = _shares.get(_s, 0) + _n
+_KEYS = {_s: f"share_{_i}" for _i, _s in enumerate(
+    sorted({_s for _shares in _SHARES.values() for _s in _shares if _s > 0}, reverse=True), 1)}
+for _s, _key in _KEYS.items():
+    dec(_key, _s, "", src=f"{_CONFIG}: a share of the color some playfield lights' LEDs show, even or "
+        "from lamps.led_shares", stated=False)
+for _rail, _shares in _SHARES.items():
+    _parts = [_KEYS[_s] for _s in _KEYS if _s in _shares]
+    for _s, _n in _shares.items():
+        if _s > 0:
+            dec(f"n_lit_{_KEYS[_s]}_{_rail}", _n, "", src=f"{_CONFIG}: the playfield LEDs that show "
+                f"{_KEYS[_s]} with the {_rail[0]} A adapter", stated=False)
+    fig(f"n_playfield_steps_{_rail}", "", " + ".join(
+        f"_share_steps(n_lit_{_k}_{_rail}, {_k}, playfield_max)" for _k in _parts), "up",
+        moves="+playfield_max " + " ".join(f"+n_lit_{_k}_{_rail} +{_k}" for _k in _parts),
+        stated=False)
+    fig(f"load_playfield_{_rail}", "", f"n_playfield_steps_{_rail} / scale_steps", "up",
+        moves=f"+n_playfield_steps_{_rail} -scale_steps", stated=False)
 
 
 # -- FastLED's power model ------------------------------------------------------
@@ -385,36 +485,47 @@ fig("p_fixed", "mW", "n_leds.raw * pm_dark", "up", moves="+n_leds +i_strip_dark 
     stated=False)
 
 
-# The ambient lights take what is left of the cap in FastLED's sum once the fixed part and the
-# playfield at its brightness are paid, as the FastLED brightness value whose scale stays under it,
-# and no more than they need. FastLED then dims nothing with the whole layout at full white.
-def _ambient_max(cap_mw, fixed, n_playfield, pm_white, frac_playfield, n_lit, scale_steps, ceiling):
-    left = (cap_mw - fixed - n_playfield.raw * pm_white * frac_playfield.raw) / (n_lit.raw * pm_white)
-    return Q.of(min(floor(left.raw * scale_steps.raw) - 1, ceiling.raw), "")
+# In every frame the ambient lights take what is left of the cap in FastLED's sum once the fixed
+# part and the playfield are paid, as the FastLED brightness value whose scale stays under it. No
+# LED draws more than a white one at the profile's limit. FastLED then dims nothing. The figures
+# take every ambient light in one color, which draws hue, beside a playfield drawing playfield.
+def _ambient_max(cap_mw, fixed, playfield, hue, n_lit, scale_steps, pm_white, white_most,
+                 playfield_max):
+    left = (cap_mw - fixed - playfield) / (n_lit.raw * hue)
+    one = (white_most.raw + 1) * (pm_white / hue).raw
+    return Q.of(min(floor(left.raw * scale_steps.raw) - 1, floor(one) - 1, playfield_max.raw), "")
 
 
-fig("ambient_max_3a", "", lambda i_budget, v_rail, p_fixed, n_playfield, pm_white,
-    frac_playfield, n_ambient_lit_3a, scale_steps, ambient_ceiling: _ambient_max(
-        i_budget * v_rail, p_fixed, n_playfield, pm_white, frac_playfield, n_ambient_lit_3a,
-        scale_steps, ambient_ceiling), "down",
-    group="Ambient lights, brightness at most", section=CEILING)
-fig("ambient_max_6a", "", lambda i_budget_6a, v_rail, p_fixed, n_playfield, pm_white,
-    frac_playfield, n_ambient, scale_steps, ambient_ceiling: _ambient_max(
-        i_budget_6a * v_rail, p_fixed, n_playfield, pm_white, frac_playfield, n_ambient,
-        scale_steps, ambient_ceiling), "down",
-    group="Ambient lights, brightness at most", section=CEILING)
+# the color that draws the most of the three single colors, and of the mixes of two
+fig("pm_single", "mW", "max(pm_red, pm_green, pm_blue)", "up", stated=False)
+fig("pm_yellow", "mW", "pm_red + pm_green", "up", stated=False)
+for _rail in ("3a", "6a"):
+    fig(f"p_playfield_{_rail}", "mW", f"load_playfield_{_rail}.raw * pm_white", "up", stated=False)
+
+for _rail, _budget, _lit, _most in (("3a", "i_budget", "n_ambient_lit_3a", "ambient_white_3a"),
+                                    ("6a", "i_budget_6a", "n_ambient_lit_6a", "ambient_white_6a")):
+    for _key, _hue, _playfield, _row in (
+            ("ambient_max", "pm_white", f"p_playfield_{_rail}", "White ambient lights, playfield in full white"),
+            ("ambient_yellow", "pm_yellow", f"p_playfield_{_rail}",
+             "Yellow ambient lights, playfield in full white"),
+            ("ambient_single", "pm_single", f"p_playfield_{_rail}",
+             "Red, green or blue ambient lights, playfield in full white"),
+            ("ambient_alone", "pm_white", "0 * pm_white", "White ambient lights, playfield dark")):
+        fig(f"{_key}_{_rail}", "", f"_ambient_max({_budget} * v_rail, p_fixed, {_playfield}, "
+            f"{_hue}, {_lit}, scale_steps, pm_white, {_most}, playfield_max)", "down",
+            group=_row, section=CEILING, column=f"{_rail[0]} A adapter")
 
 # FastLED's sum for the whole layout at full white with each profile
-fig("p_white_3a", "mW", "p_fixed + pm_white * (n_playfield.raw * frac_playfield.raw + "
+fig("p_white_3a", "mW", "p_fixed + pm_white * (load_playfield_3a.raw + "
     "n_ambient_lit_3a.raw * (ambient_max_3a.raw + 1) / scale_steps.raw)", "up", stated=False)
-fig("p_white_6a", "mW", "p_fixed + pm_white * (n_playfield.raw * frac_playfield.raw + "
-    "n_ambient.raw * (ambient_max_6a.raw + 1) / scale_steps.raw)", "up", stated=False)
+fig("p_white_6a", "mW", "p_fixed + pm_white * (load_playfield_6a.raw + "
+    "n_ambient_lit_6a.raw * (ambient_max_6a.raw + 1) / scale_steps.raw)", "up", stated=False)
 
 # what the whole layout draws at full white with each profile
-fig("i_white_3a", "A", "i_idle + i_led_white * (n_playfield.raw * frac_playfield.raw + "
+fig("i_white_3a", "A", "i_idle + i_led_white * (load_playfield_3a.raw + "
     "n_ambient_lit_3a.raw * (ambient_max_3a.raw + 1) / scale_steps.raw)", "up", stated=False)
-fig("i_white_6a", "A", "i_idle + i_led_white * (n_playfield.raw * frac_playfield.raw + "
-    "n_ambient.raw * (ambient_max_6a.raw + 1) / scale_steps.raw)", "up", stated=False)
+fig("i_white_6a", "A", "i_idle + i_led_white * (load_playfield_6a.raw + "
+    "n_ambient_lit_6a.raw * (ambient_max_6a.raw + 1) / scale_steps.raw)", "up", stated=False)
 
 # -- the lighting driver's constants: the power model it hands FastLED and the two profiles ---------
 LIGHTING_H = "firmware/src/drivers/lighting.h"
@@ -422,17 +533,24 @@ for _key, _name, _unit in (("pm_red", "RED_MW", "mW"), ("pm_green", "GREEN_MW", 
                            ("pm_blue", "BLUE_MW", "mW"), ("pm_dark", "DARK_MW", "mW"),
                            ("v_rail", "VOLTS", "V"),
                            ("i_supply_3a", "ADAPTER_MIN_A", "A"), ("i_supply_6a", "ADAPTER_MAX_A", "A"),
-                           ("ambient_ceiling", "AMBIENT_CEILING", ""), ("playfield_max", "PROFILE_3A[2]", ""),
-                           ("i_budget", "PROFILE_3A[3]", "mA"), ("playfield_max", "PROFILE_6A[2]", ""),
+                           ("ambient_white_3a", "PROFILE_3A[1]", ""), ("playfield_max", "PROFILE_3A[2]", ""),
+                           ("i_budget", "PROFILE_3A[3]", "mA"), ("ambient_white_6a", "PROFILE_6A[1]", ""),
+                           ("playfield_max", "PROFILE_6A[2]", ""),
                            ("i_budget_6a", "PROFILE_6A[3]", "mA"), ("n_ramp", "RAMP_FRAMES", "")):
     MODEL.in_code(_key, file=LIGHTING_H, name=_name, unit=_unit)
-# The driver works out the ambient brightness from the configured LEDs at start-up. Its test holds
-# the planned layout to the profiles' figures.
-AMBIENT_TEST = "firmware/tests/test_ambient-brightness/test_main.cpp"
-for _key, _name in (("n_leds", "DESIGN_LEDS"), ("n_ceiling", "DESIGN_CEILING_LEDS"),
-                    ("ambient_max_3a", "AMBIENT_MAX_3A"), ("ambient_max_6a", "AMBIENT_MAX_6A"),
-                    ("ambient_ceiling", "MOST")):
-    MODEL.in_code(_key, file=AMBIENT_TEST, name=_name, unit="")
+# The lamps component works out the ambient brightness in every frame. The test of its budget holds
+# the planned layout to the figures above, which --write puts there.
+AMBIENT_TEST = "firmware/tests/test_ambient-budget/test_main.cpp"
+for _key, _name in (("n_leds", "DESIGN_LEDS"),
+                    ("n_ambient_lit_3a", "DESIGN_AMBIENT_LIT_3A"),
+                    ("n_ambient_lit_6a", "DESIGN_AMBIENT_LIT_6A"),
+                    ("n_playfield_steps_3a", "DESIGN_PLAYFIELD_STEPS_3A"),
+                    ("n_playfield_steps_6a", "DESIGN_PLAYFIELD_STEPS_6A"),
+                    ("ambient_max_3a", "WHITE_MAX_3A"), ("ambient_max_6a", "WHITE_MAX_6A"),
+                    ("ambient_yellow_3a", "YELLOW_MAX_3A"), ("ambient_yellow_6a", "YELLOW_MAX_6A"),
+                    ("ambient_single_3a", "SINGLE_MAX_3A"), ("ambient_single_6a", "SINGLE_MAX_6A"),
+                    ("ambient_alone_3a", "ALONE_MAX_3A"), ("ambient_alone_6a", "ALONE_MAX_6A")):
+    MODEL.in_code(_key, file=AMBIENT_TEST, name=_name, unit="", write=True)
 
 # -- the frame ----------------------------------------------------------------
 DRIVER = "firmware/src/drivers/ws2812-color-encoder.h"
@@ -542,6 +660,8 @@ _I("an 18 AWG wire of the boards' power input carries the lighting's whole cap",
    "i_budget_6a <= i_awg18_max")
 _I("the three colors summed bound what an LED draws at full white",
    "i_led_white >= i_led_white_read")
+_I("the rows of the light layout table hold every playfield LED of the config",
+   "n_rows_6a.raw == n_playfield.raw")
 _I("the controllers alone stay inside the smaller cap, so the colors keep a share of it",
    "i_idle < i_budget")
 _I("with the 3 A adapter the whole layout at full white stays inside the cap", "i_white_3a <= i_budget")
@@ -551,8 +671,8 @@ _I("with the 3 A adapter FastLED's sum for the whole layout at full white stays 
    "it dims nothing", "p_white_3a <= i_budget * v_rail")
 _I("with the 6 A adapter FastLED's sum for the whole layout at full white stays inside the cap, so "
    "it dims nothing", "p_white_6a <= i_budget_6a * v_rail")
-_I("the ambient lights stay at or under the brightness they need",
-   "ambient_max_3a <= ambient_ceiling and ambient_max_6a <= ambient_ceiling")
+_I("a white ambient LED stays at or under its profile's limit",
+   "ambient_alone_3a <= ambient_white_3a and ambient_alone_6a <= ambient_white_6a")
 _I("the ambient lights keep some brightness with either adapter", "ambient_max_3a > Q.of(0, '')")
 _I("the 6 A adapter carries the lighting at its cap, the permanent consumers and two bumpers with "
    "the scoop", "i_budget_6a + i_coils_at_once + i_permanent <= i_supply_6a")

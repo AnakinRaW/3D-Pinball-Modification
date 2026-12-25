@@ -10,7 +10,16 @@
 //   groups     each group holds the lamps the chains and the profile give, a range cuts a part
 //              past its end, and the ambient path starts at the left perimeter's first lamp
 //   separate   two playfield lamps hold different effects, and clearing one leaves the other
-//   spans      a playfield lamp lights each LED it names, and an LED no lamp names stays dark
+//   spans      a playfield lamp lights each LED it names with an even share of its color, and an
+//              LED no lamp names stays dark
+//   led-shares  a lamp's LEDs show the share the settings give, at most the whole color, a lit
+//              color stays lit on a lamp of several LEDs, and the share follows the brightness
+//   leds-3a    with the 3 A profile a lamp of three LEDs or more lights every second one, or the
+//              ones the settings name, and the lit ones share its color
+//   ambient-budget  the ambient lights take what the cap leaves beside the playfield, a color
+//              that draws less than white more of it
+//   ambient-steady  a blinking playfield leaves the ambient lights as bright as they are
+//              is each lit LED's value plus one step, and a lamp without LEDs counts nothing
 //   names      a lamp and a named group are reached by their names, a group's effect runs in the
 //              group's order, and an unknown name reaches no lamp
 //   chains     a group lies on the chain the config names, and a chain two groups name goes to
@@ -51,9 +60,10 @@ constexpr uint8_t PLAYFIELD_CHAIN = 3;   // chain D, which holds the first playf
 constexpr uint8_t LEFT_CHAIN = 0;        // chain A, the left perimeter
 constexpr uint8_t RIGHT_CHAIN = 1;       // chain B, the right perimeter
 constexpr uint8_t CEILING_CHAIN = 2;
-constexpr uint8_t AMBIENT_SCALE_3A = 128;   // the 3 A profile's ambientMax at the brightness 1
-constexpr uint8_t RANGE = 4;                // the lamps a range run covers
-constexpr uint16_t STEP_MS = 20;            // a range run's ms per lamp
+// what the few LEDs of the tests' ambient lights get beside their few playfield lamps
+constexpr uint8_t AMBIENT_SCALE = 255;
+constexpr uint8_t RANGE = 4;       // the lamps a range run covers
+constexpr uint16_t STEP_MS = 20;   // a range run's ms per lamp
 // a strip run at 125 mm/s crosses a 3 A perimeter lamp, 12.5 mm, in 100 ms
 constexpr uint16_t STRIP_MM_PER_S = 125;
 constexpr uint32_t STRIP_LAMP_MS = 100;
@@ -104,7 +114,91 @@ const Lamps::LampSettings SPAN_LAMP_SETTINGS[] = {
 };
 constexpr uint16_t SPAN_LAMPS = sizeof SPAN_LAMP_SETTINGS / sizeof SPAN_LAMP_SETTINGS[0];
 constexpr uint8_t DARK = 0xFF;   // an LED no lamp takes
+// the scale of each LED of a lamp of 1, 2 or 3 LEDs at the even share, 255 / n rounded
+constexpr uint8_t EVEN_SCALE[] = {0, 255, 128, 85};
 static Lamps spanned(lighting);
+// led-shares: the lower section's 10 LEDs on chain D, lit by a lamp of three LEDs at the even
+// share, one of three at the share 1, one of two at the share 0.5, one of one LED at a share past
+// 1 and one of one LED at the even share
+constexpr uint16_t SHARE_LEDS = 10;
+const uint16_t SHARE_EVEN[] = {0, 1, 2};
+const uint16_t SHARE_FULL[] = {3, 4, 5};
+const uint16_t SHARE_HALF[] = {6, 7};
+const uint16_t SHARE_OVER[] = {8};
+const uint16_t SHARE_SINGLE[] = {9};
+constexpr float HALF_SHARE = 0.5f;
+constexpr float PAST_ONE = 2;
+const Lamps::LampSettings SHARE_LAMPS[] = {
+    {"even", Lamps::Group::PLAYFIELD_LOWER, SHARE_EVEN, 3},
+    {"full", Lamps::Group::PLAYFIELD_LOWER, SHARE_FULL, 3, 1},
+    {"half", Lamps::Group::PLAYFIELD_LOWER, SHARE_HALF, 2, HALF_SHARE},
+    {"over", Lamps::Group::PLAYFIELD_LOWER, SHARE_OVER, 1, PAST_ONE},
+    {"single", Lamps::Group::PLAYFIELD_LOWER, SHARE_SINGLE, 1},
+};
+constexpr uint16_t SHARE_LAMP_COUNT = sizeof SHARE_LAMPS / sizeof SHARE_LAMPS[0];
+// the lamp of each LED, in the order of SHARE_LAMPS, and each lamp's scale at the brightness 1
+const uint8_t SHARE_LAMP_OF[SHARE_LEDS] = {0, 0, 0, 1, 1, 1, 2, 2, 3, 4};
+const uint8_t SHARE_SCALE[SHARE_LAMP_COUNT] = {85, 255, 128, 255, 255};
+// the even lamp's scale at the brightness 0.5: 255 * 0.5 / 3, rounded
+constexpr uint8_t SHARE_EVEN_AT_HALF = 43;
+static Lighting shareLighting;
+static Lamps shareLamps(shareLighting);
+// leds-3a: the lower section's 21 LEDs on chain D, lit by lamps of one, two, three and five LEDs
+// that name none, one of three that names its last, one of two that names its first, one of
+// three that names another lamp's LED, and one of two at the share 0.5 that names its last
+constexpr uint16_t THIN_LEDS = 21;
+const uint16_t THIN_ONE[] = {0};
+const uint16_t THIN_TWO[] = {1, 2};
+const uint16_t THIN_THREE[] = {3, 4, 5};
+const uint16_t THIN_FIVE[] = {6, 7, 8, 9, 10};
+const uint16_t THIN_LAST[] = {11, 12, 13};
+const uint16_t THIN_FIRST[] = {14, 15};
+const uint16_t THIN_ELSEWHERE[] = {16, 17, 18};
+const uint16_t THIN_SHARE[] = {19, 20};
+const uint16_t NAMED_LAST[] = {13};
+const uint16_t NAMED_FIRST[] = {14};
+const uint16_t NAMED_ELSEWHERE[] = {0};
+const uint16_t NAMED_SHARE[] = {20};
+constexpr float EVEN = Lamps::LampSettings::EVEN_SHARE;
+const Lamps::LampSettings THIN_LAMPS[] = {
+    {"one", Lamps::Group::PLAYFIELD_LOWER, THIN_ONE, 1},
+    {"two", Lamps::Group::PLAYFIELD_LOWER, THIN_TWO, 2},
+    {"three", Lamps::Group::PLAYFIELD_LOWER, THIN_THREE, 3},
+    {"five", Lamps::Group::PLAYFIELD_LOWER, THIN_FIVE, 5},
+    {"last", Lamps::Group::PLAYFIELD_LOWER, THIN_LAST, 3, EVEN, NAMED_LAST, 1},
+    {"first", Lamps::Group::PLAYFIELD_LOWER, THIN_FIRST, 2, EVEN, NAMED_FIRST, 1},
+    {"elsewhere", Lamps::Group::PLAYFIELD_LOWER, THIN_ELSEWHERE, 3, EVEN, NAMED_ELSEWHERE, 1},
+    {"share", Lamps::Group::PLAYFIELD_LOWER, THIN_SHARE, 2, HALF_SHARE, NAMED_SHARE, 1},
+};
+constexpr uint16_t THIN_LAMP_COUNT = sizeof THIN_LAMPS / sizeof THIN_LAMPS[0];
+// the scale of each LED of the lamps above with both profiles: 255 over the lit LEDs, rounded
+const uint8_t THIN_SCALE_3A[THIN_LEDS] = {255, 128, 128, 128, 0, 128, 85, 0,   85, 0,  85,
+                                          0,   0,   255, 255, 0, 128, 0,  128, 0,  128};
+const uint8_t THIN_SCALE_6A[THIN_LEDS] = {255, 128, 128, 85,  85,  85, 51, 51, 51,  51, 51,
+                                          85,  85,  85,  128, 128, 85, 85, 85, 128, 128};
+static Lighting thinLighting;
+static Lamps thinLamps(thinLighting);
+// ambient-budget and ambient-steady: a whole layout, both perimeters with 79 LEDs and a hidden
+// stretch each, the ceiling with 26 and 60 on the playfield in lamps of one to three
+constexpr uint16_t BUDGET_PERIMETER_LEDS = 79;
+const uint16_t BUDGET_LEFT_GAPS[] = {43, 19};
+const uint16_t BUDGET_RIGHT_GAPS[] = {50, 15};
+constexpr uint16_t BUDGET_CEILING_LEDS = 26;
+constexpr uint16_t BUDGET_PLAYFIELD_LEDS = 60;
+constexpr uint16_t BUDGET_LAMPS_OF_3 = 6;   // the first BUDGET_FULL_LAMPS in full color per LED
+constexpr uint16_t BUDGET_FULL_LAMPS = 2;
+constexpr uint16_t BUDGET_LAMPS_OF_2 = 13;
+constexpr uint16_t BUDGET_LAMPS_OF_1 = 16;
+constexpr uint16_t BUDGET_LAMPS = BUDGET_LAMPS_OF_3 + BUDGET_LAMPS_OF_2 + BUDGET_LAMPS_OF_1;
+// what the lighting model's formula gives this layout, beside a white playfield and alone
+constexpr uint8_t FULL_WHITE_3A = 190;
+constexpr uint8_t FULL_YELLOW_3A = 255;
+constexpr uint8_t WHITE_ALONE_3A = 255;
+static uint16_t budgetLeds[BUDGET_PLAYFIELD_LEDS];
+static char budgetNames[BUDGET_LAMPS][sizeof "b65535"];
+static Lamps::LampSettings budgetSettings[BUDGET_LAMPS];
+static Lighting budgetLighting;
+static Lamps budgetLamps(budgetLighting);
 
 // chains: the playfield's lower section on chain A with a lamp of 1 LED and one of 3, the ceiling
 // on a chain past F and the upper section on chain A, which the lower section takes first
@@ -344,8 +438,8 @@ static void testEffects() {
     lamps.brightness(0.5f, 0.25f);
     frame(1900);
     expectLamp(0, scaled(crgb(Color::WHITE), 128), "playfield brightness");
-    // a quarter of the 3 A profile's ambient brightness, rounded as lamps rounds it
-    expect(scaled(crgb(Color::WHITE), uint8_t(AMBIENT_SCALE_3A / 4.0f + 0.5f)), leftLamp(0),
+    // a quarter of the full brightness, rounded as lamps rounds it
+    expect(scaled(crgb(Color::WHITE), uint8_t(AMBIENT_SCALE / 4.0f + 0.5f)), leftLamp(0),
            "ambient brightness");
     lamps.brightness(2, -1);
     frame(1910);
@@ -408,7 +502,7 @@ static void testEffects() {
             for (uint16_t i = 0; i < side; ++i) {
                 const uint16_t from = d == Direction::UP ? i : uint16_t(side - 1 - i);
                 const CRGB wanted = from == k ? crgb(Color::RED) : CRGB(0, 0, 0);
-                expect(scaled(wanted, AMBIENT_SCALE_3A), leftLamp(i), "strip chase");
+                expect(scaled(wanted, AMBIENT_SCALE), leftLamp(i), "strip chase");
             }
         }
         t += side * STRIP_LAMP_MS + STRIP_LAMP_MS;
@@ -432,10 +526,10 @@ static void testOverlap() {
     lamps.groups(high).ambient.blink(Color::BLUE, 20, 20);
     frame(60);
     expectLamp(0, crgb(Color::BLUE), "high on");
-    expect(scaled(crgb(Color::BLUE), AMBIENT_SCALE_3A), leftLamp(0), "high on, strip");
+    expect(scaled(crgb(Color::BLUE), AMBIENT_SCALE), leftLamp(0), "high on, strip");
     frame(80);
     expectLamp(0, crgb(Color::RED), "high off shows middle");
-    expect(scaled(crgb(Color::RED), AMBIENT_SCALE_3A), leftLamp(0), "middle, strip");
+    expect(scaled(crgb(Color::RED), AMBIENT_SCALE), leftLamp(0), "middle, strip");
 
     at(90);
     lamps.remove(high);
@@ -447,7 +541,7 @@ static void testOverlap() {
     expect(CRGB(0, 0, 0), leftLamp(0), "strip blink off");
     frame(200);
     expectLamp(0, crgb(Color::GREEN), "blink on in its rhythm");
-    expect(scaled(crgb(Color::GREEN), AMBIENT_SCALE_3A), leftLamp(0), "strip blink on");
+    expect(scaled(crgb(Color::GREEN), AMBIENT_SCALE), leftLamp(0), "strip blink on");
 
     // equal priorities: the later call shows, and clear() shows the one below again
     Layer same = {4, 1};
@@ -475,7 +569,7 @@ static void testSixModes() {
     for (int8_t m = 4; m >= 0; --m) {
         frame(t);
         expectLamp(0, crgb(colors[m]), "the top of the five");
-        expect(scaled(crgb(colors[m]), AMBIENT_SCALE_3A), lighting.chain(CEILING_CHAIN)[0],
+        expect(scaled(crgb(colors[m]), AMBIENT_SCALE), lighting.chain(CEILING_CHAIN)[0],
                "the top of the five, ceiling");
         lamps.remove(modes[m]);
         t += 10;
@@ -517,7 +611,7 @@ static void testGroups() {
     lighting.current = Lighting::PROFILE_6A;
     g.ambient.run(Pattern::WIPE, Direction::UP, Color::BLUE, STEP_MS, Color::BLACK);
     frame(10);
-    expect(scaled(crgb(Color::BLUE), Lighting::PROFILE_6A.ambientMax), leftLamp(0),
+    expect(scaled(crgb(Color::BLUE), AMBIENT_SCALE), leftLamp(0),
            "the path's first lamp is the left perimeter's first");
     expect(CRGB(0, 0, 0), lighting.chain(RIGHT_CHAIN)[0], "the right perimeter's bottom dark");
 }
@@ -544,6 +638,7 @@ static void testSeparate() {
 // spans: each lamp of spanned lights every LED it names, and the LEDs no lamp names stay dark.
 static void testSpans() {
     Layer mode = {0, 1};
+    lighting.current = Lighting::PROFILE_6A;   // every LED of a lamp lights
     LampGroups g = spanned.groups(mode);
     TEST_ASSERT_EQUAL_UINT16(SPAN_LAMPS, g.playfield.size());
     const Color colors[SPAN_LAMPS] = {Color::RED, Color::GREEN, Color::BLUE, Color::WHITE,
@@ -561,8 +656,12 @@ static void testSpans() {
     for (uint8_t c = 0; c < 3; ++c) {
         for (uint16_t i = 0; i < TEST_LEDS[PLAYFIELD_CHAIN + c]; ++i) {
             const uint8_t lamp = lampOf[c][i];
-            expect(lamp == DARK ? CRGB(0, 0, 0) : crgb(colors[lamp]),
-                   lighting.chain(PLAYFIELD_CHAIN + c)[i], "each LED shows its lamp, or dark");
+            const CRGB wanted =
+                lamp == DARK ? CRGB(0, 0, 0)
+                             : crgb(colors[lamp])
+                                   .nscale8_video(EVEN_SCALE[SPAN_LAMP_SETTINGS[lamp].ledCount]);
+            expect(wanted, lighting.chain(PLAYFIELD_CHAIN + c)[i],
+                   "each LED shows its share of its lamp, or dark");
         }
     }
 }
@@ -632,12 +731,12 @@ static void testRaise() {
     g.perimeterLeft.set(Color::RED);
     g.ambient.set(Color::GREEN);
     frame(0);
-    expect(scaled(crgb(Color::GREEN), AMBIENT_SCALE_3A), leftLamp(0), "the later effect on top");
+    expect(scaled(crgb(Color::GREEN), AMBIENT_SCALE), leftLamp(0), "the later effect on top");
     g.perimeterLeft.raise();
     g.ceiling.raise();
     frame(20);
-    expect(scaled(crgb(Color::RED), AMBIENT_SCALE_3A), leftLamp(0), "the lifted effect on top");
-    expect(scaled(crgb(Color::GREEN), AMBIENT_SCALE_3A), lighting.chain(CEILING_CHAIN)[0],
+    expect(scaled(crgb(Color::RED), AMBIENT_SCALE), leftLamp(0), "the lifted effect on top");
+    expect(scaled(crgb(Color::GREEN), AMBIENT_SCALE), lighting.chain(CEILING_CHAIN)[0],
            "a strip without an effect stays as it is");
 }
 
@@ -667,7 +766,75 @@ static void testChains() {
     TEST_ASSERT_TRUE(benchLamps.update(GPT2_CNT));
     expect(crgb(Color::RED), bench.chain(CHAIN_A)[0], "the lower section's first lamp on chain A");
     for (uint16_t i = 1; i < BENCH_LEDS; ++i) {
-        expect(crgb(Color::BLUE), bench.chain(CHAIN_A)[i], "its second lamp of 3 LEDs");
+        expect(crgb(Color::BLUE).nscale8_video(EVEN_SCALE[3]), bench.chain(CHAIN_A)[i],
+               "its second lamp of 3 LEDs, a third of the color on each");
+    }
+}
+
+// led-shares: each LED shows its lamp's share of the color, a dim color stays lit on the LEDs of
+// the even lamp, and the brightness scales the share.
+static void testLedShares() {
+    Layer mode = {0, 1};
+    LampGroups g = shareLamps.groups(mode);
+    TEST_ASSERT_EQUAL_UINT16(SHARE_LAMP_COUNT, g.playfield.size());
+    g.playfield.set(Color::WHITE);
+    at(0);
+    TEST_ASSERT_TRUE(shareLamps.update(GPT2_CNT));
+    const CRGB* chain = shareLighting.chain(CHAIN_D);
+    for (uint16_t i = 0; i < SHARE_LEDS; ++i) {
+        expect(crgb(Color::WHITE).nscale8_video(SHARE_SCALE[SHARE_LAMP_OF[i]]), chain[i],
+               "each LED shows its lamp's share");
+    }
+    // three LEDs at the even share sum to about the color of one LED at the whole color
+    TEST_ASSERT_UINT16_WITHIN(2, chain[9].r, uint16_t(chain[0].r + chain[1].r + chain[2].r));
+
+    // the lowest red step keeps the lowest step on each LED of the even lamp
+    g.playfield[0].set(Color{1, 0, 0});
+    at(TEST_GAP_MS / 10);
+    TEST_ASSERT_TRUE(shareLamps.update(GPT2_CNT));
+    for (uint16_t i = 0; i < 3; ++i) {
+        expect(CRGB(1, 0, 0), chain[i], "a dim color stays lit on a lamp of three LEDs");
+    }
+
+    g.playfield[0].set(Color::WHITE);
+    shareLamps.brightness(HALF_SHARE, 1);
+    at(2 * TEST_GAP_MS / 10);
+    TEST_ASSERT_TRUE(shareLamps.update(GPT2_CNT));
+    expect(crgb(Color::WHITE).nscale8_video(SHARE_EVEN_AT_HALF), chain[0],
+           "the brightness scales the share");
+    shareLamps.brightness(0, 1);
+    at(3 * TEST_GAP_MS / 10);
+    TEST_ASSERT_TRUE(shareLamps.update(GPT2_CNT));
+    for (uint16_t i = 0; i < SHARE_LEDS; ++i) {
+        expect(CRGB(0, 0, 0), chain[i], "the brightness 0 turns every LED dark");
+    }
+    shareLamps.clear();
+}
+
+// leds-3a: with the 3 A profile each lamp lights the LEDs the rule or its settings pick, which
+// share its color, and its other LEDs stay dark. The 6 A profile lights every LED.
+static void testLeds3a() {
+    struct Case {
+        const Profile& profile;
+        const uint8_t* scale;
+    };
+    const Case cases[] = {{Lighting::PROFILE_3A, THIN_SCALE_3A},
+                          {Lighting::PROFILE_6A, THIN_SCALE_6A},
+                          {Lighting::PROFILE_3A, THIN_SCALE_3A}};
+    Layer mode = {0, 1};
+    LampGroups g = thinLamps.groups(mode);
+    TEST_ASSERT_EQUAL_UINT16(THIN_LAMP_COUNT, g.playfield.size());
+    g.playfield.set(Color::WHITE);
+    uint32_t ms = 0;
+    for (const Case& c : cases) {
+        thinLighting.current = c.profile;
+        at(ms);
+        ms += TEST_GAP_MS / 10;
+        TEST_ASSERT_TRUE(thinLamps.update(GPT2_CNT));
+        for (uint16_t i = 0; i < THIN_LEDS; ++i) {
+            expect(crgb(Color::WHITE).nscale8_video(c.scale[i]), thinLighting.chain(CHAIN_D)[i],
+                   "each LED shows its share under the profile");
+        }
     }
 }
 
@@ -675,6 +842,117 @@ static void testChains() {
 static void frameOf(Lamps& of, uint32_t ms) {
     at(ms);
     TEST_ASSERT_TRUE_MESSAGE(of.update(GPT2_CNT), "no frame");
+}
+
+// Gets what every LED of a driver draws by its power model, its dark draw included, in mW.
+static uint32_t drawnMw(Lighting& driver) {
+    uint32_t scaled = 0;
+    uint32_t leds = 0;
+    for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
+        for (uint16_t i = 0; i < driver.leds(c); ++i) {
+            const CRGB& led = driver.chain(c)[i];
+            scaled +=
+                led.r * Lighting::RED_MW + led.g * Lighting::GREEN_MW + led.b * Lighting::BLUE_MW;
+        }
+        leds += driver.leds(c);
+    }
+    return (scaled + 254) / 255 + leds * Lighting::DARK_MW;
+}
+
+// ambient-budget: on a whole layout the ambient lights take what the cap leaves
+// beside the playfield, more for a color that draws less than white, and the whole stays inside
+// the cap in every case.
+static void testAmbientBudget() {
+    struct Case {
+        const Profile& profile;
+        Color playfield;
+        Color ambient;
+        uint8_t brightness;
+        const char* what;
+    };
+    const Color yellow{255, 255, 0};
+    const Case cases[] = {
+        {Lighting::PROFILE_3A, Color::WHITE, Color::WHITE, FULL_WHITE_3A, "3 A, white on white"},
+        {Lighting::PROFILE_3A, Color::WHITE, yellow, FULL_YELLOW_3A, "3 A, yellow on white"},
+        {Lighting::PROFILE_3A, Color::WHITE, Color{255, 0, 0}, 255, "3 A, red on white"},
+        {Lighting::PROFILE_3A, Color::WHITE, Color{0, 0, 255}, 255, "3 A, blue on white"},
+        {Lighting::PROFILE_3A, Color::BLACK, Color::WHITE, WHITE_ALONE_3A, "3 A, white alone"},
+        {Lighting::PROFILE_6A, Color::WHITE, Color::WHITE, 128, "6 A, white on white"},
+        {Lighting::PROFILE_6A, Color::WHITE, yellow, 195, "6 A, yellow on white"},
+        {Lighting::PROFILE_6A, Color::WHITE, Color{255, 0, 0}, 255, "6 A, red on white"},
+        {Lighting::PROFILE_6A, Color::BLACK, Color::WHITE, 128, "6 A, white alone"},
+    };
+    uint32_t ms = 0;
+    for (const Case& c : cases) {
+        budgetLighting.current = c.profile;
+        budgetLamps.clear();
+        LampGroups g = budgetLamps.groups({0, 1});
+        g.playfield.set(c.playfield);
+        g.ambient.set(c.ambient);
+        frameOf(budgetLamps, ms += 10);
+        expect(scaled(crgb(c.ambient), c.brightness), budgetLighting.chain(LEFT_CHAIN)[0], c.what);
+        expect(scaled(crgb(c.ambient), c.brightness), budgetLighting.chain(CEILING_CHAIN)[0],
+               c.what);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(c.brightness, budgetLamps.ambientLimit(), c.what);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(c.profile.capMa * Lighting::VOLTS,
+                                                 drawnMw(budgetLighting), c.what);
+    }
+
+    // The game's brightness is the most, so it changes nothing where the cap leaves less.
+    budgetLighting.current = Lighting::PROFILE_3A;
+    budgetLamps.clear();
+    LampGroups g = budgetLamps.groups({0, 1});
+    g.playfield.set(Color::WHITE);
+    g.ambient.set(Color::WHITE);
+    budgetLamps.brightness(1, 0.9f);
+    frameOf(budgetLamps, ms += 10);
+    expect(scaled(crgb(Color::WHITE), FULL_WHITE_3A), budgetLighting.chain(LEFT_CHAIN)[0],
+           "a game's brightness above what the cap leaves");
+    TEST_ASSERT_EQUAL_UINT8(FULL_WHITE_3A, budgetLamps.ambientLimit());
+    budgetLamps.brightness(1, 0.25f);
+    frameOf(budgetLamps, ms += 10);
+    expect(scaled(crgb(Color::WHITE), 64), budgetLighting.chain(LEFT_CHAIN)[0],
+           "a game's brightness below what the cap leaves");
+
+    // Every LED counts at its color's full value, so a fade to white keeps its shape.
+    budgetLamps.brightness(1, 1);
+    g.ambient.pulse(Color::BLACK, Color::WHITE, 200);
+    const uint32_t pulseMs = ms;
+    for (uint32_t k = 1; k < 20; ++k) {
+        frameOf(budgetLamps, pulseMs + 10 * k);
+        TEST_ASSERT_EQUAL_UINT8(FULL_WHITE_3A, budgetLamps.ambientLimit());
+    }
+    budgetLamps.clear();
+}
+
+// ambient-steady: the ambient lights keep their brightness while the playfield blinks, dim in the
+// frame the playfield brightens, and brighten slowly once it has stayed dark.
+static void testAmbientSteady() {
+    budgetLighting.current = Lighting::PROFILE_3A;
+    budgetLamps.clear();
+    LampGroups g = budgetLamps.groups({0, 1});
+    g.ambient.set(Color::WHITE);
+    frameOf(budgetLamps, 0);
+    TEST_ASSERT_EQUAL_UINT8(WHITE_ALONE_3A, budgetLamps.ambientLimit());
+    at(10);
+    g.playfield.blink(Color::WHITE, 400, 400, Off::DARK);
+    uint32_t ms = 10;
+    for (; ms < 2400; ms += 10) {
+        frameOf(budgetLamps, ms);
+        TEST_ASSERT_EQUAL_UINT8(FULL_WHITE_3A, budgetLamps.ambientLimit());
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(Lighting::PROFILE_3A.capMa * Lighting::VOLTS,
+                                         drawnMw(budgetLighting));
+    }
+    g.playfield.clear();
+    uint8_t last = FULL_WHITE_3A;
+    for (; ms < 5000; ms += 10) {
+        frameOf(budgetLamps, ms);
+        const uint8_t now = budgetLamps.ambientLimit();
+        TEST_ASSERT_TRUE(now >= last && now - last <= 2);
+        last = now;
+    }
+    TEST_ASSERT_EQUAL_UINT8(WHITE_ALONE_3A, last);
+    budgetLamps.clear();
 }
 
 // Gets whether the gap test's right perimeter shows led.
@@ -696,7 +974,7 @@ static void testGaps() {
     LampGroups g = gapLamps.groups(mode);
     TEST_ASSERT_EQUAL_UINT16(VISIBLE_COUNT, g.perimeterRight.size());
     TEST_ASSERT_EQUAL_UINT16(VISIBLE_COUNT, g.perimeterRight.skipGaps().size());
-    const uint8_t scale = Lighting::PROFILE_6A.ambientMax;
+    const uint8_t scale = AMBIENT_SCALE;
     at(0);
     g.perimeterRight.run(Pattern::CHASE, Direction::UP, Color::RED, STRIP_MM_PER_S, Color::BLACK);
     for (uint16_t head = 0; head < GAP_LEDS; ++head) {
@@ -926,7 +1204,7 @@ static void testSince() {
     g.perimeterLeft.pulse(Color::BLACK, Color::WHITE, 200).since(startMs);
     frame(100);
     expectLamp(0, crgb(Color::WHITE), "pulse at half a period at once");
-    expect(scaled(crgb(Color::WHITE), AMBIENT_SCALE_3A), leftLamp(0),
+    expect(scaled(crgb(Color::WHITE), AMBIENT_SCALE), leftLamp(0),
            "strip pulse at half a period at once");
     frame(200);
     expectLamp(0, CRGB(0, 0, 0), "pulse at its period");
@@ -1030,6 +1308,37 @@ int main() {
     benchGroups.lampCount = 2;
     benchGroups.of(Lamps::Group::PLAYFIELD_UPPER).chain = CHAIN_A;
     benchGroups.of(Lamps::Group::PLAYFIELD_UPPER).leds = BENCH_LEDS;
+    Lamps::Settings shareGroups;
+    shareGroups.of(Lamps::Group::PLAYFIELD_LOWER).chain = CHAIN_D;
+    shareGroups.of(Lamps::Group::PLAYFIELD_LOWER).leds = SHARE_LEDS;
+    shareGroups.lamps = SHARE_LAMPS;
+    shareGroups.lampCount = SHARE_LAMP_COUNT;
+    Lamps::Settings budgetGroups;
+    budgetGroups.of(Lamps::Group::PERIMETER_LEFT) = {LEFT_CHAIN, BUDGET_PERIMETER_LEDS};
+    budgetGroups.of(Lamps::Group::PERIMETER_RIGHT) = {RIGHT_CHAIN, BUDGET_PERIMETER_LEDS};
+    budgetGroups.of(Lamps::Group::PERIMETER_LEFT).gaps = BUDGET_LEFT_GAPS;
+    budgetGroups.of(Lamps::Group::PERIMETER_LEFT).gapCount = 1;
+    budgetGroups.of(Lamps::Group::PERIMETER_RIGHT).gaps = BUDGET_RIGHT_GAPS;
+    budgetGroups.of(Lamps::Group::PERIMETER_RIGHT).gapCount = 1;
+    budgetGroups.of(Lamps::Group::CEILING) = {CEILING_CHAIN, BUDGET_CEILING_LEDS};
+    budgetGroups.of(Lamps::Group::PLAYFIELD_LOWER) = {CHAIN_D, BUDGET_PLAYFIELD_LEDS};
+    uint16_t budgetLed = 0;
+    for (uint16_t i = 0; i < BUDGET_LAMPS; ++i) {
+        const uint16_t leds = i < BUDGET_LAMPS_OF_3                       ? 3
+                              : i < BUDGET_LAMPS_OF_3 + BUDGET_LAMPS_OF_2 ? 2
+                                                                          : 1;
+        snprintf(budgetNames[i], sizeof budgetNames[i], "b%u", unsigned(i));
+        budgetSettings[i] = {budgetNames[i], Lamps::Group::PLAYFIELD_LOWER, &budgetLeds[budgetLed],
+                             leds};
+        if (i < BUDGET_FULL_LAMPS) {
+            budgetSettings[i].share = 1;
+        }
+        for (uint16_t k = 0; k < leds; ++k, ++budgetLed) {
+            budgetLeds[budgetLed] = budgetLed;
+        }
+    }
+    budgetGroups.lamps = budgetSettings;
+    budgetGroups.lampCount = BUDGET_LAMPS;
     Lamps::Settings gapGroups;
     gapGroups.of(Lamps::Group::PERIMETER_RIGHT).chain = CHAIN_B;
     gapGroups.of(Lamps::Group::PERIMETER_RIGHT).leds = GAP_LEDS;
@@ -1051,11 +1360,21 @@ int main() {
     heightGroups.of(Lamps::Group::PERIMETER_RIGHT).heights = HEIGHT_RIGHT;
     heightGroups.of(Lamps::Group::PERIMETER_RIGHT).heightCount =
         sizeof HEIGHT_RIGHT / (2 * sizeof HEIGHT_RIGHT[0]);
+    Lamps::Settings thinGroups;
+    thinGroups.of(Lamps::Group::PLAYFIELD_LOWER).chain = CHAIN_D;
+    thinGroups.of(Lamps::Group::PLAYFIELD_LOWER).leds = THIN_LEDS;
+    thinGroups.lamps = THIN_LAMPS;
+    thinGroups.lampCount = THIN_LAMP_COUNT;
+    // the profile that lights every LED of a lamp
+    bench.current = Lighting::PROFILE_6A;
+    shareLighting.current = Lighting::PROFILE_6A;
     // the layout and the spans place every group, the bench's groups two of them
     if (!start(lighting, lamps, layout) || !start(lighting, spanned, spans) ||
-        start(bench, benchLamps, benchGroups) || !start(gapLighting, gapLamps, gapGroups) ||
-        !start(syncLighting, syncLamps, syncGroups) ||
-        !start(heightLighting, heightLamps, heightGroups)) {
+        start(bench, benchLamps, benchGroups) || !start(shareLighting, shareLamps, shareGroups) ||
+        !start(budgetLighting, budgetLamps, budgetGroups) ||
+        !start(gapLighting, gapLamps, gapGroups) || !start(syncLighting, syncLamps, syncGroups) ||
+        !start(heightLighting, heightLamps, heightGroups) ||
+        !start(thinLighting, thinLamps, thinGroups)) {
         return 1;
     }
     UNITY_BEGIN();
@@ -1065,6 +1384,10 @@ int main() {
     RUN_TEST(testGroups);
     RUN_TEST(testSeparate);
     RUN_TEST(testSpans);
+    RUN_TEST(testLedShares);
+    RUN_TEST(testLeds3a);
+    RUN_TEST(testAmbientBudget);
+    RUN_TEST(testAmbientSteady);
     RUN_TEST(testNames);
     RUN_TEST(testParts);
     RUN_TEST(testRaise);

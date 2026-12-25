@@ -1,5 +1,6 @@
 // Reads the lamps' and the lighting's settings from the machine config: each group's chain and
-// LEDs, every playfield lamp with its name and LEDs, the named groups and the adapter's rating.
+// LEDs, every playfield lamp with its name, LEDs and share, the named groups and the adapter's
+// rating.
 //
 // Design: docs/firmware/components/lamps.md.
 #pragma once
@@ -26,20 +27,22 @@ struct LampConfig {
 };
 
 /// Fills @p out with the lamps' settings from the config: each group's chain and LEDs, the
-/// strips' hidden stretches and the perimeters' heights, every playfield lamp with its name and
-/// LEDs, and the named groups.
+/// strips' hidden stretches and the perimeters' heights, every playfield lamp with its name, LEDs,
+/// the share lamps.led_shares gives it and the LEDs lamps.leds_3a names, and the named groups.
 ///
-/// A group the config leaves out holds no chain. An empty name, a name of NAME_BYTES or more, and a
-/// hidden stretch or a height that is no pair of numbers are left out, each kind with one line in
-/// the log.
+/// A group the config leaves out holds no chain, and a lamp lamps.led_shares leaves out holds
+/// Lamps::LampSettings::EVEN_SHARE. An empty name, a name of NAME_BYTES or more, a hidden stretch
+/// or a height that is no pair of numbers, a share that names no lamp or holds no number, and an
+/// entry of lamps.leds_3a that names no lamp or an LED the lamp does not take are left out, each
+/// kind with one line in the log.
 ///
 /// @param out  Takes the settings, which point into it.
 /// @note       The main task calls it after the config's begin(). @p out is large, so it comes
 ///             from the heap at the start.
 void lampSettings(const Config& config, LampConfig& out);
 
-/// Gets the lighting's settings: the adapter's rating from the config, and each chain's LEDs and
-/// those of the perimeters and the ceiling from the lamps' groups.
+/// Gets the lighting's settings: the adapter's rating from the config and each chain's LEDs from
+/// the lamps' groups.
 ///
 /// A missing key gives the 3 A adapter. A group on a chain past F or on a taken chain adds no LEDs.
 ///

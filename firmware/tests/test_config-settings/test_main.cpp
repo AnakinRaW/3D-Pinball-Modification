@@ -6,10 +6,11 @@
 //   values    a file that holds every key inside its range gives each setting the file's value
 //   clamp     a value outside its range gives the nearer end, and a fraction rounds to whole
 //             units
-//   lamps     the lamps' groups, their playfield lamps with names and LEDs and the named groups
-//             come in the file's order, and the lighting takes each chain's LEDs from the groups
-//   lamp-mistakes  a name too long and a hidden stretch or a height that is no pair are left out,
-//             each kind with one warning
+//   lamps     the lamps' groups, their playfield lamps with names, LEDs and shares and the named
+//             groups come in the file's order, and the lighting takes each chain's LEDs from the
+//             groups
+//   lamp-mistakes  a name too long, a hidden stretch or a height that is no pair and a share of
+//             no lamp are left out, each kind with one warning
 //   ir-entries  the IR channels' entries fill what they lack, and a list longer than the
 //             channels gives its first entries with one warning
 //   hit-targets  the hit targets' entries give their pin and their event in the file's order, and
@@ -229,6 +230,11 @@ static void testLamps() {
             "    leds: 2\n"
             "    lamps:\n"
             "      insert: 0\n"
+            "  led_shares:\n"
+            "    target: 1\n"
+            "    insert: 0.25\n"
+            "  leds_3a:\n"
+            "    target: [2]\n"
             "  groups:\n"
             "    all: [insert, drain, target]\n"
             "    none: []\n");
@@ -257,6 +263,12 @@ static void testLamps() {
     expectNumbers({4}, s.lamps[0].leds, s.lamps[0].ledCount);
     expectNumbers({1, 2}, s.lamps[1].leds, s.lamps[1].ledCount);
     expectNumbers({0}, s.lamps[2].leds, s.lamps[2].ledCount);
+    TEST_ASSERT_EQUAL_FLOAT(Lamps::LampSettings::EVEN_SHARE, s.lamps[0].share);
+    TEST_ASSERT_EQUAL_FLOAT(1, s.lamps[1].share);
+    TEST_ASSERT_EQUAL_FLOAT(0.25f, s.lamps[2].share);
+    TEST_ASSERT_EQUAL_UINT16(0, s.lamps[0].led3aCount);
+    expectNumbers({2}, s.lamps[1].leds3a, s.lamps[1].led3aCount);
+    TEST_ASSERT_EQUAL_UINT16(0, s.lamps[2].led3aCount);
 
     TEST_ASSERT_EQUAL_UINT16(2, s.lampGroupCount);
     TEST_ASSERT_EQUAL_STRING("all", s.lampGroups[0].name);
@@ -269,9 +281,6 @@ static void testLamps() {
 
     const Lighting::Settings lighting = lightingSettings(rig.config, s);
     TEST_ASSERT_EQUAL_UINT8(6, lighting.adapterA);
-    TEST_ASSERT_EQUAL_UINT16(10, lighting.perimeterLeftLeds);
-    TEST_ASSERT_EQUAL_UINT16(0, lighting.perimeterRightLeds);
-    TEST_ASSERT_EQUAL_UINT16(4, lighting.ceilingLeds);
     for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
         TEST_ASSERT_EQUAL_UINT16(c == 1 || c == 4 ? 0 : leds[c], lighting.leds[c]);
     }
@@ -285,21 +294,35 @@ static void testLampMistakes() {
             "    leds: 5\n"
             "    lamps:\n"
             "      a_name_that_takes_far_more_than_the_forty_eight_bytes_a_name_holds: 1\n"
-            "      kept: 0\n");
+            "      kept: 0\n"
+            "      pair: [1, 2]\n"
+            "  led_shares:\n"
+            "    kept: 0.5\n"
+            "    nothing: 1\n"
+            "    elsewhere: 1\n"
+            "  leds_3a:\n"
+            "    nobody: [1]\n"
+            "    pair: [0, 2]\n"
+            "    kept: []\n");
     const uint8_t before = warningList.count();
     lampSettings(rig.config, lampConfig);
     const Lamps::Settings& s = lampConfig.settings;
     const Lamps::GroupSettings& left = s.groups[uint8_t(Lamps::Group::PERIMETER_LEFT)];
     expectNumbers({3, 1}, left.gaps, uint16_t(2 * left.gapCount));
     TEST_ASSERT_EQUAL_UINT16(0, left.heightCount);
-    TEST_ASSERT_EQUAL_UINT16(1, s.lampCount);
+    TEST_ASSERT_EQUAL_UINT16(2, s.lampCount);
     TEST_ASSERT_EQUAL_STRING("kept", s.lamps[0].name);
-    TEST_ASSERT_EQUAL_UINT8(before + 2, warningList.count());
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, s.lamps[0].share);
+    TEST_ASSERT_EQUAL_UINT16(0, s.lamps[0].led3aCount);
+    expectNumbers({2}, s.lamps[1].leds3a, s.lamps[1].led3aCount);
+    TEST_ASSERT_EQUAL_UINT8(before + 4, warningList.count());
     const char* const expected[] = {
         "1 lamp names empty or too long, the first under lamps.playfield_lower.lamps",
         "2 gaps or heights are no pair, the first is lamps.perimeter_left.gaps.0",
+        "2 LED shares name no lamp, the first under lamps.led_shares.nothing",
+        "3 entries of leds_3a fit no lamp's LEDs, the first is lamps.leds_3a.nobody",
     };
-    for (uint8_t i = 0; i < 2; ++i) {
+    for (uint8_t i = 0; i < 4; ++i) {
         WarningEntry e;
         TEST_ASSERT_TRUE(warningList.read(uint8_t(before + i), e));
         TEST_ASSERT_EQUAL_STRING("config", e.who);

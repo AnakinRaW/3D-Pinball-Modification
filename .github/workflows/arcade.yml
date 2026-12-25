@@ -77,6 +77,11 @@ jobs:
       - name: Install CMake and Ninja
         run: python -m pip install cmake ninja
 
+      # A test compares the Arcade's figures with the models, and the lighting's model reads the
+      # machine config.
+      - name: Install the YAML reader
+        run: python -m pip install pyyaml
+
       # tools/fonts.py converts the host screens' fonts with lv_font_conv from npm. The cache holds
       # them with the stamp the script checks, so a job converts only after a font or the script
       # changed.

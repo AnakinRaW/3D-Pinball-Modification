@@ -42,13 +42,13 @@
     "file": "model/parts/lighting/figures.py"
   },
   "i_white_3a": {
-    "value": 1934.425467,
+    "value": 1932.632325,
     "unit": "mA",
     "model": "lighting",
     "file": "model/parts/lighting/figures.py"
   },
   "i_white_6a": {
-    "value": 2766.714529,
+    "value": 2144.980763,
     "unit": "mA",
     "model": "lighting",
     "file": "model/parts/lighting/figures.py"
@@ -198,7 +198,7 @@
     "file": "model/parts/display/figures.py"
   },
   "lamps_cpu": {
-    "value": 4.271725,
+    "value": 4.3249,
     "unit": "%",
     "model": "lighting",
     "file": "model/parts/lighting/figures.py"

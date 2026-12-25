@@ -17,6 +17,16 @@ with MODEL.block("LEVELS", section=LEVELS):
 MODEL.invariant("R1 sits inside its window", "r_pd_min <= r_pd <= r_pd_max")
 ```
 
+A count the machine config settles is read from there, so a changed config moves every figure that rests on it. `MODEL.config()` gives [`config.yml`](../firmware/src/resources/config.yml) as a dictionary, and the input's `src` names the key it takes:
+
+```python
+LAMPS = MODEL.config()["lamps"]
+dec("n_ceiling", LAMPS["ceiling"]["leds"], "", src="firmware/src/resources/config.yml: lamps.ceiling.leds",
+    group="Diorama ceiling", section="Light layout", column="LEDs", stated=True)
+```
+
+`column` names the heading of a table column. A row that states several figures of one unit needs it, since the row's name alone does not tell them apart.
+
 A quantity that varies declares its extremes, so a bound that rests on it is checked for the side it takes. A bound that takes the other extreme on purpose names it:
 
 ```python
@@ -59,6 +69,8 @@ A figure the firmware holds as a constant is named with the file and the constan
 MODEL.in_code("pm_red", file="firmware/src/drivers/lighting.h", name="RED_MW", unit="mW")
 MODEL.in_code("i_budget", file="firmware/src/drivers/lighting.h", name="PROFILE_3A[3]", unit="mA")
 ```
+
+A test that holds figures of the design adds `write=True`. `--write` then puts a whole number into the constant. A constant of the firmware's source is only checked.
 
 Quantities carry a unit and a dimension, as exponents over volt, ampere, second, kelvin and meter. Adding a current to a time raises rather than computing, and a figure declared in mA cannot be printed as µs.
 
@@ -121,7 +133,7 @@ A number a diff removed from a document is reported under **Worth knowing** wher
 
 ## Writing the figures
 
-`--write` writes the model's figures into the document and the drawings, so a figure is typed in one place only. It also records the checksum of each cited datasheet that has none yet in [`docs/datasheets/SHA256SUMS`](../docs/datasheets/SHA256SUMS). A checksum already recorded stays, so a sheet that changed is still reported. It reports every edit, and it reports the figure it could not place instead of guessing. A figure that moved far is found on the line that still reads its value at `--base`. Where figures that print different values could each take the same lines, those lines stay as they are until a `label` in the model tells the figures apart. A label is a phrase that only the figure's line carries. A block in which a figure found no separate line is left unwritten. Those figures go in by hand. A second run then writes the rest. A drawing is written by its `data-fig` keys and needs no such care. A pin that moved in the pin table is carried into every place that marks it. The Qty cells of a part list are written from the boards' netlists. A run over every model writes the Arcade's `figures.json` as well.
+`--write` writes the model's figures into the document and the drawings, so a figure is typed in one place only. It also records the checksum of each cited datasheet that has none yet in [`docs/datasheets/SHA256SUMS`](../docs/datasheets/SHA256SUMS). A checksum already recorded stays, so a sheet that changed is still reported. It reports every edit, and it reports the figure it could not place instead of guessing. A figure that moved far is found on the line that still reads its value at `--base`. A figure that names its `column` takes the one number in its row and column, whatever it reads. Where figures that print different values could each take the same lines, those lines stay as they are until a `label` in the model tells the figures apart. A label is a phrase that only the figure's line carries. A block in which a figure found no separate line is left unwritten. Those figures go in by hand. A second run then writes the rest. A drawing is written by its `data-fig` keys and needs no such care. A pin that moved in the pin table is carried into every place that marks it. The Qty cells of a part list are written from the boards' netlists. A run over every model writes the Arcade's `figures.json` as well.
 
 ## Datasheets
 

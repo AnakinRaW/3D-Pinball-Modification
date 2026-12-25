@@ -5,7 +5,7 @@ import { parse } from "yaml";
 export const CHAINS = ["A", "B", "C", "D", "E", "F"] as const;
 export const SECTIONS = ["playfield_lower", "playfield_middle", "playfield_upper"] as const;
 export const STRIP_GROUPS = ["perimeter_left", "perimeter_right", "ceiling"] as const;
-const CHAIN_MAX_LEDS = 160; // the lighting driver's bound: one meter of the strip
+export const CHAIN_MAX_LEDS = 160; // the lighting driver's bound: one meter of the strip
 
 // a group of lamps.<group>: its chain and LEDs, and on a strip its hidden stretches and heights
 export interface GroupSettings {
@@ -429,14 +429,20 @@ export function irChannelOf(config: MachineConfig, sensor: string): IrChannel | 
 // The hardware from the machine config, the map and the Arcade's config, which adds the values the
 // machine config does not hold yet, such as the IR channels' calibration.
 export function loadHardware(configText: string, mapText: string, arcadeText = ""): Hardware {
+  return hardware(configText, loadConfig(arcadeText), loadMachineMap(mapText));
+}
+
+// The hardware with another machine config, on the same map.
+export const withConfig = (hw: Hardware, configText: string): Hardware => hardware(configText, hw.config, hw.map);
+
+// fallback gives the values the machine config does not hold
+function hardware(configText: string, fallback: MachineConfig, map: Hardware["map"]): Hardware {
   const machine = loadConfig(configText);
-  const arcade = loadConfig(arcadeText);
   const config: MachineConfig = {
     ...machine,
-    irChannels: machine.irChannels.length ? machine.irChannels : arcade.irChannels,
-    pullMs: machine.pullMs.length ? machine.pullMs : arcade.pullMs,
+    irChannels: machine.irChannels.length ? machine.irChannels : fallback.irChannels,
+    pullMs: machine.pullMs.length ? machine.pullMs : fallback.pullMs,
   };
-  const map = loadMachineMap(mapText);
   const placed = placeLamps(config);
   const spans = new Map<string, LampSpan>();
   for (const lamp of placed.lamps) spans.set(drawingLampId(lamp.name), lamp);

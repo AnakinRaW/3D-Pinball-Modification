@@ -2,6 +2,7 @@
 #include "components/config-keys.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
+#include <algorithm>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -171,6 +172,68 @@ public:
         return true;
     }
 
+    /// Reads the share of lamps.led_shares that names a lamp read before into that lamp.
+    ///
+    /// @param i  The share's place in lamps.led_shares.
+    void share(uint16_t i) {
+        char lamp[LampConfig::NAME_BYTES];
+        char key[KEY_BYTES];
+        const bool named = config.name(ConfigKey::LAMPS_LED_SHARES, i, lamp, sizeof lamp) &&
+                           join(key, ConfigKey::LAMPS_LED_SHARES, lamp);
+        const std::optional<double> v = named ? config.get(key, 0, 1) : std::nullopt;
+        if (!v) {
+            noShare.add(ConfigKey::LAMPS_LED_SHARES);
+            return;
+        }
+        // Every lamp of that name takes the share, and the lamps' begin() keeps the first.
+        bool found = false;
+        for (uint16_t k = 0; k < lampCount; ++k) {
+            Lamps::LampSettings& l = out.lamps[k];
+            if (l.name != nullptr && strcmp(l.name, lamp) == 0) {
+                l.share = float(*v);
+                found = true;
+            }
+        }
+        if (!found) {
+            noShare.add(key);
+        }
+    }
+
+    /// Reads the LEDs of lamps.leds_3a that names a lamp read before into that lamp.
+    ///
+    /// @param i  The entry's place in lamps.leds_3a.
+    void leds3a(uint16_t i) {
+        char lamp[LampConfig::NAME_BYTES];
+        char key[KEY_BYTES];
+        if (!config.name(ConfigKey::LAMPS_LEDS_3A, i, lamp, sizeof lamp) ||
+            !join(key, ConfigKey::LAMPS_LEDS_3A, lamp)) {
+            no3a.add(ConfigKey::LAMPS_LEDS_3A);
+            return;
+        }
+        Lamps::LampSettings* l = nullptr;
+        for (uint16_t k = 0; k < lampCount && l == nullptr; ++k) {
+            const char* name = out.lamps[k].name;
+            l = name != nullptr && strcmp(name, lamp) == 0 ? &out.lamps[k] : nullptr;
+        }
+        const uint16_t n = l != nullptr ? config.count(key) : 0;
+        if (n == 0) {
+            no3a.add(key);
+            return;
+        }
+        l->leds3a = out.numbers + numberCount;
+        for (uint16_t k = 0; k < n; ++k) {
+            char entry[KEY_BYTES];
+            uint16_t led = 0;
+            if (!join(entry, key, k) || !roomFor(1) || !number(entry, led) ||
+                std::find(l->leds, l->leds + l->ledCount, led) == l->leds + l->ledCount) {
+                no3a.add(key);
+                continue;
+            }
+            out.numbers[numberCount++] = led;
+            ++l->led3aCount;
+        }
+    }
+
     /// Writes one line for each kind of entry it left out.
     void report() const {
         if (longName.count > 0) {
@@ -180,6 +243,14 @@ public:
         if (noPair.count > 0) {
             logWarning("config", "%u gaps or heights are no pair, the first is %s", noPair.count,
                        noPair.first);
+        }
+        if (noShare.count > 0) {
+            logWarning("config", "%u LED shares name no lamp, the first under %s", noShare.count,
+                       noShare.first);
+        }
+        if (no3a.count > 0) {
+            logWarning("config", "%u entries of leds_3a fit no lamp's LEDs, the first is %s",
+                       no3a.count, no3a.first);
         }
     }
 
@@ -227,6 +298,8 @@ private:
     size_t textBytes = 0;
     LeftOut longName;
     LeftOut noPair;
+    LeftOut noShare;
+    LeftOut no3a;
 };
 
 /// Gets the chain a letter names, or @p none for any other text.
@@ -266,6 +339,14 @@ void lampSettings(const Config& config, LampConfig& out) {
             room = reader.lamp(keys.lamps, i, Lamps::Group(g));
         }
     }
+    const uint16_t shares = config.count(ConfigKey::LAMPS_LED_SHARES);
+    for (uint16_t i = 0; i < shares; ++i) {
+        reader.share(i);
+    }
+    const uint16_t entries3a = config.count(ConfigKey::LAMPS_LEDS_3A);
+    for (uint16_t i = 0; i < entries3a; ++i) {
+        reader.leds3a(i);
+    }
     const uint16_t groups = config.count(ConfigKey::LAMPS_GROUPS);
     bool room = true;
     for (uint16_t i = 0; i < groups && room; ++i) {
@@ -283,13 +364,5 @@ Lighting::Settings lightingSettings(const Config& config, const Lamps::Settings&
     s.adapterA = uint8_t(lround(config.get(ConfigKey::LIGHTING_ADAPTER_A, Lighting::ADAPTER_MIN_A,
                                            Lighting::ADAPTER_MIN_A, Lighting::ADAPTER_MAX_A)));
     Lamps::chainLeds(lamps, s.leds);
-    // The ambient lights' brightness rests on the strips' LEDs, a group without a chain has none.
-    const auto stripLeds = [&lamps](Lamps::Group g) -> uint16_t {
-        const Lamps::GroupSettings& group = lamps.groups[uint8_t(g)];
-        return group.chain < Lighting::CHAINS ? group.leds : 0;
-    };
-    s.perimeterLeftLeds = stripLeds(Lamps::Group::PERIMETER_LEFT);
-    s.perimeterRightLeds = stripLeds(Lamps::Group::PERIMETER_RIGHT);
-    s.ceilingLeds = stripLeds(Lamps::Group::CEILING);
     return s;
 }

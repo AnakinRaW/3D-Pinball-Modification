@@ -37,6 +37,7 @@ The test image prints its run to the serial port in these lines:
 | `DO <test> <step>` | A person carries out the step. The test waits until it sees the step done, and fails when it does not see it in time |
 | `ASK <test> <question>` | A person answers `y` or `n` over the serial port |
 | `CHECK <test> <tag> <count>` | The runner checks the debug lines of the tag that the test sent, numbered from 0, and answers `checked <good> <total> <lost>`: the lines that came whole and in order, every line of the tag, and the lines and notes the debug output's loss notices state |
+| `FRAMES <test> <count>` | The runner plays a computer with the live lights: it sends `LIGHTS LIVE`, then the count of numbered frames as fast as it can, then nothing more |
 | `PASS <test>` | The test has passed |
 | `FAIL <test> <seen> expected <wanted>` | The test has failed, with what it saw and what it expected |
 | `SKIP <test> <reason>` | The test could not run, such as for a part that is not connected |
@@ -373,17 +374,6 @@ The program `ws2812-flexio2` checks the [FlexIO2 output](drivers/lighting.md#how
 | `blank-refusals` | Teensy | Ask for a black frame on a pin that does not reach FlexIO2, while an output's frame goes out, and once it has gone out | The first two are refused, and the last one goes out |
 | `blank-latch` | Teensy | Send a black frame of the longest chain on chain F and time how long the output stays busy | It stays busy for the frame and the reset time that ends a frame for the LEDs |
 
-### Ambient brightness
-
-The program `ambient-brightness` checks how bright the [lighting driver](drivers/lighting.md#adapter-profile) lets the ambient lights be for a layout.
-
-| Test | Runs on | Steps | Passes when |
-|---|---|---|---|
-| `design` | computer | Work out the brightness for the planned layout with each adapter's cap and perimeter step | Each is the brightness the [lighting design](../parts/lighting/design.md#current-ceiling) derives |
-| `per-chain` | computer | Work out the brightness for two perimeters and for one of their LEDs together, and with a perimeter step of 0 and of 1 | Each perimeter rounds up its lit LEDs separately, and a step of 0 counts as 1 |
-| `no-ambient` | computer | Work out the brightness for a layout without perimeter and ceiling LEDs and for an empty one | Each gives the most the ambient lights need |
-| `no-room` | computer | Work out the brightness under a cap the dark LEDs use up and under none | Each gives 0 |
-
 ### Lighting
 
 The program `lighting` checks the [lighting driver](drivers/lighting.md). Its tests up to `layout-6a` need LEDs on chain A alone.
@@ -392,11 +382,11 @@ The program `lighting` checks the [lighting driver](drivers/lighting.md). Its te
 |---|---|---|---|
 | `profiles` | Teensy | Start a driver without chains with `lighting.adapter_a` absent, below, inside and above its range | Each start selects the larger adapter's profile from that adapter's rating on, and the smaller adapter's profile below it |
 | `begin` | Teensy | Start the driver without `configure()`, then show | `begin()` returns true with the smaller adapter's profile and no chain, FastLED holds the strip's power model, and `show()` returns false |
-| `counts` | Teensy | Configure chain F, where no LED is wired, with more LEDs than a chain may hold and the other chains with none, start a further driver, then configure three LEDs and start it again | Chain F holds the bound's LEDs, all dark, the other chains hold none, and the second start keeps the chains of the first |
+| `counts` | Teensy | Configure chain F, where no LED is wired, with more LEDs than a chain may hold and the other chains with none, start a further driver, then configure three LEDs and start it again | Chain F holds the bound's LEDs, all dark, the other chains hold none, the colors may draw the cap less those LEDs' dark draw, and the second start keeps the chains of the first |
 | `colors` | bench | Show red, green, blue and white on chain A, then a rainbow | Each LED shows each color, and the cap dims none of them |
-| `limits` | bench | Show white at the profile's playfield brightness and at its ambient brightness, then its perimeter pattern | The LEDs step down to the ambient brightness, and the pattern lights the LEDs the profile's perimeter step names |
+| `limits` | bench | Show white at the profile's playfield brightness and at the most the larger adapter's profile allows a white ambient LED, then the perimeter pattern | The LEDs step down, and the pattern lights the LEDs the profile's perimeter step names |
 | `cap` | Teensy | Work out the brightness of three LEDs at full white under the profile's cap, then under a cap they exceed | Under the profile's cap the brightness is full. Under the lower one it is the brightness the program's sum gives, and the LEDs' draw at it stays within that cap |
-| `layout-3a` | Teensy | Sum the whole light layout at full white within the limits of the smaller adapter's profile for that layout with FastLED's power functions | The sum stays under the profile's cap, so the driver dims nothing |
+| `layout-3a` | Teensy | Sum the whole light layout in full white with FastLED's power functions, each playfield LED at its share of its lamp's color and the ambient lights at what the smaller adapter's cap leaves them | The sum stays under the profile's cap, so the driver dims nothing |
 | `layout-6a` | Teensy | Do the same with the larger adapter's profile | The same |
 | `ramp` | Teensy | Start the driver of `counts` with the longest chain on chain F, show full white frame after frame at the lamps' frame period, then a dark frame | Each frame draws at most a third of the cap more than the frame before and stays under the cap, the third reaches the brightness the cap alone gives, and the dark frame goes out undimmed |
 | `blank` | Teensy | Send the black frame without `configure()` or `begin()` | It starts at once, every output is busy while it goes out, every chain's pin belongs to FlexIO2, and the outputs are free again afterwards |
@@ -750,8 +740,8 @@ The program `config-settings` checks the functions that read each driver's and c
 | `defaults` | computer | Read every part's settings without a file | Every setting holds its default |
 | `values` | computer | Read every part's settings from a file that holds each key inside its range | Every setting holds the file's value |
 | `clamp` | computer | Read every part's settings from a file whose values lie past both ends of their ranges or between whole units, without the schema's rules | Each setting holds the nearer end of its range, and a fraction rounds to the nearest whole unit |
-| `lamps` | computer | Read the lamps' and the lighting's settings from a file with strips, playfield lamps of one LED and of several, and named groups | Every group holds its chain, LEDs, hidden stretches and heights, the lamps and the named groups come in the file's order with their names, LEDs and lamps, and the lighting takes the adapter, each chain's LEDs and those of the perimeters and the ceiling |
-| `lamp-mistakes` | computer | Read the lamps' settings from a file with a name past the longest and hidden stretches and heights that are no pairs | Each is left out, and each kind gives one warning with its count and the first of them |
+| `lamps` | computer | Read the lamps' and the lighting's settings from a file with strips, playfield lamps of one LED and of several, LED shares and LEDs for the smaller adapter for some of them, and named groups | Every group holds its chain, LEDs, hidden stretches and heights, the lamps and the named groups come in the file's order with their names, LEDs, shares, LEDs for the smaller adapter and lamps, a lamp without a share holds the even share, the lighting takes the playfield's load from the lamps' LEDs and shares, and the lighting takes the adapter, each chain's LEDs and those of the perimeters and the ceiling |
+| `lamp-mistakes` | computer | Read the lamps' settings from a file with a name past the longest, hidden stretches and heights that are no pairs, LED shares of names no lamp has, and LEDs for the smaller adapter that are none of their lamp's | Each is left out, and each kind gives one warning with its count and the first of them |
 | `ir-entries` | computer | Read the IR channels from a list of more entries than there are channels, whose first entries lack a channel, a build value or an order | The first entries up to the channels' count come with one warning. An entry without a channel gets one the driver leaves out, one without build values gets 0 there and one without an order gets its place in the list |
 | `hit-targets` | computer | Read the hit targets from a list with a target on E-11, a bell on E-6, entries on E-3, on a foil and on E-11 again, and entries whose event is another type, has the number 0, has no number or is missing, then read them without a file | The target on E-11 and the bell on E-6 come in their order with their events. The pins come with one warning and the events with another, each with its count and its first entry. Without a file the stock targets come |
 | `switch-pins` | computer | Read the switches' pins from a file that moves two of them and puts hit targets where they were, then with every switch left out, then with the toggle switch on a button's pin, then with it on a stock target's | The switches and the targets take their pins, those of a switch left out included. The clash gives all three defaults with one warning, and the stock target is left out with another |
@@ -793,7 +783,11 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `overlap` | computer | Blink a lamp for one mode, lay effects of two modes of higher priority over it, then remove those modes one by one | Each removal shows the effect below, and the blink goes on in its old rhythm |
 | `six-modes` | computer | Set one lamp for six modes | The sixth effect is refused and counted, and the five before it stay |
 | `separate` | computer | Give two playfield lamps of one mode a blink and a steady color, then clear the steady one | Each lamp shows the effect set on it, and the blink goes on in its rhythm after the other lamp's clear |
-| `spans` | computer | Configure the three playfield sections with lamps of one LED and of several, in and out of order, and leave some LEDs to no lamp, then set each lamp to a different color | Each LED shows its lamp's color, and an LED no lamp takes stays dark |
+| `spans` | computer | Configure the three playfield sections with lamps of one LED and of several, in and out of order, and leave some LEDs to no lamp, then set each lamp to a different color | Each LED shows an even share of its lamp's color, and an LED no lamp takes stays dark |
+| `ambient-budget` | computer | On a whole layout, set the ambient lights to white, yellow and single colors beside a white and a dark playfield with both profiles. Then set a brightness above and below what the cap leaves, and pulse the ambient lights to white | Each color gets the brightness the [lighting design](../parts/lighting/design.md#current-ceiling) derives, and the whole stays under the cap. A brightness above what is left changes nothing, one below it holds, and the limit the lamps name is the color's and stays the same through the pulse |
+| `ambient-steady` | computer | Light the ambient lights white, let the whole playfield blink, then turn it dark | The ambient lights dim in the frame the playfield lights up and stay so through the blinking. They brighten step by step only once the playfield has stayed dark |
+| `led-shares` | computer | Configure lamps of several LEDs at the even share, at a given share and at a share past 1, light them, light the lowest step of red on a lamp of three LEDs, then lower the playfield brightness to a half and to 0 | Each LED shows its lamp's share of the color, at most the whole color. Three LEDs at the even share sum to the color of one LED at the whole color. The lowest step stays lit on every LED. The brightness scales the share, and 0 turns every LED dark |
+| `leds-3a` | computer | Light lamps of one to several LEDs with both profiles, some with the LEDs named that the smaller adapter lights, one of them by another lamp's LED | With the smaller adapter a lamp of three LEDs or more lights every second one from its first, a smaller one lights all, and a lamp with named LEDs lights those. The lit LEDs share the color and the others stay dark. A name of another lamp's LED changes nothing. With the larger adapter every LED lights |
 | `names` | computer | Read the lamps' and the named groups' names, light a lamp by its name, start effects on a name no lamp and no group has, and run a chase along a named group | Each name reads in the config's order, only the named lamp lights, the unknown name reaches no lamp, and the chase lights the group's lamps in the group's order |
 | `parts` | computer | Read each lamp's place in a named group, take a part that reaches past the group's end, and run a chase on the group's last two lamps as a part | Each lamp gives its place, the part stops at the group's end, and the chase on the part lights each lamp at the moment a chase over the whole group would |
 | `raise` | computer | Set `ambient`, then the left perimeter, then `ambient` again for one mode, then raise the left perimeter and the ceiling | The later `ambient` covers the perimeter until the raise, the raised perimeter shows over it, and the ceiling stays as it was |
@@ -809,6 +803,19 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `brightness-held` | computer | Set both brightnesses, read them back, set them past both ends, then clear the lamps | Each reads back as set, held inside 0 to 1, and the clear sets both to 1 |
 | `frames` | Teensy | Run effects on every group for a minute | `update()` hands on one frame per frame period, and no `show()` waits for the frame before |
 | `layout` | bench | Light each group and each named part in turn, with its name on the serial monitor | Each lights where the [lighting design](../parts/lighting/design.md#light-layout) places it, and nothing else lights |
+
+### Ambient budget
+
+The program `ambient-budget` checks how bright the [lamps component](components/lamps.md#brightness) lets the ambient lights be under the lighting's cap.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `hues` | computer | Work out what single colors, mixes, dim colors and black count | A color counts as though its strongest channel stood at full value, a mix rounds up, and black counts nothing |
+| `design` | computer | Work out the brightness of white, yellow and the single colors for the planned layout, beside a white and a dark playfield, with each adapter | Each is the brightness the [lighting design](../parts/lighting/design.md#current-ceiling) derives |
+| `cap` | computer | Work out the brightness for every draw a color can have and for rooms from none to the smaller adapter's cap | The lights stay inside the room, and one step more would pass it |
+| `led-most` | computer | Work out one LED's limit for every draw a color can have, with and without a limit on white | No color draws more than white at its limit, and without a limit every color reaches full brightness |
+| `reserve` | computer | Let the playfield's draw blink, end it, then raise it again | The reserve holds through the blinking and for its hold time, then falls evenly to what is drawn, and a rise counts at once |
+| `wrap` | computer | Let the time wrap while the reserve holds | It holds and falls as without the wrap |
 
 ### Show player
 
@@ -1519,6 +1526,22 @@ The program `event-injector` checks the [event injector](../../firmware/src/host
 | `full` | computer | Send one event more than the injector's queue holds | The last answers that the queue is full, and the queue holds the others |
 | `pull` | computer | Pull two inputs up, down and off, then name an unknown input, an unknown pull and a missing pull, then let the input refuse | Each pull reaches the named input and answers `EVENT OK`. The others and the refused pull answer `EVENT FAIL` |
 | `pulls` | Teensy | On a Teensy with nothing on the drain beam's pin, the first sense line and the coils' trigger pins, send a flipper press, pull the drain beam, the sense line and an IR channel with build values up and down, then each off, then pull an IR channel without an entry | Each line answers `EVENT OK`. The press gives one `FLIPPER_BUTTON`, the beam's pull-up one `BALL_DRAINED`, the sense line's one `SOLENOID_HIT`, and the IR channel one `BALL_DETECTED` and on its pull-down one `BALL_RELEASED`. The other pulls give no event, and the channel without an entry answers `EVENT FAIL` |
+
+### Live lights
+
+The program `live-lights` checks the [live lights](../../firmware/src/host/live-lights.h), through which a computer plays its colors on the LEDs, over the command input. Its computer tests run on a fake USB port and the fake lighting driver. Its Teensy test runs on both real ones, with the runner as the computer.
+
+| Test | Runs on | Steps | Passes when |
+|---|---|---|---|
+| `frame` | computer | Send `LIGHTS LIVE`, then frames whose bytes hold a line break | The answer names the cap and the LEDs of each chain, and each chain holds the colors of the last frame |
+| `repeat` | computer | Send one frame and let several frame periods pass | The driver gets the frame once each period, and nothing before `LIGHTS LIVE` |
+| `taken` | computer | Ask while a game has the lights, then go live and let a game start | The first request answers `LIGHTS FAIL`. The start answers one `LIGHTS END`, and the lights stay with the machine |
+| `silence` | computer | Go live, send a frame just before `SILENCE_US` has passed, then none | The frame starts the time anew, `LIGHTS END` comes once `SILENCE_US` has passed without one, and every LED is dark then |
+| `stop` | computer | Send `LIGHTS STOP` with a frame behind it | The machine has the lights, every LED is dark, and the late frame changes none |
+| `refused` | computer | Send a frame of another size whose bytes read like a command, frames without a usable size and an unknown command | Each answers `LIGHTS FAIL`, no LED changes and the computer keeps the lights |
+| `no-room` | computer | Let the port refuse the answer for a while | The answer leaves once, as soon as the port has room |
+| `no-leds` | computer | Ask on a machine without LEDs | The answer is `LIGHTS FAIL` |
+| `usb` | Teensy | Let the runner send 3000 frames of changing colors over USB as fast as it can, for two of the longest chains the lighting allows on the pins of chains E and F, where no LED is wired. Then let it fall silent | Every frame reaches the chains whole and in order, on average at least one a frame period. Once `SILENCE_US` has passed, the machine has the lights again and every LED is dark |
 
 ### Replay watch
 

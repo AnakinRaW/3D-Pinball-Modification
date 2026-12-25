@@ -22,37 +22,32 @@ The ball count board P28 is taken out whole and kept intact. Six LEDs take its p
 
 Positions follow the stock inventory in [`research/Rokr/4_lighting.md`](../../research/Rokr/4_lighting.md), with the three stock strips replaced by strips with 160 LEDs/m.
 
-With the 3 A adapter the perimeters light only every second LED, as the [current ceiling](#current-ceiling) sets out. The table lists every LED planned and the ones the 3 A adapter lights. The 6 A adapter lights them all.
+Each perimeter runs hidden for a stretch, whose LEDs stay dark. With the 3 A adapter the perimeters light only every second visible LED, as the [current ceiling](#current-ceiling) sets out. A playfield light of three LEDs or more does the same, as the [lamps component](../../firmware/components/lamps.md#frames) sets out. The table lists every LED planned and the ones the 3 A adapter lights. The 6 A adapter lights them all except the hidden ones.
 
 | Location | Chain | LEDs | Lit with 3 A |
 |---|---|---|---|
-| Perimeter left | A | 79 | 40 |
-| Perimeter right | B | 79 | 40 |
-| Diorama ceiling | C | 26 | 26 |
-| Playfield score stars | D | 10 | 10 |
-| Drain | D | 1 | 1 |
-| Shooter Lane Lights (stock: P28) | D | 6 | 6 |
-| Inner and outer lane lights* | D | 4 | 4 |
-| Track Arrows | E | 4 | 4 |
-| Scoop* | E | 1 | 1 |
-| Targets* | E | 4 | 4 |
-| Bumper section | F | 4 | 4 |
+| Perimeter left | A | 79 | 30 |
+| Perimeter right | B | 79 | 32 |
+| Playfield score stars | C | 21 | 20 |
+| Drain | C | 3 | 2 |
+| Inner and outer lane lights* | C | 4 | 4 |
+| Diorama ceiling | D | 26 | 26 |
+| Shooter Lane Lights (stock: P28) | E | 6 | 6 |
+| Track Arrows | E | 12 | 8 |
+| Targets* | E | 2 | 2 |
+| Scoop* | F | 1 | 1 |
+| Bumper section | F | 8 | 8 |
 | Top lane rollovers* | F | 3 | 3 |
-| Playfield action lights* | D - F | 20 | 20 |
-| **Total** |  | **241** | **163** |
+| **Total** |  | **244** | **142** |
 
 A star marks a light that is new in this machine.
 
 The LEDs are organized in chains by where they sit and by how the game uses them. There are two kinds:
 
-1. Playfield lights are single lights that stand for something in the game, such as a bumper or a score star. A component switches each of them. They share chains by location, which keeps the chains and their wiring short. A playfield light may take several LEDs in a row of its chain for more brightness. Each of those LEDs counts in the table above and in the [current ceiling](#current-ceiling).
-2. Ambient lights along the perimeter and in the ceiling act as strips. Effects run along a strip as a whole, so the game never needs to know which LED is which. Each strip forms a chain, since the three together hold 184 of the 241 LEDs.
+1. Playfield lights are single lights that stand for something in the game, such as a bumper or a score star. A component switches each of them. They share chains by location, which keeps the chains and their wiring short. A playfield light may take several LEDs in a row of its chain where they fit its insert better. Its LEDs share its color evenly, so it shines as bright as a light of one LED, unless the config gives it a larger share. Each of those LEDs counts in the table above. The [current ceiling](#current-ceiling) charges each LED with its light's share, so a light of three LEDs at the even share costs about what a light of one LED costs.
+2. Ambient lights along the perimeter and in the ceiling act as strips. Effects run along a strip as a whole, so the game never needs to know which LED is which. Each strip forms a chain, since the three together hold most of the LEDs.
 
-Chains A to C are the three ambient strips. Chain D covers the lower playfield, chain E the middle and chain F the upper playfield.
-
-The new lights without a chain get one once their positions are fixed.
-
-The locations of the **playfield action lights** are not yet decided. Their number is an estimate that plans for reserve.
+Chains A, B and D are the three ambient strips. Chain C covers the lower playfield. Chain E covers the middle and the shooter lane. Chain F covers the upper playfield and the scoop.
 
 > [!TODO]
 > Picture of the playfield with new light positions.
@@ -65,28 +60,37 @@ The perimeter segments lie in the transparent trenches along the side panels, li
 
 ## Current ceiling
 
-The strip's currents are [measured](../../research/Custom/sezo-ws2812b-strip.md). The colors were measured on a piece of two LEDs cut from it, the dark draw on the whole strip. At full brightness one LED draws 5.55 mA for red, 6.15 mA for green and 6.1 mA for blue, 17.8 mA for white. Its controller draws 0.42 mA even while the LED is dark. All 241 LEDs draw 0.1 A that way.
+The strip's currents are [measured](../../research/Custom/sezo-ws2812b-strip.md). The colors were measured on a piece of two LEDs cut from it, the dark draw on the whole strip. At full brightness one LED draws 5.55 mA for red, 6.15 mA for green and 6.1 mA for blue, 17.8 mA for white. Its controller draws 0.42 mA even while the LED is dark. All LEDs of the layout together draw 0.1 A that way.
 
 This machine is designed for power supplies which deliver 3 to 6 A. The [power design](../power/design.md#adapter) reserves 0.91 A for the permanent consumers, the Teensy with its SD card, the audio, the display, the IR board and the servo at rest. Without the solenoids, that leaves at least 2.09 A for the lighting.
 
-The adapter's rating is set in the [machine config](../../firmware/components/config.md). The [lighting driver](../../firmware/drivers/lighting.md) picks the matching profile from that setting at start-up. It computes the ambient lights' limit from the LEDs the config places, so the limit follows the layout. The table gives the limits of the planned layout. A brightness is FastLED's value from 0 to 255. The 3 A profile is the default and the fallback after any error.
+The adapter's rating is set in the [machine config](../../firmware/components/config.md). The [lighting driver](../../firmware/drivers/lighting.md) picks the matching profile from that setting at start-up. The 3 A profile is the default and the fallback after any error.
+
+The playfield lights stand for the game, so they get the current they ask for. The ambient lights share what the cap leaves. The [lamps component](../../firmware/components/lamps.md#brightness) works that out for every frame, from what the playfield shows in it and from the ambient lights' colors. A single color draws about a third of white, so it may shine brighter than white.
+
+The table gives the limits of the planned layout. Each playfield light shows the share of its color per LED that the [machine config](../../firmware/components/config.md) gives it, the even share by default. A brightness is FastLED's value from 0 to 255. A row for the ambient lights has all of them lit in one color.
 
 | | 3 A adapter | 6 A adapter |
 |---|---|---|
-| Perimeter LEDs lit | every second, 80 | all, 158 |
+| Perimeter LEDs lit | every second visible one | every visible one |
 | Playfield lights, brightness at most | 255 | 255 |
-| Ambient lights, brightness at most | 110 | 128 |
+| White ambient lights, playfield in full white | 190 | 128 |
+| Yellow ambient lights, playfield in full white | 255 | 195 |
+| Red, green or blue ambient lights, playfield in full white | 255 | 255 |
+| White ambient lights, playfield dark | 255 | 128 |
 | Cap | 2 A | 2.92 A |
 
-The playfield lights may reach full brightness. The ambient lights may reach the highest brightness value at which FastLED's sum for the whole layout at full white stays under the cap. They need no more than 128 in any case. Within these limits a game sets the brightness of both itself, as the [lamps component](../../firmware/components/lamps.md#brightness) describes. With the 6 A adapter the cap leaves room for three coils pulling at once. With the 3 A adapter the lighting at its cap leaves no room for a coil. A pull-in then draws past the adapter, as the power design describes.
+With the 6 A adapter every visible perimeter LED is lit, and a white one stays at 128 even where the cap leaves more. A perimeter strip then draws about as much as one with the 3 A adapter in full white. How warm a strip gets in its trench beyond that is not measured. A color that draws less than white may go as far beyond 128 as it takes to draw the same.
 
-Before each frame the lighting driver dims every light until FastLED's sum of the measured currents fits the cap. Inside the brightness limits above the whole layout stays under the cap, so the driver dims nothing in play.
+A game sets the most brightness of the playfield and of the ambient lights itself. With the 6 A adapter the cap leaves room for three coils pulling at once. With the 3 A adapter the lighting at its cap leaves no room for a coil. A pull-in then draws past the adapter, as the power design describes.
+
+Before each frame the lighting driver dims every light until FastLED's sum of the measured currents fits the cap. The ambient lights already keep to what the cap leaves, so the driver dims nothing in play.
 
 ## Circuit
 
 ![Lighting board: level shifter and chain outputs](lighting-schematic.svg)
 
-The lighting runs on two identical boards. The ambient board drives chains A to C, the perimeters and the ceiling. The playfield board drives chains D to F.
+The lighting runs on two identical boards. The ambient board drives chains A to C, the perimeters and the lower playfield. The playfield board drives chains D to F, the ceiling and the rest of the playfield.
 
 ### Level shifting
 
