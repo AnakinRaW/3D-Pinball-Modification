@@ -1,14 +1,14 @@
 // The studio's Lights tab on the firmware's lamps component, lighting driver and show player in
-// WebAssembly. The left panel lists the playground and the light shows of tools/arcade/lights. Below
-// the list it holds the playground's effect and its stack of running effects with a way into the LED
-// places, the strips' anchors of the LED places, or the tracks and steps of the open show with Undo,
-// Redo and Save. The stage shows the machine and, under it, the open show as a timeline with its YAML
-// beside it. The right panel holds the playground's clock and profile, the picked anchor, or the
+// WebAssembly. The left panel lists the playground, the calibration of the brightness and the
+// light shows of tools/arcade/lights, below the switch that plays what the tab shows on the connected
+// machine. Below the list it holds the playground's effect and its stack of running effects with a
+// way into the LED places, the strips' anchors of the LED places, or the tracks and steps of the open
+// show with Undo, Redo and Save. The stage shows the machine and, under it, the open show as a
+// timeline with its YAML beside it. The right panel holds the playground's clock and profile, the picked anchor, or the
 // properties of the step picked with the player's mistakes, and the current the machine draws. The
 // Screens tab runs on the same module.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ADAPTERS } from "../../../../model/current";
-import type { LightsModule } from "../../../../sim/lights";
 import { problemLine } from "../../../../sim/shows";
 import type { Model, State } from "../../../../state";
 import { CurrentReadout } from "../../../CurrentReadout";
@@ -19,14 +19,12 @@ import "./lights.css";
 import {
   adapter,
   advance,
-  ambientBrightness,
   cap,
   chains,
   ensureLoaded,
   FRAME_MS,
   lights,
   nowMs,
-  playfieldBrightness,
   running,
   setView,
   speed,
@@ -45,6 +43,7 @@ import {
   tried,
   triedSteps,
 } from "./Playground";
+import { calibrating, CalibrationPanel, closeCalibration, coilsPull, lightCalibration, openCalibration } from "./Calibration";
 import { addStep, applyChange, showOf } from "./show-edit";
 import {
   canRedo,
@@ -70,6 +69,8 @@ import {
   textWidth,
   undoShow,
 } from "./show-state";
+import { LiveSwitch } from "../../../machine/LiveSwitch";
+import { liveSource } from "./live";
 import { closePlaces, openPlaces, PlaceProps, placesChanged, PlacesList, placesOpen, redoPlaces, undoPlaces, usePlacePicks } from "./Places";
 import { ShowText } from "./ShowText";
 import { StepProps, setStepTarget } from "./StepProps";
@@ -85,6 +86,7 @@ const MAX_STEP_MS = 100; // a pass of the loop never advances the clock further,
 // pauses it, and the playground's effects leave the lamps until the playground opens again.
 export function openLightsFile(name: string | null): void {
   closePlaces();
+  closeCalibration();
   if (openShow.value === name) return;
   const m = lights.value;
   const fromPlayground = openShow.value === null;
@@ -124,6 +126,7 @@ function addDefaultStep(): void {
 
 export function LightsFiles({ model, state }: { model: Model; state: State }) {
   const [said, setSaid] = useState("");
+  const source = useMemo(() => liveSource(model), [model]);
   useUndoKeys(
     () => (placesOpen.value ? undoPlaces(state) : undoShow()),
     () => (placesOpen.value ? redoPlaces(state) : redoShow()),
@@ -135,11 +138,24 @@ export function LightsFiles({ model, state }: { model: Model; state: State }) {
   const m = lights.value;
   return (
     <aside class="list studio-controls lights-files">
+      <LiveSwitch source={source} />
       <h3>Files</h3>
       <ul class="lights-file-list">
         <li>
-          <button class={name === null ? "active" : ""} data-file="" onClick={() => openLightsFile(null)}>
+          <button class={name === null && !calibrating.value ? "active" : ""} data-file="" onClick={() => openLightsFile(null)}>
             Playground
+          </button>
+        </li>
+        <li>
+          <button
+            class={calibrating.value ? "active" : ""}
+            data-action="calibration"
+            onClick={() => {
+              openLightsFile(null);
+              openCalibration();
+            }}
+          >
+            Calibration
           </button>
         </li>
         {Object.keys(showTexts.value).map((n) => (
@@ -153,6 +169,8 @@ export function LightsFiles({ model, state }: { model: Model; state: State }) {
       </ul>
       {name === null && placesOpen.value ? (
         <PlacesList state={state} model={model} />
+      ) : calibrating.value ? (
+        <CalibrationPanel />
       ) : name === null ? (
         <>
           <div class="actions">
@@ -327,7 +345,7 @@ function Current({ model }: { model: Model }) {
           ))}
         </div>
       </div>
-      <CurrentReadout hw={model.hw} adapter={adapter.value} chains={chains.value} capBrightness={cap.value} nowMs={nowMs.value} clockRuns={running.value} />
+      <CurrentReadout hw={model.hw} adapter={adapter.value} chains={chains.value} capBrightness={cap.value} nowMs={nowMs.value} clockRuns={running.value} coilsHeld={calibrating.value && coilsPull.value} />
     </>
   );
 }
@@ -401,6 +419,7 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
       running.value = false;
       reloadShow();
     }
+    if (m && calibrating.value) lightCalibration(m);
     return parkShow;
   }, [m]);
   // a click on the machine sets the targets of the playground or of the step picked
@@ -409,7 +428,7 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
     seen.current = picked;
     const t = targetOf(model, picked);
     if (!t) return;
-    if (placesOpen.value) return;
+    if (placesOpen.value || calibrating.value) return;
     if (openShow.value === null) {
       pickPlaygroundTarget(t, shiftDown());
       return;
@@ -427,7 +446,7 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
           <PlaygroundStatus model={model} state={state} />
           {placesOpen.value ? (
             <PlaceProps state={state} model={model} />
-          ) : (
+          ) : calibrating.value ? null : (
             <>
               <h3>Add as step</h3>
               <AddAsStep />
@@ -456,39 +475,6 @@ export function LightsSide({ model, state }: { model: Model; state: State }) {
       )}
       <h3>Current</h3>
       <Current model={model} />
-    </div>
-  );
-}
-
-// The brightness of the playfield's lamps and of the ambient strips, as the machine's settings give it.
-// The sliders act on the module given, the studio's module where none is given. A module given as
-// null leaves them standing, disabled.
-export function LightsBrightness({ module }: { model?: Model; module?: Pick<LightsModule, "setBrightness"> | null }) {
-  const m = module === undefined ? lights.value : module;
-  if (!m && module === undefined) return null;
-  const slider = (label: string, field: string, value: number, set: (v: number) => void) => (
-    <label class="field">
-      <span>{label}</span>
-      <input
-        type="range"
-        data-field={field}
-        min={0}
-        max={1}
-        step={0.05}
-        value={value}
-        disabled={!m}
-        onInput={(e) => {
-          set(Number((e.target as HTMLInputElement).value));
-          m?.setBrightness(playfieldBrightness.value, ambientBrightness.value);
-        }}
-      />
-      <output>{Math.round(value * 100)} %</output>
-    </label>
-  );
-  return (
-    <div class="group lights-brightness">
-      {slider("Playfield", "playfield-brightness", playfieldBrightness.value, (v) => (playfieldBrightness.value = v))}
-      {slider("Ambient", "ambient-brightness", ambientBrightness.value, (v) => (ambientBrightness.value = v))}
     </div>
   );
 }

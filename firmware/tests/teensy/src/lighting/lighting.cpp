@@ -4,7 +4,7 @@
 //   begin      without configure(), the driver starts on the 3 A profile and no chain
 //   counts     lighting.leds sets each chain's LEDs, dark, within its bound, once
 //   colors     the LEDs show pure colors and a rainbow, undimmed (asks at the bench)
-//   limits     the LEDs step down to the profile's ambient brightness (asks at the bench)
+//   limits     the LEDs step down to the 6 A profile's white limit (asks at the bench)
 //   cap        a cap the LEDs exceed dims them by the amount the program computes
 //   layout-3a  the whole light layout at the 3 A limits stays under the 3 A cap, in memory
 //   layout-6a  the same at 6 A
@@ -23,6 +23,7 @@
 #pragma GCC diagnostic push
 #include <FastLED.h>
 #pragma GCC diagnostic pop
+#include "components/ambient-budget.h"
 #include "drivers/lighting.h"
 #include "test-drivers.h"
 #include "test-harness.h"
@@ -31,15 +32,26 @@ constexpr uint16_t BENCH_LEDS = 3;   // the LEDs on chain A at the bench
 
 // a cap that the bench LEDs at full white exceed, so the driver has to dim them
 constexpr uint32_t BENCH_CAP_MA = 40;
-// design.md, Light layout: the playfield action lights, which have no chain
-constexpr uint16_t ACTION_LIGHTS = 20;
-// the chains of the layout tests: the driver's chains and the action lights as one more
-constexpr uint8_t LAYOUT_CHAINS = Lighting::CHAINS + 1;
 // design.md, Light layout: the LEDs planned on chains A to F
-constexpr uint16_t LAYOUT_LEDS[Lighting::CHAINS] = {79, 79, 26, 21, 9, 7};
+constexpr uint16_t LAYOUT_LEDS[Lighting::CHAINS] = {79, 79, 28, 26, 20, 12};
 constexpr uint16_t LAYOUT_ROOM = 79;      // the longest of them, a perimeter
 constexpr uint8_t PERIMETER_CHAINS = 2;   // A and B
-constexpr uint8_t AMBIENT_CHAINS = 3;     // A to C, the perimeters and the ceiling
+constexpr uint8_t CEILING_CHAIN = 3;      // D
+// config.yml: the hidden stretch of each perimeter, its first LED and its count
+constexpr uint16_t HIDDEN[PERIMETER_CHAINS][2] = {{43, 19}, {50, 15}};
+// config.yml: the playfield's lamps of several LEDs. Every other LED is a lamp by itself.
+struct LayoutLamp {
+    uint8_t chain;
+    uint8_t first;
+    uint8_t leds;
+    bool full;   // whether each LED shows the full color, by led_shares
+};
+constexpr LayoutLamp LAYOUT_LAMPS[] = {
+    {2, 2, 2, false},  {2, 4, 3, true},  {2, 7, 2, false},  {2, 9, 2, false},  {2, 11, 2, false},
+    {2, 13, 2, false}, {2, 15, 3, true}, {2, 18, 2, false}, {2, 20, 2, false}, {2, 22, 2, false},
+    {2, 24, 2, false}, {4, 0, 3, false}, {4, 4, 3, false},  {4, 7, 3, false},  {4, 10, 3, false},
+    {5, 3, 2, false},  {5, 5, 2, false}, {5, 7, 2, false},  {5, 10, 2, false}};
+constexpr uint8_t THINNED_LEDS = 3;   // lamps.md: a lamp of so many lights every second at 3 A
 constexpr uint32_t HOLD_MS = 2000;
 // counts: a chain asked for more LEDs than the bound allows
 constexpr uint16_t ABOVE_BOUND_LEDS = Lighting::MAX_CHAIN_LEDS + 1;
@@ -77,7 +89,7 @@ static Lighting fresh;   // begin: never configured
 // stays under a third of the cap. A driver keeps its frame on the heap from its first start, so the
 // two tests share this driver and its frame.
 static Lighting longChain;
-static CRGB layout[LAYOUT_CHAINS][LAYOUT_ROOM];
+static CRGB layout[Lighting::CHAINS][LAYOUT_ROOM];
 
 // Asks a person and waits for y or n. The LEDs keep what they show meanwhile.
 static void ask(const char* question) {
@@ -109,8 +121,9 @@ static bool begun() {
 }
 
 static bool sameProfile(const Profile& a, const Profile& b) {
-    return a.perimeterStep == b.perimeterStep && a.ambientMax == b.ambientMax &&
-           a.playfieldMax == b.playfieldMax && a.capMa == b.capMa;
+    return a.perimeterStep == b.perimeterStep && a.ambientWhite == b.ambientWhite &&
+           a.fewerLampLeds == b.fewerLampLeds && a.playfieldMax == b.playfieldMax &&
+           a.capMa == b.capMa;
 }
 
 static void fillBench(const CRGB& color) {
@@ -247,8 +260,8 @@ static void testBegin() {
 }
 
 // counts: chain F configured above the bound holds the bound's LEDs, all dark, and the other
-// chains hold none. A second configure() and begin() keep the chains of the first. Nothing is
-// shown.
+// chains hold none. The colors may draw the cap less the dark draw of those LEDs. A second
+// configure() and begin() keep the chains of the first. Nothing is shown.
 static void testCounts() {
     Lighting::Settings settings;
     settings.leds[RAMP_CHAIN] = ABOVE_BOUND_LEDS;
@@ -272,6 +285,14 @@ static void testCounts() {
             test::fail(seen, "every LED dark");
             return;
         }
+    }
+    const uint32_t roomMw =
+        Lighting::PROFILE_3A.capMa * Lighting::VOLTS - Lighting::MAX_CHAIN_LEDS * Lighting::DARK_MW;
+    if (longChain.colorRoomMw() != roomMw) {
+        snprintf(seen, sizeof seen, "%lu mW for the colors", longChain.colorRoomMw());
+        snprintf(wanted, sizeof wanted, "%lu mW", roomMw);
+        test::fail(seen, wanted);
+        return;
     }
     for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
         if (c != RAMP_CHAIN && (longChain.leds(c) != 0 || longChain.chain(c) != nullptr)) {
@@ -311,28 +332,29 @@ static void testColors() {
         "different colors of the rainbow?");
 }
 
-// limits: white at the profile's playfield brightness, then at its ambient brightness, then the
-// perimeter pattern of the profile at the ambient brightness.
+// limits: white at the profile's playfield brightness, then at the brightness the 6 A profile
+// allows a white ambient LED, then the perimeter pattern of the driver's 3 A profile at it.
 static void testLimits() {
     if (!begun()) {
         return;
     }
     const Profile& p = lighting.profile();
+    const uint8_t ambientWhite = Lighting::PROFILE_6A.ambientWhite;
     fillBench(CRGB(CRGB::White).nscale8(p.playfieldMax));
     if (!showUnlimited("the playfield brightness")) {
         return;
     }
-    fillBench(CRGB(CRGB::White).nscale8(p.ambientMax));
+    fillBench(CRGB(CRGB::White).nscale8(ambientWhite));
     if (!showUnlimited("the ambient brightness")) {
         return;
     }
     CRGB* leds = lighting.chain(0);
     for (uint16_t i = 0; i < BENCH_LEDS; ++i) {
-        leds[i] = i % p.perimeterStep == 0 ? CRGB(CRGB::White).nscale8(p.ambientMax) : CRGB::Black;
+        leds[i] = i % p.perimeterStep == 0 ? CRGB(CRGB::White).nscale8(ambientWhite) : CRGB::Black;
     }
     lighting.show();
     Serial.printf("the profile: playfield %u, ambient %u of 255, perimeter step %u\n",
-                  p.playfieldMax, p.ambientMax, p.perimeterStep);
+                  p.playfieldMax, ambientWhite, p.perimeterStep);
     ask("Did the white LEDs step down to under half their brightness, and do now only "
         "the first and the third light?");
 }
@@ -383,24 +405,82 @@ static void testCap() {
     test::pass();
 }
 
-// layout: the whole light layout at full white within one profile's limits, with the action
-// lights at the playfield brightness, stays under the profile's cap in FastLED's sum, so the
-// driver dims nothing. The action lights have no chain, so the test sums the layout with
-// FastLED's public power functions.
-static void testLayout(const Profile& p) {
-    uint16_t counts[LAYOUT_CHAINS];
-    CRGB* chains[LAYOUT_CHAINS];
-    for (uint8_t c = 0; c < LAYOUT_CHAINS; ++c) {
-        counts[c] = c < Lighting::CHAINS ? LAYOUT_LEDS[c] : ACTION_LIGHTS;
-        chains[c] = layout[c];
-        for (uint16_t i = 0; i < counts[c]; ++i) {
-            const bool ambient = c < AMBIENT_CHAINS;
-            const bool lit = c >= PERIMETER_CHAINS || i % p.perimeterStep == 0;
-            const uint8_t brightness = ambient ? p.ambientMax : p.playfieldMax;
-            layout[c][i] = lit ? CRGB(CRGB::White).nscale8(brightness) : CRGB::Black;
+// Gets whether a chain of the layout is an ambient strip.
+static bool ambientChain(uint8_t c) {
+    return c < PERIMETER_CHAINS || c == CEILING_CHAIN;
+}
+
+// Gets whether an LED of an ambient strip lights: every one of the ceiling, and of a perimeter
+// every perimeterStep-th visible one.
+static bool ambientLit(const Profile& p, uint8_t c, uint16_t i) {
+    if (c >= PERIMETER_CHAINS) {
+        return true;
+    }
+    const uint16_t first = HIDDEN[c][0];
+    const uint16_t behind = first + HIDDEN[c][1];
+    if (i >= first && i < behind) {
+        return false;
+    }
+    return (i < first ? i : i - HIDDEN[c][1]) % p.perimeterStep == 0;
+}
+
+// Gets the scale of a playfield LED of the layout at the playfield brightness, as the lamps
+// component gives it: its share of its lamp's color, rounded, or 0 where the profile leaves it
+// dark.
+static uint8_t playfieldScale(const Profile& p, uint8_t c, uint16_t i) {
+    for (const LayoutLamp& l : LAYOUT_LAMPS) {
+        if (l.chain != c || i < l.first || i >= l.first + l.leds) {
+            continue;
+        }
+        const uint8_t step = p.fewerLampLeds && l.leds >= THINNED_LEDS ? 2 : 1;
+        if ((i - l.first) % step != 0) {
+            return 0;
+        }
+        const uint8_t lit = (l.leds + step - 1) / step;
+        return l.full ? p.playfieldMax : uint8_t(float(p.playfieldMax) / float(lit) + 0.5f);
+    }
+    return p.playfieldMax;
+}
+
+// Gets the brightness the lamps component gives the ambient lights of the layout, all of them in
+// white beside a playfield in full white.
+static uint8_t ambientWhite(const Profile& p) {
+    constexpr ambient::LedDraw LED = {Lighting::RED_MW, Lighting::GREEN_MW, Lighting::BLUE_MW};
+    uint32_t leds = 0;
+    uint32_t lit = 0;
+    uint32_t steps = 0;
+    for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
+        leds += LAYOUT_LEDS[c];
+        for (uint16_t i = 0; i < LAYOUT_LEDS[c]; ++i) {
+            if (ambientChain(c)) {
+                lit += ambientLit(p, c, i) ? 1 : 0;
+            } else {
+                steps += playfieldScale(p, c, i);
+            }
         }
     }
-    const Demand demand = demandOf(chains, counts, LAYOUT_CHAINS);
+    const uint32_t playfieldMw = (steps * LED.whiteMw() + ambient::FULL - 1) / ambient::FULL;
+    const uint32_t roomMw = p.capMa * Lighting::VOLTS - leds * Lighting::DARK_MW - playfieldMw;
+    const uint8_t all = ambient::brightness(roomMw, lit * LED.whiteMw());
+    return all < p.ambientWhite ? all : p.ambientWhite;
+}
+
+// layout: the whole light layout at full white, each playfield LED at its share of its lamp's color
+// and the ambient lights at what the cap leaves them, stays under the profile's cap in FastLED's
+// sum, so the driver dims nothing.
+static void testLayout(const Profile& p) {
+    const uint8_t white = ambientWhite(p);
+    CRGB* chains[Lighting::CHAINS];
+    for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
+        chains[c] = layout[c];
+        for (uint16_t i = 0; i < LAYOUT_LEDS[c]; ++i) {
+            const uint8_t scale = !ambientChain(c)      ? playfieldScale(p, c, i)
+                                  : ambientLit(p, c, i) ? white
+                                                        : 0;
+            layout[c][i] = CRGB(CRGB::White).nscale8_video(scale);
+        }
+    }
+    const Demand demand = demandOf(chains, LAYOUT_LEDS, Lighting::CHAINS);
     const uint32_t capMw = p.capMa * Lighting::VOLTS;
     const uint32_t fullMw = demandMw(demand, 255);
     Serial.printf("the layout: %lu mA at 5 V, of which %lu mA fixed, under a cap of %lu mA\n",
@@ -417,25 +497,12 @@ static void testLayout(const Profile& p) {
     test::pass();
 }
 
-// Gets an adapter's profile for the whole light layout, the action lights included.
-static Profile layoutProfile(uint8_t adapterA) {
-    ambient::Layout layout;
-    layout.leds = ACTION_LIGHTS;
-    for (const uint16_t n : LAYOUT_LEDS) {
-        layout.leds += n;
-    }
-    layout.perimeterLeft = LAYOUT_LEDS[0];
-    layout.perimeterRight = LAYOUT_LEDS[1];
-    layout.ceiling = LAYOUT_LEDS[2];
-    return Lighting::profileFor(adapterA, layout);
-}
-
 static void testLayout3a() {
-    testLayout(layoutProfile(Lighting::ADAPTER_MIN_A));
+    testLayout(Lighting::PROFILE_3A);
 }
 
 static void testLayout6a() {
-    testLayout(layoutProfile(Lighting::ADAPTER_MAX_A));
+    testLayout(Lighting::PROFILE_6A);
 }
 
 // Shows the next frame once the last has gone out. Reports a failure and returns false where

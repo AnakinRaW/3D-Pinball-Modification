@@ -28,6 +28,18 @@ def home_of(path) -> pathlib.Path:
         return path.parent
 
 _LOADED: dict = {}
+# the machine config, which a model reads its counts from
+CONFIG = "firmware/src/resources/config.yml"
+
+
+def machine_config() -> dict:
+    """The machine config of the checkout, or of the revision whose models are being loaded."""
+    try:
+        import yaml
+    except ImportError as e:
+        raise ImportError(f"a model reads {CONFIG}, which needs PyYAML: "
+                          "python -m pip install pyyaml") from e
+    return yaml.safe_load((ROOT / CONFIG).read_text(encoding="utf-8"))
 
 
 def load_model(path: pathlib.Path) -> Model:
@@ -104,11 +116,11 @@ def values_at(ref: str) -> dict[str, dict]:
     """
     global ROOT, MODELS, _LOADED
     try:
-        names = subprocess.run(["git", "ls-tree", "-r", "-z", "--name-only", ref, "--", "docs", "model"],
+        names = subprocess.run(["git", "ls-tree", "-r", "-z", "--name-only", ref, "--", "docs", "model", CONFIG],
                                cwd=ROOT, capture_output=True, text=True, check=True).stdout
         files = {n: subprocess.run(["git", "show", f"{ref}:{n}"], cwd=ROOT,
                                    capture_output=True, check=True).stdout
-                 for n in names.split("\0") if n.endswith(".py")}
+                 for n in names.split("\0") if n.endswith(".py") or n == CONFIG}
     except (subprocess.CalledProcessError, FileNotFoundError):
         return {}
     here = ROOT, MODELS, _LOADED

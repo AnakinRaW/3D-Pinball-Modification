@@ -8,60 +8,63 @@ lighting:
 backlight:
   brightness: 1
 
-# A provisional layout from the light layout of docs/parts/lighting/design.md: the places of the
-# LEDs on their chains follow once the layout is final, and the action lights once they are placed.
+# The light layout of docs/parts/lighting/design.md: the places of the LEDs on their chains.
 # The perimeters' heights follow the drawing in assets/playfield/.
 lamps:
   perimeter_left:  { chain: A, leds: 79, gaps: [[43, 19]], heights: [[0, 1], [18, 64], [24, 101], [25, 106], [26, 111], [27, 117], [28, 122], [35, 162], [36, 168], [40, 192], [41, 197], [42, 204], [62, 327], [63, 333], [64, 340], [65, 346], [66, 352], [67, 358], [68, 363], [69, 368], [70, 373], [71, 378], [72, 382], [73, 385], [74, 388], [75, 390], [76, 391], [77, 393], [78, 393]] }
   perimeter_right: { chain: B, leds: 79, gaps: [[50, 15]], heights: [[0, 0], [18, 60], [25, 102], [26, 107], [27, 112], [28, 119], [29, 123], [36, 163], [37, 169], [40, 188], [41, 193], [43, 205], [47, 227], [49, 231], [64, 323], [65, 329], [66, 335], [67, 341], [68, 347], [70, 358], [71, 364], [72, 369], [73, 374], [75, 382], [77, 388], [78, 391]] }
-  ceiling:         { chain: C, leds: 26 }
+  ceiling:         { chain: D, leds: 26 }
   playfield_lower:
-    chain: D
-    leds: 21
+    chain: C
+    leds: 28
     lamps:
-      star_1000: 0
-      star_100: 1
-      star_800: 2
-      star_900: 3
-      star_600: 4
-      star_700: 5
-      star_400: 6
-      star_500: 7
-      star_200: 8
-      star_300: 9
-      drain: 10
-      shooter_1: 11
-      shooter_2: 12
-      shooter_3: 13
-      shooter_4: 14
-      shooter_5: 15
-      shooter_6: 16
-      inlane_left_outer: 17
-      inlane_left_inner: 18
-      inlane_right_inner: 19
-      inlane_right_outer: 20
+      inlane_right_outer: 0
+      inlane_right_inner: 1
+      star_900: [2, 3]
+      star_1000: [4, 5, 6]
+      star_800: [7, 8]
+      star_600: [9, 10]
+      star_400: [11, 12]
+      star_200: [13, 14]
+      drain: [15, 16, 17]
+      star_100: [18, 19]
+      star_300: [20, 21]
+      star_500: [22, 23]
+      star_700: [24, 25]
+      inlane_left_inner: 26
+      inlane_left_outer: 27
   playfield_middle:
     chain: E
-    leds: 9
+    leds: 20
     lamps:
-      arrow_left_outer: 0
-      arrow_left_inner: 1
-      arrow_center: 2
-      arrow_right: 3
-      scoop: 4
-      target_left: [5, 6]
-      target_right: [7, 8]
+      arrow_left_outer: [0, 1, 2]
+      target_left: 3
+      arrow_left_inner: [4, 5, 6]
+      arrow_center: [7, 8, 9]
+      arrow_right: [10, 11, 12]
+      target_right: 13
+      shooter_1: 14
+      shooter_2: 15
+      shooter_3: 16
+      shooter_4: 17
+      shooter_5: 18
+      shooter_6: 19
   playfield_upper:
     chain: F
-    leds: 7
+    leds: 12
     lamps:
-      top_lane_1: 0
+      top_lane_3: 0
       top_lane_2: 1
-      top_lane_3: 2
-      insert_1: 3
-      insert_2: 4
-      insert_3: 5
-      insert_4: 6
+      top_lane_1: 2
+      insert_2: [3, 4]
+      insert_4: [5, 6]
+      insert_3: [7, 8]
+      scoop: 9
+      insert_1: [10, 11]
+  # The large inserts light each of their LEDs in the full color, the others share it evenly.
+  led_shares:
+    drain: 1
+    star_1000: 1
   # Each group lists its lamps in the order a run takes them.
   groups:
     stars: [star_100, star_200, star_300, star_400, star_500, star_600, star_700, star_800, star_900, star_1000]

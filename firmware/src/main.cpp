@@ -52,6 +52,7 @@
 #include "host/host-lights.h"
 #include "host/host-screens.h"
 #include "host/ir-recorder.h"
+#include "host/live-lights.h"
 #include "host/main-helpers.h"
 #include "host/operator-test.h"
 #include "host/replay-recorder.h"
@@ -238,6 +239,20 @@ static HostScreens screens(host, screen, files, storage, config, sounds, touch, 
 static bool replaysOn() {
     return screens.replays();
 }
+
+/// Gets what has the lights, nullptr while a computer may play its colors on them.
+static const char* lightsTaken() {
+    if (!host.ready()) {
+        return "the boot film plays";
+    }
+    if (host.testing()) {
+        return "the operator test runs";
+    }
+    return host.game() != nullptr ? "a game runs" : nullptr;
+}
+
+/// The computer's colors, whose frame lies in RAM2. The constructor runs at the start.
+DMAMEM static LiveLights liveLights(lighting, usbPort, lightsTaken);
 
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
 /// which the firmware does not use.
@@ -445,6 +460,9 @@ static void runMainTask(void*) {
     if (!commands.add(StatusLines::PREFIX, statusLines)) {
         logWarning("main", "the status lines take no command from the computer");
     }
+    if (!commands.add(LiveLights::PREFIX, liveLights)) {
+        logWarning("main", "the lights take no colors from the computer");
+    }
     // A computer follows the running game through the replay the recorder writes.
     static ReplayWatch replayWatch(replays, usbPort, replayWatchQueue, sizeof replayWatchQueue);
     if (!commands.add(ReplayWatch::PREFIX, replayWatch)) {
@@ -536,7 +554,9 @@ static void runMainTask(void*) {
         replays.update();
         replayWatch.update();
         screen.render();
-        lamps.update(nowUs());
+        if (!liveLights.update(nowUs())) {
+            lamps.update(nowUs());
+        }
         sendDebugLog();
         yield();
         watchdog.check();

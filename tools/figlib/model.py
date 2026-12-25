@@ -12,7 +12,7 @@ import re
 import sys
 
 from .quantities import Q, as_q
-from .repo import home_of, model_named
+from .repo import home_of, machine_config, model_named
 
 
 # `graph` is a reading off a plotted curve, which the sheet's text never prints
@@ -51,6 +51,7 @@ class Fig:
     free: frozenset = frozenset()     # the model file's own names an expression formula reads
     tracks: tuple = ()                # extremes a bound takes on purpose, because what it is
                                       # compared with moves with the same input
+    column: str | None = None         # the heading of its column, where a row holds several
 
 
 def _formula_text(src: str) -> str | None:
@@ -216,7 +217,7 @@ class Model:
         self.skipped: list = []       # (path, heading, why) of sections of its documents it leaves out
         self.named: dict = {}         # designators of other boards and modules, with why
         self.ranges: list = []        # (nominal, low, high) of a quantity that varies
-        self.coded: list = []         # (key, path, name, unit) of a figure a source file holds
+        self.coded: list = []         # (key, path, name, unit, write) of a figure a source file holds
         self.path: pathlib.Path | None = None
         self.pin_data: PinData | None = None
         self._blocks: list[dict] = []
@@ -230,6 +231,10 @@ class Model:
         path = lambda p: (here / p).resolve()
         return cls(name, path(document), section, until,
                    [path(d) for d in drawings], [path(d) for d in documents])
+
+    def config(self) -> dict:
+        """The machine config, firmware/src/resources/config.yml, for the inputs it settles."""
+        return machine_config()
 
     def declarers(self):
         """What a model file declares with: fig, then an input of each kind, in the order
@@ -311,11 +316,12 @@ class Model:
         return self._add(Fig(key, "", "derived", fn=lambda x: Q.of(x.to(unit), ""),
                              deps=(of,), stated=False, body=f"{of} as a number of {unit}"))
 
-    def in_code(self, key, *, file, name, unit):
+    def in_code(self, key, *, file, name, unit, write=False):
         """The figure `key` as a constant of a source file, a bare number of `unit`. `name` is
         the constant, as in `RED_MW`, or one value of a brace initializer, as in `PROFILE_3A[3]`
-        for the fourth. `file` reads from the repository root."""
-        self.coded.append((key, file, name, unit))
+        for the fourth. `file` reads from the repository root. With `write`, --write puts a
+        whole number there, for a test that holds the design's figures."""
+        self.coded.append((key, file, name, unit, write))
 
     # -- the pins, which the board's model alone declares ------------------
     def _pins(self) -> PinData:
@@ -393,18 +399,18 @@ class Model:
         return f
 
     def input(self, key, value, unit, *, kind, src=None, sheet=None, group=_UNSET,
-              label=None, section=_UNSET, tol_units=1.0, stated=_UNSET):
+              label=None, section=_UNSET, tol_units=1.0, stated=_UNSET, column=None):
         group, section, stated = self._placed(group, section, stated, False)
         if kind not in KINDS or kind == "derived":
             raise ValueError(f"input kind must be one of {KINDS[:-1]}, got {kind!r}")
         if kind in ("datasheet", "graph") and not src:
             raise ValueError(f"{key}: a datasheet input needs its src")
         f = Fig(key, unit, kind, group, label, section, src, sheet, tol_units,
-                value=Q.of(value, unit), stated=stated)
+                value=Q.of(value, unit), stated=stated, column=column)
         return self._add(f)
 
     def fig(self, key, unit, formula, prints=None, *, moves="", group=_UNSET, label=None,
-            section=_UNSET, tol_units=1.0, stated=_UNSET, tracks=""):
+            section=_UNSET, tol_units=1.0, stated=_UNSET, tracks="", column=None):
         """A derived figure.
 
         formula  a Python expression over the keys it rests on, or, for a formula that
@@ -412,6 +418,7 @@ class Model:
         prints   "down" for a bound the document prints at or below the value, "up" for
                  one it prints at or above
         moves    the inputs it rises with as +key and falls with as -key, "+r_pd -i_led"
+        column   the heading of the table column that states it, where a row states several
         tracks   extremes of a range a bound takes on purpose, "v_out_max", because the
                  quantity it is compared with moves with the same input
         """
@@ -440,7 +447,7 @@ class Model:
         return self._add(Fig(key, unit, "derived", group, label, section, None, None,
                              tol_units, rises, falls, fn=fn, deps=deps, stated=stated,
                              prints=prints, body=body, free=free,
-                             tracks=tuple(tracks.split())))
+                             tracks=tuple(tracks.split()), column=column))
 
     def invariant(self, description, check):
         """A relation that has to hold whatever the formulas are: an expression over the

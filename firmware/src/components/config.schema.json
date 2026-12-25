@@ -202,6 +202,25 @@
             "items": { "type": "string" }
           }
         },
+        "led_shares": {
+          "type": "object",
+          "description": "Playfield lamps whose LEDs each show more than an even share of the lamp's color, such as a large insert. A lamp missing here gives each of its n LEDs 1/n, so inserts of one size look equally bright.",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The share of the lamp's color each of its LEDs shows, from 0 to 1. 1 lights every LED in the full color."
+          }
+        },
+        "leds_3a": {
+          "type": "object",
+          "description": "The LEDs of a playfield lamp that light with the 3 A adapter, which share the lamp's color. A lamp missing here lights every second LED from its first where it has three or more, and all of them where it has fewer. The 6 A adapter lights every LED.",
+          "additionalProperties": {
+            "type": "array",
+            "description": "The LEDs that light, by the numbers the lamp's entry gives them.",
+            "items": { "type": "integer", "minimum": 0, "maximum": 159 }
+          }
+        },
         "playfield_brightness": {
           "type": ["number", "null"],
           "default": 1,
@@ -214,7 +233,7 @@
           "default": 1,
           "minimum": 0,
           "maximum": 1,
-          "description": "The brightness of the perimeters and the ceiling, from 0 for dark to 1 for full. The lighting driver lowers it further where the adapter's current requires."
+          "description": "The brightness of the perimeters and the ceiling, from 0 for dark to 1 for full. Each frame lowers it further where the adapter's current requires, which a color that draws less than white seldom does."
         }
       }
     },

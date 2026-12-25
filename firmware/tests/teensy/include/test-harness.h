@@ -72,6 +72,12 @@ Answer ask(const char* question, uint32_t timeoutMs);
 bool check(const char* tag, uint32_t count, uint32_t& good, uint32_t& total, uint32_t& lost,
            uint32_t timeoutMs);
 
+// Prints the FRAMES line, on which the runner takes the LEDs with LIGHTS LIVE, sends count frames
+// as fast as it can and then falls silent. The test passes the port's bytes to the live lights.
+// Frames are numbered from 1. The first LED holds the number, red its highest byte, and byte i of
+// frame n behind that LED holds (31 n + 7 i) mod 251.
+void frames(uint32_t count);
+
 // Prints the RESTART line and leaves the restart to the test, which waits for it to come by itself,
 // such as from the watchdog. The runner then sends "resume <test>", as after restart().
 void restartComing();

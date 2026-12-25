@@ -342,3 +342,7 @@
 .lights-step h3 {
   margin: 0;
 }
+
+[data-action="save-levels"] {
+  margin-top: 12px;
+}

@@ -19,7 +19,7 @@ from .pins import PIN_TABLE, pass_moved_pins, pass_pins, run_pins, write_pins
 from .repo import find_models, load_model, model_file, rel, values_at
 from .report import Report, listing, status
 from .wiring import run_wiring
-from .write import pass_write
+from .write import pass_write, write_code
 
 
 @dataclasses.dataclass
@@ -100,13 +100,14 @@ def _write(run: Run) -> int:
     rep = run.rep
     written = pass_write(run.model, run.tokens, rep)
     written += write_part_list(run.model, rep)
+    written += write_code(run.model, rep)
     write_sums(run.model, rep)
     if rep.count("unplaced") and run.model.name not in values_at(run.args.base):
         rep.note(f"{run.args.base} holds no {run.model.name} model this figcheck can "
                  f"evaluate, so each figure was looked for by its new value alone")
     pins_written = 0 if run.whole else write_pins(run.own, rep)
     print(f"{written} figure{'' if written == 1 else 's'} written into the "
-          f"document and the drawings"
+          f"document, the drawings and the tests"
           + (f", {pins_written} pin{'' if pins_written == 1 else 's'} from "
              f"{rel(PIN_TABLE)}" if pins_written else "")
           + "."
