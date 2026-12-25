@@ -16,7 +16,7 @@ import { sources } from "../../../../sources";
 import { nowUs, spanUs, type LoggedEvent } from "../../../../sim/feed";
 import { COIL_PARTS, ROTOR_STEPS, partEvent } from "../../../../sim/host";
 import type { LayoutModule } from "../../../../sim/layouts";
-import { drawingColors, fillSkipped, loadLights, readChains } from "../../../../sim/lights";
+import { drawingColors, loadLights, readChains, spreadSkipped } from "../../../../sim/lights";
 import type { LiveClock } from "../../../../sim/live";
 import { drawSeed, readSetup, settingsText, type BallPlace, type Recording, type RunSetup, type VirtualFeature } from "../../../../sim/recording";
 import { CHUNK_MS, GAME_STAGES, Recorder, ballAt, runFast, runToGame, startPlayback, virtualSum, type RunModule } from "../../../../sim/run";
@@ -425,7 +425,7 @@ function show(m: SimulateModule, model: Model, state: Pick<State, "glow" | "game
   const now = m.nowMs();
   if ([...flashed.value.values()].some((until) => until <= now)) flashed.value = new Map([...flashed.value].filter(([, until]) => until > now));
   const { pf, hw } = model;
-  state.glow.value = fillSkipped(drawingColors(pf, hw, readChains(m)), pf, hw, m.profile().perimeterStep);
+  state.glow.value = spreadSkipped(drawingColors(pf, hw, readChains(m)), pf, hw, m.profile().perimeterStep);
 }
 
 // Runs the machine for ms of simulated time, a pass for each millisecond, and hands the views what

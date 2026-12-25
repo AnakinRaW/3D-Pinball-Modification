@@ -12,7 +12,7 @@ import { CardLink } from "../src/link/card-link";
 import { lightsOptions } from "../src/sim/lights";
 import { openPort } from "../src/link/web-serial";
 import { LinkPill } from "../src/ui/machine/LinkPill";
-import { changedLines } from "../src/ui/machine/pages/Config";
+import { changedLines } from "../src/ui/machine/config-text";
 import { MachineView, open } from "../src/ui/machine/Machine";
 import {
   addLine,
@@ -108,6 +108,7 @@ describe("the rail", () => {
       "Memory card",
       "Toggle",
       "config.yml",
+      "Lamps",
       "Game settings",
       "Files",
       "Log files",
@@ -489,7 +490,7 @@ describe("a program with the card service", () => {
     const field = $("[data-input=send]") as HTMLInputElement;
     const list = document.getElementById(field.getAttribute("list")!)!;
     const offered = [...list.querySelectorAll("option")];
-    expect(offered.map((o) => o.value)).toEqual(["TEST WATCH", "TEST STOP", "TEST OPEN ", "TEST PRESS ", "TEST CLOSE", "STATUS WATCH", "STATUS STOP"]);
+    expect(offered.map((o) => o.value)).toEqual(["TEST WATCH", "TEST STOP", "TEST OPEN ", "TEST PRESS ", "TEST CLOSE", "STATUS WATCH", "STATUS STOP", "LIGHTS LIVE", "LIGHTS STOP"]);
     expect(offered.every((o) => o.label.length > 0)).toBe(true);
     expect(offered.some((o) => o.value.startsWith("CARD"))).toBe(false);
     // the hint names the command the typed line belongs to, with its values and what it does

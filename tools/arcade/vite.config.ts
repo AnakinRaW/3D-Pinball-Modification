@@ -7,6 +7,7 @@ import { gameFiles } from "./server/game-files.ts";
 import { layoutFiles } from "./server/layout-files.ts";
 import { ledPlaces } from "./server/led-places.ts";
 import { lightFiles } from "./server/light-files.ts";
+import { machineConfig } from "./server/machine-config.ts";
 import { teensyRelay } from "./server/teensy-relay.ts";
 
 // The app reads the drawing, the feature texts and the README from the repository, two folders up.
@@ -21,7 +22,7 @@ function commit(): string {
 }
 
 export default defineConfig({
-  plugins: [preact(), teensyRelay(), layoutFiles(join(repoRoot, "firmware/src/resources")), lightFiles(join(repoRoot, "tools/arcade/lights")), ledPlaces(join(repoRoot, "tools/arcade/config/led-places.json")), gameFiles(join(repoRoot, "games"))],
+  plugins: [preact(), teensyRelay(), layoutFiles(join(repoRoot, "firmware/src/resources")), lightFiles(join(repoRoot, "tools/arcade/lights")), machineConfig(join(repoRoot, "firmware/src/resources/config.yml")), ledPlaces(join(repoRoot, "tools/arcade/config/led-places.json")), gameFiles(join(repoRoot, "games"))],
   define: { __COMMIT__: JSON.stringify(commit()) },
   // relative paths, so the built page opens from any folder
   base: "./",

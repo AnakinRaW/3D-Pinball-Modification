@@ -63,12 +63,12 @@ const EFFECTS: { kind: Kind; label: string }[] = [
   { kind: "alternate", label: "Alternate" },
   { kind: "off", label: "Off" },
 ];
-const SWATCHES = ["#ff0000", "#ff7800", "#ffd000", "#00ff00", "#00e0ff", "#0000ff", "#a000ff", "#ffffff"];
+export const SWATCHES = ["#ff0000", "#ff7800", "#ffd000", "#00ff00", "#00e0ff", "#0000ff", "#a000ff", "#ffffff"];
 // the colors a .lights file names, Color in firmware/src/components/lamp-effects.h
 const NAMED: Record<string, string> = { "#000000": "black", "#ffffff": "white", "#ff0000": "red", "#00ff00": "green", "#0000ff": "blue", "#ff7800": "amber" };
 
-const rgb = (h: string) => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) });
-const toPaint = (c: PaintChoice): Paint => (c.source === "color" ? rgb(c.color) : c.source === "below" ? { none: true } : { palette: c.source, by: c.by });
+export const toRgb = (h: string) => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) });
+const toPaint = (c: PaintChoice): Paint => (c.source === "color" ? toRgb(c.color) : c.source === "below" ? { none: true } : { palette: c.source, by: c.by });
 // a palette's name as a .lights file writes it, rainbow_stripe for rainbowStripe
 const fileName = (p: string) => p.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 const paintValue = (c: PaintChoice): Value =>
@@ -165,6 +165,17 @@ export function hidePlayground(m: LightsModule): void {
 }
 export function showPlayground(m: LightsModule): void {
   for (const l of layers.value) if (!l.muted) for (const s of l.specs) m.effect(s);
+}
+
+// Carries the stack onto a module started with another config, whose lamps may stand in another order.
+export function movePlayground(from: LightsModule, to: LightsModule): void {
+  const [before, after] = [from.lampNames(), to.lampNames()];
+  layers.value = layers.value.map((l) => ({
+    ...l,
+    specs: l.specs
+      .map((s) => (s.target === "playfield" && s.first !== undefined ? { ...s, first: after.indexOf(before[s.first]) } : s))
+      .filter((s) => s.first === undefined || s.first >= 0),
+  }));
 }
 
 // Takes every effect off the lamps.
@@ -392,7 +403,7 @@ export function PlaygroundStatus({ model, state }: { model: Model; state: State 
         <dt>Perimeter</dt>
         <dd>{p.perimeterStep === 1 ? "every LED" : p.perimeterStep === 2 ? "every second LED" : `every ${p.perimeterStep}th LED`}</dd>
         <dt>Ambient max</dt>
-        <dd>{p.ambientMax}</dd>
+        <dd>{m.ambientLimit()}</dd>
         <dt>Playfield max</dt>
         <dd>{p.playfieldMax}</dd>
         <dt>Refused</dt>

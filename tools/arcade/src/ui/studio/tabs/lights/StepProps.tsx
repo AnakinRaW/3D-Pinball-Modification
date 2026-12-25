@@ -1,7 +1,7 @@
 // The properties of the step picked in the open show: its effect, its paints, the times the effect
 // takes, its targets, its track and its times. Each field changes the file's text in place, as one
 // step of Undo. A click on the machine sets the step's targets, with Shift held it adds one.
-import { useEffect, useRef } from "preact/hooks";
+import { useChange } from "../../../use-change";
 import { lights } from "./lights-state";
 import {
   chain,
@@ -53,24 +53,6 @@ export function setStepTarget(text: string, s: StepNode, t: TargetRef, add: bool
     return setStepKey(text, s.index, "lamps", lamps.length === 1 ? name : lamps);
   }
   return chain(text, [(x) => renameStepKey(x, s.index, "strip", "lamps"), (x) => setStepKey(x, s.index, "lamps", name), (x) => setStepKey(x, s.index, "strip", undefined)]);
-}
-
-// preact/compat, which the app loads for the 3D view, turns onChange of a text, number or color field
-// into onInput. A field here takes the browser's change event instead, so a value enters the text
-// once the field loses the focus or takes Enter, as one step of Undo. The field holds what is typed
-// and starts again from the file's value whenever that value changes.
-export function useChange<T extends HTMLInputElement>(value: unknown, handler: (el: T) => void) {
-  const ref = useRef<T>(null);
-  const latest = useRef(handler);
-  latest.current = handler;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const on = () => latest.current(el);
-    el.addEventListener("change", on);
-    return () => el.removeEventListener("change", on);
-  }, [value]);
-  return ref;
 }
 
 function NumberKey({ label, k, value, onSet, min = 0, placeholder }: { label: string; k: string; value: number | undefined; onSet: (v: number | undefined) => void; min?: number; placeholder?: string }) {

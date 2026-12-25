@@ -1,0 +1,127 @@
+# A machine config whose lamps the tests of the Lamps page wire and rewire.
+# The machine's settings, which the firmware reads from /config.yml on the memory card.
+# docs/firmware/components/config.md gives the format. The document of each part gives its keys,
+# their defaults and their ranges.
+# yaml-language-server: $schema=../components/config.schema.json
+
+lighting:
+  adapter_a: 3
+backlight:
+  brightness: 1
+
+# A provisional layout from the light layout of docs/parts/lighting/design.md: the places of the
+# LEDs on their chains follow once the layout is final, and the action lights once they are placed.
+# The perimeters' heights follow the drawing in assets/playfield/.
+lamps:
+  perimeter_left:  { chain: A, leds: 79, gaps: [[43, 19]], heights: [[0, 1], [18, 64], [24, 101], [25, 106], [26, 111], [27, 117], [28, 122], [35, 162], [36, 168], [40, 192], [41, 197], [42, 204], [62, 327], [63, 333], [64, 340], [65, 346], [66, 352], [67, 358], [68, 363], [69, 368], [70, 373], [71, 378], [72, 382], [73, 385], [74, 388], [75, 390], [76, 391], [77, 393], [78, 393]] }
+  perimeter_right: { chain: B, leds: 79, gaps: [[50, 15]], heights: [[0, 0], [18, 60], [25, 102], [26, 107], [27, 112], [28, 119], [29, 123], [36, 163], [37, 169], [40, 188], [41, 193], [43, 205], [47, 227], [49, 231], [64, 323], [65, 329], [66, 335], [67, 341], [68, 347], [70, 358], [71, 364], [72, 369], [73, 374], [75, 382], [77, 388], [78, 391]] }
+  ceiling:         { chain: C, leds: 26 }
+  playfield_lower:
+    chain: D
+    leds: 21
+    lamps:
+      star_1000: 0
+      star_100: 1
+      star_800: 2
+      star_900: 3
+      star_600: 4
+      star_700: 5
+      star_400: 6
+      star_500: 7
+      star_200: 8
+      star_300: 9
+      drain: 10
+      shooter_1: 11
+      shooter_2: 12
+      shooter_3: 13
+      shooter_4: 14
+      shooter_5: 15
+      shooter_6: 16
+      inlane_left_outer: 17
+      inlane_left_inner: 18
+      inlane_right_inner: 19
+      inlane_right_outer: 20
+  playfield_middle:
+    chain: E
+    leds: 9
+    lamps:
+      arrow_left_outer: 0
+      arrow_left_inner: 1
+      arrow_center: 2
+      arrow_right: 3
+      scoop: 4
+      target_left: [5, 6]
+      target_right: [7, 8]
+  playfield_upper:
+    chain: F
+    leds: 7
+    lamps:
+      top_lane_1: 0
+      top_lane_2: 1
+      top_lane_3: 2
+      insert_1: 3
+      insert_2: 4
+      insert_3: 5
+      insert_4: 6
+  # The large inserts light each of their LEDs in the full color, the others share it evenly.
+  led_shares:
+    drain: 1
+    star_1000: 1
+  # Each group lists its lamps in the order a run takes them.
+  groups:
+    stars: [star_100, star_200, star_300, star_400, star_500, star_600, star_700, star_800, star_900, star_1000]
+    shooter: [shooter_1, shooter_2, shooter_3, shooter_4, shooter_5, shooter_6]
+    inlanes: [inlane_left_outer, inlane_left_inner, inlane_right_inner, inlane_right_outer]
+    arrows: [arrow_left_outer, arrow_left_inner, arrow_center, arrow_right]
+    targets: [target_left, target_right]
+    top_lanes: [top_lane_1, top_lane_2, top_lane_3]
+    bumper_section: [insert_1, insert_2, insert_3, insert_4]
+audio:
+  music_volume: 0.5
+  effects_volume: 0.7
+servo:
+  start_deg: 0
+  end_deg: 40
+  speed_deg_s: 50
+solenoid:
+  pull_ms:
+    "0": 50
+    "1": 50
+    "2": 50
+    "3": 100
+# The places on the playfield a player aims at, which every game takes by their names.
+shots:
+  lane_1: {event: "top_lane_passed:1", lamp: top_lane_1, title: Left top lane, place: diffuser-top-lane-1}
+  lane_2: {event: "top_lane_passed:2", lamp: top_lane_2, title: Middle top lane, place: diffuser-top-lane-2}
+  lane_3: {event: "top_lane_passed:3", lamp: top_lane_3, title: Right top lane, place: diffuser-top-lane-3}
+  green: {event: "ramp_passed:1", lamp: arrow_left_inner, title: Green ramp, place: arrow-left-inner, from: right}
+  blue: {event: "ramp_passed:2", lamp: arrow_center, title: Blue ramp, place: arrow-center, from: left}
+  red: {event: "ramp_passed:3", lamp: arrow_right, title: Red ramp, place: arrow-right, from: left}
+  scoop: {event: ball_in_scoop, lamp: scoop, title: Scoop, place: ball-scoop, from: right}
+  sea_lion: {event: sea_lion_shot, lamp: arrow_left_outer, title: Sea lion, place: sea-lion, from: right}
+  orbit: {event: orbit_passed, title: Orbit, place: ir-orbit-top}
+  target_left: {event: "target_hit:1", lamp: target_left, title: Left target, place: target-left}
+  target_right: {event: "target_hit:2", lamp: target_right, title: Right target, place: target-right}
+  inlane_1: {event: "inlane_passed:1", lamp: inlane_left_outer, title: Left outer inlane, place: diffuser-inlane-left-outer}
+  inlane_2: {event: "inlane_passed:2", lamp: inlane_left_inner, title: Left inner inlane, place: diffuser-inlane-left-inner}
+  inlane_3: {event: "inlane_passed:3", lamp: inlane_right_inner, title: Right inner inlane, place: diffuser-inlane-right-inner}
+  inlane_4: {event: "inlane_passed:4", lamp: inlane_right_outer, title: Right outer inlane, place: diffuser-inlane-right-outer}
+  bumper_1: {event: "bumper_hit:1", title: Bumper 1, place: bumper-1}
+  bumper_2: {event: "bumper_hit:2", title: Bumper 2, place: bumper-2}
+  bumper_3: {event: "bumper_hit:3", title: Bumper 3, place: bumper-3}
+  bell_top: {event: "bell_hit:1", title: Top bell, place: bell-top}
+  bell_right: {event: "bell_hit:2", title: Right bell, place: bell-right}
+# A suggestion of groups, which a game takes by their names, overrides or leaves alone.
+shot_groups:
+  top_lanes: [lane_1, lane_2, lane_3]
+  ramps: [green, blue, red]
+  targets: [target_left, target_right]
+  inlanes: [inlane_1, inlane_2, inlane_3, inlane_4]
+touch:
+  left_edge: 327
+  right_edge: 1
+  top_edge: 3
+  bottom_edge: 254
+host:
+  boot_film: true
+  replays: true
