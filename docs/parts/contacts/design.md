@@ -26,7 +26,11 @@ A hit target is a contact that the ball closes when it hits the target.
 
 The stock machine has two bells. To reuse them as hit targets, each bell needs to form a contact with a conductive foil at GND. A ball that hits a bell touches the foil and the bell at once. The bell then sits at GND.
 
-The bells therefore need to have their paint removed with sandpaper, so the ball meets bare metal there. The foil comes from the spare parts of the stock machine and is glued onto the playfield. Because of the targets' design, this foil must not touch the bumper foil.
+The bells therefore need to have their paint removed with sandpaper, so the ball meets bare metal there. The foil is a conductive fabric tape glued onto the playfield. It gives way under the ball, so it makes better contact than a metal sheet. Because of the targets' design, this foil must not touch the bumper foil.
+
+The foil is one piece around the bell. A fast ball can jump at an edge of the foil and then ring the bell without touching the foil. The parts around a bell leave little room for the foil, so it fills that room and its edges are pressed flat.
+
+A washer under each bell raises it. A rolling ball climbs a little on the bell as it hits, because the bell's surface rubs against the turning ball. That lifts the ball off the foil. A raised bell meets the ball higher up and presses it down onto the foil instead.
 
 Bell 1 is wired to the input E-6 of the port expander and bell 2 to E-7. J-PE-BELLS on the [port expander board](../port-expander/design.md) carries a GND pin beside each bell's input. Both GND pins are wired to the foil.
 
@@ -48,12 +52,17 @@ U1 copies its inputs at every change, so a closure reaches the Teensy however sh
 
 The [contact driver](../../firmware/drivers/contacts.md) publishes each closure as `CONTACT_CLOSED`. The ball store's foils are sources `0` and `1`, which the [drain component](../../firmware/components/drain.md) reads. The bells are sources `5` and `6`.
 
+## Known limitations
+
+A very hard hit on a bell can go uncounted, although the bell rings.
+
 ## Part list
 
 | Qty | Part | Where |
 |---|---|---|
 | 2 | stock bell, paint removed with sandpaper | bell 1 on E-6, bell 2 on E-7 |
-| 1 | conductive foil from the spare parts of the stock machine | glued onto the playfield under the bells, wired to the GND rail |
+| 2 | washer | under each bell, which it raises |
+| 1 | conductive fabric tape with conductive adhesive | glued onto the playfield around the bells, wired to the GND rail |
 | 3 | conductive foil from the spare parts of the stock machine | glued into the ball store, the front foil on E-1, the back foil on E-2, the wall foil wired to the GND rail |
 | shared | Microchip MCP23008-E/P | U1, listed and counted in the [port expander](../port-expander/design.md#part-list) |
 
