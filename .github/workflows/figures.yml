@@ -28,6 +28,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      # the lighting's model reads the machine config
+      - name: Install the YAML reader
+        run: python -m pip install pyyaml
+
       # Every subsystem that derives figures declares them in its own
       # model/parts/<subsystem>/figures.py, and the figures the subsystems share
       # stand in model/research/teensy-4.1.py and model/firmware/figures.py. figcheck

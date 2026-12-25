@@ -59,13 +59,19 @@ def printed(f: Fig, decimals: int) -> str:
     return f"{print_as(f, decimals)} {f.unit}".strip()
 
 
+def _addressed(f: Fig, tokens) -> list[Token]:
+    """The tokens of the figure's unit in its group, its section and its column."""
+    return [t for t in tokens
+            if t.group == f.group and t.unit == f.unit
+            and (f.section is None or f.section in (t.section or ""))
+            and (f.column is None or f.column == t.column)]
+
+
 def _candidates(f: Fig, tokens, override):
     """Free tokens in the figure's group whose unit and value match it."""
     out = []
-    for t in tokens:
-        if (t.claimed_by is not None or t.group != f.group or t.unit != f.unit
-                or (f.section is not None and f.section not in (t.section or ""))
-                or (f.label is not None and f.label not in t.context)):
+    for t in _addressed(f, tokens):
+        if t.claimed_by is not None or (f.label is not None and f.label not in t.context):
             continue
         v = override.get(id(t), t.value) if override else t.value
         if within(f, t, v):
@@ -78,7 +84,8 @@ def pass_anchored(model: Model, tokens: list[Token], rep: Report, override=None,
 
     --write passes `base`, each figure's value at the base revision, so a figure that
     moved far also finds the line that still reads its old value. A line that a figure
-    printing another value could take as well is not given away by distance.
+    printing another value could take as well is not given away by distance. A figure that names
+    its column takes the one number there, whatever it reads.
     """
     pending = [f for f in model.figs.values() if f.stated is True]
     old = {f.key: dataclasses.replace(f, value=base[f.key]) for f in pending
@@ -86,6 +93,11 @@ def pass_anchored(model: Model, tokens: list[Token], rep: Report, override=None,
 
     def homes(f):
         """The free tokens the figure can stand on, by its value first and then by its old one."""
+        if base is not None and f.column is not None:
+            cells = _addressed(f, tokens)
+            if len(cells) == 1:
+                t = cells[0]
+                return [] if t.claimed_by else [(abs(t.value - f.value).v, t.line, t)]
         found = _candidates(f, tokens, override)
         if f.key in old:
             seen = {id(c[2]) for c in found}
@@ -125,9 +137,7 @@ def pass_anchored(model: Model, tokens: list[Token], rep: Report, override=None,
                       f"A label in the model tells them apart.",
                       kind="unplaced", key=f.key)
             continue
-        carried = [t for t in tokens
-                   if t.group == f.group and t.unit == f.unit
-                   and (f.section is None or f.section in (t.section or ""))]
+        carried = _addressed(f, tokens)
         free = [t for t in carried if t.claimed_by is None] or carried
         if len(free) == 1:
             t = free[0]
@@ -804,7 +814,7 @@ def _code_value(text: str, name: str):
 
 def pass_code(model: Model, rep: Report) -> int:
     """Each constant a source file holds for a figure is that figure, in the unit the model names."""
-    for key, file, name, unit in model.coded:
+    for key, file, name, unit, _ in model.coded:
         path = ROOT / file
         f = model.figs.get(key)
         if f is None:
