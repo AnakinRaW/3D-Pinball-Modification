@@ -100,6 +100,8 @@ void GamesView::Cards::adjust(SlideWidget& w, uint16_t item) {
         w.text = game->name;
     } else if (w.is("best")) {
         w.skip = !best;
+    } else if (w.is("lacks")) {
+        w.skip = broken || !game->lacks;
     } else if (w.is("score")) {
         View::entry(game->highScore, game->times, digits);
         w.text = digits;
@@ -136,6 +138,13 @@ void GamesView::Cards::itemBuilt(const char*, uint16_t item) {
         lv_obj_add_event_cb(c, tapped, LV_EVENT_CLICKED, view);
     } else {
         view->middleCover = cover;
+        if (game->lacks && !game->broken) {
+            // The triangle hands the finger on to the card, so a drag from it turns the ring too.
+            lv_obj_t* lacks = view->cards.object("lacks");
+            lv_obj_set_clickable(lacks, true);
+            lv_obj_set_event_bubble(lacks, true);
+            lv_obj_add_event_cb(lacks, needsTapped, LV_EVENT_CLICKED, view);
+        }
     }
     if (game->broken) {
         lv_obj_set_style_opa(cover, BROKEN_COVER_OPA, 0);
@@ -337,6 +346,14 @@ void GamesView::held(lv_event_t* e) {
     h->taken = true;
     v->ringFocus = !v->ringFocus;
     FlipperFocus::focus(v->ringFocus ? v->play : v->rules);
+}
+
+// A tap on the warning triangle asks for what the game needs.
+void GamesView::needsTapped(lv_event_t* e) {
+    auto* v = static_cast<GamesView*>(lv_event_get_user_data(e));
+    if (!v->finger.dragging) {
+        v->report(NEEDS, v->index);
+    }
 }
 
 // A tap on a neighbor turns the ring toward it.

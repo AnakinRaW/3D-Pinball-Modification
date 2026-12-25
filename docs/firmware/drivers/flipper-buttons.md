@@ -15,7 +15,7 @@ The driver debounces each button with the Bounce2 library in its lock-out mode, 
 
 ## Missing buttons
 
-A machine without the buttons, or without an MCP23008 that reads each of their pins, is no failure. `fitted()` then gives false. A port expander that stops answering later leaves `pressed()` at the last report.
+A machine without the buttons, or without an MCP23008 that reads each of their pins, is no failure. `fitted()` then gives false, and a [game that needs the buttons](../game-files.md#needed-parts) is marked in the game choice. A port expander that stops answering later leaves `pressed()` at the last report.
 
 ## Driver
 

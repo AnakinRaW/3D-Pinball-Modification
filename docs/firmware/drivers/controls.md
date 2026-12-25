@@ -21,7 +21,7 @@ The driver debounces the pin with the Bounce2 library in its lock-out mode. On e
 
 ## Missing switch
 
-A machine without the switch, or without the MCP23008 that reads its pin, is no failure. `fitted()` then gives false. A port expander that stops answering later leaves `position()` at the last report.
+A machine without the switch, or without the MCP23008 that reads its pin, is no failure. `fitted()` then gives false, and a [game that needs the switch](../game-files.md#needed-parts) is marked in the game choice. A port expander that stops answering later leaves `position()` at the last report.
 
 ## Driver
 

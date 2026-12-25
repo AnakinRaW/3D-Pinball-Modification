@@ -18,6 +18,14 @@ import { addAction, handlersOf, keysOf, setAction, setIn, valueOf, type EntryPat
 // the sections of game.yml the tree's Options opens
 export const OPTION_SECTIONS = ["options", "goal", "high_scores"];
 
+// machine-parts.h: the parts a game may need, by their names in needs
+const PARTS: [string, string][] = [
+  ["bells", "Bells"],
+  ["targets", "Targets"],
+  ["flipper_buttons", "Flipper buttons"],
+  ["toggle_switch", "Toggle switch"],
+];
+
 // Gets whether a file has a form: game.yml and the modes.
 export const hasForm = (path: string) => path === "game.yml" || /^modes\/[^/]+\.yml$/.test(path);
 
@@ -82,6 +90,26 @@ function edit(path: string, at: EntryPath, value: unknown) {
   if (text !== undefined) setFile(path, setIn(text, at, value === "" ? undefined : value));
 }
 
+// The parts the game needs, which the game choice misses on a machine without them.
+function Needs({ text }: { text: string }) {
+  const value = valueOf(text, ["needs"]);
+  const needs = Array.isArray(value) ? value.map(String) : [];
+  const set = (part: string, on: boolean) => {
+    const next = PARTS.map(([p]) => p).filter((p) => (p === part ? on : needs.includes(p)));
+    edit("game.yml", ["needs"], next.length ? next : "");
+  };
+  return (
+    <div class="rules-needs">
+      {PARTS.map(([part, label]) => (
+        <label key={part}>
+          <input type="checkbox" data-needs={part} checked={needs.includes(part)} onChange={(e) => set(part, (e.target as HTMLInputElement).checked)} />
+          {label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 function GameNumbers({ text }: { text: string }) {
   const lines = cardLines(text);
   const picked = openEntry.value[0] === "card" ? openEntry.value[1] : null;
@@ -100,6 +128,9 @@ function GameNumbers({ text }: { text: string }) {
         </Field>
         <Field label="Version">
           <Input code value={String(valueOf(text, ["version"]) ?? "")} onSet={(v) => edit("game.yml", ["version"], v)} />
+        </Field>
+        <Field label="Needs">
+          <Needs text={text} />
         </Field>
       </div>
       <h4>Rule card</h4>

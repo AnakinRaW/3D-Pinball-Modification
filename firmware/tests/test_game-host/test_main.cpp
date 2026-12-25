@@ -1440,8 +1440,12 @@ static void testChoice() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static bool showsText(lv_obj_t* obj, const char* text);
+
 static void testCardGames() {
-    card.files["/games/x/game.yml"] = "format: 1\ntitle: Star X\nballs: 1\nvariables: {score: 0}\n";
+    card.files["/games/x/game.yml"] =
+        "format: 1\ntitle: Star X\nballs: 1\nneeds: [bells, targets, toggle_switch]\n"
+        "variables: {score: 0}\n";
     card.files["/games/x/modes/base.yml"] =
         "priority: 0\non: {screen_tapped: score += 500, screen_held: ball.end}\n";
     card.files["/games/y/game.yml"] = "title: Y\n";
@@ -1449,9 +1453,26 @@ static void testCardGames() {
     CardFault inserted;
     GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &cardGames});
     HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    MachineParts parts;
+    parts.add(MachinePart::TARGETS);
+    screens.machineHas(parts);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
+    // The card of a game that needs a part the machine lacks is marked, and its dialog names the
+    // parts. A card without a game opens none.
+    TEST_ASSERT_TRUE(screens.gameCard(1).lacks);
+    TEST_ASSERT_FALSE(screens.gameCard(0).lacks);
+    screens.showNeeds(2);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    screens.showNeeds(1);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::NEEDS);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    TEST_ASSERT_TRUE(showsText(layer, "Star X NEEDS"));
+    TEST_ASSERT_TRUE(showsText(layer, "Bells, toggle switch"));
+    TEST_ASSERT_TRUE(showsText(layer, "Targets"));
+    screens.answer(true);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
     // The card's games follow the firmware's, each with the title its game.yml gives.
     TEST_ASSERT_EQUAL_UINT8(3, screens.gameCount());
     TEST_ASSERT_EQUAL_STRING("Star X", screens.gameCard(1).name);

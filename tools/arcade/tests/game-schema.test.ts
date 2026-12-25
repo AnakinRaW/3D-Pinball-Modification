@@ -73,6 +73,8 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(game(options), JSON.stringify(game.errors)).toBe(true);
     expect(game({ ...base, balls: "unlimited", goal: { within: "2min" } })).toBe(true);
     expect(game({ ...base, high_scores: "best" })).toBe(false);
+    expect(game({ ...base, needs: ["bells", "flipper_buttons"] })).toBe(true);
+    expect(game({ ...base, needs: ["magnet"] })).toBe(false);
     expect(game({ ...base, goal: { reach: "score >= 10", pause: "tilt" } })).toBe(false);
     expect(game({ ...base, goal: { win: "score >= 10" } })).toBe(false);
     expect(game({ ...base, options: { play: { choices: { a: { label: "A" } } } } })).toBe(false); // label missing

@@ -430,6 +430,15 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::HIT_TARGETS, hitTargets)) {
         logWarning("main", "the device monitor does not watch the hit targets");
     }
+    // A game that needs a part the machine lacks carries a warning in the game choice.
+    MachineParts parts;
+    parts.add(MachinePart::BELLS, hitTargets.fitted(EventType::BELL_HIT, 1) &&
+                                      hitTargets.fitted(EventType::BELL_HIT, 2));
+    parts.add(MachinePart::TARGETS, hitTargets.fitted(EventType::TARGET_HIT, 1) &&
+                                        hitTargets.fitted(EventType::TARGET_HIT, 2));
+    parts.add(MachinePart::FLIPPER_BUTTONS, flipperButtons.fitted());
+    parts.add(MachinePart::TOGGLE_SWITCH, toggleSwitch.fitted());
+    screens.machineHas(parts);
     servo.configure(servoSettings(config));
     if (!servo.begin()) {
         logWarning("main", "the servo does not begin, so the drain's seesaw stays where it is");

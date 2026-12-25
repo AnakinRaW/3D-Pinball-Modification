@@ -10,6 +10,12 @@ A game lies in `/games/<id>`, with `game.yml` at its top. Each mode is a file in
 
 `game.yml` opens with the format's version, `format: 1`, the game's version and its title. The game's version, such as `version: 1.2.0`, rises by hand with every change to the game and is independent of the firmware's. The Arcade compares it part by part as numbers with the version on the machine's card and offers the update when the repository's is higher. `players` gives the most players the game allows, at most four. `balls` gives the balls each player plays. `game.yml` also holds the variables, the groups, the shots, the combos, the settings and the phases. A picture `thumbnail.png` beside `game.yml` is the game's cover in the [game choice](../../firmware/src/host/views/games-view.h). The host shows the `thumbnail.img` that [`tools/picture.py`](../../tools/picture.py) writes from it. Without a cover, the card shows the title alone. A silent video `video/preview.rgb` of 220 × 64 pixels is the game's preview, which plays on the cover. [Pictures, videos and sounds](../../assets/media.md#videos) gives how a video is made.
 
+## Needed parts
+
+A machine may lack parts that a game relies on, such as the flipper buttons. `needs` lists the parts the game cannot do without, as in `needs: [bells, flipper_buttons]`. It takes `bells`, `targets`, `flipper_buttons` and `toggle_switch`. `bells` stands for both bells and `targets` for both stand-up targets. The machine config names what sits on the port expander's pins, and a part counts as there once a fitted MCP23008 reads its pins. The game choice marks a game with a warning triangle where the machine lacks one of its parts. A tap on the triangle names the parts. The game still starts, since most of it plays without the part.
+
+The firmware cannot tell a contact that is not plugged in from an open one. Such a part has to be taken out of the config for the mark to appear.
+
 ## Phases
 
 A game runs through the phases of the [game lifecycle](game-abstraction.md#game-lifecycle). `intro` and `post_game` each hold actions under `do` and a condition under `done_when`. The actions run when the phase begins. The phase ends once the condition holds. Play ends after the last ball of the last player.

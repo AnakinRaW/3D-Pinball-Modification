@@ -5,7 +5,8 @@
 # in gray with the loader's first error. The ring lines the cards up, and the class sets each
 # card's tone and its texts. It shows the cover picture where the game has one and the rays
 # otherwise, dims the neighbors and a broken cover, and skips the line of the best where the setup
-# keeps no list or its list is empty.
+# keeps no list or its list is empty. Where the machine lacks a part the game needs, a warning
+# triangle stands in the cover's other corner, in an area large enough for a fingertip.
 page:
   - card:
       name: card
@@ -34,6 +35,23 @@ page:
             margin: [0, 5, 6, 0]
             children:
               - label: {symbol: settings, color: gold, h_align: center, v_align: center}
+        - rect:
+            name: lacks
+            width: 44
+            height: 44
+            opacity: 0
+            children:
+              - rect:
+                  width: 22
+                  height: 22
+                  x: 6
+                  y: 5
+                  radius: 11
+                  color: velvet
+                  border_width: 1
+                  border_color: amber
+                  children:
+                    - label: {symbol: warning, color: amber, h_align: center, v_align: center}
         - rect:
             name: band
             width: 100%

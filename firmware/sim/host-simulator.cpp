@@ -189,6 +189,10 @@ const char* stageName(HostStage s) {
         return "setup";
     case HostStage::SCORE_LISTS:
         return "score-lists";
+    case HostStage::NEEDS:
+        return "needs";
+    case HostStage::COUNT:
+        break;
     }
     return "";
 }
@@ -240,6 +244,24 @@ void hostBegin(Screen& screen, Touch& touch, EventQueue& events) {
     static HitTargets hitTargets(contacts);
     hitTargets.configure(hitTargetSettings(config, switches));
     made.add(hitTargets);
+    // The browser's machine has every part its config names.
+    const auto names = [](EventType type) {
+        bool both[2] = {};
+        for (uint8_t i = 0; i < hitTargets.count(); ++i) {
+            const HitTargets::Target& t = hitTargets.target(i);
+            if (t.type == type && t.number <= 2) {
+                both[t.number - 1] = true;
+            }
+        }
+        return both[0] && both[1];
+    };
+    MachineParts parts;
+    parts.add(MachinePart::BELLS, names(EventType::BELL_HIT));
+    parts.add(MachinePart::TARGETS, names(EventType::TARGET_HIT));
+    parts.add(MachinePart::FLIPPER_BUTTONS,
+              switches.flipperLeft != 0 && switches.flipperRight != 0);
+    parts.add(MachinePart::TOGGLE_SWITCH, switches.toggle != 0);
+    shown.machineHas(parts);
     made.begin(GAMES, GAME_COUNT, shown.bootFilm(), false);
     shown.begin();
     host = &made;

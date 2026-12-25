@@ -39,4 +39,6 @@ enum class HostStage : uint8_t {
     RULES,           // a game's rule card, reached from the game choice or the menu
     SETUP,           // a game's options before it starts, reached from the game choice
     SCORE_LISTS,     // a game's lists of high scores, reached from its rule card
+    NEEDS,           // the parts a game needs, reached from the triangle on its card
+    COUNT,           // the number of stages
 };
