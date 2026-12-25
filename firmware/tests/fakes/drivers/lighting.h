@@ -7,9 +7,10 @@
 
 struct Profile {
     uint8_t perimeterStep;
-    uint8_t ambientMax;
+    uint8_t ambientWhite;
     uint8_t playfieldMax;
     uint32_t capMa;
+    bool fewerLampLeds;
 };
 
 class Lighting {
@@ -20,16 +21,19 @@ public:
     static constexpr uint8_t ADAPTER_MAX_A = 6;
 
     /// The driver's two profiles.
-    static constexpr uint8_t AMBIENT_CEILING = 128;
-    static constexpr Profile PROFILE_3A = {2, AMBIENT_CEILING, 255, 2000};
-    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2920};
+    static constexpr Profile PROFILE_3A = {2, 255, 255, 2000, true};
+    static constexpr Profile PROFILE_6A = {1, 128, 255, 2920, false};
+
+    /// The driver's power model of one LED.
+    static constexpr uint8_t RED_MW = 28;
+    static constexpr uint8_t GREEN_MW = 31;
+    static constexpr uint8_t BLUE_MW = 31;
+    static constexpr uint8_t DARK_MW = 3;
+    static constexpr uint8_t VOLTS = 5;
 
     struct Settings {
         uint8_t adapterA = 3;
         uint16_t leds[CHAINS] = {};
-        uint16_t perimeterLeftLeds = 0;
-        uint16_t perimeterRightLeds = 0;
-        uint16_t ceilingLeds = 0;
     };
 
     void configure(const Settings& given) { settings = given; }
@@ -42,6 +46,15 @@ public:
     }
 
     const Profile& profile() const { return current; }
+
+    uint32_t colorRoomMw() const {
+        uint32_t darkMw = 0;
+        for (const std::vector<CRGB>& c : chains) {
+            darkMw += uint32_t(DARK_MW * c.size());
+        }
+        const uint32_t capMw = current.capMa * VOLTS;
+        return capMw > darkMw ? capMw - darkMw : 0;
+    }
 
     uint16_t leds(uint8_t c) const { return c < CHAINS ? uint16_t(chains[c].size()) : 0; }
 

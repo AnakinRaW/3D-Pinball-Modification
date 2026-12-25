@@ -98,7 +98,6 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 | The game dims the playfield lights and the ambient lights separately. | [Brightness](firmware/components/lamps.md#brightness) |
 | The lights never draw more current than the adapter can give. The larger adapter lights every LED of the perimeters. | [Adapter profile](firmware/drivers/lighting.md#adapter-profile), [current ceiling](parts/lighting/design.md#current-ceiling) |
 | Lights at the track, the targets, the rollovers and the scoop mark what the game asks for. | [Light layout](parts/lighting/design.md#light-layout) |
-| Action lights on the playfield mark the goals of the game's modes. | **Not covered.** Their positions are not decided. |
 | The machine runs an attract show while it waits for a player. | **Not covered.** A game's intro could hold until the player starts. No game and no document does so. |
 
 ## Sound and music

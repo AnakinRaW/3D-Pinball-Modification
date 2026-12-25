@@ -8,14 +8,14 @@ The lamps component organizes the machine's lamps in fixed groups and runs the e
 
 The groups follow the [lighting design](../../parts/lighting/design.md#light-layout). Each lamp is one of the LEDs the light layout lists as lit. 
 
-On the perimeters, the [lighting driver](../drivers/lighting.md)'s profile decides which LEDs are lamps: every second one with the 3 A adapter, every one with the 6 A adapter.
+On the perimeters, the [lighting driver](../drivers/lighting.md)'s profile decides which LEDs are lamps: every second visible one with the 3 A adapter, every visible one with the 6 A adapter.
 
 | Group | Type | Lamps |
 |---|---|---|
-| `perimeterLeft` | `Strip` | 40 or 79 along the left of the playfield frame, with the 3 A or the 6 A adapter |
-| `perimeterRight` | `Strip` | 40 or 79 along the right of the playfield frame, with the 3 A or the 6 A adapter |
+| `perimeterLeft` | `Strip` | along the left of the playfield frame |
+| `perimeterRight` | `Strip` | along the right of the playfield frame |
 | `perimeter` | `Strip` | both perimeters as one, up the left, across the top and down the right |
-| `ceiling` | `Strip` | 26 over the diorama |
+| `ceiling` | `Strip` | over the diorama |
 | `ambient` | `Strip` | the perimeters and the ceiling as one, up the left, across the ceiling and down the right |
 | `playfield` | `LampRange` | every single lamp on the playfield |
 
@@ -106,11 +106,21 @@ A show is a `.lights` file of timed steps. Each step starts an effect on lamps o
 
 ## Brightness
 
-A game sets how bright the playfield lights and the ambient lights are, each from 0 to 1. The value is a share of the most the [lighting driver](../drivers/lighting.md#adapter-profile)'s profile allows, so 0.5 gives half of it. Both start at 1. `clear()` sets them back to 1 between two games.
+A game sets how bright the playfield lights and the ambient lights may be at most, each from 0 to 1. The value is a share of an LED's full brightness, so 0.5 gives half of it. Both start at 1. `clear()` sets them back to 1 between two games.
+
+The playfield lights always reach their brightness. The ambient lights get what the adapter's current leaves beside them. The component works that out in every frame, so a game sets a color and gets it as bright as the moment allows. A strip in a single color may shine brighter than a white one, since it draws less. The [lighting design](../../parts/lighting/design.md#current-ceiling) gives the limits for both adapters.
+
+A blinking playfield would make the ambient lights brighter in every pause. The component therefore keeps the playfield's current reserved for a second after the playfield last drew it, and then releases it slowly. When the playfield brightens, the ambient lights dim in the same frame.
+
+An ambient LED counts with its color at full value, however dim the effect shows it. The limit therefore stays the same while a strip fades in, and the fade keeps its shape.
 
 ## Frames
 
-The main loop calls `update(now)` in every pass. Every 10 ms, `update()` works out what every effect shows at that moment, from the time since the effect began. The lamps change only when `update()` works out a new frame. For each lamp, it writes the color of its top effect into the lamp's chain. A lamp of the perimeters or the ceiling gets its color scaled to the ambient brightness, a lamp of the playfield to the playfield brightness. `update()` then hands the frame to the lighting driver without waiting.
+The main loop calls `update(now)` in every pass. Every 10 ms, `update()` works out what every effect shows at that moment, from the time since the effect began. The lamps change only when `update()` works out a new frame. For each lamp, it writes the color of its top effect into the lamp's chain. A lamp of the playfield gets its color scaled to the playfield brightness, and a lamp of the perimeters or the ceiling to the brightness the frame leaves for it. `update()` then hands the frame to the lighting driver without waiting.
+
+Playfield inserts of one size look equally bright whether one LED lights them or three, so each LED of a playfield lamp shows an even share of the lamp's color. The config's `lamps.led_shares` gives a larger insert a larger share, up to the whole color on every LED. A lamp of three LEDs keeps a third of the steps of each color on each LED, so its dim colors change in coarser steps. A lit color never rounds to dark, so the lowest step of a color shows on every LED of such a lamp.
+
+With the 3 A adapter a lamp of three LEDs or more lights every second one from its first, so a lamp of three lights its first and its last. The lit LEDs share the color, so the lamp stays as bright as with the 6 A adapter. A lamp of two lights both. The config's `lamps.leds_3a` names the LEDs that light for a single lamp, such as one LED of a lamp of two.
 
 10 ms were chosen so that every frame has been sent well before the next one starts. `show()` therefore never has to wait. Sending a frame takes at most 2.75 ms for the longest chain in the machine. 10 ms are also short enough for fades and runs to change smoothly. A shorter period would only take more time from the main loop.
 
@@ -146,9 +156,6 @@ A group without a chain holds no lamps. A chain carries one group, so a later gr
 `begin()` leaves out each entry of the config that holds a mistake and goes on with the rest.
 
 A perimeter without heights places its LEDs one LED spacing of the strip apart, its first LED at the playfield's lower end.
-
-> [!TODO]
-> The lamps' LEDs and the action lights follow once the [light layout](../../parts/lighting/design.md#light-layout) is final.
 
 ## Interface
 

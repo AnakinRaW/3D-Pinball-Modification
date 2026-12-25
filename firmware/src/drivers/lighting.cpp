@@ -33,25 +33,10 @@ FLASHMEM void Lighting::configure(const Settings& given) {
     }
 }
 
-FLASHMEM Profile Lighting::profileFor(uint8_t adapterA, const ambient::Layout& layout) {
-    Profile p = adapterA >= ADAPTER_MAX_A ? PROFILE_6A : PROFILE_3A;
-    const ambient::Power power = {p.capMa * VOLTS, uint16_t(RED_MW + GREEN_MW + BLUE_MW), DARK_MW};
-    p.ambientMax =
-        ambient::maxBrightness(layout, power, p.perimeterStep, p.playfieldMax, p.ambientMax);
-    return p;
-}
-
 FLASHMEM bool Lighting::begin() {
-    ambient::Layout layout;
-    for (const uint16_t n : settings.leds) {
-        layout.leds += n;
-    }
-    layout.perimeterLeft = settings.perimeterLeftLeds;
-    layout.perimeterRight = settings.perimeterRightLeds;
-    layout.ceiling = settings.ceilingLeds;
-    current = profileFor(settings.adapterA, layout);
-    logInfo("lighting", "%u A adapter, the LEDs capped at %" PRIu32 " mA, the ambient lights at %u",
-            settings.adapterA, current.capMa, current.ambientMax);
+    current = settings.adapterA >= ADAPTER_MAX_A ? PROFILE_6A : PROFILE_3A;
+    logInfo("lighting", "%u A adapter, the LEDs capped at %" PRIu32 " mA", settings.adapterA,
+            current.capMa);
     FastLED.setPowerModel(PowerModelRGB(RED_MW, GREEN_MW, BLUE_MW, DARK_MW));
     // The colors come from the heap, once, during the start, so a later begin() keeps the chains
     // of the first.
@@ -91,6 +76,12 @@ FLASHMEM bool Lighting::begin() {
         lanes[c] = {PINS[c], counts[c]};
     }
     return output.begin(lanes, CHAINS);
+}
+
+uint32_t Lighting::colorRoomMw() const {
+    const uint32_t capMw = current.capMa * VOLTS;
+    const uint32_t darkMw = uint32_t(DARK_MW) * total;
+    return capMw > darkMw ? capMw - darkMw : 0;
 }
 
 uint16_t Lighting::leds(uint8_t c) const {

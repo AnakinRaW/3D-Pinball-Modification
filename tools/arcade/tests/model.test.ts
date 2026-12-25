@@ -333,8 +333,10 @@ describe("part card", () => {
   it("shows a lamp's chain and LED from the config", () => {
     const c = card(pf, hw, model.features.placed, "lamp-scoop")!;
     const f = Object.fromEntries(c.fields);
-    expect(f.Chain).toBe("E");
-    expect(f.Config).toBe("lamps.playfield_middle.lamps.scoop");
+    const chain = hw.spans.get("lamp-scoop")!.chain;
+    const section = Object.keys(hw.config.groups).find((g) => hw.config.groups[g]!.chain === chain);
+    expect(f.Chain).toBe(chain);
+    expect(f.Config).toBe(`lamps.${section}.lamps.scoop`);
     expect(f.LEDs).toBe(String(hw.spans.get("lamp-scoop")!.leds[0]));
   });
 

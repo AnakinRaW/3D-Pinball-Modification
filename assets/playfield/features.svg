@@ -1031,7 +1031,7 @@
    <circle id="led-b-77" class="lamp-strip" cx="182.47" cy="8.642" r="2.05" />
    <circle id="led-b-78" class="lamp-strip" cx="176.755" cy="6.111" r="2.05" />
   </g>
-  <g id="lights-stars" inkscape:label="Score stars (chain D, 10)" inkscape:groupmode="layer">
+  <g id="lights-stars" inkscape:label="Score stars (chain C, 21)" inkscape:groupmode="layer">
    <circle id="lamp-star-1000" class="lamp" cx="108.56" cy="257.4" r="12.81" />
    <circle id="lamp-star-100" class="lamp" cx="108.51" cy="350.06" r="8.34" />
    <circle id="lamp-star-800" class="lamp" cx="90.05" cy="269.92" r="8.34" />
@@ -1043,10 +1043,10 @@
    <circle id="lamp-star-200" class="lamp" cx="100.85" cy="331.33" r="8.34" />
    <circle id="lamp-star-300" class="lamp" cx="116.04" cy="331.37" r="8.34" />
   </g>
-  <g id="lights-drain" inkscape:label="Drain (chain D, 1)" inkscape:groupmode="layer">
+  <g id="lights-drain" inkscape:label="Drain (chain C, 3)" inkscape:groupmode="layer">
    <circle id="lamp-drain" class="lamp" cx="108.54" cy="387.04" r="10.24" />
   </g>
-  <g id="lights-shooter" inkscape:label="Shooter lane (chain D, 6)" inkscape:groupmode="layer">
+  <g id="lights-shooter" inkscape:label="Shooter lane (chain E, 6)" inkscape:groupmode="layer">
    <circle id="lamp-shooter-1" class="lamp" cx="224.41" cy="271.65" r="4.19" />
    <circle id="lamp-shooter-2" class="lamp" cx="224.41" cy="279.55" r="4.19" />
    <circle id="lamp-shooter-3" class="lamp" cx="224.41" cy="287.28" r="4.19" />
@@ -1054,7 +1054,7 @@
    <circle id="lamp-shooter-5" class="lamp" cx="224.41" cy="302.73" r="4.19" />
    <circle id="lamp-shooter-6" class="lamp" cx="224.41" cy="310.46" r="4.19" />
   </g>
-  <g id="lights-arrows" inkscape:label="Track arrows (chain E, 4)" inkscape:groupmode="layer">
+  <g id="lights-arrows" inkscape:label="Track arrows (chain E, 12)" inkscape:groupmode="layer">
    <circle id="lamp-arrow-left-outer" class="lamp" cx="39.95" cy="198.74" r="9.31" />
    <circle id="lamp-arrow-left-inner" class="lamp" cx="72.54" cy="206.37" r="9.31" />
    <circle id="lamp-arrow-center" class="lamp" cx="141.38" cy="170.76" r="9.31" />
@@ -1065,19 +1065,19 @@
    <circle id="lamp-top-lane-2" class="lamp" cx="164.81" cy="58.79" r="7.45" />
    <circle id="lamp-top-lane-3" class="lamp" cx="190.58" cy="65.13" r="7.45" />
   </g>
-  <g id="lights-bumper-section" inkscape:label="Bumper section (chain F, 4)" inkscape:groupmode="layer">
+  <g id="lights-bumper-section" inkscape:label="Bumper section (chain F, 8)" inkscape:groupmode="layer">
    <circle id="lamp-insert-1" class="lamp" cx="82.03" cy="74.21" r="9.22" />
    <circle id="lamp-insert-2" class="lamp" cx="121.06" cy="99.54" r="9.22" />
    <circle id="lamp-insert-3" class="lamp" cx="87.04" cy="123.55" r="9.22" />
    <circle id="lamp-insert-4" class="lamp" cx="108.41" cy="117.75" r="9.22" />
   </g>
-  <g id="lights-inlanes" inkscape:label="Inner and outer lane lights (chain D, 4)" inkscape:groupmode="layer">
+  <g id="lights-inlanes" inkscape:label="Inner and outer lane lights (chain C, 4)" inkscape:groupmode="layer">
    <circle id="lamp-inlane-left-outer" class="lamp" cx="28.01" cy="290.91" r="6.37" />
    <circle id="lamp-inlane-left-inner" class="lamp" cx="42.68" cy="290.91" r="6.37" />
    <circle id="lamp-inlane-right-inner" class="lamp" cx="174.4" cy="290.91" r="6.37" />
    <circle id="lamp-inlane-right-outer" class="lamp" cx="189.07" cy="290.91" r="6.37" />
   </g>
-  <g id="lights-scoop" inkscape:label="Scoop (chain E, 1)" inkscape:groupmode="layer">
+  <g id="lights-scoop" inkscape:label="Scoop (chain F, 1)" inkscape:groupmode="layer">
    <circle id="lamp-scoop" class="lamp" cx="51.49" cy="113.46" r="7.78" />
   </g>
   <g id="lights-targets" inkscape:label="Stand-up targets (2)" inkscape:groupmode="layer">
@@ -1616,7 +1616,7 @@
     <circle class="dio-wood-dark" cx="0" cy="-2.8" r="0.9" />
    </g>
   </g>
-  <g id="lights-ceiling" inkscape:label="Diorama ceiling (chain C, 26): hidden behind the valance, its glow drawn in front" style="mix-blend-mode:screen" data-firmware="ceiling" data-chain="C">
+  <g id="lights-ceiling" inkscape:label="Diorama ceiling (chain D, 26): hidden behind the valance, its glow drawn in front" style="mix-blend-mode:screen" data-firmware="ceiling" data-chain="D">
    <circle id="led-c-0" class="lamp-strip" cx="36.87" cy="-116.4" r="3.4" />
    <circle id="led-c-1" class="lamp-strip" cx="43.12" cy="-116.4" r="3.4" />
    <circle id="led-c-2" class="lamp-strip" cx="49.37" cy="-116.4" r="3.4" />

@@ -12,6 +12,8 @@ constexpr uint8_t FULL = 255;   // the value of an effect's second color
 /// A palette by time moves one of its 256 steps per frame
 constexpr uint32_t PALETTE_STEP_MS = Lamps::FRAME_US / US_PER_MS;
 constexpr float HALF = 0.5f;   // rounds a scale to the nearest step
+/// What one LED draws by the lighting driver's power model
+constexpr ambient::LedDraw LED_DRAW = {Lighting::RED_MW, Lighting::GREEN_MW, Lighting::BLUE_MW};
 
 static CRGB toCrgb(Color c) {
     return CRGB(c.r, c.g, c.b);
@@ -241,9 +243,49 @@ struct Mistakes {
     }
 };
 
+/// The fewest LEDs of a lamp of which the 3 A adapter lights every LED_STEP_3A-th one, where the
+/// config names none: a lamp of three lights its first and its last.
+constexpr uint16_t THINNED_LEDS = 3;
+constexpr uint16_t LED_STEP_3A = 2;
+
 /// Gets whether a name is missing or empty.
 bool unnamed(const char* name) {
     return name == nullptr || name[0] == '\0';
+}
+
+/// Gets whether a list holds an LED.
+bool holds(const uint16_t* leds, uint16_t count, uint16_t led) {
+    for (uint16_t k = 0; k < count; ++k) {
+        if (leds[k] == led) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Gets whether the LEDs the config names for the 3 A adapter hold one of the lamp's.
+bool names3a(const Lamps::LampSettings& l) {
+    for (uint16_t k = 0; k < l.ledCount && l.leds3a != nullptr; ++k) {
+        if (holds(l.leds3a, l.led3aCount, l.leds[k])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Gets the scale of each lit LED of a lamp: the playfield's scale times the share of the lamp's
+/// color the LED shows, rounded to the nearest step.
+///
+/// Inserts of one size look equally bright whatever count of LEDs lights them, so the lit LEDs of
+/// a lamp share its color evenly unless the config gives a share.
+///
+/// @param scale  The playfield's scale, 0 to 255.
+/// @param share  The lamp's share. One above 1 counts as 1, and one below 0 as the even share.
+/// @param lit    How many LEDs of the lamp light.
+uint8_t ledScale(float scale, float share, uint16_t lit) {
+    // NaN fails the comparison as well and counts as the even share.
+    const float each = share >= 0 ? share : 1.0f / float(lit);
+    return uint8_t(scale * (each < 1 ? each : 1.0f) + HALF);
 }
 
 }   // namespace
@@ -270,8 +312,10 @@ FLASHMEM bool Lamps::placeLamps() {
     spans = new (std::nothrow) Span[most]();
     lampNames = new (std::nothrow) const char*[most]();
     lampLeds = new (std::nothrow) uint16_t[ledTotal > 0 ? ledTotal : 1];
+    lit3a = new (std::nothrow) bool[ledTotal > 0 ? ledTotal : 1]();
     nameText = new (std::nothrow) char[nameBytes > 0 ? nameBytes : 1];
-    if (spans == nullptr || lampNames == nullptr || lampLeds == nullptr || nameText == nullptr) {
+    if (spans == nullptr || lampNames == nullptr || lampLeds == nullptr || lit3a == nullptr ||
+        nameText == nullptr) {
         logWarning("lamps", "no room for %u playfield lamps", settings.lampCount);
         return false;
     }
@@ -323,10 +367,16 @@ FLASHMEM bool Lamps::placeLamps() {
             takenLeds.add(l.name, i);
             continue;
         }
-        spans[lamps] = {groupChain[section], ledAt, l.ledCount};
+        const bool named3a = names3a(l);
+        const uint16_t step = l.ledCount >= THINNED_LEDS ? LED_STEP_3A : 1;
+        spans[lamps] = {groupChain[section], ledAt, l.ledCount, 0, l.share};
         for (uint16_t k = 0; k < l.ledCount; ++k) {
-            taken[section - FIRST_SECTION][l.leds[k]] = true;
-            lampLeds[ledAt++] = l.leds[k];
+            const uint16_t led = l.leds[k];
+            taken[section - FIRST_SECTION][led] = true;
+            lampLeds[ledAt] = led;
+            lit3a[ledAt] = named3a ? holds(l.leds3a, l.led3aCount, led) : k % step == 0;
+            spans[lamps].leds3a += lit3a[ledAt] ? 1 : 0;
+            ++ledAt;
         }
         const size_t length = strlen(l.name) + 1;
         memcpy(text, l.name, length);
@@ -527,6 +577,7 @@ void Lamps::clear() {
     }
     playfieldShare = 1;
     ambientShare = 1;
+    reserve.reset();
 }
 
 static float share(float value, const char* what) {
@@ -556,7 +607,7 @@ bool Lamps::update(uint32_t now) {
     expire(ms);
     paintPlayfield(ms);
     paintStrips(ms);
-    write();
+    write(ms);
     lighting.show();
     return true;
 }
@@ -829,29 +880,57 @@ void Lamps::paintStrips(uint32_t ms) {
     }
 }
 
-/// Writes the frame into the chains at the brightness the game set, as a share of the profile's
-/// most.
-void Lamps::write() {
+/// Writes the frame into the chains. The playfield's lamps take the brightness the game set, each
+/// LED at its lamp's share, and the ambient lights take what the cap leaves beside them.
+///
+/// @param ms  The frame's time.
+void Lamps::write(uint32_t ms) {
     const Profile& profile = lighting.profile();
-    const uint8_t playfieldScale = uint8_t(float(profile.playfieldMax) * playfieldShare + HALF);
-    const uint8_t ambientScale = uint8_t(float(profile.ambientMax) * ambientShare + HALF);
+    const float playfieldScale = float(profile.playfieldMax) * playfieldShare;
+    uint32_t playfieldDraw = 0;   // in mW times ambient::FULL
+    for (uint16_t lamp = 0; lamp < playfieldLamps; ++lamp) {
+        const Span& s = spans[lamp];
+        CRGB color = playfieldFrame[lamp];
+        // The brightness and the share scale the color in one step, so it rounds once. A lit
+        // color keeps at least the lowest step on each LED, since a lamp of three LEDs keeps only
+        // a third of the steps, and a dim color would otherwise turn dark.
+        const uint16_t lit = profile.fewerLampLeds ? s.leds3a : s.leds;
+        color.nscale8_video(ledScale(playfieldScale, s.share, lit));
+        playfieldDraw += lit * LED_DRAW.scaled(color.r, color.g, color.b);
+        CRGB* chain = lighting.chain(s.chain);
+        for (uint16_t i = 0; i < s.leds; ++i) {
+            const uint16_t at = s.first + i;
+            chain[lampLeds[at]] = profile.fewerLampLeds && !lit3a[at] ? CRGB(0, 0, 0) : color;
+        }
+    }
+
+    const uint16_t ambientLeds =
+        groupLeds[GROUP_LEFT] + groupLeds[GROUP_RIGHT] + groupLeds[GROUP_CEILING];
+    uint32_t huesMw = 0;
+    for (uint16_t led = 0; led < ambientLeds; ++led) {
+        const CRGB& c = ambientFrame[led];
+        huesMw += LED_DRAW.hueMw(c.r, c.g, c.b);
+    }
+    const uint32_t playfieldMw = (playfieldDraw + ambient::FULL - 1) / ambient::FULL;
+    const uint32_t reservedMw = reserve.update(playfieldMw, ms);
+    const uint32_t roomMw = lighting.colorRoomMw();
+    ambientLeft = ambient::brightness(roomMw > reservedMw ? roomMw - reservedMw : 0, huesMw);
+
+    const uint8_t asked = uint8_t(float(ambient::FULL) * ambientShare + HALF);
+    const uint8_t most = asked < ambientLeft ? asked : ambientLeft;
+    uint8_t heldMost = ambient::FULL;   // the lowest limit of an ambient LED's color
     uint16_t led = 0;
     for (uint8_t g = GROUP_LEFT; g < FIRST_SECTION; ++g) {
         CRGB* chain = groupLeds[g] > 0 ? lighting.chain(groupChain[g]) : nullptr;
         for (uint16_t i = 0; i < groupLeds[g]; ++i) {
-            chain[i] = ambientFrame[led++];
-            chain[i].nscale8(ambientScale);
+            CRGB color = ambientFrame[led++];
+            const uint8_t ledMost = ambient::ledMost(profile.ambientWhite, LED_DRAW.whiteMw(),
+                                                     LED_DRAW.hueMw(color.r, color.g, color.b));
+            chain[i] = color.nscale8(most < ledMost ? most : ledMost);
+            heldMost = ledMost < heldMost ? ledMost : heldMost;
         }
     }
-    for (uint16_t lamp = 0; lamp < playfieldLamps; ++lamp) {
-        const Span& s = spans[lamp];
-        CRGB color = playfieldFrame[lamp];
-        color.nscale8(playfieldScale);
-        CRGB* chain = lighting.chain(s.chain);
-        for (uint16_t i = 0; i < s.leds; ++i) {
-            chain[lampLeds[s.first + i]] = color;
-        }
-    }
+    ambientLeft = heldMost < ambientLeft ? heldMost : ambientLeft;
 }
 
 CRGB Lamps::paint(const Paint& p, CRGB below, uint8_t value, uint8_t place, uint32_t elapsedMs) {
