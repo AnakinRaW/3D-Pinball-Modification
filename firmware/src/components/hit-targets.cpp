@@ -60,6 +60,12 @@ bool HitTargets::translate(const DriverEvent& in, PinballEvents& out) {
     // driver tick never reads a bit without its moment.
     closedUs[part] = in.time;
     noted = uint16_t(noted | (1u << part));
+    const uint32_t openUs = payload<DriverEventType::CONTACT_CLOSED>(in);
+    if (targets[part].type == EventType::BELL_HIT && openUs != 0 && openUs < BELL_OPEN_US) {
+        DEBUG_LOG("hit targets: bell %u open for %lu us only, no hit\n",
+                  unsigned(targets[part].number), (unsigned long)openUs);
+        return true;
+    }
     hit = {in.time, targets[part].type, targets[part].number, 0};
     out = {&hit, 1};
     return true;

@@ -27,7 +27,7 @@ bool ContactDriver::begin() {
     // The port expander may call change() as soon as it has attached the pins.
     const uint32_t now = nowUs();
     for (uint32_t& t : openedUs) {
-        t = now - QUIET_US;
+        t = now - START_OPEN_US;
     }
     const bool attached =
         expander.attach(watched, [this](uint16_t changed, uint16_t levels, uint32_t timeUs) {
@@ -98,12 +98,13 @@ void ContactDriver::change(uint16_t changed, uint16_t levels, uint32_t timeUs) {
         }
         // A closure stamped before the opening it follows comes from two reads whose moments
         // crossed, and counts as a bounce.
-        if (before(timeUs, openedUs[i]) || timeUs - openedUs[i] < QUIET_US) {
-            DEBUG_TRACE("contact bounce", i, int32_t(timeUs - openedUs[i]));
+        const uint32_t openUs = timeUs - openedUs[i];
+        if (before(timeUs, openedUs[i]) || openUs < QUIET_US) {
+            DEBUG_TRACE("contact bounce", i, int32_t(openUs));
             continue;
         }
         lastPin = i;
         closureCount = closureCount + 1;
-        out->publish<DriverEventType::CONTACT_CLOSED>(timeUs, i, NoPayload{});
+        out->publish<DriverEventType::CONTACT_CLOSED>(timeUs, i, openUs);
     }
 }

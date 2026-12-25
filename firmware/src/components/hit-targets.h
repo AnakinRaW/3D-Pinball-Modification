@@ -3,6 +3,9 @@
 // with the event a hit raises: BELL_HIT or TARGET_HIT with the target's number. The stock machine
 // has the stand-up targets on E-4 and E-5 and the bells on E-6 and E-7.
 //
+// A bell's closure is a hit only after its contact was open for BELL_OPEN_US. A ball that lies at a
+// bell and trembles, or touches it twice in a moment, therefore scores once.
+//
 // The device monitor reports a target failed once its contact has stayed closed for longer than
 // HOLD_MS, as a ball stuck at a bell or a stand-up target that does not spring back leaves it. A
 // target whose contact opens again works again.
@@ -21,6 +24,8 @@ public:
     static constexpr uint8_t TARGETS = 11;
     /// A target whose contact has stayed closed for this long has failed.
     static constexpr uint32_t HOLD_MS = 3000;   // contacts model: t_hold_target
+    /// A bell's contact open for less than this before it closes gives no hit.
+    static constexpr uint32_t BELL_OPEN_US = 100000;   // contacts model: t_open_bell
 
     /// One target: its contact's pin and the event a hit raises.
     struct Target {
@@ -73,6 +78,9 @@ public:
 
     /// Turns a CONTACT_CLOSED from a target's pin into the target's event with the closure's time,
     /// and notes the moment as the moment the target closed.
+    ///
+    /// A bell's closure gives no event when the contact was open for less than BELL_OPEN_US before
+    /// it. A closure whose open time is unknown gives its event.
     ///
     /// @param in   The driver event. One of another type or another pin is left as it is.
     /// @param out  Points at the target's event, or at no event.

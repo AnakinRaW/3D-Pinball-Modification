@@ -17,6 +17,10 @@ Without the list the component takes the stock machine's targets:
 
 The device `hit targets` has one part for each target, in the order of the list.
 
+## Repeated contact at a bell
+
+A ball that lies at a bell touches it with little force, so its contact can open and close with every tremble of the machine. A ball can also bounce off a bell and touch it again at once. A bell's closure therefore counts as a hit only when the contact was open for at least 100 ms before it. Every closure of a stand-up target counts, since its spring opens the contact after the hit.
+
 ## Stuck target
 
 A ball can stick at a bell, and a stand-up target can fail to spring back. The target's contact then stays closed. The [contact driver](../drivers/contacts.md) publishes a closure once, so every later hit on that target is lost.

@@ -425,7 +425,7 @@ bool driverEvent(std::string type, uint8_t source, uint32_t value) {
         return drivers->publish<DriverEventType::ROTOR_STOPPED>(now, source, value);
     }
     if (type == "contactClosed") {
-        return drivers->publish<DriverEventType::CONTACT_CLOSED>(now, source, NoPayload{});
+        return drivers->publish<DriverEventType::CONTACT_CLOSED>(now, source, 0);
     }
     DEBUG_LOG("simulator: no driver event %s\n", type.c_str());
     return false;

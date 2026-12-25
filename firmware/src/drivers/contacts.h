@@ -21,6 +21,8 @@ public:
     static constexpr uint16_t FOILS = 0x0003;   // drain design: the store's foils
     /// A contact open for less than this before it closes is bouncing.
     static constexpr uint32_t QUIET_US = 10000;   // contacts model: t_quiet
+    /// How long a contact open at begin() counts as open, far longer than any use of it asks for.
+    static constexpr uint32_t START_OPEN_US = 1000000;
     /// No working read of the port expander for this long, and the contacts have failed.
     static constexpr uint32_t FAIL_MS = 1000;   // contacts model: t_fail_contacts
 
@@ -53,8 +55,8 @@ public:
     /// Attaches the pins of pins() to the port expander and publishes CONTACT_CLOSED from then on.
     ///
     /// A closure counts only after its contact has been open for QUIET_US, so a bouncing contact
-    /// gives one event. A contact open at the call counts as open long enough. A second call
-    /// returns what the first returned.
+    /// gives one event. The event carries how long the contact was open. A contact open at the call
+    /// counts as open for START_OPEN_US. A second call returns what the first returned.
     ///
     /// A missing MCP23008 leaves its contacts open, and begin() returns true with one chip and
     /// without any.
@@ -102,7 +104,7 @@ private:
     static constexpr uint32_t QUEUE_DEPTH = 16;
 
     /// Publishes CONTACT_CLOSED for every contact in @p changed that closed after QUIET_US open,
-    /// with its pin as the source.
+    /// with its pin as the source and the time it was open as the payload.
     ///
     /// @param changed  The pins that changed, bit 0 for E-1.
     /// @param levels   Every pin's level after the change, 1 for an open contact.

@@ -157,12 +157,18 @@ static uint32_t taken() {
     return queue.read(out, EVENTS);
 }
 
-static void assertClosed(const DriverEvent& e, uint8_t source, uint32_t timeUs) {
+// Requires e to be the closure of source at timeUs, after the contact was open for openUs, 0 for
+// any time the driver publishes a closure after.
+static void assertClosed(const DriverEvent& e, uint8_t source, uint32_t timeUs,
+                         uint32_t openUs = 0) {
     TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::CONTACT_CLOSED), uint16_t(e.type));
     TEST_ASSERT_EQUAL_UINT8(source, e.source);
     TEST_ASSERT_EQUAL_UINT32(timeUs, e.time);
-    TEST_ASSERT_EQUAL_HEX32(0, e.payload);
-    (void)payload<DriverEventType::CONTACT_CLOSED>(e);
+    const uint32_t openedFor = payload<DriverEventType::CONTACT_CLOSED>(e);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(QUIET_US, openedFor);
+    if (openUs != 0) {
+        TEST_ASSERT_EQUAL_UINT32(openUs, openedFor);
+    }
 }
 
 // E-2 is closed at the start, and E-1 closes right after begin().
@@ -187,7 +193,7 @@ static void testAtStart() {
 
     set(T0_US + 1, EVERY_PIN & ~(E1 | E2));
     TEST_ASSERT_EQUAL_UINT32(1, taken());
-    assertClosed(out[0], 0, T0_US + 1);
+    assertClosed(out[0], 0, T0_US + 1, ContactDriver::START_OPEN_US + 1);
     TEST_ASSERT_EQUAL_HEX16(E1 | E2, contacts.closed());
     // Opening gives no event.
     set(T0_US + LONG_US, EVERY_PIN);
@@ -251,7 +257,7 @@ static void testQuietTime() {
     set(opened, EVERY_PIN);
     set(opened + QUIET_US, uint16_t(EVERY_PIN & ~E1));
     TEST_ASSERT_EQUAL_UINT32(1, taken());
-    assertClosed(out[0], 0, opened + QUIET_US);
+    assertClosed(out[0], 0, opened + QUIET_US, QUIET_US);
     set(opened + LONG_US, EVERY_PIN);
 
     // E-2 closes and opens again before the read, which INTCAP still shows.
@@ -275,7 +281,7 @@ static void testWrap() {
     set(opened + 2 * QUIET_US, EVERY_PIN);
     set(opened + 3 * QUIET_US, uint16_t(EVERY_PIN & ~E1));
     TEST_ASSERT_EQUAL_UINT32(1, taken());
-    assertClosed(out[0], 0, opened + 3 * QUIET_US);
+    assertClosed(out[0], 0, opened + 3 * QUIET_US, QUIET_US);
     set(opened + LONG_US, EVERY_PIN);
 }
 

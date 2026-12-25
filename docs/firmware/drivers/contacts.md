@@ -9,7 +9,7 @@ The driver watches the contacts on the pins of the [port expander](../io/port-ex
 | Type | `DriverEventType::CONTACT_CLOSED` |
 | Source | The pin, `0` for E-1 up to `15` for E-16 |
 | Timestamp | The moment INT fell, which the port expander reports with the change |
-| Payload | None |
+| Payload | The time the contact was open before, in µs. `0` stands for an unknown time |
 
 The driver publishes a closure only when the contact had been open for at least 10 ms before it, so a bouncing contact gives one event. A full queue drops the event.
 

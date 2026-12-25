@@ -8,6 +8,8 @@
 //   at-start         a contact closed at the start counts from the first pass that sees it
 //   events           a closure of each stock target gives its event with the closure's time, and
 //                    a foil's closure goes on to the next component
+//   repeated         a bell's closure gives its event only after 100 ms open, a stand-up target's
+//                    always, and a closure without an open time gives the event
 //   hold             each target fails once its contact has stayed closed for 3 s and works again
 //                    once it opens, and the foils on E-1 and E-2 never fail
 //   unnoted          a closure the main loop has not noted yet leaves its target working
@@ -41,6 +43,7 @@ constexpr uint32_t T0_US = 5000000;   // begin(), some time after the start
 constexpr uint32_t READ_US = 570;     // port-expander design: one read on the bus
 constexpr uint32_t US_PER_MS = 1000;
 constexpr uint32_t HOLD_US = HitTargets::HOLD_MS * US_PER_MS;
+constexpr uint32_t BELL_OPEN_US = HitTargets::BELL_OPEN_US;
 constexpr uint32_t FAIL_US = ContactDriver::FAIL_MS * US_PER_MS;
 constexpr uint32_t PASS_US = 1000;           // the time a pass of the main loop takes, an estimate
 constexpr uint32_t LONG_US = 1000000;        // a contact open this long counts its next closure
@@ -135,8 +138,8 @@ static void pass(uint32_t timeUs, bool read = true) {
     while (queue.read(&e, 1) == 1) {
         PinballEvents out{nullptr, 1};
         const bool taken = targets.translate(e, out);
-        TEST_ASSERT_EQUAL(taken, out.count == 1);
-        if (taken && madeCount < EVENTS) {
+        TEST_ASSERT_TRUE(taken || out.count == 0);
+        if (out.count == 1 && madeCount < EVENTS) {
             made[madeCount++] = out.events[0];
         }
     }
@@ -211,10 +214,46 @@ static void testEvents() {
     pass(t + LONG_US + PASS_US);
 }
 
+// Closes pin, opens it for openUs, closes it again, and gets how many events the second closure
+// made. The first closure has to give its event.
+static uint8_t hitsAgain(uint32_t timeUs, uint16_t pin, uint32_t openUs) {
+    close(timeUs, pin);
+    pass(timeUs + PASS_US);
+    TEST_ASSERT_EQUAL_UINT8(1, madeCount);
+    const uint32_t openedUs = timeUs + LONG_US;
+    set(openedUs, EVERY_PIN);
+    pass(openedUs + PASS_US);
+    TEST_ASSERT_EQUAL_UINT8(0, madeCount);
+    close(openedUs + openUs, pin);
+    pass(openedUs + openUs + PASS_US);
+    const uint8_t hits = madeCount;
+    set(openedUs + LONG_US, EVERY_PIN);
+    pass(openedUs + LONG_US + PASS_US);
+    return hits;
+}
+
+// A ball that trembles at a bell scores once, and one that comes back scores again.
+static void testRepeated() {
+    uint32_t t = T0_US + 10 * HOLD_US;
+    TEST_ASSERT_EQUAL_UINT8(0, hitsAgain(t, E6, BELL_OPEN_US - 1));
+    t += 3 * LONG_US;
+    TEST_ASSERT_EQUAL_UINT8(1, hitsAgain(t, E6, BELL_OPEN_US));
+    t += 3 * LONG_US;
+    TEST_ASSERT_EQUAL_UINT8(1, hitsAgain(t, E4, BELL_OPEN_US - 1));
+    t += 3 * LONG_US;
+    TEST_ASSERT_EQUAL_UINT8(1, hitsAgain(t, E4, BELL_OPEN_US));
+    t += 3 * LONG_US;
+    PinballEvents out;
+    TEST_ASSERT_TRUE(targets.translate({t, DriverEventType::CONTACT_CLOSED, 5, 0}, out));
+    TEST_ASSERT_EQUAL_UINT8(1, out.count);
+    assertHit(out.events[0], EventType::BELL_HIT, 1, t);
+    pass(t + PASS_US);
+}
+
 // Each target fails from HOLD_MS after its closure and works again once it opens. The foils fail
 // never.
 static void testHold() {
-    uint32_t t = T0_US + 10 * HOLD_US;
+    uint32_t t = T0_US + 20 * HOLD_US;
     for (uint8_t part = 0; part < STOCK; ++part) {
         close(t, STOCK_PINS[part]);
         pass(t + PASS_US);
@@ -386,6 +425,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testAtStart);
     RUN_TEST(testEvents);
+    RUN_TEST(testRepeated);
     RUN_TEST(testHold);
     RUN_TEST(testUnnoted);
     RUN_TEST(testContactsFailed);
