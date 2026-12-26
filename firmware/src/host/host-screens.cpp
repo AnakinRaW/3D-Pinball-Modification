@@ -73,14 +73,14 @@ HostScreens::Stage HostScreens::stage() const {
 #if defined(DEBUG)
 // The stages' names for the debug line, in the order of HostStage.
 static const char* const STAGE_NAMES[] = {
-    "WAITING", "LISTING",     "NO_CARD",   "CHOICE",       "CLOSING",   "LAUNCHING",
-    "PLAYING", "ENDING",      "RETURNING", "SETTINGS",     "LEVELS",    "EXTRAS",
-    "SERVICE", "CALIBRATING", "SENSORS",   "RECORDING",    "RESTARTED", "OUT_OF_MEMORY",
-    "REPORT",  "STATUS",      "WARNINGS",  "GAME_OVER",    "CHOOSING",  "NAMING",
-    "SAVING",  "HIGH_SCORES", "TEST_MENU", "TEST_STATION", "GAME_LIST", "GAME_SETTINGS",
-    "RULES",
+    "WAITING", "LISTING",     "NO_CARD",     "CHOICE",       "CLOSING",   "LAUNCHING",
+    "PLAYING", "ENDING",      "RETURNING",   "SETTINGS",     "LEVELS",    "EXTRAS",
+    "SERVICE", "CALIBRATING", "SENSORS",     "RECORDING",    "RESTARTED", "OUT_OF_MEMORY",
+    "REPORT",  "STATUS",      "WARNINGS",    "GAME_OVER",    "CHOOSING",  "NAMING",
+    "SAVING",  "HIGH_SCORES", "TEST_MENU",   "TEST_STATION", "GAME_LIST", "GAME_SETTINGS",
+    "RULES",   "SETUP",       "SCORE_LISTS", "NEEDS",
 };
-static_assert(sizeof(STAGE_NAMES) / sizeof(STAGE_NAMES[0]) == size_t(HostStage::RULES) + 1,
+static_assert(sizeof(STAGE_NAMES) / sizeof(STAGE_NAMES[0]) == size_t(HostStage::COUNT),
               "a name for each stage");
 
 void HostScreens::logStage() {
@@ -317,6 +317,7 @@ void HostScreens::summarize(uint8_t k) {
     if (!g->readSettings(files, nullptr)) {
         logWarning("host", "%s: the picked options could not be read", g->id());
     }
+    c.lacks = !g->needs().without(fitted).empty();
     setupTexts::changedChoices(*g, modes[k]);
     c.custom = setupTexts::settingsChanged(*g);
     c.setup = g->optionCount() > 0;
@@ -388,6 +389,51 @@ void HostScreens::play(uint8_t index) {
     host.lightFlicker();
 }
 
+/// Writes parts as "Bells, toggle switch".
+static void writeParts(char* out, size_t room, MachineParts parts) {
+    out[0] = '\0';
+    size_t at = 0;
+    for (uint8_t p = 0; p < uint8_t(MachinePart::COUNT); ++p) {
+        if (!parts.has(MachinePart(p)) || at >= room) {
+            continue;
+        }
+        const int n =
+            snprintf(out + at, room - at, "%s%s", at == 0 ? "" : ", ", MachineParts::LABELS[p]);
+        at += n > 0 ? size_t(n) : 0;
+    }
+    out[0] = char(toupper(static_cast<unsigned char>(out[0])));
+}
+
+void HostScreens::showNeeds(uint8_t index) {
+    if (stage() != Stage::CHOICE || index >= cardCount || cardGame[index] == nullptr) {
+        return;
+    }
+    const MachineParts needs = cardGame[index]->needs();
+    const MachineParts lacking = needs.without(fitted);
+    const MachineParts there = needs.without(lacking);
+    char title[LINE_BYTES];
+    char lackingText[PARTS_BYTES];
+    char thereText[PARTS_BYTES];
+    snprintf(title, sizeof title, "%s NEEDS", cards[index].name);
+    writeParts(lackingText, sizeof lackingText, lacking);
+    writeParts(thereText, sizeof thereText, there);
+    NoticeView::Notice n;
+    n.tone = controls::Tone::WARNING;
+    n.title = title;
+    if (!lacking.empty()) {
+        n.lines[n.count++] = {controls::Light::WARNING, true, lackingText,
+                              "Missing in this machine"};
+    }
+    if (!there.empty()) {
+        n.lines[n.count++] = {controls::Light::WORKS, true, thereText, "In this machine"};
+    }
+    n.modal = true;
+    n.width = NoticeView::DIALOG_PX;
+    notice.build(ScreenAccess::hostLayer(screen), n, noticePressed, this);
+    lv_obj_move_foreground(curtain.root());
+    current = Stage::NEEDS;
+}
+
 void HostScreens::turn(bool forward) {
     if (stage() == Stage::CHOICE) {
         games.step(forward);
@@ -426,6 +472,7 @@ void HostScreens::answer(bool primary) {
         current = Stage::WAITING;
         return;
     case Stage::OUT_OF_MEMORY:
+    case Stage::NEEDS:
         notice.close();
         current = Stage::CHOICE;
         return;
@@ -859,6 +906,8 @@ void HostScreens::gamesPressed(uint8_t action, int32_t value, void* context) {
         self->openRules(uint8_t(value));
     } else if (action == GamesView::SETUP && value >= 0) {
         self->openSetup(uint8_t(value));
+    } else if (action == GamesView::NEEDS && value >= 0) {
+        self->showNeeds(uint8_t(value));
     } else if (action == GamesView::MUTE) {
         self->toggleMute();
     }

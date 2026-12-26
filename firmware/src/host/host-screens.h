@@ -46,6 +46,8 @@ public:
     static constexpr uint32_t LAUNCH_MS = 1500;        // firmware model: t_launch_card
     /// The room for the question's line before a game ends, a decision.
     static constexpr size_t LINE_BYTES = 64;
+    /// The room for a list of the machine's parts, which every part's name fits.
+    static constexpr size_t PARTS_BYTES = 64;
     static constexpr uint32_t GAME_OVER_MS = PostGamePages::GAME_OVER_MS;
     static constexpr uint32_t NAME_IDLE_MS = PostGamePages::NAME_IDLE_MS;
     static constexpr uint8_t PLAY_AGAIN_S = PostGamePages::PLAY_AGAIN_S;
@@ -105,6 +107,13 @@ public:
     /// @note  The main task calls it before begin().
     void restarted(Restart cause) { restartCause = cause; }
 
+    /// Takes the parts the machine has, every part unless it is called.
+    ///
+    /// The game choice marks each game that needs another part.
+    ///
+    /// @note  The main task calls it before begin().
+    void machineHas(MachineParts parts) { fitted = parts; }
+
     /// Builds the menu at the right edge and the curtain on the host's layer, both out of sight,
     /// and takes the levels and the effects from the config.
     ///
@@ -143,6 +152,13 @@ public:
     ///
     /// @param index  The card, counted from 0. A card whose game cannot start is left alone.
     void play(uint8_t index);
+
+    /// Shows the parts the game of a card needs, each group with whether the machine has it, as the
+    /// warning triangle on the card does. OK leads back to the game choice.
+    ///
+    /// @param index  The card, counted from 0. Away from the game choice and for a card without a
+    ///               game it does nothing.
+    void showNeeds(uint8_t index);
 
     /// Turns the game choice by one card, as a swipe does. Away from the game choice it does
     /// nothing.
@@ -436,6 +452,7 @@ private:
     uint32_t stageMs = 0;       // millis() when the stage began
     Game* starting = nullptr;   // the game the curtain closes for
     GamesView::Game cards[MAX_GAMES];
+    MachineParts fitted = MachineParts::all();   // the parts the machine has
     Game* cardGame[MAX_GAMES] = {};   // the firmware's game of each card, nullptr for one it lacks
     uint8_t cardCount = 0;
     uint8_t shownCard = 0;                // the card in the middle of the game choice

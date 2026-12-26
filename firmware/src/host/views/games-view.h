@@ -3,7 +3,9 @@
 // follows a finger that drags it and snaps to the next card once let go, a tap on a neighbor turns
 // it as well, and the last game leads back to the first. A press of one flipper button turns it
 // as well, and a press of both presses Play. A card that stands a moment in the middle
-// asks for its game's preview, which the host plays in the card's cover.
+// asks for its game's preview, which the host plays in the card's cover. The card of a game
+// that needs a part the machine lacks carries a warning triangle, which reports a tap, and the game
+// still starts.
 //
 // Design: docs/firmware/host-screens.md.
 #pragma once
@@ -23,10 +25,10 @@ public:
     static constexpr int32_t PREVIEW_HEIGHT = 64;
 
     /// What the player can press.
-    enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE, RULES, SETUP };
+    enum Action : uint8_t { PLAY, SETTINGS, STATUS, SHOWN, PREVIEW, MUTE, RULES, SETUP, NEEDS };
     /// The names on_press takes for the actions, nullptr for an action no press reports.
-    static constexpr const char* ACTIONS[] = {"play",  "settings", "status", nullptr,
-                                              nullptr, "mute",     "rules",  "setup"};
+    static constexpr const char* ACTIONS[] = {"play", "settings", "status", nullptr, nullptr,
+                                              "mute", "rules",    "setup",  nullptr};
     /// The widgets the view needs in its layout file.
     static constexpr const char* WIDGETS[] = {"ring",  "status", "settings", "mute",
                                               "pages", "play",   "rules",    "setup"};
@@ -34,8 +36,8 @@ public:
     static constexpr const char* RING = "ring";
     /// The widgets the view needs in the layout file of a card.
     static constexpr const char* CARD_WIDGETS[] = {
-        "card", "cover", "picture", "rays",        "modes",      "custom",   "band",
-        "name", "best",  "score",   "broken_name", "error_bulb", "error_at", "error"};
+        "card", "cover", "picture",     "rays",       "modes",    "custom", "band", "name",
+        "best", "score", "broken_name", "error_bulb", "error_at", "error",  "lacks"};
 
     /// A game's card.
     struct Game {
@@ -47,6 +49,7 @@ public:
         bool custom = false;           // a setting stands away from its default
         bool setup = false;            // the game offers options, so the setup button shows
         const void* cover = nullptr;   // the cover picture for lv_image_set_src(), nullptr for none
+        bool lacks = false;            // the machine lacks a part the game needs
         bool broken = false;           // the loader rejected the game's game.yml
         const char* errorAt = "";      // where, such as "game.yml line 42"
         const char* error = "";        // the first error
@@ -69,7 +72,8 @@ public:
     ///                 it, SETTINGS for the gear, MUTE for the
     ///                 speaker, STATUS for the status bulb, SHOWN with the index once another card
     ///                 stands in the middle, and PREVIEW with the index once a card that can start
-    ///                 has stood PREVIEW_MS in the middle, once for each time it comes there.
+    ///                 has stood PREVIEW_MS in the middle, once for each time it comes there, and
+    ///                 NEEDS with the index for the warning triangle.
     void build(lv_obj_t* parent, const Game* games, uint8_t count, uint8_t shown, bool fault,
                bool muted, Pressed pressed, void* context);
 
@@ -165,6 +169,7 @@ private:
 
     static void touched(lv_event_t* e);
     static void tapped(lv_event_t* e);
+    static void needsTapped(lv_event_t* e);
     static void stepped(lv_event_t* e);
     static void held(lv_event_t* e);
     static void turned(lv_anim_t* a);

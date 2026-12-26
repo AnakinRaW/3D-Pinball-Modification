@@ -37,6 +37,36 @@ export interface IrChannel {
   inverted?: boolean;
 }
 
+// an entry of hit_targets: the expander's pin a target's contact closes, 11 for E-11, and the event
+// a hit raises, bell_hit or target_hit with the target's number
+export interface HitTarget {
+  pin: number;
+  event: string;
+}
+
+// the expander's pins of the toggle switch and of the flipper buttons, 0 for one the machine lacks
+export interface SwitchPins {
+  toggle: number;
+  flipperLeft: number;
+  flipperRight: number;
+}
+
+// switch-pins.h: the pins of the switches where the config names none
+export const STOCK_SWITCH_PINS: SwitchPins = { toggle: 3, flipperLeft: 9, flipperRight: 10 };
+// contacts.h: FOILS, the store's foils on E-1 and E-2, and port-expander.h: PINS
+const FIRST_FREE_PIN = 3;
+const LAST_PIN = 16;
+// hit-targets.h: TARGETS, the most targets the component takes
+const TARGETS_MAX = 11;
+// hit-targets.h: Settings, the stock machine's targets
+export const STOCK_HIT_TARGETS: HitTarget[] = [
+  { pin: 4, event: "target_hit:1" },
+  { pin: 5, event: "target_hit:2" },
+  { pin: 6, event: "bell_hit:1" },
+  { pin: 7, event: "bell_hit:2" },
+];
+const TARGET_EVENT = /^(bell_hit|target_hit):([1-9][0-9]*)$/;
+
 export interface Device {
   driver: string;
   channel?: number;
@@ -65,6 +95,8 @@ export interface MachineConfig {
   pullMs: number[];
   shots: MachineShot[];
   shotGroups: Record<string, string[]>; // shot_groups: the groups the config suggests
+  switchPins: SwitchPins; // toggle_switch and flipper_buttons as the file gives them
+  hitTargets: HitTarget[]; // hit_targets as the file lists them, the stock targets where it lists none
 }
 
 // a ramp the switch bar hides: its placement, its name on the machine and its pill's color
@@ -156,6 +188,18 @@ export function loadConfig(text: string): MachineConfig {
       path: Array.isArray(s.path) ? s.path.map(String) : [],
     } satisfies MachineShot;
   });
+  const listed = Array.isArray(y.hit_targets) ? (y.hit_targets as unknown[]) : [];
+  const hitTargets = listed.map((raw) => {
+    const t = (raw && typeof raw === "object" ? raw : {}) as Yaml;
+    return { pin: Number(t.pin ?? 0), event: typeof t.event === "string" ? t.event : "" };
+  });
+  const toggle = (y.toggle_switch ?? {}) as Yaml;
+  const flippers = (y.flipper_buttons ?? {}) as Yaml;
+  const switchPins = {
+    toggle: Number(toggle.pin ?? STOCK_SWITCH_PINS.toggle),
+    flipperLeft: Number(flippers.left_pin ?? STOCK_SWITCH_PINS.flipperLeft),
+    flipperRight: Number(flippers.right_pin ?? STOCK_SWITCH_PINS.flipperRight),
+  };
   const shotGroups = Object.fromEntries(
     Object.entries((y.shot_groups ?? {}) as Record<string, unknown>).map(([name, list]) => [name, Array.isArray(list) ? list.map(String) : []]),
   );
@@ -169,7 +213,74 @@ export function loadConfig(text: string): MachineConfig {
     // a shot without an event is one the firmware leaves out
     shots: shots.filter((s) => s.event),
     shotGroups,
+    switchPins,
+    hitTargets: hitTargets.length ? hitTargets : STOCK_HIT_TARGETS.map((t) => ({ ...t })),
   };
+}
+
+// The switches' pins the drivers take, and the warning the config's reader writes: all three take
+// their defaults where two of them or a foil of the ball store share a pin.
+export function placeSwitches(config: MachineConfig): { pins: SwitchPins; problems: string[] } {
+  const fitted = Object.values(config.switchPins).filter((p) => p !== 0);
+  const free = fitted.every((p, i) => p >= FIRST_FREE_PIN && p <= LAST_PIN && fitted.indexOf(p) === i);
+  if (free) return { pins: config.switchPins, problems: [] };
+  return { pins: STOCK_SWITCH_PINS, problems: ["toggle_switch and flipper_buttons clash, the default pins are taken"] };
+}
+
+// The hit targets the component takes, in the config's order, and the warnings the config's reader
+// writes: an entry is left out where its pin takes no target or an earlier entry's, and where its
+// event is not bell_hit or target_hit with a number from 1.
+export function placeHitTargets(config: MachineConfig): { targets: HitTarget[]; problems: string[] } {
+  const listed = config.hitTargets.slice(0, TARGETS_MAX);
+  const switches = Object.values(placeSwitches(config).pins);
+  const free = (pin: number) => pin >= FIRST_FREE_PIN && pin <= LAST_PIN && !switches.includes(pin);
+  const targets: HitTarget[] = [];
+  const badPins: number[] = [];
+  const badEvents: number[] = [];
+  listed.forEach((t, i) => {
+    if (!free(t.pin) || targets.some((o) => o.pin === t.pin)) return void badPins.push(i);
+    if (!TARGET_EVENT.test(t.event) || Number(TARGET_EVENT.exec(t.event)![2]) > 255) return void badEvents.push(i);
+    targets.push(t);
+  });
+  const problems: string[] = [];
+  if (config.hitTargets.length > TARGETS_MAX)
+    problems.push(`hit_targets holds ${config.hitTargets.length} entries, the first ${TARGETS_MAX} are taken`);
+  if (badPins.length) problems.push(`${badPins.length} entries of hit_targets, the first ${badPins[0]}, name no free contact pin`);
+  if (badEvents.length)
+    problems.push(`${badEvents.length} entries of hit_targets, the first ${badEvents[0]}, raise no bell_hit or target_hit`);
+  return { targets, problems };
+}
+
+// The highest number of bell_hit and of target_hit that the config's hit targets raise, as the rule
+// analysis takes them.
+export function hitNumbers(config: MachineConfig): { bell_hit: number; target_hit: number } {
+  const out = { bell_hit: 0, target_hit: 0 };
+  for (const t of placeHitTargets(config).targets) {
+    const [, type, n] = TARGET_EVENT.exec(t.event)!;
+    const key = type as keyof typeof out;
+    out[key] = Math.max(out[key], Number(n));
+  }
+  return out;
+}
+
+// The hit target a part of the drawing stands for: the target whose event a shot with the part as
+// its place takes, such as target_left's target_hit:1 for target-left.
+export function hitTargetOfPart(config: MachineConfig, part: string): HitTarget | undefined {
+  const targets = placeHitTargets(config).targets;
+  for (const shot of config.shots) {
+    if (shot.place !== part) continue;
+    const target = targets.find((t) => t.event === shot.event);
+    if (target) return target;
+  }
+  return undefined;
+}
+
+// The part of the drawing a contact's closure lights: the place of the shot whose event the target
+// on the contact's pin raises. source is the contact driver's, 0 for E-1.
+export function partOfContact(config: MachineConfig, source: number): string | null {
+  const target = placeHitTargets(config).targets.find((t) => t.pin === source + 1);
+  if (!target) return null;
+  return config.shots.find((s) => s.event === target.event && s.place)?.place ?? null;
 }
 
 // solenoid.pull_ms maps a coil's channel, counted from 0, to its pull time; a list gives them in
@@ -289,6 +400,8 @@ export function configProblems(config: MachineConfig): string[] {
     if (g.leds < 0 || g.leds > CHAIN_MAX_LEDS) problems.push(`lamps.${name}: ${g.leds} LEDs lie outside 0 to ${CHAIN_MAX_LEDS}`);
   }
   problems.push(...placeLamps(config).problems);
+  problems.push(...placeSwitches(config).problems);
+  problems.push(...placeHitTargets(config).problems);
   const channels = new Set<number>();
   const sensors = new Set<string>();
   for (const c of config.irChannels) {

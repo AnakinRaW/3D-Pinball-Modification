@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { configProblems, drawingLampId, irChannelOf, lampSpans, loadConfig, placeLamps } from "../src/model/config";
+import {
+  configProblems,
+  drawingLampId,
+  hitTargetOfPart,
+  irChannelOf,
+  lampSpans,
+  loadConfig,
+  partOfContact,
+  placeHitTargets,
+  placeSwitches,
+  placeLamps,
+  STOCK_HIT_TARGETS,
+  STOCK_SWITCH_PINS,
+} from "../src/model/config";
 import { schemaProblems } from "../src/model/config-schema";
 import { LABEL_FONT, placeLabels, planHighlight, type Ring } from "../src/model/highlight";
 import { card, resolveItem } from "../src/model/part-card";
@@ -232,6 +245,61 @@ describe("config", () => {
     ]);
   });
 
+  it("reads the hit targets, with the stock targets where the config lists none", () => {
+    expect(loadConfig("").hitTargets).toEqual(STOCK_HIT_TARGETS);
+    expect(hw.config.hitTargets).toContainEqual({ pin: 11, event: "target_hit:3" });
+    expect(placeHitTargets(hw.config).problems).toEqual([]);
+  });
+
+  it("leaves out a hit target on a pin that takes none or an earlier one, and one without a hit's event", () => {
+    const placed = placeHitTargets(
+      loadConfig(`hit_targets:
+  - {pin: 11, event: "target_hit:3"}
+  - {pin: 1, event: "target_hit:4"}
+  - {pin: 11, event: "bell_hit:1"}
+  - {pin: 6, event: "bumper_hit:1"}
+  - {pin: 7, event: "bell_hit:0"}
+  - {pin: 8}
+  - {pin: 6, event: "bell_hit:1"}
+`),
+    );
+    // the firmware's config reader writes the same warnings, with the entries counted from 0
+    expect(placed.targets).toEqual([
+      { pin: 11, event: "target_hit:3" },
+      { pin: 6, event: "bell_hit:1" },
+    ]);
+    expect(placed.problems).toEqual(["2 entries of hit_targets, the first 1, name no free contact pin", "3 entries of hit_targets, the first 3, raise no bell_hit or target_hit"]);
+    const many = loadConfig(`hit_targets:\n${[4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 4].map((p) => `  - {pin: ${p}, event: "target_hit:${p}"}`).join("\n")}\n`);
+    expect(placeHitTargets(many).targets).toHaveLength(11);
+    expect(configProblems(many)).toContain("hit_targets holds 12 entries, the first 11 are taken");
+  });
+
+  it("gives a hit target every pin no switch takes, and the switches their defaults where two clash", () => {
+    const moved = loadConfig(`toggle_switch: {pin: 0}
+flipper_buttons: {left_pin: 12}
+hit_targets:
+  - {pin: 3, event: "target_hit:1"}
+  - {pin: 9, event: "bell_hit:1"}
+  - {pin: 12, event: "bell_hit:2"}
+`);
+    expect(placeSwitches(moved)).toEqual({ pins: { toggle: 0, flipperLeft: 12, flipperRight: 10 }, problems: [] });
+    expect(placeHitTargets(moved).targets.map((t) => t.pin)).toEqual([3, 9]);
+    const clash = loadConfig("toggle_switch: {pin: 10}\n");
+    expect(placeSwitches(clash).pins).toEqual(STOCK_SWITCH_PINS);
+    expect(configProblems(clash)).toContain("toggle_switch and flipper_buttons clash, the default pins are taken");
+    expect(placeSwitches(hw.config)).toEqual({ pins: STOCK_SWITCH_PINS, problems: [] });
+  });
+
+  it("finds a hit target's part through the shot whose event the target raises", () => {
+    expect(hitTargetOfPart(hw.config, "target-left")).toEqual({ pin: 4, event: "target_hit:1" });
+    expect(hitTargetOfPart(hw.config, "bell-top")).toEqual({ pin: 6, event: "bell_hit:1" });
+    expect(hitTargetOfPart(hw.config, "bumper-1")).toBeUndefined();
+    expect(partOfContact(hw.config, 6)).toBe("bell-right");
+    // the test target's shot has no place, and E-9 holds the left flipper's button
+    expect(partOfContact(hw.config, 10)).toBeNull();
+    expect(partOfContact(hw.config, 8)).toBeNull();
+  });
+
   it("maps devices to parts of the drawing, and each IR sensor to an entry of the config", () => {
     const named = new Set<string>();
     for (const [id, dev] of Object.entries(hw.map.devices)) {
@@ -355,6 +423,16 @@ describe("part card", () => {
     const none = Object.fromEntries(card(pf, bare, [], "ir-scoop")!.fields);
     expect(none["IR channel"]).toBe("none in ir.channels");
     expect(none.Calibration).toBeUndefined();
+  });
+
+  it("shows a hit target's pin and event from the config", () => {
+    const f = Object.fromEntries(card(pf, hw, [], "target-right")!.fields);
+    expect(f.Driver).toBe("Contacts");
+    expect(f.Channel).toBeUndefined();
+    expect(f["Expander pin"]).toBe("E-5");
+    expect(f.Event).toBe("target_hit:2");
+    const bare = { ...hw, config: { ...hw.config, hitTargets: [] } };
+    expect(Object.fromEntries(card(pf, bare, [], "bell-top")!.fields)["Expander pin"]).toBe("none in hit_targets");
   });
 
   it("shows a hidden strip LED as dark and counts the strip's lamps past a hidden stretch", () => {

@@ -22,6 +22,8 @@
 //                  a save and the read order
 //   status-lines   STATUS WATCH sends the tiles and the live values, the ball sensors' included,
 //                  and a further line only once a value changes
+//   targets-tile   the tile of the targets and bells stands for the contacts and the hit targets,
+//                  and a stuck target lights it red
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -35,6 +37,7 @@
 #include "components/sounds.h"
 #include "components/video-player.h"
 #include "core/clock.h"
+#include "drivers/contacts.h"
 #include "drivers/ir-sensing.h"
 #include "game/free-play.h"
 #include "game/rules/interpreter/game-interpreter.h"
@@ -186,6 +189,8 @@ static io::I2cBus bus;
 static MagneticRotaryDriver rotary(bus, queue, tick);
 static io::PortExpander expander(bus, tick);
 static ToggleSwitch toggle(expander, queue, tick);
+// The hit targets' contacts, never begun, so the status lines read every contact open.
+static ContactDriver contacts(expander, queue);
 static IrPhases phases;
 static IrSensing irSensing(phases, queue);
 static BreakBeamDriver beam(queue, irSensing);
@@ -731,7 +736,7 @@ static void testStatusLines() {
     Rig rig;
     rig.test.usePages(rig.stack);
     StatusLines status(rig.host, {coils, servo, rotary, beam, toggle, irRecorder, lamps, sounds,
-                                  files, config, port, &logger});
+                                  files, config, port, &logger, &contacts});
     status.command("STATUS WATCH");
     status.update();
     TEST_ASSERT_EQUAL_UINT32(1, port.answers.size());
@@ -741,6 +746,7 @@ static void testStatusLines() {
     TEST_ASSERT_TRUE(first.find("\tbeam=0\t") != std::string::npos);
     TEST_ASSERT_TRUE(first.find("\tpulls.3=") != std::string::npos);
     TEST_ASSERT_TRUE(first.find("\tservo=0\t") != std::string::npos);
+    TEST_ASSERT_TRUE(first.find("\tcontacts=0\tclosures=0\tlast_closed=0\t") != std::string::npos);
     // Channel 9 reads its clear value, and channel 4 stands in the line.
     TEST_ASSERT_TRUE(first.find("\tir.9=0\t") != std::string::npos);
     TEST_ASSERT_TRUE(first.find("\tir.4=") != std::string::npos);
@@ -762,6 +768,25 @@ static void testStatusLines() {
     TEST_ASSERT_EQUAL_STRING("STATUS FAIL unknown command\n", port.answers.back().c_str());
 }
 
+static void testTargetsTile() {
+    Device devices[2] = {};
+    TEST_ASSERT_EQUAL_UINT8(2, deviceTiles::devices(deviceTiles::TARGETS, devices));
+    TEST_ASSERT_TRUE(devices[0] == Device::CONTACTS);
+    TEST_ASSERT_TRUE(devices[1] == Device::HIT_TARGETS);
+    FailedDevices f;
+    TEST_ASSERT_FALSE(deviceTiles::failed(f, deviceTiles::TARGETS));
+    f.set(Device::HIT_TARGETS, 4, 0);
+    TEST_ASSERT_TRUE(deviceTiles::failed(f, deviceTiles::TARGETS));
+    TEST_ASSERT_TRUE(deviceTiles::firstFailed(f, deviceTiles::TARGETS) == Device::HIT_TARGETS);
+    TEST_ASSERT_TRUE(deviceTiles::light(f, deviceTiles::TARGETS) == controls::Light::FAILED);
+    // A tile goes dark once the machine lacks each of its devices.
+    f.clear(Device::HIT_TARGETS, 4);
+    deviceMonitor.leaveOut(Device::CONTACTS);
+    TEST_ASSERT_TRUE(deviceTiles::light(f, deviceTiles::TARGETS) == controls::Light::UNCONFIRMED);
+    deviceMonitor.leaveOut(Device::HIT_TARGETS);
+    TEST_ASSERT_TRUE(deviceTiles::light(f, deviceTiles::TARGETS) == controls::Light::UNLIT);
+}
+
 int main() {
     bus.missing = SECOND_EXPANDER;
     startLamps();
@@ -777,5 +802,6 @@ int main() {
     RUN_TEST(testCommands);
     RUN_TEST(testBallSensors);
     RUN_TEST(testStatusLines);
+    RUN_TEST(testTargetsTile);
     return UNITY_END();
 }

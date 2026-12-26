@@ -1,9 +1,19 @@
 #include "contacts.h"
 #include "core/clock.h"
+#include "logging/debug-log.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
 
-constexpr uint8_t CHIP = 0;   // the port expander's chip that reads E-1 to E-8
+constexpr uint16_t FIRST_CHIP_PINS = 0x00FF;    // E-1 to E-8
+constexpr uint16_t SECOND_CHIP_PINS = 0xFF00;   // E-9 to E-16
+
+FLASHMEM void ContactDriver::configure(const SwitchPins& switches) {
+    if (begun) {
+        DEBUG_LOG("contacts: configure() after begin() changes nothing\n");
+        return;
+    }
+    watched = freeOf(switches);
+}
 
 bool ContactDriver::begin() {
     if (begun) {
@@ -17,18 +27,26 @@ bool ContactDriver::begin() {
     // The port expander may call change() as soon as it has attached the pins.
     const uint32_t now = nowUs();
     for (uint32_t& t : openedUs) {
-        t = now - QUIET_US;
+        t = now - START_OPEN_US;
     }
     const bool attached =
-        expander.attach(PINS, [this](uint16_t changed, uint16_t levels, uint32_t timeUs) {
+        expander.attach(watched, [this](uint16_t changed, uint16_t levels, uint32_t timeUs) {
             change(changed, levels, timeUs);
         });
-    // A chip missing at the start counts as failed until the next start, so the fault shows from
-    // the device monitor's first check on.
-    if (!expander.fittedFor(PINS)) {
-        missing = true;
-        logWarning("contacts", "no MCP23008 reads E-1 to E-8, so no contact is seen");
-        return false;
+    // A chip missing at the start leaves its contacts open, and the other chip's contacts work. A
+    // machine without a chip lacks its contacts, which is no failure.
+    const bool first = expander.fittedFor(watched & FIRST_CHIP_PINS);
+    const bool second = expander.fittedFor(watched & SECOND_CHIP_PINS);
+    if (!first && !second) {
+        logInfo("contacts", "no MCP23008 answers, so there are no contacts");
+        begunOk = true;
+        return true;
+    }
+    if (!first) {
+        logInfo("contacts", "no MCP23008 reads E-1 to E-8, so no contact there is seen");
+    }
+    if (!second) {
+        logInfo("contacts", "no MCP23008 reads E-9 to E-16, so no contact there is seen");
     }
     if (!attached) {
         logWarning("contacts", "the port expander refused the contacts' pins");
@@ -38,29 +56,40 @@ bool ContactDriver::begin() {
     return true;
 }
 
-uint8_t ContactDriver::closed() const {
+uint16_t ContactDriver::closed() const {
     if (!begunOk) {
         return 0;
     }
     // A closed contact pulls its pin to GND.
     const uint32_t levels = expander.levels();
-    return uint8_t(~levels & uint32_t(PINS));
+    return uint16_t(~levels & uint32_t(watched));
+}
+
+uint16_t ContactDriver::fitted() const {
+    if (!begunOk) {
+        return 0;
+    }
+    const uint32_t first = expander.fitted(0) ? FIRST_CHIP_PINS : 0;
+    const uint32_t second = expander.fitted(1) ? SECOND_CHIP_PINS : 0;
+    return uint16_t(watched & (first | second));
 }
 
 Fault ContactDriver::failed() const {
-    if (missing) {
-        return {1, expander.errors(CHIP)};
-    }
-    if (!begunOk || !elapsedMs(expander.lastReadUs(), FAIL_MS)) {
+    if (!begunOk) {
         return {};
     }
-    return {1, expander.errors()};
+    for (uint8_t chip = 0; chip < io::PortExpander::CHIPS; ++chip) {
+        if (expander.fitted(chip) && elapsedMs(expander.lastReadUs(chip), FAIL_MS)) {
+            return {1, expander.errors(chip)};
+        }
+    }
+    return {};
 }
 
 void ContactDriver::change(uint16_t changed, uint16_t levels, uint32_t timeUs) {
     for (uint8_t i = 0; i < io::PortExpander::PINS; ++i) {
         const uint32_t bit = 1u << i;
-        if ((uint32_t(changed) & uint32_t(PINS) & bit) == 0) {
+        if ((uint32_t(changed) & uint32_t(watched) & bit) == 0) {
             continue;
         }
         if ((uint32_t(levels) & bit) != 0) {
@@ -69,10 +98,13 @@ void ContactDriver::change(uint16_t changed, uint16_t levels, uint32_t timeUs) {
         }
         // A closure stamped before the opening it follows comes from two reads whose moments
         // crossed, and counts as a bounce.
-        if (before(timeUs, openedUs[i]) || timeUs - openedUs[i] < QUIET_US) {
-            DEBUG_TRACE("contact bounce", i, int32_t(timeUs - openedUs[i]));
+        const uint32_t openUs = timeUs - openedUs[i];
+        if (before(timeUs, openedUs[i]) || openUs < QUIET_US) {
+            DEBUG_TRACE("contact bounce", i, int32_t(openUs));
             continue;
         }
-        out->publish<DriverEventType::CONTACT_CLOSED>(timeUs, i, NoPayload{});
+        lastPin = i;
+        closureCount = closureCount + 1;
+        out->publish<DriverEventType::CONTACT_CLOSED>(timeUs, i, openUs);
     }
 }

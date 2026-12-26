@@ -47,10 +47,8 @@ void WarningLightsView::adjust(SlideWidget& w, uint16_t item) {
         w.light = t.light;
     } else if (w.is("device")) {
         w.text = t.name;
-        // A device that needs a look names itself in cream, one that works or is still
-        // unconfirmed in the dimmer text.
-        w.color = t.light == controls::Light::WORKS || t.light == controls::Light::UNCONFIRMED
-                      ? controls::color::DIM_TEXT
-                      : controls::color::CREAM;
+        // A device that needs a look names itself in cream, every other in the dimmer text.
+        w.color =
+            t.light == controls::Light::FAILED ? controls::color::CREAM : controls::color::DIM_TEXT;
     }
 }

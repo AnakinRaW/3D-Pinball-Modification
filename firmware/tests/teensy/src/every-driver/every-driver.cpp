@@ -435,20 +435,25 @@ static ContactDriver contactsFresh(expanderFresh, events);          // before-be
 static ContactDriver contactsStarved(expanderStarved, events);      // begin-fails
 
 // Gets whether a port expander answers every call at once with empty data: every pin high, no
-// working read and no failed one.
-static bool expanderEmpty(io::PortExpander& expander, Verdict& v) {
+// working read and no failed one. A set-up that ran leaves the error flags of its unanswered write
+// at each MCP23008 that is missing.
+static bool expanderEmpty(io::PortExpander& expander, bool setUpRan, Verdict& v) {
     uint16_t levels = 0;
     const uint32_t us = timedUs([&] { levels = expander.levels(); });
-    if (levels != 0xFFFF || expander.lastReadUs() != 0 || expander.errors() != 0) {
-        return v.want("levels 0xffff, no read, no error flags")
-            .saw("levels 0x%04x, last read %lu us, error flags 0x%08lx", levels,
-                 expander.lastReadUs(), expander.errors());
+    for (uint8_t chip = 0; chip < io::PortExpander::CHIPS; ++chip) {
+        const bool missing = setUpRan && !expander.fitted(chip);
+        if (levels != 0xFFFF || expander.lastReadUs(chip) != 0 ||
+            (expander.errors(chip) != 0) != missing) {
+            return v.want("levels 0xffff, no read, %s", missing ? "error flags" : "no error flags")
+                .saw("chip %u: levels 0x%04x, last read %lu us, error flags 0x%08lx",
+                     unsigned(chip), levels, expander.lastReadUs(chip), expander.errors(chip));
+        }
     }
     return atOnce(us, "levels()", v);
 }
 
 static bool expanderBeforeBegin(Verdict& v) {
-    return expanderEmpty(expanderFresh, v);
+    return expanderEmpty(expanderFresh, false, v);
 }
 
 // The set-up needs a slot of the driver tick for its regular read, or the MCP23008 is missing.
@@ -457,16 +462,17 @@ static bool expanderBeginFails(Verdict& v) {
     if (expanderStarved.attach(0xFFFF, [](uint16_t, uint16_t, uint32_t) {})) {
         return v.want("false").saw("attach() true with the driver tick full");
     }
-    return expanderEmpty(expanderStarved, v);
+    return expanderEmpty(expanderStarved, true, v);
 }
 
 // Gets whether a contact driver answers every call at once with empty data.
 static bool contactsEmpty(ContactDriver& contacts, Verdict& v) {
-    uint8_t closed = 1;
+    uint16_t closed = 1;
     const uint32_t us = timedUs([&] { closed = contacts.closed(); });
     if (closed != 0 || contacts.failed().parts != 0) {
         return v.want("nothing closed, no failed part")
-            .saw("closed 0x%02x, failed parts %u", closed, unsigned(contacts.failed().parts));
+            .saw("closed 0x%04x, failed parts %u", unsigned(closed),
+                 unsigned(contacts.failed().parts));
     }
     return atOnce(us, "closed()", v);
 }
@@ -475,9 +481,12 @@ static bool contactsBeforeBegin(Verdict& v) {
     return contactsEmpty(contactsFresh, v);
 }
 
+// Without an MCP23008 the machine has no contacts, which is no failure.
 static bool contactsBeginFails(Verdict& v) {
-    if (contactsStarved.begin()) {
-        return v.want("false").saw("begin() true with the driver tick full");
+    const bool absent = !expanderStarved.fitted(0) && !expanderStarved.fitted(1);
+    if (contactsStarved.begin() != absent) {
+        return v.want("%s", absent ? "true without an MCP23008" : "false with the tick full")
+            .saw("begin() %s", absent ? "false" : "true");
     }
     return contactsEmpty(contactsStarved, v);
 }

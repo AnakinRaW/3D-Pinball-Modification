@@ -65,6 +65,18 @@ constexpr Part PARTS[] = {
 };
 constexpr uint32_t PART_COUNT = sizeof PARTS / sizeof PARTS[0];
 
+/// Gets the highest source of a part, which the machine config names for the bells and the
+/// targets.
+uint8_t highOf(const Part& part, const HitNumbers& hits) {
+    if (part.type == EventType::BELL_HIT) {
+        return hits.bells;
+    }
+    if (part.type == EventType::TARGET_HIT) {
+        return hits.targets;
+    }
+    return part.high;
+}
+
 }   // namespace
 
 RandomPlay::RandomPlay(GameInterpreter& game, Machine& machine, PlayClock& clock)
@@ -440,7 +452,12 @@ void RandomPlay::hit() {
         return;
     }
     const Part& part = PARTS[draw(PART_COUNT)];
-    const uint8_t source = uint8_t(part.low + draw(uint32_t(part.high - part.low) + 1));
+    const uint8_t high = highOf(part, hits);
+    // A machine without a part of the kind lets the ball miss.
+    if (high < part.low) {
+        return;
+    }
+    const uint8_t source = uint8_t(part.low + draw(uint32_t(high - part.low) + 1));
     switch (part.type) {
     case EventType::BALL_IN_SCOOP:
         for (uint8_t b = 0; b < GameInterpreter::MACHINE_BALLS && !scoopHolds; ++b) {
@@ -505,8 +522,9 @@ bool RandomPlay::hitLit() {
     }
     uint8_t source = match.source == EventMatch::ANY ? 0 : uint8_t(match.source);
     for (const Part& p : PARTS) {
-        if (p.type == type && match.source == EventMatch::ANY) {
-            source = uint8_t(p.low + draw(uint32_t(p.high - p.low) + 1));
+        const uint8_t high = highOf(p, hits);
+        if (p.type == type && match.source == EventMatch::ANY && high >= p.low) {
+            source = uint8_t(p.low + draw(uint32_t(high - p.low) + 1));
         }
     }
     hand(type, source);

@@ -259,7 +259,8 @@ void startReport(lv_obj_t* parent) {
                   "The beam stays broken. The game goes on without it."};
     n.lines[1] = {Light::FAILED, true, "Sea lion sensor",
                   "No answer from the angle sensor. The game goes on without it."};
-    n.lines[2] = {Light::WARNING, true, "3 warnings", "expander: no MCP23008 answers, error 1024"};
+    n.lines[2] = {Light::WARNING, true, "3 warnings",
+                  "expander: pins 0x0004 are held by another driver"};
     n.count = 3;
     n.secondary = "DETAILS";
     buildNotice(notice, parent, n, REPORT_STEPS);
@@ -325,19 +326,29 @@ GamesView::Game broken(const char* name, const char* at, const char* error) {
     return g;
 }
 
+/// Gets the card of a game that needs parts the machine lacks.
+GamesView::Game lacking(const char* name, int64_t best) {
+    GamesView::Game g;
+    g.name = name;
+    g.highScore = best;
+    g.ranked = true;
+    g.lacks = true;
+    return g;
+}
+
 const GamesView::Game GAMES[] = {
     card("CLASSIC", 65300, true, "1000 CHALLENGE \u00B7 HARD", true, true),
     broken("CROC RIDE", "game.yml line 42", "Unknown lamp \"scop\""),
-    card("SPACE RUN", 845200, false, "", false, false),
+    lacking("SPACE RUN", 845200),
 };
 /// The games' directories under /games on the card, in the order of GAMES
 const char* const GAME_IDS[] = {"classic", "croc-ride", "space-run"};
 static_assert(sizeof(GAME_IDS) / sizeof(GAME_IDS[0]) == sizeof(GAMES) / sizeof(GAMES[0]),
               "every game has its directory");
-const Step GAMES_STEPS[] = {{"PLAY", TO_LAUNCH},          {"SETTINGS", "settings"},
-                            {"STATUS", "warning-lights"}, {"SHOWN", nullptr},
-                            {"PREVIEW", PLAY_PREVIEW},    {"MUTE", nullptr},
-                            {"RULES", "rules"},           {"SETUP", "setup"}};
+const Step GAMES_STEPS[] = {
+    {"PLAY", TO_LAUNCH}, {"SETTINGS", "settings"},  {"STATUS", "warning-lights"},
+    {"SHOWN", nullptr},  {"PREVIEW", PLAY_PREVIEW}, {"MUTE", nullptr},
+    {"RULES", "rules"},  {"SETUP", "setup"},        {"NEEDS", "game-needs"}};
 
 void playPreview(int32_t index) {
     lv_obj_t* viewport = games.preview();
@@ -352,6 +363,22 @@ void gameChoice(lv_obj_t* parent, uint8_t first) {
                 const_cast<Step*>(GAMES_STEPS));
     noteBuilt("games-view", games.built());
     noteBuilt("game-card", games.builtCards());
+}
+
+const Step NEEDS_STEPS[] = {{"OK", "lacking-game"}};
+
+/// Opens the parts a game needs over its card.
+void gameNeeds(lv_obj_t* parent) {
+    gameChoice(parent, 2);
+    NoticeView::Notice n;
+    n.tone = Tone::WARNING;
+    n.title = "SPACE RUN NEEDS";
+    n.lines[0] = {Light::WARNING, true, "Bells, flipper buttons", "Missing in this machine"};
+    n.lines[1] = {Light::WORKS, true, "Targets", "In this machine"};
+    n.count = 2;
+    n.modal = true;
+    n.width = NoticeView::DIALOG_PX;
+    buildNotice(notice, parent, n, NEEDS_STEPS);
 }
 
 // The curtain closes over the scene it was called from, holds with its plaque while the scene to
@@ -1023,7 +1050,7 @@ const WarningLightsView::Tile TILES[] = {
     {"Solenoids", Light::WORKS},       {"Ball sensors", Light::FAILED},
     {"Targets & bells", Light::WORKS}, {"Separator", Light::UNCONFIRMED},
     {"Lights", Light::UNCONFIRMED},    {"Speaker", Light::UNCONFIRMED},
-    {"Memory card", Light::WORKS},     {"Toggle", Light::UNCONFIRMED},
+    {"Memory card", Light::WORKS},     {"Toggle", Light::UNLIT},
     {"Screen", Light::WORKS},
 };
 constexpr int32_t FAILED_TILE = 3;
@@ -1425,6 +1452,10 @@ const Entry SCENES[] = {
     {{"broken-game", "A game that cannot start", "games"},
      [](lv_obj_t* p) { gameChoice(p, 1); },
      false},
+    {{"lacking-game", "A game that needs missing parts", "games"},
+     [](lv_obj_t* p) { gameChoice(p, 2); },
+     false},
+    {{"game-needs", "What a game needs", "games"}, gameNeeds, false},
     {{"rules", "Rule card", "games"}, [](lv_obj_t* p) { rulesPage(p, false); }, false},
     {{"setup", "A game's setup", "games"}, setupPage, false},
     {{"score-lists", "A game's high scores", "games"}, scoreListsPage, false},

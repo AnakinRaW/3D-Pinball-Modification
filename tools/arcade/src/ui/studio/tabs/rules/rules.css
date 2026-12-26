@@ -795,6 +795,16 @@
   align-items: center;
   font-size: 13px;
 }
+.rules-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.rules-form .rules-needs label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
 .rules-form.three {
   grid-template-columns: 1fr 1fr 1fr;
   margin-bottom: 8px;

@@ -75,7 +75,7 @@ const SlideReader::Content SERVICE_CONTENTS[] = {{ServiceView::DIALOG_PLACE, fit
 static_assert(countOf(EdgeMenuView::ACTIONS) == uint8_t(EdgeMenuView::Item::RULES) + 1, "names");
 static_assert(countOf(StatusView::ACTIONS) == StatusView::STATUS + 1, "names");
 static_assert(countOf(ToastView::ACTIONS) == ToastView::OPEN + 1, "names");
-static_assert(countOf(GamesView::ACTIONS) == GamesView::SETUP + 1, "names");
+static_assert(countOf(GamesView::ACTIONS) == GamesView::NEEDS + 1, "names");
 static_assert(countOf(WarningLightsView::ACTIONS) == WarningLightsView::WARNINGS + 1, "names");
 static_assert(countOf(WarningsView::ACTIONS) == WarningsView::BACK + 1, "names");
 static_assert(countOf(ChooseNameView::ACTIONS) == ChooseNameView::OTHER + 1, "names");

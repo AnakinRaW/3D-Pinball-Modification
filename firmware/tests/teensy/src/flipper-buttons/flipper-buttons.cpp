@@ -2,8 +2,8 @@
 // port expander's second MCP23008 and reports the presses a person makes.
 //
 //   at-rest   pressed() gives each button as a separate read of the second MCP23008's GPIO finds
-//             it, and buttons left alone publish nothing. Where that chip does not answer, begin()
-//             fails and part 0 fails
+//             it, and buttons left alone publish nothing. Where that chip does not answer,
+//             the machine has no flipper buttons and nothing fails
 //   presses   slow presses give a press and a release each, and fast presses end on the state the
 //             button rests in (asks at the bench)
 //
@@ -77,14 +77,14 @@ static bool nextButton(DriverEvent& e, uint32_t ms) {
 }
 
 static void testAtRest() {
-    // Without the second chip the driver refuses to begin and reports the buttons failed.
+    // Without the second chip the machine has no flipper buttons, which is no failure.
     if (!begun && !secondAnswers()) {
-        if (flipperButtons.begin() || flipperButtons.failed().parts == 0) {
-            test::fail("begin() true or no failed part without the second MCP23008",
-                       "begin() false and part 0 failed");
+        if (!flipperButtons.begin() || flipperButtons.fitted()) {
+            test::fail("begin() false or fitted() true without the second MCP23008",
+                       "begin() true and fitted() false");
             return;
         }
-        Serial.printf("no second MCP23008, so the flipper buttons report failed\n");
+        Serial.printf("no second MCP23008, so there are no flipper buttons\n");
         test::pass();
         return;
     }
@@ -105,7 +105,9 @@ static void testAtRest() {
     }
     // A button closes its pin to ground while it is held.
     for (uint8_t b = 0; b < FlipperButtons::BUTTONS; ++b) {
-        const uint32_t pin = uint32_t(FlipperButtons::PINS[b]) >> CHIP_PINS;
+        const uint8_t number =
+            b == FlipperButtons::LEFT ? SwitchPins{}.flipperLeft : SwitchPins{}.flipperRight;
+        const uint32_t pin = uint32_t(io::PortExpander::maskOf(number)) >> CHIP_PINS;
         const bool fromGpio = (gpioByte & pin) == 0;
         if (flipperButtons.pressed(b) != fromGpio) {
             snprintf(seen, sizeof seen, "%s pressed() %d, GPIO 0x%02x", NAMES[b],

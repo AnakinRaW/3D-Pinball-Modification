@@ -18,7 +18,7 @@ public:
     static constexpr const char* PREFIX = "STATUS ";
     /// The shortest time between two lines, a decision: ten lines a second at most.
     static constexpr uint32_t PERIOD_MS = 100;
-    /// The longest line with its end. Every value at its widest takes about 530 bytes.
+    /// The longest line with its end. Every value at its widest takes about 585 bytes.
     static constexpr size_t LINE_BYTES = 640;
 
     /// Creates the lines over the host, whose failed devices the tiles show, and the drivers.
@@ -48,8 +48,11 @@ public:
     /// while the contacts are armed, `pulls.<n>` the pulls each coil has started, the scoop's last,
     /// `servo` 0 at the separator's start and 1 at its end, `servo_start`, `servo_end` and
     /// `servo_speed` the servo's settings in degrees and degrees a second, `playfield` and
-    /// `ambient` the lights' brightness in percent, `toggle` the switch's position, `lost` the
-    /// log's lost lines, and `testing` 1 while the operator test runs.
+    /// `ambient` the lights' brightness in percent, `toggle` the switch's position, `contacts` the
+    /// expander's pins whose contact is closed, bit n for E-(n+1), `closures` the contacts'
+    /// closures since the start, `last_closed` the pin of the last, n for E-(n+1), `lost` the
+    /// log's lost lines,
+    /// and `testing` 1 while the operator test runs.
     ///
     /// @return  The line's length without its end, 0 where it does not fit.
     size_t write(char* out, size_t bytes) const;

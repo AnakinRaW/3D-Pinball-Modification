@@ -22,7 +22,7 @@ U1's inputs GP0 to GP7 are the pins E-1 to E-8. Each takes a contact that closes
 
 U2 is a second MCP23008-E/P on the same bus. Its A0 sits at VDD and its A1 and A2 at GND, which gives it the address 0x21. U2 shares INT with U1. The firmware sets both chips to pull INT low only, as an open drain. R7 and the Teensy's internal pull-up pull INT back up to the 3V3 rail. Without the first port expander board, the Teensy's internal pull-up alone holds INT high.
 
-U2's inputs GP0 and GP1 are the pins E-9 and E-10. They take the left and the right flipper button, each a microswitch that closes to GND. GP2 to GP7 are the free pins E-11 to E-16. They come out on a header, each beside a GND pin. Their internal pull-ups hold them high.
+U2's inputs GP0 and GP1 are the pins E-9 and E-10. They take the left and the right flipper button, each a microswitch that closes to GND. GP2 to GP7 are the pins E-11 to E-16. They come out on a header, each beside a GND pin. Their internal pull-ups hold them high. E-11 takes a hit target for tests on the bench, and E-12 to E-16 are free. The [contact driver](../../firmware/drivers/contacts.md) watches every pin that takes a contact, so a hit target on a free pin needs only an entry in the machine config. The machine config also names the pins of the toggle switch and of the flipper buttons, so each of them can move to another pin or be left out. E-1 and E-2 keep the ball store's foils, which share one plug with their ground.
 
 ### Supply
 

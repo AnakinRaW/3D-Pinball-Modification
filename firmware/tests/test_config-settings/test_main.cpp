@@ -13,11 +13,17 @@
 //             no lamp are left out, each kind with one warning
 //   ir-entries  the IR channels' entries fill what they lack, and a list longer than the
 //             channels gives its first entries with one warning
+//   hit-targets  the hit targets' entries give their pin and their event in the file's order, and
+//             entries with a pin no target takes or with another event are left out, each kind
+//             with one warning
+//   switch-pins  the switches take the pins of the file, three that clash give the defaults with
+//             one warning, and the hit targets take the pins the switches leave
 //
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "components/config-settings-lamps.h"
 #include "components/config-settings.h"
+#include "components/config-settings-targets.h"
 #include "components/config-keys.h"
 #include "logging/logger.h"
 #include "logging/warning-list.h"
@@ -182,6 +188,19 @@ static void testDefaults() {
     TEST_ASSERT_EQUAL_UINT32(ServoDriver::SPEED_DEG_S, servo.speedDegS);
     IrChannelEntry ir[IrSensing::CHANNELS];
     TEST_ASSERT_EQUAL_UINT8(0, irChannels(rig.config, ir));
+    const SwitchPins switches = switchPins(rig.config);
+    TEST_ASSERT_EQUAL_UINT8(SwitchPins{}.toggle, switches.toggle);
+    TEST_ASSERT_EQUAL_UINT8(SwitchPins{}.flipperLeft, switches.flipperLeft);
+    TEST_ASSERT_EQUAL_UINT8(SwitchPins{}.flipperRight, switches.flipperRight);
+    const HitTargets::Settings targets = hitTargetSettings(rig.config, switches);
+    TEST_ASSERT_EQUAL_UINT8(HitTargets::Settings{}.count, targets.count);
+    for (uint8_t i = 0; i < targets.count; ++i) {
+        TEST_ASSERT_EQUAL_UINT8(HitTargets::Settings{}.targets[i].source,
+                                targets.targets[i].source);
+        TEST_ASSERT_TRUE(HitTargets::Settings{}.targets[i].type == targets.targets[i].type);
+        TEST_ASSERT_EQUAL_UINT8(HitTargets::Settings{}.targets[i].number,
+                                targets.targets[i].number);
+    }
 }
 
 // Checks a list of numbers that the settings point to.
@@ -449,6 +468,95 @@ static void testIrEntries() {
     TEST_ASSERT_EQUAL_STRING("ir.channels holds 18 entries, the first 16 are taken", e.text);
 }
 
+static void testHitTargets() {
+    Rig rig("hit_targets:\n"
+            "  - {pin: 11, event: \"target_hit:3\"}\n"
+            "  - {pin: 6, event: \"bell_hit:1\"}\n"
+            "  - {pin: 3, event: \"target_hit:4\"}\n"
+            "  - {pin: 1, event: \"target_hit:4\"}\n"
+            "  - {pin: 11, event: \"target_hit:5\"}\n"
+            "  - {pin: 7, event: \"ramp_passed:1\"}\n"
+            "  - {pin: 8, event: \"bell_hit:0\"}\n"
+            "  - {pin: 12, event: \"target_hit\"}\n"
+            "  - {pin: 13}\n");
+    const uint8_t before = warningList.count();
+    const HitTargets::Settings s = hitTargetSettings(rig.config, SwitchPins{});
+    TEST_ASSERT_EQUAL_UINT8(2, s.count);
+    TEST_ASSERT_EQUAL_UINT8(10, s.targets[0].source);
+    TEST_ASSERT_TRUE(s.targets[0].type == EventType::TARGET_HIT);
+    TEST_ASSERT_EQUAL_UINT8(3, s.targets[0].number);
+    TEST_ASSERT_EQUAL_UINT8(5, s.targets[1].source);
+    TEST_ASSERT_TRUE(s.targets[1].type == EventType::BELL_HIT);
+    TEST_ASSERT_EQUAL_UINT8(1, s.targets[1].number);
+    TEST_ASSERT_EQUAL_UINT8(before + 2, warningList.count());
+    const char* const expected[] = {
+        "3 entries of hit_targets, the first 2, name no free contact pin",
+        "4 entries of hit_targets, the first 5, raise no bell_hit or target_hit",
+    };
+    for (uint8_t i = 0; i < 2; ++i) {
+        WarningEntry e;
+        TEST_ASSERT_TRUE(warningList.read(uint8_t(before + i), e));
+        TEST_ASSERT_EQUAL_STRING("config", e.who);
+        TEST_ASSERT_EQUAL_STRING(expected[i], e.text);
+    }
+}
+
+// Checks that the warning at place i of the list comes from the config with the text given.
+static void assertWarning(uint8_t i, const char* text) {
+    WarningEntry e;
+    TEST_ASSERT_TRUE(warningList.read(i, e));
+    TEST_ASSERT_EQUAL_STRING("config", e.who);
+    TEST_ASSERT_EQUAL_STRING(text, e.text);
+}
+
+static void testSwitchPins() {
+    const uint8_t before = warningList.count();
+    {
+        Rig rig("toggle_switch: {pin: 12}\n"
+                "flipper_buttons: {left_pin: 13}\n"
+                "hit_targets:\n"
+                "  - {pin: 3, event: \"target_hit:1\"}\n"
+                "  - {pin: 9, event: \"target_hit:2\"}\n");
+        const SwitchPins p = switchPins(rig.config);
+        TEST_ASSERT_EQUAL_UINT8(12, p.toggle);
+        TEST_ASSERT_EQUAL_UINT8(13, p.flipperLeft);
+        TEST_ASSERT_EQUAL_UINT8(10, p.flipperRight);
+        // The hit targets take E-3 and E-9, which the switches left.
+        const HitTargets::Settings s = hitTargetSettings(rig.config, p);
+        TEST_ASSERT_EQUAL_UINT8(2, s.count);
+        TEST_ASSERT_EQUAL_UINT8(2, s.targets[0].source);
+        TEST_ASSERT_EQUAL_UINT8(8, s.targets[1].source);
+        TEST_ASSERT_EQUAL_UINT8(before, warningList.count());
+    }
+    // Two switches the machine lacks clash with nothing, and leave their pins to the targets.
+    {
+        Rig rig("toggle_switch: {pin: 0}\n"
+                "flipper_buttons: {left_pin: 0, right_pin: 0}\n"
+                "hit_targets: [{pin: 10, event: \"bell_hit:1\"}]\n");
+        const SwitchPins p = switchPins(rig.config);
+        TEST_ASSERT_EQUAL_UINT8(0, p.toggle);
+        TEST_ASSERT_EQUAL_HEX16(0, p.mask());
+        TEST_ASSERT_EQUAL_UINT8(1, hitTargetSettings(rig.config, p).count);
+        TEST_ASSERT_EQUAL_UINT8(before, warningList.count());
+    }
+    // The toggle switch sits on the right button's default pin.
+    {
+        Rig rig("toggle_switch: {pin: 10}\n");
+        TEST_ASSERT_EQUAL_UINT8(SwitchPins{}.toggle, switchPins(rig.config).toggle);
+        assertWarning(before,
+                      "toggle_switch and flipper_buttons clash, the default pins are taken");
+    }
+    // A switch on a stock target's pin takes the target's place.
+    {
+        Rig rig("toggle_switch: {pin: 4}\n");
+        const HitTargets::Settings s = hitTargetSettings(rig.config, switchPins(rig.config));
+        TEST_ASSERT_EQUAL_UINT8(3, s.count);
+        TEST_ASSERT_EQUAL_UINT8(4, s.targets[0].source);
+        assertWarning(before + 1, "1 stock hit targets sit on a switch's pin and are left out");
+    }
+    TEST_ASSERT_EQUAL_UINT8(before + 2, warningList.count());
+}
+
 int main() {
     logger.begin(LogFileStart{}, LogFileStart{});
     UNITY_BEGIN();
@@ -457,7 +565,10 @@ int main() {
     RUN_TEST(testLamps);
     RUN_TEST(testLampMistakes);
     RUN_TEST(testIrEntries);
-    // it fills the list of warnings, which the tests above count in
+    RUN_TEST(testHitTargets);
+    RUN_TEST(testSwitchPins);
+    // The clamped values fill the warning list, which keeps the first 16 warnings, so the tests
+    // that read their warnings from the list run before.
     RUN_TEST(testClamp);
     return UNITY_END();
 }

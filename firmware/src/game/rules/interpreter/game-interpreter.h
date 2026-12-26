@@ -207,6 +207,7 @@ public:
     /// Gets the definition the game runs from, also before its check.
     const GameDefinition* rules() const override { return &definition; }
     uint8_t ballsEach() const override { return balls(); }
+    MachineParts needs() const override { return definition.needs; }
     /// Reads the settings, which may give the balls.
     bool readRules(const FileSystem& files, CardWait* wait) override {
         return readSettings(files, wait);

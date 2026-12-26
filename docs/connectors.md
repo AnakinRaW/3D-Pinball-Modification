@@ -64,7 +64,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Contacts | J-PE-STORE, at the port expander board | 3 | pin header | The two floor foils' lines into the port expander's E pins and the wall foil's GND |
 | | J-PE-STANDUP and J-PE-BELLS, at the port expander board | 4 each | pin header | Two contact lines into the port expander's E pins, each with a GND pin beside it |
 | | J-PE-SPARE, at the port expander board | 2 | pin header | The free E-8 with a GND pin beside it, for a contact still to come |
-| | J-PE2-SPARE, at the second port expander board | 12 | pin header | The free E-11 to E-16, each with a GND pin beside it, for contacts still to come |
+| | J-PE2-SPARE, at the second port expander board | 12 | pin header | E-11 to E-16, each with a GND pin beside it. E-11 takes a hit target for tests on the bench, and E-12 to E-16 are free for contacts still to come |
 
 ## By pole count
 

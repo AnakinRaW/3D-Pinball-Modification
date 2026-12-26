@@ -1,28 +1,27 @@
 // Tests on the Teensy whether the contact driver reports the contacts a person closes on the port
-// expander's pins E-1, E-2 and E-4 to E-7, and reports the contacts failed while the bus is lost.
+// expander's pins that no switch takes, and reports the contacts failed while the bus is lost.
 //
 //   idle      with every contact open, no CONTACT_CLOSED comes and no part fails
-//   inputs    closing each contact once gives one CONTACT_CLOSED with its pin (asks at the bench)
+//   inputs    closing each contact on a fitted chip once gives one CONTACT_CLOSED with its pin
+//             (asks at the bench)
 //   bounce    ten taps on one contact give ten CONTACT_CLOSED (asks at the bench)
 //   bus-lost  SDA held at GND for longer than 1 s reports the contacts failed with error flags,
 //             and recovered once SDA is free (asks at the bench)
 //
-// Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it. A contact on
-// the bench is a wire from GND to its pin. A test without an answer at the MCP23008's address
-// skips. The driver publishes into the firmware's events, and the firmware's device monitor
-// watches it. Only this program reads them.
+// Wiring: either port expander board, or both, on Wire and on INT, as pin-assignment.md gives it. A
+// contact on the bench is a wire from GND to its pin. A test without an answer from either MCP23008
+// skips. The driver publishes into the firmware's events, and the firmware's device monitor watches
+// it. Only this program reads them.
 
 #include <Arduino.h>
 #include "core/clock.h"
 #include "core/device-monitor.h"
 #include "core/event-queue.h"
 #include "drivers/contacts.h"
-#include "io/i2c-bus.h"
 #include "io/port-expander.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
-constexpr uint8_t ADDRESS = 0x20;   // port-expander design: A0 to A2 at GND
 constexpr uint32_t IDLE_QUICK_MS = 2000;
 constexpr uint32_t IDLE_SOAK_MS = 60000;
 constexpr uint32_t TAPS = 10;
@@ -38,24 +37,20 @@ constexpr size_t TEXT = 96;
 
 using test::contacts;
 using test::expander;
-static io::I2cTransfer probe(ADDRESS, nullptr, 0, nullptr, 0, {});
-static bool begun = false;
 static bool watched = false;
 
-// Begins the driver once after the start, and skips or fails the test where that cannot work.
+// Begins the driver, which works once after the start, and skips or fails the test where that
+// cannot work.
 static bool ready() {
-    if (begun) {
-        return true;
-    }
-    if (io::wireBus.requestAndWait(probe) != 0) {
-        test::skip("no MCP23008 answers at 0x20 on Wire");
+    if (!contacts.begin()) {
+        test::fail("begin() false", "true");
         return false;
     }
-    begun = contacts.begin();
-    if (!begun) {
-        test::fail("begin() false", "true");
+    if (contacts.fitted() == 0) {
+        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire");
+        return false;
     }
-    return begun;
+    return true;
 }
 
 // Waits up to ms for the next CONTACT_CLOSED, and gets whether it came.
@@ -100,7 +95,8 @@ static void drain() {
 static bool allOpen() {
     if (contacts.closed() != 0) {
         char text[TEXT];
-        snprintf(text, sizeof text, "contacts 0x%02x closed at the start", contacts.closed());
+        snprintf(text, sizeof text, "contacts 0x%04x closed at the start",
+                 unsigned(contacts.closed()));
         test::skip(text);
         return false;
     }
@@ -122,7 +118,7 @@ static void testIdle() {
     const Fault f = contacts.failed();
     if (contacts.closed() != 0 || f.parts != 0) {
         char text[TEXT];
-        snprintf(text, sizeof text, "closed 0x%02x, failed parts %u", contacts.closed(),
+        snprintf(text, sizeof text, "closed 0x%04x, failed parts %u", unsigned(contacts.closed()),
                  unsigned(f.parts));
         test::fail(text, "nothing closed, no failed part");
         return;
@@ -136,8 +132,8 @@ static void testInputs() {
     }
     char text[TEXT];
     for (uint8_t i = 0; i < io::PortExpander::PINS; ++i) {
-        const uint8_t bit = uint8_t(1u << i);
-        if ((ContactDriver::PINS & bit) == 0) {
+        const uint16_t bit = uint16_t(1u << i);
+        if ((contacts.pins() & bit) == 0 || !expander.fittedFor(bit)) {
             continue;
         }
         drain();
@@ -150,14 +146,15 @@ static void testInputs() {
             return;
         }
         // A closure a person makes lasts longer than the read that reported it.
-        const uint8_t closedAfter = contacts.closed();
+        const uint16_t closedAfter = contacts.closed();
         const uint32_t t0 = millis();
         while (contacts.closed() != 0 && millis() - t0 < STEP_TIMEOUT_MS) {
             delay(1);
         }
         const uint32_t heldMs = millis() - t0;
         if (heldMs >= HELD_MS && (closedAfter & bit) == 0) {
-            snprintf(text, sizeof text, "closed() 0x%02x right after the event", closedAfter);
+            snprintf(text, sizeof text, "closed() 0x%04x right after the event",
+                     unsigned(closedAfter));
             test::fail(text, "the pin's bit set while closed");
             return;
         }
@@ -176,9 +173,15 @@ static void testBounce() {
         return;
     }
     drain();
+    // The first contact a chip reads: E-1, or E-11 on the second board alone.
+    uint8_t pin = 1;
+    while ((contacts.fitted() & io::PortExpander::maskOf(pin)) == 0) {
+        ++pin;
+    }
     char text[TEXT];
     snprintf(text, sizeof text,
-             "tap E-1 with the GND wire %lu times, some slowly, some as fast as possible", TAPS);
+             "tap E-%u with the GND wire %lu times, some slowly, some as fast as possible", pin,
+             TAPS);
     test::step(text);
     DriverEvent e;
     for (uint32_t i = 0; i < TAPS; ++i) {
@@ -218,7 +221,8 @@ static void testBusLost() {
         test::fail("no DEVICE_FAILED", "DEVICE_FAILED");
         return;
     }
-    const uint32_t sinceReadMs = (e.time - expander.lastReadUs()) / 1000;
+    const uint8_t chip = expander.fitted(0) ? 0 : 1;
+    const uint32_t sinceReadMs = (e.time - expander.lastReadUs(chip)) / 1000;
     if (payload<DriverEventType::DEVICE_FAILED>(e) == 0 || faultPart(e.source) != 0 ||
         sinceReadMs < ContactDriver::FAIL_MS ||
         sinceReadMs > ContactDriver::FAIL_MS + FAULT_SLACK_MS) {

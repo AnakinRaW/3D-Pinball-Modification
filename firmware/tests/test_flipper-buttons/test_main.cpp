@@ -7,10 +7,9 @@
 //
 //   queue-full     begin() fails while the event queue takes no further queue, with a warning
 //   tick-full      begin() fails while the driver tick has no free slot, with a warning
-//   no-expander    begin() fails while no MCP23008 answers, with a warning, and part 0 stays
-//                  failed
-//   no-second-chip begin() fails while only the first MCP23008 answers, with a warning, and part
-//                  0 stays failed
+//   no-buttons     without a pin for each button or without an MCP23008 the machine has no
+//                  buttons: begin() succeeds without a warning and nothing fails
+//   no-second-chip while only the first MCP23008 answers, the machine has no buttons
 //   at-start       begin() takes E-9 and E-10 and reports a button held at the start without an
 //                  event
 //   press          a press and a release each give one FLIPPER_BUTTON on the next tick, with that
@@ -20,8 +19,10 @@
 //   quick-release  a button let go inside the window gets its release on the tick that ends the
 //                  window
 //   second-driver  a second driver finds the pins held, warns and answers with both released
+//   other-pins     a driver configured to a pin of each MCP23008 reports each button there, and
+//                  one configured to the same pin twice fails its begin()
 //
-// One port expander holds INT for the whole program and at-start sets it up, so no-expander and
+// One port expander holds INT for the whole program and at-start sets it up, so no-buttons and
 // no-second-chip, which need INT free, run before it.
 //
 // Run: pio test -e computer, which runs in CI as well.
@@ -35,6 +36,8 @@ constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port e
 constexpr uint8_t EVERY_PIN = 0xFF;
 constexpr uint8_t LEFT_PIN = 0x01;    // E-9, GP0 of the second chip
 constexpr uint8_t RIGHT_PIN = 0x02;   // E-10, GP1 of the second chip
+constexpr uint8_t E4 = 0x08;          // a free pin of the first chip
+constexpr uint8_t E12 = 0x08;         // a free pin of the second chip
 constexpr uint8_t PRESSED = 1;
 constexpr uint8_t RELEASED = 0;
 constexpr uint8_t READ_BYTES = 3;   // INTF, INTCAP and GPIO
@@ -101,13 +104,13 @@ static uint8_t secondLevels() {
 }
 
 // Lets INT fall at ms with the second chip's pins at levels, and ends both reads the fall
-// requests. The first chip's pins stay as they are.
-static void edge(uint32_t ms, uint8_t levels) {
+// requests. The first chip's pins go to first.
+static void edge(uint32_t ms, uint8_t levels, uint8_t first = EVERY_PIN) {
     at(ms);
     TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
     fakePins[INT_PIN].isr();
-    const uint8_t first = uint8_t(expander.levels());
-    const uint8_t firstBytes[READ_BYTES] = {0, first, first};
+    const uint8_t firstWas = uint8_t(expander.levels());
+    const uint8_t firstBytes[READ_BYTES] = {uint8_t(first ^ firstWas), first, first};
     bus.end(*firstRead, firstBytes, 0);
     const uint8_t secondBytes[READ_BYTES] = {uint8_t(levels ^ secondLevels()), levels, levels};
     bus.end(*secondRead, secondBytes, 0);
@@ -200,22 +203,41 @@ static void testTickFull() {
     TEST_ASSERT_EQUAL_UINT32(1, warnings("the driver tick has no free slot"));
 }
 
-static void testNoExpander() {
+// Gets whether the log holds the line of a machine without the buttons' chip.
+static bool noted() {
+    logger.flush();
+    logger.update();
+    logger.update();
+    return logA.content.find(" I flippers no MCP23008 reads E-9 and E-10, so there are no flipper "
+                             "buttons\n") != std::string::npos;
+}
+
+static void testNoButtons() {
+    // Without a pin for each button the driver asks the port expander for nothing.
+    EventQueue unusedQueue;
+    DriverTick unusedTicker;
+    FlipperButtons none(expander, unusedQueue, unusedTicker);
+    none.configure(9, 0);
+    TEST_ASSERT_TRUE(none.begin());
+    TEST_ASSERT_FALSE(none.fitted());
+    TEST_ASSERT_FALSE(none.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_EQUAL_UINT8(0, bus.waitedCount);
+
     io::I2cBus deadBus;
     DriverTick deadTicker;
     io::PortExpander dead(deadBus, deadTicker);
     EventQueue otherQueue;
-    FlipperButtons refused(dead, otherQueue, deadTicker);
+    FlipperButtons absent(dead, otherQueue, deadTicker);
     deadBus.waitErrors = NO_ANSWER;
-    TEST_ASSERT_FALSE(refused.begin());
-    TEST_ASSERT_FALSE(refused.begin());
-    TEST_ASSERT_FALSE(refused.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_FALSE(noted());
+    TEST_ASSERT_TRUE(absent.begin());
+    TEST_ASSERT_TRUE(absent.begin());
+    TEST_ASSERT_FALSE(absent.fitted());
+    TEST_ASSERT_FALSE(absent.pressed(FlipperButtons::LEFT));
     TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
-    TEST_ASSERT_EQUAL_UINT32(1, warnings("no MCP23008 reads E-9 and E-10, so no press is seen"));
+    TEST_ASSERT_TRUE(noted());
     TEST_ASSERT_EQUAL_UINT32(0, warnings("the port expander refused E-9 and E-10"));
-    const Fault f = refused.failed();
-    TEST_ASSERT_EQUAL_UINT16(1, f.parts);
-    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, f.code);
+    TEST_ASSERT_EQUAL_UINT16(0, absent.failed().parts);
 }
 
 // Only the first chip answers. The driver tick refuses the port expander's read as well, so INT
@@ -233,13 +255,11 @@ static void testNoSecondChip() {
     fakeTimers.refuse = true;
     const bool begun = blind.begin();
     fakeTimers.refuse = false;
-    TEST_ASSERT_FALSE(begun);
-    TEST_ASSERT_FALSE(blind.begin());
+    TEST_ASSERT_TRUE(begun);
+    TEST_ASSERT_TRUE(blind.begin());
+    TEST_ASSERT_FALSE(blind.fitted());
     TEST_ASSERT_FALSE(blind.pressed(FlipperButtons::LEFT));
-    TEST_ASSERT_EQUAL_UINT32(2, warnings("no MCP23008 reads E-9 and E-10, so no press is seen"));
-    const Fault f = blind.failed();
-    TEST_ASSERT_EQUAL_UINT16(1, f.parts);
-    TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, f.code);
+    TEST_ASSERT_EQUAL_UINT16(0, blind.failed().parts);
     TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
 }
 
@@ -249,7 +269,9 @@ static void testAtStart() {
     const uint8_t atStart[READ_BYTES] = {0, held(LEFT_PIN), held(LEFT_PIN)};
     bus.waitIn = atStart;
     TEST_ASSERT_FALSE(flippers.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_FALSE(flippers.fitted());
     TEST_ASSERT_TRUE(flippers.begin());
+    TEST_ASSERT_TRUE(flippers.fitted());
     bus.waitIn = nullptr;
     timer = fakeTimers.running;
     TEST_ASSERT_EQUAL_UINT8(SET_UP_TRANSFERS, bus.waitedCount);
@@ -345,7 +367,6 @@ static void testSecondDriver() {
     FlipperButtons second(expander, otherQueue, otherTicker);
     TEST_ASSERT_FALSE(second.begin());
     TEST_ASSERT_FALSE(second.begin());
-    // no-expander wrote the first of the two warnings.
     TEST_ASSERT_EQUAL_UINT32(1, warnings("the port expander refused E-9 and E-10"));
     // The first driver keeps the pins and its events.
     const uint32_t t = rest(UINT32_MAX / 2);
@@ -358,6 +379,42 @@ static void testSecondDriver() {
     TEST_ASSERT_FALSE(second.pressed(FlipperButtons::LEFT));
 }
 
+// The moved driver lives as long as the port expander it attaches to.
+static EventQueue movedQueue;
+static DriverTick movedTicker;
+static FlipperButtons moved(expander, movedQueue, movedTicker);
+
+static void testOtherPins() {
+    EventQueue otherQueue;
+    DriverTick otherTicker;
+    FlipperButtons twice(expander, otherQueue, otherTicker);
+    twice.configure(4, 4);
+    TEST_ASSERT_FALSE(twice.begin());
+    TEST_ASSERT_EQUAL_UINT32(1, warnings("the port expander refused E-4 and E-4"));
+
+    const uint32_t t = rest(UINT32_MAX / 2 + 10 * LONG_MS);
+    edge(t, EVERY_PIN);
+    moved.configure(4, 12);
+    TEST_ASSERT_TRUE(moved.begin());
+    IntervalTimer* movedTimer = fakeTimers.running;
+    // The pins stay where begin() found them.
+    moved.configure(9, 10);
+    TEST_ASSERT_FALSE(moved.pressed(FlipperButtons::LEFT));
+    TEST_ASSERT_FALSE(moved.pressed(FlipperButtons::RIGHT));
+    edge(t + LONG_MS, EVERY_PIN, uint8_t(EVERY_PIN & ~E4));
+    movedTimer->fire();
+    TEST_ASSERT_EQUAL_UINT32(1, movedQueue.read(out, EVENTS));
+    assertButton(0, FlipperButtons::LEFT, t + LONG_MS, PRESSED);
+    edge(t + 2 * LONG_MS, held(E12), uint8_t(EVERY_PIN & ~E4));
+    movedTimer->fire();
+    TEST_ASSERT_EQUAL_UINT32(1, movedQueue.read(out, EVENTS));
+    assertButton(0, FlipperButtons::RIGHT, t + 2 * LONG_MS, PRESSED);
+    // E-9 belongs to the first driver alone.
+    edge(t + 3 * LONG_MS, held(E12 | LEFT_PIN), uint8_t(EVERY_PIN & ~E4));
+    movedTimer->fire();
+    TEST_ASSERT_EQUAL_UINT32(0, movedQueue.read(out, EVENTS));
+}
+
 void setUp() {}
 void tearDown() {}
 
@@ -366,12 +423,13 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(testQueueFull);
     RUN_TEST(testTickFull);
-    RUN_TEST(testNoExpander);
+    RUN_TEST(testNoButtons);
     RUN_TEST(testNoSecondChip);
     RUN_TEST(testAtStart);
     RUN_TEST(testPress);
     RUN_TEST(testBounce);
     RUN_TEST(testQuickRelease);
     RUN_TEST(testSecondDriver);
+    RUN_TEST(testOtherPins);
     return UNITY_END();
 }

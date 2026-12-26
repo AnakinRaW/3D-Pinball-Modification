@@ -262,6 +262,8 @@ void GameLoader::readGame() {
             } else if (whole(e, k->min, k->max, number)) {
                 d.balls = uint8_t(number);
             }
+        } else if (strcmp(key, "needs") == 0) {
+            readNeeds(e);
         } else if (strcmp(key, "variables") == 0) {
             readVariables(e);
         } else if (strcmp(key, "champions") == 0) {
@@ -295,6 +297,28 @@ void GameLoader::readGame() {
     }
     if (gameTitle[0] == '\0') {
         problem(tree.root(), "title missing");
+    }
+}
+
+void GameLoader::readNeeds(YamlTree::Id at) {
+    if (tree.kind(at) != YamlTree::Kind::LIST) {
+        problem(at, "needs: a list of parts expected");
+        return;
+    }
+    for (YamlTree::Id e = tree.first(at); e != YamlTree::NONE; e = tree.next(e)) {
+        const char* text = valueOf(e);
+        uint8_t part = 0;
+        if (text == nullptr) {
+            continue;
+        }
+        if (lookUp(text, MachineParts::NAMES, part)) {
+            definition->needs.add(MachinePart(part));
+        } else {
+            problem(
+                e,
+                "needs \"%s\" unknown, bells, targets, flipper_buttons or toggle_switch expected",
+                text);
+        }
     }
 }
 

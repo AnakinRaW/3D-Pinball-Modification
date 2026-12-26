@@ -31,6 +31,13 @@ public:
     /// The period of the driver tick's read, which repeats a read that failed.
     static constexpr uint32_t POLL_US = 100000;   // port-expander model: t_poll
 
+    /// Gets the mask of pin E-@p number as attach() takes it, such as 0x0400 for 11.
+    ///
+    /// @return  0 for a number outside 1 to PINS.
+    static constexpr uint16_t maskOf(uint8_t number) {
+        return number >= 1 && number <= PINS ? uint16_t(1u << (number - 1u)) : uint16_t(0);
+    }
+
     /// Describes the MCP23008 chips on @p bus.
     ///
     /// @param bus     The I²C bus the chips sit on.
