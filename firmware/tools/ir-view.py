@@ -352,6 +352,7 @@ class View:
         if self.t0 is None or ms / 1000.0 < self.t0:
             # The program restarted, which starts the time anew.
             self.t0 = ms / 1000.0
+            self.last = 0.0
             for trace in self.traces:
                 trace.clear()
         return ms / 1000.0 - self.t0
