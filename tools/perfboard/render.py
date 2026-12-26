@@ -56,16 +56,24 @@ class View:
         """bottom: the view shows the bottom side's copper. flip: "rows" draws the board turned
         over its long edge, column 1 still on the left and row A at the bottom; "cols" turns it
         over its short edge, column 1 on the right. mirror is true for either, since a turned
-        board shows every part the other way round."""
+        board shows every part the other way round. A layout built in turned by half a turn is
+        drawn that way on both sides, which mirrors nothing."""
         self.L, self.bottom = L, bottom
-        self.fx, self.fy = flip == "cols", flip == "rows"
-        self.mirror = self.fx or self.fy
+        self.fx = (flip == "cols") != L.turned
+        self.fy = (flip == "rows") != L.turned
+        self.mirror = self.fx != self.fy
         B = L.board
         self.ncol = B.c1 - B.c0 + 1
         pads = 1 if any(B.is_pad((r, B.c0 - 1)) or B.is_pad((r, B.c1 + 1))
                         for r in range(B.rows)) else 0
-        self.pad_cols = pads
-        self.x0 = MARGIN_L + (pads + 0.9) * P
+        # the board's edge lies past the pads, on both ends alike. A board sawn along its rows or
+        # notched is drawn to its true edges, so an end without pads ends beside its last hole
+        self.pads_l = self.pads_r = pads
+        if B.notches or B.rows != B.stock_rows:
+            ends = [1 if any(B.is_pad((r, c)) for r in range(B.rows)) else 0
+                    for c in (B.c0 - 1, B.c1 + 1)]
+            self.pads_l, self.pads_r = ends[::-1] if self.fx else ends
+        self.x0 = MARGIN_L + (self.pads_l + 0.9) * P
         self.y0 = y_top + 0.9 * P
 
     def px(self, h):
@@ -126,11 +134,13 @@ def board_frame(o, V, title, subtitle):
     if subtitle:
         a(d.text(30, V.y0 - 0.9 * P - 72 - lift, subtitle, size=13, weight="400", fill="#666",
                  anchor="start"))
-    x0 = V.x0 - (V.pad_cols + 0.8) * P
-    x1 = V.x0 + (V.ncol - 1 + V.pad_cols + 0.8) * P
+    x0 = V.x0 - (V.pads_l + 0.8) * P
+    x1 = V.x0 + (V.ncol - 1 + V.pads_r + 0.8) * P
     y0, y1 = V.y0 - 0.8 * P, V.y0 + (B.rows - 1 + 0.8) * P
     a(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" rx="6" '
       'fill="#f8f4ee" stroke="#8a6d0b" stroke-width="2"/>')
+    for n in B.notches:
+        _notch(o, V, n, (x0, y0, x1, y1))
     for r in range(B.rows):
         y = V.px((r, B.c0))[1]
         a(d.text(x0 - 12, y, B.row_label(r), size=12.5, fill="#777", anchor="end"))
@@ -158,11 +168,36 @@ def board_frame(o, V, title, subtitle):
         a(d.text(x, ty1 + 12, B.col_label(c), size=10.5, weight="400", fill="#777"))
     for r in range(B.rows):
         for c in range(B.c0, B.c1 + 1):
-            o += d.hole(*V.px((r, c)), S)
+            if not B.in_notch((r, c)):
+                o += d.hole(*V.px((r, c)), S)
         for c in (B.c0 - 1, B.c1 + 1):
             if B.is_pad((r, c)):
                 o += d.edge_pad(*V.px((r, c)), S, along_x=True)
     return x0, y0, x1, y1
+
+
+def _notch(o, V, notch, frame):
+    """The rectangle sawn out of the board: the paper shows in it and the saw's edge around it."""
+    x0, y0, x1, y1 = frame
+    r0, c0, r1, c1 = notch
+    (ax, ay), (bx, by) = V.px((r0, c0)), V.px((r1, c1))
+    # each side lies half a hole beyond the last hole taken, or past the edge it opens
+    lo_x, hi_x = min(ax, bx) - P / 2, max(ax, bx) + P / 2
+    lo_y, hi_y = min(ay, by) - P / 2, max(ay, by) + P / 2
+    left, right = lo_x < V.x0, hi_x > V.x0 + (V.ncol - 1) * P
+    top, bottom = lo_y < V.y0, hi_y > V.y0 + (V.L.board.rows - 1) * P
+    lo_x, hi_x = x0 - 2 if left else lo_x, x1 + 2 if right else hi_x
+    lo_y, hi_y = y0 - 2 if top else lo_y, y1 + 2 if bottom else hi_y
+    o.append(f'<rect x="{lo_x:.1f}" y="{lo_y:.1f}" width="{hi_x - lo_x:.1f}" '
+             f'height="{hi_y - lo_y:.1f}" fill="#ffffff"/>')
+    ends = (max(lo_x, x0), max(lo_y, y0), min(hi_x, x1), min(hi_y, y1))
+    for open_, (xa, ya, xb, yb) in ((left, (lo_x, ends[1], lo_x, ends[3])),
+                                    (right, (hi_x, ends[1], hi_x, ends[3])),
+                                    (top, (ends[0], lo_y, ends[2], lo_y)),
+                                    (bottom, (ends[0], hi_y, ends[2], hi_y))):
+        if not open_:
+            o.append(f'<path d="M {xa:.1f} {ya:.1f} L {xb:.1f} {yb:.1f}" stroke="#8a6d0b" '
+                     'stroke-width="2" fill="none"/>')
 
 
 def draw_part(o, V, p, nets):
@@ -877,7 +912,7 @@ def _blocked(V, o):
     return rects, dots
 
 
-def _clear_spot(V, p, pts, lines_, frame, o, limit=6 * P, beside=False):
+def _clear_spot(V, p, pts, lines_, frame, o, limit=8 * P, beside=False):
     """The spot nearest the connector where its plate stays on the board and hides nothing this
     side shows, at most limit from its pins, or None. beside picks, of the spots within limit,
     the one nearest the middle of the pins, so the plate stands beside the block rather than off
@@ -1157,7 +1192,11 @@ def _upright(elems):
                 cx, cy = (plate_box_[0] + plate_box_[2]) / 2, (plate_box_[1] + plate_box_[3]) / 2
             else:
                 plate_box_, cx, cy = None, x, y
-            e = re.sub(r' transform="rotate\([^)]*\)"', "", e)
+            e, turned = re.subn(r' transform="rotate\([^)]*\)"', "", e)
+            if turned:
+                # a pin's name that ran away from the board keeps running away from it
+                e = re.sub(r'text-anchor="(start|end)"', lambda m: 'text-anchor="'
+                           + {"start": "end", "end": "start"}[m.group(1)] + '"', e, count=1)
             out.append(e.replace("<text ", f'<text transform="rotate(90 {cx:.1f} {cy:.1f})" ', 1))
             continue
         if e.startswith("<rect") and 'rx="3" fill="#ffffff"' in e:

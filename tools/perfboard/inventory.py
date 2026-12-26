@@ -20,7 +20,12 @@ BOARDS = {
     "18x24": (18, 24, 3),
     "26x31": (26, 31, 1),
     "30x42": (30, 42, 2),
+    # an offcut of 8 by 10 holes, its rows counted along its pads
+    "8x10": (10, 8, 1),
 }
+
+# the edges that carry pads, where a board does not have them on both: the offcut keeps one row
+EDGE_PADS = {"8x10": ("left",)}
 
 # how a board's edges are printed, where it differs from letters down the short side and numbers
 # along the long side: the short side's labels, the long side's labels, and which comes first in a
@@ -247,7 +252,8 @@ PARTS.update({
         fanout=(2, 3),
         fanout_note="the leads bend out to a field of 2 x 3 holes or larger, so each pin lands in "
                     "any hole of that field; two pins of one net can sit side by side and take a "
-                    "tin bridge (tried on the part)",
+                    "tin bridge (tried on the part). A field of 2 x 2 holes takes the leads bent "
+                    "in under the body by 0.7 to 0.8 mm each (from the span, not tried)",
         unverified="body color not stated in the sheet"),
     "opb608a": dict(
         roles=("od", "other", "in", "in"),

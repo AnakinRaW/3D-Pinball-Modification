@@ -40,6 +40,8 @@ def main():
         L = mod["LAYOUT"]
         B = L.board
         cut = f", cut to columns {B.cut[0]} to {B.cut[1]}" if B.cut else ""
+        if B.rows != B.stock_rows:
+            cut += f" and {B.rows} rows"
         variant = mod.get("VARIANT")
         source = mod.get("OFFCUT_OF")
         tag = ""

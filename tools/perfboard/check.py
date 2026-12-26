@@ -226,6 +226,14 @@ def check(L):
                 E.append(f"{nm(h)} holds {lead_of[h]} and {p.netref}.{pin}")
             lead_of[h] = f"{p.netref}.{pin}"
 
+    # nothing hangs over the piece a notch takes, its edge half a hole past the holes it takes
+    for n in B.notches:
+        (ax, ay), (bx, by) = B.xy(n[:2]), B.xy(n[2:])
+        gone = (ax - PITCH / 2, ay - PITCH / 2, bx + PITCH / 2, by + PITCH / 2)
+        for p in L.parts:
+            if fps[p.ref] and _overlap(fps[p.ref], gone):
+                E.append(f"{p.ref} reaches into the notch")
+
     # each part's own geometry
     for p in L.parts:
         E += _geometry(L, p)
