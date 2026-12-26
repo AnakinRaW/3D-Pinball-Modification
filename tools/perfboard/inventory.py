@@ -244,6 +244,9 @@ PARTS.update({
         roles_source="qre1113-d.pdf, page 1 pinout: the emitter's LED is a load, the phototransistor's collector only sinks current",
         kind="reflective", body_a=(2.70, 2.90), body_b=(3.40, 3.60), body_h=(1.60, 1.70),
         pitch_same_side=1.80, span_outer=(4.0, 4.2), lead_w=(0.5, 0.6), color="#1a1a1a",
+        # each lens, along its two pins and across, and the way between the two centers, read off
+        # page 7's drawing at its scale
+        lens=(2.4, 1.37), lens_pitch=1.58, lens_r=0.1,
         pinout=("anode", "cathode", "collector", "emitter"),
         pin_note="pins 1 and 4 on one side, 2 and 3 on the other; chamfered corner at pin 1; "
                  "looks away from the board along the leads",
@@ -260,6 +263,9 @@ PARTS.update({
         roles_source="OPB608-TT.pdf, page 2 pin table: the phototransistor's collector only sinks current, the LED is a load",
         kind="reflective_grid", body_a=(4.39, 4.52), body_b=(6.10, 6.10), body_h=(4.50, 4.70),
         pitch_x=(2.21, 2.34), pitch_y=2.54, lead_w=(0.51, 0.51), color="#1a1a1a",
+        # each lens, along its two pins and across, read off page 2's drawing at its scale; the
+        # way between the centers is printed there
+        lens=(2.72, 1.53), lens_pitch=2.21, lens_r=0.35,
         pinout=("collector", "emitter", "anode", "cathode"),
         pin_note="lead view: 4 top left, 1 top right, 3 bottom left, 2 bottom right; chamfered "
                  "corner at pin 1; looks away from the board along the leads",

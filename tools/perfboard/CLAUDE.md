@@ -55,7 +55,7 @@ The checker reports each as a note where the layout leaves it.
 | Rule | |
 |---|---|
 | S1 | One free hole between holes of different nets, except between the pins of one part |
-| S2 | Parts lie along the grid. Only a lying axial part, such as a resistor, may run at an angle, within the span H16 gives it |
+| S2 | Parts lie along the grid. Only a lying axial part, such as a resistor, may run at an angle, within the span H16 gives it. A QRE1113 is turned where the ball's way asks for it. One lead then reaches a hole farther than its neighbor, and the drawing shows the angle its four holes give |
 | S3 | A resistor lies with its leads 4 holes apart; standing only where room or a distance limit asks for it |
 | S4 | A ceramic sits on neighboring holes, its legs bent out only where S1 gains by it |
 | S5 | Parts of one kind face one way: diode bands, electrolytic plus, MOSFET tabs |

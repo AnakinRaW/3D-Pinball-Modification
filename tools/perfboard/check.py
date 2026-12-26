@@ -5,7 +5,7 @@ not make the schematic's netlist; a warning is a house-style rule the layout lea
 could have kept it.
 """
 import math
-from draw import rows_side_by_side
+from draw import reflective_pose, rows_side_by_side
 from inventory import PARTS, MODULES, PITCH, INSULATED_MIN, span_range
 from layout import run_holes
 
@@ -22,6 +22,8 @@ def diagonal(L, p):
 def body_poly(L, p, r):
     """The part's body seen from above as the four corners of a rectangle, turned with the part
     where it runs at an angle; r is its footprint, the box around it."""
+    if p.kind == "reflective":
+        return _sensor_poly(p, [L.board.xy(h) for h in p.holes])
     if not diagonal(L, p):
         return [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
     (x1, y1), (x2, y2) = (L.board.xy(h) for h in p.holes[:2])
@@ -31,6 +33,17 @@ def body_poly(L, p, r):
     hl, hw = p.spec["body_l"][1] / 2, p.spec["body_d"][1] / 2
     return [(cx + sa * hl * ux - sb * hw * uy, cy + sa * hl * uy + sb * hw * ux)
             for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def _sensor_poly(p, pts):
+    """The four corners of a QRE1113's body, turned as its holes turn it."""
+    cx, cy, angle = reflective_pose(pts, p.key)
+    a, b = p.spec["body_a"][1] / 2, p.spec["body_b"][1] / 2
+    if not rows_side_by_side(pts, p.key):
+        a, b = b, a
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    return [(cx + x * c - y * s, cy + x * s + y * c)
+            for x, y in ((-a, -b), (a, -b), (a, b), (-a, b))]
 
 
 def _poly_overlap(a, b):
@@ -156,9 +169,14 @@ def footprint(L, p):
         return (x0, cy - length / 2, x0 + depth, cy + length / 2)
     if k == "side_led":
         return _rect_between(pts[0], pts[1], s["body_w"][1], s["body_t"][1])
-    if k in ("reflective", "reflective_grid"):
+    if k == "reflective":
+        corners = _sensor_poly(p, pts)
+        return (min(x for x, _ in corners), min(y for _, y in corners),
+                max(x for x, _ in corners), max(y for _, y in corners))
+    if k == "reflective_grid":
+        # the OPB608A's long side runs along each lens, from pin 1 to pin 2
         a, b = s["body_a"][1], s["body_b"][1]
-        if rows_side_by_side(pts, p.key):
+        if abs(xs[1] - xs[0]) < abs(ys[1] - ys[0]):
             a, b = b, a
         return (cx - b / 2, cy - a / 2, cx + b / 2, cy + a / 2)
     if k == "fuse_holder":

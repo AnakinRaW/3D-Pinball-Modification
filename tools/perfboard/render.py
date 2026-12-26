@@ -3,7 +3,7 @@ a builder solders from."""
 import math
 import re
 import draw as d
-from check import footprint, module_rect
+from check import _in_poly, body_poly, footprint, module_rect
 from inventory import PITCH, PARTS, MODULES, BAND_COLOR
 from layout import run_holes, row_name
 
@@ -310,6 +310,8 @@ def label_part(o, V, p):
             figs[1] = p.opt["fig"]
     if standing:
         cx, cy = _beside_body(V, p, lines)
+    elif p.kind in ("reflective", "reflective_grid"):
+        cx, cy = _beside_sensor(V, p, r, lines)
     o += plate(cx, cy, lines, figs, size=9.5)
     # a box header's plate keeps clear of the parts' plates
     V.part_plates = getattr(V, "part_plates", []) + [plate_box(cx, cy, lines, size=9.5)]
@@ -352,6 +354,38 @@ def _beside_body(V, p, lines):
     return next((xy for xy in spots if free(*xy)), spots[0])
 
 
+def _beside_sensor(V, p, r, lines):
+    """Where a reflective sensor's plate goes: beside its body, so both lenses stay in sight, on
+    the first side where it covers no lead and no other body."""
+    L = V.L
+    (ax, ay), (bx, by) = V.mm_to_px(r[0], r[1]), V.mm_to_px(r[2], r[3])
+    cx, cy, hw, hh = (ax + bx) / 2, (ay + by) / 2, abs(bx - ax) / 2, abs(by - ay) / 2
+    x0, y0, x1, y1 = plate_box(0, 0, lines, size=9.5)
+    pw, ph = (x1 - x0) / 2, (y1 - y0) / 2
+    if getattr(L, "upright", False):
+        pw, ph = ph, pw                     # the plate turns level once the board stands
+    ring = 0.95 * S
+    boxes = [(x - ring, y - ring, x + ring, y + ring)
+             for q in L.parts for x, y in (V.px(h) for h in q.holes)]
+    for q in L.parts:
+        f = footprint(L, q) if q is not p else None
+        if f:
+            (qx0, qy0), (qx1, qy1) = V.mm_to_px(f[0], f[1]), V.mm_to_px(f[2], f[3])
+            boxes.append((min(qx0, qx1), min(qy0, qy1), max(qx0, qx1), max(qy0, qy1)))
+    dx, dy = hw + pw + 3, hh + ph + 3
+    sides = [(cx - dx, cy), (cx + dx, cy), (cx, cy - dy), (cx, cy + dy)]
+    if hh > hw:
+        sides = sides[2:] + sides[:2]       # past the ends of the body's long way first
+    return next(((x, y) for x, y in sides
+                 if not any(x - pw < q[2] and q[0] < x + pw and y - ph < q[3] and q[1] < y + ph
+                            for q in boxes)), (cx, cy))
+
+
+def _turned_sensor(L, p):
+    """Whether a part is a QRE1113 whose holes turn its body."""
+    return p.kind == "reflective" and d.reflective_pose([L.board.xy(h) for h in p.holes], p.key)[2]
+
+
 def ghost_parts(o, V, parts=None):
     """The parts on the other side, drawn faintly and without their labels inside a dashed
     outline, so the kind of part shows through: the top's parts on the bottom, or the parts
@@ -372,6 +406,13 @@ def ghost_parts(o, V, parts=None):
         o.append('<g opacity="0.22">')
         o += shape
         o.append("</g>")
+        if _turned_sensor(L, p):
+            corners = [V.mm_to_px(*c) for c in body_poly(L, p, r)]
+            o.append('<path d="M' + "L".join(f"{x:.1f} {y:.1f}" for x, y in corners)
+                     + 'Z" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" '
+                     'stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" '
+                     'data-svgcheck="the outline of a part on the other side, under the copper"/>')
+            continue
         ax, ay = V.mm_to_px(r[0], r[1])
         bx, by = V.mm_to_px(r[2], r[3])
         o.append(f'<rect x="{min(ax, bx):.1f}" y="{min(ay, by):.1f}" width="{abs(bx - ax):.1f}" '
@@ -625,6 +666,8 @@ def pin_labels(o, V):
         order = across + [(1, 1), (1, -1), (-1, 1), (-1, -1), (dr, dc), (-dr, -dc)]
         mr = sum(r for r, _ in p.holes) / len(p.holes)
         mc = sum(c for _, c in p.holes) / len(p.holes)
+        # a turned sensor's body reaches where a pin's name would stand
+        body = body_poly(L, p, None) if _turned_sensor(L, p) else None
         for h, pin in zip(p.holes, p.pins):
             r, c = h
             if p.kind == "dip" and V.bottom:
@@ -682,6 +725,10 @@ def pin_labels(o, V):
                 k = 0.42 if on_socket else 0.5
                 (xa, ya), (xb, yb) = V.px(h), V.px(nb)
                 xy = (xa + k * (xb - xa), ya + k * (yb - ya))
+                if body:
+                    (xm, ym), (xn, yn) = L.board.xy(h), L.board.xy(nb)
+                    if _in_poly((xm + k * (xn - xm), ym + k * (yn - ym)), body, 0.35):
+                        continue
                 if (round(xy[0]), round(xy[1])) not in taken:
                     spot, sideways = xy, ec != 0
                     break
