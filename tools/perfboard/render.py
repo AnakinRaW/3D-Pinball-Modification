@@ -3,7 +3,7 @@ a builder solders from."""
 import math
 import re
 import draw as d
-from check import footprint, module_rect
+from check import _in_poly, body_poly, footprint, module_rect
 from inventory import PITCH, PARTS, MODULES, BAND_COLOR
 from layout import run_holes, row_name
 
@@ -56,16 +56,24 @@ class View:
         """bottom: the view shows the bottom side's copper. flip: "rows" draws the board turned
         over its long edge, column 1 still on the left and row A at the bottom; "cols" turns it
         over its short edge, column 1 on the right. mirror is true for either, since a turned
-        board shows every part the other way round."""
+        board shows every part the other way round. A layout built in turned by half a turn is
+        drawn that way on both sides, which mirrors nothing."""
         self.L, self.bottom = L, bottom
-        self.fx, self.fy = flip == "cols", flip == "rows"
-        self.mirror = self.fx or self.fy
+        self.fx = (flip == "cols") != L.turned
+        self.fy = (flip == "rows") != L.turned
+        self.mirror = self.fx != self.fy
         B = L.board
         self.ncol = B.c1 - B.c0 + 1
         pads = 1 if any(B.is_pad((r, B.c0 - 1)) or B.is_pad((r, B.c1 + 1))
                         for r in range(B.rows)) else 0
-        self.pad_cols = pads
-        self.x0 = MARGIN_L + (pads + 0.9) * P
+        # the board's edge lies past the pads, on both ends alike. A board sawn along its rows or
+        # notched is drawn to its true edges, so an end without pads ends beside its last hole
+        self.pads_l = self.pads_r = pads
+        if B.notches or B.rows != B.stock_rows:
+            ends = [1 if any(B.is_pad((r, c)) for r in range(B.rows)) else 0
+                    for c in (B.c0 - 1, B.c1 + 1)]
+            self.pads_l, self.pads_r = ends[::-1] if self.fx else ends
+        self.x0 = MARGIN_L + (self.pads_l + 0.9) * P
         self.y0 = y_top + 0.9 * P
 
     def px(self, h):
@@ -126,11 +134,13 @@ def board_frame(o, V, title, subtitle):
     if subtitle:
         a(d.text(30, V.y0 - 0.9 * P - 72 - lift, subtitle, size=13, weight="400", fill="#666",
                  anchor="start"))
-    x0 = V.x0 - (V.pad_cols + 0.8) * P
-    x1 = V.x0 + (V.ncol - 1 + V.pad_cols + 0.8) * P
+    x0 = V.x0 - (V.pads_l + 0.8) * P
+    x1 = V.x0 + (V.ncol - 1 + V.pads_r + 0.8) * P
     y0, y1 = V.y0 - 0.8 * P, V.y0 + (B.rows - 1 + 0.8) * P
     a(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" rx="6" '
       'fill="#f8f4ee" stroke="#8a6d0b" stroke-width="2"/>')
+    for n in B.notches:
+        _notch(o, V, n, (x0, y0, x1, y1))
     for r in range(B.rows):
         y = V.px((r, B.c0))[1]
         a(d.text(x0 - 12, y, B.row_label(r), size=12.5, fill="#777", anchor="end"))
@@ -158,11 +168,36 @@ def board_frame(o, V, title, subtitle):
         a(d.text(x, ty1 + 12, B.col_label(c), size=10.5, weight="400", fill="#777"))
     for r in range(B.rows):
         for c in range(B.c0, B.c1 + 1):
-            o += d.hole(*V.px((r, c)), S)
+            if not B.in_notch((r, c)):
+                o += d.hole(*V.px((r, c)), S)
         for c in (B.c0 - 1, B.c1 + 1):
             if B.is_pad((r, c)):
                 o += d.edge_pad(*V.px((r, c)), S, along_x=True)
     return x0, y0, x1, y1
+
+
+def _notch(o, V, notch, frame):
+    """The rectangle sawn out of the board: the paper shows in it and the saw's edge around it."""
+    x0, y0, x1, y1 = frame
+    r0, c0, r1, c1 = notch
+    (ax, ay), (bx, by) = V.px((r0, c0)), V.px((r1, c1))
+    # each side lies half a hole beyond the last hole taken, or past the edge it opens
+    lo_x, hi_x = min(ax, bx) - P / 2, max(ax, bx) + P / 2
+    lo_y, hi_y = min(ay, by) - P / 2, max(ay, by) + P / 2
+    left, right = lo_x < V.x0, hi_x > V.x0 + (V.ncol - 1) * P
+    top, bottom = lo_y < V.y0, hi_y > V.y0 + (V.L.board.rows - 1) * P
+    lo_x, hi_x = x0 - 2 if left else lo_x, x1 + 2 if right else hi_x
+    lo_y, hi_y = y0 - 2 if top else lo_y, y1 + 2 if bottom else hi_y
+    o.append(f'<rect x="{lo_x:.1f}" y="{lo_y:.1f}" width="{hi_x - lo_x:.1f}" '
+             f'height="{hi_y - lo_y:.1f}" fill="#ffffff"/>')
+    ends = (max(lo_x, x0), max(lo_y, y0), min(hi_x, x1), min(hi_y, y1))
+    for open_, (xa, ya, xb, yb) in ((left, (lo_x, ends[1], lo_x, ends[3])),
+                                    (right, (hi_x, ends[1], hi_x, ends[3])),
+                                    (top, (ends[0], lo_y, ends[2], lo_y)),
+                                    (bottom, (ends[0], hi_y, ends[2], hi_y))):
+        if not open_:
+            o.append(f'<path d="M {xa:.1f} {ya:.1f} L {xb:.1f} {yb:.1f}" stroke="#8a6d0b" '
+                     'stroke-width="2" fill="none"/>')
 
 
 def draw_part(o, V, p, nets):
@@ -275,6 +310,8 @@ def label_part(o, V, p):
             figs[1] = p.opt["fig"]
     if standing:
         cx, cy = _beside_body(V, p, lines)
+    elif p.kind in ("reflective", "reflective_grid"):
+        cx, cy = _beside_sensor(V, p, r, lines)
     o += plate(cx, cy, lines, figs, size=9.5)
     # a box header's plate keeps clear of the parts' plates
     V.part_plates = getattr(V, "part_plates", []) + [plate_box(cx, cy, lines, size=9.5)]
@@ -317,6 +354,38 @@ def _beside_body(V, p, lines):
     return next((xy for xy in spots if free(*xy)), spots[0])
 
 
+def _beside_sensor(V, p, r, lines):
+    """Where a reflective sensor's plate goes: beside its body, so both lenses stay in sight, on
+    the first side where it covers no lead and no other body."""
+    L = V.L
+    (ax, ay), (bx, by) = V.mm_to_px(r[0], r[1]), V.mm_to_px(r[2], r[3])
+    cx, cy, hw, hh = (ax + bx) / 2, (ay + by) / 2, abs(bx - ax) / 2, abs(by - ay) / 2
+    x0, y0, x1, y1 = plate_box(0, 0, lines, size=9.5)
+    pw, ph = (x1 - x0) / 2, (y1 - y0) / 2
+    if getattr(L, "upright", False):
+        pw, ph = ph, pw                     # the plate turns level once the board stands
+    ring = 0.95 * S
+    boxes = [(x - ring, y - ring, x + ring, y + ring)
+             for q in L.parts for x, y in (V.px(h) for h in q.holes)]
+    for q in L.parts:
+        f = footprint(L, q) if q is not p else None
+        if f:
+            (qx0, qy0), (qx1, qy1) = V.mm_to_px(f[0], f[1]), V.mm_to_px(f[2], f[3])
+            boxes.append((min(qx0, qx1), min(qy0, qy1), max(qx0, qx1), max(qy0, qy1)))
+    dx, dy = hw + pw + 3, hh + ph + 3
+    sides = [(cx - dx, cy), (cx + dx, cy), (cx, cy - dy), (cx, cy + dy)]
+    if hh > hw:
+        sides = sides[2:] + sides[:2]       # past the ends of the body's long way first
+    return next(((x, y) for x, y in sides
+                 if not any(x - pw < q[2] and q[0] < x + pw and y - ph < q[3] and q[1] < y + ph
+                            for q in boxes)), (cx, cy))
+
+
+def _turned_sensor(L, p):
+    """Whether a part is a QRE1113 whose holes turn its body."""
+    return p.kind == "reflective" and d.reflective_pose([L.board.xy(h) for h in p.holes], p.key)[2]
+
+
 def ghost_parts(o, V, parts=None):
     """The parts on the other side, drawn faintly and without their labels inside a dashed
     outline, so the kind of part shows through: the top's parts on the bottom, or the parts
@@ -337,6 +406,13 @@ def ghost_parts(o, V, parts=None):
         o.append('<g opacity="0.22">')
         o += shape
         o.append("</g>")
+        if _turned_sensor(L, p):
+            corners = [V.mm_to_px(*c) for c in body_poly(L, p, r)]
+            o.append('<path d="M' + "L".join(f"{x:.1f} {y:.1f}" for x, y in corners)
+                     + 'Z" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" '
+                     'stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" '
+                     'data-svgcheck="the outline of a part on the other side, under the copper"/>')
+            continue
         ax, ay = V.mm_to_px(r[0], r[1])
         bx, by = V.mm_to_px(r[2], r[3])
         o.append(f'<rect x="{min(ax, bx):.1f}" y="{min(ay, by):.1f}" width="{abs(bx - ax):.1f}" '
@@ -479,6 +555,8 @@ def joints(o, V):
 
 
 PIN_TEXT = {"-": "&#8722;"}
+# a reflective sensor's pins, by the names of its pinout
+SENSOR_PIN_TEXT = {"anode": "A", "cathode": "K", "collector": "C", "emitter": "E"}
 
 CONNECTOR_KINDS = ("header", "socket", "header_90", "terminal", "box_header", "xh")
 DUPONT_KINDS = ("header", "socket", "header_90")
@@ -588,6 +666,8 @@ def pin_labels(o, V):
         order = across + [(1, 1), (1, -1), (-1, 1), (-1, -1), (dr, dc), (-dr, -dc)]
         mr = sum(r for r, _ in p.holes) / len(p.holes)
         mc = sum(c for _, c in p.holes) / len(p.holes)
+        # a turned sensor's body reaches where a pin's name would stand
+        body = body_poly(L, p, None) if _turned_sensor(L, p) else None
         for h, pin in zip(p.holes, p.pins):
             r, c = h
             if p.kind == "dip" and V.bottom:
@@ -645,6 +725,10 @@ def pin_labels(o, V):
                 k = 0.42 if on_socket else 0.5
                 (xa, ya), (xb, yb) = V.px(h), V.px(nb)
                 xy = (xa + k * (xb - xa), ya + k * (yb - ya))
+                if body:
+                    (xm, ym), (xn, yn) = L.board.xy(h), L.board.xy(nb)
+                    if _in_poly((xm + k * (xn - xm), ym + k * (yn - ym)), body, 0.35):
+                        continue
                 if (round(xy[0]), round(xy[1])) not in taken:
                     spot, sideways = xy, ec != 0
                     break
@@ -661,6 +745,8 @@ def pin_labels(o, V):
             taken.add((round(x), round(y)))
             ink, halo = ("#ffffff", "#2a2a2a") if on_socket else ("#1a1a1a", "#ffffff")
             text = PIN_TEXT.get(pin, pin)
+            if p.kind in ("reflective", "reflective_grid"):
+                text = SENSOR_PIN_TEXT[pinout[int(pin) - 1]]
             # a name of two or more characters between two holes of one row stands smaller, so
             # it clears both rings
             size = 7.5 if sideways and len(text) > 1 else 9.5
@@ -746,6 +832,9 @@ def connector_labels(o, V, frame):
         else:
             o.append(f'<line x1="{min(xs) - 6:.1f}" y1="{rule:.1f}" x2="{max(xs) + 6:.1f}" '
                      f'y2="{rule:.1f}" stroke="#999999" stroke-width="1"/>')
+        if getattr(V_.L, "upright", False):
+            # the name turns level beside the board, so it runs away from its pins' names
+            tx, anchor = cx, "end" if up else "start"
         o.append(d.text(tx, ty, title, size=12, fill="#333333", anchor=anchor))
 
 
@@ -873,7 +962,7 @@ def _blocked(V, o):
     return rects, dots
 
 
-def _clear_spot(V, p, pts, lines_, frame, o, limit=6 * P, beside=False):
+def _clear_spot(V, p, pts, lines_, frame, o, limit=8 * P, beside=False):
     """The spot nearest the connector where its plate stays on the board and hides nothing this
     side shows, at most limit from its pins, or None. beside picks, of the spots within limit,
     the one nearest the middle of the pins, so the plate stands beside the block rather than off
@@ -1090,10 +1179,15 @@ def render(L, path, width=1700, mirror=False):
     pin_labels(o_bot, bot)
     adapter_names(o_bot, bot)
     connector_labels(o_bot, bot, frame_b)
-    end = tables(o_bot, L, max(frame_b[3] + 80, bot.ty1 + 40,
-                              getattr(bot, "label_y1", 0) + 40))
-    W = max(width, int(frame[2] + MARGIN_R))
-    H = int(end + 30)
+    if getattr(L, "upright", False):
+        o_top, o_bot, W, y = _stand_up(o_top, o_bot, width)
+        end = tables(o_bot, L, y + 60)
+        H = int(end + 30)
+    else:
+        end = tables(o_bot, L, max(frame_b[3] + 80, bot.ty1 + 40,
+                                  getattr(bot, "label_y1", 0) + 40))
+        W = max(width, int(frame[2] + MARGIN_R))
+        H = int(end + 30)
     head = [f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" '
             'font-family="Segoe UI, Arial, sans-serif">',
             f'<rect x="0" y="0" width="{W}" height="{H}" fill="#ffffff"/>',
@@ -1105,6 +1199,85 @@ def render(L, path, width=1700, mirror=False):
     import xml.etree.ElementTree as ET
     ET.fromstring(svg)                   # a drawing no viewer can open is never written
     open(path, "w", encoding="utf-8").write(svg)
+
+
+_NUM = r"(-?[0-9.]+)"
+
+
+def _extent(elems):
+    """The box the elements reach, from their coordinates and their texts' estimated widths."""
+    xs, ys = [], []
+    for e in elems:
+        for m in re.finditer(r'\b(c?x[12]?)="' + _NUM + '"', e):
+            xs.append(float(m.group(2)))
+        for m in re.finditer(r'\b(c?y[12]?)="' + _NUM + '"', e):
+            ys.append(float(m.group(2)))
+        w = re.search(r'width="' + _NUM + '"', e)
+        hgt = re.search(r'height="' + _NUM + '"', e)
+        x = re.search(r'\bx="' + _NUM + '"', e)
+        y = re.search(r'\by="' + _NUM + '"', e)
+        if w and hgt and x and y:
+            xs.append(float(x.group(1)) + float(w.group(1)))
+            ys.append(float(y.group(1)) + float(hgt.group(1)))
+        t = re.match(r'<text x="' + _NUM + '" y="' + _NUM + '"[^>]*font-size="' + _NUM
+                     + '"[^>]*>([^<]*)</text>', e)
+        if t:
+            half = len(t.group(4)) * float(t.group(3)) * 0.58 / 2 + 4
+            cx, cy = float(t.group(1)), float(t.group(2))
+            xs += [cx - half, cx + half]
+            ys += [cy - half, cy + half]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _upright(elems):
+    """The elements as they read once their side is turned a quarter turn counterclockwise: a
+    text turns back about its center and a label plate about its center with all its lines, so
+    every label stays level."""
+    out, plate_box_ = [], None
+    for e in elems:
+        t = re.match(r'<text x="' + _NUM + '" y="' + _NUM + '"[^>]*font-size="' + _NUM + '"', e)
+        if t:
+            x, y = float(t.group(1)), float(t.group(2)) - float(t.group(3)) * 0.36
+            if plate_box_ and plate_box_[0] <= x <= plate_box_[2] and plate_box_[1] <= y <= plate_box_[3]:
+                cx, cy = (plate_box_[0] + plate_box_[2]) / 2, (plate_box_[1] + plate_box_[3]) / 2
+            else:
+                plate_box_, cx, cy = None, x, y
+            e, turned = re.subn(r' transform="rotate\([^)]*\)"', "", e)
+            if turned:
+                # a pin's name that ran away from the board keeps running away from it
+                e = re.sub(r'text-anchor="(start|end)"', lambda m: 'text-anchor="'
+                           + {"start": "end", "end": "start"}[m.group(1)] + '"', e, count=1)
+            out.append(e.replace("<text ", f'<text transform="rotate(90 {cx:.1f} {cy:.1f})" ', 1))
+            continue
+        if e.startswith("<rect") and 'rx="3" fill="#ffffff"' in e:
+            x, y = (float(re.search(k + '="' + _NUM + '"', e).group(1)) for k in (r"\bx", r"\by"))
+            w, hgt = (float(re.search(k + '="' + _NUM + '"', e).group(1)) for k in ("width", "height"))
+            plate_box_ = (x, y, x + w, y + hgt)
+            out.append(e.replace("<rect ", f'<rect transform="rotate(90 {x + w / 2:.1f} '
+                                           f'{y + hgt / 2:.1f})" ', 1))
+            continue
+        plate_box_ = None
+        out.append(e)
+    return out
+
+
+def _stand_up(o_top, o_bot, width):
+    """Both sides turned a quarter turn counterclockwise, so the last column stands at the top,
+    and set beside each other under their headings. Returns the two sides, the drawing's width
+    and the lowest point they reach."""
+    heads = ("Top side", "Bottom side, turned over")
+    sides, x, bottom = [], 80, 0
+    for o, head in zip((o_top, o_bot), heads):
+        body = [e for e in o if not (e.startswith("<text") and e.endswith(f">{head}</text>"))]
+        # the extent once turned: an element's width becomes its height and the other way round
+        x0, y0, x1, y1 = _extent(body)
+        tx, ty = x - y0, 110 + x1
+        sides.append([d.text(x, 96, head, size=16, anchor="start"),
+                      f'<g transform="translate({tx:.1f} {ty:.1f}) rotate(-90)">']
+                     + _upright(body) + ["</g>"])
+        bottom = max(bottom, 110 + (x1 - x0))
+        x += (y1 - y0) + 120
+    return sides[0], sides[1], max(width, int(x)), bottom
 
 
 def label_figs(L, svg):

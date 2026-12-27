@@ -474,23 +474,86 @@ def side_looker(a, b, S, key, facing):
             f'ry="{0.35 * S:.1f}" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1"{tr}/>']
 
 
-def reflective(pins, S, key):
-    """Reflective sensor looking up from the board: dark body, two windows, chamfer at pin 1."""
+def rows_side_by_side(pins, key):
+    """True where the QRE1113's two rows of leads stand left and right of its body on the drawing.
+    Pins 1 and 4 leave one long side of the body and pins 2 and 3 the other, Case 100AQ, so the
+    body's long side then stands upright."""
+    if PARTS[key]["kind"] != "reflective":
+        return False
+    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = pins
+    return abs(x2 + x3 - x1 - x4) > abs(y2 + y3 - y1 - y4)
+
+
+def reflective_pose(pins, key):
+    """The center of a reflective sensor's body over its four holes and the degrees it is turned by.
+
+    The QRE1113's body lies where its straight leads miss the holes by the least. Holes at the
+    corners of a rectangle leave it straight, and a lead that reaches a hole farther than its
+    neighbor turns it. A positive angle turns from x toward y."""
     p = PARTS[key]
     xs = [x for x, _ in pins]
     ys = [y for _, y in pins]
-    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-    a = p["body_a"][1] * S
-    b = p["body_b"][1] * S
-    w, h = (b, a) if (max(xs) - min(xs)) >= (max(ys) - min(ys)) else (a, b)
-    out = [f'<rect x="{cx - w / 2:.1f}" y="{cy - h / 2:.1f}" width="{w:.1f}" height="{h:.1f}" '
-           f'rx="1" fill="{p["color"]}" stroke="#4d4d4d" stroke-width="1"/>']
-    for dx in (-0.22, 0.22):
-        out.append(f'<circle cx="{cx + dx * w:.1f}" cy="{cy:.1f}" r="{0.18 * min(w, h):.1f}" '
-                   'fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>')
-    px, py = pins[0]
-    out.append(f'<circle cx="{(px + cx) / 2:.1f}" cy="{(py + cy) / 2:.1f}" r="{0.3 * S:.1f}" '
-               'fill="#8a8a8a"/>')
+    if p["kind"] != "reflective":
+        return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, 0.0
+    cx, cy = sum(xs) / 4, sum(ys) / 4
+    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = pins
+    # half the way between the two rows of leads, and half the way between two leads of one row
+    row, lead = sum(p["span_outer"]) / 4, p["pitch_same_side"] / 2
+    if rows_side_by_side(pins, key):
+        row, lead = math.copysign(row, x1 + x4 - x2 - x3), math.copysign(lead, y1 + y2 - y3 - y4)
+        leads = [(row, lead), (-row, lead), (-row, -lead), (row, -lead)]
+    else:
+        row, lead = math.copysign(row, y1 + y4 - y2 - y3), math.copysign(lead, x1 + x2 - x3 - x4)
+        leads = [(lead, row), (lead, -row), (-lead, -row), (-lead, row)]
+    turn = sum(a * (y - cy) - b * (x - cx) for (a, b), (x, y) in zip(leads, pins))
+    keep = sum(a * (x - cx) + b * (y - cy) for (a, b), (x, y) in zip(leads, pins))
+    angle = math.degrees(math.atan2(turn, keep))
+    return cx, cy, angle if abs(angle) > 0.05 else 0.0
+
+
+def reflective(pins, S, key):
+    """Reflective sensor looking up from the board: dark body, its two lenses and the mark at pin 1.
+
+    One lens lies between the anode and the cathode, the LED's, and the other between the collector
+    and the emitter, the phototransistor's. The LED's is drawn lighter. The QRE1113 is drawn at the
+    angle its holes give it."""
+    p = PARTS[key]
+    cx, cy, angle = reflective_pose(pins, key)
+    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = pins
+    # pins 1 and 2 share a lens, and so do 3 and 4. The unit vectors run along a lens toward pin 1
+    # and across the lenses toward the one of pins 1 and 2
+    ax, ay = x1 + x4 - x2 - x3, y1 + y4 - y2 - y3
+    level = abs(ax) > abs(ay)
+    if level:
+        ux, uy, vx, vy = math.copysign(1, ax), 0, 0, math.copysign(1, y1 + y2 - y3 - y4)
+    else:
+        ux, uy, vx, vy = 0, math.copysign(1, ay), math.copysign(1, x1 + x2 - x3 - x4), 0
+    # the QRE1113's body is longer across its lenses, the OPB608A's along them
+    qre = p["kind"] == "reflective"
+    along, across = (p["body_a"][1], p["body_b"][1]) if qre else (p["body_b"][1], p["body_a"][1])
+
+    def box(x, y, along, across, r, style):
+        w, h = (along * S, across * S) if level else (across * S, along * S)
+        return (f'<rect x="{x - w / 2:.1f}" y="{y - h / 2:.1f}" width="{w:.1f}" height="{h:.1f}" '
+                f'rx="{r:.1f}" {style}/>')
+
+    out = [box(cx, cy, along, across, 1, f'fill="{p["color"]}" stroke="#4d4d4d" stroke-width="1"')]
+    led_first = p["pinout"][0] in ("anode", "cathode")
+    for side, led in ((1, led_first), (-1, not led_first)):
+        k = side * p["lens_pitch"] / 2 * S
+        style = ('fill="#b9a7d6" stroke="#efe9f8"' if led else 'fill="#4a5563" stroke="#a9b3bf"')
+        out.append(box(cx + k * vx, cy + k * vy, *p["lens"], p["lens_r"] * S,
+                       style + ' stroke-width="1"'))
+    # the corner at pin 1 is chamfered
+    kx = cx + (ux * along + vx * across) / 2 * S
+    ky = cy + (uy * along + vy * across) / 2 * S
+    c = 0.5 * S
+    out.append(f'<path d="M{kx:.1f} {ky:.1f}L{kx - ux * c:.1f} {ky - uy * c:.1f}'
+               f'L{kx - vx * c:.1f} {ky - vy * c:.1f}Z" fill="#ffffff" stroke="#4d4d4d" '
+               'stroke-width="1"/>')
+    if angle:
+        turned = f' transform="rotate({angle:.1f} {cx:.1f} {cy:.1f})"/>'
+        out = [e.replace("/>", turned) for e in out]
     return out
 
 
