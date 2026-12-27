@@ -37,8 +37,8 @@ struct LampConfig {
 /// kind with one line in the log.
 ///
 /// @param out  Takes the settings, which point into it.
-/// @note       The main task calls it after the config's begin(). @p out is large, so it comes
-///             from the heap at the start.
+/// @note       The main task calls it after the config's begin(). @p out is large, so it lies in
+///             the PSRAM.
 void lampSettings(const Config& config, LampConfig& out);
 
 /// Gets the lighting's settings: the adapter's rating from the config and each chain's LEDs from

@@ -71,17 +71,6 @@ constexpr uint32_t SHIFTER0_DMA = 1;   // SHIFTSDEN: shifter 0's status requests
 /// reset got lost on the bench.
 constexpr uint32_t FLEXIO_RESET_NS = 1000;
 
-/// WS2812B datasheet Ver. No. V5: RES, the low time that ends a frame, more than 280 µs
-constexpr uint32_t RESET_NS = 280000;
-constexpr uint32_t WORD_NS = ws2812::SYMBOLS_PER_WORD * ws2812::SYMBOL_BITS * ws2812::SYMBOL_NS;
-/// The words a shifter still holds when the DMA has written its last word: the one in its buffer
-/// and the one it shifts out, RM FlexIO. A next send() cuts them off.
-constexpr uint32_t WORDS_QUEUED = 2;
-/// The zero words after the longest lane: more than RES even after the queued words are cut off.
-constexpr uint32_t LATCH_WORDS = RESET_NS / WORD_NS + 1 + WORDS_QUEUED;
-/// ARM Cortex-M7: the data cache's line, which a DMA buffer aligns to
-constexpr size_t CACHE_LINE = 32;
-
 /// RM eDMA, DCHPRI: under fixed-priority arbitration the channel with the highest CHPRI is served
 /// first, and the channels of a group each need a different CHPRI. PJRC's DMAChannel uses group 0,
 /// channels 0 to 15, and leaves CHPRI at the channel's number.
@@ -337,8 +326,8 @@ FLASHMEM bool Ws2812Flexio2::begin(const Lane* lanes, uint8_t count) {
             return false;
         }
         if (longest > 0) {
-            wordCount = uint32_t(longest) * ws2812::WORDS_PER_LED + LATCH_WORDS;
-            const size_t bytes = size_t(wordCount) * count * sizeof(uint32_t) + CACHE_LINE;
+            wordCount = frameWords(longest);
+            const size_t bytes = roomBytes(longest, count);
             uint8_t* raw = new (std::nothrow) uint8_t[bytes];
             if (raw == nullptr) {
                 logWarning("leds", "no room for %lu words", wordCount * count);

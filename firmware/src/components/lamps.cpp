@@ -173,6 +173,22 @@ FLASHMEM bool Lamps::begin() {
         DEBUG_LOG("Lamps::begin: keeps the room of the first begin()\n");
         return true;
     }
+    roomless = !place();
+    if (roomless) {
+        release();
+    }
+    return !roomless;
+}
+
+Fault Lamps::failed() const {
+    return roomless ? Fault{1, Lighting::NO_ROOM} : lighting.failed();
+}
+
+/// Places the groups and takes the room for the lamps from the heap.
+///
+/// @return  False when the heap has no room. Some of the room is then taken, and release() gives
+///          it back.
+FLASHMEM bool Lamps::place() {
     bool taken[Lighting::CHAINS] = {};
     for (uint8_t g = 0; g < GROUPS; ++g) {
         const uint8_t chain = settings.groups[g].chain;
@@ -223,6 +239,47 @@ FLASHMEM bool Lamps::begin() {
         return false;
     }
     return true;
+}
+
+/// Gives the room of place() back to the heap and leaves every group without lamps, so no call
+/// reaches for an effect or a color that has no room.
+FLASHMEM void Lamps::release() {
+    for (uint8_t g = 0; g < GROUPS; ++g) {
+        groupChain[g] = NO_CHAIN;
+        groupLeds[g] = 0;
+    }
+    for (uint8_t g = 0; g < FIRST_SECTION; ++g) {
+        delete[] visible[g];
+        visible[g] = nullptr;
+        visibleCount[g] = 0;
+    }
+    for (uint32_t*& h : heightQ) {
+        delete[] h;
+        h = nullptr;
+    }
+    delete[] playfieldEffects;
+    playfieldEffects = nullptr;
+    delete[] playfieldFrame;
+    playfieldFrame = nullptr;
+    delete[] ambientFrame;
+    ambientFrame = nullptr;
+    delete[] spans;
+    spans = nullptr;
+    delete[] lampLeds;
+    lampLeds = nullptr;
+    delete[] lit3a;
+    lit3a = nullptr;
+    delete[] lampNames;
+    lampNames = nullptr;
+    delete[] nameText;
+    nameText = nullptr;
+    nameEnd = nullptr;
+    playfieldLamps = 0;
+    delete[] named;
+    named = nullptr;
+    delete[] members;
+    members = nullptr;
+    namedCount = 0;
 }
 
 namespace {

@@ -49,6 +49,7 @@ FLASHMEM bool Lighting::begin() {
             if (colors == nullptr) {
                 logWarning("lighting", "no room for the colors of %u LEDs", total);
                 total = 0;
+                code = NO_ROOM;
                 return false;
             }
         }
@@ -75,7 +76,8 @@ FLASHMEM bool Lighting::begin() {
     for (uint8_t c = 0; c < CHAINS; ++c) {
         lanes[c] = {pins::LED_CHAINS[c], counts[c]};
     }
-    return output.begin(lanes, CHAINS);
+    code = output.begin(lanes, CHAINS) ? 0 : NO_OUTPUT;
+    return code == 0;
 }
 
 uint32_t Lighting::colorRoomMw() const {

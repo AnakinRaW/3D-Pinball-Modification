@@ -596,9 +596,9 @@ ds("t_period_v6", 1.25, "µs", sheet=V6, src="Data Transfer Time: T0H+T0L and T1
 # After the longest chain the driver sends zero words, which hold every line low. When the next
 # frame starts, it cuts off the words a shifter still holds: the one in its buffer and the one it
 # shifts out, RM FlexIO. The rest has to outlast RES.
-dec("n_latch_words", 110, "", src="LATCH_WORDS in firmware/src/drivers/ws2812-flexio2.cpp: RES over "
+dec("n_latch_words", 110, "", src="LATCH_WORDS in firmware/src/drivers/ws2812-flexio2.h: RES over "
     "one word, rounded down, plus one, plus the queued words")
-dec("n_words_queued", 2, "", src="WORDS_QUEUED in firmware/src/drivers/ws2812-flexio2.cpp: the words "
+dec("n_words_queued", 2, "", src="WORDS_QUEUED in firmware/src/drivers/ws2812-flexio2.h: the words "
     "a shifter still holds when the DMA has written its last word, RM FlexIO")
 # The output waits at FlexIO2's software reset as the display driver does at FlexIO3's.
 MODEL.uses("t_flexio_reset", of="display", stated=False)
